@@ -388,7 +388,8 @@
        "a landform's relief worn away"
       ],
       "ops": [
-       "read_ground_character"
+       "read_ground_character",
+       "read_living_cover"
       ],
       "how": "GU3's ground character and landform table (sse-surface ground.rs, landforms.rs): closed sums from each sample's surface age and the world's air, climate and impact history, read at the date asked, so any date is read without the ones before it. It has no single pace: each number keeps its own e-folding (creep against the floor's size, rock breakdown, soil saturation)."
      }

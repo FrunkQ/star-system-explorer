@@ -180,6 +180,15 @@ impl CosmologyPack {
     }
 }
 
+/// The cosmology settings through the settings door (SD4; key `cosmology`,
+/// floor base-cosmology).
+impl sse_physics::Settings for CosmologyPack {
+    const KEY: &'static str = "cosmology";
+    fn from_stack(stack: &[PackManifest]) -> Result<Self, String> {
+        Self::from_packs(stack)
+    }
+}
+
 pub fn base_cosmology_pack() -> PackManifest {
     PackManifest::from_json(sse_builtin::text("packs/base-cosmology/pack.json"))
         .expect("base cosmology pack")

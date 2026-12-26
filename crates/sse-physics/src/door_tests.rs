@@ -47,6 +47,7 @@ fn the_floor_carries_every_floored_key_and_nothing_else() {
     let mut keys: Vec<&str> = floor()
         .iter()
         .flat_map(|p| p.provides.other.keys().map(String::as_str))
+        .filter(|k| *k != "figures")
         .collect();
     keys.sort_unstable();
     let want: Vec<&str> = sse_pack::keys::table()
@@ -55,6 +56,22 @@ fn the_floor_carries_every_floored_key_and_nothing_else() {
         .map(|k| k.key.as_str())
         .collect();
     assert_eq!(keys, want);
+    // FG1: beside its blocks a floor pack carries only the names of figures
+    // held in floored blocks, never a name for something the floor lacks.
+    let mut named = 0;
+    for p in floor() {
+        let Some(f) = p.provides.other.get("figures") else {
+            continue;
+        };
+        let f = serde_json::to_value(f).unwrap();
+        for row in f.as_array().unwrap() {
+            let id = row["id"].as_str().unwrap();
+            let key = id.split('/').next().unwrap();
+            assert!(key.starts_with("block:") || want.contains(&key), "{id}");
+            named += 1;
+        }
+    }
+    assert!(named > 0, "the floor names no figure");
     for p in floor() {
         assert!(p.provides.flows.is_empty() && p.provides.units.is_empty());
         assert!(p.provides.reference.is_empty());

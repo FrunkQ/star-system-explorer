@@ -134,6 +134,31 @@ pub struct WorldReading {
     /// (L3-heat). Empty: the history holds `heat_flow_w_m2` throughout.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub heat_history: Vec<HeatSample>,
+    /// The share of each wavelength of `pigments::grid_nm` its air passes to
+    /// the ground, scattered light counted; empty: read as clear.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub air_passes: Vec<f64>,
+    /// Pigments its record names, by lineage (`flora`, `second`, `mat`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pigment_pins: BTreeMap<String, String>,
+}
+
+impl WorldReading {
+    /// The light at its ground at noon (VG1): its star's, through its air.
+    pub fn ground_light(&self, cs: &ClimateSettings) -> crate::pigments::GroundLight {
+        let share = sse_climate::ebm::surface_sun_fraction(cs, &self.conditions);
+        let clear = self.air_passes.is_empty();
+        crate::pigments::GroundLight::new(
+            self.star_teff_k,
+            self.conditions.kept_flux_w_m2() * share,
+            (!clear).then_some(&self.air_passes[..]),
+            if clear {
+                "the star's light, its air read as clear"
+            } else {
+                "the star's light through this world's own air"
+            },
+        )
+    }
 }
 
 /// Heat flowing out of a world at one age.
@@ -213,6 +238,8 @@ pub struct WorldLife {
     /// When O2 first held above 1% of the air (coupled runs), Myr.
     pub oxygenated_myr: Option<f64>,
     pub biosphere: Option<crate::biosphere::Biosphere>,
+    /// The light its light-feeders live by.
+    pub light: crate::pigments::GroundLight,
     pub signatures: crate::signatures::Signatures,
     pub view: crate::sift::LifeView,
     /// What was held at today's value or left out, in words.
@@ -688,6 +715,8 @@ pub fn life(
             .map_err(|e| format!("life_feedback: {e}"))?,
         None => Default::default(),
     };
+    let gp = crate::pigments::PigmentParams::from_packs(stack_packs)?;
+    let light = r.ground_light(cs);
     let (ws, mut held) = stack(r, &p, cs);
     let lid_km = ws
         .shells
@@ -811,6 +840,9 @@ pub fn life(
                 },
                 obliquity_deg: c.obliquity_deg,
                 tidally_locked: c.star_locked,
+                pigments: crate::pigments::rank(&gp, &light),
+                light_peak_nm: light.peak_nm(),
+                pigment_pins: r.pigment_pins.clone(),
             };
             Some(crate::biosphere::resolve(
                 &graph,
@@ -820,6 +852,7 @@ pub fn life(
                 &history.first,
                 None,
                 &physics,
+                &gp,
                 sse_core::Seed::from_text(&format!("{seed_text}/biosphere")),
                 r.birth_s,
             )?)
@@ -851,6 +884,7 @@ pub fn life(
         history,
         oxygenated_myr,
         biosphere,
+        light,
         signatures,
         view,
         held,

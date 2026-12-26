@@ -1,0 +1,122 @@
+// What grows on a world's ground, as every picture of it is coloured (VG3): the kernel's living cover (op
+// `read_living_cover`, ui-contract living.ts) laid on the ground's tiles as the plants' own colour and the share of the
+// ground they hide. One function for the globe, the side globe, the maps, the way down and Land, so a wood seen from
+// orbit is the wood walked into. How much stands where is the kernel's; nothing here decides that anything grows.
+import { LIVING_TILES, type LivingCoverAsk, type LivingLook, type LivingRead, type LivingTile, type PlantKind, type SurfaceTile } from "../../ui-contract/src/index.ts";
+
+type RGB = readonly [number, number, number];
+
+/**
+ * How much darker a wood is than a level stand of the same leaves: crowns stand apart at different heights, and the
+ * gaps between them are in each other's shade (fudge register, VG3-crown-shade). Meadows are drawn without it.
+ */
+export const CROWN_SHADE = 0.65;
+/** How wide a span of moisture a kind holds its place over, about the one it does best at (fudge register, VG4-kinds). */
+export const MOIST_SPAN = 0.3;
+
+/** A kind's weight in a stand at moisture `moist` (0..1): its share, less where it is drier or wetter than suits it. */
+export function kindWeight(k: Pick<PlantKind, "share" | "moist">, moist: number): number {
+  const d = (moist - k.moist) / MOIST_SPAN;
+  return k.share * Math.exp(-d * d);
+}
+
+/** The reflectance (linear) of a kind's lineage, or null when the look has none for it. */
+export function kindRgb(look: LivingLook, k: Pick<PlantKind, "colour">): RGB | null {
+  return look.colours.find((c) => c.lineage === k.colour)?.rgb ?? null;
+}
+
+/** The mean reflectance (linear) of the tall plants and of the low ones at a moisture, its kinds by weight. */
+export function standRgb(look: LivingLook, moist: number): { tall: RGB; low: RGB } {
+  const mean = (parts: readonly PlantKind["part"][]): RGB => {
+    const sum = [0, 0, 0];
+    let w = 0;
+    for (const k of look.kinds) {
+      const c = parts.includes(k.part) ? kindRgb(look, k) : null;
+      if (!c) continue;
+      const x = kindWeight(k, moist);
+      for (let j = 0; j < 3; j++) sum[j]! += x * c[j]!;
+      w += x;
+    }
+    return w > 0 ? [sum[0]! / w, sum[1]! / w, sum[2]! / w] : [0, 0, 0];
+  };
+  return { tall: mean(["tall"]), low: mean(["bush", "ground"]) };
+}
+
+const toByte = (v: number) => Math.round(255 * Math.max(0, Math.min(1, v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)));
+
+/** The plants' colour (linear) and the share of the ground they hide, for a closed canopy `closure` over low cover `low` (each 0..1). */
+export function plantsOver(stand: { tall: RGB; low: RGB }, closure: number, low: number): { rgb: [number, number, number]; share: number } {
+  const under = (1 - closure) * low;
+  const share = closure + under;
+  if (share <= 0) return { rgb: [0, 0, 0], share: 0 };
+  const at = (j: number) => (closure * CROWN_SHADE * stand.tall[j]! + under * stand.low[j]!) / share;
+  return { rgb: [at(0), at(1), at(2)], share };
+}
+
+/** One tile's plants as `plants_rgba` (ui-contract globe.ts), or null where nothing stands on it. `floor`: the share of their light the plants drawn over it leave on it. */
+export function plantsRgba(t: LivingTile, look: LivingLook, floor = 1): Uint8Array | null {
+  const n = t.closure.length;
+  const out = new Uint8Array(n * 4);
+  // The stand's colour at each step of moisture, worked out once.
+  const stands = Array.from({ length: 33 }, (_, i) => standRgb(look, i / 32));
+  let any = false;
+  for (let i = 0; i < n; i++) {
+    const closure = t.closure[i]! / 255;
+    const low = t.ground[i]! / 255;
+    if (closure <= 0 && low <= 0) continue;
+    const p = plantsOver(stands[Math.round((t.moist[i]! / 255) * 32)]!, closure, low);
+    out[i * 4] = toByte(p.rgb[0] * floor);
+    out[i * 4 + 1] = toByte(p.rgb[1] * floor);
+    out[i * 4 + 2] = toByte(p.rgb[2] * floor);
+    out[i * 4 + 3] = Math.round(255 * Math.min(1, p.share));
+    any ||= out[i * 4 + 3]! > 0;
+  }
+  return any ? out : null;
+}
+
+const keyOf = (k: LivingTile["key"]) => `${k.face}/${k.level}/${k.x}/${k.y}`;
+
+/**
+ * The tiles with their plants laid on; a tile the read has no cover for (or none grows on) is handed back as it was.
+ * `keep`: the cover itself too, for the ground up close, where the plants stand (ground-plants.ts).
+ */
+export function withLiving(tiles: readonly SurfaceTile[], read: Pick<LivingRead, "look" | "tiles"> | null, keep = false): SurfaceTile[] {
+  const look = read?.look;
+  if (!look || !read.tiles.length) return tiles as SurfaceTile[];
+  const by = new Map(read.tiles.map((t) => [keyOf(t.key), t]));
+  return tiles.map((t) => {
+    const l = by.get(keyOf(t.key));
+    if (!l || l.samples !== t.samples) return t;
+    const p = plantsRgba(l, look, keep ? (look.growth?.floor ?? 1) : 1);
+    return p ? { ...t, plants_rgba: p, ...(keep ? { living: l } : {}) } : t;
+  });
+}
+
+/** The kernel door the living cover is read through (a ViewSession has it; a reader without one draws bare ground). */
+export interface LivingReader {
+  livingCover?(ask: LivingCoverAsk): Promise<{ ok: true; living: LivingRead } | { ok: false; message: string }>;
+}
+
+/** The living cover on `tiles`, in as many reads as it takes; null where nothing lives on the land, or it cannot be read. */
+export async function readLiving(k: LivingReader, system: string, body: string, tiles: readonly { key: LivingTile["key"] }[]): Promise<LivingRead | null> {
+  if (!k.livingCover || !tiles.length) return null;
+  let all = null as LivingRead | null;
+  for (let i = 0; i < tiles.length; i += LIVING_TILES) {
+    const r = await k.livingCover({ system, body, tiles: tiles.slice(i, i + LIVING_TILES).map((t) => t.key) });
+    if (!r.ok || !r.living.land_life) return all;
+    const had: LivingRead | null = all;
+    all = had ? { ...had, tiles: [...had.tiles, ...r.living.tiles] } : r.living;
+  }
+  return all;
+}
+
+/** Tiles for the ground up close: grown, each keeping its cover, with the look its plants are drawn by (null: nothing lives on this land). */
+export async function grownNear(k: LivingReader, system: string, body: string, tiles: readonly SurfaceTile[]): Promise<{ tiles: SurfaceTile[]; look: LivingLook | null }> {
+  const read = await readLiving(k, system, body, tiles);
+  return { tiles: withLiving(tiles, read, true), look: read?.look ?? null };
+}
+
+/** Tiles as read, with what grows on them read and laid on. */
+export async function grown(k: LivingReader, system: string, body: string, tiles: readonly SurfaceTile[]): Promise<SurfaceTile[]> {
+  return withLiving(tiles, await readLiving(k, system, body, tiles));
+}

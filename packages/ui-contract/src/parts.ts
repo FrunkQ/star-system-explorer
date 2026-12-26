@@ -10,7 +10,7 @@
 // (`packs/base-parts`, built by scripts/build-base-parts.py).
 
 /** What a part is for. A part that can exist on its own (a stage, a module with its own ports) is `alone`. */
-export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing" | "weapon" | "light" | "shell" | "decoration" | "drive" | "store";
+export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "deck" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing" | "weapon" | "light" | "shell" | "decoration" | "drive" | "store";
 
 /** The part record's format name (YD0): the kernel's strict reader is crates/sse-nav/src/part.rs, its shared cases
  * tests/formats/sse.part-1.json. Unknown fields are refused. */
@@ -88,10 +88,20 @@ export interface PartShape {
   span_m?: number;
   /** How the builder draws it where its kind alone does not say (a capsule is a habitat, a docking port a node; open
    * trusswork between stages shows the stages through it; a flat panel lies across its carrier's axis, facing along
-   * it, as four-wing arrays that face the Sun together do).
+   * it, as four-wing arrays that face the Sun together do; a fluted section has raised ribs running along it; petals close round what
+   * sits inside and leave gaps; a panel may be a
+   * rack of rods lying along the ship, or an open lattice; an outline is drawn just as its profile says, whatever kind the part is).
+   * `marking` is a landing pad's ring and H painted on the face it is clipped to; `room` is a prefabricated room of
+   * square cells on legs, which joins the rooms beside it (renderer room-pieces.ts).
    * A picture hint only: no figure reads it. */
-  look?: "capsule" | "port" | "open" | "flat";
-  /** A lathe drawn with this many flat sides round (an octagonal or hexagonal bus) in place of a smooth round. */
+  look?: "capsule" | "port" | "open" | "flat" | "fluted" | "petals" | "outline" | "rods" | "lattice" | "marking" | "room";
+  /** Room: how wide a cell is, how many of its ends (across its span) are half round, and what its walls carry: windows
+   * (missing), nothing (`blind`), or a way in at the wall its span starts from, a person's (`door`) or a vehicle's (`gate`). */
+  cell_m?: number;
+  round_ends?: 0 | 1 | 2;
+  opening?: "door" | "gate" | "blind";
+  /** A lathe drawn with this many flat sides round (an octagonal or hexagonal bus) in place of a smooth round; a
+   * truss, with this many spars. */
   sides?: number;
   /** Panel: the tip's chord as a share of the root's (a delta or tapered wing; missing is 1), and how far back the
    * tip's leading edge sits from the root's. */
@@ -106,6 +116,8 @@ export interface PartScale {
   law: "volume" | "area" | "fixed";
   stretch: boolean;
   widen: boolean;
+  /** Its two ends may be narrowed on their own: a build's `ends` then sets its outline. */
+  taper?: boolean;
   /** Figures that follow each measure. Anything not named stays as it is. */
   with_volume?: string[];
   with_area?: string[];
@@ -201,6 +213,8 @@ export interface PartLight {
   flux_lm: number;
   beam_deg: number;
   colour_k?: number;
+  /** A marker that flashes once in this many seconds. Absent: steady. */
+  flash_s?: number;
   efficacy_lm_w: number;
 }
 
@@ -349,6 +363,7 @@ export function shapeVolume(s: PartShape): number {
     }
     return v;
   }
+  if (s.look === "room") return s.length_m * (2 * s.radius_m * (s.span_m ?? 2 * s.radius_m) - (s.round_ends ?? 0) * (2 - Math.PI / 2) * s.radius_m ** 2);
   if (s.hint === "box" || s.hint === "panel") return s.length_m * (s.span_m ?? 2 * s.radius_m) * 2 * s.radius_m;
   return 0;
 }
@@ -375,13 +390,15 @@ export function shapeArea(s: PartShape): number {
  * lists with the volume scale with the volume, those with the area with the area, and each rescaled figure is marked
  * `derived` from the original, with the law in `why`. A `fixed` part, or a measure it does not allow, is left as it
  * is and the reason given. Connection points move with the ends; their sizes stay on the standard. */
-export function stretchPart(p: Part, to: { length_m?: number; radius_m?: number }): { part: Part; note?: string } {
+export function stretchPart(p: Part, to: { length_m?: number; radius_m?: number; ends?: readonly [number, number] }): { part: Part; note?: string } {
   const length = p.scale.stretch ? to.length_m ?? p.shape.length_m : p.shape.length_m;
   const radius = p.scale.widen ? to.radius_m ?? p.shape.radius_m : p.shape.radius_m;
   const refused = (to.length_m !== undefined && !p.scale.stretch) || (to.radius_m !== undefined && !p.scale.widen);
   const note = refused ? `${p.name} comes in the sizes its pack offers; ${!p.scale.stretch && to.length_m !== undefined ? "it does not stretch" : "it does not widen"}.` : undefined;
-  if (length === p.shape.length_m && radius === p.shape.radius_m) return note ? { part: p, note } : { part: p };
-  const shape: PartShape = { ...p.shape, length_m: length, radius_m: radius, ...(p.shape.span_m !== undefined ? { span_m: (p.shape.span_m * radius) / p.shape.radius_m } : {}) };
+  const ends = p.scale.taper && to.ends?.every(Number.isFinite) ? to.ends.map((x) => Math.min(1, Math.max(0, x))) : null;
+  const outline = ends && ends[0]! + ends[1]! > 0 ? ([[0, ends[0]!], [1, ends[1]!]] as [number, number][]) : null;
+  if (length === p.shape.length_m && radius === p.shape.radius_m && !outline) return note ? { part: p, note } : { part: p };
+  const shape: PartShape = { ...p.shape, length_m: length, radius_m: radius, ...(outline ? { profile: outline } : {}), ...(p.shape.span_m !== undefined ? { span_m: (p.shape.span_m * radius) / p.shape.radius_m } : {}) };
   const kv = shapeVolume(shape) / Math.max(shapeVolume(p.shape), 1e-12);
   const ka = shapeArea(shape) / Math.max(shapeArea(p.shape), 1e-12);
   const figures: Record<string, PartFigure> = { ...p.figures };
@@ -394,14 +411,18 @@ export function stretchPart(p: Part, to: { length_m?: number; radius_m?: number 
   const sx = length / p.shape.length_m;
   const sr = radius / p.shape.radius_m;
   const points = p.points.map((c) => ({ ...c, at: [c.at[0] * sx, c.at[1] * sr, c.at[2] * sr] as [number, number, number] }));
-  return { part: { ...p, shape, figures, points }, ...(note ? { note } : {}) };
+  // A hinge line keeps its place on a part that is resized.
+  const at = p.motion?.at;
+  const motion = p.motion && at ? { ...p.motion, at: [at[0] * sx, at[1] * sr, at[2] * sr] as [number, number, number] } : p.motion;
+  return { part: { ...p, shape, figures, points, ...(motion ? { motion } : {}) }, ...(note ? { note } : {}) };
 }
 
 /** What a part's figures and shape disagree on (8B.2), in words: warnings, never refusals. A part with no figures is a
  * decoration and says so; a tank that cannot hold its stated volume; a port or hull point off the size standard (axial joints take their part's own diameter, and an adapter joins two that differ, as real stacks do). */
 export function partWarnings(p: Part, sizes: readonly PortSize[]): string[] {
   const out: string[] = [];
-  if (!Object.keys(p.figures).length && !p.advance) out.push(`${p.name} has no figures, so it is a decoration: the physics reads nothing from it.`);
+  // A part that says it is a decoration is one on purpose.
+  if (!Object.keys(p.figures).length && !p.advance && p.kind !== "decoration") out.push(`${p.name} has no figures, so it is a decoration: the physics reads nothing from it.`);
   const vol = p.figures.volume_m3?.v;
   const room = shapeVolume(p.shape);
   if (vol !== undefined && room > 0 && vol > room * 1.001) out.push(`${p.name} is said to hold ${vol} m3 but its shape holds ${Math.round(room * 10) / 10} m3.`);
@@ -441,7 +462,7 @@ export const PART_USES: readonly { label: string; kinds: readonly PartKind[] }[]
   { label: "Tanks and stages", kinds: ["tank", "stage"] },
   { label: "Drives", kinds: ["engine"] },
   { label: "Power and heat", kinds: ["power", "solar", "radiator"] },
-  { label: "Structure", kinds: ["truss", "legs", "shield", "wing"] },
+  { label: "Structure", kinds: ["truss", "shell", "deck", "legs", "shield", "wing", "decoration"] },
   { label: "Sensors and dishes", kinds: ["sensor", "dish"] },
   { label: "Weapons", kinds: ["weapon"] },
   { label: "Lights", kinds: ["light"] },

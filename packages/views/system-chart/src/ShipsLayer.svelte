@@ -119,7 +119,8 @@
       tabindex="0"
       aria-label="{p.s.name || p.s.construct}, {p.s.words}"
       aria-pressed={p.sel}
-      onpointerdown={() => onselect(p.s.construct)}
+      onpointerdown={(e) => e.button === 0 && onselect(p.s.construct)}
+      oncontextmenu={() => onselect(p.s.construct)}
       onkeydown={(e) => (e.key === "Enter" || e.key === " ") && onselect(p.s.construct)}
     >
       <circle class="hit" cx={p.x} cy={p.y} r="9" />

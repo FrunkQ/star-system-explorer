@@ -1,0 +1,268 @@
+// VG3 and VG5: what grows on the ground, as it is coloured and as it stands. How much grows is the kernel's (sse-life
+// and sse-kernel living tests); these hold that the drawing keeps the share it is given, and finds the same plant twice.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { LivingLook, LivingTile, PlantKind, SurfaceTile } from "../../ui-contract/src/index.ts";
+import { CROWN_SHADE, plantsOver, standRgb, withLiving } from "../src/living-look.ts";
+import { groundColours } from "../src/surface-patch.ts";
+import { cellChance, crownRadius, keepAt, PlantLife, plantOfCell, type GrowthAt } from "../src/ground-plants.ts";
+import { PICTURE_H, PICTURE_LAYERS, PICTURE_W, PICTURE_WAYS, plantPictures } from "../src/plant-cards.ts";
+import { LEAVES, PART, plantShape } from "../src/plant-shapes.ts";
+
+const kind = (over: Partial<PlantKind>): PlantKind => ({ id: "k", part: "tall", form: "layered crown", colour: "main", height: 1, height_m: 20, stem: 0.025, clear: 0.35, width: 0.35, crown: 1, tiers: 4, leaf_m: 0.08, leaf_aspect: 0.5, droop: 0.2, lean_deg: 0, to_star: 0, sun_deg: 40, moist: 0.6, share: 1, ...over }) as PlantKind;
+const look = {
+  colours: [
+    { lineage: "main", rgb: [0.03, 0.08, 0.03] },
+    { lineage: "second", rgb: [0.1, 0.02, 0.09] },
+    { lineage: "fungal", rgb: [0.3, 0.1, 0.02] },
+  ],
+  kinds: [kind({ id: "a" }), kind({ id: "b", colour: "second" as PlantKind["colour"], share: 0.3 }), kind({ id: "g", part: "ground", form: "blade tuft", height_m: 0.4, width: 0.8 }), kind({ id: "f", part: "fungal", form: "stalk and cap", height_m: 0.3, width: 0.7, clear: 0.6, colour: "fungal" as PlantKind["colour"] })],
+} as unknown as LivingLook;
+
+const SPACING = 305;
+const everywhere = (g: Partial<GrowthAt>) => () => ({ closure: 0.8, low: 0.5, moist: 0.6, canopy_m: 20, ...g });
+
+/** Every tall plant of a square of cells. */
+const wood = (g: Partial<GrowthAt>, keep = 1, n = 90) => {
+  const life = new PlantLife(look, SPACING);
+  const out = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) out.push(plantOfCell(life, 7, 2, "tall", 1000 + i, 5000 + j, SPACING, everywhere(g), keep));
+  const cell = SPACING / 2 ** life.level.tall;
+  return { plants: out.filter((p) => p !== null), area: (n * cell) ** 2, cell };
+};
+/** The share of the sky crowns falling at random close. */
+const closed = (w: ReturnType<typeof wood>) => 1 - Math.exp(-w.plants.reduce((s, p) => s + (Math.PI / 4) * p.w * p.w, 0) / w.area);
+
+test("a wood's crowns close the share of the sky the kernel gives", () => {
+  for (const closure of [0.1, 0.3, 0.6, 0.85]) {
+    const got = closed(wood({ closure }));
+    assert.ok(Math.abs(got - closure) < 0.07, `${closure} asked, ${got} closed`);
+  }
+});
+
+test("a wood seen from farther off has fewer trees and closes the same", () => {
+  const near = wood({ closure: 0.5 });
+  const far = wood({ closure: 0.5 }, keepAt(1000));
+  assert.ok(far.plants.length < 0.4 * near.plants.length && far.plants.length > 0.1 * near.plants.length);
+  assert.ok(Math.abs(closed(far) - closed(near)) < 0.08);
+});
+
+test("nothing stands where nothing grows, and the same place grows the same plant", () => {
+  assert.equal(wood({ closure: 0 }).plants.length, 0);
+  assert.equal(wood({ canopy_m: 0 }).plants.length, 0);
+  assert.equal(cellChance(0, 10, 3), 0);
+  const life = new PlantLife(look, SPACING);
+  const at = (i: number, seed = 7) => plantOfCell(life, seed, 2, "ground", i, 9, SPACING, everywhere({ low: 1 }));
+  assert.deepEqual(at(123456), at(123456));
+  assert.notDeepEqual(at(123456), at(123456, 8));
+  assert.equal(plantOfCell(life, 7, 2, "tall", 1, 9, SPACING, () => null), null);
+});
+
+test("both lineages stand in a wood, and rotters are the rare ones", () => {
+  const w = wood({});
+  const second = w.plants.filter((p) => look.kinds[p.kind]!.colour === ("second" as PlantKind["colour"])).length / w.plants.length;
+  assert.ok(second > 0.08 && second < 0.45, `second lineage ${second}`);
+  const life = new PlantLife(look, SPACING);
+  let f = 0;
+  for (let i = 0; i < 10000; i++) if (plantOfCell(life, 7, 2, "fungal", i % 100, Math.floor(i / 100), SPACING, everywhere({}))) f++;
+  assert.ok(f > 0 && f < 400, `${f} in 10,000`);
+});
+
+test("a world set to a jungle hides its ground, whatever its plants are (VG7)", () => {
+  // Shares of a patch seen from above that some low plant or bush covers, laid as squares of points.
+  const hidden = (l: LivingLook, low: number) => {
+    const life = new PlantLife(l, SPACING);
+    const at = [];
+    for (const storey of ["ground", "bush"] as const) {
+      const cell = SPACING / 2 ** life.level[storey];
+      const n = Math.ceil(24 / cell);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) at.push(plantOfCell(life, 7, 2, storey, 5000 * 2 ** life.level[storey] + i, 5000 * 2 ** life.level[storey] + j, SPACING, everywhere({ low, closure: 0 })));
+    }
+    const plants = at.filter((p) => p !== null).map((p) => ({ x: (p.px - 5000) * SPACING, y: (p.py - 5000) * SPACING, r: p.w / 2 }));
+    let n = 0;
+    for (let j = 0; j < 60; j++) for (let i = 0; i < 60; i++) if (plants.some((p) => Math.hypot(p.x - 4 - i / 4, p.y - 4 - j / 4) < p.r)) n++;
+    return { share: n / 3600, plants: plants.length, widest: Math.max(...plants.map((p) => p.r * 2)) };
+  };
+  const bare = { ...look, kinds: [...look.kinds, kind({ id: "u", part: "bush", form: "bush", height_m: 2, width: 0.8 })] } as LivingLook;
+  const jungle = { ...bare, growth: { id: "jungle", leaf: 3, apart: 1.2, bushes: 0.4, floor: 0.3 } } as LivingLook;
+  const was = hidden(bare, 0.4);
+  const now = hidden(jungle, 0.99);
+  assert.ok(was.share < 0.7, `${was.share} hidden as grown`);
+  assert.ok(now.share > 0.97, `${now.share} hidden in a jungle`);
+  // No more plants than the tier already draws in a full meadow, for bigger leaves.
+  assert.ok(now.plants <= 1.1 * hidden(bare, 1).plants, `${now.plants}`);
+  // Great sheets are not made greater still: the eye stands among them.
+  const sheets = { ...jungle, kinds: jungle.kinds.map((k) => (k.part === "bush" ? { ...k, height_m: 3, width: 2 } : k)) } as LivingLook;
+  assert.ok(hidden(sheets, 0.99).widest < 6 * 1.25 * 1.5);
+});
+
+test("a crown is widest inside and closes at both ends", () => {
+  for (const c of [0, 0.5, 1, 1.5, 2]) {
+    assert.equal(crownRadius(c, 0), 0);
+    assert.equal(crownRadius(c, 1), 0);
+    const most = Math.max(...Array.from({ length: 99 }, (_, i) => crownRadius(c, (i + 1) / 100)));
+    assert.ok(most > 0.8 && most <= 1.001, `crown ${c} widest ${most}`);
+  }
+  const peak = (c: number) => Array.from({ length: 99 }, (_, i) => (i + 1) / 100).reduce((b, t) => (crownRadius(c, t) > crownRadius(c, b) ? t : b), 0.01);
+  assert.ok(peak(0) < peak(1) && peak(1) < peak(2), "a spire is widest low, a flat top high");
+});
+
+test("every kind has a shape: whole numbers, unit normals, its foot on the ground and its top at its height", () => {
+  for (const k of look.kinds)
+    for (const weight of [0, 1])
+      for (let v = 0; v < 3; v++) {
+        const s = plantShape(k, v, weight);
+        assert.equal(s.position.length, s.normal.length);
+        assert.equal(s.position.length, s.look.length);
+        assert.ok(s.position.length > 0 && s.position.every(Number.isFinite));
+        let [lo, hi, wide] = [Infinity, -Infinity, 0];
+        for (let i = 0; i < s.position.length; i += 3) {
+          lo = Math.min(lo, s.position[i + 2]!);
+          hi = Math.max(hi, s.position[i + 2]!);
+          wide = Math.max(wide, Math.hypot(s.position[i]!, s.position[i + 1]!));
+          assert.ok(Math.abs(Math.hypot(s.normal[i]!, s.normal[i + 1]!, s.normal[i + 2]!) - 1) < 1e-4);
+          assert.ok(s.look[i + 1]! >= 0 && s.look[i + 1]! <= 1.001);
+        }
+        assert.ok(lo > -0.2 && lo < 0.05 && hi > 0.7 && hi < 1.25 && wide < 1, `${k.id}: ${lo} to ${hi}, ${wide} out`);
+      }
+  const leaves = (w: number) => plantShape(look.kinds[0]!, 0, w).look.filter((_, i) => i % 3 === 0).filter((x) => x === PART.leaf).length / 12;
+  assert.equal(leaves(0), LEAVES.tall[0]);
+  assert.equal(leaves(1), LEAVES.tall[1]);
+});
+
+test("plants colour the ground by the share they hide, and a wood is darker than its leaves", () => {
+  const stand = standRgb(look, 0.6);
+  assert.deepEqual(plantsOver(stand, 0, 0), { rgb: [0, 0, 0], share: 0 });
+  const w = plantsOver(stand, 1, 1);
+  assert.equal(w.share, 1);
+  assert.ok(Math.abs(w.rgb[1] - CROWN_SHADE * stand.tall[1]) < 1e-9);
+  const g = { z: 0, hue: [180, 170, 160] as [number, number, number], albedo: 0.3, depth: 0, cover: 0 };
+  const bare = groundColours(g as never).albedo;
+  const grownOver = groundColours({ ...g, plants: [40, 90, 40, 255] } as never).albedo;
+  const half = groundColours({ ...g, plants: [40, 90, 40, 128] } as never).albedo;
+  for (let j = 0; j < 3; j++) assert.ok(Math.abs(half[j]! - (bare[j]! + grownOver[j]!) / 2) < 0.003);
+});
+
+test("a tile with nothing growing on it is handed back as it was", () => {
+  const key = { face: 0, level: 0, x: 0, y: 0 };
+  const t = { key, samples: 2 } as unknown as SurfaceTile;
+  const l = (v: number) => ({ key, samples: 2, spacing_m: 1, closure: new Uint8Array(4).fill(v), ground: new Uint8Array(4), moist: new Uint8Array(4).fill(150), canopy_dm: new Uint16Array(4).fill(200) }) as unknown as LivingTile;
+  assert.equal(withLiving([t], null)[0], t);
+  assert.equal(withLiving([t], { look, tiles: [l(0)] })[0], t);
+  assert.equal(withLiving([t], { look, tiles: [l(255)] })[0]!.living, undefined);
+  const near = withLiving([t], { look, tiles: [l(255)] }, true)[0]!;
+  assert.equal(near.plants_rgba![3], 255);
+  assert.ok(near.living);
+});
+
+const PLANS = ["sails", "fan", "spiral", "dishes", "globes", "hoops", "ribbons"] as const;
+const odd = (over: Partial<PlantKind>) => kind({ fold: 3, twist: 0.6, lobes: 5, leaf_aspect: 0.6, ...over });
+
+test("a plant that is not a tree is a whole, lit shape that keeps to its own size, whatever its numbers", () => {
+  for (const plan of PLANS)
+    for (const part of ["tall", "bush", "ground"] as const)
+      for (const over of [{}, { fold: 8, twist: -3, lobes: 14, width: 0.2, clear: 0, crown: 0 }, { fold: plan === "fan" ? 2 : 3, twist: 0, lobes: 0, width: 2.5, tiers: 1, crown: 2, droop: 1 }])
+        for (const weight of [0, 1]) {
+          const s = plantShape(odd({ plan, part, ...over }), 1, weight);
+          const what = `${plan} ${part} ${JSON.stringify(over)} ${weight}`;
+          const n = s.position.length / 9;
+          assert.ok(n > 30 && n < 12000, `${what}: ${n} triangles`);
+          for (let i = 0; i < s.position.length; i += 3) {
+            const [x, y, z] = [s.position[i]!, s.position[i + 1]!, s.position[i + 2]!];
+            assert.ok(Math.hypot(x, y) < 0.95 && z > -0.45 && z < 1.35, `${what}: ${x},${y},${z}`);
+            assert.ok(Math.abs(Math.hypot(s.normal[i]!, s.normal[i + 1]!, s.normal[i + 2]!) - 1) < 1e-3, `${what}: a normal`);
+            assert.ok(s.look[i + 1]! >= 0 && s.look[i + 1]! <= 1.001 && Math.abs(s.look[i + 2]!) <= 1, `${what}: its look`);
+          }
+        }
+});
+
+test("dishes, globes and sails repeat round the stem as many times as their lineage's symmetry", () => {
+  // The share of a full turn's outline that comes back after 1/fold of a turn, against a turn that is no symmetry of it.
+  const rim = (plan: PlantKind["plan"], fold: number) => {
+    const s = plantShape(odd({ plan, fold, tiers: 1, twist: 0, lobes: 0, lean_deg: -1.5 }), 0, 0);
+    const far = new Float64Array(360);
+    for (let i = 0; i < s.position.length; i += 3) {
+      const [x, y] = [s.position[i]!, s.position[i + 1]!];
+      const a = Math.floor(((Math.atan2(y, x) / (2 * Math.PI) + 1) % 1) * 360);
+      far[a] = Math.max(far[a]!, Math.hypot(x, y));
+    }
+    return Math.max(...far.map((r, a) => (r > 0.45 ? Math.cos((2 * Math.PI * fold * a) / 360) : -1)));
+  };
+  for (const fold of [3, 5]) assert.ok(rim("dishes", fold) > 0.95);
+  const across = plantShape(odd({ plan: "fan", fold: 2, twist: 0, lobes: 0 }), 0, 0).position;
+  let deep = 0;
+  for (let i = 1; i < across.length; i += 3) deep = Math.max(deep, Math.abs(across[i]!));
+  assert.ok(deep < 0.15, `a fan is flat: ${deep}`);
+});
+
+test("far pictures hold the shape: only for tall plants that are not trees, each way round and from above", () => {
+  const p = plantPictures([kind({}), odd({ plan: "fan", fold: 2, twist: 0 }), odd({ plan: "globes", part: "bush" }), odd({ plan: "dishes" })]);
+  assert.deepEqual(p.first, [-1, 0, -1, PICTURE_LAYERS]);
+  assert.equal(p.layers, 2 * PICTURE_LAYERS);
+  const filled = (layer: number) => {
+    let n = 0;
+    for (let q = 0; q < PICTURE_W * PICTURE_H; q++) if (p.data[(layer * PICTURE_W * PICTURE_H + q) * 4 + 3]) n++;
+    return n / (PICTURE_W * PICTURE_H);
+  };
+  // A flat fan is wide seen from its face, thin from its edge.
+  const ways = Array.from({ length: PICTURE_WAYS }, (_, w) => filled(w));
+  assert.ok(Math.max(...ways) > 0.3 && Math.min(...ways) < 0.35 * Math.max(...ways), ways.join());
+  for (let l = PICTURE_LAYERS; l < p.layers; l++) assert.ok(filled(l) > 0.05, `layer ${l}`);
+  // Bytes: across, up, leaf, there. The foot is at the bottom row.
+  const foot = Array.from({ length: PICTURE_W }, (_, i) => p.data[(PICTURE_LAYERS * PICTURE_W * PICTURE_H + PICTURE_W + i) * 4 + 3]!).filter(Boolean).length;
+  assert.ok(foot > 0 && foot < PICTURE_W / 3, `${foot}`);
+});
+
+test("a plant drawn close up stands where it grows, wherever the eye is and whoever holds the shadow casters", async () => {
+  const { Group, Matrix4, Vector3 } = await import("three");
+  const { vec4, vec3 } = await import("three/tsl");
+  const { createPlantsGpu } = await import("../src/gpu-plants.ts");
+  const { PLANT_REACH } = await import("../src/ground-plants.ts");
+  const light = { lit: () => vec3(0, 0, 0), seen: () => vec4(0, 0, 0, 1), ink: vec3(0, 0, 0) } as unknown as Parameters<typeof createPlantsGpu>[0];
+  const gpu = createPlantsGpu(light, { ...PLANT_REACH.high, card_m: 200, bush_m: 0, tuft_m: 0 });
+  // Flat ground, wooded all over.
+  const map = {
+    s: { living: { ...look, kinds: [look.kinds[0]!] }, spacing_m: SPACING, seed: 7, radius_m: 6.4e6 },
+    face: 2,
+    plants: new Uint8Array(4),
+    levels: [{ filled: true, version: 1 }],
+    levelAtNode: () => 0,
+    growthAt: everywhere({ closure: 0.5 }),
+    nodeOfLocal: (x: number, y: number) => [x / SPACING, y / SPACING],
+    localOfNode: (i: number, j: number) => [i * SPACING, j * SPACING],
+    heightAt: () => 3,
+    heightAtNode: () => 3,
+    cleared: () => false,
+  } as unknown as Parameters<typeof gpu.place>[0];
+  // As the ground holds it (gpu-ground.ts): the casters under a group of its own.
+  const ground = new Group();
+  const held = new Group();
+  held.add(gpu.casters);
+  ground.add(held, gpu.group);
+  const feet = (eye: [number, number, number]) => {
+    for (let i = 0; i < 50 && gpu.place(map, eye, [0.3, 0, 0.95], true, 0.005).busy; i++);
+    gpu.place(map, eye, [0.3, 0, 0.95], true, 0.005);
+    ground.updateMatrixWorld(true);
+    const out = new Set<string>();
+    held.traverse((o) => {
+      const m = o as InstanceType<typeof import("three").InstancedMesh>;
+      if (!m.isInstancedMesh) return;
+      for (let i = 0; i < m.count; i++) {
+        const M = new Matrix4();
+        m.getMatrixAt(i, M);
+        const at = new Vector3().setFromMatrixPosition(M.premultiply(m.matrixWorld));
+        out.add(`${Math.round((at.x + eye[0]) * 10)}/${Math.round((at.y + eye[1]) * 10)}/${Math.round((at.z + eye[2]) * 10)}`);
+      }
+    });
+    return out;
+  };
+  const a = feet([0, 0, 5]);
+  const b = feet([12, -9, 6]);
+  assert.ok(a.size > 5 && b.size > 5, `${a.size} ${b.size}`);
+  const both = [...a].filter((k) => b.has(k)).length;
+  assert.ok(both > 0.6 * Math.min(a.size, b.size), `${both} of ${a.size} and ${b.size} stand still`);
+  for (const k of a) assert.ok(Math.abs(Number(k.split("/")[2]) - 30) <= 1, k);
+  gpu.place(map, [0, 0, 5], [0.3, 0, 0.95], false, 0.005);
+  assert.equal(gpu.casters.visible, false);
+  gpu.dispose();
+});

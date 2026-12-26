@@ -1,0 +1,89 @@
+// The weather over the ground view (WX1): the kernel's cloud and falling drops as the shaders take them.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { cloudLetsThrough, deckExposure, deckPattern, deckSeen, DECK_N, groundWeather, landing, shellsAt, SHELLS, splashLasts, underDeck, wetAlbedo, wetness, type FallsHere } from "../src/ground-weather.ts";
+import { groundAir } from "../src/ground-air.ts";
+import type { PlaceWeather } from "../../ui-contract/src/index.ts";
+
+const rain: FallsHere = { kind: "rain", of: "water", rate_mm_h: 5, width_m: 0.0016, largest_m: 0.0067, fall_m_s: 5.7, count_m3: 110, extinction_m: 4.6e-4, splash: 3, splash_height_m: 0.03, density_kg_m3: 998, viscosity_pa_s: 1e-3 };
+const place = (over: Partial<PlaceWeather["now"]>): PlaceWeather => ({
+  lat_deg: 0,
+  lon_deg: 0,
+  day: 0,
+  year_days: 365,
+  now: { temperature_k: 298, pressure_bar: 1, wind_m_s: 4, wind_from_deg: 270, gustiness: 0, clouds: [], cloud_cover: 0, falling: "none", falling_of: "water", falling_mm_day: 0, visibility_km: 20, flashes_m2_s: 0, in_the_air: [], ...over },
+});
+
+test("a clear dry place asks nothing of the picture", () => {
+  assert.equal(groundWeather(place({}), 0), null);
+  assert.equal(groundWeather(null, 0), null);
+  assert.equal(underDeck(null), 1);
+  assert.equal(deckExposure(null), 1);
+});
+
+test("cloud on cloud is one deck over the site's own ground; a thin veil above it is left out", () => {
+  const w = groundWeather(place({ cloud_cover: 1, clouds: [{ kind: "cumulus", of: "water", cover: 1, base_m: 600, top_m: 2000, optical_depth: 15 }, { kind: "cumulonimbus", of: "water", cover: 0.5, base_m: 2000, top_m: 7000, optical_depth: 20 }, { kind: "cirrus", of: "ice", cover: 1, base_m: 7000, top_m: 15000, optical_depth: 0.8 }], falls: rain }), 250)!;
+  assert.deepEqual(w.deck, { cover: 1, base_m: 850, top_m: 7250, lift_m: 600, optical_depth: 25 });
+  // A west wind carries things east.
+  assert.ok(Math.abs(w.wind[0] - 4) < 1e-9 && Math.abs(w.wind[1]) < 1e-9);
+  assert.equal(w.falls, rain);
+  const thin = groundWeather(place({ cloud_cover: 0.6, clouds: [{ kind: "cirrus", of: "ice", cover: 0.6, base_m: 7000, top_m: 15000, optical_depth: 0.8 }] }), 0)!;
+  assert.equal(thin.deck!.optical_depth, 0.8);
+});
+
+test("the meter sees the cloud's tops from above, its underside from below, and neither the wrong way", () => {
+  const w = groundWeather(place({ cloud_cover: 1, clouds: [{ kind: "nimbus", of: "water", cover: 1, base_m: 600, top_m: 9000, optical_depth: 40 }] }), 0)!;
+  const air = groundAir({ beta: [37, 86, 211], scale_height: 8e3 / 6.371e6 }, 6.371e6);
+  assert.equal(deckSeen(air, null, 0.5, 10, 0), null);
+  const above = deckSeen(air, w, 0.5, 30000, 0)!;
+  assert.ok(above([0, 0, -1]).hides > 0.99 && above([0, 0, 1]).hides === 0);
+  const under = deckSeen(air, w, 0.5, 2, 0)!;
+  assert.ok(under([0, 0, 1]).hides > 0.99 && under([0, 0, -1]).hides === 0);
+  assert.ok(Math.abs(under([0, 0, 1]).L / under([0, 0, 1e-9]).L - 3) < 1e-6, "three times as bright overhead");
+});
+
+test("a thick cloud lets through about a fifth of the light, a thin one nearly all", () => {
+  assert.ok(Math.abs(cloudLetsThrough(40) - 0.18) < 0.01);
+  assert.ok(cloudLetsThrough(0.3) > 0.95);
+  const dim = groundWeather(place({ cloud_cover: 1, clouds: [{ kind: "nimbus", of: "water", cover: 1, base_m: 600, top_m: 9000, optical_depth: 40 }] }), 0);
+  assert.ok(underDeck(dim!.deck) < 0.2 && deckExposure(dim) > 2);
+  // At dusk the deck's top still has the sun: the ground under it is brighter than under an open sky, and the eye closes for it.
+  assert.ok(deckExposure(dim, 1000) < 0.1);
+});
+
+test("the pattern covers the share of sky asked for, and stands over the site first", () => {
+  const p = deckPattern();
+  assert.equal(p[0], 255);
+  for (const c of [0.2, 0.5, 0.8]) assert.ok(Math.abs(p.reduce((n, v) => n + (v / 255 > 1 - c ? 1 : 0), 0) / DECK_N ** 2 - c) < 0.01, `cover ${c}`);
+});
+
+test("the drops fall and drift at their own speed, wrapping in their box", () => {
+  const wind: [number, number] = [3, 0];
+  const step = 0.01;
+  const a = shellsAt(rain, wind, [0, 0, 0], 100, 9000);
+  const b = shellsAt(rain, wind, [0, 0, 0], 100 + step, 9000);
+  const moved = (i: number, k: number) => ((((b[i]!.offset[k]! - a[i]!.offset[k]!) * 1 + 1.5) % 1) - 0.5) * a[i]!.box_m;
+  for (let i = 0; i < SHELLS; i++) {
+    assert.ok(Math.abs(moved(i, 2) + rain.fall_m_s * step) < 1e-6);
+    assert.ok(Math.abs(moved(i, 0) - wind[0] * step) < 1e-6);
+  }
+  // A walker's step leaves each drop where it was over the ground.
+  const c = shellsAt(rain, wind, [0.5, 0, 0], 100, 9000);
+  assert.ok(Math.abs(((((c[0]!.offset[0]! - a[0]!.offset[0]!) + 1.5) % 1) - 0.5) * a[0]!.box_m + 0.5) < 1e-6);
+  // Far boxes hold more drops than are drawn, and each streak stands for them.
+  assert.ok(a[2]!.stands_for > a[0]!.stands_for);
+});
+
+test("rain wets the ground and snow does not; a wet surface is darker the higher its liquid's index", () => {
+  assert.ok(wetness(rain) > 0.95);
+  assert.equal(wetness({ ...rain, kind: "snow" }), 0);
+  assert.ok(wetAlbedo(0.2, 1.33) < 0.13 && wetAlbedo(0.2, 1.33) > 0.11);
+  assert.ok(wetAlbedo(0.2, 1.27) > wetAlbedo(0.2, 1.33));
+  assert.equal(wetAlbedo(0.2, 1), 0.2);
+});
+
+test("a splash hangs longer where gravity is weak", () => {
+  assert.ok(Math.abs(splashLasts(0.03, 9.81) - 0.156) < 0.002);
+  assert.ok(splashLasts(0.03, 1.35) > 2.5 * splashLasts(0.03, 9.81));
+  assert.ok(Math.abs(landing(rain) - 627) < 1);
+});

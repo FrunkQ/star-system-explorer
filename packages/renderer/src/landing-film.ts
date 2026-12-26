@@ -1,0 +1,410 @@
+// The film of a landing (ship flight design 9.3, TV11 to TV13): a flown descent cut into shots. A shot is data: a
+// camera, how long it holds the screen, and the mark in the flight that ends it. The marks are the flight's own (its
+// peak heating, the cloud, a height, the touchdown), read from the kernel's telemetry, so the same list cuts any landing
+// on any world: a shot whose mark never comes (heating with no air) is simply not in that film. A cut never skips time;
+// a shot only sets how fast the flight's clock runs while it is on. Pure: positions in the site's frame in metres,
+// seconds of the flight; nothing here draws.
+import type { DescentPlan, DescentSample } from "../../ui-contract/src/index.ts";
+import { hotGlow, type Daylight } from "./hot-glow.ts";
+import { passGlow } from "./ship-abilities.ts";
+import { curveDrop, playbackKeys } from "./surface-patch.ts";
+
+type V3 = [number, number, number];
+
+/**
+ * Where a shot is seen from. `window`: aboard, looking out along the way it is going, the ship round the edge. `chase`:
+ * just behind and above. `outside`: ahead and to one side, looking back. `above`: over it, the ground below. `ground`:
+ * from where the walk will start, watching it come down.
+ */
+export const FILM_CAMERAS = ["window", "chase", "outside", "above", "ground"] as const;
+export type FilmCamera = (typeof FILM_CAMERAS)[number];
+export const FILM_CAMERA_WORDS: Record<FilmCamera, { label: string; says: string }> = {
+  window: { label: "Window", says: "From aboard, looking out along the way it is going" },
+  chase: { label: "Chase", says: "Just behind the craft and a little above it" },
+  outside: { label: "Outside", says: "Ahead of the craft and to one side, looking back at it" },
+  above: { label: "Above", says: "Over the craft, looking down past it at the ground" },
+  ground: { label: "Ground", says: "From beside the landing place, watching it come down" },
+};
+
+/** The ship's own screen: a green picture, bright on near black. */
+export const SHIP_SCREEN = { ink: "#5CFF8A", ground: "#02140A" };
+
+/** What ends a shot. Heights are metres above the site; heat is a share of the flight's peak. */
+export type FilmMark =
+  | { at: "heat-rises"; share: number }
+  | { at: "heat-peaks" }
+  | { at: "heat-falls"; share: number }
+  | { at: "cloud"; edge: "top" | "base"; else_m: number }
+  | { at: "height"; m: number }
+  | { at: "touchdown" };
+
+export interface FilmShot {
+  id: string;
+  camera: FilmCamera;
+  /** Shown as the ship's own screen: the green filled Wireframe with a video picture's faults. */
+  screen?: boolean;
+  /** Its share of the film's time, as seconds of a film where every shot is in. */
+  seconds: number;
+  until: FilmMark;
+}
+
+/** The film a landing opens with: orbit's edge, the fire, the fall, the cloud, the ground coming up. */
+export const LANDING_FILM: readonly FilmShot[] = [
+  { id: "edge", camera: "outside", seconds: 6, until: { at: "heat-rises", share: 0.45 } },
+  { id: "fire", camera: "window", seconds: 8, until: { at: "heat-peaks" } },
+  { id: "fall", camera: "chase", seconds: 6, until: { at: "heat-falls", share: 0.4 } },
+  { id: "screen", camera: "window", screen: true, seconds: 7, until: { at: "height", m: 14000 } },
+  { id: "over", camera: "above", seconds: 5, until: { at: "cloud", edge: "top", else_m: 7000 } },
+  { id: "cloud", camera: "window", seconds: 9, until: { at: "cloud", edge: "base", else_m: 2500 } },
+  { id: "under", camera: "chase", seconds: 6, until: { at: "height", m: 500 } },
+  { id: "final", camera: "window", screen: true, seconds: 4, until: { at: "height", m: 160 } },
+  { id: "down", camera: "ground", seconds: 9, until: { at: "touchdown" } },
+];
+
+/** One shot as cut into this flight: from when to when, seconds of the flight. */
+export interface FilmCut {
+  shot: FilmShot;
+  from_s: number;
+  to_s: number;
+}
+
+/** A shot shorter than this many seconds of the flight is dropped: it would be a flash, not a picture. */
+const SHORTEST_S = 2;
+
+export interface FlownPoint {
+  t_s: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** The telemetry ended where the flight ended: the kernel's samples stop short of the touchdown by up to a step. */
+export function toTouchdown(d: DescentPlan["descent"]): DescentSample[] {
+  const tel = d.telemetry;
+  const last = tel[tel.length - 1];
+  const end = d.outcome.duration_s;
+  if (!last || !(end > last.t_s + 0.05) || !(last.altitude_m > 0)) return tel;
+  return [...tel, { ...last, t_s: end, altitude_m: 0, speed_m_s: d.outcome.touchdown_m_s, vertical_m_s: -d.outcome.touchdown_m_s, downrange_km: d.outcome.downrange_km, heat_w_cm2: 0 }];
+}
+
+/** The first sample of the film: in reach of the ground laid for it, and once the air has begun to heat the craft. */
+export function filmStart(tel: readonly DescentSample[], radius_m: number): number {
+  const end = tel[tel.length - 1]?.downrange_km ?? 0;
+  const peak = tel.reduce((a, s) => Math.max(a, s.heat_w_cm2), 0);
+  const i = tel.findIndex((s) => (end - s.downrange_km) * 1000 <= FILM_REACH * radius_m && (peak <= 0 || s.heat_w_cm2 >= FILM_HEAT * peak));
+  return Math.max(0, Math.min(i < 0 ? 0 : i, tel.length - 2));
+}
+/** The film opens within this many of the world's radii of the site, along the ground, and at this share of its peak heating. */
+export const FILM_REACH = 0.3;
+export const FILM_HEAT = 0.12;
+
+/** The seconds of the flight at which a quantity crosses a value between samples `from` and the end, or null. */
+function crosses(tel: readonly DescentSample[], from: number, of: (s: DescentSample) => number, value: number, down: boolean): number | null {
+  for (let i = Math.max(1, from + 1); i < tel.length; i++) {
+    const a = of(tel[i - 1]!);
+    const b = of(tel[i]!);
+    if (down ? a > value && b <= value : a < value && b >= value) return tel[i - 1]!.t_s + (tel[i]!.t_s - tel[i - 1]!.t_s) * ((value - a) / (b - a));
+  }
+  return null;
+}
+
+/** When a mark comes in this flight, seconds, or null when it never does. `cloud`: its edges, metres above the site. */
+export function markAt(m: FilmMark, tel: readonly DescentSample[], from: number, cloud: { top_m: number; base_m: number } | null): number | null {
+  const end = tel[tel.length - 1]!.t_s;
+  if (m.at === "touchdown") return end;
+  if (m.at === "height") return crosses(tel, from, (s) => s.altitude_m, m.m, true);
+  if (m.at === "cloud") return crosses(tel, from, (s) => s.altitude_m, cloud ? (m.edge === "top" ? cloud.top_m : cloud.base_m) : m.else_m, true);
+  let hot = from;
+  for (let i = from; i < tel.length; i++) if (tel[i]!.heat_w_cm2 > tel[hot]!.heat_w_cm2) hot = i;
+  const peak = tel[hot]!.heat_w_cm2;
+  if (!(peak >= FILM_GLOWS_W_CM2)) return null;
+  if (m.at === "heat-peaks") return tel[hot]!.t_s;
+  if (m.at === "heat-rises") return crosses(tel.slice(0, hot + 1), from, (s) => s.heat_w_cm2, m.share * peak, false);
+  return crosses(tel, hot, (s) => s.heat_w_cm2, m.share * peak, true);
+}
+/** Below this peak heating nothing glows, so the shots of the fire are not in the film (a face at 1 W/cm² settles near 660 K). */
+export const FILM_GLOWS_W_CM2 = 1;
+
+/** The shots as they fall in this flight, end to end from the film's first sample to the touchdown. */
+export function cutFilm(shots: readonly FilmShot[], tel: readonly DescentSample[], from: number, cloud: { top_m: number; base_m: number } | null): FilmCut[] {
+  if (tel.length < 2) return [];
+  const out: FilmCut[] = [];
+  let at = tel[from]!.t_s;
+  for (const shot of shots) {
+    const t = markAt(shot.until, tel, from, cloud);
+    if (t === null || t - at < SHORTEST_S) continue;
+    out.push({ shot, from_s: at, to_s: t });
+    at = t;
+  }
+  // Whatever the marks left at the end belongs to the last shot in.
+  const end = tel[tel.length - 1]!.t_s;
+  const last = out[out.length - 1];
+  if (!last) return [{ shot: shots[shots.length - 1] ?? LANDING_FILM[LANDING_FILM.length - 1]!, from_s: at, to_s: end }];
+  last.to_s = end;
+  return out;
+}
+
+/** The film's clock: at each moment `t_s` of the flight, how far through the film (0 to 1). */
+export interface FilmClock {
+  t_s: number[];
+  u: number[];
+}
+/**
+ * The clock of a film, or of one camera flown from end to end (no cuts): within a shot the flight runs at a steady
+ * apparent motion of the ground (`playbackKeys`), and each shot has its own share of the time.
+ */
+export function filmClock(track: readonly FlownPoint[], ground_z: number, radius_m: number, cuts: readonly FilmCut[]): FilmClock {
+  if (track.length < 2) return { t_s: track.map((p) => p.t_s), u: track.map(() => 0) };
+  // Heights are over the curved ground under it, not over the site's level plane, which a far craft is well below.
+  const level = (ps: readonly FlownPoint[]) => ps.map((p) => ({ x: p.x, y: p.y, z: Math.hypot(p.x, p.y, p.z + radius_m) - radius_m }));
+  if (!cuts.length) return { t_s: track.map((p) => p.t_s), u: playbackKeys(level(track), ground_z) };
+  const total = cuts.reduce((a, c) => a + c.shot.seconds, 0);
+  const clock: FilmClock = { t_s: [cuts[0]!.from_s], u: [0] };
+  let done = 0;
+  for (const c of cuts) {
+    const inside = [flownAt(track, c.from_s), ...track.filter((p) => p.t_s > c.from_s + 1e-6 && p.t_s < c.to_s - 1e-6), flownAt(track, c.to_s)];
+    const keys = playbackKeys(level(inside), ground_z);
+    for (let i = 1; i < inside.length; i++) (clock.t_s.push(inside[i]!.t_s), clock.u.push((done + keys[i]! * c.shot.seconds) / total));
+    done += c.shot.seconds;
+  }
+  clock.u[clock.u.length - 1] = 1;
+  return clock;
+}
+
+/** `b` read at `a` = `x` along two rising lists. */
+function along(a: readonly number[], b: readonly number[], x: number): number {
+  if (!(x > a[0]!)) return b[0]!;
+  let [lo, hi] = [0, a.length - 1];
+  if (x >= a[hi]!) return b[hi]!;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (a[m]! <= x) lo = m;
+    else hi = m;
+  }
+  const d = a[hi]! - a[lo]!;
+  return d > 0 ? b[lo]! + ((x - a[lo]!) / d) * (b[hi]! - b[lo]!) : b[hi]!;
+}
+export const filmTime = (c: FilmClock, u: number): number => along(c.u, c.t_s, u);
+export const filmPlace = (c: FilmClock, t_s: number): number => along(c.t_s, c.u, t_s);
+
+/**
+ * The film played on by `dt_s` seconds of watching. `pace` 0 stands still, 1 is the film's own pace (`length_s` from
+ * end to end) and between them the flight's clock runs from its true rate up to the film's, by equal ratios. The film
+ * never runs the flight slower than it happens.
+ */
+export function playOn(c: FilmClock, u: number, dt_s: number, length_s: number, pace: number): number {
+  if (!(pace > 0) || !(dt_s > 0)) return u;
+  let left = dt_s;
+  // Steps short enough that a slow frame lands where many quick ones would.
+  while (left > 1e-9 && u < 1) {
+    const dt = Math.min(0.05, left);
+    left -= dt;
+    const t = filmTime(c, u);
+    const film = Math.max(1, (filmTime(c, Math.min(1, u + dt / length_s)) - t) / dt);
+    const rate = Math.pow(film, Math.min(1, pace));
+    u = Math.min(1, Math.max(u, filmPlace(c, t + rate * dt)));
+  }
+  return u;
+}
+/** How fast the flight's clock is running against life at this moment of the film, at a pace. */
+export function playRate(c: FilmClock, u: number, length_s: number, pace: number): number {
+  if (!(pace > 0)) return 0;
+  const step = 0.2 / length_s;
+  return Math.pow(Math.max(1, (filmTime(c, Math.min(1, u + step)) - filmTime(c, u)) / 0.2), Math.min(1, pace));
+}
+
+/** The cut on at a second of the flight, and how far through it (0 to 1). */
+export function cutAt(cuts: readonly FilmCut[], t_s: number): { cut: FilmCut; share: number } | null {
+  const c = cuts.find((x) => t_s < x.to_s) ?? cuts[cuts.length - 1];
+  return c ? { cut: c, share: Math.min(1, Math.max(0, (t_s - c.from_s) / Math.max(1e-6, c.to_s - c.from_s))) } : null;
+}
+
+/** Where the craft is at a second of the flight (between samples in a straight line). */
+export function flownAt(track: readonly FlownPoint[], t_s: number): FlownPoint {
+  const i = track.findIndex((p) => p.t_s >= t_s);
+  if (i === 0) return track[0]!;
+  if (i < 0) return track[track.length - 1]!;
+  const a = track[i - 1]!;
+  const b = track[i]!;
+  const f = b.t_s > a.t_s ? (t_s - a.t_s) / (b.t_s - a.t_s) : 1;
+  return { t_s, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f };
+}
+/** The telemetry at a second of the flight. */
+export function telemetryAt(tel: readonly DescentSample[], t_s: number): DescentSample {
+  const i = tel.findIndex((s) => s.t_s >= t_s);
+  if (i <= 0) return tel[i < 0 ? tel.length - 1 : 0]!;
+  const a = tel[i - 1]!;
+  const b = tel[i]!;
+  const f = b.t_s > a.t_s ? (t_s - a.t_s) / (b.t_s - a.t_s) : 1;
+  const mix = (p: number, q: number) => p + (q - p) * f;
+  return {
+    t_s,
+    altitude_m: mix(a.altitude_m, b.altitude_m),
+    speed_m_s: mix(a.speed_m_s, b.speed_m_s),
+    vertical_m_s: mix(a.vertical_m_s, b.vertical_m_s),
+    downrange_km: mix(a.downrange_km, b.downrange_km),
+    decel_g: mix(a.decel_g, b.decel_g),
+    heat_w_cm2: mix(a.heat_w_cm2, b.heat_w_cm2),
+    phase: b.phase,
+    thrust: mix(a.thrust, b.thrust),
+  };
+}
+
+const norm = (v: V3): V3 => {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const smooth = (a: number, b: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Straight up from the world's middle over a point of the site's frame. */
+export const upAt = (p: readonly [number, number, number], radius_m: number): V3 => norm([p[0], p[1], p[2] + radius_m]);
+
+/**
+ * Which way the craft's top points: it falls base first, its shield or its engines into the wind, and stands upright
+ * once it is slow enough to stand on the ground.
+ */
+export function craftUp(velocity: V3, up: V3): V3 {
+  const speed = Math.hypot(...velocity);
+  const w = smooth(2, 25, speed);
+  const back = norm([-velocity[0], -velocity[1], -velocity[2]]);
+  return norm([up[0] + (back[0] - up[0]) * w, up[1] + (back[1] - up[1]) * w, up[2] + (back[2] - up[2]) * w]);
+}
+
+export interface FilmView {
+  eye: V3;
+  forward: V3;
+  up: V3;
+  fov_deg: number;
+}
+export interface FilmPlace {
+  /** The craft's base, its height and the way it is heading over the ground (unit, level). */
+  at: V3;
+  height_m: number;
+  heading: V3;
+  radius_m: number;
+  /** Where the walk starts beside the landing place, at eye height. */
+  stand: V3;
+  /** The drawn ground's height at a point (NaN where none is drawn). */
+  ground: (x: number, y: number) => number;
+}
+
+/** The window looks this far below the horizon, degrees: the horizon in the upper part, the ground under it. */
+const WINDOW_DOWN_DEG = 9;
+/** Chase, outside and above stand off by these many of the craft's heights: along its heading, to its right, up. */
+const RIGS: Record<"chase" | "outside" | "above", V3> = { chase: [-3.1, 0.9, 1.5], outside: [2.4, 1.7, 0.15], above: [-1.4, 0.5, 5.2] };
+/** How far the outside camera drifts round over its shot, radians. */
+const DRIFT = 0.35;
+
+/** A shot's camera at a moment; `share` is how far through the shot. */
+export function filmView(camera: FilmCamera, p: FilmPlace, share: number): FilmView {
+  const up = upAt(p.at, p.radius_m);
+  const right = norm(cross(p.heading, up));
+  const ahead = norm(cross(up, right));
+  const H = p.height_m;
+  const add = (o: V3): V3 => [0, 1, 2].map((k) => p.at[k]! + ahead[k]! * o[0] + right[k]! * o[1] + up[k]! * o[2]) as V3;
+  const clear = (e: V3, by: number): V3 => {
+    const g = p.ground(e[0], e[1]);
+    const floor = Number.isFinite(g) ? g - curveDrop(Math.hypot(e[0], e[1]), p.radius_m) + by : -Infinity;
+    return [e[0], e[1], Math.max(e[2], floor)];
+  };
+  const mid = add([0, 0, 0.5 * H]);
+  if (camera === "window") {
+    const eye = clear(add([0, 0, 0.75 * H]), 0.5 * H);
+    const alt = Math.max(0, Math.hypot(eye[0], eye[1], eye[2] + p.radius_m) - p.radius_m);
+    const down = Math.acos(p.radius_m / (p.radius_m + alt)) + (WINDOW_DOWN_DEG * Math.PI) / 180;
+    return { eye, forward: norm([0, 1, 2].map((k) => ahead[k]! * Math.cos(down) - up[k]! * Math.sin(down)) as V3), up, fov_deg: 60 };
+  }
+  if (camera === "ground") {
+    const to: V3 = [mid[0] - p.stand[0], mid[1] - p.stand[1], mid[2] - p.stand[2]];
+    const d = Math.hypot(...to);
+    // A long lens far off, opening out as it nears: the craft stays about a seventh of the picture high.
+    const fov_deg = Math.min(60, Math.max(6, (2 * Math.atan((3.5 * H) / d) * 180) / Math.PI));
+    return { eye: p.stand, forward: norm(to), up: Math.abs(to[2] / d) > 0.995 ? ahead : [0, 0, 1], fov_deg };
+  }
+  const r = RIGS[camera];
+  const turn = camera === "outside" ? DRIFT * (share - 0.5) : 0;
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  const eye = clear(add([(r[0] * c - r[1] * s) * H, (r[0] * s + r[1] * c) * H, (r[2] + 0.5) * H]), 0.3 * H);
+  const forward = norm([mid[0] - eye[0], mid[1] - eye[1], mid[2] - eye[2]]);
+  return { eye, forward, up: camera === "above" ? ahead : up, fov_deg: 50 };
+}
+
+/**
+ * The shake of the ride, radians: how far the view swings for a load of so many g beyond the craft's weight there, two
+ * swings a second and faster. Keyed by the flight's own second, so every seat shakes alike. A picture choice (fudge register, FILM-shake).
+ */
+export function filmShake(load_g: number, t_s: number): [number, number] {
+  const a = SHAKE_A_G * Math.min(4, Math.max(0, load_g));
+  if (!(a > 0)) return [0, 0];
+  const w = (f: number, ph: number) => Math.sin(2 * Math.PI * f * t_s + ph);
+  return [a * (0.5 * w(2.3, 0.4) + 0.3 * w(5.9, 2.1) + 0.2 * w(11.3, 4.2)), a * (0.5 * w(1.9, 1.3) + 0.3 * w(6.7, 0.2) + 0.2 * w(12.7, 3.3))];
+}
+/** Radians of shake for each g beyond its weight. */
+export const SHAKE_A_G = 0.0022;
+
+/** Diamond gates ahead on the plan (TV11), one about every two seconds of watching: where each is and how far off in watching. */
+export function gatesAhead(track: readonly FlownPoint[], c: FilmClock, u: number, length_s: number, pace: number, n = 7): { at: V3; in_s: number }[] {
+  if (track.length < 2) return [];
+  const t = filmTime(c, u);
+  // Stopped, they stand where the film's own pace would set them.
+  const step = GATE_EVERY_S * playRate(c, u, length_s, pace || 1);
+  const out: { at: V3; in_s: number }[] = [];
+  const end = track[track.length - 1]!.t_s;
+  for (let k = Math.floor(t / step) + 1; out.length < n && k * step <= end; k++) {
+    const p = flownAt(track, k * step);
+    out.push({ at: [p.x, p.y, p.z], in_s: ((k * step - t) / step) * GATE_EVERY_S });
+  }
+  return out;
+}
+export const GATE_EVERY_S = 2;
+
+/** What of the craft gives light at a moment: linear RGB radiance in the surface's units (a white face in full daylight is 1/π). */
+export interface CraftLight {
+  face: V3;
+  sheath: V3;
+  flame: V3;
+  /** The hot face's temperature, K. */
+  face_k: number;
+}
+/**
+ * The craft's own light: its face at radiative balance with the kernel's heating (ship-abilities.ts `passGlow`), glowing
+ * by its heat against the star's daylight here, and the thin glowing air round it, a small share as bright as the face
+ * and of its colour. The flame is a share of an 1,800 K sooty one's light, by the thrust. The two shares are picture
+ * choices (fudge register, FILM-craft).
+ */
+export function craftLight(heat_w_cm2: number, thrust: number, star: Daylight | null): CraftLight {
+  const face_k = passGlow(heat_w_cm2 * 1e4, FACE_EMISSIVITY).shield_k;
+  const seen = (t_k: number, share: number): V3 => {
+    const g = hotGlow(t_k, star);
+    if (!g) return [0, 0, 0];
+    const y = 0.2126 * g.rgb[0] + 0.7152 * g.rgb[1] + 0.0722 * g.rgb[2];
+    const k = (share * (Number.isFinite(g.ratio) ? g.ratio / y : 1)) / Math.PI;
+    return [g.rgb[0] * k, g.rgb[1] * k, g.rgb[2] * k];
+  };
+  return { face: seen(face_k, 1), sheath: seen(face_k, SHEATH_SHARE), flame: thrust > 0 ? seen(FLAME_K, FLAME_SHARE * thrust) : [0, 0, 0], face_k };
+}
+/** An entry face's emissivity (charred ablators and coated tiles sit near 0.85 to 0.9). */
+export const FACE_EMISSIVITY = 0.85;
+export const SHEATH_SHARE = 0.03;
+export const FLAME_K = 1800;
+export const FLAME_SHARE = 0.25;
+
+/** The flame's own size in the base's radius, from the base down, and its mean light over that as a share of `flame`
+ * (surface-lander.ts draws it: fading with length, its shell brighter edge on, both walls seen). */
+export const FLAME_SIZE = { r: 0.5, length: 4.4, share: 0.28 } as const;
+/**
+ * The engine's flame as a lamp in the one light system: what the drawn flame gives out, as lumens. Its wall shines
+ * evenly every way, so it sends out π times its radiance from each square metre. `lux_unit`: lux in one drawing unit.
+ */
+export function flameLumens(flame: V3, lux_unit: number, base_r_m: number): number {
+  const y = 0.2126 * flame[0] + 0.7152 * flame[1] + 0.0722 * flame[2];
+  const area = 2 * Math.PI * FLAME_SIZE.r * FLAME_SIZE.length * base_r_m * base_r_m;
+  return Math.PI * y * FLAME_SIZE.share * lux_unit * area;
+}
+
+/** The laid-out radius a parachute fills to, metres: about 0.7 of the flat circle of its area (fudge register, FILM-craft). */
+export const chuteRadius = (area_m2: number): number => 0.7 * Math.sqrt(Math.max(0, area_m2) / Math.PI);

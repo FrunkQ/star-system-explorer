@@ -407,7 +407,7 @@ impl Kernel {
         c: &Address,
         at_s: i64,
     ) -> Result<serde_json::Value, Response> {
-        let (design, nav_ship) = {
+        let (design, nav_ship, state) = {
             let u = self.universe()?;
             let st = u.chronicle.state_at(UniverseTime::seconds(at_s));
             let design = match st.get(c, "construct.design") {
@@ -421,11 +421,30 @@ impl Kernel {
                 Some(sse_core::cbor::Value::Text(t)) => Some(t.clone()),
                 _ => None,
             };
-            (design, nav_ship)
+            // YD19: the state it was put in by then (`construct.state` `{state}`).
+            let state = match st.get(c, "construct.state") {
+                Some(sse_core::cbor::Value::Map(m)) => match m.get("state") {
+                    Some(sse_core::cbor::Value::Text(t)) => Some(t.clone()),
+                    _ => None,
+                },
+                _ => None,
+            };
+            (design, nav_ship, state)
         };
         if let Some(id) = design {
+            // A state its design no longer names (edited since) counts for
+            // nothing: the ship flies as built.
+            let state = match state {
+                Some(s) => self
+                    .design_in(&id, Some(at_s))?
+                    .states
+                    .iter()
+                    .any(|x| x.id == s)
+                    .then_some(s),
+                None => None,
+            };
             let ask: Request = serde_json::from_value(
-                serde_json::json!({"op": "ship_sums", "design": id, "at_s": at_s}),
+                serde_json::json!({"op": "ship_sums", "design": id, "at_s": at_s, "state": state}),
             )
             .expect("a design and a date are a whole ship_sums ask");
             let sums = self.dispatch(ask)?;

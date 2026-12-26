@@ -25,15 +25,17 @@
   import { exposureScale, hudOn, meteredAt, SKY_LIFT_SAYS } from "../../../ui-contract/src/index.ts";
   import { starFluxAt, luxOfStar } from "../../../renderer/src/index.ts";
   import { addCard, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
-  import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
+  import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type ShownWeather, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
   import { PEN_WORDS, penOf, type Pen } from "../../../chart-grammar/src/pencil.ts";
   import { BODY_CONTROLS, bodyControlsFor, GLOBE_LAT, starLightOf } from "./controls.ts";
   import { untrack } from "svelte";
   import { DAY_S } from "../../../chart-grammar/src/calendar.ts";
-  import { loadAurora, type AuroraPlan, applyEdits, editableSettings, facingStorm, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, stillSide, TRUE_RELIEF, readFrames, readWeather, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type WeatherTile, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
+  import { loadAurora, type AuroraPlan, applyEdits, editableSettings, facingStorm, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, stillSide, TRUE_RELIEF, readFrames, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
+  import { airOver, dayWeather, wearing, type DayWeather } from "./day-weather.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import BodyCard from "../../body-card/src/BodyCard.svelte";
-  import { InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
+  import { InfoPanel, onPhone, WeatherCard } from "../../../chart-grammar/src/index.ts";
+  import { groundUnder, latLonOf, latLonWords, placeOnGlobe, readPlaceWeather, stormAt, stormCard, viewToWorld, type PlaceWeather, type StormMark } from "../../../ui-contract/src/index.ts";
   import StarDisc from "./StarDisc.svelte";
   import SpaceBehind from "./SpaceBehind.svelte";
   import ClimateWhy from "./ClimateWhy.svelte";
@@ -171,7 +173,77 @@
       mapBusy = false;
       mapFailed = null;
       zonesOnGlobe = false;
+      spot = null;
+      storms = null;
     });
+  });
+
+  // The weather at a pressed place (WX0): any spot on the globe or the planet map, in every style, as one section of
+  // the card. It follows the campaign's clock; pressing another place, or off the world, moves or closes it.
+  type Spot = { lat: number; lon: number; label?: string; storm?: string };
+  let spot = $state.raw<Spot | null>(null);
+  let spotRead = $state.raw<{ of: Spot; weather: PlaceWeather } | null>(null);
+  let spotFailed = $state<string | null>(null);
+  let spotBusy = $state(false);
+  let spotGen = 0;
+  /** The world's storms on the campaign's day: the marks on the planet map, and what a pressed mark tells. */
+  let storms = $state.raw<{ day: number; list: StormMark[] } | null>(null);
+  const giant = $derived(!!got && isDecks(got));
+  async function campaignDay(): Promise<number> {
+    const now = await ctx.session.campaignNow();
+    return now.ok && now.set ? Number(now.at_s) / DAY_S : 0;
+  }
+  $effect(() => {
+    const sub = subject;
+    const sys = scene.system;
+    void [ws.revision, ws.time?.now_s];
+    if (!mapOpen || !sub) return;
+    let live = true;
+    void (async () => {
+      const day = await campaignDay();
+      const r = await ctx.session.weather({ want: "systems", system: sys, body: sub.address, day });
+      if (live && r.ok) storms = { day, list: r.data as unknown as StormMark[] };
+    })();
+    return () => {
+      live = false;
+    };
+  });
+  // A pressed storm is followed: its place on the new date is where the weather is read.
+  $effect(() => {
+    const s = storms;
+    const of = untrack(() => spot);
+    const mark = of?.storm ? s?.list.find((x) => x.id === of.storm) : undefined;
+    if (!s || !of || !mark) return;
+    const at = stormAt(mark, s.day, untrack(() => giant));
+    if (at.lat !== of.lat || at.lon !== of.lon) spot = { ...of, ...at };
+  });
+  $effect(() => {
+    const of = spot;
+    const sub = subject;
+    const sys = scene.system;
+    const ground = of && !giant ? groundUnder(globe, of.lat, of.lon) : null;
+    void [ws.revision, ws.time?.now_s];
+    const g = ++spotGen;
+    spotFailed = null;
+    if (!of || !sub) return void ((spotRead = null), (spotBusy = false));
+    spotBusy = true;
+    void (async () => {
+      const r = await readPlaceWeather(ctx.session, { system: sys, body: sub.address, lat: of.lat, lon: of.lon, day: await campaignDay(), ground });
+      if (g !== spotGen) return;
+      spotBusy = false;
+      if (r.ok) spotRead = { of, weather: r.weather };
+      else ((spotRead = null), (spotFailed = r.message));
+    })();
+  });
+  /** What was read for this place, never the last place's figures under the new one's name. A followed storm keeps its last. */
+  const spotWeather = $derived(spotRead && spot && (spotRead.of === spot || (spot.storm !== undefined && spotRead.of.storm === spot.storm)) ? spotRead.weather : null);
+  function pressPlace(at: Spot | null) {
+    spot = at;
+    if (at) cardOpen = true;
+  }
+  const spotStorm = $derived.by(() => {
+    const m = spot?.storm ? storms?.list.find((x) => x.id === spot!.storm) : undefined;
+    return m && storms ? stormCard(m, storms.day, giant, spotWeather?.solar_day_days) : null;
   });
 
   // The planet map: one flat map with overlays switched on together (points of interest, climate zones, ocean
@@ -180,7 +252,7 @@
   let mapOpen = $state(false);
   let mapBusy = $state(false);
   let mapFailed = $state<string | null>(null);
-  let mapOn = $state<MapOverlay[]>(["places", "zones", "currents"]);
+  let mapOn = $state<MapOverlay[]>(["places", "zones", "currents", "storms"]);
   /** The climate zones laid over the globe's land too. */
   let zonesOnGlobe = $state(false);
   async function openMap(overlays?: MapOverlay[]) {
@@ -545,10 +617,11 @@
 
   // Weather (R2b): today's clouds and haze from the kernel's weather op, on the campaign's day. `weather` is reactive,
   // like `lapse`, so the chart room's controls can drive it; a time lapse shows its own past instead.
-  const WX_N = 32;
   type Weather = { on: boolean; loading: boolean; error: string | null; day: number | null; show(): Promise<void>; hide(): void };
   let wxKey = "";
-  let wxData: ReturnType<typeof readWeather> | null = null;
+  let wxData: DayWeather | null = null;
+  /** The date it was read for: what a postcard keeps, to draw the same weather again. */
+  let wxAt: ShownWeather | null = null;
   const weather: Weather = $state({
     on: false,
     loading: false,
@@ -563,25 +636,13 @@
       const now = await ctx.session.campaignNow();
       const at_s = now.ok && now.set ? Number(now.at_s) : undefined;
       const day = at_s !== undefined ? at_s / DAY_S : 0;
-      const where = { system: scene.system, body: sub.address, ...(at_s !== undefined ? { at_s } : {}), day };
-      const tiles: WeatherTile[] = [];
-      let fail: string | null = null;
-      let meta = { block: "", evidence: "" };
-      for (const face of [0, 1, 2, 3, 4, 5]) {
-        const r = await ctx.session.weather({ want: "field", ...where, tile: [face, 0, 0, 0], n: WX_N });
-        if (!r.ok) {
-          fail = r.message;
-          break;
-        }
-        tiles.push(r.data as unknown as WeatherTile);
-        const pv = r.provenance as { block?: { id?: string }; evidence?: string };
-        meta = { block: pv.block?.id ?? "", evidence: pv.evidence ?? "" };
-      }
-      const sy = fail ? null : await ctx.session.weather({ want: "systems", ...where });
+      const at = { day, ...(at_s !== undefined ? { at_s } : {}) };
+      const got = await dayWeather(ctx.session, scene.system, sub.address, at);
       weather.loading = false;
       if (key !== `${scene.system}|${subject?.address}`) return;
-      if (fail) return void (weather.error = fail);
-      wxData = readWeather(tiles, sy?.ok ? (sy.data as unknown as WeatherSystem[]) : [], { day, ...meta });
+      if (typeof got === "string") return void (weather.error = got);
+      wxData = got;
+      wxAt = at;
       wxKey = key;
       weather.day = day;
       weather.on = true;
@@ -725,14 +786,17 @@
   let shotNote = $state<string | null>(null);
   // PC3, and since 30 Nov part of Take a postcard: a bookmark here with its camera and the date fixed, kept
   // with the campaign's bookmarks (one store); its stamp is kept on this device.
-  let lastShot = $state<{ canvas: HTMLCanvasElement; address: string } | null>(null);
+  let lastShot = $state<{ canvas: HTMLCanvasElement; address: string; weather?: ShownWeather } | null>(null);
   let keptAsPostcard = $state<string | null>(null);
   function keepAsPostcard() {
     const shot = lastShot;
     if (!shot || !ws.markHere || !ws.camera) return;
     const s = stampOf(shot.canvas, STAMP_SIDE);
     // The stamp rides on the card, so it is saved with the campaign (FC1b); the device copy is a quick cache.
-    const b = { ...fixDate(ws.markHere(), ws.now_yr), ...(s && isStamp(s) ? { stamp: s } : {}) };
+    const mark = fixDate(ws.markHere(), ws.now_yr);
+    // The weather on the globe goes with the card by its date, so the front is drawn with it again.
+    const { weather: _was, ...look } = mark.view ?? ws.view ?? DEFAULT_VIEW;
+    const b = { ...mark, view: { ...look, ...(shot.weather ? { weather: shot.weather } : {}) }, ...(s && isStamp(s) ? { stamp: s } : {}) };
     ws.bookmarks = addCard(ws.bookmarks ?? [], b);
     if (s) keepStamp(b.scope, b.id, s);
     keptAsPostcard = `Kept as the postcard "${b.name}". Postcards are on the rail under Look.`;
@@ -774,14 +838,17 @@
     live?.hold(true);
     try {
       const o = runOpts;
-      const shot = await photograph({ registry: o.registry, library: o.library, recipe: o.recipe, knobs: o.knobs, globe, air: o.air, aurora: o.aurora, exposure_scale: o.exposure_scale, label: s.label, lon, lat, size: stillSide(), frames: 16, prepared: (g, c, x) => run?.preparedFor(g, c, x) ?? null, onProgress: (d, n) => (shooting = `Refining ${d} of ${n}…`) });
+      const worn = weather.on ? wxData : null;
+      const ready = (g: Globe, c: string, x: number) => run?.preparedFor(g, c, x) ?? null;
+      const wornAt = worn ? wxAt : null;
+      const shot = await photograph({ registry: o.registry, library: o.library, recipe: o.recipe, knobs: o.knobs, globe, air: worn ? airOver(worn, o.air ?? null) : o.air, aurora: o.aurora, exposure_scale: o.exposure_scale, label: s.label, lon, lat, size: stillSide(), frames: 16, prepared: worn ? wearing(worn, ready) : ready, onProgress: (d, n) => (shooting = `Refining ${d} of ${n}…`) });
       const png = await new Promise<Blob>((res, rej) => shot.canvas.toBlob((b) => (b ? res(b) : rej(new Error("the browser would not encode the picture"))), "image/png"));
       const now = new Date();
       const caption = `${s.label}, centred on ${lat.toFixed(0)}° ${lon.toFixed(0)}°. ${shot.note} Made in ${(shot.ms / 1000).toFixed(1)} s.`;
       const item: MediaItem = { id: `${s.address}@${now.getTime()}`, title: `${s.label} ${stamp(now)}`, subject: s.address, caption, created: now.toISOString(), png, width: shot.canvas.width, height: shot.canvas.height };
       const where = await keepPhoto(item);
       photos = [{ item, url: URL.createObjectURL(png) }, ...photos];
-      lastShot = { canvas: shot.canvas, address: s.address };
+      lastShot = { canvas: shot.canvas, address: s.address, ...(wornAt ? { weather: wornAt } : {}) };
       keptAsPostcard = null;
       shotNote = `${caption} ${where === "device" ? "Kept on this device." : "This browser will not keep it after the page closes: save it."}`;
       // A postcard is the one carrier of a picture and where, when and how it was taken (Alex, 30 Nov 2026: "A
@@ -814,6 +881,22 @@
       // Synthetic events have no live pointer; dragging still works without capture.
     }
   }
+  /** A press that did not turn the globe asks for the weather where it landed. */
+  function up(e: PointerEvent) {
+    const d = drag;
+    drag = null;
+    if (!d || Math.abs(e.clientY - d.y) + Math.abs(e.clientX - d.x) > 3) return;
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const half = (r.width / 2) * (gs?.radius_share || 1);
+    const dir = half > 0 ? viewToWorld((e.clientX - r.left - r.width / 2) / half, (r.top + r.height / 2 - e.clientY) / half, lon, lat) : null;
+    pressPlace(dir ? latLonOf(dir) : null);
+  }
+  /** Where the pressed place shows on the globe's picture, CSS pixels from its middle; null on the far side. */
+  const spotAt = $derived.by(() => {
+    const at = spot ? placeOnGlobe(spot.lat, spot.lon, gs?.lon ?? lon, gs?.lat ?? lat) : null;
+    const half = (size / 2) * (gs?.radius_share || 1);
+    return at ? { x: at.x * half, y: -at.y * half } : null;
+  });
   function move(e: PointerEvent) {
     if (!drag) return;
     if (Math.abs(e.clientY - drag.y) + Math.abs(e.clientX - drag.x) > 3 && shownView.seen !== "free") ws.turned?.();
@@ -827,6 +910,7 @@
     else if (e.key === "ArrowRight") lon = (lon + step) % 360;
     else if (e.key === "ArrowUp") (ws.turned?.(), (lat = Math.min(90, lat + step)));
     else if (e.key === "ArrowDown") (ws.turned?.(), (lat = Math.max(-90, lat - step)));
+    else if (e.key === "Enter" || e.key === " ") pressPlace({ lat, lon });
     else return;
     e.preventDefault();
   }
@@ -898,7 +982,7 @@
               role="application"
               aria-roledescription="globe"
               tabindex="0"
-              aria-label={`Globe of ${subject.label}. ${summary} ${gs?.narration ?? ""} Drag or use the arrow keys to turn it.`}
+              aria-label={`Globe of ${subject.label}. ${summary} ${gs?.narration ?? ""} Drag or use the arrow keys to turn it; press a place, or Enter for the middle, for its weather.`}
               data-lon={Math.round(lon)}
               data-facing={facing ? "" : undefined}
               data-lat={Math.round(lat)}
@@ -913,7 +997,7 @@
               data-work-ms={gs ? gs.work_ms.toFixed(1) : ""}
               onpointerdown={down}
               onpointermove={move}
-              onpointerup={() => (drag = null)}
+              onpointerup={up}
               onpointercancel={() => (drag = null)}
               onkeydown={key}
             >
@@ -921,6 +1005,7 @@
                 <p class="words" data-narration>{gs.narration}</p>
               {/if}
             </div>
+            {#if spotAt}<span class="spot" data-weather-mark style:left="calc(50% + {spotAt.x}px)" style:top="calc(50% + {spotAt.y}px)"></span>{/if}
           {:else}
             <p class="note" data-why>
               No surface for {subject.label} yet.
@@ -936,12 +1021,15 @@
       <!-- The planet map in the picture's place (Alex 15 Dec: "The whole map being bigger would be nice"); the globe stays built under it. -->
       <div class="planet-map" style:right="{cardRoom + 12}px" data-map-picture>
         <button type="button" class="link back" data-map-close onclick={() => (mapOpen = false)}>Back to the globe</button>
-        <PlanetMap globe={globe} {climate} places={places?.list ?? null} made={places?.made ?? []} measured={places?.measured ?? false} bind:on={mapOn} label={subject.label} />
+        <PlanetMap globe={globe} {climate} places={places?.list ?? null} made={places?.made ?? []} measured={places?.measured ?? false} bind:on={mapOn} label={subject.label} storms={storms?.list ?? []} day={storms?.day ?? 0} {giant} mark={spot} onpress={pressPlace} />
       </div>
     {/if}
   </div>
   <div class="card-at">
     <InfoPanel kind={kindWord} name={subject?.label ?? "No world chosen"} open={cardOpen} onopen={(o) => (cardOpen = o)}>
+      {#if spot}
+        <WeatherCard follow where={spot.label ?? latLonWords(spot.lat, spot.lon)} weather={spotWeather} busy={spotBusy} failed={spotFailed} storm={spotStorm} onclose={() => pressPlace(null)} />
+      {/if}
       {#if subject}
         <!-- The world's card (what was the screen's card beside the page): its facts, names and pictures, typed in place. -->
         <div class="card" data-world-card><BodyCard {ctx} {scene} params={CARD_PARAMS} /></div>
@@ -1117,6 +1205,19 @@
     position: absolute;
     inset: 0;
   }
+  /* The pressed place on the globe: a small ring, seen over any style. */
+  .spot {
+    position: absolute;
+    z-index: 2;
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px;
+    box-sizing: border-box;
+    border: 2px solid var(--sse-accent);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1.5px var(--sse-ground);
+    pointer-events: none;
+  }
   .space-at {
     position: absolute;
     top: 0;
@@ -1165,6 +1266,7 @@
     }
   }
   .globe {
+    position: relative;
     max-width: 100%;
     display: flex;
     align-items: center;

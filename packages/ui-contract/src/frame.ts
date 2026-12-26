@@ -65,6 +65,8 @@ export interface FrameFill {
    * happenings give it marks: eclipses and seasons ahead, design 14.9): the frame keeps the time ruler, or the Play
    * desk's clock, in the time bar's place. */
   campaignClock?: boolean;
+  /** The picture is a way down being flown: what was last done (a base put there) no longer sits over its figures. */
+  flying?: boolean;
   /** The tool rail's Home: ring home and level the view. Absent: Home is quiet here. */
   home?: () => void;
   /** The world in view has no ground to stand on, so its last level is the Depths, entered at the cloud tops (one render

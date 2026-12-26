@@ -38,6 +38,10 @@ pub(crate) struct Ask {
     /// `field` and `patch`: each cell's colour seen from above (P2).
     pub colour: bool,
     pub light_t_k: Option<f64>,
+    /// `place`: the ground pressed on, its height above the datum and
+    /// whether it is under the sea.
+    pub ground: Option<sse_weather::place::Ground>,
+    pub atlas: std::sync::Arc<sse_sift::Atlas>,
 }
 
 /// Adds each cell's colour from above to a field or patch read, and what
@@ -137,6 +141,21 @@ pub(crate) fn weather(a: Ask) -> Out {
         } else {
             Ok(())
         }
+    };
+    // The sea at the site asked about: waves under this wind, and the tides.
+    let sea_here = |r: &sse_weather::Report| {
+        let cs = &block.settings.climate;
+        let kept = sse_climate::climate::orbit_kept(cs, &c, a.epoch_myr);
+        let body = a.raisers.as_ref().map(|(b, m)| (b, m.as_slice()));
+        crate::sea::site(
+            &a.sheet,
+            cs,
+            &kept,
+            a.lat,
+            r.wind_km_h,
+            r.wind_from_deg,
+            body,
+        )
     };
     let data = match a.want.as_str() {
         "climate" => {
@@ -271,21 +290,36 @@ pub(crate) fn weather(a: Ask) -> Out {
             rule_only("report")?;
             let r = block.report(&c, date, a.lat, a.lon, &pins, None);
             let mut out = to_json(&r);
-            // The sea at the site: waves under this wind, and the tides.
-            let cs = &block.settings.climate;
-            let kept = sse_climate::climate::orbit_kept(cs, &c, a.epoch_myr);
-            let core = &*kept;
-            let body = a.raisers.as_ref().map(|(b, m)| (b, m.as_slice()));
-            if let Some(sea) = crate::sea::site(
-                &a.sheet,
-                cs,
-                core,
-                a.lat,
-                r.wind_km_h,
-                r.wind_from_deg,
-                body,
-            ) {
+            if let Some(sea) = sea_here(&r) {
                 out["sea"] = sea;
+            }
+            out
+        }
+        "place" => {
+            // The Weather section of the card (WX0).
+            rule_only("place")?;
+            let (p, r) = sse_weather::place::place(&block, &c, date, a.lat, a.lon, a.ground, &pins);
+            let mut out = to_json(&p);
+            if let Some(f) = crate::falling::falls(&a.sheet, &block.settings, &c, &p.now) {
+                out["now"]["falls"] = to_json(&f);
+            }
+            // Dry land has no sea state; ground nobody named might be either.
+            if a.ground.is_none_or(|g| g.sea) {
+                if let Some(sea) = sea_here(&r) {
+                    out["sea"] = sea;
+                }
+            }
+            if let Some(v) = crate::outside::verdict(
+                &a.atlas,
+                &crate::outside::Spot {
+                    temperature_k: p.now.temperature_k,
+                    pressure_bar: p.now.pressure_bar,
+                    gravity_m_s2: c.gravity_m_s2,
+                    solid_surface: c.solid_surface,
+                    gases: &c.gases,
+                },
+            ) {
+                out["outside"] = v;
             }
             out
         }

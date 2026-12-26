@@ -18,6 +18,7 @@ import { stainTiles, type StainHue } from "../../../renderer/src/stain-look.ts";
 import { floorFromRefusal } from "../../../renderer/src/surface-patch.ts";
 import { groundRowsOf, readGroundOptics, withGround, type MatterReader } from "../../../renderer/src/ground-optics.ts";
 import { liquidOf, withLiquid } from "../../../renderer/src/liquid-optics.ts";
+import { grown, type LivingReader } from "../../../renderer/src/living-look.ts";
 
 /** Tiles per request: about a second of kernel time on the sample Sol in the browser, so a click waits at most that. */
 export const FINER_BATCH = 4;
@@ -85,14 +86,16 @@ export function keepSystem(system: string): void {
   for (const j of [...jobs.keys()]) if (!j.startsWith(`${system}|`)) jobs.delete(j);
 }
 
-export interface FinerReader extends Partial<MatterReader> {
+export interface FinerReader extends Partial<MatterReader>, LivingReader {
   surfaceTilesAt(system: string, body: string, keys: readonly TileKey[]): Promise<{ ok: true; tiles: SurfaceTile[]; refused?: readonly { why: string }[] } | { ok: false; code: string; message: string }>;
   /** KR2c: the key of what the world's picture is drawn from (`ViewSession.pictureKey`). */
   pictureKey?(system: string, body: string): Promise<string | undefined>;
 }
 
 /** Tiles as read, with bare ground's measured colour laid on when the session can read the sheet (ground-optics.ts). */
-async function grounded(session: FinerReader, tiles: SurfaceTile[]): Promise<SurfaceTile[]> {
+async function grounded(session: FinerReader, system: string, body: string, read: SurfaceTile[]): Promise<SurfaceTile[]> {
+  // What grows on it, laid on where the session can read it (VG3, living-look.ts).
+  const tiles = await grown(session, system, body, read);
   // A sea coloured by its own liquid's optics (renderer liquid-optics.ts), as the world's record said when its globe was read.
   const wet = liquidOf(undefined, tiles[0]?.address);
   if (!session.readMatter) return withLiquid(tiles, wet);
@@ -285,7 +288,7 @@ async function pump(): Promise<void> {
     if (!key.startsWith(`${keptSystem}|`)) continue;
     let m = kept.get(key);
     if (!m) kept.set(key, (m = new Map()));
-    const tiles = await grounded(j.session, r.tiles);
+    const tiles = await grounded(j.session, j.system, j.body, r.tiles);
     for (const t of tiles) m.set(tileKey(t.key), t);
     for (const k of todo) if (!m.has(tileKey(k))) refused.add(`${key}|${tileKey(k)}`);
     const bytes = [...m.values()].reduce((a, t) => a + tileBytes(t.samples), 0);
@@ -540,7 +543,7 @@ export function nearStack(session: FinerReader, system: string, body: string, ra
       const raw = lay.keys.map((k) => m!.get(tileKey(k))).filter((t): t is SurfaceTile => !!t);
       const unready = raw.filter((t) => !prepared.has(tileKey(t.key)));
       if (unready.length) {
-        const got = await grounded(session, unready);
+        const got = await grounded(session, system, body, unready);
         for (const t of opts.stains?.length ? stainTiles(got, opts.stains) : got) prepared.set(tileKey(t.key), t);
       }
       const tiles = raw.map((t) => prepared.get(tileKey(t.key)) ?? t);

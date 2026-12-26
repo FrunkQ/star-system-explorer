@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drawLiveStar, flareProfile, flaresAt, partnerOf, readLiveStar, spotsOf, turnAt, type LiveStar, type StarReader } from "../src/live-star.ts";
+import { drawLiveStar, flareProfile, flaresAt, partnerOf, readingStar, readLiveStar, starGiven, starKey, spotsOf, turnAt, type LiveStar, type StarReader } from "../src/live-star.ts";
 
 const DAY = 86400;
 const sun = (over: Partial<LiveStar> = {}): LiveStar => ({
@@ -64,6 +64,43 @@ test("read from the kernel: facts and activity, or why there is nothing true to 
   assert.equal(got.age_s, 1e17);
   assert.equal(got.activity.regime, "solar");
   assert.match(String(await readLiveStar(reader({}), "sys", "sys/s")), /nothing true to draw/);
+});
+
+test("in a look ahead the star is read as it is then, never from the kernel's present facts", async () => {
+  const YR = 365.25 * DAY;
+  const facts = { sys: { "system.age": 4.6e9 * YR }, "sys/s": { "star.effective_temperature": 5772, "body.mass": 2e30, "body.radius": 7e8 }, "sys/p": { "orbit.host": "sys/s", "orbit.semi_major_axis": 1.5e11 } };
+  let asked: Record<string, unknown> = {};
+  const reader: StarReader = {
+    resolvedSystem: async () => ({ ok: true, result: { facts: facts as never } }),
+    readActivity: async (ask) => ((asked = { ...(ask.stars[0] as object), at_s: ask.at_s }), { ok: true, stars: [{ activity: {}, moment: {} } as never] }),
+  };
+  const subjects = [{ address: "sys/s", facts: [{ field: "teff_k", value: 5770 }, { field: "mass_sun", value: 1 }, { field: "radius_sun", value: 1 }] }] as never;
+  const then = { address: "sys/s", age_myr: 12_100, phase: "giant", mass_sun: 0.9, radius_sun: 150, teff_k: 3100 };
+  const given = starGiven({ subjects, star_then: then }, "sys/s");
+  const giant = await readLiveStar(reader, "sys", "sys/s", given, "system");
+  assert.ok(typeof giant !== "string");
+  assert.equal(giant.teff, 3100);
+  assert.equal(giant.age_s, 12.1e9 * YR);
+  assert.ok(giant.radius > 1e11 && giant.mass < 1.8e30, "its own size and mass then");
+  assert.equal(asked.teff_k, 3100, "its activity is asked for the star it is then");
+  assert.equal(asked.at_s, 12.1e9 * YR);
+  assert.equal(asked.targets, undefined, "today's orbits are not aimed at");
+  assert.equal(readingStar("sys/s", given, given.at_age_s)!.teff, 3100, "and so is the bare star shown meanwhile");
+  // Its present is untouched, and the two are kept apart; so are two ages, and an edited star.
+  const now = starGiven({ subjects }, "sys/s");
+  const today = await readLiveStar(reader, "sys", "sys/s", now, "system");
+  assert.ok(typeof today !== "string" && today.teff === 5772 && today.age_s === 4.6e9 * YR);
+  const keys = [now, given, { ...given, at_age_s: 1 }, { ...now, teff_k: 6000 }].map((g) => starKey("sys", "sys/s", g));
+  assert.equal(new Set(keys).size, 4);
+  // Another star of the system is not aged: it keeps its own facts.
+  assert.equal(starGiven({ subjects, star_then: { ...then, address: "sys/other" } }, "sys/s").at_age_s, undefined);
+});
+
+test("a star that has become a black hole is not drawn as a glowing star", async () => {
+  const reader: StarReader = { resolvedSystem: async () => ({ ok: true, result: { facts: {} } }), readActivity: async () => assert.fail("nothing to read") };
+  const given = starGiven({ subjects: [], star_then: { address: "sys/s", age_myr: 9.7, phase: "black hole", mass_sun: 5.5, radius_sun: 2.3e-5, teff_k: 3900 } }, "sys/s");
+  assert.equal(readingStar("sys/s", given), null);
+  assert.match(String(await readLiveStar(reader, "sys", "sys/s", given)), /black hole/);
 });
 
 test("GP5: a star is read with its nearest partner star, whichever way round the orbit is written", async () => {

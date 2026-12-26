@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| The weather card (WX0; `crates/sse-weather/src/place.rs`, `packages/ui-contract/src/place-weather.ts`) | A storm counts as over a place while its imprint there is at least half its middle, the forecast looks 10 days ahead in quarter-day steps, cloud under 5% of the sky is left out, and the words for haze (a little, some, thick at optical depth 0.05, 0.3 and 1) are ours | A forecast needs an edge for a storm that has none, and words for a number | A storm with a measured edge (its rain shield), and visual range from the air's own scattering | presentation |

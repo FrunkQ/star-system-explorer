@@ -21,7 +21,7 @@ import type { DustGrain, GivesWay, LightCloud } from "./gpu-light-cloud.ts";
 import { aheadShare, keptShare, type SplitLook } from "./soft-volumes.ts";
 import { widths, type VolumeKind } from "./near-volumes.ts";
 import { STRANDS, STRAND_SIZE, strandTile, throughStrands } from "./galaxy-strands.ts";
-import { dwarfLights, FLAT, shareLights, strew } from "./strewn.ts";
+import { DISC, discAxes, discLights, dwarfLights, FLAT, keyedSpin, shareLights, strew } from "./strewn.ts";
 import { constant, SHEET_BANDS, VIEW_BANDS, type ViewBand } from "../../ui-contract/src/index.ts";
 
 /** The view bands light is seen in (the sheet's view rows that some light row names; Mag is a field, not light). */
@@ -292,7 +292,7 @@ export interface GalaxyLightCloud {
   own: number;
   /** The rest, which a composite exposes for longer (multi-exposure.ts): the companion galaxies, then the streams and
    * shells of what it tore apart, each a run of emitters. */
-  apart: { kind: "dwarfs" | "streams"; from: number; to: number }[];
+  apart: { kind: "companions" | "dwarfs" | "streams"; from: number; to: number }[];
   /** The whole galaxy's output in this band and how much each kind of part carries. */
   total: number;
   /** `glow`: the rings' gas glow, inside `disc`. */
@@ -664,6 +664,8 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
     }
   }
   const dwarfs: Emit[] = [];
+  /** Companions heavy enough to be discs: as bright as the galaxy itself, and shown as it is. */
+  const companions: Emit[] = [];
   const streams: Emit[] = [];
   // The lights of the strewn stars, shared among the satellites they came from.
   const strands = children.flatMap((ch) => (ch.part === "remains" && ch.kind !== "mixed remains" ? [ch] : []));
@@ -692,7 +694,18 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
       satellites += total;
       const [x, y, z] = ch.at_kpc;
       const h = Math.max(0.02, ch.half_kpc);
-      for (const l of dwarfLights(seedOf(ch.address))) {
+      const own = seedOf(ch.address);
+      if (ch.light.seen_w >= DISC.over_w) {
+        // A heavy one is a disc, turned its own way.
+        const [e, f, n] = discAxes(keyedSpin(own));
+        for (const l of discLights(own)) {
+          const s = l.size * h * (l.grain ? 1 : Math.cbrt(FLAT));
+          const at = (j: 0 | 1 | 2) => h * (l.at[0] * e[j] + l.at[1] * f[j] + l.at[2] * n[j]);
+          companions.push({ x: x + at(0), y: y + at(1), z: z + at(2), c: [s * s, s * s, s * s, 0, 0, 0], out: l.share * total, rgb });
+        }
+        continue;
+      }
+      for (const l of dwarfLights(own)) {
         const s = l.size * h;
         dwarfs.push({ x: x + l.at[0] * h, y: y + l.at[1] * h, z: z + l.at[2] * h, c: [s * s, s * s, l.grain ? s * s : (FLAT * s) ** 2, 0, 0, 0], out: l.share * total, rgb });
       }
@@ -716,6 +729,8 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
     }
   }
   const own = out.length;
+  for (const e of companions) out.push(e);
+  const heavy = out.length;
   for (const e of dwarfs) out.push(e);
   const middle = out.length;
   for (const e of streams) out.push(e);
@@ -757,7 +772,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
     glow: (["gas", "knot", "veil", "cluster"] as const).map((k) => ({ at, sigma, shape, value: rgb, wide: widths(shape, (i) => out[i]!.soft === k), look: GALAXY_CLOUDS[k], plain: k === "cluster", seed: seed ^ 71 })),
     dark: dark ? [{ at: dark.at, sigma: dark.sigma, shape: dark.shape, value: dark.depth, wide: widths(dark.shape, () => true), look: GALAXY_CLOUDS.dust, seed: seed ^ 72 }] : [],
   };
-  return { soft, at, sigma, rgb, shape, lum, taken, own, apart: [{ kind: "dwarfs" as const, from: own, to: middle }, { kind: "streams" as const, from: middle, to: n }].filter((g) => g.to > g.from), total, shares: { disc: of(disc), bulge: of(bulge), remains: of(remains), satellites: of(satellites), glow: of(glowed) }, band, dust: dark, reach_kpc: reach };
+  return { soft, at, sigma, rgb, shape, lum, taken, own, apart: [{ kind: "companions" as const, from: own, to: heavy }, { kind: "dwarfs" as const, from: heavy, to: middle }, { kind: "streams" as const, from: middle, to: n }].filter((g) => g.to > g.from), total, shares: { disc: of(disc), bulge: of(bulge), remains: of(remains), satellites: of(satellites), glow: of(glowed) }, band, dust: dark, reach_kpc: reach };
 }
 
 /** How fast the crests open: d ln r / dφ, signed by the way they wind, averaged over the arms (0.2 with no arms). */

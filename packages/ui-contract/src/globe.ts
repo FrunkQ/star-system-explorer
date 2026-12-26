@@ -58,6 +58,14 @@ export interface SurfaceTile {
    */
   frost_rgb?: readonly number[];
   /**
+   * Presentation only: the plants standing on each sample, their colour (sRGB 0..255) and the share of the ground they
+   * hide (0..255), four bytes a sample, laid on by the renderer from the kernel's living cover (renderer living-look.ts).
+   * Drawn over the ground and whatever stains it, under lying snow. Absent on a world with nothing living on its land.
+   */
+  plants_rgba?: Uint8Array;
+  /** The kernel's living cover on this tile (ui-contract living.ts), where a view needs more than its colour: Land. */
+  living?: import("./living.ts").LivingTile;
+  /**
    * Presentation only: the liquid lying on this world and its own optics as the kernel works them out from the data
    * sheet (sea.rs `optics`, sent on the surface record as `sea`), laid on by the renderer (renderer liquid-optics.ts
    * `withLiquid`). A sea is coloured from these and nothing else; absent, or without absorption and backscatter, the
@@ -136,6 +144,18 @@ function typedOf(width: 1 | 2 | 4, signed: boolean, bytes: Uint8Array): Exclude<
   return signed ? new Int32Array(buf) : new Uint32Array(buf);
 }
 
+/** One packed channel (base64 of its little-endian values, or on the binary lane the typed array itself) as a typed array of `width` bytes a value. */
+export function unpackChannel(key: string, value: string | Exclude<Channel, number[]>, width: 1 | 2 | 4, signed: boolean): Exclude<Channel, number[]> {
+  if (typeof value !== "string") {
+    if (value.BYTES_PER_ELEMENT !== width) throw new Error(`packed tile channel ${key} came ${value.BYTES_PER_ELEMENT} bytes wide, not ${width}`);
+    return value;
+  }
+  const bin = atob(value);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return typedOf(width, signed, bytes);
+}
+
 /**
  * A tile as the kernel sends it, packed or plain, as the plain tile: each channel of a packed tile's `packed` object
  * (base64 of its little-endian values, or on the binary lane the typed array itself) becomes a typed array of the
@@ -150,16 +170,7 @@ export function unpackTile(raw: Record<string, unknown>): SurfaceTile {
   for (const [key, value] of Object.entries(packed)) {
     const spec = PACKED_CHANNELS[key];
     if (!spec) throw new Error(`packed tile channel ${key} is not known`);
-    const [width, signed] = spec;
-    if (typeof value !== "string") {
-      if (value.BYTES_PER_ELEMENT !== width) throw new Error(`packed tile channel ${key} came ${value.BYTES_PER_ELEMENT} bytes wide, not ${width}`);
-      out[key] = value;
-      continue;
-    }
-    const bin = atob(value);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    out[key] = typedOf(width, signed, bytes);
+    out[key] = unpackChannel(key, value, spec[0], spec[1]);
   }
   return out as unknown as SurfaceTile;
 }
@@ -469,6 +480,21 @@ export function bareColour(t: SurfaceTile, i: number): V3 {
   return [Math.min(255, m[0] * k), Math.min(255, m[1] * k), Math.min(255, m[2] * k)];
 }
 
+/** The share of a sample's ground its plants leave in sight, 0 to 1 (1 on a tile without any). */
+export function plantsLeave(t: SurfaceTile | null | undefined, i: number): number {
+  return 1 - (t?.plants_rgba?.[i * 4 + 3] ?? 0) / 255;
+}
+
+/** Bare ground with the plants standing on it, mixed by area in linear light. */
+function grownColour(t: SurfaceTile, i: number): V3 {
+  const g = bareColour(t, i);
+  const left = plantsLeave(t, i);
+  if (left >= 1) return g;
+  const p = t.plants_rgba!;
+  const mix = (k: number) => toSrgb(toLin(g[k]!) * left + toLin(p[i * 4 + k]!) * (1 - left));
+  return [mix(0), mix(1), mix(2)];
+}
+
 /**
  * A sample's colour, presentation only: a sea from its own liquid's optics (`liquid`), magma glowing; bare ground by its measured colour where the renderer laid
  * one on (`ground_rgb`), else by its material, lightened with height and by its albedo. Shading (`light`, 0 to 1) comes from the view.
@@ -492,12 +518,12 @@ export function sampleColour(t: SurfaceTile, i: number, light = 1): V3 {
   else if (snow > 0 && (cover === "ice" || cover === "none")) {
     // Mixed by area in linear light, as the kernel mixes the place's albedo (PQ15d), with the snow at the world's own
     // albedo for it where the renderer laid one on (`frost_rgb`).
-    const g = bareColour(t, i);
+    const g = grownColour(t, i);
     const f = t.frost_rgb ?? ICE_RGB;
     const mix = (k: number) => toSrgb(toLin(g[k]!) + (toLin(f[k]!) - toLin(g[k]!)) * snow);
     c = [mix(0), mix(1), mix(2)];
   } else if (cover === "ice") c = [ICE_RGB[0], ICE_RGB[1], ICE_RGB[2]];
-  else c = bareColour(t, i);
+  else c = grownColour(t, i);
   const g = cover === "magma" ? 1 : light;
   return [Math.round(c[0] * g), Math.round(c[1] * g), Math.round(c[2] * g)];
 }

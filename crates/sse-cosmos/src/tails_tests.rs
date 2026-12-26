@@ -244,8 +244,10 @@ fn the_sheet_the_body_and_the_strands_add_up() {
                         strands += on * b.out_by(c.unwrap().since(r.t)) / stars;
                     }
                     // What the host counts as merged is its own but for the
-                    // part on the sheet.
-                    let kept = if r.t < s.fate.ended().0 {
+                    // part on the sheet. One still there keeps its body, though
+                    // the sheet's last step ends a little past the present.
+                    let (ended, how) = s.fate.ended();
+                    let kept = if r.t < ended || how == "survives" {
                         r.body
                     } else {
                         let out = c.map_or(0.0, |c| c.lost_by(r.t));

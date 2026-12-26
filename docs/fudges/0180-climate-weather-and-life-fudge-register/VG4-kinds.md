@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| VG4-kinds. `life_plants` in `packs/base-life/pack.json` (counts, shares); `MOIST_SPAN` in `packages/renderer/src/living-look.ts` | A world has at most three kinds of tall plant, two bushes, three low plants and two rotters, with set shares, each best at one moisture and holding about 0.3 of the moisture scale either side | A stand-in until life grows for real (Alex, 19 Dec 2026: a pretty flora and generator for now); a real wood holds tens to hundreds | Lineages that branch, spread and compete over the world's history (4.1) | starting set, 25 Dec 2026 |

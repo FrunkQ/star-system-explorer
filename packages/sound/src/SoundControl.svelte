@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
   import { SOUND_LABELS, SOUND_LAYERS, readSound, score, scoreHash, type SoundScene, type SoundSettings } from "../../ui-contract/src/index.ts";
+  import { onHeard, type HeardHere } from "./here.ts";
   import { createEngine, loadRecipes, type Engine } from "./engine.ts";
   import orbitTones from "./recipes/orbit-tones.json";
 
@@ -47,8 +48,16 @@
       else ((engine = e), (started = true));
     }
     engine?.set($state.snapshot(st) as SoundSettings);
-    if (on) engine?.play(scene);
+    if (on) engine?.play(scene), engine?.hear(ground);
   }
+  // The ground the picture stands on, when it stands on one.
+  let ground: HeardHere | null = null;
+  $effect(() =>
+    onHeard((p) => {
+      ground = p;
+      engine?.hear(p);
+    }),
+  );
   $effect(() => {
     const s = $state.snapshot(st) as SoundSettings;
     engine?.set(s);
@@ -78,6 +87,8 @@
   $effect(() => {
     if (!st.on || !st.captions) return void (now = "");
     const t = setInterval(() => {
+      const here = engine?.heard();
+      if (here) return void (now = here);
       const playing = engine?.sounding() ?? [];
       const names = [...new Set(playing.map((n) => scene.sources.find((s) => s.id === n.source)?.name).filter(Boolean))];
       now = names.length ? `Tones of ${names.join(", ")}` : scene.caption;

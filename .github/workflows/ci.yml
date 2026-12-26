@@ -195,6 +195,7 @@ jobs:
       - run: node tests/ui/flight.e2e.mjs --screens ui-screens
       - run: node tests/ui/computer.e2e.mjs --screens ui-screens
       - run: node tests/ui/by-hand.e2e.mjs --screens ui-screens/by-hand
+      - run: node tests/ui/ground-built.e2e.mjs --screens ui-screens/ground-built
       - run: node tests/ui/local-galaxy.e2e.mjs --screens ui-screens/local-galaxy
       - run: node tests/ui/lenses.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/sound.e2e.mjs chromium firefox --screens ui-screens
@@ -270,6 +271,8 @@ jobs:
       - run: node tests/ui/ride.e2e.mjs --screens ui-screens/ride
       # Ship manifest and crew (track MC): aboard, life support, Known to, pictures, fuel and the ship's log.
       - run: SSE_SHOTS=ui-screens/manifest node tests/ui/manifest.e2e.mjs
+      # A ship's states (YD19): the Hail Mary splits, lets out and turns in the Shipyard; a craft's State row on each desk.
+      - run: node tests/ui/ship-states.e2e.mjs --screens ui-screens/ship-states
       # The star chooser (PR 615): pick a star for a new system.
       - run: node tests/ui/star-chooser.e2e.mjs --screens ui-screens/star-chooser
       # Guided walks (GW1): a walk plays on the real app, caption beside the control, pointer, your turn, desktop and phone.
@@ -301,10 +304,10 @@ jobs:
             tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d known-replay known
             expected: ""
           - group: 2
-            tests: landing-table mag page-turn party picker place-notes place playbook power reference replay run-through
+            tests: landing-table mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through
             expected: "object-menu|Build object selector and menus;view-controls|Build galaxy charts and histories"
           - group: 3
-            tests: route sector start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage window
+            tests: route sector start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window
             expected: ""
     env: { SSE_TRUE: "off" }
     steps:

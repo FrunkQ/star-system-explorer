@@ -186,9 +186,33 @@ pub fn form_of_formula(id: &str, entry: &J) -> (BlockForm, Vec<String>) {
             .and_then(|v| Some((v.first()?.as_f64()?, v.get(1)?.as_f64()?)));
         let from = if ins.contains_key(sym) {
             LetterFrom::Input
+        } else if let Some((what, value)) = entry["constants"][sym]
+            .as_str()
+            .filter(|_| unit == "1")
+            .and_then(|w| Some((w, sse_formula::atom::sheet_row(w)?)))
+        {
+            // Read bare, in the sheet's own unit (Chandrasekhar's mass in
+            // suns): a Look up gives SI, so this is a Number in your working.
+            says.push(format!(
+                "{sym} is the data sheet's {} in the sheet's own unit: in your working it is a Number, fixed at {value}",
+                what.trim_start_matches("sheet/")
+            ));
+            LetterFrom::Model {
+                value,
+                range: None,
+                grade: "assumed".into(),
+                source: FormSource {
+                    text: format!("The data sheet's {}", what.trim_start_matches("sheet/")),
+                    doi: None,
+                    url: None,
+                    at: None,
+                },
+            }
         } else if let Some(what) = entry["constants"][sym].as_str() {
+            // `sheet/X` is the sheet's constant X as compiled; a Look up in a
+            // person's own working reads the same row by its table.
             LetterFrom::Lookup {
-                what: what.to_string(),
+                what: what.replacen("sheet/", "constants/", 1),
                 property: String::new(),
             }
         } else if let Some(m) = entry["models"].get(sym) {
@@ -318,9 +342,11 @@ pub fn complete_examples(f: &mut BlockForm, made: &dyn Fn(&str) -> Option<BoxDoc
             }
             let si = match &l.from {
                 LetterFrom::Input => None,
-                LetterFrom::Lookup { what, .. } => sse_formula::atom::constant(what)
-                    .map(|c| c())
-                    .or_else(|| sse_formula::atom::sheet_row(what)),
+                LetterFrom::Lookup { what, .. } => {
+                    sse_formula::atom::constant(what).map(|c| c()).or_else(|| {
+                        sse_formula::atom::sheet_row(&what.replacen("constants/", "sheet/", 1))
+                    })
+                }
                 LetterFrom::Model { value, .. } => Some(value * scale(&l.unit)),
                 LetterFrom::Table { table, column } => {
                     let ax = table
@@ -1047,6 +1073,13 @@ pub fn block_reach(block: &str) -> String {
     }
 }
 
+/// Why a change to `block` would not reach the kernel's own work; none when
+/// it follows.
+pub(crate) fn block_not_yet(block: &str) -> Option<String> {
+    let r = block_reach(block);
+    (!r.starts_with("Follows")).then_some(r)
+}
+
 /// The stack's boxes with drafted ones laid over them.
 struct Overlay<'a> {
     stack: &'a BTreeMap<String, BoxDoc>,
@@ -1407,6 +1440,18 @@ impl Kernel {
         let mut flows: BTreeMap<String, FlowDoc> = BTreeMap::new();
         let mut made: BTreeMap<String, BoxDoc> = BTreeMap::new();
         let mut filled: BTreeMap<String, String> = BTreeMap::new();
+        // FG1: the figures the sets changed, over the packs below the
+        // campaign's own.
+        let mut edits = crate::figures::Edits::default();
+        let in_stack = self.physics.stack();
+        let below: Vec<&sse_pack::PackManifest> = in_stack
+            .iter()
+            .filter(|p| !is_campaign_pack(&p.id))
+            .collect();
+        let below_blocks = base
+            .blocks
+            .clone()
+            .unwrap_or_else(|| self.physics.blocks().clone());
         // Departures confirmed by the sets that apply, for the fudge list.
         let mut departed: Vec<J> = vec![];
         // What the draft would make, whether or not it applies: the values
@@ -1417,6 +1462,8 @@ impl Kernel {
         for set in adopted.iter().chain(draft.iter()) {
             let (mut f2, mut b2, mut w2) = (flows.clone(), made.clone(), filled.clone());
             let mut d2 = departed.clone();
+            let mut e2 = edits.clone();
+            let mut warns = vec![];
             let mut reach = vec![];
             let mut agreed: Vec<(String, DepartsRef, f64, f64, Option<String>)> = vec![];
             let (mut lines, mut problems, mut fudges) = (vec![], vec![], vec![]);
@@ -1454,11 +1501,17 @@ impl Kernel {
                             };
                             match made {
                                 Err(m) => problems.push(problem(&at, m)),
-                                Ok(d) if !d.id.starts_with("local.") || id_problem(&d.id).is_some() => {
+                                Ok(d)
+                                    if !d.id.starts_with("local.")
+                                        || id_problem(&d.id).is_some() =>
+                                {
                                     problems.push(problem(
                                         &at,
                                         id_problem(&d.id).unwrap_or_else(|| {
-                                            format!("{:?} is not yours to make: call it local.<name>", d.id)
+                                            format!(
+                                                "{:?} is not yours to make: call it local.<name>",
+                                                d.id
+                                            )
                                         }),
                                     ))
                                 }
@@ -1488,7 +1541,10 @@ impl Kernel {
                             (_, Some(t)) => Some(format!(
                                 "a Table, \"{}\", {} rows",
                                 t.table.get("name").and_then(J::as_str).unwrap_or(&t.id),
-                                t.table.get("rows").and_then(J::as_array).map_or(0, Vec::len)
+                                t.table
+                                    .get("rows")
+                                    .and_then(J::as_array)
+                                    .map_or(0, Vec::len)
                             )),
                             _ => None,
                         };
@@ -1519,10 +1575,8 @@ impl Kernel {
                             }
                         };
                         match serde_json::from_value::<BoxDoc>(block) {
-                            Err(e) => problems.push(problem(
-                                &at,
-                                format!("the box document does not read: {e}"),
-                            )),
+                            Err(e) => problems
+                                .push(problem(&at, format!("the box document does not read: {e}"))),
                             Ok(b) => {
                                 let revised = b2.contains_key(&b.id);
                                 lines.push(format!(
@@ -1591,7 +1645,9 @@ impl Kernel {
                                     }
                                 }
                             }
-                            Some(J::Object(o)) => o.get("box").and_then(J::as_str).map(str::to_string),
+                            Some(J::Object(o)) => {
+                                o.get("box").and_then(J::as_str).map(str::to_string)
+                            }
                             _ => None,
                         };
                         let Some(box_id) = box_id else {
@@ -1604,12 +1660,17 @@ impl Kernel {
                             continue;
                         };
                         if self.physics.blocks().get(fill).is_none() {
-                            problems.push(problem(&at, format!("there is no block {fill} to give a new working")));
+                            problems.push(problem(
+                                &at,
+                                format!("there is no block {fill} to give a new working"),
+                            ));
                             continue;
                         }
                         lines.push(format!("Gave block {fill} the working of {box_id}."));
                         reach.push(format!("{fill}: {}", block_reach(fill)));
                         w2.insert(fill.clone(), box_id);
+                        // The new working no longer reads the block's settings.
+                        e2.settings.remove(fill);
                     }
                     ChangeItem::Attach {
                         attach,
@@ -1619,7 +1680,8 @@ impl Kernel {
                         when,
                         sets,
                     } => {
-                        let Some(d) = f2.get_mut(attach).filter(|d| d.id.starts_with("local.")) else {
+                        let Some(d) = f2.get_mut(attach).filter(|d| d.id.starts_with("local."))
+                        else {
                             problems.push(problem(
                                 &at,
                                 format!("{attach} is not a chain of your own; make one from it first, and attach that"),
@@ -1629,7 +1691,10 @@ impl Kernel {
                         let when = match when.clone().map(serde_json::from_value).transpose() {
                             Ok(w) => w,
                             Err(e) => {
-                                problems.push(problem(&at, format!("its condition does not read: {e}")));
+                                problems.push(problem(
+                                    &at,
+                                    format!("its condition does not read: {e}"),
+                                ));
                                 continue;
                             }
                         };
@@ -1680,9 +1745,57 @@ impl Kernel {
                             Err(m) => problems.push(problem(&at, m)),
                         }
                     }
+                    ChangeItem::Set {
+                        set,
+                        value: Some(value),
+                        ..
+                    } => {
+                        let done = match crate::figures::block_figure(set) {
+                            Some((block, _)) if block_not_yet(block).is_some() => {
+                                Err(format!("{set}: {}", block_reach(block)))
+                            }
+                            Some((block, name)) => e2
+                                .set_block(
+                                    &below_blocks,
+                                    &base,
+                                    &crate::figures::Workings {
+                                        given: w2
+                                            .get(block)
+                                            .and_then(|b| b2.get(b).or_else(|| base_boxes.get(b))),
+                                        taken: &|id| {
+                                            base.holder(id).is_some() || b2.contains_key(id)
+                                        },
+                                    },
+                                    (block, name),
+                                    *value,
+                                )
+                                .map(|got| match got {
+                                    crate::figures::BlockSet::Setting(done) => done,
+                                    crate::figures::BlockSet::Working(b, done) => {
+                                        touched_boxes.insert(b.id.clone());
+                                        w2.insert(block.to_string(), b.id.clone());
+                                        b2.insert(b.id.clone(), *b);
+                                        reach.push(format!("{block}: {}", block_reach(block)));
+                                        done
+                                    }
+                                }),
+                            None => e2.set_pack(&below, set, *value),
+                        };
+                        match done {
+                            Ok(done) => {
+                                lines.push(done.line);
+                                for w in done.warns {
+                                    if !warns.contains(&w) {
+                                        warns.push(w);
+                                    }
+                                }
+                            }
+                            Err(m) => problems.push(problem(&at, m)),
+                        }
+                    }
                     ChangeItem::Set { set, .. } => problems.push(problem(
                         &at,
-                        format!("setting {set} in a change set is not built yet; a block's setting is changed by a pack's block edits for now"),
+                        format!("set {set} needs a value (a figure) or starts (a flow)"),
                     )),
                 }
             }
@@ -1722,10 +1835,19 @@ impl Kernel {
                     .chain(crate::tags::flow_wall(d, stack));
                 problems.extend(bad.map(|m| problem(format!("{id} start"), m)));
             }
-            // A new working reaches every flow that runs the block, so with
-            // one, every flow is compiled and checked against the library
+            // A pack's settings are read as a load reads them, once the set's
+            // figures are all in: two ends of one span may move together.
+            if e2.blocks_changed() && e2 != edits {
+                problems.extend(
+                    self.settings_problems(&e2, &below)
+                        .into_iter()
+                        .map(|m| problem("set", m)),
+                );
+            }
+            // A new working or setting reaches every flow that runs the block,
+            // so with one, every flow is compiled and checked against the library
             // as the set leaves it; without, only the flows it edits.
-            let library = match self.library_with(&base, &w2, &others) {
+            let library = match self.library_with(&base, &w2, &others, &e2.settings) {
                 Ok(l) => l,
                 Err(ms) => {
                     problems.extend(ms.into_iter().map(|m| problem("fill", m)));
@@ -1738,7 +1860,7 @@ impl Kernel {
                 units: &stack.units,
             };
             let mut to_check: BTreeMap<&String, &FlowDoc> = f2.iter().collect();
-            if !w2.is_empty() {
+            if !w2.is_empty() || !e2.settings.is_empty() {
                 for (id, (_, _, d)) in &base.flows {
                     to_check.entry(id).or_insert(d);
                 }
@@ -1834,10 +1956,10 @@ impl Kernel {
             }
             let applies = problems.is_empty() && checks.is_empty();
             if has_draft && sets.len() == adopted.len() {
-                preview = Some((f2.clone(), b2.clone(), w2.clone()));
+                preview = Some((f2.clone(), b2.clone(), w2.clone(), e2.settings.clone()));
             }
             if applies {
-                (flows, made, filled, departed) = (f2, b2, w2, d2);
+                (flows, made, filled, departed, edits) = (f2, b2, w2, d2, e2);
             }
             sets.push(SetReport {
                 said: set.said.clone(),
@@ -1848,6 +1970,7 @@ impl Kernel {
                 checks,
                 fudges,
                 reach,
+                warns,
             });
         }
         let ok = if has_draft {
@@ -1856,7 +1979,7 @@ impl Kernel {
             sets.iter().all(|s| s.applies)
         };
         let mut pack_problems = vec![];
-        let pack = (!flows.is_empty() || !made.is_empty() || !filled.is_empty()).then(|| {
+        let pack = (!flows.is_empty() || !made.is_empty() || !filled.is_empty() || !edits.is_empty()).then(|| {
             // A chain of one's own replaces nothing.
             let replaces: Vec<J> = flows
                 .keys()
@@ -1885,19 +2008,34 @@ impl Kernel {
             if !departed.is_empty() {
                 extra["fudges"] = json!(departed);
             }
-            if !filled.is_empty() {
-                let range = base
-                    .packs
-                    .get(sse_physics::SHIPPED_BY)
-                    .map(|v| format!("^{v}"))
-                    .unwrap_or_else(|| "*".into());
-                provides["blocks"] = json!(filled
-                    .iter()
-                    .map(|(block, b)| json!({
-                        "id": block,
-                        "working": {"box": b},
-                        "replaces": {"pack": sse_physics::SHIPPED_BY, "range": range},
-                    }))
+            // A block's entry: its new working, or its new settings.
+            let mut blocks: BTreeMap<&String, J> = BTreeMap::new();
+            for (block, b) in &filled {
+                blocks.insert(block, json!({"id": block, "working": {"box": b}}));
+            }
+            for (block, settings) in &edits.settings {
+                blocks
+                    .entry(block)
+                    .or_insert_with(|| json!({"id": block}))["settings"] = json!(settings);
+            }
+            if !blocks.is_empty() {
+                provides["blocks"] = json!(blocks
+                    .into_iter()
+                    .map(|(block, mut e)| {
+                        // From whoever changed it last below the campaign.
+                        let from = below
+                            .iter()
+                            .rev()
+                            .find(|p| p.provides.blocks.iter().any(|x| &x.id == block))
+                            .map_or(sse_physics::SHIPPED_BY, |p| p.id.as_str());
+                        let range = base
+                            .packs
+                            .get(from)
+                            .map(|v| format!("^{v}"))
+                            .unwrap_or_else(|| "*".into());
+                        e["replaces"] = json!({"pack": from, "range": range});
+                        e
+                    })
                     .collect::<Vec<_>>());
             }
             // One campaign pack (design ruling, 7 Dec): the sets' physics is
@@ -1943,6 +2081,21 @@ impl Kernel {
                     }
                 }
             }
+            // The edited settings blocks, and by-id things beside the ones the
+            // campaign's pack already holds.
+            let (settings, over) = edits.provides(&below);
+            if !settings.is_empty() && !built["provides"]["other"].is_object() {
+                if !built["provides"].is_object() {
+                    built["provides"] = json!({});
+                }
+                built["provides"]["other"] = json!({});
+            }
+            for (key, block) in settings {
+                let clashes = crate::figures::lay(&mut built["provides"]["other"], &key, block);
+                if clashes {
+                    clash("the settings", &key);
+                }
+            }
             // Index only when there is something to add: indexing a missing
             // key writes a null, which a pack does not read.
             let append = |at: &mut J, key: &str, more: &J| {
@@ -1954,6 +2107,7 @@ impl Kernel {
                 }
             };
             append(&mut built, "replaces", &json!(replaces));
+            append(&mut built, "replaces", &json!(over));
             if !built["provides"].is_object() {
                 built["provides"] = json!({});
             }
@@ -1968,7 +2122,7 @@ impl Kernel {
         // The values preview the draft; a draft that does not compile is
         // said in its set's problems, and the values show the sets that apply.
         let inputs = inputs.unwrap_or_default();
-        let applied = (flows, made, filled);
+        let applied = (flows, made, filled, edits.settings);
         let values = match preview.map(|p| self.values_for(&base, &p, &inputs, &given)) {
             Some(Ok(v)) => v,
             _ => self.values_for(&base, &applied, &inputs, &given)?,
@@ -1992,11 +2146,12 @@ impl Kernel {
             BTreeMap<String, FlowDoc>,
             BTreeMap<String, BoxDoc>,
             BTreeMap<String, String>,
+            BTreeMap<String, BTreeMap<String, f64>>,
         ),
         inputs: &BTreeMap<String, BTreeMap<String, InputSpec>>,
         given: &crate::WorldGiven,
     ) -> Result<Vec<FlowValues>, Response> {
-        let (flows, made, filled) = state;
+        let (flows, made, filled, settings) = state;
         let (stack, _) = self.stack.as_ref().expect("checked");
         let cx = Context {
             atoms: &self.atoms,
@@ -2007,7 +2162,10 @@ impl Kernel {
         let mut values = vec![];
         let mut all = base_boxes.clone();
         all.extend(made.iter().map(|(k, v)| (k.clone(), v.clone())));
-        let library = self.library_with(base, filled, &all).ok().flatten();
+        let library = self
+            .library_with(base, filled, &all, settings)
+            .ok()
+            .flatten();
         let kinds = with_own_kinds(flows, &cx, &all);
         let cx_after = Context {
             atoms: library.as_ref().unwrap_or(&self.atoms),
@@ -2056,6 +2214,7 @@ impl Kernel {
             });
             let through: Vec<String> = filled
                 .keys()
+                .chain(settings.keys())
                 .map(|b| format!("{b}: {}", block_reach(b)))
                 .collect();
             let reach = |k: &str| {
@@ -2082,8 +2241,54 @@ impl Kernel {
         Ok(values)
     }
 
-    /// The kernel's blocks with `fills` (block to box id) given new
-    /// workings from `boxes`, on the library below the campaign's pack;
+    /// Why the kernel could not read the packs' settings with these edits, as
+    /// a load of the built pack would find.
+    fn settings_problems(
+        &self,
+        edits: &crate::figures::Edits,
+        below: &[&sse_pack::PackManifest],
+    ) -> Vec<String> {
+        let (other, replaces) = edits.provides(below);
+        let draft = json!({
+            "format": "sse.pack/2",
+            "id": DRAFT_PACK,
+            "version": "0.1.0",
+            "kind": ["physics"],
+            "licence": "Apache-2.0",
+            "provides": {"other": other},
+            "replaces": replaces,
+        });
+        let draft = match sse_pack::PackManifest::from_json(&draft.to_string()) {
+            Ok(d) => d,
+            Err(e) => return vec![format!("the edited settings do not read: {e}")],
+        };
+        let packs: Vec<sse_pack::PackManifest> = below
+            .iter()
+            .map(|p| (*p).clone())
+            .chain([draft.clone()])
+            .collect();
+        let trial = std::sync::Arc::new(sse_physics::Physics::build_with(
+            &packs,
+            None,
+            self.physics.sheet().clone(),
+            self.physics.flows().clone(),
+            self.physics.blocks().clone(),
+        ));
+        let _in_force = sse_physics::Scope::new(&trial);
+        crate::settings_door::refusals(&trial, &[draft])
+            .into_iter()
+            .map(|i| {
+                i.message
+                    .split(" Load the stack without")
+                    .next()
+                    .unwrap_or_default()
+                    .to_string()
+            })
+            .collect()
+    }
+
+    /// The kernel's blocks with `settings` changed and `fills` (block to box
+    /// id) given new workings from `boxes`, on the library below the campaign's pack;
     /// None when that is the library in force (no fills, and the campaign's
     /// pack in force gives no block a new working). With no fills but a
     /// campaign pack in force that does, the library below: sets are always
@@ -2094,8 +2299,9 @@ impl Kernel {
         base: &BasePhysics,
         fills: &BTreeMap<String, String>,
         boxes: &BTreeMap<String, BoxDoc>,
+        settings: &BTreeMap<String, BTreeMap<String, f64>>,
     ) -> Result<Option<sse_flow::AtomRegistry>, Vec<String>> {
-        if fills.is_empty() {
+        if fills.is_empty() && settings.is_empty() {
             return Ok(base
                 .blocks
                 .as_ref()
@@ -2103,10 +2309,16 @@ impl Kernel {
                 .map(|b| crate::kernel_atoms_in_force(b)));
         }
         let (stack, _) = self.stack.as_ref().expect("checked");
-        let below = base
+        let mut below = base
             .blocks
             .clone()
             .unwrap_or_else(|| self.physics.blocks().clone());
+        if !settings.is_empty() {
+            below = std::sync::Arc::new(below.with_settings(settings)?);
+        }
+        if fills.is_empty() {
+            return Ok(Some(crate::kernel_atoms_in_force(&below)));
+        }
         let wanted: Vec<(String, String)> =
             fills.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
         let b = below.with_workings(
@@ -2396,8 +2608,12 @@ pub enum ChangeItem {
     /// CT3b: give a shipped flow (`set`) other starts, in place of the ones it
     /// has: the same start point with another condition, or the point where a
     /// world's facts are worked out. Each is a start point's id, or
-    /// `{"at", "when", "gives"}` as a flow document writes it. `value` is
-    /// reserved, for a built-in block's setting.
+    /// `{"at", "when", "gives"}` as a flow document writes it.
+    ///
+    /// Or, with `value` (FG1), change one figure: `set` is an id from the
+    /// `figures` op, a number in a pack's settings
+    /// (`weather_formations/tropical.per_year_earth`) or in a block
+    /// (`block:<block>/<name>`), and `value` is in the figure's own unit.
     Set {
         set: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2426,6 +2642,12 @@ pub struct SetReport {
     /// Each block it gives a new working: "Follows" or "Does not reach
     /// yet: " and the reason, for the kernel's own working of it.
     pub reach: Vec<String>,
+    /// What a person should know before adopting it: a figure whose change
+    /// redraws what generated places hold or when things happened, or one
+    /// outside its usual span (FG1). It never keeps the set out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub warns: Vec<String>,
 }
 
 /// One flow's published values before any set and after them all.

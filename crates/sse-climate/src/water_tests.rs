@@ -89,7 +89,10 @@ fn earths_wettest_and_driest_bands_rank_as_observed() {
     for l in &lats {
         let w = at(*l);
         let input = w.rain_m_yr + w.melt_m_yr;
-        assert!((input - w.evap_m_yr - w.runoff_m_yr).abs() < 1e-12, "{l}");
+        assert!(
+            (input - w.evap_m_s * sse_core::sheet::YR_JULIAN - w.runoff_m_yr).abs() < 1e-12,
+            "{l}"
+        );
         assert!(w.snow_m_yr <= w.precip_m_yr + 1e-12);
     }
 }

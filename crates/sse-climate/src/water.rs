@@ -52,8 +52,8 @@ pub struct WaterSupply {
     pub melt_m_yr: f64,
     /// Snow less what melts (positive: a glacier grows).
     pub ice_balance_m_yr: f64,
-    pub pet_m_yr: f64,
-    pub evap_m_yr: f64,
+    pub pet_m_s: f64,
+    pub evap_m_s: f64,
     pub runoff_m_yr: f64,
     /// Precipitation over potential evaporation (Lancaster's P / PE).
     pub aridity: f64,
@@ -66,6 +66,18 @@ pub struct WaterSupply {
     pub freeze_k: f64,
     /// The liquid is water.
     pub water: bool,
+}
+
+impl WaterSupply {
+    /// Snow less melt, metres of liquid a second.
+    pub fn ice_balance_m_s(&self) -> f64 {
+        self.ice_balance_m_yr / YEAR_S
+    }
+
+    /// Something falls here in some season.
+    pub fn falls(&self) -> bool {
+        self.precip_m_yr > 0.0
+    }
 }
 
 /// Standard normal cumulative distribution.
@@ -102,15 +114,28 @@ pub fn water_at(
     lat_deg: f64,
     height_m: f64,
 ) -> WaterSupply {
-    let ws = &cs.water;
-    let c = &cl.conditions;
     let cool = lapse_k_km * height_m.max(0.0) / 1000.0;
-    let ns = cl.seasons.len().max(1);
     let temps: Vec<f64> = cl
         .seasons
         .iter()
         .map(|s| cl.lerp(&s.t_k, lat_deg) - cool)
         .collect();
+    water_from(cs, cl, lat_deg, &temps, 1.0)
+}
+
+/// The water supply of a place at `lat_deg` whose own season temperatures
+/// (one per season of the climate) and share of its band's rain are known: a
+/// rain shadow, a coast, a mountain. [`water_at`] with the band's own.
+pub fn water_from(
+    cs: &ClimateSettings,
+    cl: &Climate,
+    lat_deg: f64,
+    temps: &[f64],
+    rain_share: f64,
+) -> WaterSupply {
+    let ws = &cs.water;
+    let c = &cl.conditions;
+    let ns = cl.seasons.len().max(1);
     let t_k = temps.iter().sum::<f64>() / ns as f64;
     let t_cold_k = temps.iter().cloned().fold(f64::INFINITY, f64::min);
     let t_warm_k = temps.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
@@ -128,8 +153,8 @@ pub fn water_at(
     let sun = ebm::surface_sun_fraction(cs, c) * cs.supply.latent_share;
     let days = c.year_days.max(1e-6) / ns as f64;
     let (mut precip, mut snow, mut pet, mut pdd, mut summer) = (0.0, 0.0, 0.0, 0.0, 0.0);
-    for (s, t) in cl.seasons.iter().zip(&temps) {
-        let p = cl.lerp(&s.precip, lat_deg).max(0.0) * to_m_yr / ns as f64;
+    for (s, t) in cl.seasons.iter().zip(temps) {
+        let p = cl.lerp(&s.precip, lat_deg).max(0.0) * rain_share * to_m_yr / ns as f64;
         let share = phi((tf + ws.snow_offset_k - t) / ws.sigma_k.max(1e-9));
         precip += p;
         snow += p * share;
@@ -188,8 +213,8 @@ pub fn water_at(
         snow_m_yr: snow,
         melt_m_yr: melt,
         ice_balance_m_yr: ice_balance,
-        pet_m_yr: pet,
-        evap_m_yr: evap,
+        pet_m_s: pet / YEAR_S,
+        evap_m_s: evap / YEAR_S,
         runoff_m_yr: runoff,
         aridity,
         summer_share,

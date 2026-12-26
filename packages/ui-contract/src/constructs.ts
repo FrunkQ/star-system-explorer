@@ -7,6 +7,7 @@ import type { PlayerScene, PlayerSubject } from "./player-scene.ts";
 import type { HistoryEvent } from "./session.ts";
 import type { Json } from "./json.ts";
 import { constant } from "./sheet.ts";
+import { STATE_FIELD, craftStateOf } from "./ship-design.ts";
 
 export interface ConstructTemplate {
   id: string;
@@ -121,6 +122,9 @@ export function factEditWords(changes: NonNullable<HistoryEvent["changes"]>, was
   const parts = changes.map((c) => {
     const name = label(c.field);
     if (c.unset) return `${name} cleared`;
+    // A change of a ship's state (YD19) reads as what it became, from what.
+    const st = c.field === STATE_FIELD ? craftStateOf(c.value) : null;
+    if (st) return `${name} ${st.from ? `${st.from} → ` : ""}${st.state}`;
     const to = c.large ? null : factWords(c.value);
     const from = factWords(was.get(c.field));
     if (to === null) return `${name} changed`;

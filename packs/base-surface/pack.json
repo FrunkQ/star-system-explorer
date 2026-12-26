@@ -9,6 +9,20 @@
  "licence": "Apache-2.0",
  "provides": {
   "other": {
+   "figures": [
+    {"id": "surface/impacts.chron_c", "name": "How often craters form, once a system has settled", "unit": "per km2 per billion years (1 km and up)", "usual": [8e-05, 0.0084]},
+    {"id": "surface/impacts.chron_a", "name": "How heavy the early bombardment was", "unit": "per km2 (1 km and up)", "usual": [5e-15, 5e-13]},
+    {"id": "surface/impacts.volcanism.shields_per_gyr", "name": "How often great volcanoes grow on worlds without moving plates", "unit": "per billion years", "usual": [0, 20]},
+    {"id": "surface/impacts.volcanism.shield_height_m", "name": "How high great volcanoes grow", "unit": "m", "usual": [1000, 25000]},
+    {"id": "surface/impacts.volcanism.plains_per_gyr", "name": "How much ground lava plains flood", "unit": "share per billion years", "usual": [0.01, 0.6]},
+    {"id": "surface/tubes.km_per_km2", "name": "How common lava tubes are on young lava", "unit": "km per km2", "usual": [0.005, 0.5]},
+    {"id": "surface/plates.speed_cm_yr", "name": "How fast plates move", "unit": "cm per year", "usual": [0.5, 20]},
+    {"id": "surface/plates.lip_per_gyr", "name": "How often great floods of lava break through on worlds with moving plates", "unit": "per billion years", "usual": [0, 20]},
+    {"id": "surface/plates.orogeny_height_m", "name": "How high colliding plates push mountains", "unit": "m", "usual": [500, 9000]},
+    {"id": "surface/plates.erosion_tau_myr", "name": "How slowly mountains wear down", "unit": "million years", "usual": [20, 1000]},
+    {"id": "surface/plates.plumes", "name": "How many hot spots a world with moving plates has", "unit": "count", "usual": [0, 30]},
+    {"id": "surface/regimes.mobile-lid.land_fraction", "name": "How much of a world with moving plates and seas is land", "unit": "share of surface", "usual": [0.05, 0.9]}
+   ],
    "about": "Surface envelope and tectonic regimes (S0; surface design sections 1, 2.1 and 6): which kind of surface a world has at each date, why, and the cheap sketch globe for unexamined and scanned worlds. Rules are tried in order; the first whose conditions all hold names the regime.",
    "surface": {
     "epoch_step_gyr": 0.25,
@@ -909,7 +923,7 @@
        ]
       ],
       "mean_molar_kg": {"sheet": "mixtures/giant-air", "property": "molar_mass"},
-      "source": "prograde jets from the Rhines scale, round(1/2 sqrt(a Omega / U_eddy)): one jet is pi sqrt(2U/beta) wide and eastward jets sit twice that apart, with U the local eddy speed, not the jet speed (Rhines 1975, J. Fluid Mech. 69, 417. doi:10.1017/S0022112075001504; Gastine et al. 2014, PEPI 232, 36. doi:10.1016/j.pepi.2014.03.011): eddy speed 17 m/s on gas giants, 100 m/s on ice giants (held to keep their 3 jets); jet speed scales gas giants about 150 m/s, ice giants about 400 m/s; cloud chemistry by 1-bar temperature, adapted from the effective-temperature classes of Sudarsky et al. 2000 (ApJ 538, 885. doi:10.1086/309160: ammonia below about 150 K Teff, water, clear, alkali 900 to 1500 K, silicate above); the thresholds here are on the 1-bar temperature, the clear class is not modelled and the methane-ice row is an ice-giant addition (docs/fudges.md)"
+      "source": "prograde jets from the Rhines scale, round(1/2 sqrt(a Omega / U_eddy)): one jet is pi sqrt(2U/beta) wide and eastward jets sit twice that apart, with U the local eddy speed, not the jet speed (Rhines 1975, J. Fluid Mech. 69, 417. doi:10.1017/S0022112075001504; the simulations of Gastine et al. 2014, PEPI 232, 36. doi:10.1016/j.pepi.2014.03.011, find the same form with U taken from the whole flow): eddy speed 17 m/s on gas giants, 100 m/s on ice giants (held to keep their 3 jets); jet speed scales gas giants about 150 m/s, ice giants about 400 m/s; cloud chemistry by 1-bar temperature, adapted from the effective-temperature classes of Sudarsky et al. 2000 (ApJ 538, 885. doi:10.1086/309160: ammonia below about 150 K Teff, water, clear, alkali 900 to 1500 K, silicate above); the thresholds here are on the 1-bar temperature, the clear class is not modelled and the methane-ice row is an ice-giant addition (docs/fudges.md)"
      }
     },
     "ground": {

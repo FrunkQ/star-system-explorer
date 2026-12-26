@@ -395,9 +395,9 @@
    },
    "models": {
     "f": {
-     "value": 0.1,
+     "value": 0.07,
      "grade": "measured",
-     "source": "Hartigan, Edwards and Ghandour 1995: jets carry about a tenth of what the launching flow brings in"
+     "source": "Nisini et al. 2018: both jets together, the average over the young stars with a jet seen (0.01 to 0.5 from star to star); taken for every body that feeds (fudge F-GP6)"
     },
     "share": {
      "value": 0.01,
@@ -434,7 +434,9 @@
     }
    ],
    "references": [
-    "Hartigan, P., Edwards, S. and Ghandour, L. 1995, Disk accretion and mass loss from young stars, ApJ 452, 736: young stars put about a tenth of what they accrete into their jets. doi:10.1086/176343",
+    "Nisini, B. et al. 2018, Connection between jets, winds and accretion in T Tauri stars: the X-shooter view, A&A 609, A87: 131 young stars; where a jet is seen the two jets together carry 0.01 to 0.5 of what the star takes in, 0.07 on average, and under 0.03 in more than 40% of the stars, most of which show no fast jet. doi:10.1051/0004-6361/201730834",
+    "Hartigan, P., Edwards, S. and Ghandour, L. 1995, Disk accretion and mass loss from young stars, ApJ 452, 736: the first such survey, about 0.01; its accretion rates were later found too high (Gullbring et al. 1998). doi:10.1086/176344",
+    "Gullbring, E., Hartmann, L., Briceno, C. and Calvet, N. 1998, Disk accretion rates for T Tauri stars, ApJ 492, 323: accretion rates up to ten times lower than some earlier surveys gave. doi:10.1086/305032",
     "Bally, J. 2016, Protostellar outflows, ARA&A 54, 491: jets leave at speeds near the escape speed from where they are launched in the inner disc, and are knotted by episodic accretion. doi:10.1146/annurev-astro-081915-023341",
     "Fender, R. P., Belloni, T. M. and Gallo, E. 2004, Towards a unified model for black hole X-ray binary jets, MNRAS 355, 1105: steady jets come from the hot, puffed-up inner flow and are quenched when the thin disc reaches in. doi:10.1111/j.1365-2966.2004.08384.x",
     "Fender, R. P. 2001, Powerful jets from black hole X-ray binaries in low/hard X-ray states, MNRAS 322, 31: a flat radio to infrared spectrum; the jet radiates at most a few per cent of its power. doi:10.1046/j.1365-8711.2001.04080.x"
@@ -528,9 +530,9 @@
      }
     },
     "source": {
-     "text": "Hartigan, Edwards and Ghandour 1995, ApJ 452, 736",
-     "doi": "10.1086/176343",
-     "where": "section 5"
+     "text": "Nisini et al. 2018, A&A 609, A87",
+     "doi": "10.1051/0004-6361/201730834",
+     "where": "section 6 and figure 10"
     },
     "explain": {
      "curious": "Anything that feeds through a puffed-up flow, a young star, a neutron star or a black hole, fires two thin jets out of its poles at about the speed it would take to escape from where they start: hundreds of kilometres a second from a young star, more than half the speed of light from beside a black hole. They shine mostly in radio.",
@@ -541,24 +543,24 @@
       "Ma": 6000000000000000.0,
       "M": 1e+30,
       "rl": 7500000000.0,
-      "Mj": 600000000000000.0,
+      "Mj": 420000000000000.0,
       "vj": 133409.6448287504,
-      "Pj": 5.339440790943514e+24,
-      "Ls": 5.339440790943514e+22,
+      "Pj": 3.73760855366046e+24,
+      "Ls": 3.73760855366046e+22,
       "g": 1.000000099015485,
-      "Lr": 5.339440790943514e+22,
+      "Lr": 3.73760855366046e+22,
       "op": 0.1
      },
      {
       "Ma": 1000000000000000.0,
       "M": 4.1757869999999995e+31,
       "rl": 186060.38107021333,
-      "Mj": 100000000000000.0,
+      "Mj": 69999999999999.99,
       "vj": 173085256.32731956,
-      "Pj": 2.0199061705773063e+30,
-      "Ls": 2.0199061705773064e+28,
+      "Pj": 1.4139343194041145e+30,
+      "Ls": 1.4139343194041145e+28,
       "g": 1.224744871391589,
-      "Lr": 2.0199061705773064e+28,
+      "Lr": 1.4139343194041145e+28,
       "op": 0.1
      }
     ]

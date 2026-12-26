@@ -6,18 +6,20 @@
   chart and the place are in and the view is drawn properly.
 -->
 <script lang="ts" module>
-  import type { GalaxyChart as Chart, ViewSession as Session } from "../../../ui-contract/src/index.ts";
-  type Reads = { chart: Chart; place: { address: string; kpc: [number, number, number] } | null; note: string } | string;
+  import { PRESENT_S, type GalaxyChart as Chart, type ViewSession as Session } from "../../../ui-contract/src/index.ts";
+  import { readPulled, type Pulled } from "./pulled.ts";
+  type Reads = { chart: Chart; pulled: Pulled; place: { address: string; kpc: [number, number, number] } | null; note: string } | string;
   // Kept by the session's node store (UR3): a second journey reads nothing again.
   async function readGalaxy(s: Session, system: string): Promise<Reads> {
     const [g, c] = await Promise.all([s.galaxyChart({ halo: "home" }), s.placeChain(system)]);
     if (!g.ok) return `our galaxy: ${g.message}`;
     // A system with no place in the galaxy (no star slot, GZ13): the journey stays at the galaxy's own view and says
     // so, rather than inventing a place.
+    const pulled = await readPulled(s, g.chart);
     const rung = c.ok ? c.chain.rungs.find((x) => x.rung === "galaxy") : undefined;
-    if (!rung || rung.position.unit !== "kpc") return { chart: g.chart, place: null, note: `this system has no place in our galaxy (${c.ok ? "the place chain gives none" : c.message}), so the zoom stops at the whole galaxy` };
+    if (!rung || rung.position.unit !== "kpc") return { chart: g.chart, pulled, place: null, note: `this system has no place in our galaxy (${c.ok ? "the place chain gives none" : c.message}), so the zoom stops at the whole galaxy` };
     const [x, y, z] = rung.position.value;
-    return { chart: g.chart, place: { address: rung.target, kpc: [x, y, z] }, note: "" };
+    return { chart: g.chart, pulled, place: { address: rung.target, kpc: [x, y, z] }, note: "" };
   }
 </script>
 
@@ -46,6 +48,7 @@
   /** A kiloparsec in metres (IAU 2015 B2). */
   const KPC_M = constant("pc") * 1e3;
   let chart = $state.raw<Chart | null>(null);
+  let pulled = $state.raw<Pulled>(null);
   let place = $state.raw<{ address: string; kpc: [number, number, number] } | null>(null);
   let read = $state(false);
   let port = $state.raw<ViewPort | null>(null);
@@ -55,6 +58,7 @@
     void readGalaxy(session, system).then((r) => {
       if (typeof r === "string") return onready?.({ ok: false, note: r });
       chart = r.chart;
+      pulled = r.pulled;
       place = r.place;
       note = r.note;
       read = true;
@@ -86,7 +90,7 @@
 {#if chart && read}
   <!-- Where the zoom closes in: the star cell's address and place in kpc, or why it has none. -->
   <div class="g" data-journey-galaxy={place ? `${place.address} ${place.kpc.map((x) => Math.round(x * 100) / 100).join(" ")}` : `none: ${note}`}>
-  <Galaxy3D {chart} {place} look="true" seen="free" hud={false} near_kpc={0.005} journey onport={(p) => (port = p)} />
+  <Galaxy3D {chart} {place} motion={pulled?.motion ?? null} tails={pulled?.tails ?? null} moment={pulled ? Number(PRESENT_S) : null} look="true" seen="free" hud={false} near_kpc={0.005} journey onport={(p) => (port = p)} />
   </div>
 {/if}
 

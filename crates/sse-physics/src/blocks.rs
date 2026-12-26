@@ -487,6 +487,61 @@ impl Blocks {
         &self.workings
     }
 
+    /// This library with some blocks' settings changed (SI), for trying a
+    /// change before it is adopted; a load builds its library with
+    /// [`Blocks::from_stack`]. Problems come back in words.
+    pub fn with_settings(
+        &self,
+        wanted: &BTreeMap<String, BTreeMap<String, f64>>,
+    ) -> Result<Blocks, Vec<String>> {
+        let mut by_id = self.by_id.clone();
+        let mut edits = self.edits.clone();
+        let mut problems = vec![];
+        for (block, settings) in wanted {
+            let Some(a) = self.by_id.get(block) else {
+                problems.push(format!("there is no block {block}"));
+                continue;
+            };
+            let mut decl = a.decl().clone();
+            for (name, v) in settings {
+                let Some(q) = decl.params.iter_mut().find(|q| &q.name == name) else {
+                    problems.push(format!("block {block} has no setting {name}"));
+                    continue;
+                };
+                if !v.is_finite() || q.range.is_some_and(|(lo, hi)| *v < lo || *v > hi) {
+                    problems.push(format!("block {block}: {name} {v} is outside its range"));
+                    continue;
+                }
+                edits.push(SettingEdit {
+                    block: block.clone(),
+                    setting: name.clone(),
+                    shipped: q.default,
+                    value: *v,
+                    pack: String::new(),
+                });
+                q.default = *v;
+            }
+            by_id.insert(
+                block.clone(),
+                Arc::new(InForce::new(Box::new(Shared(a.clone())), decl)),
+            );
+        }
+        if !problems.is_empty() {
+            return Err(problems);
+        }
+        for block in wanted.keys() {
+            run_laws_in_force(&mut by_id, Some(block));
+        }
+        let hash = ContentHash::of(&(self.hash, wanted)).expect("the block library hashes");
+        Ok(Blocks {
+            by_id,
+            edits,
+            workings: self.workings.clone(),
+            code: self.code.clone(),
+            hash,
+        })
+    }
+
     /// This library with more blocks given new workings, each a box from
     /// `boxes` that must keep the block's contract, compiled against this
     /// library plus what `extra` adds. For trying a change before it is

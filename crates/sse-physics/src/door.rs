@@ -60,6 +60,11 @@ fn build_floor() -> Vec<PackManifest> {
                 bare.provides = sse_pack::Provides::default();
                 bare.replaces.clear();
                 bare.requires.clear();
+                // FG1: the names of its figures come with their blocks (words
+                // only: the key is not physics).
+                if let Some(f) = full.provides.other.get("figures") {
+                    bare.provides.other.insert("figures".into(), f.clone());
+                }
                 packs.push((dir.clone(), full, bare));
                 packs.len() - 1
             }

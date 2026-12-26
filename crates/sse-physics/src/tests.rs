@@ -120,9 +120,10 @@ fn with_puts_the_physics_and_its_two_views_in_force_and_restores_them() {
 fn bare_physics_has_no_sheet_door_and_only_the_floors_settings() {
     let p = Physics::bare(Arc::new(Reference::default()));
     assert!(p.sheet_door().is_none());
+    // The floor's settings, and the names of their figures (FG1).
     let floor: Vec<&str> = sse_pack::keys::table()
         .iter()
-        .filter(|k| k.floor.is_some())
+        .filter(|k| k.floor.is_some() || k.key == "figures")
         .map(|k| k.key.as_str())
         .collect();
     assert_eq!(p.settings_keys().collect::<Vec<_>>(), floor);

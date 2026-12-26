@@ -67,12 +67,7 @@ pub fn vapour_share(s: &WeatherSettings, c: &Conditions, sub: &crate::settings::
 pub fn made_share(s: &WeatherSettings, c: &Conditions, name: &str) -> f64 {
     s.photochemical
         .iter()
-        .filter(|p| {
-            p.makes == name
-                && c.flux_w_m2 >= p.min_flux_w_m2
-                && c.pressure_bar >= p.min_pressure_bar
-                && !p.needs.is_empty()
-        })
+        .filter(|p| p.makes == name && !p.needs.is_empty() && p.holds(c))
         .map(|p| {
             let least = p
                 .needs
@@ -281,14 +276,9 @@ fn deck_rule<'a>(
     s: &'a WeatherSettings,
     c: &Conditions,
 ) -> Option<&'a crate::settings::Photochemical> {
-    s.photochemical.iter().find(|p| {
-        p.cloud_type == "deck"
-            && c.flux_w_m2 >= p.min_flux_w_m2
-            && c.pressure_bar >= p.min_pressure_bar
-            && p.needs
-                .iter()
-                .all(|(g, x)| c.gases.get(g).copied().unwrap_or(0.0) >= *x)
-    })
+    s.photochemical
+        .iter()
+        .find(|p| p.cloud_type == "deck" && p.holds(c))
 }
 
 /// Cover of a world-wide chemical deck (Venus's sulphuric acid), or 0.

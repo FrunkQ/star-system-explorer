@@ -19,8 +19,10 @@
 // per level so a 2 cm bump keeps its precision 5 km up). The mesh is one small grid drawn again for every level
 // (gpu-ground.ts), so the triangles cost no memory of their own.
 import type { Hole } from "./ground-solids.ts";
-import { cubeDirection as direction, type LiquidOptics, type SurfaceTile } from "../../ui-contract/src/index.ts";
-import { groundColours, siteFrame, wetCover } from "./surface-patch.ts";
+import { cubeDirection as direction, type LiquidOptics, type LivingLook, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { PLANT_REACH } from "./ground-plants.ts";
+import { offStrip, type WornStrip } from "./ground-tracks.ts";
+import { groundColours, plantsAt, siteFrame, wetCover, type GroundPoint } from "./surface-patch.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
 import { bedAt, bedHeight } from "./ground-beds.ts";
 
@@ -126,7 +128,7 @@ export type ClipmapTier = keyof typeof CLIPMAP_TIERS;
  * a point sees, in the vertex stage; and how many rocks are drawn as shapes near the eye (gpu-rocks.ts; none on the
  * basic tier and phones, where rocks are bumps in the ground only: design 7).
  */
-export const GROUND_MARCH = { ultra: { sun: 14, sky: 4, rocks: 12000 }, high: { sun: 8, sky: 3, rocks: 3000 }, basic: { sun: 5, sky: 0, rocks: 0 } } as const;
+export const GROUND_MARCH = { ultra: { sun: 14, sky: 4, rocks: 12000, plants: PLANT_REACH.ultra }, high: { sun: 8, sky: 3, rocks: 3000, plants: PLANT_REACH.high }, basic: { sun: 5, sky: 0, rocks: 0, plants: PLANT_REACH.basic } } as const;
 
 /** The tier for a TrueRun plan tier ("gpu-ultra", "gpu-high", "gpu-basic", "still"). */
 export function clipmapTier(planTier: string): ClipmapTier {
@@ -171,7 +173,7 @@ export interface ClipmapSetup {
   /** Raise or lower along a direction (a lumpy small body's shape over its mean radius, as readPatch's `lump`). */
   lump?: (d: V3) => number;
   /** The ground where no tile was given: height (m), cover, material, albedo. */
-  beyond: (d: V3) => { z: number; cover: number; material: number; albedo: number };
+  beyond: (d: V3) => { z: number; cover: number; material: number; albedo: number; plants?: GroundPoint["plants"] };
   /** The ground's character for the whole site: what a node with no `character` tile over it draws from. */
   detail: GroundDetail;
   /**
@@ -200,6 +202,12 @@ export interface ClipmapSetup {
    * in the drawn ground's fragment stage, never in its heights: the solid's own surfaces fill the hole.
    */
   holes?: readonly Hole[];
+  /** Ground cleared for what stands on it (ground-built.ts `footprint`): discs in site metres where nothing grows and no rock lies. */
+  clear?: readonly { x: number; y: number; r: number }[];
+  /** Ground worn bare between and round what is built (ground-tracks.ts): nothing grows there, and rain makes mud of it. */
+  worn?: readonly WornStrip[];
+  /** What this world's plants look like (VG4), when its tiles carry a living cover: drawn round the eye (ground-plants.ts). */
+  living?: LivingLook;
 }
 
 /** A rock drawn as a shape near the eye: the rock, its centre in local metres, the ground under it (m), its level-0 node (toroidal index), how near for its size. */
@@ -236,7 +244,10 @@ export class GroundClipmap {
   /** Kernel samples across the face at level 0. */
   readonly N0: number;
   readonly levels: Level[];
-  /** Level 0's look per node (toroidal like its heights): linear reflectance r, g, b and 1 where a liquid covers it. */
+  /**
+   * Level 0's look per node (toroidal like its heights): linear reflectance r, g, b with what grows there laid on, and
+   * 1 where a liquid covers it, or minus how high its closed canopy stands over the ground, m (VG3's carpet).
+   */
   readonly look: Float32Array;
   /** Level 0's material per node (MATERIALS index) and its surface age bucket (seeds the bumps: renewed ground, new bumps). */
   readonly material: Uint8Array;
@@ -265,6 +276,8 @@ export class GroundClipmap {
   readonly rockRound: Uint8Array;
   /** The rock size classes drawn (cell levels; empty: no rocks known anywhere round the site). */
   readonly rockClasses: number[];
+  /** Level 0's plants per node (VG3), four bytes: canopy closed, low cover, moisture (255ths), canopy height (half metres). Null: nothing grows here. */
+  readonly plants: Uint8Array | null;
   /** Whether anything is drawn on top of the chain of levels (landforms, rivers, rocks). */
   private readonly onTop: boolean;
   private charByKey = new Map<string, GroundCharacterTile>();
@@ -306,6 +319,7 @@ export class GroundClipmap {
     // Rocks are drawn where the kernel's ground character says so (or the site's, where no tile was read).
     const anyRocks = (setup.character ?? []).some((t) => t.channels.rock_share_pm?.some((v) => v > 0 && v !== NONE16)) || (setup.detail.rock_share ?? 0) > 0;
     this.rockClasses = anyRocks ? rockClasses(setup.spacing_m, ROCK_CLASSES_UP_TO_M) : [];
+    this.plants = setup.tiles.some((t) => t.living) ? new Uint8Array(nn * 4) : null;
     this.stamps = setup.landforms?.length || setup.stamped?.length
       ? new LandformStamps(
           setup.landforms ?? [],
@@ -380,6 +394,19 @@ export class GroundClipmap {
     const ga = Math.floor((j - Math.floor(j / S) * S) / step) * gt.samples + Math.floor((i - Math.floor(i / S) * S) / step);
     const c = v[ga];
     return c === undefined || c === NONE16 ? fallback : c / 100;
+  }
+
+  /** What grows at a point (level-0 node units), from the node nearest it; null under a liquid, where nothing does, or off level 0. */
+  growthAt(px: number, py: number): { closure: number; low: number; moist: number; canopy_m: number } | null {
+    const L = this.levels[0]!;
+    const i = Math.round(px);
+    const j = Math.round(py);
+    const n = this.s.n;
+    if (!this.plants || !L.filled || i < L.ox || j < L.oy || i > L.ox + n - 1 || j > L.oy + n - 1) return null;
+    const q = mod(j, n) * n + mod(i, n);
+    if (this.look[q * 4 + 3]! > 0.5) return null;
+    const p = this.plants;
+    return { closure: p[q * 4]! / 255, low: p[q * 4 + 1]! / 255, moist: p[q * 4 + 2]! / 255, canopy_m: p[q * 4 + 3]! / 2 };
   }
 
   /** The direction of a point given in level-0 node units on the site's face (beyond the face edge too). */
@@ -479,6 +506,9 @@ export class GroundClipmap {
     let sand = 0;
     let grain: number | undefined, crack: number | undefined, crackM: number | undefined, bed: number | undefined, bedM: number | undefined, bedDir: number | undefined;
     let layer: [number, number, number, number, number] | undefined;
+    let plants: GroundPoint["plants"];
+    if (this.plants) this.plants.fill(0, q * 4, q * 4 + 4);
+    let canopy = 0;
     const inFace = i >= 0 && j >= 0 && i < this.N0 && j < this.N0;
     const t = inFace ? this.byKey.get(`${this.face}/${s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`) : undefined;
     const d = s.lump ? this.dirOfNode(i, j) : null;
@@ -489,6 +519,15 @@ export class GroundClipmap {
       material = t.material[a]!;
       albedo = t.albedo[a]! / 1000;
       age = t.surface_age_myr[a] ?? 0;
+      plants = plantsAt(t, a);
+      const lv = t.living;
+      if (this.plants && lv) {
+        const tall = lv.canopy_dm[a]! / 10;
+        this.plants.set([lv.closure[a]!, lv.ground[a]!, lv.moist[a]!, Math.min(255, Math.round(tall * 2))], q * 4);
+        // No carpet of far crowns over what is built. The plants themselves are asked one by one (ground-plants.ts): a
+        // node here is tens of metres across, and clearing the whole of it for a track left a bare field either side.
+        if (!((s.clear?.length || s.worn?.length) && this.cleared(...this.localOfNode(i, j), s.spacing_m / 2))) canopy = (tall * lv.closure[a]!) / 255;
+      }
       const gt = this.charByKey.get(`${this.face}/${s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`);
       const g = gt;
       const step = gt ? S / gt.samples : 1;
@@ -541,6 +580,7 @@ export class GroundClipmap {
       cover = b.cover;
       material = b.material;
       albedo = b.albedo;
+      plants = b.plants;
     }
     if (d && s.lump) z += (s.lump(d) - 1) * s.radius_m;
     const L = this.levels[0]!;
@@ -549,8 +589,8 @@ export class GroundClipmap {
     const depth = cover !== 0 ? Math.max(0, (s.sea_m ?? 0) - z) : 0;
     // Ice on land is ground (snow structures, rocks where the kernel has them); only a liquid or sea ice is wet.
     const wet = wetCover(cover, depth);
-    const c = groundColours({ z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}) });
-    this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], wet ? 1 : 0], q * 4);
+    const c = groundColours({ z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}), ...(plants && !wet ? { plants } : {}) });
+    this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], wet ? 1 : -canopy], q * 4);
     this.material[q] = material;
     this.era[q] = ageBucket(age);
     this.first[q] = Math.min(rough, FIRST_BUMP_CAP * s.spacing_m);
@@ -716,11 +756,16 @@ export class GroundClipmap {
   rocksIn(x0: number, y0: number, x1: number, y1: number, classes: readonly number[] = this.rockClasses): Rock[] {
     const all = rocksIn(this.s.seed, this.face, classes, this.s.spacing_m, x0, y0, x1, y1, this.cellAt);
     const cut = this.s.cut;
-    if (!cut) return all;
+    if (!cut && !this.s.clear?.length && !this.s.worn?.length) return all;
     return all.filter((r) => {
       const [x, y] = this.localOfNode(r.px, r.py);
-      return !(cut.at(x, y) > 0);
+      return !(cut && cut.at(x, y) > 0) && !this.cleared(x, y, r.d / 2);
     });
+  }
+
+  /** Is this spot (and `more` metres round it) on ground cleared for something built? Worn ground asks only for `foot`. */
+  cleared(x: number, y: number, more = 0, foot = more): boolean {
+    return !!this.s.clear?.some((c) => Math.hypot(x - c.x, y - c.y) < c.r + more) || !!this.s.worn?.some((w) => offStrip(w, x, y) < foot);
   }
 
   /** Metres east and north per level-0 node unit along i and along j, at a point: [dxdi, dxdj, dydi, dydj]. */
@@ -854,7 +899,7 @@ export class GroundClipmap {
       if (dist > per_m * r.d) continue;
       const x = lx + eye_x;
       const y = ly + eye_y;
-      if (cut && cut.at(x, y) > 0) continue;
+      if ((cut && cut.at(x, y) > 0) || this.cleared(x, y, r.d / 2)) continue;
       const k = this.levelAtNode(r.px, r.py);
       if (k < 0) continue;
       const z = this.heightAtNode(r.px, r.py, this.levels.length - 1, x, y) - r.h * stampWeight(r.d, this.spacing(k));

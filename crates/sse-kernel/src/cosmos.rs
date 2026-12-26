@@ -8,10 +8,11 @@ use crate::err;
 use crate::protocol::Response;
 use sse_core::{math as m, Address, Seed};
 use sse_cosmos::cosmology::Cosmology;
+use sse_cosmos::cosmology::Params;
 use sse_cosmos::envelope::{GalaxyEnvelope, Place};
 use sse_cosmos::haloes::Haloes;
 use sse_cosmos::rings::{self, GROUPS};
-use sse_cosmos::scenario::{base_cosmology_pack, CosmologyPack};
+use sse_cosmos::scenario::CosmologyPack;
 use sse_cosmos::web::{Web, WebParams};
 
 /// The named haloes a GM can chart before a universe has its own galaxy list:
@@ -28,17 +29,21 @@ pub(crate) fn now_gyr() -> Result<f64, Response> {
 }
 
 /// The universe's present, whole seconds from the origin (time design
-/// ruling 12A.1), stated once in base-cosmology. Read once per thread: the
-/// pack is compiled in and its present never changes.
+/// ruling 12A.1): the topmost pack's `cosmology.params.present_s`.
 pub(crate) fn present_s() -> i64 {
-    thread_local! {
-        static PRESENT: i64 = settings().map(|c| c.present_s).expect("base cosmology states present_s");
-    }
-    PRESENT.with(|p| *p)
+    sse_physics::read::<CosmologyPack>().present_s
 }
 
+/// The cosmology settings in force (SD4: through the settings door, so a
+/// loaded pack's reach every galaxy). The measured parameters come fresh from
+/// the constants in force, which a dated call may change under one physics.
 fn settings() -> Result<CosmologyPack, Response> {
-    CosmologyPack::from_packs(&[base_cosmology_pack()]).map_err(|e| err("bad_pack", e))
+    let kept =
+        sse_physics::try_read::<CosmologyPack>().map_err(|e| err("bad_pack", e.to_string()))?;
+    let mut cp = (*kept).clone();
+    let present = cp.present_s as f64 / sse_core::sheet::YR_JULIAN / 1.0e9;
+    cp.params = Params::from_cosmos(&sse_core::constants::cosmos(), present);
+    Ok(cp)
 }
 
 /// The cosmology and its tables (the sigma(M) table is 281 integrals, about
@@ -148,6 +153,18 @@ thread_local! {
     /// it. Keyed by everything it is made from.
     static FED: std::cell::RefCell<Vec<(String, std::rc::Rc<sse_cosmos::galaxy::Galaxy>)>> =
         const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// A galaxy, what else its remains were shaped with, and the shapes.
+type Kept = (
+    std::rc::Rc<sse_cosmos::galaxy::Galaxy>,
+    sse_core::ContentHash,
+    std::rc::Rc<sse_cosmos::remains::Cache>,
+);
+
+thread_local! {
+    /// The shapes of the last two galaxies' remains (`remains_kept`).
+    static REMAINS: std::cell::RefCell<Vec<Kept>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 thread_local! {
@@ -304,6 +321,34 @@ pub(crate) fn fed_galaxy(
         f.truncate(4);
     });
     Ok(g)
+}
+
+/// The shapes of a kept galaxy's remains, kept beside it: every read of its
+/// stars asks for them, and they are made from the galaxy, the physics in
+/// force and the stars' settings alone.
+fn remains_kept(
+    g: &std::rc::Rc<sse_cosmos::galaxy::Galaxy>,
+    stars: &sse_cosmos::stars::StarParams,
+) -> std::rc::Rc<sse_cosmos::remains::Cache> {
+    // The one constant they read is told apart too: a stack may give it a
+    // history.
+    let key = sse_core::ContentHash::of(&(
+        sse_physics::in_force().hash(),
+        sse_physics::constant_or_base("M_sun").map_or(0, f64::to_bits),
+        stars,
+    ))
+    .expect("the settings hash");
+    REMAINS.with(|r| {
+        let mut r = r.borrow_mut();
+        let same = |k: &Kept| std::rc::Rc::ptr_eq(&k.0, g) && k.1 == key;
+        if let Some(k) = r.iter().find(|k| same(k)) {
+            return k.2.clone();
+        }
+        let c = std::rc::Rc::<sse_cosmos::remains::Cache>::default();
+        r.insert(0, (g.clone(), key, c.clone()));
+        r.truncate(2);
+        c
+    })
 }
 
 /// The sky draw's settings (Y2).
@@ -1140,6 +1185,7 @@ pub(crate) struct SliceAsk<'a> {
 }
 
 /// The cube with its fine strands (V9w6): packed for the binary lane.
+// plumbing: packing numbers into bytes.
 fn strand_cube(
     c: &Cosmology,
     f: &Web,
@@ -1156,7 +1202,6 @@ fn strand_cube(
     let place: Vec<u8> = at
         .iter()
         .flat_map(|x| {
-            // plumbing: packing.
             let u = ((f64::from(*x) / span + 0.5) * 65535.0).clamp(0.0, 65535.0);
             ((u + 0.5) as u16).to_le_bytes()
         })
@@ -1694,6 +1739,7 @@ pub(crate) fn reconstruct_origin(
     };
     let h = home_of(&hs, &cp, home.halo())?.halo;
     let g = fed_galaxy(&c, &cp, &hs, &h, home.inks(&h.address))?;
+    let remains = remains_kept(&g, &cp.stars);
     let g = &*g;
     let addr: Address = h
         .address
@@ -1706,7 +1752,7 @@ pub(crate) fn reconstruct_origin(
         params: cp.envelope.clone(),
         seed: *seed,
         address: addr,
-        remains: Default::default(),
+        remains,
         texture: Default::default(),
         arms: Default::default(),
     };
@@ -1794,6 +1840,8 @@ pub(crate) fn with_world<R>(
     };
     let h = home_of(&hs, &cp, home.halo())?.halo;
     let g = fed_galaxy(&c, &cp, &hs, &h, home.inks(&h.address))?;
+    let star_params = params.unwrap_or_else(|| cp.stars.clone());
+    let remains = remains_kept(&g, &star_params);
     let g = &*g;
     let addr: Address = h
         .address
@@ -1806,14 +1854,14 @@ pub(crate) fn with_world<R>(
         params: cp.envelope.clone(),
         seed: *seed,
         address: addr.clone(),
-        remains: Default::default(),
+        remains,
         texture: Default::default(),
         arms: Default::default(),
     };
     let st = sse_cosmos::stars::Stars {
         env: &env,
         green: cp.green.clone(),
-        params: params.unwrap_or_else(|| cp.stars.clone()),
+        params: star_params,
         seed: *seed,
         galaxy: addr,
     };

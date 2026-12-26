@@ -8,10 +8,12 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, craftStateOf, STATE_FIELD, type ShipState, stateWay, packShipDesigns, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { KnownTo, dateWords, defaultCalendar, fromPackCalendar, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "./words.ts";
+  import type { BuildRecipe } from "../../../renderer/src/index.ts";
   import { Aboard, Picture } from "../../manifest/src/index.ts";
+  import { StateRow } from "../../ship/src/index.ts";
   import { Power } from "../../flow/src/index.ts";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -57,7 +59,7 @@
   const currentTemplate = $derived(current ? templateOf(current, templates) : undefined);
   const shownFacts = $derived.by(() => {
     if (!current) return [];
-    const all = current.facts.filter((f) => f.field !== "name" && !PICTURE_FIELDS.includes(f.field) && !(Object.values(FUEL_FIELDS) as string[]).includes(f.field) && (depth === "engine" || !BOOKKEEPING.includes(f.field)));
+    const all = current.facts.filter((f) => f.field !== "name" && f.field !== STATE_FIELD && !PICTURE_FIELDS.includes(f.field) && !(Object.values(FUEL_FIELDS) as string[]).includes(f.field) && (depth === "engine" || !BOOKKEEPING.includes(f.field)));
     return depth === "curious" ? all.filter((f) => f.field.startsWith("construct.")).slice(0, 4) : all;
   });
 
@@ -137,6 +139,9 @@
   let aboardOpen = $state(false);
   // The picture (designed from its parts, or the GM's own) opens like Aboard and Log: the card stays short.
   let pictureOpen = $state(false);
+  // How the picked craft stands and the design it is built to, for its picture (YD19).
+  let craftStanding = $state.raw<{ state: string; from?: string; k?: number } | null>(null);
+  let craftDesign = $state.raw<{ build: BuildRecipe; states: ShipState[] } | null>(null);
   // Its power books as a flow (RK13): every seat, the GM's with the honesty marks.
   let powerOpen = $state(false);
   const places = $derived([
@@ -154,6 +159,23 @@
     if (!current || !gm || ws.desk !== "build") return;
     const res = await session.send({ kind: "set_value", address: current.address, field: "construct.design", value: r as Json, at_yr: ws.campaign_now_yr ?? ws.now_yr });
     note = res.status === "applied" ? null : res.status === "refused" ? res.reason : "Sent to the game master.";
+  }
+  // The designs a ship here can be built to (SD1): the campaign's own, then those its packs bring.
+  let designs = $state.raw<{ id: string; name: string }[]>([]);
+  $effect(() => {
+    void ws.revision;
+    if (!gm) return;
+    void session.designs().then((r) => {
+      const own = r.ok ? r.designs.map((d) => ({ id: d.id, name: d.name || d.design.name || d.id })) : [];
+      const theirs = packShipDesigns(session.stack().base).map(({ design: d }) => ({ id: d.id, name: d.name || d.id }));
+      designs = [...own, ...theirs.filter((d) => !own.some((o) => o.id === d.id))];
+    });
+  });
+  const builtTo = $derived(current ? designRefOf(factOf(current, DESIGN_FIELD)) : null);
+  async function buildTo(id: string) {
+    if (!current || !editing || !id) return;
+    const r = await session.send({ kind: "set_value", address: current.address, field: DESIGN_FIELD, value: { design: id }, at_yr: secondsToYears(await campaignAt()) });
+    note = r.status === "applied" ? null : why(r);
   }
   async function setFact(field: string, raw: string, was: unknown) {
     if (!current) return;
@@ -225,7 +247,8 @@
       const v = factOf(s, DESIGN_FIELD);
       const ref = designRefOf(v);
       const b = ref ? null : buildOf(v);
-      const ask = ref ? { design: ref, aboard: aboardOf(s.facts) } : b ? { build: b } : null;
+      const state = craftStateOf(factOf(s, STATE_FIELD))?.state;
+      const ask = ref ? { design: ref, aboard: aboardOf(s.facts), ...(state ? { state } : {}) } : b ? { build: b } : null;
       const key = ask ? JSON.stringify(ask) + (ref ? `@${ws.revision}` : "") : "";
       if (builtKey[s.address] === key) continue;
       builtKey[s.address] = key;
@@ -234,7 +257,8 @@
         continue;
       }
       const at = s.address;
-      void session.shipSums(ask).then((r) => {
+      // A state its design no longer names counts for nothing: it flies as built (as the kernel's flights read it).
+      void session.shipSums(ask).then(async (r) => (!r.ok && ref && state ? session.shipSums({ design: ref, aboard: aboardOf(s.facts) }) : r)).then((r) => {
         if (builtKey[at] === key && r.ok) built = { ...untrack(() => built), [at]: r.sums.record as unknown as NavShip };
       });
     }
@@ -330,7 +354,19 @@
                 {#if depth === "engine"}<span class="mono muted small"> {f.field}</span>{/if}
               </dd>
             {/each}
+            {#if !isStation(current) && (builtTo || (editing && designs.length))}
+              <dt>Built to</dt>
+              <dd>
+                {#if editing}
+                  <select value={builtTo ?? ""} onchange={(e) => buildTo(e.currentTarget.value)} aria-label="The design it is built to" data-built-to>
+                    <option value="" disabled>{buildOf(factOf(current, DESIGN_FIELD)) ? "its own build" : "no design"}</option>
+                    {#each designs as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+                  </select>
+                {:else}{designs.find((d) => d.id === builtTo)?.name ?? builtTo}{/if}
+              </dd>
+            {/if}
           </dl>
+          {#key current.address}<StateRow {session} construct={current} way={stateWay(ws.desk, gm)} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} onlook={() => (pictureOpen = true)} />{/key}
           {#if depth === "curious" && current.facts.length > shownFacts.length}<p class="small muted">More at Science depth.</p>{/if}
           <nav class="links">
             {#if bodyAt(current.address)}<a href={placeHash({ scale: "world", system: scene.system, world: bodyAt(current.address)! })}>Open the world it is at</a>{/if}
@@ -343,7 +379,7 @@
           </nav>
           {#if pictureOpen}
             <div use:opensFrom={() => document.querySelector("[data-picture-toggle]")}>
-              <Picture {ctx} construct={current} nav={navOf(current)} {editing} name={nameOf(current)} station={isStation(current) ? { words: currentTemplate?.explain ?? "", tags: currentTemplate?.tags ?? [], ondesign: setDesign } : null} />
+              <Picture {ctx} construct={current} nav={navOf(current)} design={craftDesign} standing={craftStanding} {editing} name={nameOf(current)} station={isStation(current) ? { words: currentTemplate?.explain ?? "", tags: currentTemplate?.tags ?? [], ondesign: setDesign } : null} />
             </div>
           {/if}
           {#if aboardOpen}

@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.base-starters",
- "version": "0.2.0",
+ "version": "0.3.0",
  "kind": [
   "base-physics"
  ],
@@ -561,6 +561,148 @@
        "text": "Kervella, P. et al. 2008, A&A 488, 667: The radii of the nearby K5V and K7V stars 61 Cygni A and B, Table 5 (radii, temperatures, luminosities, the CESAM2k model masses and the parallaxes) and section 3.1 (the orbit's angular semi-major axis, 24.65 arcsec, and a period of six to seven centuries; read 1 Dec 2026)",
        "status": "verified",
        "url": "https://arxiv.org/abs/0806.4049"
+      }
+     ]
+    },
+    "varrow": {
+     "title": "Varrow",
+     "about": "Varrow, a made-up yellow-white star, and Ixora, its warm, wet world under forest. Everything typed is the author's; climate, weather, ground and what grows where are worked out from it, and differ in every campaign. Built by scripts/build-base-starters.py.",
+     "bodies": [
+      {
+       "id": "varrow",
+       "name": "Varrow",
+       "kind": "star",
+       "host": null,
+       "values": {
+        "body.mass": {
+         "v": 2.18724e+30,
+         "unit": "kg",
+         "src": "authored",
+         "note": "1.1 solar masses: a little whiter than the Sun, so its daylight leaves green green"
+        },
+        "body.radius": {
+         "v": 751356000.0,
+         "unit": "m",
+         "src": "authored",
+         "note": "1.08 solar radii"
+        },
+        "star.effective_temperature": {
+         "v": 6000.0,
+         "unit": "K",
+         "src": "authored"
+        },
+        "star.luminosity": {
+         "v": 5.20608e+26,
+         "unit": "W",
+         "src": "authored",
+         "note": "1.36 solar luminosities"
+        },
+        "system.age_gyr": {
+         "v": 4.5,
+         "unit": "Gyr",
+         "src": "authored",
+         "note": "old enough for life to have come ashore"
+        }
+       }
+      },
+      {
+       "id": "ixora",
+       "name": "Ixora",
+       "kind": "planet",
+       "host": "varrow",
+       "values": {
+        "body.mass": {
+         "v": 5.37498e+24,
+         "unit": "kg",
+         "src": "authored",
+         "note": "0.9 Earth masses"
+        },
+        "body.radius": {
+         "v": 6148015.0,
+         "unit": "m",
+         "src": "authored",
+         "note": "0.965 Earth radii"
+        },
+        "orbit.semi_major_axis": {
+         "v": 166801625800.0,
+         "unit": "m",
+         "src": "authored"
+        },
+        "orbit.eccentricity": {
+         "v": 0.01,
+         "unit": "1",
+         "src": "authored"
+        },
+        "body.rotation_period": {
+         "v": 93600.0,
+         "unit": "s",
+         "src": "authored",
+         "note": "a 26 hour day"
+        },
+        "body.obliquity": {
+         "v": 8.0,
+         "unit": "deg",
+         "src": "authored",
+         "note": "a small tilt, so the rains stay over the same ground"
+        },
+        "hydrosphere.water_mass": {
+         "v": 1.4e+21,
+         "unit": "kg",
+         "src": "authored",
+         "note": "one Earth ocean"
+        },
+        "atmosphere.surface_pressure": {
+         "v": 130000.0,
+         "unit": "Pa",
+         "src": "authored"
+        },
+        "atmosphere.main": {
+         "v": "n2",
+         "unit": "substance",
+         "src": "authored",
+         "note": "nitrogen, with a fifth oxygen"
+        },
+        "atmosphere.composition.n2": {
+         "v": 0.788,
+         "unit": "1",
+         "src": "authored"
+        },
+        "atmosphere.composition.o2": {
+         "v": 0.2,
+         "unit": "1",
+         "src": "authored"
+        },
+        "atmosphere.composition.ar": {
+         "v": 0.01,
+         "unit": "1",
+         "src": "authored"
+        },
+        "atmosphere.composition.co2": {
+         "v": 0.002,
+         "unit": "1",
+         "src": "authored"
+        },
+        "life.pigment.flora": {
+         "v": "chlorophyll",
+         "unit": "pigment",
+         "src": "authored",
+         "note": "green plants stand on its land"
+        },
+        "life.plants.growth": {
+         "v": "jungle",
+         "unit": "growth",
+         "src": "authored",
+         "note": "they grow as thick as they can"
+        }
+       }
+      }
+     ],
+     "regions": [],
+     "sources": [
+      {
+       "id": "authored",
+       "text": "Made up for Star System Explorer: no real star or world",
+       "status": "authored"
       }
      ]
     }

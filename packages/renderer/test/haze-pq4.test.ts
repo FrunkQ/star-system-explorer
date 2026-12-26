@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { airLuts, hazeExt, readMultiple, readTransmittance, type AirShape } from "../src/air-luts.ts";
-import { hazeOf, lagWords, readTrueFace, sheetColours, withAir } from "../src/true-air.ts";
+import { gasInFront, hazeOf, lagWords, readTrueFace, sheetColours, withAir } from "../src/true-air.ts";
 import type { WeatherCell, WeatherTile } from "../src/weather.ts";
 import { SURFACE_MATERIALS, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { Session } from "../../ui-contract/src/session.ts";
@@ -60,6 +60,19 @@ test("an orange haze in the shell: the rim turns orange where clean air's is blu
   readTransmittance(a, 0, 1, ta);
   readTransmittance(b, 0, 1, tb);
   assert.ok(tb[1]! < 0.01 * ta[1]!, `a depth of 9.6 lets almost nothing through straight: ${tb[1]} against ${ta[1]}`);
+});
+
+test("a layer at a height of its own: left to the picture, and only the gas above it is drawn in front of it", () => {
+  const GREEN: [number, number, number] = [0.17, 0.5, 0.12];
+  const sheet = { kind: "a living layer", colour: GREEN, at_bar: 0.03, width_ln_p: 0.5 };
+  assert.equal(hazeOf(tiles([{ ...sheet, optical_depth: 7 }])), undefined);
+  assert.ok(Math.abs(gasInFront(tiles([{ ...sheet, optical_depth: 7 }]), 8) - 0.03 / 8) < 1e-4, "a thick layer hides the air under it");
+  assert.equal(gasInFront(tiles([]), 8), 1);
+  assert.equal(gasInFront(tiles([{ kind: "organic haze", optical_depth: 9.6, colour: ORANGE }]), 8), 1, "a haze mixed through the air");
+  // A layer in one cell only is a patch: the air is seen beside it.
+  const patchy = tiles([]);
+  patchy[0]!.cells[0]!.aerosols = [{ ...sheet, optical_depth: 7 }];
+  assert.ok(gasInFront(patchy, 8) > 0.99);
 });
 
 test("no haze leaves the shell as it was", () => {

@@ -206,11 +206,13 @@ fn every_typed_read_names_keys_the_table_knows() {
                 // time is read only when a pack carries it; builds only adds
                 // held parts to a palette the floor already gives; designs
                 // are read only from a pack that carries them (YD0); repeats
-                // are none until a pack carries one (RB1; RB2 gives the first).
+                // are none until a pack carries one (RB1; RB2 gives the first);
+                // living layers in the air are a pack's alone (AD1).
                 row.floor.is_some()
                     || *k == "time"
                     || *k == "builds"
                     || *k == "designs"
+                    || *k == "weather_blooms"
                     || *k == "repeats",
                 "{k}: a typed read with no floor fails on a stack without it"
             );

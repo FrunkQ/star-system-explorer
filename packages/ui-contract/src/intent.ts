@@ -108,6 +108,17 @@ export function yearsToSeconds(yr: number): bigint {
   return BigInt(whole) * YEAR_S + BigInt(Math.round((yr - whole) * Number(YEAR_S)));
 }
 
+/**
+ * A kernel date as a plain number for a write's JSON, never later than the date itself. Past 2^53 s a double steps by
+ * tens of seconds, and rounding up dated a thing after the edit that made it: its Undo then found nothing there.
+ */
+export function secondsNotAfter(at_s: bigint): number {
+  let n = Number(at_s);
+  // The digits JSON writes are what the kernel reads, so those are compared, not the double behind them.
+  for (let step = 1; BigInt(String(n)) > at_s; step *= 2) n = Number(at_s - BigInt(step));
+  return n;
+}
+
 const YEAR_MIN = Number(YEAR_S) / 60;
 
 /**

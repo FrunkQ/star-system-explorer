@@ -5,7 +5,7 @@
 // Nothing here is invented: spin, spot coverage, cycle phase, X-ray power and the flare list (times, rise, decay,
 // peak power, energy, drawn from the light track's flare-frequency law) all come from `read_activity` (O10). This
 // file only places them on the disc at a time and draws them with star.ts.
-import { constant, type Json } from "../../ui-contract/src/index.ts";
+import { BLACK_HOLE, constant, type Json, type SystemScene } from "../../ui-contract/src/index.ts";
 import type { Prominence } from "./star-prominences.ts";
 import { spotsFromRegions, type Regions } from "./star-regions.ts";
 import { pulseFrom, type Pulse } from "./star-pulse.ts";
@@ -58,7 +58,7 @@ export function readingStar(address: string, given: GivenStar, age_s?: number): 
   const teff = Number(given.teff_k);
   const mass = Number(given.mass_sun) * constant("M_sun");
   const radius = Number(given.radius_sun) * constant("R_sun");
-  if (!(teff > 0 && mass > 0 && radius > 0)) return null;
+  if (given.phase === BLACK_HOLE || !(teff > 0 && mass > 0 && radius > 0)) return null;
   const lum = 4 * Math.PI * radius * radius * constant("sigma_SB") * teff ** 4;
   return { address, teff, mass, radius, lum, age_s: Number(age_s) > 0 ? Number(age_s) : 4.6e9 * constant("yr_julian"), activity: {}, moment: {}, flares: [], prominences: [], reading: true };
 }
@@ -79,11 +79,34 @@ export interface GivenStar {
   teff_k?: number;
   mass_sun?: number;
   radius_sun?: number;
+  /** The star's age these numbers are for, seconds, when that is not its present (a look ahead): they are then the star itself, and the kernel's present facts never stand in for them. */
+  at_age_s?: number;
+  /** What it is at that age, in the ageing model's words. */
+  phase?: string;
 }
+
+/** The star at `address` as the scene shows it: in a look ahead the ageing model's star at that date, else its facts. */
+export function starGiven(scene: Pick<SystemScene, "subjects" | "star_then">, address: string): GivenStar {
+  const then = scene.star_then;
+  if (then?.address === address) return { teff_k: then.teff_k, mass_sun: then.mass_sun, radius_sun: then.radius_sun, at_age_s: then.age_myr * 1e6 * constant("yr_julian"), phase: then.phase };
+  const facts = scene.subjects.find((s) => s.address === address)?.facts ?? [];
+  const num = (k: string) => Number(facts.find((x) => x.field === k)?.value);
+  return { teff_k: num("teff_k"), mass_sun: num("mass_sun"), radius_sun: num("radius_sun") };
+}
+
+/** What a read star is kept by: the star and the numbers it was read for, so another age or an edit is another read. */
+export const starKey = (system: string, address: string, given: GivenStar): string => [system, address, given.teff_k, given.mass_sun, given.radius_sun, given.at_age_s ?? "present"].join("|");
+
+/** What a body that gives off no light is drawn as in True (a black hole): dark. */
+export const NO_LIGHT = "#000000";
+
+/** How long the date must rest in a look ahead before its star is read, ms: a drag along the slider passes many ages. */
+export const STAR_SETTLE_MS = 200;
 
 /**
  * Read a star's facts and activity from the kernel: a LiveStar, or why there is none. A star the resolved system
- * does not describe (an authored system) is taken from its scene facts when they give all three numbers.
+ * does not describe (an authored system) is taken from its scene facts when they give all three numbers. A star given
+ * at another age (`at_age_s`, a look ahead) is read as it is then.
  */
 /** A world the kernel checks each mass ejection against (read_activity's targets: a circular orbit in the star's equator). */
 export interface ActivityTarget {
@@ -120,19 +143,24 @@ export function targetsFromFacts(facts: Record<string, Record<string, Json> | un
 /** `targets`: worlds to check each ejection against (hits and misses); "system" fills them from the system's own orbits. */
 export async function readLiveStar(session: StarReader, system: string, address: string, given: GivenStar = {}, targets?: ActivityTarget[] | "system"): Promise<LiveStar | string> {
   const rs = await session.resolvedSystem(system);
-  if (!rs.ok) return rs.message;
-  const f = rs.result.facts[address] ?? {};
-  const pick = (k: number, g: number | undefined) => (k > 0 ? k : Number(g) > 0 ? Number(g) : NaN);
+  const ahead = given.at_age_s !== undefined;
+  // A look ahead brings the star's own numbers, so a system the universe does not hold can still be looked ahead on.
+  if (!rs.ok && !ahead) return rs.message;
+  const facts = rs.ok ? (rs.result.facts as Record<string, Record<string, Json>>) : {};
+  const f = facts[address] ?? {};
+  if (ahead && given.phase === BLACK_HOLE) return "At this date it is a black hole, which gives off no light of its own, so its place is dark. The light it bends is not drawn here.";
+  const pick = (k: number, g: number | undefined) => (k > 0 && !ahead ? k : Number(g) > 0 ? Number(g) : NaN);
   const teff = pick(Number(f["star.effective_temperature"]), given.teff_k);
   const mass = pick(Number(f["body.mass"]), given.mass_sun === undefined ? undefined : given.mass_sun * constant("M_sun"));
   const radius = pick(Number(f["body.radius"]), given.radius_sun === undefined ? undefined : given.radius_sun * constant("R_sun"));
-  const age = Number(rs.result.facts[system]?.["system.age"] ?? 0);
+  const age = given.at_age_s ?? Number(facts[system]?.["system.age"] ?? 0);
   if (!(teff > 0 && mass > 0 && radius > 0)) return "The kernel has no temperature, mass and radius for this star yet, so there is nothing true to draw.";
   const lum = 4 * Math.PI * radius * radius * constant("sigma_SB") * teff ** 4;
   const age_s = age > 0 ? age : 4.6e9 * constant("yr_julian");
-  const aim = targets === "system" ? targetsFromFacts(rs.result.facts as Record<string, Record<string, Json>>, address) : targets;
+  // Orbits in the facts are today's, so in a look ahead there is nothing true to aim ejections at.
+  const aim = ahead ? undefined : targets === "system" ? targetsFromFacts(facts, address) : targets;
   // Its nearest partner star, if it has one: the kernel holds its spin to their orbit by tides when they are close.
-  const partner = partnerOf(rs.result.facts as Record<string, Record<string, Json>>, address);
+  const partner = partnerOf(facts, address);
   const star = { address, mass_kg: mass, radius_m: radius, luminosity_w: lum, teff_k: teff, age_s, ...(aim?.length ? { targets: aim as unknown as Json[] } : {}), ...(partner ? { partner } : {}) };
   // Whether it pulsates (XO19): asked beside its activity, from the same facts and its metal content.
   const z = Number(f["star.metallicity_z"]);

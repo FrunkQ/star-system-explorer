@@ -312,7 +312,7 @@ export type FuelTank = keyof typeof FUEL_FIELDS;
 /** Kilograms per tonne: the kept fuel levels hold kg (the fact table's SI); the gauges and voyage panels speak tonnes. */
 export const KG_PER_T = 1000;
 /** Words for the manifest's kept kinds on a ship's own record, for its log. */
-export const MANIFEST_WORDS: Record<string, string> = { [FUEL_FIELDS.propellant]: "Reaction mass", [FUEL_FIELDS.jump]: "Jump fuel", "life_support.recycled": "Recycled share", "picture.own": "Pictures", "picture.shown": "Opens on", "construct.design": "Design" };
+export const MANIFEST_WORDS: Record<string, string> = { [FUEL_FIELDS.propellant]: "Reaction mass", [FUEL_FIELDS.jump]: "Jump fuel", "life_support.recycled": "Recycled share", "picture.own": "Pictures", "picture.shown": "Opens on", "construct.design": "Design", "construct.state": "State" };
 
 export interface FuelGauge {
   tank: FuelTank;

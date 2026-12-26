@@ -231,9 +231,10 @@ pub fn young_jet(seed: &Seed, p: &YoungStarInput, at_s: f64) -> Result<Option<De
     });
     let why = vec![
         format!(
-            "{} takes in {:.1e} solar masses a year from its disc and fires a tenth of it out in two jets at {:.0} km/s.",
+            "{} takes in {:.1e} solar masses a year from its disc and fires {:.0}% of it out in two jets at {:.0} km/s.",
             p.star,
             p.accretion_kg_s * YEAR_S / crate::MSUN_KG,
+            100.0 * mj / p.accretion_kg_s.max(1e-300),
             vj / 1e3
         ),
         format!(

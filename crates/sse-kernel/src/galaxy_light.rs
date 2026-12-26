@@ -338,6 +338,50 @@ fn dust_ratios(eye: &Eye, g: &Grid) -> Result<serde_json::Value, Response> {
     }))
 }
 
+/// The births of a galaxy it took in, up to `at` (Gyr), as age and stars: each
+/// time bin's stars made evenly over the bin, not all at its middle, or the
+/// galaxy flares up each time a bin's middle goes by. The youngest are laid
+/// finest, as a ring's are.
+// plumbing: bookkeeping of the bins' edges.
+pub(crate) fn taken_births(births: &[sse_cosmos::remains::Birth], at: f64) -> Vec<(f64, f64)> {
+    let mut out = vec![];
+    for (i, b) in births.iter().enumerate() {
+        let before = i
+            .checked_sub(1)
+            .map(|j| 0.5 * (births[j].born() + b.born()));
+        let after = births.get(i + 1).map(|n| 0.5 * (b.born() + n.born()));
+        let (t0, t1) = match (before, after) {
+            (Some(x), Some(y)) => (x, y),
+            (Some(x), None) => (x, 2.0 * b.born() - x),
+            (None, Some(y)) => (2.0 * b.born() - y, y),
+            (None, None) => (b.born(), b.born()),
+        };
+        if t0 >= at || b.stars <= 0.0 {
+            continue;
+        }
+        if t1 <= t0 {
+            out.push((at - b.born(), b.stars));
+            continue;
+        }
+        let end = t1.min(at);
+        let share = (end - t0) / (t1 - t0);
+        // Halves towards the date shown, down to its youngest light.
+        let (mut far, near) = (at - t0, at - end);
+        while far > near {
+            let mut close = near.max(0.5 * far);
+            if close - near < 0.002 {
+                close = near;
+            }
+            out.push((
+                0.5 * (far + close),
+                b.stars * share * (far - close) / (end - t0),
+            ));
+            far = close;
+        }
+    }
+    out
+}
+
 /// The step of the ring's states at `at`.
 fn step_at(d: &Disc, at: f64) -> usize {
     let n = d.states.first().map_or(1, |s| s.len()).max(1);
@@ -693,11 +737,9 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
                     continue;
                 }
                 // Light per M☉ of stars still shining, from its own births.
-                let born: Vec<(f64, f64)> = c
-                    .births
+                let born: Vec<(f64, f64)> = taken_births(&c.births, at)
                     .iter()
-                    .filter(|b| b.born() < at)
-                    .map(|b| (at - b.born(), b.stars / (formed * keep)))
+                    .map(|b| (b.0, b.1 / (formed * keep)))
                     .collect();
                 let per = Part {
                     spec: light(&ssp, &grid, &born, 0.0)?,
@@ -760,11 +802,9 @@ pub(crate) fn galaxy_node(a: LightAsk) -> Result<serde_json::Value, Response> {
             };
             let dark = dark_share * s.mass_at(at).map_or(0.0, |x| x.1);
             in_satellites += dark;
-            let born: Vec<(f64, f64)> = s
-                .births
+            let born: Vec<(f64, f64)> = taken_births(&s.births, at)
                 .iter()
-                .filter(|b| b.born() < at)
-                .map(|b| (at - b.born(), b.stars * kept))
+                .map(|b| (b.0, b.1 * kept))
                 .collect();
             let stars = keep * born.iter().map(|b| b.1).sum::<f64>();
             if stars <= 0.0 {

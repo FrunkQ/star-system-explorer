@@ -81,7 +81,8 @@
         "designs",
         "nav_ships",
         "recipes",
-        "examples"
+        "examples",
+        "groups"
       ]
     },
     {
@@ -170,6 +171,7 @@
     }
   ],
   "neutral": [
+    "figures",
     "about",
     "facts",
     "credits",
@@ -285,7 +287,8 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-climate",
-      "about": "Climate model: bands, seasons, circulation regimes, exchange."
+      "about": "Climate model: bands, seasons, circulation regimes, exchange.",
+      "redraws": "The climate of every world without measured weather is worked out again: ice, rain and winds may move"
     },
     {
       "key": "code_sheets",
@@ -309,7 +312,8 @@
       "physics": true,
       "read_by": "both",
       "floor": "base-cosmology",
-      "about": "Cosmology: expansion, matter, the present age."
+      "about": "Cosmology: expansion, matter, the present age.",
+      "redraws": "Every generated galaxy is worked out again: its history, and what fell into it, may differ"
     },
     {
       "key": "credits",
@@ -429,6 +433,14 @@
       "about": "Fact names a pack adds to the fact table (FR1): meaning, SI unit, shape and stability. A name already in the table is refused."
     },
     {
+      "key": "figures",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Names for the numbers people tweak (FG1): each entry's id is a figure held elsewhere in the packs (<key>/<path>), with its words, unit, usual span and what a change redraws. Words only: nothing here feeds the physics."
+    },
+    {
       "key": "files",
       "rule": "by_id",
       "physics": true,
@@ -442,7 +454,8 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-cosmology",
-      "about": "How the tails and bridges of colliding galaxies are followed: which passes count, how fine the sheets are and when they end (GH6)."
+      "about": "How the tails and bridges of colliding galaxies are followed: which passes count, how fine the sheets are and when they end (GH6).",
+      "redraws": "The tails and bridges of colliding galaxies are worked out again"
     },
     {
       "key": "gas_mixes",
@@ -458,7 +471,24 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-surface/ground.json",
-      "about": "Ground character below the survey: roughness, bedforms, cracks."
+      "about": "Ground character below the survey: roughness, bedforms, cracks.",
+      "redraws": "Close-up ground is drawn again: small features may differ from what players have seen"
+    },
+    {
+      "key": "groups",
+      "rule": "by_id",
+      "physics": false,
+      "read_by": "screens",
+      "floor": null,
+      "about": "Designs put down together on the ground, each some metres from the spot chosen.",
+      "refers_to": [
+        {
+          "at": "things.design",
+          "to": [
+            "designs"
+          ]
+        }
+      ]
     },
     {
       "key": "habitat_rules",
@@ -506,7 +536,8 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-surface/landforms.json",
-      "about": "Landform table: what features a ground makes and how often."
+      "about": "Landform table: what features a ground makes and how often.",
+      "redraws": "Features on generated ground are placed again: ones players have seen may move or go"
     },
     {
       "key": "lenses",
@@ -563,6 +594,30 @@
       "read_by": "kernel",
       "floor": "base-life",
       "about": "How life spreads over time."
+    },
+    {
+      "key": "life_living",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "How thickly plants cover the ground."
+    },
+    {
+      "key": "life_pigments",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "Pigments and the light they take."
+    },
+    {
+      "key": "life_plants",
+      "rule": "whole",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": "base-life",
+      "about": "Shapes and sizes of a world's plants."
     },
     {
       "key": "life_sift",
@@ -874,7 +929,8 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-surface",
-      "about": "Surface survey: ground, seas, ice, atlas."
+      "about": "Surface survey: ground, seas, ice, atlas.",
+      "redraws": "The ground of every generated world is worked out again: plates, craters and volcanoes may differ from what players have seen"
     },
     {
       "key": "systems",
@@ -931,7 +987,8 @@
       "physics": true,
       "read_by": "kernel",
       "floor": null,
-      "about": "Ages and clocks of stars and worlds."
+      "about": "Ages and clocks of stars and worlds.",
+      "redraws": "The ages and lives of generated stars are worked out again: when things happened may differ"
     },
     {
       "key": "tours",
@@ -987,7 +1044,8 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-weather",
-      "about": "Weather rules shared by every world."
+      "about": "Weather rules shared by every world.",
+      "redraws": "The weather already drawn for each day is worked out again"
     },
     {
       "key": "weather_aerosols",
@@ -995,7 +1053,16 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-weather",
-      "about": "Dust, haze and smoke."
+      "about": "Dust, haze and smoke.",
+      "redraws": "Dust, ash and haze already drawn are worked out again"
+    },
+    {
+      "key": "weather_blooms",
+      "rule": "by_id",
+      "physics": true,
+      "read_by": "kernel",
+      "floor": null,
+      "about": "Living or made things hanging in a world's air, each in its band and its own colour, where the air holds some."
     },
     {
       "key": "weather_formations",
@@ -1003,7 +1070,8 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-weather",
-      "about": "Storms and fronts on ground worlds."
+      "about": "Storms and fronts on ground worlds.",
+      "redraws": "Storms already drawn for each day are worked out again: their dates and places may differ"
     },
     {
       "key": "weather_giants",
@@ -1011,7 +1079,8 @@
       "physics": true,
       "read_by": "kernel",
       "floor": "base-weather",
-      "about": "Giant planets: decks, bands, storms."
+      "about": "Giant planets: decks, bands, storms.",
+      "redraws": "Giant planets' bands and storms are worked out again: their dates and places may differ"
     },
     {
       "key": "weather_zonal",

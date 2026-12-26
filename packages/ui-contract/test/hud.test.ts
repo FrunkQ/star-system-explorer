@@ -39,7 +39,7 @@ test("an element the view does not draw one by one is listed quiet with the reas
   const sys = hudList(system, "system");
   assert.equal(sys.find((e) => e.id === "names")!.can, true);
   assert.equal(sys.find((e) => e.id === "places")!.can, WHY_HUD_NOT_YET);
-  assert.match(String(sys.find((e) => e.id === "horizon")!.can), /flight film/);
+  assert.match(String(sys.find((e) => e.id === "horizon")!.can), /way down to the ground/);
   // No level (a postcard's own controls): only what the view draws.
   assert.deepEqual(hudList(FOAM_CONTROLS, null).map((e) => e.id), ["scale", "structure", "life"]);
   // Where there is nothing of an element over a view yet, it says so rather than "drawn as one piece".
@@ -124,10 +124,10 @@ test("the World level (UF3): the globe draws its grid one by one; every other el
   assert.match(String(hudList(STAR_CONTROLS, "world").find((e) => e.id === "scale")!.can), /star/);
 });
 
-test("the Ground level (UF4): names, grid, landing, outside and depth drawn one by one; the Aids start off; every other element says why", () => {
+test("the Ground level (UF4): names, grid, the film's gates and horizon, landing, outside and depth drawn one by one; the Aids start off; every other element says why", () => {
   const ground = hudList(SURFACE_CONTROLS, "ground");
   assert.deepEqual(ground.map((e) => e.id), ["names", "scale", "places", "unsurveyed", "tracks", "flight", "why", "trajectory", "horizon", "landing", "outside", "hull", "depth", "range-markers", "colour-card", "light-meter", "listen"], "19.3's Ground column, with 21.5's and 21.6's");
-  assert.deepEqual(ground.filter((e) => e.can === true).map((e) => e.id), ["names", "scale", "landing", "outside", "depth"]);
+  assert.deepEqual(ground.filter((e) => e.can === true).map((e) => e.id), ["names", "scale", "trajectory", "horizon", "landing", "outside", "depth"]);
   for (const e of ground.filter((x) => x.can !== true)) assert.notEqual(e.can, WHY_HUD_NOT_YET, e.id);
   assert.match(String(ground.find((e) => e.id === "hull")!.can), /followed craft/);
   // The four Aids are optional: off until ticked (question 27).
@@ -138,7 +138,7 @@ test("the Ground level (UF4): names, grid, landing, outside and depth drawn one 
   assert.equal(viewOptions(SURFACE_CONTROLS, { style: "3d", seen: "free" }).shown.style, "chart");
   for (const style of ["chart", "true", "wireframe"] as const) {
     const on: ViewChoice = { style, seen: "free", hud: true };
-    for (const id of ["names", "scale", "landing", "outside", "depth"]) {
+    for (const id of ["names", "scale", "trajectory", "horizon", "landing", "outside", "depth"]) {
       assert.equal(hudOn(SURFACE_CONTROLS, on, true, id), true, `${id} in ${style}`);
       assert.equal(hudOn(SURFACE_CONTROLS, withHudTick(on, id, false), true, id), false, `${id} off in ${style}`);
     }

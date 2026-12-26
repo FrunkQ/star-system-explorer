@@ -41,6 +41,8 @@ pub struct RuleBlock {
     /// Volcanoes, eruptions, impacts, fires and industry on the world asked
     /// about (W4); empty unless the caller gives them.
     pub sources: Sources,
+    /// What packs put in a world's air beyond gases and clouds (AD1); none in the base packs.
+    pub blooms: crate::blooms::Blooms,
 }
 
 pub fn lat_lon(d: [f64; 3]) -> (f64, f64) {
@@ -139,6 +141,7 @@ impl RuleBlock {
             giants,
             aerosols,
             sources: Sources::default(),
+            blooms: Default::default(),
         }
     }
 
@@ -153,12 +156,14 @@ impl RuleBlock {
     }
 
     pub fn from_packs(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
-        Ok(RuleBlock::new(
+        let mut r = RuleBlock::new(
             WeatherSettings::from_packs(stack)?,
             FormationSettings::from_packs(stack)?,
             GiantSettings::from_packs(stack)?,
             AerosolSettings::from_packs(stack)?,
-        ))
+        );
+        r.blooms = crate::blooms::Blooms::from_packs(stack)?;
+        Ok(r)
     }
 
     /// Drawn systems, with pins honoured: a pinned system replaces the drawn
@@ -245,6 +250,15 @@ impl RuleBlock {
             aerosols::prepare(&self.aerosols, &self.settings, c, date, &self.sources)
         });
         aerosols::imprint(ap, &self.aerosols, c, sea, &mut cell);
+        self.blooms.imprint(
+            &self.formations,
+            &self.settings,
+            c,
+            p,
+            date,
+            systems,
+            &mut cell,
+        );
         cell
     }
 
@@ -625,14 +639,7 @@ pub fn haze(s: &WeatherSettings, c: &Conditions) -> Vec<Aerosol> {
 /// its own list, with outgassed gas counted in, through this).
 pub fn haze_from(list: &[crate::settings::Photochemical], c: &Conditions) -> Vec<Aerosol> {
     list.iter()
-        .filter(|p| {
-            p.cloud_type == "haze"
-                && c.flux_w_m2 >= p.min_flux_w_m2
-                && c.pressure_bar >= p.min_pressure_bar
-                && p.needs
-                    .iter()
-                    .all(|(g, x)| c.gases.get(g).copied().unwrap_or(0.0) >= *x)
-        })
+        .filter(|p| p.cloud_type == "haze" && p.holds(c))
         .map(|p| Aerosol {
             kind: "haze".into(),
             optical_depth: p.optical_depth,

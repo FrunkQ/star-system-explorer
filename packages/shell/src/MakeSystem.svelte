@@ -19,7 +19,7 @@
   import { tilesFromScheme, type GalleryStar, type StarTile } from "../../views/reference/src/star-gallery.ts";
   import { classesOnStack, className, sayNumber, type PackDoc } from "../../ui-contract/src/index.ts";
 
-  let { session, context, onadopted, start = "import", view, onview, file = null }: { file?: { text: string; name: string } | null; view?: import("../../ui-contract/src/index.ts").ViewChoice; onview?: (c: import("../../ui-contract/src/index.ts").ViewChoice) => void; session: ViewSession; context: Omit<ViewContext, "workspace" | "params" | "session">; onadopted?: (systems: { system: string; title: string }[], note: string, state_hash: string) => void; start?: "import" | "generate" } = $props();
+  let { session, context, onadopted, start = "import", view, onview, file = null, packs = [], onpack }: { /** The star systems the campaign's own packs carry, and opening one. */ packs?: readonly { id: string; title: string; about: string }[]; onpack?: (id: string) => void; file?: { text: string; name: string } | null; view?: import("../../ui-contract/src/index.ts").ViewChoice; onview?: (c: import("../../ui-contract/src/index.ts").ViewChoice) => void; session: ViewSession; context: Omit<ViewContext, "workspace" | "params" | "session">; onadopted?: (systems: { system: string; title: string }[], note: string, state_hash: string) => void; start?: "import" | "generate" } = $props();
 
   let tab = $state<"import" | "generate">(untrack(() => start));
   let busy = $state(false);
@@ -211,6 +211,12 @@
     <button type="button" role="tab" aria-selected={tab === "import"} onclick={() => (tab = "import")}>Import a V3 save</button>
     <button type="button" role="tab" aria-selected={tab === "generate"} onclick={() => (tab = "generate")}>Grow a new system</button>
   </div>
+  {#if packs.length}
+    <div class="from-packs" data-pack-systems>
+      <h3>From your packs</h3>
+      <ul>{#each packs as p (p.id)}<li><button type="button" class="linkbtn" data-pack-system={p.id} onclick={() => onpack?.(p.id)}>Open {p.title}</button> <span class="why">{p.about}</span></li>{/each}</ul>
+    </div>
+  {/if}
   <p class="note">A preview: nothing enters the campaign or changes its history until you add it.</p>
 
   {#if tab === "import"}

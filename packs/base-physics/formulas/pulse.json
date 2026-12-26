@@ -1483,7 +1483,7 @@
     "lag": {
      "value": 0.25,
      "grade": "measured",
-     "source": "turns from the smallest radius to the greatest light: a quarter cycle, the star brightest as it swells fastest through its middle size (Stellingwerf 1979) Unverified until the paper search returns (from memory)."
+     "source": "turns from the smallest radius to the greatest light: a quarter cycle, the star brightest as it swells fastest through its middle size (Szabo, Buchler and Bartee 2007: seen in Cepheids, whose light and speed keep step to within about 0.05 of a turn for the fundamental mode, 0.04 to 0.11 for the first overtone)"
     }
    },
    "positive": [
@@ -1502,7 +1502,7 @@
    ],
    "references": [
     "Simon, N. R. and Lee, A. S. 1981, ApJ 248, 291: the structural properties of Cepheid light curves (Fourier decomposition) https://ui.adsabs.harvard.edu/abs/1981ApJ...248..291S",
-    "Stobie, R. S. 1969 and Stellingwerf, R. F. 1979, ApJ 227, 935: pulsation in the lower Cepheid strip; the quarter-cycle lag between smallest radius and greatest light https://ui.adsabs.harvard.edu/abs/1979ApJ...227..935S"
+    "Szabo, R., Buchler, J. R. and Bartee, J. 2007, The Cepheid phase lag revisited, ApJ 667, 1150: Cepheids are brightest close to their fastest swelling, about a quarter cycle after their smallest radius. doi:10.1086/520917"
    ],
    "shown": "R/R̄ = 1 − δR cos 2π(φ + lag),  T/T̄ = 1 + δT s(φ),  L/L̄ ∝ (R/R̄)² (T/T̄)⁴",
    "equation": {
@@ -1599,7 +1599,7 @@
     },
     "explain": {
      "curious": "From one number, how far through its beat the star is, come its size, its heat and its light. It is brightest not when it is smallest but a quarter beat later, as it swells fastest; the heat matters more than the size, because light goes as the fourth power of temperature.",
-     "science": "Radius follows the fundamental wave with the observed quarter-cycle lag to the light maximum; temperature carries the Fourier shape; light is R² T⁴. The kernel samples this block 64 times a cycle to divide out the cycle's mean light, so the star gives out on average exactly its steady light, and to find the shift and norm that put the temperature peak at phase 0 with height 1. Unverified until the paper search returns (from memory)."
+     "science": "Radius follows the fundamental wave with the observed quarter-cycle lag to the light maximum; temperature carries the Fourier shape; light is R² T⁴. The kernel samples this block 64 times a cycle to divide out the cycle's mean light, so the star gives out on average exactly its steady light, and to find the shift and norm that put the temperature peak at phase 0 with height 1. The Fourier shape is unverified (from memory); the lag is read in its paper."
     },
     "examples": [
      {

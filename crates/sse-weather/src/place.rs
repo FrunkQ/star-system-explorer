@@ -1,0 +1,382 @@
+//! WX0: the weather where someone presses (audioscope and ground weather
+//! design, section 25). One read for one place and date: what it is like now,
+//! what is on its way, and what the place is usually like through its year.
+//!
+//! Nothing here is new weather. Now is the same cell the globe draws, read
+//! over the ground the caller names; Coming follows the same storms along
+//! their own tracks; the year is the one climate's seasons.
+
+use crate::contract::*;
+use crate::formations::{distance_km, falls_as, position_at, t_at, Terrain};
+use crate::rules::{Prepared, RuleBlock};
+use crate::Conditions;
+use serde::{Deserialize, Serialize};
+use sse_core::math as m;
+
+/// How far ahead the forecast looks, days.
+pub const LOOK_AHEAD_DAYS: f64 = 10.0;
+/// The storms' own track spacing, days: the forecast steps along it.
+const STEP_DAYS: f64 = 0.25;
+/// Cloud thinner than this share of the sky is not worth a line.
+const LEAST_COVER: f64 = 0.05;
+
+/// The ground pressed on, as the caller's map holds it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Ground {
+    /// Height above the datum (sea level where there is a sea), m.
+    pub height_m: f64,
+    /// Under liquid.
+    pub sea: bool,
+}
+
+/// The same ground all round: a press knows its own spot, not the coast.
+struct Level(Ground);
+
+impl Terrain for Level {
+    fn ground(&self, _: [f64; 3]) -> (f64, bool) {
+        (self.0.height_m, self.0.sea)
+    }
+}
+
+/// One cloud layer overhead.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct CloudHere {
+    pub kind: String,
+    pub of: String,
+    /// Share of the sky, 0 to 1.
+    pub cover: f64,
+    pub base_m: f64,
+    pub top_m: f64,
+    /// Straight down through it where it covers, at 550 nm.
+    pub optical_depth: f64,
+}
+
+/// Dust, haze, ash or smoke in the air overhead.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct InTheAir {
+    pub kind: String,
+    pub optical_depth: f64,
+}
+
+/// What it is like at the place now.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Now {
+    /// The season's temperature at this height with the day's weather on it,
+    /// day and night together, K.
+    pub temperature_k: f64,
+    /// Bar at this height (0 with no air).
+    pub pressure_bar: f64,
+    pub wind_m_s: f64,
+    /// Where the wind comes from, degrees clockwise from north.
+    pub wind_from_deg: f64,
+    /// How much the wind gusts, 0 to 1.
+    pub gustiness: f64,
+    pub clouds: Vec<CloudHere>,
+    /// Share of the sky the cloudiest layer covers, 0 to 1.
+    pub cloud_cover: f64,
+    /// `none`, `rain`, `drizzle`, `snow`.
+    pub falling: String,
+    /// What it is made of (`water`, `methane`).
+    pub falling_of: String,
+    pub falling_mm_day: f64,
+    pub visibility_km: f64,
+    /// Lightning flashes per m² per second at today's rate.
+    pub flashes_m2_s: f64,
+    pub in_the_air: Vec<InTheAir>,
+}
+
+/// A storm that is over the place or heading for it.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Coming {
+    pub id: String,
+    pub kind: String,
+    /// Over the place now.
+    pub here: bool,
+    /// Days from the date asked until its edge arrives (0 when here).
+    pub in_days: f64,
+    /// Days from the date asked until it has passed or died out; none
+    /// when it is still here at the end of the days looked at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until_days: Option<f64>,
+    /// How close its centre comes, km, against how far it reaches.
+    pub closest_km: f64,
+    pub reach_km: f64,
+    /// Kind-specific strength, as [`WeatherSystem::strength`].
+    pub strength: f64,
+    pub why: String,
+}
+
+/// One season of the usual year here, in order from northern spring.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct SeasonHere {
+    pub temperature_k: f64,
+    /// Rain and snow, as mm of liquid a day.
+    pub falling_mm_day: f64,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct PlaceWeather {
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub day: f64,
+    /// The day under the star here, days (none on a world locked to its star).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solar_day_days: Option<f64>,
+    pub year_days: f64,
+    pub now: Now,
+    /// Soonest first, over the next `ahead_days`.
+    pub coming: Vec<Coming>,
+    pub ahead_days: f64,
+    pub year: Vec<SeasonHere>,
+    /// Which entry of `year` the date falls in.
+    pub season: usize,
+    pub provenance: Provenance,
+}
+
+/// The temperature, K, and pressure, bar, at `height_m` where the datum
+/// holds `t0_k`: the surface track's own air profile (`sse_surface::cover::Air`).
+fn at_height(b: &RuleBlock, c: &Conditions, t0_k: f64, height_m: f64) -> (f64, f64) {
+    if c.pressure_bar <= 0.0 || !c.solid_surface || height_m == 0.0 {
+        return (t0_k, c.pressure_bar.max(0.0));
+    }
+    let air = sse_surface::cover::Air {
+        pressure_bar: c.pressure_bar,
+        t_surface_k: t0_k,
+        gas: String::new(),
+        molar_kg: c.mean_molar_kg,
+        cp_j_kg_k: sse_climate::air_heat::air_cp(&b.settings.climate, c, t0_k),
+        moist: c.liquid.is_some() && c.ocean_fraction > 0.0,
+        giant: false,
+    };
+    air.profile(&sse_surface::settings().cover, c.gravity_m_s2, height_m)
+}
+
+/// A season's temperature at the datum here: the land's or the sea's own
+/// column where the climate keeps both and the ground is known (W7c).
+fn season_t(
+    p: &Prepared,
+    c: &Conditions,
+    s: &sse_climate::ebm::Season,
+    lat: f64,
+    g: Option<Ground>,
+) -> f64 {
+    if c.star_locked {
+        return c.t_surface_k;
+    }
+    let own = match g {
+        Some(g) if g.sea => &s.t_sea_k,
+        Some(_) => &s.t_land_k,
+        None => &s.t_k,
+    };
+    let v = if own.len() == p.core.lat_deg.len() {
+        own
+    } else {
+        &s.t_k
+    };
+    p.core.lerp(v, lat)
+}
+
+/// How far a storm is felt from its centre, km. A giant's storms are sized
+/// across, so half is all of it; elsewhere the storm's imprint on the ground
+/// is a bell curve (`formations::imprint`) and this is where half is left.
+// plumbing: the half width of the storm's own bell curve, which `formations::imprint` draws.
+pub fn reach_km(c: &Conditions, s: &WeatherSystem) -> f64 {
+    if crate::giants::is_giant(c) {
+        0.5 * s.size_km
+    } else {
+        crate::formations::CORE * m::sqrt(2.0 * m::ln(2.0)) * s.size_km
+    }
+}
+
+/// Where a storm is on the date it was read for: a giant's drifts round many
+/// times between its track's points, so its own place is the one to read.
+pub fn where_at(c: &Conditions, s: &WeatherSystem, day: f64) -> (f64, f64) {
+    if crate::giants::is_giant(c) {
+        (s.lat_deg, s.lon_deg)
+    } else {
+        position_at(s, day)
+    }
+}
+
+/// The storms over the place or on their way to it: the same storms the
+/// globe draws, read again at each step of the days ahead.
+fn coming(
+    b: &RuleBlock,
+    c: &Conditions,
+    p: &Prepared,
+    date: Date,
+    lat: f64,
+    lon: f64,
+    pins: &[Pin],
+) -> Vec<Coming> {
+    let mut out: Vec<Coming> = vec![];
+    let mut then;
+    let mut p = p;
+    for i in 0..=m::round(LOOK_AHEAD_DAYS / STEP_DAYS) as u32 {
+        let ahead = i as f64 * STEP_DAYS;
+        let day = date.day + ahead;
+        // The season moves on too, a day at a time.
+        if i > 0 && ahead % 1.0 == 0.0 {
+            then = b.prepare(c, Date { day });
+            p = &then;
+        }
+        let near: Vec<(WeatherSystem, f64)> = b
+            .systems_at(c, p, Date { day }, pins)
+            .into_iter()
+            // A GM's order is not a storm.
+            .filter(|s| !s.kind.starts_with("order-"))
+            .filter_map(|s| {
+                let d = distance_km(c, (lat, lon), where_at(c, &s, day));
+                (d <= reach_km(c, &s)).then_some((s, d))
+            })
+            .collect();
+        for x in &mut out {
+            if x.until_days.is_none() && !near.iter().any(|(s, _)| s.id == x.id) {
+                x.until_days = Some(ahead);
+            }
+        }
+        for (s, d) in near {
+            match out.iter_mut().find(|x| x.id == s.id) {
+                // A first pass is the one the card tells.
+                Some(x) if x.until_days.is_none() => x.closest_km = x.closest_km.min(d),
+                Some(_) => {}
+                None => out.push(Coming {
+                    here: i == 0,
+                    in_days: ahead,
+                    until_days: None,
+                    closest_km: d,
+                    reach_km: reach_km(c, &s),
+                    strength: s.strength,
+                    id: s.id,
+                    kind: s.kind,
+                    why: s.why,
+                }),
+            }
+        }
+    }
+    out
+}
+
+/// Where a cloud's underside is. The lowest layer starts at the ground, but
+/// the cloud in it only where rising air has cooled enough to drop its
+/// vapour, whatever the vapour is; air already that damp at the ground is fog.
+fn cloud_base_m(
+    b: &RuleBlock,
+    c: &Conditions,
+    p: &Prepared,
+    lat: f64,
+    offset_k: f64,
+    l: &Layer,
+) -> f64 {
+    if p.cond.as_ref().is_none_or(|x| x.substance != l.condensate) {
+        return l.base_m;
+    }
+    const STEPS: usize = 64;
+    let step = (l.top_m - l.base_m) / STEPS as f64;
+    (0..STEPS)
+        .map(|i| l.base_m + step * i as f64)
+        .find(|z| crate::formations::lifted_saturates(&b.settings, c, p, lat, offset_k, *z))
+        .unwrap_or(l.base_m)
+}
+
+/// The weather at a place on a date.
+pub fn place(
+    b: &RuleBlock,
+    c: &Conditions,
+    date: Date,
+    lat: f64,
+    lon: f64,
+    ground: Option<Ground>,
+    pins: &[Pin],
+) -> (PlaceWeather, Report) {
+    let p = b.prepare(c, date);
+    let systems = b.systems_at(c, &p, date, pins);
+    let level = ground.map(Level);
+    let terrain = level.as_ref().map(|t| t as &dyn Terrain);
+    let cell = b.cell_at(c, &p, date, &systems, terrain, lat, lon);
+    let report =
+        crate::formations::report(&b.formations, &cell, c, &systems, date.day, b.provenance());
+    let height = ground.map_or(0.0, |g| if g.sea { 0.0 } else { g.height_m });
+    let datum = match ground {
+        Some(_) => season_t(&p, c, p.core.season_at(p.phase), lat, ground),
+        None => t_at(&p, c, lat, p.phase),
+    };
+    let (t_now, pressure) = at_height(b, c, datum + cell.temp_offset_k, height);
+    let clouds: Vec<CloudHere> = cell
+        .layers
+        .iter()
+        .filter(|l| l.cloud_cover >= LEAST_COVER)
+        .map(|l| CloudHere {
+            kind: l.cloud_type.clone(),
+            of: l.condensate.clone(),
+            cover: l.cloud_cover,
+            base_m: cloud_base_m(b, c, &p, lat, cell.temp_offset_k, l),
+            top_m: l.top_m,
+            optical_depth: l.optical_depth,
+        })
+        .collect();
+    let airless = c.pressure_bar <= 0.0;
+    let now = Now {
+        temperature_k: t_now,
+        pressure_bar: pressure,
+        wind_m_s: if airless { 0.0 } else { report.wind_km_h / 3.6 },
+        wind_from_deg: report.wind_from_deg,
+        gustiness: cell.layers[0].turbulence,
+        cloud_cover: report.cloud_cover,
+        clouds,
+        falling: if c.liquid.as_deref() == Some("water") && cell.precip_mm_day > 0.0 {
+            falls_as(t_now, &cell.precip_kind).into()
+        } else {
+            cell.precip_kind.clone()
+        },
+        falling_of: p
+            .cond
+            .as_ref()
+            .map(|d| d.substance.clone())
+            .unwrap_or_default(),
+        falling_mm_day: cell.precip_mm_day,
+        visibility_km: report.visibility_km,
+        flashes_m2_s: crate::formations::flashes_m2_s(&cell),
+        in_the_air: cell
+            .aerosols
+            .iter()
+            .map(|a| InTheAir {
+                kind: a.kind.clone(),
+                optical_depth: a.optical_depth,
+            })
+            .collect(),
+    };
+    let year = p
+        .core
+        .seasons
+        .iter()
+        .map(|s| SeasonHere {
+            temperature_k: at_height(b, c, season_t(&p, c, s, lat, ground), height).0,
+            falling_mm_day: p.core.lerp(&s.precip, lat).max(0.0) * sse_core::sheet::DAY
+                / p.core.liquid_kg_m3
+                * 1000.0,
+        })
+        .collect::<Vec<_>>();
+    let here = p.core.season_at(p.phase);
+    let season = p
+        .core
+        .seasons
+        .iter()
+        .position(|s| std::ptr::eq(s, here))
+        .unwrap_or(0);
+    let h = c.solar_day_hours();
+    let out = PlaceWeather {
+        lat_deg: lat,
+        lon_deg: lon,
+        day: date.day,
+        solar_day_days: h.is_finite().then_some(h.abs() / 24.0),
+        year_days: c.year_days,
+        now,
+        coming: coming(b, c, &p, date, lat, lon, pins),
+        ahead_days: LOOK_AHEAD_DAYS,
+        year,
+        season,
+        provenance: b.provenance(),
+    };
+    (out, report)
+}

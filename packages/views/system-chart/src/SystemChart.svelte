@@ -9,15 +9,21 @@
   import { composeFaces, coverOf, sameCover, withFiner, TILE_SAMPLES, type AirShape as AirKept, type FieldReadJson, type LiveStar, type TrueTexture as Kept } from "../../../renderer/src/index.ts";
   // Every world's True look, read once for the page and shared with the body card's globe (body/src/true-store.ts).
   import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readRoughWorld, readTrueWorld, trueRough, onStirred, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
-  /** Stars read for True's living star, by system and star (a string: why there is none). */
+  /** Stars read for True's living star, by `starKey` (a string: why there is none). */
   const liveStars = new Map<string, LiveStar | string>();
+  /** The most kept: a look ahead reads one for each age it rests on. */
+  const LIVE_STARS_KEPT = 48;
+  function keepStar(key: string, r: LiveStar | string) {
+    liveStars.set(key, r);
+    while (liveStars.size > LIVE_STARS_KEPT) liveStars.delete(liveStars.keys().next().value!);
+  }
   /** read_field's Solar System fixture, read once for the page (Mag, V10e). */
   let solFields: Promise<FieldReadJson[]> | null = null;
 </script>
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { LIGHT_ASKED, reachStart, pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, hudLayerOn, hudOn, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, SKY_LIFT_SAYS, SKY_STEPS, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { BLACK_HOLE, LIGHT_ASKED, reachStart, pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, hudLayerOn, hudOn, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, SKY_LIFT_SAYS, SKY_STEPS, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
   import SkyCard from "./SkyCard.svelte";
@@ -30,7 +36,7 @@
   import { readCloudDecks, type CloudDecks, type KernelRing, type PairFlowRead, jetLights } from "../../../renderer/src/index.ts";
   import { exposureScale, type CameraMetered } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant as sheetConstant, groundPlace, mayScout } from "../../../ui-contract/src/index.ts";
-  import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
+  import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, NO_LIGHT, STAR_SETTLE_MS, starGiven, starKey, readTrueFace, readTrueShape, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
   import { finerTiles, nearStack, type StackReport, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, mayReadAhead, readLevel, finerNotWanted, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
   import { quality as qualityNow } from "../../../renderer/src/device.ts";
@@ -1058,30 +1064,32 @@
     const back = { place: { scale: "system" as const, system: scene.system, ...(ctx.workspace.screen ? { screen: ctx.workspace.screen } : {}) }, ...(camera ? { camera } : {}) };
     ctx.goPlace?.(groundPlace(scene.system, at.body, at.lat_deg, at.lon_deg, { height_m: at.height_m, heading_deg: at.heading_deg, pitch_deg: at.pitch_deg, back }));
   }
-  // The living star (V10c): read once a star from the kernel (its facts and activity), on the GM's seat.
+  // The living star (V10c): read once a star from the kernel (its facts and activity), on the GM's seat. In a look
+  // ahead it is the star at the date shown (`starGiven`), read again at each age the slider rests on.
   let liveStar = $state.raw<LiveStar | null>(null); // raw: a deep proxy made every read of its prominences cost on each picture
   let liveStarWhy = $state("");
+  const mainStarKey = $derived(star ? starKey(scene.system, star.address, starGiven(scene, star.address)) : "");
   $effect(() => {
-    const sys = scene.system;
-    const a = star?.address;
-    if (!looksTrue || !a || ctx.session.seat.authority !== "gm") return;
-    const key = `${sys}|${a}`;
+    const key = mainStarKey;
+    if (!looksTrue || !key || ctx.session.seat.authority !== "gm") return;
+    const { sys, a, given } = untrack(() => ({ sys: scene.system, a: star!.address, given: starGiven(scene, star!.address) }));
     const kept = liveStars.get(key);
     const show = (r: LiveStar | string) => ((liveStar = typeof r === "string" ? null : r), (liveStarWhy = typeof r === "string" ? r : ""));
     if (kept !== undefined) return void show(kept);
-    // While this star is read, the last system's star must not stand in for it: draw this one bare (its own
+    // While this star is read, the last system's star (or the last age's) must not stand in for it: draw this one bare (its own
     // temperature's limb darkening, nothing on it yet) until its activity comes.
-    const num = (k: string) => Number(star?.facts.find((x) => x.field === k)?.value);
-    const given = { teff_k: num("teff_k"), mass_sun: num("mass_sun"), radius_sun: num("radius_sun") };
-    liveStar = readingStar(a, given);
+    liveStar = readingStar(a, given, given.at_age_s);
     liveStarWhy = "";
     let live = true;
-    void readLiveStar(ctx.session as unknown as StarReader, sys, a, given, "system").then((r) => {
-      liveStars.set(key, r);
-      if (live) show(r);
-    });
+    const read = () =>
+      void readLiveStar(ctx.session as unknown as StarReader, sys, a, given, "system").then((r) => {
+        keepStar(key, r);
+        if (live) show(r);
+      });
+    const wait = given.at_age_s === undefined ? void read() : setTimeout(read, STAR_SETTLE_MS);
     return () => {
       live = false;
+      clearTimeout(wait);
     };
   });
   // Mag (V10e): each world's field facts. Until the kernel publishes a field for every world (MF2), read_field's
@@ -1107,6 +1115,8 @@
     };
   });
   const starColour = $derived.by(() => {
+    // A black hole gives off no light of its own: its place is dark, never a glowing ball.
+    if (scene.star_then?.phase === BLACK_HOLE) return NO_LIGHT;
     const t = Number(star?.facts.find((f) => f.field === "teff_k")?.value);
     return Number.isFinite(t) && t > 0 ? starCss(t) : "";
   });
@@ -1250,7 +1260,8 @@
     const others = scene.subjects.filter((x) => x.kind === "star" && x !== top);
     const have = new Map<string, LiveStar>();
     for (const o of others) {
-      const key = `${sys}|${o.address}`;
+      const given = starGiven(scene, o.address);
+      const key = starKey(sys, o.address, given);
       const kept = liveStars.get(key);
       if (kept !== undefined) {
         if (typeof kept !== "string") have.set(o.address, kept);
@@ -1258,10 +1269,8 @@
       }
       if (companionsAsked.has(key)) continue;
       companionsAsked.add(key);
-      const num = (k: string) => Number(o.facts.find((x) => x.field === k)?.value);
-      const given = { teff_k: num("teff_k"), mass_sun: num("mass_sun"), radius_sun: num("radius_sun") };
       void readLiveStar(ctx.session as unknown as StarReader, sys, o.address, given).then((r) => {
-        liveStars.set(key, r);
+        keepStar(key, r);
         companionsAsked.delete(key);
         if (typeof r !== "string" && untrack(() => scene.system) === sys) companionStars = new Map(untrack(() => companionStars)).set(o.address, r);
       });
@@ -1519,6 +1528,8 @@
           {@const moons = !frame && !atCentre ? moonsOf(s) : 0}
           {@const view = known?.get(s.address)}
           {@const sel = ctx.workspace.selection === s.address}
+          <!-- A right press is the object menu's: picking on it would open the card under the pointer, which then took
+               the menu; it is picked as the menu opens instead. -->
           <g
             bind:this={focusables[i]}
             class="body"
@@ -1530,7 +1541,8 @@
             aria-label="{label(s)}{s.subtitle ? `, ${s.subtitle}` : ''}{through && !knows(s) ? ', not known to them' : ''}"
             aria-pressed={sel}
             aria-describedby={editable(s) ? "chart-drag-hint" : undefined}
-            onpointerdown={(e) => (measuring ? measurePick(s) : editable(s) && !atCentre ? startDrag(e, s) : ctx.workspace.select(s.address))}
+            onpointerdown={(e) => e.button === 0 && (measuring ? measurePick(s) : editable(s) && !atCentre ? startDrag(e, s) : ctx.workspace.select(s.address))}
+            oncontextmenu={() => !measuring && ctx.workspace.select(s.address)}
             ondblclick={() => moons > 0 && openFrame(s)}
             onpointerenter={(e) => e.pointerType === "mouse" && (peek = { address: s.address, x, y, r: markExtent(m) })}
             onpointerleave={() => peek?.address === s.address && (peek = null)}

@@ -11,9 +11,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
-  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
-  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent } from "../../../ui-contract/src/index.ts";
+  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
+  import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, readPartsFile, type PartsFile, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent, statesFor, stateName, type ShipState } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
+  import ShipStates from "./ShipStates.svelte";
 
   let {
     ctx,
@@ -28,6 +29,9 @@
     onport,
     about,
     look = "3d",
+    states: savedStates = [],
+    standing = null,
+    still = false,
   }: {
     ctx: ViewContext;
     /** The ship to open as parts when nothing is saved: a catalogue ship, or a construct's record. */
@@ -36,7 +40,7 @@
     saved?: BuildRecipe | null;
     /** Keep the build with its ship (offered on the Edit desk). */
     /** Keep the build with the ship: the recipe, and its free docking ports as `port.<id>.*` facts (portFacts). */
-    onkeep?: (r: BuildRecipe, ports: Record<string, unknown>) => void;
+    onkeep?: (r: BuildRecipe, ports: Record<string, unknown>, states: ShipState[]) => void;
     /** The Keep button's words: "Keep with the ship" on a ship's Edit desk, "Keep as a design" on the Workshop. */
     keepLabel?: string;
     /** The picture alone: a card off its edit desk. */
@@ -52,6 +56,13 @@
     about?: string;
     /** The style it opens in: 3D (True) or Wireframe. A postcard's still opens in the card's own. */
     look?: "3d" | "wire";
+    /** The design's named states (YD19): shown and edited on the States tab, and what `standing` names. */
+    states?: readonly ShipState[];
+    /** Read-only: the state the ship stands in. `from` and `k` (0 to 1) hold it part way through a change the campaign's
+     * clock is timing; a new state without them is changed to in a few seconds, as a look at it. */
+    standing?: { state: string; from?: string; k?: number } | null;
+    /** A picture being taken (a postcard): the end of any change, not turning. */
+    still?: boolean;
   } = $props();
 
   type Pack = { rules: DesignRules; styles: Record<string, ShipStyle> };
@@ -62,16 +73,16 @@
   let looks = $state<Looks | null>(null);
   // Packs served beside the page (scripts/build-shell.sh).
   const SHIPS_PACK = "packs/base-ships.json";
-  const PARTS_PACK = "packs/base-parts.json";
   const read = (path: string) => fetch(new URL(path, document.baseURI)).then((r) => r.json());
   $effect(() => {
-    void Promise.all([read(SHIPS_PACK), read(PARTS_PACK)])
-      .then(([s, p]: [{ provides: { other: { ship_design: DesignRules; ship_styles: Record<string, ShipStyle> } } }, { provides: { other: { palette: PartsPalette; examples?: Example[]; sources?: Record<string, string> } } }]) => {
+    void Promise.all([read(SHIPS_PACK), readPartsFile()])
+      .then(([s, p]: [{ provides: { other: { ship_design: DesignRules; ship_styles: Record<string, ShipStyle> } } }, PartsFile | null]) => {
+        if (!p) throw new Error("the parts pack did not arrive");
         pack = { rules: s.provides.other.ship_design, styles: s.provides.other.ship_styles };
         looks = readLooks(s.provides.other as Record<string, unknown>);
-        palette = withHeld(p.provides.other.palette);
-        partSources = p.provides.other.sources ?? {};
-        examples = p.provides.other.examples ?? [];
+        palette = withHeld(p.palette);
+        partSources = p.sources;
+        examples = p.examples as Example[];
       })
       .catch((e) => (missing = `The parts could not be read (${e instanceof Error ? e.message : String(e)}).`));
   });
@@ -92,6 +103,7 @@
   function openCraft(d: CraftDesign) {
     push();
     recipe = structuredClone($state.snapshot(d.build)) as BuildRecipe;
+    openStates(d.states ?? []);
     notes = [];
     opened = `design:${d.id}`;
     station = null;
@@ -112,6 +124,7 @@
     push();
     const got = rocketRecipe(rk, palette);
     recipe = got.build;
+    openStates([]);
     notes = got.notes;
     opened = `rocket:${rk.id}`;
     station = null;
@@ -152,6 +165,7 @@
     if (!station) return;
     const got = assemblyAt(station.a, stationDay);
     recipe = got.build;
+    openStates([]);
     notes = got.notes;
     opened = `assembly:${station.a.id}`;
     selected = null;
@@ -171,6 +185,7 @@
   function openExample(e: Example) {
     push();
     recipe = structuredClone($state.snapshot(e.build) as BuildRecipe);
+    openStates([]);
     notes = [];
     opened = `example:${e.id}`;
     selected = null;
@@ -181,6 +196,14 @@
   }
   const blank = (name: string): BuildRecipe => ({ format: "sse.build/1", name, parts: [] });
   let recipe = $state<BuildRecipe>(untrack(() => saved ?? blank(ship?.name ?? "New ship")));
+  // YD19: the ship's named states, kept true to the build as parts come and go, and the one the picture stands in.
+  let ownStates = $state.raw<ShipState[]>(untrack(() => [...savedStates]));
+  const states = $derived(statesFor(readonly ? savedStates : ownStates, recipe.parts));
+  let shownState = $state<string | null>(untrack(() => standing?.state ?? savedStates[0]?.id ?? null));
+  function openStates(s: readonly ShipState[]) {
+    ownStates = [...s];
+    shownState = s[0]?.id ?? null;
+  }
   let opened = $state<string | null>(untrack(() => (saved ? "saved" : null)));
   let notes = $state<string[]>([]);
   let reframe = $state(1);
@@ -211,7 +234,7 @@
   let placing = $state<string | null>(null);
   let sym = $state(1);
   let hover = $state<number | null>(null);
-  let tab = $state<"part" | "tree" | "fit" | "paint">("part");
+  let tab = $state<"part" | "tree" | "states" | "fit" | "paint">("part");
   // Chart is the 3D model seen edge-on (a picture of a ship is its model from one angle: Alex 15 Dec 2026), not a style.
   let viewStyle = $state<"3d" | "wire">(untrack(() => look));
   // Wireframe's look (WF1): the viewer's one device choice, shared with every other view; a press on Wireframe while
@@ -248,9 +271,10 @@
   $effect(() => {
     const build = $state.snapshot(recipe);
     const y = year;
+    const st = $state.snapshot(states) as ShipState[];
     const id = ++sumsAsk;
     void ctx.session
-      .shipSums({ build, year: y })
+      .shipSums({ build, year: y, ...(st.length ? { states: st } : {}) })
       .then((r) => id === sumsAsk && (r.ok ? ((sums = r.sums), (sumsFor = build as BuildRecipe), (sumsFailed = null)) : (sumsFailed = r.message)))
       .catch((e) => id === sumsAsk && (sumsFailed = e instanceof Error ? e.message : String(e)));
   });
@@ -260,9 +284,9 @@
   // A part with no mass yet leaves the build's masses unknown: delta-v and push are said as needing them.
   const massKnown = $derived(!!layout && !layout.totals.unmassed.length);
   const needsMass = $derived(layout?.totals.unmassed.length ? `needs part masses (${layout.totals.unmassed.length > 2 ? `${layout.totals.unmassed.slice(0, 2).join(", ")} and more` : layout.totals.unmassed.join(", ")})` : "");
-  const free = $derived(layout && placing ? freePoints(recipe, layout.placed, { sym }) : []);
   const partOf = (id: string) => palette?.parts.find((p) => p.id === id) ?? null;
   const placingPart = $derived(placing ? partOf(placing) : null);
+  const free = $derived(layout && placing ? freePoints(recipe, layout.placed, { sym, ...(placingPart ? { part: placingPart } : {}) }) : []);
   const chosen = $derived(layout?.placed.find((q) => q.key === selected) ?? null);
   // Copies clipped together round a hull move and paint together (the mock-up's symmetry groups).
   const groupOf = (key: string | null): string[] => {
@@ -274,6 +298,9 @@
 
   // The ghost: the part being placed, tried at the hovered point.
   const ghostParts = (f: FreePoint, p: Part): BuiltPart[] => {
+    // Clipping ×3 onto one of three copies clips onto each of the three.
+    const on = groupOf(f.key);
+    if (sym > 1 && on.length === sym && f.place !== "hull") return on.map((k, i) => ({ key: i ? `ghost-${i}` : "ghost", part: p.id, on: k, place: f.place, ...(f.point ? { point: f.point } : {}), ...(f.flip ? { flip: true } : {}) }));
     const n = f.place === "hull" ? sym : 1;
     const g = n > 1 ? `sym-${recipe.parts.length}` : undefined;
     return Array.from({ length: n }, (_, i) => ({ key: i ? `ghost-${i}` : "ghost", part: p.id, on: f.key, place: f.place, ...(f.point ? { point: f.point } : {}), ...(f.flip ? { flip: true } : {}), ...(f.place === "hull" ? { along: f.along ?? 0.5, clock_deg: ((f.clock_deg ?? 0) + (i * 360) / n) % 360 } : {}), ...(g ? { sym: g } : {}) }));
@@ -345,13 +372,16 @@
   // --- editing, with undo ---
   let undo: string[] = [];
   const push = () => {
-    undo.push(JSON.stringify($state.snapshot(recipe)));
+    undo.push(JSON.stringify({ recipe: $state.snapshot(recipe), states: ownStates }));
     if (undo.length > 60) undo.shift();
   };
   function doUndo() {
     const u = undo.pop();
     if (!u) return toast("Nothing to undo");
-    recipe = JSON.parse(u) as BuildRecipe;
+    const was = JSON.parse(u) as { recipe: BuildRecipe; states: ShipState[] };
+    recipe = was.recipe;
+    ownStates = was.states;
+    if (!ownStates.some((x) => x.id === shownState)) shownState = ownStates[0]?.id ?? null;
     selected = null;
     report = null;
   }
@@ -389,6 +419,8 @@
     if (!f || !placingPart) return;
     push();
     const parts = ghostParts(f, placingPart).map((b) => ({ ...b, key: keyFor(placingPart.id) }));
+    const g = parts.length > 1 && f.place !== "hull" ? `sym-${parts[0]!.key}` : undefined;
+    if (g) for (const b of parts) b.sym = g;
     recipe = { ...recipe, parts: [...recipe.parts, ...parts], ...(placingPart.kind === "tank" && !recipe.fuels?.length && (planShip ?? ship)?.fuels ? { fuels: [...(planShip ?? ship)!.fuels!] } : {}) };
     report = null;
     const on = layout?.placed.find((q) => q.key === f.key)?.part.name ?? "the build";
@@ -411,6 +443,27 @@
   function setClock(keys: string[], c: number) {
     const base = recipe.parts.find((b) => b.key === keys[0])?.clock_deg ?? 0;
     edit(keys, (b) => ({ ...b, clock_deg: ((((b.clock_deg ?? 0) - base + c) % 360) + 360) % 360 }));
+  }
+  function setAlong(keys: string[], a: number) {
+    edit(keys, (b) => ({ ...b, along: a }));
+  }
+  const endsOf = (b: BuiltPart): [number, number] => b.ends ?? [1, 1];
+  function setEnds(keys: string[], stern: number | null, nose: number | null) {
+    edit(keys, (b) => {
+      const [s, n] = endsOf(b);
+      const to: [number, number] = [stern ?? s, nose ?? n];
+      const { ends: _, ...own } = b;
+      return to[0] === 1 && to[1] === 1 ? own : { ...own, ends: to };
+    });
+  }
+  function setLean(keys: string[], m: number, end: "lean_m" | "lean_nose_m" = "lean_m") {
+    edit(keys, ({ [end]: _, ...own }) => (Math.abs(m) < 0.01 ? own : { ...own, [end]: m }) as BuiltPart);
+  }
+  function setTip(keys: string[], m: number) {
+    edit(keys, ({ tip_m: _, ...own }) => (Math.abs(m) < 0.01 ? own : { ...own, tip_m: m }));
+  }
+  function setOut(keys: string[], m: number) {
+    edit(keys, ({ out_m: _, ...own }) => (m < 0.01 ? own : { ...own, out_m: m }));
   }
   function removeSel() {
     if (readonly || !selected) return;
@@ -573,6 +626,7 @@
       placing = null;
       if (mine) {
         // The same questions, a blank canvas: the drawn-up ship becomes the plan whose needs set the budgets.
+        openStates([]);
         recipe = { format: "sse.build/1", name: named.name, parts: [], fuels: [got.drive.fuel], ...(j.crew > 0 ? { crew: j.crew } : {}), ...(j.cargo_t > 0 ? { cargo_t: j.cargo_t } : {}) };
         planShip = { ...record, name: named.name };
         planId = "broker";
@@ -580,6 +634,7 @@
         pop = null;
         toast(`The budgets are ${named.name}'s, as ${brokerName} would draw her. Fill them part by part.`);
       } else {
+        openStates([]);
         recipe = got.recipe;
         planId = "";
         opened = "broker";
@@ -657,7 +712,18 @@
         },
         fromPose: (p) => {
           const f = buildFrame();
-          return f ? modelOfPose(p, f, CAM_LIMITS) : "the build is not drawn yet";
+          if (!f) return "the build is not drawn yet";
+          // A card of this ship in one of its states (YD19): it is put in that state first, so the camera frames it.
+          const [of, state] = p.about.split("#");
+          if (of !== f.about.split("#")[0]) return modelOfPose(p, f, CAM_LIMITS);
+          if (state && state !== shownState && states.some((x) => x.id === state)) {
+            shownState = state;
+            stand?.go(state, pictureNow(), 0);
+            standFresh = true;
+            standNow();
+          }
+          const g = buildFrame() ?? f;
+          return modelOfPose({ ...p, about: g.about }, g, CAM_LIMITS);
         },
       },
       // Each frame is offered to a postcard's still being taken (photograph-build.ts), in the same task as the draw so
@@ -665,9 +731,18 @@
       ondrawn: (f) => {
         if (scene && f.backend !== "canvas2d") stage?.dispatchEvent(new CustomEvent("sse-frame", { bubbles: true, detail: { canvas, backend: f.backend } }));
       },
+      animate: () => standMoves,
       drawLayer: (f) => {
         if (!scene) return false;
+        standNow();
         scene.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, f.width, f.height);
+        // A state that makes the ship longer or sets it turning is stood further off at the same zoom: the camera is told
+        // again, or a postcard taken now would stand as near as the last state's did.
+        const r = scene.framing().radius_m;
+        if (r !== framedAt) {
+          framedAt = r;
+          world?.moved();
+        }
         return true;
       },
     });
@@ -737,7 +812,51 @@
     const frame = reframe !== lastFrame;
     lastFrame = reframe;
     s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, ...(recipe.looks ? { looks: recipe.looks } : {}), markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, frame, ...(ink ? { ink } : {}) });
+    standFresh = true;
     world?.invalidate();
+  });
+  // --- how the ship stands (YD19): its state, a change between two, and its spin, on the picture's clock ---
+  const calm = () => still || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** A change is shown in a few seconds here, however long it takes on the ship: a look at it, not the deed. */
+  const LOOK_MS = 4000;
+  const stand = $derived.by(() => {
+    if (!states.length || !layout) return null;
+    const about = Object.fromEntries((sums?.states ?? []).map((x) => [x.id, x.spin?.about]));
+    const at = untrack(() => shownState);
+    return new ShipStand(layout.placed, states, states.some((x) => x.id === at) ? at : (states[0]?.id ?? null), about);
+  });
+  let standMoves = false;
+  let standFrame: ShipFrame | null = null;
+  let standFresh = true;
+  /** The framed radius the camera was last reported at. */
+  let framedAt = 0;
+  function standNow() {
+    if (!scene || (!standFresh && !standMoves)) return;
+    standFresh = false;
+    // A part being placed is offered on the ship as built, where its points are.
+    const s = placing ? null : stand;
+    const held = readonly && standing?.k !== undefined && standing.k < 1 ? standing : null;
+    standFrame = !s ? null : held ? s.partWay(held.from ?? null, held.state, held.k!) : s.at(pictureNow(), calm());
+    standMoves = standFrame?.moving ?? false;
+    scene.stand(standFrame);
+  }
+  $effect(() => {
+    void [stand, placing, standing?.state, standing?.from, standing?.k, scene];
+    standFresh = true;
+    untrack(() => world?.invalidate());
+  });
+  function showState(id: string | null) {
+    if (id === shownState && stand?.state === id) return;
+    shownState = id;
+    // A state just added is not in the stand yet: the stand made with it opens on it.
+    if (!stand || stand.state === id) return;
+    stand.go(id, pictureNow(), calm() ? 0 : LOOK_MS);
+    standFresh = true;
+    world?.invalidate();
+  }
+  $effect(() => {
+    const to = standing?.state;
+    if (readonly && to !== undefined) untrack(() => showState(to));
   });
   // Turning, sliding or zooming only draws again: the build's scene stays as shown.
   $effect(() => {
@@ -800,9 +919,14 @@
     tween++;
     cam = { yaw: o.yaw / RAD, pitch: o.pitch / RAD, zoom: 1 / o.dist, pan: [o.pan[0], o.pan[1]] };
   }
+  /** What a pose of this camera names: the design, and the state it stands in when it has any (YD19). */
+  const aboutNow = $derived.by(() => {
+    const of = about ?? `design:${recipe.name}`;
+    return !shownState || !states.length || of.includes("#") ? of : `${of}#${shownState}`;
+  });
   function buildFrame() {
     const f = scene?.framing();
-    return f && f.radius_m > 0 ? { about: about ?? `design:${recipe.name}`, ...f } : null;
+    return f && f.radius_m > 0 ? { about: aboutNow, ...f } : null;
   }
   // Hover says what is under the pointer while no button is down; a press that did not move picks or places.
   function stageHover(e: PointerEvent) {
@@ -814,7 +938,7 @@
     const h = pickAt(L.x, L.y);
     if (placing) return void (h.marker !== null && commit(h.marker));
     selected = h.part;
-    if (h.part) tab = "part";
+    if (h.part && tab !== "states") tab = "part";
   }
   // Over the chosen part the wheel stretches it (taken here, before the camera controller sees it); elsewhere the
   // controller zooms.
@@ -912,6 +1036,19 @@
     return out;
   });
 
+  /** The build's parts as the States tab lists them, copies of one part numbered apart. */
+  const stateRows = $derived.by(() => {
+    const seen = new Map<string, number>();
+    const many = new Map<string, number>();
+    for (const b of recipe.parts) many.set(b.part, (many.get(b.part) ?? 0) + 1);
+    return recipe.parts.map((b) => {
+      const p = partOf(b.part);
+      const i = (seen.get(b.part) ?? 0) + 1;
+      seen.set(b.part, i);
+      return { key: b.key, part: p, name: `${p?.name ?? b.part}${many.get(b.part)! > 1 ? ` ${i}` : ""}`, ...(b.on !== undefined ? { on: b.on } : {}) };
+    });
+  });
+
   // --- words ---
   const t = (v: number) => (v >= 100 ? `${sayNumber(v, 0, { decimals: 0 })} t` : `${sayNumber(v, 0, { decimals: v >= 10 ? 1 : 2 })} t`);
   const m3 = (v: number) => `${sayNumber(v, 0, { decimals: v >= 100 ? 0 : 1 })} m³`;
@@ -935,7 +1072,7 @@
 
 {#snippet stageView()}
   <section class="stage" bind:this={stage} data-builder-stage>
-      <canvas bind:this={canvas} data-ship-model data-parts={shown?.placed.length ?? 0} data-markers={markers.length} onpointermove={stageHover} onpointerleave={() => (tip = null)} onwheelcapture={stageWheel}></canvas>
+      <canvas bind:this={canvas} data-ship-model data-standing={shownState ?? undefined} data-parts={shown?.placed.length ?? 0} data-markers={markers.length} onpointermove={stageHover} onpointerleave={() => (tip = null)} onwheelcapture={stageWheel}></canvas>
       {#if noGpu}<p class="nogpu">This device cannot draw 3D, so the build is told in words.</p>{/if}
     <div class="viewbar">
       <div class="vgroup"><span class="lbl">View style</span>
@@ -968,6 +1105,12 @@
       </div>
       <div class="hint" data-hint><Words words={hint} /></div>
     {/if}
+    {#if states.length && !readonly}
+      <div class="states" role="group" aria-label="The ship's states">
+        <span class="lbl">State</span>
+        {#each states as s (s.id)}<button type="button" class="chip" class:on={shownState === s.id} aria-pressed={shownState === s.id} onclick={() => showState(s.id)} data-state={s.id}>{stateName(s)}</button>{/each}
+      </div>
+    {/if}
     {#if tip}<div class="tip" style="left: {tip.x}px; top: {tip.y}px" data-builder-tip><Words words={tip.said} /></div>{/if}
     {#if !readonly}
       <div class="phonebar"><button type="button" class="btn" onclick={() => (sheet = "palette")}>Parts</button><button type="button" class="btn" onclick={() => (sheet = "inspector")}>Selected · paint</button></div>
@@ -989,7 +1132,7 @@
       <div class="grow"></div>
       {#if station && opened === `assembly:${station.a.id}`}<label class="era" data-station><span class="lbl">{station.a.name} on</span><input type="range" min="0" max={station.days.length - 1} step="1" value={station.i} oninput={(e) => station && ((station.i = Number(e.currentTarget.value)), showStation())} aria-label="The day the station is shown on" data-station-day /><b data-station-day-out>{stationDay}</b>{#if stationNews.length}<span class="tag" title={stationNews.map((x) => `${nameOf(x.key)} ${x.what}`).join(", ")}>{stationNews.length === 1 ? `${nameOf(stationNews[0]!.key)} ${stationNews[0]!.what}` : `${stationNews.length} changes`}</span>{/if}</label>{/if}
       {#if (catalogue.length || examples.length || assemblies.length || rockets.length) && onopen}<button type="button" class="btn" onclick={() => (pop = pop === "ships" ? null : "ships")} data-example-ships>Example ships ▾</button>{/if}
-      {#if onkeep}<button type="button" class="btn" onclick={() => { const r = $state.snapshot(recipe) as BuildRecipe; onkeep?.(r, layout ? portFacts(r, layout.placed) : {}); }} disabled={!recipe.parts.length} data-keep-build>{keepLabel}</button>{/if}
+      {#if onkeep}<button type="button" class="btn" onclick={() => { const r = $state.snapshot(recipe) as BuildRecipe; onkeep?.(r, layout ? portFacts(r, layout.placed) : {}, $state.snapshot(states) as ShipState[]); }} disabled={!recipe.parts.length} data-keep-build>{keepLabel}</button>{/if}
       {#if places.length > 1 && palette?.broker}<button type="button" class="btn" onclick={() => (pop = pop === "broker" ? null : "broker")} data-broker>Build it for me</button>{/if}
       <button type="button" class="btn primary" onclick={whatCanItDo} disabled={asking || !layout?.pieces.length || !massKnown} title={massKnown ? undefined : `What it can do ${needsMass}`} data-what-can-it-do>{asking ? "Asking..." : "What can it do?"}</button>
       <button type="button" class="btn icon" onclick={fullscreen} title="Full screen" aria-label="Full screen">⛶</button>
@@ -1000,7 +1143,7 @@
         <div class="panel-h"><h2>Parts</h2><span class="lbl">{listed?.parts.length ?? 0} parts</span><button type="button" class="btn small sheetclose" onclick={() => (sheet = null)}>Done</button></div>
         <div class="symrow"><span class="lbl">Clip on</span>
           <div class="seg" role="group" aria-label="Copies round the hull">
-            {#each [1, 2, 3, 4] as k (k)}<button type="button" aria-pressed={sym === k} onclick={() => (sym = k)} data-sym={k}>×{k}</button>{/each}
+            {#each [1, 2, 3, 4, 6] as k (k)}<button type="button" aria-pressed={sym === k} onclick={() => (sym = k)} data-sym={k}>×{k}</button>{/each}
           </div>
           <span class="note">copies round the hull</span>
         </div>
@@ -1026,6 +1169,7 @@
         <div class="tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === "part"} onclick={() => (tab = "part")} data-tab="part">Selected</button>
           <button type="button" role="tab" aria-selected={tab === "tree"} onclick={() => (tab = "tree")} data-tab="tree">Build tree</button>
+          <button type="button" role="tab" aria-selected={tab === "states"} onclick={() => (tab = "states")} data-tab="states">States</button>
           <button type="button" role="tab" aria-selected={tab === "fit"} onclick={() => (tab = "fit")} data-tab="fit">Fit out</button>
           <button type="button" role="tab" aria-selected={tab === "paint"} onclick={() => (tab = "paint")} data-tab="paint">Paint and name</button>
           <button type="button" class="btn small sheetclose" onclick={() => (sheet = null)}>Done</button>
@@ -1042,10 +1186,28 @@
             {#if base}
               {@const s = sizeOf(chosen.built, base)}
               <div class="sect">
-                <div class="row"><label for="b-len">Length</label><input id="b-len" type="range" min={Math.log(base.shape.length_m / 4)} max={Math.log(base.shape.length_m * 8)} step="0.01" value={Math.log(s.L)} disabled={!base.scale.stretch} onpointerdown={push} oninput={(e) => setSize(grp, Math.exp(+e.currentTarget.value), null)} data-length /><output>{sayNumber(s.L, 0, { decimals: 1 })} m</output></div>
-                <div class="row"><label for="b-r">Across</label><input id="b-r" type="range" min={Math.log(base.shape.radius_m / 4)} max={Math.log(base.shape.radius_m * 6)} step="0.01" value={Math.log(s.R)} disabled={!base.scale.widen} onpointerdown={push} oninput={(e) => setSize(grp, null, Math.exp(+e.currentTarget.value))} data-across /><output>{sayNumber(2 * s.R, 0, { decimals: 1 })} m</output></div>
+                <div class="row"><label for="b-len">Length</label><input id="b-len" type="range" min={Math.log(base.shape.length_m / 4)} max={Math.log(base.shape.length_m * 25)} step="0.01" value={Math.log(s.L)} disabled={!base.scale.stretch} onpointerdown={push} oninput={(e) => setSize(grp, Math.exp(+e.currentTarget.value), null)} data-length /><output>{sayNumber(s.L, 0, { decimals: 1 })} m</output></div>
+                <div class="row"><label for="b-r">Across</label><input id="b-r" type="range" min={Math.log(base.shape.radius_m / 8)} max={Math.log(base.shape.radius_m * 12)} step="0.01" value={Math.log(s.R)} disabled={!base.scale.widen} onpointerdown={push} oninput={(e) => setSize(grp, null, Math.exp(+e.currentTarget.value))} data-across /><output>{sayNumber(2 * s.R, 0, { decimals: 1 })} m</output></div>
                 {#if chosen.built.place === "hull"}
                   <div class="row"><label for="b-c">Round</label><input id="b-c" type="range" min="0" max="359" step="1" value={chosen.built.clock_deg ?? 0} onpointerdown={push} oninput={(e) => setClock(grp, +e.currentTarget.value)} data-clock /><output>{Math.round(chosen.built.clock_deg ?? 0)}°</output></div>
+                {/if}
+                {#if chosen.built.place === "hull"}
+                  <div class="row"><label for="b-a">Along</label><input id="b-a" type="range" min="0" max="1" step="0.01" value={chosen.built.along ?? 0.5} onpointerdown={push} oninput={(e) => setAlong(grp, +e.currentTarget.value)} data-along /><output>{Math.round(100 * (chosen.built.along ?? 0.5))}%</output></div>
+                  <div class="row"><label for="b-o" title="Held this far off the hull; put a strut plate in the gap to carry it">Stand off</label><input id="b-o" type="range" min="0" max="7" step="0.01" value={Math.log1p(chosen.built.out_m ?? 0)} onpointerdown={push} oninput={(e) => setOut(grp, Math.expm1(+e.currentTarget.value))} data-stand-off /><output>{sayNumber(chosen.built.out_m ?? 0, 0, { decimals: 1 })} m</output></div>
+                {/if}
+                {#if base.shape.hint === "panel" && chosen.built.place === "hull"}
+                  {@const reach = chosen.part.shape.span_m ?? s.L}
+                  <div class="row"><label for="b-t" title="How far its tip is carried towards the nose: a slanted strut">Tip ahead</label><input id="b-t" type="range" min={-1.5 * reach} max={1.5 * reach} step="0.01" value={chosen.built.tip_m ?? 0} onpointerdown={push} oninput={(e) => setTip(grp, +e.currentTarget.value)} data-tip /><output>{sayNumber(chosen.built.tip_m ?? 0, 0, { decimals: 1 })} m</output></div>
+                {/if}
+                {#if base.scale.taper}
+                  {@const [es, en] = endsOf(chosen.built)}
+                  {@const off = Math.hypot(chosen.y, chosen.z)}
+                  <div class="row"><label for="b-es">Stern end</label><input id="b-es" type="range" min="0" max="1" step="0.01" value={es} onpointerdown={push} oninput={(e) => setEnds(grp, +e.currentTarget.value, null)} data-end-stern /><output>{sayNumber(2 * s.R * es, 0, { decimals: 1 })} m</output></div>
+                  <div class="row"><label for="b-en">Nose end</label><input id="b-en" type="range" min="0" max="1" step="0.01" value={en} onpointerdown={push} oninput={(e) => setEnds(grp, null, +e.currentTarget.value)} data-end-nose /><output>{sayNumber(2 * s.R * en, 0, { decimals: 1 })} m</output></div>
+                  {#if off > 0.01}
+                    <div class="row"><label for="b-le" title="How far its stern end is drawn in towards the ship's middle line">Stern in</label><input id="b-le" type="range" min={-off} max={off} step="0.01" value={chosen.built.lean_m ?? 0} onpointerdown={push} oninput={(e) => setLean(grp, +e.currentTarget.value)} data-lean /><output>{sayNumber(chosen.built.lean_m ?? 0, 0, { decimals: 1 })} m</output></div>
+                    <div class="row"><label for="b-ln" title="How far its nose end is drawn in towards the ship's middle line">Nose in</label><input id="b-ln" type="range" min={-off} max={off} step="0.01" value={chosen.built.lean_nose_m ?? 0} onpointerdown={push} oninput={(e) => setLean(grp, +e.currentTarget.value, "lean_nose_m")} data-lean-nose /><output>{sayNumber(chosen.built.lean_nose_m ?? 0, 0, { decimals: 1 })} m</output></div>
+                  {/if}
                 {/if}
                 {#if !base.scale.stretch && !base.scale.widen}<p class="note">Real hardware: it comes in the sizes its pack offers.</p>{:else}<p class="note">Over the part, the mouse wheel stretches it and Shift + wheel widens it. The figures follow.</p>{/if}
               </div>
@@ -1073,6 +1235,8 @@
               <button type="button" class:sel={groupOf(selected).includes(r.key)} style="padding-left: {4 + r.depth * 12}px" onclick={() => ((selected = r.key), (tab = "part"))}><span>{r.name}</span><span class="pl">{r.where}</span></button>
             {:else}<p class="note">Nothing yet.</p>{/each}
           </div></div>
+        {:else if tab === "states"}
+          <ShipStates {states} rows={stateRows} sums={sums?.states ?? []} shown={shownState} {selected} picked={groupOf(selected)} onshow={showState} onselect={(k) => (selected = k)} onchange={(s, fresh) => { if (fresh) push(); ownStates = s; }} />
         {:else if tab === "fit"}
           <div class="sect" data-fit-crew>
             <div class="row fitrow"><label for="b-crew">Crew aboard</label><input id="b-crew" type="number" class="inp num" min="0" max="10000" step="1" value={recipe.crew ?? 0} onfocus={push} oninput={(e) => setCrew(+e.currentTarget.value)} data-fit-crew-count /></div>
@@ -1151,7 +1315,7 @@
           {#if ship}<option value="this">As capable as {ship.name}</option>{/if}
           {#if saved?.plan}<option value="saved">The kept plan ({saved.plan.name})</option>{/if}
           {#if planId === "broker" && planShip}<option value="broker">The broker's plan ({planShip.name})</option>{/if}
-          {#each catalogue.filter((c) => c.name !== ship?.name) as c (c.id)}<option value={c.id}>As capable as {c.name}</option>{/each}
+          {#each catalogue.filter((c) => c.name !== ship?.name && !/^(mine|pack):/.test(c.id)) as c (c.id)}<option value={c.id}>As capable as {c.name}</option>{/each}
         </select>
       </div>
       <div class="bars" data-budgets={bars.length ? "" : undefined}>
@@ -1298,7 +1462,7 @@
     display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: min(760px, 90vh); min-height: 420px; border: 1px solid var(--b-line); border-radius: 8px; overflow: hidden; min-width: 0;
   }
   .builder:fullscreen { border-radius: 0; height: 100vh !important; }
-  .builder.readonly { display: block; min-height: 0; height: 360px; }
+  .builder.readonly { display: block; min-height: 0; height: var(--builder-height, 360px); }
   .builder.readonly .stage { height: 100%; }
   button, input, select { font: inherit; color: inherit; }
   button { cursor: pointer; }
@@ -1351,6 +1515,7 @@
   .chip { background: color-mix(in srgb, var(--b-ground) 82%, transparent); border: 1px solid var(--b-line); border-radius: 999px; padding: 4px 10px; font-size: 12px; color: var(--b-muted); }
   .chip:disabled { color: var(--b-faint); cursor: not-allowed; }
   .chip.on { color: var(--b-accent); border-color: var(--b-accent); }
+  .states { position: absolute; left: 12px; bottom: 54px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 60%; }
   .hint { position: absolute; left: 12px; bottom: 12px; background: color-mix(in srgb, var(--b-ground) 88%, transparent); border: 1px solid var(--b-line); border-radius: 999px; padding: 6px 14px; font-size: 12px; color: var(--b-muted); white-space: nowrap; max-width: calc(100% - 190px); overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
   .hint :global(b), .tip :global(b) { color: var(--b-ink); font-weight: 500; }
   .tip { position: absolute; pointer-events: none; background: var(--b-raised2); border: 1px solid var(--b-line); border-radius: 6px; padding: 4px 8px; font-size: 12px; white-space: nowrap; transform: translate(12px, -130%); }
@@ -1456,6 +1621,7 @@
     .legend { display: none; }
     .phonebar { display: flex; gap: 8px; position: absolute; left: 12px; bottom: 12px; right: 12px; justify-content: center; }
     .hint { bottom: 58px; }
+    .states { bottom: 100px; max-width: calc(100% - 24px); }
     .viewbar .lbl, .namefield .lbl, .era .lbl, .grow { display: none; }
     .sheetclose { display: inline-block; margin-left: auto; }
     .seg button { padding: 4px 7px; }

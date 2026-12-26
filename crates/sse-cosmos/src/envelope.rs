@@ -227,8 +227,9 @@ pub struct GalaxyEnvelope<'a> {
     pub params: EnvelopeParams,
     pub seed: Seed,
     pub address: Address,
-    /// GH4: the shapes of the galaxy's remains, worked out once a time.
-    pub remains: crate::remains::Cache,
+    /// GH4: the shapes of the galaxy's remains, worked out once a time. Shared,
+    /// so a caller may keep them for the same galaxy's next envelope.
+    pub remains: std::rc::Rc<crate::remains::Cache>,
     /// The gas texture's draws, keyed once per envelope (not once per sample).
     pub texture: std::cell::OnceCell<Draws>,
     /// GA1: the galaxy's spiral arms through its life, worked out once.
@@ -381,6 +382,12 @@ impl GalaxyEnvelope<'_> {
     /// GH4: the remains of what this galaxy tore apart at a place: each
     /// component's stars per pc³ (M☉), in component order, zeros left out.
     pub fn remains_at(&self, p: Place) -> Vec<(usize, f64)> {
+        self.remains_within(p, 0.0)
+    }
+
+    /// The same, short by at most `spare` M☉ per pc³ in all.
+    // plumbing: a unit change round `Cache::densities_within`.
+    fn remains_within(&self, p: Place, spare: f64) -> Vec<(usize, f64)> {
         let Some(a) = self.galaxy.assembled.as_ref() else {
             return vec![];
         };
@@ -390,7 +397,7 @@ impl GalaxyEnvelope<'_> {
         let r = p.r_kpc;
         let x = [r * m::cos(p.phi), r * m::sin(p.phi), p.z_pc / 1000.0];
         self.remains
-            .densities(&a.components, op, rp, x, p.t_gyr)
+            .densities_within(&a.components, op, rp, x, p.t_gyr, spare * 1.0e9)
             .into_iter()
             .map(|(i, d)| (i, d * 1.0e-9))
             .collect()
@@ -398,7 +405,13 @@ impl GalaxyEnvelope<'_> {
 
     /// Stars of the remains per pc³ (M☉) at a place.
     pub fn remains_pc3(&self, p: Place) -> f64 {
-        self.remains_at(p).iter().map(|d| d.1).sum()
+        self.remains_pc3_within(p, 0.0)
+    }
+
+    /// The same, short by at most `spare` M☉ per pc³: for a sum in which so
+    /// little cannot be seen.
+    pub fn remains_pc3_within(&self, p: Place, spare: f64) -> f64 {
+        self.remains_within(p, spare).iter().map(|d| d.1).sum()
     }
 
     /// Gas density (M☉ per pc³) and [Fe/H] at a place: the part of `local`

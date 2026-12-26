@@ -56,7 +56,7 @@ fn a_pair_of_galaxies_tells_its_tails() {
     }
     let r = send(
         &mut k,
-        json!({"op":"galaxy_aftermath","address":"u:h2/cell:0.1.0/halo:2"}),
+        json!({"op":"galaxy_aftermath","address":"u:h2/cell:2.0.-1/halo:0"}),
     );
     assert_eq!(r["aftermath"]["label"], "tails", "{r}");
     assert_eq!(
@@ -78,7 +78,7 @@ fn a_tail_tells_its_dwarf() {
     send(&mut k, json!({"op":"open_universe","id":"a1","seed":"a1"}));
     let r = send(
         &mut k,
-        json!({"op":"galaxy_tails","address":"u:a1/cell:-1.0.0/halo:2","over_msun":1e8}),
+        json!({"op":"galaxy_tails","address":"u:a1/cell:-1.0.0/halo:0","over_msun":1e8}),
     );
     let all = r["tails"]["meetings"].as_array().unwrap().iter();
     let discs = all.flat_map(|m| m["discs"].as_array().unwrap());
