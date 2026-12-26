@@ -37,7 +37,7 @@ import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
 import { cloudLetsThrough, lightAt, type GroundWeather } from "./ground-weather.ts";
-import { groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
+import { discRadiance, groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
 
 export interface SurfaceMesh {
   key: string;
@@ -101,6 +101,17 @@ export interface SurfaceFrame {
   radius_m: number;
   /** Angular radius of the star's disc, radians. */
   sun_radius: number;
+  /** The lowest ground round the site, m from the datum, where it lies below it: the star's disc sets that much below the level line (0 when absent). */
+  low_m?: number;
+  /**
+   * GD1: the star's own live face (star-now.ts `liveFace`: its cells, spots and darker limb), drawn on its disc where
+   * that is wide enough to see; uploaded once per key and version. Absent: a plain disc darker at its limb.
+   */
+  star_face?: { key: string; width: number; data: Uint8ClampedArray; disc: number } | null;
+  /** The site's direction to the sky's pole, which the star's own pole is drawn along. */
+  star_up?: [number, number, number];
+  /** GD1: the ground's own light, linear radiance in the drawing's units: hot enough, it glows (hot-glow.ts). Absent: none. */
+  ground_glow?: [number, number, number] | null;
   /**
    * How much of the star's disc the eye sees past the ground (0 to 1; `sunSeenFrom`, ground-horizon.ts); 1 when absent.
    * The grains' narrow forward lobe in the air before a surface is lit only as far as the star is seen: a ray seen
@@ -211,6 +222,29 @@ export function standInTrains(wave_m: number, period_s: number, dir_rad: number,
  */
 export const FOAM_FILL = 0.35;
 
+/** A live face as linear half floats, and what brings its disc's mean to 1 in each colour: the star's colour and light are the drawing's own. */
+export function starFaceTexels(face: { width: number; data: Uint8ClampedArray; disc: number }): { texels: Uint16Array<ArrayBuffer>; over_mean: [number, number, number] } {
+  const { width: w, data } = face;
+  const texels = new Uint16Array(w * w * 4);
+  const sum = [0, 0, 0];
+  let n = 0;
+  const lin = Array.from({ length: 256 }, (_, i) => ((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))(i / 255));
+  const half = lin.map((v) => DataUtils.toHalfFloat(v));
+  const R = (face.disc * w) / 2;
+  for (let y = 0; y < w; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const on = Math.hypot(x + 0.5 - w / 2, y + 0.5 - w / 2) < R - 1;
+      for (let c = 0; c < 3; c++) {
+        texels[i + c] = half[data[i + c]!]!;
+        if (on) sum[c]! += lin[data[i + c]!]!;
+      }
+      texels[i + 3] = half[255]!;
+      if (on) n++;
+    }
+  return { texels, over_mean: sum.map((v) => (v > 0 ? n / v : 1)) as [number, number, number] };
+}
+
 export interface SurfaceGpu {
   readonly backend: "webgpu" | "webgl2";
   setMeshes(meshes: SurfaceMesh[]): void;
@@ -271,6 +305,17 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uEyeZ = uniform(0);
   const uExp = uniform(1);
   const uSunR = uniform(0.0047);
+  // The star's disc as drawn: the sine of its radius (never under a pixel's), its radiance, its edge's softness.
+  const uDiscS = uniform(0.0047);
+  const uDiscL = uniform(discRadiance(0.0047));
+  const uDiscE = uniform(0.2);
+  // Its live face: the picture, how much of it the disc takes, and the way the star's pole points.
+  const uFaceOn = uniform(0);
+  const uFaceDisc = uniform(0.9);
+  const uFaceK = uniform(new Vector3(1, 1, 1));
+  const uFaceUp = uniform(new Vector3(0, 0, 1));
+  const uFaceSide = uniform(new Vector3(1, 0, 0));
+  const uGlow = uniform(new Vector3(0, 0, 0));
   // How much of the star's disc the eye sees past the ground (GpuDraw.sun_seen).
   const uSunSeen = uniform(1);
   // The sea (V10k): the eye in the site's frame (the waves are fixed to the ground), the peak wavenumber, amplitude
@@ -330,6 +375,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uReach = uniform(20e3); // the view tables' slices reach this far, m
   const uRate = uniform(0); // the slices are kept over this extinction, per m (ViewTables.rate)
   const uSkyK = uniform(0); // and the sky over this
+  const uSkyLow = uniform(-0.01); // the sine of the lowest line the star's disc shows on
   const uPeak = uniform(new Vector3(1, 1, 1)); // and each light table over its largest entry (gas, grain, many times)
   /** Table coordinates from a zenith cosine (−1..1) and a height in metres, half-texel inset. */
   const lutUv = (mu: Node<"float">, h: Node<"float">, w: number, hh: number) =>
@@ -442,16 +488,30 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const T = transAt(uEyeZ, max(d.z, float(0.02)));
     return farNode.sample(uv).level(float(0)).xyz.mul(T).mul(uFarK).mul(select(d.z.lessThan(0), float(0), float(1)));
   };
+  const blankFace = () => {
+    const t = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat);
+    t.magFilter = t.minFilter = LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  };
+  let faceTex = blankFace();
+  let faceKey = "";
+  const faceNode = texture(faceTex);
   const skyMat = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false });
   skyMat.colorNode = Fn(() => {
     const d = normalize(positionWorld);
     const sky = skyAlong(d);
     // The star's disc, seen through the air along the eye's own line to it.
-    // The star's disc, dimmed by the air on its way to the eye, with a soft edge one tenth of its size.
-    const ang = float(1).sub(dot(d, uSun));
-    const r2 = uSunR.mul(uSunR).mul(0.5);
-    const disc = smoothstep(r2.mul(1.2), r2.mul(0.8), ang).mul(select(d.z.lessThan(-0.01), float(0), float(1)));
-    const sunL = uSunRgb.mul(transAt(uEyeZ, d.z)).mul(disc).mul(float(1).div(max(uSunR.mul(uSunR).mul(Math.PI), 1e-9)).mul(0.02));
+    // Dimmed by the air on its way to the eye, its edge soft over a pixel or two. How far out on the disc a ray lands
+    // is the sine of its angle from the middle over the disc's own, which holds for a giant that fills the sky too.
+    const off = d.sub(uSun.mul(dot(d, uSun))).div(uDiscS);
+    const out2 = dot(off, off);
+    const disc = smoothstep(float(1).add(uDiscE), float(1).sub(uDiscE), out2).mul(select(dot(d, uSun).greaterThan(0), float(1), float(0))).mul(select(d.z.lessThan(uSkyLow), float(0), float(1)));
+    // Darker toward its limb (Eddington's grey law over its mean), or its own live face.
+    const limb = float(2).add(sqrt(max(float(1).sub(out2), float(0))).mul(3)).div(4);
+    const faceAt = vec2(dot(off, uFaceSide), dot(off, uFaceUp).negate()).mul(uFaceDisc).mul(0.5).add(0.5);
+    const look = mix(vec3(limb), faceNode.sample(faceAt).level(float(0)).xyz.mul(uFaceK), uFaceOn);
+    const sunL = uSunRgb.mul(transAt(uEyeZ, d.z)).mul(disc).mul(uDiscL).mul(look);
     // Below the horizon of a flat eye the dome is ground the meshes did not reach: the last light of the air.
     // The lamps' glow in the air: rays well below the horizon end on the near ground, which adds the same glow in its
     // own shading (the log depth buffer shades the dome under it too), so the dome adds it only above that.
@@ -499,7 +559,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const outOfCut = float(1).sub(smoothstep(cave.y, cave.y.add(max(float(0.3), cave.y.mul(0.02))), abs(reach))).mul(select(uSun.z.greaterThan(0), float(1), float(0)));
     const sunShare = select(isCave, select(caveSide.z.greaterThan(1.5), float(0), outOfCut), float(1));
     const scattered = select(isCave, alb.mul(uSunRgb.mul(sunT(positionWorld)).mul(max(uSun.z, float(0)))).mul(cave.w), vec3(0, 0, 0));
-    const land = weather.wetted(alb).mul(sunLight.mul(sunShare).add(skyLight.mul(select(isCave, cave.w, float(1)))).add(lampLight).add(scattered)).div(Math.PI).add(weather.sheen(n, positionWorld).mul(select(isCave, float(0), float(1))));
+    const land = weather.wetted(alb).mul(sunLight.mul(sunShare).add(skyLight.mul(select(isCave, cave.w, float(1)))).add(lampLight).add(scattered)).div(Math.PI).add(weather.sheen(n, positionWorld).mul(select(isCave, float(0), float(1)))).add(uGlow);
     // The sea: wave slopes on the water's normal, the sky mirrored in it by Fresnel's law and the sun's glint.
     const wet = attribute("wet", "float");
     const site = vec2(positionWorld.x.add(uEyeXY.x), positionWorld.y.add(uEyeXY.y));
@@ -700,7 +760,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   let groundLast: ReturnType<GroundGpu["place"]> | null = null;
   const groundLight = {
     lit: (alb: Node<"vec3">, n: Node<"vec3">, p: Node<"vec3">, shadow: Node<"float">, sky: Node<"float">) => weather.wetted(alb).mul(sunLightOn(n, p).mul(shadow).add(skyLightOn(n, p).mul(sky)).add(lamps.lightOn(n, p))).div(Math.PI).add(weather.sheen(n, p).mul(sky)),
-    seen: (c: Node<"vec3">, p: Node<"vec3">) => throughAir(c, p).add(lamps.glowAlong(p)).mul(uExp),
+    seen: (c: Node<"vec3">, p: Node<"vec3">) => throughAir(c.add(uGlow), p).add(lamps.glowAlong(p)).mul(uExp),
     sunVis: (p: Node<"vec3">, n: Node<"vec3">) => shadow.sunVis(p, n),
     bounce,
     wet: weather.wet,
@@ -873,6 +933,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // height by 0.03° (a few milliseconds on the processor; True looks only).
       const zq = Math.max(0, Math.round(f.eye[2] / (uHs.value / 200)) * (uHs.value / 200));
       const sq = Math.round(f.sun[2] / 5e-4) * 5e-4;
+      const low = Math.min(0, f.low_m ?? 0);
+      // How far under the level line the sky shows: to the horizon over the lowest ground.
+      uSkyLow.value = -0.01 - Math.sqrt((2 * -low) / ga.radius_m);
       const vk = isTrue ? [ga.key, zq, sq].join("|") : viewKey;
       if (vk !== viewKey) {
         viewKey = vk;
@@ -891,6 +954,36 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       uGb.value = ga.phase.gb;
       uIrrTop.value = IRR_TOP_H * uHs.value;
       uSunR.value = f.sun_radius;
+      {
+        const pixel = f.fovY / Math.max(1, f.height * (f.quality?.render_scale ?? 1));
+        const drawn = Math.min(Math.PI / 2 - 0.01, Math.max(f.sun_radius, 0.7 * pixel));
+        uDiscS.value = Math.sin(drawn);
+        uDiscL.value = discRadiance(drawn);
+        uDiscE.value = Math.max(0.002, Math.min(0.2, (2 * pixel) / drawn));
+        const face = isTrue ? f.star_face : null;
+        uFaceOn.value = face ? 1 : 0;
+        if (face && face.key !== faceKey) {
+          faceKey = face.key;
+          faceTex.dispose();
+          const put = starFaceTexels(face);
+          faceTex = new DataTexture(put.texels, face.width, face.width, RGBAFormat, HalfFloatType);
+          faceTex.magFilter = faceTex.minFilter = LinearFilter;
+          faceTex.needsUpdate = true;
+          faceNode.value = faceTex;
+          uFaceDisc.value = face.disc;
+          uFaceK.value.set(...put.over_mean);
+        }
+        // The star's pole and its right hand, square to the line of sight.
+        const up = f.star_up ?? [0, 0, 1];
+        const along = up[0] * f.sun[0] + up[1] * f.sun[1] + up[2] * f.sun[2];
+        const v = new Vector3(up[0] - along * f.sun[0], up[1] - along * f.sun[1], up[2] - along * f.sun[2]);
+        if (v.lengthSq() < 1e-6) v.set(1, 0, 0);
+        v.normalize();
+        uFaceUp.value.copy(v);
+        uFaceSide.value.set(f.sun[0], f.sun[1], f.sun[2]).cross(v).normalize();
+        const g = isTrue ? f.ground_glow : null;
+        uGlow.value.set(g?.[0] ?? 0, g?.[1] ?? 0, g?.[2] ?? 0);
+      }
       uSunSeen.value = Math.max(0, Math.min(1, f.sun_seen ?? 1));
       uC.value = Math.max(1, f.contour_m);
       uLow.value = 0;

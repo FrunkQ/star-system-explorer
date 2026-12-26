@@ -46,7 +46,7 @@
       "magnetopause_radius_m": 0.0,
       "radio_max_frequency_hz": 0.0
     },
-    "hash": "334791e3c3def61e215911e330c225500c11765ebc0c21b9e7188df3f0e7578a",
+    "hash": "65254e2942bbc989decb97c7541b7422e76829ec98097bc9f48fce7c37cefb4f",
     "name": "Sun",
     "total_w": 3.827999911632612e+26
   },
@@ -97,7 +97,7 @@
       "magnetopause_radius_m": 3100979.20512328,
       "radio_max_frequency_hz": 11196.995948933216
     },
-    "hash": "f2483e924c08a337400f3b915a04b895c6f36ad3300a28c2effa7f8e16964fbf",
+    "hash": "a65e3792d1fc3f768dd0e0863ca378ac3dbd6c295e8c662d0a7c4755f1307f71",
     "name": "Mercury",
     "total_w": 1.6997201770041766e+17
   },
@@ -148,7 +148,7 @@
       "magnetopause_radius_m": 0.0,
       "radio_max_frequency_hz": 0.0
     },
-    "hash": "4dcd2e058298640383241d1f62a9505cb44ce4832283271131f1fe4506ac00c8",
+    "hash": "ec1ddf3662271f6437a1a5b99678b73fdb231e1052462d16a01607f0f870b05a",
     "name": "Venus",
     "total_w": 2.993272596733885e+17
   },
@@ -199,7 +199,7 @@
       "magnetopause_radius_m": 59475431.698496714,
       "radio_max_frequency_hz": 1713140.3801867815
     },
-    "hash": "0cdbfb516b4d0afc244d4bcd8d3e1b978c3b76bd4da4b0b7a2c857bd93b84723",
+    "hash": "8acd1fbc4f889a115a16a186aaf6a9d7e82628e83bc7da5e302bb6e315086bc0",
     "name": "Earth",
     "total_w": 1.740054670492074e+17
   },
@@ -250,7 +250,7 @@
       "magnetopause_radius_m": 0.0,
       "radio_max_frequency_hz": 0.0
     },
-    "hash": "5216c71b06cbda3863c758959d08031c7099cacdb39f26c3942222166aaf64bd",
+    "hash": "0950e9c44ae529482dd046d3258e51fed516c32bf427061a7d05a723b36399c0",
     "name": "Mars",
     "total_w": 2.124204840280548e+16
   },
@@ -301,7 +301,7 @@
       "magnetopause_radius_m": 2787772014.2813015,
       "radio_max_frequency_hz": 24073541.29020641
     },
-    "hash": "268d25553a37e596b404adfdd677c33f22c434797940c07c17e020090f1db71a",
+    "hash": "40ed203ffb7f7870f0058ce73f41bcb9306d217717cdd19c4c76a2c776aad7b5",
     "name": "Jupiter",
     "total_w": 1.2878575333086085e+18
   },
@@ -352,7 +352,7 @@
       "magnetopause_radius_m": 1060830762.6699032,
       "radio_max_frequency_hz": 1203677.0645103205
     },
-    "hash": "f2ae248fe4ba065213f85bc647239d7fd468a2b744bcd776ce32b026c0278281",
+    "hash": "3026255a641ec2526ed45121cca19304a6528256deaf8573b72bb755e347a90c",
     "name": "Saturn",
     "total_w": 2.612462911952088e+17
   },
@@ -403,7 +403,7 @@
       "magnetopause_radius_m": 578222380.5831542,
       "radio_max_frequency_hz": 1276457.5381783866
     },
-    "hash": "c75de40e724e3e4a853a8c513f70da1a9040e1f34798ffcfb599b6ddd1cbcca1",
+    "hash": "3348aabf0eb7e0aab66ea506f972e3141ce68d5ad7f1f009e44cded4a2626222",
     "name": "Uranus",
     "total_w": 7950344542738213.0
   },
@@ -454,7 +454,7 @@
       "magnetopause_radius_m": 556624959.1608001,
       "radio_max_frequency_hz": 794986.712374258
     },
-    "hash": "8b3d9d7b30c70f9a862b488eae1697013d1e5248a7ca0708349b55064321b429",
+    "hash": "eddba5a597bc8436bed9fc8a2e20750a5dafe81c4e1b38e802243eae07a50914",
     "name": "Neptune",
     "total_w": 6215906241167646.0
   },
@@ -505,7 +505,7 @@
       "magnetopause_radius_m": 0.0,
       "radio_max_frequency_hz": 0.0
     },
-    "hash": "50b6c19e61d6ff282c10edd37678a0a690b01a0bcb82297c988d2cf744a10dbc",
+    "hash": "c0872aadb109e7edf644e12c637dee3b270f379cbd272f6944cb4bcc2125cd2c",
     "name": "Moon",
     "total_w": 1.2908030881376772e+16
   }

@@ -20,7 +20,7 @@
       "references": [
         {
           "doi": "10.1002/9783527618170",
-          "text": "Planck's law and the Stefan-Boltzmann law: Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, chapter 1"
+          "text": "Planck's law and the Stefan-Boltzmann law: Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley"
         },
         {
           "doi": "10.1103/RevModPhys.93.025010",
@@ -85,7 +85,7 @@
       "references": [
         {
           "doi": "10.1002/9783527618170",
-          "text": "Planck's law and the Stefan-Boltzmann law: Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, chapter 1"
+          "text": "Planck's law and the Stefan-Boltzmann law: Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley"
         },
         {
           "doi": "10.1103/RevModPhys.93.025010",
@@ -194,7 +194,7 @@
       "references": [
         {
           "doi": "10.1002/9783527618170",
-          "text": "Planck's law and the Stefan-Boltzmann law: Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, chapter 1"
+          "text": "Planck's law and the Stefan-Boltzmann law: Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley"
         },
         {
           "doi": "10.1103/RevModPhys.93.025010",
@@ -228,7 +228,7 @@
           "url": "https://doi.org/10.1051/0004-6361/202451865"
         },
         {
-          "text": "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books, chapter 3: forbidden lines excited by electron collisions, q12 = (h²/((2π m_e)^3/2 (kT)^1/2)) (Υ/g1) e^(-hν/kT) and q21 = q12 (g1/g2) e^(hν/kT).",
+          "text": "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books: forbidden lines excited by electron collisions, q12 = (h²/((2π m_e)^3/2 (kT)^1/2)) (Υ/g1) e^(-hν/kT) and q21 = q12 (g1/g2) e^(hν/kT).",
           "url": "https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
         },
         {
@@ -236,7 +236,7 @@
           "url": "https://pages.astro.umd.edu/~jpha/N-level.pdf"
         },
         {
-          "text": "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, chapter 2: each ion's zone is set by the photons able to make it, counted against the photons the nebula takes up (the Strömgren argument applied ion by ion).",
+          "text": "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn: each ion's zone is set by the photons able to make it, counted against the photons the nebula takes up (the Strömgren argument applied ion by ion).",
           "url": "https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
         },
         {
@@ -245,7 +245,7 @@
           "url": "https://doi.org/10.1086/177435"
         },
         {
-          "text": "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, chapter 2: each ion's zone is set by the photons able to make it, counted against the photons the nebula takes up (the Strömgren argument applied ion by ion).",
+          "text": "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn: each ion's zone is set by the photons able to make it, counted against the photons the nebula takes up (the Strömgren argument applied ion by ion).",
           "url": "https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
         },
         {

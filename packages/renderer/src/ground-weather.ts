@@ -71,6 +71,9 @@ export function groundWeather(p: PlaceWeather | null, site_z: number, patch: Clo
       optical_depth: used.reduce((sum, c) => sum + c.cover * c.tau, 0) / cover,
     };
   }
+  // What falls comes out of a cloud: a day's trace of rain under a sky that is clear now is not falling now, and with no
+  // cloud's base to start from it was drawn as rain all the way up.
+  const falls = deck && n.falls && n.falls.fall_m_s > 0 && n.falls.width_m > 0 ? n.falls : null;
   if (patch) {
     // A clear site under a sky with cloud elsewhere in it: that cloud at the world's usual heights.
     if (!deck && patch.heights) {
@@ -80,8 +83,7 @@ export function groundWeather(p: PlaceWeather | null, site_z: number, patch: Clo
     // The light and the camera's meter go by the cloud that stands over the site, not by its cell's share.
     if (deck) deck = { ...deck, around: deck.cover, cover: patchMean(patch, Math.max(OVERHEAD_M, 2 * deck.lift_m)).cover, patch };
   }
-  const falls = n.falls && n.falls.fall_m_s > 0 && n.falls.width_m > 0 ? n.falls : null;
-  if (!deck && !falls) return null;
+  if (!deck) return null;
   // The bearing is where the wind comes from, clockwise from north.
   const to = ((n.wind_from_deg + 180) * Math.PI) / 180;
   return { deck, falls, wind: [n.wind_m_s * Math.sin(to), n.wind_m_s * Math.cos(to)] };

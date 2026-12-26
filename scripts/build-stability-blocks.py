@@ -336,7 +336,7 @@ def amd_critical_atom():
             {"port": "verdict", "letter": "verdict"},
         ],
         "constants": {"G": "constants/G"},
-        "models": {"r": model(R_MMR, "derived", "Petit, Laskar and Boué 2017 eq. 29: r = (K1(2/3) + 2 K0(2/3))/π")},
+        "models": {"r": model(R_MMR, "derived", "Petit, Laskar and Boué 2017 (https://arxiv.org/abs/1705.06756) eq. 29: r = (K1(2/3) + 2 K0(2/3))/π")},
         "positive": [
             {"port": "inner_semi_major_axis", "says": "inner semi-major axis"},
             {"port": "outer_semi_major_axis", "says": "outer semi-major axis"},

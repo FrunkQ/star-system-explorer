@@ -139,6 +139,40 @@ fn a_dead_world_carries_nothing() {
     assert_eq!(bad["code"], "bad_request", "{bad}");
 }
 
+/// A date of the star's life, asked of the same world: today's light is
+/// today's plants to the bit, more light is a hotter world by the bare
+/// temperature's own rule, and with the sea gone nothing grows. A world with
+/// nothing living on it still says how hot it is.
+#[test]
+fn a_brighter_star_and_a_lost_sea() {
+    let mut k = Kernel::new();
+    let mut at = |world: &str, date: Value| {
+        let mut v = json!({"op": "read_living_cover", "fixture": world, "suppose": world == "Earth",
+                           "points": [[5, 0], [45, 90]]});
+        for (key, x) in date.as_object().unwrap() {
+            v[key] = x.clone();
+        }
+        ask(&mut k, v)
+    };
+    let now = at("Earth", json!({}));
+    assert!(now["then"].is_null());
+    let same = at("Earth", json!({"starlight": 1.0, "sea_left": 1.0}));
+    assert_eq!(same["points"], now["points"]);
+    assert_eq!(same["look"], now["look"]);
+    let t0 = same["then"]["t_surface_k"].as_f64().unwrap();
+    let hot = at("Earth", json!({"starlight": 16.0, "sea_left": 0.0}));
+    let t = hot["then"]["t_surface_k"].as_f64().unwrap();
+    assert!((t / t0 - 2.0).abs() < 1e-9, "{t0} to {t}");
+    assert!(hot["look"].is_null() && hot["tiles"].as_array().unwrap().is_empty());
+    assert!(hot["why"][0].as_str().unwrap().contains("sea is gone"));
+    let mars = at("Mars", json!({"starlight": 16.0}));
+    assert_eq!(mars["land_life"], false);
+    assert!(mars["then"]["t_surface_k"].as_f64().unwrap() > 400.0);
+    let warm = at("Earth", json!({"starlight": 1.1}));
+    assert_ne!(warm["points"], now["points"]);
+    assert_eq!(warm["look"]["kinds"], now["look"]["kinds"]);
+}
+
 /// Packed channels hold the bytes the plain ones say, and a finer tile
 /// agrees with the coarse one it lies in.
 #[test]
@@ -150,20 +184,29 @@ fn neighbours_and_levels_agree() {
             json!({"op": "read_living_cover", "fixture": "Earth", "suppose": true, "tiles": tiles, "packed": false}),
         )
     };
-    let v = read(
-        &mut k,
-        json!([{"face": 0, "level": 1, "x": 0, "y": 0}, {"face": 0, "level": 1, "x": 1, "y": 0}]),
-    );
+    // The edge down the middle of each side face (at a pole the climate's own
+    // rows of longitude meet, so a step there is theirs), so some land lies on one wherever this Earth's plates have put it.
+    let pairs: Vec<Value> = (0..4)
+        .flat_map(|f| {
+            (0..2).flat_map(move |y| {
+                (0..2).map(move |x| json!({"face": f, "level": 1, "x": x, "y": y}))
+            })
+        })
+        .collect();
+    let v = read(&mut k, Value::from(pairs));
+    let tiles = v["tiles"].as_array().unwrap().len();
     let n = v["tiles"][0]["samples"].as_u64().unwrap() as usize;
     // Moisture is a climate field with no edge of its own: samples either
     // side of a tile's edge are one step apart, wherever both are land.
     let g = |t: usize, i: usize, j: usize| v["tiles"][t]["moist"][j * n + i].as_i64().unwrap();
     let mut both = 0;
-    for j in 0..n {
-        let (a, b) = (g(0, n - 1, j), g(1, 0, j));
-        if a > 0 && b > 0 {
-            both += 1;
-            assert!((a - b).abs() <= 24, "row {j}: {a} beside {b}");
+    for left in (0..tiles).step_by(2) {
+        for j in 0..n {
+            let (a, b) = (g(left, n - 1, j), g(left + 1, 0, j));
+            if a > 0 && b > 0 {
+                both += 1;
+                assert!((a - b).abs() <= 24, "tile {left}, row {j}: {a} beside {b}");
+            }
         }
     }
     assert!(both > 5, "{both}");

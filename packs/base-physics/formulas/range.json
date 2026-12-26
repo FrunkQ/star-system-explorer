@@ -112,7 +112,7 @@
     }
    ],
    "references": [
-    "Born, M. and Wolf, E. 1999, Principles of Optics, 7th edn, Cambridge University Press, section 8.5.2: a circular aperture's light falls to its first dark ring at 1.22 wavelengths over the aperture, and 83.8% of the light lies inside it. doi:10.1017/CBO9781139644181",
+    "Born, M. and Wolf, E. 1999, Principles of Optics, 7th edn, Cambridge University Press: a circular aperture's light falls to its first dark ring at 1.22 wavelengths over the aperture, and 83.8% of the light lies inside it. doi:10.1017/CBO9781139644181",
     "Siegman, A. E. 1990, New developments in laser resonators, Proc. SPIE 1224, 2: the beam quality M², the factor by which a real beam spreads faster than a perfect one. doi:10.1117/12.18425"
    ],
    "shown": "w = d √((M² · 1.22 λ / D)² + j²),  I = 0.838 P / (π w²),  F = α I t",
@@ -195,7 +195,7 @@
     "source": {
      "text": "Born, M. and Wolf, E. 1999, Principles of Optics, 7th edn",
      "doi": "10.1017/CBO9781139644181",
-     "where": "section 8.5.2"
+     "where": "the first dark ring of a round aperture"
     },
     "explain": {
      "curious": "No beam stays narrow. A laser's spot grows with distance as its wavelength over the width of its mirror, so a beam that burns at a thousand kilometres only warms at a hundred thousand. A wobble in the aim smears it further.",
