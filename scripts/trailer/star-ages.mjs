@@ -64,6 +64,8 @@ try {
       document.head.append(style);
       dispatchEvent(new Event("resize"));
     });
+    // The Milky Way and its nebulae arrive after the view opens: from the first picture on they are all there.
+    await page.locator('[data-true-sky="whole"]').first().waitFor({ state: "attached", timeout: 600000 });
     await page.waitForTimeout(1500);
     await page.mouse.move(viewport.width / 2, viewport.height / 2);
     for (let k = 0; k < Number(v.notches); k++) {
