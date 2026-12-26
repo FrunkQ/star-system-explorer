@@ -12,7 +12,10 @@
 //!   stout stems; light worlds grow wands.
 //! - **Tiers.** Light enough to feed leaves in the shade of others stacks
 //!   them (Horn 1971): tiers = ln(light / the least a leaf lives on) / k. A
-//!   dim world's plants hold one flat layer.
+//!   dim world's plants hold one flat layer. That is the most the light can
+//!   feed; Givnish 2020 shows Horn's reason for using it all fails when growth
+//!   per unit spent is what counts, and offers others (less water lost, less
+//!   branch, less glare).
 //! - **Crown.** A crown catches most when it is broad to a high sun and tall
 //!   to a low one (Kuuluvainen 1992): height over width follows the
 //!   cotangent of the noon sun's height. Kinds are spread over sun heights,

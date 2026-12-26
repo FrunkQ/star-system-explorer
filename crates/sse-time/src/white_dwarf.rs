@@ -17,7 +17,8 @@
 //!   temperature: diluted by the helium convection zone near 20000 to 30000 K,
 //!   mixed into the deepening convection below about 12000 K, or, very hot,
 //!   still floating up out of a helium envelope (`surface_needs_log_q`, a
-//!   cited table; Rolland, Bergeron and Fontaine 2018; Bédard et al. 2022).
+//!   stand-in table, fudge F-WD1; the process is in
+//!   Rolland, Bergeron and Fontaine 2018 and Bédard et al. 2022).
 //!   The table falls as the star cools below `stirring_starts_k`, so a layer
 //!   once mixed stays mixed.
 //! - **Metals.** A belt scattered inward from `pollution_delay_myr` after the
@@ -207,7 +208,7 @@ impl Default for WhiteDwarfSettings {
             sources: BTreeMap::from([
                 src("late_pulse_share", "Iben 1984 (ApJ 277, 333); Blöcker 2001 (Ap&SS 275, 1): about a fifth of stars leave the giant branch late enough in the pulse cycle for a final flash (born-again stars, PG 1159 stars); the hydrogen-poor fifth of hot white dwarfs (Bédard et al. 2020). Unverified"),
                 src("thinnest_log_q", "Herwig et al. 1999 (A&A 349, L5); Bédard et al. 2023 (MNRAS 518, 3237): a very late pulse leaves at most traces of hydrogen, down to about 1e-17 of the star diluted in its envelope. Unverified"),
-                src("surface_needs_log_q", "Rolland, Bergeron and Fontaine 2018 (ApJ 857, 56) and Bédard et al. 2022 (ApJ 930, 8): float-up of residual hydrogen from 100000 to 40000 K, convective dilution between 30000 and 18000 K, convective mixing from 12000 K down to about 5000 K for layers up to about 1e-9 of the star. Points read from their figures from memory; a published-table fallback. Unverified"),
+                src("surface_needs_log_q", "Hydrogen floats up in hot stars, a layer near 1e-14 of the Sun is diluted by about 17900 K and one near 1e-13 is mixed in by about 11700 K (Rolland, Bergeron and Fontaine 2018, ApJ 857, 56, doi:10.3847/1538-4357/aab713, quoting MacDonald and Vennes 1991); a layer of 1e-10 of the star is mixed in at about 10060 K (Bédard, Brassard, Bergeron and Blouin 2022, ApJ 927, 128, doi:10.3847/1538-4357/ac4497). The table was written before those were read and has no source of its own: it is about half a power of ten thin against the first two and nearly two against the third (fudge F-WD1)"),
                 src("opacity", "order-of-magnitude Rosseland means at a white dwarf's photosphere (hydrogen: bound-free and H-minus; helium: He-minus free-free, far lower when cool), written from memory and not yet compared with the photospheric densities of model atmospheres (Bergeron, Saumon and Wesemael 1995, ApJ 443, 764; Kowalski and Saumon 2006, ApJ 651, L137). A stand-in for model atmospheres. Unverified"),
                 src("retention", "Koester 2009 (A&A 498, 517, doi:10.1051/0004-6361/200811468, arXiv:0903.1499), surface gravity log g = 8: the mixed mass and how long each metal takes to sink by surface gas and temperature, copied from the paper's tables. Hydrogen: tables 2 and 5 up to 13000 K (the deeper convection the paper calls more realistic), tables 1 and 4 above, where it says the two sets are identical; the 9500 K row is left out. Helium: tables 3 and 6. The tables run from 25000 to 6000 K; hotter and cooler stars hold the end rows. Oxygen has no column: its time is read between carbon's and sodium's by atomic weight. Read in full 24 Dec 2026"),
                 src("calcium_seen_log", "Zuckerman et al. 2003 (ApJ 596, 477) and 2010 (ApJ 722, 725): calcium shows on hydrogen above about log Ca/H -8 near 10000 K, on cool helium down to about log Ca/He -11. Unverified"),
