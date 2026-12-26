@@ -164,7 +164,7 @@
           // What was found joins the campaign's record, so it is there next time (R3).
           const put = await untrack(() => onKeep)?.({ lat_deg: at.lat, lon_deg: at.lon, ...POI_SCAN });
           if (put && "why" in put) scanSays += ` They could not be kept: ${put.why}`;
-          else if (put?.kept) scanSays += ` New on this campaign's record: the ${put.kept === 1 ? "one that stands out" : `${put.kept} that stand out`}.`;
+          else if (put?.kept) scanSays += ` New on this campaign's record: the ${put.kept === 1 ? "one that stands out" : `${put.kept} that stand out, caves and craters included`}.`;
         } else scanSays = `The scan round here could not be read: ${r.message}`;
         version++;
       })

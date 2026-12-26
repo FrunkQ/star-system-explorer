@@ -33,9 +33,9 @@ try {
   await gm.locator('.area-chart .body[aria-label^="Earth"]').first().locator(".hit").click();
   await go(gm, "surface");
 
-  // Land at a peak and skip the descent.
-  await gm.waitForSelector("[data-surface] [data-landmark-row^='peak']", { timeout: 30000 });
-  await gm.locator("[data-landmark-row^='peak']").first().click();
+  // Land on the first continent and skip the descent.
+  await gm.waitForSelector("[data-surface] [data-landmark-row^='continent']", { timeout: 30000 });
+  await gm.locator("[data-landmark-row^='continent']").first().click();
   await gm.waitForSelector("[data-surface]:not([data-verdict=''])", { timeout: 15000 });
   await gm.locator("[data-land]").click();
   await gm.waitForSelector("[data-surface][data-phase='flying'], [data-surface][data-phase='down']", { timeout: 30000 });
@@ -125,8 +125,8 @@ try {
   await gm.reload();
   await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") === h, hash, { timeout: 30000 });
   await go(gm, "surface");
-  await gm.waitForSelector("[data-surface] [data-landmark-row^='peak']", { timeout: 30000 });
-  await gm.locator("[data-landmark-row^='peak']").first().click();
+  await gm.waitForSelector("[data-surface] [data-landmark-row^='continent']", { timeout: 30000 });
+  await gm.locator("[data-landmark-row^='continent']").first().click();
   await gm.waitForSelector("[data-surface]:not([data-verdict=''])", { timeout: 15000 });
   await gm.locator("[data-land]").click();
   await gm.waitForSelector("[data-surface][data-phase='flying'], [data-surface][data-phase='down']", { timeout: 30000 });
