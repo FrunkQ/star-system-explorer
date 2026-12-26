@@ -457,7 +457,7 @@ test("laid in its own turning frame a disc is the same disc: turned back, its ar
   for (let i = 0; i < a.at.length; i++) assert.ok(Math.abs(a.at[i]! - b.at[i]!) < 1e-5 && Math.abs(a.rgb[i]! / b.rgb[i]! - 1) < 1e-3, `emitter ${Math.floor(i / 3)}`);
 });
 
-test("arms too faint to see leave no gaps between them: the disc goes smoothly into the one without arms", () => {
+test("an arm is never darker than the disc beside it, and arms too faint to see leave no gaps between them: the disc goes smoothly into the one without arms", () => {
   const at = (arm_contrast: number) => galaxyLightCloud({ ...chartOf([]), arm_contrast, ...(arm_contrast ? {} : { arms: [] }) } as unknown as GalaxyChart, light().light);
   const [none, faint, clear] = [at(0), at(0.01), at(0.4)];
   // The light round the disc in 48 parts, unwound along the arms.
@@ -474,4 +474,10 @@ test("arms too faint to see leave no gaps between them: the disc goes smoothly i
   };
   const off = (x: typeof none) => sum(round(x).map((v, i) => Math.abs(v - round(none)[i]!)));
   assert.ok(off(faint) < off(clear) / 6, `${off(faint)} ${off(clear)}`);
+  // Against the disc without arms, the crest's own part and the ones beside it never lose light, however faint the arm.
+  for (const c of [0.03, 0.064, 0.1, 0.2, 0.4, 0.6]) {
+    const [some, plain] = [round(at(c)), round(none)];
+    const over = [46, 47, 0, 1].map((i) => some[i]! / plain[i]!);
+    assert.ok(sum(over) / 4 > 1, `${c}: ${over}`);
+  }
 });

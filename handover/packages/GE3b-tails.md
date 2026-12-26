@@ -63,13 +63,36 @@ the last picture looked "painted on".
   (`TAILS.grain_at`). Its edge is eased into the cells that stay (`leaving`), or it shows as a flight of steps.
 - **A loop's rim is soft.** In the Grand Zoom's last picture the loop ended in a hard straight edge: the kernel's sheet has no
   random speeds, so its rim is a clean fold. Its stars now stray by up to twice the disc's depth (`TAILS.strays`).
-- **Faint arms fade.** The disc between the arms was thinned by 80 per cent however faint they were, so eight arms went at
-  once when the kernel called them gone. Under a contrast of 0.15 they now fade with it.
+- **Faint arms.** The disc along an arm was thinned by 80 per cent however faint the arm was, so eight of them went at once
+  when the kernel called them gone. See the correction below.
 - Measured at 600 frames a billion years, `u:h2/cell:-1.1.-1/halo:1` from 13.33 and round 13.45 and 13.59, and
   `u:a1/cell:-1.0.0/halo:0` round 12.34 and 12.63: no frame differs from the last by more than about a fifth over its
   neighbours. Not yet seen on a real GPU.
 - Above half a billion years a second the turning is too fast for the screen's frames and will seem to go backwards or stand.
 - Fudges: GE3b-discs-turn-as-one, GE3b-stars-stray-from-their-sheet.
+
+### After the first 4K film of it (26 Dec 2026)
+
+The big galaxy looked washed out at both ends of the film of h2 -1.1.-1/1.
+
+- **Its bold arms had been a negative.** Along each crest the disc was thinned by 80 per cent (since UR2b, PR 1254), and the arm
+  then laid back only its own share: in a galaxy whose arms are 0.064 strong, about 2 per cent of the old light. So the crests
+  were dark lanes at 0.6 of the disc's mean and the disc between them, at 1.6, passed for arms. Every spiral under a contrast
+  of about 0.2 was drawn so (measured on a two-armed disc). PR 1349 weakened it without seeing what it was. The disc now gives way by at most half of what
+  the arm lays there (`arm_gives`), so a crest is never darker than the disc beside it (tested from 0.03 to 0.6; the old code
+  fails).
+- **So this galaxy is nearly smooth at 12.8**, as its arms are 6 per cent. For a film of a spiral turning in a collision take
+  `u:g3/cell:0.1.-1/halo:0`, 12.8 to 13.8: three arms at 0.38 throughout, a companion passing at 12.97 and 13.59.
+- **Newborn stars stay.** A tail took its share of all the light of a ring, blue stars born since included, so the spiral
+  went out 13.8 billion years in. It now takes only the disc's old stars (`GalaxyLightCloud.old`).
+- **A tail has only the stars there were.** The kernel gives a sheet the stars the disc had as it left, and the disc goes on
+  making more (1.7 times as many in this galaxy's middle rings between 13.33 and 13.80). The sheet's share is now of the
+  stars at the date drawn (`holds`), so its bands are fainter and no longer hide the disc.
+- **Gaps close over one turn** into an even thinning of all the disc's old stars (`thinned`), not of their own ring, which
+  left dark rings.
+- Filmed again at 12.80 to 12.85, 13.13 to 13.17, 13.33 to 13.36, 13.71 to 13.74 and 13.79, in software: a
+  nearly smooth disc at the start, spiral and blue stars at the end, no one-frame steps. Not on a graphics card.
+- Between about 13.15 and 13.72 this galaxy has no arms at all, by the kernel's own reading.
 
 ## Left out
 - Gas in the tails, and the new stars it makes there outside the dwarfs: they are as old stars.

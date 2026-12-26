@@ -10,7 +10,7 @@
 // Why not the other ways light is added: a `glow` is one textured sprite per object, a `sheet` a textured plane, and
 // a `dot` a three.js Points, one pixel across on the WebGPU renderer however large it is asked to be.
 import { turnedBy } from "./turned.ts";
-import { AdditiveBlending, CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, Vector4, BufferGeometry, Data3DTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, Points, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
+import { AdditiveBlending, CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, BufferGeometry, Data3DTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, Points, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
 import { PointsNodeMaterial, SpriteNodeMaterial, type Node } from "three/webgpu";
 import { atan, attribute, clamp, dot, exp, float, length, log, log2, max, mix, modelViewMatrix, positionLocal, positionView, select, sqrt, smoothstep, tanh, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
@@ -119,9 +119,9 @@ export interface LightCloud {
   /** How far the cloud is turned about its own z axis, radians (0 by default): a disc turns whole, with nothing written
    * again. The origin, the order and all else given with it stay in the cloud's own axes, turned with it. */
   turn?: number;
-  /** Light and dark clouds on their way to being drawn elsewhere: the share of each that goes, for four causes (four
+  /** Light and dark clouds on their way to being drawn elsewhere: the share of each that goes, for three causes (three
    * numbers each emitter, 0..1, part of what `key` names), and how far along each cause is now. */
-  goes?: { light: Float32Array; dark?: Float32Array | null; now: readonly [number, number, number, number] } | null;
+  goes?: { light: Float32Array; dark?: Float32Array | null; now: readonly [number, number, number] } | null;
   /** Display units per cloud unit (1 by default): a small glow built once at unit size follows a zooming view's scale. */
   size?: number;
   /** cd/m² to the scene's linear units (the view's meter: 0.18 / the metered luminance). */
@@ -176,7 +176,7 @@ interface Built {
   uSlabTo: { value: Vector3 };
   uSlabS: { value: number };
   uEye: { value: Vector3 };
-  uGone: { value: Vector4 };
+  uGone: { value: Vector3 };
   uEase: { value: number };
   uEaseDark: { value: number };
   /** A live cloud's buffers, and the stamp they were last written at. */
@@ -289,12 +289,12 @@ export function makeLightClouds(): LightClouds {
     const uSlabTo = uniform(new Vector3(0, 0, 1));
     const uSlabS = uniform(1);
     const uEye = uniform(new Vector3());
-    const uGone = uniform(new Vector4());
+    const uGone = uniform(new Vector3());
     /** What is left of a cloud that is going (`goes`). */
     const stays = (rows: Packer, share: Float32Array | null | undefined, n: number): Node<"float"> => {
-      if (!share || share.length !== 4 * n) return float(1);
-      rows.add("cloudGoes", share, 4);
-      return max(float(1).sub(dot(attribute("cloudGoes", "vec4"), uGone)), float(0));
+      if (!share || share.length !== 3 * n) return float(1);
+      rows.add("cloudGoes", share, 3);
+      return max(float(1).sub(dot(attribute("cloudGoes", "vec3"), uGone)), float(0));
     };
     const uEase = uniform(1);
     const uEaseDark = uniform(1);
@@ -552,7 +552,7 @@ export function makeLightClouds(): LightClouds {
         b.uAlpha.value = a;
         if (c.slab) (b.uSlabAt.value.set(...c.slab.at), b.uSlabTo.value.set(...c.slab.toward), (b.uSlabS.value = Math.max(1e-30, c.slab.sigma)));
         b.uEye.value.set(...c.origin);
-        b.uGone.value.set(...(c.goes?.now ?? [0, 0, 0, 0]));
+        b.uGone.value.set(...(c.goes?.now ?? [0, 0, 0]));
         b.uEase.value = c.gives?.ease ?? 1;
         b.uEaseDark.value = c.dust?.gives?.ease ?? 1;
         if (c.live) {
