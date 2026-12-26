@@ -5,20 +5,31 @@
 // at a disc's size the ground seen through milk. Drawn as what the number means: cloud over 60% of the cell, at its
 // own optical depth, and clear sky over the rest.
 //
+// FE2 (two critics, 26 Dec 2026: Ixora's clouds "hard white specks"): the kernel's numbers are held over a patch of a
+// few cells, not cell by cell. The pattern's largest features are COVER_GROUPS octaves larger than a cell, so an even
+// cover gathers into fields and gaps as real cloud does, the share under cloud being the kernel's on average over the
+// patch; and a cloud's depth runs from thin at its edge to thick in its core about the kernel's mean (`cloudBody`).
+//
 // Where in the cell the cloud lies is below the kernel's resolution, so a deterministic pattern chooses it (the
 // shared roughening's rule, PQ7: sub-cell detail only, never a fact): a sum of simplex octaves (ladder-noise.ts, the
-// same maths on the processor and as a GPU node), its largest features the size of one weather cell, thresholded so
-// the share above the threshold is the cell's cover. The threshold is read off the pattern's own measured
-// distribution (`coverThreshold`), so the share of cloud drawn equals the kernel's cover, cell by cell; the test holds
-// it to that. Each height layer has its own pattern, so layers overlap at random (the usual overlap rule for layers
-// with no shared cause). Presentation only: no fact is changed, the picture is the same for the same world and day.
+// same maths on the processor and as a GPU node), thresholded so the share above the threshold is the cover. The
+// threshold is read off the pattern's own measured distribution (`coverThreshold`), so the share of cloud drawn
+// equals the kernel's cover; the test holds it to that. Each height layer has its own pattern, so layers overlap at
+// random (the usual overlap rule for layers with no shared cause). Presentation only: no fact is changed, the picture is the same for the same world and day.
 // Fudge register: "Where in a cell its cloud lies".
 import { octaveKeep, simplex, NUM, type Ops, type V3 } from "./ladder-noise.ts";
 import { RUNG_FADE } from "./ladder.ts";
 import type { FlowTable } from "./stirred-carry.ts";
 
-/** Octaves summed: each half the size of the last, so the smallest is a sixteenth of a weather cell. */
+/** Octaves of one weather cell and smaller: each half the size of the last, the smallest a sixteenth of a cell. */
 export const COVER_OCTAVES = 5;
+/**
+ * FE2: octaves larger than a weather cell, each twice the size of the last: 2 and 4 cells (a cell is about 200 km on
+ * an Earth). Without them nothing said which neighbouring cells' clouds belong together, so an even part-cover came out
+ * as one speck a cell, evenly spaced ("popcorn", two critics, 26 Dec 2026). Real cloud has no size of its own: its
+ * sizes follow one power law from 0.1 km to 1500 km, half the cover in clouds of 200 km or more (Wood and Field 2011).
+ */
+export const COVER_GROUPS = 2;
 /** The height layers the weather contract carries (low, middle, high). */
 export const COVER_LAYERS = 3;
 
@@ -35,8 +46,16 @@ export function coverPattern<S>(o: Ops<S>, q: V3<S>): S {
  */
 export const CELL_MIN_PX = 1;
 
-/** Each octave's weight in the sum (the first 1, each next half), and their total. */
-const WEIGHTS = Array.from({ length: COVER_OCTAVES }, (_, k) => Math.pow(0.5, k));
+/** Every octave's frequency, in waves per weather cell: the largest group first. */
+const FREQS = Array.from({ length: COVER_GROUPS + COVER_OCTAVES }, (_, k) => Math.pow(2, k - COVER_GROUPS));
+/** Each octave's weight in the sum: one cell 1, each smaller half the last, each larger GROUP_GAIN times the last. */
+const GROUP_GAIN = 1.15;
+const WEIGHTS = FREQS.map((f, k) => (f < 1 ? Math.pow(GROUP_GAIN, COVER_GROUPS - k) : 1 / f));
+/**
+ * How far the groups' own slope carries the octaves inside them, in weather cells: a field of cloud is drawn out
+ * and hooked by the flow that gathers it, where plain summed noise is round (the domain warp of texture-synthesis).
+ */
+const GROUP_WARP = 0.15;
 const WEIGHT_SUM = WEIGHTS.reduce((a, b) => a + b, 0);
 const WEIGHT_SQ = Math.sqrt(WEIGHTS.reduce((a, b) => a + b * b, 0));
 
@@ -48,25 +67,38 @@ const WEIGHT_SQ = Math.sqrt(WEIGHTS.reduce((a, b) => a + b * b, 0));
  * left out. A pixel then covers the share of its area where value plus the lost part passes the threshold, which is
  * the threshold's step widened by `spread` (`coverShare`): the lost puffs are drawn as what they are at that size, a
  * part-clear veil of the cell's own cover, never as salt and pepper.
+ *
+ * `o.pixels`, given a moved place, measures the pixels across a cell there (the GPU's own derivatives): the groups' warp
+ * squeezes the octaves inside them in places, and an octave squeezed under two pixels has to fade like any other.
  */
-export function coverDetail<S>(o: Ops<S>, q: V3<S>, px_per_cell: S | null): { value: S; spread: S; steepLost: S } {
+export function coverDetail<S>(o: Ops<S> & { hold?(a: S): S; pixels?(at: V3<S>): S }, q: V3<S>, px_per_cell: S | null): { value: S; spread: S; steepLost: S } {
   let sum = o.k(0);
   let lost = o.k(0);
   let lostSteep = o.k(0);
-  let f = 1;
   const zero = o.k(0);
-  for (let k = 0; k < COVER_OCTAVES; k++) {
+  // Where the smaller octaves are read: moved by the groups' slope as each group is laid.
+  let at = q;
+  let px = px_per_cell;
+  for (let k = 0; k < WEIGHTS.length; k++) {
+    const f = FREQS[k]!;
     // Each octave moved along a diagonal so the octaves' lattices do not line up at the origin.
-    const p: V3<S> = [o.add(o.mul(q[0], o.k(f)), o.k(17.3 * k)), o.add(o.mul(q[1], o.k(f)), o.k(31.7 * k)), o.add(o.mul(q[2], o.k(f)), o.k(47.1 * k))];
+    const p: V3<S> = [o.add(o.mul(at[0], o.k(f)), o.k(17.3 * k)), o.add(o.mul(at[1], o.k(f)), o.k(31.7 * k)), o.add(o.mul(at[2], o.k(f)), o.k(47.1 * k))];
     const a = WEIGHTS[k]!;
     // Pixels across one feature of this octave.
-    const keep = px_per_cell === null ? o.k(1) : octaveKeep(o, o.mul(px_per_cell, o.k(1 / f)), CELL_MIN_PX, RUNG_FADE);
-    sum = o.add(sum, o.mul(simplex(o, p, zero).value, o.mul(keep, o.k(a))));
+    const keep = px === null ? o.k(1) : octaveKeep(o, o.mul(px, o.k(1 / f)), CELL_MIN_PX, RUNG_FADE);
+    const n = simplex(o, p, zero);
+    sum = o.add(sum, o.mul(n.value, o.mul(keep, o.k(a))));
+    if (f < 1) {
+      // Sideways to the slope (its components taken in turn), so the warp swirls rather than only squeezes.
+      const w = o.k(GROUP_WARP);
+      const hold = (x: S) => (o.hold ? o.hold(x) : x);
+      at = ([o.add(at[0], o.mul(w, o.sub(n.grad[1], n.grad[2]))), o.add(at[1], o.mul(w, o.sub(n.grad[2], n.grad[0]))), o.add(at[2], o.mul(w, o.sub(n.grad[0], n.grad[1])))] as V3<S>).map(hold) as V3<S>;
+      if (px !== null && o.pixels) px = o.pixels(at);
+    }
     // The faded octave keeps keep² of its variance; the rest, 1 − keep², is what the pixel lost.
     lost = o.add(lost, o.mul(o.sub(o.k(1), o.mul(keep, keep)), o.k(a * a)));
-    // Its steepness goes as weight times frequency (a·f, the same for every octave here).
+    // Its steepness goes as weight times frequency (a·f, the same for every octave of a cell and smaller).
     lostSteep = o.add(lostSteep, o.mul(o.sub(o.k(1), o.mul(keep, keep)), o.k(a * a * f * f)));
-    f *= 2;
   }
   // Simplex sums stay within about ±1 (SIMPLEX_SCALE), so this stays within 0..1.
   const value = o.add(o.mul(sum, o.k(0.5 / WEIGHT_SUM)), o.k(0.5));
@@ -77,7 +109,7 @@ export function coverDetail<S>(o: Ops<S>, q: V3<S>, px_per_cell: S | null): { va
 }
 
 /** The octaves' steepness in squares, summed (each octave's slope goes as its weight times its frequency). */
-const STEEP_SQ = WEIGHTS.reduce((s, a, k) => s + a * a * Math.pow(4, k), 0);
+const STEEP_SQ = WEIGHTS.reduce((s, a, k) => s + (a * FREQS[k]!) ** 2, 0);
 
 /**
  * The whole pattern's steepness: the root mean square of its change per lattice unit along one direction on the
@@ -94,7 +126,7 @@ export function coverSteepness(): number {
     const z = 1 - (2 * (i + 0.5)) / N;
     const r = Math.sqrt(1 - z * z);
     const t = i * golden;
-    const p: V3<number> = [100 + 20 * r * Math.cos(t), 100 + 20 * r * Math.sin(t), 100 + 20 * z];
+    const p: V3<number> = [MIDDLE + DRAWN * r * Math.cos(t), MIDDLE + DRAWN * r * Math.sin(t), MIDDLE + DRAWN * z];
     const e = 1e-3;
     const g = ([0, 1, 2] as const).map((ax) => {
       const a = [...p] as V3<number>;
@@ -121,6 +153,46 @@ export function coverShare<S>(o: Ops<S> & { div(a: S, b: S): S }, value: S, spre
   const e = o.mul(edge, o.k(1 / 1.88));
   const s = o.max(o.sqrt(o.add(o.mul(spread, spread), o.mul(e, e))), o.k(1e-5));
   return above(o.add(o.k(0.5), o.mul(o.sub(t, value), o.div(o.k(coverSpread()), s))));
+}
+
+/** How even a cloud is in depth, 0 (thin edges, thick cores) to 1 (a level slab): the least, in broken cloud, and in overcast. */
+const EVEN_BROKEN = 0.2;
+const EVEN_OVERCAST = 0.75;
+
+/**
+ * FE2: how bright a cloud is at this place, over its cell's own in-cloud reflectance `r` (0..1, the brightest colour's).
+ * The kernel's optical depth is the mean over a cell's cloud. Drawn the same all over, every cloud was a flat white
+ * cut-out with a hard edge. Broken cloud's depth runs from nothing at its edge to several times the mean in its core,
+ * close to an exponential spread about the mean, and overcast is far more level (Barker, Wielicki and Parker 1996: a
+ * gamma distribution fits marine cloud's depths; the exponential is its shape 1). The pattern says where: `u`, the place's rank within the cell's
+ * cloud (1 at its edge, 0 in its core), is the share of the pattern above it over the cell's cover, so the depth is
+ * -m ln(u). `m` is set so the cloud's mean reflectance stays the kernel's: with x = (1 - g) depth / 2 and R = x / (1 + x)
+ * (weather.ts `slabReflectance`), the mean of R over an exponential of mean m is 1 - exp(1/m) E1(1/m) / m, inverted by
+ * the fit below (within 0.003 of r for r up to 0.9; the test holds it). `value`, `spread` and `t` as `coverShare`
+ * has them: where the pixel has lost the pattern it holds edge and core alike, and the mean is drawn. The cloud drawn
+ * keeps the kernel's brightness within 6% at every size on screen (the test holds it).
+ */
+export function cloudBody<S>(o: Ops<S>, r: S, value: S, spread: S, t: S, above: (x: S) => S): S {
+  const one = o.k(1);
+  const cover = o.max(above(t), o.k(1 / 255));
+  // The pattern's mean over the pixel's cloudy part: `value` itself where the pattern is drawn whole; else the threshold
+  // and the mean excess of a spread over it (0.8 standard deviations where value is the threshold, a normal's own).
+  const d = o.sub(value, t);
+  const cloudy = o.add(t, o.mul(o.k(0.5), o.add(d, o.sqrt(o.add(o.mul(d, d), o.mul(o.k(2.56), o.mul(spread, spread)))))));
+  const u = o.min(o.max(o.div(above(cloudy), cover), o.k(1 / 255)), one);
+  const x = o.mul(meanDepth(o, r), o.sub(o.k(0), o.log(u)));
+  const local = o.div(o.div(x, o.add(one, x)), o.max(r, o.k(1e-4)));
+  const lost = o.min(o.mul(spread, o.k(1 / coverSpread())), one);
+  const even = o.add(o.k(EVEN_BROKEN), o.mul(cover, o.k(EVEN_OVERCAST - EVEN_BROKEN)));
+  // How much of the shaping is drawn: none where the pattern is lost, less the more overcast the cell.
+  const k = o.mul(o.sub(one, o.mul(lost, lost)), o.sub(one, even));
+  return o.add(one, o.mul(k, o.sub(local, one)));
+}
+
+/** The mean of an exponential spread of x whose x / (1 + x) averages `r` (a fit to the exact integral; `cloudBody`). */
+function meanDepth<S>(o: Ops<S>, r: S): S {
+  const c = o.min(o.max(r, o.k(0)), o.k(0.95));
+  return o.mul(o.div(c, o.sub(o.k(1), c)), o.add(o.k(1), o.div(c, o.sub(o.k(1), o.mul(o.k(0.76), o.mul(c, c))))));
 }
 
 /** The share of the pattern above x (cloud where the pattern passes x): coverThreshold's inverse; 1 below 0, 0 above 1. */
@@ -166,16 +238,19 @@ export function coverOffsets(seed: string): V3<number>[] {
 // The pattern's distribution, measured once on the processor at a fixed spread of points (deterministic): sorted values.
 let sorted: Float64Array | null = null;
 const SAMPLES = 24000;
+/** The sphere the pattern is measured over, lattice cells: its radius and its middle (kept inside the hash's period). */
+const DRAWN = 80;
+const MIDDLE = 200;
 function distribution(): Float64Array {
   if (sorted) return sorted;
   const v = new Float64Array(SAMPLES);
   const golden = Math.PI * (3 - Math.sqrt(5));
-  // A Fibonacci spread over a sphere 20 lattice cells in radius: thousands of independent features.
+  // A Fibonacci spread over a sphere DRAWN lattice cells in radius: thousands of independent features, the groups' too.
   for (let i = 0; i < SAMPLES; i++) {
     const z = 1 - (2 * (i + 0.5)) / SAMPLES;
     const r = Math.sqrt(1 - z * z);
     const t = i * golden;
-    v[i] = coverPattern(NUM, [100 + 20 * r * Math.cos(t), 100 + 20 * r * Math.sin(t), 100 + 20 * z]);
+    v[i] = coverPattern(NUM, [MIDDLE + DRAWN * r * Math.cos(t), MIDDLE + DRAWN * r * Math.sin(t), MIDDLE + DRAWN * z]);
   }
   sorted = v.sort();
   return sorted;

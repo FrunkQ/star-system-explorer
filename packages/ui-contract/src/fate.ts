@@ -173,6 +173,12 @@ function onItsWay(r: LookedAhead, p: FatePlanet, phase_deg: number, snap: FateSn
 
 /** The star at a snapshot, unrounded, as a scene holds it. */
 const starThen = (address: string, s: FateSnapshot): StarThen => ({ address, age_myr: s.age_myr, phase: s.star.phase, mass_sun: s.star.mass, radius_sun: s.star.radius_rsun, teff_k: s.star.teff });
+/** While a look ahead runs, one picture stands for every age from half way back to the age before to half way on to the
+ * next: that long, in seconds. */
+export function standsFor(r: Pick<LookedAhead, "snapshots">, at: number): number {
+  const age = (i: number) => r.snapshots[Math.max(0, Math.min(r.snapshots.length - 1, i))]!.age_myr;
+  return ((age(at + 1) - age(at - 1)) / 2) * 1e6 * constant("yr_julian");
+}
 const starAges = new WeakMap<LookedAhead, StarThen[]>();
 function starAgesOf(r: LookedAhead, address: string): StarThen[] {
   let all = starAges.get(r);
@@ -273,9 +279,10 @@ export const PHASE_WORDS: Record<string, string> = { "main sequence": "main-sequ
 /**
  * One snapshot drawn as the scene: the star's new state, each planet's new
  * orbit, engulfed planets stamped and taken off the chart, and the
- * look-ahead's events on the ruler as future events.
+ * look-ahead's events on the ruler as future events. `running`: the ages are being shown one after another, so this
+ * one stands for the time between (`standsFor`).
  */
-export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot): SystemScene {
+export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot, running = false): SystemScene {
   const star = primaryOf(scene);
   const byAddress = new Map(snap.planets.map((p) => [p.address, p]));
   const beyond = snap.age_myr > r.now_myr + r.horizon_myr;
@@ -332,7 +339,7 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot):
     surveyed_to_au: Math.ceil(far),
     subjects: live,
     events: [...scene.events.filter((e) => e.tone !== "future"), ...fateEvents(r, scene)],
-    ...(star ? { star_then: starThen(star.address, snap), star_ages: starAgesOf(r, star.address) } : {}),
+    ...(star ? { star_then: { ...starThen(star.address, snap), ...(running ? { stands_s: standsFor(r, at) } : {}) }, star_ages: starAgesOf(r, star.address) } : {}),
     ...(drawn_to_au > 0 ? { drawn_au: [Math.min(...orbits), drawn_to_au] as [number, number] } : {}),
     ...(r.shed?.[at] ? { shed: r.shed[at] } : {}),
   };

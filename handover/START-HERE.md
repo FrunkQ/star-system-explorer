@@ -100,6 +100,7 @@ Read in this order:
 | Package logs and evidence | `handover/packages/<PKG>.md` |
 | How to add a kernel op | `handover/how-to-add-an-op.md` |
 | Fudge register, citations | `docs/fudges.md`, `docs/citations.md`; the check of every cited paper and its master list `handover/citations/` (README there). The app's acknowledgements page is built from all of them at each build: `handover/packages/ACK1-acknowledgements-page.md` |
+| Blind critics for pictures and clips (the loop, its prompts, its limits) | `handover/fresh-eyes.md`, `scripts/trailer/fresh-eyes.mjs` |
 | Interface style, top-level UI | `handover/interface-style.md`, `handover/design/SSE4-top-level-ui-and-onboarding.md` |
 | Audits | `handover/audits/`, and the dated ones listed under the status tables |
 | Memory of the first Claude account (to 25 Nov 2026) | `handover/memory/`: dated notes, check anything there against `main` |
