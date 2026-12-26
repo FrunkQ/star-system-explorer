@@ -531,3 +531,87 @@ fn gw0_report() {
         .count();
     println!("inside a bigger halo today: {inside} of {}", at.len());
 }
+
+/// Is the population's average growth the published one? Mean and median of
+/// ln M(z) / M(today), against Correa's line, by mass.
+#[test]
+#[ignore]
+fn gw0_growth_lines() {
+    let (c, w, hp) = world("gw0");
+    let hs = Haloes {
+        cosmo: &c,
+        web: &w,
+        params: hp,
+        seed: Seed::from_text("gw0"),
+        universe: Address::universe("gw0").unwrap(),
+    };
+    let mut unit: Vec<f64> = tweb_draws(&hs.seed, &hs.universe)
+        .unwrap()
+        .iter()
+        .map(|e| e[0] - e[2])
+        .collect();
+    unit.sort_by(f64::total_cmp);
+    let zs = [0.25, 0.5, 1.0, 2.0, 3.0, 5.0];
+    std::thread::scope(|sc| {
+        for lm in [10.3, 11.2, 12.0, 13.0] {
+            let (c, hs, unit) = (&c, &hs, &unit);
+            sc.spawn(move || {
+                let mass = m::pow(10.0, lm);
+                let mut k = Cache::default();
+                let mut got: Vec<Vec<f64>> = vec![vec![]; zs.len()];
+                for i in 0..250 {
+                    let i = f64::from(i);
+                    let x = [
+                        m::fmod(i * 97.13, 1511.0),
+                        m::fmod(i * 61.7, 1213.0),
+                        m::fmod(i * 37.9, 997.0),
+                    ];
+                    let d = hs.web_numbers_at(&mut k, x, mass).stall_growth;
+                    let a_end = if d >= 1.0 {
+                        1.0
+                    } else {
+                        scale_of_growth(c, d).unwrap()
+                    };
+                    let z_end = 1.0 / a_end - 1.0;
+                    let (mut fed, mut conc) = (mass, 1.0);
+                    if z_end > 0.0 {
+                        for _ in 0..12 {
+                            conc = concentration_dm14(fed, z_end, c.h);
+                            fed = mass / settled_growth(c, conc, a_end, 1.0);
+                        }
+                    }
+                    let (mut ln_a, mut ln_m) = (m::ln(a_end), m::ln(fed));
+                    for (j, z) in zs.iter().enumerate() {
+                        let to = -m::ln(1.0 + z);
+                        if to >= m::ln(a_end) {
+                            let g = settled_growth(c, conc, a_end, m::exp(to));
+                            got[j].push(m::ln(fed * g / mass));
+                            continue;
+                        }
+                        while ln_a > to {
+                            let h = (ln_a - to).min(0.03);
+                            ln_m -= h * rate(c, unit, m::exp(ln_m), m::exp(ln_a));
+                            ln_a -= h;
+                        }
+                        got[j].push(ln_m - m::ln(mass));
+                    }
+                }
+                println!(
+                    "lm {lm}: histories under a hundredth of Correa's at z 2: {} of 250",
+                    got[3].iter().filter(|x| **x < -5.0).count()
+                );
+                let (al, be) = correa(c, mass, 0.0);
+                for (j, z) in zs.iter().enumerate() {
+                    let n = got[j].len() as f64;
+                    let mean = got[j].iter().sum::<f64>() / n;
+                    let whole = m::ln(got[j].iter().map(|x| m::exp(*x)).sum::<f64>() / n);
+                    println!(
+                        "lm {lm} z {z}: mean ln {mean:+.2} ln mean {whole:+.2} median {:+.2} Correa {:+.2}",
+                        quantile(&mut got[j], 0.5),
+                        al * m::ln(1.0 + z) + be * z
+                    );
+                }
+            });
+        }
+    });
+}

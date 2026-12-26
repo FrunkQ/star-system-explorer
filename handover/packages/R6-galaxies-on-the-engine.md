@@ -30,8 +30,22 @@ Setting δ to δc / D is our step, not theirs.
 - plus closure: the published average includes settled haloes, so a fed one must grow faster than it: **1.46** (16 to 84%:
   0.87 to 1.87). Today's code gives 1.49 (1.04 to 2.10).
 
-So the clock does as well as the tuned dice there. **Caveat: small haloes come out too old**: 2.16 at 1e10 to 3e10, where
-Correa has 1.55 and today's code 1.79. There were only 25 haloes above 3e12 and 5 above 1e13, too few to judge.
+**The average growth closes on the published line** (`gw0_growth_lines`, 250 places a mass). Correa's line is the average
+mass of main progenitors, so the fair test is ln of the population's mean M(z) / M(today):
+
+| M☉ | z 0.5 | z 1 | z 2 | z 5 |
+|---|---|---|---|---|
+| 2e10 | -0.17 (Correa -0.21) | -0.35 (-0.44) | -0.79 (-0.92) | -2.35 (-2.48) |
+| 1.6e11 | -0.20 (-0.24) | -0.44 (-0.50) | -0.98 (-1.05) | -2.79 (-2.82) |
+| 1e12 | -0.26 (-0.27) | -0.55 (-0.57) | -1.19 (-1.20) | -3.22 (-3.23) |
+| 1e13 | -0.33 (-0.33) | -0.70 (-0.70) | -1.47 (-1.47) | -3.92 (-3.94) |
+
+The median half-mass dates look old for small haloes (2.16 at 1e10 to 3e10, against 1.55 on Correa's line and 1.79 in
+today's code) because the spread is lopsided: most stop early and a few are fed late. That is not by itself a fault.
+
+**A real fault, for GW1:** 11 of 250 haloes at 2e10 run away to nothing going back in time. Few that small are still fed, so
+closure asks those few for a huge rate, and the rate rises again as the mass falls. None did at 1.6e11 or above. The line
+needs a physical limit on how fast a halo can gather.
 
 Web numbers cost 0.32 ms a halo in a test build. 103 of 5,571 catalogued haloes lie inside a bigger one today.
 **Decision: the stall clock, not the fallback.** Not measured here: the lumpy share against overdensity, and wasm timing.
