@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `renderer/src/ground-air.ts` `dayCard` (HZ1; the eye at the ground) | The grey card the eye opens against is never dimmer than the clear midday the day exposure was set for, dimmed by the star's distance and kind. So an eye under a haze that lets a twentieth of the light through opens for it at once | The card was read in the world's own light, so a dim day was drawn dim however long the eye had been there: Titan's ground stayed near black with its light mended | The adaptation time course and the frame's own luminance (GU1-eye-in-view) | stand-in; clear Earth and Mars are unmoved |
