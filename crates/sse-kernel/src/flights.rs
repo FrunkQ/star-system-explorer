@@ -975,6 +975,29 @@ fn ship_json(
     v
 }
 
+/// Where on the ground a landed craft stands (CP1): its latitude and
+/// longitude, the made place it is at, and what wrecked it, when it is one.
+fn ground_json(p: &Piece) -> Option<serde_json::Value> {
+    let State::Landed {
+        lat_deg,
+        lon_deg,
+        place,
+        wrecked,
+        ..
+    } = &p.state
+    else {
+        return None;
+    };
+    let mut g = serde_json::json!({ "lat_deg": lat_deg, "lon_deg": lon_deg });
+    if let Some(x) = place {
+        g["place"] = x.as_str().into();
+    }
+    if let Some(x) = wrecked {
+        g["wrecked"] = x.as_str().into();
+    }
+    Some(g)
+}
+
 /// Whether a read says the craft is somewhere in its log's span (not before it, gone or unlogged).
 fn flying(kind: &str) -> bool {
     !matches!(kind, "before" | "gone" | "unlogged")
@@ -1002,9 +1025,16 @@ pub(crate) fn ships_at(
     let mut notes = vec![];
     // The record's ships, each listed.
     let root = u.root.clone();
-    for c in flights::logged(u.record.events(), &root) {
+    let logged = flights::logged(u.record.events(), &root);
+    // A craft taken back (Undo) is nowhere, whatever its log says.
+    let state = (!logged.is_empty()).then(|| u.chronicle.state_at(UniverseTime::seconds(i64::MAX)));
+    for c in logged {
         let cs = c.to_string();
-        if shown.is_some_and(|s| !s.contains(&cs)) {
+        if shown.is_some_and(|s| !s.contains(&cs))
+            || state
+                .as_ref()
+                .is_some_and(|st| crate::withdraw::is_withdrawn(&st.facts, &c))
+        {
             continue;
         }
         let log = record_solved(u, &c, key, &eph);
@@ -1026,7 +1056,11 @@ pub(crate) fn ships_at(
         }
         let stood = at.with.as_deref().is_some_and(|w| eph.stood_in(w));
         if at.r_m.is_some() {
-            ships.push(ship_json(&cs, &log.name, "record", &at, stood));
+            let mut v = ship_json(&cs, &log.name, "record", &at, stood);
+            if let Some(g) = log.piece_at(at_s).and_then(|(_, p)| ground_json(p)) {
+                v["ground"] = g;
+            }
+            ships.push(v);
         } else {
             elsewhere.push(ship_json(&cs, &log.name, "record", &at, false));
         }

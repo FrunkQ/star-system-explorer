@@ -8,6 +8,7 @@
 // exhaust, the ship record) is the kernel's `ship_sums` of the recipe (SS1, crates/sse-nav/src/build.rs), worked out
 // by the editable ship blocks; this file only lays it beside the drawing and words it.
 
+import { isRoom, roomPieces, type RoomAt } from "./room-pieces.ts";
 import type { Looks } from "./materials/library.ts";
 import { gapWords, massFromWords, shieldWords, stretchPart, type Part, type PartKind, type PartsPalette, type ShipSums, type ShipTotals } from "../../ui-contract/src/index.ts";
 import { needsFrom, type DesignShip, type Needs, type Piece, type ShipLayout, type SystemKind } from "./ship-design.ts";
@@ -150,6 +151,7 @@ const SYSTEM_OF: Record<PartKind, SystemKind> = {
   solar: "wings",
   radiator: "radiators",
   bay: "bay",
+  deck: "cargo",
   pod: "cargo",
   sensor: "sensors",
   dish: "sensors",
@@ -403,8 +405,32 @@ function sidesOf(s: Part["shape"]): number | undefined {
   return s.hint === "box" ? 4 : undefined;
 }
 
+/** A landing pad's marking on the face at `x`: a ring of short strips near its rim and an H of three bars, as flat paint
+ * `R` across (the H is about half as tall as the pad is wide, bars a tenth of it: authored for the picture). */
+function padMarking(x: number, R: number, y: number, z: number, system: SystemKind, label: string, key: string): Piece[] {
+  const strip = (cy: number, cz: number, span: number, wide: number, roll_deg: number): Piece => ({ system, shape: "panel", x0: x, x1: x, r0: 0, r1: 0, y: y + cy, z: z + cz, span, flat: wide, roll_deg, label, part: key, member: key });
+  const out: Piece[] = [];
+  const n = 32;
+  const wide = 0.05 * R;
+  for (let k = 0; k < n; k++) {
+    const a = (2 * Math.PI * k) / n;
+    // Its root line runs round the ring at this clock and it reaches outward (roll = clock − 90, as a panel's does).
+    out.push(strip((R - wide) * Math.sin(a), (R - wide) * Math.cos(a), wide, 2 * R * Math.tan(Math.PI / n), (a * 180) / Math.PI - 90));
+  }
+  const tall = 0.5 * R;
+  const apart = 0.28 * R;
+  const bar = 0.12 * R;
+  for (const s of [1, -1]) out.push(strip(s * apart, -tall, 2 * tall, bar, -90));
+  out.push(strip(-apart, 0, 2 * apart, bar, 0));
+  return out;
+}
+
+/** A placed room as its pieces are laid out; one standing on another part has no legs. */
+export const roomAt = (q: PlacedPart): RoomAt => ({ key: q.key, shape: q.part.shape, x0: q.x0, y: q.y, z: q.z, turn_deg: q.built.turn_deg ?? 0, upper: q.built.on !== undefined && q.built.place === "front" });
+
 export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
   const out: Piece[] = [];
+  const rooms = placed.filter((q) => isRoom(q.part.shape)).map(roomAt);
   for (const q of placed) {
     const s = q.part.shape;
     const system = SYSTEM_OF[q.part.kind];
@@ -427,6 +453,14 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
         continue;
       }
       out.push({ system, shape: "panel", x0: q.x0, x1: q.x0 + s.length_m, r0: s.radius_m, r1: s.radius_m, y: q.y, z: q.z, span, sweep: s.sweep_m ?? 0, roll_deg: q.roll_deg - 90, label, part: q.key, member: q.key });
+      continue;
+    }
+    if (isRoom(s)) {
+      out.push(...roomPieces(roomAt(q), rooms, system, label));
+      continue;
+    }
+    if (s.look === "marking") {
+      out.push(...padMarking(q.x0, s.radius_m, q.y, q.z, system, label, q.key));
       continue;
     }
     if (s.look === "open") {

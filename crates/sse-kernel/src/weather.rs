@@ -300,6 +300,9 @@ pub(crate) fn weather(a: Ask) -> Out {
             rule_only("place")?;
             let (p, r) = sse_weather::place::place(&block, &c, date, a.lat, a.lon, a.ground, &pins);
             let mut out = to_json(&p);
+            if let Some(f) = crate::falling::falls(&a.sheet, &block.settings, &c, &p.now) {
+                out["now"]["falls"] = to_json(&f);
+            }
             // Dry land has no sea state; ground nobody named might be either.
             if a.ground.is_none_or(|g| g.sea) {
                 if let Some(sea) = sea_here(&r) {

@@ -25,6 +25,8 @@ export interface ShipNow {
   /** Why its end is only an estimate (no source dates it), when it is one. */
   ended_guess?: string;
   mark?: string | null;
+  /** On a world's ground (the campaign's own ships): where, the place it stands at, and what wrecked it, if it lies there a wreck. */
+  ground?: { lat_deg: number; lon_deg: number; place?: string; wrecked?: string };
   words: string;
   progress?: number;
 }

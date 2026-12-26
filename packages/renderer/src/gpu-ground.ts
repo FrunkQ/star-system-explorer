@@ -22,6 +22,7 @@ import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./groun
 import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
 import { PLANT_REACH, type PlantReach } from "./ground-plants.ts";
+import { MAX_WORN } from "./ground-tracks.ts";
 import { createStandingGpu, type StandingMesh } from "./gpu-standing.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -62,6 +63,8 @@ export interface GroundLight {
   sunVis?(p: N, n: N): N;
   /** Light bounced onto `p` from sunlit ground and cliffs round it (LT2), irradiance in the sky light's units, reflected as albedo / π. Absent: none. */
   bounce?(p: N, n: N): N;
+  /** How wet the ground lies under what falls, 0 to 1 (gpu-weather.ts). Absent: dry. */
+  wet?: N;
 }
 
 /** The direct sun's share at `p` once the one lighting system's casters are counted (1 until it feeds them). */
@@ -72,6 +75,11 @@ export const bounceOf = (light: GroundLight, alb: N, p: N, n: N): N => (light.bo
 
 /** How far a carpet of crowns goes lighter and darker about its colour (fudge register, VG3-crown-shade). */
 const CARPET_DAPPLE = 1.3;
+/** Churned soil's colour about the ground's own brightness: browner, as wet clay and leaf litter are (fudge register, JD2-worn-ground). */
+const MUD_TINT = vec3(1.25, 0.93, 0.62);
+/** Bare earth is no darker than this, whatever grew on it; wet, it reflects this share less. */
+const MUD_LEAST = 0.09;
+const MUD_WET = 0.35;
 
 export interface GroundFrame {
   look: "true" | "3d" | "wireframe";
@@ -294,6 +302,32 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   // Where the wood stops being trees and lies on the ground as a carpet at its own height (VG3), m from the eye: over
   // the last of the cards, or, where none are drawn, from near enough that the ground is never seen to rise.
   const uCarpet = uniform(new Vector2(150, 400));
+  // Worn ground (ground-tracks.ts): each strip's ends from the eye and its half width, and one circle round them all,
+  // so ground outside it asks nothing more.
+  const uWornAB = Array.from({ length: MAX_WORN }, () => uniform(new Vector4(0, 0, 0, 0)));
+  const uWornR = Array.from({ length: MAX_WORN }, () => uniform(-1e6));
+  const uWornIn = uniform(new Vector3(0, 0, -1));
+  /** x: how much the ground is worn at `q` (from the eye, m), 0 to 1; y: how deep in a wheel rut. `rough` (-1 to 1) breaks the edge. */
+  const wornAt = (q: N, rough: N): N =>
+    Fn(() => {
+      const out: N = vec2(0, 0).toVar();
+      If(length(q.sub(uWornIn.xy)).lessThan(uWornIn.z), () => {
+        for (let i = 0; i < MAX_WORN; i++) {
+          const ab: N = uWornAB[i]!;
+          const u: N = ab.zw.sub(ab.xy);
+          const l2 = max(dot(u, u), float(1e-4));
+          const v: N = q.sub(ab.xy);
+          const at = clamp(dot(v, u).div(l2), float(0), float(1));
+          const off = length(v.sub(u.mul(at))).sub(uWornR[i]!).add(rough.mul(2.2));
+          const on = float(1).sub(smoothstep(float(-1), float(0.6), off));
+          // Two ruts a truck's width apart, wandering a little; a yard has none.
+          const side = abs(v.x.mul(u.y).sub(v.y.mul(u.x)).div(sqrt(l2)).add(rough.mul(0.5)));
+          const rut = float(1).sub(smoothstep(float(0.15), float(0.5), abs(side.sub(1.1)))).mul(select(l2.greaterThan(1), float(1), float(0)));
+          out.assign(vec2(max(out.x, on), max(out.y, rut.mul(on))));
+        }
+      });
+      return out;
+    })();
   // The structure kit's reads, shared by the ground and the standing rock (gpu-standing.ts) so both draw one material.
   const kit = (uv: N, layer: N): N => texture(kitTex, uv).depth(layer);
   // Hex tiling (Mikkelsen 2022, "Practical real-time hex-tiling", JCGT 11(2); MIT): the picture is read at the three
@@ -629,7 +663,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const sy: N = sd.mul(sl.x).add(cd.mul(sl.y));
       const upW = normalize(vec3(0, 0, 1).sub((nMesh as N).mul(nMesh.z)));
       const tilt = select(wall, vec3(tW.x, tW.y, 0).mul(sx).add(upW.mul(sy)), vec3(sx, sy, 0));
-      const nrm: N = normalize((nMesh as N).sub(tilt));
+      const nrm0: N = normalize((nMesh as N).sub(tilt));
       const openSky = mix(float(1), mix(mix(aN.w, bN.w, fb), oN.w, cover), wNear);
       // Brightness between the kernel's samples: patchy, isotropic and mean-preserving (two reads of the same noise
       // picture differenced, so its average is exactly zero), at tens and hundreds of metres; the sample's reflectance
@@ -653,7 +687,16 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         return mix(mix(h(0, 0), h(1, 0), e.x), mix(h(0, 1), h(1, 1), e.x), e.y).sub(0.5).mul(seen);
       };
       const dapple = lumps(11).add(lumps(47).mul(0.6)).mul(crowns).mul(CARPET_DAPPLE);
-      const alb = lk.xyz.mul(clamp(float(1).add(dapple), float(0.35), float(1.65))).mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1)))));
+      const alb0 = lk.xyz.mul(clamp(float(1).add(dapple), float(0.35), float(1.65))).mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1)))));
+      // Worn ground: churned soil in place of the structure's own patchiness, darker in the ruts; under rain, standing
+      // water where it lies low (the ruts and the structure's hollows), flat, so it mirrors the sky and the lamps.
+      const patchy = kit(site.div(11.3), int(0)).x.sub(kit(site.div(11.3).add(vec2(0.5, 0.29)), int(0)).x).mul(2);
+      const worn = wornAt(vec2(p.x, p.y), patchy);
+      const wet: N = light.wet ?? float(0);
+      const pool = smoothstep(float(0.5), float(0.62), rank.oneMinus().mul(0.6).add(patchy.mul(0.25)).add(worn.y.mul(0.35))).mul(worn.x).mul(wet).mul(smoothstep(float(0.9), float(0.97), (nMesh as N).z));
+      const churned = vec3(max(dot(alb0, vec3(0.2126, 0.7152, 0.0722)), float(MUD_LEAST))).mul(MUD_TINT).mul(float(1).sub(wet.mul(MUD_WET)));
+      const alb = mix(alb0, churned.mul(float(1).sub(worn.y.mul(0.35))).mul(float(1).sub(pool.mul(0.55))), worn.x);
+      const nrm: N = normalize(mix(nrm0, vec3(0, 0, 1), pool.mul(0.95)));
       // The one reflectance model, with the numbers of the structure on top at this point.
       const kTop = select(cover.greaterThan(0.5), ko, select(fb.greaterThan(fa), kb, ka));
       const sunPart = light.lit(sunReflect(kTop, alb, nrm, p), nrm, p, vShade.x.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)).mul(mix(texelLit, float(1), max(cover, fb))), float(0));
@@ -676,6 +719,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
 
   const uploaded = new Int32Array(levels).fill(-1);
   let lookVersion = -1;
+  let wornKey = "";
   return {
     group,
     casters,
@@ -692,6 +736,24 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       for (let k = 0; k <= want && c.levels[k]!.filled; k++) finest = k;
       uEyeXY.value.set(f.eye[0], f.eye[1]);
       uEyeZ.value = f.eye[2];
+      const strips = c.s.worn ?? [];
+      const key0 = `${strips.map((w) => `${w.ax},${w.ay},${w.bx},${w.by},${w.r}`).join()}|${f.eye[0]}|${f.eye[1]}`;
+      if (key0 !== wornKey) {
+        wornKey = key0;
+        let [lx, ly, hx, hy] = [Infinity, Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < MAX_WORN; i++) {
+          const w = strips[i];
+          uWornR[i]!.value = w ? w.r : -1e6;
+          if (!w) continue;
+          uWornAB[i]!.value.set(w.ax - f.eye[0], w.ay - f.eye[1], w.bx - f.eye[0], w.by - f.eye[1]);
+          lx = Math.min(lx, w.ax - w.r, w.bx - w.r);
+          ly = Math.min(ly, w.ay - w.r, w.by - w.r);
+          hx = Math.max(hx, w.ax + w.r, w.bx + w.r);
+          hy = Math.max(hy, w.ay + w.r, w.by + w.r);
+        }
+        if (strips.length) uWornIn.value.set((lx + hx) / 2 - f.eye[0], (ly + hy) / 2 - f.eye[1], Math.hypot(hx - lx, hy - ly) / 2 + 4);
+        else uWornIn.value.set(0, 0, -1);
+      }
       uR.value = f.radius_m;
       uSun.value.set(f.sun[0], f.sun[1], f.sun[2]);
       uSunR.value = f.sun_radius;

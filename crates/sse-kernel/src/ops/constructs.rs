@@ -14,18 +14,28 @@ impl Kernel {
         &mut self,
         args::Create {
             template,
+            design,
             under,
             key,
             name,
             at_s,
         }: args::Create,
     ) -> Result<Response, Response> {
-        let t = self
-            .observe
-            .templates
-            .get(&template)
-            .ok_or_else(|| err("unknown_template", format!("no template {template}")))?
-            .clone();
+        let t = match (template, design) {
+            (Some(template), None) => self
+                .observe
+                .templates
+                .get(&template)
+                .ok_or_else(|| err("unknown_template", format!("no template {template}")))?
+                .clone(),
+            (None, Some(d)) => sse_trigger::templates::Template::built_to(&d.id, &d.kind, &d.label),
+            _ => {
+                return Err(err(
+                    "bad_request",
+                    "create: give a template or a design, one of them",
+                ))
+            }
+        };
         let reg = self.observe.record.clone();
         let u = self.universe()?;
         let under = in_universe(&u.root, &under)?;

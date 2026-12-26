@@ -232,6 +232,7 @@ test("a plant drawn close up stands where it grows, wherever the eye is and whoe
     localOfNode: (i: number, j: number) => [i * SPACING, j * SPACING],
     heightAt: () => 3,
     heightAtNode: () => 3,
+    cleared: () => false,
   } as unknown as Parameters<typeof gpu.place>[0];
   // As the ground holds it (gpu-ground.ts): the casters under a group of its own.
   const ground = new Group();

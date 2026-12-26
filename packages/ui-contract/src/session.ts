@@ -82,7 +82,7 @@ import { needsOf, readsOnly, touchesOf, ALL_SCOPES, type Answer, type Ask, type 
 import { mayNot } from "./access.ts";
 import { decodeExact, encodeRequest, type Json } from "./json.ts";
 import { crossesFlightDoor, flightIntentOut, flightReplyIn, flightRequestOut, PRESENT_S } from "./present.ts";
-import { carriedOp, checkIntent, factOfSceneField, intentSeconds, secondsToYears, stackFor, yearsToSeconds, type Intent } from "./intent.ts";
+import { carriedOp, checkIntent, factOfSceneField, intentSeconds, secondsNotAfter, secondsToYears, stackFor, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
 import { packExport, unpackExport } from "./chronicle-pack.ts";
 import { audienceOf, type Decision, type Seat } from "./seat.ts";
@@ -344,7 +344,7 @@ export interface ViewSession {
   /** A players' seat may read the upper levels (the web, the galaxies nearby, our galaxy) while it plays a travelogue the GM sent (TL5; Alex 14 Dec 2026). */
   grantJourney?(on: boolean): void;
   /** A descent planned to any site (SL1, kernel `plan_descent` on the quick survey): the site judged, a lander flown down; GM only. */
-  planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown> }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
+  planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
   /** The lava tube passages within `radius_km` of a site (S14a, kernel `survey_caves` on the quick survey): their fallen-roof openings are cut into the ground (renderer cave-mouths.ts). */
   surveyCaves(ask: { system: string; body: string; lat_deg: number; lon_deg: number; radius_km?: number }): Promise<{ ok: true; caves: Json } | { ok: false; code: string; message: string }>;
   /** GU3's ground character below the fact floor: packed per-sample tiles (at most 16) and the landforms placed round a site. */
@@ -536,7 +536,7 @@ export interface ViewSession {
   /** The stacked packs' templates for ships, stations, sites and the like (kernel `templates`, J7). Read only. */
   templates?(): Promise<{ ok: true; templates: import("./constructs.ts").ConstructTemplate[] } | { ok: false; code: string; message: string }>;
   /** Make an object from a template under `under` (kernel `create`): its facts and tags as one universe event, its kept values in the record. GM only. */
-  createFrom?(ask: { template: string; under: string; key?: string; name?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
+  createFrom?(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
   /** Take an object made from a template out of play (kernel `retire`); nothing is deleted. GM only. */
   retire?(address: string, reason?: string, at_s?: number | bigint): Promise<{ ok: true; event_id: string } | { ok: false; code: string; message: string }>;
   /** The record at `address` (kernel `record`): its notes, kept values with their history, and actors. GM only: seats get disclosures. */
@@ -1811,9 +1811,9 @@ export class Session implements ViewSession {
     return r.type === "living_read" ? { ok: true, living: unpackLiving((r as unknown as { living: Record<string, unknown> }).living) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown> }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }> {
+  async planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown>; deck?: import("./landing.ts").LandingDeck }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master plans a descent against a world's full record" };
-    const r = await this.#call({ op: "plan_descent", system: ask.system, body: ask.body, quick: true, lander: ask.lander as Json, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg });
+    const r = await this.#call({ op: "plan_descent", system: ask.system, body: ask.body, quick: true, lander: ask.lander as Json, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg, ...(ask.deck ? { deck: ask.deck as unknown as Json } : {}) });
     return r.type === "descent_planned" ? { ok: true, plan: (r as unknown as { descent: import("./landing.ts").DescentPlan }).descent } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -2372,9 +2372,9 @@ export class Session implements ViewSession {
     return w.ok ? (w.reply as Raw) : { type: "error", code: w.code, message: w.message };
   }
 
-  async createFrom(ask: { template: string; under: string; key?: string; name?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
+  async createFrom(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "ships and stations are made on the game master's machine" };
-    const w = await this.#write("create", { template: ask.template, under: ask.under, ...(ask.key ? { key: ask.key } : {}), ...(ask.name ? { name: ask.name } : {}), at_s: ask.at_s ?? 0 });
+    const w = await this.#write("create", { ...("design" in ask ? { design: ask.design } : { template: ask.template }), under: ask.under, ...(ask.key ? { key: ask.key } : {}), ...(ask.name ? { name: ask.name } : {}), at_s: typeof ask.at_s === "bigint" ? secondsNotAfter(ask.at_s) : (ask.at_s ?? 0) });
     return !w.ok ? w : w.reply.type === "created" ? { ok: true, result: w.reply as unknown as import("./constructs.ts").Created } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 

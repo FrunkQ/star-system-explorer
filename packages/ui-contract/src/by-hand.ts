@@ -6,6 +6,11 @@
 import type { Json } from "./json.ts";
 import type { MapPoint } from "./your-systems.ts";
 import type { ConstructTemplate } from "./constructs.ts";
+import type { ViewSession } from "./session.ts";
+import type { Workspace } from "./view.ts";
+import { editedAt, PRESENCE } from "./edit.ts";
+import { yearsToSeconds } from "./intent.ts";
+import { placeKey } from "./points-of-interest.ts";
 import { constant } from "./sheet.ts";
 
 // ── Systems on the map ──
@@ -111,8 +116,17 @@ export function starAloneSave(name: string, star: { mass_kg: number; radius_m: n
 
 // ── Constructs on the chart ──
 
-/** Where a construct goes: round the star at a distance, or at a world (in orbit above it, or on its ground). */
-export type ConstructPlace = { around: "star"; system: string; a_au: number; angle_deg: number } | { around: "world"; world: string; label: string; radius_m: number; height_km: number; angle_deg: number };
+/** A spot on a world's ground, and the place (`<body>/feature:@<key>`) it belongs to, once there is one. */
+export interface GroundSpot {
+  lat_deg: number;
+  lon_deg: number;
+  place?: string;
+}
+
+/** Where a construct goes: round the star at a distance, or at a world (in orbit above it, or on its ground at `ground`). */
+export type ConstructPlace =
+  | { around: "star"; system: string; a_au: number; angle_deg: number }
+  | { around: "world"; world: string; label: string; radius_m: number; height_km: number; angle_deg: number; ground?: GroundSpot };
 
 /** The kinds that sit on a world's ground rather than in orbit (a pack's "site": a base, a claim, a dig). */
 export const GROUND_KINDS: readonly string[] = ["site"];
@@ -135,21 +149,123 @@ export function constructUnder(place: ConstructPlace): string {
 }
 
 /**
- * The one flight-log piece that parks a new construct where it was put, from the date shown on: a circular orbit
- * round the star or the world at the angle it was dropped, or (for a ground kind) on the world's ground. Marked
- * authored: the GM put it there. The kernel places it from this on every date after.
+ * The one flight-log piece that parks a new construct where it was put, from the date shown on: on the world's ground
+ * where the place says a spot, else a circular orbit round the star or the world at the angle it was dropped. Any kind
+ * may stand on the ground. Marked authored: the GM put it there. The kernel places it from this on every date after.
+ * `wrecked` is what brought it down, in the GM's words: it lies there a wreck, and the piece's start is when.
  */
-export function parkPiece(place: ConstructPlace, kind: string, at_s: number): Json {
+export function parkPiece(place: ConstructPlace, at_s: number, wrecked?: string): Json {
   const why = "put there by hand";
-  if (place.around === "world" && GROUND_KINDS.includes(kind)) return { from_s: at_s, mark: "authored", why, state: { kind: "landed", body: place.world, lat_deg: 0, lon_deg: 0 } };
+  if (place.around === "world" && place.ground) {
+    const g = place.ground;
+    return { from_s: at_s, mark: "authored", why, state: { kind: "landed", body: place.world, lat_deg: g.lat_deg, lon_deg: g.lon_deg, ...(g.place ? { place: g.place } : {}), ...(wrecked !== undefined ? { wrecked } : {}) } };
+  }
   const around = place.around === "world" ? place.world : place.system;
   const a_m = place.around === "world" ? place.radius_m + place.height_km * 1000 : place.a_au * constant("au");
   return { from_s: at_s, mark: "authored", why, state: { kind: "orbit", around, elements: { a_m, e: 0, mean_longitude_deg: Math.round(place.angle_deg * 100) / 100, epoch_s: at_s } } };
 }
 
 /** Where it went, in words: "round the star at 1.2 AU", "400 km above Mars", "on the ground of Europa". */
-export function placeWords(place: ConstructPlace, kind: string, star: string, au: (a: number) => string): string {
+export function placeWords(place: ConstructPlace, star: string, au: (a: number) => string): string {
   if (place.around === "star") return `round ${star} at ${au(place.a_au)}`;
-  if (GROUND_KINDS.includes(kind)) return `on the ground of ${place.label}`;
+  if (place.ground) return `on the ground of ${place.label}`;
   return `${place.height_km} km above ${place.label}`;
+}
+
+// ── Constructs on the ground (CP1, CP2) ──
+
+/** A spot `east_m` and `north_m` from another on a world of this radius (small offsets, along the ground). */
+export function spotBeside(at: GroundSpot, radius_m: number, east_m: number, north_m: number): GroundSpot {
+  const lat = Math.max(-90, Math.min(90, at.lat_deg + ((north_m / radius_m) * 180) / Math.PI));
+  const across = radius_m * Math.max(1e-6, Math.cos((at.lat_deg * Math.PI) / 180));
+  const lon = at.lon_deg + ((east_m / across) * 180) / Math.PI;
+  return { lat_deg: lat, lon_deg: ((((lon + 180) % 360) + 360) % 360) - 180 };
+}
+
+/** A number from 0 up to 1 kept by its key: the same key gives the same draw on every device (FNV-1a, mixed once more). */
+export function keyedShare(key: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** The most one press scatters: each is a place, a thing and its log, written one after another. */
+export const SCATTER_MOST = 40;
+
+/**
+ * CP2: `n` spots scattered evenly over the disc `spread_m` round `at`, drawn from the key alone, so the same ask puts
+ * the same wrecks in the same hollows. One is simply put at the spot.
+ */
+export function scatterSpots(at: GroundSpot, radius_m: number, spread_m: number, n: number, key: string): GroundSpot[] {
+  const count = Math.max(1, Math.min(SCATTER_MOST, Math.round(n)));
+  if (count === 1) return [at];
+  return Array.from({ length: count }, (_, i) => {
+    const far = spread_m * Math.sqrt(keyedShare(`${key}/${i}/far`));
+    const way = 2 * Math.PI * keyedShare(`${key}/${i}/way`);
+    return spotBeside({ lat_deg: at.lat_deg, lon_deg: at.lon_deg }, radius_m, far * Math.sin(way), far * Math.cos(way));
+  });
+}
+
+/** What a construct is made from: a pack's template, or a design the Shipyard or a pack holds. */
+export type MadeFrom = { template: string } | { design: { id: string; kind: string; label: string } };
+
+/** The address segment something built to a design goes under. A design that says neither ship nor station is a site. */
+export function kindOfDesign(cls: string | undefined): string {
+  return cls === "ship" || cls === "station" ? cls : "site";
+}
+
+/**
+ * Put constructs somewhere as one change (CP1): each is made, placed by one flight-log piece and named. On the ground a
+ * construct always stands at a place. Where the spot names one it joins it, else a place is made in the same step,
+ * named after the construct, and it outlives the construct. One entry on the undo stack takes the lot back.
+ */
+export async function putConstructs(
+  session: ViewSession,
+  ws: Pick<Workspace, "noteApplied" | "branch"> & Parameters<typeof editedAt>[0],
+  ask: ({ from: MadeFrom; name: string; at: ConstructPlace[] } | { name: string; set: { from: MadeFrom; name: string; at: ConstructPlace }[] }) & { since_present_s: number; wrecked?: string; taken?: ReadonlySet<string> },
+): Promise<{ ok: true; made: string[]; places: string[] } | { ok: false; message: string; made: string[] }> {
+  if (ws.branch) return { ok: false, message: "a what-if takes value edits only: keep it or throw it away first", made: [] };
+  if (!session.createFrom) return { ok: false, message: "ships and stations are made on the game master's machine", made: [] };
+  const made: string[] = [];
+  const places: string[] = [];
+  const taken = new Set(ask.taken ?? []);
+  let event_id = "";
+  // Made at the date every edit is written at, so the Undo that withdraws them is never dated before they are there.
+  const made_at_s = yearsToSeconds(editedAt(ws));
+  const note = () => {
+    const roots = [...made, ...places];
+    if (roots.length) ws.noteApplied({ address: roots[0]!, field: PRESENCE, before: { value: null, display: "not here" }, after: { value: roots, display: made.length > 1 ? `${made.length} of ${ask.name}` : ask.name }, event_id });
+  };
+  // What was put before a step failed stays, and one Undo still takes it back.
+  const stop = (message: string) => (note(), { ok: false as const, message, made });
+  // The same thing at each spot, numbered, or a set of different things, each with its own name.
+  const things = "set" in ask ? ask.set : ask.at.map((at, i) => ({ from: ask.from, at, name: ask.at.length > 1 ? `${ask.name} ${i + 1}` : ask.name }));
+  for (const { from, at, name } of things) {
+    let here = at;
+    if (at.around === "world" && at.ground && !at.ground.place) {
+      const key = placeKey(name, taken);
+      taken.add(key);
+      const place = `${at.world}/feature:@${key}`;
+      const kind = ask.wrecked !== undefined ? "wreck" : "site";
+      const p = await session.send({ kind: "write", op: "make_thing", ask: { address: place, level: "place", facts: { "feature.kind": kind, "place.lat": (at.ground.lat_deg * Math.PI) / 180, "place.lon": (at.ground.lon_deg * Math.PI) / 180 } } });
+      if (p.status !== "applied") return stop(p.status === "refused" ? p.reason : p.status === "error" ? p.message : "the place waits for the game master's screen");
+      places.push(place);
+      // A made place has no date (it is there at every time the map is read), so its name is not dated either.
+      const named = await session.send({ kind: "rename", address: place, layer: "common", text: name, at_yr: 0 });
+      if (named.status !== "applied") return stop(named.status === "refused" ? named.reason : named.status === "error" ? named.message : "the place's name waits for the game master's screen");
+      here = { ...at, ground: { ...at.ground, place } };
+    }
+    const c = await session.createFrom({ ...from, under: constructUnder(here), name, at_s: made_at_s });
+    if (!c.ok) return stop(c.message);
+    made.push(c.result.address);
+    event_id = c.result.event_id;
+    const logged = await session.logFlight({ construct: c.result.address, at_s: ask.since_present_s, piece: parkPiece(here, ask.since_present_s, ask.wrecked) });
+    if (!logged.ok) return stop(logged.message);
+    // Its log carries its name, so the chart and its card say it rather than its address.
+    await session.logFlight({ construct: c.result.address, at_s: ask.since_present_s, name });
+  }
+  note();
+  return { ok: true, made, places };
 }

@@ -18,6 +18,7 @@
     worldName,
     map = true,
     placesAsk,
+    sites,
     picked = null,
     course = null,
     gm = false,
@@ -35,6 +36,7 @@
     /** Draw the map here (false when the caller shows its own picture, the orbits in a line). */
     map?: boolean;
     placesAsk: Parameters<NonNullable<ViewContext["session"]["placesFor"]>>[0] | null;
+    sites?: import("../../../ui-contract/src/index.ts").SiteSpots;
     picked?: string | null;
     /** The course to draw on the map (the flight computer's), the kernel's track in the star's frame. */
     course?: readonly (readonly [number, number, number])[] | null;
@@ -52,7 +54,7 @@
   <p class="muted ask" data-chooser-ask>{ASK[purpose]}{world && purpose !== "stop" ? ` ${worldName} is picked.` : ""}</p>
   {#if map}<PickMap {ctx} {scene} picked={world} onpick={onworld} {course} />{/if}
   {#if purpose !== "stop" && placesAsk}
-    <PlacePicker {ctx} ask={placesAsk} {picked} {gm} moving={purpose === "move" ? moving : null} onpick={onplace} {onmove} />
+    <PlacePicker {ctx} {sites} ask={placesAsk} {picked} {gm} moving={purpose === "move" ? moving : null} onpick={onplace} {onmove} />
   {/if}
 </div>
 

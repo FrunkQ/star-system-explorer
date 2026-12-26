@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| WX1-streaks. `STREAK_S`, `BOX_M`, `BOX_GROWS` in `packages/renderer/src/ground-weather.ts`; `STREAK_SHOWS`, `FLAKE_SHOWS`, `DROPS_DRAWN` in `gpu-weather.ts` | At most 9,000 streaks and 500 splashes are drawn within about 17 m, each standing for the real drops round it; a drop runs into a line for a fiftieth of a second and shows more strongly than such a short exposure would; beyond that rain is murk alone | Real rain here is hundreds of drops to the cubic metre, each far finer than a pixel | None needed: speed, size, slant, number and murk are the kernel's | picture choice |

@@ -72,6 +72,31 @@ pub struct Template {
     pub doc: TemplateDoc,
 }
 
+impl Template {
+    /// What something built to a design starts from: nothing but the design it
+    /// is built to. Its figures are the design's, worked out where they are read.
+    pub fn built_to(design: &str, kind: &str, label: &str) -> Self {
+        Template {
+            pack: "gm".into(),
+            version: "1".into(),
+            doc: TemplateDoc {
+                id: "built".into(),
+                kind: kind.into(),
+                label: label.into(),
+                facts: [(
+                    "construct.design".to_string(),
+                    serde_json::json!({ "design": design }),
+                )]
+                .into(),
+                kept: BTreeMap::new(),
+                tags: vec!["construct".into(), kind.into()],
+                programs: vec![],
+                explain: String::new(),
+            },
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TemplatesPack {

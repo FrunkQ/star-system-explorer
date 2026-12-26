@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| JD3-rooms. The sizes at the head of `packages/renderer/src/room-pieces.ts`, `TONES` in `ground-built.ts`, `ROOM_CELL` and `ROOM_HEIGHT` in `scripts/build-base-parts.py` | A prefabricated room is cells 3.6 m square and 4 m tall with chamfered edges, legs, windows and doors of set sizes; frames and glass are one dark tone each; its legs reach down to whatever ground is under them | A base should look built from modules; the sizes are drawing choices | Walls sized by the pressure they hold, legs by the load and the soil, rooms by what a drop ship can carry | starting set, 25 Dec 2026 |

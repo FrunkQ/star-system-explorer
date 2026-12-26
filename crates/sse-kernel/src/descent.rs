@@ -7,7 +7,7 @@ use crate::err;
 use crate::protocol::Response;
 use crate::survey::{surveyed, From};
 use sse_core::math as m;
-use sse_nav::descent::{hazards, level, plan_down, EntryState, Hazard, Lander, World};
+use sse_nav::descent::{hazards, level, plan_down, Deck, EntryState, Hazard, Lander, World};
 use sse_surface::site::{site, SiteLimits};
 
 /// Gas constant, J/(mol K).
@@ -25,6 +25,8 @@ pub(crate) struct Ask<'a> {
     pub lat_deg: f64,
     pub lon_deg: f64,
     pub entry: Option<&'a EntryState>,
+    /// A built deck at the site, landed on in place of the bare ground (GC2).
+    pub deck: Option<&'a Deck>,
 }
 
 fn bad(e: impl std::fmt::Display) -> Response {
@@ -53,6 +55,9 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     if !(-90.0..=90.0).contains(&a.lat_deg) || !a.lon_deg.is_finite() {
         return Err(bad("site: lat_deg in -90..90 and a finite lon_deg"));
     }
+    if let Some(k) = a.deck {
+        k.check().map_err(bad)?;
+    }
     let (source, body, at_s, sv, _, _) = surveyed(a.from, a.options, a.quick)?;
     let layers = sv.atlas.layers().ok_or_else(|| {
         err(
@@ -68,6 +73,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     let rep = site(&sv.atlas, a.lat_deg, a.lon_deg, &limits);
     let cover = sse_surface::settings().cover.clone();
     let g = sv.envelope.gravity_m_s2;
+    let ground_m = rep.height_m + a.deck.map_or(0.0, |k| k.height_m);
     let radius = sv.atlas.radius_m;
     let air = &layers.air;
     let molar = air.molar_kg.max(1e-4);
@@ -101,7 +107,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         name: body.label.clone(),
         radius_m: radius,
         gravity_m_s2: g,
-        ground_m: rep.height_m,
+        ground_m,
         air: &air_fn,
         sutton_graves_k: k,
         surface_wind_m_s: 0.0,
@@ -128,11 +134,6 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     };
     let out = plan_down(&d.run, &w, &lander, &entry);
     let landed = matches!(out.outcome.result.as_str(), "landed");
-    let verdict = match (landed, rep.ok) {
-        (true, true) => "landed",
-        (true, false) => "landed-on-a-bad-site",
-        _ => out.outcome.result.as_str(),
-    };
     let (rho_g, a_g) = air_fn(rep.height_m);
     let site_h = |kind: &str, lv: &str, why: String| Hazard {
         kind: kind.into(),
@@ -140,24 +141,31 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         source: "site".into(),
         why,
     };
-    let mut hz = vec![
-        site_h(
-            "slope",
-            level(rep.slope_deg.max(rep.local_slope_deg), d.slope_limit_deg),
-            format!(
-                "{:.1}° across the site, {:.1}° locally, limit {:.0}°",
-                rep.slope_deg, rep.local_slope_deg, d.slope_limit_deg
-            ),
+    let mut hz = match a.deck {
+        // The deck's own flatness and strength stand in for the ground's.
+        Some(k) => k.hazards(
+            (lander.mass_kg - out.outcome.propellant_used_kg).max(0.0),
+            g,
         ),
-        site_h(
-            "roughness",
-            level(rep.roughness_m, d.roughness_limit_m),
-            format!(
-                "{:.1} m about the mean ground, limit {:.0} m",
-                rep.roughness_m, d.roughness_limit_m
+        None => vec![
+            site_h(
+                "slope",
+                level(rep.slope_deg.max(rep.local_slope_deg), d.slope_limit_deg),
+                format!(
+                    "{:.1}° across the site, {:.1}° locally, limit {:.0}°",
+                    rep.slope_deg, rep.local_slope_deg, d.slope_limit_deg
+                ),
             ),
-        ),
-    ];
+            site_h(
+                "roughness",
+                level(rep.roughness_m, d.roughness_limit_m),
+                format!(
+                    "{:.1} m about the mean ground, limit {:.0} m",
+                    rep.roughness_m, d.roughness_limit_m
+                ),
+            ),
+        ],
+    };
     if let Some(l) = &rep.under_liquid {
         hz.push(site_h(
             "liquid",
@@ -165,6 +173,15 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
             format!("the site lies under {l}"),
         ));
     }
+    let good = match a.deck {
+        Some(_) => hz.iter().all(|h| h.level != "danger"),
+        None => rep.ok,
+    };
+    let verdict = match (landed, good) {
+        (true, true) => "landed",
+        (true, false) => "landed-on-a-bad-site",
+        _ => out.outcome.result.as_str(),
+    };
     hz.extend(hazards(&lander, &out.outcome));
     let mut o = serde_json::json!({
         "body": body.address.to_string(),
@@ -179,6 +196,9 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         "verdict": verdict,
         "descent": out,
     });
+    if let Some(k) = a.deck {
+        o["deck"] = serde_json::to_value(k).expect("plain");
+    }
     if let Some(t) = at_s {
         o["at_s"] = t.into();
     }

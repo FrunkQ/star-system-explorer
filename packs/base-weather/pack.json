@@ -101,6 +101,15 @@
       "source": "In air with carbon dioxide the haze forms only where methane is at least a tenth of it (Trainer et al. 2006, PNAS 103, 18035, laboratory; Haqq-Misra et al. 2008, Astrobiology 8, 1127, model). Titan's orange photochemical haze from methane under ultraviolet (Mitchell and Lora 2016). Optical depth 9.6 at 500 nm: the sum of the Huygens DISR power-law fits above 80 km, 30 to 80 km and below 30 km (Tomasko et al., DISR results; tau = 1.012e7 lambda^-2.339, 2.029e4 lambda^-1.409, 6.270e2 lambda^-0.9706, lambda in nm). Particles: fractal aggregates of about 3000 monomers of 0.05 um, equal-volume radius 0.72 um, equal projected-area radius 2.03 um (Tomasko et al. 2008; Lavvas, Yelle and Griffith 2010, Icarus 210, 832, find 54 nm and about 4000 monomers). Colour a stand-in (docs/fudges.md)"
      }
     ],
+    "falling": {
+     "about": "What a day's weather does not say about what falls (WX1). The drops' widths, speeds, thickness and splash are blocks (sse.weather.largest_drop, rain_drop_width, drop_fall, rain_veil, drop_splash), read with the falling liquid's own density, surface tension and viscosity and this world's gravity and air.",
+     "wet_share": 0.2,
+     "shower_share": 0.05,
+     "drizzle_share": 0.3,
+     "flake_width_m": 0.004,
+     "flake_fill": 0.06,
+     "source": "stand-ins from Earth (docs/fudges.md, WX1-falling): a wet day's rain in about five hours, a thundery day's in little more than one; drizzle drops near 0.3 mm; a snowflake of a few millimetres, about 60 kg/m3"
+    },
     "sound": {
      "about": "What the sound blocks (sse.sound.*, base physics) read about each gas (AS2). vibrations_k: each way a molecule shakes, the temperature it wakes at (K, 1.438777 times its wavenumber in cm-1) and how many equal ways it has; bulk_over_shear: extra stickiness from molecules that spin; pairs: how long a gas takes to start shaking when bumped by another (pressure times time), measured.",
      "bands": {

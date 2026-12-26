@@ -2,11 +2,17 @@
 // score into sound through data-only recipes, behind a four-layer mixer.
 // Nothing is created until the user turns sound on (browsers also require a
 // user action before audio may start), and nothing it makes is read back.
+import { groundSound, type GroundSound } from "./ground.ts";
+import type { HeardHere } from "./here.ts";
 import { SOUND_LAYERS, checkRecipe, score, voiceLimit, type ScoreNote, type SoundLayer, type SoundRecipe, type SoundScene, type SoundSettings } from "../../ui-contract/src/index.ts";
 
 export interface Engine {
   /** Start or follow a scene. Notes already scheduled ring out. */
   play(scene: SoundScene): void;
+  /** Hear the ground the picture stands on, in place of the scene's notes; null goes back to them. */
+  hear(place: HeardHere | null): void;
+  /** What the ground sounds like now, in words; null away from it. */
+  heard(): string | null;
   /** Apply new settings: mixer, dial, tier. Off stops everything. */
   set(settings: SoundSettings): void;
   /** The notes sounding now, newest first, for captions. */
@@ -52,6 +58,8 @@ export function createEngine(recipes: Map<string, SoundRecipe>, settings: SoundS
 
   let st = settings;
   let scene: SoundScene | null = null;
+  let place: HeardHere | null = null;
+  let ground: GroundSound | null = null;
   let started = ctx.currentTime;
   let window = -1;
   let timer: ReturnType<typeof setInterval> | null = null;
@@ -179,8 +187,15 @@ export function createEngine(recipes: Map<string, SoundRecipe>, settings: SoundS
     }
   }
 
+  /** The ground's mixer is made when there is ground to hear and the sound is on. */
+  function follow() {
+    if (!st.on || !place) return void ground?.hear(null);
+    ground ??= groundSound(ctx, layers.world, st.tier !== "full" || !!globalThis.matchMedia?.("(pointer: coarse)").matches);
+    ground.hear(place);
+  }
+
   function tick() {
-    if (!scene || !st.on) return;
+    if (!scene || !st.on || place) return;
     const now = ctx.currentTime - started;
     const w = Math.floor(now / scene.window_s);
     // Keep the next window scheduled a little ahead.
@@ -204,11 +219,20 @@ export function createEngine(recipes: Map<string, SoundRecipe>, settings: SoundS
       tick();
       timer ??= setInterval(tick, 1000);
     },
+    hear(next) {
+      const was = place;
+      place = next;
+      if (next && !was) stopAll();
+      if (!next && was) (started = ctx.currentTime + 0.1), (window = -1), tick();
+      follow();
+    },
+    heard: () => (st.on && place ? (ground?.caption() ?? null) : null),
     set(next) {
       const was = st;
       st = next;
       applyMixer();
       if (!next.on) stopAll();
+      if (next.on !== was.on) follow();
       if (next.on && (!was.on || was.dial !== next.dial || was.tier !== next.tier)) {
         stopAll();
         started = ctx.currentTime + 0.1;

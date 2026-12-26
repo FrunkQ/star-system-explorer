@@ -70,6 +70,9 @@ mod faces_tests;
 mod fact_table_ts_tests;
 #[cfg(test)]
 mod fact_units_tests;
+mod falling;
+#[cfg(test)]
+mod falling_tests;
 #[cfg(test)]
 mod feed_jet_tests;
 mod fields;
@@ -111,6 +114,8 @@ mod galaxy_tails_tests;
 mod giant_colour;
 mod glow;
 mod ground;
+#[cfg(test)]
+mod ground_constructs_tests;
 #[cfg(test)]
 mod gz15_tests;
 #[cfg(test)]

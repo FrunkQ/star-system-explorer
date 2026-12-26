@@ -9,9 +9,9 @@
 // sized from its height alone. Where the lander is the party's own ship (LR6b), the caller passes the ship's model
 // (ship-mesh.ts `shipMesh`, from its design) and its style's albedos as `ship`: it stands on its tail, its drive
 // down, at its own length, its lamps on its sides near the ground.
-import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, Matrix4, Mesh, Quaternion, SphereGeometry, Vector3, DoubleSide, type Material } from "three";
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { uniform, vec3, vec4 } from "three/tsl";
+import { Fn, abs, cameraPosition, dot, exp, float, mix, normalWorld, normalize, positionWorld, sin, step, fract, uniform, uv, vec3, vec4 } from "three/tsl";
 import { LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO } from "../../ui-contract/src/index.ts";
 import type { ShipMesh, Surface } from "./ship-mesh.ts";
 import { STOCK_LEG } from "./lander-rest.ts";
@@ -44,6 +44,24 @@ export interface LanderPose {
   lights: boolean;
   /** The lamps' radiance in the surface's units (the star's top-of-air light is 1), linear RGB; absent: 0. */
   lamp?: [number, number, number];
+  /** In the air (TV12): how it flies. Absent: standing on the ground. */
+  flight?: LanderFlight;
+}
+
+/** The craft on its way down. Radiances are linear RGB in the surface's units, as the lamps' are. */
+export interface LanderFlight {
+  /** Which way its top points, unit, site frame (landing-film.ts `craftUp`); `ground_m` is then its base's height. */
+  up: readonly [number, number, number];
+  /** Its legs are out. */
+  legs_out: boolean;
+  /** The open parachute's radius, metres; 0: none. */
+  chute_m: number;
+  /** The hot face's own glow, the glowing air round it and the engine's flame; all zeros: dark. */
+  face: readonly [number, number, number];
+  sheath: readonly [number, number, number];
+  flame: readonly [number, number, number];
+  /** The flight's second, for the flicker. */
+  t_s: number;
 }
 
 /** How the surface paints: a lit surface of an albedo, an emitter of a radiance, and the diagram looks' ink. */
@@ -60,6 +78,8 @@ export interface LanderOnGround {
   place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe"): void;
   /** The lamps' places in the site's frame, for tests and marks. */
   lamps(): [number, number, number][];
+  /** Its base in the site's metres: the middle of the face its engines are on, and how wide. */
+  base(): { at: [number, number, number]; r_m: number } | null;
   dispose(): void;
 }
 
@@ -71,6 +91,10 @@ const LAMP_Z = 0.36;
 // The lamps' size and their light back on the hull are the landing's numbers (ui-contract landing.ts).
 const SPILL = LAMP_SPILL;
 const BEACON_Z = 0.94;
+/** A parachute's lines, in its radii (about its laid-out width; fudge register, FILM-craft). */
+const CHUTE_LINES = 2.2;
+
+const NONE: readonly [number, number, number] = [0, 0, 0];
 
 export function createLander(paint: LanderPaint): LanderOnGround {
   const group = new Group();
@@ -152,12 +176,67 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   add(new SphereGeometry(LAMP_DISC, 8, 6), lampMat, [0, 0, BEACON_Z], undefined, true);
   group.add(stock);
 
+  // In flight (TV12): the face it falls on, the glowing air streaming off it, the engine's flame and the parachute. All
+  // in units of the base's radius, but for the parachute, which has its own size.
+  const flight = new Group();
+  const canopy = new Group();
+  group.add(flight, canopy);
+  const uFace = uniform(new Vector3(0, 0, 0));
+  const uSheath = uniform(new Vector3(0, 0, 0));
+  const uFlame = uniform(new Vector3(0, 0, 0));
+  const uFlicker = uniform(0);
+  const faceMat = new MeshBasicNodeMaterial({ side: DoubleSide });
+  faceMat.colorNode = finish(vec3(0.12, 0.1, 0.09)).add(paint.glow(uFace).mul(vec4(1, 1, 1, 0)));
+  /** Light from a thin glowing shell: brighter where the eye looks along it, fading as it streams away, torn by the flow. */
+  const streaming = (radiance: Node<"vec3">, fade: number, torn: number) => {
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
+    m.colorNode = Fn(() => {
+      const facing = abs(dot(normalize(normalWorld), normalize(cameraPosition.sub(positionWorld))));
+      const down = uv().y;
+      const round = uv().x.mul(2 * Math.PI);
+      const gust = sin(round.mul(7).add(down.mul(9)).sub(uFlicker.mul(23)))
+        .mul(sin(round.mul(3).sub(down.mul(31)).add(uFlicker.mul(41))))
+        .mul(torn)
+        .add(1 - torn / 2);
+      const shell = mix(float(1), float(0.25), facing);
+      return vec4(paint.glow(radiance.mul(shell).mul(gust).mul(exp(down.mul(-fade)).mul(float(1).sub(down)))).xyz, 1);
+    })();
+    return m;
+  };
+  const sheathMat = streaming(uSheath, 3.2, 0.5);
+  const flameMat = streaming(uFlame, 2.2, 0.25);
+  const lathe = (n: number, at: (t: number) => [number, number]) => new LatheGeometry(Array.from({ length: n + 1 }, (_, i) => new Vector2(...at(i / n))), 32);
+  const face = new Mesh(new SphereGeometry(1, 24, 10).scale(1, 1, 0.22), faceMat);
+  // The bow wave stands a seventh of a nose radius off and wraps back past the hull (ship-abilities.ts `passGlow`).
+  const sheath = new Mesh(lathe(28, (t) => [Math.sqrt(Math.min(1, 3 * t)) * 1.3 + 0.5 * t, -0.42 + 11 * t * t]).rotateX(Math.PI / 2), sheathMat);
+  const flame = new Mesh(lathe(14, (t) => [0.3 + 0.35 * Math.sqrt(t) - 0.2 * t, -0.1 - 4.5 * t]).rotateX(Math.PI / 2), flameMat);
+  for (const m of [sheath, flame]) (m.renderOrder = 1040), (m.userData["glows"] = true);
+  flight.add(face, sheath, flame);
+  // The parachute: a dome of gores, its lines down to the craft's top.
+  const clothMat = new MeshBasicNodeMaterial({ side: DoubleSide });
+  clothMat.colorNode = finish(mix(vec3(0.75, 0.75, 0.72), vec3(0.7, 0.16, 0.04), step(float(0.5), fract(uv().x.mul(8)))));
+  const cloth = new Mesh(new SphereGeometry(1, 32, 8, 0, 2 * Math.PI, 0.12, Math.PI / 2 - 0.12).scale(1, 0.75, 1).rotateX(Math.PI / 2).translate(0, 0, CHUTE_LINES), clothMat);
+  canopy.add(cloth);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const rim = new Vector3(Math.cos(a), Math.sin(a), CHUTE_LINES);
+    const line = new Mesh(new CylinderGeometry(0.004, 0.004, rim.length(), 4), legTrue);
+    line.position.copy(rim).multiplyScalar(0.5);
+    line.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), rim.clone().normalize());
+    canopy.add(line);
+  }
+  const flown = [face, sheath, flame, ...(canopy.children as Mesh[])].map((mesh) => ({ mesh, lit: mesh.material as Material, glows: mesh === sheath || mesh === flame }));
+  for (const f of flown) (f.mesh.frustumCulled = false), geoms.push(f.mesh.geometry);
+  /** The base's radius and height, and the top's, in units of the craft's height. */
+  let base = { r: BODY.r * 1.08, z: BODY.z0 };
+
   // The ship's own model, when set: built once per ship, its parts painted like the stock shape's.
   const own = new Group();
   group.add(own);
   let ownParts: { mesh: Mesh; lit: Material; lamp?: boolean }[] = [];
   let ownLamps: [number, number, number][] = [];
   let ownOf: LanderShip | null = null;
+  let ownBase = base;
   const dropOwn = () => {
     for (const p of ownParts) {
       p.mesh.geometry.dispose();
@@ -199,6 +278,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     // Lamps on the hull's sides a little above the drive, looking out, and a beacon on the bow.
     const [hlo, hhi] = sh.mesh.hull_bounds;
     const r = Math.max(hhi[1] - hlo[1], hhi[2] - hlo[2]) / 2 / len;
+    ownBase = { r, z: (hlo[0] - lo[0]) / len };
     const z = Math.min(0.5, (hlo[0] - lo[0]) / len + 0.06);
     for (let i = 0; i < 4; i++) {
       const b = Math.PI / 2 + (i * Math.PI) / 2;
@@ -223,6 +303,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   const paintFor = (l: string) => {
     for (const p of parts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : inkMat;
     for (const p of ownParts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : inkMat;
+    for (const p of flown) p.mesh.material = l === "true" ? p.lit : l === "wireframe" || p.glows ? inkWire : inkMat;
   };
   return {
     group,
@@ -236,6 +317,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
         look = "";
       }
       stock.visible = !ownParts.length;
+      base = ownParts.length ? ownBase : { r: BODY.r * 1.08, z: BODY.z0 };
       own.visible = !!ownParts.length;
       group.visible = !!p && p.height_m > 0;
       if (!p) return;
@@ -247,6 +329,23 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       tilt.setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(-bx, -by, 1).normalize());
       group.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), (-p.heading_deg * Math.PI) / 180).premultiply(tilt);
       setLegs(p.legs_m, s);
+      const fl = p.flight;
+      if (fl) group.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), (-p.heading_deg * Math.PI) / 180).premultiply(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...fl.up).normalize()));
+      for (const l of legs) l.leg.visible = l.pad.visible = !fl || fl.legs_out;
+      flight.visible = !!fl;
+      flight.scale.setScalar(base.r);
+      flight.position.set(0, 0, base.z);
+      canopy.visible = !!fl && fl.chute_m > 0;
+      canopy.scale.setScalar(Math.max(1e-6, (fl?.chute_m ?? 0) / s));
+      canopy.position.set(0, 0, 0.9);
+      const bright = (v: readonly [number, number, number] | undefined) => !!v && Math.max(...v) > 0;
+      sheath.visible = bright(fl?.sheath);
+      flame.visible = bright(fl?.flame);
+      uFace.value.set(...(fl?.face ?? NONE));
+      uSheath.value.set(...(fl?.sheath ?? NONE));
+      uFlame.value.set(...(fl?.flame ?? NONE));
+      // Wrapped to whole turns of both waves (2π), so 32-bit floats keep it smooth.
+      uFlicker.value = (fl?.t_s ?? 0) % (2 * Math.PI);
       frame.compose(new Vector3(p.at_m[0], p.at_m[1], p.ground_m), group.quaternion, new Vector3(s, s, s));
       const on = p.lights && !!p.lamp;
       uLamp.value.set(on ? p.lamp![0] : 0, on ? p.lamp![1] : 0, on ? p.lamp![2] : 0);
@@ -268,10 +367,13 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       if (!pose) return [];
       return (ownParts.length ? ownLamps : lampPlaces).map(([x, y, z]) => new Vector3(x, y, z).applyMatrix4(frame).toArray() as [number, number, number]);
     },
+    base() {
+      return pose ? { at: new Vector3(0, 0, base.z).applyMatrix4(frame).toArray() as [number, number, number], r_m: base.r * pose.height_m } : null;
+    },
     dispose() {
       dropOwn();
       for (const g of geoms) g.dispose();
-      for (const m of [hullTrue, legTrue, lampMat, inkMat, inkWire]) m.dispose();
+      for (const m of [hullTrue, legTrue, lampMat, inkMat, inkWire, faceMat, sheathMat, flameMat, clothMat]) m.dispose();
     },
   };
 }

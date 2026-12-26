@@ -26,6 +26,7 @@ pub const FORMAT: &str = "sse.part/1";
 /// a rule by themselves.
 pub const KINDS: &[&str] = &[
     "bay",
+    "deck",
     "decoration",
     "dish",
     "drive",
@@ -215,10 +216,19 @@ pub struct Shape {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sides: Option<u32>,
     /// A drawing variant the renderer knows ("capsule", "port", "open"
-    /// trusswork, "flat" panel facing along its carrier's axis):
+    /// trusswork, "flat" panel facing along its carrier's axis, "marking" a
+    /// landing pad's painted ring and H, "room" a prefabricated room of cells):
     /// presentation only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub look: Option<String>,
+    /// A room's cell, how many of its ends are half round, and what its walls
+    /// carry ("door", "gate", "blind"; windows when missing): presentation only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cell_m: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub round_ends: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opening: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shape_src: Option<String>,
 }

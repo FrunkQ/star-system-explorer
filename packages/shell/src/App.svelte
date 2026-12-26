@@ -2276,15 +2276,17 @@
   // The double-star doors (BC1's starters, packs/base-starters): Alpha Centauri, Sirius, Procyon, 61 Cygni and Kepler-16 as measured, entered
   // once as catalogued facts by the same door as the Solar System (same sheet shape, one batch per source), then opened
   // like any system in the campaign. They open at the campaign's own date; only Sol sets the clock to today.
-  const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", sirius: "Sirius", procyon: "Procyon", "61_cygni": "61 Cygni", kepler_16: "Kepler-16" } as const;
+  const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", sirius: "Sirius", procyon: "Procyon", "61_cygni": "61 Cygni", kepler_16: "Kepler-16", varrow: "Varrow" } as const;
   async function openStarter(id: keyof typeof STARTER_TITLES) {
     const title = STARTER_TITLES[id];
-    await openSheet(id, title, "catalogued", async () => {
+    // Varrow is made up (the jungle drop's own system), so its facts go in as somebody's word, not as measured.
+    const madeUp = id === "varrow";
+    await openSheet(id, title, madeUp ? "authored" : "catalogued", async () => {
       const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
       const sheet = readSol(doc, id);
       if (!sheet) throw new Error(`the ${title} sheet could not be read`);
       return sheet;
-    }, `${title}, as measured.`);
+    }, madeUp ? `${title}, a made-up system.` : `${title}, as measured.`);
   }
   // The star systems the campaign's own packs carry (`systems`, by id): entered once as the pack's word, then opened
   // like any other. A pack's facts are what somebody wrote, so they enter as authored, each with its source.
@@ -2295,10 +2297,11 @@
     makeDialog?.close();
     await openSheet(p.id, p.title, "authored", async () => p.sheet, `${p.title}, from ${p.pack}.`);
   }
+  const starterAddress = (id: string) => `u:${base.universe.id}/sys:${id.replace(/_/g, "-")}`;
   async function openSheet(id: string, title: string, evidence: "catalogued" | "authored", read: () => Promise<SolSheet>, said: string) {
     const s = session;
     if (!s) return;
-    const address = `u:${base.universe.id}/sys:${id.replace(/_/g, "-")}`;
+    const address = starterAddress(id);
     if (!adoptedSystems.some((x) => x.system === address)) {
       whatNote = `Entering ${title} from its catalogue…`;
       entering = true;
@@ -2422,14 +2425,15 @@
     walking = null;
     if (g.opens) fromStart(g.opens);
     else startOpen = false;
-    // A walk that opens the Solar System begins once it is on the chart, so its first step is not undone by the door.
-    if (g.opens && "door" in g.opens && g.opens.door === "sol") walkWaiting = g;
+    // A walk that opens the Solar System, or a starter, begins once it is on the chart, so its first step is not undone by the door.
+    if (g.opens && "door" in g.opens && (g.opens.door === "sol" || g.opens.starter)) walkWaiting = g;
     else void tick().then(() => (walking = g));
   }
   let walkWaiting = $state<GuideDoc | null>(null);
   $effect(() => {
     const g = walkWaiting;
-    if (g && viewing?.system === SOL && !entering && railScale === "system") untrack(() => ((walkWaiting = null), (walking = g)));
+    const at = g?.opens && "door" in g.opens && g.opens.starter ? starterAddress(g.opens.starter) : SOL;
+    if (g && viewing?.system === at && !entering && railScale === "system") untrack(() => ((walkWaiting = null), (walking = g)));
   });
   function endWalk() {
     if (walking) savePref(WALKED_PREF, withWalked(loadPref(WALKED_PREF), walking.id));
@@ -2602,13 +2606,19 @@
   async function undo(back: boolean) {
     if (!session) return;
     const r = await (back ? undoEdit(session, ws) : redoEdit(session, ws));
-    undoNote = r === null ? (back ? "Nothing to undo." : "Nothing to redo.") : r.status === "applied" ? null : "Could not change it back.";
+    undoNote = r === null ? (back ? "Nothing to undo." : "Nothing to redo.") : r.status === "applied" ? null : `Could not change it back${r.status === "refused" ? `: ${r.reason}` : r.status === "error" ? `: ${r.message}` : ""}.`;
   }
 
   // Copy and paste (top-level design 8.2). Copy takes the selected body and everything under it as a clip on the
   // clipboard; Paste reads one on the Edit desk, shows where it would land, and places it as one change (the kernel's
   // batch edit), so one Undo takes the whole paste back. Cut is Copy, then the body is withdrawn, as one change too.
   let clipNote = $state<string | null>(null);
+  // As a way down starts to fly, the last thing done (a base put there) goes from over its figures. Once, at the start:
+  // what is said during the flight (a postcard kept) still shows.
+  const flying = $derived(!!ws.frame?.flying);
+  $effect(() => {
+    if (flying) clipNote = null;
+  });
   let clipDialog: HTMLDialogElement | undefined = $state();
   let pasted = $state<{ clip: Clip; words: string; host: string; hostKind: string; hostLabel: string; a_au?: number; missing: { id: string; version: string; have?: string }[]; placed: { address: string; label: string; kind: string }[] } | null>(null);
   const clipArmed = $derived(desk === "build" && railScale !== "workshop" && hasTool(ws.lens, "clip"));
@@ -2781,12 +2791,15 @@
     constructAt = p;
     constructDialog?.showModal();
   }
-  function openAddConstruct(at?: string) {
+  function openAddConstruct(at?: string, ground?: { lat_deg: number; lon_deg: number }) {
     const star = primaryOf(scene);
     if (!star) return void (clipNote = "There is no star here to put a ship or station round.");
     // Where it goes is the command's to say (round the world selected, else the star): `at` is that world, or none.
     const sel = at ? scene.subjects.find((x) => x.address === at) : undefined;
-    if (sel && sel.kind !== "star" && sel.kind !== "belt" && sel.kind !== "zone") return showConstruct(constructPlaceAt(sel));
+    if (sel && sel.kind !== "star" && sel.kind !== "belt" && sel.kind !== "zone") {
+      const p = constructPlaceAt(sel);
+      return showConstruct(ground && p.around === "world" ? { ...p, ground } : p);
+    }
     const flat = ws.screen === "system" && (ws.view?.style ?? "chart") === "chart";
     if (flat) ws.adding = { host: star.address, label: star.label, a_au: null, what: "construct" };
     else showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar)));
@@ -2804,7 +2817,8 @@
   function constructAdded(address: string, words: string) {
     constructDialog?.close();
     clipNote = `Put ${words}. Ships and stations lists it; fly it from Voyage.`;
-    ws.select(address);
+    // Put down from the ground, it stands there in front of them: the ground stays open.
+    if (ws.screen !== "surface") ws.select(address);
   }
   async function addClip(clip: Clip, words: string): Promise<string | null> {
     if (!session || !addFor) return "The chart is not ready.";
@@ -3121,7 +3135,7 @@
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {
-    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
     const h = m.module.mount(node, viewContext(m.params), shown);

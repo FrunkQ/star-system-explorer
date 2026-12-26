@@ -4,6 +4,7 @@
 // cargo and propellant, which `ship_sums` takes as `aboard`. A design says only what its parts do: nothing rides beside
 // them as notes (Alex 7 Dec, on V3 ships).
 import { FUEL_FIELDS } from "./manifest.ts";
+import { readPartsFile } from "./built-in-designs.ts";
 import { deskDoc, type Desk } from "./desk.ts";
 
 export const SHIP_DESIGN_FORMAT = "sse.design/1";
@@ -28,6 +29,8 @@ export interface ShipDesign {
   fit_out?: { crew?: number; fittings?: Record<string, number>; shield_g_cm2?: number };
   /** A ship of ships or a station of modules. */
   compound?: unknown;
+  /** What the descent sums ask of a lander (sse-nav `Lander`), for a design that can be flown down. */
+  lander?: Record<string, unknown> & { mass_kg: number };
   /** Presentation only. */
   paint?: unknown;
   /** The designer's drawing recipe: presentation only. */
@@ -111,15 +114,18 @@ export function designIdOf(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "ship";
 }
 
-/** The ship designs the campaign's packs bring (`provides.other.designs`), by id, a later pack's winning. */
-export function packShipDesigns(packs: readonly { id: string }[]): { pack: string; design: ShipDesign }[] {
+/** Every design the campaign's packs bring (`provides.other.designs`), by id, a later pack's winning. */
+export function packDesigns(packs: readonly { id: string }[]): { pack: string; design: ShipDesign }[] {
   const out = new Map<string, { pack: string; design: ShipDesign }>();
   for (const p of packs) {
     const all = (p as { provides?: { other?: { designs?: unknown } } }).provides?.other?.designs;
-    for (const d of Array.isArray(all) ? (all as ShipDesign[]) : []) if (typeof d?.id === "string" && d.class === "ship") out.set(d.id, { pack: p.id, design: d });
+    for (const d of Array.isArray(all) ? (all as ShipDesign[]) : []) if (typeof d?.id === "string" && d.made) out.set(d.id, { pack: p.id, design: d });
   }
   return [...out.values()];
 }
+
+/** The ships among them. */
+export const packShipDesigns = (packs: readonly { id: string }[]) => packDesigns(packs).filter((d) => d.design.class === "ship");
 
 /** The fact a craft's state is kept in (YD19). */
 export const STATE_FIELD = "construct.state";
@@ -187,7 +193,7 @@ export async function designById(
 ): Promise<{ id: string; name: string; design: ShipDesign } | null> {
   const r = await session.designs();
   const kept = r.ok ? r.designs.find((x) => x.id === id) : undefined;
-  const design = kept?.design ?? packShipDesigns(session.stack().base).find((x) => x.design.id === id)?.design;
+  const design = kept?.design ?? packDesigns(session.stack().base).find((x) => x.design.id === id)?.design ?? (await readPartsFile())?.designs.find((d) => d.id === id);
   return design ? { id, name: kept?.name || design.name || id, design } : null;
 }
 

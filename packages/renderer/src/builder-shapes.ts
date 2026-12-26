@@ -6,8 +6,9 @@
 // coordinates in metres, `metreUVs`), and nothing here works out a figure.
 import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGeometry, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { leanOf, type PlacedPart } from "./ship-build.ts";
-import type { Surface } from "./ship-mesh.ts";
+import { roomPieces } from "./room-pieces.ts";
+import { leanOf, roomAt, type PlacedPart } from "./ship-build.ts";
+import { shipMesh, type Surface } from "./ship-mesh.ts";
 
 /** Which look a piece of a part takes: a surface of the style's skin, or one of the few the skin has no entry for yet. */
 export type Finish = Surface | "cells" | "window" | "dark";
@@ -107,6 +108,22 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
     const gs = xs.map((x) => new TorusGeometry(radiusAt(x) * 1.005, Math.max(0.03, R * 0.025), 6, seg).rotateY(Math.PI / 2).translate(x, 0, 0));
     if (gs.length) add(merge(gs), finish);
   };
+  if (s.look === "room") {
+    // The same pieces the ground draws, this room by itself, about its own middle.
+    const all = roomPieces({ ...roomAt(q), x0: -L / 2, y: 0, z: 0 }, [], "crew", q.part.name);
+    for (const [tone, finish] of [[undefined, "hull"], ["trim", "spine"], ["dark", "window"]] as const) {
+      const m = Object.values(shipMesh({ pieces: all.filter((p) => p.tone === tone) }, { segments: seg, panel_m: 1 }).surfaces)[0];
+      if (!m) continue;
+      const g = new BufferGeometry();
+      g.setAttribute("position", new BufferAttribute(m.positions, 3));
+      g.setAttribute("normal", new BufferAttribute(m.normals, 3));
+      g.setAttribute("uv", new BufferAttribute(m.uvs, 2));
+      g.setIndex(new BufferAttribute(m.indices, 1));
+      g.userData.metres = true;
+      out.push({ geometry: g, finish });
+    }
+    return out;
+  }
   if (s.look === "capsule") {
     // A crew capsule: a blunt cone from its heat-shield end, a dark band of tiles at the base, two windows.
     const prof = s.profile && s.profile.length > 1 ? s.profile : ([[0, 1], [0.1, 1], [0.9, 0.36], [1, 0.3]] as [number, number][]);

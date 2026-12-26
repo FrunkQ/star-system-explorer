@@ -68,6 +68,22 @@ try {
   await gm.waitForSelector("[data-surface][data-phase='flying']", { timeout: 30000 });
   await pl.waitForSelector("[data-surface][data-phase='flying']", { timeout: 40000 });
   await shot(pl, "landing-player-flying");
+  // The film: it cuts between views by itself; the GM stops it, moves it on, and picks a view, and the player's picture follows.
+  const film = gm.locator("[data-film-bar]");
+  const slide = (what, to) => film.locator(`[${what}]`).evaluate((e, v) => ((e.value = v), e.dispatchEvent(new Event("input", { bubbles: true }))), String(to));
+  await slide("data-film-pace", 0);
+  const seen = new Set();
+  for (const at of [0.05, 0.4, 0.7, 0.97]) {
+    await slide("data-film-at", at);
+    await gm.waitForTimeout(600);
+    seen.add(await gm.locator("[data-surface]").getAttribute("data-shot"));
+  }
+  assert.ok(seen.size >= 3, `the film cuts between shots: ${[...seen]}`);
+  await slide("data-film-at", 0.4);
+  await film.locator('[data-film-view="chase"]').click();
+  assert.equal(await film.locator('[data-film-view="chase"]').getAttribute("aria-pressed"), "true");
+  await pl.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-shot") === "chase", null, { timeout: 15000 });
+  await shot(pl, "landing-player-chase");
   await gm.locator("[data-skip]").click();
   await pl.waitForSelector("[data-surface][data-phase='down']", { timeout: 30000 });
   const before = await pl.locator("[data-surface]").getAttribute("data-walk");

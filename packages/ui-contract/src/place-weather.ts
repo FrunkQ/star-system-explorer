@@ -34,6 +34,29 @@ export interface OutsideHere {
   not_counted: string[];
 }
 
+/** The drops of what falls at a place, for the ground view's picture and sound: metres and seconds. */
+export interface Falls {
+  kind: "rain" | "drizzle" | "snow";
+  of: string;
+  /** Depth of liquid while it falls, mm an hour. */
+  rate_mm_h: number;
+  width_m: number;
+  largest_m: number;
+  fall_m_s: number;
+  /** Falling drops in a cubic metre of air. */
+  count_m3: number;
+  /** Share of a sightline's light they take out each metre. */
+  extinction_m: number;
+  /** Above 1 a drop breaks up where it lands; below, it spreads. */
+  splash: number;
+  splash_height_m: number;
+  density_kg_m3: number;
+  viscosity_pa_s: number;
+  refractive_index?: number;
+  /** Lightning flashes on a square metre each second while it falls. */
+  flashes_m2_s?: number;
+}
+
 /** The kernel's `place` answer. */
 export interface PlaceWeather {
   lat_deg: number;
@@ -48,7 +71,7 @@ export interface PlaceWeather {
     wind_m_s: number;
     wind_from_deg: number;
     gustiness: number;
-    clouds: { kind: string; of: string; cover: number; base_m: number; top_m: number }[];
+    clouds: { kind: string; of: string; cover: number; base_m: number; top_m: number; optical_depth?: number }[];
     cloud_cover: number;
     falling: string;
     falling_of: string;
@@ -56,6 +79,8 @@ export interface PlaceWeather {
     visibility_km: number;
     flashes_m2_s: number;
     in_the_air: { kind: string; optical_depth: number }[];
+    /** What falls, drop by drop, of whatever liquid it is (WX1, the kernel's falling.rs); absent when nothing does. */
+    falls?: Falls;
   };
   /** Absent on a player's copy until the game master shows it. */
   coming?: StormComing[];

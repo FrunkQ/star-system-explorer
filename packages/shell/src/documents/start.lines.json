@@ -1,6 +1,6 @@
 {
  "schema": "sse.start-lines/0",
- "note": "The opening line on the start sheet (top-level design 16). It changes by itself: the first three visits show lines 1 to 3, then a weighted pick, never the same twice running, preferring what this person has not opened. A line whose `needs` are not all built is held back. `opens` says what Show me does: a screen at system scale, a world screen (on the selected world, else the first), a desk, a dialog, a door of the sheet, or a link. Packs may add lines later. `atlas` is the sheet's \"What it can do\" list: ten verbs grouped by desk (Edit, Play, Explore), each with the guided walk (`walk`, documents/walks/) that runs on its first press; after that it opens the real thing, with Walk me through it beside it. Honesty pass of 29 Nov 2026 (GW3): lines that open a feature open its guided walk; l7 and l15 say what Stories finds in the Solar System (22 Dec 2026); l22, l25 and l13 reworded to what the app does; l28 now opens the Build a world walk; l33 waits for examples.",
+ "note": "The opening line on the start sheet (top-level design 16). It changes by itself: the first three visits show lines 1 to 3, then a weighted pick, never the same twice running, preferring what this person has not opened. A line whose `needs` are not all built is held back. `opens` says what Show me does: a screen at system scale, a world screen (on the selected world, else the first), a desk, a dialog, a door of the sheet, or a link. Packs may add lines later. `atlas` is the sheet's \"What it can do\" list: eleven verbs grouped by desk (Edit, Play, Explore), each with the guided walk (`walk`, documents/walks/) that runs on its first press; after that it opens the real thing, with Walk me through it beside it. Honesty pass of 29 Nov 2026 (GW3): lines that open a feature open its guided walk; l7 and l15 say what Stories finds in the Solar System (22 Dec 2026); l22, l25 and l13 reworded to what the app does; l28 now opens the Build a world walk; l33 waits for examples.",
  "lines": [
   {
    "id": "l1",
@@ -376,6 +376,16 @@
    "audience": "learn"
   },
   {
+   "id": "l43",
+   "headline": "Ride a drop ship down through the storm.",
+   "sentence": "From orbit to a pad in the jungle, every spark and raindrop worked out.",
+   "opens": {
+    "walk": "jungle-drop"
+   },
+   "weight": "common",
+   "audience": "table"
+  },
+  {
    "id": "l34",
    "headline": "Just wander.",
    "sentence": "There is always another system, and nobody has looked at most of them.",
@@ -523,6 +533,16 @@
     "world": "surface"
    },
    "walk": "land-on-a-world"
+  },
+  {
+   "verb": "Drop into the jungle",
+   "hint": "From orbit, through fire and rain, to a pad in the woods",
+   "desk": "play",
+   "opens": {
+    "door": "starter",
+    "starter": "varrow"
+   },
+   "walk": "jungle-drop"
   },
   {
    "verb": "Age the Sun",

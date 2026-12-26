@@ -1,0 +1,40 @@
+# TV11 to TV13, WX7: the film of a landing
+
+25 Dec 2026, part 4 of the jungle drop. Alex's words (golden shot plan 1A): the cuts between views are "a video cut
+move", and the user can click between modes most of the time; the green screen is the filled polygon looks with scan
+lines and interference; every Wireframe look must work.
+
+## What was built
+
+- **The film is data.** `renderer/src/landing-film.ts` `LANDING_FILM`: nine shots, each a camera, a share of the time and
+  the mark that ends it (heating rises, peaks, falls; into and out of the cloud; a height; touchdown). The marks are read
+  from the kernel's telemetry, so the same list cuts a landing on any world. A shot whose mark never comes is not in.
+- **Five cameras** (Window, Chase, Outside, Above, Ground) and the ship's screen, on a bar at the bottom of the
+  picture. Film goes on cutting by itself; any other press holds that view. Moment moves through the flight; Play speed
+  runs from stopped through real time to film pace, and never slower than life.
+- **The craft** falls base first with its face glowing at balance with the heating, streams hot air, fires its engines and
+  opens its parachute (`surface-lander.ts`). Its load shakes the views carried with it, not where motion is reduced.
+- **The window** (WX7, `gpu-window.ts`): frame, glow of the entry, drops on the glass.
+- **HUD** (`FilmHud.svelte`): Trajectory, a diamond gate every two seconds of watching, and Horizon.
+- **A far eye** is drawn over its own horizon (`surface-patch.ts` `eyeLevel`): the sky, air and cloud are about the eye's
+  own up, and everything fixed to the site is turned as one.
+- **The meter sees cloud** (`ground-weather.ts` `deckSeen`): white cloud no longer burns the picture out, from above or
+  below it.
+- Players follow the game master's camera and Play speed (`LandingShow.film`).
+
+## Traps
+
+- Heights along the flight are round the curve, never over the site's level plane: 1,000 km out the two differ by 80 km.
+- Glowing meshes cast no shadow: mark them `userData.glows`.
+
+## Not done
+
+- The film plays on watching time. On the campaign's clock it waits for a landing to be a committed flight.
+- The camera record (FC7). Sound of the entry follows the film's own heating and speed as before.
+
+## How it was checked
+
+`landing-film.test.ts`, `ground-weather.test.ts`, `hud.test.ts`; in the browser `landing-table.e2e.mjs` (the film cuts,
+stops, moves; a player's picture follows a pressed view). Every shot looked at in Wireframe, Chart, the green screen and True on
+software GL: project files `sse4/handover-screens/TV11-screens/`. True on a real graphics card is owed.
+Fudge rows: FILM-shake, FILM-craft, FILM-window, WX1-deck.

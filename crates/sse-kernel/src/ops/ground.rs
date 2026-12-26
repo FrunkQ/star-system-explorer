@@ -252,9 +252,11 @@ impl Kernel {
         // The world's own life first: most worlds have none on their land,
         // and are answered before anything is surveyed.
         let life = match &w {
-            WorldAsk::System { body, .. } => Some(self.kept_life(body)?),
+            WorldAsk::System { body, .. } => Some(self.kept_life_and_record(body)?),
             WorldAsk::Fixture(_) => None,
         };
+        let (life, recorded) = life.unzip();
+        let recorded = recorded.unwrap_or_default();
         let chosen = match &w {
             WorldAsk::System { body, .. } => self.plants_chosen(body)?,
             WorldAsk::Fixture(_) => Default::default(),
@@ -263,6 +265,7 @@ impl Kernel {
             chosen,
             from: self.world_from(&w),
             life: life.as_deref(),
+            recorded: &recorded,
             tiles: &tiles,
             packed: packed.unwrap_or(true),
             points: &points,
@@ -306,6 +309,7 @@ impl Kernel {
             lat_deg,
             lon_deg,
             entry,
+            deck,
         }: args::PlanDescent,
     ) -> Result<Response, Response> {
         let quick = quick.unwrap_or(false);
@@ -317,6 +321,7 @@ impl Kernel {
             lat_deg,
             lon_deg,
             entry: entry.as_ref(),
+            deck: deck.as_ref(),
         };
         let w = self.world_ask(fixture, system, body, at_s)?;
         let descent = descent::plan_descent(ask(self.world_from(&w)))?;

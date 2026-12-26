@@ -42,7 +42,8 @@ export interface SunShadow {
 
 /** Put an object and everything under it on the casters' layer too (it is still drawn by every other camera). */
 export function castShadows(o: Object3D): void {
-  o.traverse((c) => c.layers.enable(CASTER_LAYER));
+  // Glowing air throws no shadow (surface-lander.ts marks its own).
+  o.traverse((c) => !c.userData["glows"] && c.layers.enable(CASTER_LAYER));
 }
 
 /** One shadow picture: `vis` gives how much sun reaches p and, second, how far p sits toward the picture's edge

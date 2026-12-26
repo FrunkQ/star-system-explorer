@@ -1575,6 +1575,7 @@ S5's descent scene: survey a world as `survey_surface` does (a `fixture`, or a `
 | `lat_deg` | number (degrees) | required |  |
 | `lon_deg` | number (degrees) | required |  |
 | `entry` | EntryState | optional |  |
+| `deck` | Deck | optional | GC2: a built deck at the site, judged in place of the bare ground. |
 
 ## `survey_surface`
 
@@ -2462,7 +2463,7 @@ The stack's templates (J7, `provides.other.templates`).
 
 ## `create`
 
-Make an authored object from a template under `under` (`<under>/<kind>:<key>`, the next free number when no key): its facts, tags and programs in one universe event, its kept values in the record. GM machine only.
+Make an authored object from a template under `under` (`<under>/<kind>:<key>`, the next free number when no key): its facts, tags and programs in one universe event, its kept values in the record. GM machine only. In place of a template, `design` makes one built to a design (`construct.design`), so a stack with no game pack can place what its Shipyard holds.
 
 - light, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `created`
@@ -2470,7 +2471,8 @@ Make an authored object from a template under `under` (`<under>/<kind>:<key>`, t
 
 | argument | type | | what |
 |---|---|---|---|
-| `template` | text | required |  |
+| `template` | text | optional |  |
+| `design` | BuiltTo | optional |  |
 | `under` | text | required |  |
 | `key` | text | optional |  |
 | `name` | text | optional |  |

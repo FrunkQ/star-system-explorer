@@ -67,7 +67,12 @@ fn the_real_earth_grows_where_it_should() {
         );
     }
     // Its record says chlorophyll, so its plants are green whatever the draw.
-    if v["land_life"] == true {
+    assert_eq!(
+        v["land_life"], true,
+        "its record names its plants: {}",
+        v["why"]
+    );
+    {
         for c in v["look"]["colours"].as_array().unwrap() {
             if c["lineage"] != "fungal" {
                 assert_eq!(c["pigment"], "chlorophyll", "{c}");

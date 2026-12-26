@@ -38,11 +38,11 @@ test("Why? says the equation, what it was given and its words", () => {
 });
 
 test("HUD ticks: on shows the ticked elements, off shows none and keeps the ticks; a quiet element never shows", () => {
-  const spec: ViewControlsSpec = { styles: { chart: true }, hud: true, hudDraws: ["tracks", "flight", "why", "trajectory", "horizon"] };
+  const spec: ViewControlsSpec = { styles: { chart: true }, hud: true, hudDraws: ["tracks", "flight", "why", "trajectory"] };
   const c: ViewChoice = { style: "chart", seen: "above" };
   assert.equal(hudElementOn(spec, c, true, "flight"), true);
   assert.equal(hudElementOn(spec, c, false, "flight"), false);
-  assert.equal(hudElementOn(spec, c, true, "horizon"), false, "the horizon waits on the camera views");
+  assert.equal(hudElementOn(spec, c, true, "horizon"), false, "the horizon waits where the view does not draw it");
   const off = withHudElement(c, "tracks", false);
   assert.deepEqual(off.hudOff, ["tracks"]);
   assert.equal(hudElementOn(spec, off, true, "tracks"), false);
@@ -60,5 +60,5 @@ test("HUD ticks: on shows the ticked elements, off shows none and keeps the tick
   assert.deepEqual(readViewChoice(JSON.stringify(why)).hudOn, ["why"]);
   assert.equal(withHudElement(why, "why", false, true).hudOn, undefined);
   // The flight elements in the one list's order (one render engine design 19.3; the inset map dropped).
-  assert.deepEqual(hudList(spec, "system").filter((e) => spec.hudDraws!.includes(e.id)).map((e) => e.label), ["Tracks", "Flight", "Why?", "Trajectory", "Horizon"]);
+  assert.deepEqual(hudList(spec, "system").filter((e) => spec.hudDraws!.includes(e.id)).map((e) => e.label), ["Tracks", "Flight", "Why?", "Trajectory"]);
 });

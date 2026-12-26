@@ -1,0 +1,39 @@
+# GS1: the jungle drop itself (25 Dec 2026)
+
+The scene of the golden shot plan's section 6: our own system, world, drop ship and base, opened from the front page by
+the walk "Drop into the jungle" (`jungle-drop.walk.json`). Its pieces are ordinary content any game master can use.
+
+## What it is
+
+- **Varrow and Ixora** (`packs/base-starters`, `varrow`): made up, so they enter as authored, not as measured. Only the
+  star, orbit, size, water, air and the plants' pigment are typed. Climate, ground, weather and woods are worked out.
+- **Find a jungle** (`renderer/src/find-ground.ts`, the Land screen): reads what grows over the whole world, takes the
+  eight thickest woods, asks the weather at each, and goes to the one it rains on most. About 7 s here. It says why
+  where there are none. The ground differs in every campaign, so a place to go is never typed.
+- **Put something here** works on a spot chosen on the map, before going down.
+- **Landing base** (`groups` in `packs/base-parts`): several designs in one press, the pad on the spot itself, one Undo.
+- **Kittiwake drop ship** (`designs` in `packs/base-parts`): a design with `lander` figures is offered on the Land
+  screen and drawn as itself. A pack's own designs join the list the same way.
+
+## Kernel changes
+
+- A world whose record names its plants' pigment (`life.pigment.flora`) has land plants, in the pigment named
+  (`living.rs`). The real Earth has the fact, so it is no longer bare in some campaigns.
+- The descent (`sse-nav/src/descent.rs`), found by flying the Kittiwake: engines without a parachute lit at 53 km and ran
+  dry. They now wait where the air below will do the braking (`air_finishes`), reckon drag falling with speed
+  (`stopping_distance`), go straight down when nearly still, and feed the braking profile forward by how fast the craft
+  really falls. The two laws are blocks: `sse.flight.slowed_by_air` (Allen and Eggers 1958; the report's own pages
+  were not reachable from here to check a section number) and `sse.flight.braking_in_air`. Generator epoch raised: `2026-12-25-drop-ship-descent.md`.
+
+## Found by looking and mended
+
+- Rain blown back on the window was drawn in straight cells and looked like static. It now streams out from the middle.
+- What was last done ("Put Halden on the ground") no longer sits over the flight figures (`FrameFill.flying`).
+- A right press on the system chart opened the body's card under the pointer, which took the menu. The body is picked as
+  the menu opens. The menu's own focus could scroll the page, and a scroll closes the menu: it no longer scrolls.
+
+## Not done
+
+- The dam and its lake (DM1) wait for the all-liquids work, so the pad does not yet stand below a dammed river.
+- The Kittiwake's figures are typed (fudge row GS1-drop-ship).
+- The walk plays on the watching clock, like the film. True on a real graphics card is owed.

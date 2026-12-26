@@ -47,6 +47,8 @@ pub struct CloudHere {
     pub cover: f64,
     pub base_m: f64,
     pub top_m: f64,
+    /// Straight down through it where it covers, at 550 nm.
+    pub optical_depth: f64,
 }
 
 /// Dust, haze, ash or smoke in the air overhead.
@@ -255,6 +257,28 @@ fn coming(
     out
 }
 
+/// Where a cloud's underside is. The lowest layer starts at the ground, but
+/// the cloud in it only where rising air has cooled enough to drop its
+/// vapour, whatever the vapour is; air already that damp at the ground is fog.
+fn cloud_base_m(
+    b: &RuleBlock,
+    c: &Conditions,
+    p: &Prepared,
+    lat: f64,
+    offset_k: f64,
+    l: &Layer,
+) -> f64 {
+    if p.cond.as_ref().is_none_or(|x| x.substance != l.condensate) {
+        return l.base_m;
+    }
+    const STEPS: usize = 64;
+    let step = (l.top_m - l.base_m) / STEPS as f64;
+    (0..STEPS)
+        .map(|i| l.base_m + step * i as f64)
+        .find(|z| crate::formations::lifted_saturates(&b.settings, c, p, lat, offset_k, *z))
+        .unwrap_or(l.base_m)
+}
+
 /// The weather at a place on a date.
 pub fn place(
     b: &RuleBlock,
@@ -286,8 +310,9 @@ pub fn place(
             kind: l.cloud_type.clone(),
             of: l.condensate.clone(),
             cover: l.cloud_cover,
-            base_m: l.base_m,
+            base_m: cloud_base_m(b, c, &p, lat, cell.temp_offset_k, l),
             top_m: l.top_m,
+            optical_depth: l.optical_depth,
         })
         .collect();
     let airless = c.pressure_bar <= 0.0;
