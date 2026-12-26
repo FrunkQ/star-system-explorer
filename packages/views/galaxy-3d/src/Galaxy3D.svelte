@@ -170,7 +170,7 @@
   // A journey carries the camera from the galaxies nearby, where our galaxy is a few hundred kiloparsecs across the
   // picture: the port must honour that width, or the galaxy arrives several times too big and then seems to shrink
   // (GZB1). Hand zooming keeps its own limit.
-  const MAX = $derived(outer * (journey ? 200 : multi ? 24 : 8));
+  const MAX = $derived(outer * (journey ? 2000 : multi ? 24 : 8));
   const zoomBy = (f: number) => (dist = zoomCam({ yaw, pitch, dist, pan }, f, { near: MIN, far: MAX }).dist);
   const eye = $derived<Vec3>(orbitCamEye({ yaw, pitch, dist, pan }));
   const FOV = (45 * Math.PI) / 180;
@@ -463,6 +463,12 @@
     const d = Math.min(Math.hypot(...eye), outer * 2);
     return [-fw[0] * d, -fw[1] * d, -fw[2] * d];
   };
+  /** The same for any picture taken from further off (the Grand Zoom, where it is first a point among its neighbours):
+   * the eye brought in along its own line to where the galaxy fills the picture. */
+  const broughtIn = (e: Vec3): Vec3 => {
+    const k = Math.min(1, (outer * 2) / Math.max(Math.hypot(...e), 1e-9));
+    return [e[0] * k, e[1] * k, e[2] * k];
+  };
   /** How long one disc takes to go over into the next as time plays, and how long after the last moment it is at rest, ms. */
   const dissolve = makeDissolve<NonNullable<typeof cloud>>(600);
   const STILL_MS = 1500;
@@ -529,7 +535,7 @@
     // The near clouds first: the meter reads them as they are drawn.
     const nearOf = (x: typeof c) => x.near?.cloud(its.eye, { forward: its.fw, half: Math.atan(Math.tan(FOV / 2) * Math.hypot(1, w / Math.max(1, h))) }) ?? null;
     const near = nearOf(c);
-    const metered = cloudMeter({ ...c.c, lum: c.c.taken, gives: c.gives, dust: c.dust }, KPC_M, { eye: composed ? framed(its.fw) : its.eye, forward: its.fw, up: its.u, fovY: FOV, aspect: w / Math.max(1, h) }, composed ? null : near);
+    const metered = cloudMeter({ ...c.c, lum: c.c.taken, gives: c.gives, dust: c.dust }, KPC_M, { eye: composed ? framed(its.fw) : broughtIn(its.eye), forward: its.fw, up: its.u, fovY: FOV, aspect: w / Math.max(1, h) }, composed ? null : near);
     const read = eased(metered);
     if (read > 0 && (!(toldLa > 0) || Math.abs(Math.log2(read / toldLa)) > 0.1)) {
       toldLa = read;

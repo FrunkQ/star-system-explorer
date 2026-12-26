@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { journeyAt, journeyPlan, type JourneyPlan } from "../src/journey.ts";
-import { homeInCube, journeyPose, journeyStep, journeySteps, nearbyAim, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
+import { ARRIVES_M, arrival, homeInCube, journeyPose, journeyStep, journeySteps, nearbyAim, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
 import { checkPose } from "../src/pose.ts";
 import { projectNearby } from "../src/galaxies-nearby.ts";
 import { constant } from "../src/sheet.ts";
@@ -215,4 +215,24 @@ test("the journey keeps its real pace on slow frames, and every seam still blend
   assert.ok(edge, "a frame at the fade's edge");
   assert.equal(journeyAt(p, lo - SEAM_HOLD_S).views.length, 1, "at the edge the level above is still alone");
   assert.ok(inside >= 2, `frames inside the fade [${lo}, ${hi}]: ${inside}`);
+});
+
+test("our galaxy comes in as a point among its neighbours and only grows: it is whole before it is big, and long before its own level", () => {
+  assert.equal(arrival(20 * MPC), 0);
+  assert.equal(arrival(ARRIVES_M[0]), 0);
+  assert.equal(arrival(ARRIVES_M[1]), 1);
+  assert.equal(arrival(0.4 * MPC), 1);
+  let last = 0;
+  for (let w = 12; w > 5; w *= 0.95) {
+    const a = arrival(w * MPC);
+    assert.ok(a >= last, `never fades back out, at ${w} Mpc across`);
+    last = a;
+  }
+  // A big disc is about 30 kpc across: on a picture 1,080 pixels high it is a few pixels when it is all there.
+  assert.ok((0.03 / (ARRIVES_M[1] / MPC)) * 1080 < 8);
+  // On the plan the zoom keeps, it is whole well before the galaxy's own level begins to come in.
+  const r = journeyPlan({ to: "galaxy", approach: { from: "web", stops: "none", pace: "stately" }, drawn: (x) => x === "web" || x === "cluster" || x === "galaxy" });
+  assert.ok(r.ok);
+  const seam = r.plan.seams.at(-1)!;
+  assert.equal(arrival(journeyAt(r.plan, seam.fade[0] - 0.5).width_m), 1);
 });
