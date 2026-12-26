@@ -78,7 +78,14 @@
     let box: HTMLElement | null = el.parentElement;
     while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
     const host = box ?? document.documentElement;
-    const fit = () => el && (fillH = Math.max(420, host.clientHeight - (el.getBoundingClientRect().top - (box ? box.getBoundingClientRect().top : 0)) - 4));
+    // Never past the window: on a phone the area grows with what is in it, so its own height would feed back and the
+    // screen would grow for ever.
+    const fit = () => {
+      if (!el) return;
+      const top = box ? box.getBoundingClientRect().top : 0;
+      const seen = window.innerHeight - (box ? top + document.documentElement.scrollTop : 0);
+      fillH = Math.max(420, Math.min(host.clientHeight, seen) - (el.getBoundingClientRect().top - top) - 4);
+    };
     const ro = new ResizeObserver(fit);
     ro.observe(host);
     fit();

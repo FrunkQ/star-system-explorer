@@ -98,6 +98,13 @@ try {
   await is("rooms", { over: 4 });
   const wide = await yard.evaluate((e) => e.scrollWidth - e.clientWidth);
   assert.ok(wide <= 1, `${wide} px too wide on a phone`);
+  // The screen measured itself by an area that grows with it, so on a phone it grew for ever (26 Dec 2026).
+  const tall = () => gm.locator("[data-builder-screen]").evaluate((e) => e.getBoundingClientRect().height);
+  await gm.locator('[data-bench="ships"]').click();
+  await gm.waitForTimeout(1500);
+  assert.ok((await tall()) <= 844, `the Shipyard is ${await tall()} px tall in a window of 844`);
+  await gm.locator('[data-bench="bases"]').click();
+  await gm.waitForTimeout(500);
   await shot(gm, "5-phone");
   await browser.close();
   console.log("base-yard.e2e: ok");
