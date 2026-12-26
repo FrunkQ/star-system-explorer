@@ -33,7 +33,7 @@
 // no shadows").
 import type { AirShape } from "./air-luts.ts";
 import { constant, planck } from "../../ui-contract/src/index.ts";
-import { cieXyz } from "./line-colour.ts";
+import { cieXyz, lineRgb } from "./line-colour.ts";
 import { starRgb } from "./sky.ts";
 
 type V3 = readonly [number, number, number];
@@ -52,6 +52,8 @@ export interface LampLight {
   beam_deg: number;
   /** Colour temperature, kelvin; absent: white. */
   colour_k?: number;
+  /** A coloured lamp's own wavelength, nm, in place of a temperature. */
+  colour_nm?: number;
   /** Many lamps spread over this radius, metres (a city); absent or 0: one lamp. */
   spread_m?: number;
   on: boolean;
@@ -106,8 +108,14 @@ export function beamShare(l: Pick<LampLight, "aim" | "beam_deg">, d: V3): number
   return smooth(outer, inner, c);
 }
 
-/** The colour of a lamp's light at unit luminance (linear sRGB, Y = 1): white, or a thermal source's colour. */
-export function lampRgb(colour_k?: number): Rgb {
+/** The colour of a lamp's light at unit luminance (linear sRGB, Y = 1): white, a thermal source's colour, or a coloured lamp's own. */
+export function lampRgb(colour_k?: number, colour_nm?: number): Rgb {
+  if (colour_nm !== undefined) {
+    // A coloured lamp: its own wavelength, as near as a screen shows it.
+    const c = lineRgb(colour_nm * 1e-9);
+    const y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] || 1;
+    return [c[0] / y, c[1] / y, c[2] / y];
+  }
   if (colour_k === undefined) return [1, 1, 1];
   const c = starRgb(colour_k);
   const y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] || 1;
@@ -198,7 +206,7 @@ export function lampLux(l: LampLight, p: V3, n: V3, air: AirHere = NO_AIR): Rgb 
   const cosT = Math.max(0, -dot(n, dir));
   const s = l.spread_m ?? 0;
   const e = (lampCandela(l) * beamShare(l, dir) * cosT) / (d * d + s * s);
-  const rgb = lampRgb(l.colour_k);
+  const rgb = lampRgb(l.colour_k, l.colour_nm);
   return [0, 1, 2].map((c) => rgb[c]! * e * Math.exp(-air.ext[c]! * d)) as Rgb;
 }
 
@@ -213,7 +221,7 @@ export function lampGlow(l: LampLight, eye: V3, dir: V3, far: number, air: AirHe
   const out: Rgb = [0, 0, 0];
   if (!l.on || far <= 0 || air.gas[1] + air.haze[1] <= 0) return out;
   const I = lampCandela(l);
-  const rgb = lampRgb(l.colour_k);
+  const rgb = lampRgb(l.colour_k, l.colour_nm);
   const q = sub(l.at, eye);
   const tc = dot(q, dir);
   const h0 = len(sub(q, [dir[0] * tc, dir[1] * tc, dir[2] * tc]));
@@ -283,11 +291,13 @@ export interface LightNumbers {
   flux_lm: number;
   beam_deg: number;
   colour_k?: number;
+  /** A coloured lamp's own wavelength, nm, in place of a temperature. */
+  colour_nm?: number;
 }
 
 /** A lamp from a part's or a record's numbers, placed at `at` and aimed along `aim` (unit; absent all round). */
 export function lampOf(id: string, n: LightNumbers, at: V3, aim?: V3, on = true, spread_m?: number): LampLight {
-  return { kind: "lamp", id, at, ...(aim && n.beam_deg < 180 ? { aim } : {}), flux_lm: n.flux_lm, beam_deg: n.beam_deg, ...(n.colour_k !== undefined ? { colour_k: n.colour_k } : {}), ...(spread_m ? { spread_m } : {}), on };
+  return { kind: "lamp", id, at, ...(aim && n.beam_deg < 180 ? { aim } : {}), flux_lm: n.flux_lm, beam_deg: n.beam_deg, ...(n.colour_k !== undefined ? { colour_k: n.colour_k } : {}), ...(n.colour_nm !== undefined ? { colour_nm: n.colour_nm } : {}), ...(spread_m ? { spread_m } : {}), on };
 }
 
 /** Where a walker holds their own lamp: a little to the right of and below the eye, metres (a picture choice). */

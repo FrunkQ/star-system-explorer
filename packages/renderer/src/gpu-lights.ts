@@ -130,7 +130,7 @@ export function createLampNodes(): LampNodes {
         }
         const [inner, outer] = beamEdges(l.beam_deg);
         const aim = l.aim ?? [0, 0, -1];
-        const c = lampRgb(l.colour_k);
+        const c = lampRgb(l.colour_k, l.colour_nm);
         pos.set(l.at[0] - eye[0], l.at[1] - eye[1], l.at[2] - eye[2], lampCandela(l) / lux_per_unit);
         uAim[i]!.value.set(aim[0], aim[1], aim[2], l.aim ? inner : -2);
         uCol[i]!.value.set(c[0], c[1], c[2], l.aim ? outer : -3);

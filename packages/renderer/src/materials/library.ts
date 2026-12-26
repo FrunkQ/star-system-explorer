@@ -8,6 +8,7 @@
 // its colour, roughness and metal; its panel size, patchiness and wear become the material's panel and grime layers.
 // So the old single panel texture is gone: one mechanism draws every surface.
 
+import type { Livery } from "../belly-lander.ts";
 import { linear255, srgb255 } from "../srgb.ts";
 import { checkMaterial, resolveMaterial, type Material, type Resolved, type Rgb } from "./material.ts";
 import { checkTexture, NUM_T, textureStats, textureValue, type TextureRecipe, type TextureStats } from "./texture-recipe.ts";
@@ -16,6 +17,8 @@ import { checkTexture, NUM_T, textureStats, textureValue, type TextureRecipe, ty
 export interface Looks {
   materials?: Material[];
   textures?: TextureRecipe[];
+  /** How the whole craft is dressed (a design's `look`): plate and tiles over its painted parts, soot, bands, a number. */
+  livery?: Livery;
 }
 
 /** A skin's surface as base-ships gives it: a library material, and what this style changes on it. */

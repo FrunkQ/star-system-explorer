@@ -139,5 +139,5 @@ export function rocketRecipe(rk: Rocket, palette: PartsPalette): { build: BuildR
     const R = top.shape.radius_m;
     parts.push({ key: "fairing", part: "lv-fairing", on: below, place: "front", radius_m: R, length_m: Math.max(1.5, 4 * R) });
   }
-  return { build: { format: "sse.build/1", name: rk.name, parts }, notes };
+  return { build: { format: "sse.build/1", name: rk.name, parts, running_lights: 0 }, notes };
 }

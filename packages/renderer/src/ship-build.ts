@@ -100,6 +100,9 @@ export interface BuildRecipe {
   /** Materials and textures of the build's own (a texturized finish, YD9), kept with it like its name: presentation
    * only, never read by a sum. A part's `paint` may name one of these materials. */
   looks?: Looks;
+  /** Its running lights, 0 (none) to 1 (as many as fit), put where its shape says (running-lights.ts). Absent: the
+   * plain set on a craft with engines. Presentation only, never read by a sum. */
+  running_lights?: number;
 }
 
 /** A part placed: its resized palette part, where its stern sits on the axis, and its centre line off the axis. */
