@@ -4,7 +4,7 @@
 // cargo and propellant, which `ship_sums` takes as `aboard`. A design says only what its parts do: nothing rides beside
 // them as notes (Alex 7 Dec, on V3 ships).
 import { FUEL_FIELDS } from "./manifest.ts";
-import { readPartsFile } from "./built-in-designs.ts";
+import { readPartsFile, type DesignGroup } from "./built-in-designs.ts";
 import { deskDoc, type Desk } from "./desk.ts";
 
 export const SHIP_DESIGN_FORMAT = "sse.design/1";
@@ -120,6 +120,16 @@ export function packDesigns(packs: readonly { id: string }[]): { pack: string; d
   for (const p of packs) {
     const all = (p as { provides?: { other?: { designs?: unknown } } }).provides?.other?.designs;
     for (const d of Array.isArray(all) ? (all as ShipDesign[]) : []) if (typeof d?.id === "string" && d.made) out.set(d.id, { pack: p.id, design: d });
+  }
+  return [...out.values()];
+}
+
+/** Every set of designs the campaign's packs put down in one press (`provides.other.groups`), by id, a later pack's winning. */
+export function packGroups(packs: readonly { id: string }[]): { pack: string; group: DesignGroup }[] {
+  const out = new Map<string, { pack: string; group: DesignGroup }>();
+  for (const p of packs) {
+    const all = (p as { provides?: { other?: { groups?: unknown } } }).provides?.other?.groups;
+    for (const g of Array.isArray(all) ? (all as DesignGroup[]) : []) if (typeof g?.id === "string" && Array.isArray(g.things) && g.things.length) out.set(g.id, { pack: p.id, group: g });
   }
   return [...out.values()];
 }

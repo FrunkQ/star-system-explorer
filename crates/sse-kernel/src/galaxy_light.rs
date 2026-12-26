@@ -463,6 +463,17 @@ pub(crate) fn satellite_tracks(
     tracks.collect()
 }
 
+/// How the disc's pattern turns: rows of date, radians from where it is now,
+/// and radians a second (`sse_cosmos::arms::Growth::turns`).
+// plumbing: the rows in the wire's units.
+fn turns(g: &Galaxy, seconds: &dyn Fn(f64) -> i64) -> Vec<(i64, f64, f64)> {
+    let gyr = sse_cosmos::infall::GYR;
+    let rows = g.growth.as_ref().map_or(vec![], |w| w.turns(&g.now));
+    rows.iter()
+        .map(|r| (seconds(r[0]), r[1], r[2] / gyr))
+        .collect()
+}
+
 /// GE3b: a galaxy's satellites and what they lost, for all its time: each
 /// satellite's path, and each strand's own orbit with the tables that place
 /// its stars. Dates are whole seconds from the origin; lengths kpc and speeds
@@ -471,7 +482,9 @@ pub(crate) fn satellite_tracks(
 pub(crate) fn motion(g: &Galaxy, over: f64, seconds: &dyn Fn(f64) -> i64) -> serde_json::Value {
     let gyr = sse_cosmos::infall::GYR;
     let Some(asm) = &g.assembled else {
-        return serde_json::json!({ "satellites": [], "strands": [], "least_kpc": 0.0 });
+        return serde_json::json!({
+            "satellites": [], "strands": [], "least_kpc": 0.0, "turns": turns(g, seconds),
+        });
     };
     // Place and speed, four figures each.
     let six = |(x, v): ([f64; 3], [f64; 3])| {
@@ -500,8 +513,9 @@ pub(crate) fn motion(g: &Galaxy, over: f64, seconds: &dyn Fn(f64) -> i64) -> ser
         }))
     });
     let whole: Vec<_> = whole.collect();
+    let turns = turns(g, seconds);
     let Some((op, rp)) = &asm.shapes_with else {
-        return serde_json::json!({ "satellites": whole, "strands": [], "least_kpc": 0.0 });
+        return serde_json::json!({ "satellites": whole, "strands": [], "least_kpc": 0.0, "turns": turns });
     };
     let threads = sse_cosmos::remains::threads(&asm.components, op, rp, &g.now, over);
     let strands = threads.iter().map(|h| {
@@ -531,6 +545,7 @@ pub(crate) fn motion(g: &Galaxy, over: f64, seconds: &dyn Fn(f64) -> i64) -> ser
         "satellites": whole,
         "strands": strands.collect::<Vec<_>>(),
         "least_kpc": rp.min_width_kpc,
+        "turns": turns,
     })
 }
 

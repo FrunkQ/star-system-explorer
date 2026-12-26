@@ -446,3 +446,32 @@ test("a splash's ring gathers the disc's light into a ring and empties the middl
   assert.ok(b.hoop > 1.8 * a.hoop, `ring ${(b.hoop / a.hoop).toFixed(2)}`);
   assert.ok(b.middle < 0.8 * a.middle, `middle ${(b.middle / a.middle).toFixed(2)}`);
 });
+
+test("laid in its own turning frame a disc is the same disc: turned back, its arms and bar are where they were", () => {
+  const today = { ...chartOf([]), barred: true, bar_angle_deg: 30 } as unknown as GalaxyChart;
+  const by = -2.1;
+  const then = { ...today, bar_angle_deg: 30 + (by * 180) / Math.PI, arms: today.arms.map((a) => a.map(([r, phi]) => [r, phi + by])) } as unknown as GalaxyChart;
+  const [a, b] = [galaxyLightCloud(today, light().light), galaxyLightCloud(then, light().light, "visible", { turned: by })];
+  assert.ok(a.at.length > 1000);
+  assert.equal(a.at.length, b.at.length);
+  for (let i = 0; i < a.at.length; i++) assert.ok(Math.abs(a.at[i]! - b.at[i]!) < 1e-5 && Math.abs(a.rgb[i]! / b.rgb[i]! - 1) < 1e-3, `emitter ${Math.floor(i / 3)}`);
+});
+
+test("arms too faint to see leave no gaps between them: the disc goes smoothly into the one without arms", () => {
+  const at = (arm_contrast: number) => galaxyLightCloud({ ...chartOf([]), arm_contrast, ...(arm_contrast ? {} : { arms: [] }) } as unknown as GalaxyChart, light().light);
+  const [none, faint, clear] = [at(0), at(0.01), at(0.4)];
+  // The light round the disc in 48 parts, unwound along the arms.
+  const round = (x: typeof none) => {
+    const bins = new Float64Array(48);
+    for (let i = 0; i < x.own; i++) {
+      const [px, py] = [x.at[3 * i]!, x.at[3 * i + 1]!];
+      const r = Math.hypot(px, py);
+      if (r < 3 || r > 9) continue;
+      const arm = spiral(0).reduce((a, b) => (Math.abs(b[0]! - r) < Math.abs(a[0]! - r) ? b : a))[1]!;
+      bins[Math.floor((((Math.atan2(py, px) - arm) / Math.PI + 8) % 1) * 48)]! += x.lum[i]!;
+    }
+    return bins.map((v) => v / sum(bins));
+  };
+  const off = (x: typeof none) => sum(round(x).map((v, i) => Math.abs(v - round(none)[i]!)));
+  assert.ok(off(faint) < off(clear) / 6, `${off(faint)} ${off(clear)}`);
+});

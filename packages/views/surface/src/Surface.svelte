@@ -31,13 +31,13 @@
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { builtFrom, builtRound } from "./built-here.ts";
-  import { Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findJungle, type LivingReader, builtModel, builtPoint, builtWay, footprint, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
-  import { packDesigns, PRESENT_S, readPartsFile, shipChoices, sincePresent, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign } from "../../../ui-contract/src/index.ts";
+  import { Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findJungle, findSetting, settleSet, type LivingReader, builtModel, builtPoint, builtWay, footprint, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
+  import { lookAtSecond, packDesigns, packGroups, seenSecond, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
   import FilmHud from "./FilmHud.svelte";
   import { filterLayers } from "../../../skins/player/src/filters.ts";
-  import { FilterChain, InfoPanel, onPhone, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
+  import { DAY_S, FilterChain, InfoPanel, onPhone, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import { hearHere } from "../../../sound/src/here.ts";
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
   import { hullLoad, landerHull } from "../../../sound/src/lander-hull.ts";
@@ -393,6 +393,48 @@
     if (!r.ok) return void (foundSays = r.why);
     foundSays = `Trees up to ${Math.round(r.at.canopy_m)} m close ${Math.round(r.at.closure * 100)}% of the sky, and ${r.rain_mm_day >= 0.1 ? `${sayNumber(r.rain_mm_day, 2)} mm a day is falling` : "nothing is falling now"}.`;
     site = { lat: Math.round(r.at.lat_deg * 100) / 100, lon: Math.round(r.at.lon_deg * 100) / 100, label: "Jungle" };
+    cardOpen = true;
+  }
+  // A place with what a pack's set of sites wants round it (find-ground.ts findSetting): one button for each such set.
+  const wanting = $derived(ctx && !watching ? packGroups(ctx.session.stack().base).filter(({ group }) => group.setting?.length) : []);
+  /** The storm found on its way there: how far off it is, days from the date it was looked for on. */
+  let stormIn = $state<{ day: number; in_days: number } | null>(null);
+  /** The clock is moved to this long before it arrives, days. */
+  const BEFORE_STORM = 0.25;
+  function goBeforeStorm() {
+    const s = stormIn;
+    const ws = ctx?.workspace;
+    if (!s || !ws) return;
+    lookAtSecond(ws, seenSecond(ws) + BigInt(Math.round((s.day + s.in_days - BEFORE_STORM - campaignDay()) * DAY_S)));
+    stormIn = null;
+  }
+  async function goToSetting(group: DesignGroup) {
+    const sub = subject;
+    const sys = system;
+    if (watching || !ctx || !sub || !world || looking) return;
+    looking = true;
+    foundSays = null;
+    stormIn = null;
+    const day = campaignDay();
+    const R = world.radius_m;
+    const r = await findSetting(ctx.session, { system: sys, body: sub.address, day, radius_m: R }, group.setting!);
+    // Where the set's first thing (its pad) stands, so that the one by the river stands on its bank.
+    const set = r.ok ? await settleSet(ctx.session, sys, sub.address, R, { lat_deg: r.at.lat_deg, lon_deg: r.at.lon_deg }, group.things) : null;
+    looking = false;
+    if (subject?.address !== sub.address) return;
+    if (!r.ok) return void (foundSays = r.why);
+    const a = { ...r.at, ...(set?.spots[0] ?? {}) };
+    const lacks = group.setting!.filter((w) => (w === "river" ? a.river_m === undefined : w === "hills" ? a.relief_m === undefined : !a.storm));
+    const off = a.storm?.in_days ?? 0;
+    if (a.storm && off > BEFORE_STORM) stormIn = { day, in_days: off };
+    foundSays = [
+      `Trees up to ${Math.round(a.canopy_m)} m close ${Math.round(a.closure * 100)}% of the sky`,
+      ...(a.river_m !== undefined ? ["a river runs through"] : []),
+      ...(a.relief_m !== undefined ? [`the hills near it rise ${sayNumber(a.relief_m, 2)} m in a kilometre`] : []),
+      ...(a.storm ? [`a ${a.storm.kind === "tropical-cyclone" ? "tropical cyclone" : "storm"} gets there in about ${off < 3 ? `${Math.round(off * 24)} hours` : `${Math.round(off)} days`}, with ${sayNumber(a.storm.rain_mm_day, 2)} mm of rain a day at its worst`] : []),
+      ...(lacks.length ? [`nowhere looked at has all it wants on this date (no ${lacks.join(", no ")} here)`] : []),
+    ].join("; ") + ".";
+    site = { lat: Math.round(a.lat_deg * 1e5) / 1e5, lon: Math.round(a.lon_deg * 1e5) / 1e5, label: group.name };
     cardOpen = true;
   }
   const worst = $derived(plan ? (plan.hazards.some((h) => h.level === "danger") ? "danger" : plan.hazards.some((h) => h.level === "caution") ? "caution" : "ok") : "");
@@ -2620,9 +2662,11 @@
     {#if !watching}
     <div class="find">
       <button onclick={() => void goToJungle()} disabled={looking || !tiles} title="Look over the whole world for its thickest woods, and take the ones it rains on most" data-find-jungle>{looking ? "Looking…" : "Find a jungle"}</button>
+      {#each wanting as { group } (group.id)}<button onclick={() => void goToSetting(group)} disabled={looking || !tiles} title={`Look over the whole world for woods with ${group.setting!.join(", ")}: where ${group.name} belongs`} data-find-setting={group.id}>{looking ? "Looking…" : `Find a place for ${group.name}`}</button>{/each}
       {#if site && mayMark && ctx?.putOnGround}<button onclick={putAtSite} title="Put a base, a pad, a ship or wrecks at the spot chosen" data-put-at-site>Put something here</button>{/if}
     </div>
     {#if foundSays}<p class="quiet" data-found-jungle>{foundSays}</p>{/if}
+    {#if stormIn}<div class="find"><button onclick={goBeforeStorm} title="Move the date in view to a few hours before the storm gets there" data-before-storm>Go to just before the storm</button></div>{/if}
     <ul class="marks">
       {#each landmarks.slice(0, 12) as l (l.id)}
         <li><button onclick={() => pickLandmark(l)} class:on={site?.label === (l.name ?? l.original_name)} data-landmark-row={l.id}>{l.name ?? l.original_name}<span class="quiet">{` ${l.kind}${l.remarkable.length ? `, ${l.remarkable[0]}` : ""}`}</span></button></li>

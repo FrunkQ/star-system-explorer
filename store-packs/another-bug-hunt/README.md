@@ -1,0 +1,15 @@
+# Another Bug Hunt: Samsa and its sixth world (unofficial fan pack)
+
+Free fan content (Alex, 25 Dec 2026; ruling row `handover/decisions/0020-rulings-during-the-build/2026-12-25-another-bug-hunt-fan-pack.md`). **Not** built into SSE4, not featured, never sold. Alex decides when it is published.
+
+- `pack.json` is written by `python3 -I scripts/build-another-bug-hunt-pack.py` (`--check` fails when stale, and runs in `scripts/check.sh`). Never edit it by hand.
+- **Star system** (`systems`): Samsa. The adventure gives the name, a sixth world, and what the ground there is like. The star, orbits, sizes, air and seven other worlds are ours, and each figure says so. Climate, storms, ground, rivers and jungle are worked out and differ in every campaign.
+- **Places** (`designs`, `groups`): on Samsa VI, "Put something here" offers "Samsa VI colony", which puts down the landing pad, Greta Base, Heron Station on the bank of the nearest river, its radio tower on the far bank, a wreck in the hills, and The Metamorphosis and a drop ship in orbit, in one press. Distances come from the adventure's walking and driving times at 10 km/h by carrier.
+- **Needs**: `fan.mothership-ships` (The Metamorphosis), which needs `sse.starship-parts`. Add those two first.
+- **Postcards** (`postcards.json`, taken in the app and read by the script): Samsa VI, The Metamorphosis, Greta Base, Heron Station. The first two draw live. The two on the ground show their kept pictures, because SSE4 cannot yet redraw a ground card; the places are only there once "Samsa VI colony" is put down.
+- **From the base parts**: the pad, the lights, the base (`modular-base`) and the drop ship (`kittiwake`). This pack only names them.
+- **Where it goes**: "Find a place for Samsa VI colony" on the Surface screen looks over the whole world for closed jungle beside a river that runs downhill, with hills near and a storm that brings heavy rain on its way; then "Go to just before the storm". The storm is the climate's own, never put there (Alex, 26 Dec).
+- **Stand-ins**: Heron Station's sizes and the radio tower's are ours; their arrangement follows the adventure. The wreck is an empty hull of our own size and shape, lying low in the hills. It is on no postcard and is not announced (Alex, 26 Dec: "dont show the alien ship").
+- **Left out**: the dam, its lake and the spillways (SSE4 cannot yet hold water behind a wall; DM1 is next, and comes as an update to this pack), the tunnels, and the whole story. No creature, person or plot is told here.
+- Check: `cargo test -p sse-kernel --test another_bug_hunt_pack`, `node tests/ui/bug-hunt.e2e.mjs`, `node scripts/pack.mjs check store-packs/another-bug-hunt`. Bundle: `node scripts/pack.mjs bundle store-packs/another-bug-hunt <out>.json`.
+- The publisher's third-party agreement (2020 text) is for signed, approved books, so nobody has signed it and the pack claims nothing under it: no logo, and never the words it reserves for licensed products. Alex takes the pack down if anyone objects.

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LivingRead, LivingTile } from "../../ui-contract/src/index.ts";
-import { findJungle, thickestWoods } from "../src/find-ground.ts";
+import { findJungle, findSetting, stormOver, stormPaths, thickestWoods, type SettingReader } from "../src/find-ground.ts";
 import { faceDirection } from "../src/texture-ladder.ts";
 import type { LivingReader } from "../src/living-look.ts";
 
@@ -51,4 +51,42 @@ test("a world with nothing on its land, or no woods, says so", async () => {
   assert.ok(!bare.ok && /nothing came ashore/.test(bare.why));
   const open = await findJungle(reader(read([TILES[1]!])), "s", "b", async () => 0);
   assert.ok(!open.ok && /no wood closes/.test(open.why));
+});
+
+// A storm track is [day, latitude, longitude]; this one crosses the second wood on day 12, from 30 degrees to its east.
+const second = at(0, 24, 24);
+const storm = (size_km: number, strength: number, off_deg: number, born = 6) => ({
+  id: `s-${off_deg}-${born}`, kind: "tropical-cyclone", lat_deg: second.lat + off_deg, lon_deg: second.lon + 30, size_km, strength, born, ends: born + 9, why: "",
+  track: [[born, second.lat + off_deg, second.lon + 30], [born + 6, second.lat + off_deg, second.lon], [born + 9, second.lat + off_deg, second.lon - 15]],
+});
+const R = 6.2e6;
+const setting = (storms: object[], rain: (lat: number) => number, flow = false): SettingReader =>
+  ({
+    ...reader(read(TILES)),
+    weather: async (q: { want: string; lat?: number }) =>
+      q.want === "systems" ? { ok: true, data: storms } : { ok: true, data: { lat_deg: q.lat, lon_deg: 0, now: { temperature_k: 300, pressure_bar: 1, clouds: [], in_the_air: [], falling_mm_day: rain(q.lat!) } } },
+    surfaceTiles: async () => ({ ok: flow, tiles: [] }),
+    surfaceTilesAt: async () => ({ ok: false, code: "x", message: "" }),
+    groundCharacter: async () => ({ ok: true, ground: { rivers: [] } }),
+  }) as unknown as SettingReader;
+const where = { system: "s", body: "b", day: 0, radius_m: R };
+
+test("a storm is on a place once its middle is near, not when its edge brushes by; one already there is not coming", () => {
+  const d = [Math.cos((second.lat * Math.PI) / 180) * Math.cos((second.lon * Math.PI) / 180), Math.cos((second.lat * Math.PI) / 180) * Math.sin((second.lon * Math.PI) / 180), Math.sin((second.lat * Math.PI) / 180)];
+  const over = (s: object[], day = 0) => stormOver(stormPaths(s as never, day), day, d, R);
+  const hit = over([storm(600, 50, 0)])!;
+  assert.ok(hit.in_days > 9 && hit.in_days < 12 && Math.abs(hit.worst_in_days - 12) < 0.2, JSON.stringify(hit));
+  // 6 degrees off is 650 km: past the edge of a 600 km storm.
+  assert.equal(over([storm(600, 50, 6)]), null);
+  assert.equal(over([storm(600, 50, 0)], 12), null);
+  // Of two, the tight hard one, though the wide weak one is there sooner.
+  assert.ok(over([storm(3500, 40, 0, 0), storm(600, 50, 0)])!.worst_in_days > 11);
+});
+
+test("a set that wants a storm goes where the kernel's own rain is heaviest, not to the tallest woods", async () => {
+  const wet = await findSetting(setting([storm(600, 50, 0)], (lat) => (Math.abs(lat - second.lat) < 8 ? 60 : 1)), where, ["storm"]);
+  assert.ok(wet.ok && wet.at.canopy_m === 25 && wet.at.storm?.rain_mm_day === 60, JSON.stringify(wet));
+  // No storm in reach: the best woods there are, and no storm claimed.
+  const calm = await findSetting(setting([], () => 0), where, ["storm"]);
+  assert.ok(calm.ok && calm.at.canopy_m === 40 && calm.at.storm === undefined, JSON.stringify(calm));
 });

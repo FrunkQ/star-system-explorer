@@ -338,3 +338,28 @@ fn a_retention_row_needs_a_time_for_every_element() {
         .unwrap();
     assert!(e.contains("xx"), "{e}");
 }
+
+/// CR13: the table gives back what the two papers' models did. Hydrogen of
+/// 1e-7, 3e-9 and 1e-10 of the star comes to the top inside the range between
+/// their strong and weak winds, less never does, a thin layer is diluted near
+/// 20600 K, and a layer of 1e-6 or more is never mixed in.
+#[test]
+fn hydrogen_shows_where_the_published_runs_show_it() {
+    let rows = &settings().surface_needs_log_q;
+    let on_top = |log_q: f64, t: f64| log_q >= lerp(rows, t);
+    for (log_q, weak, strong) in [
+        (-7.0, 82400.0, 68000.0),
+        (-8.5, 60100.0, 47200.0),
+        (-10.0, 41300.0, 31400.0),
+    ] {
+        assert!(!on_top(log_q, weak), "{log_q} too early");
+        assert!(on_top(log_q, strong), "{log_q} too late");
+    }
+    let every = || (4..100).map(|k| k as f64 * 1000.0);
+    assert!(every().all(|t| !on_top(-10.5, t)));
+    assert!(on_top(-9.0, 25000.0) && !on_top(-9.0, 19000.0));
+    // Table 3 of Rolland and others: 1e-8 of the Sun (log q -7.78 in a star
+    // of 0.6) is mixed in between 6850 and 7000 K.
+    assert!(on_top(-7.78, 7000.0) && !on_top(-7.78, 6800.0));
+    assert!(every().filter(|t| *t < 80000.0).all(|t| on_top(-5.9, t)));
+}

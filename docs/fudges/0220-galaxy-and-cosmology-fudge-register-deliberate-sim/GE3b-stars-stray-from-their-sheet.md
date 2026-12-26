@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `packages/renderer/src/galaxy-motion.ts`, `TAILS.strays` (GE3b) | The stars of a pulled disc stray from the kernel's sheet by one of the disc's depths for each radian the disc would have gone round, easing to twice its depth at most | The kernel follows a sheet of stars with no random speeds, so a loop's rim is a clean fold. A disc's depth comes from its stars' random speeds, which carry a star about that far in the time the disc turns one radian, until its orbit turns it back | The disc's own random speeds (`sse.galaxy.disc_random_speed`) followed with the sheet | stand-in |

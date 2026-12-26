@@ -49,10 +49,31 @@ Render engine thread, 24 Dec 2026. The kernel side is `GH6-tidal-tails.md`.
 - Test: `scripts/trailer/collision.mjs` on `u:h2/cell:-1.1.-1/halo:1`, 12.6 to 13.2 billion years, and
   `u:a1/cell:-1.0.0/halo:0` round 12.3.
 
+## The host turns, and its tails leave from where they were (26 Dec 2026)
+Alex, of the trailer's opening collision: the first galaxy stood still, then "looks like it resolves and gets picked up", and
+the last picture looked "painted on".
+- **Why it stood still.** Its arms were read again every 20 million years, in which they go 0.87 of the way to the next arm,
+  so each new picture looked like the last. `galaxy_motion` now gives `turns`, the pattern's own angle and speed by date
+  (`Growth::turns`, the same turning the chart's arms have, tested). Galaxy3D lays every date's disc in one frame that turns
+  with it and draws it turned (`LightCloud.turn`), clouds, dust and the ones close to the eye too.
+- **Why the hand-over showed.** The whole host dimmed as its thrown stars came in, so a dark hole opened where they had not
+  come from. Its picture now gives up the light and dust of the very cells that leave (`takes`, `takenFrom`), and they carry
+  that ring's own light and colour. The gaps give way to an even thinning over one turn of the disc.
+- **A pulled disc starts smooth.** Its lights lie in a lattice from cell to cell and its grain comes as it is drawn out
+  (`TAILS.grain_at`). Its edge is eased into the cells that stay (`leaving`), or it shows as a flight of steps.
+- **A loop's rim is soft.** In the Grand Zoom's last picture the loop ended in a hard straight edge: the kernel's sheet has no
+  random speeds, so its rim is a clean fold. Its stars now stray by up to twice the disc's depth (`TAILS.strays`).
+- **Faint arms fade.** The disc between the arms was thinned by 80 per cent however faint they were, so eight arms went at
+  once when the kernel called them gone. Under a contrast of 0.15 they now fade with it.
+- Measured at 600 frames a billion years, `u:h2/cell:-1.1.-1/halo:1` from 13.33 and round 13.45 and 13.59, and
+  `u:a1/cell:-1.0.0/halo:0` round 12.34 and 12.63: no frame differs from the last by more than about a fifth over its
+  neighbours. Not yet seen on a real GPU.
+- Above half a billion years a second the turning is too fast for the screen's frames and will seem to go backwards or stand.
+- Fudges: GE3b-discs-turn-as-one, GE3b-stars-stray-from-their-sheet.
+
 ## Left out
 - Gas in the tails, and the new stars it makes there outside the dwarfs: they are as old stars.
 - Tidal dwarfs on far galaxies.
-- The host's thrown stars are taken off its light evenly, not from the outer disc they left.
 
 ## In the Grand Zoom (25 Dec 2026)
 - The Grand Zoom drew a galaxy without its tails, so it changed shape between its own level and the zoom. It now reads them

@@ -69,12 +69,9 @@ pub(crate) fn orbit_inputs_from(
     let Some(own) = body.orbit.as_ref() else {
         return (None, moons);
     };
-    if body
-        .address
-        .segments()
-        .last()
-        .is_none_or(|s| s.kind() != "body")
-    {
+    // Only a world whose own orbit is round the star has neighbours that pull on
+    // it this way; a moon (`star_au` set) goes round its planet.
+    if body.star_au.is_some() {
         return (None, moons);
     }
     let parent = body.address.parent();
@@ -82,10 +79,7 @@ pub(crate) fn orbit_inputs_from(
         .iter()
         .filter(|b| {
             b.address.parent() == parent
-                && b.address
-                    .segments()
-                    .last()
-                    .is_some_and(|s| s.kind() == "body")
+                && b.star_au.is_none()
                 && b.orbit
                     .as_ref()
                     .is_some_and(|o| o.host_msun == own.host_msun && o.a_au > 0.0)
