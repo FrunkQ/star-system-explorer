@@ -3,7 +3,8 @@
 26 Dec 2026. Three rounds of critics who knew nothing of the project (`handover/fresh-eyes.md`) marked a dive into
 Valles Marineris at dusk 3 out of 10 for awe, even on the RTX 4070: a blur that never sharpened, flat patches with hard
 edges, faceted rocks the colour of the ground, one murky brown with no readable low sun, dark parallel bands on the
-slope. Every fix is in the renderer, for any world from its own values. No kernel change, no golden moved.
+slope. Every fix is for any world from its own values. All but one are in the
+renderer; the kernel's rock draw reads its sample as the renderer's now does (a few lines), and no golden of its own moved.
 
 ## Causes and fixes
 
@@ -31,6 +32,7 @@ slope. Every fix is in the renderer, for any world from its own values. No kerne
 - **Rocks' shadows** were missing for an eye above a few metres: the shadow picture lay round the eye, and a low sun's picture round an eye 80 m up misses the ground. It now lies round the ground under the eye. It was also kept while the rocks changed, if their count did not; it now follows them.
 - **Rock fields thin out**: a cell reads its kernel sample up to half a sample aside (`cellAside`, and `RockCell::of` in the kernel, held to the same numbers), so a field no longer ends on a straight line. A kept rock's cell may read another sample than before.
 - **Rocks**: solids inside a few keyed planes in place of 180 equal facets, in the bare rock's colour with the mantle on top.
+- **Under thick haze** (Venus, Titan), where the light comes evenly from the whole sky and slopes hardly show, the ground reads by its two colours, its hollows' own shade and its stones.
 
 ## Traps
 
@@ -38,3 +40,6 @@ slope. Every fix is in the renderer, for any world from its own values. No kerne
 - A fragment stage may read 16 textures on WebGPU; the ground reads 15. The seventeenth left it undrawn on the RTX 4070
   while WebGL2 drew it. Add a layer to `look` or `rec` before a texture; `tests/ui/surface.e2e.mjs` counts them (PC run).
 - `coloursKey` in `Surface.svelte` must be the key the stains were stored under.
+- The rocks come in one size class a frame. Anything worked for every rock within reach, not only those drawn, shows as
+  slow frames, and the governor answers by drawing no rocks at all.
+- A moon needs its planet in its address (`body:saturn/body:titan`), or the film script waits in vain at "Choose a world".
