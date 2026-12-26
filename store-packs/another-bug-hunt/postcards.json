@@ -426,7 +426,7 @@
    "schema": "sse.postcard/1",
    "id": "fan.another-bug-hunt.card-greta-base",
    "name": "Greta Base",
-   "caption": "Midday, six hours before a tropical cyclone. The rooms stand on legs above the mud. Put down \"Samsa VI colony\" to see it on your own Samsa VI.",
+   "caption": "Midday, a few hours before a tropical cyclone. The rooms stand on legs above the mud. Put down \"Samsa VI colony\" to see it on your own Samsa VI.",
    "bookmark": {
     "schema": "sse.bookmark/2",
     "scope": "u:kestrel/sys:samsa",

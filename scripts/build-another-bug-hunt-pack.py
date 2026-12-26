@@ -246,7 +246,7 @@ def build():
                 "what": "A storm-soaked jungle world, a colony that has stopped answering, and the ship that brought you.",
                 "how": [
                     "Make a system, From your packs: press Samsa. Samsa VI is the sixth world out.",
-                    "Right-click Samsa VI and press Land, then Find a place for Samsa VI colony: closed jungle, a river, hills and a storm on its way. Then Go to 6 hours before the storm.",
+                    "Right-click Samsa VI and press Land, then Find a place for Samsa VI colony: closed jungle, a river, hills and a storm on its way. Then Go to just before the storm.",
                     "Press Put something here, then Samsa VI colony: the pad and the base, the station on the river bank, and two ships in orbit, all in one press.",
                     "Pick a drop ship and a time of day, and press Land.",
                 ],

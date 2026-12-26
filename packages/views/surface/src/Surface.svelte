@@ -2528,7 +2528,7 @@
       {#if site && mayMark && ctx?.putOnGround}<button onclick={putAtSite} title="Put a base, a pad, a ship or wrecks at the spot chosen" data-put-at-site>Put something here</button>{/if}
     </div>
     {#if foundSays}<p class="quiet" data-found-jungle>{foundSays}</p>{/if}
-    {#if stormIn}<div class="find"><button onclick={goBeforeStorm} title="Move the date in view to six hours before the storm gets there" data-before-storm>Go to 6 hours before the storm</button></div>{/if}
+    {#if stormIn}<div class="find"><button onclick={goBeforeStorm} title="Move the date in view to a few hours before the storm gets there" data-before-storm>Go to just before the storm</button></div>{/if}
     <ul class="marks">
       {#each landmarks.slice(0, 12) as l (l.id)}
         <li><button onclick={() => pickLandmark(l)} class:on={site?.label === (l.name ?? l.original_name)} data-landmark-row={l.id}>{l.name ?? l.original_name}<span class="quiet">{` ${l.kind}${l.remarkable.length ? `, ${l.remarkable[0]}` : ""}`}</span></button></li>

@@ -2,7 +2,7 @@
 // that belongs on a river bank takes the whole set to the nearest river, and one that belongs among hills looks for the
 // roughest ground round its own spot. The kernel's rivers and heights are read, never changed, and a world that has no
 // such ground near leaves the thing where the set puts it, and says so.
-import { POI_SCAN, spotBeside, type DesignGroup, type GroundSpot, type ViewSession } from "../../ui-contract/src/index.ts";
+import { POI_SCAN, sayNumber, spotBeside, type DesignGroup, type GroundSpot, type ViewSession } from "../../ui-contract/src/index.ts";
 import { RIVER_BANK_SLOPE, type River } from "./ground-rivers.ts";
 import { floorFromRefusal, heightAt, patchKeys, readPatch, type Patch } from "./surface-patch.ts";
 
@@ -131,7 +131,7 @@ export async function roughestNear(k: Pick<SetReader, "surfaceTilesAt">, system:
 /** Each thing's spot on the ground (null for one in orbit), and what was moved or could not be, in words. */
 export async function settleSet(k: SetReader, system: string, body: string, radius_m: number, at: GroundSpot, things: readonly Thing[]): Promise<{ spots: (GroundSpot | null)[]; says: string[] }> {
   const says: string[] = [];
-  const km = (m: number) => (m >= 10000 ? `${Math.round(m / 1000)} km` : m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
+  const km = (m: number) => (m >= 1000 ? `${sayNumber(m / 1000, 2)} km` : `${sayNumber(m, 2)} m`);
   const down = things.filter((t) => !t.height_km);
   let [e, n] = [0, 0];
   let across: [number, number] | null = null;
