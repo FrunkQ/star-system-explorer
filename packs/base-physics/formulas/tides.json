@@ -213,7 +213,7 @@
     }
    ],
    "references": [
-    "Gladman, B. et al. 1996, Icarus 122, 166: synchronous locking of tidally evolving satellites, eq. 9 https://ui.adsabs.harvard.edu/abs/1996Icar..122..166G"
+    "Efroimsky, M. and Williams, J. G. 2009, Tidal torques: a critical review of some techniques: the torque of a bodily tide; the time is worked out here from a constant k2/Q, circular orbit and uniform braking, t = ω a⁶ C Q / (3 G M² k2 R⁵), C the moment of inertia. https://arxiv.org/abs/0803.3299"
    ],
    "shown": "t = ω a⁶ I / (3 G M² (k2/Q) R⁵), I = C m R²",
    "equation": {
@@ -273,9 +273,9 @@
      }
     },
     "source": {
-     "text": "Gladman, B. et al. 1996, Icarus 122, 166, Synchronous locking of tidally evolving satellites",
-     "doi": "10.1006/icar.1996.0117",
-     "where": "eq. 9"
+     "text": "Efroimsky, M. and Williams, J. G. 2009, Tidal torques: a critical review of some techniques; the time is worked out here from a constant k2/Q and uniform braking",
+     "url": "https://arxiv.org/abs/0803.3299",
+     "where": "the torque of a bodily tide"
     },
     "explain": {
      "curious": "Tides slowly brake a spinning world until one face always points at its partner, as the Moon does. Close in, it takes a few million years; far out, longer than the universe has existed.",

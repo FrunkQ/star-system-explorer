@@ -1,8 +1,8 @@
 //! Hazards along a course and its difficulty with reasons.
 //!
 //! Radiation: cruise dose from galactic cosmic rays scaled by days and extra
-//! shielding (Zeitlin et al. 2013, Science 340, 1080, doi:10.1126/science.1235989:
-//! 1.84 mSv/day measured in cruise to Mars); solar particle events by time
+//! shielding (Guo et al. 2015, https://arxiv.org/abs/1503.06631:
+//! 1.75 mSv/day measured in cruise to Mars); solar particle events by time
 //! spent close to the star, scaled by (r / 1 au)⁻² and luminosity; giants'
 //! radiation belts on close passes. Heat: the star's flux L / 4πr². Gravity:
 //! grazes and the star's pull against the thrust. Debris: time in belts.

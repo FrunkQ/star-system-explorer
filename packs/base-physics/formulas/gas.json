@@ -50,7 +50,7 @@
     }
    ],
    "references": [
-    "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, section 10.6 (the classical oscillator: a line's integrated cross-section is πe²f/(m_e c) in Gaussian units, e²f/(4ε₀m_e c) in SI) and section 1.6 (stimulated emission). doi:10.1002/9783527618170"
+    "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley (the classical oscillator: a line's integrated cross-section is πe²f/(m_e c) in Gaussian units, e²f/(4ε₀m_e c) in SI; stimulated emission). doi:10.1002/9783527618170"
    ],
    "shown": "S = e² f / (4 ε₀ m_e c) · e^(−E_l / kT) · (1 − e^(−hc / λ₀kT))",
    "equation": {
@@ -126,7 +126,7 @@
     "source": {
      "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics",
      "doi": "10.1002/9783527618170",
-     "where": "eq. 10.70 and section 1.6"
+     "where": "the classical oscillator, less stimulated emission"
     },
     "explain": {
      "curious": "Each kind of atom swallows light at its own sharp colours. How much it swallows in all is fixed by the atom; the gas's heat decides how many atoms are ready to.",
@@ -213,7 +213,7 @@
     }
    ],
    "references": [
-    "Gray, D. F. 2005, The Observation and Analysis of Stellar Photospheres, 3rd ed., Cambridge University Press, chapter 11 (thermal Doppler width, radiation damping, van der Waals widening growing with perturber density and as T^0.3). doi:10.1017/CBO9780511614576"
+    "Gray, D. F. 2005, The Observation and Analysis of Stellar Photospheres, 3rd ed., Cambridge University Press (thermal Doppler width, radiation damping, van der Waals widening growing with perturber density and as T^0.3). doi:10.1017/CBO9781316036570"
    ],
    "shown": "σ_D = √(kT/m) / λ₀ ;  γ = (Γ_rad + C n (T/T₀)^x) / 4π",
    "equation": {
@@ -288,8 +288,8 @@
     },
     "source": {
      "text": "Gray, D. F. 2005, The Observation and Analysis of Stellar Photospheres, 3rd ed.",
-     "doi": "10.1017/CBO9780511614576",
-     "where": "chapter 11"
+     "doi": "10.1017/CBO9781316036570",
+     "where": "the widths of a line"
     },
     "explain": {
      "curious": "A line is never perfectly sharp. Hot atoms rush to and fro and smear it; in a dense gas, neighbours jostle each atom mid-swallow and spread its wings wide. That crowding is what makes a cool, dense white dwarf's sodium line hundreds of nanometres broad.",
@@ -588,7 +588,7 @@
     }
    ],
    "references": [
-    "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, section 10.6 (the classical oscillator: a line's integrated cross-section is πe²f/(m_e c) in Gaussian units, e²f/(4ε₀m_e c) in SI) and section 1.6 (stimulated emission). doi:10.1002/9783527618170"
+    "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley (the classical oscillator: a line's integrated cross-section is πe²f/(m_e c) in Gaussian units, e²f/(4ε₀m_e c) in SI; stimulated emission). doi:10.1002/9783527618170"
    ],
    "shown": "σ(ν) = S φ(ν)",
    "equation": {
@@ -616,7 +616,7 @@
     "source": {
      "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics",
      "doi": "10.1002/9783527618170",
-     "where": "eq. 10.70"
+     "where": "the classical oscillator"
     },
     "explain": {
      "curious": "The line's whole strength, shared out over the colours its shape reaches.",
@@ -758,7 +758,7 @@
     }
    ],
    "references": [
-    "Beer-Lambert-Bouguer law of extinction: Liou, K. N. 2002, An Introduction to Atmospheric Radiation, 2nd ed., Academic Press, section 1.4.2. doi:10.1016/S0074-6142(02)80015-4"
+    "Beer-Lambert-Bouguer law of extinction: Liou, K. N. 2002, An Introduction to Atmospheric Radiation, 2nd ed., Academic Press. doi:10.1016/S0074-6142(02)80015-4"
    ],
    "shown": "τ = σ N",
    "equation": {
@@ -786,7 +786,7 @@
     "source": {
      "text": "Liou, K. N. 2002, An Introduction to Atmospheric Radiation, 2nd ed.",
      "doi": "10.1016/S0074-6142(02)80015-4",
-     "where": "section 1.4.2"
+     "where": "Beer's law"
     },
     "explain": {
      "curious": "The more absorbing particles in the way, and the bigger each one's shadow, the more light is lost.",
@@ -934,7 +934,7 @@
     }
    ],
    "references": [
-    "Beer-Lambert-Bouguer law of extinction: Liou, K. N. 2002, An Introduction to Atmospheric Radiation, 2nd ed., Academic Press, section 1.4.2. doi:10.1016/S0074-6142(02)80015-4"
+    "Beer-Lambert-Bouguer law of extinction: Liou, K. N. 2002, An Introduction to Atmospheric Radiation, 2nd ed., Academic Press. doi:10.1016/S0074-6142(02)80015-4"
    ],
    "shown": "I = I₀ e^(−X τ)",
    "equation": {
@@ -971,7 +971,7 @@
     "source": {
      "text": "Liou, K. N. 2002, An Introduction to Atmospheric Radiation, 2nd ed.",
      "doi": "10.1016/S0074-6142(02)80015-4",
-     "where": "eq. 1.4.8"
+     "where": "Beer's law"
     },
     "explain": {
      "curious": "Each layer of gas takes the same share of what reaches it, so light fades exponentially with the gas in the way.",
@@ -1086,7 +1086,7 @@
     }
    ],
    "references": [
-    "Gray, D. F., The Observation and Analysis of Stellar Photospheres, 3rd edn, Cambridge University Press, chapter 11 (van der Waals broadening: Unsöld's ΔC6 from the hydrogen-like sizes of the two levels, and the width γ6 = 17 v^(3/5) C6^(2/5) N). doi:10.1017/CBO9781316036570",
+    "Gray, D. F., The Observation and Analysis of Stellar Photospheres, 3rd edn, Cambridge University Press (van der Waals broadening: Unsöld's ΔC6 from the hydrogen-like sizes of the two levels, and the width γ6 = 17 v^(3/5) C6^(2/5) N). doi:10.1017/CBO9781316036570",
     "Unsöld, A. 1955, Physik der Sternatmosphären, 2nd edn, Springer: the interaction C6 = e² α ⟨Δr²⟩ / h with ⟨r²⟩ ≈ (5/2) n*⁴ a0² and n*² = Ry / (I − E). https://link.springer.com/book/10.1007/978-3-642-87452-5",
     "Barklem, P. S., Piskunov, N. and O'Mara, B. J. 2000, A list of data for the broadening of metallic lines by neutral hydrogen collisions, Astron. Astrophys. Suppl. 142, 467: Unsöld's widths are often about two times too small; measured or computed widths take precedence. doi:10.1051/aas:2000167"
    ],
@@ -1190,7 +1190,7 @@
     "source": {
      "text": "Gray, D. F., The Observation and Analysis of Stellar Photospheres, 3rd edn",
      "doi": "10.1017/CBO9781316036570",
-     "where": "chapter 11, van der Waals broadening"
+     "where": "van der Waals broadening"
     },
     "explain": {
      "curious": "In a dense gas every atom is jostled by its neighbours, and each brush shifts its colour a little. The more crowded and the hotter the gas, the wider the line, which is why sodium paints broad dark wings across the light of dense, cool atmospheres.",

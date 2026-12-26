@@ -54,7 +54,7 @@
 use sse_core::math as m;
 
 /// The citation of the law (the block `sse.climate.insolation` carries it).
-pub const R_INVERSE_SQUARE: &str = "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapters 2 and 4: starlight spreads over a sphere, S = L / (4π d²). doi:10.1017/9781139020558";
+pub const R_INVERSE_SQUARE: &str = "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press: starlight spreads over a sphere, S = L / (4π d²). doi:10.1017/9781139020558";
 
 /// A wavelength interval, metres.
 #[derive(Clone, Copy, PartialEq, Debug)]

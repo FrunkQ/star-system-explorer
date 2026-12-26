@@ -25,7 +25,7 @@ pub struct InSystemSettings {
     pub window_days: f64,
     /// A body at least this massive can be skimmed for fuel (Earth masses).
     pub skim_min_mass_earth: f64,
-    /// The snow line at one solar luminosity, au; it scales as √L (Hayashi 1981).
+    /// The snow line at one solar luminosity, au; it scales as √L (Ida and Lin 2004, eq. 15).
     pub snow_line_au: f64,
     /// Kept labels per place (NAV courses are dearer than jumps).
     pub labels_per_place: usize,

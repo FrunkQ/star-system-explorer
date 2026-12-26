@@ -124,3 +124,7 @@ air. The test fails without the fix. No kernel change, no shader change.
 | 6 | The web | 6, 6 | 7, 6 | Grey stretches murky; the coloured web is liked |
 | 6 | Down to Ixora | 6, 6 | 6, 6 | The planet system looks like a debug view; stars as soft balls. Ixora itself "nearly film grade" |
 | 6 | The star ages | 4, 3 | 6, 5 | The shell appears on the face of a star that is still whole, fills the picture, then is gone |
+| 7 | The star ages | 6, 4 | 7, 7 | Held for a size caption that disagreed with the orbit on screen (the procgen reader caught it) |
+| 8 | Down to Ixora | 7, 6 | 7, 7 | Reads as one journey at last |
+| 8 | The star ages | 4, 4 | 7, 6 | The boiling star reads as a football, lit from one side |
+| 9 | The star ages | 5, 4 | 7, 7 | Background stars show through the star's own disc; the collapse is too quick. Five drafts running, both ask to see the star's death from Ixora |

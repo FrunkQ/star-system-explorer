@@ -22,7 +22,7 @@
   import { galaxyTypePicture } from "../../../renderer/src/galaxy-types.ts";
   import GalaxyName from "../../galaxy-chart/src/GalaxyName.svelte";
   import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
-  import { longerWords, constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, markedNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type GalaxyAftermath, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { longerWords, constant, pictureFrame, pictureNow, FREE_START, NEARBY_REACHES, biggestNeighbours, markedNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyLabel, type GalaxyNames, type GalaxyAftermath, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, passingLight, projectNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type FrameMark, type FrameTime, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -163,9 +163,9 @@
   const proj = (p: readonly [number, number, number]) => (aim ? projectNearby(p, "free", S, R, 24, aim.turn) : projectNearby(p, seen, S, R, 24, free));
   const R = $derived(aim ? aim.reach_mpc : NEARBY_REACHES.find((x) => x.id === reach)!.mpc);
   const factor = $derived(readableFactor(R));
-  // On a journey the drawing is a square picture, so it holds the galaxies out to its corners, as far as the
-  // catalogue reaches.
-  const inReach = $derived(read ? withinReach(read.galaxies, aim ? Math.min(read.reach_mpc, R * (Math.SQRT2 + 2 * Math.hypot(...pan)) * (S / 2) / (S / 2 - 24)) : R) : []);
+  // On a journey the drawing is a square in a wider window (up to 16 by 9), so it holds the galaxies out to that
+  // window's corners, as far as the catalogue reaches: at the square's own corners they would end in a wall.
+  const inReach = $derived(read ? withinReach(read.galaxies, aim ? Math.min(read.reach_mpc, R * (Math.hypot(1, 16 / 9) + 2 * Math.hypot(...pan)) * (S / 2) / (S / 2 - 24)) : R) : []);
   const home = $derived(read && read.home_r200_mpc && read.home_halo_msun ? { r200_mpc: read.home_r200_mpc, mass_msun: read.home_halo_msun } : null);
   // Drawn far side first, so nearer galaxies sit over farther ones.
   const marks = $derived(
@@ -343,7 +343,7 @@
     return cv.toDataURL();
   }
   // Brightness on the page by the galaxy's own absolute magnitude (fudge GZ-F14): a giant at full light, a faint dwarf dimmer, never gone.
-  const lightOf = (g: NearGalaxy) => (g.abs_v === null ? 0.7 : Math.max(0.55, Math.min(1, 0.55 + (-g.abs_v - 12) / 12)));
+  const lightOf = (g: NearGalaxy) => (aim && read ? passingLight(g, read.reach_mpc) : g.abs_v === null ? 0.7 : Math.max(0.55, Math.min(1, 0.55 + (-g.abs_v - 12) / 12)));
   // A real face from a galaxy's own light (the kernel's scene node, the same emitters Galaxy 3D's True draws), bulge
   // and torn satellites' streams included. A chart whose light could not be read has no face and stays a type picture.
   type Face = { url: string; outer_kpc: number };

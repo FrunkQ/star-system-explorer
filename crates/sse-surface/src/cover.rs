@@ -1234,7 +1234,11 @@ pub fn layers(
                         o = [q, 0.0, left];
                     }
                     if k >= nlon || start.is_none() {
-                        wet[c] = m::round(o[1] * 255.0) as u8;
+                        // Very dry air still holds some water: the byte
+                        // rounds it down to its least, never to none, or a
+                        // high cold plateau would never see snow.
+                        let least = u8::from(o[1] > 0.0);
+                        wet[c] = (m::round(o[1] * 255.0) as u8).max(least);
                     }
                     (q, left) = (o[0], o[2]);
                     top = top.max(here);

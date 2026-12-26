@@ -72,7 +72,7 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | base-cosmos `sterilising`; pack envelope `sterilising_pc` 10 | Gehrels et al. 2003: 8 pc | 8 pc (G0), 10 pc (G4) | unverified (recollection matches: ApJ 585, 1169, about 8 pc) | G4's 10 pc is a pack choice. It is documented as "Gehrels et al. 2003", but the test scales the rate from 8 pc (g4_tests.rs:142), so it is consistent. |
 | base-cosmos `cluster` | Lada and Lada 2003: dN/dM ∝ M^-2, 10 to 1e5 Msun | α 1 per star; range 10-1e5 | unverified; range extended | Recollection: Lada and Lada 2003 (ARA&A 41, 57) fit M^-2 over about 50-1000 Msun. 10 to 1e5 is an extrapolation (fudge register). |
 | base-cosmos `fuv` | Fatuzzo and Adams 2008: median about 1000 G0 | 1000 G0 | unverified | ApJ 675, 1361 (recollection). |
-| base-cosmos `al26` | Gounelle 2015; Lichtenberg et al. 2016: labelled rough | median 0.3, σ 0.7 dex | unverified; labelled rough (fudge register) | |
+| base-cosmos `al26` | Gounelle 2015: labelled rough | median 0.3, σ 0.7 dex | unverified; labelled rough (fudge register) | |
 | base-cosmos `c_o` | Nissen et al. 2014: C/O rises with [Fe/H] | 0.3 dex per dex | unverified | |
 | base-cosmos `mg_si` | Adibekyan et al. 2015 spread | σ 0.15 | unverified | |
 | base-cosmos `alpha_fe` | Matteucci and Francois 1989: knee about 1 Gyr | plateau 0.3, knee 1 Gyr | unverified | MNRAS 239, 885 (recollection). |

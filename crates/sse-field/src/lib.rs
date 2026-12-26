@@ -174,7 +174,7 @@ pub struct Settings {
     /// mean (the Sun's wind varies by about this much).
     pub gust: [f64; 2],
     /// Cosmic-ray dose in open space, mSv a day, when a body gives none
-    /// (MSL in cruise near 1 AU, Zeitlin et al. 2013).
+    /// (MSL in cruise near 1 AU, Guo et al. 2015).
     pub free_space_dose_msv_day: f64,
     /// MF7 part 2: radiation belts.
     pub belts: BeltSettings,
@@ -192,7 +192,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             gust: [0.25, 4.0],
-            free_space_dose_msv_day: 1.84,
+            free_space_dose_msv_day: 1.75,
             belts: BeltSettings::default(),
             hot: HotSettings::default(),
             aurora: AuroraSettings::default(),

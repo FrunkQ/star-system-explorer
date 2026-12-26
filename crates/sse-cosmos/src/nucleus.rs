@@ -28,7 +28,7 @@
 //!   mass for gravitational waves.
 //! - **Tidal disruptions.** Rate per galaxy falls gently with hole mass and
 //!   stops above the Hills mass, where Sun-like stars are swallowed whole
-//!   (Stone and Metzger 2016; Hills 1975).
+//!   (Stone and Metzger 2016).
 //!
 //! The nucleus is published as a body at the halo centre (`<halo>/nucleus:0`)
 //! with the same body facts as any body, so the one-body plan can classify it.

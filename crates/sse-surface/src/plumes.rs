@@ -6,7 +6,7 @@
 //! The chain, each link a number the drawing and the card can show:
 //! 1. **An ocean under the ice.** The water layer's thickness H, from the
 //!    world's water share as an outer shell over the rest, against the ice
-//!    shell's conductive thickness d = 651 ln(T_melt / T_s) / q (the same
+//!    shell's conductive thickness d = 612 ln(T_melt / T_s) / q (the same
 //!    shell [`crate::shell_activity`] uses). A shell thinner than the layer
 //!    leaves liquid under it; the strength is smooth in (H / d)⁴.
 //! 2. **Cracks that reach it, where the shell is thinnest.** Tidal heat in a
