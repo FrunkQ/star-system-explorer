@@ -151,7 +151,10 @@ try {
       [data-journey-player] .square{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important}
       ${flag("--labels")
         ? `/* A few labels: the ring on the destination, the galaxies passed, and the worlds' names over their orbit lines. */
-      [data-journey-mark],[data-journey-mark] *,body:has([data-journey-room]) [data-body] .name{visibility:visible!important}`
+      [data-journey-mark],[data-journey-mark] *,body:has([data-journey-room]) [data-body] .name{visibility:visible!important}
+      body:has([data-journey-room]) [data-body] .name{background:none!important;border:0!important;box-shadow:none!important;color:#e8e8e8!important;font-style:normal!important;text-shadow:0 0 3px #000,0 0 3px #000!important}
+      /* The star's own name waits until the ring that says the same has gone. */
+      body:has([data-journey-mark]) [data-body*="/star:"] .name{visibility:hidden!important}`
         : "[data-nearby-name]{visibility:hidden!important}"}
       /* The player's own room fills the window too, so its ring lands where the picture puts the destination. */
       [data-journey-player] .room{position:fixed!important;inset:0!important}

@@ -870,9 +870,9 @@
     font-size: 10px;
     pointer-events: none;
   }
-  /* On a journey, over black space whatever the page's own ground. */
+  /* On a journey, over black space whatever the page's own ground: the player says in what (Journey.svelte). */
   .lbl.passed {
-    fill: #e8e8e8;
+    fill: var(--sse-on-space, var(--sse-ground));
     font-size: 9px;
     opacity: 0.85;
   }

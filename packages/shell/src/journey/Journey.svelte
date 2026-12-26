@@ -622,6 +622,8 @@
     inset: 0;
     will-change: opacity;
     mix-blend-mode: plus-lighter;
+    /* What a view writes in over space: the same light grey as the ring's own label. */
+    --sse-on-space: #e8e8e8;
   }
   /* Over the room's wider screen a layer has no frame to end at: its edges soften as it goes, so no square is seen. */
   .layer.over-room {
