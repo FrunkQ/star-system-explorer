@@ -1,6 +1,8 @@
 # Rust laws ledger (scripts/audit-rust-laws.py). It may only shrink.
 # path::function: physics maths in Rust that runs no block. Move the law into a block and run it
 # through sse_physics (or mark true plumbing `// plumbing: <why>`), then `audit-rust-laws.py --shrink`.
+# path plumbing N: how many `// plumbing:` marks the file holds. May only shrink; a new mark is written here by
+# hand with its reason: `path plumbing N grew YYYY-MM-DD: why`.
 crates/sse-activity/src/lib.rs::cycle_factor
 crates/sse-activity/src/lib.rs::direction
 crates/sse-activity/src/lib.rs::flare
@@ -924,3 +926,41 @@ crates/sse-weather/src/synoptic.rs::scatter
 crates/sse-weather/src/synoptic.rs::to_curve
 crates/sse-weather/src/zonal.rs::cell
 crates/sse-weather/src/zonal.rs::drawn
+crates/sse-atoms/src/hurley/mod.rs plumbing 1
+crates/sse-climate/src/ocean.rs plumbing 1
+crates/sse-cosmos/src/aftermath.rs plumbing 2
+crates/sse-cosmos/src/arms.rs plumbing 5
+crates/sse-cosmos/src/envelope.rs plumbing 2
+crates/sse-cosmos/src/infall.rs plumbing 8
+crates/sse-cosmos/src/pairs.rs plumbing 5
+crates/sse-cosmos/src/remains.rs plumbing 17
+crates/sse-cosmos/src/star_tree.rs plumbing 2
+crates/sse-cosmos/src/stars.rs plumbing 3
+crates/sse-cosmos/src/strands.rs plumbing 8
+crates/sse-cosmos/src/tail_dwarfs.rs plumbing 8
+crates/sse-cosmos/src/tails.rs plumbing 15
+crates/sse-cosmos/src/web_light.rs plumbing 1
+crates/sse-cosmos/src/web_route.rs plumbing 3
+crates/sse-formation/src/disc.rs plumbing 1
+crates/sse-formation/src/violent.rs plumbing 1
+crates/sse-kernel/src/cosmos.rs plumbing 6
+crates/sse-kernel/src/features.rs plumbing 3
+crates/sse-kernel/src/galaxy_light.rs plumbing 10
+crates/sse-kernel/src/living.rs plumbing 1
+crates/sse-kernel/src/survey.rs plumbing 1
+crates/sse-nav/src/build.rs plumbing 1
+crates/sse-nav/src/descent.rs plumbing 1
+crates/sse-sky/src/glow.rs plumbing 1
+crates/sse-surface/src/caves.rs plumbing 1
+crates/sse-surface/src/climate.rs plumbing 1
+crates/sse-surface/src/climate_map.rs plumbing 4
+crates/sse-surface/src/core.rs plumbing 1
+crates/sse-surface/src/ice_ground.rs plumbing 1
+crates/sse-surface/src/landforms.rs plumbing 3
+crates/sse-surface/src/rocks.rs plumbing 1
+crates/sse-surface/src/streaks.rs plumbing 1
+crates/sse-surface/src/weathering.rs plumbing 1
+crates/sse-time/src/pair.rs plumbing 4
+crates/sse-weather/src/place.rs plumbing 1
+crates/sse-weather/src/sound_air.rs plumbing 2
+crates/sse-weather/src/synoptic.rs plumbing 1
