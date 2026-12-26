@@ -13,3 +13,4 @@ Only the owner thread edits this file. One row per package: update it in the sam
 | RC4 one roll (`settle-kit`) for giants and rocky; six row slides and `giant-detail.ts`'s winding deleted | next | |
 | RC5 compare and drop the stamped fronts | waits on real pictures | |
 | FE2 clouds gather into fields larger than a cell, thin at the edge and thick in the core; bare land under air shaded by the kernel's wetness and loose cover (`cloud-cover.ts`, `gpu-cloud-decks.ts`, `ground-optics.ts`) | done, renderer only | packages/FE2-clouds-and-land-from-space.md |
+| FE3 the landing asks for the same day as the view from orbit, and flies through the same clouds (`sky-clock.ts` `weatherDay`, `ground-cloud-patch.ts`, `gpu-weather.ts`) | done; players' screens and clouds with depth left | packages/FE3-same-clouds-on-the-way-down.md |

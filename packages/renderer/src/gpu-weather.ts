@@ -11,7 +11,8 @@ import { Fn, abs, clamp, cross, dot, exp, float, floor, fract, hash, instanceInd
 import type { FlashAsk } from "../../ui-contract/src/index.ts";
 import { createFlash } from "./gpu-flash.ts";
 import { fresnelNode } from "./sea-node.ts";
-import { cloudLetsThrough, DECK_N, deckPattern, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather } from "./ground-weather.ts";
+import { PATCH_N, type CloudPatch } from "./ground-cloud-patch.ts";
+import { cloudLetsThrough, SOAK_PER_DEPTH, DECK_N, deckPattern, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather } from "./ground-weather.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -27,6 +28,8 @@ const DECK_REPEATS = 14;
 const DAZZLE = 5;
 /** And the lumps of its underside over this many of its height above the ground. */
 const UNDERSIDE_REPEATS = 9;
+/** The deck is read no further along a ray than this, metres. */
+const FARTHEST_M = 2e6;
 /** How soft a cloud's edge is, as a share of the pattern's range. */
 const DECK_EDGE = 0.14;
 /** How strongly a streak shows where the eye resolves it (fudge register, WX1-streaks). */
@@ -45,6 +48,8 @@ export interface WeatherFrame {
   weather: GroundWeather | null;
   look: "true" | "3d" | "wireframe";
   eye: readonly [number, number, number];
+  /** Where the eye stands over the ground from the site, metres along it (absent: the eye's own east and north). */
+  over?: readonly [number, number];
   /** How fast the eye itself moves, m/s; absent: at rest. */
   eye_m_s?: readonly [number, number, number];
   gravity_m_s2: number;
@@ -91,7 +96,7 @@ function quads(count: number): InstancedBufferGeometry {
   return g;
 }
 
-export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: Node<"vec3">): WeatherGpu {
+export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">): WeatherGpu {
   // The deck.
   const pattern = deckPattern();
   const bytes = new Uint8Array(pattern.length * 4);
@@ -103,6 +108,16 @@ export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: 
   deckTex.generateMipmaps = true;
   deckTex.needsUpdate = true;
   const uCover = uniform(0);
+  const uAround = uniform(0); // the share of sky covered toward the horizon, where the lumps run together
+  const uEyeXY = uniform(new Vector2(0, 0)); // the eye over the ground, metres from the site
+  // FE3: the orbit view's cloud round the site (ground-cloud-patch.ts), share and optical depth.
+  const patchTex = new DataTexture(new Uint16Array(PATCH_N * PATCH_N * 4), PATCH_N, PATCH_N, RGBAFormat, HalfFloatType);
+  patchTex.minFilter = patchTex.magFilter = LinearFilter;
+  patchTex.wrapS = patchTex.wrapT = ClampToEdgeWrapping;
+  patchTex.needsUpdate = true;
+  let patchLaid: CloudPatch | null = null;
+  const uPatched = uniform(0);
+  const uReach = uniform(1);
   const uBase = uniform(1e3);
   const uTop = uniform(2e3);
   const uDepth = uniform(0); // optical depth straight up through the deck
@@ -126,11 +141,16 @@ export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: 
     return uFlashPower.div(dot(v, v).add(2.5e5).mul(4 * Math.PI));
   };
 
-  /** How much cloud stands over a point of the site's plane, 0 to 1. */
-  const cloudAt = (xy: N, lod?: N): N => {
+  /** The share of cloud round a point of the site's plane and its optical depth: the orbit view's where it is laid (`patchUv`), else the cell's. */
+  const roundAt = (xy: N): N => {
+    const at = xy.mul(float(0.5).div(sqrt(max(length(xy), float(1)).mul(uReach)))).add(0.5);
+    return mix(vec2(uCover, uDepth), texture(patchTex, at).level(float(0)).xy, uPatched);
+  };
+  /** How much cloud stands over a point of the site's plane, 0 to 1, where `share` of the ground round it is covered. */
+  const cloudAt = (xy: N, share: N, lod?: N): N => {
     const at = xy.mul(uPer).add(uDrift);
     const x: N = lod === undefined ? texture(deckTex, at).x : texture(deckTex, at).level(lod).x;
-    const e = mix(float(1 + DECK_EDGE), float(-DECK_EDGE), uCover);
+    const e = mix(float(1 + DECK_EDGE), float(-DECK_EDGE), share);
     return smoothstep(e.sub(DECK_EDGE), e.add(DECK_EDGE), x);
   };
   /** 1 below the deck, falling to 0 at its top. */
@@ -141,7 +161,8 @@ export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: 
     const up = max(uSun.z, float(0.05));
     const reach = max(uBase.sub(z), float(0)).div(up);
     const xy = vec2(uEyeXY.x, uEyeXY.y).add(vec2(p.x, p.y)).add(vec2(uSun.x, uSun.y).mul(reach));
-    return float(1).sub(cloudAt(xy, float(2)).mul(under(z)).mul(float(1).sub(exp(uDepth.negate().div(up)))));
+    const round = roundAt(xy).toVar();
+    return float(1).sub(cloudAt(xy, round.x, float(2)).mul(under(z)).mul(float(1).sub(exp(round.y.negate().div(up)))));
   };
   const skyUnder = (clear: N, z: N): N => {
     const c = uCover.mul(under(z));
@@ -160,11 +181,12 @@ export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: 
   const deckOn = (d: N, dist: N): { hides: N; light: N } => {
     const dz = slope(d);
     const { from, len } = between(dz, dist, uBase, uTop);
-    const xy = vec2(uEyeXY.x, uEyeXY.y).add(vec2(d.x, d.y).mul(min(from, float(4e5))));
-    const lump = cloudAt(xy);
+    const xy = vec2(uEyeXY.x, uEyeXY.y).add(vec2(d.x, d.y).mul(min(from, float(FARTHEST_M))));
+    const round = roundAt(xy).toVar();
+    const lump = cloudAt(xy, round.x);
     // Toward the horizon the lumps run together: there the share of sky covered is all that shows.
-    const m = mix(uCover, lump, smoothstep(float(0.01), float(0.09), abs(d.z)));
-    const hides = m.mul(float(1).sub(exp(uDepth.negate().mul(len).div(max(uTop.sub(uBase), float(1))))));
+    const m = mix(uAround, lump, smoothstep(float(0.01), float(0.09), abs(d.z)));
+    const hides = m.mul(float(1).sub(exp(round.y.negate().mul(len).div(max(uTop.sub(uBase), float(1))))));
     // Overcast skies are three times as bright overhead as at the horizon (Moon and Spencer 1942), whatever the cloud is
     // made of; from above, the deck returns what it does not let through.
     const thick: N = texture(deckTex, xy.mul(uFine.x).add(vec2(uFine.y, uFine.z))).x;
@@ -177,7 +199,7 @@ export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: 
     const heads = smoothstep(float(0.25), float(0.75), fineHeads.mul(0.4).add(broad.mul(0.6)));
     const near = smoothstep(float(0.02), float(0.25), abs(d.z)).mul(float(1).sub(smoothstep(float(1e5), float(3.5e5), from)));
     const tops = mix(float(1), mix(float(0.65), float(1.25), heads), near);
-    const above = uDay.mul(float(1).sub(uSoaks)).div(Math.PI).mul(tops);
+    const above = uDay.mul(float(1).sub(mix(uSoaks, float(1).div(round.y.mul(SOAK_PER_DEPTH).add(1)), uPatched))).div(Math.PI).mul(tops);
     const lit = flashOn(d.mul(min(from, float(4e5)))).div(Math.PI);
     return { hides, light: mix(below, above, smoothstep(uBase, uTop, uEyeZ)).add(lit) };
   };
@@ -349,6 +371,17 @@ export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: 
       const isTrue = f.look === "true";
       const d = isTrue ? (w?.deck ?? null) : null;
       uCover.value = d?.cover ?? 0;
+      uAround.value = d?.around ?? d?.cover ?? 0;
+      const [ox, oy] = f.over ?? f.eye;
+      uEyeXY.value.set(ox, oy);
+      uPatched.value = d?.patch ? 1 : 0;
+      if (d?.patch && d.patch !== patchLaid) {
+        patchLaid = d.patch;
+        uReach.value = d.patch.reach_m;
+        const px = patchTex.image.data as unknown as Uint16Array;
+        for (let i = 0; i < PATCH_N * PATCH_N; i++) for (let c = 0; c < 2; c++) px[i * 4 + c] = DataUtils.toHalfFloat(d.patch.data[i * 2 + c]!);
+        patchTex.needsUpdate = true;
+      }
       uDepth.value = d?.optical_depth ?? 0;
       uSoaks.value = d ? cloudLetsThrough(d.optical_depth) : 1;
       uBase.value = d?.base_m ?? 1e6;
@@ -417,7 +450,7 @@ export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: 
       flash.dispose();
       for (const g of [streakGeom, splashGeom] as BufferGeometry[]) g.dispose();
       for (const m of [streakMat, splashMat]) m.dispose();
-      for (const t of [deckTex, heightTex]) t.dispose();
+      for (const t of [deckTex, heightTex, patchTex]) t.dispose();
     },
   };
 }

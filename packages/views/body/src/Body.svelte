@@ -22,14 +22,13 @@
 </script>
 
 <script lang="ts">
-  import { exposureScale, hudOn, meteredAt, SKY_LIFT_SAYS } from "../../../ui-contract/src/index.ts";
+  import { exposureScale, hudOn, meteredAt, SKY_LIFT_SAYS, weatherDay } from "../../../ui-contract/src/index.ts";
   import { starFluxAt, luxOfStar } from "../../../renderer/src/index.ts";
   import { addCard, isStamp, fixDate, globeOfPose, statePort, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
   import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type ShownWeather, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
   import { PEN_WORDS, penOf, type Pen } from "../../../chart-grammar/src/pencil.ts";
   import { BODY_CONTROLS, bodyControlsFor, GLOBE_LAT, starLightOf } from "./controls.ts";
   import { untrack } from "svelte";
-  import { DAY_S } from "../../../chart-grammar/src/calendar.ts";
   import { loadAurora, type AuroraPlan, applyEdits, editableSettings, facingStorm, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, stillSide, TRUE_RELIEF, readFrames, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
   import { airOver, dayWeather, wearing, type DayWeather } from "./day-weather.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
@@ -192,7 +191,7 @@
   const giant = $derived(!!got && isDecks(got));
   async function campaignDay(): Promise<number> {
     const now = await ctx.session.campaignNow();
-    return now.ok && now.set ? Number(now.at_s) / DAY_S : 0;
+    return now.ok ? weatherDay(now.at_s) : 0;
   }
   $effect(() => {
     const sub = subject;
@@ -356,8 +355,8 @@
       void ctx.session
         .campaignNow()
         .then((now) => {
-          const at_s = now.ok && now.set ? Number(now.at_s) : undefined;
-          return ctx.session.weather({ want: "systems", system: sys, body: sub.address, ...(at_s !== undefined ? { at_s, day: at_s / DAY_S } : { day: 0 }) });
+          const at_s = now.ok ? Number(now.at_s) : undefined;
+          return ctx.session.weather({ want: "systems", system: sys, body: sub.address, ...(at_s !== undefined ? { at_s, day: weatherDay(at_s) } : { day: 0 }) });
         })
         .then((r) => {
           if (!r.ok || `${scene.system}|${subject?.address}` !== key || lon !== was[0] || lat !== was[1]) return;
@@ -635,8 +634,8 @@
       weather.loading = true;
       weather.error = null;
       const now = await ctx.session.campaignNow();
-      const at_s = now.ok && now.set ? Number(now.at_s) : undefined;
-      const day = at_s !== undefined ? at_s / DAY_S : 0;
+      const at_s = now.ok ? Number(now.at_s) : undefined;
+      const day = at_s !== undefined ? weatherDay(at_s) : 0;
       const at = { day, ...(at_s !== undefined ? { at_s } : {}) };
       const got = await dayWeather(ctx.session, scene.system, sub.address, at);
       weather.loading = false;
