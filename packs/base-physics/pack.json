@@ -56780,7 +56780,7 @@
         "format": "sse.formulas/1"
       },
       {
-        "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+        "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
         "atoms": [
           {
             "cost": "trivial",
@@ -58412,91 +58412,168 @@
             "version": "1.0.0"
           },
           {
+            "constants": {
+              "G": "sheet/G"
+            },
             "cost": "trivial",
             "equation": {
               "examples": [
                 {
-                  "H": 0.5370631828626454,
-                  "t": 2.0,
+                  "M": 6.2833751892e+41,
+                  "S": 0.1984705092925877,
+                  "c": 1.0,
+                  "d": 7.714193953728418e+20,
+                  "ed": 7.0,
+                  "h": 1.0491303777070649e+20,
+                  "m": 2.7638897193e+41,
                   "tolerance": 1e-9,
-                  "x": 1.0
+                  "v": 480000.0
                 },
                 {
-                  "H": 0.05429317604420337,
-                  "t": 0.05,
+                  "M": 6.2833751892e+41,
+                  "S": 0.043808537077182075,
+                  "c": 1.0,
+                  "d": 1.3885549116711153e+21,
+                  "ed": 7.0,
+                  "h": 1.0491303777070649e+20,
+                  "m": 1.391886909e+41,
                   "tolerance": 1e-9,
-                  "x": 0.1
+                  "v": 338000.0
+                },
+                {
+                  "M": 1.98840987e+41,
+                  "S": 0.12470935831511519,
+                  "c": 0.5,
+                  "d": 3.394245339640504e+20,
+                  "ed": 7.0,
+                  "h": 9.874168260772376e+19,
+                  "m": 7.95363948e+40,
+                  "tolerance": 1e-9,
+                  "v": 250000.0
+                },
+                {
+                  "M": 7.95363948e+41,
+                  "S": 0.001782289875422701,
+                  "c": -0.8,
+                  "d": 9.257032744474102e+20,
+                  "ed": 7.0,
+                  "h": 2.0982607554141297e+20,
+                  "m": 2.982614805e+41,
+                  "tolerance": 1e-9,
+                  "v": 400000.0
                 }
               ],
               "explain": {
-                "curious": "A small galaxy that falls into a big one loses the outside of its dark halo first. What is left shrinks faster than it thins, so it grows denser the more it loses, and a tight little middle can hold on for billions of years.",
-                "science": "An NFW halo stripped by tides follows one curve whatever its orbit: its density is its old one times e^(−r/r_cut)/(1 + r_s/r_cut)^κ, with r_cut set by the share of mass still bound."
+                "curious": "A galaxy that goes by pulls hardest on the near edge of a disc. A heavy one, a near one or a slow one pulls more. It matters which way it goes: one that travels the way the disc turns keeps the same stars company and draws them along, while one going the other way rushes past them and hardly leaves a trace.",
+                "science": "The tidal pull at the disc's edge over the galaxy's own there, times how long the pass lasts over how long a star takes to go round by one radian. The squared cosine is the share of a quadrupole pull, on an orbit tilted by i, that turns with the disc and has two arms (the Wigner function d²₂₂). A body closer than the edge is counted at the edge."
               },
-              "formula": "H = exp(-x / t) / (1 + 1 / t)^k",
+              "formula": "rim = ed * h\nx = max(d, rim)\nw = (1 + c) / 2\nS = w * w * m / M * (rim / x) ^ 2 * sqrt(G * M / rim) / v",
               "inputs": {
-                "k": {
-                  "kind": "model.middle_thinning",
-                  "name": "how much the middle thins as the cut moves in",
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "galaxy.disc_reach_mass",
+                  "name": "galaxy's mass inside its disc's edge, dark matter and all",
+                  "unit": "kg"
+                },
+                "c": {
+                  "kind": "galaxy.pass_alignment",
+                  "name": "1 when the companion goes round the way the disc turns, 0 over its poles, -1 against it",
                   "unit": "1"
                 },
-                "t": {
-                  "kind": "galaxy.halo_cut_scaled",
-                  "name": "where the halo is cut off, over its scale radius",
+                "d": {
+                  "kind": "galaxy.nearest_distance",
+                  "name": "distance between the two at their closest",
+                  "unit": "m"
+                },
+                "ed": {
+                  "kind": "model.disc_edge",
+                  "name": "disc's edge in scale lengths",
                   "unit": "1"
                 },
-                "x": {
-                  "kind": "galaxy.halo_radius_scaled",
-                  "name": "distance from the halo's middle over its scale radius",
-                  "unit": "1"
+                "h": {
+                  "kind": "galaxy.disc_scale_length",
+                  "name": "distance over which the disc's stars thin out by e",
+                  "unit": "m"
+                },
+                "m": {
+                  "kind": "galaxy.satellite_held_mass",
+                  "name": "companion's mass as it passes",
+                  "unit": "kg"
+                },
+                "v": {
+                  "kind": "galaxy.passing_speed",
+                  "name": "companion's speed at its closest",
+                  "unit": "m s-1"
                 }
               },
-              "name": "How much of a dark halo's density is left once a bigger galaxy has stripped it",
+              "name": "How hard a passing galaxy pulls a disc's edge along",
               "outputs": {
-                "H": {
-                  "kind": "galaxy.halo_density_left",
-                  "name": "density there over what it was before anything was lost",
+                "S": {
+                  "kind": "galaxy.pass_impulse",
+                  "name": "push the pass gives a star at the disc's edge, over the star's own motion",
                   "unit": "1"
                 }
               },
               "source": {
-                "doi": "10.1093/mnras/stab1215",
-                "text": "Errani and Navarro 2021, MNRAS 505, 18",
-                "where": "the density of what is left"
+                "doi": "10.1088/0004-637X/807/1/73",
+                "text": "Oh, Kim and Lee 2015, ApJ 807, 73",
+                "where": "equation 6, the strength S of a tidal encounter"
               }
             },
-            "id": "sse.galaxy.stripped_halo",
+            "id": "sse.galaxy.pass_impulse",
             "inputs": [
               {
-                "letter": "x",
-                "port": "galaxy.halo_radius_scaled"
+                "letter": "m",
+                "port": "galaxy.satellite_held_mass"
               },
               {
-                "letter": "t",
-                "port": "galaxy.halo_cut_scaled"
+                "letter": "M",
+                "port": "galaxy.disc_reach_mass"
+              },
+              {
+                "letter": "d",
+                "port": "galaxy.nearest_distance"
+              },
+              {
+                "letter": "v",
+                "port": "galaxy.passing_speed"
+              },
+              {
+                "letter": "h",
+                "port": "galaxy.disc_scale_length"
+              },
+              {
+                "letter": "c",
+                "port": "galaxy.pass_alignment"
               }
             ],
             "outputs": [
               {
-                "letter": "H",
-                "port": "galaxy.halo_density_left"
+                "letter": "S",
+                "port": "galaxy.pass_impulse"
               }
             ],
             "params": [
               {
-                "default": 0.3,
-                "description": "how much the middle thins as the cut moves in: the power of 1 + r_s/r_cut",
-                "letter": "k",
-                "param": "middle_thinning",
+                "default": 7.0,
+                "description": "where the disc's edge is taken to be, in scale lengths (Oh et al. 2015)",
+                "letter": "ed",
+                "param": "disc_edge",
                 "range": [
-                  0.0,
-                  1.0
+                  5.0,
+                  9.0
                 ]
               }
             ],
             "references": [
-              "Errani, R. and Navarro, J. F. 2021, MNRAS 505, 18: the asymptotic tidal remnants of cold dark matter subhaloes; what a steady pull leaves of a halo depends only on how much it lost, and nears a halo cut off by an exponential. The power 0.3 is recalled, not read at source. doi:10.1093/mnras/stab1215"
+              "Oh, S. H., Kim, W.-T. and Lee, H. M. 2015, ApJ 807, 73: physical properties of tidal features of interacting disk galaxies, three-dimensional self-consistent models; two-armed spirals of peak strength 0.82 S^1.1, S the push of the pass at seven scale lengths. doi:10.1088/0004-637X/807/1/73",
+              "Oh, S. H., Kim, W.-T., Lee, H. M. and Kim, J. 2008, ApJ 683, 94: physical properties of tidal features in interacting disk galaxies. doi:10.1086/588184"
             ],
-            "shown": "ρ/ρ₀ = e^(−r/r_cut) / (1 + r_s/r_cut)^κ",
+            "shown": "S = ((1 + cos i)/2)² (m/M) (R/d)³ (ΔT/T), R = 7 h, ΔT = d/v, T = √(R³/GM), d at least R",
             "version": "1.0.0"
           },
           {
@@ -58504,91 +58581,287 @@
             "equation": {
               "examples": [
                 {
-                  "K": 0.800637432081548,
-                  "h": 1.0,
-                  "tolerance": 1e-9
+                  "A": 0.9970425902142829,
+                  "Om": 1.2639039228833024e-15,
+                  "S": 0.248,
+                  "W": 3.7917117686499083e-16,
+                  "ka": 1.769465492036623e-15,
+                  "ks": 4.38,
+                  "nf": 3.2,
+                  "np": 2.9,
+                  "p": 0.315,
+                  "ps": 1.1,
+                  "pw": 3.5,
+                  "t": 1.420092e+16,
+                  "tolerance": 1e-9,
+                  "tp": 0.315,
+                  "w": 0.75
                 },
                 {
-                  "K": 0.4505371492755897,
-                  "h": 10.0,
-                  "tolerance": 1e-9
+                  "A": 0.6332310668052373,
+                  "Om": 1.2639039228833024e-15,
+                  "S": 0.065,
+                  "W": 3.7917117686499083e-16,
+                  "ka": 1.769465492036623e-15,
+                  "ks": 4.38,
+                  "nf": 3.2,
+                  "np": 2.9,
+                  "p": 0.315,
+                  "ps": 1.1,
+                  "pw": 3.5,
+                  "t": 1.420092e+16,
+                  "tolerance": 1e-9,
+                  "tp": 0.315,
+                  "w": 0.75
+                },
+                {
+                  "A": 0.32023366613880877,
+                  "Om": 1.2639039228833024e-15,
+                  "S": 0.065,
+                  "W": 3.7917117686499083e-16,
+                  "ka": 1.769465492036623e-15,
+                  "ks": 4.38,
+                  "nf": 3.2,
+                  "np": 2.9,
+                  "p": 0.315,
+                  "ps": 1.1,
+                  "pw": 3.5,
+                  "t": 6311520000000000.0,
+                  "tolerance": 1e-9,
+                  "tp": 0.315,
+                  "w": 0.75
+                },
+                {
+                  "A": 0.1857164680436896,
+                  "Om": 1.2639039228833024e-15,
+                  "S": 0.12,
+                  "W": 3.7917117686499083e-16,
+                  "ka": 1.769465492036623e-15,
+                  "ks": 4.38,
+                  "nf": 3.2,
+                  "np": 2.9,
+                  "p": 0.12914035844917313,
+                  "ps": 1.1,
+                  "pw": 3.5,
+                  "t": 4.73364e+16,
+                  "tolerance": 1e-9,
+                  "tp": 0.315,
+                  "w": 0.75
+                },
+                {
+                  "A": 0.14289161771924044,
+                  "Om": 8.101948223610913e-16,
+                  "S": 0.02,
+                  "W": 2.4305844670832743e-16,
+                  "ka": 1.1342727513055278e-15,
+                  "ks": 4.38,
+                  "nf": 3.2,
+                  "np": 2.9,
+                  "p": 0.24432836038613456,
+                  "ps": 1.1,
+                  "pw": 3.5,
+                  "t": 3.15576e+16,
+                  "tolerance": 1e-9,
+                  "tp": 0.315,
+                  "w": 0.75
                 }
               ],
               "explain": {
-                "curious": "Each time a small galaxy dives through a big one's disc, the pull rises and falls so fast that its stars and dark matter are jolted. The loose outside flies off. The middle hardly feels it, so even a jolt far stronger than the grip that holds the galaxy together leaves some of it behind.",
-                "science": "Impulsive heating goes as r², so it goes mostly to matter that is barely bound. Simulated haloes given 1 and 10 times their binding energy lose 20 and 55 percent; a curve with two numbers runs through them and never reaches everything."
+                "curious": "Many of the grandest two-armed spirals, the Whirlpool among them, have a companion close by. Its pull drew the disc out on two sides, and the disc's turning wound the two sides into arms. They are strongest after about three turns, wind tighter and tighter, and are mostly gone after ten. The arms are a crowding that the stars pass through, so they go round more slowly than the stars do.",
+                "science": "Fits to N-body discs passed by a companion in the disc's own plane. Their arm strength F is the arms' pull over the galaxy's; over the disc's own share of that pull (2πGΣR/V² = 0.187 at 2.2 scale lengths in their galaxy) it is the stars' relative bunching s, which agrees with their own measured 1.22 + 0.70 log P. Gas and new stars answer by a power of 3.5. They turn at Ω − κ/2, the rate of a two-armed kinematic wave (section 3.4). Times are counted in turns of the disc, so that they carry over to other galaxies."
               },
-              "formula": "K = 1 / (1 + (h / a)^b)",
+              "formula": "k = Om * max(t, 0) / (2 * pi) / np\ng = if k < 1 then k else exp((1 - k) * np / nf)\nA = tanh(pw * ks * S ^ ps * g)\np = tp * max(k, 1) ^ (0 - w)\nW = Om - ka / 2",
               "inputs": {
-                "a": {
-                  "kind": "model.jolt_for_half",
-                  "name": "jolt that frees half",
+                "Om": {
+                  "kind": "galaxy.orbit_rate",
+                  "name": "how fast the disc turns where its arms are read",
+                  "unit": "s-1"
+                },
+                "S": {
+                  "kind": "galaxy.pass_impulse",
+                  "name": "push the pass gave a star at the disc's edge, over the star's own motion",
                   "unit": "1"
                 },
-                "b": {
-                  "kind": "model.jolt_steepness",
-                  "name": "how steeply the freed part climbs",
+                "ka": {
+                  "kind": "galaxy.epicycle_rate",
+                  "name": "how fast a star swings in and out about its orbit there",
+                  "unit": "s-1"
+                },
+                "ks": {
+                  "kind": "model.answer",
+                  "name": "how strongly the stars bunch",
                   "unit": "1"
                 },
-                "h": {
-                  "kind": "galaxy.jolt_over_binding",
-                  "name": "energy the jolt gives over the energy that holds the halo together",
+                "nf": {
+                  "kind": "model.turns_to_fade",
+                  "name": "turns to fade by e",
+                  "unit": "1"
+                },
+                "np": {
+                  "kind": "model.turns_to_peak",
+                  "name": "turns to the strongest arms",
+                  "unit": "1"
+                },
+                "ps": {
+                  "kind": "model.answer_power",
+                  "name": "power of the pass's strength",
+                  "unit": "1"
+                },
+                "pw": {
+                  "kind": "model.gas_response",
+                  "name": "power by which gas answers the stars' arms",
+                  "unit": "1"
+                },
+                "t": {
+                  "kind": "galaxy.time_since_pass",
+                  "name": "time since the closest moment",
+                  "unit": "s"
+                },
+                "tp": {
+                  "kind": "model.pitch_at_peak",
+                  "name": "tangent of the pitch at the peak",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "model.winding",
+                  "name": "power by which they wind up",
                   "unit": "1"
                 }
               },
-              "name": "How much of a small galaxy's halo a sudden jolt leaves in place",
+              "name": "The two arms a passing galaxy raises",
               "outputs": {
-                "K": {
-                  "kind": "galaxy.jolt_kept_share",
-                  "name": "share of the halo still bound",
+                "A": {
+                  "kind": "galaxy.arm_contrast",
+                  "name": "arm contrast in gas and new stars: 0 is a smooth disc, 1 has nothing between the arms",
+                  "unit": "1"
+                },
+                "W": {
+                  "kind": "galaxy.arm_pattern_rate",
+                  "name": "how fast the two arms turn as a shape",
+                  "unit": "s-1"
+                },
+                "p": {
+                  "kind": "galaxy.arm_pitch_tangent",
+                  "name": "tangent of the arms' pitch angle",
                   "unit": "1"
                 }
               },
               "source": {
-                "doi": "10.1093/mnras/stx2956",
-                "text": "van den Bosch et al. 2018, MNRAS 474, 3043",
-                "where": "section 4.1.1, a two-number fit to its results"
+                "doi": "10.1088/0004-637X/807/1/73",
+                "text": "Oh, Kim and Lee 2015, ApJ 807, 73; Meidt et al. 2021, ApJ 913, 113",
+                "where": "section 3.3: peak arm strength against S, its growth and fading, and the pitch angle's; the gas's contrast against the stars'"
               }
             },
-            "id": "sse.galaxy.jolt_kept",
+            "id": "sse.galaxy.pass_arms",
             "inputs": [
               {
-                "letter": "h",
-                "port": "galaxy.jolt_over_binding"
+                "letter": "S",
+                "port": "galaxy.pass_impulse"
+              },
+              {
+                "letter": "t",
+                "port": "galaxy.time_since_pass"
+              },
+              {
+                "letter": "Om",
+                "port": "galaxy.orbit_rate"
+              },
+              {
+                "letter": "ka",
+                "port": "galaxy.epicycle_rate"
               }
             ],
             "outputs": [
               {
-                "letter": "K",
-                "port": "galaxy.jolt_kept_share"
+                "letter": "A",
+                "port": "galaxy.arm_contrast"
+              },
+              {
+                "letter": "p",
+                "port": "galaxy.arm_pitch_tangent"
+              },
+              {
+                "letter": "W",
+                "port": "galaxy.arm_pattern_rate"
               }
             ],
             "params": [
               {
-                "default": 7.5,
-                "description": "heat over binding energy that frees half of the halo, fitted to section 4.1.1 of van den Bosch et al. 2018",
-                "letter": "a",
-                "param": "jolt_for_half",
+                "default": 4.38,
+                "description": "how strongly the stars bunch for a pass of strength 1: the arms' pull 0.82 S^1.1 (Oh et al. 2015) over 0.187, the disc's own share of the pull 2.2 scale lengths out in their galaxy",
+                "letter": "ks",
+                "param": "answer",
                 "range": [
-                  1.0,
-                  50.0
+                  3.5,
+                  5.5
                 ]
               },
               {
-                "default": 0.69,
-                "description": "how steeply the share freed over the share kept climbs with the heat, fitted to the same",
-                "letter": "b",
-                "param": "jolt_steepness",
+                "default": 1.1,
+                "description": "power of S the arms' strength goes by (Oh et al. 2015)",
+                "letter": "ps",
+                "param": "answer_power",
                 "range": [
-                  0.2,
-                  3.0
+                  1.0,
+                  1.2
+                ]
+              },
+              {
+                "default": 3.5,
+                "description": "the power by which the gas's arm contrast exceeds the stars' (Meidt et al. 2021: 3 to 4), as in sse.galaxy.arm_contrast",
+                "letter": "pw",
+                "param": "gas_response",
+                "range": [
+                  3.0,
+                  4.0
+                ]
+              },
+              {
+                "default": 2.9,
+                "description": "turns of the disc from the pass to the strongest arms (Oh et al. 2015: 0.3 to 0.6 billion years in a disc that turns in 0.157)",
+                "letter": "np",
+                "param": "turns_to_peak",
+                "range": [
+                  1.9,
+                  3.8
+                ]
+              },
+              {
+                "default": 3.2,
+                "description": "turns over which the arms then fall by e (Oh et al. 2015: 0.5 billion years)",
+                "letter": "nf",
+                "param": "turns_to_fade",
+                "range": [
+                  2.5,
+                  4.0
+                ]
+              },
+              {
+                "default": 0.315,
+                "description": "tangent of the arms' pitch at their strongest (Oh et al. 2015: 15 to 20 degrees)",
+                "letter": "tp",
+                "param": "pitch_at_peak",
+                "range": [
+                  0.27,
+                  0.36
+                ]
+              },
+              {
+                "default": 0.75,
+                "description": "power of time by which the arms wind up after that (Oh et al. 2015: 0.75; 1 with no pull of their own)",
+                "letter": "w",
+                "param": "winding",
+                "range": [
+                  0.6,
+                  1.0
                 ]
               }
             ],
             "references": [
-              "van den Bosch, F. C., Ogiya, G., Hahn, O. and Burkert, A. 2018, MNRAS 474, 3043: disruption of dark matter substructure, fact or fiction; a jolt of 1 and 10 times a halo's binding energy frees 20 and 55 percent of it. doi:10.1093/mnras/stx2956"
+              "Oh, S. H., Kim, W.-T. and Lee, H. M. 2015, ApJ 807, 73: physical properties of tidal features of interacting disk galaxies, three-dimensional self-consistent models; two-armed spirals of peak strength 0.82 S^1.1, S the push of the pass at seven scale lengths. doi:10.1088/0004-637X/807/1/73",
+              "Meidt, S. E. et al. 2021, ApJ 913, 113: the organization of cloud-scale gas density structure; the gas's arm contrast is the old stars' to a power of 3 to 4. doi:10.3847/1538-4357/abf35b"
             ],
-            "shown": "kept = 1 / (1 + (E/E_b ÷ 7.5)^0.69)",
+            "shown": "s = 4.38 S^1.1 × (n/2.9 up to the peak, then e^−(n − 2.9)/3.2), n = Ω t / 2π; A = tanh(3.5 s); tan i = 0.315 (n/2.9)^−0.75 after the peak; they turn at Ω − κ/2",
             "version": "1.0.0"
           },
           {
@@ -59268,6 +59541,186 @@
               "Mancillas, B. et al. 2019, A&A 632, A122: probing the merger history of red early-type galaxies with their faint stellar substructures; streams and shells stay visible for 0.7 to 4 Gyr. doi:10.1051/0004-6361/201936320"
             ],
             "shown": "N = k s t v × 4πσ² / V, σ = w / 2.563, V = (4π/3) f ((b + w/2)³ − (a − w/2)³), f = w/(a + b) at most 1; share = e^−(N/10)²",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 0.5370631828626454,
+                  "t": 2.0,
+                  "tolerance": 1e-9,
+                  "x": 1.0
+                },
+                {
+                  "H": 0.05429317604420337,
+                  "t": 0.05,
+                  "tolerance": 1e-9,
+                  "x": 0.1
+                }
+              ],
+              "explain": {
+                "curious": "A small galaxy that falls into a big one loses the outside of its dark halo first. What is left shrinks faster than it thins, so it grows denser the more it loses, and a tight little middle can hold on for billions of years.",
+                "science": "An NFW halo stripped by tides follows one curve whatever its orbit: its density is its old one times e^(−r/r_cut)/(1 + r_s/r_cut)^κ, with r_cut set by the share of mass still bound."
+              },
+              "formula": "H = exp(-x / t) / (1 + 1 / t)^k",
+              "inputs": {
+                "k": {
+                  "kind": "model.middle_thinning",
+                  "name": "how much the middle thins as the cut moves in",
+                  "unit": "1"
+                },
+                "t": {
+                  "kind": "galaxy.halo_cut_scaled",
+                  "name": "where the halo is cut off, over its scale radius",
+                  "unit": "1"
+                },
+                "x": {
+                  "kind": "galaxy.halo_radius_scaled",
+                  "name": "distance from the halo's middle over its scale radius",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a dark halo's density is left once a bigger galaxy has stripped it",
+              "outputs": {
+                "H": {
+                  "kind": "galaxy.halo_density_left",
+                  "name": "density there over what it was before anything was lost",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1093/mnras/stab1215",
+                "text": "Errani and Navarro 2021, MNRAS 505, 18",
+                "where": "the density of what is left"
+              }
+            },
+            "id": "sse.galaxy.stripped_halo",
+            "inputs": [
+              {
+                "letter": "x",
+                "port": "galaxy.halo_radius_scaled"
+              },
+              {
+                "letter": "t",
+                "port": "galaxy.halo_cut_scaled"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "H",
+                "port": "galaxy.halo_density_left"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.3,
+                "description": "how much the middle thins as the cut moves in: the power of 1 + r_s/r_cut",
+                "letter": "k",
+                "param": "middle_thinning",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Errani, R. and Navarro, J. F. 2021, MNRAS 505, 18: the asymptotic tidal remnants of cold dark matter subhaloes; what a steady pull leaves of a halo depends only on how much it lost, and nears a halo cut off by an exponential. The power 0.3 is recalled, not read at source. doi:10.1093/mnras/stab1215"
+            ],
+            "shown": "ρ/ρ₀ = e^(−r/r_cut) / (1 + r_s/r_cut)^κ",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "K": 0.800637432081548,
+                  "h": 1.0,
+                  "tolerance": 1e-9
+                },
+                {
+                  "K": 0.4505371492755897,
+                  "h": 10.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Each time a small galaxy dives through a big one's disc, the pull rises and falls so fast that its stars and dark matter are jolted. The loose outside flies off. The middle hardly feels it, so even a jolt far stronger than the grip that holds the galaxy together leaves some of it behind.",
+                "science": "Impulsive heating goes as r², so it goes mostly to matter that is barely bound. Simulated haloes given 1 and 10 times their binding energy lose 20 and 55 percent; a curve with two numbers runs through them and never reaches everything."
+              },
+              "formula": "K = 1 / (1 + (h / a)^b)",
+              "inputs": {
+                "a": {
+                  "kind": "model.jolt_for_half",
+                  "name": "jolt that frees half",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "model.jolt_steepness",
+                  "name": "how steeply the freed part climbs",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "galaxy.jolt_over_binding",
+                  "name": "energy the jolt gives over the energy that holds the halo together",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of a small galaxy's halo a sudden jolt leaves in place",
+              "outputs": {
+                "K": {
+                  "kind": "galaxy.jolt_kept_share",
+                  "name": "share of the halo still bound",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1093/mnras/stx2956",
+                "text": "van den Bosch et al. 2018, MNRAS 474, 3043",
+                "where": "section 4.1.1, a two-number fit to its results"
+              }
+            },
+            "id": "sse.galaxy.jolt_kept",
+            "inputs": [
+              {
+                "letter": "h",
+                "port": "galaxy.jolt_over_binding"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "K",
+                "port": "galaxy.jolt_kept_share"
+              }
+            ],
+            "params": [
+              {
+                "default": 7.5,
+                "description": "heat over binding energy that frees half of the halo, fitted to section 4.1.1 of van den Bosch et al. 2018",
+                "letter": "a",
+                "param": "jolt_for_half",
+                "range": [
+                  1.0,
+                  50.0
+                ]
+              },
+              {
+                "default": 0.69,
+                "description": "how steeply the share freed over the share kept climbs with the heat, fitted to the same",
+                "letter": "b",
+                "param": "jolt_steepness",
+                "range": [
+                  0.2,
+                  3.0
+                ]
+              }
+            ],
+            "references": [
+              "van den Bosch, F. C., Ogiya, G., Hahn, O. and Burkert, A. 2018, MNRAS 474, 3043: disruption of dark matter substructure, fact or fiction; a jolt of 1 and 10 times a halo's binding energy frees 20 and 55 percent of it. doi:10.1093/mnras/stx2956"
+            ],
+            "shown": "kept = 1 / (1 + (E/E_b ÷ 7.5)^0.69)",
             "version": "1.0.0"
           }
         ],
@@ -68336,6 +68789,20 @@
         "range": null
       },
       {
+        "description": "how fast a galaxy's arms turn as a shape, whatever its stars do",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.arm_pattern_rate",
+        "range": null
+      },
+      {
         "description": "tangent of the pitch angle of a galaxy's spiral arms",
         "dim": [
           0,
@@ -68501,6 +68968,20 @@
           0
         ],
         "id": "galaxy.disc_mass",
+        "range": null
+      },
+      {
+        "description": "mass of a galaxy inside its disc's edge, dark matter and all",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.disc_reach_mass",
         "range": null
       },
       {
@@ -68798,6 +69279,34 @@
         "range": null
       },
       {
+        "description": "how far a companion goes round the way a disc turns: 1 with it, 0 over its poles, -1 against it",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.pass_alignment",
+        "range": null
+      },
+      {
+        "description": "push a passing galaxy gives a star at a disc's edge, over the star's own motion",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.pass_impulse",
+        "range": null
+      },
+      {
         "description": "speed of a circular orbit in a galaxy over a companion's speed as it passes",
         "dim": [
           0,
@@ -68809,6 +69318,20 @@
           0
         ],
         "id": "galaxy.passing_slowness",
+        "range": null
+      },
+      {
+        "description": "speed of a companion galaxy as it passes",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.passing_speed",
         "range": null
       },
       {
@@ -69131,6 +69654,20 @@
           0
         ],
         "id": "galaxy.time_since_leaving",
+        "range": null
+      },
+      {
+        "description": "time since a companion galaxy was at its closest",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.time_since_pass",
         "range": null
       },
       {

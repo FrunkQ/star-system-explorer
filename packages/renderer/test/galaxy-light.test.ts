@@ -481,3 +481,23 @@ test("an arm is never darker than the disc beside it, and arms too faint to see 
     assert.ok(sum(over) / 4 > 1, `${c}: ${over}`);
   }
 });
+
+test("two sets of arms, the disc's own and those a passing companion raised, each have their own share of the light", () => {
+  const sets = (own: number, raised: number) => {
+    // Two arms of its own along 0 and 180 degrees, two raised ones across them; straight, so each sector has one arm.
+    const line = (phi: number) => Array.from({ length: 97 }, (_, i): [number, number] => [1 + i / 8, phi]);
+    const chart = { ...chartOf([]), arms: [0, Math.PI, Math.PI / 2, -Math.PI / 2].map(line), arm_contrast: own + raised, arm_strengths: [own, own, raised, raised] } as unknown as GalaxyChart;
+    const c = galaxyLightCloud(chart, light().light);
+    const [a, b] = [0, 0].map((_, k) => {
+      let v = 0;
+      // Outside the bulge, whose light lies at the middle.
+      for (let i = 0; i < c.own; i++) if (Math.hypot(c.at[3 * i]!, c.at[3 * i + 1]!) > 1 && Math.abs(Math.cos(2 * Math.atan2(c.at[3 * i + 1]!, c.at[3 * i]!)) - (k ? -1 : 1)) < 0.1) v += c.lum[i]!;
+      return v;
+    });
+    return a! / b!;
+  };
+  const even = sets(0.3, 0.3);
+  assert.ok(even > 0.8 && even < 1.25, `${even}`);
+  assert.ok(sets(0.5, 0.1) > 1.4 * even);
+  assert.ok(sets(0.1, 0.5) < even / 1.4);
+});

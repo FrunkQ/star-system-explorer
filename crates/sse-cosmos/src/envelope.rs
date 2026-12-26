@@ -324,6 +324,7 @@ impl GalaxyEnvelope<'_> {
     pub fn arm_crest(&self, a: &crate::arms::Arms, r_kpc: f64, t: f64) -> f64 {
         let rd = self.galaxy.now.disc_kpc.max(0.1);
         self.params.arm_phase0 + self.arm_history().turned(t)
+            - a.behind
             - m::ln(r_kpc.max(0.01) / rd) / a.tan_pitch
     }
 

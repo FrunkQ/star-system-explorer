@@ -170,9 +170,11 @@ export function ringsAt(sc: Pick<DiscScars, "rings">, r: number): number {
 }
 
 /** Brightness of the disc at (r, φ) against the undisturbed disc (1): rings and their emptied middles, a lopsided
- * side, driven arms. */
-export function brightnessAt(sc: DiscScars, r: number, phi: number): number {
-  return Math.max(0, ringsAt(sc, r) * (1 + sc.lopsided.amp * Math.cos(phi - sc.lopsided.phase) + sc.arms.amp * Math.cos(2 * (phi - sc.arms.phase))));
+ * side. The arms a pass raised are the kernel's own (`sse.galaxy.pass_arms`) and come with the chart's; only a galaxy
+ * too far off to have a chart (`far`) shows its mark for them, as a plain two-sided wave. */
+export function brightnessAt(sc: DiscScars, r: number, phi: number, far = false): number {
+  const arms = far ? sc.arms.amp * Math.cos(2 * (phi - sc.arms.phase)) : 0;
+  return Math.max(0, ringsAt(sc, r) * (1 + sc.lopsided.amp * Math.cos(phi - sc.lopsided.phase) + arms));
 }
 
 /**
@@ -207,7 +209,7 @@ export interface Frame {
 
 const f1 = (v: number) => v.toFixed(1);
 
-/** Face-on Chart marks in a disc frame: each ring with its emptied middle, the lopsided and driven brightness as a
+/** Face-on Chart marks in a disc frame: each ring with its emptied middle, the lopsided side's brightness as a
  * contour of the disc's edge, and the knots. Paths only; the view inks them. */
 export function faceOnPaths(sc: DiscScars, f: Frame, steps = 96): { rings: { d: string; hole: string; strength: number }[]; edge: string; knots: { x: number; y: number; r: number }[] } {
   const at = (r: number, phi: number) => `${f1(f.cx + r * f.k * Math.cos(phi))} ${f1(f.cy - r * f.k * Math.sin(phi))}`;

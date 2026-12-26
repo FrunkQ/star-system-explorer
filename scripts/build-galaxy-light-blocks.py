@@ -54,6 +54,8 @@ MAN19 = "Mancillas, B. et al. 2019, A&A 632, A122: probing the merger history of
 HJ15 = "Hendel, D. and Johnston, K. V. 2015, MNRAS 454, 2472: tidal debris morphology and the orbits of satellite galaxies; the same debris is a stream on a round orbit and a set of shells on a radial one. doi:10.1093/mnras/stv2035"
 DG16 = "Díaz-García, S., Salo, H., Laurikainen, E. and Herrera-Endoqui, M. 2016, A&A 587, A160: characterization of galactic bars from 3.6 μm S4G imaging; mean bar length over disc scale length by galaxy type, about 600 bars. doi:10.1051/0004-6361/201526161"
 
+OH15 = "Oh, S. H., Kim, W.-T. and Lee, H. M. 2015, ApJ 807, 73: physical properties of tidal features of interacting disk galaxies, three-dimensional self-consistent models; two-armed spirals of peak strength 0.82 S^1.1, S the push of the pass at seven scale lengths. doi:10.1088/0004-637X/807/1/73"
+OH08 = "Oh, S. H., Kim, W.-T., Lee, H. M. and Kim, J. 2008, ApJ 683, 94: physical properties of tidal features in interacting disk galaxies. doi:10.1086/588184"
 LT76 = "Lynds, R. and Toomre, A. 1976, ApJ 209, 382: on the interpretation of ring galaxies, the binary ring system II Hz 4; a companion falling straight through a disc pulls its stars in for a moment, and their rebound is a ring that runs outwards. doi:10.1086/154730"
 ST10 = "Struck, C. 2010, MNRAS 403, 1516: applying the analytic theory of colliding ring galaxies; the impulse and epicyclic approximations. doi:10.1111/j.1365-2966.2009.16224.x"
 
@@ -442,6 +444,88 @@ atoms.append(atom(
     ex))
 
 
+# How a passing companion stirs a disc into arms (GE3b).
+def pass_impulse(m, M, d, v, h, c, ed=7.0, G=G_N):
+    rim = ed * h
+    x_ = max(d, rim)
+    return ((1 + c) / 2) ** 2 * m / M * (rim / x_) ** 2 * math.sqrt(G * M / rim) / v
+
+
+ex = []
+for (m_, M_, d_, v_, h_, c_) in [(1.39e11, 3.16e11, 25.0, 480.0, 3.4, 1.0), (7.0e10, 3.16e11, 45.0, 338.0, 3.4, 1.0), (4.0e10, 1.0e11, 11.0, 250.0, 3.2, 0.5), (1.5e11, 4.0e11, 30.0, 400.0, 6.8, -0.8)]:
+    x = dict(m=m_ * MSUN, M=M_ * MSUN, d=d_ * KPC, v=v_ * 1e3, h=h_ * KPC, c=c_)
+    ex.append(dict(x, ed=7.0, S=pass_impulse(**x)))
+atoms.append(atom(
+    "sse.galaxy.pass_impulse",
+    [("galaxy.satellite_held_mass", "m"), ("galaxy.disc_reach_mass", "M"), ("galaxy.nearest_distance", "d"), ("galaxy.passing_speed", "v"),
+     ("galaxy.disc_scale_length", "h"), ("galaxy.pass_alignment", "c")],
+    [("galaxy.pass_impulse", "S")],
+    [par("disc_edge", "ed", 7.0, [5.0, 9.0], "where the disc's edge is taken to be, in scale lengths (Oh et al. 2015)")],
+    [OH15, OH08],
+    "S = ((1 + cos i)/2)² (m/M) (R/d)³ (ΔT/T), R = 7 h, ΔT = d/v, T = √(R³/GM), d at least R",
+    "How hard a passing galaxy pulls a disc's edge along",
+    "rim = ed * h\nx = max(d, rim)\nw = (1 + c) / 2\nS = w * w * m / M * (rim / x) ^ 2 * sqrt(G * M / rim) / v",
+    {"m": {"kind": "galaxy.satellite_held_mass", "unit": "kg", "name": "companion's mass as it passes"},
+     "M": {"kind": "galaxy.disc_reach_mass", "unit": "kg", "name": "galaxy's mass inside its disc's edge, dark matter and all"},
+     "d": {"kind": "galaxy.nearest_distance", "unit": "m", "name": "distance between the two at their closest"},
+     "v": {"kind": "galaxy.passing_speed", "unit": "m s-1", "name": "companion's speed at its closest"},
+     "h": {"kind": "galaxy.disc_scale_length", "unit": "m", "name": "distance over which the disc's stars thin out by e"},
+     "c": {"kind": "galaxy.pass_alignment", "unit": "1", "name": "1 when the companion goes round the way the disc turns, 0 over its poles, -1 against it"},
+     "ed": {"kind": "model.disc_edge", "unit": "1", "name": "disc's edge in scale lengths"},
+     "G": {"kind": "constant.G", "unit": "m3 kg-1 s-2", "name": "gravitational constant"}},
+    {"S": {"kind": "galaxy.pass_impulse", "unit": "1", "name": "push the pass gives a star at the disc's edge, over the star's own motion"}},
+    {"text": "Oh, Kim and Lee 2015, ApJ 807, 73", "doi": "10.1088/0004-637X/807/1/73", "where": "equation 6, the strength S of a tidal encounter"},
+    "A galaxy that goes by pulls hardest on the near edge of a disc. A heavy one, a near one or a slow one pulls more. It matters which way it goes: one that travels the way the disc turns keeps the same stars company and draws them along, while one going the other way rushes past them and hardly leaves a trace.",
+    "The tidal pull at the disc's edge over the galaxy's own there, times how long the pass lasts over how long a star takes to go round by one radian. The squared cosine is the share of a quadrupole pull, on an orbit tilted by i, that turns with the disc and has two arms (the Wigner function d²₂₂). A body closer than the edge is counted at the edge.",
+    ex, constants={"G": "sheet/G"}))
+
+
+def pass_arms(S, t, Om, ka, ks=4.38, ps=1.1, pw=3.5, np=2.9, nf=3.2, tp=0.315, w=0.75):
+    k_ = Om * max(t, 0.0) / (2 * math.pi) / np
+    g_ = k_ if k_ < 1 else math.exp((1 - k_) * np / nf)
+    return math.tanh(pw * ks * S ** ps * g_), tp * max(k_, 1.0) ** -w, Om - ka / 2
+
+
+ex = []
+for (S_, t_, om_) in [(0.248, 0.45, 39.0), (0.065, 0.45, 39.0), (0.065, 0.2, 39.0), (0.12, 1.5, 39.0), (0.02, 1.0, 25.0)]:
+    x = dict(S=S_, t=t_ * GYR, Om=om_ * 1e3 / KPC, ka=1.4 * om_ * 1e3 / KPC)
+    A_, tan_, w_ = pass_arms(**x)
+    ex.append(dict(x, ks=4.38, ps=1.1, pw=3.5, np=2.9, nf=3.2, tp=0.315, w=0.75, A=A_, p=tan_, W=w_))
+atoms.append(atom(
+    "sse.galaxy.pass_arms",
+    [("galaxy.pass_impulse", "S"), ("galaxy.time_since_pass", "t"), ("galaxy.orbit_rate", "Om"), ("galaxy.epicycle_rate", "ka")],
+    [("galaxy.arm_contrast", "A"), ("galaxy.arm_pitch_tangent", "p"), ("galaxy.arm_pattern_rate", "W")],
+    [par("answer", "ks", 4.38, [3.5, 5.5], "how strongly the stars bunch for a pass of strength 1: the arms' pull 0.82 S^1.1 (Oh et al. 2015) over 0.187, the disc's own share of the pull 2.2 scale lengths out in their galaxy"),
+     par("answer_power", "ps", 1.1, [1.0, 1.2], "power of S the arms' strength goes by (Oh et al. 2015)"),
+     par("gas_response", "pw", 3.5, [3.0, 4.0], "the power by which the gas's arm contrast exceeds the stars' (Meidt et al. 2021: 3 to 4), as in sse.galaxy.arm_contrast"),
+     par("turns_to_peak", "np", 2.9, [1.9, 3.8], "turns of the disc from the pass to the strongest arms (Oh et al. 2015: 0.3 to 0.6 billion years in a disc that turns in 0.157)"),
+     par("turns_to_fade", "nf", 3.2, [2.5, 4.0], "turns over which the arms then fall by e (Oh et al. 2015: 0.5 billion years)"),
+     par("pitch_at_peak", "tp", 0.315, [0.27, 0.36], "tangent of the arms' pitch at their strongest (Oh et al. 2015: 15 to 20 degrees)"),
+     par("winding", "w", 0.75, [0.6, 1.0], "power of time by which the arms wind up after that (Oh et al. 2015: 0.75; 1 with no pull of their own)")],
+    [OH15, MEI21],
+    "s = 4.38 S^1.1 × (n/2.9 up to the peak, then e^−(n − 2.9)/3.2), n = Ω t / 2π; A = tanh(3.5 s); tan i = 0.315 (n/2.9)^−0.75 after the peak; they turn at Ω − κ/2",
+    "The two arms a passing galaxy raises",
+    "k = Om * max(t, 0) / (2 * pi) / np\ng = if k < 1 then k else exp((1 - k) * np / nf)\nA = tanh(pw * ks * S ^ ps * g)\np = tp * max(k, 1) ^ (0 - w)\nW = Om - ka / 2",
+    {"S": {"kind": "galaxy.pass_impulse", "unit": "1", "name": "push the pass gave a star at the disc's edge, over the star's own motion"},
+     "t": {"kind": "galaxy.time_since_pass", "unit": "s", "name": "time since the closest moment"},
+     "Om": {"kind": "galaxy.orbit_rate", "unit": "s-1", "name": "how fast the disc turns where its arms are read"},
+     "ka": {"kind": "galaxy.epicycle_rate", "unit": "s-1", "name": "how fast a star swings in and out about its orbit there"},
+     "ks": {"kind": "model.answer", "unit": "1", "name": "how strongly the stars bunch"},
+     "ps": {"kind": "model.answer_power", "unit": "1", "name": "power of the pass's strength"},
+     "pw": {"kind": "model.gas_response", "unit": "1", "name": "power by which gas answers the stars' arms"},
+     "np": {"kind": "model.turns_to_peak", "unit": "1", "name": "turns to the strongest arms"},
+     "nf": {"kind": "model.turns_to_fade", "unit": "1", "name": "turns to fade by e"},
+     "tp": {"kind": "model.pitch_at_peak", "unit": "1", "name": "tangent of the pitch at the peak"},
+     "w": {"kind": "model.winding", "unit": "1", "name": "power by which they wind up"}},
+    {"A": {"kind": "galaxy.arm_contrast", "unit": "1", "name": "arm contrast in gas and new stars: 0 is a smooth disc, 1 has nothing between the arms"},
+     "p": {"kind": "galaxy.arm_pitch_tangent", "unit": "1", "name": "tangent of the arms' pitch angle"},
+     "W": {"kind": "galaxy.arm_pattern_rate", "unit": "s-1", "name": "how fast the two arms turn as a shape"}},
+    {"text": "Oh, Kim and Lee 2015, ApJ 807, 73; Meidt et al. 2021, ApJ 913, 113", "doi": "10.1088/0004-637X/807/1/73", "where": "section 3.3: peak arm strength against S, its growth and fading, and the pitch angle's; the gas's contrast against the stars'"},
+    "Many of the grandest two-armed spirals, the Whirlpool among them, have a companion close by. Its pull drew the disc out on two sides, and the disc's turning wound the two sides into arms. They are strongest after about three turns, wind tighter and tighter, and are mostly gone after ten. The arms are a crowding that the stars pass through, so they go round more slowly than the stars do.",
+    "Fits to N-body discs passed by a companion in the disc's own plane. Their arm strength F is the arms' pull over the galaxy's; over the disc's own share of that pull (2πGΣR/V² = 0.187 at 2.2 scale lengths in their galaxy) it is the stars' relative bunching s, which agrees with their own measured 1.22 + 0.70 log P. Gas and new stars answer by a power of 3.5. They turn at Ω − κ/2, the rate of a two-armed kinematic wave (section 3.4). Times are counted in turns of the disc, so that they carry over to other galaxies.",
+    ex))
+
+
 # 13. to 18. How a torn satellite's stars spread (GH4b).
 def scale(m_, M_):
     return min(1.0, (m_ / M_) ** (1 / 3))
@@ -607,8 +691,11 @@ atoms.append(atom(
     ex))
 
 p = 'packs/base-physics/formulas/galaxy.json'
+# Blocks written straight into the file (GH2b's stripped_halo and jolt_kept) stay as they are.
+mine = {a["id"] for a in atoms}
+atoms += [a for a in json.load(open(p))["atoms"] if a["id"] not in mine]
 d = {"format": "sse.formulas/1", "family": "sse.galaxy",
-     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it and what arms a passing galaxy raises (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
      "atoms": atoms}
 open(p, 'w').write(json.dumps(d, indent=1, ensure_ascii=False) + "\n")
 print("ok", len(atoms))

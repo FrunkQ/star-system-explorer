@@ -22,6 +22,7 @@ use crate::galaxies::{births, state_at, Ssp};
 use crate::{err, Response};
 use sse_atoms::extinction::ccm_ratio;
 use sse_core::math as m;
+use sse_cosmos::arms::ArmHistory;
 use sse_cosmos::galaxy::Galaxy;
 use sse_cosmos::rings::Disc;
 use sse_light::table::Eye;
@@ -463,12 +464,12 @@ pub(crate) fn satellite_tracks(
     tracks.collect()
 }
 
-/// How the disc's pattern turns: rows of date, radians from where it is now,
-/// and radians a second (`sse_cosmos::arms::Growth::turns`).
+/// How the arms turn as a shape: rows of date, radians from where they are
+/// now, and radians a second (`sse_cosmos::arms::ArmHistory::turns`).
 // plumbing: the rows in the wire's units.
-fn turns(g: &Galaxy, seconds: &dyn Fn(f64) -> i64) -> Vec<(i64, f64, f64)> {
+fn turns(arms: &ArmHistory, g: &Galaxy, seconds: &dyn Fn(f64) -> i64) -> Vec<(i64, f64, f64)> {
     let gyr = sse_cosmos::infall::GYR;
-    let rows = g.growth.as_ref().map_or(vec![], |w| w.turns(&g.now));
+    let rows = arms.turns(g.now.t_gyr);
     rows.iter()
         .map(|r| (seconds(r[0]), r[1], r[2] / gyr))
         .collect()
@@ -479,11 +480,16 @@ fn turns(g: &Galaxy, seconds: &dyn Fn(f64) -> i64) -> Vec<(i64, f64, f64)> {
 /// its stars. Dates are whole seconds from the origin; lengths kpc and speeds
 /// kpc a second, in the host's frame.
 // plumbing: reads the followed orbits and the strands' tables.
-pub(crate) fn motion(g: &Galaxy, over: f64, seconds: &dyn Fn(f64) -> i64) -> serde_json::Value {
+pub(crate) fn motion(
+    g: &Galaxy,
+    arms: &ArmHistory,
+    over: f64,
+    seconds: &dyn Fn(f64) -> i64,
+) -> serde_json::Value {
     let gyr = sse_cosmos::infall::GYR;
     let Some(asm) = &g.assembled else {
         return serde_json::json!({
-            "satellites": [], "strands": [], "least_kpc": 0.0, "turns": turns(g, seconds),
+            "satellites": [], "strands": [], "least_kpc": 0.0, "turns": turns(arms, g, seconds),
         });
     };
     // Place and speed, four figures each.
@@ -513,7 +519,7 @@ pub(crate) fn motion(g: &Galaxy, over: f64, seconds: &dyn Fn(f64) -> i64) -> ser
         }))
     });
     let whole: Vec<_> = whole.collect();
-    let turns = turns(g, seconds);
+    let turns = turns(arms, g, seconds);
     let Some((op, rp)) = &asm.shapes_with else {
         return serde_json::json!({ "satellites": whole, "strands": [], "least_kpc": 0.0, "turns": turns });
     };

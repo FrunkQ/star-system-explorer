@@ -104,8 +104,32 @@ No one-frame jumps in either collision. What the films showed, and what it is:
   15 million at 4 and 24 million at 9, with a bulge of 0.06 billion that the merger makes 8.3 billion. Whether a disc
   that old should be thinner inside than at 9 kpc is a question for the galaxy's growth laws; not looked into.
 - **The corner of its long tail** is where the sheet folds back on itself.
-- **Arms do not answer a pass.** g3's companion has 5.7 billion suns of stars to the host's 26 billion and passes at 26 and 11
-  kpc. Such a pass should raise or bend the arms; the kernel's arms come from the disc alone. Needs a law, not drawing.
+- **Arms did not answer a pass.** g3's companion has 5.7 billion suns of stars to the host's 26 billion and passes at 26 and 11
+  kpc. The kernel's arms came from the disc alone. Now they answer: next section.
+
+### A pass raises arms (26 Dec 2026)
+
+Held on a branch (Alex, 26 Dec, 13:47) until the collapse engine manages the maths. Full Rust tests, clippy and golden lines
+not run on the final code, and not filmed.
+
+Two blocks, both open to change: `sse.galaxy.pass_impulse` (the push from the companion's mass, distance, speed and way round)
+and `sse.galaxy.pass_arms` (the two arms that push leaves, by the turns since). `ArmHistory` keeps one set a closest approach
+and gives the three strongest beside the disc's own two, so gas, new stars, supernovae, nebulae and the chart all have them.
+
+- Fitted by Oh, Kim and Lee (2015) to six N-body discs; the block gives back their arm strengths to within a third, and their
+  separate measure of the stars' bunching (1.22 + 0.70 log P), which was not used, agrees.
+- Nothing is set for a film: lighter, further, faster, tilted or backwards passes each leave less (tested), and one going
+  straight against the disc's turning leaves none.
+- **How fast it turns** (asked by Alex of the g3 film, 26 Dec). Its stars go round at 128 km/s at 7 kpc: one turn in 340
+  million years, 3.4 seconds at 100 million years a second. That is physical. Raised arms are a crowding the stars pass through
+  and turn at Ω − κ/2, about a third of it (`behind`); before, every arm went round with the stars. The picture's own turning
+  (`galaxy_motion`'s `turns`) goes with the stronger set, so the arms stay sharp from one date's picture to the next.
+- Drawing: the chart gives each arm its set's contrast (`arm_strengths`). One set with the strength of both, as first built,
+  made the galaxy's own three arms stronger where two more should have come.
+- Over 104 galaxies today 89 have arms where 81 did, and 47 of them two arms where 35 did (surveys: 60 to 70 per cent two).
+- The older `driven_arms` mark was a plain two-sided wave laid over the disc at a drawn angle. A galaxy with a chart no longer
+  shows it as light, as its arms are now real; one too far off for a chart still does.
+- `scripts/build-galaxy-light-blocks.py` threw away the two blocks GH2b wrote straight into `galaxy.json`; it now keeps them.
 
 ## Left out
 - Gas in the tails, and the new stars it makes there outside the dwarfs: they are as old stars.

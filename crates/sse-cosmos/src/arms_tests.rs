@@ -140,3 +140,153 @@ fn a_disc_with_no_cold_gas_or_restless_stars_has_no_arms() {
     };
     assert_eq!(e.arm(&p), 1.0);
 }
+
+/// A galaxy one companion passed, `t` Gyr old, at `r` kpc and `v` km/s, with
+/// `m` solar masses and going round the disc's way by `prograde`.
+fn passed(g: &Galaxy, t: f64, m: f64, r: f64, v: f64, prograde: f64) -> Galaxy {
+    let fate = serde_json::json!({
+        "address": "it", "t_gyr": t, "pos_kpc": [r, 0.0, 0.0], "vel_kpc_gyr": [0.0, v, 0.0], "r_kpc": r,
+        "dark_kept": 1.0, "stars_kept": 1.0, "heat": 0.0, "quench_gyr": null, "merged_gyr": null,
+        "disrupted_gyr": null, "pericentres": 1, "peri_kpc": r, "apo_kpc": r, "disc_passes": 0,
+        "step_gyr": 0.01, "steps": 1, "labels": [], "track": [], "kept": [],
+        "passes": [{"t_gyr": t, "disc": false, "r_kpc": r, "big_r_kpc": r, "speed_kms": v, "vz_kms": 0.0,
+            "prograde": prograde, "bound_msun": m, "v_c_kms": 200.0, "host_inside_msun": 1.0e11,
+            "disc_msun": 1.0e10, "disc_kpc": 3.0, "inner_share": 0.0, "slowness": 0.0}],
+    });
+    let mut out = g.clone();
+    out.assembled = Some(crate::feed::Assembled {
+        satellites: vec![crate::remains::Satellite {
+            from: "it".into(),
+            fate: serde_json::from_value(fate).unwrap(),
+            births: vec![],
+            infall_msun: m,
+            half_kpc: 1.0,
+            own: None,
+        }],
+        ..Default::default()
+    });
+    out
+}
+
+#[test]
+fn a_pass_raises_two_arms_that_wind_up_and_fade() {
+    let (c, w) = crate::g3_tests::world();
+    let (g, d) = crate::g3_tests::milky_way_like(&c, &w);
+    let own = env(&g, &d, EnvelopeParams::default());
+    let own = own.arm_history();
+    // A companion of about a third of the galaxy's mass, at the disc's edge.
+    let (t0, r, v) = (10.0, 30.0, 400.0);
+    let arms = |m: f64, r: f64, v: f64, way: f64| {
+        let g = passed(&g, t0, m, r, v, way);
+        env(&g, &d, EnvelopeParams::default()).arm_history().clone()
+    };
+    let hit = arms(1.0e11, r, v, 1.0);
+    let dates: Vec<f64> = (0..400).map(|i| t0 - 1.0 + 0.01 * f64::from(i)).collect();
+    // Nothing reaches back before it, and in the end nothing is left.
+    for t in dates.iter().filter(|t| **t <= t0) {
+        assert_eq!(hit.contrast(*t), own.contrast(*t));
+    }
+    let far = t0 + 3.7;
+    assert!((hit.contrast(far) - own.contrast(far)).abs() < 0.02);
+    // In between two strong arms, soon after it, and no jump on the way.
+    let gain = |h: &crate::arms::ArmHistory, t: f64| h.contrast(t) - own.contrast(t);
+    let peak = |h: &crate::arms::ArmHistory| -> (f64, f64) {
+        dates.iter().fold((0.0, 0.0), |b, t| {
+            let x = gain(h, *t);
+            if x > b.1 {
+                (*t, x)
+            } else {
+                b
+            }
+        })
+    };
+    let (at, most) = peak(&hit);
+    println!(
+        "own {:.2}, gains {most:.2} at {:.2} Gyr after",
+        own.contrast(at),
+        at - t0
+    );
+    assert!((0.05..1.0).contains(&(at - t0)) && most > 0.3);
+    assert_eq!(hit.at(at).count, 2);
+    for t in dates.windows(2) {
+        let step = (hit.contrast(t[1]) - hit.contrast(t[0])).abs();
+        assert!(step < 0.12, "{step} at {}", t[1]);
+    }
+    // Drawn, it is the disc's own arms and the two raised ones, each at its
+    // own strength.
+    let sets = hit.sets(t0 + 1.0, 0.01);
+    assert_eq!(sets.len(), 2);
+    assert_eq!((sets[0].count, sets[1].count), (own.at(t0 + 1.0).count, 2));
+    let sum: f64 = sets.iter().map(|a| a.contrast).sum();
+    assert!((sum - hit.contrast(t0 + 1.0)).abs() < 1.0e-12);
+    assert_eq!(hit.sets(t0, 0.01).len(), 1);
+    // They wind up as they fade.
+    let raised = |t: f64| {
+        let sets = hit.around(t);
+        assert!(sets.iter().map(|(w, a)| w * a.contrast).sum::<f64>() <= 1.0 + 1.0e-12);
+        sets[2].1
+    };
+    assert!(raised(t0 + 1.5).tan_pitch < 0.6 * raised(t0 + 0.3).tan_pitch);
+    // As a shape they turn more slowly than the stars, and the picture's own
+    // turning goes with them while they are the stronger, and with the disc
+    // before the pass.
+    let slip = raised(t0 + 0.6).behind - raised(t0 + 0.3).behind;
+    let disc = hit.turned(t0 + 0.6) - hit.turned(t0 + 0.3);
+    println!("the disc turns {disc:.2} and leaves them {slip:.2} behind");
+    assert!(slip > 0.5 * disc && slip < 0.9 * disc);
+    let speed = |h: &crate::arms::ArmHistory, t: f64| {
+        let rows = h.turns(g.now.t_gyr);
+        assert_eq!(rows.last().unwrap()[1], 0.0);
+        let i = rows.partition_point(|r| r[0] < t);
+        (rows[i][1] - rows[i - 1][1]) / (rows[i][0] - rows[i - 1][0])
+    };
+    assert!((speed(&hit, t0 - 0.3) / speed(own, t0 - 0.3) - 1.0).abs() < 0.03);
+    assert!(speed(&hit, t0 + 0.3) < 0.6 * speed(own, t0 + 0.3));
+    // Lighter, further off, faster, over the poles or the other way round:
+    // each leaves less.
+    let less = [
+        arms(2.0e10, r, v, 1.0),
+        arms(1.0e11, 2.0 * r, v, 1.0),
+        arms(1.0e11, r, 3.0 * v, 1.0),
+        arms(1.0e11, r, v, 0.0),
+        arms(1.0e11, r, v, -1.0),
+    ]
+    .map(|h| peak(&h).1);
+    println!("lighter, further, faster, over the poles, backwards: {less:.2?}");
+    assert!(less.iter().all(|x| *x < most));
+    assert_eq!(less[4], 0.0);
+}
+
+/// The block's arms against the N-body discs it was fitted to (Oh, Kim and Lee
+/// 2015, table 1): strength S of the pass, and the arms' pull F at its most.
+#[test]
+fn raised_arms_are_as_strong_as_in_n_body_discs() {
+    let law = sse_physics::law("sse.galaxy.pass_arms").unwrap();
+    // Their galaxy: how fast it turns 2.2 scale lengths out, radians a second,
+    // and the disc's own share of the pull there.
+    let (rate, share) = (292.0e3 / (7.48 * 1000.0 * sse_core::sheet::PC), 0.187);
+    let gyr = 1.0e9 * sse_core::sheet::YR_JULIAN;
+    for (s, f) in [
+        (0.248, 0.173),
+        (0.166, 0.108),
+        (0.121, 0.066),
+        (0.134, 0.111),
+        (0.091, 0.061),
+        (0.065, 0.039),
+    ] {
+        let mut most = (0.0, 0.0);
+        for i in 1..200 {
+            let t = 0.01 * f64::from(i);
+            let out = law.run_vec(&[s, t * gyr, rate, 1.4 * rate]).unwrap();
+            let x = out[0].min(1.0 - 1.0e-12);
+            // The gas's answer taken off again.
+            let stars = m::ln((1.0 + x) / (1.0 - x)) / 7.0;
+            if stars > most.1 {
+                most = (t, stars);
+            }
+        }
+        assert!((0.3..=0.6).contains(&most.0), "at {} Gyr", most.0);
+        let off = most.1 * share / f;
+        assert!((0.75..1.35).contains(&off), "S {s}: {off} of theirs");
+    }
+}

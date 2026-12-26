@@ -176,6 +176,8 @@ thread_local! {
         const { std::cell::RefCell::new((String::new(), std::collections::BTreeMap::new())) };
 }
 const BAR_LENGTH: &str = "sse.galaxy.bar_length";
+/// A set of spiral arms with less contrast than this is not drawn.
+const SET_LEAST: f64 = 0.01;
 const EVENT_MEMO_CAP: usize = 250_000;
 
 /// Run `f` with the kept space weights for the galaxy named by `key`.
@@ -850,8 +852,8 @@ pub(crate) fn galaxy_scene_node(a: SceneAsk) -> Result<serde_json::Value, Respon
     })
 }
 
-/// GE3b: how a galaxy's satellites and torn stars move, for all its time: only
-/// its own growth, no rings and no light.
+/// GE3b: how a galaxy's satellites and torn stars move, for all its time, and
+/// how its arms turn. No light.
 pub(crate) fn galaxy_motion(
     a: &GalaxyAt,
     edits: Option<&[sse_cosmos::galaxy::Edit]>,
@@ -864,7 +866,22 @@ pub(crate) fn galaxy_motion(
         // plumbing: the galaxy's clock to whole seconds, now mapped onto the present.
         let second = present_s() as f64 / now_gyr()?;
         let seconds = |t: f64| (t * second).round() as i64;
-        let mut m = crate::galaxy_light::motion(&g, over, &seconds);
+        let addr: Address = h
+            .address
+            .parse()
+            .map_err(|e| err("bad_address", format!("{e:?}")))?;
+        let d = rings::evolve(&g, &cp.galaxy, &cp.rings, *a.seed, &addr);
+        let env = GalaxyEnvelope {
+            galaxy: &g,
+            disc: &d,
+            params: cp.envelope.clone(),
+            seed: *a.seed,
+            address: addr,
+            remains: Default::default(),
+            texture: Default::default(),
+            arms: Default::default(),
+        };
+        let mut m = crate::galaxy_light::motion(&g, env.arm_history(), over, &seconds);
         m["address"] = serde_json::json!(h.address);
         Ok(m)
     })
@@ -1068,22 +1085,34 @@ fn galaxy_chart_of(
     let inner = bar_half.unwrap_or(rd * 0.5);
     let own = env.arm_history().at(at);
     let shown = own.contrast > 0.0 && own.contrast >= cp.envelope.arm_least;
-    let count = if shown { own.count } else { 0 };
-    let arms: Vec<Vec<[f64; 2]>> = (0..count)
-        .map(|k| {
-            (0..=96)
-                .map(|i| {
-                    // Log-spaced radii, so the tight inner windings stay smooth.
-                    let r = inner * m::pow(outer / inner, f64::from(i) / 96.0);
-                    let turn = m::TAU * f64::from(k) / f64::from(own.count);
-                    [r, env.arm_crest(&own, r, at) + turn]
-                })
-                .collect()
-        })
-        .collect();
+    // The disc's own arms and those its companions raised (GE3b), each arm
+    // with the contrast of its set.
+    let sets = if shown {
+        env.arm_history().sets(at, SET_LEAST)
+    } else {
+        vec![]
+    };
+    let mut arms: Vec<Vec<[f64; 2]>> = vec![];
+    let mut arm_strengths: Vec<f64> = vec![];
+    for set in &sets {
+        for k in 0..set.count {
+            arms.push(
+                (0..=96)
+                    .map(|i| {
+                        // Log-spaced radii, so the tight inner windings stay smooth.
+                        let r = inner * m::pow(outer / inner, f64::from(i) / 96.0);
+                        let turn = m::TAU * f64::from(k) / f64::from(set.count);
+                        [r, env.arm_crest(set, r, at) + turn]
+                    })
+                    .collect(),
+            );
+            arm_strengths.push(set.contrast);
+        }
+    }
     let deg = 180.0 / m::PI;
     // The bar points at the start of the first arm (fudge row GA1-bar-length).
-    let bar = bar_half.map(|half| (half, env.arm_crest(&own, half, at) * deg));
+    let first = sets.first().copied().unwrap_or(own);
+    let bar = bar_half.map(|half| (half, env.arm_crest(&first, half, at) * deg));
     let place = a.place_kpc.map(|r| {
         let l = env.local(
             Place {
@@ -1113,6 +1142,7 @@ fn galaxy_chart_of(
         "sun_radius_kpc": sun_r,
         "disc_kpc": rd,
         "arms": arms,
+        "arm_strengths": arm_strengths,
         "arm_contrast": if shown { own.contrast } else { 0.0 },
         "arm_pitch_deg": if shown { m::atan2(own.tan_pitch, 1.0) * deg } else { 0.0 },
         "bar_half_kpc": bar.map(|b| b.0),
