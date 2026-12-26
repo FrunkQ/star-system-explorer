@@ -31,6 +31,19 @@ export async function builtFrom(session: ViewSession, subject: PlayerSubject | u
   return plain<BuiltFrom>({ ship: r.ship, needs: sums?.ok ? sums.sums.needs : null, style: recipe?.style ?? "", seed: recipe?.seed ?? 1, ...(recipe?.overrides ? { overrides: recipe.overrides } : {}), ...(build ? { build } : {}), ...paint });
 }
 
+/** The craft in orbit of a world, in the kernel's order, each by the design it names or the build kept with it; `skip` is the party's ship. */
+export async function craftOverhead(session: ViewSession, a: { system: string; body: string; since_present_s: number; skip?: string }): Promise<{ design?: string; build?: unknown }[]> {
+  if (!session.shipsAt) return [];
+  const [ships, scene] = await Promise.all([session.shipsAt({ at_s: a.since_present_s, system: a.system }), session.scene(a.system).catch(() => null)]);
+  if (!ships.ok || !scene?.ok) return [];
+  return ships.ships.ships.flatMap((s) => {
+    const c = !s.ground && s.with === a.body && s.construct !== a.skip ? scene.scene.subjects.find((x) => x.address === s.construct) : undefined;
+    const fact = c ? factOf(c, DESIGN_FIELD) : undefined;
+    const [design, build] = [designRefOf(fact), buildOf(fact)];
+    return design || build ? [{ ...(design ? { design } : {}), ...(build ? { build } : {}) }] : [];
+  });
+}
+
 /** The campaign's landed constructs within reach of a site, nearest first; `skip` is the party's ship, drawn as the lander. */
 export async function builtRound(
   session: ViewSession,
