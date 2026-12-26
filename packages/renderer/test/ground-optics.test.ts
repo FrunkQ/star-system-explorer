@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanSnowAlbedo, forgetGroundOptics, groundReflectance, groundRowsOf, groundUnderSnow, readGroundOptics, reflectanceAt, rowBands, withGround, GROUND_ROWS } from "../src/ground-optics.ts";
+import { LAND_AS_IT_LIES, WET_DARKENING, cleanSnowAlbedo, forgetGroundOptics, groundReflectance, groundRowsOf, groundUnderSnow, landTone, readGroundOptics, reflectanceAt, rowBands, withGround, GROUND_ROWS } from "../src/ground-optics.ts";
 import { sampleColour, SURFACE_MATERIALS, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { readFileSync } from "node:fs";
 import { Session } from "../../ui-contract/src/session.ts";
@@ -118,6 +118,44 @@ test("PQ6b: the airless naming here is the pack's; a world's record names its ow
     groundRowsOf(mars),
   );
   assert.deepEqual(groundReflectance(o, "basalt", 1), [0.107, 0.092, 0.077]);
+  forgetGroundOptics();
+});
+
+// FE2 (two critics, 26 Dec 2026: Ixora's bare land "one flat pink patch"): land on its regime's one albedo is drawn
+// about it by the kernel's own wetness and loose cover, on any world with a sea under air and on no other.
+test("FE2: a living world's bare land darkens where wet and swept to rock, lightens under dry sand, about the kernel's mean", async () => {
+  const pack = JSON.parse(readFileSync(new URL("../../../packs/base-surface/pack.json", import.meta.url), "utf8"));
+  const find = (v: unknown): unknown => {
+    if (!v || typeof v !== "object") return undefined;
+    if ("wet_darkening" in v) return (v as { wet_darkening: unknown }).wet_darkening;
+    for (const x of Object.values(v)) {
+      const f = find(x);
+      if (f !== undefined) return f;
+    }
+    return undefined;
+  };
+  assert.equal(WET_DARKENING, find(pack), "a copy of base-surface's wet_darkening");
+  assert.ok(Math.abs(landTone(LAND_AS_IT_LIES.wet, LAND_AS_IT_LIES.mantle) - 1) < 1e-12, "1 at the mean");
+  // Absolute, against MODIS over the Sahara and Arabia (darkest rock to brightest sand a factor of about 2.5).
+  const span = landTone(0, 1) / landTone(0, 0);
+  assert.ok(span > 1.6 && span < 2.6, `dry sand over dry rock ${span}`);
+
+  forgetGroundOptics();
+  const granite = SURFACE_MATERIALS.indexOf("granite");
+  const ground = pack.provides.other.surface.ground;
+  const all = (v: number) => [v, v, v, v];
+  const tile = (address: string, wet: number, dust: number): SurfaceTile => ({ address, key: { face: 0, level: 0, x: 0, y: 0 }, samples: 2, spacing_m: 1, epoch_myr: 0, elevation_dm: all(0), material: all(granite), cover: all(0), albedo: all(280), slope_ddeg: [], surface_age_myr: [], pending: [], hash: "h", wetness: all(wet), dust: all(dust) });
+  groundRowsOf({ address: "u:x/sys:a/1", sea: { level_m: 0 }, ground: { airless: false, rows: ground.under_air } });
+  groundRowsOf({ address: "u:x/sys:a/2", ground: { airless: false, rows: ground.under_air } });
+  const o = await readGroundOptics(sheet);
+  const green = (address: string, wet: number, dust: number) => withGround([tile(address, wet, dust)], o)[0]!.ground_rgb![1]!;
+  // A tile's own address, as the surface read gives it: its world's.
+  const at = "u:x/sys:a/1/shell:surface/tile:0.0.0.0";
+  assert.ok(green(at, 0, 255) - green(at, 0, 0) > 30, `dry sand ${green(at, 0, 255)} against rock ${green(at, 0, 0)}`);
+  assert.ok(green(at, 0, 128) - green(at, 255, 128) > 30, `dry ${green(at, 0, 128)} against wet ${green(at, 255, 128)}`);
+  assert.equal(green("u:x/sys:a/2/shell:surface/tile:0.0.0.0", 0, 255), green("u:x/sys:a/2", 0, 0), "a dry world's stays as it was");
+  // The same address finds its world's rows, so finer tiles are not drawn with the airless soils.
+  assert.equal(groundRowsOf(undefined, at).regolith!.fresh, ground.under_air.regolith.fresh);
   forgetGroundOptics();
 });
 
