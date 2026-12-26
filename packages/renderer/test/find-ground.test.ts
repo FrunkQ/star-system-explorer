@@ -90,3 +90,22 @@ test("a set that wants a storm goes where the kernel's own rain is heaviest, not
   const calm = await findSetting(setting([], () => 0), where, ["storm"]);
   assert.ok(calm.ok && calm.at.canopy_m === 40 && calm.at.storm === undefined, JSON.stringify(calm));
 });
+
+test("it stops looking once a few places have all that is wanted: each river scan costs the GM time", async () => {
+  // Thirty woods on one face, each with a river beside it.
+  const many = face(0, Array.from({ length: 30 }, (_, q) => ({ i: 3 + 5 * (q % 6), j: 3 + 5 * Math.floor(q / 6), closure: 0.9, canopy_m: 30, moist: 0.9 })));
+  let scans = 0;
+  const vertex = { z_m: 1, bank_m: 2, width_m: 30, depth_m: 3, channel_width_m: 40, channel_depth_m: 4, speed_m_s: 1, heading_rad: 0 };
+  const k = {
+    ...setting([], () => 0),
+    livingCover: async () => ({ ok: true, living: read([many]) }),
+    groundCharacter: async (q: { site: { lat_deg: number; lon_deg: number } }) => {
+      scans++;
+      const { lat_deg, lon_deg } = q.site;
+      return { ok: true, ground: { rivers: [{ id: 1, state: "flowing", style: "straight", slope: 0.01, vertices: [{ lat_deg, lon_deg, ...vertex }, { lat_deg: lat_deg + 0.1, lon_deg, ...vertex }] }] } };
+    },
+  } as unknown as SettingReader;
+  const r = await findSetting(k, where, ["river"]);
+  assert.ok(r.ok && r.at.river_m !== undefined, JSON.stringify(r));
+  assert.ok(scans > 0 && scans <= 6, `${scans} scans`);
+});
