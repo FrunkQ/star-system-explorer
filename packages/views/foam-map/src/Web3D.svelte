@@ -12,7 +12,7 @@
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, basis, createStage, cubeEdges, mixCss, orbitOfPose, poseOfOrbit, SPACE_CSS, SPACE_MARK_CSS, starCss, webThreads, webGlow, webLights, webMarks, webParcelLevels, webLightCloud, webGlowMeter, webLensLight, sliceDepth, lifeLayer, strandCloud, strandMeter, WEB_LIFE, WEB_STRANDS, longTimeWords, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind, type WebLens } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, basis, createStage, cubeEdges, mixCss, orbitOfPose, poseOfOrbit, SPACE_CSS, SPACE_MARK_CSS, starCss, webThreads, webGlow, webLights, webMarks, webParcelLevels, webLightCloud, webGlowMeter, WEB_GLOW, webLensLight, sliceDepth, lifeLayer, strandCloud, strandMeter, WEB_LIFE, WEB_STRANDS, longTimeWords, WEB_DARK_GLOW, WEB_LEVEL_INK, WEB_LIGHT_K, zoomCam, type GpuDots, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WebKind, type WebLens } from "../../../renderer/src/index.ts";
   import { adaptedKey, constant, HUMAN_EYE, meteredAt, SEEN_ELEVATION, WEB_CUBE_FOV, sayNumber, webId, type SeenFrom, type CameraMetered, type ViewPort, type WireLook, type WebCube, type WebGalaxies, type WebStrands } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -383,7 +383,7 @@
     const origin: Vec3 = [eye[0], eye[1], eye[2]];
     const fade = inner && aim ? { centre: [innerAt[0], innerAt[1], innerAt[2]] as Vec3, radius: inner.radius_mpc, inside: inner.alpha } : null;
     const l = lensed ?? c;
-    return [{ key: lensed ? lensKey : cloudKey, at: l.at, sigma: l.sigma, rgb: l.rgb, shape: l.shape, points: l.points, points_rgb: l.points_rgb, origin, scale, pixel_sr, fade }];
+    return [{ key: lensed ? lensKey : cloudKey, at: l.at, sigma: l.sigma, rgb: l.rgb, shape: l.shape, points: l.points, points_rgb: l.points_rgb, points_near: WEB_GLOW.near_mpc, origin, scale, pixel_sr, fade }];
   }
   /** Dark matter and gas for this frame: each metered over the frame and put at its own grey, in a soft slice facing the eye. */
   function matterClouds(fw: Vec3, u: Vec3, f: StageFrame): LightCloud[] {

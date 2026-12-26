@@ -19,6 +19,7 @@
 // one colour, the listed galaxies' light-weighted mix.
 import type { Vec3 } from "./frames.ts";
 import { galaxyLight, webParcelPlaces, type WebCubeData, type WebGalaxyData } from "./web-cube.ts";
+import { aheadShare } from "./soft-volumes.ts";
 import { lampRgb, luminousEfficacy } from "./lights.ts";
 import { constant, longTimeWords } from "../../ui-contract/src/index.ts";
 
@@ -35,6 +36,12 @@ export const WEB_GLOW = {
    * to its shape, since the field was smoothed before the step and no structure finer than that was read.
    */
   floor_share: 0.18,
+  /**
+   * How near a listed galaxy counts as a point, display Mpc: its light falls as 1/(d² + near²), drawn and metered
+   * alike. A bare inverse square has no top, so on a flight in, a galaxy passing the camera flared across the frame
+   * for one picture and pulled the meter down, dimming the whole web. From outside a cube it changes nothing to see.
+   */
+  near_mpc: 8,
 };
 
 export const WEB_GLOW_REFS = [
@@ -151,6 +158,7 @@ export function webGlowMeter(w: WebLightCloud, view: { eye: Vec3; forward: Vec3;
   const ty = Math.tan(view.fovY / 2);
   const tx = ty * view.aspect;
   let lux = 0;
+  const near2 = WEB_GLOW.near_mpc ** 2;
   const add = (at: Float32Array, lum: Float64Array, sigma: Float32Array | null) => {
     for (let i = 0; i < lum.length; i++) {
       const x = at[3 * i]! - eye[0];
@@ -158,10 +166,17 @@ export function webGlowMeter(w: WebLightCloud, view: { eye: Vec3; forward: Vec3;
       const z = at[3 * i + 2]! - eye[2];
       const d = x * f[0] + y * f[1] + z * f[2];
       if (d <= 0) continue;
-      if (Math.abs(x * r[0] + y * r[1] + z * r[2]) > d * tx || Math.abs(x * u[0] + y * u[1] + z * u[2]) > d * ty) continue;
-      // Inside a glow its light comes from all round: count it as seen from its own width.
-      const d2 = Math.max(x * x + y * y + z * z, sigma ? sigma[i]! * sigma[i]! : 0) * MPC_M * MPC_M;
-      lux += lum[i]! / (4 * Math.PI * d2);
+      // How much of it the frame holds: it crosses the edge over its own width, not in one step.
+      const wide = sigma ? sigma[i]! : WEB_GLOW.near_mpc;
+      const held = (past: number) => Math.max(0, Math.min(1, 0.5 + past / (2 * wide)));
+      const seen = held(d * tx - Math.abs(x * r[0] + y * r[1] + z * r[2])) * held(d * ty - Math.abs(x * u[0] + y * u[1] + z * u[2]));
+      // What comes level with the eye thins out rather than going in one step, as the glows are drawn to (`ahead`).
+      const share = seen * aheadShare(d, wide);
+      if (share <= 0) continue;
+      // Inside a glow its light comes from all round: count it as seen from its own width. A point stops growing close by.
+      const r2 = x * x + y * y + z * z;
+      const d2 = (sigma ? Math.max(r2, sigma[i]! * sigma[i]!) : r2 + near2) * MPC_M * MPC_M;
+      lux += (share * lum[i]!) / (4 * Math.PI * d2);
     }
   };
   add(w.at, w.lum, w.sigma);

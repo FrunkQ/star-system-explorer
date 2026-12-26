@@ -94,7 +94,7 @@ try {
     const s = await page
       .evaluate(() => {
         const p = document.querySelector("[data-journey-player]");
-        return p && { t: Number(p.getAttribute("data-journey-t") ?? "0"), rung: p.getAttribute("data-journey-rung"), width: document.querySelector("[data-journey-width]")?.textContent ?? "", go: document.querySelector("[data-journey-go]")?.textContent?.trim(), done: p.hasAttribute("data-journey-done") };
+        return p && { t: Number(p.getAttribute("data-journey-t") ?? "0"), rung: p.getAttribute("data-journey-rung"), width: document.querySelector("[data-journey-width]")?.textContent ?? "", meter_cd: document.querySelector("[data-meter-cd]")?.getAttribute("data-meter-cd") ?? undefined, go: document.querySelector("[data-journey-go]")?.textContent?.trim(), done: p.hasAttribute("data-journey-done") };
       })
       .catch(() => null);
     if (!s) break;
