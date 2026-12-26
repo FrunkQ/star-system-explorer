@@ -37,6 +37,14 @@ pub struct TimeSettings {
     pub giant_steps: u32,
     pub tide_substeps: u32,
     pub white_dwarf_steps: u32,
+    /// What a star sheds when it dies is gone within thousands of years, far
+    /// inside one step of the remnant's cooling, so the years after the death
+    /// get steps of their own: this many, even in the log of the time since,
+    /// from the first of `outflow_s` to the last.
+    #[serde(default)]
+    pub outflow_steps: u32,
+    #[serde(default)]
+    pub outflow_s: [f64; 2],
     /// A pair closer than this many mutual Hill radii opens a detailed window.
     pub window_hill: f64,
     pub window_years: f64,
@@ -283,8 +291,9 @@ impl sse_physics::Settings for TimeSettings {
     }
 }
 
-/// A world a detailed window set loose: address, name, semi-major axis before.
-type Lost = (String, String, f64);
+/// A world a detailed window set loose: address, name, semi-major axis before,
+/// and the speed it keeps far from the star, km/s.
+type Lost = (String, String, f64, f64);
 
 impl<'a> Ageing<'a> {
     pub fn new(settings: &'a TimeSettings, spec: &'a SystemSpec) -> Result<Self, String> {
@@ -341,6 +350,14 @@ impl<'a> Ageing<'a> {
                 .min(l.t_end - 1.0e-6),
         );
         push(l.t_end);
+        let [first, last] = s.outflow_s;
+        if first > 0.0 && last > first {
+            let n = s.outflow_steps.max(2) - 1;
+            for k in 0..s.outflow_steps {
+                let since_s = first * m::pow(last / first, f64::from(k) / f64::from(n));
+                push(l.t_end + since_s / (1.0e6 * sse_core::time::YEAR_S as f64));
+            }
+        }
         let span = (t1 - l.t_end).max(1.0);
         for k in 0..=s.white_dwarf_steps {
             push(l.t_end + m::pow(span, f64::from(k) / f64::from(s.white_dwarf_steps)));
@@ -611,7 +628,7 @@ impl<'a> Ageing<'a> {
                 if let Some((wr, lost)) = self.window(tb, &mut live, &reason) {
                     run.work += wr.steps;
                     run.windows.push(wr);
-                    for (who, name, a0) in lost {
+                    for (who, name, a0, away) in lost {
                         ev(
                                 &mut run,
                                 tb,
@@ -619,7 +636,7 @@ impl<'a> Ageing<'a> {
                                 vec![who, self.spec.star_address.clone()],
                                 format!("a close passage in the detailed window threw {name} out of the system from {a0:.2} au"),
                                 "sketch",
-                                &[("orbit_au", a0)],
+                                &[("orbit_au", a0), ("speed_away_kms", away)],
                             );
                     }
                 }
@@ -639,7 +656,7 @@ impl<'a> Ageing<'a> {
                     if let Some((wr, lost)) = self.window(tb, &mut live, &reason) {
                         run.work += wr.steps;
                         run.windows.push(wr);
-                        for (who, name, a0) in lost {
+                        for (who, name, a0, away) in lost {
                             ev(
                                     &mut run,
                                     tb,
@@ -647,7 +664,7 @@ impl<'a> Ageing<'a> {
                                     vec![who, self.spec.star_address.clone()],
                                     format!("a close passage in the detailed window threw {name} out of the system from {a0:.2} au"),
                                     "sketch",
-                                    &[("orbit_au", a0)],
+                                    &[("orbit_au", a0), ("speed_away_kms", away)],
                                 );
                         }
                     }
@@ -897,7 +914,13 @@ impl<'a> Ageing<'a> {
             let lp = &mut live[k];
             lp.mean = el.mean;
             if !(el.a > 0.0 && el.e < 1.0) {
-                lost.push((lp.spec.address.clone(), lp.spec.name.clone(), lp.p.a));
+                // Unbound, a is negative and the speed far away is √(GM/−a).
+                let away = if el.a < 0.0 {
+                    m::sqrt(G * mass * pair::msun_kg() / (-el.a * AU)) / 1e3
+                } else {
+                    0.0
+                };
+                lost.push((lp.spec.address.clone(), lp.spec.name.clone(), lp.p.a, away));
                 lp.unbound = true;
                 continue;
             }

@@ -2,8 +2,9 @@
 // shows, as the ageing model's SystemSpec; the kernel ages it on a branch of
 // its own; each snapshot comes back as a scene the chart can draw. The main
 // line does not move until the GM keeps the branch.
-import { primaryOf, type SceneFact, type SceneEvent, type SystemScene } from "./scene.ts";
-import { roundTo } from "./figures.ts";
+import { primaryOf, type SceneFact, type SceneEvent, type SceneSubject, type ShedShell, type StarThen, type SystemScene } from "./scene.ts";
+import { constant } from "./sheet.ts";
+import { roundTo, say } from "./figures.ts";
 import { fromYears } from "./clock.ts";
 import { PRESENT_S } from "./present.ts";
 
@@ -84,6 +85,104 @@ export interface LookedAhead {
   events: FateEvent[];
   snapshots: FateSnapshot[];
   work_units: number;
+  /** What the dying star threw off, at each snapshot that still shows it (session.ts asks the kernel's `read_nebulae`), by the snapshot's place in `snapshots`. */
+  shed?: Record<number, ShedShell>;
+}
+
+/** The moment a star's life ends in a look ahead: its outer layers thrown off, or its core's collapse. */
+export function deathOf(r: LookedAhead): { age_myr: number; how: "shed" | "collapse"; event: FateEvent } | null {
+  const e = r.events.find((x) => x.kind === "supernova" || x.kind === "planetary_nebula");
+  return e ? { age_myr: e.age_myr, how: e.kind === "supernova" ? "collapse" : "shed", event: e } : null;
+}
+
+/**
+ * Gas round a star that throws off its outer layers, hydrogen atoms a cubic metre: one a cubic centimetre, the mean of
+ * the Milky Way's disc near the Sun. A stand-in for the gas where the system is; it only sets when the shell fades away.
+ */
+const AROUND_H_M3 = 1e6;
+
+/**
+ * What to ask the kernel (`read_nebulae`, `planetary`) for the outer layers a look ahead's star throws off: one ask a
+ * snapshot from the death on, each with the bare core's own temperature and size then. Dates are counted from the
+ * death, so a year after it is exact. The gas leaves from where the star's surface was (`from_m`), and the kernel's
+ * shell is measured from the middle: whoever asks starts its clock early by the time that takes. Empty when the star does not end this way within the look ahead.
+ */
+export function shedAsks(r: LookedAhead, star: string): { i: number; at_s: number; from_m: number; planetary: Record<string, string | number>[] }[] {
+  const d = deathOf(r);
+  if (d?.how !== "shed") return [];
+  const then = r.snapshots.findIndex((s) => s.age_myr >= d.age_myr);
+  if (then < 1) return [];
+  const lost = r.snapshots[0]!.star.mass - r.snapshots[then]!.star.mass;
+  if (!(lost > 0)) return [];
+  return r.snapshots.slice(then).map((s, k) => ({
+    i: then + k,
+    at_s: (s.age_myr - d.age_myr) * 1e6 * constant("yr_julian"),
+    from_m: r.snapshots[then - 1]!.star.radius_rsun * constant("R_sun"),
+    planetary: [{ address: `${star}/nebula:0`, star, died_at_s: 0, core_teff_k: s.star.teff, core_radius_m: s.star.radius_rsun * constant("R_sun"), envelope_kg: lost * constant("M_sun"), ambient_h_m3: AROUND_H_M3 }],
+  }));
+}
+
+/** The kernel's descriptor of a planetary nebula as a scene holds it, `age_s` after it left; null for one with no shell. */
+export function shedShell(star: string, age_s: number, d: { elongation?: number; decoration_seed?: string; why?: string[]; shells?: { radius_m: number; thickness_m: number; speed_m_s: number }[]; light?: { lines?: { line: string; power_w: number }[] } }): ShedShell | null {
+  const s = d.shells?.[0];
+  if (!s) return null;
+  return { star, age_s, radius_m: s.radius_m, thickness_m: s.thickness_m, speed_m_s: s.speed_m_s, elongation: d.elongation ?? 1, lines: (d.light?.lines ?? []).map(({ line, power_w }) => ({ line, power_w })), seed: d.decoration_seed ?? "", why: d.why ?? [] };
+}
+
+/**
+ * How far a look ahead's belts have moved out by snapshot `at`, over their distance today, and the nearest the star has
+ * let anything live (AU). The rule is the ageing model's own for planets: while the star loses mass slowly, distance
+ * times mass stays the same (Jeans 1924); a core's collapse is a jump, and a circular orbit at a goes to
+ * a·M′/(2M′ − M) (Blaauw 1961). `share` is null once half the mass or more went at once: nothing on a circular orbit stays.
+ */
+export function beltsMoved(r: LookedAhead, at: number): { share: number | null; cleared_au: number } {
+  const AU_PER_RSUN = constant("R_sun") / constant("au");
+  const boom = deathOf(r);
+  let share = 1;
+  let cleared_au = 0;
+  for (let i = 1; i <= at; i++) {
+    const [a, b] = [r.snapshots[i - 1]!, r.snapshots[i]!];
+    let step = a.star.mass / b.star.mass;
+    if (boom?.how === "collapse" && a.age_myr < boom.age_myr && b.age_myr >= boom.age_myr) {
+      const [m0, m1] = [boom.event.numbers.mass_before!, boom.event.numbers.remnant_mass!];
+      if (!(2 * m1 > m0)) return { share: null, cleared_au };
+      step = (a.star.mass / m0) * (m1 / (2 * m1 - m0));
+    }
+    if (!(step > 0)) step = 1;
+    share *= step;
+    // What the star swallowed is gone, and the edge it left moves out with the rest.
+    cleared_au = Math.max(cleared_au * step, b.star.radius_rsun * AU_PER_RSUN);
+  }
+  return { share, cleared_au };
+}
+
+/** A world its star let go of is followed this many times as far out as the outermost orbit today; then it is gone. */
+export const LEAVING_SEEN_TO = 3;
+
+/** Where a planet set loose is at snapshot `at`: straight on from where it was let go, at the speed it keeps. Null when gone. */
+function onItsWay(r: LookedAhead, p: FatePlanet, phase_deg: number, snap: FateSnapshot, seen_to_au: number): { a_au: number; phase_deg: number; speed_kms: number } | null {
+  const e = r.events.find((x) => x.kind === "unbound" && x.subjects[0] === p.address);
+  const v = e?.numbers.speed_away_kms ?? 0;
+  if (!e || !(v > 0)) return null;
+  const from = e.numbers.orbit_au ?? p.a_au;
+  const gone = (Math.max(0, snap.age_myr - e.age_myr) * 1e6 * constant("yr_julian") * v * 1e3) / constant("au");
+  const a_au = Math.hypot(from, gone);
+  return a_au > seen_to_au ? null : { a_au, phase_deg: phase_deg + (Math.atan2(gone, from) * 180) / Math.PI, speed_kms: v };
+}
+
+/** The star at a snapshot, unrounded, as a scene holds it. */
+const starThen = (address: string, s: FateSnapshot): StarThen => ({ address, age_myr: s.age_myr, phase: s.star.phase, mass_sun: s.star.mass, radius_sun: s.star.radius_rsun, teff_k: s.star.teff });
+const starAges = new WeakMap<LookedAhead, StarThen[]>();
+function starAgesOf(r: LookedAhead, address: string): StarThen[] {
+  let all = starAges.get(r);
+  if (!all || all[0]?.address !== address) starAges.set(r, (all = r.snapshots.map((s) => starThen(address, s))));
+  return all;
+}
+
+/** An orbit at another size round a star of another mass: its period with it, and no place kept from the date it had. */
+function orbitThen(o: NonNullable<SceneSubject["orbit"]>, a_au: number, mass_share: number): NonNullable<SceneSubject["orbit"]> {
+  const { r_m: _r, v_m_s: _v, period_s, ...rest } = o;
+  return { ...rest, a_au, ...(period_s ? { period_s: period_s * Math.sqrt((a_au / o.a_au) ** 3 / mass_share) } : {}) };
 }
 
 /** Hurley, Pols and Tout (2000) fits are calibrated with the Sun at Z = 0.02. */
@@ -173,6 +272,11 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot):
   const star = primaryOf(scene);
   const byAddress = new Map(snap.planets.map((p) => [p.address, p]));
   const beyond = snap.age_myr > r.now_myr + r.horizon_myr;
+  const at = Math.max(0, r.snapshots.indexOf(snap));
+  const massShare = snap.star.mass / (r.snapshots[0]?.star.mass ?? snap.star.mass);
+  const orbits = scene.subjects.filter((s) => s.orbit && (!s.parent || s.parent === star?.address)).map((s) => s.orbit!.a_au);
+  const drawn_to_au = Math.max(0, ...orbits);
+  const belts = beltsMoved(r, at);
   const subjects = scene.subjects
     .map((s) => {
       if (s === star) {
@@ -188,19 +292,31 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot):
           tags: s.tags.filter((t) => !t.startsWith("spectral:")),
         };
       }
+      if (s.kind === "belt" && s.band_au && (!s.parent || s.parent === star?.address)) {
+        if (belts.share === null) return null;
+        const out = s.band_au[1] * belts.share;
+        if (out <= belts.cleared_au) return null;
+        return { ...s, band_au: [Math.max(s.band_au[0] * belts.share, belts.cleared_au), out] as [number, number], stamps: [...s.stamps, "look-ahead", ...(beyond ? ["plausible-future"] : [])] };
+      }
       const p = byAddress.get(s.address);
       if (!p || !s.orbit) return s;
-      // Swallowed by the star or set loose by its collapse: gone from the chart.
-      if (p.engulfed || p.unbound) return null;
+      // Swallowed by the star: gone from the chart. Set loose by its death: seen on its way out, then gone.
+      if (p.engulfed) return null;
+      if (p.unbound) {
+        const way = onItsWay(r, p, s.orbit.phase_deg, snap, LEAVING_SEEN_TO * drawn_to_au);
+        if (!way) return null;
+        const { period_s: _p, at_s: _a, ...still } = orbitThen(s.orbit, way.a_au, massShare);
+        return { ...s, subtitle: `Set loose, leaving at ${sig(way.speed_kms)} km/s`, orbit: { ...still, phase_deg: way.phase_deg }, leaving: { speed_kms: way.speed_kms }, facts: s.facts.filter((f) => f.field !== "a_au" && f.field !== "eccentricity"), stamps: [...s.stamps, "look-ahead", ...(beyond ? ["plausible-future"] : [])] };
+      }
       const facts = s.facts.map((f) => (f.field === "a_au" ? { ...f, value: sig(p.a_au), display: `${sig(p.a_au)} AU`, editable: false, source: "derived" as const } : f.field === "eccentricity" ? { ...f, value: sig(p.e, 2), display: String(sig(p.e, 2)), editable: false, source: "derived" as const } : { ...f, editable: false }));
-      return { ...s, orbit: { ...s.orbit, a_au: p.a_au }, facts, stamps: [...s.stamps, "look-ahead", ...(beyond ? ["plausible-future"] : [])] };
+      return { ...s, orbit: orbitThen(s.orbit, p.a_au, massShare), facts, stamps: [...s.stamps, "look-ahead", ...(beyond ? ["plausible-future"] : [])] };
     })
     .filter((s): s is NonNullable<typeof s> => s !== null);
   // Moons go with their planet: a moon of an engulfed or loosed planet goes too.
   const kept = new Set(subjects.map((s) => s.address));
   // Nothing in a look-ahead can be edited: it is a view of a branch.
   const live = subjects.filter((s) => !s.parent || s.parent === star?.address || kept.has(s.parent)).map((s) => ({ ...s, facts: s.facts.map((f) => (f.editable ? { ...f, editable: false } : f)) }));
-  const far = Math.max(scene.surveyed_to_au, ...live.filter((s) => s.orbit && s.parent === star?.address).map((s) => s.orbit!.a_au * 1.3));
+  const far = Math.max(scene.surveyed_to_au, ...live.filter((s) => s.orbit && !s.leaving && s.parent === star?.address).map((s) => s.orbit!.a_au * 1.3));
   return {
     ...scene,
     subtitle: `Looking ahead: ${fmtAge(snap.age_myr)}${beyond ? " · one plausible future" : ""}`,
@@ -209,7 +325,9 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot):
     surveyed_to_au: Math.ceil(far),
     subjects: live,
     events: [...scene.events.filter((e) => e.tone !== "future"), ...fateEvents(r, scene)],
-    ...(star ? { star_then: { address: star.address, age_myr: snap.age_myr, phase: snap.star.phase, mass_sun: snap.star.mass, radius_sun: snap.star.radius_rsun, teff_k: snap.star.teff } } : {}),
+    ...(star ? { star_then: starThen(star.address, snap), star_ages: starAgesOf(r, star.address) } : {}),
+    ...(drawn_to_au > 0 ? { drawn_au: [Math.min(...orbits), drawn_to_au] as [number, number] } : {}),
+    ...(r.shed?.[at] ? { shed: r.shed[at] } : {}),
   };
 }
 
@@ -243,6 +361,8 @@ export const KIND_WORDS: Record<string, string> = {
   engulfed: "Engulfed",
   planetary_nebula: "Planetary nebula",
   cooling_colour: "White dwarf cools",
+  supernova: "Core collapses, a supernova",
+  unbound: "Set loose",
   pollution: "Debris falls on the white dwarf",
 };
 
@@ -261,6 +381,25 @@ export function fmtAgeAmong(myr: number, before?: number, after?: number): strin
   let d = myr >= 1000 ? 4 : 3;
   while (d < 8 && near.some((n) => fmtAge(n, d) === fmtAge(myr, d))) d++;
   return fmtAge(myr, d);
+}
+
+/**
+ * A snapshot's age as the panel says it. In the years just after the star's death the age itself hardly moves, so it
+ * says how long since; elsewhere, enough figures to tell it from its neighbours.
+ */
+export function snapshotAge(r: LookedAhead, at: number): string {
+  const s = r.snapshots[at];
+  if (!s) return "";
+  const d = deathOf(r);
+  const since = (x: FateSnapshot | undefined) => (d && x ? (x.age_myr - d.age_myr) * 1e6 : -1);
+  const yr = since(s);
+  const close = (y: number) => y > -1e-3 && y < 1e5;
+  if (close(yr)) {
+    const what = d!.how === "collapse" ? "its core collapsed" : "it threw off its outer layers";
+    return `${fmtAge(s.age_myr)}, ${yr < 0.01 ? `as ${what.replace("threw", "throws").replace("collapsed", "collapses")}` : `${say(yr * constant("yr_julian"), "time", undefined, { sig: 2 }).text} after ${what}`}`;
+  }
+  const near = (x: FateSnapshot | undefined) => (x && !close(since(x)) ? x.age_myr : undefined);
+  return fmtAgeAmong(s.age_myr, near(r.snapshots[at - 1]), near(r.snapshots[at + 1]));
 }
 
 /** Names for subjects in event text: the scene's labels, by address. */

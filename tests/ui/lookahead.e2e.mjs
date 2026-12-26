@@ -56,10 +56,16 @@ try {
       const teff = async () => Number((await gm.evaluate(() => document.querySelector("[data-star-live]")?.getAttribute("data-star-teff"))) ?? 0);
       await gm.locator("[data-star-live]").waitFor({ state: "attached", timeout: 60000 });
       const dwarf = await teff();
+      assert.equal(await gm.locator("[data-true-shell]").count(), 0, "billions of years on, what it threw off is long gone");
       await shot(gm, "u4-lookahead-true-dwarf");
       // The event list's own dates: the red giant.
       await panel.getByLabel("What happens").locator('li[data-kind="planetary_nebula"] button').first().click();
+      // As it dies its outer layers leave as a glowing shell; one step before, they are still the giant's.
+      await gm.locator("[data-true-shell]").waitFor({ state: "attached", timeout: 30000 });
+      assert.match(await gm.locator("[data-true-shell]").textContent(), /outer layers are leaving as a glowing shell/);
+      await shot(gm, "u4-lookahead-true-shell");
       await scrub.press("ArrowLeft");
+      await gm.locator("[data-true-shell]").waitFor({ state: "detached", timeout: 30000 });
       await gm.waitForFunction((d) => {
         const e = document.querySelector("[data-star-live]");
         return e && Number(e.getAttribute("data-star-teff")) !== d;
@@ -76,6 +82,22 @@ try {
       await scrub.fill(max);
       await style("Chart");
     }
+    // Run shows the ages one after another at the pace picked, and stops for a hand on the slider.
+    const age = async () => Number(await scrub.inputValue());
+    await scrub.fill("0");
+    await panel.getByLabel("Ages a second").selectOption("20");
+    await panel.getByRole("button", { name: "Run", exact: true }).click();
+    await gm.waitForFunction(() => Number(document.querySelector('[aria-label="Age shown"]').value) >= 5, null, { timeout: 20000 });
+    await panel.getByRole("button", { name: "Pause", exact: true }).click();
+    const paused = await age();
+    await gm.waitForTimeout(400);
+    assert.equal(await age(), paused, "Pause holds the age shown");
+    await panel.getByRole("button", { name: "Run", exact: true }).click();
+    await gm.waitForFunction((p) => Number(document.querySelector('[aria-label="Age shown"]').value) > p, paused, { timeout: 20000 });
+    await scrub.fill("3");
+    await panel.getByRole("button", { name: "Run", exact: true }).waitFor({ timeout: 5000 });
+    assert.equal(await age(), 3, "a hand on the slider stops the run");
+    await scrub.fill(max);
     // Why for one event.
     await panel.getByRole("button", { name: /^Why: Red giant/ }).click();
     assert.match(await panel.locator(".why").innerText(), /red giant/i);

@@ -52,6 +52,8 @@ export interface SceneSubject {
    * `r_m`, where it has a spin model (RW17 part 3).
    */
   orbit?: { a_au: number; phase_deg: number; r_m?: [number, number, number]; v_m_s?: [number, number, number]; period_s?: number; at_s?: number; axes?: [[number, number, number], [number, number, number]] };
+  /** Set loose by its star's death and on its way out (a look ahead): `orbit` is where it is, not a path it goes round. */
+  leaving?: { speed_kms: number };
   /** Radial extent of a belt or zone, in AU. */
   band_au?: [number, number];
   /**
@@ -118,6 +120,33 @@ export interface SystemScene {
    * rounded). The kernel's own facts are the star's present, so whatever draws the star reads this first.
    */
   star_then?: StarThen;
+  /** Only in a look ahead: the star at every age it can show, in order, so a view can read them before they are asked for. */
+  star_ages?: readonly StarThen[];
+  /** Only in a look ahead: what the dying star threw off, as the kernel has it at the date shown (its planetary nebula). */
+  shed?: ShedShell;
+  /**
+   * Only in a look ahead: the innermost and the outermost orbit today, AU. A view that fits its scale to the orbits keeps these, so
+   * orbits widening round a star that loses mass are seen to widen, and nothing jumps as a world goes.
+   */
+  drawn_au?: [number, number];
+}
+
+/** A dying star's outer layers as a glowing shell (kernel `read_nebulae`, a planetary nebula's descriptor). */
+export interface ShedShell {
+  /** The star that threw it off. */
+  star: string;
+  /** Since it left the star, seconds. */
+  age_s: number;
+  radius_m: number;
+  thickness_m: number;
+  speed_m_s: number;
+  /** Its length over its width (1: round). */
+  elongation: number;
+  /** Its light: each line's power, W. */
+  lines: { line: string; power_w: number }[];
+  /** For wisps only, never a fact: the kernel's decoration seed (16 hex digits). */
+  seed: string;
+  why: string[];
 }
 
 /** A star at another date than the system's present (fate.ts `sceneAt`). */

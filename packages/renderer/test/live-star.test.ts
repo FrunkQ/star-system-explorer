@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drawLiveStar, flareProfile, flaresAt, partnerOf, readingStar, readLiveStar, starGiven, starKey, spotsOf, turnAt, type LiveStar, type StarReader } from "../src/live-star.ts";
+import { carriedStar, drawLiveStar, flareProfile, flaresAt, keptStar, LOOK_AHEAD_MOMENT_S, partnerOf, readingStar, readLiveStar, readStarAges, starGiven, starKey, spotsOf, turnAt, type LiveStar, type StarReader } from "../src/live-star.ts";
 
 const DAY = 86400;
 const sun = (over: Partial<LiveStar> = {}): LiveStar => ({
@@ -80,10 +80,11 @@ test("in a look ahead the star is read as it is then, never from the kernel's pr
   const giant = await readLiveStar(reader, "sys", "sys/s", given, "system");
   assert.ok(typeof giant !== "string");
   assert.equal(giant.teff, 3100);
-  assert.equal(giant.age_s, 12.1e9 * YR);
+  assert.equal(giant.age_s, LOOK_AHEAD_MOMENT_S, "every age is drawn at the same moment of the star's clock, so its surface carries over");
+  assert.equal(asked.age_s, 12.1e9 * YR, "while the kernel is told its true age");
   assert.ok(giant.radius > 1e11 && giant.mass < 1.8e30, "its own size and mass then");
   assert.equal(asked.teff_k, 3100, "its activity is asked for the star it is then");
-  assert.equal(asked.at_s, 12.1e9 * YR);
+  assert.equal(asked.at_s, LOOK_AHEAD_MOMENT_S);
   assert.equal(asked.targets, undefined, "today's orbits are not aimed at");
   assert.equal(readingStar("sys/s", given, given.at_age_s)!.teff, 3100, "and so is the bare star shown meanwhile");
   // Its present is untouched, and the two are kept apart; so are two ages, and an edited star.
@@ -94,6 +95,38 @@ test("in a look ahead the star is read as it is then, never from the kernel's pr
   assert.equal(new Set(keys).size, 4);
   // Another star of the system is not aged: it keeps its own facts.
   assert.equal(starGiven({ subjects, star_then: { ...then, address: "sys/other" } }, "sys/s").at_age_s, undefined);
+  // Until an age's own surface is read it wears its neighbour's, at its own size and heat; a star too unlike it does not.
+  const at = (age_myr: number, radius_sun: number, teff_k: number) => starGiven({ subjects, star_then: { ...then, age_myr, radius_sun, teff_k } }, "sys/s");
+  const spotted = { ...giant, regions: { regions: [] } as never };
+  const next = carriedStar(spotted, "sys/s", at(12_101, 160, 3080))!;
+  assert.equal(next.teff, 3080);
+  assert.ok(next.radius > giant.radius && next.reading);
+  assert.equal(next.regions, spotted.regions, "its neighbour's surface");
+  assert.equal(carriedStar(spotted, "sys/s", at(12_105, 0.013, 190_000))!.regions, undefined, "a white dwarf wears no giant's spots");
+  assert.equal(carriedStar(today as LiveStar, "sys/s", at(4_600, 1, 5772))!.regions, undefined, "nor does an age wear the live star's, on another clock");
+});
+
+test("every age of a look ahead is read before it is shown, from the one in view on, in background reads", async () => {
+  const YR = 365.25 * DAY;
+  const asked: { ages: number[]; at_s?: number; background?: boolean }[] = [];
+  const reader: StarReader = {
+    resolvedSystem: async () => ({ ok: true, result: { facts: {} } }),
+    readActivity: async (ask, o) => {
+      asked.push({ ages: ask.stars.map((s) => Math.round((s as { age_s: number }).age_s / YR / 1e6)), at_s: ask.at_s, background: o?.background });
+      return { ok: true, stars: ask.stars.map(() => ({ activity: {}, moment: {} }) as never) };
+    },
+  };
+  const ages = Array.from({ length: 20 }, (_, i) => ({ address: "ages/s", age_myr: 1000 + i, phase: i === 19 ? "black hole" : "giant", mass_sun: 1, radius_sun: 10 + i, teff_k: 4000 }));
+  let told = 0;
+  await readStarAges(reader, "ages", ages, 1010, () => told++, () => false);
+  assert.deepEqual(asked.flatMap((a) => a.ages), [10, 11, 12, 13, 14, 15, 16, 17, 18, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map((i) => 1000 + i));
+  assert.ok(asked.every((a) => a.background && a.at_s === LOOK_AHEAD_MOMENT_S));
+  assert.equal(told, 3);
+  const key = (i: number) => starKey("ages", "ages/s", starGiven({ subjects: [], star_then: ages[i]! }, "ages/s"));
+  assert.ok(ages.every((_, i) => keptStar(key(i)) !== undefined));
+  assert.match(String(keptStar(key(19))), /black hole/);
+  await readStarAges(reader, "ages", ages, 1000, () => told++, () => false);
+  assert.equal(asked.length, 3, "nothing is read twice");
 });
 
 test("a star that has become a black hole is not drawn as a glowing star", async () => {

@@ -2,7 +2,7 @@
 // patches) and the halo round it (the eye's glare, brightened by flares, with mass ejections leaving). Views that
 // show a star turning on its own clock call this; star.ts and live-star.ts stay the parts it is made of.
 import { thermalColour } from "../../ui-contract/src/index.ts";
-import { coronaScaleHeight, drawStar, granulesShow, LUMP_MAX, type Convection, type StarDraw } from "./star.ts";
+import { coronaScaleHeight, drawStar, granulesShow, granulesShown, LUMP_MAX, type Convection, type StarDraw } from "./star.ts";
 import { spotsAt, turnAt, flarePlace, type LiveStar } from "./live-star.ts";
 import { bigCellContrast, cellsAcross, churningBigCells, churningGranules, granuleBlur, limbLumps, narrateLumps } from "./star-churn.ts";
 import { addEjections, ejectionsAt, flareBoost, flareWhiteLight, narrateEvents, patchContrast, patchRadiusDeg, shownFlares, type EjectionNow, type ShownFlare } from "./star-events.ts";
@@ -109,8 +109,8 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
   // The larger cells (the kernel's supergranule scale): drawn where the disc resolves them, each at its own contrast.
   const bigN = Number(conv?.network_cells ?? 0);
   const bigDt = conv && light === "visible" ? bigCellContrast(conv) : 0;
-  const bigCells = bigDt > 0 && bigN > 0 && granulesShow(cellsAcross(Math.max(4, bigN)), discPx) ? { granules: churningBigCells(s.address, bigN, cellT, conv!.supergranule_lifetime_s), dt: bigDt * (!ask.calm ? granuleBlur(conv!.supergranule_lifetime_s, ask.span) : 1) } : null;
-  drawStar(face, { teff_k: teffNow, spots, lon_deg: lonView - turnAt(s, ask.t), lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells && !ask.calm ? granuleBlur(conv!.granule_lifetime_s, ask.span) : 1, bigCells, lumps }, disc);
+  const bigCells = bigDt > 0 && bigN > 0 && granulesShow(cellsAcross(Math.max(4, bigN)), discPx) ? { granules: churningBigCells(s.address, bigN, cellT, conv!.supergranule_lifetime_s), dt: bigDt * granulesShown(cellsAcross(Math.max(4, bigN)), discPx) * (!ask.calm ? granuleBlur(conv!.supergranule_lifetime_s, ask.span) : 1) } : null;
+  drawStar(face, { teff_k: teffNow, spots, lon_deg: lonView - turnAt(s, ask.t), lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells ? granulesShown(conv!.granules_across, discPx) * (ask.calm ? 1 : granuleBlur(conv!.granule_lifetime_s, ask.span)) : 1, bigCells, lumps }, disc);
   const boost = flareBoost(s, shown) * pulse.light;
   const discDeg = Math.max(1e-4, ask.disc_deg ?? 0.25);
   const reachDeg = ask.reach_deg ?? haloReachDeg(discDeg);
