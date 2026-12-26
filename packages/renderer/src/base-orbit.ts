@@ -4,7 +4,8 @@
 // its people can stand (`station_sums`, never worked out here); a town in orbit is one of the station builder's own
 // shapes (station-design.ts), which this only picks. The same seed gives the same colony. Pure numbers.
 import { sayNumber, type BaseDesignRules, type BaseSums, type PartsPalette, type RoomStyle, type StationSums } from "../../ui-contract/src/index.ts";
-import { programme, type BaseOrder } from "./base-maker.ts";
+import { plantOf, tankFarm, tanksOf } from "./base-farm.ts";
+import { programme, storeWords, type BaseOrder } from "./base-maker.ts";
 import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
 import type { StationRecipe, StationShape } from "./station-design.ts";
 
@@ -26,6 +27,8 @@ export interface MadeOrbital {
 /** More people than this live in a shape built as one, not in cans joined up; fewer than the second stay weightless. */
 export const CANS_MOST = 480;
 const SPUN_FROM = 20;
+/** The most arms for ships one station has. */
+const BERTHS_MOST = 8;
 /** Jobs that need no weight or want none: kept on the still part when the rest spins. */
 const STILL = new Set(["comms", "power", "stores", "workshop", "bay", "garage", "airlock", "plant"]);
 const MARKED = new Set(["command", "comms", "medbay", "mess"]);
@@ -43,7 +46,7 @@ function rng32(seed: number): () => number {
 }
 
 /** Lay a colony out. `sums` is the kernel's station sums for its people and sunlight, `power` its choice of power there. */
-export function makeOrbital(o: OrbitOrder, rules: BaseDesignRules, palette: PartsPalette, shapes: Readonly<Record<string, StationShape>>, sums: StationSums, power: Pick<BaseSums, "source" | "source_why" | "reactor">): MadeOrbital {
+export function makeOrbital(o: OrbitOrder, rules: BaseDesignRules, palette: PartsPalette, shapes: Readonly<Record<string, StationShape>>, sums: StationSums, power: Pick<BaseSums, "source" | "source_why" | "reactor"> & Partial<Pick<BaseSums, "stores">>): MadeOrbital {
   const rnd = rng32(o.seed ^ 0x0b17);
   const people = Math.max(1, Math.round(o.people));
   const purpose = rules.purposes.find((p) => p.id === o.purpose) ?? rules.purposes[0];
@@ -139,8 +142,12 @@ export function makeOrbital(o: OrbitOrder, rules: BaseDesignRules, palette: Part
     if (port <= 4) out.push(module(spun ? take(true) : take(rnd() < 0.5), { on: nose, place: "port", point: `port${port}` }));
     port++;
   }
-  // Ships come in at the nose.
-  out.push({ key: "dock", part: "docking-port", on: nose, place: "front" });
+  // What it keeps and works on is racked ahead of its people, and ships come in at the far end of that.
+  const tint = (k: number) => paints[k % paints.length]!;
+  const tanks = tanksOf({ stores: power.stores ?? [] }, tint);
+  const plant = plantOf(purpose, people, palette, { in_space: true });
+  const berths = Math.max(1, Math.min(BERTHS_MOST, o.pads ?? purpose?.pads ?? 1));
+  out.push(...tankFarm(nose, canR, tanks, plant, berths, palette, tint));
 
   // Astern: the boom with its power and its radiators, away from where people are.
   // Beside a reactor the panels carry half of it.
@@ -181,6 +188,8 @@ export function makeOrbital(o: OrbitOrder, rules: BaseDesignRules, palette: Part
     power.source === "solar" ? `It runs on sunlight: about ${sayNumber(area, 2)} m² of panels.` : power.source === "both" ? `Sunlight gives half its power, from about ${sayNumber(area, 2)} m² of panels, and ${kind} at the end of a boom, behind a shield, gives the rest.` : `${power.source_why === "asked" ? "It runs on" : "Sunlight here is too weak, so it runs on"} ${kind} at the end of a boom, behind a shield.`,
     `About ${sayNumber(sums.radiator_m2, 2)} m² of radiators get rid of its heat.`,
   ];
+  if (power.stores?.length) why.push(...storeWords({ stores: power.stores }, "racks"));
+  if (berths > 1) why.push(`${sayNumber(berths)} ships can lie at its arms at once.`);
   return { name: o.name, recipe: { format: "sse.build/1", name: o.name, crew: people, parts: out }, station: null, style, rooms: rules.rooms.map((r) => ({ id: r.id, name: r.name, count: count.get(r.id) ?? 0 })).filter((r) => r.count), why };
 }
 

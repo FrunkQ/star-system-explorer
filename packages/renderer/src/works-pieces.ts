@@ -1,0 +1,312 @@
+// Industry beside a base (BM2; Alex 26 Dec 2026: "gas lots of high pressure tanks, liquid - lots of tall tanks. solid -
+// stirage and holes", "a load of processing facilities - related to those big tanks"). Each is a part the renderer
+// draws by the name on its shape's roof, standing on the ground on its own feet: pressure spheres, silos, distillation
+// columns, compressors, a vent stack, pipe racks, a well head, a crusher with its belt, and a furnace hall. Sizes are for
+// the picture (fudge register, BM2-works); what a store holds is the kernel's figure. Pure numbers.
+import type { RoomTone } from "../../ui-contract/src/index.ts";
+import { sharesOf, type MassRoom } from "./room-masses.ts";
+import type { Piece } from "./ship-design.ts";
+
+type P2 = [number, number];
+
+/** The parts this file draws, by their shape's `roof`. */
+export const WORKS = ["ball", "silo", "columns", "compressors", "flare", "rack", "wellhead", "crusher", "furnace", "tower", "terrace", "dome", "rock", "hoop"] as const;
+export const isWorks = (roof: string | undefined): boolean => (WORKS as readonly string[]).includes(roof ?? "");
+
+/** Metres from one floor of a tower to the next, at the least, and the most bands of windows drawn up one. */
+const FLOOR_M = 4;
+const BANDS = 26;
+/** A dome's ribs: how many round it (as many as its foot has corners) and how many rings up it. */
+const RIBS = { round: 20, up: 6 } as const;
+
+/** A sphere's profile: [height, radius] shares of its radius from the bottom up. */
+const BALL: P2[] = Array.from({ length: 13 }, (_, i) => {
+  const a = -Math.PI / 2 + (Math.PI * i) / 12;
+  return [Math.sin(a), Math.cos(a)];
+});
+
+/** How far out a small asteroid's face is at a share `t` of the way along it and a clock (0 up, 90 to +y), as a share of its
+ * radius: a worn lump with a flat at each end. Drawn, and what is strapped round it is set out, from this one shape. */
+export function rockShare(t: number, clock_deg: number): number {
+  const a = (clock_deg * Math.PI) / 180;
+  const x = 2 * t - 1;
+  // Its ends are cut flat at a little over half its width. Every outline stays convex: a corner in would not be drawn.
+  const round = Math.sqrt(1 - 0.52 * x * x);
+  return round * (0.84 + 0.09 * Math.cos(2 * a + 1.4 * x) + 0.04 * Math.cos(3 * a - 1.3 + 2.2 * x) + 0.03 * Math.sin(5 * x + 0.4));
+}
+/** The rock's corners round and rings along, and a hoop's sections and legs. */
+const ROCK = { round: 28, along: 18, boulders: 44, bare: [0.06, 0.22, 0.4, 0.6, 0.78, 0.94] } as const;
+const HOOP = { round: 36, legs: 9 } as const;
+
+export function worksPieces(r: MassRoom): Piece[] {
+  const s = r.shape;
+  const [w, h] = [s.radius_m, (s.span_m ?? 2 * s.radius_m) / 2];
+  const T = s.length_m;
+  const out: Piece[] = [];
+  const q = ((Math.round(r.turn_deg / 90) % 4) + 4) % 4;
+  const put = (y: number, z: number): P2 => (q === 0 ? [y, z] : q === 1 ? [z, -y] : q === 2 ? [-y, -z] : [-z, y]);
+  const lying = q % 2 === 0;
+  /** An upright round thing, heights above the ground. */
+  const can = (y: number, z: number, x0: number, x1: number, r0: number, r1 = r0, tone?: RoomTone, sides = 16) => {
+    const [dy, dz] = put(y, z);
+    out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0, r1, y: r.y + dy, z: r.z + dz, sides, ...r.toned(tone) });
+  };
+  /** A box, its top moved by `slope`: a belt that climbs, or a leg that leans. */
+  const box = (y0: number, y1: number, z0: number, z1: number, x0: number, x1: number, tone?: RoomTone, slope: P2 = [0, 0]) => {
+    const quad = (d: P2): P2[] => {
+      const o = ([[y0, z0], [y1, z0], [y1, z1], [y0, z1]] as const).map(([y, z]) => put(y + d[0], z + d[1]));
+      const area = o.reduce((t, p, i) => t + p[0] * o[(i + 1) % 4]![1] - p[1] * o[(i + 1) % 4]![0], 0);
+      return area > 0 ? o : o.reverse();
+    };
+    const half = Math.max(Math.abs(y1 - y0), Math.abs(z1 - z0)) / 2;
+    out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0: half, r1: half, y: r.y, z: r.z, sides: 4, prism: { foot: quad([0, 0]), head: quad(slope) }, ...r.toned(tone) });
+  };
+  /** A round thing on its side: along the span (`"z"`) or across it (`"y"`), from `a` to `b`, its middle at (`off`, `up`). */
+  const pipe = (along: "y" | "z", a: number, b: number, off: number, up: number, ra: number, tone?: RoomTone, rb = ra) => {
+    const [p, t] = along === "z" ? [put(off, a), put(off, b)] : [put(a, off), put(b, off)];
+    const axis: "y" | "z" = (along === "z") === lying ? "z" : "y";
+    const k = axis === "y" ? 0 : 1;
+    const [from, to, r0, r1] = p[k] <= t[k] ? [p[k], t[k], ra, rb] : [t[k], p[k], rb, ra];
+    const big = Math.max(ra, rb);
+    out.push({ ...r.own, shape: "body", x0: r.foot + up - big, x1: r.foot + up + big, r0, r1, axis, a0: from + (axis === "y" ? r.y : r.z), a1: to + (axis === "y" ? r.y : r.z), y: r.y + p[0], z: r.z + p[1], ...r.toned(tone) });
+  };
+  /** A pressure vessel lying on two saddles. */
+  const vessel = (off: number, a: number, b: number, up: number, ra: number, tone?: RoomTone) => {
+    pipe("z", a + 0.6 * ra, b - 0.6 * ra, off, up, ra, tone);
+    pipe("z", a, a + 0.6 * ra, off, up, 0.35 * ra, tone, ra);
+    pipe("z", b - 0.6 * ra, b, off, up, ra, tone, 0.35 * ra);
+    for (const t of [0.25, 0.75]) box(off - 0.7 * ra, off + 0.7 * ra, a + t * (b - a) - 0.2, a + t * (b - a) + 0.2, 0, up, "trim");
+  };
+  /** A frame: posts at the corners and a beam at each floor. */
+  const frame = (y0: number, y1: number, z0: number, z1: number, floors: readonly number[], thick = 0.14) => {
+    const top = floors.at(-1)!;
+    for (const y of [y0, y1]) for (const z of [z0, z1]) box(y - thick, y + thick, z - thick, z + thick, 0, top, "trim");
+    for (const x of floors) box(y0 - thick, y1 + thick, z0 - thick, z1 + thick, x - 0.12, x, "trim");
+  };
+
+  if (s.roof === "ball") {
+    // High pressure asks for a ball: the same wall holds most, evenly. On legs, with a stair and its valves on top.
+    const mid = T - w;
+    for (let i = 0; i + 1 < BALL.length; i++) can(0, 0, mid + BALL[i]![0] * w, mid + BALL[i + 1]![0] * w, Math.max(0.02, BALL[i]![1] * w), Math.max(0.02, BALL[i + 1]![1] * w), undefined, 24);
+    can(0, 0, mid - 0.05 * w, mid + 0.05 * w, 1.012 * w, 1.012 * w, "trim", 24);
+    const legs = Math.max(6, Math.round(w * 1.3));
+    for (let i = 0; i < legs; i++) {
+      const a = (2 * Math.PI * (i + 0.5)) / legs;
+      can(0.97 * w * Math.cos(a), 0.97 * w * Math.sin(a), 0, mid, 0.05 * w, 0.05 * w, "trim", 6);
+    }
+    can(0, 0, 0, 0.35, 0.3 * w, 0.3 * w, "trim", 8);
+    can(0, 0, 0, mid - 0.95 * w, 0.06 * w, 0.06 * w, "trim", 6);
+    can(0, 0, T - 0.02 * w, T + 0.9, 0.12 * w, 0.12 * w, "trim", 8);
+    can(0.12 * w, 0, T - 0.02 * w, T + 1.8, 0.07, 0.07, "trim", 6);
+    return out;
+  }
+  if (s.roof === "silo") {
+    // Loose rock runs out of the bottom: a cone on legs under a drum, and a cap to fill it through.
+    const hop = Math.min(0.3 * T, 1.2 * w);
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * (i + 0.5)) / 3;
+      can(0.93 * w * Math.cos(a), 0.93 * w * Math.sin(a), 0, hop + 0.4, 0.07 * w, 0.07 * w, "trim", 6);
+    }
+    can(0, 0, 0.25 * hop, hop, 0.18 * w, w, undefined, 20);
+    can(0, 0, hop, 0.88 * T, w, w, undefined, 20);
+    for (let k = 1; k < 5; k++) can(0, 0, hop + (k / 5) * (0.88 * T - hop) - 0.08, hop + (k / 5) * (0.88 * T - hop) + 0.08, 1.015 * w, 1.015 * w, "trim", 20);
+    can(0, 0, 0.88 * T, 0.97 * T, w, 0.25 * w, undefined, 20);
+    can(0, 0, 0.97 * T, T, 0.28 * w, 0.28 * w, "trim", 8);
+    return out;
+  }
+  if (s.roof === "columns") {
+    // Splitting a liquid into what it is made of: tall columns by how light the part drawn off is, drums and coolers.
+    for (const [y, z, r1, tall] of [[-0.45, -0.6, 1.5, 1], [0.3, -0.62, 1.05, 0.78], [-0.4, -0.12, 0.8, 0.62], [0.35, -0.2, 1.25, 0.5]] as const) {
+      const top = tall * T;
+      can(y * w, z * h, 0, 1.6, r1 * 1.15, r1, "trim");
+      can(y * w, z * h, 1.6, top - 0.8, r1);
+      can(y * w, z * h, top - 0.8, top, r1, 0.3 * r1);
+      const n = Math.max(2, Math.round(top / 5));
+      for (let k = 1; k <= n; k++) can(y * w, z * h, (k / n) * (top - 1.5), (k / n) * (top - 1.5) + 0.18, r1 + 0.75, r1 + 0.75, "trim", 12);
+      can(y * w + r1 + 0.25, z * h, 0.4, top - 0.4, 0.16, 0.16, "trim", 6);
+      can(y * w, z * h, top - 0.2, top + 0.9, 0.2, 0.2, "trim", 6);
+      can(y * w, z * h, top + 0.9, top + 1.15, 0.16, 0.16, "light", 6);
+    }
+    vessel(-0.55 * w, 0.25 * h, 0.92 * h, 2.2, 1.2);
+    vessel(0, 0.25 * h, 0.92 * h, 2.2, 0.9);
+    frame(0.35 * w, 0.92 * w, 0.2 * h, 0.92 * h, [3.4, 6.6]);
+    for (const z of [0.36, 0.56, 0.76]) (can(0.635 * w, z * h, 6.6, 7.5, 1.35, 1.35, "trim", 14), can(0.635 * w, z * h, 7.5, 7.55, 1.2, 1.2, "dark", 14));
+    for (const y of [-0.15, 0.05, 0.2]) pipe("z", -0.75 * h, 0.9 * h, y * w, 4.6, 0.2, y ? "trim" : undefined);
+    return out;
+  }
+  if (s.roof === "compressors") {
+    // Squeezing a gas heats it: sheds with the machines in, a row of bottles, and fans to cool what comes out.
+    box(-0.92 * w, -0.1 * w, -0.92 * h, 0.3 * h, 0, 5.2);
+    box(-0.92 * w, -0.1 * w, -0.92 * h, 0.3 * h, 5.2, 7, undefined, [0, 0]);
+    out.at(-1)!.prism!.head = out.at(-1)!.prism!.foot.map(([a, b]) => { const [cy, cz] = put(-0.51 * w, -0.31 * h); return lying ? [cy + 0.15 * (a - cy), b] : [a, cz + 0.15 * (b - cz)]; });
+    for (const z of [-0.75, -0.45, -0.15, 0.15]) (box(-0.1 * w, -0.1 * w + 0.12, z * h - 1.1, z * h + 1.1, 0.2, 3.6, "dark"), can(-0.51 * w, z * h, 6.6, 8.2, 0.55, 0.55, "trim", 10));
+    for (const [k, y] of [0.12, 0.42, 0.72].entries()) vessel(y * w, -0.9 * h, 0.05 * h, 1.7, 1.25, k === 1 ? "light" : undefined);
+    frame(-0.9 * w, 0.9 * w, 0.42 * h, 0.92 * h, [3.8]);
+    for (const y of [-0.66, -0.22, 0.22, 0.66]) (can(y * w, 0.67 * h, 3.8, 4.9, 1.45, 1.6, "trim", 14), can(y * w, 0.67 * h, 4.9, 4.94, 1.4, 1.4, "dark", 14));
+    pipe("y", -0.9 * w, 0.9 * w, 0.36 * h, 3.2, 0.3);
+    pipe("y", -0.9 * w, 0.9 * w, 0.28 * h, 3.2, 0.18, "trim");
+    return out;
+  }
+  if (s.roof === "flare") {
+    // What cannot be kept is let go of high up and far off.
+    can(0, 0, 0, 0.8, 0.9 * w, 0.9 * w, "trim", 8);
+    can(0, 0, 0.8, T - 2.2, 0.55, 0.4, undefined, 10);
+    for (const k of [0.3, 0.6, 0.85]) can(0, 0, k * T, k * T + 0.2, 1, 1, "trim", 10);
+    for (let i = 0; i < 3; i++) {
+      const a = (2 * Math.PI * i) / 3;
+      const [y, z] = [0.9 * w * Math.cos(a), 0.9 * w * Math.sin(a)];
+      box(y - 0.1, y + 0.1, z - 0.1, z + 0.1, 0, 0.62 * T, "trim", [-0.94 * y, -0.94 * z]);
+    }
+    can(0, 0, T - 2.2, T - 0.4, 0.5, 0.75, "dark", 10);
+    can(0, 0, T - 0.4, T, 0.5, 0.2, "light", 10);
+    return out;
+  }
+  if (s.roof === "rack") {
+    for (const z of [-0.8, 0, 0.8]) {
+      for (const y of [-0.8, 0.8]) box(y * w - 0.12, y * w + 0.12, z * h - 0.12, z * h + 0.12, 0, T, "trim");
+      for (const x of [0.6 * T, T - 0.2]) box(-0.8 * w, 0.8 * w, z * h - 0.1, z * h + 0.1, x, x + 0.2, "trim");
+    }
+    for (const [y, x, k, tone] of [[-0.55, 0.6, 0.2, undefined], [-0.1, 0.6, 0.28, "light"], [0.45, 0.6, 0.18, "trim"], [-0.4, 1, 0.16, "trim"], [0.2, 1, 0.24, undefined]] as const) pipe("z", -h, h, y * w, x * T + 0.2 + k, k, tone);
+    return out;
+  }
+  if (s.roof === "wellhead") {
+    // A beam that nods over a bore: what is drawn up when nothing pushes it.
+    box(-0.45 * w, 0.45 * w, -0.9 * h, 0.9 * h, 0, 0.4, "trim");
+    can(0, 0.72 * h, 0.4, 2.4, 0.35, 0.35, "trim", 8);
+    pipe("y", -0.35 * w, 0.35 * w, 0.72 * h, 1.7, 0.2, "trim");
+    const top = 0.82 * T;
+    for (const y of [-0.3, 0.3]) for (const z of [-0.22, 0.32]) box(y * w - 0.12, y * w + 0.12, z * h - 0.12, z * h + 0.12, 0.4, top, "trim", [-0.75 * y * w, (0.05 - z) * h]);
+    pipe("z", -0.7 * h, 0.72 * h, 0, top + 0.1, 0.28);
+    box(-0.28, 0.28, 0.66 * h, 0.8 * h, top - 1.4, top + 0.5);
+    can(0, 0.73 * h, 2.4, top - 1.2, 0.05, 0.05, "trim", 6);
+    for (const y of [-0.3, 0.3]) box(y * w - 0.15, y * w + 0.15, -0.72 * h - 0.7, -0.72 * h + 0.9, 1.1, 3.4, "dark");
+    box(-0.09, 0.09, -0.72 * h, -0.62 * h, 2.4, top, "trim");
+    box(-0.35 * w, 0.35 * w, -0.62 * h, -0.3 * h, 0.4, 1.9);
+    return out;
+  }
+  if (s.roof === "crusher") {
+    // Rock tipped in at the low end, broken in the tower, and carried up a belt to be stored.
+    const up = 0.62 * T;
+    box(-0.8 * w, 0.8 * w, -0.95 * h, -0.55 * h, 0, 3.4, "trim");
+    box(-0.55 * w, 0.55 * w, -0.88 * h, -0.62 * h, 3.4, 3.45, "dark");
+    box(-0.5 * w, 0.5 * w, -0.35 * h, 0.05 * h, 0, up);
+    box(-0.55 * w, 0.55 * w, -0.38 * h, 0.08 * h, up, up + 0.4, "trim");
+    for (const k of [0.3, 0.6]) for (const y of [-0.25, 0.25]) box(y * w - 0.7, y * w + 0.7, -0.35 * h - 0.06, -0.35 * h, k * up, k * up + 1.2, "dark");
+    box(-0.14 * w, 0.14 * w, -0.62 * h, -0.62 * h + 2.2, 2.4, 0.9 * up, "trim", [0, 0.27 * h]);
+    // The belt out: a long climb on trestles to the tower at the far end.
+    const [z0, z1, t0, t1] = [0.02 * h, 0.8 * h, 0.3 * up, 0.92 * T];
+    box(-1, 1, z0, z0 + 3.2, t0, t1, undefined, [0, z1 - z0]);
+    for (const k of [0.35, 0.65, 0.9]) for (const y of [-1, 1]) box(y - 0.12, y + 0.12, z0 + k * (z1 - z0) + 1.2, z0 + k * (z1 - z0) + 1.5, 0, t0 + k * (t1 - t0), "trim");
+    box(-0.3 * w, 0.3 * w, 0.76 * h, 0.96 * h, 0.8 * T, T);
+    for (const y of [-0.28, 0.28]) for (const z of [0.78, 0.94]) box(y * w - 0.15, y * w + 0.15, z * h - 0.15, z * h + 0.15, 0, 0.8 * T, "trim");
+    can(0, 0.86 * h, T, T + 0.4, 0.2, 0.2, "light", 6);
+    return out;
+  }
+  if (s.roof === "tower" || s.roof === "terrace") {
+    // Homes for many: a tower that steps in as it climbs, or floors set back one over the other with a garden on each.
+    const tower = s.roof === "tower";
+    const deck = Math.min(0.2 * T, 5);
+    const rnd = sharesOf(`${r.key}/tower`);
+    const steps = tower ? (rnd() < 0.5 ? [[1, 0.72], [0.62, 0.52]] : [[0.55, 0.78], [0.82, 0.62], [1, 0.42]]).sort((a, b) => a[0]! - b[0]!) : [[0.3, 0.95], [0.53, 0.78], [0.76, 0.6], [1, 0.42]];
+    const [oy, oz] = tower ? [0.12 * (rnd() - 0.5) * w, 0.12 * (rnd() - 0.5) * h] : [0, 0];
+    box(-w, w, -h, h, 0, deck);
+    box(-1.004 * w, 1.004 * w, -1.004 * h, 1.004 * h, 0.35 * deck, 0.75 * deck, "dark");
+    const each = Math.max(FLOOR_M, (T - deck) / BANDS);
+    let from = deck;
+    for (const [k, share] of steps as [number, number][]) {
+      const top = deck + k * (T - deck);
+      const [a, b] = [share * w, share * h];
+      box(oy - a, oy + a, oz - b, oz + b, from, top);
+      for (let x = from + 0.35 * each; x + 0.45 * each < top; x += each) box(oy - a - 0.05, oy + a + 0.05, oz - b - 0.05, oz + b + 0.05, x, x + 0.4 * each, "dark");
+      if (!tower) box(oy - a, oy + a, oz - b, oz + b, top, top + 0.25, "glass");
+      else box(oy - a - 0.15, oy + a + 0.15, oz - b - 0.15, oz + b + 0.15, top, top + 0.5, "trim");
+      from = top;
+    }
+    if (tower) (can(oy, oz, T, T + 2.2, 0.2 * w, 0.2 * w, "trim", 8), can(oy, oz, T + 2.2, T + 2.2 + 0.12 * T, 0.18, 0.08, "trim", 6), can(oy, oz, T + 2.2 + 0.12 * T, T + 2.7 + 0.12 * T, 0.3, 0.3, "light", 6));
+    return out;
+  }
+  if (s.roof === "rock") {
+    const ring = (t: number): P2[] =>
+      Array.from({ length: ROCK.round }, (_, i) => {
+        const a = (2 * Math.PI * i) / ROCK.round;
+        const at = w * rockShare(t, 90 - (360 * i) / ROCK.round);
+        return [at * Math.cos(a), at * Math.sin(a)];
+      });
+    for (let k = 0; k < ROCK.along; k++) out.push({ ...r.own, shape: "body", x0: r.foot + (T * k) / ROCK.along, x1: r.foot + (T * (k + 1)) / ROCK.along, r0: w, r1: w, y: r.y, z: r.z, sides: ROCK.round, prism: { foot: ring(k / ROCK.along), head: ring((k + 1) / ROCK.along) }, ...r.toned("soil") });
+    // Boulders half sunk in its face, between where belts go.
+    for (let i = 0; i < ROCK.boulders; i++) {
+      const [a, b, c] = [1, 2, 3].map((k) => (Math.sin((i + 1) * 12.9898 * k + k) * 43758.5453) % 1).map(Math.abs) as [number, number, number];
+      const t = ROCK.bare[i % ROCK.bare.length]! + 0.05 * (a - 0.5);
+      const size = w * (0.035 + 0.075 * b * b);
+      const clock = 360 * c;
+      const at = w * rockShare(t, clock) - 0.45 * size;
+      const [y, z] = [at * Math.sin((clock * Math.PI) / 180), at * Math.cos((clock * Math.PI) / 180)];
+      const o = (k: number): P2[] => Array.from({ length: 7 }, (_, j) => [y + size * k * (0.85 + 0.15 * Math.cos(2 * j + i)) * Math.cos((2 * Math.PI * j) / 7 + i), z + size * k * (0.85 + 0.15 * Math.cos(2 * j + i)) * Math.sin((2 * Math.PI * j) / 7 + i)]);
+      for (const [p, q, f, h] of [[-0.9, -0.35, 0.45, 1], [-0.35, 0.4, 1, 0.9], [0.4, 0.8, 0.9, 0.4]] as const) out.push({ ...r.own, shape: "body", x0: r.foot + t * T + p * size, x1: r.foot + t * T + q * size, r0: size, r1: size, y: r.y, z: r.z, sides: 7, prism: { foot: o(f), head: o(h) }, ...r.toned("soil") });
+    }
+    return out;
+  }
+  if (s.roof === "hoop") {
+    // A belt round a rock: a box beam all the way round, on legs down to the face.
+    const deep = Math.max(0.6, 0.02 * w);
+    const wedge = (a0: number, a1: number, r0: number, r1: number): P2[] => [[r0 * Math.cos(a0), r0 * Math.sin(a0)], [r1 * Math.cos(a0), r1 * Math.sin(a0)], [r1 * Math.cos(a1), r1 * Math.sin(a1)], [r0 * Math.cos(a1), r0 * Math.sin(a1)]];
+    const slab = (foot: P2[], x0: number, x1: number, tone: RoomTone) => out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0: w, r1: w, y: r.y, z: r.z, sides: 4, prism: { foot, head: foot }, ...r.toned(tone) });
+    for (let i = 0; i < HOOP.round; i++) slab(wedge((2 * Math.PI * i) / HOOP.round, (2 * Math.PI * (i + 1)) / HOOP.round, w - deep, w), 0, T, "light");
+    for (let i = 0; i < HOOP.legs; i++) {
+      const a = (2 * Math.PI * i) / HOOP.legs;
+      const half = deep / w / 2;
+      slab(wedge(a - half, a + half, 0.7 * w, w - deep), 0.3 * T, 0.7 * T, "trim");
+    }
+    return out;
+  }
+  if (s.roof === "dome") {
+    // A clear roof over everything: only its ribs are seen. Part of a ball, so that the air under it pulls every rib alike.
+    const R = (w * w + T * T) / (2 * T);
+    const at = (i: number, k: number): [number, number, number] => {
+      const up = Math.asin(w / R) * (T > w ? -1 : 1) + (T > w ? Math.PI : 0);
+      const a = up * (1 - k / RIBS.up);
+      const round = (2 * Math.PI * (i + (k % 2) / 2)) / RIBS.round;
+      return [T - R + R * Math.cos(a), R * Math.sin(a) * Math.cos(round), R * Math.sin(a) * Math.sin(round)];
+    };
+    const thick = Math.max(0.12, 0.0035 * w);
+    const beam = (p: readonly number[], q: readonly number[], t = thick) => {
+      const [a, b] = p[0]! <= q[0]! ? [p, q] : [q, p];
+      if (b[0]! - a[0]! > 2 * t) return box(a[1]! - t, a[1]! + t, a[2]! - t, a[2]! + t, a[0]!, b[0]!, "light", [b[1]! - a[1]!, b[2]! - a[2]!]);
+      // One that lies level: a plank from end to end.
+      const l = Math.hypot(b[1]! - a[1]!, b[2]! - a[2]!) || 1;
+      const [u, v] = [((b[1]! - a[1]!) / l) * t, ((b[2]! - a[2]!) / l) * t];
+      const quad: P2[] = [[a[1]! + v, a[2]! - u], [b[1]! + v, b[2]! - u], [b[1]! - v, b[2]! + u], [a[1]! - v, a[2]! + u]];
+      const x = r.foot + (a[0]! + b[0]!) / 2;
+      out.push({ ...r.own, shape: "body", x0: x - t, x1: x + t, r0: t, r1: t, y: r.y, z: r.z, sides: 4, prism: { foot: quad, head: quad }, ...r.toned("light") });
+    };
+    for (let k = 0; k < RIBS.up; k++)
+      for (let i = 0; i < RIBS.round; i++) {
+        beam(at(i, k), at(i + 1, k));
+        // Triangles all over: each node to the two above it.
+        beam(at(i, k), at(k % 2 ? i + 1 : i, k + 1));
+        beam(at(i, k), at(k % 2 ? i : i - 1, k + 1));
+      }
+    // The ring it stands in, with a way through on each side, and the vent at the crown.
+    for (let i = 0; i < RIBS.round; i++) {
+      const [p, q] = [at(i, 0), at(i + 1, 0)];
+      if (i % 5) for (const [x0, x1, t, tone] of [[0, 3, 3 * thick, undefined], [3, 3.5, 4 * thick, "trim"]] as const) {
+        const l = Math.hypot(q[1] - p[1], q[2] - p[2]);
+        const [u, v] = [((q[1] - p[1]) / l) * t, ((q[2] - p[2]) / l) * t];
+        const quad: P2[] = [[p[1] + v, p[2] - u], [q[1] + v, q[2] - u], [q[1] - v, q[2] + u], [p[1] - v, p[2] + u]];
+        out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0: l / 2, r1: l / 2, y: r.y, z: r.z, sides: 4, prism: { foot: quad, head: quad }, ...r.toned(tone) });
+      }
+    }
+    can(0, 0, T - 0.6, T + 0.8, 0.03 * w, 0.02 * w, "trim", 10);
+    return out;
+  }
+  // The furnace hall: a long shed with a glowing mouth, two stacks and the hood over the furnace.
+  box(-0.9 * w, 0.9 * w, -0.9 * h, 0.9 * h, 0, 0.4 * T);
+  box(-0.9 * w, 0.9 * w, -0.9 * h, 0.9 * h, 0.4 * T, 0.55 * T);
+  out.at(-1)!.prism!.head = out.at(-1)!.prism!.foot.map(([a, b]) => (lying ? [0.35 * a, b] : [a, 0.35 * b]));
+  box(-0.28 * w, 0.28 * w, -0.8 * h, 0.8 * h, 0.55 * T, 0.6 * T, "trim");
+  box(-0.4 * w, 0.4 * w, -0.9 * h - 0.1, -0.9 * h, 0.02 * T, 0.26 * T, "light");
+  for (const z of [-0.55, -0.15, 0.25, 0.65]) for (const y of [-0.9, 0.9]) box(y * w - 0.06, y * w + 0.06, z * h - 1.4, z * h + 1.4, 0.16 * T, 0.28 * T, "dark");
+  for (const z of [0.2, 0.62]) (can(0.55 * w, z * h, 0.35 * T, T, 1.1, 0.75), can(0.55 * w, z * h, 0.94 * T, T + 0.05, 0.85, 0.85, "dark"), can(0.55 * w, z * h, 0.7 * T, 0.72 * T, 1.15, 1.15, "trim"));
+  can(-0.45 * w, -0.45 * h, 0.4 * T, 0.75 * T, 2.4, 1.2, "trim");
+  return out;
+}

@@ -968,6 +968,94 @@ fn a_moon_base_is_buried_and_nuclear_and_a_mild_one_is_neither() {
     for k in ["wall_m", "cover_m", "heat_w", "sunlight_w_m2", "wind_pa"] {
         assert!(bare["sums"].get(k).is_none(), "{k}: {bare}");
     }
+    assert_eq!(bare["sums"]["stores"], json!([]));
+}
+
+/// BM1: what is kept answers to the people, the air outside and the ships it
+/// fuels, and any one store can be lost.
+#[test]
+fn a_bases_stores_answer_to_its_people_its_air_and_the_ships_it_fuels() {
+    let mut k = kernel();
+    let mut stores = |people: f64, pa: f64, ships: f64| {
+        let r = ask(
+            &mut k,
+            json!({"op": "base_sums", "population": people, "pressure_pa": pa, "ships_fuelled": ships}),
+        );
+        assert_eq!(r["type"], "base_sums_are", "{r}");
+        r["sums"]["stores"].as_array().unwrap().clone()
+    };
+    let one = |s: &[serde_json::Value], id: &str| {
+        s.iter()
+            .find(|x| x["id"] == id)
+            .unwrap_or_else(|| panic!("{id}: {s:?}"))
+            .clone()
+    };
+    let f = |s: &serde_json::Value, k: &str| s[k].as_f64().unwrap();
+    let small = stores(10.0, 0.0, 0.0);
+    // Food for ten for half a year at 0.62 kg a day.
+    assert!((f(&one(&small, "food"), "mass_kg") - 1116.0).abs() < 1e-6);
+    // Water: ten days with none won back, and half a year at two parts in a hundred lost.
+    assert!((f(&one(&small, "water"), "mass_kg") - (2956.0 + 1064.16)).abs() < 1e-6);
+    assert!(small
+        .iter()
+        .all(|s| s["from"] == "kept" && s["id"] != "fuel"));
+    for s in &small {
+        // Four stores where nothing stops a small stone; three hold it all.
+        assert_eq!(s["count"], 4);
+        assert!((3.0 * f(s, "each_kg") / f(s, "mass_kg") - 1.0).abs() < 1e-12);
+    }
+    // More people keep more, and a port's fuel dwarfs the rest.
+    let big = stores(100.0, 0.0, 8.0);
+    assert!(
+        (f(&one(&big, "air"), "mass_kg") / f(&one(&small, "air"), "mass_kg") - 10.0).abs() < 1e-9
+    );
+    assert_eq!(f(&one(&big, "fuel"), "mass_kg"), 800_000.0);
+    assert!(f(&one(&big, "fuel"), "each_m3") > 50.0 * f(&one(&big, "water"), "each_m3"));
+    // Unbreathable air still stops small stones.
+    assert_eq!(one(&stores(10.0, 9.0e4, 0.0), "air")["count"], 3);
+}
+
+/// BM2: a works keeps what it wins, gas, liquid and ore each its own way, and
+/// only a mine leaves a hole and a tip.
+#[test]
+fn a_works_keeps_what_it_wins_and_a_mine_leaves_a_hole() {
+    let mut k = kernel();
+    let mut won = |people: f64, wares: &[&str]| {
+        let r = ask(
+            &mut k,
+            json!({"op": "base_sums", "population": people, "pressure_pa": 0.0, "wares": wares}),
+        );
+        assert_eq!(r["type"], "base_sums_are", "{r}");
+        r["sums"].clone()
+    };
+    let one = |s: &J, id: &str| -> J {
+        let all = s["stores"].as_array().unwrap();
+        all.iter()
+            .find(|x| x["id"] == id)
+            .cloned()
+            .unwrap_or(J::Null)
+    };
+    let gas = won(40.0, &["gas"]);
+    // Forty people win 5 t a day each, and three days of it wait.
+    let g = one(&gas, "gas");
+    assert_eq!(g["from"], "won");
+    assert_eq!(g["keep"], "pressure");
+    assert!((g["mass_kg"].as_f64().unwrap() - 6.0e5).abs() < 1e-3, "{g}");
+    // Every store is filled: together they are the whole.
+    let whole = g["each_kg"].as_f64().unwrap() * g["count"].as_f64().unwrap();
+    assert!((whole - 6.0e5).abs() < 1e-3, "{g}");
+    assert_eq!(gas["pit_m3"], J::Null);
+    assert_eq!(one(&gas, "ore"), J::Null);
+    let mine = won(60.0, &["ore"]);
+    assert_eq!(one(&mine, "ore")["keep"], "silo");
+    // 40 t a day each for five years at 2,700 kg/m3; three parts in four
+    // thrown away, and lying a third looser.
+    let pit = mine["pit_m3"].as_f64().unwrap();
+    assert!((pit - 60.0 * 4.0e4 * 1826.0 / 2700.0).abs() < 1.0, "{pit}");
+    let tip = mine["spoil_m3"].as_f64().unwrap();
+    assert!((tip / pit - 0.975).abs() < 1e-9, "{tip}");
+    // None asked for, none kept.
+    assert_eq!(one(&won(60.0, &[]), "ore"), J::Null);
 }
 
 /// BM1: the power follows the rooms drawn, and a base runs on what it is asked
