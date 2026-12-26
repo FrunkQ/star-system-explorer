@@ -21,7 +21,7 @@ First cut built (thread "Build the views from inside a giant", Dec 2026): FH1 to
 | FH10 range markers as constructs, floater sizing block, labels | next | renderer |
 | FH11 the colour card and glove, home corners, ties, Lamp | next | renderer |
 | FH12 Aids in the shared view controls, light meter, sounding line, Go down | next; can start on fixtures | chart room, with landing run-through |
-| FH13 Listen panel (sound stage N4 delivered here) | next | chart room (owner of `packages/sound`) |
+| FH13 Listen panel (sound stage N4 delivered here) | done, log `packages/FH13.md`; range markers (FH10), live descent and the Playbook's sounds wait for theirs | Build the Listen panel |
 | FH14 players' page and a Playbook preset "as heard here" | next | Run desk |
 | FH15 postcard pose fields for station, exposure and aids | next | postcards |
 | FH16 Orac knows the aids and blocks | next | agents |

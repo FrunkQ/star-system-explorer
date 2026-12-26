@@ -29,9 +29,11 @@ export interface SoundAir {
 /**
  * What makes the sound. A `voice` breathes the air: its mouth rings at the air's
  * speed and its folds swing the air's weight. A `speaker` (a suit's, a ship's)
- * keeps its own pitch and colour; only its push and the way over change.
+ * keeps its own pitch and colour; only its push and the way over change. So does
+ * anything whose own stiffness sets its note: a string, a clap, a dropped spanner.
+ * A `pipe` (a flute) is played full of the air: its note follows the air's speed.
  */
-export type SoundMaker = "voice" | "speaker";
+export type SoundMaker = "voice" | "speaker" | "pipe";
 
 /** What to do to a clip. */
 export interface AirPath {
@@ -67,10 +69,11 @@ export function airPath(home: SoundAir, here: SoundAir, distance_m: number, make
   const over = d - NEAR_M;
   const quickest = Math.max(...here.bands.map((b) => b.speed_m_s));
   const slowest = Math.min(...here.bands.map((b) => b.speed_m_s));
-  const voice = maker === "voice";
+  // A mouth and a flute both ring at the air's speed; only a voice's note is made apart from its ringing.
+  const rings = here.voice.tract_hz / home.voice.tract_hz;
   return {
-    colour: voice ? here.voice.tract_hz / home.voice.tract_hz : 1,
-    note: voice ? here.voice.fold_share / home.voice.fold_share : 1,
+    colour: maker === "speaker" ? 1 : rings,
+    note: maker === "speaker" ? 1 : maker === "pipe" ? rings : here.voice.fold_share / home.voice.fold_share,
     push: here.voice.shout_pa / home.voice.shout_pa,
     distance_m: d,
     delay_s: d / quickest,
@@ -104,8 +107,8 @@ const DB = (x: number) => 20 * Math.log10(Math.max(x, 1e-30));
 /** Plain words for the sound's caption: never sound alone. */
 export function airWords(path: AirPath): string[] {
   const out: string[] = [];
-  const share = (r: number) => `${Math.round(Math.abs(r - 1) * 100)}%`;
-  if (Math.abs(path.colour - 1) >= 0.03) out.push(`The voice's colour is ${share(path.colour)} ${path.colour > 1 ? "higher" : "deeper"}.`);
+  const share = (r: number) => (r >= 2 ? `${r.toFixed(1)} times` : `${Math.round(Math.abs(r - 1) * 100)}%`);
+  if (Math.abs(path.colour - 1) >= 0.03 && path.colour !== path.note) out.push(`The voice's colour is ${share(path.colour)} ${path.colour > 1 ? "higher" : "deeper"}.`);
   if (Math.abs(path.note - 1) >= 0.02) out.push(`Its note is ${share(path.note)} ${path.note > 1 ? "higher" : "deeper"}.`);
   const push = DB(path.push);
   if (Math.abs(push) >= 1) out.push(`The same effort is ${Math.round(Math.abs(push))} decibels ${push > 0 ? "louder" : "quieter"}.`);

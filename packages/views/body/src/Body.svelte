@@ -35,6 +35,7 @@
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import BodyCard from "../../body-card/src/BodyCard.svelte";
   import { InfoPanel, onPhone, WeatherCard } from "../../../chart-grammar/src/index.ts";
+  import ListenPanel from "../../../sound/src/ListenPanel.svelte";
   import { groundUnder, latLonOf, latLonWords, placeOnGlobe, readPlaceWeather, stormAt, stormCard, viewToWorld, type PlaceWeather, type StormMark } from "../../../ui-contract/src/index.ts";
   import StarDisc from "./StarDisc.svelte";
   import SpaceBehind from "./SpaceBehind.svelte";
@@ -1029,6 +1030,7 @@
     <InfoPanel kind={kindWord} name={subject?.label ?? "No world chosen"} open={cardOpen} onopen={(o) => (cardOpen = o)}>
       {#if spot}
         <WeatherCard follow where={spot.label ?? latLonWords(spot.lat, spot.lon)} weather={spotWeather} busy={spotBusy} failed={spotFailed} storm={spotStorm} onclose={() => pressPlace(null)} />
+        {#if subject}<ListenPanel reads={ctx.session} system={scene.system} body={subject.address} lat={spot.lat} lon={spot.lon} day={campaignDay} when={[ws.revision, ws.time?.now_s]} />{/if}
       {/if}
       {#if subject}
         <!-- The world's card (what was the screen's card beside the page): its facts, names and pictures, typed in place. -->
