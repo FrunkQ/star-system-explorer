@@ -59,6 +59,16 @@ try {
   await page.locator("[data-take-off]").click();
   await go(page, "system");
   await shot(page, "4-in-orbit");
+  // The pack's postcards are on the wall, each with its picture, and the ship's is drawn live where it is opened.
+  await go(page, "postcards");
+  const cards = page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-tile]');
+  await cards.first().waitFor({ timeout: 60000 });
+  assert.equal(await cards.count(), 5);
+  assert.equal(await page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-tile] img').count(), 5, "each with its picture");
+  await shot(page, "5-postcards");
+  await cards.filter({ hasText: "The Metamorphosis" }).click();
+  await page.locator("[data-postcard-drawn]").first().waitFor({ timeout: 90000 });
+  await shot(page, "6-metamorphosis");
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
   await browser.close();
   console.log("bug-hunt.e2e: ok");

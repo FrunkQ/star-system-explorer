@@ -18,6 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "another-bug-hunt" / "pack.json"
+# Taken in the app (BH1 log): each card is a view with its picture, so they are kept as they were taken.
+CARDS = OUT.parent / "postcards.json"
 NS = "fan.another-bug-hunt"
 VERSION = "0.1.0"
 
@@ -228,6 +230,7 @@ def build():
             "systems": {"samsa": samsa()},
             "designs": [heron(), hulk()],
             "groups": sites(),
+            "postcard_sets": [json.loads(CARDS.read_text(encoding="utf-8"))],
         }},
     }
 
