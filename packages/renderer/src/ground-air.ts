@@ -220,19 +220,21 @@ export function heightAlong(R: number, z0: number, mu: number, s: number): numbe
   return z0 + (s * s + 2 * r0 * s * mu) / (r + r0);
 }
 
-/**
- * Distance from height z0 along zenith cosine μ to the top of the air, or to the ground if the ray meets it first. The
- * ground is a sphere `floor_m` above the datum: below it where the land falls away (an empty sea's bed), and a ray
- * that dips under the datum there goes on through the air over it.
- */
-export function rayLength(ga: Pick<GroundAir, "luts" | "radius_m">, z0: number, mu: number, floor_m = 0): number {
+/** Distance from height z0 along zenith cosine μ to the top of the air, or to the ground if the ray meets it first. */
+export function rayLength(ga: Pick<GroundAir, "luts" | "radius_m">, z0: number, mu: number): number {
   const R = ga.radius_m;
   const r0 = R + z0;
   const topH = (ga.luts.top - 1) * R;
-  const discG = (floor_m - z0) * (2 * R + z0 + floor_m) + r0 * r0 * mu * mu;
+  const discG = -z0 * (2 * R + z0) + r0 * r0 * mu * mu;
   if (mu < 0 && discG > 0) return Math.max(0, -r0 * mu - Math.sqrt(discG));
   const discT = (topH - z0) * (2 * R + topH + z0) + r0 * r0 * mu * mu;
   return Math.max(0, -r0 * mu + Math.sqrt(Math.max(0, discT)));
+}
+
+/** The zenith cosine at which an eye at height z0 (m) sees smooth ground end: 0 on the ground, below 0 above it. */
+export function horizonCosine(radius_m: number, z0: number): number {
+  const z = Math.max(0, z0);
+  return -Math.sqrt(z * (2 * radius_m + z)) / (radius_m + z);
 }
 
 /**
@@ -355,8 +357,8 @@ export function viewReach(ga: Pick<GroundAir, "radius_m">, z0: number): number {
   return Math.max(20e3, Math.sqrt(2 * ga.radius_m * (Math.max(0, z0) + 10e3)));
 }
 
-/** The view tables for an eye at height z0 with the sun at zenith cosine sun_z, over ground as low as `floor_m` (a few milliseconds). */
-export function viewTables(ga: GroundAir, z0: number, sun_z: number, floor_m = 0): ViewTables {
+/** The view tables for an eye at height z0 with the sun at zenith cosine sun_z (a few milliseconds). */
+export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables {
   const R = ga.radius_m;
   const H = ga.shape.scale_height * R;
   const beta = ga.shape.beta.map((b) => b / R);
@@ -408,10 +410,16 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number, floor_m = 0
   const clear = () => {
     for (let c = 0; c < 3; c++) gas[c] = grain[c] = multi[c] = tau[c] = 0;
   };
+  // The sky block's rows below the horizon hold the horizon's own ray. They are only looked up where no ground was
+  // drawn (it drops away into a canyon or a basin, below the smooth world these rays would have stopped on), and air is
+  // there, not nothing: ended at the smooth world they were black, a band with a ruler-straight top along the horizon.
+  const muEnd = horizonCosine(R, z0) * (1 - 1e-6); // just clear of it, so rounding never ends the ray there
   for (let i = 0; i < VT_EL; i++) {
     const x = (2 * i) / (VT_EL - 1) - 1;
     const mu = x * Math.abs(x);
     const sinM = Math.sqrt(Math.max(0, 1 - mu * mu));
+    const muSky = Math.max(mu, muEnd);
+    const sinSky = Math.sqrt(Math.max(0, 1 - muSky * muSky));
     for (let j = 0; j < VT_AZ; j++) {
       const nu = mu * sun_z + sinM * sinS * Math.cos((j / (VT_AZ - 1)) * Math.PI);
       // Block 0: the rate at the eye (a step of 1 m, per km).
@@ -426,11 +434,12 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number, floor_m = 0
         put(i, k, j, 1 / (b * rate), false);
       }
       clear();
-      const L = rayLength(ga, z0, mu, floor_m);
+      const L = rayLength(ga, z0, muSky);
+      const nuSky = muSky * sun_z + sinSky * sinS * Math.cos((j / (VT_AZ - 1)) * Math.PI);
       for (let m = 0; m < VT_SKY_STEPS; m++) {
         const a = m / VT_SKY_STEPS;
         const b = (m + 1) / VT_SKY_STEPS;
-        step(mu, nu, L * ((a + b) / 2) ** 2, L * (b * b - a * a));
+        step(muSky, nuSky, L * ((a + b) / 2) ** 2, L * (b * b - a * a));
       }
       put(i, VT_SL + 1, j, 1 / (rate * H), true);
     }
@@ -442,7 +451,7 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number, floor_m = 0
     if (top > 0) for (let i = 0; i < t.length; i += 4) for (let c = 0; c < 3; c++) t[i + c]! /= top;
     vt.peak[k] = top > 0 ? top : 1;
   }
-  vt.key = [ga.key, z0, sun_z, floor_m].join("|");
+  vt.key = [ga.key, z0, sun_z].join("|");
   return vt;
 }
 

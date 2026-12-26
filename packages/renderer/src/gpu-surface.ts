@@ -101,7 +101,7 @@ export interface SurfaceFrame {
   radius_m: number;
   /** Angular radius of the star's disc, radians. */
   sun_radius: number;
-  /** The lowest ground round the site, m from the datum, where it lies below it: the air reaches down to it (0 when absent). */
+  /** The lowest ground round the site, m from the datum, where it lies below it: the star's disc sets that much below the level line (0 when absent). */
   low_m?: number;
   /**
    * GD1: the star's own live face (star-now.ts `liveFace`: its cells, spots and darker limb), drawn on its disc where
@@ -930,10 +930,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const low = Math.min(0, f.low_m ?? 0);
       // How far under the level line the sky shows: to the horizon over the lowest ground.
       uSkyLow.value = -0.01 - Math.sqrt((2 * -low) / ga.radius_m);
-      const vk = isTrue ? [ga.key, zq, sq, low].join("|") : viewKey;
+      const vk = isTrue ? [ga.key, zq, sq].join("|") : viewKey;
       if (vk !== viewKey) {
         viewKey = vk;
-        const vt = viewTables(ga, zq, sq, low);
+        const vt = viewTables(ga, zq, sq);
         put(vGas, vt.gas);
         put(vGrain, vt.grain);
         put(vMulti, vt.multi);

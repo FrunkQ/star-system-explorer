@@ -21,8 +21,8 @@ impactful from the ground". Built for any world and any look ahead; Ixora under 
 **Faults found on the way, fixed for every world.**
 - Rain was drawn all the way up a clear sky where the day's forecast held a trace of it, and hid the sun.
 - The sea climbed onto the land in its last cell, so its edge was a straight line; it now runs level to the ground that rises through it.
-- Ground that falls far below the datum showed a black strip under the horizon: the air stopped at the datum and the far
-  ground at 120 km. Both now go as far as the lowest ground can be seen.
+- The far ground ended at 120 km, so from over a deep basin its bed stopped short of the horizon; it now goes as far as the
+  lowest ground can be seen (the black band there was PR 1360's: the air's own end).
 
 **Not in it (GD2, when the collapse engine's books are merged).** The sea falling and the air going year by year, on
 the world's own accounts; steam; the brief fire when the plants dry out (Alex: "that would likely take a frame").

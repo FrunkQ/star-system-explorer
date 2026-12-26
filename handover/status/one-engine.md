@@ -27,7 +27,7 @@ register their plug-ins in the crate that owns the physics; they never write a k
 | R3 landforms, caves, craters and vents as rows, one finder each; `keep_scan`; `rename` keeps; every feature id on `<kind>@<place key>` (that part of RA) | built, 26 Dec; rivers, seas and ranges owed | `packages/R2-R3-features-on-the-engine.md` |
 | R4 belts and small bodies (CC8) | not started | |
 | R5 star to system, world and companion pins through the one Pin (CC6 part) | not started | |
-| R6 haloes and galaxies as a row | not started | |
+| R6 haloes and galaxies as a row | in hand, 26 Dec: the engine's books (dated transfers, mass and turning together) built; GW0 and AM0 measured; next GW1, the `halo` and `progenitor` rows on the books | `packages/R6-galaxies-on-the-engine.md` |
 | R7 delete the old paths (G0 patch, `StarSystem.pinned`, old pin types) | not started | |
 
 Follow-ups noted from "Review architecture for duplicated systems" (6 Dec, project file

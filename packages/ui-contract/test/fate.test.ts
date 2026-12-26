@@ -49,6 +49,11 @@ test("Kestrel aged to 40 Gyr on a branch: events, snapshots, plausible futures, 
     const last = a.snapshots.at(-1)!;
     assert.equal(last.star.phase, "white dwarf");
     const end = sceneAt(scene, a, last);
+    // Rested on, an age is its own moment; while the look ahead runs, one picture stands for all the time around it.
+    assert.equal(end.star_then?.stands_s, undefined);
+    const mid = Math.floor(a.snapshots.length / 2);
+    const years = (a.snapshots[mid + 1]!.age_myr - a.snapshots[mid - 1]!.age_myr) * 5e5;
+    assert.ok(years > 0 && Math.abs(sceneAt(scene, a, a.snapshots[mid]!, true).star_then!.stands_s! / 31557600 / years - 1) < 1e-3);
     const names = end.subjects.map((x) => x.label);
     assert.ok(!names.includes("Tarn") && !names.includes("Tarn a"), "an engulfed planet and its moon leave the chart");
     assert.ok(names.includes("Vault") && names.includes("Hasp"), "outer planets and their moons stay");

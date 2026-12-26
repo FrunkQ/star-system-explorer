@@ -64,7 +64,13 @@ pub struct Key {
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum Stock {
     /// Exact whole units: children's claims sum to the parent's stock.
-    Budgets { ids: Vec<String> },
+    Budgets {
+        ids: Vec<String>,
+        /// The ids that can point either way (momentum, turning), so may
+        /// stand below zero; no other may.
+        #[serde(default)]
+        signed: Vec<String>,
+    },
     /// A count from a rate, not yet a share of the parent's mass. `why`
     /// names what will close it; `tolerance` is the measured closure the
     /// harness holds it to (0.08 = within 8 per cent).
@@ -77,14 +83,19 @@ pub enum Stock {
     None { why: String },
 }
 
-/// A dated transfer with two ends.
+/// A kind of dated transfer with two ends ([`crate::books::Transfer`]).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Flow {
     pub name: String,
-    /// The level (or tier) the flow lands in.
+    /// The level (or tier) it leaves, or an entry of one (`halo.hot`).
+    pub from: String,
+    /// The level (or tier) it lands in, or an entry of one.
     pub to: String,
+    /// The stocks that move together in it.
+    pub carries: Vec<String>,
+    /// What it is, for a screen.
     #[serde(default)]
-    pub stock: Option<String>,
+    pub about: String,
 }
 
 /// One level row.
@@ -150,6 +161,11 @@ impl Level {
                     && name.starts_with(p.as_str())
                     && name.as_bytes()[p.len()] == b'.'
             })
+    }
+
+    /// Whether one of this level's stocks may stand below zero.
+    pub fn signed(&self, id: &str) -> bool {
+        matches!(&self.stock, Stock::Budgets { signed, .. } if signed.iter().any(|s| s == id))
     }
 
     /// Every plug-in the row names.
@@ -226,8 +242,13 @@ impl Level {
             return Err(format!("level {id}: key version starts at 1"));
         }
         match &self.stock {
-            Stock::Budgets { ids } if ids.is_empty() => {
+            Stock::Budgets { ids, .. } if ids.is_empty() => {
                 return Err(format!("level {id}: budgets stock names no ids"))
+            }
+            Stock::Budgets { ids, signed } => {
+                if let Some(s) = signed.iter().find(|s| !ids.contains(s)) {
+                    return Err(format!("level {id}: signed {s:?} is not one of its ids"));
+                }
             }
             Stock::Expected { why, tolerance, .. }
                 if why.trim().is_empty() || !(0.0..1.0).contains(tolerance) =>
@@ -240,6 +261,16 @@ impl Level {
                 return Err(format!("level {id}: a level with no stock says why"))
             }
             _ => {}
+        }
+        for (i, f) in self.flows.iter().enumerate() {
+            if f.name.is_empty() || f.from.is_empty() || f.to.is_empty() || f.carries.is_empty() {
+                return Err(format!(
+                    "level {id}: a flow names itself, both its ends and what it carries"
+                ));
+            }
+            if self.flows[..i].iter().any(|g| g.name == f.name) {
+                return Err(format!("level {id}: two flows called {:?}", f.name));
+            }
         }
         if self.keep_on.contains(&Keep::Look) {
             return Err(format!(
@@ -284,6 +315,7 @@ impl Levels {
     pub fn load(texts: &[&str], known: &dyn Fn(&str) -> bool) -> Result<Levels, String> {
         let mut rows = BTreeMap::new();
         let mut claimed: BTreeMap<(String, String), String> = BTreeMap::new();
+        let mut flowing: BTreeMap<String, String> = BTreeMap::new();
         for t in texts {
             let f: File = sse_core::json::from_text(t).map_err(|e| format!("levels file: {e}"))?;
             if f.format != FORMAT {
@@ -299,6 +331,14 @@ impl Levels {
                         claimed.insert((l.child_kind.clone(), k.clone()), l.id.clone())
                     {
                         return Err(format!("levels {other} and {} both claim {k:?}", l.id));
+                    }
+                }
+                for f in &l.flows {
+                    if let Some(other) = flowing.insert(f.name.clone(), l.id.clone()) {
+                        return Err(format!(
+                            "levels {other} and {} both name the flow {:?}",
+                            l.id, f.name
+                        ));
                     }
                 }
                 rows.insert(l.id.clone(), l);

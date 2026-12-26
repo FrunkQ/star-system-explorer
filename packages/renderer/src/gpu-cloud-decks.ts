@@ -22,7 +22,7 @@ import { CustomBlending, DataTexture, FloatType, LinearFilter, NearestFilter, On
 import { MeshStandardNodeMaterial } from "three/webgpu";
 import { Vector4 } from "three";
 import { acos, atan, cos, exp, float, Fn, fwidth, length, max, mix, normalize, positionLocal, property, sin, smoothstep, sqrt, texture as textureNode, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { coverAboveTable, coverDetail, coverShare, coverSpread, coverSteepness, type CloudDecks } from "./cloud-cover.ts";
+import { cloudBody, coverAboveTable, coverDetail, coverShare, coverSpread, coverSteepness, type CloudDecks } from "./cloud-cover.ts";
 import { CLOUD_G } from "./weather.ts";
 import { foldPlace, foldTurners, FOLD_TURNERS, type FoldOps } from "./deck-folds.ts";
 import { TSL } from "./ladder-node.ts";
@@ -212,12 +212,15 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
       // Render-mining item 2: the pattern no finer than a pixel. Pixels across one lattice cell, from how far the
       // pattern's place moves across the pixel; octaves under about two pixels give way to their spread.
       // The larger of the two screen directions' steps, so a pattern squeezed toward the limb fades by its finer way.
-      const pxPerCell: N = float(1).div(max(max(length(q.dFdx()), length(q.dFdy())), float(1e-6)));
-      const dt = coverDetail(TSL, [q.x, q.y, q.z], pxPerCell);
+      const pxPerCell = (at: N): N => float(1).div(max(max(length(at.dFdx()), length(at.dFdy())), float(1e-6)));
+      const dt = coverDetail({ ...FOLD_TSL, pixels: (at) => pxPerCell(vec3(...at)) }, [q.x, q.y, q.z], pxPerCell(q));
       const n: N = dt.value.toVar();
       const edge: N = max(fwidth(n), float(1e-4));
       const share: N = coverShare(FOLD_TSL, n, dt.spread, pic.a, edge, above).toVar();
-      const r: N = pic.rgb.mul(share);
+      // FE2: thin at its edge and thick in its core about the kernel's mean, not a flat cut-out (cloud-cover.ts).
+      const rCell: N = max(max(pic.r, pic.g), pic.b);
+      const inCloud: N = pic.rgb.mul(cloudBody(FOLD_TSL, rCell, n, dt.spread, pic.a, above)).min(1).toVar();
+      const r: N = inCloud.mul(share);
       s0 = add(r, s0);
       sp = add(r, sp);
       // Item 1: the tops rise from the cloud's edge to their full height one spread of the pattern inside it.
@@ -230,7 +233,7 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
       const r2: N = steep.mul(share.min(float(1).sub(share)).mul(2));
       rough2 = rough2.add(r2.mul(r2));
       // The deck's optical depth from its in-cloud reflectance (two-stream, weather.ts slabReflectance inverted).
-      const rIn: N = max(max(pic.r, pic.g), pic.b).clamp(0, 0.98);
+      const rIn: N = max(max(inCloud.r, inCloud.g), inCloud.b).clamp(0, 0.98);
       tau = tau.add(share.mul(rIn.mul(2).div(float(1).sub(rIn).mul(1 - CLOUD_G))));
     });
     return [s0, sp, height, lift, tau, sqrt(rough2)];

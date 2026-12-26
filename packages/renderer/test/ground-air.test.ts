@@ -26,23 +26,6 @@ const sky = (ga: ReturnType<typeof groundAir>, sunDeg: number, d: number[]) => {
   return o;
 };
 
-test("over an empty sea's bed the air goes on under the level line", () => {
-  const R = 6.148e6;
-  const ga = groundAir({ beta: [0.037, 0.086, 0.211].map((b) => b * 1e3) as [number, number, number], scale_height: 8.5e3 / R }, R);
-  const down = -Math.sin((1 * Math.PI) / 180);
-  const near = rayLength(ga, 5, down);
-  assert.ok(near < 400, `a degree down meets level ground at ${near} m`);
-  assert.ok(rayLength(ga, 5, down, -3000) > 5e5, "over a bed 3 km down it passes to the far side of the air");
-  assert.ok(Math.abs(rayLength(ga, 5, -1, -3000) - 3005) < 1, "straight down it meets the bed");
-  assert.equal(rayLength(ga, 5, 0.2, -3000), rayLength(ga, 5, 0.2), "the sky overhead is as it was");
-  const read = (floor: number) => {
-    const o = [0, 0, 0];
-    skyFromTables(ga, viewTables(ga, 5, 0.1, floor), [Math.sqrt(1 - down * down), 0, down], [Math.sqrt(1 - 0.01), 0, 0.1], o);
-    return o[1]!;
-  };
-  assert.ok(read(-3000) > 5 * read(0), `${read(-3000)} against ${read(0)}`);
-});
-
 test("a star's disc keeps its light as it swells, and only one that fills the eye holds the exposure down", () => {
   for (const r of [0.08, 0.2, 0.6]) assert.ok(Math.abs(discRadiance(r) * Math.PI * Math.sin(r) ** 2 - 1) < 1e-9, "its light spread over its sky");
   assert.equal(discRadiance(0.0047), discRadiance(0.001), "a small one is held");
@@ -187,7 +170,7 @@ test("GU1 view tables: the sky and the air before far ground, looked up, match t
     const mr = [0, 0, 0];
     const tl = [0, 0, 0];
     const tm = [0, 0, 0];
-    for (const [az, el] of [[0, 30], [0, 3], [5, 6], [40, 1], [90, 10], [180, 0.5], [130, 60], [10, sunDeg + 2]]) {
+    for (const [az, el] of [[0, 30], [0, 3], [5, 6], [40, 1], [90, 10], [180, 0.5], [130, 60], [10, Math.max(0.5, sunDeg + 2)]]) {
       const a = (az * Math.PI) / 180;
       const e = (el * Math.PI) / 180;
       const d = [Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)];
@@ -220,6 +203,24 @@ test("GU1 view tables: the sky and the air before far ground, looked up, match t
       assert.ok(top > 0.01 && top < 10, `largest entry ${top}`);
     }
   }
+});
+
+test("the sky below a level horizon, where the ground drops away, is the horizon's air and never a black band", () => {
+  const R = 3.39e6;
+  const ga = groundAir({ ...airShapeOf({ rayleigh_m: [1.6e-7, 3.6e-7, 8.8e-7], scale_height_m: 11.1e3 }, R), haze: { tau: 0.5, albedo: dustAlbedo, g: 0.7, phase: grainPhase(1.5, dustAlbedo)! } }, R);
+  const sun = sunAt(8);
+  const at = (el: number, z0: number): number => {
+    const e = (el * Math.PI) / 180;
+    const out = [0, 0, 0];
+    skyFromTables(ga, viewTables(ga, z0, sun[2]), [0, Math.cos(e), Math.sin(e)], sun, out);
+    return out[1]!;
+  };
+  // On the smooth world's own level (a canyon floor is below it, and reads the same row), and from three kilometres up.
+  for (const z0 of [0, 3000])
+    for (const el of [-0.2, -2, -6]) {
+      const share = at(el, z0) / at(0.3, z0);
+      assert.ok(share > 0.7 && share < 1.5, `${el}° from ${z0} m: ${share.toFixed(3)} of the light just above the horizon`);
+    }
 });
 
 test("GU1 eye: what is in view, as the sun sinks, never draws brighter than at noon", () => {

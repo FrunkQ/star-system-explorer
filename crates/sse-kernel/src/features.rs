@@ -329,7 +329,7 @@ fn vent(w: &World, level: &Level, id: &str) -> Option<Thing> {
         ],
     )?;
     let mw = sse_core::math::round((v.power_w / 1.0e6).max(0.0));
-    t.claims.insert("heat".into(), mw as u64);
+    t.claims.insert("heat".into(), mw as i64);
     if let Some(now) = w.at_s {
         let [run, all] = v.span_s();
         let born = now - run as i64;

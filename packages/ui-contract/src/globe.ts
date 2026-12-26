@@ -37,6 +37,8 @@ export interface SurfaceTile {
    * is worked out (no air): read as fully mantled. A stain the air lays on the dust (rust) shows by it.
    */
   dust?: Channel;
+  /** How wet the ground is, 0 (dry) to 255 (waterlogged), the kernel's own; absent where the whole tile is dry. */
+  wetness?: Channel;
   /** L5: share of bare ground under sand the wind caught on a crater floor, 0 to 255 (darkness already in `albedo`); absent where none lies. */
   sand?: Channel;
   /** L5: share of bare ground under red short-chain sulphur a Pele-type plume laid, 0 to 255; absent where none lies. */
