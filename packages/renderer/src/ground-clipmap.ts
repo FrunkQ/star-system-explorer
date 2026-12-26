@@ -129,7 +129,7 @@ export type ClipmapTier = keyof typeof CLIPMAP_TIERS;
  * a point sees, in the vertex stage; and how many rocks are drawn as shapes near the eye (gpu-rocks.ts; none on the
  * basic tier and phones, where rocks are bumps in the ground only: design 7).
  */
-export const GROUND_MARCH = { ultra: { sun: 14, far: 12, sky: 4, rocks: 18000, plants: PLANT_REACH.ultra }, high: { sun: 8, far: 10, sky: 3, rocks: 9000, plants: PLANT_REACH.high }, basic: { sun: 5, far: 6, sky: 0, rocks: 0, plants: PLANT_REACH.basic } } as const;
+export const GROUND_MARCH = { ultra: { sun: 14, far: 12, sky: 4, rocks: 12000, plants: PLANT_REACH.ultra }, high: { sun: 8, far: 10, sky: 3, rocks: 6000, plants: PLANT_REACH.high }, basic: { sun: 5, far: 6, sky: 0, rocks: 0, plants: PLANT_REACH.basic } } as const;
 
 /** The tier for a TrueRun plan tier ("gpu-ultra", "gpu-high", "gpu-basic", "still"). */
 export function clipmapTier(planTier: string): ClipmapTier {

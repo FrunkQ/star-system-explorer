@@ -1199,7 +1199,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // The sun's shadow picture, drawn again only when the eye, the sun or the casters moved (True only).
       if (isTrue) {
         castShadows(lander.group);
-        shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${groundLast?.standing ?? 0}|${groundLast?.plants.version ?? 0}|${landerKey}|${builtN}`);
+        const under = groundMap && ground ? groundMap.heightAt(f.eye[0], f.eye[1]) : Number.NaN;
+        shadow.update(renderer, scene, f.eye, f.sun, f.sun_radius, `${groundLast?.rocks ?? 0}|${groundLast?.rocks_version ?? 0}|${groundLast?.standing ?? 0}|${groundLast?.plants.version ?? 0}|${landerKey}|${builtN}`, Number.isFinite(under) ? under : undefined);
       }
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).

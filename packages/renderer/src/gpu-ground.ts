@@ -111,7 +111,7 @@ export interface GroundGpu {
   /** What on the ground casts the sun's shadow (gpu-shadow.ts): the rocks and plants drawn as shapes. */
   readonly casters: Group;
   /** Re-centre on the eye, bake what is new (a whole new level only while under `budget` nodes this frame; at least one), upload what changed. */
-  place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; busy: boolean; standing: number; plants: PlantsDrawn & { version: number } };
+  place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; rocks_version: number; busy: boolean; standing: number; plants: PlantsDrawn & { version: number } };
   /** The standing rock to draw in the ground's material (ground-standing.ts; null: none). */
   setStanding(m: StandingMesh | null): void;
   dispose(): void;
@@ -922,7 +922,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         if (restart || standingFollowing) standingFollowing = standing.follow((x, y) => c.heightAt(x, y, finest), restart);
       }
       standing.place(f.eye, f.look === "true");
-      return { finest, drawn, triangles: drawn * (n - 1) * (n - 1) * 2, baked, rocks: rocksDrawn, busy: rocks.busy || grown.busy, standing: standing.triangles, plants: { ...grown, version: plants.version } };
+      return { finest, drawn, triangles: drawn * (n - 1) * (n - 1) * 2, baked, rocks: rocksDrawn, rocks_version: rocks.version, busy: rocks.busy || grown.busy, standing: standing.triangles, plants: { ...grown, version: plants.version } };
     },
     dispose() {
       rocks.dispose();
