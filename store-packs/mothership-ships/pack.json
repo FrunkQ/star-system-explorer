@@ -1,0 +1,6812 @@
+{
+ "format": "sse.pack/2",
+ "id": "fan.mothership-ships",
+ "version": "0.1.0",
+ "kind": [
+  "universe"
+ ],
+ "kernel_range": "^0.1",
+ "licence": "Unofficial fan pack about the Mothership role-playing game, in our own words, for free use at the table. No text, art, deck plans or logos are copied. Not affiliated with or endorsed by Tuesday Knight Games or any rights holder. Our own data: CC BY 4.0.",
+ "requires": [
+  {
+   "id": "sse.starship-parts",
+   "range": "^0.1"
+  }
+ ],
+ "provides": {
+  "other": {
+   "about": {
+    "label": "Mothership: ships (unofficial fan pack)",
+    "title": "Mothership: ships (unofficial fan pack)",
+    "text": "Nine ships and seven small craft after the Shipbreaker's Toolkit, and The Metamorphosis, built from Shipyard parts and ready to open and change there. We are not compatible with Mothership. We make Mothership compatible with physics.",
+    "fictional": true,
+    "note": "Free fan content. Not built into SSE4, not featured, never sold. Written by scripts/build-mothership-ships.py."
+   },
+   "notice": {
+    "text": "Unofficial fan content about Mothership. Not affiliated with or endorsed by Tuesday Knight Games or any other rights holder."
+   },
+   "credits": [
+    "Mothership and the Shipbreaker's Toolkit are published by Tuesday Knight Games.",
+    "Ship names, lengths, crews, sleepers and what each carries follow the Shipbreaker's Toolkit; outlines follow its side views as shapes only. No text or art is copied.",
+    "Weights, pushes, tankfuls and weapon figures are ours, worked out from the parts: the book gives none."
+   ],
+   "designs": [
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.aava-s5",
+     "name": "Aava Industrial S5",
+     "class": "ship",
+     "about": "A raider: a crew drum, a long truss and a reactor nobody bothered to shield. The lander on the nose is how the crew arrives, usually uninvited. Eight berths, eight sleepers and room for whatever they take.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Aava Industrial S5",
+       "fuels": [
+        "hydrogen"
+       ],
+       "crew": 8,
+       "cargo_t": 40.0,
+       "parts": [
+        {
+         "key": "drive",
+         "part": "fusion-drive",
+         "length_m": 8.0,
+         "radius_m": 2.6,
+         "paint": "drive-metal"
+        },
+        {
+         "key": "spike-1",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 8.0,
+         "radius_m": 0.16,
+         "ring_m": 1.6,
+         "clock_deg": 45.0,
+         "lean_m": -2.6,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-2",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 8.0,
+         "radius_m": 0.16,
+         "ring_m": 1.6,
+         "clock_deg": 135.0,
+         "lean_m": -2.6,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-3",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 8.0,
+         "radius_m": 0.16,
+         "ring_m": 1.6,
+         "clock_deg": 225.0,
+         "lean_m": -2.6,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-4",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 8.0,
+         "radius_m": 0.16,
+         "ring_m": 1.6,
+         "clock_deg": 315.0,
+         "lean_m": -2.6,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "reactor",
+         "part": "reactor-bare",
+         "on": "drive",
+         "place": "front",
+         "length_m": 4.0,
+         "radius_m": 2.0,
+         "paint": "#8C4A32"
+        },
+        {
+         "key": "jump",
+         "part": "jump-drive-1",
+         "on": "reactor",
+         "place": "front",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "collar",
+         "part": "truss",
+         "on": "jump",
+         "place": "front",
+         "length_m": 6.0,
+         "radius_m": 1.3
+        },
+        {
+         "key": "vane-1",
+         "part": "radiator-panel",
+         "on": "collar",
+         "place": "hull",
+         "length_m": 3.4,
+         "radius_m": 0.0475,
+         "clock_deg": 0.0,
+         "sym": "vane",
+         "along": 0.6,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-2",
+         "part": "radiator-panel",
+         "on": "collar",
+         "place": "hull",
+         "length_m": 3.4,
+         "radius_m": 0.0475,
+         "clock_deg": 90.0,
+         "sym": "vane",
+         "along": 0.6,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-3",
+         "part": "radiator-panel",
+         "on": "collar",
+         "place": "hull",
+         "length_m": 3.4,
+         "radius_m": 0.0475,
+         "clock_deg": 180.0,
+         "sym": "vane",
+         "along": 0.6,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-4",
+         "part": "radiator-panel",
+         "on": "collar",
+         "place": "hull",
+         "length_m": 3.4,
+         "radius_m": 0.0475,
+         "clock_deg": 270.0,
+         "sym": "vane",
+         "along": 0.6,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "spine",
+         "part": "truss",
+         "on": "collar",
+         "place": "front",
+         "length_m": 19.0,
+         "radius_m": 1.3
+        },
+        {
+         "key": "tankframe",
+         "part": "truss",
+         "on": "spine",
+         "place": "front",
+         "length_m": 8.0,
+         "radius_m": 1.3
+        },
+        {
+         "key": "tank-1",
+         "part": "tank-4m",
+         "on": "tankframe",
+         "place": "hull",
+         "length_m": 7.0,
+         "radius_m": 1.9,
+         "clock_deg": 45.0,
+         "sym": "tank",
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-2",
+         "part": "tank-4m",
+         "on": "tankframe",
+         "place": "hull",
+         "length_m": 7.0,
+         "radius_m": 1.9,
+         "clock_deg": 135.0,
+         "sym": "tank",
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-3",
+         "part": "tank-4m",
+         "on": "tankframe",
+         "place": "hull",
+         "length_m": 7.0,
+         "radius_m": 1.9,
+         "clock_deg": 225.0,
+         "sym": "tank",
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-4",
+         "part": "tank-4m",
+         "on": "tankframe",
+         "place": "hull",
+         "length_m": 7.0,
+         "radius_m": 1.9,
+         "clock_deg": 315.0,
+         "sym": "tank",
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "spine-2",
+         "part": "truss",
+         "on": "tankframe",
+         "place": "front",
+         "length_m": 4.0,
+         "radius_m": 1.3
+        },
+        {
+         "key": "life",
+         "part": "life-support",
+         "on": "spine-2",
+         "place": "front",
+         "length_m": 4.6,
+         "radius_m": 1.7,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "lock",
+         "part": "airlock",
+         "on": "life",
+         "place": "port",
+         "point": "port1",
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "cryo",
+         "part": "cryo-bay",
+         "on": "life",
+         "place": "front",
+         "length_m": 2.6,
+         "radius_m": 2.0,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "drum",
+         "part": "crew-deck",
+         "on": "cryo",
+         "place": "front",
+         "length_m": 9.6,
+         "radius_m": 4.2,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "fin",
+         "part": "strut-plate",
+         "on": "drum",
+         "place": "hull",
+         "length_m": 2.4,
+         "radius_m": 0.09,
+         "clock_deg": 180,
+         "along": 0.3,
+         "tip_m": -1.6,
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "fin-2",
+         "part": "strut-plate",
+         "on": "drum",
+         "place": "hull",
+         "length_m": 1.6,
+         "radius_m": 0.06,
+         "clock_deg": 0,
+         "along": 0.75,
+         "tip_m": 1.0,
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "dish",
+         "part": "dish",
+         "on": "drum",
+         "place": "hull",
+         "radius_m": 1.4,
+         "clock_deg": 90,
+         "along": 0.6,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "brow",
+         "part": "hull-section-fluted",
+         "on": "drum",
+         "place": "front",
+         "length_m": 2.2,
+         "radius_m": 3.4,
+         "ends": [
+          1,
+          0.5
+         ],
+         "paint": "#8E9294"
+        },
+        {
+         "key": "nose-port",
+         "part": "airlock",
+         "on": "brow",
+         "place": "front",
+         "length_m": 1.8,
+         "radius_m": 1.0,
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "lander",
+         "part": "carried-dropship",
+         "on": "nose-port",
+         "place": "front",
+         "paint": "#5B6658"
+        },
+        {
+         "key": "flask-1",
+         "part": "fusion-fuel-flask",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "core-1",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-2",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 8
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.sato-gs-grail-vi",
+     "name": "Sato GS Grail VI",
+     "class": "ship",
+     "about": "An executive transport: a private suite in the ball, the crew in a box slung under the neck, and a sleeper bay for the long part. Sixteen berths and sixteen sleepers, padded couches for the push, and no guns to speak of.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Sato GS Grail VI",
+       "fuels": [
+        "hydrogen"
+       ],
+       "crew": 16,
+       "cargo_t": 60.0,
+       "parts": [
+        {
+         "key": "drive",
+         "part": "fusion-drive",
+         "length_m": 7.4,
+         "radius_m": 2.9,
+         "paint": "drive-metal"
+        },
+        {
+         "key": "spike-1",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 7.4,
+         "radius_m": 0.13,
+         "ring_m": 1.5,
+         "clock_deg": 45.0,
+         "lean_m": -0.8,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-2",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 7.4,
+         "radius_m": 0.13,
+         "ring_m": 1.5,
+         "clock_deg": 105.0,
+         "lean_m": -0.8,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-3",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 7.4,
+         "radius_m": 0.13,
+         "ring_m": 1.5,
+         "clock_deg": 165.0,
+         "lean_m": -0.8,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-4",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 7.4,
+         "radius_m": 0.13,
+         "ring_m": 1.5,
+         "clock_deg": 225.0,
+         "lean_m": -0.8,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-5",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 7.4,
+         "radius_m": 0.13,
+         "ring_m": 1.5,
+         "clock_deg": 285.0,
+         "lean_m": -0.8,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-6",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 7.4,
+         "radius_m": 0.13,
+         "ring_m": 1.5,
+         "clock_deg": 345.0,
+         "lean_m": -0.8,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "shoulder",
+         "part": "hull-section",
+         "on": "drive",
+         "place": "front",
+         "length_m": 1.6,
+         "radius_m": 3.0,
+         "ends": [
+          1,
+          0.9
+         ],
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "cone",
+         "part": "hull-section",
+         "on": "shoulder",
+         "place": "front",
+         "length_m": 21.0,
+         "radius_m": 5.0,
+         "ends": [
+          0.6,
+          1
+         ],
+         "paint": "#3B4658"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "cone",
+         "place": "bay",
+         "length_m": 20.0,
+         "radius_m": 3.0,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "vane-1",
+         "part": "radiator-vane",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 7.0,
+         "radius_m": 0.04,
+         "clock_deg": 45.0,
+         "sym": "vane",
+         "along": 0.25,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-2",
+         "part": "radiator-vane",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 7.0,
+         "radius_m": 0.04,
+         "clock_deg": 135.0,
+         "sym": "vane",
+         "along": 0.25,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-3",
+         "part": "radiator-vane",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 7.0,
+         "radius_m": 0.04,
+         "clock_deg": 225.0,
+         "sym": "vane",
+         "along": 0.25,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-4",
+         "part": "radiator-vane",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 7.0,
+         "radius_m": 0.04,
+         "clock_deg": 315.0,
+         "sym": "vane",
+         "along": 0.25,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "gap",
+         "part": "hull-section",
+         "on": "cone",
+         "place": "front",
+         "length_m": 1.0,
+         "radius_m": 2.2,
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "jacket",
+         "part": "hull-section",
+         "on": "gap",
+         "place": "front",
+         "length_m": 6.4,
+         "radius_m": 4.9,
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "jump",
+         "part": "jump-drive-2",
+         "on": "jacket",
+         "place": "bay",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "reactor",
+         "part": "reactor-shielded",
+         "on": "jacket",
+         "place": "front",
+         "length_m": 5.6,
+         "radius_m": 2.8,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "cryo",
+         "part": "cryo-bay",
+         "on": "reactor",
+         "place": "front",
+         "length_m": 6.6,
+         "radius_m": 2.3,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "ball",
+         "part": "crew-sphere",
+         "on": "cryo",
+         "place": "front",
+         "length_m": 15.4,
+         "radius_m": 7.6,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "band",
+         "part": "hull-section",
+         "on": "ball",
+         "place": "hull",
+         "length_m": 0.8,
+         "radius_m": 7.66,
+         "along": 0.5,
+         "out_m": -15.26,
+         "paint": "foil-gold"
+        },
+        {
+         "key": "life",
+         "part": "life-support",
+         "on": "ball",
+         "place": "front",
+         "length_m": 7.2,
+         "radius_m": 1.8,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "quarters",
+         "part": "crew-block",
+         "on": "life",
+         "place": "port",
+         "length_m": 7.2,
+         "radius_m": 5.0,
+         "point": "port3",
+         "turn_deg": 45,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "lock",
+         "part": "airlock",
+         "on": "life",
+         "place": "port",
+         "length_m": 2.4,
+         "radius_m": 1.3,
+         "point": "port1",
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "bridge",
+         "part": "command-module",
+         "on": "life",
+         "place": "front",
+         "length_m": 10.4,
+         "radius_m": 2.3,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "pod-1",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "sym": "pod",
+         "along": 0.12,
+         "out_m": -3.6,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-2",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 135.0,
+         "sym": "pod",
+         "along": 0.12,
+         "out_m": -3.6,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-3",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "sym": "pod",
+         "along": 0.12,
+         "out_m": -3.6,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-4",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 315.0,
+         "sym": "pod",
+         "along": 0.12,
+         "out_m": -3.6,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "gun",
+         "part": "point-defence-laser",
+         "on": "gap",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.5
+        },
+        {
+         "key": "flask-1",
+         "part": "fusion-fuel-flask",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "core-1",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-2",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.metamorphosis",
+     "name": "The Metamorphosis",
+     "class": "ship",
+     "about": "The ship that brought you here: a J2C-I executive transport, a Grail VI by its papers, with a fish painted on the ball by somebody who has since left the company. Sixteen berths, sixteen sleepers, and an owner who would like it back.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "The Metamorphosis",
+       "fuels": [
+        "hydrogen"
+       ],
+       "crew": 16,
+       "cargo_t": 60.0,
+       "parts": [
+        {
+         "key": "drive",
+         "part": "fusion-drive",
+         "length_m": 7.4,
+         "radius_m": 2.9,
+         "paint": "drive-metal"
+        },
+        {
+         "key": "spike-1",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 7.4,
+         "radius_m": 0.13,
+         "ring_m": 1.5,
+         "clock_deg": 45.0,
+         "lean_m": -0.8,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-2",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 7.4,
+         "radius_m": 0.13,
+         "ring_m": 1.5,
+         "clock_deg": 105.0,
+         "lean_m": -0.8,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-3",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 7.4,
+         "radius_m": 0.13,
+         "ring_m": 1.5,
+         "clock_deg": 165.0,
+         "lean_m": -0.8,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-4",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 7.4,
+         "radius_m": 0.13,
+         "ring_m": 1.5,
+         "clock_deg": 225.0,
+         "lean_m": -0.8,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-5",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 7.4,
+         "radius_m": 0.13,
+         "ring_m": 1.5,
+         "clock_deg": 285.0,
+         "lean_m": -0.8,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-6",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 7.4,
+         "radius_m": 0.13,
+         "ring_m": 1.5,
+         "clock_deg": 345.0,
+         "lean_m": -0.8,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "shoulder",
+         "part": "hull-section",
+         "on": "drive",
+         "place": "front",
+         "length_m": 1.6,
+         "radius_m": 3.0,
+         "ends": [
+          1,
+          0.9
+         ],
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "cone",
+         "part": "hull-section",
+         "on": "shoulder",
+         "place": "front",
+         "length_m": 21.0,
+         "radius_m": 5.0,
+         "ends": [
+          0.6,
+          1
+         ],
+         "paint": "#5A2F38"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "cone",
+         "place": "bay",
+         "length_m": 20.0,
+         "radius_m": 3.0,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "vane-1",
+         "part": "radiator-vane",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 7.0,
+         "radius_m": 0.04,
+         "clock_deg": 45.0,
+         "sym": "vane",
+         "along": 0.25,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-2",
+         "part": "radiator-vane",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 7.0,
+         "radius_m": 0.04,
+         "clock_deg": 135.0,
+         "sym": "vane",
+         "along": 0.25,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-3",
+         "part": "radiator-vane",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 7.0,
+         "radius_m": 0.04,
+         "clock_deg": 225.0,
+         "sym": "vane",
+         "along": 0.25,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-4",
+         "part": "radiator-vane",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 7.0,
+         "radius_m": 0.04,
+         "clock_deg": 315.0,
+         "sym": "vane",
+         "along": 0.25,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "gap",
+         "part": "hull-section",
+         "on": "cone",
+         "place": "front",
+         "length_m": 1.0,
+         "radius_m": 2.2,
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "jacket",
+         "part": "hull-section",
+         "on": "gap",
+         "place": "front",
+         "length_m": 6.4,
+         "radius_m": 4.9,
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "jump",
+         "part": "jump-drive-2",
+         "on": "jacket",
+         "place": "bay",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "reactor",
+         "part": "reactor-shielded",
+         "on": "jacket",
+         "place": "front",
+         "length_m": 5.6,
+         "radius_m": 2.8,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "cryo",
+         "part": "cryo-bay",
+         "on": "reactor",
+         "place": "front",
+         "length_m": 6.6,
+         "radius_m": 2.3,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "ball",
+         "part": "crew-sphere",
+         "on": "cryo",
+         "place": "front",
+         "length_m": 15.4,
+         "radius_m": 7.6,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "band",
+         "part": "hull-section",
+         "on": "ball",
+         "place": "hull",
+         "length_m": 0.8,
+         "radius_m": 7.66,
+         "along": 0.5,
+         "out_m": -15.26,
+         "paint": "#2F7F86"
+        },
+        {
+         "key": "life",
+         "part": "life-support",
+         "on": "ball",
+         "place": "front",
+         "length_m": 7.2,
+         "radius_m": 1.8,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "quarters",
+         "part": "crew-block",
+         "on": "life",
+         "place": "port",
+         "length_m": 7.2,
+         "radius_m": 5.0,
+         "point": "port3",
+         "turn_deg": 45,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "lock",
+         "part": "airlock",
+         "on": "life",
+         "place": "port",
+         "length_m": 2.4,
+         "radius_m": 1.3,
+         "point": "port1",
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "bridge",
+         "part": "command-module",
+         "on": "life",
+         "place": "front",
+         "length_m": 10.4,
+         "radius_m": 2.3,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "pod-1",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "sym": "pod",
+         "along": 0.12,
+         "out_m": -3.6,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-2",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 135.0,
+         "sym": "pod",
+         "along": 0.12,
+         "out_m": -3.6,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-3",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "sym": "pod",
+         "along": 0.12,
+         "out_m": -3.6,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-4",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 315.0,
+         "sym": "pod",
+         "along": 0.12,
+         "out_m": -3.6,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "gun",
+         "part": "point-defence-laser",
+         "on": "gap",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.5
+        },
+        {
+         "key": "flask-1",
+         "part": "fusion-fuel-flask",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "core-1",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-2",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 16
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.valecore-t9lc-platypus",
+     "name": "Valecore T9LC Platypus",
+     "class": "ship",
+     "about": "A bulk hauler: fifty containers in an eight-sided hold, with the crew stacked in a tower at the front and the bridge hung underneath where it can see the docks. Slow, plain and everywhere.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Valecore T9LC Platypus",
+       "fuels": [
+        "hydrogen"
+       ],
+       "crew": 12,
+       "cargo_t": 1000.0,
+       "parts": [
+        {
+         "key": "drive",
+         "part": "fusion-drive",
+         "length_m": 15.0,
+         "radius_m": 3.4,
+         "paint": "drive-metal"
+        },
+        {
+         "key": "spike-1",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 17.0,
+         "radius_m": 0.22,
+         "ring_m": 2.0,
+         "clock_deg": 45.0,
+         "lean_m": -6.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-2",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 17.0,
+         "radius_m": 0.22,
+         "ring_m": 2.0,
+         "clock_deg": 135.0,
+         "lean_m": -6.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-3",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 17.0,
+         "radius_m": 0.22,
+         "ring_m": 2.0,
+         "clock_deg": 225.0,
+         "lean_m": -6.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-4",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 17.0,
+         "radius_m": 0.22,
+         "ring_m": 2.0,
+         "clock_deg": 315.0,
+         "lean_m": -6.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "radframe",
+         "part": "tank-4m",
+         "on": "drive",
+         "place": "front",
+         "length_m": 17.6,
+         "radius_m": 2.6,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "vane-1",
+         "part": "radiator-panel",
+         "on": "radframe",
+         "place": "hull",
+         "length_m": 17.0,
+         "radius_m": 0.09,
+         "clock_deg": 0.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-2",
+         "part": "radiator-panel",
+         "on": "radframe",
+         "place": "hull",
+         "length_m": 17.0,
+         "radius_m": 0.09,
+         "clock_deg": 90.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-3",
+         "part": "radiator-panel",
+         "on": "radframe",
+         "place": "hull",
+         "length_m": 17.0,
+         "radius_m": 0.09,
+         "clock_deg": 180.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-4",
+         "part": "radiator-panel",
+         "on": "radframe",
+         "place": "hull",
+         "length_m": 17.0,
+         "radius_m": 0.09,
+         "clock_deg": 270.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "aft-hold",
+         "part": "cargo-hold",
+         "on": "radframe",
+         "place": "front",
+         "length_m": 11.0,
+         "radius_m": 4.9,
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "jump",
+         "part": "jump-drive-1",
+         "on": "aft-hold",
+         "place": "bay"
+        },
+        {
+         "key": "reactor",
+         "part": "reactor-shielded",
+         "on": "aft-hold",
+         "place": "front",
+         "length_m": 7.5,
+         "radius_m": 4.4,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "cryo",
+         "part": "cryo-bay",
+         "on": "reactor",
+         "place": "front",
+         "length_m": 6.6,
+         "radius_m": 2.4,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "whip",
+         "part": "antenna-mast",
+         "on": "cryo",
+         "place": "port",
+         "length_m": 14.0,
+         "radius_m": 0.2,
+         "point": "port3",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "hold",
+         "part": "cargo-hold",
+         "on": "cryo",
+         "place": "front",
+         "length_m": 35.0,
+         "radius_m": 4.9,
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "dorsal",
+         "part": "one-way-lander",
+         "on": "hold",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.75,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "tank-1",
+         "part": "tank-4m",
+         "on": "hold",
+         "place": "hull",
+         "length_m": 17.0,
+         "radius_m": 1.5,
+         "clock_deg": 45.0,
+         "sym": "tank",
+         "along": 0.45,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-2",
+         "part": "tank-4m",
+         "on": "hold",
+         "place": "hull",
+         "length_m": 17.0,
+         "radius_m": 1.5,
+         "clock_deg": 315.0,
+         "sym": "tank",
+         "along": 0.45,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "joint",
+         "part": "side-hub",
+         "on": "hold",
+         "place": "front",
+         "length_m": 6.6,
+         "radius_m": 2.6,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "tower-top",
+         "part": "crew-deck-eight",
+         "on": "joint",
+         "place": "port",
+         "length_m": 3.4,
+         "radius_m": 3.4,
+         "point": "port1",
+         "turn_deg": 22.5,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "tower",
+         "part": "crew-deck-eight",
+         "on": "joint",
+         "place": "port",
+         "length_m": 11.0,
+         "radius_m": 3.4,
+         "point": "port3",
+         "turn_deg": 22.5,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "lock",
+         "part": "airlock",
+         "on": "tower-top",
+         "place": "front",
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "lock-2",
+         "part": "airlock",
+         "on": "tower",
+         "place": "port",
+         "point": "port1",
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "saddle",
+         "part": "side-hub",
+         "on": "tower",
+         "place": "front",
+         "length_m": 1.0,
+         "radius_m": 2.4,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "bridge",
+         "part": "command-module",
+         "on": "hold",
+         "place": "hull",
+         "length_m": 17.0,
+         "radius_m": 2.7,
+         "clock_deg": 180,
+         "along": 1.0,
+         "out_m": 6.6,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "bridge-tail",
+         "part": "life-support",
+         "on": "bridge",
+         "place": "behind",
+         "length_m": 9.0,
+         "radius_m": 2.5,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "flask-1",
+         "part": "fusion-fuel-flask",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "core-1",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-2",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 12
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.arma-type-19",
+     "name": "Arma Type-19",
+     "class": "ship",
+     "about": "A patrol craft: a long armoured needle with autocannon at the tip, and no jump drive, because it is meant to stay and watch. Twelve awake and twenty-four asleep, with a boarding skiff slung aft.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Arma Type-19",
+       "fuels": [
+        "hydrogen"
+       ],
+       "crew": 12,
+       "cargo_t": 160.0,
+       "shield_g_cm2": 20.0,
+       "parts": [
+        {
+         "key": "block",
+         "part": "hull-section-flat",
+         "length_m": 8.0,
+         "radius_m": 7.4,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drive",
+         "part": "fusion-drive",
+         "on": "block",
+         "place": "bay",
+         "length_m": 8.0,
+         "radius_m": 4.4,
+         "paint": "drive-metal"
+        },
+        {
+         "key": "mount",
+         "part": "hull-section",
+         "on": "block",
+         "place": "front",
+         "length_m": 9.0,
+         "radius_m": 4.2,
+         "ends": [
+          0.7,
+          1
+         ],
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "reactor",
+         "part": "reactor-shielded",
+         "on": "mount",
+         "place": "front",
+         "length_m": 7.6,
+         "radius_m": 4.8,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "tank-aft",
+         "part": "tank-10m",
+         "on": "reactor",
+         "place": "front",
+         "length_m": 9.0,
+         "radius_m": 5.0,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "spine",
+         "part": "truss",
+         "on": "tank-aft",
+         "place": "front",
+         "length_m": 8.0,
+         "radius_m": 2.6
+        },
+        {
+         "key": "tank-1",
+         "part": "tank-4m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 7.6,
+         "radius_m": 1.7,
+         "clock_deg": 45.0,
+         "sym": "tank",
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-2",
+         "part": "tank-4m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 7.6,
+         "radius_m": 1.7,
+         "clock_deg": 135.0,
+         "sym": "tank",
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-3",
+         "part": "tank-4m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 7.6,
+         "radius_m": 1.7,
+         "clock_deg": 225.0,
+         "sym": "tank",
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-4",
+         "part": "tank-4m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 7.6,
+         "radius_m": 1.7,
+         "clock_deg": 315.0,
+         "sym": "tank",
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "cowl",
+         "part": "hull-section",
+         "on": "spine",
+         "place": "front",
+         "length_m": 15.4,
+         "radius_m": 6.1,
+         "ends": [
+          0.8,
+          1
+         ],
+         "paint": "#5B6658"
+        },
+        {
+         "key": "tank-main",
+         "part": "tank-10m",
+         "on": "cowl",
+         "place": "bay",
+         "length_m": 15.0,
+         "radius_m": 5.0,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "finroot",
+         "part": "hull-section-flat",
+         "on": "cowl",
+         "place": "front",
+         "length_m": 6.0,
+         "radius_m": 5.4,
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "vane-1",
+         "part": "radiator-vane",
+         "on": "finroot",
+         "place": "hull",
+         "length_m": 6.0,
+         "radius_m": 0.12,
+         "clock_deg": 0.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-2",
+         "part": "radiator-vane",
+         "on": "finroot",
+         "place": "hull",
+         "length_m": 6.0,
+         "radius_m": 0.12,
+         "clock_deg": 180.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "side-vane-1",
+         "part": "radiator-vane",
+         "on": "finroot",
+         "place": "hull",
+         "length_m": 6.0,
+         "radius_m": 0.085,
+         "clock_deg": 90.0,
+         "sym": "side-vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "side-vane-2",
+         "part": "radiator-vane",
+         "on": "finroot",
+         "place": "hull",
+         "length_m": 6.0,
+         "radius_m": 0.085,
+         "clock_deg": 270.0,
+         "sym": "side-vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "cryo",
+         "part": "cryo-bay",
+         "on": "finroot",
+         "place": "front",
+         "length_m": 7.6,
+         "radius_m": 4.4,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "top",
+         "part": "crew-block",
+         "on": "cryo",
+         "place": "port",
+         "length_m": 2.6,
+         "radius_m": 5.0,
+         "point": "port1",
+         "turn_deg": 45,
+         "paint": "#5B6658"
+        },
+        {
+         "key": "decks",
+         "part": "crew-deck-eight",
+         "on": "cryo",
+         "place": "front",
+         "length_m": 17.0,
+         "radius_m": 5.1,
+         "paint": "#5B6658"
+        },
+        {
+         "key": "box-1",
+         "part": "container-stack",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 165.0,
+         "sym": "box",
+         "along": 0.65,
+         "paint": "#8C4A32"
+        },
+        {
+         "key": "box-2",
+         "part": "container-stack",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 195.0,
+         "sym": "box",
+         "along": 0.65,
+         "paint": "#8C4A32"
+        },
+        {
+         "key": "mast",
+         "part": "antenna-mast",
+         "on": "decks",
+         "place": "port",
+         "length_m": 11.0,
+         "radius_m": 0.2,
+         "point": "port1",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "skiff",
+         "part": "carried-skiff",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 90,
+         "along": 0.4,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "bridge",
+         "part": "command-block",
+         "on": "decks",
+         "place": "front",
+         "length_m": 7.0,
+         "radius_m": 5.1,
+         "paint": "#5B6658"
+        },
+        {
+         "key": "needle",
+         "part": "armoured-hull",
+         "on": "bridge",
+         "place": "front",
+         "length_m": 29.0,
+         "radius_m": 5.2,
+         "ends": [
+          1,
+          0.36
+         ],
+         "paint": "#5B6658"
+        },
+        {
+         "key": "tip",
+         "part": "hull-section-flat",
+         "on": "needle",
+         "place": "front",
+         "length_m": 4.0,
+         "radius_m": 1.8,
+         "ends": [
+          1,
+          0.7
+         ],
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "cannon-1",
+         "part": "autocannon",
+         "on": "tip",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "sym": "cannon",
+         "along": 0.9,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "cannon-2",
+         "part": "autocannon",
+         "on": "tip",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "sym": "cannon",
+         "along": 0.9,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "aim",
+         "part": "targeting-sensor",
+         "on": "needle",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.86,
+         "out_m": -2.95
+        },
+        {
+         "key": "pod-1",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 60.0,
+         "sym": "pod",
+         "along": 0.12,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-2",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "sym": "pod",
+         "along": 0.12,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-3",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 300.0,
+         "sym": "pod",
+         "along": 0.12,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "flask-1",
+         "part": "fusion-fuel-flask",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "blanket-white"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 12,
+      "shield_g_cm2": 20.0
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.sebaco-ras-62",
+     "name": "Sebaco RAS-62",
+     "class": "ship",
+     "about": "A salvage cutter: a hundred metres of truss with tools hung off it. The crew drum rides alongside, two work pods sit in an open hangar, and the laser is for cutting, officially.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Sebaco RAS-62",
+       "fuels": [
+        "hydrogen"
+       ],
+       "crew": 8,
+       "cargo_t": 160.0,
+       "parts": [
+        {
+         "key": "drive",
+         "part": "fusion-drive",
+         "length_m": 10.0,
+         "radius_m": 3.2,
+         "paint": "drive-metal"
+        },
+        {
+         "key": "spike-1",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 12.0,
+         "radius_m": 0.16,
+         "ring_m": 1.8,
+         "clock_deg": 45.0,
+         "lean_m": -2.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-2",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 12.0,
+         "radius_m": 0.16,
+         "ring_m": 1.8,
+         "clock_deg": 105.0,
+         "lean_m": -2.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-3",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 12.0,
+         "radius_m": 0.16,
+         "ring_m": 1.8,
+         "clock_deg": 165.0,
+         "lean_m": -2.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-4",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 12.0,
+         "radius_m": 0.16,
+         "ring_m": 1.8,
+         "clock_deg": 225.0,
+         "lean_m": -2.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-5",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 12.0,
+         "radius_m": 0.16,
+         "ring_m": 1.8,
+         "clock_deg": 285.0,
+         "lean_m": -2.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-6",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 12.0,
+         "radius_m": 0.16,
+         "ring_m": 1.8,
+         "clock_deg": 345.0,
+         "lean_m": -2.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "throat",
+         "part": "hull-section",
+         "on": "drive",
+         "place": "front",
+         "length_m": 8.0,
+         "radius_m": 3.2,
+         "ends": [
+          0.8,
+          1
+         ],
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "reactor",
+         "part": "reactor-bare",
+         "on": "throat",
+         "place": "front",
+         "length_m": 5.6,
+         "radius_m": 2.6,
+         "paint": "#8C4A32"
+        },
+        {
+         "key": "vane-1",
+         "part": "radiator-panel",
+         "on": "reactor",
+         "place": "hull",
+         "length_m": 6.2,
+         "radius_m": 0.048,
+         "clock_deg": 0.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-2",
+         "part": "radiator-panel",
+         "on": "reactor",
+         "place": "hull",
+         "length_m": 6.2,
+         "radius_m": 0.048,
+         "clock_deg": 90.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-3",
+         "part": "radiator-panel",
+         "on": "reactor",
+         "place": "hull",
+         "length_m": 6.2,
+         "radius_m": 0.048,
+         "clock_deg": 180.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-4",
+         "part": "radiator-panel",
+         "on": "reactor",
+         "place": "hull",
+         "length_m": 6.2,
+         "radius_m": 0.048,
+         "clock_deg": 270.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "spine",
+         "part": "truss",
+         "on": "reactor",
+         "place": "front",
+         "length_m": 91.4,
+         "radius_m": 2.4
+        },
+        {
+         "key": "jump",
+         "part": "jump-drive-1",
+         "on": "spine",
+         "place": "bay"
+        },
+        {
+         "key": "box-1",
+         "part": "container-stack",
+         "on": "spine",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "sym": "box",
+         "along": 0.12,
+         "paint": "#8C4A32"
+        },
+        {
+         "key": "box-2",
+         "part": "container-stack",
+         "on": "spine",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "sym": "box",
+         "along": 0.12,
+         "paint": "#8C4A32"
+        },
+        {
+         "key": "box-3",
+         "part": "container-stack",
+         "on": "spine",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "sym": "box",
+         "along": 0.12,
+         "paint": "#8C4A32"
+        },
+        {
+         "key": "box-4",
+         "part": "container-stack",
+         "on": "spine",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "sym": "box",
+         "along": 0.12,
+         "paint": "#8C4A32"
+        },
+        {
+         "key": "box-outer-1",
+         "part": "container-stack",
+         "on": "spine",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "sym": "box-outer",
+         "along": 0.12,
+         "out_m": 5.0,
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "box-outer-2",
+         "part": "container-stack",
+         "on": "spine",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "sym": "box-outer",
+         "along": 0.12,
+         "out_m": 5.0,
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "box-outer-3",
+         "part": "container-stack",
+         "on": "spine",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "sym": "box-outer",
+         "along": 0.12,
+         "out_m": 5.0,
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "box-outer-4",
+         "part": "container-stack",
+         "on": "spine",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "sym": "box-outer",
+         "along": 0.12,
+         "out_m": 5.0,
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "tank",
+         "part": "tank-4m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 25.6,
+         "radius_m": 1.6,
+         "clock_deg": 180,
+         "along": 0.38,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-side-1",
+         "part": "tank-4m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 22.0,
+         "radius_m": 1.5,
+         "clock_deg": 90.0,
+         "sym": "tank-side",
+         "along": 0.38,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-side-2",
+         "part": "tank-4m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 22.0,
+         "radius_m": 1.5,
+         "clock_deg": 270.0,
+         "sym": "tank-side",
+         "along": 0.38,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "whip",
+         "part": "antenna-mast",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 7.0,
+         "radius_m": 0.16,
+         "clock_deg": 60,
+         "along": 0.25,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "hangar",
+         "part": "hangar",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 12.0,
+         "radius_m": 2.8,
+         "clock_deg": 0,
+         "along": 0.5,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "workpod-1",
+         "part": "carried-work-pod",
+         "on": "hangar",
+         "place": "bay",
+         "clock_deg": 0.0,
+         "sym": "workpod",
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "workpod-2",
+         "part": "carried-work-pod",
+         "on": "workpod-1",
+         "place": "front",
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "shop",
+         "part": "machine-shop",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 8.0,
+         "radius_m": 2.4,
+         "clock_deg": 90,
+         "along": 0.68,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "med",
+         "part": "medbay",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 5.0,
+         "radius_m": 2.2,
+         "clock_deg": 270,
+         "along": 0.86,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "cryo",
+         "part": "cryo-bay",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 6.6,
+         "radius_m": 2.4,
+         "clock_deg": 0,
+         "along": 0.86,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "lock",
+         "part": "airlock",
+         "on": "cryo",
+         "place": "behind",
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "drum",
+         "part": "crew-deck",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 21.0,
+         "radius_m": 3.2,
+         "clock_deg": 180,
+         "along": 0.84,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "stripe-1",
+         "part": "hull-section",
+         "on": "drum",
+         "place": "hull",
+         "length_m": 1.6,
+         "radius_m": 3.3,
+         "clock_deg": 0,
+         "along": 0.2,
+         "out_m": -6.5,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "stripe-2",
+         "part": "hull-section",
+         "on": "drum",
+         "place": "hull",
+         "length_m": 1.6,
+         "radius_m": 3.3,
+         "clock_deg": 0,
+         "along": 0.5,
+         "out_m": -6.5,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "stripe-3",
+         "part": "hull-section",
+         "on": "drum",
+         "place": "hull",
+         "length_m": 1.6,
+         "radius_m": 3.3,
+         "clock_deg": 0,
+         "along": 0.8,
+         "out_m": -6.5,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "life",
+         "part": "life-support",
+         "on": "drum",
+         "place": "front",
+         "length_m": 6.0,
+         "radius_m": 1.9,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "yoke",
+         "part": "side-hub",
+         "on": "spine",
+         "place": "front",
+         "length_m": 3.0,
+         "radius_m": 2.2,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "bridge",
+         "part": "command-block",
+         "on": "yoke",
+         "place": "front",
+         "length_m": 10.0,
+         "radius_m": 5.6,
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "laser",
+         "part": "laser-cannon",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.7,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "pod",
+         "part": "one-way-lander",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 90,
+         "along": 0.4,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "flask-1",
+         "part": "fusion-fuel-flask",
+         "on": "yoke",
+         "place": "bay",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "core-1",
+         "part": "jump-core",
+         "on": "yoke",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-2",
+         "part": "jump-core",
+         "on": "yoke",
+         "place": "bay",
+         "paint": "foil-gold"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 8
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.gauss-fac-grendel",
+     "name": "Gauss FAC-Grendel",
+     "class": "ship",
+     "about": "A corvette: sixty crew behind slab armour, with fighters, a dropship and missiles, and the biggest radiators in the yard to pay for it all.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Gauss FAC-Grendel",
+       "fuels": [
+        "hydrogen"
+       ],
+       "crew": 60,
+       "cargo_t": 200.0,
+       "shield_g_cm2": 40.0,
+       "parts": [
+        {
+         "key": "block",
+         "part": "hull-section-flat",
+         "length_m": 10.0,
+         "radius_m": 6.6,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drive",
+         "part": "fusion-drive",
+         "on": "block",
+         "place": "bay",
+         "length_m": 10.0,
+         "radius_m": 5.4,
+         "paint": "drive-metal"
+        },
+        {
+         "key": "neck",
+         "part": "fusion-drive",
+         "on": "block",
+         "place": "front",
+         "length_m": 6.0,
+         "radius_m": 4.6,
+         "paint": "drive-metal"
+        },
+        {
+         "key": "radroot",
+         "part": "reactor-shielded",
+         "on": "neck",
+         "place": "front",
+         "length_m": 10.0,
+         "radius_m": 5.0,
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "vane-1",
+         "part": "radiator-panel",
+         "on": "radroot",
+         "place": "hull",
+         "length_m": 9.8,
+         "radius_m": 0.225,
+         "clock_deg": 0.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-2",
+         "part": "radiator-panel",
+         "on": "radroot",
+         "place": "hull",
+         "length_m": 9.8,
+         "radius_m": 0.225,
+         "clock_deg": 180.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "jump-case",
+         "part": "hull-section-flat",
+         "on": "radroot",
+         "place": "front",
+         "length_m": 4.0,
+         "radius_m": 6.4,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "jump",
+         "part": "jump-drive-1",
+         "on": "jump-case",
+         "place": "bay"
+        },
+        {
+         "key": "tank-case",
+         "part": "armoured-hull",
+         "on": "jump-case",
+         "place": "front",
+         "length_m": 20.0,
+         "radius_m": 8.2,
+         "ends": [
+          0.86,
+          1
+         ],
+         "paint": "#8E9294"
+        },
+        {
+         "key": "tank",
+         "part": "tank-10m",
+         "on": "tank-case",
+         "place": "bay",
+         "length_m": 20.0,
+         "radius_m": 6.4,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "hangar",
+         "part": "hangar-closed",
+         "on": "tank-case",
+         "place": "front",
+         "length_m": 22.0,
+         "radius_m": 8.2,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "dropship",
+         "part": "carried-dropship",
+         "on": "hangar",
+         "place": "bay",
+         "paint": "#5B6658"
+        },
+        {
+         "key": "fighter-1",
+         "part": "carried-fighter",
+         "on": "dropship",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "sym": "fighter",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "fighter-2",
+         "part": "carried-fighter",
+         "on": "dropship",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "sym": "fighter",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "armour",
+         "part": "armoured-hull",
+         "on": "hangar",
+         "place": "front",
+         "length_m": 33.0,
+         "radius_m": 8.2,
+         "ends": [
+          1,
+          0.76
+         ],
+         "paint": "#8E9294"
+        },
+        {
+         "key": "decks",
+         "part": "crew-deck-eight",
+         "on": "armour",
+         "place": "bay",
+         "length_m": 20.0,
+         "radius_m": 5.8,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "cryo",
+         "part": "cryo-bay",
+         "on": "decks",
+         "place": "behind",
+         "length_m": 6.0,
+         "radius_m": 6.6,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "med",
+         "part": "medbay",
+         "on": "decks",
+         "place": "front",
+         "length_m": 6.0,
+         "radius_m": 5.0,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "bow",
+         "part": "armoured-hull",
+         "on": "armour",
+         "place": "front",
+         "length_m": 26.5,
+         "radius_m": 6.1,
+         "ends": [
+          1,
+          0.66
+         ],
+         "paint": "#8E9294"
+        },
+        {
+         "key": "chin",
+         "part": "hull-section-flat",
+         "on": "bow",
+         "place": "front",
+         "length_m": 4.0,
+         "radius_m": 2.6,
+         "ends": [
+          1,
+          0.8
+         ],
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "command",
+         "part": "command-block",
+         "on": "hangar",
+         "place": "hull",
+         "length_m": 9.0,
+         "radius_m": 3.2,
+         "clock_deg": 180,
+         "along": 0.8,
+         "out_m": -0.6,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "keel",
+         "part": "truss",
+         "on": "bow",
+         "place": "hull",
+         "length_m": 48.0,
+         "radius_m": 1.2,
+         "clock_deg": 180,
+         "along": 0.1,
+         "lean_m": -1.1,
+         "lean_nose_m": 2.1,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "missile-1",
+         "part": "missile-launcher-light",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 30.0,
+         "sym": "missile",
+         "along": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "cannon",
+         "part": "autocannon",
+         "on": "bow",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.8,
+         "out_m": -1.4,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "fin",
+         "part": "strut-plate",
+         "on": "chin",
+         "place": "hull",
+         "length_m": 3.0,
+         "radius_m": 0.12,
+         "clock_deg": 0,
+         "along": 0.4,
+         "tip_m": 1.5,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "mast",
+         "part": "antenna-mast",
+         "on": "hangar",
+         "place": "port",
+         "length_m": 12.0,
+         "radius_m": 0.22,
+         "point": "port1",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "pod-1",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 12.0,
+         "sym": "pod",
+         "along": 0.94,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-2",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 37.714,
+         "sym": "pod",
+         "along": 0.94,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-3",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 63.429,
+         "sym": "pod",
+         "along": 0.94,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-4",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 89.143,
+         "sym": "pod",
+         "along": 0.94,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-5",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 114.857,
+         "sym": "pod",
+         "along": 0.94,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-6",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 140.571,
+         "sym": "pod",
+         "along": 0.94,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-7",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 166.286,
+         "sym": "pod",
+         "along": 0.94,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-8",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 192.0,
+         "sym": "pod",
+         "along": 0.94,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-9",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 217.714,
+         "sym": "pod",
+         "along": 0.94,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-10",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 243.429,
+         "sym": "pod",
+         "along": 0.94,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-11",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 269.143,
+         "sym": "pod",
+         "along": 0.94,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-12",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 294.857,
+         "sym": "pod",
+         "along": 0.94,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-13",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 320.571,
+         "sym": "pod",
+         "along": 0.94,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-14",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 346.286,
+         "sym": "pod",
+         "along": 0.94,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pods-1",
+         "part": "escape-pod",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "sym": "pods",
+         "along": 0.06,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "scan",
+         "part": "deep-space-scanner",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.55,
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "flask-1",
+         "part": "fusion-fuel-flask",
+         "on": "radroot",
+         "place": "bay",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "core-1",
+         "part": "jump-core",
+         "on": "radroot",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-2",
+         "part": "jump-core",
+         "on": "radroot",
+         "place": "bay",
+         "paint": "foil-gold"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 60,
+      "shield_g_cm2": 40.0
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.bas-lehman-contessa",
+     "name": "BAS-Lehman Contessa",
+     "class": "ship",
+     "about": "A jumpliner: first class rides in the ring, everybody else sleeps in the drums at the back, on the far side of a very long corridor. A hundred crew, five hundred sleepers and fifty escape pods, if you do the sum.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "BAS-Lehman Contessa",
+       "fuels": [
+        "hydrogen"
+       ],
+       "crew": 100,
+       "cargo_t": 300.0,
+       "parts": [
+        {
+         "key": "drive",
+         "part": "fusion-drive",
+         "length_m": 10.0,
+         "radius_m": 3.6,
+         "paint": "drive-metal"
+        },
+        {
+         "key": "spike-1",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 16.0,
+         "radius_m": 0.24,
+         "ring_m": 2.4,
+         "clock_deg": 45.0,
+         "lean_m": -5.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-2",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 16.0,
+         "radius_m": 0.24,
+         "ring_m": 2.4,
+         "clock_deg": 135.0,
+         "lean_m": -5.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-3",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 16.0,
+         "radius_m": 0.24,
+         "ring_m": 2.4,
+         "clock_deg": 225.0,
+         "lean_m": -5.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-4",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 16.0,
+         "radius_m": 0.24,
+         "ring_m": 2.4,
+         "clock_deg": 315.0,
+         "lean_m": -5.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "throat",
+         "part": "hull-section",
+         "on": "drive",
+         "place": "front",
+         "length_m": 4.0,
+         "radius_m": 3.4,
+         "ends": [
+          1,
+          0.8
+         ],
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "umbrella",
+         "part": "umbrella-shield",
+         "on": "throat",
+         "place": "front",
+         "length_m": 4.0,
+         "radius_m": 14.0,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "radroot",
+         "part": "reactor-shielded",
+         "on": "umbrella",
+         "place": "front",
+         "length_m": 7.0,
+         "radius_m": 3.4,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "vane-1",
+         "part": "radiator-panel",
+         "on": "radroot",
+         "place": "hull",
+         "length_m": 6.0,
+         "radius_m": 0.06,
+         "clock_deg": 45.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-2",
+         "part": "radiator-panel",
+         "on": "radroot",
+         "place": "hull",
+         "length_m": 6.0,
+         "radius_m": 0.06,
+         "clock_deg": 135.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-3",
+         "part": "radiator-panel",
+         "on": "radroot",
+         "place": "hull",
+         "length_m": 6.0,
+         "radius_m": 0.06,
+         "clock_deg": 225.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-4",
+         "part": "radiator-panel",
+         "on": "radroot",
+         "place": "hull",
+         "length_m": 6.0,
+         "radius_m": 0.06,
+         "clock_deg": 315.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "jump",
+         "part": "jump-drive-1",
+         "on": "radroot",
+         "place": "front",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "core",
+         "part": "tank-10m",
+         "on": "jump",
+         "place": "front",
+         "length_m": 25.0,
+         "radius_m": 4.0,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "sleepers-1",
+         "part": "cryo-bay",
+         "on": "core",
+         "place": "hull",
+         "length_m": 24.0,
+         "radius_m": 3.4,
+         "clock_deg": 0.0,
+         "sym": "sleepers",
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "sleepers-2",
+         "part": "cryo-bay",
+         "on": "core",
+         "place": "hull",
+         "length_m": 24.0,
+         "radius_m": 3.4,
+         "clock_deg": 60.0,
+         "sym": "sleepers",
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "sleepers-3",
+         "part": "cryo-bay",
+         "on": "core",
+         "place": "hull",
+         "length_m": 24.0,
+         "radius_m": 3.4,
+         "clock_deg": 120.0,
+         "sym": "sleepers",
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "sleepers-4",
+         "part": "cryo-bay",
+         "on": "core",
+         "place": "hull",
+         "length_m": 24.0,
+         "radius_m": 3.4,
+         "clock_deg": 180.0,
+         "sym": "sleepers",
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "sleepers-5",
+         "part": "cryo-bay",
+         "on": "core",
+         "place": "hull",
+         "length_m": 24.0,
+         "radius_m": 3.4,
+         "clock_deg": 240.0,
+         "sym": "sleepers",
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "sleepers-6",
+         "part": "cryo-bay",
+         "on": "core",
+         "place": "hull",
+         "length_m": 24.0,
+         "radius_m": 3.4,
+         "clock_deg": 300.0,
+         "sym": "sleepers",
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "shoulder",
+         "part": "hull-section-fluted",
+         "on": "core",
+         "place": "front",
+         "length_m": 3.0,
+         "radius_m": 5.4,
+         "ends": [
+          1,
+          0.4
+         ],
+         "paint": "#8E9294"
+        },
+        {
+         "key": "corridor",
+         "part": "tunnel",
+         "on": "shoulder",
+         "place": "front",
+         "length_m": 20.0,
+         "radius_m": 1.6,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "porters",
+         "part": "machine-shop",
+         "on": "corridor",
+         "place": "front",
+         "length_m": 8.0,
+         "radius_m": 2.6,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "corridor-2",
+         "part": "tunnel",
+         "on": "porters",
+         "place": "front",
+         "length_m": 17.0,
+         "radius_m": 1.6,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "hub",
+         "part": "ring-hub",
+         "on": "corridor-2",
+         "place": "front",
+         "length_m": 4.0,
+         "radius_m": 3.0,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "spoke-1",
+         "part": "spoke",
+         "on": "hub",
+         "place": "port",
+         "length_m": 12.4,
+         "radius_m": 0.9,
+         "point": "port1",
+         "sym": "spoke",
+         "paint": "#8E9294"
+        },
+        {
+         "key": "ring-1",
+         "part": "ring-section",
+         "on": "spoke-1",
+         "place": "port",
+         "length_m": 20.0,
+         "radius_m": 1.8,
+         "point": "tip",
+         "across": true,
+         "sym": "ring",
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "spoke-3",
+         "part": "spoke",
+         "on": "hub",
+         "place": "port",
+         "length_m": 12.4,
+         "radius_m": 0.9,
+         "point": "port3",
+         "sym": "spoke",
+         "paint": "#8E9294"
+        },
+        {
+         "key": "ring-3",
+         "part": "ring-section",
+         "on": "spoke-3",
+         "place": "port",
+         "length_m": 20.0,
+         "radius_m": 1.8,
+         "point": "tip",
+         "across": true,
+         "sym": "ring",
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "spoke-5",
+         "part": "spoke",
+         "on": "hub",
+         "place": "port",
+         "length_m": 12.4,
+         "radius_m": 0.9,
+         "point": "port5",
+         "sym": "spoke",
+         "paint": "#8E9294"
+        },
+        {
+         "key": "ring-5",
+         "part": "ring-section",
+         "on": "spoke-5",
+         "place": "port",
+         "length_m": 20.0,
+         "radius_m": 1.8,
+         "point": "tip",
+         "across": true,
+         "sym": "ring",
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "spoke-7",
+         "part": "spoke",
+         "on": "hub",
+         "place": "port",
+         "length_m": 12.4,
+         "radius_m": 0.9,
+         "point": "port7",
+         "sym": "spoke",
+         "paint": "#8E9294"
+        },
+        {
+         "key": "ring-7",
+         "part": "ring-section",
+         "on": "spoke-7",
+         "place": "port",
+         "length_m": 20.0,
+         "radius_m": 1.8,
+         "point": "tip",
+         "across": true,
+         "sym": "ring",
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "neck",
+         "part": "life-support",
+         "on": "hub",
+         "place": "front",
+         "length_m": 7.5,
+         "radius_m": 2.8,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "decks",
+         "part": "crew-deck",
+         "on": "neck",
+         "place": "front",
+         "length_m": 22.6,
+         "radius_m": 5.8,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "lock",
+         "part": "airlock",
+         "on": "decks",
+         "place": "port",
+         "length_m": 2.4,
+         "radius_m": 1.6,
+         "point": "port3",
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "med",
+         "part": "medbay",
+         "on": "decks",
+         "place": "front",
+         "length_m": 1.6,
+         "radius_m": 3.6,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "bridge",
+         "part": "command-block",
+         "on": "med",
+         "place": "front",
+         "length_m": 8.0,
+         "radius_m": 5.0,
+         "paint": "#3B4658"
+        },
+        {
+         "key": "defence-1",
+         "part": "point-defence-laser",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "sym": "defence",
+         "along": 0.1
+        },
+        {
+         "key": "defence-2",
+         "part": "point-defence-laser",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 135.0,
+         "sym": "defence",
+         "along": 0.1
+        },
+        {
+         "key": "defence-3",
+         "part": "point-defence-laser",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "sym": "defence",
+         "along": 0.1
+        },
+        {
+         "key": "defence-4",
+         "part": "point-defence-laser",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 315.0,
+         "sym": "defence",
+         "along": 0.1
+        },
+        {
+         "key": "pod-1",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-2",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 14.4,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-3",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 28.8,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-4",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 43.2,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-5",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 57.6,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-6",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 72.0,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-7",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 86.4,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-8",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 100.8,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-9",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 115.2,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-10",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 129.6,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-11",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 144.0,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-12",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 158.4,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-13",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 172.8,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-14",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 187.2,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-15",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 201.6,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-16",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 216.0,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-17",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 230.4,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-18",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 244.8,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-19",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 259.2,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-20",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 273.6,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-21",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 288.0,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-22",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 302.4,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-23",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 316.8,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-24",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 331.2,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-25",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 345.6,
+         "sym": "pod",
+         "along": 0.32,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-1",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-2",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 14.4,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-3",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 28.8,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-4",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 43.2,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-5",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 57.6,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-6",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 72.0,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-7",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 86.4,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-8",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 100.8,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-9",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 115.2,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-10",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 129.6,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-11",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 144.0,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-12",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 158.4,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-13",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 172.8,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-14",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 187.2,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-15",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 201.6,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-16",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 216.0,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-17",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 230.4,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-18",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 244.8,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-19",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 259.2,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-20",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 273.6,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-21",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 288.0,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-22",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 302.4,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-23",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 316.8,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-24",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 331.2,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-aft-25",
+         "part": "escape-pod",
+         "on": "decks",
+         "place": "hull",
+         "clock_deg": 345.6,
+         "sym": "pod-aft",
+         "along": 0.68,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "flask-1",
+         "part": "fusion-fuel-flask",
+         "on": "radroot",
+         "place": "bay",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "core-1",
+         "part": "jump-core",
+         "on": "radroot",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-2",
+         "part": "jump-core",
+         "on": "radroot",
+         "place": "bay",
+         "paint": "foil-gold"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 100
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.tannhauser-hosho",
+     "name": "Tannhäuser Hōshō",
+     "class": "ship",
+     "about": "A troopship: four hundred marines asleep in the trusswork, a hundred pods to throw them out of, and a hangar on each side for whatever is left to say. Forty-eight crew do all of the staying awake.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Tannhäuser Hōshō",
+       "fuels": [
+        "hydrogen"
+       ],
+       "crew": 48,
+       "cargo_t": 900.0,
+       "shield_g_cm2": 30.0,
+       "parts": [
+        {
+         "key": "drive",
+         "part": "fusion-drive",
+         "length_m": 22.0,
+         "radius_m": 5.6,
+         "paint": "drive-metal"
+        },
+        {
+         "key": "spike-1",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 14.0,
+         "radius_m": 0.3,
+         "ring_m": 3.2,
+         "clock_deg": 45.0,
+         "lean_m": -2.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-2",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 14.0,
+         "radius_m": 0.3,
+         "ring_m": 3.2,
+         "clock_deg": 105.0,
+         "lean_m": -2.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-3",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 14.0,
+         "radius_m": 0.3,
+         "ring_m": 3.2,
+         "clock_deg": 165.0,
+         "lean_m": -2.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-4",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 14.0,
+         "radius_m": 0.3,
+         "ring_m": 3.2,
+         "clock_deg": 225.0,
+         "lean_m": -2.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-5",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 14.0,
+         "radius_m": 0.3,
+         "ring_m": 3.2,
+         "clock_deg": 285.0,
+         "lean_m": -2.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-6",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 14.0,
+         "radius_m": 0.3,
+         "ring_m": 3.2,
+         "clock_deg": 345.0,
+         "lean_m": -2.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "reactor",
+         "part": "reactor-shielded",
+         "on": "drive",
+         "place": "front",
+         "length_m": 12.0,
+         "radius_m": 4.6,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "jump",
+         "part": "jump-drive-3",
+         "on": "reactor",
+         "place": "front",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spine",
+         "part": "truss",
+         "on": "jump",
+         "place": "front",
+         "length_m": 58.0,
+         "radius_m": 4.6
+        },
+        {
+         "key": "vane-1",
+         "part": "radiator-panel",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 54.0,
+         "radius_m": 0.067,
+         "clock_deg": 90.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "vane-2",
+         "part": "radiator-panel",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 54.0,
+         "radius_m": 0.067,
+         "clock_deg": 270.0,
+         "sym": "vane",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "tank-1",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 26.0,
+         "radius_m": 3.6,
+         "clock_deg": 0.0,
+         "sym": "tank",
+         "along": 0.28,
+         "out_m": -1.2,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-2",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 26.0,
+         "radius_m": 3.6,
+         "clock_deg": 180.0,
+         "sym": "tank",
+         "along": 0.28,
+         "out_m": -1.2,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-fore-1",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 26.0,
+         "radius_m": 3.6,
+         "clock_deg": 0.0,
+         "sym": "tank-fore",
+         "along": 0.76,
+         "out_m": -1.2,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-fore-2",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 26.0,
+         "radius_m": 3.6,
+         "clock_deg": 180.0,
+         "sym": "tank-fore",
+         "along": 0.76,
+         "out_m": -1.2,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "utility",
+         "part": "machine-shop",
+         "on": "spine",
+         "place": "front",
+         "length_m": 12.0,
+         "radius_m": 8.6,
+         "paint": "#5B6658"
+        },
+        {
+         "key": "hangar",
+         "part": "hangar",
+         "on": "utility",
+         "place": "front",
+         "length_m": 20.0,
+         "radius_m": 8.0,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "dropship",
+         "part": "carried-dropship",
+         "on": "hangar",
+         "place": "bay",
+         "paint": "#5B6658"
+        },
+        {
+         "key": "dropship-belly",
+         "part": "carried-dropship",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.5,
+         "paint": "#5B6658"
+        },
+        {
+         "key": "dropship-side-1",
+         "part": "carried-dropship",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "sym": "dropship-side",
+         "along": 0.5,
+         "paint": "#5B6658"
+        },
+        {
+         "key": "dropship-side-2",
+         "part": "carried-dropship",
+         "on": "hangar",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "sym": "dropship-side",
+         "along": 0.5,
+         "paint": "#5B6658"
+        },
+        {
+         "key": "cargo",
+         "part": "cargo-hold",
+         "on": "hangar",
+         "place": "front",
+         "length_m": 13.0,
+         "radius_m": 8.6,
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "wing-bay",
+         "part": "hangar-closed",
+         "on": "cargo",
+         "place": "front",
+         "length_m": 22.0,
+         "radius_m": 6.4,
+         "paint": "#5B6658"
+        },
+        {
+         "key": "fighter-1",
+         "part": "carried-fighter",
+         "on": "wing-bay",
+         "place": "bay",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "fighter-side-1",
+         "part": "carried-fighter",
+         "on": "fighter-1",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "sym": "fighter-side",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "fighter-side-2",
+         "part": "carried-fighter",
+         "on": "fighter-1",
+         "place": "hull",
+         "clock_deg": 120.0,
+         "sym": "fighter-side",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "fighter-side-3",
+         "part": "carried-fighter",
+         "on": "fighter-1",
+         "place": "hull",
+         "clock_deg": 240.0,
+         "sym": "fighter-side",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "sleep-1",
+         "part": "cryo-bay",
+         "on": "wing-bay",
+         "place": "front",
+         "length_m": 6.4,
+         "radius_m": 4.4,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "drop-1-1",
+         "part": "drop-pod",
+         "on": "sleep-1",
+         "place": "hull",
+         "clock_deg": 22.5,
+         "sym": "drop-1",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-1-2",
+         "part": "drop-pod",
+         "on": "sleep-1",
+         "place": "hull",
+         "clock_deg": 67.5,
+         "sym": "drop-1",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-1-3",
+         "part": "drop-pod",
+         "on": "sleep-1",
+         "place": "hull",
+         "clock_deg": 112.5,
+         "sym": "drop-1",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-1-4",
+         "part": "drop-pod",
+         "on": "sleep-1",
+         "place": "hull",
+         "clock_deg": 157.5,
+         "sym": "drop-1",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-1-5",
+         "part": "drop-pod",
+         "on": "sleep-1",
+         "place": "hull",
+         "clock_deg": 202.5,
+         "sym": "drop-1",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-1-6",
+         "part": "drop-pod",
+         "on": "sleep-1",
+         "place": "hull",
+         "clock_deg": 247.5,
+         "sym": "drop-1",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-1-7",
+         "part": "drop-pod",
+         "on": "sleep-1",
+         "place": "hull",
+         "clock_deg": 292.5,
+         "sym": "drop-1",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-1-8",
+         "part": "drop-pod",
+         "on": "sleep-1",
+         "place": "hull",
+         "clock_deg": 337.5,
+         "sym": "drop-1",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "frame-1",
+         "part": "frame-six",
+         "on": "sleep-1",
+         "place": "front",
+         "length_m": 1.2,
+         "radius_m": 5.2,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "sleep-2",
+         "part": "cryo-bay",
+         "on": "frame-1",
+         "place": "front",
+         "length_m": 6.4,
+         "radius_m": 4.4,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "drop-2-1",
+         "part": "drop-pod",
+         "on": "sleep-2",
+         "place": "hull",
+         "clock_deg": 22.5,
+         "sym": "drop-2",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-2-2",
+         "part": "drop-pod",
+         "on": "sleep-2",
+         "place": "hull",
+         "clock_deg": 67.5,
+         "sym": "drop-2",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-2-3",
+         "part": "drop-pod",
+         "on": "sleep-2",
+         "place": "hull",
+         "clock_deg": 112.5,
+         "sym": "drop-2",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-2-4",
+         "part": "drop-pod",
+         "on": "sleep-2",
+         "place": "hull",
+         "clock_deg": 157.5,
+         "sym": "drop-2",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-2-5",
+         "part": "drop-pod",
+         "on": "sleep-2",
+         "place": "hull",
+         "clock_deg": 202.5,
+         "sym": "drop-2",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-2-6",
+         "part": "drop-pod",
+         "on": "sleep-2",
+         "place": "hull",
+         "clock_deg": 247.5,
+         "sym": "drop-2",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-2-7",
+         "part": "drop-pod",
+         "on": "sleep-2",
+         "place": "hull",
+         "clock_deg": 292.5,
+         "sym": "drop-2",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-2-8",
+         "part": "drop-pod",
+         "on": "sleep-2",
+         "place": "hull",
+         "clock_deg": 337.5,
+         "sym": "drop-2",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "frame-2",
+         "part": "frame-six",
+         "on": "sleep-2",
+         "place": "front",
+         "length_m": 1.2,
+         "radius_m": 5.2,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "sleep-3",
+         "part": "cryo-bay",
+         "on": "frame-2",
+         "place": "front",
+         "length_m": 6.4,
+         "radius_m": 4.4,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "drop-3-1",
+         "part": "drop-pod",
+         "on": "sleep-3",
+         "place": "hull",
+         "clock_deg": 22.5,
+         "sym": "drop-3",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-3-2",
+         "part": "drop-pod",
+         "on": "sleep-3",
+         "place": "hull",
+         "clock_deg": 67.5,
+         "sym": "drop-3",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-3-3",
+         "part": "drop-pod",
+         "on": "sleep-3",
+         "place": "hull",
+         "clock_deg": 112.5,
+         "sym": "drop-3",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-3-4",
+         "part": "drop-pod",
+         "on": "sleep-3",
+         "place": "hull",
+         "clock_deg": 157.5,
+         "sym": "drop-3",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-3-5",
+         "part": "drop-pod",
+         "on": "sleep-3",
+         "place": "hull",
+         "clock_deg": 202.5,
+         "sym": "drop-3",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-3-6",
+         "part": "drop-pod",
+         "on": "sleep-3",
+         "place": "hull",
+         "clock_deg": 247.5,
+         "sym": "drop-3",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-3-7",
+         "part": "drop-pod",
+         "on": "sleep-3",
+         "place": "hull",
+         "clock_deg": 292.5,
+         "sym": "drop-3",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-3-8",
+         "part": "drop-pod",
+         "on": "sleep-3",
+         "place": "hull",
+         "clock_deg": 337.5,
+         "sym": "drop-3",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "frame-3",
+         "part": "frame-six",
+         "on": "sleep-3",
+         "place": "front",
+         "length_m": 1.2,
+         "radius_m": 5.2,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "sleep-4",
+         "part": "cryo-bay",
+         "on": "frame-3",
+         "place": "front",
+         "length_m": 6.4,
+         "radius_m": 4.4,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "drop-4-1",
+         "part": "drop-pod",
+         "on": "sleep-4",
+         "place": "hull",
+         "clock_deg": 22.5,
+         "sym": "drop-4",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-4-2",
+         "part": "drop-pod",
+         "on": "sleep-4",
+         "place": "hull",
+         "clock_deg": 67.5,
+         "sym": "drop-4",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-4-3",
+         "part": "drop-pod",
+         "on": "sleep-4",
+         "place": "hull",
+         "clock_deg": 112.5,
+         "sym": "drop-4",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-4-4",
+         "part": "drop-pod",
+         "on": "sleep-4",
+         "place": "hull",
+         "clock_deg": 157.5,
+         "sym": "drop-4",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-4-5",
+         "part": "drop-pod",
+         "on": "sleep-4",
+         "place": "hull",
+         "clock_deg": 202.5,
+         "sym": "drop-4",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-4-6",
+         "part": "drop-pod",
+         "on": "sleep-4",
+         "place": "hull",
+         "clock_deg": 247.5,
+         "sym": "drop-4",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-4-7",
+         "part": "drop-pod",
+         "on": "sleep-4",
+         "place": "hull",
+         "clock_deg": 292.5,
+         "sym": "drop-4",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-4-8",
+         "part": "drop-pod",
+         "on": "sleep-4",
+         "place": "hull",
+         "clock_deg": 337.5,
+         "sym": "drop-4",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "frame-4",
+         "part": "frame-six",
+         "on": "sleep-4",
+         "place": "front",
+         "length_m": 1.2,
+         "radius_m": 5.2,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "sleep-5",
+         "part": "cryo-bay",
+         "on": "frame-4",
+         "place": "front",
+         "length_m": 6.4,
+         "radius_m": 4.4,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "drop-5-1",
+         "part": "drop-pod",
+         "on": "sleep-5",
+         "place": "hull",
+         "clock_deg": 22.5,
+         "sym": "drop-5",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-5-2",
+         "part": "drop-pod",
+         "on": "sleep-5",
+         "place": "hull",
+         "clock_deg": 67.5,
+         "sym": "drop-5",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-5-3",
+         "part": "drop-pod",
+         "on": "sleep-5",
+         "place": "hull",
+         "clock_deg": 112.5,
+         "sym": "drop-5",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-5-4",
+         "part": "drop-pod",
+         "on": "sleep-5",
+         "place": "hull",
+         "clock_deg": 157.5,
+         "sym": "drop-5",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-5-5",
+         "part": "drop-pod",
+         "on": "sleep-5",
+         "place": "hull",
+         "clock_deg": 202.5,
+         "sym": "drop-5",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-5-6",
+         "part": "drop-pod",
+         "on": "sleep-5",
+         "place": "hull",
+         "clock_deg": 247.5,
+         "sym": "drop-5",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-5-7",
+         "part": "drop-pod",
+         "on": "sleep-5",
+         "place": "hull",
+         "clock_deg": 292.5,
+         "sym": "drop-5",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-5-8",
+         "part": "drop-pod",
+         "on": "sleep-5",
+         "place": "hull",
+         "clock_deg": 337.5,
+         "sym": "drop-5",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "frame-5",
+         "part": "frame-six",
+         "on": "sleep-5",
+         "place": "front",
+         "length_m": 1.2,
+         "radius_m": 5.2,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "sleep-6",
+         "part": "cryo-bay",
+         "on": "frame-5",
+         "place": "front",
+         "length_m": 6.4,
+         "radius_m": 4.4,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "drop-6-1",
+         "part": "drop-pod",
+         "on": "sleep-6",
+         "place": "hull",
+         "clock_deg": 22.5,
+         "sym": "drop-6",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-6-2",
+         "part": "drop-pod",
+         "on": "sleep-6",
+         "place": "hull",
+         "clock_deg": 67.5,
+         "sym": "drop-6",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-6-3",
+         "part": "drop-pod",
+         "on": "sleep-6",
+         "place": "hull",
+         "clock_deg": 112.5,
+         "sym": "drop-6",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-6-4",
+         "part": "drop-pod",
+         "on": "sleep-6",
+         "place": "hull",
+         "clock_deg": 157.5,
+         "sym": "drop-6",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-6-5",
+         "part": "drop-pod",
+         "on": "sleep-6",
+         "place": "hull",
+         "clock_deg": 202.5,
+         "sym": "drop-6",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-6-6",
+         "part": "drop-pod",
+         "on": "sleep-6",
+         "place": "hull",
+         "clock_deg": 247.5,
+         "sym": "drop-6",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-6-7",
+         "part": "drop-pod",
+         "on": "sleep-6",
+         "place": "hull",
+         "clock_deg": 292.5,
+         "sym": "drop-6",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-6-8",
+         "part": "drop-pod",
+         "on": "sleep-6",
+         "place": "hull",
+         "clock_deg": 337.5,
+         "sym": "drop-6",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "frame-6",
+         "part": "frame-six",
+         "on": "sleep-6",
+         "place": "front",
+         "length_m": 1.2,
+         "radius_m": 5.2,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "sleep-7",
+         "part": "cryo-bay",
+         "on": "frame-6",
+         "place": "front",
+         "length_m": 6.4,
+         "radius_m": 4.4,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "drop-7-1",
+         "part": "drop-pod",
+         "on": "sleep-7",
+         "place": "hull",
+         "clock_deg": 22.5,
+         "sym": "drop-7",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-7-2",
+         "part": "drop-pod",
+         "on": "sleep-7",
+         "place": "hull",
+         "clock_deg": 67.5,
+         "sym": "drop-7",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-7-3",
+         "part": "drop-pod",
+         "on": "sleep-7",
+         "place": "hull",
+         "clock_deg": 112.5,
+         "sym": "drop-7",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-7-4",
+         "part": "drop-pod",
+         "on": "sleep-7",
+         "place": "hull",
+         "clock_deg": 157.5,
+         "sym": "drop-7",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-7-5",
+         "part": "drop-pod",
+         "on": "sleep-7",
+         "place": "hull",
+         "clock_deg": 202.5,
+         "sym": "drop-7",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-7-6",
+         "part": "drop-pod",
+         "on": "sleep-7",
+         "place": "hull",
+         "clock_deg": 247.5,
+         "sym": "drop-7",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-7-7",
+         "part": "drop-pod",
+         "on": "sleep-7",
+         "place": "hull",
+         "clock_deg": 292.5,
+         "sym": "drop-7",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "drop-7-8",
+         "part": "drop-pod",
+         "on": "sleep-7",
+         "place": "hull",
+         "clock_deg": 337.5,
+         "sym": "drop-7",
+         "out_m": 0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "frame-7",
+         "part": "frame-six",
+         "on": "sleep-7",
+         "place": "front",
+         "length_m": 1.2,
+         "radius_m": 5.2,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "decks",
+         "part": "crew-deck-eight",
+         "on": "frame-7",
+         "place": "front",
+         "length_m": 8.0,
+         "radius_m": 6.4,
+         "paint": "#5B6658"
+        },
+        {
+         "key": "bridge",
+         "part": "command-block",
+         "on": "decks",
+         "place": "front",
+         "length_m": 15.0,
+         "radius_m": 7.2,
+         "paint": "#5B6658"
+        },
+        {
+         "key": "prow",
+         "part": "armoured-hull",
+         "on": "bridge",
+         "place": "front",
+         "length_m": 5.0,
+         "radius_m": 6.4,
+         "ends": [
+          1,
+          0.7
+         ],
+         "paint": "#5B6658"
+        },
+        {
+         "key": "missile",
+         "part": "missile-launcher-light",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.6,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "cannon-1",
+         "part": "autocannon",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "sym": "cannon",
+         "along": 0.8,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "cannon-2",
+         "part": "autocannon",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "sym": "cannon",
+         "along": 0.8,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "mast",
+         "part": "antenna-mast",
+         "on": "wing-bay",
+         "place": "hull",
+         "length_m": 16.0,
+         "radius_m": 0.26,
+         "clock_deg": 150,
+         "along": 0.7,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "pod-1",
+         "part": "escape-pod",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "sym": "pod",
+         "along": 0.15,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-2",
+         "part": "escape-pod",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 30.0,
+         "sym": "pod",
+         "along": 0.15,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-3",
+         "part": "escape-pod",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 60.0,
+         "sym": "pod",
+         "along": 0.15,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-4",
+         "part": "escape-pod",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "sym": "pod",
+         "along": 0.15,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-5",
+         "part": "escape-pod",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 120.0,
+         "sym": "pod",
+         "along": 0.15,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-6",
+         "part": "escape-pod",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 150.0,
+         "sym": "pod",
+         "along": 0.15,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-7",
+         "part": "escape-pod",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "sym": "pod",
+         "along": 0.15,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-8",
+         "part": "escape-pod",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 210.0,
+         "sym": "pod",
+         "along": 0.15,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-9",
+         "part": "escape-pod",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 240.0,
+         "sym": "pod",
+         "along": 0.15,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-10",
+         "part": "escape-pod",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "sym": "pod",
+         "along": 0.15,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-11",
+         "part": "escape-pod",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 300.0,
+         "sym": "pod",
+         "along": 0.15,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-12",
+         "part": "escape-pod",
+         "on": "bridge",
+         "place": "hull",
+         "clock_deg": 330.0,
+         "sym": "pod",
+         "along": 0.15,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "flask-1",
+         "part": "fusion-fuel-flask",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "core-1",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-2",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-3",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-4",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 48,
+      "shield_g_cm2": 30.0
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.northstar-paragon",
+     "name": "Northstar Paragon",
+     "class": "ship",
+     "about": "An exploration vessel: a ball the size of a town square, four sails to shed its heat, and enough fuel to come home twice. Forty-eight crew, two hundred sleepers, and a laboratory for the things they should have left alone.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Northstar Paragon",
+       "fuels": [
+        "hydrogen"
+       ],
+       "crew": 48,
+       "cargo_t": 1600.0,
+       "shield_g_cm2": 20.0,
+       "parts": [
+        {
+         "key": "drive",
+         "part": "fusion-drive",
+         "length_m": 16.0,
+         "radius_m": 4.6,
+         "paint": "drive-metal"
+        },
+        {
+         "key": "spike-1",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 42.0,
+         "radius_m": 0.22,
+         "ring_m": 1.6,
+         "clock_deg": 45.0,
+         "lean_m": -16.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-2",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 42.0,
+         "radius_m": 0.22,
+         "ring_m": 1.6,
+         "clock_deg": 90.0,
+         "lean_m": -16.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-3",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 42.0,
+         "radius_m": 0.22,
+         "ring_m": 1.6,
+         "clock_deg": 135.0,
+         "lean_m": -16.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-4",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 42.0,
+         "radius_m": 0.22,
+         "ring_m": 1.6,
+         "clock_deg": 180.0,
+         "lean_m": -16.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-5",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 42.0,
+         "radius_m": 0.22,
+         "ring_m": 1.6,
+         "clock_deg": 225.0,
+         "lean_m": -16.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-6",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 42.0,
+         "radius_m": 0.22,
+         "ring_m": 1.6,
+         "clock_deg": 270.0,
+         "lean_m": -16.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-7",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 42.0,
+         "radius_m": 0.22,
+         "ring_m": 1.6,
+         "clock_deg": 315.0,
+         "lean_m": -16.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spike-8",
+         "part": "nozzle-spike",
+         "on": "drive",
+         "place": "behind",
+         "length_m": 42.0,
+         "radius_m": 0.22,
+         "ring_m": 1.6,
+         "clock_deg": 360.0,
+         "lean_m": -16.0,
+         "sym": "spike",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "reactor",
+         "part": "reactor-shielded",
+         "on": "drive",
+         "place": "front",
+         "length_m": 10.0,
+         "radius_m": 3.6,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "jump",
+         "part": "jump-drive-4",
+         "on": "reactor",
+         "place": "front",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "spine",
+         "part": "truss",
+         "on": "jump",
+         "place": "front",
+         "length_m": 112.0,
+         "radius_m": 3.2
+        },
+        {
+         "key": "tank-1-1",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 2.2,
+         "clock_deg": 0.0,
+         "sym": "tank-1",
+         "along": 0.12,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-1-2",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 2.2,
+         "clock_deg": 90.0,
+         "sym": "tank-1",
+         "along": 0.12,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-1-3",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 2.2,
+         "clock_deg": 180.0,
+         "sym": "tank-1",
+         "along": 0.12,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-1-4",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 2.2,
+         "clock_deg": 270.0,
+         "sym": "tank-1",
+         "along": 0.12,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-2-1",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 2.9,
+         "clock_deg": 0.0,
+         "sym": "tank-2",
+         "along": 0.31,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-2-2",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 2.9,
+         "clock_deg": 90.0,
+         "sym": "tank-2",
+         "along": 0.31,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-2-3",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 2.9,
+         "clock_deg": 180.0,
+         "sym": "tank-2",
+         "along": 0.31,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-2-4",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 2.9,
+         "clock_deg": 270.0,
+         "sym": "tank-2",
+         "along": 0.31,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-3-1",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 3.6,
+         "clock_deg": 0.0,
+         "sym": "tank-3",
+         "along": 0.5,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-3-2",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 3.6,
+         "clock_deg": 90.0,
+         "sym": "tank-3",
+         "along": 0.5,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-3-3",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 3.6,
+         "clock_deg": 180.0,
+         "sym": "tank-3",
+         "along": 0.5,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-3-4",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 3.6,
+         "clock_deg": 270.0,
+         "sym": "tank-3",
+         "along": 0.5,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-4-1",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 4.3,
+         "clock_deg": 0.0,
+         "sym": "tank-4",
+         "along": 0.69,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-4-2",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 4.3,
+         "clock_deg": 90.0,
+         "sym": "tank-4",
+         "along": 0.69,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-4-3",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 4.3,
+         "clock_deg": 180.0,
+         "sym": "tank-4",
+         "along": 0.69,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-4-4",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 4.3,
+         "clock_deg": 270.0,
+         "sym": "tank-4",
+         "along": 0.69,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-5-1",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 5.0,
+         "clock_deg": 0.0,
+         "sym": "tank-5",
+         "along": 0.88,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-5-2",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 5.0,
+         "clock_deg": 90.0,
+         "sym": "tank-5",
+         "along": 0.88,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-5-3",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 5.0,
+         "clock_deg": 180.0,
+         "sym": "tank-5",
+         "along": 0.88,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-5-4",
+         "part": "tank-10m",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 5.0,
+         "clock_deg": 270.0,
+         "sym": "tank-5",
+         "along": 0.88,
+         "out_m": -0.9,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "sail-1",
+         "part": "radiator-sail",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 108.0,
+         "radius_m": 0.0725,
+         "clock_deg": 45.0,
+         "sym": "sail",
+         "along": 0.5,
+         "tip_m": -20.0,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "sail-2",
+         "part": "radiator-sail",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 108.0,
+         "radius_m": 0.0725,
+         "clock_deg": 135.0,
+         "sym": "sail",
+         "along": 0.5,
+         "tip_m": -20.0,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "sail-3",
+         "part": "radiator-sail",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 108.0,
+         "radius_m": 0.0725,
+         "clock_deg": 225.0,
+         "sym": "sail",
+         "along": 0.5,
+         "tip_m": -20.0,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "sail-4",
+         "part": "radiator-sail",
+         "on": "spine",
+         "place": "hull",
+         "length_m": 108.0,
+         "radius_m": 0.0725,
+         "clock_deg": 315.0,
+         "sym": "sail",
+         "along": 0.5,
+         "tip_m": -20.0,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "hold",
+         "part": "cargo-hold",
+         "on": "spine",
+         "place": "front",
+         "length_m": 12.0,
+         "radius_m": 4.6,
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "labs",
+         "part": "science-lab",
+         "on": "hold",
+         "place": "front",
+         "length_m": 10.0,
+         "radius_m": 4.2,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "cryo",
+         "part": "cryo-bay",
+         "on": "labs",
+         "place": "front",
+         "length_m": 14.0,
+         "radius_m": 5.0,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "whisker-1",
+         "part": "nozzle-spike",
+         "on": "cryo",
+         "place": "behind",
+         "length_m": 60.0,
+         "radius_m": 0.16,
+         "ring_m": 5.2,
+         "clock_deg": 45.0,
+         "lean_m": -22.0,
+         "sym": "whisker",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "whisker-2",
+         "part": "nozzle-spike",
+         "on": "cryo",
+         "place": "behind",
+         "length_m": 60.0,
+         "radius_m": 0.16,
+         "ring_m": 5.2,
+         "clock_deg": 135.0,
+         "lean_m": -22.0,
+         "sym": "whisker",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "whisker-3",
+         "part": "nozzle-spike",
+         "on": "cryo",
+         "place": "behind",
+         "length_m": 60.0,
+         "radius_m": 0.16,
+         "ring_m": 5.2,
+         "clock_deg": 225.0,
+         "lean_m": -22.0,
+         "sym": "whisker",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "whisker-4",
+         "part": "nozzle-spike",
+         "on": "cryo",
+         "place": "behind",
+         "length_m": 60.0,
+         "radius_m": 0.16,
+         "ring_m": 5.2,
+         "clock_deg": 315.0,
+         "lean_m": -22.0,
+         "sym": "whisker",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "med",
+         "part": "medbay",
+         "on": "cryo",
+         "place": "front",
+         "length_m": 4.0,
+         "radius_m": 3.4,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "lock",
+         "part": "airlock",
+         "on": "med",
+         "place": "port",
+         "length_m": 3.0,
+         "radius_m": 1.8,
+         "point": "port3",
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "ball",
+         "part": "crew-sphere",
+         "on": "med",
+         "place": "front",
+         "length_m": 33.0,
+         "radius_m": 16.5,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "dark",
+         "part": "hull-section",
+         "on": "ball",
+         "place": "hull",
+         "length_m": 1.6,
+         "radius_m": 16.6,
+         "along": 0.5,
+         "out_m": -33.1,
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "dropship-1",
+         "part": "carried-dropship",
+         "on": "hold",
+         "place": "hull",
+         "clock_deg": 90.0,
+         "sym": "dropship",
+         "paint": "#8E9294"
+        },
+        {
+         "key": "dropship-2",
+         "part": "carried-dropship",
+         "on": "hold",
+         "place": "hull",
+         "clock_deg": 270.0,
+         "sym": "dropship",
+         "paint": "#8E9294"
+        },
+        {
+         "key": "laser",
+         "part": "laser-cannon",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.5,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "defence-1",
+         "part": "point-defence-laser",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "sym": "defence",
+         "along": 0.5
+        },
+        {
+         "key": "defence-2",
+         "part": "point-defence-laser",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 135.0,
+         "sym": "defence",
+         "along": 0.5
+        },
+        {
+         "key": "defence-3",
+         "part": "point-defence-laser",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "sym": "defence",
+         "along": 0.5
+        },
+        {
+         "key": "defence-4",
+         "part": "point-defence-laser",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 315.0,
+         "sym": "defence",
+         "along": 0.5
+        },
+        {
+         "key": "scan-1",
+         "part": "deep-space-scanner",
+         "on": "labs",
+         "place": "hull",
+         "clock_deg": 0.0,
+         "sym": "scan",
+         "along": 0.5,
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "scan-2",
+         "part": "deep-space-scanner",
+         "on": "labs",
+         "place": "hull",
+         "clock_deg": 180.0,
+         "sym": "scan",
+         "along": 0.5,
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "pod-1",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 15.0,
+         "sym": "pod",
+         "along": 0.42,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-2",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 45.0,
+         "sym": "pod",
+         "along": 0.42,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-3",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 75.0,
+         "sym": "pod",
+         "along": 0.42,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-4",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 105.0,
+         "sym": "pod",
+         "along": 0.42,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-5",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 135.0,
+         "sym": "pod",
+         "along": 0.42,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-6",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 165.0,
+         "sym": "pod",
+         "along": 0.42,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-7",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 195.0,
+         "sym": "pod",
+         "along": 0.42,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-8",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 225.0,
+         "sym": "pod",
+         "along": 0.42,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-9",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 255.0,
+         "sym": "pod",
+         "along": 0.42,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-10",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 285.0,
+         "sym": "pod",
+         "along": 0.42,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-11",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 315.0,
+         "sym": "pod",
+         "along": 0.42,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "pod-12",
+         "part": "escape-pod",
+         "on": "ball",
+         "place": "hull",
+         "clock_deg": 345.0,
+         "sym": "pod",
+         "along": 0.42,
+         "paint": "#A8352A"
+        },
+        {
+         "key": "flask-1",
+         "part": "fusion-fuel-flask",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "flask-2",
+         "part": "fusion-fuel-flask",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "core-1",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-2",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-3",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-4",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-5",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        },
+        {
+         "key": "core-6",
+         "part": "jump-core",
+         "on": "reactor",
+         "place": "bay",
+         "paint": "foil-gold"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 48,
+      "shield_g_cm2": 20.0
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.merida-arcane-1",
+     "name": "Mérida Arcane-1",
+     "class": "lander",
+     "about": "A dropship: twelve in the back, one vehicle or a container between them, and four engines that swing. It burns methane and oxygen, so it can climb back from small worlds with a full tank; from a world like Earth it needs more than it can hold.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Mérida Arcane-1",
+       "fuels": [
+        "methane-oxygen"
+       ],
+       "crew": 2,
+       "cargo_t": 6.0,
+       "parts": [
+        {
+         "key": "skin",
+         "part": "hull-section-flat",
+         "length_m": 5.0,
+         "radius_m": 2.2,
+         "ends": [
+          0.75,
+          1
+         ],
+         "paint": "#5B6658"
+        },
+        {
+         "key": "tank",
+         "part": "tank-4m",
+         "on": "skin",
+         "place": "bay",
+         "length_m": 5.0,
+         "radius_m": 1.5,
+         "fuel": "methane-oxygen",
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "cabin",
+         "part": "crew-deck-eight",
+         "on": "skin",
+         "place": "front",
+         "length_m": 6.6,
+         "radius_m": 2.2,
+         "paint": "#5B6658"
+        },
+        {
+         "key": "cockpit",
+         "part": "hull-section-flat",
+         "on": "cabin",
+         "place": "front",
+         "length_m": 3.0,
+         "radius_m": 2.2,
+         "ends": [
+          1,
+          0.55
+         ],
+         "paint": "#5B6658"
+        },
+        {
+         "key": "nose",
+         "part": "hull-section-flat",
+         "on": "cockpit",
+         "place": "front",
+         "length_m": 1.2,
+         "radius_m": 1.2,
+         "ends": [
+          1,
+          0.4
+         ],
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "fin-1",
+         "part": "strut-plate",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 2.6,
+         "radius_m": 0.075,
+         "clock_deg": 38.0,
+         "sym": "fin",
+         "along": 0.2,
+         "tip_m": -1.6,
+         "paint": "#5B6658"
+        },
+        {
+         "key": "fin-2",
+         "part": "strut-plate",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 2.6,
+         "radius_m": 0.075,
+         "clock_deg": 322.0,
+         "sym": "fin",
+         "along": 0.2,
+         "tip_m": -1.6,
+         "paint": "#5B6658"
+        },
+        {
+         "key": "nacelle-1",
+         "part": "tank-2m",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 5.6,
+         "radius_m": 0.9,
+         "clock_deg": 90.0,
+         "sym": "nacelle",
+         "along": 0.45,
+         "fuel": "methane-oxygen",
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "nacelle-2",
+         "part": "tank-2m",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 5.6,
+         "radius_m": 0.9,
+         "clock_deg": 270.0,
+         "sym": "nacelle",
+         "along": 0.45,
+         "fuel": "methane-oxygen",
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "engine-aft-1",
+         "part": "lander-engine",
+         "on": "nacelle-1",
+         "place": "behind",
+         "clock_deg": 0.0,
+         "sym": "engine-aft",
+         "paint": "drive-metal"
+        },
+        {
+         "key": "engine-aft-2",
+         "part": "lander-engine",
+         "on": "nacelle-2",
+         "place": "behind",
+         "paint": "drive-metal"
+        },
+        {
+         "key": "skid-1",
+         "part": "nozzle-spike",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 7.5,
+         "radius_m": 0.14,
+         "clock_deg": 140.0,
+         "sym": "skid",
+         "along": 0.35,
+         "out_m": 0.35,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "skid-2",
+         "part": "nozzle-spike",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 7.5,
+         "radius_m": 0.14,
+         "clock_deg": 220.0,
+         "sym": "skid",
+         "along": 0.35,
+         "out_m": 0.35,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "strut-1",
+         "part": "strut-plate",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 4.0,
+         "radius_m": 0.02,
+         "clock_deg": 140.0,
+         "sym": "strut",
+         "along": 0.35,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "strut-2",
+         "part": "strut-plate",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 4.0,
+         "radius_m": 0.02,
+         "clock_deg": 220.0,
+         "sym": "strut",
+         "along": 0.35,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "tail",
+         "part": "airlock",
+         "on": "skin",
+         "place": "behind",
+         "length_m": 1.2,
+         "radius_m": 1.2,
+         "paint": "#C99A2E"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 2
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.boarding-skiff",
+     "name": "Boarding skiff",
+     "class": "ship",
+     "about": "A pipe with a lock at the front and twelve people in it. Good for a week, if nobody argues.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Boarding skiff",
+       "fuels": [
+        "methane-oxygen"
+       ],
+       "crew": 12,
+       "cargo_t": 1.0,
+       "parts": [
+        {
+         "key": "engine",
+         "part": "lander-engine",
+         "paint": "drive-metal"
+        },
+        {
+         "key": "tank",
+         "part": "tank-2m",
+         "on": "engine",
+         "place": "front",
+         "length_m": 4.4,
+         "radius_m": 1.5,
+         "fuel": "methane-oxygen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "cabin",
+         "part": "crew-deck-six",
+         "on": "tank",
+         "place": "front",
+         "length_m": 7.0,
+         "radius_m": 1.6,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "nose",
+         "part": "hull-section-six",
+         "on": "cabin",
+         "place": "front",
+         "length_m": 1.2,
+         "radius_m": 1.6,
+         "ends": [
+          1,
+          0.7
+         ],
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "ram",
+         "part": "airlock",
+         "on": "nose",
+         "place": "front",
+         "length_m": 1.3,
+         "radius_m": 1.0,
+         "paint": "hazard-stripes"
+        },
+        {
+         "key": "jet-1",
+         "part": "thruster-block",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 0.8,
+         "radius_m": 0.3,
+         "clock_deg": 45.0,
+         "sym": "jet",
+         "along": 0.9,
+         "out_m": -0.35,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "jet-2",
+         "part": "thruster-block",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 0.8,
+         "radius_m": 0.3,
+         "clock_deg": 135.0,
+         "sym": "jet",
+         "along": 0.9,
+         "out_m": -0.35,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "jet-3",
+         "part": "thruster-block",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 0.8,
+         "radius_m": 0.3,
+         "clock_deg": 225.0,
+         "sym": "jet",
+         "along": 0.9,
+         "out_m": -0.35,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "jet-4",
+         "part": "thruster-block",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 0.8,
+         "radius_m": 0.3,
+         "clock_deg": 315.0,
+         "sym": "jet",
+         "along": 0.9,
+         "out_m": -0.35,
+         "paint": "gunmetal"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 12
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.fighter",
+     "name": "Fighter",
+     "class": "ship",
+     "about": "Two seats, a railgun and a sail on a long line to throw away the heat. The hull is 35 m; with the sail out it is 127.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Fighter",
+       "fuels": [
+        "methane-oxygen"
+       ],
+       "crew": 2,
+       "cargo_t": 0.5,
+       "parts": [
+        {
+         "key": "engine",
+         "part": "lander-engine",
+         "paint": "drive-metal"
+        },
+        {
+         "key": "tank",
+         "part": "tank-4m",
+         "on": "engine",
+         "place": "front",
+         "length_m": 13.0,
+         "radius_m": 1.7,
+         "fuel": "methane-oxygen",
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "engine-side-1",
+         "part": "lander-engine",
+         "on": "tank",
+         "place": "behind",
+         "clock_deg": 90.0,
+         "sym": "engine-side",
+         "ring_m": 1.15,
+         "paint": "drive-metal"
+        },
+        {
+         "key": "engine-side-2",
+         "part": "lander-engine",
+         "on": "tank",
+         "place": "behind",
+         "clock_deg": 270.0,
+         "sym": "engine-side",
+         "ring_m": 1.15,
+         "paint": "drive-metal"
+        },
+        {
+         "key": "reactor",
+         "part": "reactor-bare",
+         "on": "tank",
+         "place": "front",
+         "length_m": 2.4,
+         "radius_m": 1.2,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "cabin",
+         "part": "command-module",
+         "on": "reactor",
+         "place": "front",
+         "length_m": 6.0,
+         "radius_m": 1.5,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "nose",
+         "part": "armoured-hull",
+         "on": "cabin",
+         "place": "front",
+         "length_m": 12.0,
+         "radius_m": 1.2,
+         "ends": [
+          1,
+          0.25
+         ],
+         "paint": "gunmetal"
+        },
+        {
+         "key": "gun",
+         "part": "railgun",
+         "on": "tank",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 1.0,
+         "paint": "#4A4E53"
+        },
+        {
+         "key": "wing-1",
+         "part": "strut-plate",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 5.0,
+         "radius_m": 0.12,
+         "clock_deg": 90.0,
+         "sym": "wing",
+         "along": 0.3,
+         "tip_m": -3.0,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "wing-2",
+         "part": "strut-plate",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 5.0,
+         "radius_m": 0.12,
+         "clock_deg": 270.0,
+         "sym": "wing",
+         "along": 0.3,
+         "tip_m": -3.0,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "line",
+         "part": "boom",
+         "on": "engine",
+         "place": "behind",
+         "length_m": 81.0,
+         "ring_m": 1.2,
+         "clock_deg": 0.0
+        },
+        {
+         "key": "hitch",
+         "part": "hull-section",
+         "on": "line",
+         "place": "behind",
+         "length_m": 1.0,
+         "radius_m": 0.4,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "sail-1",
+         "part": "radiator-panel",
+         "on": "hitch",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 0.05,
+         "clock_deg": 0.0,
+         "sym": "sail",
+         "along": 0.5,
+         "paint": "radiator-black"
+        },
+        {
+         "key": "sail-2",
+         "part": "radiator-panel",
+         "on": "hitch",
+         "place": "hull",
+         "length_m": 20.0,
+         "radius_m": 0.05,
+         "clock_deg": 180.0,
+         "sym": "sail",
+         "along": 0.5,
+         "paint": "radiator-black"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 2
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.utility-pod",
+     "name": "Utility pod",
+     "class": "ship",
+     "about": "A window with arms. Two people fit in it, once they have agreed who drives; the laser cuts hull plate.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Utility pod",
+       "fuels": [
+        "methane-oxygen"
+       ],
+       "crew": 2,
+       "cargo_t": 0.5,
+       "parts": [
+        {
+         "key": "engine",
+         "part": "small-thruster",
+         "paint": "drive-metal"
+        },
+        {
+         "key": "tank",
+         "part": "tank-2m",
+         "on": "engine",
+         "place": "front",
+         "length_m": 1.6,
+         "radius_m": 0.9,
+         "fuel": "methane-oxygen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "cabin",
+         "part": "crew-sphere",
+         "on": "tank",
+         "place": "front",
+         "length_m": 2.6,
+         "radius_m": 1.3,
+         "paint": "#C99A2E"
+        },
+        {
+         "key": "arm-1",
+         "part": "boom",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 1.6,
+         "clock_deg": 100.0,
+         "along": 0.8,
+         "out_m": -0.45,
+         "sym": "arm"
+        },
+        {
+         "key": "hand-1",
+         "part": "hull-section-six",
+         "on": "arm-1",
+         "place": "front",
+         "length_m": 0.4,
+         "radius_m": 0.2,
+         "ends": [
+          1,
+          0.4
+         ],
+         "sym": "hand",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "arm-2",
+         "part": "boom",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 1.6,
+         "clock_deg": 260.0,
+         "along": 0.8,
+         "out_m": -0.45,
+         "sym": "arm"
+        },
+        {
+         "key": "hand-2",
+         "part": "hull-section-six",
+         "on": "arm-2",
+         "place": "front",
+         "length_m": 0.4,
+         "radius_m": 0.2,
+         "ends": [
+          1,
+          0.4
+         ],
+         "sym": "hand",
+         "paint": "gunmetal"
+        },
+        {
+         "key": "cutter",
+         "part": "point-defence-laser",
+         "on": "cabin",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.6,
+         "out_m": -0.3,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "eye",
+         "part": "targeting-sensor",
+         "on": "cabin",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.5,
+         "out_m": -0.25
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 2
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.escape-pod",
+     "name": "Escape pod",
+     "class": "ship",
+     "about": "Two sleepers, a very small rocket, and forty years of patience.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Escape pod",
+       "fuels": [
+        "methane-oxygen"
+       ],
+       "crew": 2,
+       "parts": [
+        {
+         "key": "engine",
+         "part": "small-thruster",
+         "paint": "drive-metal"
+        },
+        {
+         "key": "tank",
+         "part": "tank-round",
+         "on": "engine",
+         "place": "front",
+         "length_m": 0.8,
+         "radius_m": 0.8,
+         "fuel": "methane-oxygen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "cabin",
+         "part": "cryo-bay",
+         "on": "tank",
+         "place": "front",
+         "length_m": 1.4,
+         "radius_m": 1.1,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "cap",
+         "part": "hull-section",
+         "on": "cabin",
+         "place": "front",
+         "length_m": 0.6,
+         "radius_m": 1.1,
+         "ends": [
+          1,
+          0.4
+         ],
+         "paint": "#A8352A"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 2
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.heavy-drop-pod",
+     "name": "Heavy drop pod",
+     "class": "lander",
+     "about": "Twelve marines, standing. The pod knows one direction.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Heavy drop pod",
+       "fuels": [
+        "methane-oxygen"
+       ],
+       "crew": 12,
+       "cargo_t": 1.5,
+       "parts": [
+        {
+         "key": "shield",
+         "part": "entry-shield",
+         "radius_m": 2.0,
+         "paint": "ablator"
+        },
+        {
+         "key": "cabin",
+         "part": "crew-deck",
+         "on": "shield",
+         "place": "front",
+         "length_m": 3.9,
+         "radius_m": 1.7,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "cone",
+         "part": "hull-section",
+         "on": "cabin",
+         "place": "front",
+         "length_m": 2.0,
+         "radius_m": 1.7,
+         "ends": [
+          1,
+          0.5
+         ],
+         "paint": "gunmetal"
+        },
+        {
+         "key": "tank-1",
+         "part": "tank-2m",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 2.0,
+         "radius_m": 0.42,
+         "clock_deg": 45.0,
+         "sym": "tank",
+         "along": 0.55,
+         "fuel": "methane-oxygen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-2",
+         "part": "tank-2m",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 2.0,
+         "radius_m": 0.42,
+         "clock_deg": 135.0,
+         "sym": "tank",
+         "along": 0.55,
+         "fuel": "methane-oxygen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-3",
+         "part": "tank-2m",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 2.0,
+         "radius_m": 0.42,
+         "clock_deg": 225.0,
+         "sym": "tank",
+         "along": 0.55,
+         "fuel": "methane-oxygen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "tank-4",
+         "part": "tank-2m",
+         "on": "cabin",
+         "place": "hull",
+         "length_m": 2.0,
+         "radius_m": 0.42,
+         "clock_deg": 315.0,
+         "sym": "tank",
+         "along": 0.55,
+         "fuel": "methane-oxygen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "engine-1",
+         "part": "small-thruster",
+         "on": "tank-1",
+         "place": "behind",
+         "sym": "engine",
+         "paint": "drive-metal"
+        },
+        {
+         "key": "engine-2",
+         "part": "small-thruster",
+         "on": "tank-2",
+         "place": "behind",
+         "sym": "engine",
+         "paint": "drive-metal"
+        },
+        {
+         "key": "engine-3",
+         "part": "small-thruster",
+         "on": "tank-3",
+         "place": "behind",
+         "sym": "engine",
+         "paint": "drive-metal"
+        },
+        {
+         "key": "engine-4",
+         "part": "small-thruster",
+         "on": "tank-4",
+         "place": "behind",
+         "sym": "engine",
+         "paint": "drive-metal"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 12
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.mothership-ships.coffin-lander",
+     "name": "Coffin lander",
+     "class": "lander",
+     "about": "Four people down to a world, once. The name was the crews' idea.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Coffin lander",
+       "fuels": [
+        "methane-oxygen"
+       ],
+       "crew": 4,
+       "cargo_t": 0.5,
+       "parts": [
+        {
+         "key": "engine",
+         "part": "small-thruster",
+         "paint": "drive-metal"
+        },
+        {
+         "key": "tank",
+         "part": "tank-2m",
+         "on": "engine",
+         "place": "front",
+         "length_m": 1.0,
+         "radius_m": 1.3,
+         "fuel": "methane-oxygen",
+         "paint": "blanket-white"
+        },
+        {
+         "key": "cabin",
+         "part": "crew-deck-six",
+         "on": "tank",
+         "place": "front",
+         "length_m": 2.6,
+         "radius_m": 1.4,
+         "paint": "#D9D8D2"
+        },
+        {
+         "key": "cap",
+         "part": "hull-section-six",
+         "on": "cabin",
+         "place": "front",
+         "length_m": 0.9,
+         "radius_m": 1.4,
+         "ends": [
+          1,
+          0.45
+         ],
+         "paint": "#A8352A"
+        },
+        {
+         "key": "leg-1",
+         "part": "landing-leg",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 2.0,
+         "radius_m": 0.09,
+         "clock_deg": 45.0,
+         "sym": "leg",
+         "along": 0.35,
+         "lean_m": -0.8,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "leg-2",
+         "part": "landing-leg",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 2.0,
+         "radius_m": 0.09,
+         "clock_deg": 135.0,
+         "sym": "leg",
+         "along": 0.35,
+         "lean_m": -0.8,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "leg-3",
+         "part": "landing-leg",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 2.0,
+         "radius_m": 0.09,
+         "clock_deg": 225.0,
+         "sym": "leg",
+         "along": 0.35,
+         "lean_m": -0.8,
+         "paint": "gunmetal"
+        },
+        {
+         "key": "leg-4",
+         "part": "landing-leg",
+         "on": "tank",
+         "place": "hull",
+         "length_m": 2.0,
+         "radius_m": 0.09,
+         "clock_deg": 315.0,
+         "sym": "leg",
+         "along": 0.35,
+         "lean_m": -0.8,
+         "paint": "gunmetal"
+        }
+       ]
+      }
+     },
+     "year": 2366,
+     "fit_out": {
+      "crew": 4
+     }
+    }
+   ]
+  }
+ }
+}
