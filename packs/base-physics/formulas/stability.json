@@ -556,7 +556,7 @@
     "r": {
      "value": 0.80199,
      "grade": "derived",
-     "source": "Petit, Laskar and Boué 2017 eq. 29: r = (K1(2/3) + 2 K0(2/3))/π"
+     "source": "Petit, Laskar and Boué 2017 (https://arxiv.org/abs/1705.06756) eq. 29: r = (K1(2/3) + 2 K0(2/3))/π"
     }
    },
    "positive": [

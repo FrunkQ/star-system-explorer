@@ -150,20 +150,29 @@ fn neighbours_and_levels_agree() {
             json!({"op": "read_living_cover", "fixture": "Earth", "suppose": true, "tiles": tiles, "packed": false}),
         )
     };
-    let v = read(
-        &mut k,
-        json!([{"face": 0, "level": 1, "x": 0, "y": 0}, {"face": 0, "level": 1, "x": 1, "y": 0}]),
-    );
+    // The edge down the middle of each side face (at a pole the climate's own
+    // rows of longitude meet, so a step there is theirs), so some land lies on one wherever this Earth's plates have put it.
+    let pairs: Vec<Value> = (0..4)
+        .flat_map(|f| {
+            (0..2).flat_map(move |y| {
+                (0..2).map(move |x| json!({"face": f, "level": 1, "x": x, "y": y}))
+            })
+        })
+        .collect();
+    let v = read(&mut k, Value::from(pairs));
+    let tiles = v["tiles"].as_array().unwrap().len();
     let n = v["tiles"][0]["samples"].as_u64().unwrap() as usize;
     // Moisture is a climate field with no edge of its own: samples either
     // side of a tile's edge are one step apart, wherever both are land.
     let g = |t: usize, i: usize, j: usize| v["tiles"][t]["moist"][j * n + i].as_i64().unwrap();
     let mut both = 0;
-    for j in 0..n {
-        let (a, b) = (g(0, n - 1, j), g(1, 0, j));
-        if a > 0 && b > 0 {
-            both += 1;
-            assert!((a - b).abs() <= 24, "row {j}: {a} beside {b}");
+    for left in (0..tiles).step_by(2) {
+        for j in 0..n {
+            let (a, b) = (g(left, n - 1, j), g(left + 1, 0, j));
+            if a > 0 && b > 0 {
+                both += 1;
+                assert!((a - b).abs() <= 24, "tile {left}, row {j}: {a} beside {b}");
+            }
         }
     }
     assert!(both > 5, "{both}");

@@ -613,7 +613,7 @@ pub mod triple_point_pa {
 
 /// Density of the solid at its reference state, kg/m3, by substance (the sheet's `phases.density_solid`).
 pub mod density_solid {
-    /// h2o (petrenko1999).
+    /// h2o (crc-handbook).
     pub const H2O: f64 = 917.0;
     /// co2 (nist-webbook).
     pub const CO2: f64 = 1560.0;
@@ -721,8 +721,8 @@ pub mod photo_lifetime_1au {
 /// Thermal conductivity fits of the solid, by substance (the sheet's `thermal.conductivity_solid`):
 /// the coefficients, in the order the fit names them.
 pub mod conductivity_solid {
-    /// h2o: k = a / T (W m-1 K-1; petrenko1999).
-    pub const H2O: [f64; 1] = [651.0];
+    /// h2o: k = a / T (W m-1 K-1; carnahan2021).
+    pub const H2O: [f64; 1] = [612.0];
 }
 
 /// Half-life, s, by isotope (the sheet's isotopes).
@@ -779,14 +779,14 @@ pub mod isotope_half_life_s {
 
 /// Decay heat, W per kg of the isotope, by isotope (the sheet's isotopes).
 pub mod isotope_decay_heat_w_per_kg {
-    /// u238 (ruedas2017).
-    pub const U238: f64 = 9.46e-05;
-    /// u235 (ruedas2017).
-    pub const U235: f64 = 0.000569;
-    /// th232 (ruedas2017).
-    pub const TH232: f64 = 2.64e-05;
-    /// k40 (ruedas2017).
-    pub const K40: f64 = 2.92e-05;
+    /// u238 (dye2012).
+    pub const U238: f64 = 9.513e-05;
+    /// u235 (dye2012).
+    pub const U235: f64 = 0.00056847;
+    /// th232 (dye2012).
+    pub const TH232: f64 = 2.628e-05;
+    /// k40 (dye2012).
+    pub const K40: f64 = 2.847e-05;
     /// al26 (ruedas2017).
     pub const AL26: f64 = 0.3583;
 }

@@ -57,6 +57,7 @@
     realScale = false,
     hud = true,
     star = null,
+    starStands = 0,
     companionStars = new Map(),
     band = "visible",
     glow,
@@ -143,6 +144,8 @@
     /** GP5: each companion star's read activity, by address (the chart reads them as it reads the main star). */
     companionStars?: Map<string, LiveStar>;
     star?: LiveStar | null;
+    /** While a look ahead runs, how long the picture of the star's one age stands for, s (scene.ts `StarThen.stands_s`). */
+    starStands?: number;
     /** True look: the band it is seen in (rule 12). Visible, X-ray (the star's corona; worlds dark) and Infrared (each
      * body's own heat, mapped grey) are drawn; the others draw Visible and say so. */
     band?: string;
@@ -1434,9 +1437,9 @@
     const step = viewStep(width * disc);
     const lat = onStep(seen.lat_deg, step);
     const lon = onStep(seen.lon_deg, step);
-    const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${t}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}|${lat}|${lon}`;
+    const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${t}|${starRate}|${slot === mainSlot ? starStands : 0}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}|${lat}|${lon}`;
     if (!kept && (drawn !== slot.drawn || slot.face.width !== width)) {
-      slot.now = drawStarNow(slot.face, xray ? null : slot.halo, s, { t, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, seen_px: px * FACE_DISC, lat_deg: lat, lon_view_deg: lon, disc_deg: discDeg, reach_deg: reachDeg });
+      slot.now = drawStarNow(slot.face, xray ? null : slot.halo, s, { t, clock: starRate, span: starRate / STAR_PICTURES_PER_S, ...(slot === mainSlot && starStands > 0 ? { stands_s: starStands } : {}), calm, light: faceLight(), disc, seen_px: px * FACE_DISC, lat_deg: lat, lon_view_deg: lon, disc_deg: discDeg, reach_deg: reachDeg });
       slot.drawn = drawn;
       slot.who = who;
       ++slot.version;

@@ -136,7 +136,7 @@
                 "value": 86164.0
               }
             },
-            "name": "Earth: 10 TW out of the core (Lay et al. 2008, 5 to 15 TW) gives a dipole moment near the measured 7.7e22 A m² (IGRF-13)"
+            "name": "Earth: 10 TW out of the core (Lay et al. 2008, 5 to 15 TW, as Dye 2012 quotes them, https://arxiv.org/abs/1111.6099) gives a dipole moment near the measured 7.7e22 A m² (IGRF-13)"
           },
           {
             "expect": {
@@ -5464,7 +5464,7 @@
               "source": {
                 "doi": "10.1017/9781139020558",
                 "text": "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press",
-                "where": "chapter 2, the inverse-square law"
+                "where": "the inverse-square law"
               }
             },
             "id": "sse.climate.insolation",
@@ -5495,7 +5495,7 @@
               }
             ],
             "references": [
-              "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapters 2 and 4. doi:10.1017/9781139020558"
+              "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press. doi:10.1017/9781139020558"
             ],
             "shown": "S = L / (4π d²)",
             "version": "1.0.0"
@@ -5568,7 +5568,7 @@
               "source": {
                 "doi": "10.1017/9781139020558",
                 "text": "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press",
-                "where": "chapter 2, planetary energy balance"
+                "where": "planetary energy balance"
               }
             },
             "id": "sse.climate.equilibrium_temperature",
@@ -5601,7 +5601,7 @@
               }
             ],
             "references": [
-              "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapters 2 and 4. doi:10.1017/9781139020558",
+              "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press. doi:10.1017/9781139020558",
               "Seager, S. 2010, Exoplanet Atmospheres, Princeton University Press, section 3.1 (heat redistribution factor)"
             ],
             "shown": "T_eq = (f S (1 - A) / σ)^¼",
@@ -5658,7 +5658,7 @@
               "source": {
                 "doi": "10.1017/CBO9780511780783",
                 "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press (the grey greenhouse and pressure broadening); the power law itself is fitted here through Earth (0.84 at 1 bar) and Venus (about 140 at 92 bar), a fitted law in the fudge register until the air's own gases give its opacity",
-                "where": "sections 4.4, 4.5 and 8.7"
+                "where": "the grey greenhouse"
               }
             },
             "id": "sse.climate.infrared_optical_depth",
@@ -5707,7 +5707,7 @@
               }
             ],
             "references": [
-              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press, sections 4.4 and 4.5 (pressure broadening: a grey optical depth growing faster than the air's mass). doi:10.1017/CBO9780511780783",
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press (pressure broadening: a grey optical depth growing faster than the air's mass). doi:10.1017/CBO9780511780783",
               "Robinson, T. D. and Catling, D. C. 2014, Nature Geoscience 7, 12: common 0.1 bar tropopause, with infrared optical depths of the Solar System's thick airs. doi:10.1038/ngeo2020"
             ],
             "shown": "τ = k (p / 1 bar)ⁿ",
@@ -5762,7 +5762,7 @@
               "source": {
                 "doi": "10.1017/CBO9780511780783",
                 "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
-                "where": "section 8.7, the grey atmosphere"
+                "where": "the grey atmosphere"
               }
             },
             "id": "sse.climate.grey_surface_temperature",
@@ -5789,8 +5789,8 @@
               }
             ],
             "references": [
-              "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapters 2 and 4. doi:10.1017/9781139020558",
-              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press, sections 2.7 and 8.7. doi:10.1017/CBO9780511780783"
+              "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press. doi:10.1017/9781139020558",
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
             ],
             "shown": "T_s = T_eq (1 + ¾ τ)^¼",
             "version": "1.0.0"
@@ -7584,7 +7584,7 @@
               "source": {
                 "doi": "10.1017/CBO9780511780783",
                 "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
-                "where": "chapter 5, absorption in the air"
+                "where": "absorption in the air"
               }
             },
             "id": "sse.climate.surface_sun_share",
@@ -7616,7 +7616,7 @@
               }
             ],
             "references": [
-              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity. doi:10.1017/CBO9780511780783"
             ],
             "shown": "share = min(f (column / reference)^−p, 1)",
             "version": "1.0.0"
@@ -7769,7 +7769,7 @@
             "references": [
               "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189: differences between seasonal and mean annual energy balance model calculations of climate. doi:10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
               "Williams, D. M. and Kasting, J. F. 1997, Icarus 129, 254: habitable planets with high obliquities; an energy balance model whose diffusion scales with the air column and the spin. doi:10.1006/icar.1997.5759",
-              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity. doi:10.1017/CBO9780511780783"
             ],
             "shown": "B = b̂ 4 OLR / T, D = D₀ (column)^a (Ω₀/Ω)^b, D ≤ m B",
             "version": "1.0.0"
@@ -7812,7 +7812,7 @@
               "source": {
                 "doi": "10.1017/CBO9780511780783",
                 "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
-                "where": "chapter 7, the depth a periodic heat wave reaches"
+                "where": "the depth a periodic heat wave reaches"
               }
             },
             "id": "sse.climate.seasonal_skin_capacity",
@@ -7841,7 +7841,7 @@
             ],
             "references": [
               "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189: differences between seasonal and mean annual energy balance model calculations of climate. doi:10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
-              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity. doi:10.1017/CBO9780511780783"
             ],
             "shown": "C_skin = I √(year / π)",
             "version": "1.0.0"
@@ -7957,7 +7957,7 @@
             "params": [],
             "references": [
               "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189: differences between seasonal and mean annual energy balance model calculations of climate. doi:10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
-              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity. doi:10.1017/CBO9780511780783"
             ],
             "shown": "C = f c_w h + (1 − f) C_skin + c_p column",
             "version": "1.0.0"
@@ -8031,7 +8031,7 @@
               "source": {
                 "doi": "10.1017/9781139020558",
                 "text": "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press",
-                "where": "chapter 2, the barometric law"
+                "where": "the barometric law"
               }
             },
             "id": "sse.atmosphere.scale_height",
@@ -8070,7 +8070,7 @@
               }
             ],
             "references": [
-              "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapters 2 and 4. doi:10.1017/9781139020558"
+              "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press. doi:10.1017/9781139020558"
             ],
             "shown": "H = k T / (μ m_u g)",
             "version": "1.0.0"
@@ -8119,7 +8119,7 @@
               "source": {
                 "doi": "10.1017/9781139020558",
                 "text": "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press",
-                "where": "chapter 2, hydrostatic balance"
+                "where": "hydrostatic balance"
               }
             },
             "id": "sse.atmosphere.surface_pressure",
@@ -8158,7 +8158,7 @@
               }
             ],
             "references": [
-              "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapters 2 and 4. doi:10.1017/9781139020558"
+              "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press. doi:10.1017/9781139020558"
             ],
             "shown": "P = M_atm g / (4π R²)",
             "version": "1.0.0"
@@ -8284,7 +8284,7 @@
               }
             ],
             "references": [
-              "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapters 2 and 4. doi:10.1017/9781139020558",
+              "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press. doi:10.1017/9781139020558",
               "Chamberlain, J. W. and Hunten, D. M. 1987, Theory of Planetary Atmospheres, 2nd edn, Academic Press"
             ],
             "shown": "λ = G M m / (k T r)",
@@ -9270,9 +9270,9 @@
                 }
               },
               "source": {
-                "doi": "10.1006/icar.1996.0117",
-                "text": "Gladman, B. et al. 1996, Icarus 122, 166, Synchronous locking of tidally evolving satellites",
-                "where": "eq. 9"
+                "text": "Efroimsky, M. and Williams, J. G. 2009, Tidal torques: a critical review of some techniques; the time is worked out here from a constant k2/Q and uniform braking",
+                "url": "https://arxiv.org/abs/0803.3299",
+                "where": "the torque of a bodily tide"
               }
             },
             "id": "sse.tides.locking_time",
@@ -9343,7 +9343,7 @@
               }
             ],
             "references": [
-              "Gladman, B. et al. 1996, Icarus 122, 166: synchronous locking of tidally evolving satellites, eq. 9 https://ui.adsabs.harvard.edu/abs/1996Icar..122..166G"
+              "Efroimsky, M. and Williams, J. G. 2009, Tidal torques: a critical review of some techniques: the torque of a bodily tide; the time is worked out here from a constant k2/Q, circular orbit and uniform braking, t = ω a⁶ C Q / (3 G M² k2 R⁵), C the moment of inertia. https://arxiv.org/abs/0803.3299"
             ],
             "shown": "t = ω a⁶ I / (3 G M² (k2/Q) R⁵), I = C m R²",
             "version": "2.0.0"
@@ -12475,7 +12475,7 @@
               "source": {
                 "text": "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books",
                 "url": "https://ui.adsabs.harvard.edu/abs/2006agna.book.....O",
-                "where": "section 2.3"
+                "where": "the Strömgren sphere"
               }
             },
             "id": "sse.nebula.stromgren_radius",
@@ -12509,7 +12509,7 @@
             ],
             "references": [
               "Strömgren, B. 1939, The physical state of interstellar hydrogen, ApJ 89, 526. doi:10.1086/144074",
-              "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books: chapter 2 (Strömgren sphere; case B recombination coefficient 2.59e-13 cm³/s at 10⁴ K) and chapter 4 (Balmer emissivities; Hα/Hβ = 2.86) https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
+              "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books: the Strömgren sphere, and the Balmer lines of case B (Hα/Hβ = 2.86); the recombination coefficient 2.59e-13 cm³/s at 10⁴ K agrees with the fit of Hui and Gnedin 1997 https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
             ],
             "shown": "R_S = (3Q / (4π n² α_B))^⅓",
             "version": "1.1.0"
@@ -12591,7 +12591,7 @@
               "source": {
                 "text": "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books",
                 "url": "https://ui.adsabs.harvard.edu/abs/2006agna.book.....O",
-                "where": "section 4.2"
+                "where": "the Balmer lines of case B"
               }
             },
             "id": "sse.nebula.balmer_alpha_power",
@@ -12615,7 +12615,7 @@
               }
             ],
             "references": [
-              "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books: chapter 2 (Strömgren sphere; case B recombination coefficient 2.59e-13 cm³/s at 10⁴ K) and chapter 4 (Balmer emissivities; Hα/Hβ = 2.86) https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
+              "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books: the Strömgren sphere, and the Balmer lines of case B (Hα/Hβ = 2.86); the recombination coefficient 2.59e-13 cm³/s at 10⁴ K agrees with the fit of Hui and Gnedin 1997 https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
             ],
             "shown": "L(Hα) = 0.45 hν(Hα) × recombinations per second",
             "version": "1.1.0"
@@ -12858,7 +12858,7 @@
               },
               "c_pds": {
                 "grade": "fitted",
-                "source": "Cioffi, McKee and Bertschinger 1988 eq. 3.32",
+                "source": "Cioffi, McKee and Bertschinger 1988, as Leahy and Williams 2017 use it (3.61e4 yr over e)",
                 "value": 13300.0
               },
               "cc": {
@@ -12902,7 +12902,7 @@
             ],
             "references": [
               "Sedov, L. I. 1959, Similarity and Dimensional Methods in Mechanics, Academic Press; Taylor, G. I. 1950, The formation of a blast wave by a very intense explosion, Proc. R. Soc. A 201, 159 (ξ = 1.1517 for γ = 5/3). doi:10.1098/rspa.1950.0049",
-              "Cioffi, D. F., McKee, C. F. and Bertschinger, E. 1988, Dynamics of radiative supernova remnants, ApJ 334, 252: t_PDS = 1.33×10⁴ E₅₁^(3/14) n₀^(-4/7) yr, R_PDS = 14.0 E₅₁^(2/7) n₀^(-3/7) pc, R = R_PDS (4t/3t_PDS - 1/3)^(3/10). doi:10.1086/166834"
+              "Cioffi, D. F., McKee, C. F. and Bertschinger, E. 1988, Dynamics of radiative supernova remnants, ApJ 334, 252: t_PDS = 1.33×10⁴ E₅₁^(3/14) n₀^(-4/7) yr, R_PDS = 14.0 E₅₁^(2/7) n₀^(-3/7) pc, R = R_PDS (4t/3t_PDS - 1/3)^(3/10); followed by Leahy and Williams 2017, A Python calculator for supernova remnant evolution. doi:10.1086/166834"
             ],
             "shown": "R = v t;  1.15 (E t²/ρ)^⅕;  R_PDS (4t/3t_PDS − ⅓)^0.3;  speed dR/dt",
             "version": "1.1.0"
@@ -13533,7 +13533,7 @@
               "source": {
                 "text": "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei",
                 "url": "https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/",
-                "where": "chapter 3"
+                "where": "forbidden lines excited by collisions"
               }
             },
             "id": "sse.nebular.collisional_excitation",
@@ -13570,7 +13570,7 @@
               }
             ],
             "references": [
-              "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books, chapter 3: forbidden lines excited by electron collisions, q12 = (h²/((2π m_e)^3/2 (kT)^1/2)) (Υ/g1) e^(-hν/kT) and q21 = q12 (g1/g2) e^(hν/kT). https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/",
+              "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books: forbidden lines excited by electron collisions, q12 = (h²/((2π m_e)^3/2 (kT)^1/2)) (Υ/g1) e^(-hν/kT) and q21 = q12 (g1/g2) e^(hν/kT). https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/",
               "Storey, P. J., N-level atoms (lecture notes, University College London), equations 6, 11 and 15: q21 = β Υ21 / (g2 √T) with β = (2πħ⁴/k m_e³)^½ = 8.629e-6 in cgs units, and q12 = (g2/g1) q21 e^(-E12/kT). https://pages.astro.umd.edu/~jpha/N-level.pdf"
             ],
             "shown": "q₁₂ = β/√T · Υ/g₁ · e^(−hc/λkT),  q₂₁ = β/√T · Υ/g₂,  β = h²/((2π mₑ)^3/2 √k)",
@@ -13640,7 +13640,7 @@
               "source": {
                 "text": "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei",
                 "url": "https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/",
-                "where": "chapter 2"
+                "where": "the Strömgren argument, ion by ion"
               }
             },
             "id": "sse.nebular.ion_zone_share",
@@ -13665,7 +13665,7 @@
               }
             ],
             "references": [
-              "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, chapter 2: each ion's zone is set by the photons able to make it, counted against the photons the nebula takes up (the Strömgren argument applied ion by ion). https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
+              "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn: each ion's zone is set by the photons able to make it, counted against the photons the nebula takes up (the Strömgren argument applied ion by ion). https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
             ],
             "shown": "f = min(1, Q(>E) / (a · Q_taken))",
             "version": "1.0.0"
@@ -13872,7 +13872,7 @@
               "source": {
                 "text": "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei",
                 "url": "https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/",
-                "where": "chapter 2"
+                "where": "the Strömgren argument, ion by ion"
               }
             },
             "id": "sse.nebular.ion_balance",
@@ -13897,7 +13897,7 @@
               }
             ],
             "references": [
-              "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, chapter 2: each ion's zone is set by the photons able to make it, counted against the photons the nebula takes up (the Strömgren argument applied ion by ion). https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/",
+              "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn: each ion's zone is set by the photons able to make it, counted against the photons the nebula takes up (the Strömgren argument applied ion by ion). https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/",
               "Badnell, N. R., Ferland, G. J., Gorczyca, T. W., Nikolić, D. and Wagle, G. A. 2015, Bootstrapping dielectronic recombination from second-row elements and the Orion Nebula, arXiv:1503.05905: S2+ to S+ at 10,000 K, dielectronic 2.94e-12 and radiative 1.54e-12 cm3 s-1 (table 6, level average). https://arxiv.org/abs/1503.05905"
             ],
             "shown": "x = 1 / (1 + Γ / (α nₑ))",
@@ -13929,7 +13929,7 @@
             "equation": {
               "examples": [
                 {
-                  "H": 4.925319457760744e-12,
+                  "H": 4.905495737283198e-12,
                   "age": 1.44e+17,
                   "k": 1.0,
                   "r": 1.0
@@ -14073,9 +14073,9 @@
                 }
               },
               "source": {
-                "doi": "10.1017/CBO9780511843877",
-                "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edn, Cambridge University Press",
-                "where": "section 4.5 and table 4.2"
+                "text": "Dye, S. T. 2012, Geo-neutrinos and the radioactive power of the Earth, Rev. Geophys. 50, RG3007",
+                "url": "https://arxiv.org/abs/1111.6099",
+                "where": "the table of isotopes"
               }
             },
             "id": "sse.heat.radiogenic_heating",
@@ -14131,23 +14131,23 @@
               },
               "qK": {
                 "grade": "measured",
-                "source": "Turcotte and Schubert 2014, table 4.2",
-                "value": 0.0000292
+                "source": "Dye 2012, the table of isotopes",
+                "value": 0.00002847
               },
               "qTh": {
                 "grade": "measured",
-                "source": "Turcotte and Schubert 2014, table 4.2",
-                "value": 0.0000264
+                "source": "Dye 2012, the table of isotopes",
+                "value": 0.00002628
               },
               "qU5": {
                 "grade": "measured",
-                "source": "Turcotte and Schubert 2014, table 4.2",
-                "value": 0.000569
+                "source": "Dye 2012, the table of isotopes",
+                "value": 0.00056847
               },
               "qU8": {
                 "grade": "measured",
-                "source": "Turcotte and Schubert 2014, table 4.2",
-                "value": 0.0000946
+                "source": "Dye 2012, the table of isotopes",
+                "value": 0.00009513
               },
               "sK": {
                 "grade": "measured",
@@ -14215,7 +14215,7 @@
             ],
             "references": [
               "McDonough, W. F. and Sun, S.-s. 1995, Chemical Geology 120, 223: the composition of the Earth (bulk silicate Earth U 20.3 ppb, Th 79.5 ppb, K 240 ppm). doi:10.1016/0009-2541(94)00140-4",
-              "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edn, Cambridge University Press, section 4.5 and table 4.2 (isotope heating rates). doi:10.1017/CBO9780511843877",
+              "Dye, S. T. 2012, Geo-neutrinos and the radioactive power of the Earth, Rev. Geophys. 50, RG3007: the heat each isotope leaves in the rock. https://arxiv.org/abs/1111.6099",
               "Ruedas, T. 2017, Geochemistry, Geophysics, Geosystems 18, 3530: radioactive heat production of six geologically important nuclides (isotope abundances, half-lives, 26Al heat 0.3583 W/kg). doi:10.1002/2017GC006997",
               "Frank, E. A., Meyer, B. S. and Mojzsis, S. J. 2014, Icarus 243, 274: a radiogenic heating evolution model for cosmochemically Earth-like exoplanets https://ui.adsabs.harvard.edu/abs/2014Icar..243..274F",
               "Unterborn, C. T., Johnson, J. A. and Panero, W. R. 2015, ApJ 806, 139: thorium abundances in solar twins and analogs, implications for the habitability of extrasolar planetary systems https://ui.adsabs.harvard.edu/abs/2015ApJ...806..139U"
@@ -14399,7 +14399,7 @@
               "source": {
                 "doi": "10.1017/CBO9780511843877",
                 "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edn, Cambridge University Press",
-                "where": "chapter 4"
+                "where": "heat carried through a lid"
               }
             },
             "id": "sse.heat.surface_heat_flow",
@@ -14432,6 +14432,9 @@
             "version": "1.0.0"
           },
           {
+            "constants": {
+              "kI": "sheet/h2o/conductivity_solid"
+            },
             "cost": "trivial",
             "equation": {
               "examples": [
@@ -14439,7 +14442,7 @@
                   "Tb": 270.0,
                   "Ts": 100.0,
                   "d": 20000.0,
-                  "q": 0.03233034521148473
+                  "q": 0.030393504254114672
                 }
               ],
               "explain": {
@@ -14465,7 +14468,7 @@
                 },
                 "kI": {
                   "kind": "model.ice_conductivity_coefficient",
-                  "name": "ice's conductivity times temperature (k = 651/T)",
+                  "name": "ice's conductivity times temperature (k = 612/T)",
                   "unit": "W m-1"
                 }
               },
@@ -14498,13 +14501,6 @@
                 "port": "base_temperature"
               }
             ],
-            "models": {
-              "kI": {
-                "grade": "measured",
-                "source": "Petrenko and Whitworth 1999",
-                "value": 651.0
-              }
-            },
             "outputs": [
               {
                 "letter": "q",
@@ -14526,10 +14522,10 @@
               }
             ],
             "references": [
-              "Petrenko, V. F. and Whitworth, R. W. 1999, Physics of Ice, Oxford University Press (thermal conductivity of ice Ih, k = 651/T W/m/K). doi:10.1093/acprof:oso/9780198518945.001.0001",
+              "Carnahan, E. et al. 2021, New insights into temperature-dependent ice properties, Earth Planet. Sci. Lett. 563, 116886: k = 612/T W/m/K fits the measured conductivity of ice Ih from 30 to 273 K. doi:10.1016/j.epsl.2021.116886",
               "Ojakangas, G. W. and Stevenson, D. J. 1989, Icarus 81, 220: thermal state of an ice shell on Europa (conductive shell with conductivity falling as 1/T) https://ui.adsabs.harvard.edu/abs/1989Icar...81..220O"
             ],
-            "shown": "q = (651 / d) ln(T_base / T_surface)",
+            "shown": "q = (612 / d) ln(T_base / T_surface)",
             "version": "1.0.0"
           },
           {
@@ -14540,13 +14536,16 @@
                 "says": "base is not warmer than the surface: no conductive shell"
               }
             ],
+            "constants": {
+              "kI": "sheet/h2o/conductivity_solid"
+            },
             "cost": "trivial",
             "equation": {
               "examples": [
                 {
                   "Tb": 270.0,
                   "Ts": 100.0,
-                  "d": 21553.56347432315,
+                  "d": 20262.336169409784,
                   "q": 0.03
                 }
               ],
@@ -14568,7 +14567,7 @@
                 },
                 "kI": {
                   "kind": "model.ice_conductivity_coefficient",
-                  "name": "ice's conductivity times temperature (k = 651/T)",
+                  "name": "ice's conductivity times temperature (k = 612/T)",
                   "unit": "W m-1"
                 },
                 "q": {
@@ -14606,13 +14605,6 @@
                 "port": "base_temperature"
               }
             ],
-            "models": {
-              "kI": {
-                "grade": "measured",
-                "source": "Petrenko and Whitworth 1999",
-                "value": 651.0
-              }
-            },
             "outputs": [
               {
                 "letter": "d",
@@ -14634,10 +14626,10 @@
               }
             ],
             "references": [
-              "Petrenko, V. F. and Whitworth, R. W. 1999, Physics of Ice, Oxford University Press (thermal conductivity of ice Ih, k = 651/T W/m/K). doi:10.1093/acprof:oso/9780198518945.001.0001",
+              "Carnahan, E. et al. 2021, New insights into temperature-dependent ice properties, Earth Planet. Sci. Lett. 563, 116886: k = 612/T W/m/K fits the measured conductivity of ice Ih from 30 to 273 K. doi:10.1016/j.epsl.2021.116886",
               "Ojakangas, G. W. and Stevenson, D. J. 1989, Icarus 81, 220: thermal state of an ice shell on Europa (conductive shell with conductivity falling as 1/T) https://ui.adsabs.harvard.edu/abs/1989Icar...81..220O"
             ],
-            "shown": "d = (651 / q) ln(T_base / T_surface)",
+            "shown": "d = (612 / q) ln(T_base / T_surface)",
             "version": "1.0.0"
           },
           {
@@ -17587,7 +17579,7 @@
             ],
             "references": [
               "Wade, J. and Wood, B. J. 2005, EPSL 236, 78: core formation and the oxidation state of the Earth; ΔIW = 2 log10(x_FeO / x_Fe) between silicate and metal. doi:10.1016/j.epsl.2005.05.017",
-              "McDonough, W. F. 2003, Treatise on Geochemistry 2, 547: bulk Earth 32 wt% iron, the core 85 wt% iron (tables 3 and 4). doi:10.1016/B0-08-043751-6/02015-6",
+              "McDonough, W. F. 2003, Treatise on Geochemistry 2, 547: bulk Earth 32 wt% iron, the core 85 wt% iron (Wang et al. 2018, arXiv 1708.08718, find 31 and 83). doi:10.1016/B0-08-043751-6/02015-6",
               "McDonough, W. F. and Sun, S.-s. 1995, Chemical Geology 120, 223: pyrolite, the silicate Earth's oxides. doi:10.1016/0009-2541(94)00140-4",
               "Armstrong, K., Frost, D. J., McCammon, C. A., Rubie, D. C. and Ballaran, T. B. 2019, Science 365, 903: a deep magma ocean oxidises itself as FeO turns to Fe2O3 and metal under pressure. doi:10.1126/science.aax8376",
               "Sossi, P. A., Burnham, A. D., Badro, J., Lanzirotti, A., Newville, M. and O'Neill, H. St. C. 2020, Science Advances 6, eabd1387: Earth's magma ocean surface near IW+0.5. doi:10.1126/sciadv.abd1387",
@@ -19099,7 +19091,7 @@
               }
             ],
             "references": [
-              "McDonough, W. F. 2003, Treatise on Geochemistry 2, 547: bulk Earth 32 wt% iron, the core 85 wt% iron (tables 3 and 4). doi:10.1016/B0-08-043751-6/02015-6",
+              "McDonough, W. F. 2003, Treatise on Geochemistry 2, 547: bulk Earth 32 wt% iron, the core 85 wt% iron (Wang et al. 2018, arXiv 1708.08718, find 31 and 83). doi:10.1016/B0-08-043751-6/02015-6",
               "McDonough, W. F. and Sun, S.-s. 1995, Chemical Geology 120, 223: pyrolite, the silicate Earth's oxides (FeO 8.05 wt%). doi:10.1016/0009-2541(94)00140-4",
               "Martikainen, J., Muñoz, O., Jardiel, T. et al. 2023, The Astrophysical Journal Supplement Series 268, 47: optical constants of Martian dust analogs at UV-visible-near-infrared wavelengths; Table 1, the MMS-2 simulant holds 18.4 wt% FeO (total iron); of the three analogs its reflectance best matches the Martian regolith seen by NOMAD (section 5.3). doi:10.3847/1538-4365/acf0be",
               "Morris, R. V., Golden, D. C., Bell, J. F. III et al. 1993, Geochimica et Cosmochimica Acta 57, 4597: pigmenting agents in martian soils; the red colour comes from nanophase ferric oxide made from the iron in weathered basaltic glass. doi:10.1016/0016-7037(93)90185-Y",
@@ -24087,7 +24079,7 @@
             ],
             "references": [
               "Parker, E. N. 1958, Dynamics of the interplanetary gas and magnetic fields, ApJ 128, 664: the spiral interplanetary field. doi:10.1086/146579",
-              "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press, chapter 9 (magnetopause stand-off from pressure balance, Chapman-Ferraro compression factor 2) https://www.cambridge.org/9780521457149"
+              "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press (magnetopause stand-off from pressure balance, Chapman-Ferraro compression factor 2) https://www.cambridge.org/9780521457149"
             ],
             "shown": "ρ = n₁ m_p (1 au / d)², B_⊥ = B_r1 (1 au / d)² Ω d / v",
             "version": "1.0.0"
@@ -24152,7 +24144,7 @@
               "source": {
                 "text": "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press",
                 "url": "https://www.cambridge.org/9780521457149",
-                "where": "chapter 9, pressure balance"
+                "where": "pressure balance"
               }
             },
             "id": "sse.light.magnetopause_radius",
@@ -24177,7 +24169,7 @@
               }
             ],
             "references": [
-              "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press, chapter 9 (magnetopause stand-off from pressure balance, Chapman-Ferraro compression factor 2) https://www.cambridge.org/9780521457149"
+              "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press (magnetopause stand-off from pressure balance, Chapman-Ferraro compression factor 2) https://www.cambridge.org/9780521457149"
             ],
             "shown": "R_mp = (μ₀ M² / (8π² ρ v²))^⅙",
             "version": "1.0.0"
@@ -24650,7 +24642,7 @@
               "source": {
                 "doi": "10.1002/9783527618170",
                 "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics",
-                "where": "section 1.8"
+                "where": "the grey atmosphere"
               }
             },
             "id": "sse.light.limb_temperature",
@@ -24677,7 +24669,7 @@
               }
             ],
             "references": [
-              "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, section 1.8: a grey atmosphere in the Eddington approximation has T⁴ = (3/4) T_eff⁴ (τ + 2/3), and the light leaving at angle cos θ = μ comes from about optical depth μ (Eddington-Barbier). doi:10.1002/9783527618170"
+              "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley: a grey atmosphere in the Eddington approximation has T⁴ = (3/4) T_eff⁴ (τ + 2/3), and the light leaving at angle cos θ = μ comes from about optical depth μ (Eddington-Barbier). doi:10.1002/9783527618170"
             ],
             "shown": "T(μ) = T_eff (3/4 (μ + 2/3))^(1/4)",
             "version": "1.0.0"
@@ -24984,7 +24976,7 @@
             ],
             "references": [
               "Cox, C. and Munk, W. 1954, Measurement of the roughness of the sea surface from photographs of the sun's glitter, J. Opt. Soc. Am. 44, 838: the mean square slope of a clean sea, σ² = 0.003 + 5.12×10⁻³ W ± 0.004, W the wind at 12.5 m in m/s, fitted from aerial photographs of the glitter off Hawaii. doi:10.1364/JOSA.44.000838",
-              "Born, M. and Wolf, E. 1999, Principles of Optics, 7th edn, Cambridge University Press, section 1.5.3: at normal incidence a surface reflects ((n − 1)/(n + 1))² of the light, whatever its polarisation"
+              "Born, M. and Wolf, E. 1999, Principles of Optics, 7th edn, Cambridge University Press: at normal incidence a surface reflects ((n − 1)/(n + 1))² of the light, whatever its polarisation"
             ],
             "shown": "σ² = 0.003 + 5.12×10⁻³ U,  R₀ = ((n − 1)/(n + 1))²",
             "version": "1.0.0"
@@ -27824,9 +27816,9 @@
                 }
               },
               "source": {
-                "doi": "10.1007/BF00177136",
-                "text": "Brace, L. H. and Kliore, A. J. 1991, Space Sci. Rev. 55, 81",
-                "where": "the Venus ionopause"
+                "text": "Chu, F. et al. 2021, The dayside ionopause of Mars: solar wind interaction, pressure balance, and comparisons with Venus",
+                "url": "https://arxiv.org/abs/2103.12785",
+                "where": "the pressure balance"
               }
             },
             "id": "sse.field.ionopause_altitude",
@@ -27869,7 +27861,7 @@
               }
             ],
             "references": [
-              "Brace, L. H. and Kliore, A. J. 1991, The structure of the Venus ionosphere, Space Sci. Rev. 55, 81: the ionopause sits where the ionosphere's pressure balances the solar wind's, a few hundred km up on Venus. doi:10.1007/BF00177136",
+              "Chu, F. et al. 2021, The dayside ionopause of Mars: solar wind interaction, pressure balance, and comparisons with Venus, J. Geophys. Res. Planets: the ionopause sits where the ionosphere and the solar wind press equally. https://arxiv.org/abs/2103.12785",
               "Luhmann, J. G. and Cravens, T. E. 1991, Magnetic fields in the ionosphere of Venus, Space Sci. Rev. 55, 201: induced magnetospheres of unmagnetised bodies with air. doi:10.1007/BF00177137"
             ],
             "shown": "h = H ln(P₀ / (k p_out))",
@@ -28689,7 +28681,7 @@
             "references": [
               "Atri, D., Hariharan, B. and Grießmeier, J.-M. 2013, Galactic cosmic ray-induced radiation dose on terrestrial exoplanets, Astrobiology 13, 910: the air column, not the field, is the main shield for a world with thick air. doi:10.1089/ast.2013.1052",
               "Clem, J. M. and Dorman, L. I. 2000, Neutron monitor response functions, Space Sci. Rev. 93, 335: ground count rate against cut-off follows N(R_c) = N₀ (1 − exp(−α R_c^−k)); attenuation in air about 140 g/cm² (barometric coefficient about 0.7 % per hPa). doi:10.1023/A:1026508915269",
-              "Zeitlin, C. et al. 2013, Measurements of energetic particle radiation in transit to Mars on the Mars Science Laboratory, Science 340, 1080: 1.84 mSv per day measured inside the spacecraft, behind its shielding, on the cruise to Mars. doi:10.1126/science.1235989",
+              "Guo, J. et al. 2015, Variations of dose rate observed by MSL/RAD in transit to Mars, A&A 577, A58: 1.75 ± 0.30 mSv per day measured inside the spacecraft, behind its shielding, on the cruise to Mars. https://arxiv.org/abs/1503.06631",
               "UNSCEAR 2008, Sources and effects of ionizing radiation, Annex B: cosmic rays at sea level give about 0.39 mSv a year (0.28 directly ionising, mostly muons, and 0.11 from neutrons). https://www.unscear.org/unscear/en/publications/2008_1.html"
             ],
             "shown": "D = D₀ s [(1 − f_μ) w (w S_space + (1 − w) S_ground) + f_μ e^(−X/λ_μ) S_ground],  w = e^(−X/λ_n)",
@@ -28794,7 +28786,7 @@
             ],
             "references": [
               "Amend, J. P. and Shock, E. L. 2001, FEMS Microbiology Reviews 25, 175: energetics of overall metabolic reactions of thermophilic and hyperthermophilic Archaea and Bacteria. doi:10.1111/j.1574-6976.2001.tb00576.x",
-              "Thauer, R. K., Jungermann, K. and Decker, K. 1977, Bacteriological Reviews 41, 100: energy conservation in chemotrophic anaerobic bacteria (free energies of formation, appendix). doi:10.1128/br.41.1.100-180.1977"
+              "Dick, J. M. 2019, CHNOSZ: thermodynamic calculations and diagrams for geochemistry, Frontiers in Earth Science 7, 180: the OBIGT database of free energies and enthalpies of formation. doi:10.3389/feart.2019.00180"
             ],
             "shown": "ΔG°(T) = ΔH° − T (ΔH° − ΔG°₂₉₈) / 298.15 K",
             "version": "1.0.0"
@@ -28886,7 +28878,7 @@
               }
             ],
             "references": [
-              "Thauer, R. K., Jungermann, K. and Decker, K. 1977, Bacteriological Reviews 41, 100: energy conservation in chemotrophic anaerobic bacteria (free energies of formation, appendix). doi:10.1128/br.41.1.100-180.1977",
+              "Dick, J. M. 2019, CHNOSZ: thermodynamic calculations and diagrams for geochemistry, Frontiers in Earth Science 7, 180: the OBIGT database of free energies and enthalpies of formation. doi:10.3389/feart.2019.00180",
               "LaRowe, D. E. and Amend, J. P. 2015, Frontiers in Microbiology 6, 718: power limits for microbial life. doi:10.3389/fmicb.2015.00718"
             ],
             "shown": "ΔG = ΔG° + R T ln Q",
@@ -30047,7 +30039,7 @@
               }
             ],
             "references": [
-              "Koch, H. W. and Motz, J. W. 1959, Bremsstrahlung cross-section formulas and related data, Rev. Mod. Phys. 31, 920: the share of an electron's energy radiated as it stops in a material of atomic number Z, Y = k Z T / (1 + k Z T) with k about 6e-4 per MeV. doi:10.1103/RevModPhys.31.920",
+              "Koch, H. W. and Motz, J. W. 1959, Bremsstrahlung cross-section formulas and related data, Rev. Mod. Phys. 31, 920: the share of an electron's energy radiated as it stops in a material of atomic number Z, Y = k Z T / (1 + k Z T) with k about 6e-4 per MeV, recalled, not read (fudge register, F-CR12a). doi:10.1103/RevModPhys.31.920",
               "Hubbell, J. H. and Seltzer, S. M. 2004, Tables of X-ray mass attenuation coefficients and mass energy-absorption coefficients (NIST Standard Reference Database 126): aluminium and liquid water. https://physics.nist.gov/PhysRefData/XrayMassCoef/"
             ],
             "shown": "Y = k Z T / (1 + k Z T)",
@@ -31074,7 +31066,7 @@
               "source": {
                 "doi": "10.1002/9783527618170",
                 "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics",
-                "where": "eq. 10.70 and section 1.6"
+                "where": "the classical oscillator, less stimulated emission"
               }
             },
             "id": "sse.gas.line_strength",
@@ -31113,7 +31105,7 @@
               }
             ],
             "references": [
-              "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, section 10.6 (the classical oscillator: a line's integrated cross-section is πe²f/(m_e c) in Gaussian units, e²f/(4ε₀m_e c) in SI) and section 1.6 (stimulated emission). doi:10.1002/9783527618170"
+              "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley (the classical oscillator: a line's integrated cross-section is πe²f/(m_e c) in Gaussian units, e²f/(4ε₀m_e c) in SI; stimulated emission). doi:10.1002/9783527618170"
             ],
             "shown": "S = e² f / (4 ε₀ m_e c) · e^(−E_l / kT) · (1 − e^(−hc / λ₀kT))",
             "version": "1.0.0"
@@ -31212,9 +31204,9 @@
                 }
               },
               "source": {
-                "doi": "10.1017/CBO9780511614576",
+                "doi": "10.1017/CBO9781316036570",
                 "text": "Gray, D. F. 2005, The Observation and Analysis of Stellar Photospheres, 3rd ed.",
-                "where": "chapter 11"
+                "where": "the widths of a line"
               }
             },
             "id": "sse.gas.line_widths",
@@ -31281,7 +31273,7 @@
               }
             ],
             "references": [
-              "Gray, D. F. 2005, The Observation and Analysis of Stellar Photospheres, 3rd ed., Cambridge University Press, chapter 11 (thermal Doppler width, radiation damping, van der Waals widening growing with perturber density and as T^0.3). doi:10.1017/CBO9780511614576"
+              "Gray, D. F. 2005, The Observation and Analysis of Stellar Photospheres, 3rd ed., Cambridge University Press (thermal Doppler width, radiation damping, van der Waals widening growing with perturber density and as T^0.3). doi:10.1017/CBO9781316036570"
             ],
             "shown": "σ_D = √(kT/m) / λ₀ ;  γ = (Γ_rad + C n (T/T₀)^x) / 4π",
             "version": "1.0.0"
@@ -31580,7 +31572,7 @@
               "source": {
                 "doi": "10.1002/9783527618170",
                 "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics",
-                "where": "eq. 10.70"
+                "where": "the classical oscillator"
               }
             },
             "id": "sse.gas.line_cross_section",
@@ -31601,7 +31593,7 @@
               }
             ],
             "references": [
-              "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, section 10.6 (the classical oscillator: a line's integrated cross-section is πe²f/(m_e c) in Gaussian units, e²f/(4ε₀m_e c) in SI) and section 1.6 (stimulated emission). doi:10.1002/9783527618170"
+              "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley (the classical oscillator: a line's integrated cross-section is πe²f/(m_e c) in Gaussian units, e²f/(4ε₀m_e c) in SI; stimulated emission). doi:10.1002/9783527618170"
             ],
             "shown": "σ(ν) = S φ(ν)",
             "version": "1.0.0"
@@ -31750,7 +31742,7 @@
               "source": {
                 "doi": "10.1016/S0074-6142(02)80015-4",
                 "text": "Liou, K. N. 2002, An Introduction to Atmospheric Radiation, 2nd ed.",
-                "where": "section 1.4.2"
+                "where": "Beer's law"
               }
             },
             "id": "sse.gas.optical_depth",
@@ -31771,7 +31763,7 @@
               }
             ],
             "references": [
-              "Beer-Lambert-Bouguer law of extinction: Liou, K. N. 2002, An Introduction to Atmospheric Radiation, 2nd ed., Academic Press, section 1.4.2. doi:10.1016/S0074-6142(02)80015-4"
+              "Beer-Lambert-Bouguer law of extinction: Liou, K. N. 2002, An Introduction to Atmospheric Radiation, 2nd ed., Academic Press. doi:10.1016/S0074-6142(02)80015-4"
             ],
             "shown": "τ = σ N",
             "version": "1.0.0"
@@ -31932,7 +31924,7 @@
               "source": {
                 "doi": "10.1016/S0074-6142(02)80015-4",
                 "text": "Liou, K. N. 2002, An Introduction to Atmospheric Radiation, 2nd ed.",
-                "where": "eq. 1.4.8"
+                "where": "Beer's law"
               }
             },
             "id": "sse.gas.transmission",
@@ -31957,7 +31949,7 @@
               }
             ],
             "references": [
-              "Beer-Lambert-Bouguer law of extinction: Liou, K. N. 2002, An Introduction to Atmospheric Radiation, 2nd ed., Academic Press, section 1.4.2. doi:10.1016/S0074-6142(02)80015-4"
+              "Beer-Lambert-Bouguer law of extinction: Liou, K. N. 2002, An Introduction to Atmospheric Radiation, 2nd ed., Academic Press. doi:10.1016/S0074-6142(02)80015-4"
             ],
             "shown": "I = I₀ e^(−X τ)",
             "version": "1.0.0"
@@ -32109,7 +32101,7 @@
               "source": {
                 "doi": "10.1017/CBO9781316036570",
                 "text": "Gray, D. F., The Observation and Analysis of Stellar Photospheres, 3rd edn",
-                "where": "chapter 11, van der Waals broadening"
+                "where": "van der Waals broadening"
               }
             },
             "id": "sse.gas.van_der_waals_widening",
@@ -32179,7 +32171,7 @@
               }
             ],
             "references": [
-              "Gray, D. F., The Observation and Analysis of Stellar Photospheres, 3rd edn, Cambridge University Press, chapter 11 (van der Waals broadening: Unsöld's ΔC6 from the hydrogen-like sizes of the two levels, and the width γ6 = 17 v^(3/5) C6^(2/5) N). doi:10.1017/CBO9781316036570",
+              "Gray, D. F., The Observation and Analysis of Stellar Photospheres, 3rd edn, Cambridge University Press (van der Waals broadening: Unsöld's ΔC6 from the hydrogen-like sizes of the two levels, and the width γ6 = 17 v^(3/5) C6^(2/5) N). doi:10.1017/CBO9781316036570",
               "Unsöld, A. 1955, Physik der Sternatmosphären, 2nd edn, Springer: the interaction C6 = e² α ⟨Δr²⟩ / h with ⟨r²⟩ ≈ (5/2) n*⁴ a0² and n*² = Ry / (I − E). https://link.springer.com/book/10.1007/978-3-642-87452-5",
               "Barklem, P. S., Piskunov, N. and O'Mara, B. J. 2000, A list of data for the broadening of metallic lines by neutral hydrogen collisions, Astron. Astrophys. Suppl. 142, 467: Unsöld's widths are often about two times too small; measured or computed widths take precedence. doi:10.1051/aas:2000167"
             ],
@@ -32319,7 +32311,7 @@
               "source": {
                 "doi": "10.1017/CBO9781139644181",
                 "text": "Born, M. and Wolf, E. 1999, Principles of Optics, 7th edn",
-                "where": "section 8.5.2"
+                "where": "the first dark ring of a round aperture"
               }
             },
             "id": "sse.range.beam_spot",
@@ -32402,7 +32394,7 @@
               }
             ],
             "references": [
-              "Born, M. and Wolf, E. 1999, Principles of Optics, 7th edn, Cambridge University Press, section 8.5.2: a circular aperture's light falls to its first dark ring at 1.22 wavelengths over the aperture, and 83.8% of the light lies inside it. doi:10.1017/CBO9781139644181",
+              "Born, M. and Wolf, E. 1999, Principles of Optics, 7th edn, Cambridge University Press: a circular aperture's light falls to its first dark ring at 1.22 wavelengths over the aperture, and 83.8% of the light lies inside it. doi:10.1017/CBO9781139644181",
               "Siegman, A. E. 1990, New developments in laser resonators, Proc. SPIE 1224, 2: the beam quality M², the factor by which a real beam spreads faster than a perfect one. doi:10.1117/12.18425"
             ],
             "shown": "w = d √((M² · 1.22 λ / D)² + j²),  I = 0.838 P / (π w²),  F = α I t",
@@ -33146,7 +33138,7 @@
               "source": {
                 "doi": "10.1002/9783527618170",
                 "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics",
-                "where": "section 1.5"
+                "where": "the Stefan-Boltzmann law"
               }
             },
             "id": "sse.fog.radiator_area",
@@ -33180,7 +33172,7 @@
               }
             ],
             "references": [
-              "Stefan-Boltzmann law: a surface of emissivity ε at temperature T sheds ε σ T⁴ per square metre (Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, section 1.5). doi:10.1002/9783527618170"
+              "Stefan-Boltzmann law: a surface of emissivity ε at temperature T sheds ε σ T⁴ per square metre (Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley). doi:10.1002/9783527618170"
             ],
             "shown": "A = P / (ε σ T⁴)",
             "version": "1.0.0"
@@ -33536,7 +33528,7 @@
               "source": {
                 "doi": "10.1017/CBO9780511573118",
                 "text": "Rees, M. H. 1989, Physics and Chemistry of the Upper Atmosphere",
-                "where": "section 3.3"
+                "where": "the range of an electron in air"
               }
             },
             "id": "sse.glow.electron_range",
@@ -33585,7 +33577,7 @@
               }
             ],
             "references": [
-              "Rees, M. H. 1989, Physics and Chemistry of the Upper Atmosphere, Cambridge University Press, section 3.3: the range of an electron in air, R = 4.30e-7 + 5.36e-6 E^1.67 g cm⁻² with E in keV, a fit to measured ranges from about 0.2 to 50 keV. https://doi.org/10.1017/CBO9780511573118"
+              "Rees, M. H. 1989, Physics and Chemistry of the Upper Atmosphere, Cambridge University Press: the range of an electron in air, R = 4.30e-7 + 5.36e-6 E^1.67 g cm⁻² with E in keV, a fit recalled, not read (fudge register, F-CR12a). https://doi.org/10.1017/CBO9780511573118"
             ],
             "shown": "R = a + b E^1.67 (E in keV, R in g cm⁻²)",
             "version": "1.0.0"
@@ -36406,7 +36398,7 @@
             "models": {
               "r": {
                 "grade": "derived",
-                "source": "Petit, Laskar and Boué 2017 eq. 29: r = (K1(2/3) + 2 K0(2/3))/π",
+                "source": "Petit, Laskar and Boué 2017 (https://arxiv.org/abs/1705.06756) eq. 29: r = (K1(2/3) + 2 K0(2/3))/π",
                 "value": 0.80199
               }
             },
@@ -44732,8 +44724,8 @@
                 }
               },
               "source": {
-                "doi": "10.1038/35001017",
-                "text": "Gierasch et al. 2000, Nature 403, 628",
+                "text": "Sankar and Palotai 2022, A new convective parameterization applied to Jupiter",
+                "url": "https://arxiv.org/abs/2202.13543",
                 "where": "moist convection carrying the internal heat"
               }
             },
@@ -44765,7 +44757,7 @@
             "params": [
               {
                 "default": 3000.0,
-                "description": "heat flux inside an active plume, W/m² (about 3,000: Gierasch et al. 2000, from memory, unverified)",
+                "description": "heat flux inside an active plume, W/m² (3,000 is an estimate, in the fudge register)",
                 "letter": "Fp",
                 "param": "plume_flux_w_m2",
                 "range": [
@@ -44785,7 +44777,7 @@
               }
             ],
             "references": [
-              "Gierasch, P. J. et al. 2000, Observation of moist convection in Jupiter's atmosphere, Nature 403, 628: moist storms carrying Jupiter's internal heat (unverified). doi:10.1038/35001017"
+              "Sankar, R. and Palotai, C. 2022, A new convective parameterization applied to Jupiter: moist storms carry Jupiter's internal heat up. https://arxiv.org/abs/2202.13543"
             ],
             "shown": "N = s F_int 4π a² / (F_p π r_p²), r_p = L_d / 2; F_c = s F_int",
             "version": "1.1.0"
@@ -44930,8 +44922,8 @@
                 }
               },
               "source": {
-                "doi": "10.1038/35001017",
-                "text": "Gierasch et al. 2000, Nature 403, 628",
+                "text": "Sankar and Palotai 2022, A new convective parameterization applied to Jupiter",
+                "url": "https://arxiv.org/abs/2202.13543",
                 "where": "moist convection carrying the internal heat; its return flow sinks through the decks"
               }
             },
@@ -44985,7 +44977,7 @@
               }
             ],
             "references": [
-              "Gierasch, P. J. et al. 2000, Observation of moist convection in Jupiter's atmosphere, Nature 403, 628: moist storms carrying Jupiter's internal heat (unverified). doi:10.1038/35001017",
+              "Sankar, R. and Palotai, C. 2022, A new convective parameterization applied to Jupiter: moist storms carry Jupiter's internal heat up. https://arxiv.org/abs/2202.13543",
               "Ackerman, A. S. and Marley, M. S. 2001, Precipitating condensation clouds in substellar atmospheres, ApJ 556, 872: cloud as a balance of mixing and fall-out (unverified). doi:10.1086/321540"
             ],
             "shown": "ṁ = F_c / (L q), q = x M_g / M, Δm = p_b (1 − e^(−h)) / g; r = ṁ / Δm; τ = τ_fall / (1 + τ_fall r)",
@@ -45039,7 +45031,7 @@
               "source": {
                 "doi": "10.1017/9781139020558",
                 "text": "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press",
-                "where": "chapter 2, the skin temperature of a grey atmosphere"
+                "where": "the skin temperature of a grey atmosphere"
               }
             },
             "id": "sse.weather.skin_temperature",
@@ -45056,7 +45048,7 @@
               }
             ],
             "references": [
-              "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapter 2 (skin temperature). doi:10.1017/9781139020558"
+              "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press (skin temperature). doi:10.1017/9781139020558"
             ],
             "shown": "T_skin = (F / 2σ)^¼",
             "version": "1.0.0"
@@ -48536,7 +48528,7 @@
               "source": {
                 "text": "Gray, D. F. 2005, The Observation and Analysis of Stellar Photospheres",
                 "url": "https://doi.org/10.1017/CBO9781316036570",
-                "where": "chapter 9, the grey atmosphere"
+                "where": "the grey atmosphere"
               }
             },
             "id": "sse.remnant.photosphere",
@@ -54760,9 +54752,9 @@
                 }
               },
               "source": {
-                "text": "De Cat, P. 2002, ASP Conference Series 259, 196",
-                "url": "https://ui.adsabs.harvard.edu/abs/2002ASPC..259..196D",
-                "where": "section 2"
+                "text": "A catalogue of new slowly pulsating B-type stars, 2024",
+                "url": "https://arxiv.org/abs/2412.03855",
+                "where": "the range of periods"
               }
             },
             "id": "sse.star.pulse_slow_period",
@@ -54775,12 +54767,12 @@
             "models": {
               "Pa": {
                 "grade": "measured",
-                "source": "shortest period of slowly pulsating B stars, half a day (De Cat 2002) Unverified until the paper search returns (from memory).",
+                "source": "shortest period of slowly pulsating B stars, half a day (range 0.5 to 3 days, arXiv 2412.03855)",
                 "value": 43200.0
               },
               "Pb": {
                 "grade": "measured",
-                "source": "longest, three days Unverified until the paper search returns (from memory).",
+                "source": "longest, three days (the same range)",
                 "value": 259200.0
               }
             },
@@ -54792,7 +54784,7 @@
             ],
             "positive": [],
             "references": [
-              "De Cat, P. 2002, ASP Conf. Ser. 259, 196: observational status of slowly pulsating B stars https://ui.adsabs.harvard.edu/abs/2002ASPC..259..196D"
+              "A catalogue of new slowly pulsating B-type stars, 2024: their periods run from 0.5 to 3 days. https://arxiv.org/abs/2412.03855"
             ],
             "shown": "P = P_a (P_b / P_a)^u",
             "version": "1.0.0"
@@ -55285,7 +55277,7 @@
             "references": [
               "Murphy, S. J., Hey, D., Van Reeth, T. and Bedding, T. R. 2019, MNRAS 485, 2380: Gaia-derived luminosities of Kepler A/F stars and the pulsator fraction across the delta Scuti instability strip https://doi.org/10.1093/mnras/stz590",
               "Stankov, A. and Handler, G. 2005, ApJS 158, 193: catalog of Galactic beta Cephei stars https://doi.org/10.1086/429408",
-              "De Cat, P. 2002, ASP Conf. Ser. 259, 196: observational status of slowly pulsating B stars https://ui.adsabs.harvard.edu/abs/2002ASPC..259..196D"
+              "A catalogue of new slowly pulsating B-type stars, 2024: their periods run from 0.5 to 3 days. https://arxiv.org/abs/2412.03855"
             ],
             "shown": "share(log L/M) per valve; overtone share; most modes",
             "version": "1.0.0"

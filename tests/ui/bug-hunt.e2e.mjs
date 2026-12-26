@@ -39,8 +39,8 @@ try {
   await go(page, "surface");
   await page.locator(`${surface} [data-site-map]`).waitFor({ timeout: 60000 });
   await page.locator("[data-find-setting]").click();
-  await page.locator("[data-found-jungle]").waitFor({ timeout: 120000 });
-  const found = await page.locator("[data-found-jungle]").innerText();
+  await page.locator("[data-found-place]").waitFor({ timeout: 120000 });
+  const found = await page.locator("[data-found-place]").innerText();
   assert.match(found, /river runs through/);
   // A storm that brings heavy rain, not one that only passes by: over 20 mm a day where it is worst.
   assert.ok(Number(/with ([\d.]+) mm of rain a day/.exec(found)?.[1]) > 20, found);

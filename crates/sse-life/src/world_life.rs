@@ -442,7 +442,7 @@ pub fn stack_ocean(
     if !c.solid_surface {
         held.push("no ground: a giant's cloud decks are not yet resolved into habitats".into());
     } else if let Some(layer) = ice_world {
-        // Conductive lid: d = k ln(T_melt / T_surface) / q with k = 651 / T.
+        // Conductive lid: d = k ln(T_melt / T_surface) / q with k = 612 / T.
         let k_ice = sheet::conductivity_solid::H2O[0];
         let lid = if q > 0.0 {
             k_ice * m::ln(t_melt / t_s.max(1.0)) / q

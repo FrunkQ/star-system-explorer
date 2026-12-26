@@ -58,3 +58,27 @@ added light at a hand-down, one drawing per address, the seam film. Stopgaps: th
 camera limits, which go when the zoom is one stage.
 
 Screens: project files `sse4/handover-screens/GZB1-screens/`.
+
+## Our galaxy arrives as a point (26 Dec 2026)
+Alex on the opening film: "the zoom from web to galaxy never works... there are no galaxies appearing on the web view...
+then the galaxy we are looking at appears huge in the centre of the screen". Two causes:
+- The film script hid the galaxies nearby altogether (it hid everything that was not a canvas, and that level is an SVG).
+  `scripts/trailer/out-and-in.mjs` shows it now; new `--to-t` stops a film early.
+- In the app our own galaxy was only a faint small mark among the galaxies nearby, and its real picture faded in at about
+  1.2 million light years across, already large. Now the galaxy level itself draws it from 12 Mpc across down
+  (`journey-play.ts` `arrival`, whole at 5 Mpc, where its disc is a few pixels), through the galaxies nearby's camera, and
+  the mark goes as it comes. So one drawing grows from a point to a disc and nothing is swapped.
+- From that far the light meter read mostly black sky and burnt the small disc to a white ball. Off a composite it now
+  reads the galaxy from no further than fills the picture (`Galaxy3D.svelte` `broughtIn`), as a composite already did.
+  This holds for a hand-zoomed True galaxy seen from beyond that distance too.
+- `Galaxy3D` on a journey reaches out to `outer * 2000`.
+- Tests: `journey-play.test.ts` "our galaxy comes in as a point"; `journey.e2e.mjs` asks for the galaxy whole at over
+  1e23 m across.
+- Mark destination also shows the names of the galaxies passed that have been given one (a few; catalogue numbers are
+  left out), and the plain destination label is the mark's alone.
+- The galaxies nearby came in as thousands of equal dots ending in a wall. On a journey each is now as strong as it is
+  bright (`passingLight`: V -21 whole, V -12 a tenth) and fades over the last 45% of the catalogue's reach, and the
+  drawing holds galaxies out to a 16 by 9 window's corners rather than the square's. The 45% is a look, not a law: the
+  galaxies go on past the catalogue, the film's web already shows them.
+- Film: `out-and-in.mjs --labels` keeps the ring, those names, and in the system the worlds' names and orbit lines;
+  `--name HALO=NAME` names a galaxy first.

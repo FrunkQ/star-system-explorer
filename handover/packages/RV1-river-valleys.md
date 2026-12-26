@@ -42,3 +42,8 @@ Release build, 24 tiles a level, with and without: 4.20 and 4.18 ms at level 4, 
 ## Goldens moved, on purpose
 The ground of drawn worlds with rivers changed, so `surface-cover.json`, `surface-wear.json`, the landforms area and one
 line of the core file (the drawn Earth's survey) changed with it. The block adds its own reach file.
+
+## Joined to main after CR12 (26 Dec 2026)
+The made-up Earth has new continents (PR 1363), so its saved answers were made again on top: its survey in
+`contract.jsonl` (one line), `areas/landforms.jsonl` and `surface-wear.json`. It has 351 reaches of valley where the old
+one had over 500: less of its land drains far, so the test asks for 200.
