@@ -18,7 +18,7 @@ Owner thread: "Move hard-coded physics into editable blocks" (Opus, from 15 Dec 
 | RB7 | Climate stages usable in pack flows and the flow editor | built (`packages/RB7-climate-in-flows.md`) |
 | RB8 | Copies that never named their block: 9 blocks and further copies run; 2 forgotten blocks wired in; 5 superseded blocks removed; `audit-block-copies.py --unnamed`, in check.sh and CI since 23 Dec (Alex's yes) | merged PR 1290 (`packages/RB8-unnamed-copies.md`) |
 | RB5 | Slips since 7 Dec: rays, vents, streaks, solids, pair draws and orbits, giant vortices (23 blocks) | built (`packages/RB5-slipped-laws.md`): Rust laws 951 to 926 |
-| RB0c | The laws check counts `// plumbing:` marks per file too (129 marks in 38 files on 26 Dec; Alex's yes 26 Dec) | built (`packages/RB0c-plumbing-counts.md`) |
+| RB0c | The laws check counts `// plumbing:` marks per file too (133 marks in 39 files on 26 Dec; Alex's yes 26 Dec) | built (`packages/RB0c-plumbing-counts.md`) |
 | RB6+ | The big engines, in the order below, then TypeScript laws onto baked tables | formation started 26 Dec (thread "Move formation physics into blocks") |
 
 ## The order for the laws that are left (Alex, 26 Dec 2026, "yes to all")
