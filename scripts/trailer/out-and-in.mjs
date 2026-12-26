@@ -10,6 +10,10 @@
 // --web N films only the start, N seconds of its slow turn, twice over the same angles from straight on: by light
 // (DIR/light) and through the Dark matter and gas lens (DIR/matter), so an edit can go from one to the other and back.
 //
+// --starter varrow --body ixora goes on down to a world of a system the app brings, in True at real scale: the levels
+// below the galaxy are the app's own pictures, filling the window. --room-ms N waits for each of them to be drawn; --from-t N
+// films only from that second of the journey.
+//
 // --rest N films N seconds at each stop. Writes DIR/frames/*.png (the journey's pictures alone, on black),
 // DIR/frames.json (each frame's journey time, level and width) and DIR/report.json.
 import { spawn } from "node:child_process";
@@ -17,6 +21,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { GPU_ARGS } from "./match-frame.mjs";
+import { drive } from "../../tests/ui/harness.mjs";
 import { kernelAsk, more } from "../../tests/ui/nav.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -27,6 +32,10 @@ const out = resolve(arg("--out", "/tmp/out-and-in"));
 const seed = arg("--universe", "h2");
 const halo = arg("--halo", `u:${seed}/cell:-1.1.-1/halo:1`);
 const grow = arg("--grow", "intro-1");
+const starter = arg("--starter");
+const body = arg("--body");
+const from = Number(arg("--from-t", "0"));
+const roomMs = Number(arg("--room-ms", "300"));
 const [fps, every, width, height, scale, rest, web] = [["--fps", 30], ["--every", 1], ["--width", 1920], ["--height", 1080], ["--scale", 1], ["--rest", 0], ["--web", 0]].map(([k, d]) => Number(arg(k, d)));
 mkdirSync(join(out, "frames"), { recursive: true });
 const t0 = Date.now();
@@ -57,37 +66,66 @@ try {
     return got;
   };
   await ask({ op: "set_home", halo });
-  // A system in it, for the zoom to come down to (GROW: the same seed grows the same system).
-  await more(page, "Make a system");
-  const dlg = page.locator("section[aria-label='Make a system']");
-  await dlg.getByRole("tab", { name: "Grow a new system" }).click();
-  await dlg.getByLabel("Stars").selectOption("1");
-  // The first seed of the run (grow-1, grow-2...) that keeps enough worlds round a star of one Sun, the form's own mass.
-  let name = grow;
-  for (let i = 1; i <= 12; i++) {
-    name = `${grow}-${i}`;
-    await dlg.getByLabel("Seed").fill(name);
-    await dlg.getByRole("button", { name: "Grow it" }).click();
-    await page.waitForTimeout(500);
-    await dlg.getByRole("button", { name: "Grow it" }).waitFor({ timeout: 180000 });
-    const worlds = Number(await dlg.getByLabel("Formation result").getAttribute("data-worlds"));
-    log(name, "worlds", worlds);
-    if (worlds >= 5) break;
+  if (starter) {
+    await drive(page, "starter", { id: starter }, { timeout: 60000 });
+    await page.locator(`[data-address*="sys:${starter}"]`).first().waitFor({ state: "attached", timeout: 180000 });
+    const sys = (await ask({ op: "systems" })).systems?.find((x) => x.system.endsWith(`sys:${starter}`))?.system ?? "";
+    await ask({ op: "set_star_slot", system: sys });
+    // The world's address goes by its place in the system, so it is read off the system's page.
+    await page.evaluate((h) => (location.hash = h), `#chart/system/${encodeURIComponent(sys)}~system`);
+    await page.waitForTimeout(4000);
+    const all = await page.evaluate(() => [...document.querySelectorAll("[data-address],[data-body]")].map((e) => [e.getAttribute("data-address") ?? e.getAttribute("data-body"), e.textContent.trim().slice(0, 40)]));
+    log("bodies", JSON.stringify(all).slice(0, 600));
+    const world = body && all.find(([at, words]) => at.startsWith(`${sys}/`) && words.toLowerCase().includes(body))?.[0];
+    log("system", sys, "world", world);
+    await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "True" && b.getAttribute("aria-pressed") !== "true")?.click());
+    await page.waitForTimeout(3000);
+    // At real scale, close to the world: the zoom ends on the view in front.
+    await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Real" && b.getAttribute("aria-pressed") !== "true")?.click());
+    await page.waitForTimeout(3000);
+    if (world) await drive(page, "camera", { address: world, move: "frame" });
+    await page.waitForTimeout(3000);
+    // The close-up may show the world alone: its star belongs in the picture on the way in.
+    log("with its star:", await page.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => /^With /.test(x.textContent.trim())); b?.click(); return b?.textContent.trim() ?? "not offered"; }));
+    await page.waitForTimeout(20000);
+  } else {
+    // A system in it, for the zoom to come down to (GROW: the same seed grows the same system).
+    await more(page, "Make a system");
+    const dlg = page.locator("section[aria-label='Make a system']");
+    await dlg.getByRole("tab", { name: "Grow a new system" }).click();
+    await dlg.getByLabel("Stars").selectOption("1");
+    // The first seed of the run (grow-1, grow-2...) that keeps enough worlds round a star of one Sun, the form's own mass.
+    let name = grow;
+    for (let i = 1; i <= 12; i++) {
+      name = `${grow}-${i}`;
+      await dlg.getByLabel("Seed").fill(name);
+      await dlg.getByRole("button", { name: "Grow it" }).click();
+      await page.waitForTimeout(500);
+      await dlg.getByRole("button", { name: "Grow it" }).waitFor({ timeout: 180000 });
+      const worlds = Number(await dlg.getByLabel("Formation result").getAttribute("data-worlds"));
+      log(name, "worlds", worlds);
+      if (worlds >= 5) break;
+    }
+    await dlg.getByRole("button", { name: "Add this system to the campaign" }).click();
+    await page.waitForFunction((s) => document.querySelector(".place")?.textContent?.includes(s), name, { timeout: 180000 });
+    const sys = (await ask({ op: "systems" })).systems?.at(-1)?.system ?? "";
+    await ask({ op: "set_star_slot", system: sys });
   }
-  await dlg.getByRole("button", { name: "Add this system to the campaign" }).click();
-  await page.waitForFunction((s) => document.querySelector(".place")?.textContent?.includes(s), name, { timeout: 180000 });
-  const sys = (await ask({ op: "systems" })).systems?.at(-1)?.system ?? "";
-  await ask({ op: "set_star_slot", system: sys });
   await page.screenshot({ path: join(out, "window.png") });
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  // The Play desk can give the picture the whole window, which the levels below the galaxy need.
+  if (starter) (await page.getByRole("button", { name: "Play", exact: true }).first().click(), await page.waitForTimeout(3000), await page.screenshot({ path: join(out, "play.png") }));
   await more(page, "Grand Zoom");
+  if (starter) (await page.waitForSelector("[data-journey-player]", { timeout: 180000 }), await drive(page, "fill", { on: true }));
   await page.waitForSelector("[data-journey-player]", { timeout: 180000 });
   await page.waitForFunction(() => document.querySelector("[data-journey-go]")?.textContent?.trim() === "Zoom in", null, { timeout: 900000, polling: 1000 });
   log("every level ready");
   await page.addStyleTag({
     content: `html,body{background:#000!important} body *{visibility:hidden!important} [data-journey-player] canvas{visibility:visible!important} [data-journey-player]{background:#000!important}
       /* The film is the whole window, not the player's square: each level's camera shows more to the sides. */
-      [data-journey-player] .square{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important}`,
+      [data-journey-player] .square{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important}
+      .area-card,.camera-at{translate:-20000px 0!important}
+      body:has([data-journey-room]) canvas{visibility:visible!important} body:has([data-journey-room]) [data-journey-player]{background:transparent!important}`,
   });
   await page.evaluate(() => globalThis.ssePictureTime.hold());
   const press = (sel) => page.evaluate((q) => document.querySelector(q).click(), sel);
@@ -135,7 +173,13 @@ try {
       })
       .catch(() => null);
     if (!s) break;
-    if (step % every === 0) {
+    // Below the galaxy the picture is the app's own: it fills the window too.
+    if (starter) {
+      const room = await page.evaluate(() => document.querySelector("[data-journey-room]") !== null);
+      // The app's own pictures are drawn as they can: each is given its time, so a still frame is never filmed twice.
+      if (room && s.t >= from) (await wind(0), await page.waitForTimeout(roomMs));
+    }
+    if (s.t >= from && step % every === 0) {
       const file = `${String(report.frames++).padStart(5, "0")}.png`;
       await page.screenshot({ path: join(out, "frames", file) });
       records.push({ file, ...s });

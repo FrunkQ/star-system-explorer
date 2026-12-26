@@ -14,7 +14,7 @@ const { values: v } = parseArgs({
   options: {
     out: { type: "string" }, gyr: { type: "string", default: "40" }, from: { type: "string", default: "88" }, to: { type: "string", default: "186" },
     notches: { type: "string", default: "18" }, width: { type: "string", default: "1280" }, height: { type: "string", default: "800" }, gpu: { type: "boolean", default: false },
-    starter: { type: "string" }, list: { type: "boolean", default: false },
+    starter: { type: "string" }, list: { type: "boolean", default: false }, every: { type: "string", default: "1" },
   },
 });
 if (!v.out) throw new Error("--out <dir> is needed");
@@ -44,9 +44,10 @@ try {
       console.log(i, (await panel.locator(".scrub").innerText()).replace(/\s+/g, " "));
     }
   } else {
-    await page.getByRole("button", { name: "True", exact: true }).click();
-    await page.locator("[data-star-live]").waitFor({ state: "attached", timeout: 60000 });
-    await page.getByRole("button", { name: "Real", exact: true }).click();
+    // Pressed from the page: True may be on already, and a slow drawing never holds still for a real press.
+    await page.getByRole("button", { name: "True", exact: true }).evaluate((b) => b.getAttribute("aria-pressed") === "true" || b.click());
+    await page.locator("[data-star-live]").waitFor({ state: "attached", timeout: 120000 });
+    await page.getByRole("button", { name: "Real", exact: true }).evaluate((b) => b.click());
     // Taken before the interface is hidden: a hidden control has no role to be found by.
     const slider = await panel.getByLabel("Age shown").elementHandle();
     const words = await panel.locator(".scrub").elementHandle();
@@ -57,8 +58,11 @@ try {
       const style = document.createElement("style");
       style.textContent = `body * { visibility: hidden !important }
         [data-film] { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; background: #000; z-index: 99999 }
-        [data-film] canvas { visibility: visible !important }`;
+        [data-film] canvas { visibility: visible !important }
+        /* The view centres its worlds beside the card and above the camera bar: out of the way, the star is mid-frame. */
+        .area-card, .camera-at { translate: -20000px 0 !important }`;
       document.head.append(style);
+      dispatchEvent(new Event("resize"));
     });
     await page.waitForTimeout(1500);
     await page.mouse.move(viewport.width / 2, viewport.height / 2);
@@ -68,16 +72,13 @@ try {
     }
     const steps = [];
     const shoot = () => page.screenshot({ type: "jpeg", quality: 92 });
-    for (let i = Number(v.from); i <= Number(v.to); i++) {
+    for (let i = Number(v.from); i <= Number(v.to); i += Number(v.every)) {
       await slider.evaluate((e, n) => { e.value = String(n); e.dispatchEvent(new Event("input", { bubbles: true })); }, i);
       await page.waitForTimeout(500);
-      // The surface's cells come after a read of their own, and make the picture's file larger: wait for them, up to 3 s.
-      const bare = await shoot();
-      let picture = bare;
-      for (let k = 0; k < 9 && picture.length < bare.length * 1.12; k++) {
-        await page.waitForTimeout(300);
-        picture = await shoot();
-      }
+      // The surface's cells come after a read of their own: wait for it, then a moment for the drawing.
+      await page.waitForFunction(() => !document.querySelector("[data-star-reading]"), null, { timeout: 60000 });
+      await page.waitForTimeout(400);
+      const picture = await shoot();
       writeFileSync(join(v.out, `step-${String(i).padStart(3, "0")}.jpg`), picture);
       steps.push({ step: i, words: (await words.textContent()).replace(/\s+/g, " ").trim() });
     }
