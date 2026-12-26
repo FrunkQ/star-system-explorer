@@ -5,7 +5,7 @@
 //
 // The local frame: x east, y north, z up, in metres, origin on the datum below the site. The ground falls away
 // with the world's curve, (x² + y²) / 2R, so the horizon is the true one for the world's size.
-import { faceOf, sampleColour, SURFACE_COVERS, type DescentSample, type LiquidOptics, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { bareColour, faceOf, sampleColour, SURFACE_COVERS, type DescentSample, type LiquidOptics, type SurfaceTile } from "../../ui-contract/src/index.ts";
 
 export type TileKey = { face: number; level: number; x: number; y: number };
 
@@ -83,6 +83,8 @@ export interface Patch {
   material: Uint8Array;
   /** Reflectance 0 to 1. */
   albedo: Float32Array;
+  /** The ground's own colour as the globe draws it, linear reflectance, three per point (`bareAt`; NaN: none laid on). */
+  bare?: Float32Array;
   /** True where a tile was missing (the grid there is the nearest known height). */
   missing: number;
   /** The tiles read, by their kernel hash. */
@@ -98,6 +100,33 @@ export function plantsAt(t: SurfaceTile, q: number): GroundPoint["plants"] {
   const p = t.plants_rgba;
   return p && p[q * 4 + 3]! > 0 ? [p[q * 4]!, p[q * 4 + 1]!, p[q * 4 + 2]!, p[q * 4 + 3]!] : undefined;
 }
+
+/**
+ * A tile's ground at one sample in the colours the globe draws it (its measured rows and stains laid on by
+ * `withGround` and `stainTiles`), linear reflectance at the three bands, without what grows on it: `bare` the ground as
+ * a whole, snow and all; `rock` what shows where its cover (the snow, or the dust mantle) does not lie. Undefined where
+ * the tile carries no colour of its own (then `groundColours` takes the material's palette at the kernel's albedo).
+ */
+export function bareAt(t: SurfaceTile, q: number): { bare: [number, number, number]; rock: [number, number, number] } | undefined {
+  const g = t.ground_rgb;
+  if (!g || !(g[q * 3]! >= 0)) return undefined;
+  const lin = (c: ArrayLike<number>, o = 0): [number, number, number] => [srgbToLinear(c[o]!), srgbToLinear(c[o + 1]!), srgbToLinear(c[o + 2]!)];
+  if ((t.snow?.[q] ?? 0) > 0) {
+    // Ground and snow mixed by area, as bright as the kernel says the place is (its albedo already mixes the two).
+    let bald = BALD.get(t);
+    if (!bald) BALD.set(t, (bald = { ...t }));
+    delete bald.plants_rgba;
+    const c = lin(sampleColour(bald, q));
+    const k = t.albedo[q]! / 1000 / Math.max(1e-3, 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]);
+    return { bare: [Math.min(1, c[0] * k), Math.min(1, c[1] * k), Math.min(1, c[2] * k)], rock: lin(bareColour(t, q)) };
+  }
+  if (t.cover[q] !== 0) return undefined;
+  const bare = lin(g, q * 3);
+  const r = t.rock_rgb;
+  return { bare, rock: r && r[q * 3]! >= 0 ? lin(r, q * 3) : bare };
+}
+/** Tiles without their plants, kept per tile (the plants are laid over the ground apart, `groundColours`). */
+const BALD = new WeakMap<SurfaceTile, SurfaceTile>();
 
 /**
  * Read the tiles into a grid of n × n points over ±half_m about the site. Liquid covers sit flat at sea level. A body
@@ -116,6 +145,7 @@ export function readPatch(tiles: readonly SurfaceTile[], lat_deg: number, lon_de
   const liquid = tiles.find((t) => t.liquid)?.liquid;
   if (liquid) p.liquid = liquid;
   if (tiles.some((t) => t.plants_rgba)) p.plants = new Uint8Array(N * 4);
+  if (tiles.some((t) => t.ground_rgb)) p.bare = new Float32Array(N * 3).fill(NaN);
   let last = 0;
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
@@ -149,6 +179,8 @@ export function readPatch(tiles: readonly SurfaceTile[], lat_deg: number, lon_de
       p.albedo[k] = (al(at(i0, j0)) * (1 - fx) + al(at(i1, j0)) * fx) * (1 - fy) + (al(at(i0, j1)) * (1 - fx) + al(at(i1, j1)) * fx) * fy;
       const grows = p.plants && cover === 0 ? plantsAt(t, near) : undefined;
       if (grows) p.plants!.set(grows, k * 4);
+      const own = p.bare ? bareAt(t, near) : undefined;
+      if (own) p.bare!.set(own.bare, k * 3);
       last = p.height_m[k]!;
     }
   return p;
@@ -284,6 +316,8 @@ export interface GroundPoint {
   depth: number;
   /** The kernel's own height here, before anything finer is drawn (contours follow it); `z` when left out. */
   kernel_z?: number;
+  /** The ground's own colour as the globe draws it (`bareAt`), linear reflectance; left out: the palette at `albedo`. */
+  bare?: readonly [number, number, number] | undefined;
   /** The liquid lying here and its own optics (liquid-optics.ts), which colour it; a liquid without them is drawn clear. */
   liquid?: LiquidOptics;
   /** What grows here: its colour (sRGB 0..255) and the share of the ground it hides (0..255). */
@@ -306,7 +340,7 @@ export function groundColours(g: GroundPoint): { albedo: [number, number, number
   if ((cov === "water" || cov === "hydrocarbon") && g.liquid?.deep_rgb && g.liquid.absorb_per_m) return { albedo: [Math.min(1, lin[0]), Math.min(1, lin[1]), Math.min(1, lin[2])], chart };
   const lum = Math.max(0.01, 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]);
   const k = Math.max(0.01, g.albedo) / lum;
-  const bare: [number, number, number] = [Math.min(1, lin[0] * k), Math.min(1, lin[1] * k), Math.min(1, lin[2] * k)];
+  const bare: [number, number, number] = g.bare ? [g.bare[0], g.bare[1], g.bare[2]] : [Math.min(1, lin[0] * k), Math.min(1, lin[1] * k), Math.min(1, lin[2] * k)];
   const p = g.plants;
   if (!p) return { albedo: bare, chart };
   // Plants over the ground, mixed by the share of it they hide (living-look.ts), in light and in the chart's colours.
@@ -392,7 +426,7 @@ export function patchPoint(p: Patch, x: number, y: number): GroundPoint {
   const j = Math.min(p.n - 1, Math.max(0, Math.round((y + p.half_m) / p.step_m)));
   const k = j * p.n + i;
   const z = heightAt(p, x, y);
-  return { z, cover: p.cover[k]!, material: p.material[k]!, albedo: p.albedo[k]!, depth: Math.max(0, p.height_m[k]! - p.floor_m[k]!), ...(p.liquid ? { liquid: p.liquid } : {}), ...(p.plants && p.plants[k * 4 + 3]! > 0 ? { plants: [p.plants[k * 4]!, p.plants[k * 4 + 1]!, p.plants[k * 4 + 2]!, p.plants[k * 4 + 3]!] as const } : {}) };
+  return { z, cover: p.cover[k]!, material: p.material[k]!, albedo: p.albedo[k]!, depth: Math.max(0, p.height_m[k]! - p.floor_m[k]!), ...(p.liquid ? { liquid: p.liquid } : {}), ...(p.bare && p.bare[k * 3]! >= 0 ? { bare: [p.bare[k * 3]!, p.bare[k * 3 + 1]!, p.bare[k * 3 + 2]!] as const } : {}), ...(p.plants && p.plants[k * 4 + 3]! > 0 ? { plants: [p.plants[k * 4]!, p.plants[k * 4 + 1]!, p.plants[k * 4 + 2]!, p.plants[k * 4 + 3]!] as const } : {}) };
 }
 
 /**

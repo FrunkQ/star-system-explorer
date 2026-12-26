@@ -11,7 +11,7 @@
 // A layer of the world stage (step D): the stage makes the canvas's renderer (with a logarithmic depth buffer, which
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, Group, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Points, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D } from "three";
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, Group, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Points, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, Vector2, type Object3D } from "three";
 import { startFinish, type Finish } from "./finish.ts";
 import { LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
@@ -23,21 +23,24 @@ import { fresnelNode } from "./sea-node.ts";
 import { createLander, type LanderPaint, type LanderPose } from "./surface-lander.ts";
 import { createBuilt, type BuiltOnGround } from "./ground-built.ts";
 import type { PlantsDrawn } from "./gpu-plants.ts";
-import type { PlantReach } from "./ground-plants.ts";
-import { createGroundGpu, KIT_ANISOTROPY, type GroundGpu } from "./gpu-ground.ts";
+import { createGroundGpu, KIT_ANISOTROPY, MID_VARY, type GroundGpu, type GroundMarch } from "./gpu-ground.ts";
+import { coverTint, createRelief, groundCover } from "./gpu-relief.ts";
+import { createFarLand, type FarLandTable } from "./gpu-far-land.ts";
+import { NO_SLOPE } from "./ground-relief.ts";
+import { skyLean } from "./ground-sky.ts";
 import type { StandingMesh } from "./gpu-standing.ts";
 import { eyeLevel } from "./surface-patch.ts";
 import { createWindow, type WindowFrame } from "./gpu-window.ts";
 import { castShadows, createSunShadow } from "./gpu-shadow.ts";
-import type { GroundClipmap } from "./ground-clipmap.ts";
+import { GROUND_MARCH, type GroundClipmap } from "./ground-clipmap.ts";
 import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
-import { Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalWorld, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, varying } from "three/tsl";
+import { Discard, Fn, abs, asin, int, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalWorld, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, varying } from "three/tsl";
 import { TRANS_H, TRANS_W } from "./air-luts.ts";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
 import { cloudLetsThrough, lightAt, type GroundWeather } from "./ground-weather.ts";
-import { groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
+import { groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, skyFromTables, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
 
 export interface SurfaceMesh {
   key: string;
@@ -70,6 +73,8 @@ export interface SurfaceMesh {
   indices: Uint32Array;
   /** Drawn over lower layers where they overlap (a finer ring inside a coarser one). */
   layer: number;
+  /** A sheet of open ground that carries on past the baked ground (the near, middle or far ring): it gives way to the baked ground where that lies, and shows the same grain finer than its cells. */
+  sheet?: boolean;
   /** The looks this mesh is drawn in (absent: all). The baked ground replaces the near ground in True (GU2). */
   looks?: SurfaceFrame["look"][];
 }
@@ -209,7 +214,9 @@ export function standInTrains(wave_m: number, period_s: number, dir_rad: number,
  * jittered by up to a fifth (∫ over the cell of 1 − smoothstep(0.35, 0.95, r), taken numerically: 0.35). Shares
  * above it saturate at it (whitecaps rarely cover more than a tenth of a sea).
  */
-export const FOAM_FILL = 0.35;
+export /** How much of the baked ground's square the coarser sheets give way in, from its middle: the strip left at its rim hides the join. */
+const SHEET_GIVES_WAY = 0.9;
+const FOAM_FILL = 0.35;
 
 export interface SurfaceGpu {
   readonly backend: "webgpu" | "webgl2";
@@ -226,7 +233,9 @@ export interface SurfaceGpu {
    * The baked ground below the fact floor (GU2, ground-clipmap.ts), drawn in True and Wireframe round the eye;
    * null: none. `march` is the tier's shadow work (gpu-ground.ts GROUND_MARCH).
    */
-  setGround(c: GroundClipmap | null, march?: { sun: number; sky: number; rocks?: number; plants?: PlantReach }): void;
+  setGround(c: GroundClipmap | null, march?: GroundMarch): void;
+  /** The heights of the land round the site, for the shadows of what stands far off (null: none cast). */
+  setLand(t: FarLandTable | null): void;
   /** The standing rock to draw in the ground's own material (gpu-standing.ts), after `setGround`; null: none. */
   setStanding(m: StandingMesh | null): void;
   /** What the baked ground drew last frame: levels, the finest level's spacing, triangles, nodes baked, rocks drawn as shapes and whether rocks are still being placed (for the HUD and measuring). */
@@ -321,6 +330,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uGd = uniform(new Vector3(0.7, 0.7, 0.7)); // that lobe's asymmetry per colour
   const uGb = uniform(0.7); // the broad lobe's asymmetry
   const uIrrTop = uniform(1); // the sky-light table's top height, m
+  const uSkyLean = uniform(new Vector3(0, 0, 0)); // how far the sky's light leans toward the sun, per colour (skyLean)
+  const uSunFlat = uniform(new Vector2(1, 0)); // the sun's heading along the ground
   const uReach = uniform(20e3); // the view tables' slices reach this far, m
   const uRate = uniform(0); // the slices are kept over this extinction, per m (ViewTables.rate)
   const uSkyK = uniform(0); // and the sky over this
@@ -367,12 +378,14 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const sunLightOn = (n: Node<"vec3">, p?: Node<"vec3">) => uSunRgb.mul(sunT(p)).mul(max(dot(n, uSun), float(0))).mul(weather.sunShare(p ?? vec3(0, 0, 0)));
   /**
    * The sky's light on a surface of normal n at camera-relative position p: the table's light on level ground at
-   * that height (ground-air.ts), a tilted surface seeing less of the sky by (1 + n_z) / 2.
+   * that height (ground-air.ts), a tilted surface seeing less of the sky by (1 + n_z) / 2, and the part of it it faces.
    */
   const skyLightOn = (n: Node<"vec3">, p?: Node<"vec3">) => {
     const h = p ? max(uEyeZ.add(p.z), 0) : uEyeZ;
     const uv = vec2(clamp(uSun.z.sub(IRR_MU_LO).div(1 - IRR_MU_LO), 0, 1).mul((IRR_MU - 1) / IRR_MU).add(0.5 / IRR_MU), clamp(h.div(uIrrTop), 0, 1).mul((IRR_H - 1) / IRR_H).add(0.5 / IRR_H));
-    return weather.skyUnder(uSunRgb.mul(texture(eTex, uv).xyz).add(uStarSky), h).mul(n.z.mul(0.5).add(0.5));
+    // The clear sky is brighter toward the sun, so ground tilted that way takes more of it (ground-sky.ts skyLean).
+    const lean = max(float(1).add(uSkyLean.mul(dot(vec2(n.x, n.y), uSunFlat))), float(0));
+    return weather.skyUnder(uSunRgb.mul(texture(eTex, uv).xyz).mul(lean).add(uStarSky), h).mul(n.z.mul(0.5).add(0.5));
   };
   /**
    * What the eye sees of light `lit` leaving the point at camera-relative position p: dimmed by the air between and
@@ -476,12 +489,48 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   let starKey = "";
   let auroraSky: AuroraSkyGpu | null = null;
 
+  // The land's own shadow on the coarser sheets, by the march the baked ground makes past its square (gpu-far-land.ts).
+  const farLand = createFarLand();
+  const relief = createRelief(backend === "webgpu" ? KIT_ANISOTROPY : 1, backend === "webgpu");
+  const uSunSite = uniform(new Vector3(0, 0, 1)); // toward the sun in the site's own frame
+  const uLandSteps = uniform(0);
+  const uSheet = uniform(0).onObjectUpdate(({ object }) => ((object?.userData as { sheet?: boolean } | undefined)?.sheet ? 1 : 0));
+  // The baked ground's square: its middle on the site (x, y), its half width less the strip kept, in its own nodes (z;
+  // negative: none), and the turn from site metres to its nodes.
+  const uBaked = uniform(new Vector4(0, 0, -1, 0));
+  const uBakedInv = uniform(new Vector4(1, 0, 0, 1));
+  // Its mean grain: bare rock's colour over the ground's, less 1, and the slope at a metre; its Hurst exponent and share mantled.
+  const uGrain = uniform(new Vector4(0, 0, 0, NO_SLOPE));
+  const uGrainH = uniform(new Vector2(0.8, 0));
+  const landShade = Fn(() => {
+    const flat = max(length(uSunSite.xy), float(1e-4));
+    const horizon = atan(farLand.rise(positionLocal.xy, positionLocal.z, uSunSite.xy.div(flat), float(0), int(uLandSteps)));
+    const up = asin(clamp(uSunSite.z, -1, 1));
+    return smoothstep(horizon.sub(uSunR), horizon.add(uSunR), up);
+  })();
+
   // The ground, true look: albedo lit by the sun through the air and by the sky, seen through the air.
   const trueNode = Fn(() => {
-    const alb = attribute("albedo", "vec3");
-    const n = normalize(normalWorld);
-    const sunLight = sunLightOn(n, positionWorld);
-    const skyLight = skyLightOn(n, positionWorld);
+    const wet = attribute("wet", "float");
+    const onSheet = uSheet.greaterThan(0.5).and(wet.lessThan(0.01));
+    const here = varying(positionLocal.xy);
+    // The coarse sheet gives way to the baked ground inside its square, but for a strip at the rim that hides the join.
+    // (Its cells chord across valleys, so where both were drawn it stood through the baked ground in hard-edged pieces.)
+    const off = here.sub(uBaked.xy);
+    const node = vec2(uBakedInv.x.mul(off.x).add(uBakedInv.y.mul(off.y)), uBakedInv.z.mul(off.x).add(uBakedInv.w.mul(off.y)));
+    Discard(onSheet.and(max(abs(node.x), abs(node.y)).lessThan(uBaked.z)));
+    // The ground finer than the sheet's cells: the same picture the baked ground draws (gpu-relief.ts), with its mean
+    // roughness and its mean shares of bare rock and mantle.
+    const nMesh = normalize(normalWorld);
+    const px = relief.pixel();
+    const rough = relief.at(here, vec3(1, 0, 0), vec3(0, 1, 0), px, uGrain.w, uGrainH.x);
+    const lies = max(float(1).div(float(1).add(dot(nMesh.xy, nMesh.xy).div(max(nMesh.z.mul(nMesh.z), float(1e-3))).mul(3))), float(0.35));
+    const onIt = select(onSheet, float(1), float(0));
+    const n = normalize(nMesh.sub(vec3(rough.slope.x, rough.slope.y, 0).mul(lies).mul(onIt)));
+    const mantled = groundCover(uGrainH.y, rough.rank, float(0.1), px.foot);
+    const alb = attribute("albedo", "vec3").mul(max(vec3(1, 1, 1).add(coverTint(uGrain.xyz, uGrainH.y, mantled).add(rough.rank.sub(0.5).mul(2 * MID_VARY)).mul(onIt)), vec3(0.05)));
+    const sunLight = sunLightOn(n, positionWorld).mul(mix(float(1), varying(landShade), onIt));
+    const skyLight = skyLightOn(n, positionWorld).mul(mix(float(1), rough.open, onIt));
     const lampLight = lamps.lightOn(n, positionWorld);
     // Rock in true 3D (ground-solids.ts): no sun under a roof; in an open cut the sun reaches a point only if its ray
     // leaves through the opening (the cut's cross-section, its rim at the depth given); the rest is light scattered in
@@ -495,7 +544,6 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const scattered = select(isCave, alb.mul(uSunRgb.mul(sunT(positionWorld)).mul(max(uSun.z, float(0)))).mul(cave.w), vec3(0, 0, 0));
     const land = weather.wetted(alb).mul(sunLight.mul(sunShare).add(skyLight.mul(select(isCave, cave.w, float(1)))).add(lampLight).add(scattered)).div(Math.PI).add(weather.sheen(n, positionWorld).mul(select(isCave, float(0), float(1))));
     // The sea: wave slopes on the water's normal, the sky mirrored in it by Fresnel's law and the sun's glint.
-    const wet = attribute("wet", "float");
     const site = vec2(positionWorld.x.add(uEyeXY.x), positionWorld.y.add(uEyeXY.y));
     let sx: Node<"float"> = float(0);
     let sy: Node<"float"> = float(0);
@@ -691,6 +739,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // The baked ground (GU2): lit by the same sun and sky, and seen through the same air (GU1's shared tables).
   let ground: GroundGpu | null = null;
   let groundMap: GroundClipmap | null = null;
+  let bakedKey = "";
   let groundLast: ReturnType<GroundGpu["place"]> | null = null;
   const groundLight = {
     lit: (alb: Node<"vec3">, n: Node<"vec3">, p: Node<"vec3">, shadow: Node<"float">, sky: Node<"float">) => weather.wetted(alb).mul(sunLightOn(n, p).mul(shadow).add(skyLightOn(n, p).mul(sky)).add(lamps.lightOn(n, p))).div(Math.PI).add(weather.sheen(n, p).mul(sky)),
@@ -768,6 +817,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         const m = new Mesh(g, matsFor(s.layer).true);
         m.frustumCulled = false;
         m.renderOrder = s.layer;
+        m.userData.sheet = !!s.sheet;
         meshes.set(s.key, m);
         site.add(m);
         const eg = new BufferGeometry();
@@ -803,12 +853,19 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     setStanding(m) {
       ground?.setStanding(m);
     },
-    setGround(c, march) {
+    setLand(t) {
+      farLand.set(t);
+    },
+    setGround(c, march = GROUND_MARCH.ultra) {
       if (ground) (site.remove(ground.group), ground.dispose(), (ground = null));
       groundMap = c;
       groundLast = null;
+      uLandSteps.value = march.far;
+      uBaked.value.z = -1;
+      uGrain.value.w = NO_SLOPE;
+      bakedKey = "";
       if (!c) return;
-      ground = createGroundGpu(c.s.n, c.levels.length, groundLight, march, backend === "webgpu" ? KIT_ANISOTROPY : 1);
+      ground = createGroundGpu(c.s.n, c.levels.length, groundLight, march, backend === "webgpu" ? KIT_ANISOTROPY : 1, relief, farLand);
       site.add(ground.group);
       castShadows(ground.casters);
     },
@@ -843,6 +900,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       camera.lookAt(f.forward[0], f.forward[1], f.forward[2]);
       const isTrue = f.look === "true";
       uSun.value.set(f.sun[0], f.sun[1], f.sun[2]);
+      const flat = Math.hypot(f.sun[0], f.sun[1]);
+      uSunFlat.value.set(flat > 1e-6 ? f.sun[0] / flat : 1, flat > 1e-6 ? f.sun[1] / flat : 0);
+      uSunSite.value.set(asked.sun[0], asked.sun[1], asked.sun[2]);
       uSunRgb.value.set(f.sunRgb[0], f.sunRgb[1], f.sunRgb[2]);
       const thin = Math.exp(-Math.max(0, f.eye[2]) / Math.max(1, f.scale_height_m));
       uEyeZ.value = f.eye[2];
@@ -879,6 +939,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         uRate.value = vt.rate;
         uSkyK.value = vt.rate * ga.shape.scale_height * ga.radius_m;
         uPeak.value.set(vt.peak.gas, vt.peak.grain, vt.peak.multi);
+        uSkyLean.value.set(...skyLean((d, sun, out) => skyFromTables(ga, vt, d, sun, out), sq));
       }
       uFd.value.set(...ga.phase.fd);
       uGd.value.set(...ga.phase.gd);
@@ -1015,6 +1076,18 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       if (ground && groundMap) {
         groundLast = ground.place(groundMap, { look: f.look, ...(f.wire ? { wire: f.wire } : {}), eye: asked.eye, sun: asked.sun, sun_radius: f.sun_radius, radius_m: f.radius_m });
         ground.group.visible = f.look !== "3d";
+        // Where the baked ground lies now, for the sheets that give way to it.
+        const L0 = groundMap.levels[0]!;
+        const key = L0.filled ? `${L0.version}` : "";
+        if (key !== bakedKey) {
+          bakedKey = key;
+          const at = groundMap.square();
+          uBaked.value.set(at.x, at.y, L0.filled ? at.half * SHEET_GIVES_WAY : -1, 0);
+          uBakedInv.value.set(...at.inv);
+          const g = groundMap.meanGrain();
+          uGrain.value.set(...g.contrast, g.log2_slope);
+          uGrainH.value.set(g.hurst, g.over);
+        }
       }
       // The sun's shadow picture, drawn again only when the eye, the sun or the casters moved (True only).
       if (isTrue) {
@@ -1039,6 +1112,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     dispose() {
       finish?.dispose();
       ground?.dispose();
+      relief.dispose();
+      farLand.dispose();
       dropAll();
       lander.dispose();
       builtHere.dispose();

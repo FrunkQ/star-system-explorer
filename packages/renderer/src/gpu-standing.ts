@@ -17,7 +17,8 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, Mesh } from "
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Fn, abs, attribute, float, floor, fwidth, int, ivec2, length, max, mix, normalWorld, normalize, positionWorld, select, smoothstep, textureLoad, vec2, vec3, vec4 } from "three/tsl";
 import type { DataTexture } from "three";
-import { bounceOf, sunVisOf, WALL_NZ, type GroundLight } from "./gpu-ground.ts";
+import { bounceOf, KIT_FADE, sunVisOf, WALL_NZ, type GroundLight } from "./gpu-ground.ts";
+import { FACE_HURST, FACE_SLOPE, type Relief } from "./gpu-relief.ts";
 import { FADE_TEXELS } from "./ground-materials.ts";
 import { castShadows } from "./gpu-shadow.ts";
 import { followApply, followRead, followTops, readersOf } from "./ground-solids.ts";
@@ -29,6 +30,8 @@ type N = any;
 /** The shared reads of the ground's material (gpu-ground.ts), handed over so the rock draws with the same kit. */
 export interface KitReads {
   kit(uv: N, layer: N): N;
+  /** The grain finer than any mesh (gpu-relief.ts). */
+  relief: Relief;
   hexKitH(uv: N, layer: N, az?: N): { t: N; h: N };
   sunHeading(axX: N, axY: N, cd: N, sd: N): N;
   texelLitOf(h: N, nrm: N, near: N): N;
@@ -109,10 +112,9 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
     const wall: N = abs(nMesh.z).add(jitter.mul(0.08)).lessThan(float(WALL_NZ));
     const plane: N = select(wall, vec2(site.x.mul(tW.x).add(site.y.mul(tW.y)), z), site);
     const uA: N = plane.div(width);
-    const foot: N = length(fwidth(uA)).mul(FADE_TEXELS);
-    const wNear: N = float(1).sub(smoothstep(float(0.6), float(2.5), foot));
-    const wFar: N = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.137)));
-    const wMid: N = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.0188)));
+    // The structure at its own size alone, giving way to the fine grain every ground here shares (gpu-relief.ts).
+    const px = r.relief.pixel();
+    const wNear: N = float(1).sub(smoothstep(float(KIT_FADE[0]), float(KIT_FADE[1]), px.foot.div(width).mul(FADE_TEXELS)));
     const upW: N = normalize(vec3(0, 0, 1).sub(nMesh.mul(nMesh.z)));
     const axX: N = select(wall, vec3(tW.x, tW.y, 0), vec3(1, 0, 0));
     const axY: N = select(wall, upW, vec3(0, 1, 0));
@@ -120,13 +122,12 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
     const zero: N = float(0);
     const nearH: N = r.hexKitH(uA, ka, r.sunHeading(axX, axY, one, zero));
     const aN: N = nearH.t;
-    const aF: N = r.kit(uA.mul(0.137).add(vec2(0.31, 0.77)), ka);
-    const aM: N = r.kit(uA.mul(0.0188).add(vec2(0.63, 0.11)), ka);
     const slope = (t: N): N => t.yz.sub(0.5).mul(2);
-    const sl: N = slope(aN).mul(wNear).add(slope(aF).mul(wFar.mul(0.5))).add(slope(aM).mul(wMid.mul(0.3)));
+    const rough = r.relief.at(plane, axX, axY, px, float(FACE_SLOPE), float(FACE_HURST));
+    const sl: N = slope(aN).mul(wNear).add(rough.slope);
     const tilt: N = select(wall, vec3(tW.x, tW.y, 0).mul(sl.x).add(upW.mul(sl.y)), vec3(sl.x, sl.y, 0));
     const nrm: N = normalize(nMesh.sub(tilt));
-    const openTex: N = mix(float(1), aN.w, wNear);
+    const openTex: N = mix(float(1), aN.w, wNear).mul(rough.open);
     // The open sky over the face: all of it facing up, half facing sideways, the floor facing down.
     const sky: N = mix(float(SKY_FLOOR), float(1), max(nrm.z.mul(0.5).add(0.5), float(0))).mul(openTex);
     const texelLit: N = r.texelLitOf(nearH.h, nMesh, wNear);

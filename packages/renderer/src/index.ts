@@ -171,6 +171,7 @@ export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-pa
 // The baked ground below the fact floor (GU2).
 export { finestLevel, levelCentre, levelSpacing, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_PX_PER_SAMPLE, STACK_TILES, STACK_TOP, type GroundStack, type StackLevel, type StackView } from "./ground-stack.ts";
 export { CLIPMAP_TIERS, clipmapBudget, clipmapTier, GROUND_MARCH, GroundClipmap, levelCount, looseReposeTan, MATERIAL_SHAPE } from "./ground-clipmap.ts";
+export { farLandTable, type FarLandTable } from "./gpu-far-land.ts";
 export { STRUCTURES, recipeOf, sunRatio } from "./ground-materials.ts";
 export { golombekQ, rockShareAbove, ROCK_MIN_M } from "./ground-rocks.ts";
 export type { ClipmapTier, GroundDetail } from "./ground-clipmap.ts";

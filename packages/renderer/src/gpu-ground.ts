@@ -20,6 +20,8 @@ import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, 
 import { FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
+import { coverTint, groundCover, type Relief } from "./gpu-relief.ts";
+import type { FarLand } from "./gpu-far-land.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
 import { PLANT_REACH, type PlantReach } from "./ground-plants.ts";
 import { MAX_WORN, nearestWorn } from "./ground-tracks.ts";
@@ -40,7 +42,9 @@ const TALUS_KIND = STRUCTURE[TALUS]!;
 /** Anisotropic filtering of the kit's pictures on a real GPU (WebGPU; the device's own cap applies). Software WebGL2 (CI, headless) draws with none: there it slowed frames past the tests' waits. */
 export const KIT_ANISOTROPY = 8;
 /** How far the patchy brightness between kernel samples swings either way (a share of the reflectance). */
-const MID_VARY = 0.25;
+export const MID_VARY = 0.12;
+/** Texels of FADE_TEXELS a pixel spans where the structure kit's read begins to give way to the relief, and where it is gone. */
+export const KIT_FADE: readonly [number, number] = [1.5, 6];
 /** Hex cells a picture repeat across (hex tiling): about one and a half cells to a repeat. */
 const HEX_SCALE = 1.5;
 
@@ -105,7 +109,16 @@ export interface GroundGpu {
   dispose(): void;
 }
 
-export function createGroundGpu(n: number, levels: number, light: GroundLight, march: { sun: number; sky: number; rocks?: number; plants?: PlantReach } = { ...GROUND_MARCH.ultra, plants: PLANT_REACH.ultra }, anisotropy = 1): GroundGpu {
+/** How far each point looks: steps toward the sun over the baked ground and past it over the land round the site, steps for the open sky, and the most rocks and plants drawn as shapes. */
+export interface GroundMarch {
+  sun: number;
+  far: number;
+  sky: number;
+  rocks?: number;
+  plants?: PlantReach;
+}
+
+export function createGroundGpu(n: number, levels: number, light: GroundLight, march: GroundMarch, anisotropy: number, relief: Relief, farLand: FarLand): GroundGpu {
   const group = new Group();
   group.frustumCulled = false;
 
@@ -205,6 +218,14 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   reflTex.minFilter = reflTex.magFilter = NearestFilter;
   reflTex.needsUpdate = true;
 
+  // The grain of level 0's nodes (ground-clipmap.ts `grain`): bare rock's colour less the ground's, and how rough.
+  const grainData = new Uint16Array(n * n * 4);
+  const grainTex = new DataTexture(grainData, n, n, RGBAFormat, HalfFloatType);
+  grainTex.minFilter = grainTex.magFilter = LinearFilter;
+  grainTex.wrapS = grainTex.wrapT = RepeatWrapping;
+  grainTex.needsUpdate = true;
+  const uHurst = uniform(0.8);
+
   const uEyeXY = uniform(new Vector2(0, 0));
   /** The eye's height in the site's frame, m (a wall's pictures are fixed to the place, not to the eye). */
   const uEyeZ = uniform(0);
@@ -291,7 +312,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     return alb.mul(dusty.mul(surge)).add(vec3(spec));
   };
   // Rocks near the eye as shapes (GU5), on the tiers that draw them; farther and smaller ones are in the heights.
-  const rocks = createRocksGpu(light, march.rocks ?? 0, sunReflect);
+  const rocks = createRocksGpu(light, march.rocks ?? 0, sunReflect, relief);
   const plantReach = march.plants ?? PLANT_REACH.basic;
   const plants = createPlantsGpu(light, plantReach);
   // Rocks and plants together: what casts.
@@ -393,7 +414,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   /** Lit only where the sun stands over the texel's own horizon `h` (its edge as wide as the sun), weighted by `near`. */
   const texelLitOf = (h: N, nrm: N, near: N): N => mix(float(1), smoothstep(h.sub(0.02), h.add(0.02), asin(clamp(dot(uSun, nrm), float(-1), float(1)))), near);
   // Standing rock (hoodoos, towers, fins, cliff faces) in this same material (GU13b).
-  const standing = createStandingGpu(light, sunReflect, { kit, hexKitH, sunHeading, texelLitOf, reflTex, eyeXY: uEyeXY, eyeZ: uEyeZ });
+  const standing = createStandingGpu(light, sunReflect, { kit, relief, hexKitH, sunHeading, texelLitOf, reflTex, eyeXY: uEyeXY, eyeZ: uEyeZ });
   group.add(standing.group);
   let standingRefined = -1;
   let standingFollowed = "";
@@ -438,7 +459,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     const dj = Ji.z.mul(rx).add(Ji.w.mul(ry));
     const tx = wrap(floor(di.add(half + 0.5)).add(t3.z));
     const ty = wrap(floor(dj.add(half + 0.5)).add(t3.w));
-    return hAt(k, int(tx), int(ty)).add(t0.z).sub(drop(vec2(qx, qy)));
+    // Past the level's own square there is no node to read (its texture wraps to the far side's): nothing stands there.
+    return select(max(abs(di), abs(dj)).lessThan(half), hAt(k, int(tx), int(ty)).add(t0.z).sub(drop(vec2(qx, qy))), float(-1e6));
   };
   /** The finest level (≤ k) whose square holds a point at distance r from the eye. */
   const levelFor = (k: N, r: N, s0: N): N => clamp(floor(log2(float(half).mul(s0).div(max(r, 1e-3)))), float(0), k);
@@ -528,6 +550,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
           const zz = groundAtLevel(kk, qx, qy);
           best.assign(max(best, zz.sub(z).div(dist)));
         });
+      // And past them the land round the site: a canyon's far wall or a range on the horizon, the same from every level.
+      if (march.far > 0) best.assign(max(best, farLand.rise(uEyeXY.add(xy), z.add(uEyeZ), dir, t7.w.mul(1.5 * 2.2 ** march.sun), march.far)));
       // How much sky: the mean rise of the horizon round four ways at short range (none on the basic tier).
       if (march.sky > 0) {
         const lost = float(0).toVar();
@@ -625,26 +649,27 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const plane = select(wall, vec2(dot(site, tW), p.z.add(uEyeZ)), site);
       const sr = vec2(cd.mul(plane.x).add(sd.mul(plane.y)), sd.negate().mul(plane.x).add(cd.mul(plane.y)));
       const uA = sr.div(widthA);
-      // How many of the picture's texels one pixel spans: the near read fades out before it would shimmer; the far read
-      // (the same structure 7.3 times larger) carries on further, and fades in its turn.
-      const foot = length(fwidth(uA)).mul(FADE_TEXELS);
-      const wNear = float(1).sub(smoothstep(float(0.6), float(2.5), foot));
-      const wFar = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.137)));
-      // The middle distance: the same structure 53 times larger again, so ground past the far read never goes plain.
-      const wMid = float(1).sub(smoothstep(float(0.6), float(2.5), foot.mul(0.0188)));
+      // How many of the picture's texels one pixel spans: the structure is read at its own size alone, until its shapes
+      // are too small to see; from there on, and under it, the rough ground between the mesh and the pixel shows
+      // (gpu-relief.ts), at every distance.
+      const px = relief.pixel();
+      const foot = px.foot.div(widthA).mul(FADE_TEXELS);
+      const wNear = float(1).sub(smoothstep(float(KIT_FADE[0]), float(KIT_FADE[1]), foot));
       // The sun's heading in the near picture's frame (the plane's axes, turned as `sr`), for the texels' own horizons.
       const axX = select(wall, vec3(tW.x, tW.y, 0), vec3(1, 0, 0));
       const axY = select(wall, normalize(vec3(0, 0, 1).sub((nMesh as N).mul(nMesh.z))), vec3(0, 1, 0));
       const nearH = hexKitH(uA, ka, sunHeading(axX, axY, cd, sd));
       const aN = nearH.t;
       const texelLit = texelLitOf(nearH.h, nMesh, wNear);
-      const aF = kit(uA.mul(0.137).add(vec2(0.31, 0.77)), ka);
-      const aM = kit(uA.mul(0.0188).add(vec2(0.63, 0.11)), ka);
+      const grain: N = texture(grainTex, vUv);
+      const rough = relief.at(plane, axX, axY, px, grain.w, uHurst);
+      // Bumps lie flatter on ground already steep, as the levels' own do (ground-clipmap.ts, SLOPE_DAMP).
+      const lies = max(float(1).div(float(1).add(dot(nh, nh).div(max(nMesh.z.mul(nMesh.z), float(1e-3))).mul(3))), float(0.35));
       const bN = hexKit(uA.add(vec2(0.5, 0.21)), kb);
       const oN = hexKit(sr.div(widthO), ko);
       const slope = (t: N): N => t.yz.sub(0.5).mul(2);
       // Heights as ranks; the second structure shows through where it stands higher (a height blend, not a fade).
-      const hA = mix(mix(mix(float(0.5), aM.x, wMid), aF.x, wFar), aN.x, wNear);
+      const hA = mix(rough.rank, aN.x, wNear);
       const tA = hA.add(float(1).sub(wb));
       const tB = mix(float(0.5), bN.x, wNear).add(wb);
       const top = max(tA, tB).sub(0.15);
@@ -655,22 +680,24 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const fb = gb.div(gs);
       const rank = hA.mul(fa).add(mix(float(0.5), bN.x, wNear).mul(fb));
       // The overlay (dust, snow) lies where the rank falls under the kernel's share, hollows first: its area is the share.
-      const cover = float(1).sub(smoothstep(share.sub(0.04), share.add(0.04), rank)).mul(select(share.greaterThan(0.002), float(1), float(0)));
-      const sUnder = slope(aN).mul(fa.mul(wNear)).add(slope(aF).mul(fa.mul(wFar).mul(0.5))).add(slope(aM).mul(fa.mul(wMid).mul(0.3))).add(slope(bN).mul(fb.mul(wNear)));
+      const edge = mix(float(0.1), float(0.04), wNear);
+      const cover = groundCover(share, rank, edge, px.foot);
+      const sUnder = slope(aN).mul(fa.mul(wNear)).add(slope(bN).mul(fb.mul(wNear)));
       const sOver = slope(oN).mul(wNear);
       const sl: N = mix(sUnder, sOver, cover);
       // Back from the structure's turned frame to east and north (on a wall: along it and up it).
-      const sx: N = cd.mul(sl.x).sub(sd.mul(sl.y));
-      const sy: N = sd.mul(sl.x).add(cd.mul(sl.y));
+      const sx: N = cd.mul(sl.x).sub(sd.mul(sl.y)).add(rough.slope.x.mul(lies));
+      const sy: N = sd.mul(sl.x).add(cd.mul(sl.y)).add(rough.slope.y.mul(lies));
       const upW = normalize(vec3(0, 0, 1).sub((nMesh as N).mul(nMesh.z)));
       const tilt = select(wall, vec3(tW.x, tW.y, 0).mul(sx).add(upW.mul(sy)), vec3(sx, sy, 0));
       const nrm0: N = normalize((nMesh as N).sub(tilt));
-      const openSky = mix(float(1), mix(mix(aN.w, bN.w, fb), oN.w, cover), wNear);
-      // Brightness between the kernel's samples: patchy, isotropic and mean-preserving (two reads of the same noise
-      // picture differenced, so its average is exactly zero), at tens and hundreds of metres; the sample's reflectance
-      // stays the kernel's on average. Never on liquid. Fudge row gu4-walls-pictures.
-      const vary = kit(site.div(173.1), int(0)).x.sub(kit(site.div(173.1).add(vec2(0.5, 0.29)), int(0)).x)
-        .add(kit(site.div(587.9).add(vec2(0.17, 0.83)), int(0)).x.sub(kit(site.div(587.9).add(vec2(0.71, 0.4)), int(0)).x));
+      const openSky = mix(float(1), mix(mix(aN.w, bN.w, fb), oN.w, cover), wNear).mul(rough.open);
+      // Brightness between the kernel's samples: hollows darker, crests lighter, evenly both ways about the sample's own
+      // reflectance (the rank is spread evenly round a half). Never on liquid. Fudge row gu4-patchy-brightness.
+      const vary = rough.rank.sub(0.5).mul(2);
+      // Rock and mantle each in their own colour, over their own shares of the ground: together the colour it has from
+      // orbit (ground-relief.ts coverContrast).
+      const own = coverTint(grain.xyz, r0.w, cover);
       // A carpet of crowns: lit tops and the shade between them, evenly both ways about the wood's colour.
       const crowns = min(max(lk.w.negate(), float(0)).div(6), float(1)).mul(smoothstep(uCarpet.x, uCarpet.y, length(p)));
       const lumps = (size: number): N => {
@@ -688,7 +715,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         return mix(mix(h(0, 0), h(1, 0), e.x), mix(h(0, 1), h(1, 1), e.x), e.y).sub(0.5).mul(seen);
       };
       const dapple = lumps(11).add(lumps(47).mul(0.6)).mul(crowns).mul(CARPET_DAPPLE);
-      const alb0 = lk.xyz.mul(clamp(float(1).add(dapple), float(0.35), float(1.65))).mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1)))));
+      const alb0 = max(lk.xyz.add(own), vec3(0.003)).mul(clamp(float(1).add(dapple), float(0.35), float(1.65))).mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1)))));
       // Worn ground: churned soil in place of the structure's own patchiness, darker in the ruts; under rain, standing
       // water where it lies low (the ruts and the structure's hollows), flat, so it mirrors the sky and the lamps.
       const patchy = kit(site.div(11.3), int(0)).x.sub(kit(site.div(11.3).add(vec2(0.5, 0.29)), int(0)).x).mul(2);
@@ -786,6 +813,9 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         lookVersion = L0.version;
         for (let i = 0; i < n * n * 4; i++) lookData[i] = DataUtils.toHalfFloat(c.look[i]!);
         look.needsUpdate = true;
+        for (let i = 0; i < n * n * 4; i++) grainData[i] = DataUtils.toHalfFloat(c.grain[i]!);
+        grainTex.needsUpdate = true;
+        uHurst.value = c.hurst;
         rec0Data.set(c.recipe0);
         rec1Data.set(c.recipe1);
         rec0.needsUpdate = true;
@@ -893,6 +923,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       rocks.dispose();
       plants.dispose();
       standing.dispose();
+      grainTex.dispose();
       rec0.dispose();
       rec1.dispose();
       kitTex.dispose();

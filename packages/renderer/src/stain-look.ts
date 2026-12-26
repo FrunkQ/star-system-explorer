@@ -141,6 +141,9 @@ export function stainTiles(tiles: readonly SurfaceTile[], stains: readonly Stain
   return tiles.map((t) => {
     const n = t.material.length;
     const rgb = new Float32Array(n * 3).fill(NaN);
+    // What bare rock shows in the same place, for views near enough to tell it from the mantle (Land). Only where a
+    // stain lies on the mantle more than on the rock and the sample says how much mantle it has.
+    const swept = t.dust && ground.some((s) => s.bare !== undefined && !s.channel) ? new Float32Array(n * 3).fill(NaN) : null;
     const one = new Uint8Array(3);
     let any = false;
     for (let i = 0; i < n; i++) {
@@ -150,11 +153,16 @@ export function stainTiles(tiles: readonly SurfaceTile[], stains: readonly Stain
       }
       // The ground itself, before any lying snow or frost: sampleColour lays that over `ground_rgb` once, later.
       one.set(bareColour(t, i).map(Math.round));
+      if (swept) {
+        const bare = one.slice();
+        stainTexel(bare, 0, ground, 0, channelsOf(t, i));
+        swept.set(bare, i * 3);
+      }
       stainTexel(one, 0, ground, dustOf(t, i), channelsOf(t, i));
       rgb.set(one, i * 3);
       any = true;
     }
-    return any ? { ...t, ground_rgb: rgb } : t;
+    return any ? { ...t, ground_rgb: rgb, ...(swept ? { rock_rgb: swept } : {}) } : t;
   });
 }
 

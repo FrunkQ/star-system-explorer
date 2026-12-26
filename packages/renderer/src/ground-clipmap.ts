@@ -22,8 +22,9 @@ import type { Hole } from "./ground-solids.ts";
 import { cubeDirection as direction, type LiquidOptics, type LivingLook, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { PLANT_REACH } from "./ground-plants.ts";
 import { offStrip, type WornStrip } from "./ground-tracks.ts";
-import { groundColours, plantsAt, siteFrame, wetCover, type GroundPoint } from "./surface-patch.ts";
+import { bareAt, groundColours, plantsAt, siteFrame, wetCover, type GroundPoint } from "./surface-patch.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
+import { coverContrast, NO_SLOPE, slopeAtMetre } from "./ground-relief.ts";
 import { bedAt, bedHeight } from "./ground-beds.ts";
 
 /** Ledges (GU3e): slope (tan) where beds begin to show, and where fully; how strongly hard beds stand and soft ones weather back, per unit contrast. */
@@ -128,7 +129,7 @@ export type ClipmapTier = keyof typeof CLIPMAP_TIERS;
  * a point sees, in the vertex stage; and how many rocks are drawn as shapes near the eye (gpu-rocks.ts; none on the
  * basic tier and phones, where rocks are bumps in the ground only: design 7).
  */
-export const GROUND_MARCH = { ultra: { sun: 14, sky: 4, rocks: 12000, plants: PLANT_REACH.ultra }, high: { sun: 8, sky: 3, rocks: 3000, plants: PLANT_REACH.high }, basic: { sun: 5, sky: 0, rocks: 0, plants: PLANT_REACH.basic } } as const;
+export const GROUND_MARCH = { ultra: { sun: 14, far: 12, sky: 4, rocks: 12000, plants: PLANT_REACH.ultra }, high: { sun: 8, far: 10, sky: 3, rocks: 3000, plants: PLANT_REACH.high }, basic: { sun: 5, far: 6, sky: 0, rocks: 0, plants: PLANT_REACH.basic } } as const;
 
 /** The tier for a TrueRun plan tier ("gpu-ultra", "gpu-high", "gpu-basic", "still"). */
 export function clipmapTier(planTier: string): ClipmapTier {
@@ -173,7 +174,7 @@ export interface ClipmapSetup {
   /** Raise or lower along a direction (a lumpy small body's shape over its mean radius, as readPatch's `lump`). */
   lump?: (d: V3) => number;
   /** The ground where no tile was given: height (m), cover, material, albedo. */
-  beyond: (d: V3) => { z: number; cover: number; material: number; albedo: number; plants?: GroundPoint["plants"] };
+  beyond: (d: V3) => { z: number; cover: number; material: number; albedo: number; bare?: GroundPoint["bare"]; plants?: GroundPoint["plants"] };
   /** The ground's character for the whole site: what a node with no `character` tile over it draws from. */
   detail: GroundDetail;
   /**
@@ -249,6 +250,14 @@ export class GroundClipmap {
    * 1 where a liquid covers it, or minus how high its closed canopy stands over the ground, m (VG3's carpet).
    */
   readonly look: Float32Array;
+  /**
+   * Level 0's grain per node (toroidal), for what is drawn finer than the levels (ground-relief.ts): how much redder,
+   * greener, bluer bare rock is than the ground as a whole where some of it is mantled (`coverContrast`, linear
+   * reflectance; 0: no telling them apart), and the ground's roughness as log2 of its slope at a metre (`slopeAtMetre`).
+   */
+  readonly grain: Float32Array;
+  /** The ground's Hurst exponent over level 0, its mean over the nodes that are rough at all. */
+  hurst = 0.8;
   /** Level 0's material per node (MATERIALS index) and its surface age bucket (seeds the bumps: renewed ground, new bumps). */
   readonly material: Uint8Array;
   readonly era: Uint8Array;
@@ -302,6 +311,7 @@ export class GroundClipmap {
     const nn = setup.n * setup.n;
     this.levels = Array.from({ length: setup.levels }, (_, k) => ({ k, ox: 0, oy: 0, h: new Float64Array(nn), lf: new Float32Array(nn), filled: false, version: 0 }));
     this.look = new Float32Array(nn * 4);
+    this.grain = new Float32Array(nn * 4);
     this.material = new Uint8Array(nn);
     this.era = new Uint8Array(nn);
     this.first = new Float64Array(nn);
@@ -479,9 +489,45 @@ export class GroundClipmap {
       }
       L.filled = true;
       L.version++;
+      if (k === 0) this.hurst = this.meanHurst();
       // A node a level keeps is still its own value: every node is a pure function of the kernel's samples and its key.
     }
     return this.baked - before;
+  }
+
+  /** The mean Hurst exponent of level 0's nodes that have any roughness (0.8 where none has). */
+  private meanHurst(): number {
+    let sum = 0;
+    let of = 0;
+    for (let q = 0; q < this.first.length; q++) if (this.first[q]! > 0) ((sum += this.hurstPct[q]! / 100), of++);
+    return of ? sum / of : 0.8;
+  }
+
+  /** Level 0's square on the site: its middle (m), half its width in nodes, and the turn from site metres to its nodes (d i/d x, d i/d y, d j/d x, d j/d y). */
+  square(): { x: number; y: number; half: number; inv: [number, number, number, number] } {
+    const p = levelPlace(this, 0, 0, 0);
+    return { x: p.a[0], y: p.a[1], half: (this.s.n - 1) / 2, inv: p.Jinv };
+  }
+
+  /**
+   * Level 0's grain as a whole, for the coarser ground round it: bare rock's colour over the ground's, less 1, the
+   * share mantled, and the roughness (`grain`). Over the nodes that have any; NO_SLOPE where none has.
+   */
+  meanGrain(): { contrast: [number, number, number]; over: number; log2_slope: number; hurst: number } {
+    const c: [number, number, number] = [0, 0, 0];
+    let over = 0;
+    let slope = 0;
+    let of = 0;
+    for (let q = 0; q < this.first.length; q++) {
+      const s = this.grain[q * 4 + 3]!;
+      if (!(s > NO_SLOPE)) continue;
+      of++;
+      slope += s;
+      over += this.recipe0[q * 4 + 3]! / 255;
+      for (let b = 0; b < 3; b++) c[b] = c[b]! + this.grain[q * 4 + b]! / Math.max(1e-3, this.look[q * 4 + b]!);
+    }
+    if (!of) return { contrast: [0, 0, 0], over: 0, log2_slope: NO_SLOPE, hurst: this.hurst };
+    return { contrast: [c[0] / of, c[1] / of, c[2] / of], over: over / of, log2_slope: slope / of, hurst: this.hurst };
   }
 
   /** Whether every level up to `finest` is baked and current. */
@@ -507,6 +553,8 @@ export class GroundClipmap {
     let grain: number | undefined, crack: number | undefined, crackM: number | undefined, bed: number | undefined, bedM: number | undefined, bedDir: number | undefined;
     let layer: [number, number, number, number, number] | undefined;
     let plants: GroundPoint["plants"];
+    let bare: GroundPoint["bare"];
+    let rock: GroundPoint["bare"];
     if (this.plants) this.plants.fill(0, q * 4, q * 4 + 4);
     let canopy = 0;
     const inFace = i >= 0 && j >= 0 && i < this.N0 && j < this.N0;
@@ -520,6 +568,8 @@ export class GroundClipmap {
       albedo = t.albedo[a]! / 1000;
       age = t.surface_age_myr[a] ?? 0;
       plants = plantsAt(t, a);
+      const own = bareAt(t, a);
+      if (own) ((bare = own.bare), (rock = own.rock));
       const lv = t.living;
       if (this.plants && lv) {
         const tall = lv.canopy_dm[a]! / 10;
@@ -581,6 +631,7 @@ export class GroundClipmap {
       material = b.material;
       albedo = b.albedo;
       plants = b.plants;
+      bare = b.bare;
     }
     if (d && s.lump) z += (s.lump(d) - 1) * s.radius_m;
     const L = this.levels[0]!;
@@ -589,8 +640,10 @@ export class GroundClipmap {
     const depth = cover !== 0 ? Math.max(0, (s.sea_m ?? 0) - z) : 0;
     // Ice on land is ground (snow structures, rocks where the kernel has them); only a liquid or sea ice is wet.
     const wet = wetCover(cover, depth);
-    const c = groundColours({ z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}), ...(plants && !wet ? { plants } : {}) });
+    const c = groundColours({ z, cover, material, albedo, depth, ...(this.liquid ? { liquid: this.liquid } : {}), ...(bare && !wet ? { bare } : {}), ...(plants && !wet ? { plants } : {}) });
     this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], wet ? 1 : -canopy], q * 4);
+    const over = snow > 0.02 ? snow : s.air ? dust : 0;
+    const contrast = bare && rock && !wet ? coverContrast(bare, rock, over) : ([0, 0, 0] as const);
     this.material[q] = material;
     this.era[q] = ageBucket(age);
     this.first[q] = Math.min(rough, FIRST_BUMP_CAP * s.spacing_m);
@@ -600,6 +653,7 @@ export class GroundClipmap {
     this.dipDeg[q] = layer ? layer[3] : 0;
     this.dipDir[q] = layer ? layer[4] : 0;
     this.hurstPct[q] = hurst >= 0 ? Math.min(100, hurst) : Math.round((MATERIAL_SHAPE[material]?.hurst ?? 0.8) * 100);
+    this.grain.set([contrast[0], contrast[1], contrast[2], wet ? NO_SLOPE : slopeAtMetre(this.first[q]!, s.spacing_m, this.hurstPct[q]! / 100)], q * 4);
     // No rocks under a liquid (the bed is drawn smooth under the sea's own surface).
     this.rockShare[q] = wet ? 0 : rockShare;
     this.rockMax[q] = rockMax;

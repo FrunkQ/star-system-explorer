@@ -2,29 +2,33 @@
 // per placed rock by instancing, sat on the rock's own stamp in the baked ground (ground-rocks.ts), so far off the
 // rock is a bump in the ground and near it is a shape with a silhouette, and the two agree where they hand over.
 //
-// The shapes: ROCK_SHAPES small meshes made once at start from a subdivided icosahedron, pushed out to the rock
-// profile's superellipse (power 6 angular, 4 slabby, 2 round, the same powers as the stamp), roughened by a few
-// keyed lumps, the angular and slabby ones drawn faceted. Each is a unit rock: half-axes 1 and 1 across, 1 high, with a
+// The shapes: ROCK_SHAPES small meshes made once at start, each the solid inside a handful of keyed planes that touch
+// the rock profile's superellipse (power 6 angular, 4 slabby, 2 round, the same powers as the stamp): flat broken
+// faces with worn edges, and the ground's own fine grain on them (gpu-relief.ts). Each is a unit rock: half-axes 1 and 1 across, 1 high, with a
 // buried foot. A placed rock scales it to its axes and height, turns it to its facing, and sits it on the ground.
 //
-// Light: the surface view's own (GroundLight), so a rock is lit like the ground. Its colour is the kernel's ground
-// colour at its kernel sample (the same reflectance the ground under it draws; the rock's own mineral colour waits on
-// rock columns, S9). Its sunlight share is worked on the processor when the rock is placed: whether the drawn ground's
+// Light: the surface view's own (GroundLight), so a rock is lit like the ground. Its colour is the bare rock's
+// at its kernel sample (ground-relief.ts coverContrast; the ground's where the two cannot be told apart; the rock's own
+// mineral colour waits on rock columns, S9), with the ground's mantle lying on what faces up, by the mantle's share. Its sunlight share is worked on the processor when the rock is placed: whether the drawn ground's
 // own horizon toward the sun stands over the rock's top. Its sky share is the open half-space over its face.
 //
 // Cost: rocks are placed one size class a frame (the class the eye has moved furthest within), so placing never stalls
 // a frame (a class is a few milliseconds at most on the ultra tier). The tier's cap (GROUND_MARCH.rocks) bounds the
 // instances; none on the basic tier and phones, where rocks are bumps in the ground only.
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedInterleavedBuffer, InstancedMesh, Matrix4 } from "three";
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedInterleavedBuffer, InstancedMesh, Matrix4, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Fn, float, instancedDynamicBufferAttribute, int, max, mix, normalWorld, normalize, positionWorld, vec4 } from "three/tsl";
+import { Fn, dot, float, instancedDynamicBufferAttribute, int, length, max, mix, normalWorld, normalize, positionWorld, select, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { bounceOf, sunVisOf, type GroundLight } from "./gpu-ground.ts";
+import { bounceOf, MID_VARY, sunVisOf, type GroundLight } from "./gpu-ground.ts";
+import { FACE_HURST, FACE_SLOPE, groundCover, type Relief } from "./gpu-relief.ts";
 import type { GroundClipmap, NearRock } from "./ground-clipmap.ts";
 import { STRUCTURE } from "./ground-materials.ts";
 import { ROCK_SHAPES } from "./ground-rocks.ts";
 import { mix32, unit24 } from "./place-noise.ts";
 import { inHole } from "./ground-solids.ts";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type N = any;
 
 /** A rock shape is drawn this much larger than its stamp, so the shape hides the bump it stands on. */
 export const SHAPE_OVER_STAMP = 1.05;
@@ -39,49 +43,80 @@ const SUN_MARCH = 14;
 /** A class is placed again once the eye has moved this share of its reach. */
 export const REPLACE_AFTER = 0.08;
 
-/** The unit rock shapes: positions (x, y, z) and the triangles, per shape (non-indexed, so angular ones are faceted). */
-export function rockShapes(detail = 2): Float32Array[] {
-  const out: Float32Array[] = [];
+/** Planes round a rock of shape group 0 (angular), 1 (slabby), 2 (round): broken along few, or worn by many. */
+const FACES = [13, 11, 40] as const;
+/** How sharply two faces meet (a power mean over the planes): a broken edge a few hundredths of the rock wide, or a worn round one. */
+const EDGE = [26, 20, 9] as const;
+/** Triangle rows along each edge of the icosahedron, less one: enough to carry the edges between the faces. */
+const ROCK_DETAIL = 3;
+
+/** A unit rock: positions and outward normals (x, y, z), indexed the same, no index buffer. */
+export interface RockShape {
+  positions: Float32Array;
+  normals: Float32Array;
+}
+
+/**
+ * The unit rock shapes. A rock is what is left of a block after it broke along a few planes, so each shape is the solid
+ * inside a handful of keyed planes, every one just touching the rock's own stamp in the ground (its superellipse,
+ * `rockProfile`): the shape always covers the bump it stands on. The normals are the planes' own, turning from one to
+ * the next over the edge, so a face is one flat face however many triangles draw it.
+ */
+export function rockShapes(detail = ROCK_DETAIL): RockShape[] {
+  const out: RockShape[] = [];
   for (let s = 0; s < ROCK_SHAPES; s++) {
     const group = Math.floor(s / 4);
     const p = group === 2 ? 2 : group === 1 ? 4 : 6;
-    const ico = new IcosahedronGeometry(1, detail).toNonIndexed();
-    const pos = ico.getAttribute("position") as BufferAttribute;
-    const arr = new Float32Array(pos.count * 3);
-    // A few keyed lumps per shape: directions and strengths from the shape's number (presentation only).
-    const lumps: [number, number, number, number][] = [];
-    for (let l = 0; l < 7; l++) {
-      const h = mix32((0x51ed27 ^ (s * 977 + l * 131)) >>> 0);
-      const z = 2 * unit24(h) - 1;
-      const t = 2 * Math.PI * unit24(mix32(h ^ 0x9e37));
-      const r = Math.sqrt(1 - z * z);
-      lumps.push([r * Math.cos(t), r * Math.sin(t), z, (group === 2 ? 0.08 : 0.14) * (0.5 + unit24(mix32(h ^ 0x7f4a)))]);
-    }
-    for (let v = 0; v < pos.count; v++) {
-      let x = pos.getX(v);
-      let y = pos.getY(v);
-      let z = pos.getZ(v);
-      const l = Math.hypot(x, y, z) || 1;
-      ((x /= l), (y /= l), (z /= l));
-      // The superellipse across (as the stamp's profile), and the same power up the side.
-      const rxy = Math.hypot(x, y);
-      if (rxy > 1e-9) {
-        const c = Math.abs(x / rxy);
-        const sn = Math.abs(y / rxy);
-        const rho = Math.pow(Math.pow(c, p) + Math.pow(sn, p), -1 / p);
-        x *= rho;
-        y *= rho;
+    // The stamp's surface as points, for how far out a plane must stand to touch it.
+    const stamp: [number, number, number][] = [];
+    for (let a = 0; a < 48; a++)
+      for (let l = 0; l <= 8; l++) {
+        const t = (a / 48) * 2 * Math.PI;
+        const c = Math.cos(t);
+        const sn = Math.sin(t);
+        const rho = (Math.pow(Math.abs(c), p) + Math.pow(Math.abs(sn), p)) ** (-1 / p) * (l / 8);
+        stamp.push([c * rho, sn * rho, Math.sqrt(Math.max(0, 1 - (l / 8) ** p))]);
       }
-      if (z > 0) z = Math.pow(z, 2 / p);
-      let bump = 1;
-      for (const [lx, ly, lz, a] of lumps) bump += a * Math.max(0, x * lx + y * ly + z * lz - 0.55);
-      ((x *= bump), (y *= bump), (z *= bump));
-      // The foot: below the ground the shape tapers and stops (buried).
-      if (z < 0) z = Math.max(-ROCK_FOOT, z * ROCK_FOOT);
-      arr.set([x, y, z], v * 3);
+    const planes: [number, number, number, number][] = [];
+    const count = FACES[group]!;
+    const turn = 2 * Math.PI * unit24(mix32((0x51ed27 ^ (s * 977)) >>> 0));
+    for (let f = 0; f < count; f++) {
+      const h = mix32((0x2b5f1d ^ (s * 977 + f * 131)) >>> 0);
+      // Spread evenly over the upper half and a little under it (a golden-angle spiral), each knocked off its place.
+      const z = Math.max(-0.15, Math.min(1, 1 - ((f + 0.5) / count) * 1.12 + (unit24(h) - 0.5) * 0.3));
+      const t = turn + f * 2.399963 + (unit24(mix32(h ^ 0x9e37)) - 0.5) * 0.9;
+      const r = Math.sqrt(1 - z * z);
+      const n: [number, number, number] = [r * Math.cos(t), r * Math.sin(t), z];
+      let off = 0;
+      for (const q of stamp) off = Math.max(off, n[0] * q[0] + n[1] * q[1] + n[2] * q[2]);
+      planes.push([...n, off]);
+    }
+    const ico = new IcosahedronGeometry(1, detail);
+    const pos = ico.getAttribute("position") as BufferAttribute;
+    const positions = new Float32Array(pos.count * 3);
+    const normals = new Float32Array(pos.count * 3);
+    const k = EDGE[group]!;
+    for (let v = 0; v < pos.count; v++) {
+      const l = Math.hypot(pos.getX(v), pos.getY(v), pos.getZ(v)) || 1;
+      const d = [pos.getX(v) / l, pos.getY(v) / l, pos.getZ(v) / l] as const;
+      // Out along d to the nearest plane, the planes blended by a power mean where two are about as near.
+      let sum = 0;
+      const n = [0, 0, 0];
+      for (const [nx, ny, nz, off] of planes) {
+        const near = Math.max(0, nx * d[0] + ny * d[1] + nz * d[2]) / off;
+        const w = near ** (k - 1) / off;
+        sum += near ** k;
+        ((n[0] = n[0]! + w * nx), (n[1] = n[1]! + w * ny), (n[2] = n[2]! + w * nz));
+      }
+      // Below every plane (straight down) the foot closes it.
+      const r = Math.min(1.6, sum > 0 ? sum ** (-1 / k) : 1.6);
+      const z = d[2] * r;
+      const nl = Math.hypot(n[0]!, n[1]!, n[2]!);
+      positions.set([d[0] * r, d[1] * r, z < 0 ? Math.max(-ROCK_FOOT, z) : z], v * 3);
+      normals.set(nl > 0 ? [n[0]! / nl, n[1]! / nl, n[2]! / nl] : [0, 0, -1], v * 3);
     }
     ico.dispose();
-    out.push(arr);
+    out.push({ positions, normals });
   }
   return out;
 }
@@ -102,7 +137,7 @@ const ROCK_STRUCTURE = [STRUCTURE["angular rubble"]!, STRUCTURE["jointed bedrock
  * `sunReflect` is the ground's own reflectance model (gpu-ground.ts): a rock is lit by the same law as the ground it
  * stands on, with a rock structure's numbers, so the two differ only where their faces and reflectance differ.
  */
-export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kind: Node, alb: Node, nrm: Node, p: Node) => Node): RocksGpu {
+export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kind: Node, alb: Node, nrm: Node, p: Node) => Node, relief: Relief): RocksGpu {
   const group = new Group();
   group.frustumCulled = false;
   const perShape = Math.max(1, Math.ceil((cap * 2) / ROCK_SHAPES));
@@ -113,22 +148,39 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
   // GPU (the first values would stay for good: midday sunlight on rocks after sunset).
   const albs: InstancedInterleavedBuffer[] = [];
   const suns: InstancedInterleavedBuffer[] = [];
+  const mantles: InstancedInterleavedBuffer[] = [];
+  const uEye = uniform(new Vector3(0, 0, 0));
   const mats: MeshBasicNodeMaterial[] = [];
   for (let s = 0; s < ROCK_SHAPES; s++) {
     const g = new BufferGeometry();
-    g.setAttribute("position", new BufferAttribute(shapes[s]!, 3));
-    g.computeVertexNormals();
+    g.setAttribute("position", new BufferAttribute(shapes[s]!.positions, 3));
+    g.setAttribute("normal", new BufferAttribute(shapes[s]!.normals, 3));
+    const mantle = new InstancedInterleavedBuffer(new Float32Array(perShape * 4), 4);
+    mantle.setUsage(DynamicDrawUsage);
     const alb = new InstancedInterleavedBuffer(new Float32Array(perShape * 3), 3);
     const sun = new InstancedInterleavedBuffer(new Float32Array(perShape), 1);
     alb.setUsage(DynamicDrawUsage);
     sun.setUsage(DynamicDrawUsage);
     const m = new MeshBasicNodeMaterial();
     m.colorNode = Fn(() => {
-      const a = instancedDynamicBufferAttribute(alb, "vec3");
+      const own: N = instancedDynamicBufferAttribute(alb, "vec3");
+      const over: N = instancedDynamicBufferAttribute(mantle, "vec4");
       const shade = instancedDynamicBufferAttribute(sun, "float") as unknown as Node<"float">;
-      const nrm = normalize(normalWorld);
+      const face: N = normalize(normalWorld);
+      // The grain on the face: laid flat on what faces up, along and up what stands (fixed to the place, as the ground's).
+      const up = face.z.greaterThan(0.6);
+      const across = vec2(face.y.negate(), face.x).div(max(length(face.xy), float(1e-4)));
+      const ax = select(up, vec3(1, 0, 0), vec3(across.x, across.y, 0));
+      const ay = select(up, vec3(0, 1, 0), normalize(vec3(0, 0, 1).sub(face.mul(face.z))));
+      const at = positionWorld.add(uEye);
+      const px = relief.pixel();
+      const grain: N = relief.at(vec2(dot(at, ax), dot(at, ay)), ax, ay, px, float(FACE_SLOPE), float(FACE_HURST));
+      const nrm: N = normalize(face.sub(ax.mul(grain.slope.x).add(ay.mul(grain.slope.y))));
+      // What lies on the ground lies on the rock's top too, never on its sides.
+      const lies = groundCover(over.w.mul(smoothstep(float(0.45), float(0.9), face.z)), grain.rank, float(0.1), px.foot);
+      const a: N = mix(own, over.xyz, lies).mul(float(1).add(grain.rank.sub(0.5).mul(2 * MID_VARY)));
       // The open sky over the face: all of it facing up, half of it facing sideways, a little facing down.
-      const sky = mix(float(0.15), float(1), max(nrm.z.mul(0.5).add(0.5), float(0)));
+      const sky = mix(float(0.15), float(1), max(nrm.z.mul(0.5).add(0.5), float(0))).mul(grain.open);
       const p = positionWorld;
       const kind = int(ROCK_STRUCTURE[Math.floor(s / 4)] ?? ROCK_STRUCTURE[0]);
       const lit = light.lit(sunReflect(kind, a, nrm, p), nrm, p, shade.mul(sunVisOf(light, p, nrm)), float(0)).add(light.lit(a, nrm, p, float(0), sky)).add(bounceOf(light, a, p, nrm));
@@ -142,6 +194,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
     meshes.push(mesh);
     albs.push(alb);
     suns.push(sun);
+    mantles.push(mantle);
     mats.push(m);
     group.add(mesh);
   }
@@ -244,7 +297,15 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
           M.set(cs * ax, -sn * bx, 0, r.x, sn * ax, cs * bx, 0, r.y, 0, 0, hz, r.z - drop, 0, 0, 0, 1);
           meshes[k]!.setMatrixAt(i, M);
           const L = c.look;
-          albs[k]!.array.set([L[r.q0 * 4]!, L[r.q0 * 4 + 1]!, L[r.q0 * 4 + 2]!], i * 3);
+          const C = c.grain;
+          const share = c.recipe0[r.q0 * 4 + 3]! / 255;
+          const back = share > 0.02 ? (1 - share) / share : 0;
+          for (let b = 0; b < 3; b++) {
+            const [mean, more] = [L[r.q0 * 4 + b]!, C[r.q0 * 4 + b]!];
+            albs[k]!.array[i * 3 + b] = Math.max(0.003, mean + more);
+            mantles[k]!.array[i * 4 + b] = Math.max(0.003, mean - more * back);
+          }
+          mantles[k]!.array[i * 4 + 3] = share;
           suns[k]!.array[i] = sh;
         }
         for (let k = 0; k < ROCK_SHAPES; k++) {
@@ -252,10 +313,12 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
           meshes[k]!.instanceMatrix.needsUpdate = true;
           albs[k]!.needsUpdate = true;
           suns[k]!.needsUpdate = true;
+          mantles[k]!.needsUpdate = true;
         }
       }
       // The rocks sit in the site's frame; the eye is at the origin.
       group.position.set(-eye[0], -eye[1], -eye[2]);
+      uEye.value.set(eye[0], eye[1], eye[2]);
       // Still to do: a class marked stale (the sun moved, the ground changed) or never placed.
       busy = stale.size > 0 || c.rockClasses.some((k) => SHAPE_REACH * (c.s.spacing_m / 2 ** k) / 3 >= SHAPE_FROM_M * SHAPE_REACH && !byClass.has(k));
       let n = 0;

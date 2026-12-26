@@ -56,6 +56,12 @@ export interface SurfaceTile {
    */
   ground_rgb?: Float32Array | number[];
   /**
+   * Presentation only: the same ground where the wind keeps it swept of its mantle, sRGB 0..255 as r, g, b per sample
+   * (renderer stain-look.ts `stainTiles`): what bare rock shows, beside `ground_rgb`, rock and mantle together. Absent
+   * where the mantle colours nothing.
+   */
+  rock_rgb?: Float32Array;
+  /**
    * Presentation only: the world's lying snow or frost where it hides all the ground, sRGB 0..255 as r, g, b, laid on
    * by the renderer at the kernel's own albedo for it (renderer ground-optics.ts `withGround`). The clean ice hue where
    * absent.
