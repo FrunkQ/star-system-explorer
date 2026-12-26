@@ -168,7 +168,11 @@ try {
   assert.match(await pl.locator("[data-ground-note]").innerText(), /local time 1[12]:/, "the table lands at the GM's hour");
   await shot(pl, "rt-6-player-down");
   // LR6: the lander stands where it touched down, in frame from where the walk starts; at night its lamps are lit.
-  await gm.waitForSelector("[data-surface][data-lander-drawn='dark']", { timeout: 15000 });
+  // Red once online (PR 1353) and never here: say what the screen was doing.
+  await gm.waitForSelector("[data-surface][data-lander-drawn='dark']", { timeout: 15000 }).catch(async (e) => {
+    const was = await gm.locator("[data-surface]").evaluate((el) => [...el.attributes].map((x) => `${x.name}=${x.value.slice(0, 60)}`).join(" ")).catch(() => "no surface");
+    throw new Error(`the lander is not drawn: ${was}; page errors: ${JSON.stringify(errors)}`, { cause: e });
+  });
   await pl.waitForSelector("[data-surface][data-lander-drawn]", { timeout: 15000 });
   // LR6b: it is Beowulf's own model, designed from its numbers, the same length on both screens.
   await gm.waitForSelector("[data-surface][data-lander-ship]", { timeout: 15000 });
