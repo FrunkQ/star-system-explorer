@@ -179,6 +179,10 @@ export { LANDFORM_SHAPES, LandformStamps, landformProfile, unpackGroundTiles } f
 export type { GroundCharacterTile, Landform, PackedGroundTile } from "./ground-landforms.ts";
 export { RIVER_BANK_SLOPE, RIVER_FROTH_MAX, RiverCarves, riverFroth, riverMesh, riverWaterAt } from "./ground-rivers.ts";
 export type { River, RiverMesh, RiverVertex } from "./ground-rivers.ts";
+export { GroundWorks, rockMoved } from "./ground-works.ts";
+export { damModel, damStand, lakeAt, lakeMesh, type LakeHere } from "./ground-dam.ts";
+export { workedCells, workedMesh } from "./ground-worked.ts";
+export type { DrawnWork } from "./ground-works.ts";
 export { settleSet, type SetReader } from "./settle-set.ts";
 export { fresnel, MAX_TRAINS, readSeaOptics, SEA_STEPS, seaBody, seaWords } from "./sea.ts";
 export type { SeaOptics, WaveTrain } from "./sea.ts";

@@ -274,7 +274,8 @@ export function riverMesh(rivers: readonly River[], local: (d: [number, number, 
         flow.push(liquid ? Math.cos(v.heading_rad) : 0, liquid ? Math.sin(v.heading_rad) : 0, liquid ? v.speed_m_s : 0);
         froth.push(liquid ? riverFroth(v.speed_m_s, v.depth_m, gravity_m_s2) : 0);
       }
-      if (prev >= 0) idx.push(prev, prev + 1, base, prev + 1, base + 1, base);
+      // Wound to face the sky: the ground's materials draw one side only.
+      if (prev >= 0) idx.push(prev, base, prev + 1, prev + 1, base, base + 1);
       prev = base;
     }
   }

@@ -327,9 +327,9 @@ export function groundColours(g: GroundPoint): { albedo: [number, number, number
 /**
  * A square grid mesh of n × n points over ±half_m about the site, the ground falling away with the world's curve,
  * leaving out the cells wholly inside ±hole_m (where a finer ring lies). `at` gives the ground at a point. A higher
- * `layer` is drawn over lower ones where rings overlap.
+ * `layer` is drawn over lower ones where rings overlap. `without` names cells (row times n plus column) drawn elsewhere.
  */
-export function groundMesh(key: string, n: number, half_m: number, hole_m: number, radius_m: number, at: (x: number, y: number) => GroundPoint, layer = 0): { key: string; positions: Float32Array; albedo: Float32Array; chart: Float32Array; kernel_z: Float32Array; wet: Float32Array; depth: Float32Array; floor: Float32Array; indices: Uint32Array; layer: number } {
+export function groundMesh(key: string, n: number, half_m: number, hole_m: number, radius_m: number, at: (x: number, y: number) => GroundPoint, layer = 0, without?: ReadonlySet<number>): { key: string; positions: Float32Array; albedo: Float32Array; chart: Float32Array; kernel_z: Float32Array; wet: Float32Array; depth: Float32Array; floor: Float32Array; indices: Uint32Array; layer: number } {
   const N = n * n;
   const positions = new Float32Array(N * 3);
   const kernel_z = new Float32Array(N);
@@ -360,6 +360,7 @@ export function groundMesh(key: string, n: number, half_m: number, hole_m: numbe
   const idx: number[] = [];
   for (let j = 0; j < n - 1; j++)
     for (let i = 0; i < n - 1; i++) {
+      if (without?.has(j * n + i)) continue;
       const x0 = -half_m + i * step;
       const y0 = -half_m + j * step;
       if (hole_m > 0 && x0 >= -hole_m && x0 + step <= hole_m && y0 >= -hole_m && y0 + step <= hole_m) continue;

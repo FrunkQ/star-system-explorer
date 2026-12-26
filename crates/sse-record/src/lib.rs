@@ -39,6 +39,8 @@ pub mod kinds {
     pub const FLIGHT: &str = "record.flight";
     /// A light someone placed (track LT): see [`crate::lights`].
     pub const LIGHT: &str = "record.light";
+    /// Ground dug out or filled in: see [`crate::groundworks`].
+    pub const GROUNDWORK: &str = "record.groundwork";
     /// A ship design the campaign keeps: see [`crate::designs`]. Written to
     /// the universe chronicle, not the record, so it is published.
     pub const DESIGN: &str = "ship.design";
@@ -849,6 +851,8 @@ pub mod facts;
 #[cfg(test)]
 mod facts_tests;
 pub mod flights;
+pub mod groundlay;
+pub mod groundworks;
 pub mod holdings;
 pub mod lights;
 pub mod links;
@@ -856,6 +860,8 @@ pub mod tech;
 
 #[cfg(test)]
 mod designs_tests;
+#[cfg(test)]
+mod groundworks_tests;
 #[cfg(test)]
 mod holdings_tests;
 #[cfg(test)]

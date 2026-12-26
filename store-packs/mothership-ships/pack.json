@@ -6,7 +6,7 @@
   "universe"
  ],
  "kernel_range": "^0.1",
- "licence": "Unofficial fan pack about the Mothership role-playing game, in our own words, for free use at the table. No text, art, deck plans or logos are copied. Not affiliated with or endorsed by Tuesday Knight Games or any rights holder. Our own data: CC BY 4.0.",
+ "licence": "CC-BY-4.0",
  "requires": [
   {
    "id": "sse.starship-parts",
@@ -23,7 +23,7 @@
     "note": "Free fan content. Not built into SSE4, not featured, never sold. Written by scripts/build-mothership-ships.py."
    },
    "notice": {
-    "text": "Unofficial fan content about Mothership. Not affiliated with or endorsed by Tuesday Knight Games or any other rights holder."
+    "text": "Unofficial fan content about Mothership. Not affiliated with or endorsed by Tuesday Knight Games or any other rights holder. The pack's own data is CC BY 4.0; that covers nothing of theirs. No text, art, deck plans or logos are copied, and the names belong to their owners."
    },
    "credits": [
     "Mothership and the Shipbreaker's Toolkit are published by Tuesday Knight Games.",

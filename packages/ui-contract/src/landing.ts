@@ -258,6 +258,10 @@ export interface LandingShow {
   then?: import("./world-then.ts").WorldAtDate | null;
   /** What stands on the ground round the site, for each seat to draw. */
   built?: LandingBuilt[];
+  /** What was dug out or filled in here, in the order made, as players are told of it. */
+  works?: import("./groundworks.ts").Groundwork[];
+  /** The dams among them with their lakes, by the work's id. */
+  dams?: Record<string, import("./groundworks.ts").Dam>;
   /**
    * The party's ship's own model on the ground (LR6b), when it is the lander: its numbers, the kernel's `ship_sums`
    * needs of it (SS1, asked by the GM, since a seat does not read the data sheet) and the design kept with the

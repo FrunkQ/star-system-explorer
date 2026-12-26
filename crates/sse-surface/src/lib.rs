@@ -21,6 +21,7 @@ pub mod composition;
 pub mod core;
 pub mod cover;
 pub mod creep;
+pub mod dam;
 pub mod detail;
 pub mod frames;
 pub mod fresh_ice;
@@ -137,6 +138,9 @@ pub struct SurfaceSettings {
     pub atlas: atlas::AtlasSettings,
     pub plates: plates::PlateSettings,
     pub wear: wear::WearSettings,
+    /// RV1 river valleys (none cut where a stack says nothing of them).
+    #[serde(default)]
+    pub valleys: atlas::valleys::ValleySettings,
     /// Downslope creep rates (sheet references), read by crater fading and slope wear.
     pub creep: creep::CreepRates,
     pub impacts: impacts::ImpactSettings,

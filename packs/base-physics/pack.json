@@ -23311,6 +23311,381 @@
             ],
             "shown": "D = e^(−(x − r)²/2w²), at least f inside the ring",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 55.0,
+                  "F": 14671250.0,
+                  "P": 533500.0,
+                  "Q": 400.0,
+                  "V": 200000000.0,
+                  "W": 213400000.0,
+                  "g": 9.7,
+                  "rho": 1000.0,
+                  "t": 500000.0
+                },
+                {
+                  "D": 30.0,
+                  "F": 273375.0,
+                  "P": 18225.0,
+                  "Q": 0.0,
+                  "V": 10000000.0,
+                  "W": 0.0,
+                  "g": 1.35,
+                  "rho": 450.0,
+                  "t": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "A dam feels the depth of the water, not the size of the lake: twice as deep pushes four times as hard, and a lake a hundred kilometres long pushes no harder than a pond as deep.",
+                "science": "A liquid at rest presses by its depth, ρ g D at the foot, and by half that on average over the wall. The filling time takes the river's mean flow and leaves out rain on the lake, seepage and drying. The power is all of the fall's; turbines keep about nine tenths of it."
+              },
+              "formula": "t = if Q > 0 then V / Q else 0\nP = rho * g * D\nF = rho * g * D * D / 2\nW = rho * g * Q * D",
+              "inputs": {
+                "D": {
+                  "kind": "surface.dam_depth",
+                  "name": "how deep the lake stands against the wall's foot",
+                  "unit": "m"
+                },
+                "Q": {
+                  "kind": "surface.river_flow",
+                  "name": "the river's mean flow into it",
+                  "unit": "m3 s-1"
+                },
+                "V": {
+                  "kind": "surface.lake_volume",
+                  "name": "how much the lake holds",
+                  "unit": "m3"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "the world's gravity at the ground",
+                  "unit": "m s-2"
+                },
+                "rho": {
+                  "kind": "material.density",
+                  "name": "the liquid's density",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "What a dam holds back",
+              "outputs": {
+                "F": {
+                  "kind": "surface.dam_push",
+                  "name": "the push on each metre of the wall's length",
+                  "unit": "N/m"
+                },
+                "P": {
+                  "kind": "surface.dam_foot_pressure",
+                  "name": "the liquid's pressure at the wall's foot",
+                  "unit": "Pa"
+                },
+                "W": {
+                  "kind": "surface.dam_fall_power",
+                  "name": "the power in the river falling the lake's depth, before any machine's losses",
+                  "unit": "W"
+                },
+                "t": {
+                  "kind": "surface.lake_filling_time",
+                  "name": "how long the river takes to fill it (0 where no river runs)",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Ling, S. J., Sanny, J. and Moebs, W. 2016, University Physics volume 1, OpenStax, section 14.1",
+                "url": "https://openstax.org/books/university-physics-volume-1/pages/14-1-fluids-density-and-pressure",
+                "where": "pressure in a liquid at rest and the force on a dam; the filling time is volume over flow, the power weight times fall"
+              }
+            },
+            "id": "sse.surface.dam_lake",
+            "inputs": [
+              {
+                "letter": "D",
+                "port": "depth"
+              },
+              {
+                "letter": "V",
+                "port": "volume"
+              },
+              {
+                "letter": "Q",
+                "port": "flow"
+              },
+              {
+                "letter": "rho",
+                "port": "density"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "filling_time"
+              },
+              {
+                "letter": "P",
+                "port": "foot_pressure"
+              },
+              {
+                "letter": "F",
+                "port": "push_per_metre"
+              },
+              {
+                "letter": "W",
+                "port": "fall_power"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "density",
+                "says": "density"
+              },
+              {
+                "port": "gravity",
+                "says": "gravity"
+              }
+            ],
+            "references": [
+              "Ling, S. J., Sanny, J. and Moebs, W. 2016, University Physics volume 1, OpenStax, section 14.1: pressure in a liquid at rest and the force on a dam. https://openstax.org/books/university-physics-volume-1/pages/14-1-fluids-density-and-pressure"
+            ],
+            "shown": "t = V / Q,  P = ρ g D,  F = ½ ρ g D²,  W = ρ g Q D",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 40000.0,
+                  "Q": 400.0,
+                  "V": 1000000000000.0,
+                  "d": 300.0,
+                  "f": 0.30783582089552236,
+                  "h": 900.0,
+                  "s": 0.0,
+                  "w": 35.40000000000002,
+                  "z": 350.8474576271186
+                },
+                {
+                  "L": 40000.0,
+                  "Q": 9000.0,
+                  "V": 1000000000000.0,
+                  "d": 25.0,
+                  "f": 0.0808724365567566,
+                  "h": 30.0,
+                  "s": 200.0,
+                  "w": 1238.2096816239045,
+                  "z": 26.45371177976844
+                },
+                {
+                  "L": 40000.0,
+                  "Q": 400.0,
+                  "V": 20000.0,
+                  "d": 300.0,
+                  "f": 0.30783582089552236,
+                  "h": 900.0,
+                  "s": 0.0,
+                  "w": 3.305681638342233,
+                  "z": 844.5170457802108
+                }
+              ],
+              "explain": {
+                "curious": "A big river falling fast cuts a canyon; the same river on a plain has hardly any valley at all, because it drops its mud and builds the plain up instead.",
+                "science": "Where cutting keeps up with uplift, a stream's slope goes as 1/√flow, so the small streams on a valley's sides must stand steeper than the river, and relief goes as √flow × the river's slope. The river's level is solved with its own slope, so it never lies under the next water downstream. Where the plates do not hold the land up, a valley takes no more rock than wear removed."
+              },
+              "formula": "r = sqrt(Q)\na = K * r * (p / (p + s)) / L\nz0 = (h + a * d) / (1 + a)\nP = r * max(z0 - d, 0) / L\nf = F * P / (P + G)\nz = max(z0, h - sqrt(V * f / 2))\nw = if z - d > q then q * L / (z - d) else L",
+              "inputs": {
+                "F": {
+                  "kind": "model.valley_flank_most",
+                  "name": "the steepest a valley's side stands on average",
+                  "unit": "1"
+                },
+                "G": {
+                  "kind": "model.valley_flank_half",
+                  "name": "the river's power at which a side reaches half of that",
+                  "unit": "1"
+                },
+                "K": {
+                  "kind": "model.valley_relief",
+                  "name": "the relief of a valley whose river carries 1 m³/s down a slope of 1 in 1",
+                  "unit": "m"
+                },
+                "L": {
+                  "kind": "surface.valley_run",
+                  "name": "how far downstream that is",
+                  "unit": "m"
+                },
+                "Q": {
+                  "kind": "surface.valley_flow_number",
+                  "name": "the river's mean flow, in cubic metres a second",
+                  "unit": "1"
+                },
+                "V": {
+                  "kind": "surface.valley_rock_taken",
+                  "name": "the rock wear has taken away here, per metre of river",
+                  "unit": "m2"
+                },
+                "d": {
+                  "kind": "surface.valley_level_downstream",
+                  "name": "the level of the next water downstream",
+                  "unit": "m"
+                },
+                "h": {
+                  "kind": "surface.valley_ground_height",
+                  "name": "the height of the land the river runs through",
+                  "unit": "m"
+                },
+                "p": {
+                  "kind": "model.valley_plain_sediment",
+                  "name": "the sediment that halves a valley",
+                  "unit": "m"
+                },
+                "q": {
+                  "kind": "model.valley_floor_fall",
+                  "name": "how far the river falls over half the width of its flat floor",
+                  "unit": "m"
+                },
+                "s": {
+                  "kind": "surface.valley_sediment",
+                  "name": "how thick the sediment lies here",
+                  "unit": "m"
+                }
+              },
+              "name": "How deep a river's valley is",
+              "outputs": {
+                "f": {
+                  "kind": "surface.valley_flank",
+                  "name": "how steep the valley's sides are at the floor's edge",
+                  "unit": "1"
+                },
+                "w": {
+                  "kind": "surface.valley_half_floor",
+                  "name": "half the width of its flat floor",
+                  "unit": "m"
+                },
+                "z": {
+                  "kind": "surface.valley_river_level",
+                  "name": "the river's level, the floor of its valley",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1029/1999JB900120",
+                "text": "Whipple, K. X. and Tucker, G. E. 1999, J. Geophys. Res. 104, 17661: dynamics of the stream-power river incision model",
+                "where": "steady state, where cutting keeps up with uplift; the relief's number is our own fit"
+              }
+            },
+            "id": "sse.surface.river_valley",
+            "inputs": [
+              {
+                "letter": "h",
+                "port": "ground"
+              },
+              {
+                "letter": "d",
+                "port": "downstream"
+              },
+              {
+                "letter": "L",
+                "port": "distance"
+              },
+              {
+                "letter": "Q",
+                "port": "flow"
+              },
+              {
+                "letter": "s",
+                "port": "sediment"
+              },
+              {
+                "letter": "V",
+                "port": "rock_taken"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "z",
+                "port": "river"
+              },
+              {
+                "letter": "f",
+                "port": "flank"
+              },
+              {
+                "letter": "w",
+                "port": "half_floor"
+              }
+            ],
+            "params": [
+              {
+                "default": 21600.0,
+                "description": "valley relief for a flow of 1 m³/s falling 1 in 1; fitted to 17 real rivers (fudge RV1-valleys)",
+                "letter": "K",
+                "param": "relief",
+                "range": [
+                  0,
+                  1000000.0
+                ]
+              },
+              {
+                "default": 0.55,
+                "description": "the steepest a valley's side stands on average, rise over run (fudge RV1-valleys)",
+                "letter": "F",
+                "param": "flank_most",
+                "range": [
+                  0.01,
+                  5
+                ]
+              },
+              {
+                "default": 0.02,
+                "description": "√flow × slope at which a side reaches half of that (fudge RV1-valleys)",
+                "letter": "G",
+                "param": "flank_half",
+                "range": [
+                  1e-6,
+                  10
+                ]
+              },
+              {
+                "default": 0.045,
+                "description": "half the flat floor is as wide as the river takes to fall this far (fudge RV1-valleys)",
+                "letter": "q",
+                "param": "floor_fall",
+                "range": [
+                  0,
+                  10
+                ]
+              },
+              {
+                "default": 10.0,
+                "description": "sediment this thick halves the valley: a river that drops its load builds a plain (fudge RV1-valleys)",
+                "letter": "p",
+                "param": "plain_sediment",
+                "range": [
+                  0.01,
+                  10000
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "distance",
+                "says": "distance"
+              }
+            ],
+            "references": [
+              "Whipple, K. X. and Tucker, G. E. 1999, J. Geophys. Res. 104, 17661: dynamics of the stream-power river incision model. doi:10.1029/1999JB900120"
+            ],
+            "shown": "h − z = K √Q S p/(p + s),  S = (z − d)/L",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.surface",
@@ -80062,6 +80437,62 @@
         "range": null
       },
       {
+        "description": "how deep a lake stands against its dam's foot",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_depth",
+        "range": null
+      },
+      {
+        "description": "the power in a river falling a dam's height",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_fall_power",
+        "range": null
+      },
+      {
+        "description": "the liquid's pressure at a dam's foot",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_foot_pressure",
+        "range": null
+      },
+      {
+        "description": "the push on each metre of a dam's length",
+        "dim": [
+          0,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_push",
+        "range": null
+      },
+      {
         "description": "share of the top layer's carbon-bearing ice carried on to dark carbon by radiation",
         "dim": [
           0,
@@ -80493,6 +80924,34 @@
           0
         ],
         "id": "surface.lag_share",
+        "range": null
+      },
+      {
+        "description": "how long a river takes to fill a lake",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.lake_filling_time",
+        "range": null
+      },
+      {
+        "description": "how much a lake holds",
+        "dim": [
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.lake_volume",
         "range": null
       },
       {
@@ -81014,6 +81473,20 @@
         "range": null
       },
       {
+        "description": "a river's mean flow, as a volume a second",
+        "dim": [
+          3,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.river_flow",
+        "range": null
+      },
+      {
         "description": "FeO's share of a world's rock by mass: the iron its core did not take",
         "dim": [
           0,
@@ -81277,6 +81750,132 @@
           0
         ],
         "id": "surface.transport_share",
+        "range": null
+      },
+      {
+        "description": "how steep a valley's sides are at its floor's edge",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.valley_flank",
+        "range": null
+      },
+      {
+        "description": "a river's mean flow, in cubic metres a second",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.valley_flow_number",
+        "range": null
+      },
+      {
+        "description": "the height of the land a river runs through",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.valley_ground_height",
+        "range": null
+      },
+      {
+        "description": "half the width of a valley's flat floor",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.valley_half_floor",
+        "range": null
+      },
+      {
+        "description": "the level of the next water downstream",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.valley_level_downstream",
+        "range": null
+      },
+      {
+        "description": "a river's level, the floor of its valley",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.valley_river_level",
+        "range": null
+      },
+      {
+        "description": "rock wear took away, per metre of river",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.valley_rock_taken",
+        "range": null
+      },
+      {
+        "description": "how far downstream the next water is",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.valley_run",
+        "range": null
+      },
+      {
+        "description": "how thick the sediment lies in a valley",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.valley_sediment",
         "range": null
       },
       {

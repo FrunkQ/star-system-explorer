@@ -147,3 +147,55 @@ fn a_deck_is_judged_in_place_of_the_bare_ground() {
     let wrong = ask(json!({"name":"Pad 2","rated_kg":0.0,"radius_m":12.0}));
     assert_eq!(wrong["type"], "error");
 }
+
+/// DG1: a landing is judged on the ground as it has been worked, from the
+/// date it was; taking the work away gives back the ground that was there.
+#[test]
+fn a_landing_is_judged_on_ground_as_dug_and_levelled() {
+    let mut k = crate::Kernel::new();
+    let base: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(crate::sol_tests::root().join("packs/base-physics/pack.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    let mut ok = |q: serde_json::Value| {
+        let r = send(&mut k, q);
+        assert_ne!(r["type"], "error", "{r}");
+        r
+    };
+    ok(json!({"op":"load_stack","packs":[base]}));
+    ok(json!({"op":"open_universe","id":"dg1","seed":"dg1"}));
+    let sys = "u:dg1/sys:40";
+    ok(
+        json!({"op":"adopt","formation":{"seed":"kernel-form-6","system":sys,"star_pins":{"primary_mass":1.0}}}),
+    );
+    let body = format!("{sys}/body:0");
+    let slope = |r: &serde_json::Value| {
+        let h = r["descent"]["hazards"].as_array().unwrap();
+        h.iter().find(|h| h["kind"] == "slope").unwrap()["why"].to_string()
+    };
+    let plan = |at_s: i64| json!({"op":"plan_descent","system":sys,"body":body,"quick":true,"lander":"moon-lander","lat_deg":-43.0,"lon_deg":-11.0,"at_s":at_s});
+    let bare = ok(plan(1000));
+    // A dome with its flank under the site, then a wide floor levelled through it.
+    ok(
+        json!({"op":"set_groundwork","world":body,"id":"ground-1","shape":{"line":[[-43.0,-11.0]],"half_width_m":0.0,"side_m":400.0,"change":{"by_m":300.0}},"at_s":100}),
+    );
+    ok(
+        json!({"op":"set_groundwork","world":body,"id":"ground-2","shape":{"line":[[-43.0,-11.0]],"half_width_m":3000.0,"side_m":100.0,"change":{"to_m":[50.0]}},"at_s":200}),
+    );
+    let domed = ok(plan(150));
+    let floor = ok(plan(1000));
+    assert_ne!(slope(&bare), slope(&domed));
+    assert!(
+        slope(&floor).starts_with("\"0.0° across"),
+        "{}",
+        slope(&floor)
+    );
+    assert_ne!(slope(&floor), slope(&domed));
+    assert_eq!(slope(&ok(plan(50))), slope(&bare), "before anyone dug");
+    for id in ["ground-1", "ground-2"] {
+        ok(json!({"op":"set_groundwork","world":body,"id":id,"withdraw":true,"at_s":300}));
+    }
+    assert_eq!(ok(plan(1000))["descent"], bare["descent"]);
+    println!("{} | {} | {}", slope(&bare), slope(&domed), slope(&floor));
+}

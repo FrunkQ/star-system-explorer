@@ -248,6 +248,8 @@ export function starFaceTexels(face: { width: number; data: Uint8ClampedArray; d
 export interface SurfaceGpu {
   readonly backend: "webgpu" | "webgl2";
   setMeshes(meshes: SurfaceMesh[]): void;
+  /** Put these meshes in place of the ones of the same keys (one with no cells: taken away), leaving the rest alone. */
+  swapMeshes(meshes: SurfaceMesh[]): void;
   /** The lander standing on the ground (LR6, surface-lander.ts); null: none. */
   setLander(l: LanderPose | null): void;
   /** What else is built here (GC1, ground-built.ts): bases, pads, parked ships and wrecks, each as it stands on the drawn ground. */
@@ -766,14 +768,65 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // Each mesh's grid lines for Wireframe: the same vertices (so the tide moves them too), their own index.
   const edges = new Map<string, LineSegments>();
   let order: SurfaceMesh[] = [];
-  const dropAll = () => {
-    for (const m of meshes.values()) {
-      site.remove(m);
-      m.geometry.dispose();
+  const drop = (key: string) => {
+    for (const m of [meshes.get(key), edges.get(key)]) if (m) (site.remove(m), m.geometry.dispose());
+    meshes.delete(key);
+    edges.delete(key);
+  };
+  const dropAll = () => [...meshes.keys()].forEach(drop);
+  const addMeshes = (list: readonly SurfaceMesh[]) => {
+    for (const s of list) {
+      const g = new BufferGeometry();
+      g.setAttribute("position", new BufferAttribute(s.positions, 3));
+      // Everything but the position (and the normals made from it) rides in ONE interleaved buffer: WebGPU allows 8
+      // vertex buffers a pipeline, and one buffer an attribute here made 12, so the land's pipeline failed and
+      // nothing drew on WebGPU (found on the RTX 4070, 11 Dec 2026). WebGL2 never minded.
+      const nv = s.kernel_z.length;
+      const parts: [string, number, ArrayLike<number> | null, number][] = [
+        ["albedo", 3, s.albedo, 0],
+        ["chart", 3, s.chart, 0],
+        ["kernel_z", 1, s.kernel_z, 0],
+        ["wet", 1, s.wet ?? null, 0],
+        ["depth", 1, s.depth ?? null, 1e4],
+        ["floor", 1, s.floor ?? null, Number.NaN],
+        ["flow", 3, s.flow ?? null, 0],
+        ["froth", 1, s.froth ?? null, 0],
+        ["cave", 4, s.cave ?? null, 0],
+        ["caveSide", 3, s.caveSide ?? null, 0],
+      ];
+      const stride = parts.reduce((a, p) => a + p[1], 0);
+      const packed = new Float32Array(nv * stride);
+      const ib = new InterleavedBuffer(packed, stride);
+      let off = 0;
+      for (const [name, size, src, fill] of parts) {
+        for (let i = 0; i < nv; i++)
+          for (let k = 0; k < size; k++) {
+            // A missing floor reads the albedo's green, as before.
+            const v = src ? src[i * size + k]! : Number.isNaN(fill) ? s.albedo[i * 3 + 1]! : fill;
+            packed[i * stride + off + k] = v;
+          }
+        g.setAttribute(name, new InterleavedBufferAttribute(ib, size, off));
+        off += size;
+      }
+      g.setIndex(new BufferAttribute(s.indices, 1));
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      const m = new Mesh(g, matsFor(s.layer).true);
+      m.frustumCulled = false;
+      m.renderOrder = s.layer;
+      meshes.set(s.key, m);
+      site.add(m);
+      const eg = new BufferGeometry();
+      for (const name of ["position", "wet"]) eg.setAttribute(name, g.getAttribute(name));
+      eg.setIndex(new BufferAttribute(wireQuadEdges(s.positions, s.indices), 1));
+      eg.boundingSphere = g.boundingSphere;
+      const ls = new LineSegments(eg, matsFor(s.layer).line);
+      ls.frustumCulled = false;
+      ls.renderOrder = s.layer;
+      ls.visible = false;
+      edges.set(s.key, ls);
+      site.add(ls);
     }
-    for (const e of edges.values()) (site.remove(e), e.geometry.dispose());
-    meshes.clear();
-    edges.clear();
   };
   const bg = new Color();
   const ink = new Color();
@@ -789,58 +842,14 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     setMeshes(list) {
       dropAll();
       order = list;
-      for (const s of list) {
-        const g = new BufferGeometry();
-        g.setAttribute("position", new BufferAttribute(s.positions, 3));
-        // Everything but the position (and the normals made from it) rides in ONE interleaved buffer: WebGPU allows 8
-        // vertex buffers a pipeline, and one buffer an attribute here made 12, so the land's pipeline failed and
-        // nothing drew on WebGPU (found on the RTX 4070, 11 Dec 2026). WebGL2 never minded.
-        const nv = s.kernel_z.length;
-        const parts: [string, number, ArrayLike<number> | null, number][] = [
-          ["albedo", 3, s.albedo, 0],
-          ["chart", 3, s.chart, 0],
-          ["kernel_z", 1, s.kernel_z, 0],
-          ["wet", 1, s.wet ?? null, 0],
-          ["depth", 1, s.depth ?? null, 1e4],
-          ["floor", 1, s.floor ?? null, Number.NaN],
-          ["flow", 3, s.flow ?? null, 0],
-          ["froth", 1, s.froth ?? null, 0],
-          ["cave", 4, s.cave ?? null, 0],
-          ["caveSide", 3, s.caveSide ?? null, 0],
-        ];
-        const stride = parts.reduce((a, p) => a + p[1], 0);
-        const packed = new Float32Array(nv * stride);
-        const ib = new InterleavedBuffer(packed, stride);
-        let off = 0;
-        for (const [name, size, src, fill] of parts) {
-          for (let i = 0; i < nv; i++)
-            for (let k = 0; k < size; k++) {
-              // A missing floor reads the albedo's green, as before.
-              const v = src ? src[i * size + k]! : Number.isNaN(fill) ? s.albedo[i * 3 + 1]! : fill;
-              packed[i * stride + off + k] = v;
-            }
-          g.setAttribute(name, new InterleavedBufferAttribute(ib, size, off));
-          off += size;
-        }
-        g.setIndex(new BufferAttribute(s.indices, 1));
-        g.computeVertexNormals();
-        g.computeBoundingSphere();
-        const m = new Mesh(g, matsFor(s.layer).true);
-        m.frustumCulled = false;
-        m.renderOrder = s.layer;
-        meshes.set(s.key, m);
-        site.add(m);
-        const eg = new BufferGeometry();
-        for (const name of ["position", "wet"]) eg.setAttribute(name, g.getAttribute(name));
-        eg.setIndex(new BufferAttribute(wireQuadEdges(s.positions, s.indices), 1));
-        eg.boundingSphere = g.boundingSphere;
-        const ls = new LineSegments(eg, matsFor(s.layer).line);
-        ls.frustumCulled = false;
-        ls.renderOrder = s.layer;
-        ls.visible = false;
-        edges.set(s.key, ls);
-        site.add(ls);
-      }
+      addMeshes(list);
+    },
+    swapMeshes(list) {
+      const now = new Map(list.map((s) => [s.key, s]));
+      for (const k of now.keys()) drop(k);
+      const drawn = list.filter((s) => s.indices.length);
+      order = [...order.filter((s) => !now.has(s.key)), ...drawn];
+      addMeshes(drawn);
     },
     setLander(l) {
       lander.set(l);

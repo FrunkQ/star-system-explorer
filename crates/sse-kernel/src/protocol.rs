@@ -3183,6 +3183,57 @@ pub enum Request {
         #[ts(optional)]
         site: Option<GroundSite>,
     },
+    /// DM1: walls across river valleys and the lakes they hold, on the ground
+    /// as it stands (what was dug out or filled in by `at_s` included, other
+    /// dams left out). The world as `read_ground_character` takes it. With
+    /// `wall` (its line, `[lat_deg, lon_deg]` each, and `crest_m` on the
+    /// world's datum): the lake it holds. With `through` (`[lat_deg,
+    /// lon_deg]`): the shortest wall `height_m` high through there, and its
+    /// lake. With neither: the places on the world whose river valleys hold
+    /// a wall that high best, up to `most` (default 6), each with its lake.
+    /// The water stands `freeboard_m` (default 3) under the wall's top, or
+    /// at the lowest gap it can leave by. Read only.
+    #[op(
+        heavy,
+        reads,
+        answers = "dams_read",
+        edge = "a survey as survey_surface (cached for the same world), then a flood of at most 40,000 ground cells a lake, up to four times on coarser cells, and for a search 160 valleys' cross-sections (a second or two)"
+    )]
+    ReadDams {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        body: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        quick: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        wall: Option<Vec<[f64; 2]>>,
+        #[serde(default)]
+        #[ts(optional)]
+        crest_m: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        through: Option<[f64; 2]>,
+        #[serde(default)]
+        #[ts(optional)]
+        height_m: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        freeboard_m: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        most: Option<u32>,
+    },
     /// S5's descent scene: survey a world as `survey_surface` does (a
     /// `fixture`, or a `body` of an adopted `system` at `at_s`), judge the
     /// landing site at `lat_deg`, `lon_deg` (slope, roughness, liquid) and
@@ -3786,6 +3837,79 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         history: Option<bool>,
+    },
+    /// Groundworks: dig out or fill in ground on `world`, one dated record
+    /// event at `<world>/groundwork:<id>`. `shape` is a line of points
+    /// `[lat_deg, lon_deg]` (one: a round spot), the half width that gets the
+    /// whole change, the side it fades over, and either `by_m` (metres added,
+    /// below 0 taken) or `to_m` (the level the ground is brought to, m on the
+    /// world's datum: one, or one a point), with `only` to dig or to fill
+    /// alone. The world's own ground is never changed: works are laid over
+    /// it in the order made. `natural` (a name, or "") has players told it is
+    /// a natural feature. `kind` says what it is in words ("mine pit",
+    /// "spoil tip"). A shape with `freeboard_m` is a dam: a wall that holds a
+    /// lake back (`read_dams`). A later call for the same id replaces it in its
+    /// place in the order; `withdraw` takes it away.
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "system record",
+        answers = "groundwork_set",
+        edge = "one record event"
+    )]
+    SetGroundwork {
+        world: String,
+        id: String,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ line: [number, number][], half_width_m: number, side_m: number, change: { by_m: number } | { to_m: number[] }, only?: \"dig\" | \"fill\", freeboard_m?: number }"
+        )]
+        shape: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        name: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        made_by: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        kind: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        natural: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        writer: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        reason: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        source: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        withdraw: Option<bool>,
+        at_s: i64,
+    },
+    /// Groundworks: what was dug out or filled in on `world` by `at_s`
+    /// (absent: latest), in the order it is laid, as `audience` (absent: the
+    /// GM) is told of it.
+    #[op(
+        light,
+        reads,
+        answers = "groundworks_listed",
+        edge = "every groundwork on the world, linear in the record's groundworks"
+    )]
+    GroundworksOn {
+        world: String,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
     },
     /// FT2: a civilisation's technology, one dated record event on an actor
     /// (or on the universe root, for the whole setting): a `level` on the
@@ -7255,6 +7379,17 @@ pub enum Response {
         #[ts(type = "unknown")]
         ground: serde_json::Value,
     },
+    /// `read_dams`: `{body, label, source, liquid?, gravity_m_s2, dams}`,
+    /// each dam `{wall ([lat_deg, lon_deg] each), length_m, crest_m, foot_m,
+    /// foot ([lat_deg, lon_deg]), river? (flow_m3_s, fall), lake?}` and each
+    /// lake `{level_m, spills, runs_on, area_m2, volume_m3, deepest_m,
+    /// reaches_m, middle ([lat_deg, lon_deg]), cell_m, rows ([row, first,
+    /// last]: cells north and east of the middle), holds? (filling_time_s?,
+    /// foot_pressure_pa, push_n_m, fall_w)}`; `why` where there is none.
+    DamsRead {
+        #[ts(type = "unknown")]
+        dams: serde_json::Value,
+    },
     /// `read_living_cover`: `{body, label, source, at_s?, version, land_life,
     /// supposed, look? (colours, kinds, light, gravity_m_s2, air_kg_m3,
     /// wind_m_s, locked, canopy_max_m), tiles (key, samples, packed channels
@@ -7384,6 +7519,17 @@ pub enum Response {
     LightsListed {
         #[ts(type = "unknown[]")]
         lights: Vec<serde_json::Value>,
+    },
+    /// `set_groundwork`: its address.
+    GroundworkSet {
+        groundwork: String,
+        event_id: String,
+        record_hash: String,
+    },
+    /// `groundworks_on`: each as told to the audience.
+    GroundworksListed {
+        #[ts(type = "unknown[]")]
+        groundworks: Vec<serde_json::Value>,
     },
     /// `set_tech`: the event's id.
     TechSet {

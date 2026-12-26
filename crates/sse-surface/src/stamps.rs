@@ -610,7 +610,7 @@ impl<'a> Run<'a> {
             for l in &ctx.lands.relief {
                 h += crate::regimes::landform_height(l, q, rk).0;
             }
-            (h, p)
+            (a.carved_last(q, h, ctx.oct), p)
         };
         let (e, nn) = frame(d);
         let sp = a.spacing_m(level);

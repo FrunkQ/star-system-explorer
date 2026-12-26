@@ -448,6 +448,11 @@
      "shelf_depth_m": 130.0,
      "dune_slope": 0.0005
     },
+    "valleys": {
+     "about": "RV1: rivers cut valleys into the ground as block sse.surface.river_valley says. How far a river's line wanders off the straight line between two drainage cells: a share of the wander's own length, and that length in cells (0: no valleys are cut).",
+     "wander_share": 0.1,
+     "wander_cells": 0.35
+    },
     "tubes": {
      "earth_width_m": [10.0, 30.0],
      "roof_over_width": 0.25,

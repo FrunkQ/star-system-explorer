@@ -24,12 +24,13 @@ fn surveyed(name: &str) -> Survey {
     .expect("survey")
 }
 
-/// The middle of the line from bed cell `c` to its receiver.
+/// The middle of the river from bed cell `c` to its receiver.
 fn mid(sv: &Survey, c: usize) -> (f64, f64) {
     let ps = sv.atlas.plates.as_ref().unwrap();
     let net = ps.net.as_ref().unwrap();
     let rc = net.receiver[c] as usize;
-    lat_lon(along(ps.grid.dirs[c], ps.grid.dirs[rc], 0.5))
+    let p = along(ps.grid.dirs[c], ps.grid.dirs[rc], 0.5);
+    lat_lon(ps.valleys.as_ref().map_or(p, |v| v.on_ground(p)))
 }
 
 #[test]

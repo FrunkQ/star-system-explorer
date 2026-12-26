@@ -738,7 +738,7 @@ crates/sse-surface/src/rivers.rs::style
 crates/sse-surface/src/rivers.rs::unit
 crates/sse-surface/src/site.rs::from_lat_lon
 crates/sse-surface/src/site.rs::offset
-crates/sse-surface/src/site.rs::site
+crates/sse-surface/src/site.rs::site_over
 crates/sse-surface/src/sketch.rs::at
 crates/sse-surface/src/sketch.rs::bands_at
 crates/sse-surface/src/sketch.rs::field
