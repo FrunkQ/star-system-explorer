@@ -5,7 +5,7 @@
  "facts": {
   "star": [
    {"fact": "body.mass", "field": "mass_sun", "unit": "m_sun"},
-   {"fact": "star.metallicity_z", "from": "const", "value": 0.0142},
+   {"fact": "star.metallicity_z", "from": "const", "value": 0.0142, "dex": "metallicity"},
    {"fact": "system.age", "from": "now", "scale": 1000000000.0, "unit": "gyr"}
   ],
   "planet": [
@@ -40,6 +40,7 @@
      "input": "metallicity",
      "from": "const",
      "value": 0.0142,
+     "dex": "metallicity",
      "unit": "one"
     },
     {
