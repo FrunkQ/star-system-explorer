@@ -46,7 +46,9 @@ outer layers. Shore: `--at=-11.93343,24.58686,117 --time dawn --pitch 2`; the fa
 **Faults found on the way, fixed for every world.** Glowing ground was drawn white, because the camera's meter took no
 notice of its light. A bright strip stood at the horizon under a closed deck. Dark bars lay across flat ground where finer
 tiles met coarser ones (`groundAtLevel`). "Find a shore" could stop in the shallows (`toWatersEdge`). A date asked for before
-the near ground had landed kept today's sea on it, because the late tiles were laid for the old date.
+the near ground had landed kept today's sea on it, because the late tiles were laid for the old date. The night's
+stars kept the brightness of the date they were first drawn at (against a star then a million times brighter or dimmer), and
+showed through a giant's disc.
 
 **Stand-ins**, each a row in the fudge register: GD2-sea-boils, GD2-air-leaks, GD2-plants-heat, GD2-kept-accounts,
 GD2-steam-sky, GD2-fire. A black body's glow overstates a Sun-like star's own share below 120 nm. GD1's three (sea at a date, air at a date, plants' heat) are closed or replaced.

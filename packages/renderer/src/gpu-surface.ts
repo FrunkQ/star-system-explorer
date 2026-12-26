@@ -484,6 +484,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uFarX = uniform(new Vector3(1, 0, 0));
   const uFarY = uniform(new Vector3(0, 1, 0));
   const uFarZ = uniform(new Vector3(0, 0, 1));
+  /** None of what lies beyond the star is seen where its own disc stands (a giant fills a third of the sky). */
+  const pastStar = (d: Node<"vec3">): Node<"float"> => select(dot(d, uSun).greaterThan(sqrt(max(float(1).sub(uDiscS.mul(uDiscS)), float(0)))), float(0), float(1));
   const farSky = (d: Node<"vec3">): Node<"vec3"> => {
     const x = dot(uFarX, d);
     const y = dot(uFarY, d);
@@ -560,7 +562,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // Below the horizon of a flat eye the dome is ground the meshes did not reach: the last light of the air.
     // The lamps' glow in the air: rays well below the horizon end on the near ground, which adds the same glow in its
     // own shading (the log depth buffer shades the dome under it too), so the dome adds it only above that.
-    const c = weather.through(sky.mul(select(d.z.lessThan(0), weather.airShare(), float(1))).add(sunL).add(farSky(d)).add(shellSky(d)), weather.farEdge(d), float(1e7)).add(lamps.glowAlong(positionWorld, d.z.greaterThan(DOME_GLOW_BELOW))).mul(uExp);
+    const c = weather.through(sky.mul(select(d.z.lessThan(0), weather.airShare(), float(1))).add(sunL).add(farSky(d).mul(pastStar(d))).add(shellSky(d)), weather.farEdge(d), float(1e7)).add(lamps.glowAlong(positionWorld, d.z.greaterThan(DOME_GLOW_BELOW))).mul(uExp);
     return vec4(c, 1);
   })();
   const dome = new Mesh(new SphereGeometry(3e6, 64, 32), skyMat);
@@ -575,7 +577,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   starMat.colorNode = Fn(() => {
     const d = normalize(positionWorld);
     const T = transAt(uEyeZ, max(d.z, float(0.02)));
-    const c = attribute("light", "vec3").mul(T).mul(uStarScale).mul(uExp).mul(weather.clearAlong(d)).mul(select(d.z.lessThan(0), float(0), float(1)));
+    const c = attribute("light", "vec3").mul(T).mul(uStarScale).mul(uExp).mul(weather.clearAlong(d)).mul(pastStar(d)).mul(select(d.z.lessThan(0), float(0), float(1)));
     return vec4(c, 1);
   })();
   const starGeom = new BufferGeometry();

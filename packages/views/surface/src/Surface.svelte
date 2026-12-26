@@ -1962,7 +1962,8 @@
       dirs.set(x.dir, i * 3);
       light.set([x.light[0] * w, x.light[1] * w, x.light[2] * w], i * 3);
     });
-    return { key: `${skyRead.system}|${list.length}|${site.lat}|${site.lon}|${sunHour}|${sunDecl}|${fade.version}`, dirs, light };
+    // Their light is told against the home star's here, which a date changes a million times over.
+    return { key: `${skyRead.system}|${list.length}|${site.lat}|${site.lon}|${sunHour}|${sunDecl}|${world.host_lsun}|${world.orbit_m}|${fade.version}`, dirs, light };
   });
   // The band, the galaxies and the nebulae over the site (the same dome as every True view's), turned as the stars are.
   // Its radiance is π times its share of the Sun's light a steradian; the ground's units take the home star's light as 1.
