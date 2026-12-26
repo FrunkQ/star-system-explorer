@@ -11,7 +11,7 @@ import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import { deriveScene } from "../src/derivation.ts";
 import type { SystemScene } from "../src/scene.ts";
-import { beltsMoved, deathOf, fateEvents, sceneAt, snapshotAge, specFromScene, starWords, Z_SUN, type LookedAhead } from "../src/fate.ts";
+import { beltsMoved, deathOf, fateEvents, lightDisagrees, sceneAt, snapshotAge, specFromScene, starWords, Z_SUN, type LookedAhead } from "../src/fate.ts";
 import { LOOK_AHEAD_MOMENT_S, readLiveStar, starGiven, type StarReader } from "../../renderer/src/live-star.ts";
 import { nodeKernel } from "./node-kernel.ts";
 
@@ -69,6 +69,14 @@ test("Kestrel aged to 40 Gyr on a branch: events, snapshots, plausible futures, 
     assert.ok(seen[2]!.radius < 0.05 * seen[0]!.radius, "a white dwarf");
     assert.ok(end.subjects.every((x) => x.facts.every((f) => !f.editable)), "a look-ahead scene cannot be edited");
     assert.ok(end.span_yr[1] >= 40e9);
+    // Its light on the chart is the model's own (worked out from mass and age); typed otherwise, the panel says so.
+    assert.equal(lightDisagrees(scene, a), null);
+    const light0 = Number(scene.subjects[0]!.facts.find((f) => f.field === "luminosity_sun")!.value);
+    assert.ok(Math.abs(a.snapshots[0]!.star.luminosity / light0 - 1) < 0.01, `chart ${light0}, model ${a.snapshots[0]!.star.luminosity}: one star, one light`);
+    const typed = structuredClone(scene);
+    const light = typed.subjects[0]!.facts.find((f) => f.field === "luminosity_sun")!;
+    light.value = Number(light.value) / 1.26;
+    assert.match(lightDisagrees(typed, a)!, /^Kestrel has [\d.]+ times the Sun's light on the chart, but the ageing model gives a star of its mass and age [\d.]+\. .*start warmer here/);
     // The belt goes out with the planets: both keep distance × mass (Jeans 1924).
     const belt = (x: SystemScene) => x.subjects.find((q) => q.kind === "belt")!.band_au!;
     const vault = (x: SystemScene) => x.subjects.find((q) => q.label === "Vault")!.orbit!;

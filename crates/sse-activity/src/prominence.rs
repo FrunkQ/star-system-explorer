@@ -9,6 +9,9 @@
 //!   foot from how brightly that gas glows (`sse.activity.corona_base_density`);
 //! - loops reach a share of the corona's pressure scale height
 //!   (`sse.air.scale_height`), so a giant's are huge and a red dwarf's low;
+//! - but where gravity is so weak that gas below 10⁵ K already fills the
+//!   loops, they stay cool: no hot corona, so nothing to hold a cloud up in
+//!   (swollen giants, past the coronal dividing line);
 //! - the cool gas sits in pressure balance with the corona, so it is denser
 //!   by the ratio of the temperatures: that and its size give its mass;
 //! - a fast spinner whose co-rotation radius lies inside its closed field
@@ -33,6 +36,9 @@ const H_ALPHA_M: f64 = 656.28e-9;
 const TH95: &str = "Tandberg-Hanssen, E. 1995, The Nature of Solar Prominences (Kluwer): prominences are gas near 10⁴ K, about a hundred times denser than the corona around them and in rough pressure balance with it; quiescent ones reach tens of thousands of kilometres and last weeks to months, active-region ones are lower and live hours to days; many end by erupting.";
 const MACKAY10: &str = "Mackay, D. H., Karpen, J. T., Ballester, J. L., Schmieder, B. and Aulanier, G. 2010, Physics of solar prominences: II. Magnetic structure and dynamics, Space Science Reviews 151, 333: filaments lie along polarity-inversion lines, sheared over several rotations by differential rotation, and form at all latitudes up to the polar crown. https://arxiv.org/abs/1001.1635";
 
+const ANTIOCHOS86: &str = "Antiochos, S. K., Haisch, B. M. and Stern, R. A. 1986, On the dividing line for stellar coronae, ApJ 307, L55: a loop lower than the scale height of gas at about 10⁵ K settles cool, a higher one hot, so where gravity is weak enough for that height to pass the size of the star's loops there is no hot corona. doi:10.1086/184727";
+const LINSKY79: &str = "Linsky, J. L. and Haisch, B. M. 1979, Outer atmospheres of cool stars. I. The sharp division into solar-type and non-solar-type stars, ApJ 229, L27: single giants cooler than about K2 show no gas hotter than their chromospheres. doi:10.1086/182924";
+
 /// Settings for prominences (stand-ins in the fudge register).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -54,6 +60,10 @@ pub struct ProminenceSettings {
     pub quiescent_height: [f64; 2],
     /// Length along the spine over height.
     pub length_over_height: [f64; 2],
+    /// Loops lower than the scale height of gas this hot settle cool, K.
+    pub cool_loop_k: f64,
+    /// Height of the star's usual loops over the reach of its closed field above the surface.
+    pub loop_reach_share: f64,
     /// Thickness across the spine over height.
     pub thickness_over_height: f64,
     /// Lives: active ones in supergranule lives, quiescent and slingshot ones in rotations.
@@ -90,6 +100,8 @@ impl Default for ProminenceSettings {
             active_height: [0.05, 0.3],
             quiescent_height: [0.2, 1.0],
             length_over_height: [2.0, 6.0],
+            cool_loop_k: 1e5,
+            loop_reach_share: 0.15,
             thickness_over_height: 0.1,
             active_life_cells: [0.5, 5.0],
             quiescent_life_turns: [1.0, 5.0],
@@ -287,6 +299,7 @@ pub fn prominences(
             format!("prominence gas at {:.0} K, {:.1} atomic mass units per hydrogen atom, in pressure balance with the corona", p.temperature_k, p.gas_mu),
             format!("about {} on the disc at once for the Sun's mean spot coverage, in proportion to spot coverage, at most {}", p.sun_count, p.max_at_once),
             format!("heights a share of the corona's scale height ({:?} active, {:?} quiescent), lengths {:?} heights, thickness {} of the height", p.active_height, p.quiescent_height, p.length_over_height, p.thickness_over_height),
+            format!("no hot corona where gas at {:.0} K has a scale height past the usual loops' height, taken as {} of the closed field's reach over the surface", p.cool_loop_k, p.loop_reach_share),
             format!("lives: active {:?} supergranule lives, quiescent {:?} turns (sheared apart by differential rotation), slingshot {:?} turns", p.active_life_cells, p.quiescent_life_turns, p.slingshot_life_turns),
             format!("{} of active and {} of quiescent ones erupt at the end, at {:?} of the surface escape speed", p.erupt_share_active, p.erupt_share_quiescent, p.erupt_speed_escape),
             format!("brightness: hydrogen-alpha {} Doppler widths wide lit by the diluted disc, other lines {} more; no Thomson-scattered continuum", p.line_doppler_widths, p.other_lines),
@@ -314,6 +327,21 @@ pub fn prominences(
     let Some(c) = corona(s, a)? else {
         return Ok(out);
     };
+    // The scale height goes as the temperature: how high gas of `cool_loop_k` fills a loop.
+    let cool_m = c.scale_height_m * p.cool_loop_k / c.temperature_k;
+    let loops_m = p.loop_reach_share * (c.closed_radii - 1.0).max(0.0) * s.radius_m;
+    if cool_m >= loops_m {
+        for r in [ANTIOCHOS86, LINSKY79] {
+            out.references.push(Reference::parse(r));
+        }
+        out.why.push(format!(
+            "Gravity is so weak at its surface that gas no hotter than {:.0} K fills its loops to the top (its scale height is {}, its loops about {} high), so they stay cool: no hot corona to hold bright clouds up in, so no prominences.",
+            p.cool_loop_k,
+            crate::length(cool_m),
+            crate::length(loops_m)
+        ));
+        return Ok(out);
+    }
     // Number at once at the cycle's mean, in proportion to spot coverage.
     let mean_n = (p.sun_count * a.spot_coverage / set.sun_spot_coverage).min(p.max_at_once);
     out.mean_at_once = mean_n;
