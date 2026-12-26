@@ -19,7 +19,7 @@
 use sse_core::math as m;
 
 pub const WW05: &str = "Wade, J. and Wood, B. J. 2005, EPSL 236, 78: core formation and the oxidation state of the Earth; ΔIW = 2 log10(x_FeO / x_Fe) between silicate and metal. doi:10.1016/j.epsl.2005.05.017";
-pub const MD03: &str = "McDonough, W. F. 2003, Treatise on Geochemistry 2, 547: bulk Earth 32 wt% iron, the core 85 wt% iron (tables 3 and 4). doi:10.1016/B0-08-043751-6/02015-6";
+pub const MD03: &str = "McDonough, W. F. 2003, Treatise on Geochemistry 2, 547: bulk Earth 32 wt% iron, the core 85 wt% iron (Wang et al. 2018, arXiv 1708.08718, find 31 and 83). doi:10.1016/B0-08-043751-6/02015-6";
 pub const MS95: &str = "McDonough, W. F. and Sun, S.-s. 1995, Chemical Geology 120, 223: pyrolite, the silicate Earth's oxides. doi:10.1016/0009-2541(94)00140-4";
 pub const ARM19: &str = "Armstrong, K., Frost, D. J., McCammon, C. A., Rubie, D. C. and Ballaran, T. B. 2019, Science 365, 903: a deep magma ocean oxidises itself as FeO turns to Fe2O3 and metal under pressure. doi:10.1126/science.aax8376";
 pub const SOS20: &str = "Sossi, P. A., Burnham, A. D., Badro, J., Lanzirotti, A., Newville, M. and O'Neill, H. St. C. 2020, Science Advances 6, eabd1387: Earth's magma ocean surface near IW+0.5. doi:10.1126/sciadv.abd1387";

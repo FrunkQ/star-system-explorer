@@ -7,7 +7,7 @@
       "landforms": 533,
       "overturns": 64,
       "regime": "episodic-lid",
-      "surface": "de4310d4f71629f5a44654dfb9bc934e2f5442e66de27178918ac32745e13da9",
+      "surface": "2bcbd005d2828d3b8745e69dcd1b3171c9cd1c005f1a3b5632407dcf90afca4b",
       "tiles": [
         "afd4938f66299be4a453c6c8c751122d6a98b605184fa377ff84692da117d443",
         "4ac7bcdf7f29bd6a3ca7a1f8f72e0c4a37a367cc0efb35d3745df0508dcd6c5c"
@@ -16,10 +16,10 @@
     {
       "body": "Mercury",
       "jets": null,
-      "landforms": 236,
+      "landforms": 235,
       "overturns": 0,
       "regime": "stagnant-lid",
-      "surface": "8250959a55ffa802b62757958d1bf825317d8d43f175dd1893ac5b7478fc3ab3",
+      "surface": "52cf6b15c05a7fd9f2f7eb464bd3aa16de413bb8f151381d0f4589dd4cd464e1",
       "tiles": [
         "0e50d303483b2f8aef9fc2bdf67e18d5da7760d17c8175bbfb74667670d34daa",
         "6d88f8a11f2ea311e6af1c738654907f735ac6e2cb668a2e62fdc2f5ebbaaa86"
@@ -31,7 +31,7 @@
       "landforms": 569,
       "overturns": 0,
       "regime": "heat-pipe",
-      "surface": "d19c4e259e488e618d4f76df3e0907ddedd86d87597679c9a88c07c15663cc01",
+      "surface": "70c7bd82daa3cab37249f83d97b2e09dfa78d052cddee65c5dfa98ec50ad15dc",
       "tiles": [
         "cfcec8b7f59bbc58de692fc477f33eabd068a8493b2f7011371f265158a1b25f",
         "e07f9f9271be9d5f5d3bbf2367bd7edc73e1eedddf0676e10ce880893d6c70c4"
@@ -43,7 +43,7 @@
       "landforms": 1415,
       "overturns": 0,
       "regime": "ice-shell",
-      "surface": "8c9cf262f5fe2a4ecb07a18e8644c6c4677b698d2c4f4d101a03b63ca15e47f3",
+      "surface": "1d4d53e6d5ec845ff0d8dc14ca6ad935bac3dc106d1c24ec5d7bd60f09514798",
       "tiles": [
         "086bb2f5ee1e48d749a593418a440d5c9fec2bdd8aa0ab4c5c7f712e9d6c3a7b",
         "024e9bba135207dd56da8b45bd2d7fef33519d1d04196cf38d773498f990eeac"
@@ -55,7 +55,7 @@
       "landforms": 22,
       "overturns": 0,
       "regime": "hydrocarbon",
-      "surface": "7a7c6da70e2fe52a4fd1abbbf18daa245ce0145d98ceb4155ba4b34373a7b211",
+      "surface": "9fbb20c10a96f76e0dea4ab3d162620b24586208c82370c43028773d510e49a2",
       "tiles": [
         "53e1b77460d4a52ecf4fe21227b25fb4ab86d3a4a44c01149c5e57eb7c433860",
         "eaf12a8fe66be7baa2e72a366d527e1a1a5a58264a1c9524279d40cda09af15b"

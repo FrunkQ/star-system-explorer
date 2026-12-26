@@ -244,6 +244,8 @@ impl Kernel {
             packed,
             points,
             suppose,
+            starlight,
+            sea_left,
         }: args::ReadLivingCover,
     ) -> Result<Response, Response> {
         let tiles = tiles.unwrap_or_default();
@@ -270,6 +272,7 @@ impl Kernel {
             packed: packed.unwrap_or(true),
             points: &points,
             suppose: suppose.unwrap_or(false),
+            date: living::DateAsk::new(starlight, sea_left)?,
         })?;
         Ok(Response::LivingRead { living })
     }

@@ -8813,9 +8813,9 @@
       "note": "mass share of the element today"
      },
      "decay_heat_w_per_kg": {
-      "v": 9.46e-05,
+      "v": 9.513e-05,
       "unit": "W kg-1",
-      "src": "ruedas2017"
+      "src": "dye2012"
      }
     },
     {
@@ -8836,9 +8836,9 @@
       "note": "mass share of the element today"
      },
      "decay_heat_w_per_kg": {
-      "v": 0.000569,
+      "v": 0.00056847,
       "unit": "W kg-1",
-      "src": "ruedas2017"
+      "src": "dye2012"
      },
      "fission_thermal": {
       "total": {
@@ -8920,9 +8920,9 @@
       "src": "ruedas2017"
      },
      "decay_heat_w_per_kg": {
-      "v": 2.64e-05,
+      "v": 2.628e-05,
       "unit": "W kg-1",
-      "src": "ruedas2017"
+      "src": "dye2012"
      }
     },
     {
@@ -8943,9 +8943,9 @@
       "note": "mass share of the element today"
      },
      "decay_heat_w_per_kg": {
-      "v": 2.92e-05,
+      "v": 2.847e-05,
       "unit": "W kg-1",
-      "src": "ruedas2017"
+      "src": "dye2012"
      }
     },
     {
@@ -9678,7 +9678,8 @@
       "density_solid": {
        "v": 917.0,
        "unit": "kg m-3",
-       "src": "petrenko1999",
+       "src": "crc-handbook",
+       "check": "unverified",
        "at_k": 273.15,
        "note": "ice Ih"
       },
@@ -12444,14 +12445,14 @@
       "conductivity_solid": {
        "fit": "k = a / T",
        "coeffs": [
-        651.0
+        612.0
        ],
        "valid_k": [
         100.0,
         273.15
        ],
        "unit": "W m-1 K-1",
-       "src": "petrenko1999"
+       "src": "carnahan2021"
       },
       "cp_ideal_gas": {
        "kind": "table",
@@ -12774,13 +12775,13 @@
         "dgf": {
          "v": -237180.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
          "v": -285830.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        },
@@ -13008,27 +13009,27 @@
         "dgf": {
          "v": -394360.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
          "v": -393510.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        },
        "dissolved": {
         "dgf": {
-         "v": -386020.0,
+         "v": -385970.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
          "v": -413800.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -13581,29 +13582,29 @@
       "states": {
        "gas": {
         "dgf": {
-         "v": -50750.0,
+         "v": -50720.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
          "v": -74810.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        },
        "dissolved": {
         "dgf": {
-         "v": -34390.0,
+         "v": -34060.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -89040.0,
+         "v": -87570.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -14275,15 +14276,15 @@
        },
        "dissolved": {
         "dgf": {
-         "v": 16320.0,
+         "v": 16540.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -11700.0,
+         "v": -12130.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -14614,13 +14615,13 @@
         "dgf": {
          "v": 17720.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -4200.0,
+         "v": -4180.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -15274,15 +15275,15 @@
       "states": {
        "gas": {
         "dgf": {
-         "v": -137150.0,
+         "v": -137170.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -110530.0,
+         "v": -110520.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -15448,15 +15449,15 @@
       "states": {
        "dissolved": {
         "dgf": {
-         "v": -27870.0,
+         "v": -27920.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -39700.0,
+         "v": -37660.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -15563,15 +15564,15 @@
       "states": {
        "dissolved": {
         "dgf": {
-         "v": -586850.0,
+         "v": -586940.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -691990.0,
+         "v": -689930.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -15594,15 +15595,15 @@
       "states": {
        "dissolved": {
         "dgf": {
-         "v": 12050.0,
+         "v": 11970.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -17600.0,
+         "v": -16110.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -15654,15 +15655,15 @@
       "states": {
        "dissolved": {
         "dgf": {
-         "v": -744600.0,
+         "v": -744460.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -909270.0,
+         "v": -909600.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -15685,15 +15686,15 @@
       "states": {
        "dissolved": {
         "dgf": {
-         "v": -79370.0,
+         "v": -79450.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -132510.0,
+         "v": -133260.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -15716,15 +15717,15 @@
       "states": {
        "dissolved": {
         "dgf": {
-         "v": -37200.0,
+         "v": -32220.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
          "v": -104600.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -15747,15 +15748,15 @@
       "states": {
        "dissolved": {
         "dgf": {
-         "v": -111340.0,
+         "v": -110910.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -205000.0,
+         "v": -206810.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -15777,15 +15778,15 @@
       "states": {
        "dissolved": {
         "dgf": {
-         "v": -78870.0,
+         "v": -91500.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -89100.0,
+         "v": -92260.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -15807,15 +15808,15 @@
       "states": {
        "dissolved": {
         "dgf": {
-         "v": -4600.0,
+         "v": -17240.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -48500.0,
+         "v": -49580.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -15839,15 +15840,15 @@
       "states": {
        "dissolved": {
         "dgf": {
-         "v": -369410.0,
+         "v": -369320.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
          "v": -486010.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -15870,15 +15871,15 @@
       "states": {
        "dissolved": {
         "dgf": {
-         "v": -917220.0,
+         "v": -912530.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -1262190.0,
+         "v": -1261890.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -15901,15 +15902,15 @@
       "states": {
        "dissolved": {
         "dgf": {
-         "v": -181750.0,
+         "v": -180920.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -288300.0,
+         "v": -287730.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        },
@@ -16098,15 +16099,15 @@
       "states": {
        "dissolved": {
         "dgf": {
-         "v": -152870.0,
+         "v": -152090.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         },
         "dhf": {
-         "v": -210370.0,
+         "v": -210320.0,
          "unit": "J mol-1",
-         "src": "thauer1977",
+         "src": "dick2019",
          "at_k": 298.15
         }
        }
@@ -24394,6 +24395,12 @@
      "url": "https://lasp.colorado.edu/mop/files/2018/07/Chapter-9.pdf"
     },
     {
+     "id": "carnahan2021",
+     "text": "Carnahan, E. et al. 2021, New insights into temperature-dependent ice properties, Earth Planet. Sci. Lett. 563, 116886: ice Ih conductivity k = 612/T, 30 to 273 K",
+     "status": "verified",
+     "doi": "10.1016/j.epsl.2021.116886"
+    },
+    {
      "id": "carrillosanchez2016",
      "text": "Carrillo-Sánchez, J. D., Nesvorný, D., Pokorný, P., Janches, D. and Plane, J. M. C. 2016, Geophysical Research Letters 43, 11979: sources of cosmic dust in the Earth's atmosphere; 43 ± 14 t/day, dust grains of 2.2 g/cm³",
      "status": "unverified",
@@ -24561,10 +24568,22 @@
      "doi": "10.1088/1475-7516/2025/02/021"
     },
     {
+     "id": "dick2019",
+     "text": "Dick, J. M. 2019, CHNOSZ: thermodynamic calculations and diagrams for geochemistry, Frontiers in Earth Science 7, 180: its OBIGT database of free energies and enthalpies of formation at 298.15 K (read in the copy pychnosz 1.5.5 carries; dissolved species mostly from Shock and Helgeson 1988 and Shock et al. 1989, 1997, gases from Wagman et al. 1982)",
+     "status": "verified",
+     "doi": "10.3389/feart.2019.00180"
+    },
+    {
      "id": "dupont-kevlar2017",
      "text": "DuPont 2017, Kevlar aramid fiber technical guide, Table II-1: typical properties of Kevlar 29 and 49 yarns (Kevlar 49 straight-test yarn 3,000 MPa, resin-impregnated strand 3,600 MPa, density 1.44 g/cm3; typical values, not specifications)",
      "status": "verified",
      "url": "https://www.r-g.de/wiki/images/e/ec/Td_en_Kevlar_guide.pdf"
+    },
+    {
+     "id": "dye2012",
+     "text": "Dye, S. T. 2012, Geo-neutrinos and the radioactive power of the Earth, Rev. Geophys. 50, RG3007: the heat each isotope leaves in the rock, its table of isotopes",
+     "status": "verified",
+     "url": "https://arxiv.org/abs/1111.6099"
     },
     {
      "id": "eakins2010",
@@ -25372,12 +25391,6 @@
      "doi": "10.1364/JOSA.62.000958"
     },
     {
-     "id": "petrenko1999",
-     "text": "Petrenko, V. F. and Whitworth, R. W. 1999, Physics of Ice, Oxford University Press (ice Ih density and conductivity k = 651/T)",
-     "status": "verified",
-     "doi": "10.1093/acprof:oso/9780198518945.001.0001"
-    },
-    {
      "id": "pieters1999-62231",
      "text": "Pieters, C. M. (about 1999; venue not printed on the copy read): the Moon as a spectral calibration standard enabled by lunar samples, the Clementine example; Table 2, reflectance of mature Apollo 16 soil 62231 at the Clementine UVVIS wavelengths, i = 30, e = 0, as used in the USGS Clementine mosaics. Read from the PDS Geosciences copy on 25 Nov 2026",
      "status": "unverified",
@@ -25685,12 +25698,6 @@
      "text": "Tegeler, Ch., Span, R. and Wagner, W. 1999, J. Phys. Chem. Ref. Data 28, 779: a new equation of state for argon from the melting line to 700 K at pressures up to 1000 MPa; read through CoolProp 8.1.0 (handover/packages/MP32-data/sat-liquids.csv)",
      "status": "unverified",
      "doi": "10.1063/1.556037"
-    },
-    {
-     "id": "thauer1977",
-     "text": "Thauer, R. K., Jungermann, K. and Decker, K. 1977, Bacteriological Reviews 41, 100: energy conservation in chemotrophic anaerobic bacteria (appendix: free energies and enthalpies of formation at 298.15 K)",
-     "status": "verified",
-     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC413997"
     },
     {
      "id": "theeuwes-bearman1970",

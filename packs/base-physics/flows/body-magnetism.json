@@ -42,7 +42,7 @@
   ],
   "tests": [
     {
-      "name": "Earth: 10 TW out of the core (Lay et al. 2008, 5 to 15 TW) gives a dipole moment near the measured 7.7e22 A m² (IGRF-13)",
+      "name": "Earth: 10 TW out of the core (Lay et al. 2008, 5 to 15 TW, as Dye 2012 quotes them, https://arxiv.org/abs/1111.6099) gives a dipole moment near the measured 7.7e22 A m² (IGRF-13)",
       "inputs": {
         "dynamo_density": { "value": 10900.0, "unit": "kg_m3" },
         "dynamo_heat_flux": { "value": 0.0657, "unit": "w_m2" },
