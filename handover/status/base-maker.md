@@ -17,3 +17,6 @@ Alex, 26 Dec 2026, 21:28: "anything new queue until this is finished" (the align
 - Glass roofs with hydroponics and greenery (Alex, 26 Dec, 22:31: "maybe under big glass roofs hudroponics and greenery"). Planted beds seen
   through the greenhouse glass, gardens under clear domes, a glasshouse deck on a base afloat. Today the greenhouse
   (`room-greenhouse`, roof `glass`) is drawn as solid dark panes with nothing inside, and is counted at one for 30 people, not from what they eat.
+  Only where there is light enough (Alex, 22:31: "if light sufficint"): glass where the spot's own sunlight (`sunlight_w_m2` of
+  `base_sums`) can feed plants, else closed rooms under lamps, whose power the base then has to find. Afloat, the light at the level is
+  not in the sums yet (fudge BM4-aloft-dose), though "From here" works it out.
