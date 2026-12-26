@@ -474,7 +474,7 @@ mod prominences {
         let giant = |r: f64, teff_k: f64| Star {
             radius_m: r * R_SUN,
             teff_k,
-            luminosity_w: L_SUN * r * r * (teff_k / 5772.0).powi(4),
+            luminosity_w: L_SUN * r * r * sse_core::math::pow(teff_k / 5772.0, 4.0),
             age_s: 12.0e9 * JULIAN_YEAR,
             rotation_period_s: None,
             ..sun()
