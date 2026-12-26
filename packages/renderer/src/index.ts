@@ -83,7 +83,7 @@ export type { EditContext, EditResult, RecipeEdit, TierCost } from "./recipe-edi
 // O10 convection: granules drawn where the disc resolves them.
 export { coronaScaleHeight, CORONA_K, drawStar, GRANULE_DT, granulesFor, granulesShow, limbDarkening, narrateGranules, narrateStar, SPOT_DELTA_K, spotsFor, STAR_REFERENCES } from "./star.ts";
 export type { Convection, FlarePatch, Granules, Spot, StarDraw } from "./star.ts";
-export { cycleOf, drawLiveStar, flarePlace, flareProfile, flaresAt, PROMINENCE_WINDOW_S, partnerOf, readLiveStar, readingStar, NO_LIGHT, STAR_SETTLE_MS, starGiven, starKey, spotsOf, targetsFromFacts, turnAt, type ActivityTarget } from "./live-star.ts";
+export { cycleOf, drawLiveStar, flarePlace, flareProfile, flaresAt, PROMINENCE_WINDOW_S, partnerOf, readLiveStar, readStarAges, keepStar, keptStar, carriedStar, readingStar, LOOK_AHEAD_MOMENT_S, NO_LIGHT, STAR_SETTLE_MS, starGiven, starKey, spotsOf, targetsFromFacts, turnAt, type ActivityTarget } from "./live-star.ts";
 export type { Flare, GivenStar, LiveStar, StarReader } from "./live-star.ts";
 export { drawGlow, glarePsf, glareProfile, glowReach, GLARE_EYE, GLOW_REACH_DEG, HALO_STRENGTH, FLARE_GLOW_GAIN, FLARE_GLOW_MAX, flareGlow, GLOW_REFERENCES, haloReachDeg, narrateGlow } from "./star-glow.ts";
 export { BIG_CELL_DT_MAX, BIG_CELLS_LEAST, bigCellContrast, cellsAcross, churningBigCells, GAMMA_PHOTOSPHERE, CELL_DRIFT, CHURN_REFERENCES, churningGranules, granuleBlur, limbLumps, LUMP_SCALE_HEIGHTS, narrateLumps } from "./star-churn.ts";
@@ -203,6 +203,7 @@ export async function surfaceLayer(d: StageDevice) {
 export { circleSteps, globeFrame, graticule, bodySeconds, hoursPerSecond, nearSide, ringEdge, SECONDS_PER_TURN, spinAt } from "./lineup-3d.ts";
 export type { Frame as GlobeFrame, GlobeLine, LineupView } from "./lineup-3d.ts";
 export { linesRgb } from "./line-colour.ts";
+export { shellCloud, shellLight, shellLuminance, shellNote, SHELL_BRIGHTEST } from "./star-nebula.ts";
 export { baumbach, CORONA_DECADES, CORONA_REFERENCES, coronaShape, cycleActivity, drawCorona, narrateCorona } from "./star-corona.ts";
 export { DIFFERENTIAL_ROTATION, rateShare, spotsAt } from "./live-star.ts";
 // A body's face in True, one door for every view (true-body.ts).

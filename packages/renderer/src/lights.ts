@@ -115,14 +115,17 @@ export function lampRgb(colour_k?: number): Rgb {
 }
 
 /** Luminous efficacy at 555 nm, lm/W (the SI definition of the candela). */
-const KM = 683;
+export const KM_LM_PER_W = 683;
+const KM = KM_LM_PER_W;
+/** The hottest source the sum is taken for: a newborn white dwarf is near 200,000 K. */
+const LAMP_HOTTEST_K = 300_000;
 const effCache = new Map<number, number>();
 /**
  * The luminous efficacy of a thermal source's whole output, lm/W: 683 ∫ B_λ(T) ȳ(λ) dλ over ∫ B_λ dλ = σT⁴/π, the eye
  * curve from cieXyz (Wyman et al. 2013), summed every 2 nm from 360 to 830 nm. The Sun (5772 K) gives about 93 lm/W.
  */
 export function luminousEfficacy(t_k: number): number {
-  const t = Math.round(Math.max(500, Math.min(60000, t_k)));
+  const t = Math.round(Math.max(500, Math.min(LAMP_HOTTEST_K, t_k)));
   const hit = effCache.get(t);
   if (hit !== undefined) return hit;
   let seen = 0;

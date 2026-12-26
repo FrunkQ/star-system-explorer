@@ -1,0 +1,7509 @@
+{
+ "format": "sse.pack/2",
+ "id": "sse.starship-parts",
+ "version": "0.1.0",
+ "kind": [
+  "universe"
+ ],
+ "kernel_range": "^0.1",
+ "licence": "CC-BY-4.0",
+ "provides": {
+  "other": {
+   "about": {
+    "label": "Starship parts",
+    "title": "Starship parts",
+    "text": "Parts for working ships of the fusion age: drives, radiators, reactors, crew and sleeper sections, holds, hangars, weapons and landing craft. A jump drive and a gravity deck are here for settings that have them, and say that they are fiction.",
+    "fictional": true,
+    "note": "Written by scripts/build-starship-parts.py."
+   },
+   "palette": {
+    "parts": [
+     {
+      "id": "fusion-drive",
+      "name": "Fusion drive",
+      "kind": "engine",
+      "figures": {
+       "volume_m3": {
+        "v": 210.367829925,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 100.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a starting size; it grows with the drive"
+       },
+       "thrust_n": {
+        "v": 4961.165355872,
+        "unit": "N",
+        "src": "base-tech",
+        "mark": "derived",
+        "why": "base-tech's fusion torch: its power for each kilogram of plant, times the drive's mass, all in the jet (2P over the exhaust speed)"
+       },
+       "exhaust_km_s": {
+        "v": 347.499,
+        "unit": "km s-1",
+        "src": "base-tech",
+        "mark": "derived",
+        "why": "base-tech's fusion torch at level 5"
+       },
+       "plant_w_per_kg": {
+        "v": 8620.0,
+        "unit": "W kg-1",
+        "src": "base-tech",
+        "mark": "derived",
+        "why": "base-tech's fusion torch at level 5"
+       },
+       "fuel_j_per_kg": {
+        "v": 66415555250.55,
+        "unit": "J kg-1",
+        "src": "base-tech",
+        "mark": "derived",
+        "why": "what each kilogram thrown must be given, jet and waste heat together: a little deuterium and helium-3 burnt, and the hydrogen it heats"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         9.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 9.0,
+       "radius_m": 3.0,
+       "profile": [
+        [
+         0,
+         0.5
+        ],
+        [
+         0.14,
+         0.58
+        ],
+        [
+         0.16,
+         0.8
+        ],
+        [
+         0.3,
+         0.84
+        ],
+        [
+         0.32,
+         1
+        ],
+        [
+         0.92,
+         1
+        ],
+        [
+         1,
+         0.8
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a reactor drum with its nozzle coils astern"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3",
+        "mass_t",
+        "thrust_n"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "mix": "deuterium-helium-3",
+      "carries": [
+       "hydrogen"
+      ],
+      "energy_from": "fuel",
+      "rules": [
+       {
+        "kind": "keep_away",
+        "v": 50,
+        "why": "neutrons and X-rays from the burn",
+        "src": "pack choice"
+       },
+       {
+        "kind": "radiator_area",
+        "v": 166.8,
+        "why": "both faces at 1,500 K, for the tenth of its jet power that stays aboard, at the size it comes in",
+        "src": "base-tech"
+       }
+      ],
+      "where": {
+       "light": "a thin blue-white plume",
+       "heat": "a tenth of the jet's power goes to the radiators",
+       "momentum": "pushes on its own exhaust",
+       "energy": "deuterium and helium-3 fused, heating hydrogen"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "lander-engine",
+      "name": "Lander engine",
+      "kind": "engine",
+      "figures": {
+       "volume_m3": {
+        "v": 0.66878015,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 0.35,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: under a hundred times its own weight in push, as good methane engines manage"
+       },
+       "thrust_n": {
+        "v": 320000.0,
+        "unit": "N",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       },
+       "exhaust_km_s": {
+        "v": 3.63,
+        "unit": "km s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: near the best methane and oxygen give in vacuum"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         1.6,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 1.6,
+       "radius_m": 0.55,
+       "profile": [
+        [
+         0,
+         1
+        ],
+        [
+         0.7,
+         0.45
+        ],
+        [
+         1,
+         0.4
+        ]
+       ],
+       "shape_src": "ours: a small bell that burns methane and oxygen"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "mix": "methane-oxygen",
+      "energy_from": "fuel",
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "small-thruster",
+      "name": "Small thruster",
+      "kind": "engine",
+      "figures": {
+       "volume_m3": {
+        "v": 0.075831931,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 0.08,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: under a hundred times its own weight in push, as good methane engines manage"
+       },
+       "thrust_n": {
+        "v": 70000.0,
+        "unit": "N",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       },
+       "exhaust_km_s": {
+        "v": 3.63,
+        "unit": "km s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: near the best methane and oxygen give in vacuum"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         0.7,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.7,
+       "radius_m": 0.28,
+       "profile": [
+        [
+         0,
+         1
+        ],
+        [
+         0.7,
+         0.45
+        ],
+        [
+         1,
+         0.4
+        ]
+       ],
+       "shape_src": "ours: a small bell that burns methane and oxygen"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "mix": "methane-oxygen",
+      "energy_from": "fuel",
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "radiator-vane",
+      "name": "Radiator vane",
+      "kind": "radiator",
+      "figures": {
+       "area_m2": {
+        "v": 58.8,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "one face"
+       }
+      },
+      "points": [
+       {
+        "id": "root",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.0,
+         0,
+         0
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "panel",
+       "length_m": 6.0,
+       "radius_m": 0.07,
+       "span_m": 14.0,
+       "taper": 0.4,
+       "shape_src": "ours: a blade that narrows to its tip"
+      },
+      "scale": {
+       "law": "area",
+       "stretch": true,
+       "widen": true,
+       "with_area": [
+        "area_m2"
+       ],
+       "src": "geometry"
+      },
+      "year": 2300,
+      "year_src": "ours"
+     },
+     {
+      "id": "radiator-sail",
+      "name": "Radiator sail",
+      "kind": "radiator",
+      "figures": {
+       "area_m2": {
+        "v": 45.36,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "one face"
+       }
+      },
+      "points": [
+       {
+        "id": "root",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.0,
+         0,
+         0
+        ],
+        "facing": [
+         0,
+         -1,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "panel",
+       "length_m": 6.0,
+       "radius_m": 0.07,
+       "span_m": 14.0,
+       "taper": 0.08,
+       "shape_src": "ours: a kite; carry its tip forward or aft to shape it"
+      },
+      "scale": {
+       "law": "area",
+       "stretch": true,
+       "widen": true,
+       "with_area": [
+        "area_m2"
+       ],
+       "src": "geometry"
+      },
+      "year": 2300,
+      "year_src": "ours"
+     },
+     {
+      "id": "reactor-shielded",
+      "name": "Fusion power plant, shielded",
+      "kind": "power",
+      "figures": {
+       "volume_m3": {
+        "v": 163.312552504,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 60.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: 40 t of plant and 20 t of jacket"
+       },
+       "electric_w": {
+        "v": 40000000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about a kilowatt of electricity for each kilogram, a cautious share of what base-tech's fusion plant makes"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         6.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         3.0,
+         0.0,
+         3.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         3.0,
+         3.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         3.0,
+         0.0,
+         -3.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         3.0,
+         -3.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 6.0,
+       "radius_m": 3.0,
+       "profile": [
+        [
+         0,
+         0.8
+        ],
+        [
+         0.1,
+         1
+        ],
+        [
+         0.9,
+         1
+        ],
+        [
+         1,
+         0.8
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a drum in a thick jacket"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3",
+        "mass_t",
+        "electric_w"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "where": {
+       "light": "none outside",
+       "heat": "to the radiators",
+       "momentum": "none",
+       "energy": "deuterium and helium-3 fused"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "reactor-bare",
+      "name": "Fusion power plant, unshielded",
+      "kind": "power",
+      "figures": {
+       "volume_m3": {
+        "v": 57.66866649,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 40.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: the plant alone"
+       },
+       "electric_w": {
+        "v": 40000000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about a kilowatt of electricity for each kilogram, a cautious share of what base-tech's fusion plant makes"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         5.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         2.5,
+         0.0,
+         2.2
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         2.5,
+         2.2,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         2.5,
+         0.0,
+         -2.2
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         2.5,
+         -2.2,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 5.0,
+       "radius_m": 2.2,
+       "profile": [
+        [
+         0,
+         0.6
+        ],
+        [
+         0.2,
+         0.7
+        ],
+        [
+         0.22,
+         1
+        ],
+        [
+         0.78,
+         1
+        ],
+        [
+         0.8,
+         0.7
+        ],
+        [
+         1,
+         0.6
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: the plant with no jacket, kept far from the crew"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3",
+        "mass_t",
+        "electric_w"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "where": {
+       "light": "none outside",
+       "heat": "to the radiators",
+       "momentum": "none",
+       "energy": "deuterium and helium-3 fused"
+      },
+      "rules": [
+       {
+        "kind": "keep_away",
+        "v": 50,
+        "why": "nothing stands between it and the crew but distance",
+        "src": "pack choice"
+       }
+      ],
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "fusion-fuel-flask",
+      "name": "Fusion fuel flask",
+      "kind": "store",
+      "figures": {
+       "volume_m3": {
+        "v": 4.082361423,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 4.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: the flask, empty"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         2.4,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 2.4,
+       "radius_m": 0.8,
+       "profile": [
+        [
+         0,
+         0.5
+        ],
+        [
+         0.12,
+         0.9
+        ],
+        [
+         0.3,
+         1
+        ],
+        [
+         0.7,
+         1
+        ],
+        [
+         0.88,
+         0.9
+        ],
+        [
+         1,
+         0.5
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a cold flask in a crash frame"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "holds": {
+       "of": "deuterium-helium-3",
+       "kg": 200.0
+      },
+      "where": {
+       "light": "none",
+       "heat": "none",
+       "momentum": "none",
+       "energy": "deuterium and helium-3, kept cold until burnt"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "entry-shield",
+      "name": "Entry shield",
+      "kind": "shield",
+      "figures": {
+       "mass_t": {
+        "v": 1.2,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about 100 kg for each square metre"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.6,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.6,
+       "radius_m": 2.0,
+       "shape_src": "ours: a blunt plate that burns away"
+      },
+      "scale": {
+       "law": "area",
+       "stretch": false,
+       "widen": true,
+       "with_area": [
+        "mass_t"
+       ],
+       "src": "grows with its face"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "jump-drive-1",
+      "name": "Jump drive, rating 1 (fiction)",
+      "kind": "drive",
+      "figures": {
+       "volume_m3": {
+        "v": 62.508770678,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 40.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: heavier with each rating"
+       },
+       "jump_rating": {
+        "v": 1.0,
+        "unit": "",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "how far one jump reaches, in steps; the setting says how long a step is"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 4.0,
+       "radius_m": 2.4,
+       "profile": [
+        [
+         0,
+         0.75
+        ],
+        [
+         0.12,
+         1
+        ],
+        [
+         0.3,
+         1
+        ],
+        [
+         0.32,
+         0.88
+        ],
+        [
+         0.48,
+         0.88
+        ],
+        [
+         0.5,
+         1
+        ],
+        [
+         0.68,
+         1
+        ],
+        [
+         0.7,
+         0.88
+        ],
+        [
+         0.86,
+         0.88
+        ],
+        [
+         0.88,
+         1
+        ],
+        [
+         1,
+         0.75
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a ribbed drum"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "runs_on": [
+       {
+        "mix": "exotic-matter",
+        "kg_s": 0.000105219,
+        "when": "ftl",
+        "why": "one core spent over a jump of about eleven days (ours)"
+       }
+      ],
+      "where": {
+       "light": "nothing on leaving; a short flash on arrival",
+       "heat": "stays in the drive, which rests between jumps",
+       "momentum": "none: the ship arrives moving as it left",
+       "energy": "a store of exotic matter, used up by one jump; the rest from nowhere"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "jump-drive-2",
+      "name": "Jump drive, rating 2 (fiction)",
+      "kind": "drive",
+      "figures": {
+       "volume_m3": {
+        "v": 78.135963347,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 80.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: heavier with each rating"
+       },
+       "jump_rating": {
+        "v": 2.0,
+        "unit": "",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "how far one jump reaches, in steps; the setting says how long a step is"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         5.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 5.0,
+       "radius_m": 2.4,
+       "profile": [
+        [
+         0,
+         0.75
+        ],
+        [
+         0.12,
+         1
+        ],
+        [
+         0.3,
+         1
+        ],
+        [
+         0.32,
+         0.88
+        ],
+        [
+         0.48,
+         0.88
+        ],
+        [
+         0.5,
+         1
+        ],
+        [
+         0.68,
+         1
+        ],
+        [
+         0.7,
+         0.88
+        ],
+        [
+         0.86,
+         0.88
+        ],
+        [
+         0.88,
+         1
+        ],
+        [
+         1,
+         0.75
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a ribbed drum"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "runs_on": [
+       {
+        "mix": "exotic-matter",
+        "kg_s": 0.000105219,
+        "when": "ftl",
+        "why": "one core spent over a jump of about eleven days (ours)"
+       }
+      ],
+      "where": {
+       "light": "nothing on leaving; a short flash on arrival",
+       "heat": "stays in the drive, which rests between jumps",
+       "momentum": "none: the ship arrives moving as it left",
+       "energy": "a store of exotic matter, used up by one jump; the rest from nowhere"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "jump-drive-3",
+      "name": "Jump drive, rating 3 (fiction)",
+      "kind": "drive",
+      "figures": {
+       "volume_m3": {
+        "v": 93.763156017,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 120.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: heavier with each rating"
+       },
+       "jump_rating": {
+        "v": 3.0,
+        "unit": "",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "how far one jump reaches, in steps; the setting says how long a step is"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         6.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 6.0,
+       "radius_m": 2.4,
+       "profile": [
+        [
+         0,
+         0.75
+        ],
+        [
+         0.12,
+         1
+        ],
+        [
+         0.3,
+         1
+        ],
+        [
+         0.32,
+         0.88
+        ],
+        [
+         0.48,
+         0.88
+        ],
+        [
+         0.5,
+         1
+        ],
+        [
+         0.68,
+         1
+        ],
+        [
+         0.7,
+         0.88
+        ],
+        [
+         0.86,
+         0.88
+        ],
+        [
+         0.88,
+         1
+        ],
+        [
+         1,
+         0.75
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a ribbed drum"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "runs_on": [
+       {
+        "mix": "exotic-matter",
+        "kg_s": 0.000105219,
+        "when": "ftl",
+        "why": "one core spent over a jump of about eleven days (ours)"
+       }
+      ],
+      "where": {
+       "light": "nothing on leaving; a short flash on arrival",
+       "heat": "stays in the drive, which rests between jumps",
+       "momentum": "none: the ship arrives moving as it left",
+       "energy": "a store of exotic matter, used up by one jump; the rest from nowhere"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "jump-drive-4",
+      "name": "Jump drive, rating 4 (fiction)",
+      "kind": "drive",
+      "figures": {
+       "volume_m3": {
+        "v": 109.390348686,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 160.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: heavier with each rating"
+       },
+       "jump_rating": {
+        "v": 4.0,
+        "unit": "",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "how far one jump reaches, in steps; the setting says how long a step is"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         7.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 7.0,
+       "radius_m": 2.4,
+       "profile": [
+        [
+         0,
+         0.75
+        ],
+        [
+         0.12,
+         1
+        ],
+        [
+         0.3,
+         1
+        ],
+        [
+         0.32,
+         0.88
+        ],
+        [
+         0.48,
+         0.88
+        ],
+        [
+         0.5,
+         1
+        ],
+        [
+         0.68,
+         1
+        ],
+        [
+         0.7,
+         0.88
+        ],
+        [
+         0.86,
+         0.88
+        ],
+        [
+         0.88,
+         1
+        ],
+        [
+         1,
+         0.75
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a ribbed drum"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "runs_on": [
+       {
+        "mix": "exotic-matter",
+        "kg_s": 0.000105219,
+        "when": "ftl",
+        "why": "one core spent over a jump of about eleven days (ours)"
+       }
+      ],
+      "where": {
+       "light": "nothing on leaving; a short flash on arrival",
+       "heat": "stays in the drive, which rests between jumps",
+       "momentum": "none: the ship arrives moving as it left",
+       "energy": "a store of exotic matter, used up by one jump; the rest from nowhere"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "jump-core",
+      "name": "Jump core (fiction)",
+      "kind": "store",
+      "figures": {
+       "volume_m3": {
+        "v": 2.485996721,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 3.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: the flask, empty"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 2.0,
+       "radius_m": 0.7,
+       "profile": [
+        [
+         0,
+         0.6
+        ],
+        [
+         0.08,
+         1
+        ],
+        [
+         0.3,
+         1
+        ],
+        [
+         0.32,
+         0.8
+        ],
+        [
+         0.68,
+         0.8
+        ],
+        [
+         0.7,
+         1
+        ],
+        [
+         0.92,
+         1
+        ],
+        [
+         1,
+         0.6
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a flask that would fit a freight lift"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "holds": {
+       "of": "exotic-matter",
+       "kg": 100.0
+      },
+      "where": {
+       "light": "nothing on leaving; a short flash on arrival",
+       "heat": "stays in the drive, which rests between jumps",
+       "momentum": "none: the ship arrives moving as it left",
+       "energy": "stands for itself: it is what the jump uses up"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "gravity-deck",
+      "name": "Gravity deck (fiction)",
+      "kind": "decoration",
+      "figures": {
+       "volume_m3": {
+        "v": 25.132741229,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 6.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       },
+       "draw_w": {
+        "v": 200000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0.5,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.5,
+       "radius_m": 4.0,
+       "shape_src": "ours: a plate under a deck"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3",
+        "mass_t",
+        "draw_w"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "where": {
+       "light": "none",
+       "heat": "into the ship's air",
+       "momentum": "none: it pulls evenly on the ship and on what stands in it",
+       "energy": "the ship's power plant"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "command-module",
+      "name": "Command module",
+      "kind": "habitat",
+      "figures": {
+       "volume_m3": {
+        "v": 115.519593943,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         9.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.5,
+         0.0,
+         2.2
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.5,
+         2.2,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.5,
+         0.0,
+         -2.2
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.5,
+         -2.2,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 9.0,
+       "radius_m": 2.2,
+       "profile": [
+        [
+         0,
+         0.8
+        ],
+        [
+         0.05,
+         1
+        ],
+        [
+         0.62,
+         1
+        ],
+        [
+         0.8,
+         0.8
+        ],
+        [
+         0.82,
+         0.68
+        ],
+        [
+         1,
+         0.62
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a bridge that narrows to its window"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "command-block",
+      "name": "Command block, eight sides",
+      "kind": "habitat",
+      "figures": {
+       "volume_m3": {
+        "v": 636.396103068,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline with flat sides"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         9.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.5,
+         0.0,
+         5.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.5,
+         5.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.5,
+         0.0,
+         -5.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.5,
+         -5.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 9.0,
+       "radius_m": 5.0,
+       "sides": 8,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "crew-deck",
+      "name": "Crew decks, round",
+      "kind": "habitat",
+      "figures": {
+       "volume_m3": {
+        "v": 502.654824574,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         10.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.0,
+         0.0,
+         4.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.0,
+         4.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.0,
+         0.0,
+         -4.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.0,
+         -4.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 10.0,
+       "radius_m": 4.0,
+       "shape_src": "ours: decks stacked across the push"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "crew-deck-eight",
+      "name": "Crew decks, eight sides",
+      "kind": "habitat",
+      "figures": {
+       "volume_m3": {
+        "v": 452.548339959,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline with flat sides"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         10.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.0,
+         0.0,
+         4.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.0,
+         4.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.0,
+         0.0,
+         -4.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.0,
+         -4.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 10.0,
+       "radius_m": 4.0,
+       "sides": 8,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "crew-deck-six",
+      "name": "Crew decks, six sides",
+      "kind": "habitat",
+      "figures": {
+       "volume_m3": {
+        "v": 415.692193817,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline with flat sides"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         10.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.0,
+         0.0,
+         4.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.0,
+         4.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.0,
+         0.0,
+         -4.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.0,
+         -4.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 10.0,
+       "radius_m": 4.0,
+       "sides": 6,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "crew-block",
+      "name": "Crew block, square",
+      "kind": "habitat",
+      "figures": {
+       "volume_m3": {
+        "v": 350.0,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline with flat sides"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         7.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.5,
+         0.0,
+         5.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.5,
+         5.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.5,
+         0.0,
+         -5.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.5,
+         -5.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 7.0,
+       "radius_m": 5.0,
+       "sides": 4,
+       "shape_src": "ours: a square block; its half width across corners is the radius given"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "crew-sphere",
+      "name": "Crew sphere",
+      "kind": "habitat",
+      "figures": {
+       "volume_m3": {
+        "v": 1750.168752462,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         15.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         7.5,
+         0.0,
+         7.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         7.5,
+         7.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         7.5,
+         0.0,
+         -7.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         7.5,
+         -7.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 15.0,
+       "radius_m": 7.5,
+       "profile": [
+        [
+         0.0,
+         0.0
+        ],
+        [
+         0.009607,
+         0.19509
+        ],
+        [
+         0.03806,
+         0.382683
+        ],
+        [
+         0.084265,
+         0.55557
+        ],
+        [
+         0.146447,
+         0.707107
+        ],
+        [
+         0.222215,
+         0.83147
+        ],
+        [
+         0.308658,
+         0.92388
+        ],
+        [
+         0.402455,
+         0.980785
+        ],
+        [
+         0.5,
+         1.0
+        ],
+        [
+         0.597545,
+         0.980785
+        ],
+        [
+         0.691342,
+         0.92388
+        ],
+        [
+         0.777785,
+         0.83147
+        ],
+        [
+         0.853553,
+         0.707107
+        ],
+        [
+         0.915735,
+         0.55557
+        ],
+        [
+         0.96194,
+         0.382683
+        ],
+        [
+         0.990393,
+         0.19509
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a pressure ball with decks across it"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "ring-section",
+      "name": "Ring section",
+      "kind": "habitat",
+      "figures": {
+       "volume_m3": {
+        "v": 140.091498051,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         14.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         7.0,
+         0.0,
+         1.8
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         7.0,
+         1.8,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         7.0,
+         0.0,
+         -1.8
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         7.0,
+         -1.8,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 14.0,
+       "radius_m": 1.8,
+       "profile": [
+        [
+         0,
+         0.82
+        ],
+        [
+         0.05,
+         1
+        ],
+        [
+         0.95,
+         1
+        ],
+        [
+         1,
+         0.82
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: one straight length of a ring, laid across the end of a spoke"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "cryo-bay",
+      "name": "Sleeper bay",
+      "kind": "habitat",
+      "figures": {
+       "volume_m3": {
+        "v": 119.969569459,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "sleepers": {
+        "v": 20.0,
+        "unit": "",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: about 6 m3 each with the walkways and the plant that keeps them"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         6.11,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.055,
+         0.0,
+         2.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.055,
+         2.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.055,
+         0.0,
+         -2.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.055,
+         -2.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 6.11,
+       "radius_m": 2.5,
+       "shape_src": "ours: pods on both walls of a drum"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3",
+        "sleepers"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "medbay",
+      "name": "Medical bay",
+      "kind": "habitat",
+      "figures": {
+       "volume_m3": {
+        "v": 78.53981634,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         2.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         2.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         -2.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -2.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 4.0,
+       "radius_m": 2.5,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "science-lab",
+      "name": "Laboratory",
+      "kind": "habitat",
+      "figures": {
+       "volume_m3": {
+        "v": 98.174770425,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.5,
+         0.0,
+         2.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.5,
+         2.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.5,
+         0.0,
+         -2.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.5,
+         -2.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 5.0,
+       "radius_m": 2.5,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "machine-shop",
+      "name": "Machine shop",
+      "kind": "habitat",
+      "figures": {
+       "volume_m3": {
+        "v": 98.174770425,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.5,
+         0.0,
+         2.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.5,
+         2.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.5,
+         0.0,
+         -2.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.5,
+         -2.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 5.0,
+       "radius_m": 2.5,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "life-support",
+      "name": "Life support section",
+      "kind": "habitat",
+      "figures": {
+       "volume_m3": {
+        "v": 50.265482457,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         2.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         2.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         -2.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -2.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 4.0,
+       "radius_m": 2.0,
+       "shape_src": "ours: air, water and the pumps for both"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "airlock",
+      "name": "Airlock",
+      "kind": "node",
+      "figures": {
+       "volume_m3": {
+        "v": 10.857344211,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.4,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 2.4,
+       "radius_m": 1.2,
+       "look": "port",
+       "shape_src": "ours: room for four in suits"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "tunnel",
+      "name": "Crew tunnel",
+      "kind": "node",
+      "figures": {
+       "volume_m3": {
+        "v": 31.855749507,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         6.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.0,
+         0.0,
+         1.3
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.0,
+         1.3,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.0,
+         0.0,
+         -1.3
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.0,
+         -1.3,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 6.0,
+       "radius_m": 1.3,
+       "profile": [
+        [
+         0,
+         1
+        ],
+        [
+         1,
+         1
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a walkway that is also a spoke"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "spoke",
+      "name": "Ring spoke",
+      "kind": "node",
+      "figures": {
+       "volume_m3": {
+        "v": 35.625660692,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         14.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "tip",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         14.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 14.0,
+       "radius_m": 0.9,
+       "profile": [
+        [
+         0,
+         1
+        ],
+        [
+         1,
+         1
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a ladder way with a berth at its end for a ring section"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "ring-hub",
+      "name": "Ring hub, eight ports",
+      "kind": "node",
+      "figures": {
+       "volume_m3": {
+        "v": 77.210922647,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         2.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         1.7677669525000002,
+         1.7677669525000002
+        ],
+        "facing": [
+         0,
+         0.707106781,
+         0.707106781
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         2.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         1.7677669525000002,
+         -1.7677669525000002
+        ],
+        "facing": [
+         0,
+         0.707106781,
+         -0.707106781
+        ]
+       },
+       {
+        "id": "port5",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         -2.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port6",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -1.7677669525000002,
+         -1.7677669525000002
+        ],
+        "facing": [
+         0,
+         -0.707106781,
+         -0.707106781
+        ]
+       },
+       {
+        "id": "port7",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -2.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port8",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -1.7677669525000002,
+         1.7677669525000002
+        ],
+        "facing": [
+         0,
+         -0.707106781,
+         0.707106781
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 4.0,
+       "radius_m": 2.5,
+       "profile": [
+        [
+         0,
+         0.82
+        ],
+        [
+         0.05,
+         1
+        ],
+        [
+         0.95,
+         1
+        ],
+        [
+         1,
+         0.82
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: spokes stand out from it"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "side-hub",
+      "name": "Hub, four side ports",
+      "kind": "node",
+      "figures": {
+       "volume_m3": {
+        "v": 49.414990494,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         2.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         2.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         0.0,
+         -2.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         2.0,
+         -2.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 4.0,
+       "radius_m": 2.0,
+       "profile": [
+        [
+         0,
+         0.82
+        ],
+        [
+         0.05,
+         1
+        ],
+        [
+         0.95,
+         1
+        ],
+        [
+         1,
+         0.82
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "shipping-container",
+      "name": "Shipping container, 20 ft",
+      "kind": "pod",
+      "figures": {
+       "volume_m3": {
+        "v": 36.078816,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outside"
+       },
+       "mass_t": {
+        "v": 2.2,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "about what a steel one weighs empty (from memory); its load goes in the ship's cargo",
+        "check": "unverified"
+       }
+      },
+      "points": [
+       {
+        "id": "clamp",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [],
+        "at": [
+         3.03,
+         0,
+         -1.22
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 6.06,
+       "radius_m": 1.22,
+       "span_m": 2.44,
+       "shape_src": "the ordinary 20-foot container"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "a standard size"
+      }
+     },
+     {
+      "id": "container-stack",
+      "name": "Container stack, four",
+      "kind": "pod",
+      "figures": {
+       "volume_m3": {
+        "v": 144.315264,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "four containers, two by two"
+       },
+       "mass_t": {
+        "v": 10.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "four empty containers and the frame that holds them (ours)",
+        "check": "unverified"
+       }
+      },
+      "points": [
+       {
+        "id": "clamp",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [],
+        "at": [
+         3.03,
+         0,
+         -2.44
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 6.06,
+       "radius_m": 2.44,
+       "span_m": 4.88,
+       "shape_src": "four 20-foot containers"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "a standard size"
+      }
+     },
+     {
+      "id": "cargo-hold",
+      "name": "Cargo hold, eight sides",
+      "kind": "bay",
+      "figures": {
+       "volume_m3": {
+        "v": 1414.213562373,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline with flat sides"
+       },
+       "mass_t": {
+        "v": 84.852813742,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: frame, floor and skin at 60 kg for each cubic metre held"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         20.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         10.0,
+         0.0,
+         5.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         10.0,
+         5.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         10.0,
+         0.0,
+         -5.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         10.0,
+         -5.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 20.0,
+       "radius_m": 5.0,
+       "profile": [
+        [
+         0,
+         1
+        ],
+        [
+         1,
+         1
+        ]
+       ],
+       "sides": 8,
+       "look": "outline",
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3",
+        "mass_t"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "cargo-hold-round",
+      "name": "Cargo hold, round",
+      "kind": "bay",
+      "figures": {
+       "volume_m3": {
+        "v": 779.324417601,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 46.759465056,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: frame, floor and skin at 60 kg for each cubic metre held"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         10.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         5.0,
+         0.0,
+         5.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         5.0,
+         5.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         5.0,
+         0.0,
+         -5.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         5.0,
+         -5.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 10.0,
+       "radius_m": 5.0,
+       "profile": [
+        [
+         0,
+         0.9
+        ],
+        [
+         0.04,
+         1
+        ],
+        [
+         0.96,
+         1
+        ],
+        [
+         1,
+         0.9
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3",
+        "mass_t"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "hangar",
+      "name": "Hangar, open",
+      "kind": "bay",
+      "figures": {
+       "volume_m3": {
+        "v": 2261.946710585,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 135.716802635,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: frame, floor and skin at 60 kg for each cubic metre held"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         20.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         10.0,
+         0.0,
+         6.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         10.0,
+         6.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         10.0,
+         0.0,
+         -6.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         10.0,
+         -6.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 20.0,
+       "radius_m": 6.0,
+       "shape_src": "ours: open along its top"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3",
+        "mass_t"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "hangar-closed",
+      "name": "Hangar, closed",
+      "kind": "bay",
+      "figures": {
+       "volume_m3": {
+        "v": 2031.677758187,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline with flat sides"
+       },
+       "mass_t": {
+        "v": 121.900665491,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: frame, floor and skin at 60 kg for each cubic metre held"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         20.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         10.0,
+         0.0,
+         6.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         10.0,
+         6.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         10.0,
+         0.0,
+         -6.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         10.0,
+         -6.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 20.0,
+       "radius_m": 6.0,
+       "profile": [
+        [
+         0,
+         0.94
+        ],
+        [
+         0.02,
+         1
+        ],
+        [
+         0.98,
+         1
+        ],
+        [
+         1,
+         0.94
+        ]
+       ],
+       "sides": 8,
+       "look": "outline",
+       "shape_src": "ours: doors shut"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3",
+        "mass_t"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "armoured-hull",
+      "name": "Armoured hull section, eight sides",
+      "kind": "shell",
+      "figures": {
+       "volume_m3": {
+        "v": 707.106781187,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline with flat sides"
+       },
+       "mass_t": {
+        "v": 70.710678119,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: 100 kg for each cubic metre inside, plate and frame together"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         10.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 10.0,
+       "radius_m": 5.0,
+       "sides": 8,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "taper": true,
+       "with_volume": [
+        "volume_m3",
+        "mass_t"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "autocannon",
+      "name": "Autocannon",
+      "kind": "weapon",
+      "figures": {
+       "mass_t": {
+        "v": 8.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: mount, feed and loads"
+       },
+       "round_kg": {
+        "v": 0.4,
+        "unit": "kg",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a 40 mm round, fast"
+       },
+       "muzzle_m_s": {
+        "v": 1600.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a 40 mm round, fast"
+       },
+       "face_m2": {
+        "v": 0.0013,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a 40 mm round, fast"
+       }
+      },
+      "weapon": {
+       "kind": "projectile",
+       "mass_kg": 0.4,
+       "muzzle_m_s": 1600.0,
+       "face_m2": 0.0013
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         2.5,
+         0,
+         -0.7
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 5.0,
+       "radius_m": 0.7,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "rules": [
+       {
+        "kind": "clear_view",
+        "v": 90,
+        "why": "it needs open sky ahead",
+        "src": "pack choice"
+       }
+      ],
+      "year": 2300,
+      "year_src": "ours"
+     },
+     {
+      "id": "laser-cannon",
+      "name": "Laser cannon",
+      "kind": "weapon",
+      "figures": {
+       "mass_t": {
+        "v": 25.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: mount, feed and loads"
+       },
+       "beam_power_w": {
+        "v": 20000000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours, for play"
+       },
+       "wavelength_m": {
+        "v": 1.064e-06,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours, for play"
+       },
+       "aperture_m": {
+        "v": 2.0,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours, for play"
+       },
+       "efficiency": {
+        "v": 0.35,
+        "unit": "",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours, for play"
+       }
+      },
+      "weapon": {
+       "kind": "beam",
+       "beam_power_w": 20000000.0,
+       "wavelength_m": 1.064e-06,
+       "aperture_m": 2.0,
+       "efficiency": 0.35
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.0,
+         0,
+         -1.2
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 6.0,
+       "radius_m": 1.2,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "rules": [
+       {
+        "kind": "clear_view",
+        "v": 90,
+        "why": "it needs open sky ahead",
+        "src": "pack choice"
+       }
+      ],
+      "year": 2300,
+      "year_src": "ours"
+     },
+     {
+      "id": "point-defence-laser",
+      "name": "Point-defence laser",
+      "kind": "weapon",
+      "figures": {
+       "mass_t": {
+        "v": 5.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: mount, feed and loads"
+       },
+       "beam_power_w": {
+        "v": 1000000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours, for play"
+       },
+       "wavelength_m": {
+        "v": 1.064e-06,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours, for play"
+       },
+       "aperture_m": {
+        "v": 0.5,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours, for play"
+       },
+       "efficiency": {
+        "v": 0.35,
+        "unit": "",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours, for play"
+       }
+      },
+      "weapon": {
+       "kind": "beam",
+       "beam_power_w": 1000000.0,
+       "wavelength_m": 1.064e-06,
+       "aperture_m": 0.5,
+       "efficiency": 0.35
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.0,
+         0,
+         -0.6
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 2.0,
+       "radius_m": 0.6,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "rules": [
+       {
+        "kind": "clear_view",
+        "v": 90,
+        "why": "it needs open sky ahead",
+        "src": "pack choice"
+       }
+      ],
+      "year": 2300,
+      "year_src": "ours"
+     },
+     {
+      "id": "missile-launcher-light",
+      "name": "Missile launcher, light",
+      "kind": "weapon",
+      "figures": {
+       "mass_t": {
+        "v": 14.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: mount, feed and loads"
+       },
+       "yield_j": {
+        "v": 4184000000.0,
+        "unit": "J",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a tonne of explosive"
+       },
+       "xray_share": {
+        "v": 0.0,
+        "unit": "",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a tonne of explosive"
+       }
+      },
+      "weapon": {
+       "kind": "burst",
+       "yield_j": 4184000000.0,
+       "xray_share": 0.0
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         2.5,
+         0,
+         -1.0
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 5.0,
+       "radius_m": 1.0,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "rules": [
+       {
+        "kind": "clear_view",
+        "v": 90,
+        "why": "it needs open sky ahead",
+        "src": "pack choice"
+       }
+      ],
+      "year": 2300,
+      "year_src": "ours"
+     },
+     {
+      "id": "missile-launcher-heavy",
+      "name": "Missile launcher, heavy",
+      "kind": "weapon",
+      "figures": {
+       "mass_t": {
+        "v": 40.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: mount, feed and loads"
+       },
+       "yield_j": {
+        "v": 41840000000000.0,
+        "unit": "J",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a ten-kiloton warhead"
+       },
+       "xray_share": {
+        "v": 0.75,
+        "unit": "",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a ten-kiloton warhead"
+       }
+      },
+      "weapon": {
+       "kind": "burst",
+       "yield_j": 41840000000000.0,
+       "xray_share": 0.75
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.5,
+         0,
+         -1.6
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 9.0,
+       "radius_m": 1.6,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "rules": [
+       {
+        "kind": "clear_view",
+        "v": 90,
+        "why": "it needs open sky ahead",
+        "src": "pack choice"
+       }
+      ],
+      "year": 2300,
+      "year_src": "ours"
+     },
+     {
+      "id": "particle-beam",
+      "name": "Particle beam",
+      "kind": "weapon",
+      "figures": {
+       "mass_t": {
+        "v": 60.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: mount, feed and loads"
+       },
+       "beam_power_w": {
+        "v": 50000000.0,
+        "unit": "W",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a neutral beam treated as light that spreads by about a tenth of a microradian"
+       },
+       "wavelength_m": {
+        "v": 1e-07,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a neutral beam treated as light that spreads by about a tenth of a microradian"
+       },
+       "aperture_m": {
+        "v": 1.0,
+        "unit": "m",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a neutral beam treated as light that spreads by about a tenth of a microradian"
+       },
+       "efficiency": {
+        "v": 0.3,
+        "unit": "",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: a neutral beam treated as light that spreads by about a tenth of a microradian"
+       }
+      },
+      "weapon": {
+       "kind": "beam",
+       "beam_power_w": 50000000.0,
+       "wavelength_m": 1e-07,
+       "aperture_m": 1.0,
+       "efficiency": 0.3
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.0,
+         0,
+         -1.4
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 14.0,
+       "radius_m": 1.4,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "rules": [
+       {
+        "kind": "clear_view",
+        "v": 90,
+        "why": "it needs open sky ahead",
+        "src": "pack choice"
+       }
+      ],
+      "year": 2300,
+      "year_src": "ours"
+     },
+     {
+      "id": "railgun",
+      "name": "Railgun",
+      "kind": "weapon",
+      "figures": {
+       "mass_t": {
+        "v": 45.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: mount, feed and loads"
+       },
+       "round_kg": {
+        "v": 2.0,
+        "unit": "kg",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       },
+       "muzzle_m_s": {
+        "v": 12000.0,
+        "unit": "m s-1",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       },
+       "face_m2": {
+        "v": 0.002,
+        "unit": "m2",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "weapon": {
+       "kind": "projectile",
+       "mass_kg": 2.0,
+       "muzzle_m_s": 12000.0,
+       "face_m2": 0.002
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         8.0,
+         0,
+         -1.0
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 16.0,
+       "radius_m": 1.0,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "rules": [
+       {
+        "kind": "clear_view",
+        "v": 90,
+        "why": "it needs open sky ahead",
+        "src": "pack choice"
+       }
+      ],
+      "year": 2300,
+      "year_src": "ours"
+     },
+     {
+      "id": "deep-space-scanner",
+      "name": "Deep space scanner",
+      "kind": "sensor",
+      "figures": {
+       "volume_m3": {
+        "v": 40.212385966,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 6.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         2.5,
+         0,
+         -1.6
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 5.0,
+       "radius_m": 1.6,
+       "shape_src": "ours: a telescope in a turret"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary",
+      "does": {
+       "sense": "infrared-telescope"
+      }
+     },
+     {
+      "id": "targeting-sensor",
+      "name": "Targeting sensor",
+      "kind": "sensor",
+      "figures": {
+       "volume_m3": {
+        "v": 1.256637061,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 0.6,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.8,
+         0,
+         -0.5
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 1.6,
+       "radius_m": 0.5,
+       "shape_src": "ours"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary",
+      "does": {
+       "sense": "camera"
+      }
+     },
+     {
+      "id": "signal-jammer",
+      "name": "Signal jammer",
+      "kind": "sensor",
+      "figures": {
+       "volume_m3": {
+        "v": 3.694512961,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 2.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.2,
+         0,
+         -0.7
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 2.4,
+       "radius_m": 0.7,
+       "shape_src": "ours: a box of transmitters"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "antenna-mast",
+      "name": "Antenna mast",
+      "kind": "decoration",
+      "figures": {
+       "volume_m3": {
+        "v": 0.413835717,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 0.4,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         12.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 12.0,
+       "radius_m": 0.25,
+       "profile": [
+        [
+         0,
+         1
+        ],
+        [
+         0.1,
+         1
+        ],
+        [
+         0.12,
+         0.4
+        ],
+        [
+         1,
+         0.12
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a long whip on a foot"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3",
+        "mass_t"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "umbrella-shield",
+      "name": "Umbrella shield",
+      "kind": "decoration",
+      "figures": {
+       "volume_m3": {
+        "v": 1272.587304329,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 45.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours: 7 cm of light shielding over its disc"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 4.0,
+       "radius_m": 14.0,
+       "profile": [
+        [
+         0,
+         0.1
+        ],
+        [
+         0.12,
+         0.12
+        ],
+        [
+         0.3,
+         0.55
+        ],
+        [
+         0.6,
+         0.85
+        ],
+        [
+         1,
+         1
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a wide shallow bowl that keeps the drive's glare off the people ahead"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3",
+        "mass_t"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "nozzle-spike",
+      "name": "Nozzle spike",
+      "kind": "decoration",
+      "figures": {
+       "volume_m3": {
+        "v": 0.975464519,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 0.6,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         10.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 10.0,
+       "radius_m": 0.18,
+       "profile": [
+        [
+         0,
+         0.5
+        ],
+        [
+         0.1,
+         1
+        ],
+        [
+         1,
+         1
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: one arm of a magnetic nozzle; lean several outwards round a drive"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3",
+        "mass_t"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "thruster-block",
+      "name": "Thruster block",
+      "kind": "decoration",
+      "figures": {
+       "volume_m3": {
+        "v": 1.507964474,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 0.5,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         1.6,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 1.6,
+       "radius_m": 0.6,
+       "profile": [
+        [
+         0,
+         0.5
+        ],
+        [
+         0.2,
+         1
+        ],
+        [
+         0.8,
+         1
+        ],
+        [
+         1,
+         0.5
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: four small jets that turn the ship"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3",
+        "mass_t"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "escape-pod",
+      "name": "Escape pod",
+      "kind": "pod",
+      "figures": {
+       "volume_m3": {
+        "v": 10.817785014,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 3.5,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.5,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 3.5,
+       "radius_m": 1.1,
+       "profile": [
+        [
+         0,
+         0.7
+        ],
+        [
+         0.1,
+         1
+        ],
+        [
+         0.6,
+         1
+        ],
+        [
+         0.85,
+         0.75
+        ],
+        [
+         1,
+         0.35
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: two sleepers and a small rocket"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "drop-pod",
+      "name": "Drop pod",
+      "kind": "pod",
+      "figures": {
+       "volume_m3": {
+        "v": 51.892961493,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 12.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         6.5,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 6.5,
+       "radius_m": 2.0,
+       "profile": [
+        [
+         0,
+         0.95
+        ],
+        [
+         0.08,
+         1
+        ],
+        [
+         0.7,
+         0.72
+        ],
+        [
+         1,
+         0.4
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a dozen standing, heat shield first"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "one-way-lander",
+      "name": "One-way lander",
+      "kind": "pod",
+      "figures": {
+       "volume_m3": {
+        "v": 42.845794592,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 9.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.5,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 5.5,
+       "radius_m": 1.8,
+       "profile": [
+        [
+         0,
+         0.8
+        ],
+        [
+         0.2,
+         1
+        ],
+        [
+         0.7,
+         0.9
+        ],
+        [
+         1,
+         0.5
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: four people down, and nobody up"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "carried-dropship",
+      "name": "Dropship, carried",
+      "kind": "pod",
+      "figures": {
+       "volume_m3": {
+        "v": 253.871564077,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 45.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         17.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 17.0,
+       "radius_m": 2.6,
+       "profile": [
+        [
+         0,
+         0.55
+        ],
+        [
+         0.06,
+         0.8
+        ],
+        [
+         0.2,
+         1
+        ],
+        [
+         0.6,
+         0.95
+        ],
+        [
+         0.85,
+         0.6
+        ],
+        [
+         1,
+         0.25
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a 17 m lander, as cargo: its engines and tanks do not count in the ship's"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "carried-skiff",
+      "name": "Boarding skiff, carried",
+      "kind": "pod",
+      "figures": {
+       "volume_m3": {
+        "v": 114.423300996,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 20.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         15.5,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 15.5,
+       "radius_m": 1.7,
+       "profile": [
+        [
+         0,
+         0.7
+        ],
+        [
+         0.1,
+         1
+        ],
+        [
+         0.6,
+         1
+        ],
+        [
+         0.85,
+         0.75
+        ],
+        [
+         1,
+         0.35
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a pipe with a lock at one end, as cargo"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "carried-fighter",
+      "name": "Fighter, carried",
+      "kind": "pod",
+      "figures": {
+       "volume_m3": {
+        "v": 143.150690499,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 35.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         20.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 20.0,
+       "radius_m": 1.8,
+       "profile": [
+        [
+         0,
+         0.55
+        ],
+        [
+         0.06,
+         0.8
+        ],
+        [
+         0.2,
+         1
+        ],
+        [
+         0.6,
+         0.95
+        ],
+        [
+         0.85,
+         0.6
+        ],
+        [
+         1,
+         0.25
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a small fighting craft, as cargo"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     },
+     {
+      "id": "carried-work-pod",
+      "name": "Work pod, carried",
+      "kind": "pod",
+      "figures": {
+       "volume_m3": {
+        "v": 31.610410756,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       },
+       "mass_t": {
+        "v": 8.0,
+        "unit": "t",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "ours"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         5.5,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 5.5,
+       "radius_m": 1.5,
+       "profile": [
+        [
+         0,
+         0.7
+        ],
+        [
+         0.1,
+         1
+        ],
+        [
+         0.6,
+         1
+        ],
+        [
+         0.85,
+         0.75
+        ],
+        [
+         1,
+         0.35
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: a two-seat pod with arms, as cargo"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "comes in one size (ours)"
+      },
+      "year": 2300,
+      "year_src": "ours: a future in which fusion ships are ordinary"
+     }
+    ]
+   }
+  }
+ }
+}

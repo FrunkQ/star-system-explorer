@@ -17,9 +17,9 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
-  import type { Pose, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
+  import type { Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
   import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { meteredAt, splitAtNow, type CameraMetered, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
@@ -27,7 +27,7 @@
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { rangeRingLines } from "./range-rings.ts";
-  import { bandLines, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D } from "./bodies.ts";
+  import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D } from "./bodies.ts";
 
   let {
     wire = null,
@@ -40,6 +40,8 @@
     orbitLines = true,
     distanceNote = "",
     bands = [],
+    heldOrbits = null,
+    shed = null,
     seen = "free",
     onturned,
     trueLook = false,
@@ -95,6 +97,10 @@
      * neighbours. */
     covered?: Insets | null;
     bands?: Band3D[];
+    /** The star's innermost and outermost orbit the scale is made for, metres, whatever is there now (a look ahead: today's). */
+    heldOrbits?: readonly [number, number] | null;
+    /** The outer layers the star is throwing off (a look ahead): drawn as a glowing shell in True (renderer star-nebula.ts). */
+    shed?: ShedShell | null;
     bodies: Body3D[];
     selection: string | null;
     onselect: (id: string) => void;
@@ -263,7 +269,9 @@
   });
   // Each body where its orbit has carried it since the kernel's last answer (its own period, mean motion).
   const moving = $derived(clock ? bodies.map((b) => (b.period_s && b.phase_at_s !== undefined ? { ...b, phase_deg: phaseAt(b.phase_deg, b.phase_at_s, b.period_s, pictureT) } : b)) : bodies);
-  const lay = $derived(realScale ? layoutReal(moving, centreId) : layout(moving, centreId));
+  // The star's frame keeps the scale it is given in a look ahead; every other frame fits its own orbits.
+  const layFor = (list: readonly Body3D[], id: string) => (realScale ? layoutReal : layout)(list, id, list.some((b) => b.id === id && b.parent === null) ? heldOrbits : null);
+  const lay = $derived(layFor(moving, centreId));
   const t = $derived(lay ? tree(lay.nodes) : tree([]));
   const byId = (id: string | null) => moving.find((b) => b.id === id);
   /** The sky as the GPU draws it: the stars at their gain, and the dome at its own when the sky is lifted (Y5d). */
@@ -494,7 +502,6 @@
   let ladder = $state<{ id: string; step: FrameStep } | null>(null);
   /** The hand has turned or zoomed since the last step: the camera is the person's (V3's rule), the strip marks no step. */
   let handMoved = $state(false);
-  const layFor = (list: readonly Body3D[], id: string) => (realScale ? layoutReal(list, id) : layout(list, id));
   /** A body drawn at the centre of its frame: Readable draws every centre 0.55 across; Real, its own size. */
   const centreSize = (b: Body3D, l: NonNullable<ReturnType<typeof layout>>) => (realScale ? l.dist(b.radius_m ?? 0) : 0.55);
   function factsOf(list: readonly Body3D[], id: string): { facts: FrameFacts; parent: Body3D | undefined } | null {
@@ -1146,6 +1153,8 @@
     return out;
   });
   const shown = $derived(lay ? [lay.centre, ...lay.placed] : []);
+  // A world set loose goes round nothing, so it has no orbit to draw.
+  const orbitsDrawn = $derived(lay ? lay.placed.filter((b) => !b.leaving) : []);
   // Belts and the Oort cloud belong to the star's frame; a sphere far out is drawn just past the outermost orbit.
   const bandLocal = $derived(lay && centreId === root ? bands.flatMap((b) => bandLines(b, lay!.dist, 11.5, SEG).map((pts) => ({ b, pts }))) : []);
   const shellLocal = $derived(lay && centreId === root ? bands.map((b) => ({ b, pts: shellDots(b, lay!.dist, 14) })).filter((x) => x.pts.length) : []);
@@ -1298,11 +1307,20 @@
     return exposeAurora(a.plan, a.radius_m, long ? "long" : "eye", 3, starLuxAtTop(daylightFlux(day), day.t_k));
   }
   // The camera's meter: an incident reading in the light at the selected world (or the first lit one).
+  const luxAt = (b: Body3D | undefined) => {
+    const day = b ? daylightOf(b) : null;
+    return day ? starLuxAtTop(daylightFlux(day), day.t_k) : 0;
+  };
+  // This view's linear units for one cd/m² of light given off (a dying star's shell): worlds are lit by a star of
+  // strength 3 whatever it truly is, so 3 stands for the lux at the world the camera is set for. The auroras' scale too.
+  const perNit = $derived.by(() => {
+    if (!shed) return 0;
+    const lux = luxAt(byId(selection) ?? undefined) || luxAt(moving.find((x) => daylightOf(x) && !x.leaving));
+    return lux > 0 ? 3 / lux : 0;
+  });
   $effect(() => {
     if (!onmetered) return;
-    const b = byId(selection) ?? moving.find((x) => daylightOf(x));
-    const day = b ? daylightOf(b) : null;
-    const lux = day ? starLuxAtTop(daylightFlux(day), day.t_k) : 0;
+    const lux = luxAt(byId(selection) ?? moving.find((x) => daylightOf(x)));
     const read = isTrue && lux > 0 ? meteredAt((0.18 * lux) / Math.PI) : null;
     untrack(() => onmetered?.(read));
   });
@@ -1714,19 +1732,21 @@
           pairLooks.flows.push(...jetBeams(j, f, p.separation_au, level, neg(relOf(st.fed)), WHOLE_BODY_DECADES));
         }
       }
+      const pixel_sr = (cam.fovY / Math.max(1, h * (typeof devicePixelRatio === "number" ? devicePixelRatio : 1))) ** 2;
+      const shell = shed && centreId === root && root && trueBand === "visible" && !mag ? shellCloud(shed, relOf(root), Math.max(realScale ? 0 : CENTRE_DRAWN, lay.dist(shed.radius_m)), perNit, pixel_sr) : null;
       // The frame's own bodies, then the rest of the system behind them.
       const items = [...shown.map(trueItem), ...rest.map((r) => trueItem(r.b))];
       return {
         scene: {
           look: "true",
           items,
-          rings: [...(hud && orbitLines ? lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...(hud ? shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })) : []), ...(courseLocal ? [{ points: courseLocal.map(rel), colour: accent }] : []), ...magRings(fieldOut, fieldIn, faint)],
+          rings: [...(hud && orbitLines ? orbitsDrawn.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...(hud ? shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })) : []), ...(courseLocal ? [{ points: courseLocal.map(rel), colour: accent }] : []), ...magRings(fieldOut, fieldIn, faint)],
           // Belts as haze in visible light only: in the other bands they give off next to nothing a screen could show.
           dots: trueBand === "visible" && !mag ? [...beltHazes.map(({ pts }) => ({ points: pts.map(rel), colour: BELT_DUST, size: 1.5 })), ...cometLooks.flatMap((c) => c.dots.map((d) => ({ ...d, points: d.points.map(rel) })))] : [],
           ...(pairLooks.flows.length ? { flows: pairLooks.flows } : {}),
           ...(pairLooks.discs.length ? { discs: pairLooks.discs } : {}),
           // Small glows on the Light mechanism (glow-spots.ts): where a pair's stream strikes, a fed disc's wind, comas.
-          lightClouds: [...pairLooks.hot, ...(trueBand === "visible" && !mag ? cometLooks.map((c) => comaSpot(c.coma.key, rel(c.coma.at), c.coma.radius, c.coma.rgb, c.coma.strength)) : [])].map((g) => spotCloud(g, (cam.fovY / Math.max(1, h * (typeof devicePixelRatio === "number" ? devicePixelRatio : 1))) ** 2)),
+          lightClouds: [...[...pairLooks.hot, ...(trueBand === "visible" && !mag ? cometLooks.map((c) => comaSpot(c.coma.key, rel(c.coma.at), c.coma.radius, c.coma.rgb, c.coma.strength)) : [])].map((g) => spotCloud(g, pixel_sr)), ...(shell ? [shell] : [])],
           ground,
           light: lightFor(),
           // The shared finish (VP1). While the star draws its own glow (SG1's sprite) the eye's glare stays off, so
@@ -1749,7 +1769,7 @@
             ...rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })),
             ...shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })),
             ...bandLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : faint })),
-            ...lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })),
+            ...orbitsDrawn.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })),
           ])],
           dots: [...(hud ? shellLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : haze })) : []), ...shipsLocal.marks.map((m) => ({ points: [rel(m.local)], colour: m.strong ? accent : faint, size: 4 }))],
           ground,
@@ -1864,7 +1884,7 @@
       g.stroke();
     }
     // Orbits as projected polylines, in the same camera-relative arithmetic.
-    for (const b of hud && orbitLines ? lay.placed : []) {
+    for (const b of hud && orbitLines ? orbitsDrawn : []) {
       const r = lay.ring.get(b.id)!;
       g.beginPath();
       let started = false;
@@ -2324,6 +2344,7 @@
     {#if isTrue && (using === "canvas" || trueNote)}<span data-true-note>{using === "canvas" ? "True needs a GPU: this device draws the chart's look." : trueNote}</span>{/if}
     {#if isTrue && using === "gpu" && ringNote && trueBand === "visible" && !mag}<span data-true-rings={ringed.length} data-true-belts={beltHazes.length}>{ringNote}</span>{/if}
     {#if using === "gpu" && plumeNotes}<span data-true-plumes>{plumeNotes}</span>{/if}
+    {#if isTrue && using === "gpu" && shed && centreId === root && trueBand === "visible" && !mag}<span data-true-shell={shed.age_s}>{shellNote(shed, perNit)}</span>{/if}
     {#if isTrue && using === "gpu" && auroraNote}<span data-true-aurorae={shown.filter((b) => aurorae.has(b.id)).length}>{auroraNote}</span>{/if}
     {#if isTrue && using === "gpu" && smallNote && trueBand === "visible" && !mag}<span data-true-small={smallShown.length} data-true-comets={cometLooks.length}>{smallNote}</span>{/if}
     {#if isTrue && bandNote && using === "gpu"}<span data-true-band={trueBand}>{bandNote}</span>{/if}

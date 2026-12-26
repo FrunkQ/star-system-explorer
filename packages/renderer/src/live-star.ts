@@ -5,7 +5,7 @@
 // Nothing here is invented: spin, spot coverage, cycle phase, X-ray power and the flare list (times, rise, decay,
 // peak power, energy, drawn from the light track's flare-frequency law) all come from `read_activity` (O10). This
 // file only places them on the disc at a time and draws them with star.ts.
-import { BLACK_HOLE, constant, type Json, type SystemScene } from "../../ui-contract/src/index.ts";
+import { BLACK_HOLE, constant, type Json, type StarThen, type SystemScene } from "../../ui-contract/src/index.ts";
 import type { Prominence } from "./star-prominences.ts";
 import { spotsFromRegions, type Regions } from "./star-regions.ts";
 import { pulseFrom, type Pulse } from "./star-pulse.ts";
@@ -32,7 +32,10 @@ export interface LiveStar {
   mass: number;
   radius: number;
   lum: number;
-  /** The star's present: the system's age. */
+  /**
+   * The moment its clock starts from: the star's present, the system's age. In a look ahead, LOOK_AHEAD_MOMENT_S for
+   * every age.
+   */
   age_s: number;
   activity: Record<string, Json>;
   moment: Record<string, Json>;
@@ -60,7 +63,33 @@ export function readingStar(address: string, given: GivenStar, age_s?: number): 
   const radius = Number(given.radius_sun) * constant("R_sun");
   if (given.phase === BLACK_HOLE || !(teff > 0 && mass > 0 && radius > 0)) return null;
   const lum = 4 * Math.PI * radius * radius * constant("sigma_SB") * teff ** 4;
-  return { address, teff, mass, radius, lum, age_s: Number(age_s) > 0 ? Number(age_s) : 4.6e9 * constant("yr_julian"), activity: {}, moment: {}, flares: [], prominences: [], reading: true };
+  return { address, teff, mass, radius, lum, age_s: age_s !== undefined && Number(age_s) >= 0 ? Number(age_s) : 4.6e9 * constant("yr_julian"), activity: {}, moment: {}, flares: [], prominences: [], reading: true };
+}
+
+/**
+ * The moment every age of a look ahead is read and drawn at, on the star's own clock. An age in a look ahead stands
+ * for millions of years, over which every cell, spot and loop has come and gone countless times: which of those moments
+ * the picture shows is a choice, and nothing in the age says it. Taking the same one for every age means the kernel
+ * answers from the same draws, so from one age to the next the surface shows what the age changed (how many cells,
+ * how large, how many loops, how high) and nothing else. Zero, so a turn or a cycle of another length starts from the
+ * same place.
+ */
+export const LOOK_AHEAD_MOMENT_S = 0;
+
+/** How unlike the star just drawn a star may be and still wear its surface while its own is read: over its radius, and its temperature. */
+const CARRY_LIKE = { radius: 2, teff: 1.25 };
+
+/**
+ * The star at a new age while its activity is read, wearing the surface of the one just drawn: its own size, colour
+ * and light at once, the cells, spots and loops of an age beside it until its own come. Bare (`readingStar`) when the
+ * two are too unlike for that (a giant, then a white dwarf).
+ */
+export function carriedStar(before: LiveStar | null, address: string, given: GivenStar): LiveStar | null {
+  const bare = readingStar(address, given, given.at_age_s === undefined ? undefined : LOOK_AHEAD_MOMENT_S);
+  if (!bare || !before || before.address !== address || given.at_age_s === undefined || before.age_s !== bare.age_s) return bare;
+  const ratio = (a: number, b: number) => Math.max(a / b, b / a);
+  if (ratio(before.radius, bare.radius) > CARRY_LIKE.radius || ratio(before.teff, bare.teff) > CARRY_LIKE.teff) return bare;
+  return { ...before, teff: bare.teff, mass: bare.mass, radius: bare.radius, lum: bare.lum, reading: true };
 }
 
 /** How much of the star's time the drawn star keeps prominences for: about six minutes on the True view's star clock. */
@@ -69,7 +98,7 @@ export const PROMINENCE_WINDOW_S = 90 * constant("day");
 /** What a session needs to read a star (session.ts `resolvedSystem` and `readActivity`). */
 export interface StarReader {
   resolvedSystem(system: string): Promise<{ ok: true; result: { facts: Record<string, Record<string, Json>> } } | { ok: false; message: string }>;
-  readActivity(ask: { stars: Json[]; at_s?: number; window?: { from_s: number; to_s: number; min_energy_j?: number }; prominences?: { from_s: number; to_s: number } }): Promise<{ ok: true; stars: Json[] } | { ok: false; message: string }>;
+  readActivity(ask: { stars: Json[]; at_s?: number; window?: { from_s: number; to_s: number; min_energy_j?: number }; prominences?: { from_s: number; to_s: number } }, o?: { background?: boolean }): Promise<{ ok: true; stars: Json[] } | { ok: false; message: string }>;
   /** Whether the star pulsates (XO19); a reader without it draws every star steady. */
   readLightCurve?(ask: { stars: Json[]; at_s?: number }): Promise<{ ok: true; stars: Json[] } | { ok: false; message: string }>;
 }
@@ -85,10 +114,12 @@ export interface GivenStar {
   phase?: string;
 }
 
+const givenThen = (then: StarThen): GivenStar => ({ teff_k: then.teff_k, mass_sun: then.mass_sun, radius_sun: then.radius_sun, at_age_s: then.age_myr * 1e6 * constant("yr_julian"), phase: then.phase });
+
 /** The star at `address` as the scene shows it: in a look ahead the ageing model's star at that date, else its facts. */
 export function starGiven(scene: Pick<SystemScene, "subjects" | "star_then">, address: string): GivenStar {
   const then = scene.star_then;
-  if (then?.address === address) return { teff_k: then.teff_k, mass_sun: then.mass_sun, radius_sun: then.radius_sun, at_age_s: then.age_myr * 1e6 * constant("yr_julian"), phase: then.phase };
+  if (then?.address === address) return givenThen(then);
   const facts = scene.subjects.find((s) => s.address === address)?.facts ?? [];
   const num = (k: string) => Number(facts.find((x) => x.field === k)?.value);
   return { teff_k: num("teff_k"), mass_sun: num("mass_sun"), radius_sun: num("radius_sun") };
@@ -140,15 +171,14 @@ export function targetsFromFacts(facts: Record<string, Record<string, Json> | un
   return out;
 }
 
-/** `targets`: worlds to check each ejection against (hits and misses); "system" fills them from the system's own orbits. */
-export async function readLiveStar(session: StarReader, system: string, address: string, given: GivenStar = {}, targets?: ActivityTarget[] | "system"): Promise<LiveStar | string> {
-  const rs = await session.resolvedSystem(system);
+type Facts = Record<string, Record<string, Json>>;
+
+/** One star as the kernel is asked about it: its own numbers, or why there are none to ask with. */
+function askOf(facts: Facts, system: string, address: string, given: GivenStar, targets?: ActivityTarget[] | "system"): { star: Pick<LiveStar, "address" | "teff" | "mass" | "radius" | "lum" | "age_s">; ask: Json; z: number } | string {
   const ahead = given.at_age_s !== undefined;
-  // A look ahead brings the star's own numbers, so a system the universe does not hold can still be looked ahead on.
-  if (!rs.ok && !ahead) return rs.message;
-  const facts = rs.ok ? (rs.result.facts as Record<string, Record<string, Json>>) : {};
   const f = facts[address] ?? {};
   if (ahead && given.phase === BLACK_HOLE) return "At this date it is a black hole, which gives off no light of its own, so its place is dark. The light it bends is not drawn here.";
+  // A look ahead brings the star's own numbers, so the kernel's present facts never stand in for them.
   const pick = (k: number, g: number | undefined) => (k > 0 && !ahead ? k : Number(g) > 0 ? Number(g) : NaN);
   const teff = pick(Number(f["star.effective_temperature"]), given.teff_k);
   const mass = pick(Number(f["body.mass"]), given.mass_sun === undefined ? undefined : given.mass_sun * constant("M_sun"));
@@ -156,21 +186,81 @@ export async function readLiveStar(session: StarReader, system: string, address:
   const age = given.at_age_s ?? Number(facts[system]?.["system.age"] ?? 0);
   if (!(teff > 0 && mass > 0 && radius > 0)) return "The kernel has no temperature, mass and radius for this star yet, so there is nothing true to draw.";
   const lum = 4 * Math.PI * radius * radius * constant("sigma_SB") * teff ** 4;
-  const age_s = age > 0 ? age : 4.6e9 * constant("yr_julian");
+  const aged_s = age > 0 ? age : 4.6e9 * constant("yr_julian");
   // Orbits in the facts are today's, so in a look ahead there is nothing true to aim ejections at.
   const aim = ahead ? undefined : targets === "system" ? targetsFromFacts(facts, address) : targets;
   // Its nearest partner star, if it has one: the kernel holds its spin to their orbit by tides when they are close.
   const partner = partnerOf(facts, address);
-  const star = { address, mass_kg: mass, radius_m: radius, luminosity_w: lum, teff_k: teff, age_s, ...(aim?.length ? { targets: aim as unknown as Json[] } : {}), ...(partner ? { partner } : {}) };
-  // Whether it pulsates (XO19): asked beside its activity, from the same facts and its metal content.
-  const z = Number(f["star.metallicity_z"]);
-  const lc = session.readLightCurve ? session.readLightCurve({ stars: [{ address, mass_kg: mass, radius_m: radius, luminosity_w: lum, teff_k: teff, age_s, ...(z >= 0 && Number.isFinite(z) ? { metallicity_z: z } : {}) } as unknown as Json], at_s: age_s }) : null;
-  const r = await session.readActivity({ stars: [star], at_s: age_s, window: { from_s: age_s - 2 * constant("day"), to_s: age_s + constant("yr_julian"), min_energy_j: 1e24 }, prominences: { from_s: age_s, to_s: age_s + PROMINENCE_WINDOW_S } });
+  const ask = { address, mass_kg: mass, radius_m: radius, luminosity_w: lum, teff_k: teff, age_s: aged_s, ...(aim?.length ? { targets: aim as unknown as Json[] } : {}), ...(partner ? { partner } : {}) };
+  return { star: { address, teff, mass, radius, lum, age_s: ahead ? LOOK_AHEAD_MOMENT_S : aged_s }, ask: ask as unknown as Json, z: Number(f["star.metallicity_z"]) };
+}
+
+/** Ask the kernel about stars that share a moment (`at`): their activity and whether each pulsates, in the order asked. */
+async function askStars(session: StarReader, stars: Exclude<ReturnType<typeof askOf>, string>[], at: number, background = false): Promise<LiveStar[] | string> {
+  // Whether each pulsates (XO19): asked beside its activity, from the same facts and its metal content.
+  const curve = ({ ask, z }: (typeof stars)[number]) => {
+    const { targets: _t, partner: _p, ...own } = ask as unknown as Record<string, Json>;
+    return { ...own, ...(z >= 0 && Number.isFinite(z) ? { metallicity_z: z } : {}) } as Json;
+  };
+  const lc = session.readLightCurve ? session.readLightCurve({ stars: stars.map(curve), at_s: at }) : null;
+  const r = await session.readActivity({ stars: stars.map((s) => s.ask), at_s: at, window: { from_s: at - 2 * constant("day"), to_s: at + constant("yr_julian"), min_energy_j: 1e24 }, prominences: { from_s: at, to_s: at + PROMINENCE_WINDOW_S } }, ...(background ? [{ background }] : []));
   if (!r.ok) return r.message;
   const lr = lc ? await lc : null;
-  const pulse = lr?.ok ? pulseFrom(lr.stars[0]) : undefined;
-  const one = r.stars[0] as unknown as { activity: Record<string, Json>; moment: Record<string, Json>; flares?: { flares?: Flare[] }; prominences?: { prominences?: Prominence[]; corona?: Record<string, Json> | null }; regions?: Regions };
-  return { address, teff, mass, radius, lum, age_s, activity: one.activity, moment: one.moment, flares: one.flares?.flares ?? [], prominences: one.prominences?.prominences ?? [], ...(one.prominences?.corona ? { corona: one.prominences.corona } : {}), ...(one.regions ? { regions: one.regions } : {}), ...(pulse ? { pulse } : {}) };
+  return stars.map(({ star }, i) => {
+    const pulse = lr?.ok ? pulseFrom(lr.stars[i]) : undefined;
+    const one = r.stars[i] as unknown as { activity: Record<string, Json>; moment: Record<string, Json>; flares?: { flares?: Flare[] }; prominences?: { prominences?: Prominence[]; corona?: Record<string, Json> | null }; regions?: Regions };
+    return { ...star, activity: one.activity, moment: one.moment, flares: one.flares?.flares ?? [], prominences: one.prominences?.prominences ?? [], ...(one.prominences?.corona ? { corona: one.prominences.corona } : {}), ...(one.regions ? { regions: one.regions } : {}), ...(pulse ? { pulse } : {}) };
+  });
+}
+
+/** `targets`: worlds to check each ejection against (hits and misses); "system" fills them from the system's own orbits. */
+export async function readLiveStar(session: StarReader, system: string, address: string, given: GivenStar = {}, targets?: ActivityTarget[] | "system"): Promise<LiveStar | string> {
+  const rs = await session.resolvedSystem(system);
+  // A look ahead brings the star's own numbers, so a system the universe does not hold can still be looked ahead on.
+  if (!rs.ok && given.at_age_s === undefined) return rs.message;
+  const s = askOf(rs.ok ? (rs.result.facts as Facts) : {}, system, address, given, targets);
+  if (typeof s === "string") return s;
+  const got = await askStars(session, [s], s.star.age_s);
+  return typeof got === "string" ? got : got[0]!;
+}
+
+/** Stars read this session, by `starKey`: every age of a look ahead (a few hundred) and the systems beside it. */
+const kept = new Map<string, LiveStar | string>();
+const STARS_KEPT = 512;
+export function keepStar(key: string, r: LiveStar | string): void {
+  kept.delete(key);
+  kept.set(key, r);
+  while (kept.size > STARS_KEPT) kept.delete(kept.keys().next().value!);
+}
+/** The star read for `key` (`starKey`), why there is none to draw, or undefined when it has not been read. */
+export const keptStar = (key: string): LiveStar | string | undefined => kept.get(key);
+
+/** Ages asked for in one read: enough to be quick, few enough that a person's own ask never waits long behind one. */
+const AGES_A_READ = 8;
+
+/**
+ * Read a look ahead's star at every age it can show, before they are asked for (background reads, kept by `starKey`):
+ * from the age in view on, then the ones before it. Dragging or running through the ages then draws each with its own
+ * surface from its first picture. `onread` is called as each few come; `stop` ends it.
+ */
+export async function readStarAges(session: StarReader, system: string, ages: readonly StarThen[], from_myr: number, onread: () => void, stop: () => boolean): Promise<void> {
+  const address = ages[0]?.address;
+  if (!address) return;
+  const rs = await session.resolvedSystem(system);
+  const facts = rs.ok ? (rs.result.facts as Facts) : {};
+  const start = Math.max(0, ages.findIndex((a) => a.age_myr >= from_myr));
+  const due = [...ages.slice(start), ...ages.slice(0, start).reverse()].map((a) => givenThen(a)).filter((g) => !kept.has(starKey(system, address, g)));
+  for (let i = 0; i < due.length && !stop(); i += AGES_A_READ) {
+    const some = due.slice(i, i + AGES_A_READ).flatMap((g) => {
+      const s = askOf(facts, system, address, g);
+      if (typeof s === "string") keepStar(starKey(system, address, g), s);
+      return typeof s === "string" ? [] : [{ g, s }];
+    });
+    const got = some.length ? await askStars(session, some.map((x) => x.s), LOOK_AHEAD_MOMENT_S, true) : [];
+    // A read that failed is left for the age's own read to say why.
+    if (typeof got !== "string") got.forEach((r, k) => keepStar(starKey(system, address, some[k]!.g), r));
+    if (!stop()) onread();
+  }
 }
 
 /**

@@ -50,7 +50,7 @@
       "tau": {
        "driver": "star.life"
       },
-      "grid": "The star's own phases: main-sequence steps of main_sequence_step_myr, then subgiant_steps, giant_steps and white_dwarf_steps (this pack's time settings), with a window over a close pair stepped window_steps_per_orbit times per innermost orbit. Until TP5 the grid also depends on the dates asked from and to (audit 3.4), so two legs do not yet give the bits of one.",
+      "grid": "The star's own phases: main-sequence steps of main_sequence_step_myr, then subgiant_steps, giant_steps, outflow_steps (the years just after the star's death, over outflow_s) and white_dwarf_steps (this pack's time settings), with a window over a close pair stepped window_steps_per_orbit times per innermost orbit. Until TP5 the grid also depends on the dates asked from and to (audit 3.4), so two legs do not yet give the bits of one.",
       "marks": [
        "a change of the star's phase",
        "a world engulfed",
@@ -406,6 +406,8 @@
     "giant_steps": 80,
     "tide_substeps": 8,
     "white_dwarf_steps": 24,
+    "outflow_steps": 45,
+    "outflow_s": [1577880, 946728000000],
     "window_hill": 3.4641016151377544,
     "window_years": 200.0,
     "window_steps_per_orbit": 120.0,
@@ -595,6 +597,7 @@
      "horizon_myr": "Laskar 1989 and 1994: the inner Solar System's Lyapunov time is about 5 Myr, so individual orbits are unpredictable beyond some tens of Myr",
      "runaway_greenhouse_flux": "Kopparapu et al. 2014 (ApJL 787, L29, table 1): runaway greenhouse at 1.107 times Earth's insolation for an Earth-mass planet round a Sun-like star (the 2013 paper's 1.06 was corrected there); 1.1 used as the point oceans are lost (Wolf and Toon 2015 find a stable moist state up to about 1.1)",
      "colours": "blackbody colour names by effective temperature (pack data, change freely)",
+     "outflow_s": "0.05 to 30,000 years: what a dying star sheds is seen for some 10,000 to 30,000 years (planetary nebulae: Kwok, Purton and Fitzgerald 1978, doi:10.1086/182621), and crosses its planets' orbits within the first few: steps of the drawing's own, not a physical limit",
      "pollution_delay_myr": "Mustill et al. 2018 and Veras 2016: scattering onto white dwarfs begins within about 100 Myr of the planetary nebula and continues for Gyr",
      "pairs": "GP3, the pair stepper (crates/sse-time/src/pair.rs, track BX): step sizes are numerics; kick_sigma_kms from Hobbs et al. 2005 (MNRAS 360, 974), a Maxwellian of 265 km/s in each direction, and a black hole's kick the neutron star's spread times kick_reference_msun over its own mass (the same momentum, a stand-in for fallback); the overflow rate's cap, the thermal timescale's share, gravitational waves' 64/5 and magnetic braking's strength are the blocks' own numbers (sse.orbit.overflow_rate, sse.star.thermal_timescale, sse.orbit.gw_decay, sse.star.magnetic_braking), changed there; braking's mass range is left to the stepper's own defaults (pair.rs: Hurley, Tout and Pols 2002 eq. 50, after Rappaport, Verbunt and Joss 1983) until the matter sheet carries them; type_ia_msun just below the Chandrasekhar mass; each field's meaning is in pair.rs. Stand-ins are in the fudge register rows on sse-time pair.rs (BX1 to BX4)",
      "pair_rules": "GP3, the rule table at first contact (crates/sse-time/src/binary.rs): critical mass ratios from Hurley, Tout and Pols 2002 (MNRAS 329, 897, section 2.6.1 and eq. 57: 3 for main-sequence donors as BSE, 0.695 below 0.7 solar masses, 4 in the Hertzsprung gap, giant_x 0.3); 1.0 for a main-sequence donor below low_mass_main_sequence_msun (0.7 solar masses) onto a compact star (Claeys et al. 2014, A&A 563, A83, arXiv:1401.2895, table 2, read in full 24 Dec 2026; it defines no limit above 0.7, so a heavier donor keeps the 3 it has onto any star); common envelope alpha 1 and lambda 0.5 (Webbink 1984; de Kool 1990)",

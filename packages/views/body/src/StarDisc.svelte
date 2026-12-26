@@ -7,7 +7,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { constant, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { cycleActivity, drawCorona, narrateCorona, churningGranules, coronaScaleHeight, CORONA_K, cycleOf, drawStar, flaresAt, flareWhiteLight, limbLumps, narrateLumps, patchContrast, patchRadiusDeg, readLiveStar, STAR_SETTLE_MS, starGiven, starKey, GRANULE_DT, granulesShow, narrateGranules, narrateStar, SPOT_DELTA_K, spotsOf, regionShare, STAR_REFERENCES, beatPoints, pulseLine, type Convection, type LiveStar, type StarDraw, type StarReader } from "../../../renderer/src/index.ts";
+  import { cycleActivity, drawCorona, narrateCorona, churningGranules, coronaScaleHeight, CORONA_K, cycleOf, drawStar, flaresAt, flareWhiteLight, limbLumps, narrateLumps, carriedStar, keepStar, keptStar, patchContrast, patchRadiusDeg, readLiveStar, STAR_SETTLE_MS, starGiven, starKey, GRANULE_DT, granulesShow, narrateGranules, narrateStar, SPOT_DELTA_K, spotsOf, regionShare, STAR_REFERENCES, beatPoints, pulseLine, type Convection, type LiveStar, type StarDraw, type StarReader } from "../../../renderer/src/index.ts";
 
   // `bare` draws the disc alone, in the `light` given (the body card's picture); the Body screen adds the facts and switch.
   let { ctx, scene, address, label, size, bare = false, light = "visible" }: { ctx: ViewContext; scene: SystemScene; address: string; label: string; size: number; bare?: boolean; light?: StarDraw["light"] } = $props();
@@ -34,13 +34,23 @@
     const sys = sysKey;
     const k = thenKey || `${sys}|${a}`;
     const given = thenKey ? untrack(() => starGiven(scene, a)) : {};
+    const have = thenKey ? keptStar(k) : undefined;
+    if (have !== undefined) {
+      shownKey = k;
+      if (typeof have === "string") (failed = have), (got = null);
+      else (got = have), (failed = null);
+      return;
+    }
     if (k !== shownKey) {
-      got = null;
+      // From one age of a look ahead to the next it keeps the surface of the age beside it until its own is read.
+      const carried = thenKey ? carriedStar(untrack(() => got), a, given) : null;
+      got = carried?.activity.convection || carried?.activity.regime ? carried : null;
       failed = null;
     }
     let live = true;
     const read = () =>
       void readLiveStar(ctx.session as unknown as StarReader, sys, a, given).then((r) => {
+        if (thenKey) keepStar(k, r);
         if (!live) return;
         shownKey = k;
         if (typeof r === "string") (failed = r), (got = null);

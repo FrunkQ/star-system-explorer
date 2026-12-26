@@ -22,6 +22,8 @@ export interface Body3D {
   period_s?: number;
   phase_at_s?: number;
   mark: Mark | null;
+  /** Set loose by its star and on its way out (a look ahead): `a_m` is where it is, so no orbit is drawn for it and the frame's scale does not follow it. */
+  leaving?: boolean;
   /** The body's radius, metres, for Real scale; null or absent when the audience does not have it. */
   radius_m?: number | null;
   /** Its surface temperature, kelvin (a star's own), for True's infrared; null or absent when not known. */
@@ -74,7 +76,7 @@ export function fromSystemScene(scene: SystemScene, mark: (s: SceneSubject) => M
     .filter((s) => s === star || s.orbit)
     .map((s) => {
       const rings = scene.subjects.filter((r) => r.ring && r.parent === s.address).map((r) => ({ name: r.label, ...r.ring! }));
-      return { id: s.address, parent: s === star ? null : (s.parent ?? star?.address ?? null), name: s.label, ...(s.kind === "star" ? { star: true } : {}), a_m: s.orbit ? s.orbit.a_au * KM_PER_AU * 1000 : null, phase_deg: s.orbit?.phase_deg ?? 0, phase_known: true, ...(s.orbit?.r_m ? { r_m: s.orbit.r_m } : {}), ...(s.orbit?.v_m_s ? { v_m_s: s.orbit.v_m_s } : {}), ...(s.orbit?.period_s && s.orbit.at_s !== undefined ? { period_s: s.orbit.period_s, phase_at_s: s.orbit.at_s } : {}), mark: mark(s), radius_m: radiusOf(s), t_k: tempOf(s), ...lightOf(s), ...(rings.length ? { rings } : {}), ...(s.tilt_rad !== undefined ? { tilt_rad: s.tilt_rad } : {}), ...(s.orbit?.axes ? { axes: s.orbit.axes } : {}), ...massOf(s), ...j2Of(s) };
+      return { id: s.address, parent: s === star ? null : (s.parent ?? star?.address ?? null), name: s.label, ...(s.kind === "star" ? { star: true } : {}), a_m: s.orbit ? s.orbit.a_au * KM_PER_AU * 1000 : null, phase_deg: s.orbit?.phase_deg ?? 0, phase_known: true, ...(s.orbit?.r_m ? { r_m: s.orbit.r_m } : {}), ...(s.orbit?.v_m_s ? { v_m_s: s.orbit.v_m_s } : {}), ...(s.orbit?.period_s && s.orbit.at_s !== undefined ? { period_s: s.orbit.period_s, phase_at_s: s.orbit.at_s } : {}), ...(s.leaving ? { leaving: true } : {}), mark: mark(s), radius_m: radiusOf(s), t_k: tempOf(s), ...lightOf(s), ...(rings.length ? { rings } : {}), ...(s.tilt_rad !== undefined ? { tilt_rad: s.tilt_rad } : {}), ...(s.orbit?.axes ? { axes: s.orbit.axes } : {}), ...massOf(s), ...j2Of(s) };
     });
 }
 
@@ -218,15 +220,18 @@ export interface FrameLayout {
   dist: (a_m: number) => number;
 }
 
-/** Display units: orbits between 1.5 and 10, log-spaced. */
-export function layout(bodies: readonly Body3D[], centreId: string): FrameLayout | null {
+/**
+ * Display units: orbits between 1.5 and 10, log-spaced. `held`: the innermost and outermost orbit the scale is made for,
+ * metres, in place of those there now (a look ahead keeps today's, so its orbits are seen to move).
+ */
+export function layout(bodies: readonly Body3D[], centreId: string, held?: readonly [number, number] | null): FrameLayout | null {
   const centre = bodies.find((b) => b.id === centreId);
   if (!centre) return null;
   const kids = bodies.filter((b) => b.parent === centreId);
   const placed = kids.filter((b) => b.a_m !== null && b.a_m > 0).sort((a, b) => a.a_m! - b.a_m!);
   const unplaced = kids.filter((b) => !placed.includes(b));
-  const inner = placed.length ? placed[0]!.a_m! / 1.6 : 1;
-  const outer = placed.length ? placed[placed.length - 1]!.a_m! * 1.25 : 10;
+  const inner = held ? held[0] / 1.6 : placed.length ? placed[0]!.a_m! / 1.6 : 1;
+  const outer = held ? held[1] * 1.25 : placed.length ? placed[placed.length - 1]!.a_m! * 1.25 : 10;
   const r = (a: number) => 1.5 + (8.5 * Math.log(a / inner)) / Math.log(outer / inner);
   const ring = new Map<string, number>();
   const nodes: FrameNode[] = [{ id: centre.id, parent: null, local: [0, 0, 0] }];
@@ -241,9 +246,9 @@ export function layout(bodies: readonly Body3D[], centreId: string): FrameLayout
 
 /**
  * Real scale (Alex, 23 Nov 2026): the same frame with distances in proportion, the outermost orbit at 10 display
- * units, and `dist` linear, so a radius through `dist` is the body's true size on the same scale.
+ * units, and `dist` linear, so a radius through `dist` is the body's true size on the same scale. `held` as in `layout`.
  */
-export function layoutReal(bodies: readonly Body3D[], centreId: string): FrameLayout | null {
+export function layoutReal(bodies: readonly Body3D[], centreId: string, held?: readonly [number, number] | null): FrameLayout | null {
   const centre = bodies.find((b) => b.id === centreId);
   if (!centre) return null;
   const kids = bodies.filter((b) => b.parent === centreId);
@@ -252,7 +257,7 @@ export function layoutReal(bodies: readonly Body3D[], centreId: string): FrameLa
   // A world with no moons is drawn at the size Readable gives every centre (CENTRE_DRAWN): before, its scale was
   // ten display units a metre, so the Moon alone was 17 million units across and the camera (60 units out at most)
   // sat inside it.
-  const outer = placed.length ? placed[placed.length - 1]!.a_m! : centre.radius_m && centre.radius_m > 0 ? (10 * centre.radius_m) / CENTRE_DRAWN : 1;
+  const outer = held ? held[1] : placed.length ? placed[placed.length - 1]!.a_m! : centre.radius_m && centre.radius_m > 0 ? (10 * centre.radius_m) / CENTRE_DRAWN : 1;
   const r = (a: number) => (10 * a) / outer;
   const ring = new Map<string, number>();
   const nodes: FrameNode[] = [{ id: centre.id, parent: null, local: [0, 0, 0] }];
