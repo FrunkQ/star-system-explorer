@@ -15,11 +15,12 @@
 //   stand-in until grain phase tables land (design ask K-e; docs/fudges.md);
 // - a small table of the sky's light on level ground for each sun height and ground height (`irradiance`), the
 //   light the sky gives the ground (it was half of what the beam lost on the way down, a fudge now retired).
-import { airLuts, readMultiple, readTransmittance, MS_N, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
+import { airLuts, readBeam, readMultiple, readStream, readTransmittance, stepShare, MS_N, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
+import { NUM } from "./ladder-noise.ts";
 import { hazeOf } from "./true-air.ts";
 import { HAZE_G, type WeatherCell, type WeatherTile } from "./weather.ts";
 import { ADAPT_RANGE } from "./night-sky.ts";
-import { adaptedKey, constant } from "../../ui-contract/src/index.ts";
+import { adaptedKey, constant, HUMAN_EYE } from "../../ui-contract/src/index.ts";
 import { starLuxAtTop } from "./lights.ts";
 import { AUTO_DIM_FLOOR, AUTO_RANGE, centreWeight, meterLuminance, type MeterLook } from "./camera.ts";
 import { STRUCTURES, sunRatio } from "./ground-materials.ts";
@@ -138,7 +139,7 @@ function airless(radius_m: number): GroundAir {
   const multiple = new Float32Array(MS_N * MS_N * 4);
   for (let i = 3; i < multiple.length; i += 4) multiple[i] = 1;
   const irradiance = new Float32Array(IRR_MU * IRR_H * 4);
-  return { key: "airless", shape: { beta: [0, 0, 0], scale_height: 1e-3 }, radius_m, luts: { top: 1.01, transmittance, multiple }, irradiance, phase: greyPhase(HAZE_G) };
+  return { key: "airless", shape: { beta: [0, 0, 0], scale_height: 1e-3 }, radius_m, luts: { top: 1.01, transmittance, multiple, beam: transmittance, stream: new Float32Array(MS_N * MS_N * 4) }, irradiance, phase: greyPhase(HAZE_G) };
 }
 
 /**
@@ -258,6 +259,7 @@ export function scatterAlong(ga: GroundAir, z0: number, d: readonly number[], su
   const sum = [0, 0, 0];
   const T = [0, 0, 0];
   const M = [0, 0, 0];
+  const S = [0, 0, 0];
   const r0 = R + z0;
   for (let i = 0; i < steps; i++) {
     const a = i / steps;
@@ -268,15 +270,17 @@ export function scatterAlong(ga: GroundAir, z0: number, d: readonly number[], su
     const r = R + h;
     const rho = Math.exp(-h / H);
     const muS = (s * nu + r0 * sun[2]!) / r;
-    readTransmittance(ga.luts, h / R, muS, T);
+    readBeam(ga.luts, h / R, muS, T);
     readMultiple(ga.luts, h / R, muS, M);
+    readStream(ga.luts, h / R, muS, S);
+    const up = (s + r0 * d[2]!) / r;
     for (let c = 0; c < 3; c++) {
       const sR = beta[c]! * rho;
       const eH = hzExt * rho;
       const sH = eH * w[c]!;
       const ext = sR + absorb[c]! * rho + eH;
-      const tv = Math.exp(-(tau[c]! + 0.5 * ext * ds));
-      sum[c]! += tv * (T[c]! * (sR * ray + sH * ph[c]!) + (sR + sH) * M[c]!) * ds;
+      const tv = Math.exp(-tau[c]!) * stepShare(NUM, ext, ds); // exact however deep the step (air-luts.ts)
+      sum[c]! += tv * (T[c]! * (sR * ray + sH * ph[c]!) + (sR + sH) * Math.max(0, M[c]! + up * S[c]!));
       tau[c]! += ext * ds;
     }
   }
@@ -292,6 +296,25 @@ export function skyRadiance(ga: GroundAir, z0: number, d: readonly number[], sun
 /** Sunlight reaching height z0 with the sun at zenith cosine μ, per unit at the top of the air (the table). */
 export function sunThrough(ga: GroundAir, z0: number, mu: number, out: number[]): void {
   readTransmittance(ga.luts, z0 / ga.radius_m, mu, out);
+}
+
+/** What a grey card on level ground sends back in green under this air, the sun 45° up, per unit sunlight at the top of the air. */
+function greyCard(ga: GroundAir): number {
+  const T = [0, 0, 0];
+  const E = [0, 0, 0];
+  sunThrough(ga, 0, Math.SQRT1_2, T);
+  skyOnGround(ga, Math.SQRT1_2, 0, E);
+  return (0.18 * (Math.SQRT1_2 * T[1]! + E[1]!)) / Math.PI;
+}
+
+/**
+ * The grey card the day exposure is set for: this air's own, but never dimmer than the daylit card the eye's key is
+ * reckoned from (camera.ts `HUMAN_EYE.day_cd`, the Sun at 45° on Earth, as a share of the sunlight there). Under a haze
+ * that takes most of the light (Titan, Venus, a great dust storm) the day exposure left noon nearly black: the eye has
+ * to open for what the air took, as it does at dusk. Air that lets more through than that leaves the exposure alone.
+ */
+function dayCard(ga: GroundAir): number {
+  return Math.max(greyCard(ga), HUMAN_EYE.day_cd / sunLux(1, constant("au"), constant("T_sun")));
 }
 
 /**
@@ -312,7 +335,7 @@ export function adaptedExposureIn(ga: GroundAir, day: number, sun_z: number, z_m
   };
   const ref = light(Math.SQRT1_2);
   const now = light(sun_z);
-  return day * Math.min(ADAPT_RANGE, ref / Math.max(now, ref / ADAPT_RANGE));
+  return day * (dayCard(ga) / Math.max(greyCard(ga), 1e-12)) * Math.min(ADAPT_RANGE, ref / Math.max(now, ref / ADAPT_RANGE));
 }
 
 /**
@@ -372,6 +395,7 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables
   const vt: ViewTables = { key: "", reach_m: D, rate, peak: { gas: 1, grain: 1, multi: 1 }, gas: new Float32Array(n), grain: new Float32Array(n), multi: new Float32Array(n), depth: new Float32Array(n) };
   const T = [0, 0, 0];
   const M = [0, 0, 0];
+  const S = [0, 0, 0];
   const r0 = R + z0;
   const sinS = Math.sqrt(Math.max(0, 1 - sun_z * sun_z));
   const gas = [0, 0, 0];
@@ -383,17 +407,19 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables
     const h = Math.max(0, heightAlong(R, z0, mu, s));
     const rho = Math.exp(-h / H);
     const muS = (s * nu + r0 * sun_z) / (R + h);
-    readTransmittance(ga.luts, h / R, muS, T);
+    readBeam(ga.luts, h / R, muS, T);
     readMultiple(ga.luts, h / R, muS, M);
+    readStream(ga.luts, h / R, muS, S);
+    const up = (s + r0 * mu) / (R + h);
     for (let c = 0; c < 3; c++) {
       const sR = beta[c]! * rho;
       const eH = hzExt * rho;
       const sH = eH * w[c]!;
       const ext = sR + absorb[c]! * rho + eH;
-      const tv = Math.exp(-(tau[c]! + 0.5 * ext * ds));
-      gas[c]! += tv * T[c]! * sR * ds;
-      grain[c]! += tv * T[c]! * sH * ds;
-      multi[c]! += tv * (sR + sH) * M[c]! * ds;
+      const tv = Math.exp(-tau[c]!) * stepShare(NUM, ext, ds); // exact however deep the step (air-luts.ts)
+      gas[c]! += tv * T[c]! * sR;
+      grain[c]! += tv * T[c]! * sH;
+      multi[c]! += tv * (sR + sH) * Math.max(0, M[c]! + up * S[c]!);
       tau[c]! += ext * ds;
     }
   };
@@ -545,7 +571,7 @@ export { adaptedKey };
  * log-average of Reinhard et al. 2002, which a black airless sky opened a thousandfold) reads the looks in view (sky
  * by the shared tables; ground lit by the sun through the air, by the sky table, by any lamp (`lampAt`, lux per unit
  * sunlight), and seen through the air) and maps it to the adapted key above, against grey
- * level ground (0.18) under a 45° sun mapped to `day`. Without the star's illuminance (`lux`, per unit sunlight) the
+ * level ground (0.18) under a 45° sun mapped to `day` (`dayCard`). Without the star's illuminance (`lux`, per unit sunlight) the
  * key stays at day. `skyAt` is the night sky's own light along a look, before the air, per unit sunlight. Capped at a camera's range (camera.ts AUTO_RANGE).
  */
 export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number, skyAt?: (d: readonly number[]) => number, cloudAt?: (d: readonly number[]) => { hides: number; L: number }): number {
@@ -553,9 +579,7 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
   const E = [0, 0, 0];
   const S = [0, 0, 0];
   const tr = [0, 0, 0];
-  sunThrough(ga, 0, Math.SQRT1_2, T);
-  skyOnGround(ga, Math.SQRT1_2, 0, E);
-  const ref = (0.18 * (Math.SQRT1_2 * T[1]! + E[1]!)) / Math.PI;
+  const ref = dayCard(ga);
   if (!looks.length) return adaptedExposureIn(ga, day, sun[2]!, z0);
   const read: MeterLook[] = [];
   for (const l of looks) {

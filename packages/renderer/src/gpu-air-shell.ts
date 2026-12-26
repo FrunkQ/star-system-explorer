@@ -1,8 +1,7 @@
 // A world's air in True as a shell round its globe (VP-A3): the rim against space and the soft terminator, drawn by
 // the look-up tables of air-luts.ts (Hillaire 2020). Per pixel the view ray is marched through the shell in a few
-// steps; at each, the sun's light reaching that point is one read of the transmittance table and the light scattered
-// many times one read of the multiple-scattering table, so no step marches towards the light. The output is
-// premultiplied: what is behind is dimmed by the view ray's transmittance, the scattered light added. The camera is at
+// steps; at each, the sun's light reaching that point is one read of a table and the light scattered many times two
+// reads of another (how much, and which way it streams), so no step marches towards the light. The output is premultiplied: what is behind is dimmed by the view ray's transmittance, the scattered light added. The camera is at
 // the origin (gpu.ts), so the ray's direction is the pixel's own position. The shell wears the globe's own turn and
 // stretch (a giant's flattening), and the march runs where both are spheres (air-luts.ts `shapedRay`).
 import { CustomBlending, DataTexture, DataUtils, FrontSide, HalfFloatType, LinearFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, ClampToEdgeWrapping, Matrix3, Matrix4, Quaternion, Vector3 } from "three";
@@ -41,8 +40,13 @@ export interface AirShell {
 
 /** A shell material for one world's air. `steps` view-ray steps (8 on phones, 16 by default). */
 export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShell {
-  const tTex = lutTexture(luts.transmittance, TRANS_W, TRANS_H);
-  const mTex = lutTexture(luts.multiple, MS_N, MS_N);
+  // The light that scatters: the star's beam and, in a thick haze, what is only nudged off it (air-luts.ts `beam`).
+  const tTex = lutTexture(luts.beam, TRANS_W, TRANS_H);
+  // The many-times-scattered light, and above it in the same picture its stream (air-luts.ts `stream`).
+  const many = new Float32Array(luts.multiple.length + luts.stream.length);
+  many.set(luts.multiple);
+  many.set(luts.stream, luts.multiple.length);
+  const mTex = lutTexture(many, MS_N, 2 * MS_N);
   const uC = uniform(new Vector3());
   const uR = uniform(1);
   const uL = uniform(new Vector3(0, 0, 1));
@@ -126,7 +130,10 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
       const hazeS = uW.mul(hazeE);
       const muS = dot(p, lT).div(r);
       const tSun = texture(tTex, uvOf(muS, h, TRANS_W, TRANS_H)).xyz;
-      const psi = texture(mTex, uvOf(muS, h, MS_N, MS_N)).xyz;
+      const mUv = uvOf(muS, h, MS_N, MS_N);
+      const stream = texture(mTex, vec2(mUv.x, mUv.y.mul(0.5).add(0.5))).xyz;
+      // Below 0 a sum means nothing: the straight-line stream overshoots at the edges of a deep dusk.
+      const psi = max(texture(mTex, vec2(mUv.x, mUv.y.mul(0.5))).xyz.add(stream.mul(dot(p, dS).div(r))), 0);
       const ext = sigma.add(uAbs.mul(rho)).add(hazeE);
       // Single scattering by each kind with its own phase, and the many-times-scattered light by both, over the
       // step's own depth integrated exactly (air-luts.ts `stepShare`): an opaque step gives its source, not nothing.
