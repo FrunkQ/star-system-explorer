@@ -1,8 +1,8 @@
-// Finding a jungle: the thickest, wettest woods on the whole-world tiles, then the one it rains on now.
+// Finding a place for a pack's set of sites: woods, a river and a storm on its way. One kind of land by itself: ui-contract land-kinds.test.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { LivingRead, LivingTile } from "../../ui-contract/src/index.ts";
-import { findJungle, findSetting, stormOver, stormPaths, thickestWoods, type SettingReader } from "../src/find-ground.ts";
+import { thickestWoods, type LivingRead, type LivingTile } from "../../ui-contract/src/index.ts";
+import { findSetting, stormOver, stormPaths, type SettingReader } from "../src/find-ground.ts";
 import { faceDirection } from "../src/texture-ladder.ts";
 import type { LivingReader } from "../src/living-look.ts";
 
@@ -29,29 +29,6 @@ const at = (f: number, i: number, j: number) => {
 };
 
 const TILES = [face(0, [{ i: 8, j: 8, closure: 0.9, canopy_m: 40, moist: 0.9 }, { i: 24, j: 24, closure: 0.8, canopy_m: 25, moist: 0.8 }]), face(2, [{ i: 16, j: 16, closure: 0.4, canopy_m: 50, moist: 1 }])];
-
-test("the thickest woods come first, one place for each wood, and open ground is not one", () => {
-  const w = thickestWoods(read(TILES));
-  assert.equal(w.length, 2);
-  const best = at(0, 8, 8);
-  assert.ok(Math.hypot(w[0]!.lat_deg - best.lat, w[0]!.lon_deg - best.lon) < 8, JSON.stringify(w[0]));
-  assert.ok(w[0]!.canopy_m === 40 && w[1]!.canopy_m === 25);
-});
-
-test("of those it takes the one it rains on, else the thickest", async () => {
-  const second = at(0, 24, 24);
-  const wet = await findJungle(reader(read(TILES)), "s", "b", async (lat) => (Math.abs(lat - second.lat) < 8 ? 12 : 0));
-  assert.ok(wet.ok && wet.at.canopy_m === 25 && wet.rain_mm_day === 12);
-  const dry = await findJungle(reader(read(TILES)), "s", "b", async () => 0);
-  assert.ok(dry.ok && dry.at.canopy_m === 40 && dry.rain_mm_day === 0);
-});
-
-test("a world with nothing on its land, or no woods, says so", async () => {
-  const bare = await findJungle(reader(read([], false)), "s", "b", async () => 0);
-  assert.ok(!bare.ok && /nothing came ashore/.test(bare.why));
-  const open = await findJungle(reader(read([TILES[1]!])), "s", "b", async () => 0);
-  assert.ok(!open.ok && /no wood closes/.test(open.why));
-});
 
 // A storm track is [day, latitude, longitude]; this one crosses the second wood on day 12, from 30 degrees to its east.
 const second = at(0, 24, 24);
