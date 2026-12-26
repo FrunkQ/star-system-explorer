@@ -1894,7 +1894,9 @@
     const w = j.world ? here?.subjects.find((x) => x.address === j.world) : undefined;
     if (w) {
       const r = w.facts.map((f) => (f.kernel ? { field: f.kernel.field, value: typeof f.value === "number" ? f.value * f.kernel.per_unit : f.value } : factOfSceneField(f.field, f.value))).find((f) => f.field === "body.radius")?.value;
-      return { name: w.label, within: title === w.label ? "" : title, size_m: typeof r === "number" ? 2 * r : null };
+      // The star the zoom falls to before the world: its own, or the system's name where several share it.
+      const suns = here?.subjects.filter((x) => x.kind === "star") ?? [];
+      return { name: w.label, within: title === w.label ? "" : title, star: suns.length === 1 ? suns[0]!.label : title, size_m: typeof r === "number" ? 2 * r : null };
     }
     const far = Math.max(0, ...(here?.subjects.filter((x) => x.orbit && !x.band_au).map((x) => x.orbit!.a_au) ?? []));
     return { name: title || j.card?.name || "The system", size_m: far > 0 ? 2 * far * AU_M : null };

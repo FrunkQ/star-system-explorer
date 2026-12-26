@@ -109,7 +109,7 @@ export function readyHold(plan: JourneyPlan, t: number, ready: readonly (boolean
 
 /** The design's first-time estimates for a level's reads on a desktop, ms (GZ0: the web cube with its galaxies 4 to
  * 8 s, the neighbourhood 8.7 s). A device's own times replace them after one run (`BuildTimes`). */
-export const JOURNEY_BUILD_MS: Partial<Record<LadderRung, number>> = { web: 6000, cluster: 8700 };
+export const JOURNEY_BUILD_MS: Partial<Record<LadderRung, number>> = { web: 6000, cluster: 8700, stars: 9000 };
 const kindOf = (r: LadderRung) => `journey.${r}`;
 
 /** The levels still to be made ready, as the warm-up's list: each with when the journey will need it, the one on
@@ -417,4 +417,31 @@ export const MARK_PX = 44;
 export function markShows(size_m: number, width_m: number, picture_px: number): number {
   const across = (size_m / width_m) * picture_px;
   return Math.max(0, Math.min(1, (1 - across / MARK_PX) / 0.3));
+}
+
+/** One of the places the mark names on the way in: the galaxy, then the star, then the world (Alex, 26 Dec 2026: "the galaxy
+ * name stays even when bigger that the galaxy and then swap to the star name to zoom to that - and the planet name"). */
+export interface MarkGoal {
+  name: string;
+  within: string;
+  /** How big it is across, m. */
+  size_m: number;
+  /** The next one takes over where the picture is this wide, m (0: none does). */
+  until_m: number;
+}
+/** How many factors of ten of zoom one name takes to go, and the next to come. */
+const MARK_SWAP_DECADES = 0.15;
+/**
+ * Which place the mark is on where the picture is `width_m` wide, and how much shows of its circle and of its name. The
+ * circle goes when the place is as big as it is; a name stays until the next one takes over, and the last goes with its
+ * circle. `goals` the widest first.
+ */
+export function markGoalAt(goals: readonly MarkGoal[], width_m: number, picture_px: number): { goal: MarkGoal; ring: number; label: number } | null {
+  const i = goals.findIndex((g) => width_m > g.until_m);
+  const goal = goals[i];
+  if (!goal) return null;
+  const off = (at: number | undefined) => (at && at > 0 ? Math.min(1, Math.abs(Math.log10(width_m / at)) / MARK_SWAP_DECADES) : 1);
+  const swap = Math.min(off(goals[i - 1]?.until_m), off(goal.until_m));
+  const ring = markShows(goal.size_m, width_m, picture_px);
+  return { goal, ring: ring * swap, label: (i === goals.length - 1 ? ring : 1) * swap };
 }

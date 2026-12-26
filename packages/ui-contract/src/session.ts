@@ -95,6 +95,7 @@ import type { LifeView } from "./life.ts";
 import type { Adopted, FormationRan, FormationRequest, ListedSystem, SystemResolved, V3Imported } from "./make.ts";
 import { shedAsks, shedShell, type LookedAhead, type SystemSpec } from "./fate.ts";
 import type { ShedShell } from "./scene.ts";
+import { SKY_BLUE, SKY_EYE } from "./sky-store.ts";
 
 export type IntentResult =
   /** For a stack change the kernel chronicles a `stack.adopt` event; `view` is the data view a scan_toggle left in force. */
@@ -599,6 +600,9 @@ export interface ViewSession {
    * world's ground (`#picture`), so a press made meanwhile waits for one read at most, never for a whole sky.
    */
   skyFromHere(ask: SkyAsk & { behind?: boolean; cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean; galaxy_light?: boolean; min_halo_msun?: number; galaxy_reach_mpc?: number; points?: boolean }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
+  /** GZ7: one part of the stars seen from any place in our galaxy (parsecs from its centre), in the drawing form, kept by
+   * the node store: the Grand Zoom's stars on the way in to a system. */
+  skyAt?(ask: { position_pc: readonly [number, number, number]; limit_mag: number; part: number }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
   /** Y3: the light of every star the sky draw leaves out, as a HEALPix map per band (kernel `sky_glow`); read only. */
   skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }>;
   weather(ask: WeatherAsk): Promise<{ ok: true; want: string; world: string; provenance: Json; data: Json } | { ok: false; code: string; message: string }>;
@@ -2075,6 +2079,10 @@ export class Session implements ViewSession {
     const { behind, ...rest } = ask;
     const r = await this.#read({ op: "sky_from_here", ...rest } as Json, !!behind);
     return r.type === "sky" ? { ok: true, sky: (r as unknown as { sky: Json }).sky } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async skyAt(ask: { position_pc: readonly [number, number, number]; limit_mag: number; part: number }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }> {
+    return this.#node("sky_from_here", { ...ask, points: true, galaxies: false, band: SKY_EYE, bands: [SKY_BLUE, SKY_EYE] }, ["sky", "system"], (r) => (r.type === "sky" ? { ok: true as const, sky: (r as unknown as { sky: Json }).sky } : { ok: false as const, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
   }
 
   async nearby(o: { light?: boolean } = {}): Promise<{ ok: true; nearby: import("./galaxies-nearby.ts").NearbyRead } | { ok: false; code: string; message: string }> {

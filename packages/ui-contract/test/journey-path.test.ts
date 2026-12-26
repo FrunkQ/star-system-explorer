@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ZOOM_IN_FROM, approachFrom, checkApproach, fullApproach, oneSmoothZoom, splitApproach, withApproach } from "../src/approach.ts";
 import { journeyAt, journeyPlan, type JourneyAsk, type JourneyPlan } from "../src/journey.ts";
-import { MARK_PX, journeyPose, markShows, nearbyAim, webEye } from "../src/journey-play.ts";
+import { MARK_PX, journeyPose, markGoalAt, markShows, nearbyAim, webEye } from "../src/journey-play.ts";
 import { dialsOf, travelFor, travelLine, withDial } from "../src/travelogue.ts";
 import { projectNearby } from "../src/galaxies-nearby.ts";
 import { checkPose, type Vec3 } from "../src/pose.ts";
@@ -128,6 +128,22 @@ test("every view's camera puts the destination where the journey says it is", ()
     const m = projectNearby([0, 0, 0], "free", 560, n.reach_mpc, 24, n.turn);
     assert.ok(Math.abs(m.x - 280) < 1e-9 && Math.abs(m.y - 280) < 1e-9);
   }
+});
+
+test("the mark's name: the galaxy's stays past its circle, then the star's, then the world's (Alex, 26 Dec 2026)", () => {
+  const goals = [
+    { name: "Our galaxy", within: "", size_m: 1e21, until_m: 3e19 },
+    { name: "Sun", within: "Our galaxy", size_m: 1.4e9, until_m: 1.5e13 },
+    { name: "Earth", within: "Sun", size_m: 1.3e7, until_m: 0 },
+  ];
+  const at = (w: number) => markGoalAt(goals, w, 800)!;
+  assert.deepEqual([1e24, 1e21, 1e18, 1e14, 1e12].map((w) => at(w).goal.name), ["Our galaxy", "Our galaxy", "Sun", "Sun", "Earth"]);
+  assert.deepEqual([at(1e24).ring, at(1e24).label], [1, 1]);
+  assert.deepEqual([at(1e21).ring, at(1e21).label], [0, 1], "bigger than its circle, still named");
+  // One goes before the next comes: at the change neither shows.
+  for (const w of [3e19, 1.5e13]) assert.ok(at(w * 1.001).label < 0.01 && at(w * 0.999).label < 0.01);
+  assert.equal(at(2e7).label, 0, "the last goes with its circle");
+  assert.equal(markGoalAt([], 1, 800), null);
 });
 
 test("the mark is whole while the destination is a speck, and gone once it fills the circle", () => {
