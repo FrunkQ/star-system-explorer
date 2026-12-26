@@ -3,15 +3,17 @@
   renderer's small picture draws it with no graphics card, so it follows every change by hand.
 -->
 <script lang="ts">
-  import { builtModel, smallPicture, type BuildRecipe, type BuiltWay } from "../../../renderer/src/index.ts";
+  import { belowTheRoof, builtModel, smallPicture, type BuildRecipe, type BuiltWay } from "../../../renderer/src/index.ts";
   import type { PartsPalette } from "../../../ui-contract/src/index.ts";
 
-  let { pieces, ways = [], palette, space = false, rooms = 0 }: {
+  let { pieces, ways = [], palette, space = false, afloat = false, rooms = 0 }: {
     pieces: readonly { recipe: BuildRecipe; east_m: number; north_m: number }[];
     ways?: readonly BuiltWay[];
     palette: PartsPalette;
     /** In orbit: no ground under it. */
     space?: boolean;
+    /** Hung in a world's air: its foot down, and nothing under it. */
+    afloat?: boolean;
     rooms?: number;
   } = $props();
 
@@ -19,15 +21,17 @@
   let turnBy = $state(28);
   let close = $state(false);
   const GROUND: [number, number, number] = [0.13, 0.115, 0.09];
+  /** Plain haze: what the air there looks like is the way down's to draw. */
+  const HAZE: [number, number, number] = [0.2, 0.19, 0.18];
   const SKY: [number, number, number] = [0.004, 0.005, 0.009];
   $effect(() => {
     const c = canvas;
     if (!c || !pieces.length) return;
     const models = (close ? pieces.slice(0, 1) : pieces).flatMap((p) => {
-      const model = builtModel(p.recipe, palette);
+      const model = builtModel(close && afloat ? belowTheRoof(p.recipe) : p.recipe, palette);
       return model ? [{ model, east_m: p.east_m, north_m: p.north_m }] : [];
     });
-    const data = smallPicture({ models, ...(!space && !close ? { ways } : {}), space, ground: GROUND, sky: SKY }, c.width, c.height, turnBy);
+    const data = smallPicture({ models, ...(!space && !close ? { ways } : {}), space, ground: afloat ? HAZE : GROUND, sky: SKY }, c.width, c.height, turnBy, afloat ? 8 : undefined);
     c.getContext("2d")?.putImageData(new ImageData(data, c.width, c.height), 0, 0);
   });
 </script>
@@ -37,7 +41,7 @@
   <div class="turn">
     <button type="button" onclick={() => (turnBy -= 45)} aria-label="Turn it left">⟲</button>
     <button type="button" onclick={() => (turnBy += 45)} aria-label="Turn it right">⟳</button>
-    {#if pieces.length > 1}<button type="button" aria-pressed={close} onclick={() => (close = !close)} data-base-close>{close ? "All of it" : "Closer"}</button>{/if}
+    {#if pieces.length > 1 || afloat}<button type="button" aria-pressed={close} onclick={() => (close = !close)} data-base-close>{close ? "All of it" : "Closer"}</button>{/if}
   </div>
 </div>
 
