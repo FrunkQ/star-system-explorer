@@ -1,0 +1,85 @@
+<script lang="ts">
+  // The game master's tools for the ground: pick a tool, press the ground, see it at once, then keep it. Nothing is
+  // written until it is kept; the picture shows the change as it will lie, with the rock it moves.
+  import { GROUND_TOOLS, sayNumber, type GroundTool } from "../../../ui-contract/src/index.ts";
+  let {
+    tool = $bindable(),
+    wide = $bindable(),
+    high = $bindable(),
+    name = $bindable(),
+    points,
+    says,
+    busy,
+    onkeep,
+    onclear,
+    onclose,
+  }: { tool: GroundTool; wide: number; high: number; name: string; points: number; says: string; busy: boolean; onkeep: () => void; onclear: () => void; onclose: () => void } = $props();
+  const t = $derived(GROUND_TOOLS.find((x) => x.id === tool)!);
+  // Sliders run by ratio, so a hand's width and a quarry are both easy to reach.
+  const WIDE: [number, number] = [2, 2000];
+  const HIGH: [number, number] = [0.5, 200];
+  const at = ([a, b]: [number, number], v: number) => Math.log(v / a) / Math.log(b / a);
+  const of = ([a, b]: [number, number], u: number) => Number((a * (b / a) ** u).toPrecision(2));
+  const need = $derived(points === 0 ? (t.line ? "Press the ground where it starts." : "Press the ground where you want it.") : t.line && points === 1 ? "Press again for the next point." : "");
+</script>
+
+<div class="tools" role="group" aria-label="Shape the ground" data-ground-tools={tool}>
+  <div class="row">
+    {#each GROUND_TOOLS as x (x.id)}<button aria-pressed={tool === x.id} title={x.says} onclick={() => (tool = x.id)} data-ground-tool={x.id}>{x.label}</button>{/each}
+    <button class="quiet" onclick={onclose} aria-label="Put the tools away" data-ground-tools-close>✕</button>
+  </div>
+  <div class="row">
+    <label>{t.line ? "Width" : "Across"} <input type="range" min="0" max="1" step="0.01" value={at(WIDE, wide)} oninput={(e) => (wide = of(WIDE, Number(e.currentTarget.value)))} aria-valuetext="{wide} metres" data-ground-wide /><output>{sayNumber(wide, 0)} m</output></label>
+    {#if tool !== "level"}<label>{tool === "dig" || tool === "cut" ? "Deep" : "High"} <input type="range" min="0" max="1" step="0.01" value={at(HIGH, high)} oninput={(e) => (high = of(HIGH, Number(e.currentTarget.value)))} aria-valuetext="{high} metres" data-ground-high /><output>{sayNumber(high, high < 10 ? 1 : 0)} m</output></label>{/if}
+  </div>
+  <p class="says" aria-live="polite" data-ground-says>{need || says}</p>
+  {#if points > 0 && !need}
+    <div class="row">
+      <input type="text" bind:value={name} placeholder="Name it (if you like)" aria-label="Its name" maxlength="80" data-ground-name />
+      <button class="keep" onclick={onkeep} disabled={busy} data-ground-keep>Keep it</button>
+      <button onclick={onclear} data-ground-clear>Start again</button>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .tools {
+    display: grid;
+    gap: 6px;
+    flex: 1 1 100%;
+    color: var(--sse-ink);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    align-items: center;
+  }
+  label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  input[type="range"] {
+    width: 9em;
+  }
+  input[type="text"] {
+    flex: 1 1 10em;
+    min-width: 0;
+  }
+  output {
+    min-width: 4.2em;
+    font-variant-numeric: tabular-nums;
+  }
+  .says {
+    margin: 0;
+    min-height: 1.3em;
+  }
+  button[aria-pressed="true"] {
+    background: var(--sse-ink);
+    color: var(--sse-ground);
+  }
+  .quiet {
+    margin-left: auto;
+  }
+</style>

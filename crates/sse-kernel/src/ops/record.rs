@@ -875,6 +875,85 @@ impl Kernel {
         })
     }
 
+    pub(crate) fn set_groundwork(
+        &mut self,
+        args::SetGroundwork {
+            world,
+            id,
+            shape,
+            name,
+            made_by,
+            natural,
+            writer,
+            reason,
+            source,
+            withdraw,
+            at_s,
+        }: args::SetGroundwork,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let world = in_universe(&u.root, &world)?;
+        let withdraw = withdraw.unwrap_or(false);
+        let shape = match shape {
+            Some(v) => serde_json::from_value(v)
+                .map_err(|e| err("bad_groundwork", format!("shape: {e}")))?,
+            None if withdraw => sse_record::groundworks::GroundShape {
+                line: vec![],
+                half_width_m: 0.0,
+                side_m: 0.0,
+                change: sse_record::groundworks::Change::ByM(0.0),
+                only: None,
+            },
+            None => return Err(err("bad_groundwork", "give a shape, or withdraw")),
+        };
+        let writer = writer.unwrap_or_else(|| "gm".into());
+        let d = sse_record::groundworks::GroundworkDraft {
+            world,
+            id,
+            shape,
+            name: name.unwrap_or_default(),
+            made_by: made_by.unwrap_or_default(),
+            natural,
+            writer: writer.clone(),
+            reason,
+            source,
+            withdraw,
+        };
+        let (a, ev) = sse_record::groundworks::set_groundwork(
+            &mut u.record,
+            &d,
+            UniverseTime::seconds(at_s),
+            &Publisher::new(&writer, "set_groundwork", "1"),
+        )
+        .map_err(record_err)?;
+        Ok(Response::GroundworkSet {
+            groundwork: a.to_string(),
+            event_id: ev.hex(),
+            record_hash: record_hash(u),
+        })
+    }
+
+    pub(crate) fn groundworks_on(
+        &mut self,
+        args::GroundworksOn {
+            world,
+            at_s,
+            audience,
+        }: args::GroundworksOn,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let world = in_universe(&u.root, &world)?;
+        let at = UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
+        let audience = audience.unwrap_or_else(|| "gm".into());
+        let all = sse_record::groundworks::groundworks_at(u.record.events(), at, &world, &audience);
+        Ok(Response::GroundworksListed {
+            groundworks: all
+                .iter()
+                .filter_map(|g| serde_json::to_value(g).ok())
+                .collect(),
+        })
+    }
+
     pub(crate) fn set_tech(
         &mut self,
         args::SetTech {

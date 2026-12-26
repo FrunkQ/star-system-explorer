@@ -35,42 +35,15 @@ use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 
 /// Pack data (`provides.other.surface.valleys`).
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct ValleySettings {
     #[serde(default)]
     pub about: String,
-    /// κ: metres of valley side per √(m³/s) of mean flow and unit slope. 0
-    /// cuts no valleys.
-    pub relief_per_power: f64,
-    /// The steepest a valley's side stands on average (rise over run), and
-    /// the √Q S at which it reaches half of that.
-    pub flank_most: f64,
-    pub flank_half_power: f64,
-    /// Half the flat floor is as wide as the river takes to fall this far, m.
-    pub floor_fall_m: f64,
-    /// Sediment lying this thick on a cell halves the valley its river cuts
-    /// there: a river that lays its load down builds a plain, m.
-    pub plain_sediment_m: f64,
     /// How far the river's line wanders off the straight line between two
     /// cells, as a share of the wander's own length, and that length in
     /// cells.
     pub wander_share: f64,
     pub wander_cells: f64,
-}
-
-impl Default for ValleySettings {
-    fn default() -> Self {
-        ValleySettings {
-            about: String::new(),
-            relief_per_power: 21600.0,
-            flank_most: 0.55,
-            flank_half_power: 0.02,
-            floor_fall_m: 0.045,
-            plain_sediment_m: 10.0,
-            wander_share: 0.1,
-            wander_cells: 0.35,
-        }
-    }
 }
 
 /// A channel at one end of a reach.
@@ -148,6 +121,7 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
+// plumbing: geometry, a vector made one long.
 fn unit(a: [f64; 3]) -> [f64; 3] {
     let l = m::sqrt(dot(a, a)).max(1e-300);
     [a[0] / l, a[1] / l, a[2] / l]
@@ -159,6 +133,7 @@ fn lerp(a: f64, b: f64, t: f64) -> f64 {
 
 /// The share of the height above the river that is cut away `x` m from it
 /// (of a hollow below the river, the share filled in).
+// plumbing: the drawn cross-section between the numbers block `sse.surface.river_valley` gives.
 fn share(end: &End, above_m: f64, x: f64, span: f64) -> f64 {
     if x >= span {
         return 0.0;
@@ -180,6 +155,7 @@ impl Valleys {
     /// at its height; elsewhere a valley can be no bigger than what the wear
     /// took away. `land` is the ground between the cells, before any valley.
     #[allow(clippy::too_many_arguments)]
+    // plumbing: walks the channels outlets first and lays their reaches; the law is block `sse.surface.river_valley`.
     pub(super) fn from_wear(
         s: &ValleySettings,
         grid: &Grid,
@@ -191,9 +167,10 @@ impl Valleys {
         land: &dyn Fn([f64; 3]) -> f64,
     ) -> Option<(Self, Vec<f64>)> {
         let nc = worn.heights.len();
-        if s.relief_per_power <= 0.0 || worn.level_m.len() != nc || worn.sediment_m.len() != nc {
+        if s.wander_cells <= 0.0 || worn.level_m.len() != nc || worn.sediment_m.len() != nc {
             return None;
         }
+        let law = sse_physics::law("sse.surface.river_valley").ok()?;
         let area = 4.0 * m::PI * radius_m * radius_m / nc as f64;
         let spacing = m::sqrt(area);
         let span_m = 0.5 * spacing;
@@ -220,19 +197,23 @@ impl Valleys {
                 worn.level_m[rc]
             }
             .min(h);
-            let root_q = m::sqrt(net.flow_m3_s(c));
-            let plain = s.plain_sediment_m / (s.plain_sediment_m + worn.sediment_m[c].max(0.0));
-            let a = s.relief_per_power * root_q * plain / len;
-            let mut floor = (h + a * below) / (1.0 + a);
-            let power = root_q * ((floor - below) / len).max(1e-7);
-            let flank = s.flank_most * power / (power + s.flank_half_power);
-            if !moved {
-                // No more rock than the wear took from the cell.
-                let most = m::sqrt(0.5 * worn.incision_m[c].max(0.0) * area * flank / len);
-                floor = floor.max(h - most);
-            }
+            // No more rock than the wear took from the cell, where no moving
+            // plate holds the land up.
+            let taken = if moved {
+                f64::MAX
+            } else {
+                worn.incision_m[c].max(0.0) * area / len
+            };
+            let sediment = worn.sediment_m[c].max(0.0);
+            let mut out = [0.0; 3];
+            law.run_into(
+                &[h, below, len, net.flow_m3_s(c), sediment, taken],
+                &mut out,
+            )
+            .ok()?;
+            let [floor, flank, half_m] = out;
             let deep = h - floor;
-            let half_m = (s.floor_fall_m * len / (floor - below).max(1e-3)).min(0.25 * span_m);
+            let half_m = half_m.min(0.25 * span_m);
             let end = End {
                 floor_m: floor,
                 half_m,
@@ -407,6 +388,7 @@ impl Valleys {
     }
 
     /// Where along a reach the point is (0 to 1), and how far off, m.
+    // plumbing: geometry, the nearest point of an arc.
     fn to_reach(&self, r: &Reach, q: [f64; 3]) -> (f64, f64) {
         let t = (dot(sub(q, r.from), r.along) * r.per2).clamp(0.0, 1.0);
         let n = unit([

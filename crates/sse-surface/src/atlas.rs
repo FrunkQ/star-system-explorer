@@ -813,30 +813,42 @@ impl Atlas {
             net,
             lake_level: lake_levels(&crate::plates::grid_for(history), worn),
         });
-        // RV1: the rivers' valleys, and the land raised by what they took.
-        let cut = a.plates.as_ref().and_then(|ps| {
+        a.cut_valleys(&s.valleys, worn, moved, cell);
+        a
+    }
+
+    /// RV1: the rivers' valleys, and the land raised by what they took.
+    /// `cell_m2` is a plate cell's area.
+    // plumbing: picks the swells the cells can hold and hands the land to the valleys; no law of its own.
+    fn cut_valleys(
+        &mut self,
+        s: &valleys::ValleySettings,
+        worn: &crate::wear::Wear,
+        moved: bool,
+        cell_m2: f64,
+    ) {
+        let cut = self.plates.as_ref().and_then(|ps| {
             // The land's swells a reach's sixteenth and longer.
-            let step = m::sqrt(cell) / 16.0;
+            let step = m::sqrt(cell_m2) / 16.0;
             let mut k = 0;
-            while k < 40 && a.octave(k).0 * a.radius_m >= step {
+            while k < 40 && self.octave(k).0 * self.radius_m >= step {
                 k += 1;
             }
             valleys::Valleys::from_wear(
-                &s.valleys,
+                s,
                 &ps.grid,
                 ps.net.as_ref()?,
                 worn,
-                a.radius_m,
+                self.radius_m,
                 moved,
-                a.detail_key ^ 0x5256_3176_616c_6c65,
-                &|d| a.height(d, k).0,
+                self.detail_key ^ 0x5256_3176_616c_6c65,
+                &|d| self.height(d, k).0,
             )
         });
-        if let (Some((v, raised)), Some(ps)) = (cut, &mut a.plates) {
+        if let (Some((v, raised)), Some(ps)) = (cut, &mut self.plates) {
             ps.valleys = Some(std::sync::Arc::new(v));
             ps.heights = raised;
         }
-        a
     }
 
     /// Add S4's impacts and volcanism: crater and shield relief to the fact

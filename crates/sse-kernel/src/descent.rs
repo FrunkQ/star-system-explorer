@@ -8,7 +8,7 @@ use crate::protocol::Response;
 use crate::survey::{surveyed, From};
 use sse_core::math as m;
 use sse_nav::descent::{hazards, level, plan_down, Deck, EntryState, Hazard, Lander, World};
-use sse_surface::site::{site, SiteLimits};
+use sse_surface::site::{site_over, SiteLimits};
 
 /// Gas constant, J/(mol K).
 const R_GAS: f64 = sse_core::sheet::R_GAS;
@@ -27,6 +27,8 @@ pub(crate) struct Ask<'a> {
     pub entry: Option<&'a EntryState>,
     /// A built deck at the site, landed on in place of the bare ground (GC2).
     pub deck: Option<&'a Deck>,
+    /// What was dug out or filled in on the world by then, on its radius.
+    pub works: &'a dyn Fn(f64) -> sse_record::groundlay::Groundworks,
 }
 
 fn bad(e: impl std::fmt::Display) -> Response {
@@ -70,7 +72,10 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         roughness_limit_m: d.roughness_limit_m,
         site_radius_m: d.site_radius_m,
     };
-    let rep = site(&sv.atlas, a.lat_deg, a.lon_deg, &limits);
+    let works = (a.works)(sv.atlas.radius_m);
+    let rep = site_over(&sv.atlas, a.lat_deg, a.lon_deg, &limits, &|d, h| {
+        works.over(d, h)
+    });
     let cover = sse_surface::settings().cover.clone();
     let g = sv.envelope.gravity_m_s2;
     let ground_m = rep.height_m + a.deck.map_or(0.0, |k| k.height_m);

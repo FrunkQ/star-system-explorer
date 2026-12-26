@@ -306,6 +306,8 @@
        "links_in",
        "set_light",
        "lights_in",
+       "set_groundwork",
+       "groundworks_on",
        "keep_design",
        "designs",
        "ship_sums",

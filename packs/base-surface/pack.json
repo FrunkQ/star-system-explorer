@@ -449,12 +449,7 @@
      "dune_slope": 0.0005
     },
     "valleys": {
-     "about": "RV1: the valleys rivers cut below what a plate cell shows. A valley's relief is relief_per_power x sqrt(mean flow, m3/s) x slope, from stream power balancing uplift (Whipple and Tucker 1999); the numbers are fitted to 17 real rivers on public elevation tiles and checked on 12 others (log RV1, fudge RV1-valleys).",
-     "relief_per_power": 21600.0,
-     "flank_most": 0.55,
-     "flank_half_power": 0.02,
-     "floor_fall_m": 0.045,
-     "plain_sediment_m": 10.0,
+     "about": "RV1: rivers cut valleys into the ground as block sse.surface.river_valley says. How far a river's line wanders off the straight line between two drainage cells: a share of the wander's own length, and that length in cells (0: no valleys are cut).",
      "wander_share": 0.1,
      "wander_cells": 0.35
     },

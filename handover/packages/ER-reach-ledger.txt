@@ -15,6 +15,7 @@ still expects
 still formation_record
 quiet hold # records who holds a thing
 quiet hold_flights # holds a pack's flight logs in memory beside the record; says only how many
+quiet groundworks_on # lists the ground people dug out or filled in, from the record
 quiet holdings # reads who holds a place, or every place held inside it
 quiet keep_design # records a ship design; its sum check answers only yes or no
 quiet make_thing # writes a GM-made thing (a place) to the record as one engine record; nothing is drawn or worked out
@@ -32,6 +33,7 @@ still rehost
 still release_construct # with a system, reads its orbits to seed the released log (the NAV fixture or the universe system, not the stack)
 quiet set_authored_batch # writes authored facts to the record
 quiet set_calendars # writes the campaign's calendars, no physics
+quiet set_groundwork # records ground dug out or filled in: a shape and metres, no physics number
 quiet set_light # records a light someone placed (a deed)
 quiet set_link # records a space highway
 quiet set_tech # records a tech level

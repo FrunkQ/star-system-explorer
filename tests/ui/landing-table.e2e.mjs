@@ -94,6 +94,32 @@ try {
   await pl.waitForFunction((b) => document.querySelector("[data-surface]")?.getAttribute("data-walk") !== b, before, { timeout: 15000 });
   await shot(pl, "landing-player-down");
 
+  // The GM digs the ground and passes it off as natural (DG1): the players' ground is dug too, and a press on it by a
+  // player says a natural feature, by the name the GM gave it, while the GM's own press says it is artificial.
+  const pressGround = async (p) => {
+    const b = await p.locator("[data-ground]").boundingBox();
+    await p.mouse.click(b.x + b.width / 2, b.y + b.height * 0.7);
+  };
+  const says = (p, want) => p.waitForFunction((w) => new RegExp(w).test(document.querySelector("[data-spot-title]")?.textContent ?? ""), want, { timeout: 30000 });
+  await gm.locator("[data-shape-ground]").click();
+  await pressGround(gm);
+  await gm.locator("[data-ground-keep]").click();
+  await gm.waitForFunction(() => /Press the ground/.test(document.querySelector("[data-ground-says]")?.textContent ?? ""), null, { timeout: 30000 });
+  await gm.locator("[data-ground-tools-close]").click();
+  await pressGround(gm);
+  await says(gm, "^Artificial: dug out");
+  await pressGround(pl);
+  await says(pl, "^Artificial: dug out");
+  assert.equal(await pl.locator("[data-ground-spot] input, [data-spot-away], [data-shape-ground]").count(), 0, "the ground is the game master's to shape");
+  await gm.locator("[data-spot-natural]").check();
+  await gm.locator("[data-spot-natural-name]").fill("Old Hollow");
+  await gm.locator("[data-spot-natural-name]").press("Enter");
+  await says(pl, "^Old Hollow$");
+  assert.doesNotMatch(await pl.locator("[data-ground-spot]").innerText(), /rtificial|dug|filled/);
+  await says(gm, "^Artificial: dug out");
+  await shot(pl, "landing-player-natural");
+  await gm.locator("[data-spot-close]").click();
+
   // The GM sets the world's plants to a jungle (VG7): the player's own kernel reads the ground as one, and Undo goes too.
   const both = (want) => Promise.all([gm, pl].map((p) => p.waitForFunction((w) => (document.querySelector("[data-surface]")?.getAttribute("data-growth") ?? "") === w, want, { timeout: 60000 })));
   await both("");

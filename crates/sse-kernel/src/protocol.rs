@@ -3774,6 +3774,74 @@ pub enum Request {
         #[ts(optional)]
         history: Option<bool>,
     },
+    /// Groundworks: dig out or fill in ground on `world`, one dated record
+    /// event at `<world>/groundwork:<id>`. `shape` is a line of points
+    /// `[lat_deg, lon_deg]` (one: a round spot), the half width that gets the
+    /// whole change, the side it fades over, and either `by_m` (metres added,
+    /// below 0 taken) or `to_m` (the level the ground is brought to, m on the
+    /// world's datum: one, or one a point), with `only` to dig or to fill
+    /// alone. The world's own ground is never changed: works are laid over
+    /// it in the order made. `natural` (a name, or "") has players told it is
+    /// a natural feature. A later call for the same id replaces it in its
+    /// place in the order; `withdraw` takes it away.
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "system record",
+        answers = "groundwork_set",
+        edge = "one record event"
+    )]
+    SetGroundwork {
+        world: String,
+        id: String,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ line: [number, number][], half_width_m: number, side_m: number, change: { by_m: number } | { to_m: number[] }, only?: \"dig\" | \"fill\" }"
+        )]
+        shape: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        name: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        made_by: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        natural: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        writer: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        reason: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        source: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        withdraw: Option<bool>,
+        at_s: i64,
+    },
+    /// Groundworks: what was dug out or filled in on `world` by `at_s`
+    /// (absent: latest), in the order it is laid, as `audience` (absent: the
+    /// GM) is told of it.
+    #[op(
+        light,
+        reads,
+        answers = "groundworks_listed",
+        edge = "every groundwork on the world, linear in the record's groundworks"
+    )]
+    GroundworksOn {
+        world: String,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
+    },
     /// FT2: a civilisation's technology, one dated record event on an actor
     /// (or on the universe root, for the whole setting): a `level` on the
     /// setting's ladder, advances gained early (`gain`, "Develop it") or
@@ -7371,6 +7439,17 @@ pub enum Response {
     LightsListed {
         #[ts(type = "unknown[]")]
         lights: Vec<serde_json::Value>,
+    },
+    /// `set_groundwork`: its address.
+    GroundworkSet {
+        groundwork: String,
+        event_id: String,
+        record_hash: String,
+    },
+    /// `groundworks_on`: each as told to the audience.
+    GroundworksListed {
+        #[ts(type = "unknown[]")]
+        groundworks: Vec<serde_json::Value>,
     },
     /// `set_tech`: the event's id.
     TechSet {

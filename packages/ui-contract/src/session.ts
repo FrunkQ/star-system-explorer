@@ -402,6 +402,8 @@ export interface ViewSession {
   linksIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }>;
   /** The lights people placed under a place (kernel `lights_in`, track LT), on or off; the GM sees all. Read only. */
   lightsIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; lights: import("./placed-lights.ts").PlacedLight[] } | { ok: false; code: string; message: string }>;
+  /** What was dug out or filled in on a world by a date, in the order it is laid, as `audience` (absent: the GM) is told of it (kernel `groundworks_on`). Read only. */
+  groundworksOn?(ask: { world: string; at_s?: number; audience?: string }): Promise<{ ok: true; works: import("./groundworks.ts").Groundwork[] } | { ok: false; code: string; message: string }>;
   /** Set down, switch, move or take away a light (kernel `set_light`, a deed in the record). GM machine only. */
   setLight?(d: import("./placed-lights.ts").LightDraft): Promise<{ ok: true; light: string } | { ok: false; code: string; message: string }>;
   /** Link two places, or withdraw a link (kernel `set_link`, HW1): one dated record event. GM only. */
@@ -2612,6 +2614,11 @@ export class Session implements ViewSession {
   async lightsIn(ask: { bounds?: string; audience?: string } = {}): Promise<{ ok: true; lights: import("./placed-lights.ts").PlacedLight[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "lights_in", ...ask });
     return r.type === "lights_listed" ? { ok: true, lights: (r as unknown as { lights: import("./placed-lights.ts").PlacedLight[] }).lights } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async groundworksOn(ask: { world: string; at_s?: number; audience?: string }): Promise<{ ok: true; works: import("./groundworks.ts").Groundwork[] } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "groundworks_on", ...ask });
+    return r.type === "groundworks_listed" ? { ok: true, works: (r as unknown as { groundworks: import("./groundworks.ts").Groundwork[] }).groundworks } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async setLight(d: import("./placed-lights.ts").LightDraft): Promise<{ ok: true; light: string } | { ok: false; code: string; message: string }> {

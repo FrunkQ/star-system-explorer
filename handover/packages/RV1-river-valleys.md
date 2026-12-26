@@ -7,7 +7,8 @@ hundreds of km apart and the ground between them never saw it.
 ## What it does
 - `crates/sse-surface/src/valleys.rs`, one more term of the atlas's height, built once from the wear's drainage net.
   Globe, map, ground, landing and rivers all read it.
-- **Depth.** Relief = 21,600 m x sqrt(mean flow in m3/s) x slope. A river in balance with uplift needs steeper side
+- **Depth.** Relief = 21,600 m x sqrt(mean flow in m3/s) x slope, the block
+  `sse.surface.river_valley` ("How deep a river's valley is"), which anyone can open and change. A river in balance with uplift needs steeper side
   streams the less water they carry, which gives this form. The river's level is solved from the mouth upward, so no
   bed lies under the next one downstream or under the sea, and the level never rises along a reach.
 - **Shape.** A flat floor as wide as the river takes to fall 4.5 cm on either side, then sides of at most 0.55 (29
@@ -37,3 +38,7 @@ Release build, 24 tiles a level, with and without: 4.20 and 4.18 ms at level 4, 
 - No side valleys, terraces or meanders.
 - The climate reads the ground it always did; a valley makes no weather of its own.
 - True on a real graphics card has not been looked at.
+
+## Goldens moved, on purpose
+The ground of drawn worlds with rivers changed, so `surface-cover.json`, `surface-wear.json`, the landforms area and one
+line of the core file (the drawn Earth's survey) changed with it. The block adds its own reach file.

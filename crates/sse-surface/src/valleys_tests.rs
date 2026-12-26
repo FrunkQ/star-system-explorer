@@ -119,22 +119,28 @@ fn pair() -> (Survey, Survey) {
         surveyed("Earth", fine),
         surveyed("Earth", |s| {
             fine(s);
-            s.valleys.relief_per_power = 0.0;
+            s.valleys.wander_cells = 0.0;
         }),
     )
 }
 
-/// The laws on a river of known size: H = kappa sqrt(Q) S of the river's own
-/// fall, whatever the cell's height, so the floor and the relief add up.
+/// The block on a river of known size: H = K sqrt(Q) S of the river's own
+/// fall, so the river and the valley share the whole height between them.
 #[test]
 fn a_floor_shares_the_fall_between_river_and_valley() {
-    let s = ValleySettings::default();
-    let (h, below, len, q) = (1500.0, 100.0, 72_000.0, 900.0);
-    let a = s.relief_per_power * m::sqrt(q) / len;
-    let floor = (h + a * below) / (1.0 + a);
-    let relief = s.relief_per_power * m::sqrt(q) * (floor - below) / len;
-    assert!((h - floor - relief).abs() < 1e-9, "{floor} {relief}");
-    assert!(floor > below && floor < h);
+    let run = |sediment: f64, taken: f64| {
+        let x = [1500.0, 100.0, 72_000.0, 900.0, sediment, taken];
+        sse_physics::run("sse.surface.river_valley", &x).unwrap()[0]
+    };
+    let relief = sse_physics::setting("sse.surface.river_valley", "relief").unwrap();
+    let floor = run(0.0, f64::MAX);
+    let h = relief * m::sqrt(900.0) * (floor - 100.0) / 72_000.0;
+    assert!((1500.0 - floor - h).abs() < 1e-9, "{floor} {h}");
+    assert!(floor > 100.0 && floor < 1500.0);
+    // A plain of sediment holds hardly any valley, and no more rock leaves
+    // than wear took.
+    assert!(run(500.0, f64::MAX) > 1250.0);
+    assert_eq!(run(0.0, 0.0), 1500.0);
 }
 
 /// Every river's level falls or holds all the way down, and no floor is above

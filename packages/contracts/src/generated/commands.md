@@ -1899,6 +1899,42 @@ Lights: the placed lights standing at `at_s` (absent: latest), on or off, hung u
 | `audience` | text | optional |  |
 | `history` | true or false | optional |  |
 
+## `set_groundwork`
+
+Groundworks: dig out or fill in ground on `world`, one dated record event at `<world>/groundwork:<id>`. `shape` is a line of points `[lat_deg, lon_deg]` (one: a round spot), the half width that gets the whole change, the side it fades over, and either `by_m` (metres added, below 0 taken) or `to_m` (the level the ground is brought to, m on the world's datum: one, or one a point), with `only` to dig or to fill alone. The world's own ground is never changed: works are laid over it in the order made. `natural` (a name, or "") has players told it is a natural feature. A later call for the same id replaces it in its place in the order; `withdraw` takes it away.
+
+- trivial, writes (shared); touches system, record; needs gm; settling
+- Answers: `groundwork_set`
+- Edge: one record event
+
+| argument | type | | what |
+|---|---|---|---|
+| `world` | text | required |  |
+| `id` | text | required |  |
+| `shape` | any JSON | optional |  |
+| `name` | text | optional |  |
+| `made_by` | text | optional |  |
+| `natural` | text | optional |  |
+| `writer` | text | optional |  |
+| `reason` | text | optional |  |
+| `source` | text | optional |  |
+| `withdraw` | true or false | optional |  |
+| `at_s` | date (universe seconds) | required |  |
+
+## `groundworks_on`
+
+Groundworks: what was dug out or filled in on `world` by `at_s` (absent: latest), in the order it is laid, as `audience` (absent: the GM) is told of it.
+
+- light, reads; needs seat; settling
+- Answers: `groundworks_listed`
+- Edge: every groundwork on the world, linear in the record's groundworks
+
+| argument | type | | what |
+|---|---|---|---|
+| `world` | text | required |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `audience` | text | optional |  |
+
 ## `set_tech`
 
 FT2: a civilisation's technology, one dated record event on an actor (or on the universe root, for the whole setting): a `level` on the setting's ladder, advances gained early (`gain`, "Develop it") or never taken up (`lose`). Plain data; nothing grows on its own.

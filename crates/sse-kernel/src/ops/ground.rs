@@ -73,6 +73,22 @@ impl Kernel {
         }
     }
 
+    /// What was dug out or filled in on a world by the date asked, ready to
+    /// lay over its heights.
+    fn works_laid_on(&self, w: &WorldAsk, radius_m: f64) -> sse_record::groundlay::Groundworks {
+        let shapes = match (w, self.universe.as_ref()) {
+            (WorldAsk::System { body, at_s, .. }, Some(u)) => body
+                .parse()
+                .map(|world| {
+                    let at = UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
+                    sse_record::groundworks::groundworks_at(u.record.events(), at, &world, "gm")
+                })
+                .unwrap_or_default(),
+            _ => vec![],
+        };
+        sse_record::groundlay::Groundworks::new(shapes.into_iter().map(|g| g.shape), radius_m)
+    }
+
     pub(crate) fn weather(
         &mut self,
         args::Weather {
@@ -313,6 +329,8 @@ impl Kernel {
         }: args::PlanDescent,
     ) -> Result<Response, Response> {
         let quick = quick.unwrap_or(false);
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let works = |radius_m: f64| self.works_laid_on(&w, radius_m);
         let ask = |from| descent::Ask {
             from,
             options: options.as_ref(),
@@ -322,8 +340,8 @@ impl Kernel {
             lon_deg,
             entry: entry.as_ref(),
             deck: deck.as_ref(),
+            works: &works,
         };
-        let w = self.world_ask(fixture, system, body, at_s)?;
         let descent = descent::plan_descent(ask(self.world_from(&w)))?;
         Ok(Response::DescentPlanned { descent })
     }

@@ -5550,6 +5550,235 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.river_valley",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "ground",
+     "letter": "h"
+    },
+    {
+     "port": "downstream",
+     "letter": "d"
+    },
+    {
+     "port": "distance",
+     "letter": "L"
+    },
+    {
+     "port": "flow",
+     "letter": "Q"
+    },
+    {
+     "port": "sediment",
+     "letter": "s"
+    },
+    {
+     "port": "rock_taken",
+     "letter": "V"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "river",
+     "letter": "z"
+    },
+    {
+     "port": "flank",
+     "letter": "f"
+    },
+    {
+     "port": "half_floor",
+     "letter": "w"
+    }
+   ],
+   "params": [
+    {
+     "param": "relief",
+     "letter": "K",
+     "default": 21600.0,
+     "range": [
+      0,
+      1000000.0
+     ],
+     "description": "valley relief for a flow of 1 m³/s falling 1 in 1; fitted to 17 real rivers (fudge RV1-valleys)"
+    },
+    {
+     "param": "flank_most",
+     "letter": "F",
+     "default": 0.55,
+     "range": [
+      0.01,
+      5
+     ],
+     "description": "the steepest a valley's side stands on average, rise over run (fudge RV1-valleys)"
+    },
+    {
+     "param": "flank_half",
+     "letter": "G",
+     "default": 0.02,
+     "range": [
+      1e-06,
+      10
+     ],
+     "description": "√flow × slope at which a side reaches half of that (fudge RV1-valleys)"
+    },
+    {
+     "param": "floor_fall",
+     "letter": "q",
+     "default": 0.045,
+     "range": [
+      0,
+      10
+     ],
+     "description": "half the flat floor is as wide as the river takes to fall this far (fudge RV1-valleys)"
+    },
+    {
+     "param": "plain_sediment",
+     "letter": "p",
+     "default": 10.0,
+     "range": [
+      0.01,
+      10000
+     ],
+     "description": "sediment this thick halves the valley: a river that drops its load builds a plain (fudge RV1-valleys)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "distance",
+     "says": "distance"
+    }
+   ],
+   "references": [
+    "Whipple, K. X. and Tucker, G. E. 1999, J. Geophys. Res. 104, 17661: dynamics of the stream-power river incision model. doi:10.1029/1999JB900120"
+   ],
+   "shown": "h − z = K √Q S p/(p + s),  S = (z − d)/L",
+   "equation": {
+    "name": "How deep a river's valley is",
+    "formula": "r = sqrt(Q)\na = K * r * (p / (p + s)) / L\nz0 = (h + a * d) / (1 + a)\nP = r * max(z0 - d, 0) / L\nf = F * P / (P + G)\nz = max(z0, h - sqrt(V * f / 2))\nw = if z - d > q then q * L / (z - d) else L",
+    "inputs": {
+     "h": {
+      "kind": "surface.valley_ground_height",
+      "unit": "m",
+      "name": "the height of the land the river runs through"
+     },
+     "d": {
+      "kind": "surface.valley_level_downstream",
+      "unit": "m",
+      "name": "the level of the next water downstream"
+     },
+     "L": {
+      "kind": "surface.valley_run",
+      "unit": "m",
+      "name": "how far downstream that is"
+     },
+     "Q": {
+      "kind": "surface.valley_flow_number",
+      "unit": "1",
+      "name": "the river's mean flow, in cubic metres a second"
+     },
+     "s": {
+      "kind": "surface.valley_sediment",
+      "unit": "m",
+      "name": "how thick the sediment lies here"
+     },
+     "V": {
+      "kind": "surface.valley_rock_taken",
+      "unit": "m2",
+      "name": "the rock wear has taken away here, per metre of river"
+     },
+     "K": {
+      "kind": "model.valley_relief",
+      "unit": "m",
+      "name": "the relief of a valley whose river carries 1 m³/s down a slope of 1 in 1"
+     },
+     "F": {
+      "kind": "model.valley_flank_most",
+      "unit": "1",
+      "name": "the steepest a valley's side stands on average"
+     },
+     "G": {
+      "kind": "model.valley_flank_half",
+      "unit": "1",
+      "name": "the river's power at which a side reaches half of that"
+     },
+     "q": {
+      "kind": "model.valley_floor_fall",
+      "unit": "m",
+      "name": "how far the river falls over half the width of its flat floor"
+     },
+     "p": {
+      "kind": "model.valley_plain_sediment",
+      "unit": "m",
+      "name": "the sediment that halves a valley"
+     }
+    },
+    "outputs": {
+     "z": {
+      "kind": "surface.valley_river_level",
+      "unit": "m",
+      "name": "the river's level, the floor of its valley"
+     },
+     "f": {
+      "kind": "surface.valley_flank",
+      "unit": "1",
+      "name": "how steep the valley's sides are at the floor's edge"
+     },
+     "w": {
+      "kind": "surface.valley_half_floor",
+      "unit": "m",
+      "name": "half the width of its flat floor"
+     }
+    },
+    "source": {
+     "text": "Whipple, K. X. and Tucker, G. E. 1999, J. Geophys. Res. 104, 17661: dynamics of the stream-power river incision model",
+     "doi": "10.1029/1999JB900120",
+     "where": "steady state, where cutting keeps up with uplift; the relief's number is our own fit"
+    },
+    "explain": {
+     "curious": "A big river falling fast cuts a canyon; the same river on a plain has hardly any valley at all, because it drops its mud and builds the plain up instead.",
+     "science": "Where cutting keeps up with uplift, a stream's slope goes as 1/√flow, so the small streams on a valley's sides must stand steeper than the river, and relief goes as √flow × the river's slope. The river's level is solved with its own slope, so it never lies under the next water downstream. Where the plates do not hold the land up, a valley takes no more rock than wear removed."
+    },
+    "examples": [
+     {
+      "h": 900.0,
+      "d": 300.0,
+      "L": 40000.0,
+      "Q": 400.0,
+      "s": 0.0,
+      "V": 1000000000000.0,
+      "z": 350.8474576271186,
+      "f": 0.30783582089552236,
+      "w": 35.40000000000002
+     },
+     {
+      "h": 30.0,
+      "d": 25.0,
+      "L": 40000.0,
+      "Q": 9000.0,
+      "s": 200.0,
+      "V": 1000000000000.0,
+      "z": 26.45371177976844,
+      "f": 0.0808724365567566,
+      "w": 1238.2096816239045
+     },
+     {
+      "h": 900.0,
+      "d": 300.0,
+      "L": 40000.0,
+      "Q": 400.0,
+      "s": 0.0,
+      "V": 20000.0,
+      "z": 844.5170457802108,
+      "f": 0.30783582089552236,
+      "w": 3.305681638342233
+     }
+    ]
+   }
   }
  ]
 }
