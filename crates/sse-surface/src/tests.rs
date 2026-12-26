@@ -319,6 +319,45 @@ fn a_moon_gets_sunlight_at_its_planets_distance() {
     );
 }
 
+/// A moon locked to its planet has days and nights a month long, however its
+/// address is written (a catalogue's moon is `body:301`); the same world
+/// locked on its own orbit round the star has one endless day.
+#[test]
+fn a_locked_moon_still_turns_to_its_star() {
+    let s = settings();
+    let mut b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Moon")
+        .unwrap()
+        .body;
+    b.address = "u:sol/sys:0/body:301".parse().unwrap();
+    b.locked = Some(true);
+    b.orbit = Some(Orbit {
+        a_au: 0.002_57,
+        e: 0.055,
+        host_msun: 3.0e-6,
+        angles: None,
+    });
+    b.star_au = Some(1.0);
+    let e = envelope(&s, &b);
+    let (c, _) = climate::conditions(&s, &b, &e, &Default::default());
+    // Absolute: the Moon's synodic month, 29.5 days (708.7 h).
+    assert!(!c.star_locked);
+    let day_h = c.solar_day_hours();
+    assert!((day_h - 708.7).abs() < 15.0, "{day_h} h");
+    // Round the star itself, one face is always lit.
+    b.star_au = None;
+    b.orbit = Some(Orbit {
+        a_au: 0.05,
+        e: 0.0,
+        host_msun: 0.1,
+        angles: None,
+    });
+    let e = envelope(&s, &b);
+    let (c, _) = climate::conditions(&s, &b, &e, &Default::default());
+    assert!(c.star_locked && c.solar_day_hours().is_infinite());
+}
+
 /// A world of three Earth masses keeping a thin envelope, under an ageing
 /// Sun from the day it formed, as the kernel's one builder hands a grown world
 /// over (Earth's fixture with a star's climate).

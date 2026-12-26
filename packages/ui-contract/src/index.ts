@@ -346,7 +346,7 @@ export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } f
 // FR1: the fact table (each stored name's SI unit, shape and stability), for words and units on screen.
 export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/facts.ts";
 export type { FactRow as FactTableRow, FactName, FactShape as FactTableShape, FactStability } from "../../contracts/src/generated/facts.ts";
-export { SHIP_DESIGN_FORMAT, STATE_FIELD, craftStateOf, changeProgress, stateName, letsGo, stateIdOf, statesFor, designById, stateWay, type StateWay, type ShipState, type CraftState, designRefOf, aboardOf, packShipDesigns, packDesigns, designIdOf, type ShipDesign, type ShipAboard, type KeptDesign, type ShipDesignAbout } from "./ship-design.ts";
+export { SHIP_DESIGN_FORMAT, STATE_FIELD, craftStateOf, changeProgress, stateName, letsGo, stateIdOf, statesFor, designById, stateWay, type StateWay, type ShipState, type CraftState, designRefOf, aboardOf, packShipDesigns, packDesigns, packGroups, designIdOf, type ShipDesign, type ShipAboard, type KeptDesign, type ShipDesignAbout } from "./ship-design.ts";
 export type { ShipSums, ShipSumsAsk, ShipStateSums, ShipSumsRecord, ShipNeeds, ShipDrive, ShipTankNeed, ShipTotals, ShipLegs, ShipSensor, ShipInstrument, MassFrom, Gap as ShipGap } from "./ship-sums.ts";
 export { SAMPLE_UNIVERSE, universeIdOf, freshSeed, mintUniverse, checkUniverse, reroot, universeOfSave, type UniverseIdentity } from "./universe-id.ts";
 export { missionOf, type Mission, type MissionFact, type HeldRead } from "./mission.ts";

@@ -11,7 +11,8 @@
   import { untrack } from "svelte";
   import BaseMaker from "./BaseMaker.svelte";
   import { plainJson } from "./put-base.ts";
-  import { byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, packDesigns, placeWords, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type ConstructPlace, type DesignGroup, keptSet, type KeptSet, type ShipDesign, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, packDesigns, packGroups, placeWords, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type ConstructPlace, type DesignGroup, keptSet, type KeptSet, type ShipDesign, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { settleSet } from "../../../renderer/src/index.ts";
 
   let {
     session,
@@ -45,14 +46,14 @@
     return k?.set.length ? { set: k } : {};
   };
   // The designs a thing here can be built to: the campaign's own, then its packs'.
-  let groupsKept = $state.raw<DesignGroup[]>([]);
+  let groupsKept = $state.raw<{ pack: string; group: DesignGroup }[]>([]);
   let designs = $state.raw<{ id: string; label: string; about: string; kind: string; pack: string; set?: KeptSet }[]>([]);
   $effect(() => {
     const s = untrack(() => session);
     void Promise.all([s.designs?.() ?? Promise.resolve({ ok: false as const }), readPartsFile()]).then(([r, file]) => {
       const own = r.ok ? r.designs.map((d) => ({ id: d.id, label: d.name || d.design.name || d.id, about: d.design.about ?? "", kind: kindOfDesign(d.design.class), pack: "your Shipyard", ...setOf(d.design) })) : [];
       const theirs = [...packDesigns(s.stack().base), ...(file?.designs ?? []).map((design) => ({ pack: "the parts pack", design }))].map(({ pack, design: d }) => ({ id: d.id, label: d.name || d.id, about: d.about ?? "", kind: kindOfDesign(d.class), pack, ...setOf(d) }));
-      groupsKept = file?.groups ?? [];
+      groupsKept = [...packGroups(s.stack().base), ...(file?.groups ?? []).map((group) => ({ pack: "the parts pack", group }))];
       const seen = new Set<string>();
       designs = [...own, ...theirs].filter((d) => !seen.has(d.id) && seen.add(d.id));
     });
@@ -85,10 +86,10 @@
   const groups = $derived(byKind(split.offered));
   let choice = $state<string | null>(null);
   // Several designs in one press, all of them known here (a landing pad, the base it serves and its plant).
-  const sets = $derived(world ? groupsKept.filter((g) => g.things.every((t) => designs.some((d) => d.id === t.design))) : []);
+  const sets = $derived(world ? groupsKept.filter(({ group: g }) => g.things.every((t) => designs.some((d) => d.id === t.design))) : []);
   const chosen = $derived.by((): { label: string; pack: string; ground: boolean; from: MadeFrom; set?: DesignGroup; stands?: KeptSet } | null => {
-    const g = sets.find((x) => `g:${x.id}` === choice);
-    if (g) return { label: g.name, pack: "the parts pack", ground: true, from: madeOf(g.things[0]!.design), set: g };
+    const s = sets.find((x) => `g:${x.group.id}` === choice);
+    if (s) return { label: s.group.name, pack: s.pack, ground: true, from: madeOf(s.group.things[0]!.design), set: s.group };
     const t = split.offered.find((x) => `t:${x.id}` === choice);
     if (t) return { label: t.label, pack: t.pack, ground: GROUND_KINDS.includes(t.kind), from: { template: t.id } };
     const d = designs.find((x) => `d:${x.id}` === choice);
@@ -122,7 +123,17 @@
     const label = name.trim() || chosen.label;
     const spots: ConstructPlace[] = !chosen.set && !chosen.stands && place.around === "world" && place.ground ? scatterSpots(place.ground, place.radius_m, Math.max(0, Number(spread_km) || 0) * 1000, Number(many) || 1, `${place.world}/${label}`).map((g) => ({ ...place, ground: g })) : [place];
     const on = place.around === "world" && place.ground ? { ...place, ground: place.ground } : null;
-    const set = chosen.set && on ? chosen.set.things.map((t, i) => ({ from: madeOf(t.design), name: `${label} ${t.name}`, at: i === 0 ? on : { ...on, ground: spotBeside({ lat_deg: on.ground.lat_deg, lon_deg: on.ground.lon_deg }, on.radius_m, t.east_m, t.north_m) } })) : chosen.stands && on ? [{ from: chosen.from, name: label, at: on }, ...chosen.stands.set.map((t) => ({ from: { design: { id: `${label}-${t.id}`, kind: "site", label: t.name, made: plainJson({ build: t.build }) } }, name: `${label} ${t.name}`, at: { ...on, ground: spotBeside({ lat_deg: on.ground.lat_deg, lon_deg: on.ground.lon_deg }, on.radius_m, t.east_m, t.north_m) } }))] : null;
+    // A set whose things belong by a river or among hills is taken there first (settle-set.ts); the rest stands as it says.
+    const system = world ? systemOfPlace(world.world) : null;
+    const settled = chosen.set && on && system ? await settleSet(session, system, on.world, on.radius_m, on.ground, chosen.set.things) : null;
+    const moved = !!settled?.spots[0] && (settled.spots[0].lat_deg !== on!.ground.lat_deg || settled.spots[0].lon_deg !== on!.ground.lon_deg);
+    const set =
+      settled && on
+        ? chosen.set!.things.map((t, i) => {
+            const spot = settled.spots[i];
+            return { from: madeOf(t.design), name: `${label} ${t.name}`, at: i === 0 && !moved ? on : spot ? { ...on, ground: spot } : { ...on, height_km: t.height_km!, ground: undefined }, ...(t.wrecked !== undefined ? { wrecked: t.wrecked } : {}) };
+          })
+        : chosen.stands && on ? [{ from: chosen.from, name: label, at: on }, ...chosen.stands.set.map((t) => ({ from: { design: { id: `${label}-${t.id}`, kind: "site", label: t.name, made: plainJson({ build: t.build }) } }, name: `${label} ${t.name}`, at: { ...on, ground: spotBeside({ lat_deg: on.ground.lat_deg, lon_deg: on.ground.lon_deg }, on.radius_m, t.east_m, t.north_m) } }))] : null;
     const r = await putConstructs(session, workspace, {
       name: label,
       ...(set ? { set, one_place: !!chosen.stands } : { from: chosen.from, at: spots }),
@@ -131,7 +142,7 @@
       taken: new Set(marked.map((p) => p.id.replace(/^@/, ""))),
     });
     busy = false;
-    const words = `${spots.length > 1 ? `${spots.length} of ${label}` : label} ${placeWords(place, star, au)}`;
+    const words = `${spots.length > 1 ? `${spots.length} of ${label}` : label} ${placeWords(place, star, au)}${settled?.says.length ? `, ${settled.says.join("; ")}` : ""}`;
     if (!r.ok) return void (problem = r.made.length ? `${words}: not all of it was put there: ${r.message}. Undo takes back what was.` : r.message);
     onadded(r.made[0]!, words);
   }
@@ -191,7 +202,7 @@
     {#if sets.length}
       <h4>Several together</h4>
       <ul class="lib">
-        {#each sets as g (g.id)}
+        {#each sets as { group: g } (g.id)}
           <li>
             <button type="button" class="tpl" aria-pressed={choice === `g:${g.id}`} onclick={() => (choice = `g:${g.id}`)} data-construct-group={g.id}>
               <b>{g.name}</b>{#if g.about}{" "}<span class="muted">· {g.about}</span>{/if}

@@ -1,0 +1,82 @@
+// The Another Bug Hunt fan pack in a real browser, against the built shell (scripts/build-shell.sh first): the pack is
+// added as a file, Make a system opens Samsa, "Find a place for Samsa VI colony" finds jungle, a river and a storm on its way, and "Put something here" offers the
+// pack's own set of sites and puts them down in one press, The Metamorphosis and the drop ship in orbit and the rest on the ground.
+// Usage: node tests/ui/bug-hunt.e2e.mjs [--screens DIR]
+import "./chart-first.mjs";
+import assert from "node:assert/strict";
+import { go, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
+
+const { screens } = cli();
+const shot = shooter(screens, { settle: 1500 });
+const server = await serve();
+const surface = "[data-surface]";
+
+try {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 });
+  const errors = collectErrors(page);
+  await startAt(page, server.base);
+  await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
+  // The packs it needs first (the starship parts, then the ships built from them), as the GM would add them.
+  for (const pack of ["starship-parts", "mothership-ships", "another-bug-hunt"]) {
+    await more(page, "Campaign…");
+    const od = page.getByRole("dialog", { name: "Campaign" });
+    await od.getByLabel("File", { exact: true }).setInputFiles(`store-packs/${pack}/pack.json`);
+    await od.locator("[data-pack-check]").waitFor({ timeout: 120000 });
+    await od.getByRole("button", { name: "Add it to this campaign" }).click();
+    await od.getByText(/^Added\./).waitFor({ timeout: 120000 });
+    await od.getByRole("button", { name: "Close", exact: true }).click();
+  }
+
+  await go(page, "system");
+  await more(page, "Make a system");
+  await page.getByRole("dialog", { name: "Make a system" }).locator('[data-pack-system="samsa"]').click();
+  const six = page.locator('.area-chart .body[aria-label^="Samsa VI,"], .area-chart .body[aria-label="Samsa VI"]').first();
+  await six.waitFor({ timeout: 60000 });
+  await shot(page, "1-samsa");
+  await six.locator(".hit").click();
+  await go(page, "surface");
+  await page.locator(`${surface} [data-site-map]`).waitFor({ timeout: 60000 });
+  await page.locator("[data-find-setting]").click();
+  await page.locator("[data-found-jungle]").waitFor({ timeout: 120000 });
+  const found = await page.locator("[data-found-jungle]").innerText();
+  assert.match(found, /river runs through/);
+  // A storm that brings heavy rain, not one that only passes by: over 20 mm a day where it is worst.
+  assert.ok(Number(/with ([\d.]+) mm of rain a day/.exec(found)?.[1]) > 20, found);
+  await page.locator("[data-before-storm]").click();
+  await page.locator("[data-put-at-site]").click();
+  const form = page.locator("[data-add-construct]");
+  await form.locator('[data-construct-group="fan.another-bug-hunt.samsa-vi-sites"]').click({ timeout: 30000 });
+  assert.match(await form.innerText(), /From fan\.another-bug-hunt/, "it says which pack the set is from");
+  await shot(page, "2-sites");
+  await form.locator("[data-construct-add]").click();
+  await form.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(`the sites did not go down: ${await form.innerText()}`));
+  await page.waitForSelector(`${surface}[data-deck]:not([data-deck=''])`, { timeout: 60000 });
+  await page.locator("[data-land]").click();
+  await page.waitForSelector(`${surface}[data-phase='flying'], ${surface}[data-phase='down']`, { timeout: 60000 });
+  if ((await page.locator(surface).getAttribute("data-phase")) === "flying") await page.locator("[data-skip]").click();
+  await page.waitForSelector(`${surface}[data-phase='down']`, { timeout: 60000 });
+  await page.waitForSelector(`${surface}[data-built]:not([data-built='0'])`, { timeout: 60000 });
+  await shot(page, "3-landed");
+  console.log(`built in sight: ${await page.locator(surface).getAttribute("data-built")}`);
+  // The two ships put in orbit are on the system chart, going round Samsa VI.
+  await page.locator("[data-take-off]").click();
+  await go(page, "system");
+  await shot(page, "4-in-orbit");
+  // The pack's postcards are on the wall, each with its picture, and the ship's is drawn live where it is opened.
+  await go(page, "postcards");
+  const cards = page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-tile]');
+  await cards.first().waitFor({ timeout: 60000 });
+  assert.equal(await cards.count(), 4);
+  assert.equal(await page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-tile] img').count(), 4, "each with its picture");
+  await shot(page, "5-postcards");
+  await cards.filter({ hasText: "The Metamorphosis" }).click();
+  await page.locator("[data-postcard-drawn]").first().waitFor({ timeout: 90000 });
+  await shot(page, "6-metamorphosis");
+  assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
+  await browser.close();
+  console.log("bug-hunt.e2e: ok");
+} finally {
+  server.kill();
+}

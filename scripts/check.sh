@@ -39,6 +39,8 @@ python3 scripts/build-paper-spacecraft.py --check
 python3 -I scripts/build-hail-mary-pack.py --check
 # The Blake's 7 fan pack is written by its script.
 python3 -I scripts/build-blakes-7-pack.py --check
+# The Another Bug Hunt fan pack is written by its script.
+python3 -I scripts/build-another-bug-hunt-pack.py --check
 # The starship parts pack, and the Mothership ships fan pack built from it, are written by their scripts.
 python3 -I scripts/build-starship-parts.py --check
 python3 -I scripts/build-mothership-ships.py --check
