@@ -20,6 +20,7 @@ crates/sse-life/src/feedback.rs::default sse.redox.crust_fo2 the settings the bl
 crates/sse-life/src/feedback.rs::default sse.redox.metamorphic_gas_ratio the settings the block is given, not its sum
 crates/sse-life/src/feedback.rs::default sse.redox.burial_efficiency the settings the block is given, not its sum
 crates/sse-life/src/speed.rs::speed sse.convection.speed how fast life spreads
+crates/sse-life/src/speed.rs::speed sse.plate.speed how fast an animal runs, not a plate of crust
 crates/sse-light/src/colour.rs::response sse.induction.response an eye's or a camera's response to colour
 crates/sse-light/src/disc_table.rs::disc sse.plasma.disc a black hole's disc of gas
 crates/sse-nav/src/entry.rs::scale_height sse.atmosphere.scale_height runs sse.air.scale_height
@@ -33,6 +34,9 @@ crates/sse-place/src/model.rs::luminosity_w sse.star.luminosity runs the main se
 crates/sse-place/src/model.rs::optical_depth sse.gas.optical_depth runs sse.climate.infrared_optical_depth through sse_physics::warmth
 crates/sse-small/src/comet.rs::onset_au sse.dynamo.onset where a comet wakes; the block is when a dynamo starts
 crates/sse-surface/src/ocean_cover.rs::sea_ice_share sse.climate.sea_ice_share runs the block through ice_share_about
+crates/sse-surface/src/impacts.rs::impacts sse.cave.tube_forming 1.0001 keeps the largest crater drawn just over the smallest listed
+crates/sse-surface/src/impacts.rs::impacts sse.chance.mean_even_in_log 1.0001 keeps the largest crater drawn just over the smallest listed
+crates/sse-surface/src/laws.rs::* * holds the ground's blocks for its loops: each function asks the block it is named after
 crates/sse-weather/src/eddies.rs::convected_flux sse.dynamo.convected_flux runs sse.weather.plume_count
 crates/sse-nav/src/places.rs::period sse.tides.period runs sse.orbit.period; the block is the time between tides
 crates/sse-survey/src/lib.rs::period sse.tides.period runs sse.orbit.period; the block is the time between tides

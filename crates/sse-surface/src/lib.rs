@@ -1061,7 +1061,7 @@ pub fn round_ratio(b: &Body) -> f64 {
         SIGMA_ICE_PA,
         SIGMA_ROCK_PA,
     ];
-    laws::once("sse.surface.roundness", &x)
+    laws::run("sse.surface.roundness", &x)
 }
 
 /// Ice's melting point at low pressure, K.
@@ -1085,7 +1085,7 @@ pub fn shell_activity(t_surface_k: f64, q_w_m2: f64) -> f64 {
         return 0.0;
     }
     let shell = ice_shell_m(t_surface_k, q_w_m2);
-    laws::once("sse.surface.outweighs", &[CRACK_THROUGH_M, shell])
+    laws::run("sse.surface.outweighs", &[CRACK_THROUGH_M, shell])
 }
 
 /// How strongly an ice shell renews its surface, 0 to 1 (HF4c.2): the heat
@@ -1124,7 +1124,7 @@ pub fn water_layer_m(b: &Body) -> f64 {
     if b.deep_envelope || r <= 0.0 || mass <= 0.0 || w <= 0.0 {
         return 0.0;
     }
-    laws::once("sse.interior.water_layer", &[r, mass, w, RHO_ICE])
+    laws::run("sse.interior.water_layer", &[r, mass, w, RHO_ICE])
 }
 
 /// The conductive thickness of an ice shell carrying `q_w_m2` out to a
@@ -1147,7 +1147,7 @@ pub fn ocean_under_ice(layer_m: f64, t_surface_k: f64, q_w_m2: f64) -> f64 {
         return 0.0;
     }
     let shell = ice_shell_m(t_surface_k, q_w_m2);
-    laws::once("sse.surface.outweighs", &[layer_m, shell])
+    laws::run("sse.surface.outweighs", &[layer_m, shell])
 }
 
 /// Classify one world over its life.
@@ -1426,7 +1426,7 @@ fn mean_motion(b: &Body, o: &Orbit) -> f64 {
         return 0.0;
     }
     let both = o.host_msun * M_SUN_KG + b.mass_earth * M_EARTH_KG;
-    laws::once("sse.orbit.mean_motion", &[a, both])
+    laws::run("sse.orbit.mean_motion", &[a, both])
 }
 
 fn span(cx: &Ctx, regime: &str, from: f64, to: f64) -> RegimeSpan {
@@ -1531,6 +1531,8 @@ mod rb2_tests;
 mod rb2b_tests;
 #[cfg(test)]
 mod rb5_tests;
+#[cfg(test)]
+mod rb6_tests;
 #[cfg(test)]
 mod regimes_tests;
 #[cfg(test)]

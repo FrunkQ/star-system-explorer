@@ -94,10 +94,10 @@ Abbreviations: P = `packs/base-surface/pack.json`; I = `crates/sse-surface/src/i
 
 | Where | Reference | Relied on | Status | Checked |
 |---|---|---|---|---|
-| plumes.rs POLAR_FOCUS | Čadek et al. 2016, Geophys. Res. Lett. 43, 5653, doi:10.1002/2016GL068634 | Enceladus's shell about 20 km mean, under 5 km at the south pole | unverified | not read in this pass |
-| plumes.rs POLAR_FOCUS | Beuthe 2019, Icarus 332, 66, doi:10.1016/j.icarus.2019.05.035 | tidal heat in a thin shell concentrates at the poles | unverified | not read in this pass |
-| plumes.rs GRAIN_SPEED_SHARE | Hedman et al. 2009, ApJ 693, 1749, doi:10.1088/0004-637X/693/2/1749 | grain speeds about 80 to 160 m/s | unverified | not read in this pass |
-| plumes.rs GRAIN_SPEED_SHARE | Schmidt et al. 2008, Nature 451, 685, doi:10.1038/nature06491 | grains condense in the vent and leave slower than the gas | unverified | not read in this pass |
+| sse.surface.polar_heat focus | Čadek et al. 2016, Geophys. Res. Lett. 43, 5653, doi:10.1002/2016GL068634 | Enceladus's shell about 20 km mean, under 5 km at the south pole | unverified | not read in this pass |
+| sse.surface.polar_heat focus | Beuthe 2019, Icarus 332, 66, doi:10.1016/j.icarus.2019.05.035 | tidal heat in a thin shell concentrates at the poles | unverified | not read in this pass |
+| sse.surface.vent_gas_speed grain_share | Hedman et al. 2009, ApJ 693, 1749, doi:10.1088/0004-637X/693/2/1749 | grain speeds about 80 to 160 m/s | unverified | not read in this pass |
+| sse.surface.vent_gas_speed grain_share | Schmidt et al. 2008, Nature 451, 685, doi:10.1038/nature06491 | grains condense in the vent and leave slower than the gas | unverified | not read in this pass |
 | plumes.rs VENT_HEAT_SHARE | Hansen et al. 2006, Science 311, 1422, doi:10.1126/science.1121254 | plume vapour about 150 to 350 kg/s | unverified | not read in this pass |
 | plumes.rs VENT_HEAT_SHARE | Howett et al. 2011, JGR 116, E03003, doi:10.1029/2010JE003718 | Enceladus's south polar heat about 16 GW (we use the order, about 10 GW) | unverified | not read in this pass |
 | plumes.rs gas speed | adiabatic expansion into vacuum, v = sqrt(2γ/(γ−1) RT/M) | γ = 4/3 for a nonlinear triatomic ideal gas | textbook | the law; gives 1004 m/s at 273.16 K |

@@ -755,7 +755,7 @@ pub fn air_land_row(liquid: &[bool], cell_m: f64, reach_m: f64, easterly: bool) 
     if n == 0 {
         return out;
     }
-    let a = laws::once("sse.surface.air_memory", &[cell_m, reach_m]);
+    let a = laws::run("sse.surface.air_memory", &[cell_m, reach_m]);
     // Downwind order: from the east the air moves west, cell n-1 first.
     let at = |q: usize| if easterly { n - 1 - q } else { q };
     let land = |q: usize| if liquid[at(q)] { 0.0 } else { 1.0 };

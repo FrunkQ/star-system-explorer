@@ -341,11 +341,11 @@ impl SketchModel {
         );
         let bs = blobs(&d);
         // Low gravity lets relief stand taller (surface design section 3 term 2).
-        let gscale = crate::laws::once(
+        let gscale = crate::laws::run(
             "sse.landform.gravity_relief",
             &[env.gravity_m_s2, sse_core::sheet::G0],
         );
-        let bands = m::round(crate::laws::once(
+        let bands = m::round(crate::laws::run(
             "sse.weather.sketch_bands",
             &[s.tide.spin_hours],
         ));

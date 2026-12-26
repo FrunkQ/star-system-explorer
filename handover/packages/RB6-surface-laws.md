@@ -1,0 +1,46 @@
+# RB6 (surface): the surface engine's laws are blocks
+
+From Alex's "yes to all - get the core engine fixed ... Also align all the physics and the collapse engine" (26 Dec 2026).
+The surface engine held 178 laws in Rust, the most of any engine, where nobody could see or change them.
+
+## Done
+
+66 formula blocks in `packs/base-physics`, each with words for every port, a source and an example, and the engine runs them:
+
+- **Craters** (`sse.crater.`, 13): how many the Moon's clock gives, their sizes, bursts, crowding, fading, shapes, gravity's
+  part, what air stops, lava floors, roofs cut through.
+- **Chance** (`sse.chance.`, 8): even draws in a power law or a logarithm, the chance that nothing happens, renewals.
+- **Volcanoes, landforms, caves** (`sse.volcano.`, `sse.landform.`, `sse.cave.`): heat's drive, shield sizes, rifts, how
+  common and how sharp a landform is, how hard rivers and ice cut, how the crust floats, lava tubes and their roofs.
+- **Plates, ice sheets, heat** (`sse.plate.`, `sse.ice.`, `sse.heat.flow_between`): plate speed and changes of course, the sea
+  floor's sinking, the height rock can hold, the thickness of an ice sheet.
+- **Stains, cores, plumes, ground, air and seas** (`sse.surface.`, `sse.interior.`, `sse.orbit.mean_motion`, `sse.ocean.`,
+  `sse.weather.`): rust, tholin and sulphur, haze, iron's melting and squeezing, roundness, vents, the day's and the
+  season's warmth in bare ground, a column of air, how far seas spread.
+
+Seven shapes asked at every point of a tile stay in Rust for speed and show as locked code blocks (`profiles.rs`):
+`sse.crater.profile`, `sse.volcano.shield_profile`, `sse.landform.line_profile`, `round_profile`, `small_profile`,
+`sse.weather.zone_share`, `storm_shade`.
+
+Everything about directions, caps and distances on a sphere goes through `sse_core::sphere`, and lists of draws through
+`Draws`, shared with the weather engine; the surface's own copies are gone. Constants that were a law's numbers are gone
+too: the block's settings are the only copy, and the fudge register points at them.
+
+Loops hold their laws once (`laws.rs`: `CraterLaws`, `LandLaws`, `held`); rivers' cutting runs down the whole map at once
+(`Law::run_many`). A block edited until it refuses its numbers answers 0, so the ground goes without rather than failing.
+
+Tests: `sse-surface/src/rb6_tests.rs`.
+
+## Laws that exist twice (accepted by the coordinator 26 Dec 2026, not done here)
+
+Each was copied exactly, so nothing moves. They go in a later batch of their own, because each moves worlds a little:
+
+| Now | Then | Why |
+|---|---|---|
+| Craters and landforms read heat flow between two dates in a straight line; plates read it in the logarithm | `sse.heat.flow_between` for all three | radioactive heat dies away exponentially |
+| `survey.rs::day_hours` works a locked world's year out in AU and years, with 8,766 hours | `starlight::orbit_days` | it uses the world's own masses, as everything else does |
+| The quick sketch counts a giant's bands by `sse.weather.sketch_bands` | `sse.climate.giant_jet_count`, and `sketch_bands` retired | the weather's count comes from its winds |
+| `plumes.rs` works a plume's height out itself | `sse.surface.plume_flight` | the same law, only its last digits differ |
+
+Also found: caves drew their number of passages with a copy of the Poisson draw that never went over 50 on average; they
+now use the shared one, which has no such limit. The two agree below a mean of 30, where every shipped world is.

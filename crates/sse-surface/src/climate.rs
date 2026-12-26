@@ -140,7 +140,7 @@ pub fn conditions(
         });
     // Earth's 1 ocean covers 71 % of its surface; a fuller ocean drowns more.
     let ocean_fraction = x.ocean_fraction.unwrap_or(if liquid.is_some() {
-        laws::once("sse.surface.sea_cover", &[b.oceans])
+        laws::run("sse.surface.sea_cover", &[b.oceans])
     } else {
         0.0
     });

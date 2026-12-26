@@ -838,7 +838,7 @@ impl<'a> GroundWorld<'a> {
             .climate
             .map(|cl| cl.conditions.year_days * sse_core::sheet::DAY)
             .unwrap_or(0.0);
-        laws::once("sse.surface.season_depth", &[inertia, rc, year_s])
+        laws::run("sse.surface.season_depth", &[inertia, rc, year_s])
     }
 
     /// Every sample of a tile.
@@ -888,7 +888,7 @@ fn airless_swing(cs: &sse_climate::ClimateSettings, cl: &Climate, lat_deg: f64) 
     let inertia = sse_climate::wind::diurnal_inertia(cs, c, t);
     let sun = sse_climate::ebm::surface_sun_fraction(cs, c);
     let absorbed = sun * cl.lerp(&cl.annual.absorbed_w_m2, lat_deg).max(0.0);
-    laws::once(
+    laws::run(
         "sse.surface.airless_day_swing",
         &[inertia, omega, t, absorbed],
     )

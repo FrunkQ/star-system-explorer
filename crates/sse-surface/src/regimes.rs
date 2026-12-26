@@ -29,7 +29,7 @@
 //! only when four samples cross its width.
 
 use crate::impacts::{CraterField, Features};
-use crate::laws::{ask_all, held, once};
+use crate::laws::{ask_all, held, run};
 use crate::profiles;
 use crate::sketch::dot;
 use crate::{SurfaceEnvelope, SurfaceSettings};
@@ -198,7 +198,7 @@ pub struct RegimeInputs<'a> {
 
 fn log_uniform(lo: f64, hi: f64, u: f64) -> f64 {
     let (a, b) = (lo.abs().max(1e-12), hi.abs().max(1e-12));
-    once("sse.chance.even_in_log", &[a, b, u])
+    run("sse.chance.even_in_log", &[a, b, u])
 }
 
 struct Clock<'a> {
@@ -238,7 +238,7 @@ impl Clock<'_> {
             Some(r) => {
                 let q = self.heat_at(tt);
                 let i = &self.s.impacts;
-                once(
+                run(
                     "sse.chance.renewals",
                     &[1.0, q, r.q_ref_w_m2, i.resurface_exponent, r.myr],
                 )
@@ -281,8 +281,8 @@ impl Clock<'_> {
     fn date(&self, driver: &str, ztot: f64, u: f64) -> f64 {
         let (lo, hi) = (self.t_from, self.epoch);
         if ztot > 0.0 && (driver == "heat" || driver == "heat-now") {
-            let spared = once("sse.chance.none_happen", &[ztot]);
-            let target = once("sse.chance.survivor_time", &[ztot, spared, u]);
+            let spared = run("sse.chance.none_happen", &[ztot]);
+            let target = run("sse.chance.survivor_time", &[ztot, spared, u]);
             // Invert the tabulated integral, linear within a step.
             let k = self
                 .table
@@ -335,9 +335,9 @@ fn grow(
             "heat" | "heat-now" => {
                 let r = s.impacts.resurface.get(regime);
                 let q_ref = r.map(|x| x.q_ref_w_m2).unwrap_or(0.05);
-                once("sse.landform.heat_activity", &[q_now, q_ref])
+                run("sse.landform.heat_activity", &[q_now, q_ref])
             }
-            "cooling" => once("sse.landform.cooling_share", &[q0, q_now]),
+            "cooling" => run("sse.landform.cooling_share", &[q0, q_now]),
             _ => 1.0,
         };
         if activity <= 0.0 {
@@ -349,7 +349,7 @@ fn grow(
             .map(|[a, b]| (m::sin(b.to_radians()) - m::sin(a.to_radians())).abs())
             .unwrap_or(1.0);
         // Mean of π (D/2)² over log-uniform D, km² (round landforms).
-        let mean_area = |lo: f64, hi: f64| once("sse.chance.mean_disc_area", &[lo, hi, 0.5]);
+        let mean_area = |lo: f64, hi: f64| run("sse.chance.mean_disc_area", &[lo, hi, 0.5]);
         let count = match rule.cover_fraction {
             Some(f) => {
                 let a = f * activity * area_mkm2 * 1e6;
@@ -570,7 +570,7 @@ pub fn regime_surface(
                 .map(|f| f.erasure_survival(l.width_km, l.formed_myr, epoch))
                 .unwrap_or(1.0);
             if d.unit(((pi as u64 + 1) << 52) | (1 << 39) | j as u64)
-                < once("sse.chance.none_happen", &[z]) * kept
+                < run("sse.chance.none_happen", &[z]) * kept
             {
                 l.cause = format!(
                     "{} Fossil: no later regime has renewed it, and the craters since have not erased it.",
@@ -675,7 +675,7 @@ fn cloud_deck(
             let sign = if k.is_multiple_of(2) { 1.0 } else { -0.5 };
             Jet {
                 lat_deg: lat,
-                wind_m_s: once("sse.weather.giant_jet_wind", &[sign, u, lat.to_radians()]),
+                wind_m_s: run("sse.weather.giant_jet_wind", &[sign, u, lat.to_radians()]),
             }
         })
         .collect();

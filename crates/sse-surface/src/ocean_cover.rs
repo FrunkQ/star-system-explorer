@@ -746,7 +746,7 @@ pub fn current_lines(
             }
             let basin_m =
                 *len0 as f64 * (step_deg.to_radians() * rk_km * 1000.0 * m::cos(mid.to_radians()));
-            let share = laws::once("sse.ocean.coast_warmth_share", &[width_m, basin_m]);
+            let share = laws::run("sse.ocean.coast_warmth_share", &[width_m, basin_m]);
             let sea = g.at(&g.sea_m, mid).max(1.0);
             let transport = p * (basin_m / sea).min(1.0);
             let id = format!("gyre-{gyre_no}-{}", bi + 1);

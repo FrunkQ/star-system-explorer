@@ -39,7 +39,7 @@
 use crate::atlas::{direction, face_of, Atlas, Heights, MATERIALS};
 use crate::ground::GroundWorld;
 use crate::landforms::{decide, Here, LandformTable, PassageRule, Reader, PASSAGE};
-use crate::laws::{ask_all, held, once};
+use crate::laws::{ask_all, held, run};
 use crate::place_hash::{fold, unit};
 use crate::tubes::TubeField;
 use serde::{Deserialize, Serialize};
@@ -257,7 +257,7 @@ pub fn passages(
     let w = sphere::from_lat_lon(lat_deg, lon_deg);
     let (we, wn) = frame(w);
     let (lo, hi) = (s.length_km[0].max(1e-3), s.length_km[1].max(s.length_km[0]));
-    let mean_len = once("sse.chance.mean_even_in_log", &[lo, hi]);
+    let mean_len = run("sse.chance.mean_even_in_log", &[lo, hi]);
     let reach = radius_km + hi;
     // The paths are read at the step's own spacing, so every step sees
     // ground of its own size.
@@ -307,7 +307,7 @@ pub fn passages(
                     if m::hypot(x, y) > f.radius_km {
                         continue;
                     }
-                    let len = once("sse.chance.even_in_log", &[lo, hi, d.unit(ck(t, 3))]);
+                    let len = run("sse.chance.even_in_log", &[lo, hi, d.unit(ck(t, 3))]);
                     if m::hypot(x - wx, y - wy) > radius_km + len {
                         continue;
                     }
@@ -849,9 +849,9 @@ fn build_row(
         rule.width_m[0] * gscale,
         rule.width_m[1].max(rule.width_m[0]) * gscale,
     );
-    let width = once("sse.chance.even_in_log", &[w_lo, w_hi, u(1)]);
+    let width = run("sse.chance.even_in_log", &[w_lo, w_hi, u(1)]);
     let height = rule.height_over_width * width;
-    let roof0 = once(
+    let roof0 = run(
         "sse.chance.even_in_log",
         &[rule.roof_m[0], rule.roof_m[1].max(rule.roof_m[0]), u(2)],
     );

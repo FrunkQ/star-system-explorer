@@ -28,7 +28,7 @@ pub(crate) fn ask_all<const N: usize>(law: &Law, x: &[f64]) -> [f64; N] {
 }
 
 /// One answer of a block asked once (not in a loop).
-pub(crate) fn once(id: &str, x: &[f64]) -> f64 {
+pub(crate) fn run(id: &str, x: &[f64]) -> f64 {
     ask(&held(id), x)
 }
 
@@ -114,16 +114,21 @@ impl CraterLaws {
         ask(&self.draw, &[lo, hi, slope, u])
     }
 
-    /// Renewals of the ground expected in `dt` Myr at a heat flow.
+    /// Renewals of the ground expected in each `dt` Myr at a list of heat
+    /// flows.
     pub(crate) fn renewals(
         &self,
         s: &ImpactSettings,
         r: &crate::impacts::Renewal,
         dt: f64,
-        q: f64,
-    ) -> f64 {
-        let x = [dt, q, r.q_ref_w_m2, s.resurface_exponent, r.myr];
-        ask(&self.renewals, &x)
+        q: &[f64],
+    ) -> Vec<f64> {
+        let x: [&[f64]; 5] = [&[dt], q, &[r.q_ref_w_m2], &[s.resurface_exponent], &[r.myr]];
+        let mut out = vec![0.0; q.len()];
+        if self.renewals.run_many(&x, &mut out).is_err() {
+            out.fill(0.0);
+        }
+        out
     }
 
     /// The chance that none of `n` expected events happens.

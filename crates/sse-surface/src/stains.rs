@@ -40,7 +40,7 @@ pub const STAINS_VERSION: &str = "surface-stains-v3";
 /// oxidant (CO2 plus O2) mixing ratios: 1 with no oxidant, half at
 /// the ratio the block sets.
 pub fn haze_yield(ch4: f64, oxidant: f64) -> f64 {
-    laws::once("sse.surface.haze_yield", &[ch4, oxidant])
+    laws::run("sse.surface.haze_yield", &[ch4, oxidant])
 }
 /// Below this share a stain is not reported.
 pub const STAIN_FLOOR: f64 = 0.02;
@@ -181,7 +181,7 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
     let ch4_bar = i.pressure_bar * x("ch4");
     let oxidant = x("co2") + x("o2");
     let haze = haze_yield(x("ch4"), oxidant);
-    let share = laws::once(
+    let share = laws::run(
         "sse.surface.tholin_coat",
         &[haze, ch4_bar, i.flux_w_m2.max(0.0), age],
     );
@@ -202,7 +202,7 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
     }
     // 3. Sulphur on a hot, dry world.
     if rocky && b.oceans <= 0.0 && q > 0.0 {
-        let s = laws::once("sse.surface.sulphur_coat", &[q]);
+        let s = laws::run("sse.surface.sulphur_coat", &[q]);
         if s >= STAIN_FLOOR {
             out.push(Stain {
                 kind: "sulphur".into(),

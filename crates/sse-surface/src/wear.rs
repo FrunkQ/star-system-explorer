@@ -256,7 +256,7 @@ pub fn compensation(env: &SurfaceEnvelope, cells: usize) -> f64 {
         .unwrap_or(0.0);
     let cell = sphere::cell_side(env.reference_radius_m.max(1.0), cells);
     let x = [q, env.t_surface_now_k, cell, RHO_MANTLE, env.gravity_m_s2];
-    crate::laws::once("sse.landform.flexure_support", &x)
+    crate::laws::run("sse.landform.flexure_support", &x)
 }
 
 /// What rivers bring to the sea builds a shelf: each mouth's load fills the

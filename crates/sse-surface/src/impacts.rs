@@ -23,7 +23,7 @@
 //! Each stage's rule is a named slot (`mechanisms`), so a pack can swap an
 //! alien mechanism in once an atom exists for it; unknown names are refused.
 
-use crate::laws::{ask_all, held, once, CraterLaws};
+use crate::laws::{ask_all, held, run, CraterLaws};
 use crate::plates::PlateHistory;
 use crate::profiles;
 use crate::sketch::dot;
@@ -504,6 +504,9 @@ pub struct CraterField {
     atm_cut_km: f64,
     /// (from, to, regime, heat flow start, end): the timeline in Myr.
     spans: Vec<(f64, f64, String, f64, f64)>,
+    /// The renewals expected in each step of each span, whole: every crater
+    /// older than a span lives through the same ones.
+    span_renewals: Vec<Vec<f64>>,
     wet: (f64, f64),
     pressure_bar: f64,
     creep: crate::creep::CreepRates,
@@ -678,10 +681,15 @@ impl CraterField {
         let (mut lo, mut hi) = (self.t_from, self.epoch);
         for _ in 0..60 {
             let mid = 0.5 * (lo + hi);
+            // No number left between them: asking again changes nothing.
+            let settled = mid == lo || mid == hi;
             if made(mid) / c.limit < x {
                 lo = mid;
             } else {
                 hi = mid;
+            }
+            if settled {
+                break;
             }
         }
         0.5 * (lo + hi)
@@ -718,22 +726,31 @@ impl CraterField {
     /// minus the integrated renewal rate, which follows the heat flow.
     fn renewal_survival(&self, t: f64) -> f64 {
         let mut z = 0.0;
-        for x in &self.spans {
-            let (a, b) = (x.0.max(t), x.1.min(self.epoch));
-            let Some(r) = self.s.resurface.get(&x.2) else {
-                continue;
-            };
-            if b <= a {
-                continue;
-            }
-            let steps = m::ceil((b - a) / 25.0).max(1.0) as u32;
-            let dt = (b - a) / steps as f64;
-            for k in 0..steps {
-                let q = self.heat_at(a + (k as f64 + 0.5) * dt);
-                z += self.laws.renewals(&self.s, r, dt, q);
+        for (i, x) in self.spans.iter().enumerate() {
+            match self.span_renewals.get(i) {
+                Some(whole) if t <= x.0 => whole.iter().for_each(|n| z += n),
+                _ => self.renewals_in(i, t).iter().for_each(|n| z += n),
             }
         }
         self.laws.none_happen(z)
+    }
+
+    /// The renewals expected in each step of span `i` from `t` on.
+    fn renewals_in(&self, i: usize, t: f64) -> Vec<f64> {
+        let x = &self.spans[i];
+        let (a, b) = (x.0.max(t), x.1.min(self.epoch));
+        let Some(r) = self.s.resurface.get(&x.2) else {
+            return vec![];
+        };
+        if b <= a {
+            return vec![];
+        }
+        let steps = m::ceil((b - a) / 25.0).max(1.0) as u32;
+        let dt = (b - a) / steps as f64;
+        let q: Vec<f64> = (0..steps)
+            .map(|k| self.heat_at(a + (k as f64 + 0.5) * dt))
+            .collect();
+        self.laws.renewals(&self.s, r, dt, &q)
     }
 
     fn crust_born(&self, v: [f64; 3]) -> Option<f64> {
@@ -788,7 +805,7 @@ impl CraterField {
         let (shape, mut depth, rim, mut peak) = self.laws.fresh_shape(&self.s, self.g, d_km);
         if flooded.is_some() {
             // Lava fills the floor.
-            depth = once("sse.crater.lava_floor", &[depth, rim]);
+            depth = run("sse.crater.lava_floor", &[depth, rim]);
             peak = 0.0;
         }
         let (lat, lon) = sphere::lat_lon(v);
@@ -1093,11 +1110,11 @@ pub fn impacts(
         .filter(|x| x.0 <= epoch && is.no_surface.contains(&x.2))
         .map(|x| x.1.min(epoch))
         .fold(0.0, f64::max);
-    let focus = once(
+    let focus = run(
         "sse.crater.impact_focusing",
         &[g, env.reference_radius_m, is.v_inf_km_s],
     );
-    let gscale = once(
+    let gscale = run(
         "sse.crater.gravity_size",
         &[g, is.g_ref_m_s2, is.gravity_exponent],
     );
@@ -1117,12 +1134,12 @@ pub fn impacts(
                 is.impactor_density,
                 is.impactor_max_km,
             ];
-            let n = once("sse.crater.burst_total", &x);
+            let n = run("sse.crater.burst_total", &x);
             (sp.t_myr, n / area_km2, sp.efold_myr, sp.event.clone())
         })
         .collect();
     let pressure = inputs.pressure_bar.max(0.0);
-    let atm_cut_km = once(
+    let atm_cut_km = run(
         "sse.crater.air_shield",
         &[pressure, is.atm_cut_km, is.atm_cut_exp],
     );
@@ -1144,6 +1161,7 @@ pub fn impacts(
         epoch,
         atm_cut_km,
         spans,
+        span_renewals: vec![],
         wet: (
             inputs.water.wet_from_gyr * 1000.0,
             inputs.water.wet_until_gyr * 1000.0,
@@ -1155,6 +1173,9 @@ pub fn impacts(
         plains_cut: vec![],
         laws: CraterLaws::take(),
     };
+    field.span_renewals = (0..field.spans.len())
+        .map(|i| field.renewals_in(i, f64::NEG_INFINITY))
+        .collect();
     // The listed size grows until the expected list fits `listed_max`, so the
     // list is never truncated (a truncated list would bias the statistics).
     let mut listed = (is.listed_d_frac * radius_km).max(1e-3);
@@ -1292,7 +1313,7 @@ fn volcanism(field: &mut CraterField, f: &mut Features, env: &SurfaceEnvelope) {
     let v = field.s.volcanism.clone();
     let area = 4.0 * m::PI * field.radius_km * field.radius_km;
     let (lo, hi) = (v.plains_radius_frac[0], v.plains_radius_frac[1]);
-    let mean_area = once("sse.chance.mean_disc_area", &[lo, hi, field.radius_km]);
+    let mean_area = run("sse.chance.mean_disc_area", &[lo, hi, field.radius_km]);
     let base: u64 = 1 << 61;
     let mut covered = 0.0;
     let mut t = field.t_from;
@@ -1302,7 +1323,7 @@ fn volcanism(field: &mut CraterField, f: &mut Features, env: &SurfaceEnvelope) {
         let mid = 0.5 * (t + t1);
         let regime = field.regime_at(mid).to_string();
         let q = field.heat_at(mid);
-        let drive = once("sse.volcano.heat_drive", &[q, v.q_min_w_m2, v.q_ref_w_m2]);
+        let drive = run("sse.volcano.heat_drive", &[q, v.q_min_w_m2, v.q_ref_w_m2]);
         if v.regimes.contains(&regime) && drive > 0.0 {
             let frac = (v.plains_per_gyr * drive * (t1 - t) / 1000.0)
                 .min((v.plains_cap - covered).max(0.0));
@@ -1311,8 +1332,8 @@ fn volcanism(field: &mut CraterField, f: &mut Features, env: &SurfaceEnvelope) {
             let units = field.d.poisson(k(0), frac * area / mean_area).min(20);
             for u in 0..units {
                 let kk = |x: u64| base + (1 << 40) + 64 * (32 * step + u) + x;
-                let r = once("sse.chance.even_in_log", &[lo, hi, field.d.unit(kk(0))])
-                    * field.radius_km;
+                let r =
+                    run("sse.chance.even_in_log", &[lo, hi, field.d.unit(kk(0))]) * field.radius_km;
                 let when = t + (t1 - t) * field.d.unit(kk(1));
                 let dir = field.d.direction(kk(2));
                 f.plains.push(Plains {

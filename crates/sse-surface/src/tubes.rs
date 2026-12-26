@@ -135,7 +135,7 @@ fn stage_of(kept: f64) -> &'static str {
 /// How readily tubes form on ground of this slope, 0 to 1.
 pub fn forming_strength(t: &TubeSettings, slope_deg: f64) -> f64 {
     let x = [slope_deg, t.slope_best_deg, t.slope_factor];
-    laws::once("sse.cave.tube_forming", &x)
+    laws::run("sse.cave.tube_forming", &x)
 }
 
 /// Every lava source's tube envelope at the epoch.

@@ -519,7 +519,7 @@ fn tw(w: f64) -> String {
 /// Every core deeper than the triple point melts on the ε line: the γ line
 /// carried past it gives iron 400 K too low a melting point at 330 GPa.
 pub(crate) fn iron_melt_k(p_gpa: f64) -> f64 {
-    crate::laws::once("sse.interior.iron_melting", &[p_gpa])
+    crate::laws::run("sse.interior.iron_melting", &[p_gpa])
 }
 
 /// Pressure at radius `rc` under a mantle of mean density `rho_m` from `rc`

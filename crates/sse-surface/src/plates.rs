@@ -273,7 +273,7 @@ fn heat_at(env: &SurfaceEnvelope, t_gyr: f64) -> f64 {
                 0.0
             };
             let [then, later] = s.heat_flow_w_m2;
-            return laws::once("sse.heat.flow_between", &[then, later, w]);
+            return laws::run("sse.heat.flow_between", &[then, later, w]);
         }
     }
     0.0
@@ -310,7 +310,7 @@ impl Run<'_> {
         // Metres per Myr; the caller divides by the radius for radians.
         let i = self.next();
         let x = [self.p.speed_cm_yr, self.d.unit(i), q, self.p.q_ref_w_m2];
-        laws::once("sse.plate.speed", &x)
+        laws::run("sse.plate.speed", &x)
     }
 
     fn new_plate(&mut self, q: f64, radius_m: f64) -> Plate {
@@ -1034,7 +1034,7 @@ fn events(
         }
     }
     // Reorganisations, faster on a hotter world.
-    let hot = laws::once("sse.plate.reorganisation_rate", &[q, p.q_ref_w_m2]);
+    let hot = laws::run("sse.plate.reorganisation_rate", &[q, p.q_ref_w_m2]);
     for k in 0..run.plates.len() {
         let i = run.next();
         if run.d.unit(70_000 + i) < dt * hot / p.reorg_myr {
@@ -1193,7 +1193,7 @@ pub fn cell_heights(s: &SurfaceSettings, h: &PlateHistory, gravity: f64) -> Vec<
 
 /// Heights of `cells` at `now` Myr (before wear), metres from the raw datum.
 pub fn cells_heights(p: &PlateSettings, cells: &[Cell], now: f64, gravity: f64) -> Vec<f64> {
-    let g = laws::once(
+    let g = laws::run(
         "sse.landform.gravity_relief",
         &[gravity, sse_core::sheet::G0],
     );
