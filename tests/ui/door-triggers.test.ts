@@ -50,7 +50,6 @@ const NOT_COMMANDS: readonly [string, number][] = [
   ["onclick () => compareDialog?.showModal()", 1],
   ["onkept (note, now_myr, h) => ((whatNote = note), now_myr !== null && ws.setClock?.(reopenAt(ws.time!, atAge(ws.birth_s ?? PRESENT_S, now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)", 1],
   ["onclick () => (explorersNote = null)", 1],
-  ["onclick () => (solStaleQuiet = true)", 1],
   ["onclick () => restoreSetAside() && location.reload()", 1],
   ["onclick () => void downloadRescue(setAsideText() ?? \"\", \"sse4-set-aside-campaign.json.gz\")", 1],
   ["onclick () => (keptNote = null)", 1],

@@ -44,7 +44,7 @@
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
   import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
-  import { packSystems, readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
+  import { enterSol, packSystems, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
@@ -955,7 +955,6 @@
     };
     ws.credits = creditsFrom(save.workspace.credits).credits;
     ws.homes = Array.isArray(save.workspace.homes) ? save.workspace.homes.filter((h) => !!h && typeof h.thing === "string" && typeof h.pack === "string") : [];
-    solEntered = typeof save.workspace.sol_sheet === "string" ? save.workspace.sol_sheet : null;
     takeMade(save.workspace.made);
     // The seat plan goes back to the table once the share is made (it is made after the reopen).
     keptSeats = save.seats ?? null;
@@ -989,7 +988,7 @@
   /** The workspace as the campaign file keeps it: the one list, so the autosave watches exactly what is saved. */
   function workspaceNow(): CampaignSave["workspace"] {
     void madeChanges;
-    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade(), ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"];
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(ws.credits?.length ? { credits: ws.credits } : {}), ...(ws.homes?.length ? { homes: ws.homes } : {}), ...(Object.keys(unread).length ? { unread } : {}), made: allMade() })) as CampaignSave["workspace"];
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -2197,8 +2196,8 @@
   // address ends in #chart. Features the sheet may name once they are built ("sol", "tours", "find", ...): none yet.
   // Features the start sheet's lines and verbs may name: the Solar System once its sheet is in the build.
   const STARTED: ReadonlySet<string> = new Set(["sol"]);
-  // The Solar System door (U21 part 2): SSE4's own Sol from packs/base-sol, entered once as catalogued facts, one batch
-  // per source, then opened like any system in the campaign. Later opens go straight to it.
+  // The Solar System door (U21 part 2): SSE4's own Sol from packs/base-sol, entered once as catalogued facts, in one
+  // event, then opened like any system in the campaign. Later opens go straight to it.
   const SOL = `u:${base.universe.id}/sys:sol`;
   let solUnverified = $state<ReadonlySet<string> | null>(null);
   // The same sheet for views (reference worlds on the editing strips), read once and kept.
@@ -2208,30 +2207,36 @@
       .then((r) => (r.ok ? r.json() : null))
       .then((p) => (p ? readSol(p) : null))
       .catch(() => null));
-  // The sheet the campaign entered Sol from (kept with the save). Once entered, Sol's values live in the chronicle, so a
-  // newer sheet (more moons, ring structure, J2) does not reach a kept campaign by itself: the GM is told, and Start
-  // fresh brings today's. Fudge (alpha): a real top-up of changed catalogue values, keeping the GM's own edits, needs
-  // stable addresses for the sheet's rows (they are numbered in sheet order today); noted in the package log.
-  let solEntered = $state<string | null>(null);
-  let solNow = $state<string | null>(null);
-  const solStale = $derived(!!solNow && adoptedSystems.some((x) => x.system === SOL) && solEntered !== solNow);
-  let solStaleQuiet = $state(false);
-  async function solSheet() {
-    const sheet = readSol(await (await fetch(new URL(stackDoc.catalogues.sol, document.baseURI))).json());
-    if (!sheet) throw new Error("the Solar System sheet could not be read");
-    solNow = solFingerprint(sheet);
-    const laid = solBatches(sheet, SOL);
-    solUnverified = new Set(laid.unverified.map((k) => k.split("#")[0]!));
-    return sheet;
+  // A campaign keeps the values Sol was entered with, so a newer catalogue (more moons, a mass measured again) does not
+  // reach it by itself: the kernel counts what is new (a look at `enter_sheet`), and the GM is offered it.
+  let solNews = $state<SheetEntered | null>(null);
+  let solNewsQuiet = $state(false);
+  let solRead = false;
+  async function readSolNews() {
+    const s = session;
+    if (!s || solRead) return;
+    solRead = true;
+    const [sheet, r] = await Promise.all([solSheetForViews(), s.enterSheet({ system: SOL, title: SOL_TITLE, pack: "sse.base-sol", id: "sol" })]);
+    if (!r.ok) return;
+    solNews = r.entered;
+    if (sheet) solUnverified = new Set(unverifiedRows(sheet).map((id) => r.entered.addresses[id]!));
+    ws.revision++;
   }
-  // Opened from the system list after a reload, the sheet is read for its marks.
+  // A campaign that holds Sol, entered now or kept from before: read its marks and what is new, once.
   $effect(() => {
-    if (viewing?.system === SOL && !solUnverified) solSheet().then(() => ws.revision++, () => {});
+    if (adoptedSystems.some((x) => x.system === SOL)) void readSolNews();
   });
-  // A kept campaign that holds Sol: read the sheet once to tell whether it was entered from this one.
-  $effect(() => {
-    if (solNow === null && adoptedSystems.some((x) => x.system === SOL)) solSheet().catch(() => {});
-  });
+  async function bringSol() {
+    if (!session) return;
+    try {
+      await enterSol(session, SOL);
+      whatNote = "The Solar System now has the newest catalogue's values.";
+      solNews = null;
+      ws.revision++;
+    } catch (e) {
+      whatNote = `Could not bring the Solar System up to date: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
   // A door entering a system holds the stage's heavy reads until it is in (ws.held).
   let entering = $state(false);
   async function openSol() {
@@ -2245,11 +2250,7 @@
       whatNote = "Entering the Solar System from its catalogue…";
       entering = true;
       try {
-        const sheet = await solSheet();
-        for (const b of solBatches(sheet, SOL).batches) {
-          const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
-          if (r.status !== "applied") throw new Error(r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master");
-        }
+        await enterSol(s, SOL);
         // The date is part of entering it: the device's present on the universe clock. The campaign opens there (its
         // calendar starts there too), and the kernel is told before the chart opens.
         const rs = clockFree ? await s.resolvedSystem(SOL) : null;
@@ -2264,7 +2265,6 @@
       } finally {
         entering = false;
       }
-      solEntered = solNow;
       adoptedSystems = [...adoptedSystems, { system: SOL, title: SOL_TITLE }];
       whatNote = "The Solar System, as measured.";
     }
@@ -2274,14 +2274,14 @@
     showSystem(SOL);
   }
   // The double-star doors (BC1's starters, packs/base-starters): Alpha Centauri, Sirius, Procyon, 61 Cygni and Kepler-16 as measured, entered
-  // once as catalogued facts by the same door as the Solar System (same sheet shape, one batch per source), then opened
+  // once as catalogued facts by the same door as the Solar System (same sheet shape), then opened
   // like any system in the campaign. They open at the campaign's own date; only Sol sets the clock to today.
   const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", sirius: "Sirius", procyon: "Procyon", "61_cygni": "61 Cygni", kepler_16: "Kepler-16", varrow: "Varrow" } as const;
   async function openStarter(id: keyof typeof STARTER_TITLES) {
     const title = STARTER_TITLES[id];
     // Varrow is made up (the jungle drop's own system), so its facts go in as somebody's word, not as measured.
     const madeUp = id === "varrow";
-    await openSheet(id, title, madeUp ? "authored" : "catalogued", async () => {
+    await openSheet("sse.base-starters", id, title, madeUp ? "authored" : "catalogued", async () => {
       const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
       const sheet = readSol(doc, id);
       if (!sheet) throw new Error(`the ${title} sheet could not be read`);
@@ -2295,10 +2295,10 @@
     const p = session ? packSystems(stackParts().added).find((x) => x.id === id) : undefined;
     if (!p) return void (whatNote = `No pack in this campaign carries a system called ${id}.`);
     makeDialog?.close();
-    await openSheet(p.id, p.title, "authored", async () => p.sheet, `${p.title}, from ${p.pack}.`);
+    await openSheet(p.pack, p.id, p.title, "authored", async () => p.sheet, `${p.title}, from ${p.pack}.`);
   }
   const starterAddress = (id: string) => `u:${base.universe.id}/sys:${id.replace(/_/g, "-")}`;
-  async function openSheet(id: string, title: string, evidence: "catalogued" | "authored", read: () => Promise<SolSheet>, said: string) {
+  async function openSheet(pack: string, id: string, title: string, evidence: "catalogued" | "authored", read: () => Promise<SolSheet>, said: string) {
     const s = session;
     if (!s) return;
     const address = starterAddress(id);
@@ -2307,10 +2307,8 @@
       entering = true;
       try {
         const sheet = await read();
-        for (const b of solBatches(sheet, address, title).batches) {
-          const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence, source: solSourceText(sheet, b.source) });
-          if (r.status !== "applied") throw new Error(r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master");
-        }
+        const r = await s.enterSheet({ system: address, title, pack, id, sheet, evidence, apply: true });
+        if (!r.ok) throw new Error(r.message);
       } catch (e) {
         return void (whatNote = `Could not open ${title}: ${e instanceof Error ? e.message : String(e)}`);
       } finally {
@@ -3017,6 +3015,7 @@
       openCampaign(pick);
     },
     fresh: openFresh,
+    solNews: (what) => (what === "bring" ? bringSol() : (solNewsQuiet = true)),
     sol: (then) => ((ageSunPending = then === "ahead"), openSol()),
     starter: openStarter,
     packSystem: openPackSystem,
@@ -3401,7 +3400,7 @@
     </footer>
     {#if explorersNote}<p class="kept-note" role="alert" data-explorers-note>{explorersNote} <button type="button" class="linkbtn" onclick={() => (explorersNote = null)}>OK</button></p>{/if}
     <!-- One note at a time in the same place: the kept campaign's note first, then the old-Sol one. -->
-    {#if solStale && !solStaleQuiet && !keptNote}<p class="kept-note" role="status" data-sol-stale>The Solar System in this campaign {solEntered ? "was" : "may have been"} entered from an older catalogue, so newer data (such as Saturn's small moons and ring structure) is not in it. <button type="button" class="linkbtn" onclick={() => void drive("fresh")}>Start fresh…</button> · <button type="button" class="linkbtn" onclick={() => (solStaleQuiet = true)}>Keep it</button></p>{/if}
+    {#if solNews && solNews.written + solNews.removed > 0 && !solNewsQuiet && !keptNote}<p class="kept-note" role="status" data-sol-news>The Solar System's catalogue has moved on since this campaign entered it: {solNews.written + solNews.removed} {solNews.written + solNews.removed === 1 ? "value is" : "values are"} new or changed. Your own edits stay as they are. <button type="button" class="linkbtn" data-sol-bring onclick={() => drive("sol_news", { do: "bring" })}>Bring it up to date</button> · <button type="button" class="linkbtn" onclick={() => drive("sol_news", { do: "keep" })}>Keep it</button></p>{/if}
     {#if keptNote}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" data-rescue onclick={() => void downloadRescue(setAsideText() ?? "", "sse4-set-aside-campaign.json.gz")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
     {#if session && ws.party?.flight}<FlightFollower {session} {ws}/>{/if}
     <div class="status" aria-label="Session">

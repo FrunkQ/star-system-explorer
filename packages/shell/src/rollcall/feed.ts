@@ -6,7 +6,7 @@
 // - otherwise the open campaign: its people (manifest entries) and its constructs' flight logs, read from the kernel.
 // The logs of the day's craft are read as they are needed; a pack's `logs/index.json` says where each one is (RS9
 // part 2); without it the feed looks in the pack's three log folders and cannot follow a docking by catalogue id.
-import { GREGORIAN, heldFiles, PERSON, inMemory, namesCarried, type CarriedName, type InMemory, entryFrom, indexRoll, logFrom, sourceFromCrews, sourceFromManifest, epochSecond, sincePresent, type Calendar, type Json, type RecordRead, type RollIndex, type RollLog, type ViewContext } from "../../../ui-contract/src/index.ts";
+import { rootOf, GREGORIAN, heldFiles, PERSON, inMemory, namesCarried, type CarriedName, type InMemory, entryFrom, indexRoll, logFrom, sourceFromCrews, sourceFromManifest, epochSecond, sincePresent, type Calendar, type Json, type RecordRead, type RollIndex, type RollLog, type ViewContext } from "../../../ui-contract/src/index.ts";
 
 export interface RollFeed {
   ix: RollIndex;
@@ -148,7 +148,7 @@ export async function openPack(read: PackRead, label = "History of spaceflight")
 export async function openCampaign(ctx: ViewContext, system: string): Promise<RollFeed> {
   const session = ctx.session as ViewContext["session"] & { record?: (a: string) => Promise<{ ok: true; record: RecordRead } | { ok: false }>; flightLog?: (ask: { construct: string }) => Promise<{ ok: true; log: Json } | { ok: false }> };
   const ws = ctx.workspace;
-  const root = system.split("/")[0] ?? system;
+  const root = rootOf(system);
   const entries = [];
   if (session.record) {
     const top = await session.record(root);

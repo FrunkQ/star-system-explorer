@@ -13,7 +13,7 @@
   import { untrack } from "svelte";
   import InMemory from "./InMemory.svelte";
   import CountStrip from "./CountStrip.svelte";
-  import { countSteps, onThisDay, rollRecords, sayNumber, lossesOn, dateOf, epochOf, formatDate, parseDate, rollCall, rollSentence, lookAtSecond, fromPresent, seenSecond, sincePresent, stepEvent, type RollCall as Roll, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { keyOf, countSteps, onThisDay, rollRecords, sayNumber, lossesOn, dateOf, epochOf, formatDate, parseDate, rollCall, rollSentence, lookAtSecond, fromPresent, seenSecond, sincePresent, stepEvent, type RollCall as Roll, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { folderRead, heldRoll, openCampaign, openPack, packFolder, type RollFeed } from "./feed.ts";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene } = $props();
@@ -59,7 +59,7 @@
   const dayFrom = $derived(feed && anchor ? t - dateOf(feed.calendar, t, anchor).second : t);
   const dayTo = $derived(feed ? dayFrom + feed.calendar.day_s : t);
   const names = $derived(new Map(scene.subjects.map((s) => [s.address, s.label])));
-  const nameOf = (a: string) => names.get(a) ?? (a.split("/").pop()?.replace(/^[a-z]+:/, "").replace(/^./, (c) => c.toUpperCase()) ?? a);
+  const nameOf = (a: string) => names.get(a) ?? keyOf(a).replace(/^@?./, (c) => c.replace("@", "").toUpperCase());
 
   // Fetch the logs the day's craft need, then read again.
   $effect(() => {

@@ -145,15 +145,20 @@ export function hostIn(scene: PlayerScene, address: string): string {
   return p ?? scene.scope;
 }
 
-/** The subjects directly under `address` in the audience's book, in address order. */
+/** The subjects directly under `address` in the audience's book: outwards by the orbits they know, then in address order. */
 export function childrenIn(scene: PlayerScene, address: string): PlayerSubject[] {
   const kids = scene.subjects.filter((s) => s.address !== scene.scope && hostIn(scene, s.address) === address);
-  return kids.sort((a, b) => addressOrder(a.address, b.address));
+  const out = (s: PlayerSubject) => {
+    const a = (fact(s, "orbit.semi_major_axis") ?? fact(s, "a_au"))?.value;
+    return typeof a === "number" ? a : Infinity;
+  };
+  const far = new Map(kids.map((s) => [s, out(s)]));
+  return kids.sort((a, b) => (far.get(a) === far.get(b) ? addressOrder(a.address, b.address) : far.get(a)! - far.get(b)!));
 }
 
 /**
  * The Atlas's contents for this scene: the top of the book (the scope), then each subject under it, depth first,
- * in address order. Only subjects in the audience's scene have a line: a world they have not found has no line and
+ * outwards. Only subjects in the audience's scene have a line: a world they have not found has no line and
  * no number.
  */
 export function atlasContents(scene: PlayerScene): ContentsLine[] {

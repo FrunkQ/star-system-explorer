@@ -18,8 +18,8 @@ use crate::sol_tests::open_sol;
 use sse_time::earth::EarthOrientation;
 
 const SOL: &str = "u:home/sys:sol";
-const EARTH: &str = "u:home/sys:sol/body:2";
-const MOON: &str = "u:home/sys:sol/body:2/body:0";
+const EARTH: &str = "u:home/sys:sol/body:earth";
+const MOON: &str = "u:home/sys:sol/body:earth/body:moon";
 /// The universe second of J2000.0 in base-sol: the universe's present
 /// (base-sol's anchor is 0 s after it, time design 12A.1).
 fn j2000_s() -> i64 {

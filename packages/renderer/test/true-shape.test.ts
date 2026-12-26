@@ -7,7 +7,7 @@ import { Session } from "../../ui-contract/src/session.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
 import { flattenScale, readTrueShape, SHAPE_FLOW, towardBasis, type ShapeReader } from "../src/true-shape.ts";
-import { readSol, solBatches, solSourceText } from "../../ui-contract/src/sol.ts";
+import { enterSol } from "../../ui-contract/src/sol.ts";
 
 test("the drawn ellipsoid keeps the sphere's volume and its pole is (1 - f) of its equator", () => {
   const s = flattenScale(0.0649);
@@ -50,10 +50,9 @@ test("a locked moon is stretched toward its world by the kernel's tidal flow; a 
   try {
     const text = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8");
     const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json"))];
-    const sheet = readSol(JSON.parse(text("packs/base-sol/pack.json")))!;
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
     const sys = "u:kestrel/sys:sol";
-    for (const b of solBatches(sheet, sys).batches) await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
+    await enterSol(s, sys);
     const r = await s.resolvedSystem(sys);
     assert.ok(r.ok);
     const by = (name: string) => Object.entries(r.result.facts).find(([, f]) => f["name"] === name)![0];

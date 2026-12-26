@@ -323,7 +323,7 @@ fn a_condition_may_read_a_class_a_tag_put_on_by_hand_and_tidal_locking() {
     );
     assert_eq!(
         starts_for(&mut k, tag("class:air/carbon-dioxide")),
-        [named(&before, "Venus"), mars.clone()]
+        [mars.clone(), named(&before, "Venus")]
     );
 
     // And a chain that sets a fact by it.

@@ -2,6 +2,7 @@
 // named as a world is: a typed common name on its address in the campaign's record, undone like any edit. This file is
 // the one place that says what a galaxy is called: its given name, else "Our galaxy" for home, else its number in the
 // catalogue. Read from the kernel in one ask (`read_names` with `kinds`), the game master's only.
+import { kindOf, lastOf } from "./address.ts";
 import { editedAt } from "./edit.ts";
 import { cellHalo } from "./galaxy.ts";
 import type { IntentResult, ViewSession } from "./session.ts";
@@ -16,7 +17,7 @@ export const GALAXY_KINDS: readonly string[] = ["halo", "prog"];
 export const COMMON_NAME = "name.common";
 
 export function isGalaxy(address: string): boolean {
-  return GALAXY_KINDS.includes(address.split("/").at(-1)!.split(":")[0]!);
+  return GALAXY_KINDS.includes(kindOf(address));
 }
 
 /** What a galaxy is called when nobody has named it. */
@@ -25,7 +26,7 @@ export function catalogueName(address: string, home: string | null = null): stri
   const c = cellHalo(address);
   if (c) return `Halo ${c.key}, cell ${c.cell.join(".")}`;
   const sat = /\/prog:([^/]+)$/.exec(address);
-  return sat ? `Satellite ${sat[1]}` : (address.split("/").at(-1) ?? address);
+  return sat ? `Satellite ${sat[1]}` : lastOf(address);
 }
 
 /** What a galaxy is called. */

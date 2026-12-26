@@ -2,6 +2,7 @@
 // shows, as the ageing model's SystemSpec; the kernel ages it on a branch of
 // its own; each snapshot comes back as a scene the chart can draw. The main
 // line does not move until the GM keeps the branch.
+import { lastOf } from "./address.ts";
 import { primaryOf, type SceneFact, type SceneEvent, type SceneSubject, type ShedShell, type StarThen, type SystemScene } from "./scene.ts";
 import { constant } from "./sheet.ts";
 import { roundTo, say, sayNumber } from "./figures.ts";
@@ -338,7 +339,7 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot):
 }
 
 export function fateEvents(r: LookedAhead, scene?: SystemScene): SceneEvent[] {
-  const name = (a: string) => scene?.subjects.find((s) => s.address === a)?.label ?? a.split("/").pop()!;
+  const name = (a: string) => scene?.subjects.find((s) => s.address === a)?.label ?? lastOf(a);
   const star = scene ? primaryOf(scene)?.address : undefined;
   const out: SceneEvent[] = [];
   let cooled = false;

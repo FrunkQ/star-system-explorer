@@ -29,10 +29,9 @@ const KIND = { launch: "launch", landing: "landing", entry: "entry", capture: "c
 
 // What a card is framed on, from the places its log names and the Solar System's own sheet (packs/base-sol): a flight
 // that only ever names the Earth and its Moon is framed on the Earth; any other keeps the chart's framing of the Sun's
-// system. A planet's address in a campaign's Sol is the sheet's worlds round the Sun in sheet order (body:2 the Earth).
+// system. A world's address in a campaign's Sol is its row's own id in the sheet (`body:earth`).
 const SOL = JSON.parse(readFileSync("packs/base-sol/pack.json", "utf8")).provides.other.systems.sol.bodies;
 const byId = new Map(SOL.map((b) => [b.id, b]));
-const planets = SOL.filter((b) => b.host === "sun").map((b) => b.id);
 function frameOf(log) {
   const tops = new Set();
   for (const p of log.pieces) {
@@ -45,7 +44,7 @@ function frameOf(log) {
       }
     }
   }
-  return { on: [...tops].every((t) => t === "earth") ? `body:${planets.indexOf("earth")}` : null };
+  return { on: [...tops].every((t) => t === "earth") ? "body:earth" : null };
 }
 
 /** The logs worth riding, in launch order, with each one's route over its own events. */

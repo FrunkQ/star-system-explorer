@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
-import { readSol, solBatches, solSourceText } from "../src/sol.ts";
+import { enterSol } from "../src/sol.ts";
 import { resultsOf } from "../src/handles.ts";
 import { commitFields } from "../src/edit.ts";
 import { STAR_KINDS, birthMass, kindMass, letterOf, readMassStrip, starEdits, systemAgeYr, type Describe } from "../src/star-chooser.ts";
@@ -74,11 +74,9 @@ test("choosing a star for the Sun: one change, the worlds answer to it", async (
   const k = nodeKernel();
   try {
     const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json"))];
-    const sheet = readSol(JSON.parse(text("packs/base-sol/pack.json")))!;
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
     const sys = "u:kestrel/sys:sol";
-    const { batches, addresses } = solBatches(sheet, sys);
-    for (const b of batches) await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
+    const addresses = await enterSol(s, sys);
     const sun = addresses.sun!;
     // A world of our own at 1 AU: the catalogued planets carry their measured temperatures.
     const mars = `${sys}/body:90`;

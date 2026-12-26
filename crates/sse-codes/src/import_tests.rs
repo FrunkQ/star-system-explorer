@@ -1,6 +1,7 @@
 use crate::import::*;
 use crate::{Codes, Subject};
 use sse_core::cbor::Value;
+use sse_core::Address;
 use sse_pack::PackManifest;
 use std::collections::BTreeMap;
 
@@ -21,8 +22,17 @@ fn lanternfall(file: &str) -> Import {
     let c = codes();
     let sheet = c.sheet("traveller.world").unwrap();
     let text = std::fs::read_to_string(root(&format!("tests/fixtures/sector/{file}"))).unwrap();
-    let f = sse_sector_io::parse_any(&text);
-    import(&c, sheet, &f, &"u:kestrel".parse().unwrap()).unwrap()
+    let mut f = sse_sector_io::parse_any(&text);
+    // The table gives only the abbreviation; the app adds the name (metadata).
+    f.name.get_or_insert("Kestrel Reach".into());
+    import(
+        &c,
+        sheet,
+        &f,
+        &"u:kestrel".parse().unwrap(),
+        &BTreeMap::new(),
+    )
+    .unwrap()
 }
 
 #[test]
@@ -126,6 +136,7 @@ fn every_format_imports_the_same_worlds() {
         let other = lanternfall(f);
         assert_eq!(other.summary.imported, tab.summary.imported, "{f}");
         for (a, b) in tab.worlds.iter().zip(&other.worlds) {
+            assert_eq!(a.system, format!("u:kestrel/sys:@kestrel-reach-{}", a.hex));
             assert_eq!(a.system, b.system, "{f}");
             let ea: Vec<_> = a
                 .world_edits
@@ -152,7 +163,7 @@ fn messy_pastes_and_unreadable_lines_say_what_happened() {
     let f = sse_sector_io::parse_uwp_lines(
         "0101 Nowhere X?00000-0 000\n0102 Odd A867975-9 ??? G2 V\n0103 Thinair X266000-0 000 G2 V",
     );
-    let i = import(&c, sheet, &f, &"u:k".parse().unwrap()).unwrap();
+    let i = import(&c, sheet, &f, &"u:k".parse().unwrap(), &BTreeMap::new()).unwrap();
     assert_eq!(
         i.worlds[0].refused.as_deref(),
         Some("no readable code line")
@@ -213,4 +224,42 @@ fn exported_lines_read_back_as_the_imported_ones() {
         // here (no grown system), so only the first digit is compared.
         assert_eq!(&a.pbg[..1], &b.pbg[..1], "{}", a.name);
     }
+}
+
+/// Two sectors share a universe, hex for hex; one sector read again from a
+/// file that names it otherwise finds the places it made.
+#[test]
+fn a_sectors_systems_keep_their_places() {
+    let c = codes();
+    let sheet = c.sheet("traveller.world").unwrap();
+    let root = "u:k".parse().unwrap();
+    let mut f = sse_sector_io::parse_any("0101 Alpha X800000-0 A\n0102 Beta X100000-0");
+    f.name = Some("Spinward Marches".into());
+    f.abbreviation = Some("Spin".into());
+    let first = import(&c, sheet, &f, &root, &BTreeMap::new()).unwrap();
+    assert_eq!(first.worlds[0].system, "u:k/sys:@spinward-marches-0101");
+    let facts: Vec<(Address, BTreeMap<String, Value>)> = first
+        .worlds
+        .iter()
+        .map(|w| {
+            let row = w.system_edits.iter();
+            (
+                w.system.parse().unwrap(),
+                row.map(|e| (e.field.clone(), e.value.clone())).collect(),
+            )
+        })
+        .collect();
+    let has = |f: &sse_sector_io::SectorFile| held(f, facts.iter().map(|(a, x)| (a, x)));
+
+    f.name = None;
+    let again = import(&c, sheet, &f, &root, &has(&f)).unwrap();
+    for (a, b) in first.worlds.iter().zip(&again.worlds) {
+        assert_eq!(a.system, b.system);
+        assert_eq!(a.world_edits, b.world_edits, "and the same worlds");
+    }
+
+    f.name = Some("Deneb".into());
+    f.abbreviation = Some("Dene".into());
+    let other = import(&c, sheet, &f, &root, &has(&f)).unwrap();
+    assert_eq!(other.worlds[0].system, "u:k/sys:@deneb-0101");
 }

@@ -25,7 +25,7 @@ try {
   await startAt(gm, server.base, "sol");
   await gm.locator('.area-chart .body[aria-label^="Earth,"]').first().waitFor({ timeout: 60000 });
   // A postcard of Earth on the Globe (it keeps a camera), set to arrive by a zoom in from the galaxies nearby on its back.
-  await drive(gm, "world", { address: "u:kestrel/sys:sol/body:2" });
+  await drive(gm, "world", { address: "u:kestrel/sys:sol/body:earth" });
   await drive(gm, "screen", { screen: "body" });
   await gm.locator("[data-motion]").first().waitFor({ timeout: 60000 });
   for (let i = 0; i < 40; i++) {

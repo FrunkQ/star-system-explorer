@@ -16,7 +16,7 @@
   import FillScreen from "./FillScreen.svelte";
   import SeatFrame from "./players/SeatFrame.svelte";
   import Journey from "./journey/Journey.svelte";
-  import { DEFAULT_VIEW, seatLevel, type SeatFill, type ViewChoice } from "../../ui-contract/src/index.ts";
+  import { lastOf, DEFAULT_VIEW, seatLevel, type SeatFill, type ViewChoice } from "../../ui-contract/src/index.ts";
   import { screenJourney, travelKey } from "../../ui-contract/src/index.ts";
   import { controlSetOf, kitScreen, resolveKit, reroot, SAMPLE_UNIVERSE, screenFor, situationOf, sentPart, withSentPart, DEFAULT_FREEDOM, FREEDOM_WORDS } from "../../ui-contract/src/index.ts";
   import { sayNumber, checkPlayerScene, checkScreen, screenKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
@@ -533,7 +533,7 @@
     if (hit) return subjectName(hit);
     // A star between the stars (the party flew there): its short name.
     if (/\/cell:[^/]+\/sys:[^/]+$/.test(a)) return systemShort(a);
-    const last = a.split("/").pop() ?? a;
+    const last = lastOf(a);
     return last.charAt(0).toUpperCase() + last.slice(1).replace(/[-_]/g, " ");
   }
   const dayWords = (d: number) => (d < 2 ? `${Math.round(d * 24)} hours` : d < 400 ? `${Math.round(d)} days` : `${sayNumber(d / 365.25, 0, { decimals: 1 })} years`);

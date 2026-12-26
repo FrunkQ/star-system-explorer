@@ -15,7 +15,7 @@ pub(crate) fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json:
 
 pub(crate) const SOL: &str = "u:home/sys:sol";
 
-/// The base-sol bodies at the start sheet's addresses (Sun star:0, bodies
+/// The base-sol bodies at the start sheet's addresses (`star:sun`, bodies
 /// body:N in sheet order, moons under their host), values as the pack has
 /// them, plus `extra` facts by body id.
 pub(crate) fn open_sol(extra: &[(&str, &str, serde_json::Value)]) -> crate::Kernel {
@@ -59,26 +59,24 @@ fn open_sol_in(
         &mut k,
         serde_json::json!({"op":"open_universe","id":"home","seed":seed}),
     );
-    let pack: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(root().join("packs/base-sol/pack.json")).unwrap(),
-    )
-    .unwrap();
-    let sol = &pack["provides"]["other"]["systems"]["sol"];
-    // The app's own way in (`reference::sol_batch`, as `ui-contract/src/sol.ts`
-    // builds it): angles printed in degrees become radians. Writing the
-    // sheet's values raw gave Earth a tilt of 23.44 radians (CS1).
-    let (addr, mut edits) = crate::reference::sol_batch(sol, SOL);
-    for (id, a) in &addr {
-        for (_, f, v) in extra.iter().filter(|(i, _, _)| i == id) {
-            edits.push(serde_json::json!({"address":a,"field":f,"value":v}));
-        }
-    }
     let r = send(
         &mut k,
-        serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,
-            "evidence":"catalogued","source":"packs/base-sol","edits":edits}),
+        serde_json::json!({"op":"enter_sheet","system":SOL,"title":"Solar System",
+            "pack":"sse.base-sol","id":"sol","apply":true}),
     );
-    assert_eq!(r["type"], "authored", "{r}");
+    assert_eq!(r["type"], "sheet_entered", "{r}");
+    if !extra.is_empty() {
+        let edits: Vec<_> = extra
+            .iter()
+            .map(|(id, f, v)| serde_json::json!({"address":r["addresses"][id],"field":f,"value":v}))
+            .collect();
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,
+                "evidence":"catalogued","source":"packs/base-sol","edits":edits}),
+        );
+        assert_eq!(r["type"], "authored", "{r}");
+    }
     k
 }
 
@@ -636,7 +634,7 @@ fn inventories_follow_the_makeup() {
             serde_json::json!({"address":a,"field":"body.mass","value":2.0e19}),
             serde_json::json!({"address":a,"field":"body.radius","value":1.2e5}),
             serde_json::json!({"address":a,"field":"orbit.semi_major_axis","value":4.2e11}),
-            serde_json::json!({"address":a,"field":"orbit.host","value":format!("{SOL}/star:0")}),
+            serde_json::json!({"address":a,"field":"orbit.host","value":format!("{SOL}/star:sun")}),
         ];
         for (f, v) in ["makeup.metal", "makeup.rock", "makeup.carbon", "makeup.ice"]
             .iter()
@@ -730,7 +728,7 @@ fn transfers_conserve_and_mining_draws_down_a_rock() {
         ("body.mass", 2.0e19.into()),
         ("body.radius", 1.2e5.into()),
         ("orbit.semi_major_axis", 4.2e11.into()),
-        ("orbit.host", format!("{SOL}/star:0").into()),
+        ("orbit.host", format!("{SOL}/star:sun").into()),
         ("makeup.metal", 0.7.into()),
         ("makeup.rock", 0.3.into()),
         ("makeup.carbon", 0.0.into()),
@@ -849,7 +847,7 @@ fn resource_labels_read_off_sol() {
         ("body.mass", 2.0e19.into()),
         ("body.radius", 1.2e5.into()),
         ("orbit.semi_major_axis", 4.2e11.into()),
-        ("orbit.host", format!("{SOL}/star:0").into()),
+        ("orbit.host", format!("{SOL}/star:sun").into()),
         ("makeup.metal", 0.8.into()),
         ("makeup.rock", 0.2.into()),
         ("makeup.carbon", 0.0.into()),
@@ -884,28 +882,28 @@ fn resource_labels_read_off_sol() {
             })
             .unwrap_or_default()
     };
-    let labels = |n: u32| labels_at(&format!("{SOL}/body:{n}"));
+    let labels = |id: &str| labels_at(&format!("{SOL}/body:{id}"));
     assert!(
         labels_at(&rock).contains(&"resource.metal-rich".to_string()),
         "{:?}",
         labels_at(&rock)
     );
     assert!(
-        !labels(2).contains(&"resource.metal-rich".to_string()),
+        !labels("earth").contains(&"resource.metal-rich".to_string()),
         "Earth {:?}",
-        labels(2)
+        labels("earth")
     );
     assert!(
-        labels(2).contains(&"resource.water".to_string()),
+        labels("earth").contains(&"resource.water".to_string()),
         "Earth {:?}",
-        labels(2)
+        labels("earth")
     );
     assert!(
-        !labels(1).contains(&"resource.water".to_string()),
+        !labels("venus").contains(&"resource.water".to_string()),
         "Venus {:?}",
-        labels(1)
+        labels("venus")
     );
-    for n in 4..=7 {
+    for n in ["jupiter", "saturn", "uranus", "neptune"] {
         let l = labels(n);
         assert!(
             l.contains(&"resource.hydrogen".to_string()),
@@ -916,7 +914,7 @@ fn resource_labels_read_off_sol() {
             "giant {n} {l:?}"
         );
     }
-    for n in 0..=3 {
+    for n in ["mercury", "venus", "earth", "mars"] {
         assert!(
             !labels(n).contains(&"resource.helium-3".to_string()),
             "rocky {n}"
@@ -949,7 +947,7 @@ fn mining_out_a_rock_takes_its_label() {
         ("body.mass", 1.0e12.into()),
         ("body.radius", 700.0.into()),
         ("orbit.semi_major_axis", 4.2e11.into()),
-        ("orbit.host", format!("{SOL}/star:0").into()),
+        ("orbit.host", format!("{SOL}/star:sun").into()),
         ("makeup.metal", 0.05.into()),
         ("makeup.rock", 0.45.into()),
         ("makeup.carbon", 0.0.into()),
@@ -1123,7 +1121,7 @@ fn reference_bodies_have_surfaces_without_a_campaign() {
         &mut k,
         serde_json::json!({"op":"reference_tiles","body":"moon","tiles":tiles}),
     );
-    assert_eq!(moon["address"], "u:reference/sys:sol/body:2/body:0");
+    assert_eq!(moon["address"], "u:reference/sys:sol/body:earth/body:moon");
     // The same tiles as the opened Solar System's own Mars.
     let mars = send(
         &mut k,
@@ -1195,7 +1193,7 @@ fn catalogued_earth_feels_the_faint_young_sun() {
     let mut k = open_sol(&[]);
     let r = send(
         &mut k,
-        serde_json::json!({"op":"surface_frames","system":SOL,"body":"u:home/sys:sol/body:2"}),
+        serde_json::json!({"op":"surface_frames","system":SOL,"body":"u:home/sys:sol/body:earth"}),
     );
     assert_eq!(r["type"], "frames_made");
     let frames = r["frames"]["frames"]["frames"].as_array().expect("frames");
@@ -2161,7 +2159,7 @@ fn sol_moons_and_rings_shade_the_climate() {
     );
     let share = lost / (got + lost);
     assert!((0.050..0.056).contains(&share), "Io loses {share}: {sun}");
-    // The B ring on record round Saturn (NSSDCA: 91,975 to 117,507 km, tau 1.45).
+    // Saturn's rings as catalogued (NSSDCA: the B ring 91,975 to 117,507 km, tau 1.45), then emptied.
     let saturn = world(&mut k, "Saturn");
     // A giant has no ground to survey: its climate is the weather's.
     let kept = |k: &mut crate::Kernel| {
@@ -2173,23 +2171,23 @@ fn sol_moons_and_rings_shade_the_climate() {
             .as_f64()
             .unwrap_or(1.0)
     };
-    let before = kept(&mut k);
-    let ring = format!("{SOL}/belt:90");
+    let ringed = kept(&mut k);
+    let edits: Vec<_> = ["d", "c", "b", "cassini", "a"]
+        .iter()
+        .map(|r| {
+            serde_json::json!({"address": format!("{SOL}/belt:saturn-{r}"),
+                "field": "ring.optical_depth", "value": 0.0})
+        })
+        .collect();
     let r = send(
         &mut k,
-        serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,"evidence":"catalogued","source":"test",
-            "edits":[
-                {"address":ring,"field":"body.kind","value":"ring"},
-                {"address":ring,"field":"orbit.host","value":saturn["address"]},
-                {"address":ring,"field":"body.radius_inner","value":91_975e3},
-                {"address":ring,"field":"body.radius_outer","value":117_507e3},
-                {"address":ring,"field":"ring.optical_depth","value":1.45}]}),
+        serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,"edits":edits}),
     );
     assert_eq!(r["type"], "authored", "{r}");
-    let after = kept(&mut k);
-    // Saturn's moons barely dim it; its B ring takes several per cent.
-    assert!(1.0 - before < 0.001, "moons alone take {}", 1.0 - before);
-    assert!(1.0 - after > 0.02, "with the B ring {}", 1.0 - after);
+    let bare = kept(&mut k);
+    // Saturn's moons barely dim it; its rings take several per cent.
+    assert!(1.0 - bare < 0.001, "moons alone take {}", 1.0 - bare);
+    assert!(1.0 - ringed > 0.02, "with its rings {}", 1.0 - ringed);
 }
 
 /// "Age the Sun" (start sheet) runs Look ahead on the catalogued Solar System's

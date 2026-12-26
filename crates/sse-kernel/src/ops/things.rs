@@ -5,6 +5,134 @@ use crate::protocol::args;
 use crate::*;
 
 impl Kernel {
+    /// `enter_sheet`: a catalogued system's sheet as facts, in one event;
+    /// again, only what the sheet has changed and the table has not.
+    pub(crate) fn enter_sheet(
+        &mut self,
+        args::EnterSheet {
+            system,
+            title,
+            pack,
+            id,
+            sheet,
+            evidence,
+            apply,
+        }: args::EnterSheet,
+    ) -> Result<Response, Response> {
+        let evidence = match evidence.as_deref().unwrap_or("catalogued") {
+            "catalogued" => sse_chronicle::Evidence::Catalogued,
+            "authored" => sse_chronicle::Evidence::Authored,
+            other => {
+                return Err(err(
+                    "bad_evidence",
+                    format!("a sheet's evidence is catalogued or authored, not {other:?}"),
+                ))
+            }
+        };
+        let names = self.facts();
+        let u = self.universe()?;
+        let root = in_universe(&u.root, &system)?;
+        let bad = |e: String| err("bad_sheet", e);
+        let laid =
+            sheets::lay(sheet.as_ref().unwrap_or(sheets::sol()), &root, &title).map_err(bad)?;
+        for (f, v) in laid.facts.values().flatten() {
+            check_fact(&names, f, v)?;
+        }
+        // Who holds each value now: the sheet (entered before), or the table.
+        let mut held: BTreeMap<(&Address, &str), (Option<&Value>, bool)> = BTreeMap::new();
+        let mut events: Vec<&sse_chronicle::Event> = u.chronicle.events().iter().collect();
+        events.sort_by_key(|e| e.order_key());
+        for e in events {
+            let ours = sheets::sheet_of(e).is_some();
+            let gone = e.body.payload.unset.iter();
+            for (a, fields) in gone.filter(|(a, _)| root.contains(a)) {
+                for f in fields {
+                    held.insert((a, f), (None, ours));
+                }
+            }
+            let set = e.body.payload.set.iter();
+            for (a, fields) in set.filter(|(a, _)| root.contains(a)) {
+                for (f, v) in fields {
+                    held.insert((a, f), (Some(v), ours));
+                }
+            }
+        }
+        if !held.is_empty() && !held.values().any(|(_, ours)| *ours) {
+            return Err(err(
+                "not_from_a_sheet",
+                format!("{root} holds facts already, and none came from a sheet"),
+            ));
+        }
+        let mut set: author::Facts = BTreeMap::new();
+        let mut unset: BTreeMap<Address, Vec<String>> = BTreeMap::new();
+        let (mut written, mut removed, mut left) = (0, 0, 0);
+        for (a, row) in &laid.facts {
+            for (f, v) in row {
+                match held.get(&(a, f.as_str())) {
+                    Some((Some(now), _)) if *now == v => {}
+                    Some((_, false)) => left += 1,
+                    _ => {
+                        written += 1;
+                        set.entry(a.clone())
+                            .or_default()
+                            .insert(f.clone(), v.clone());
+                    }
+                }
+            }
+        }
+        for ((a, f), (now, ours)) in &held {
+            let on_sheet = laid.facts.get(*a).is_some_and(|r| r.contains_key(*f));
+            if now.is_some() && *ours && !on_sheet {
+                removed += 1;
+                unset
+                    .entry((*a).clone())
+                    .or_default()
+                    .push((*f).to_string());
+            }
+        }
+        let latest = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        hosts_ok(&latest.facts, &set).map_err(|m| err("bad_host", m))?;
+        let mut event_id = None;
+        if apply == Some(true) && written + removed > 0 {
+            let mut body = author::author_event(
+                sse_chronicle::kinds::AUTHORED_SET,
+                UniverseTime::seconds(0),
+                u.chronicle.next_stamp(),
+                set,
+                Publisher::new("gm", "edit", "1"),
+            );
+            let t = |s: &str| Value::Text(s.into());
+            body.payload.unset = unset;
+            body.payload.data = Some(Value::Map(BTreeMap::from([
+                ("source".into(), t(&format!("{pack}: {title}"))),
+                (
+                    "sheet".into(),
+                    Value::Map(BTreeMap::from([
+                        ("pack".into(), t(&pack)),
+                        ("id".into(), t(&id)),
+                    ])),
+                ),
+            ])));
+            body.evidence = evidence;
+            let ev = author::seal(body)?;
+            let id = u.chronicle.append(ev);
+            event_id = Some(id.map_err(|e| err("chronicle", format!("{e}")))?.hex());
+        }
+        Ok(Response::SheetEntered {
+            system: root.to_string(),
+            addresses: laid
+                .addresses
+                .into_iter()
+                .map(|(id, a)| (id, a.to_string()))
+                .collect(),
+            written,
+            removed,
+            left,
+            event_id,
+            state_hash: latest_hash(&u.chronicle),
+        })
+    }
+
     pub(crate) fn make_thing(
         &mut self,
         args::MakeThing {
@@ -42,7 +170,12 @@ impl Kernel {
                 format!("{a}: a {level} sits under a {}:", row.parent),
             ));
         }
-        levels::authored_key(last.key()).map_err(|e| err("bad_address", format!("{a}: {e}")))?;
+        if !last.is_authored() {
+            return Err(err(
+                "bad_address",
+                format!("{a}: what the table makes has a key that starts with @"),
+            ));
+        }
         let serde_json::Value::Object(given) = &facts else {
             return Err(err(
                 "bad_request",

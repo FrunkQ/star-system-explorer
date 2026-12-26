@@ -11,7 +11,7 @@ import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness
 const { screens } = cli();
 const server = await serve();
 const shot = shooter(screens);
-const EARTH = "u:kestrel/sys:sol/body:2";
+const EARTH = "u:kestrel/sys:sol/body:earth";
 
 try {
   const browser = await chromium.launch();

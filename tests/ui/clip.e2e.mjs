@@ -83,7 +83,7 @@ try {
     assert.equal(await hash(), h0, "copying and reading a paste change nothing");
 
     // Paste here: the copy joins the chart as one change, at a new address.
-    const copyOf = gm.locator('.area-chart .body[data-address="u:kestrel/sys:1/body:6"]');
+    const copyOf = gm.locator('.area-chart .body[data-address="u:kestrel/sys:1/body:@1"]');
     const present = (yes) => (yes ? copyOf.waitFor() : copyOf.waitFor({ state: "detached" }));
     await paste(gm, text);
     await dlg.waitFor();

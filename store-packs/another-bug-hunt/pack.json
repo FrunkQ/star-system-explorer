@@ -88,7 +88,7 @@
        }
       },
       {
-       "id": "samsa-1",
+       "id": "0",
        "name": "Samsa I",
        "kind": "planet",
        "host": "samsa",
@@ -124,7 +124,7 @@
        }
       },
       {
-       "id": "samsa-2",
+       "id": "1",
        "name": "Samsa II",
        "kind": "planet",
        "host": "samsa",
@@ -160,7 +160,7 @@
        }
       },
       {
-       "id": "samsa-3",
+       "id": "2",
        "name": "Samsa III",
        "kind": "planet",
        "host": "samsa",
@@ -231,7 +231,7 @@
        }
       },
       {
-       "id": "samsa-4",
+       "id": "3",
        "name": "Samsa IV",
        "kind": "planet",
        "host": "samsa",
@@ -281,7 +281,7 @@
        }
       },
       {
-       "id": "samsa-5",
+       "id": "4",
        "name": "Samsa V",
        "kind": "planet",
        "host": "samsa",
@@ -359,7 +359,7 @@
        }
       },
       {
-       "id": "samsa-6",
+       "id": "5",
        "name": "Samsa VI",
        "kind": "planet",
        "host": "samsa",
@@ -472,7 +472,7 @@
        }
       },
       {
-       "id": "samsa-7",
+       "id": "6",
        "name": "Samsa VII",
        "kind": "planet",
        "host": "samsa",
@@ -522,7 +522,7 @@
        }
       },
       {
-       "id": "samsa-8",
+       "id": "7",
        "name": "Samsa VIII",
        "kind": "planet",
        "host": "samsa",

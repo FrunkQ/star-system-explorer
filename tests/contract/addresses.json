@@ -1,0 +1,256 @@
+{
+ "about": "One address grammar, two readers: crates/sse-core/src/address.rs and packages/ui-contract/src/address.ts. Both run every row.",
+ "good": [
+  {
+   "text": "u:home",
+   "segments": [
+    [
+     "u",
+     "home"
+    ]
+   ],
+   "authored": false,
+   "parent": null,
+   "system": null
+  },
+  {
+   "text": "u:home/sys:sol/body:earth/body:moon",
+   "segments": [
+    [
+     "u",
+     "home"
+    ],
+    [
+     "sys",
+     "sol"
+    ],
+    [
+     "body",
+     "earth"
+    ],
+    [
+     "body",
+     "moon"
+    ]
+   ],
+   "authored": false,
+   "parent": "u:home/sys:sol/body:earth",
+   "system": "u:home/sys:sol"
+  },
+  {
+   "text": "u:g3/cell:2.2.2/halo:3/cell:671_-1_0/sys:f137879k7",
+   "segments": [
+    [
+     "u",
+     "g3"
+    ],
+    [
+     "cell",
+     "2.2.2"
+    ],
+    [
+     "halo",
+     "3"
+    ],
+    [
+     "cell",
+     "671_-1_0"
+    ],
+    [
+     "sys",
+     "f137879k7"
+    ]
+   ],
+   "authored": false,
+   "parent": "u:g3/cell:2.2.2/halo:3/cell:671_-1_0",
+   "system": "u:g3/cell:2.2.2/halo:3/cell:671_-1_0/sys:f137879k7"
+  },
+  {
+   "text": "u:g3/cell:2.2.2/halo:3/cell:671_-1_0/sys:f137879k7/body:2/feature:crater@3.0.41.7.0",
+   "segments": [
+    [
+     "u",
+     "g3"
+    ],
+    [
+     "cell",
+     "2.2.2"
+    ],
+    [
+     "halo",
+     "3"
+    ],
+    [
+     "cell",
+     "671_-1_0"
+    ],
+    [
+     "sys",
+     "f137879k7"
+    ],
+    [
+     "body",
+     "2"
+    ],
+    [
+     "feature",
+     "crater@3.0.41.7.0"
+    ]
+   ],
+   "authored": false,
+   "parent": "u:g3/cell:2.2.2/halo:3/cell:671_-1_0/sys:f137879k7/body:2",
+   "system": "u:g3/cell:2.2.2/halo:3/cell:671_-1_0/sys:f137879k7"
+  },
+  {
+   "text": "u:demo/patch:3:1a2f/sys:12/body:@1",
+   "segments": [
+    [
+     "u",
+     "demo"
+    ],
+    [
+     "patch",
+     "3:1a2f"
+    ],
+    [
+     "sys",
+     "12"
+    ],
+    [
+     "body",
+     "@1"
+    ]
+   ],
+   "authored": true,
+   "parent": "u:demo/patch:3:1a2f/sys:12",
+   "system": "u:demo/patch:3:1a2f/sys:12"
+  },
+  {
+   "text": "u:home/sys:@spinward-marches-1910/body:@1/feature:@port-ashby",
+   "segments": [
+    [
+     "u",
+     "home"
+    ],
+    [
+     "sys",
+     "@spinward-marches-1910"
+    ],
+    [
+     "body",
+     "@1"
+    ],
+    [
+     "feature",
+     "@port-ashby"
+    ]
+   ],
+   "authored": true,
+   "parent": "u:home/sys:@spinward-marches-1910/body:@1",
+   "system": "u:home/sys:@spinward-marches-1910"
+  },
+  {
+   "text": "u:home/sys:sol/belt:main-belt",
+   "segments": [
+    [
+     "u",
+     "home"
+    ],
+    [
+     "sys",
+     "sol"
+    ],
+    [
+     "belt",
+     "main-belt"
+    ]
+   ],
+   "authored": false,
+   "parent": "u:home/sys:sol",
+   "system": "u:home/sys:sol"
+  },
+  {
+   "text": "u:home/construct:lander",
+   "segments": [
+    [
+     "u",
+     "home"
+    ],
+    [
+     "construct",
+     "lander"
+    ]
+   ],
+   "authored": false,
+   "parent": "u:home",
+   "system": null
+  }
+ ],
+ "bad": [
+  "",
+  "sys:1",
+  "u:x/u:y",
+  "u:x/Body:1",
+  "u:x/body:",
+  "u:x/body",
+  "u:x/body:a b",
+  "u:x//sys:1",
+  "u:x/",
+  "u:x/body:@",
+  "u:x/body:@Port",
+  "u:x/body:@a.b",
+  "u:x/body:@-a",
+  "u:x/body:@a-",
+  "u:x/body:@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+ ],
+ "slugs": [
+  [
+   "solar-system-earth",
+   "solar-system-earth"
+  ],
+  [
+   "TRAPPIST-1 b",
+   "trappist-1-b"
+  ],
+  [
+   "  Uggi (Traveller) ",
+   "uggi-traveller"
+  ],
+  [
+   "___",
+   "x"
+  ],
+  [
+   "",
+   "x"
+  ],
+  [
+   "Spinward Marches 1910",
+   "spinward-marches-1910"
+  ],
+  [
+   "Étoile d'Or",
+   "toile-d-or"
+  ],
+  [
+   "Kelvin",
+   "kelvin"
+  ],
+  [
+   "id-1771180248009-6f9w6l9qd-and-a-great-deal-more-text-than-fits",
+   "id-1771180248009-6f9w6l9qd-and-a-great-de-6fae83"
+  ],
+  [
+   "A long name for a placed system é 1234.56 -789.01 23.45",
+   "a-long-name-for-a-placed-system-1234-56-7-2a5378"
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-4e8d2a"
+  ]
+ ]
+}

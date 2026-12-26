@@ -148,8 +148,7 @@ names. The op `keep_thing { address, reason }` keeps any stub whose level is kno
   The one body view (R5) replaces them with SI facts; no level after stars stores a Rust struct as text.
 - Level rows load from a list of built-in files in the kernel (`levels.rs`), not through the pack stack or the
   settings door. They move onto the stack with the settings door's keys before a second level lands.
-- Address spellings: star cells are `cell:x_y_z`, web cells `cell:x.y.z`; features have older grammars beside
-  `feature:<kind>@<place key>`, the one this engine uses. Settled in R3 with the address type.
+- Address spellings: settled in `SSE4-addresses.md` (its own debts are listed there).
 
 ## 7. Not in R0
 

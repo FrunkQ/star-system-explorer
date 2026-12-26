@@ -17,7 +17,7 @@
   import { createWorkspace } from "./workspace.svelte.ts";
   import StarGallery from "../../views/reference/src/StarGallery.svelte";
   import { tilesFromScheme, type GalleryStar, type StarTile } from "../../views/reference/src/star-gallery.ts";
-  import { classesOnStack, className, sayNumber, type PackDoc } from "../../ui-contract/src/index.ts";
+  import { addressSlug, lastOf, classesOnStack, className, sayNumber, type PackDoc } from "../../ui-contract/src/index.ts";
 
   let { session, context, onadopted, start = "import", view, onview, file = null, packs = [], onpack }: { /** The star systems the campaign's own packs carry, and opening one. */ packs?: readonly { id: string; title: string; about: string }[]; onpack?: (id: string) => void; file?: { text: string; name: string } | null; view?: import("../../ui-contract/src/index.ts").ViewChoice; onview?: (c: import("../../ui-contract/src/index.ts").ViewChoice) => void; session: ViewSession; context: Omit<ViewContext, "workspace" | "params" | "session">; onadopted?: (systems: { system: string; title: string }[], note: string, state_hash: string) => void; start?: "import" | "generate" } = $props();
 
@@ -130,7 +130,7 @@
     if (!picked) return;
     const n = picked.desc.now;
     const name = seed.trim() || picked.tile.name;
-    const id = slug(name);
+    const id = addressSlug(name);
     const v3 = { id: `sys-${id}`, name, seed: id, epochT0: 0, age_Gyr: picked.ask.age_yr / 1e9, nodes: [{ id: "star", name: `${name} A`, parentId: null, kind: "body", roleHint: "star", massKg: n.mass_kg, radiusKm: n.radius_m / 1000, temperatureK: n.teff_k, ...(pickedCode ? { classes: [`star/${pickedCode.replace(/\s+/g, "")}`] } : {}) }] };
     busy = true;
     problem = null;
@@ -146,7 +146,7 @@
   async function grow() {
     busy = true;
     problem = null;
-    const req: FormationRequest = { seed, block, system: `${universeRoot}/sys:@${slug(seed)}`, ...(picked ? pickedPins : pinMass ? { star_pins: { primary_mass: Number(mass), ...countPin } } : starCount !== "seed" ? { star_pins: countPin } : {}) };
+    const req: FormationRequest = { seed, block, system: `${universeRoot}/sys:@${addressSlug(seed)}`, ...(picked ? pickedPins : pinMass ? { star_pins: { primary_mass: Number(mass), ...countPin } } : starCount !== "seed" ? { star_pins: countPin } : {}) };
     const r = await session.runFormation(req);
     busy = false;
     if (!r.ok) return void ((problem = r.message), (grown = null));
@@ -158,7 +158,6 @@
   // ── Adopt (part 2) ──
   // A grown system takes an address under the campaign's universe named for its seed, so the same seed lands in the same place.
   const universeRoot = $derived(session.universe.root);
-  const slug = (t: string) => t.trim().toLowerCase().replace(/[^a-z0-9._:-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "seed";
   let adoptedNote = $state<string | null>(null);
   async function adopt() {
     busy = true;
@@ -170,7 +169,7 @@
     // The import was previewed under its own universe id; adopted, the same systems sit under the campaign's root.
     const tail = (a: string) => a.split("/").slice(1).join("/");
     const names = tab === "import" ? new Map(systems.map((x) => [tail(x.address), x.name])) : new Map([[tail(r.result.systems[0] ?? ""), `Seed "${grownSeed}"`]]);
-    const list = r.result.systems.map((x) => ({ system: x, title: names.get(tail(x)) ?? x.split("/").pop()! }));
+    const list = r.result.systems.map((x) => ({ system: x, title: names.get(tail(x)) ?? lastOf(x) }));
     const note = `Added ${list.map((x) => x.title).join(", ")} to the campaign: ${r.result.facts} facts in ${r.result.events.length} ${r.result.events.length === 1 ? "event" : "events"} on the chronicle.`;
     adoptedNote = note;
     onadopted?.(list, note, r.result.state_hash);

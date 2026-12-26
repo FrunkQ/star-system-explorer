@@ -14,7 +14,7 @@
       "id": "menu",
       "caption": "Every object has its own menu of what you can do with it.",
       "target": {
-        "css": "[data-address$=\"sys:sol/body:3\"]"
+        "css": "[data-address$=\"sys:sol/body:mars\"]"
       },
       "gesture": "menu",
       "turn": "Your turn: right-click Mars.",

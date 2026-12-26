@@ -5,9 +5,14 @@
 //! run of `[A-Za-z0-9._:@-]` (patch keys contain colons, e.g. `patch:3:1a2f`,
 //! so a segment splits on its first colon only).
 //!
-//! Generated children use the index the parent's resolve gave them (a decimal
-//! key). Authored children live in their own namespace: keys starting with `@`
-//! (`body:@1`), which generated keys never use, so they cannot collide.
+//! Who made a thing shows in its key:
+//! - **plain**: the universe's own, keyed by what its draw is made from
+//!   (`body:3`, `sys:f137879k7`, `feature:crater@3.0.41.7.0`), or a catalogue's,
+//!   keyed by its row's id (`body:earth`). Never a count of what else there is.
+//! - **`@<slug>`**: the table's, made by hand or imported (`body:@1`,
+//!   `sys:@spinward-marches-1910`). The universe never uses these keys, so the
+//!   two cannot collide. `slug` has the rules, `kinds` which kinds need it.
+//!
 //! Renaming changes a label, never an address.
 
 use serde::{Deserialize, Serialize};
@@ -37,8 +42,11 @@ impl Segment {
         {
             return Err(AddressError::BadKey(key.to_owned()));
         }
-        if key.starts_with('@') && key.len() == 1 {
-            return Err(AddressError::BadKey(key.to_owned()));
+        if key
+            .strip_prefix('@')
+            .is_some_and(|s| !crate::slug::is_slug(s))
+        {
+            return Err(AddressError::BadAuthoredKey(key.to_owned()));
         }
         Ok(Segment {
             kind: kind.to_owned(),
@@ -69,10 +77,19 @@ pub enum AddressError {
     BadSegment(String),
     BadKind(String),
     BadKey(String),
+    /// An `@` key that is not a slug.
+    BadAuthoredKey(String),
 }
 impl fmt::Display for AddressError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{self:?}")
+        match self {
+            AddressError::BadAuthoredKey(k) => write!(
+                f,
+                "{k:?}: after the @, a key is 1 to {} lower-case letters, digits and inner dashes",
+                crate::slug::MAX
+            ),
+            _ => write!(f, "{self:?}"),
+        }
     }
 }
 impl std::error::Error for AddressError {}
@@ -171,30 +188,51 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
+    /// The rows the interface's reader runs too (`tests/contract/addresses.json`).
     #[test]
-    fn parse_display_and_namespaces() {
-        let a: Address = "u:demo/patch:3:1a2f/sys:12/body:@1".parse().unwrap();
-        assert_eq!(a.to_string(), "u:demo/patch:3:1a2f/sys:12/body:@1");
-        assert!(a.last().is_authored());
-        let g = a.parent().unwrap().child("body", 1).unwrap();
-        assert_ne!(g, a, "authored and generated children never collide");
-        assert!(a.parent().unwrap().contains(&a));
-        assert!(!a.contains(&a.parent().unwrap()));
-        for bad in [
-            "",
-            "sys:1",
-            "u:x/u:y",
-            "u:x/Body:1",
-            "u:x/body:",
-            "u:x/body:a b",
-            "u:x//sys:1",
-            "u:x/body:@",
-        ] {
-            assert!(
-                bad.parse::<Address>().is_err(),
-                "{bad:?} should be rejected"
-            );
+    fn reads_as_the_interface_reads() {
+        #[derive(Deserialize)]
+        struct Good {
+            text: String,
+            segments: Vec<(String, String)>,
+            authored: bool,
+            parent: Option<String>,
         }
+        #[derive(Deserialize)]
+        struct Vectors {
+            good: Vec<Good>,
+            bad: Vec<String>,
+            slugs: Vec<(String, String)>,
+        }
+        let v: Vectors =
+            serde_json::from_str(include_str!("../../../tests/contract/addresses.json")).unwrap();
+        for g in &v.good {
+            let a: Address = g.text.parse().unwrap();
+            assert_eq!(a.to_string(), g.text);
+            let segments: Vec<_> = a
+                .segments()
+                .iter()
+                .map(|s| (s.kind().to_owned(), s.key().to_owned()))
+                .collect();
+            assert_eq!(segments, g.segments);
+            assert_eq!(a.last().is_authored(), g.authored, "{a}");
+            assert_eq!(a.parent().map(|p| p.to_string()), g.parent);
+        }
+        for bad in &v.bad {
+            assert!(bad.parse::<Address>().is_err(), "{bad:?} was read");
+        }
+        for (text, slug) in &v.slugs {
+            assert_eq!(&crate::slug::slug(text), slug);
+        }
+    }
+
+    #[test]
+    fn the_tables_children_never_meet_the_universes() {
+        let system: Address = "u:demo/sys:12".parse().unwrap();
+        let (drawn, made) = (system.child("body", 1), system.authored_child("body", 1));
+        assert_ne!(drawn, made);
+        let made = made.unwrap();
+        assert!(system.contains(&made) && !made.contains(&system));
     }
 
     proptest! {

@@ -155,3 +155,4 @@ untested web_slice
 untested window_view
 quiet redo_world # drops what the kernel kept of a world and says so; the next read of it is gated on its own
 quiet starts_preview # says for how many things a changed start would run, asked of their facts: no physics number of its own
+quiet enter_sheet # copies a catalogue sheet's printed values into the record; reads no physics

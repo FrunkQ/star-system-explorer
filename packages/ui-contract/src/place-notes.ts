@@ -7,6 +7,7 @@
 //  - the description is for everyone (tag "description", the same tag Describe uses on a body, V3 gap 23);
 //  - GM notes are for the game master only (tag "gm-notes", audience "gm");
 //  - notes never change the universe's state hash.
+import { rootOf } from "./address.ts";
 import type { RecordRead } from "./constructs.ts";
 
 export type PlaceNoteKind = "description" | "gm-notes";
@@ -26,7 +27,7 @@ export interface PlaceText {
 
 /** The universe's root address, where campaign-wide notes live ("u:kestrel/sys:1/body:3" → "u:kestrel"). */
 export function campaignAddress(address: string): string {
-  return address.split("/")[0]!;
+  return rootOf(address);
 }
 
 /**

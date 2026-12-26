@@ -3099,6 +3099,24 @@ Keep what a region scan of a world finds (R3), for the reason `scan`: the landfo
 | `body` | text | required |  |
 | `site` | GroundSite | required |  |
 
+## `enter_sheet`
+
+Enter a catalogued system's sheet (a pack's `provides.other.systems`, such as the Solar System) as facts, every row at its own id (`<system>/body:earth/body:moon`), in one event. Entering it again brings the system up to date: only what the sheet has changed is written, and what the table has changed since stays as it is. Without `apply` it only counts what would be written.
+
+- light, writes (shared) when `apply` is given; otherwise reads; touches system, record; needs gm; settling
+- Answers: `sheet_entered`
+- Edge: writes one event; nothing is drawn
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | required |  |
+| `title` | text | required | What the system is called on the chart's list. |
+| `pack` | text | required | The pack the sheet came from, by id. |
+| `id` | text | required | The sheet's own id in that pack. |
+| `sheet` | any JSON | optional | The sheet itself (`sse.pack/2`, a system). Left out, the Solar System as built in. |
+| `evidence` | text | optional | `catalogued` (the default: measured) or `authored` (made up). |
+| `apply` | true or false | optional |  |
+
 ## `make_thing`
 
 Make a thing by hand on an authored level (R0b): one engine record, how `authored`, kept by the edit that makes it. `address` ends in an authored key (`<body>/feature:@<slug>`: lower-case letters, digits and `-`, at most 48 characters); `level` names an authored level row (`place`); `facts` maps each fact under the row's prefixes to its value. A thing already there is refused: change it with `set_values`.

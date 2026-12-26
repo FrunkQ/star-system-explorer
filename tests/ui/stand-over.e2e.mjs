@@ -32,10 +32,10 @@ try {
   await view(gm, "Scale", "Real");
   const moon = await gm.waitForFunction((s) => {
     const f = document.querySelector(s)?.getAttribute("data-frame");
-    return f && /body:\d+\/body:\d+$/.test(f) ? f : null;
+    return f && /body:[\w@-]+\/body:[\w@-]+$/.test(f) ? f : null;
   }, S3D, { timeout: 30000 });
   const MOON = await moon.jsonValue();
-  const EARTH = MOON.replace(/\/body:\d+$/, "");
+  const EARTH = MOON.replace(/\/body:[\w@-]+$/, "");
   // Choose Earth (as "Look at Earth" does), then stand 110 km up and look at it.
   await gm.evaluate((a) => window.sse.drive("select", { address: a }), EARTH);
   await view3d.locator("[data-zoom-chip]").click();

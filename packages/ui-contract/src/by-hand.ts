@@ -3,6 +3,7 @@
 // aim (Alex: "good for initial population... getting them close enough"); dragging and typing stay the exact tools.
 // Pure helpers only: the kernel makes the system (adopt) and the construct (create, then one flight-log piece that
 // parks it), and every figure it draws is the kernel's.
+import { addressSlug } from "./address.ts";
 import type { Json } from "./json.ts";
 import type { MapPoint } from "./your-systems.ts";
 import type { ConstructTemplate } from "./constructs.ts";
@@ -86,25 +87,13 @@ export interface StarStart {
 /** What `adopt` is asked for a system placed by hand: grown round the chosen star (its worlds arrive), with a seed of its own. */
 export function placedFormation(root: string, name: string, star: StarStart | null, at: MapPoint): { seed: string; system: string; star_pins?: { primary_mass: number }; inherit_pins?: { age_gyr: number } } {
   const seed = `${name.trim() || "placed"} ${[at.x, at.y, at.z].map((v) => Math.round(v * 100) / 100).join(" ")}`;
-  return { seed, system: `${root}/sys:@${seedSlug(seed)}`, ...(star ? { star_pins: { primary_mass: star.mass_msun }, inherit_pins: { age_gyr: star.age_gyr } } : {}) };
-}
-
-/** A seed as an address key, as Make a system writes one. */
-export function seedSlug(t: string): string {
-  return (
-    t
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9._:-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 40) || "seed"
-  );
+  return { seed, system: `${root}/sys:@${addressSlug(seed)}`, ...(star ? { star_pins: { primary_mass: star.mass_msun }, inherit_pins: { age_gyr: star.age_gyr } } : {}) };
 }
 
 /** A star alone (for the GM to add every world by hand), as the V3 importer's door takes it: the one way an authored star enters the chronicle today. */
 export function starAloneSave(name: string, star: { mass_kg: number; radius_m: number; teff_k: number; age_gyr: number }, at: MapPoint): string {
   const n = name.trim() || "New system";
-  const id = seedSlug(`${n} ${Math.round(at.x * 100)} ${Math.round(at.y * 100)} ${Math.round(at.z * 100)}`);
+  const id = addressSlug(`${n} ${Math.round(at.x * 100)} ${Math.round(at.y * 100)} ${Math.round(at.z * 100)}`);
   return JSON.stringify({
     id: `sys-${id}`,
     name: n,

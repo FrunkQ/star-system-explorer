@@ -14,7 +14,7 @@
 //   holds and the audience's does not (hidden names and secret notes).
 //
 // V3's AI context fields (seedText, style, length) carry over as the GM's notes.
-import { describeFact, fieldWords, subjectName, valueWords, type PlayerScene, type SiftResult, type Vocab } from "../../ui-contract/src/index.ts";
+import { parentAddress, describeFact, fieldWords, subjectName, valueWords, type PlayerScene, type SiftResult, type Vocab } from "../../ui-contract/src/index.ts";
 import { draftLoop, type Ask, type LoopResult } from "./loop.ts";
 
 export interface StoryEvent {
@@ -84,7 +84,7 @@ export function factsBundle(scene: PlayerScene, vocab: Vocab, o: { title?: strin
  */
 export function aboutOne(scene: PlayerScene, address: string): PlayerScene | null {
   if (!scene.subjects.some((x) => x.address === address)) return null;
-  const up = (a: string) => a.slice(0, Math.max(0, a.lastIndexOf("/")));
+  const up = parentAddress;
   const keep = (x: PlayerScene["subjects"][number]) => x.address === address || x.address === up(address) || up(x.address) === address || x.address === scene.scope;
   return { ...scene, subjects: scene.subjects.filter(keep) };
 }

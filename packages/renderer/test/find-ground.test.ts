@@ -91,6 +91,16 @@ test("a set that wants a storm goes where the kernel's own rain is heaviest, not
   assert.ok(calm.ok && calm.at.canopy_m === 40 && calm.at.storm === undefined, JSON.stringify(calm));
 });
 
+test("a storm that hardly rains does not end the search: it looks on for one that soaks a place", async () => {
+  // Thirty woods on one face, a storm over every one, and only the shortest woods get real rain from it.
+  const many = face(0, Array.from({ length: 30 }, (_, q) => ({ i: 3 + 5 * (q % 6), j: 3 + 5 * Math.floor(q / 6), closure: 0.9, canopy_m: q === 17 ? 20 : 30, moist: 0.9 })));
+  const short = thickestWoods(read([many]), 999, 1).find((w) => w.canopy_m === 20)!;
+  const over = { ...storm(9000, 50, 0), track: [[6, 0, -150], [12, 0, 0], [15, 0, 60]] };
+  const k = { ...setting([over], (lat) => (Math.abs(lat - short.lat_deg) < 0.01 ? 45 : 5)), livingCover: async () => ({ ok: true, living: read([many]) }) } as unknown as SettingReader;
+  const r = await findSetting(k, where, ["storm"]);
+  assert.ok(r.ok && r.at.storm?.rain_mm_day === 45, JSON.stringify(r));
+});
+
 test("it stops looking once a few places have all that is wanted: each river scan costs the GM time", async () => {
   // Thirty woods on one face, each with a river beside it.
   const many = face(0, Array.from({ length: 30 }, (_, q) => ({ i: 3 + 5 * (q % 6), j: 3 + 5 * Math.floor(q / 6), closure: 0.9, canopy_m: 30, moist: 0.9 })));

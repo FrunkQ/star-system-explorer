@@ -8,7 +8,7 @@
   import { tick } from "svelte";
   import { FrameSteps, Picker, opensFrom } from "../../../chart-grammar/src/index.ts";
   import PlaceNotes from "./PlaceNotes.svelte";
-  import { LEVELS, LEVEL_WORDS, LEVEL_SCALE, levelLine, waysOf, PLACE_WORDS, SUBJECT_KIND_ORDER, subjectItems, subjectKinds, insideOf, trailRoot, campaignAddress, webId, WEB_SLICES_MPC, type ElsewhereItem, type Level, type LevelCell, type PickItem, type Place, type PlaceNote, type PlaceScale, type PlaceStep, type RailGroup, type RailLine, type RailScale, type SceneSubject, type ViewSession, type Framing, type FrameStep } from "../../../ui-contract/src/index.ts";
+  import { lastOf, LEVELS, LEVEL_WORDS, LEVEL_SCALE, levelLine, waysOf, PLACE_WORDS, SUBJECT_KIND_ORDER, subjectItems, subjectKinds, insideOf, trailRoot, campaignAddress, webId, WEB_SLICES_MPC, type ElsewhereItem, type Level, type LevelCell, type PickItem, type Place, type PlaceNote, type PlaceScale, type PlaceStep, type RailGroup, type RailLine, type RailScale, type SceneSubject, type ViewSession, type Framing, type FrameStep } from "../../../ui-contract/src/index.ts";
 
   type Rail = { group: RailGroup; words: string; lines: RailLine[] }[];
   let {
@@ -233,7 +233,7 @@
   // Find (17.2's Find): the one picker, campaign-wide. Its content is what the place line's picker held.
   const downScale = $derived<PlaceScale | null>(railScale === "web" ? "cluster" : railScale === "cluster" ? "galaxy" : null);
   const belowNote = $derived(downScale ? notes[railScale as PlaceScale] : undefined);
-  const systemTitle = (s: string) => (s ? (adoptedSystems.find((x) => x.system === s)?.title ?? s.split("/").pop()!) : baseTitle);
+  const systemTitle = (s: string) => (s ? (adoptedSystems.find((x) => x.system === s)?.title ?? lastOf(s)) : baseTitle);
   function placeWords(p: Place): string {
     if (p.scale === "world") return `${p.label ?? "A world"} · ${systemTitle(p.system)}`;
     if (p.scale === "system") return systemTitle(p.system);

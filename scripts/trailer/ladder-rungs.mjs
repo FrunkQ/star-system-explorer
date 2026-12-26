@@ -9,7 +9,7 @@ export const LADDER_DATE = "2026-11-26T12:00:00Z";
 export const STYLES = ["Chart", "3D", "Wireframe", "True"];
 
 const enc = encodeURIComponent;
-/** A world's place link: `body` is its address under the system ("body:3", "body:2/body:0" for the Moon). */
+/** A world's place link: `body` is its address under the system ("body:mars", "body:earth/body:moon" for the Moon). */
 const world = (ctx, body, screen = "body", query = "") => `#chart/world/${enc(ctx.sys)}/${enc(`${ctx.sys}/${body}`)}~${screen}${query ? `?${query}` : ""}`;
 
 // Lava tubes and caves are the kernel's own: no real pit is named and no site is fixed. A shot finds its opening from
@@ -48,7 +48,7 @@ async function onTheGround(page) {
  * catching up), until the chart hands over to Land over the same spot; then waits for Land's arrival. Puts on `row`
  * how long the zoom took, how long it waited on the ground being built, and when it handed over and arrived;
  * `ctx.mark("handover")`, where the caller gives one, marks the hand-over on its timeline. */
-async function comeDown(page, ctx, row = {}, body = "body:2") {
+async function comeDown(page, ctx, row = {}, body = "body:earth") {
   const t0 = Date.now();
   const group = page.locator("[data-view-controls]").getByRole("group", { name: "View style" }).first();
   const tb = group.getByRole("button", { name: /^True(\b|$)/ }).first();
@@ -101,7 +101,7 @@ async function comeDown(page, ctx, row = {}, body = "body:2") {
  * GU10: `openings`, each at a passage node) or entrance node (v1) carries where it is. Fields nearer the equator come
  * first (a high sun at midday), and within a field a skylight before a pit chain before a rille. */
 async function findOpening(ctx) {
-  const body = `${ctx.sys}/body:2/body:0`;
+  const body = `${ctx.sys}/body:earth/body:moon`;
   const sv = await ctx.ask({ op: "survey_surface", system: ctx.sys, body, quick: true, limit: 0 });
   const fields = (sv?.survey?.tubes ?? [])
     .filter((f) => Array.isArray(f.dir) && f.length_km > 0 && !f.speculative)
@@ -130,7 +130,7 @@ async function nearCave(page, ctx, rec, back_m) {
   const o = await findOpening(ctx);
   if (!o) return void (rec.note = "the kernel's cave survey found no opening in any of the Moon's tube fields");
   const lon = o.lon - ((back_m / 1000 / MOON_RADIUS_KM) * (180 / Math.PI)) / Math.max(0.05, Math.cos((o.lat * Math.PI) / 180));
-  await ctx.goTo(world(ctx, "body:2/body:0", "surface", `site=${o.lat.toFixed(6)},${lon.toFixed(6)}&time=midday`));
+  await ctx.goTo(world(ctx, "body:earth/body:moon", "surface", `site=${o.lat.toFixed(6)},${lon.toFixed(6)}&time=midday`));
   await onTheGround(page);
   // Land's own word on the nearest opening it cut into the ground: kind|east,north of the landing (m)|width (m).
   const near = await page.locator("[data-surface]").first().getAttribute("data-cave-near").catch(() => null);
@@ -172,19 +172,19 @@ export const RUNGS = [
   { n: 5, id: "sky", title: "Sky from Earth", hash: (c) => `#chart/system/${enc(c.sys)}~window`, prepare: fromBesideEarth, settleMs: 6000 },
   { n: 5, id: "sky-stars", title: "Sky from Earth, stars behind", hash: (c) => `#chart/system/${enc(c.sys)}~window`, prepare: withStarsBehind, settleMs: 6000, waitMs: 300000 },
   { n: 6, id: "system", title: "The Solar System", hash: (c) => `#chart/system/${enc(c.sys)}~system` },
-  { n: 7, id: "earth", title: "Earth from orbit", hash: (c) => world(c, "body:2") },
-  { n: 7, id: "mars", title: "Mars from orbit", hash: (c) => world(c, "body:3") },
-  { n: 7, id: "moon", title: "The Moon from orbit", hash: (c) => world(c, "body:2/body:0") },
-  { n: 8, id: "jupiter", title: "Jupiter", hash: (c) => world(c, "body:4") },
-  { n: 8, id: "saturn", title: "Saturn and its rings", hash: (c) => world(c, "body:5") },
-  { n: 9, id: "phobos", title: "Phobos, a small body", hash: (c) => world(c, "body:3/body:0") },
-  { n: 9, id: "sizes", title: "Sizes (Earth beside others)", hash: (c) => world(c, "body:2", "compare") },
+  { n: 7, id: "earth", title: "Earth from orbit", hash: (c) => world(c, "body:earth") },
+  { n: 7, id: "mars", title: "Mars from orbit", hash: (c) => world(c, "body:mars") },
+  { n: 7, id: "moon", title: "The Moon from orbit", hash: (c) => world(c, "body:earth/body:moon") },
+  { n: 8, id: "jupiter", title: "Jupiter", hash: (c) => world(c, "body:jupiter") },
+  { n: 8, id: "saturn", title: "Saturn and its rings", hash: (c) => world(c, "body:saturn") },
+  { n: 9, id: "phobos", title: "Phobos, a small body", hash: (c) => world(c, "body:mars/body:phobos") },
+  { n: 9, id: "sizes", title: "Sizes (Earth beside others)", hash: (c) => world(c, "body:earth", "compare") },
   { n: 10, id: "descent", title: "Coming down onto Earth (zoom from System True)", hash: (c) => `#chart/system/${enc(c.sys)}~system`, prepare: comeDown, waitMs: 300000 },
-  { n: 11, id: "ground-mars", title: "Ground at human height, Mars", hash: (c) => world(c, "body:3", "surface", "site=-5.4,137.8&time=midday"), prepare: onTheGround, settleMs: 8000 },
-  { n: 11, id: "ground-earth", title: "Ground at human height, Earth", hash: (c) => world(c, "body:2", "surface", "site=27.85,86.925&time=midday"), prepare: onTheGround, settleMs: 8000 },
-  { n: 12, id: "cave-mouth", title: "Cave mouth, the Moon", hash: (c) => world(c, "body:2/body:0", "body"), prepare: toCaveMouth, settleMs: 8000 },
-  { n: 12, id: "cave-inside", title: "Inside a cave, the Moon", hash: (c) => world(c, "body:2/body:0", "body"), prepare: intoTheCave, settleMs: 8000 },
-  { n: 13, id: "inside-jupiter", title: "Inside a giant, Jupiter", hash: (c) => world(c, "body:4", "surface"), settleMs: 8000 },
+  { n: 11, id: "ground-mars", title: "Ground at human height, Mars", hash: (c) => world(c, "body:mars", "surface", "site=-5.4,137.8&time=midday"), prepare: onTheGround, settleMs: 8000 },
+  { n: 11, id: "ground-earth", title: "Ground at human height, Earth", hash: (c) => world(c, "body:earth", "surface", "site=27.85,86.925&time=midday"), prepare: onTheGround, settleMs: 8000 },
+  { n: 12, id: "cave-mouth", title: "Cave mouth, the Moon", hash: (c) => world(c, "body:earth/body:moon", "body"), prepare: toCaveMouth, settleMs: 8000 },
+  { n: 12, id: "cave-inside", title: "Inside a cave, the Moon", hash: (c) => world(c, "body:earth/body:moon", "body"), prepare: intoTheCave, settleMs: 8000 },
+  { n: 13, id: "inside-jupiter", title: "Inside a giant, Jupiter", hash: (c) => world(c, "body:jupiter", "surface"), settleMs: 8000 },
 ];
 
 // Points of interest (Alex, 6 Dec: "shoot some images of cool PoIs or landscapes as you come across them ... so we can
@@ -193,11 +193,11 @@ export const RUNGS = [
 // shoot picks up to `per` of them (`radius_m` only places the stand-off point), notable first and one per kind, and stands south of each looking north (Land faces
 // north on arrival), on the ground and from the drone. Centres are just places to look, not real landmarks.
 export const POI_WORLDS = [
-  { id: "mars", name: "Mars", body: "body:3", radius_m: 3389.5e3, per: 4, centres: [[18, -133], [-5, -75], [-14, 175]] },
-  { id: "moon", name: "The Moon", body: "body:2/body:0", radius_m: 1737.4e3, per: 3, centres: [[8.5, 31.4], [-43, -11], [14.1, -56.8]] },
-  { id: "io", name: "Io", body: "body:4/body:0", radius_m: 1821.6e3, per: 3, centres: [[0, 0], [-30, 120]] },
-  { id: "earth", name: "Earth", body: "body:2", radius_m: 6371e3, per: 3, centres: [[64, -19], [19.4, -155.3], [36, -112]] },
-  { id: "mercury", name: "Mercury", body: "body:0", radius_m: 2439.7e3, per: 2, centres: [[0, 0], [30, 160]] },
+  { id: "mars", name: "Mars", body: "body:mars", radius_m: 3389.5e3, per: 4, centres: [[18, -133], [-5, -75], [-14, 175]] },
+  { id: "moon", name: "The Moon", body: "body:earth/body:moon", radius_m: 1737.4e3, per: 3, centres: [[8.5, 31.4], [-43, -11], [14.1, -56.8]] },
+  { id: "io", name: "Io", body: "body:jupiter/body:io", radius_m: 1821.6e3, per: 3, centres: [[0, 0], [-30, 120]] },
+  { id: "earth", name: "Earth", body: "body:earth", radius_m: 6371e3, per: 3, centres: [[64, -19], [19.4, -155.3], [36, -112]] },
+  { id: "mercury", name: "Mercury", body: "body:mercury", radius_m: 2439.7e3, per: 2, centres: [[0, 0], [30, 160]] },
 ];
 /** Where to stand for a feature `size_m` across: near enough that it is well inside the 2.5 km round the landing
  * where Land stamps landforms (Surface.svelte LANDFORM_RADIUS) and the 1.9 km the drone may fly, far enough back to

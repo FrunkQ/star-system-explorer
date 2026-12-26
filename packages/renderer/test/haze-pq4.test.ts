@@ -11,7 +11,7 @@ import type { WeatherCell, WeatherTile } from "../src/weather.ts";
 import { SURFACE_MATERIALS, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { Session } from "../../ui-contract/src/session.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
-import { readSol, solBatches, solSourceText } from "../../ui-contract/src/sol.ts";
+import { enterSol } from "../../ui-contract/src/sol.ts";
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
 
 const ORANGE: [number, number, number] = [0.85, 0.55, 0.25];
@@ -111,12 +111,7 @@ test("PQ4 on the Solar System: Titan's rim orange, not blue; Venus's haze cream;
     const packs = ["base-physics", "base-time", "base-reference"].map((p) => JSON.parse(text(`packs/${p}/pack.json`)));
     const s = await Session.open(k.client, gmSeat(), { id: "pq4", seed: "pq4" }, packs);
     const sys = "u:pq4/sys:sol";
-    const sheet = readSol(JSON.parse(text("packs/base-sol/pack.json")))!;
-    const { batches, addresses } = solBatches(sheet, sys);
-    for (const b of batches) {
-      const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
-      assert.equal(r.status, "applied");
-    }
+    const addresses = await enterSol(s, sys);
     const titan = await readTrueFace(s as never, sys, addresses.titan!, { detail: false });
     assert.ok(typeof titan !== "string" && titan.air, `Titan has its air: ${typeof titan === "string" ? titan : "no shell"}`);
     const haze = titan.air.haze;

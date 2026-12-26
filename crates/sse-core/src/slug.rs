@@ -1,32 +1,37 @@
-//! Stable address keys for imported things (address grammar RA, agreed with
-//! the collapse engine thread, 7 Dec 2026).
+//! The key of a thing people at the table made: `@<slug>` (see `address`).
 //!
-//! An imported thing is authored, not drawn, so it lives in the authored
-//! namespace: `@<slug>`. The slug comes from the thing's V3 id, never from its
-//! place in a list, so a key survives re-ordering and re-formation and two V3
-//! files can share one campaign. Rules: lower case `a-z`, `0-9` and `-` only,
-//! at most [`MAX`] characters; a longer slug is cut and ends in `-` plus a
-//! six-character hash tail of the whole id, inside the limit. A clash in the
-//! campaign takes `-2`, `-3`, ... The V3 id itself is kept as the provenance
-//! fact `import.v3.id`; the key carries no meaning of its own.
+//! A slug is `a-z`, `0-9` and inner `-`, at most [`MAX`] characters. It comes
+//! from an id or a seed, never from a secret name or a place in a list, so a
+//! key survives re-ordering, and two imports can share one campaign. A longer
+//! text is cut and ends in `-` plus a six-character hash tail of the whole
+//! text, inside the limit. The interface's copy is
+//! `packages/ui-contract/src/address.ts`; `tests/contract/addresses.json`
+//! pins both.
 
-use sse_core::ContentHash;
+use crate::draw::lane32::fnv1a32;
 use std::collections::BTreeSet;
 
-/// The longest key the grammar allows (without the `@`).
+/// The longest slug (without the `@`).
 pub const MAX: usize = 48;
 
-/// The slug of a V3 id (or a name, for a Traveller sector).
-pub fn slug(id: &str) -> String {
-    let mut s = String::with_capacity(id.len());
-    let mut dash = false;
-    for c in id.chars().flat_map(char::to_lowercase) {
+/// Is `s` a slug?
+pub fn is_slug(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= MAX
+        && s.bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        && !s.starts_with('-')
+        && !s.ends_with('-')
+}
+
+/// A text (an id, a seed, a sector and hex) as a slug.
+pub fn slug(text: &str) -> String {
+    let mut s = String::with_capacity(text.len());
+    for c in text.chars().flat_map(char::to_lowercase) {
         if c.is_ascii_lowercase() || c.is_ascii_digit() {
             s.push(c);
-            dash = false;
-        } else if !dash && !s.is_empty() {
+        } else if !s.is_empty() && !s.ends_with('-') {
             s.push('-');
-            dash = true;
         }
     }
     while s.ends_with('-') {
@@ -38,12 +43,12 @@ pub fn slug(id: &str) -> String {
     if s.len() <= MAX {
         return s;
     }
-    cut(&s, id, 0)
+    cut(&s, text, 0)
 }
 
 /// `s` cut so that `s` + `-` + a six-character hash tail + `extra` fits.
 fn cut(s: &str, whole: &str, extra: usize) -> String {
-    let tail = &ContentHash::of_bytes(whole.as_bytes()).hex()[..6];
+    let tail = &format!("{:08x}", fnv1a32(whole))[..6];
     let room = MAX - 7 - extra;
     let head = s[..room.min(s.len())].trim_end_matches('-');
     format!("{head}-{tail}")
@@ -75,21 +80,16 @@ mod tests {
 
     #[test]
     fn slugs_follow_the_grammar() {
-        assert_eq!(slug("solar-system-earth"), "solar-system-earth");
-        assert_eq!(slug("TRAPPIST-1 b"), "trappist-1-b");
-        assert_eq!(slug("  Uggi (Traveller) "), "uggi-traveller");
-        assert_eq!(slug("___"), "x");
         let long = "id-1771180248009-6f9w6l9qd-and-a-great-deal-more-text-than-fits";
         let s = slug(long);
         assert_eq!(s.len(), MAX, "{s}");
-        assert!(s
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'));
-        assert_ne!(
-            slug(long),
-            slug(&format!("{long}x")),
-            "the hash tail tells long ids apart"
-        );
+        assert!(is_slug(&s));
+        let other = slug(&format!("{long}x"));
+        assert_ne!(s, other, "the hash tail tells long ids apart");
+        for bad in ["", "-a", "a-", "A", "a b", "a.b", &"a".repeat(MAX + 1)] {
+            assert!(!is_slug(bad), "{bad:?}");
+            assert!(is_slug(&slug(bad)), "{bad:?}");
+        }
     }
 
     #[test]

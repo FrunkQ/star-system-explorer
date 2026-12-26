@@ -10,113 +10,21 @@
 use crate::protocol::args;
 use crate::protocol::{Request, Response};
 use crate::{err, Kernel, Universe};
-use sse_core::math as m;
 
 const SYSTEM: &str = "u:reference/sys:sol";
 
-/// The base-sol sheet, as built in (the catalogued Solar System is a base
-/// pack, the same one `frame.rs` reads the Sun's frame from).
-fn sol_sheet() -> serde_json::Value {
-    let p: serde_json::Value =
-        sse_core::json::from_text(sse_builtin::text("packs/base-sol/pack.json"))
-            .expect("base-sol pack");
-    p["provides"]["other"]["systems"]["sol"].clone()
-}
+/// A sheet's own spelling of its system's age (`sheets` holds it in seconds).
+pub(crate) const SHEET_AGE: &str = "system.age_gyr";
 
-/// The sheet's bodies at their addresses (Sun star:0, bodies body:N in
-/// sheet order, moons under their host), and the batch of catalogued
-/// edits, as `packages/ui-contract/src/sol.ts` builds them.
-pub(crate) fn sol_batch(
-    sheet: &serde_json::Value,
-    system: &str,
-) -> (Vec<(String, String)>, Vec<serde_json::Value>) {
-    let bodies = sheet["bodies"].as_array().cloned().unwrap_or_default();
-    let mut addr: Vec<(String, String)> = vec![];
-    let mut count: Vec<(String, usize)> = vec![];
-    let mut next = |under: &str, seg: &str| {
-        let key = format!("{under}|{seg}");
-        let i = match count.iter_mut().find(|(k, _)| *k == key) {
-            Some((_, n)) => {
-                *n += 1;
-                *n - 1
-            }
-            None => {
-                count.push((key, 1));
-                0
-            }
-        };
-        format!("{under}/{seg}:{i}")
-    };
-    let mut left: Vec<&serde_json::Value> = bodies.iter().collect();
-    while !left.is_empty() {
-        let Some(i) = left.iter().position(|b| match b["host"].as_str() {
-            None => true,
-            Some(h) => addr.iter().any(|(id, _)| id == h),
-        }) else {
-            break;
-        };
-        let b = left.remove(i);
-        let id = b["id"].as_str().unwrap_or_default().to_string();
-        let a = match b["host"].as_str() {
-            None => next(system, "star"),
-            Some(h) => {
-                let ha = addr
-                    .iter()
-                    .find(|(x, _)| x == h)
-                    .map(|x| x.1.clone())
-                    .unwrap_or_default();
-                if ha.contains("/star:") {
-                    next(system, "body")
-                } else {
-                    next(&ha, "body")
-                }
-            }
-        };
-        addr.push((id, a));
-    }
-    let at = |id: &str| addr.iter().find(|(x, _)| x == id).map(|x| x.1.clone());
-    let mut edits = vec![];
-    let mut edit = |a: &str, f: &str, v: serde_json::Value| {
-        edits.push(serde_json::json!({"address": a, "field": f, "value": v}));
-    };
-    for b in &bodies {
-        let Some(a) = b["id"].as_str().and_then(at) else {
-            continue;
-        };
-        edit(&a, "name", b["name"].clone());
-        edit(&a, "body.kind", b["kind"].clone());
-        match b["host"].as_str().and_then(at) {
-            Some(h) => edit(&a, "orbit.host", serde_json::Value::String(h)),
-            None => edit(
-                system,
-                "name",
-                serde_json::Value::String("Solar System".into()),
-            ),
-        }
-        let Some(values) = b["values"].as_object() else {
-            continue;
-        };
-        for (f, x) in values {
-            let unit = x["unit"].as_str().unwrap_or("1");
-            let v = &x["v"];
-            if f == "system.age_gyr" {
-                if let Some(g) = v.as_f64() {
-                    edit(
-                        system,
-                        "system.age",
-                        serde_json::json!(g * 1e9 * sse_core::sheet::YR_JULIAN),
-                    );
-                }
-                continue;
-            }
-            let value = match (unit, v.as_f64()) {
-                ("deg", Some(d)) => serde_json::json!(d * m::PI / 180.0),
-                _ => v.clone(),
-            };
-            edit(&a, f, value);
-        }
-    }
-    (addr, edits)
+/// The base-sol sheet, as built in.
+pub(crate) fn sol() -> &'static serde_json::Value {
+    static SOL: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+    SOL.get_or_init(|| {
+        let mut p: serde_json::Value =
+            sse_core::json::from_text(sse_builtin::text("packs/base-sol/pack.json"))
+                .expect("base-sol pack");
+        p["provides"]["other"]["systems"]["sol"].take()
+    })
 }
 
 impl Kernel {
@@ -126,21 +34,22 @@ impl Kernel {
             return Ok(u);
         }
         let campaign = self.universe.take();
-        let sheet = sol_sheet();
-        let (_, edits) = sol_batch(&sheet, SYSTEM);
         let opened = self.dispatch(Request::OpenUniverse {
             id: "reference".into(),
             seed: "reference".into(),
         });
         let out = match opened {
             Ok(Response::UniverseOpened { .. }) => {
-                let batch: Request = serde_json::from_value(serde_json::json!({
-                    "op": "set_authored_batch", "occurred_at_s": 0,
-                    "evidence": "catalogued", "source": "packs/base-sol", "edits": edits,
-                }))
-                .map_err(|e| err("bad_reference", e.to_string()))?;
-                match self.dispatch(batch) {
-                    Ok(Response::Authored { .. }) => self
+                match self.enter_sheet(args::EnterSheet {
+                    system: SYSTEM.into(),
+                    title: "Solar System".into(),
+                    pack: "sse.base-sol".into(),
+                    id: "sol".into(),
+                    sheet: None,
+                    evidence: None,
+                    apply: Some(true),
+                }) {
+                    Ok(Response::SheetEntered { .. }) => self
                         .universe
                         .take()
                         .ok_or_else(|| err("bad_reference", "the reference universe did not open")),
@@ -160,9 +69,15 @@ impl Kernel {
     ) -> Result<Response, Response> {
         let body: &str = &body;
         let tiles: &[crate::protocol::ReferenceTile] = &tiles;
-        let sheet = sol_sheet();
-        let (addr, _) = sol_batch(&sheet, SYSTEM);
-        let Some(address) = addr.iter().find(|(id, _)| id == body).map(|x| x.1.clone()) else {
+        let system = SYSTEM.parse().expect("a valid address");
+        let addr = crate::sheets::lay(crate::sheets::sol(), &system, "")
+            .map_err(|e| err("bad_sheet", e))?
+            .addresses;
+        let Some(address) = addr
+            .iter()
+            .find(|(id, _)| id == body)
+            .map(|x| x.1.to_string())
+        else {
             return Err(err(
                 "no_reference_body",
                 format!(

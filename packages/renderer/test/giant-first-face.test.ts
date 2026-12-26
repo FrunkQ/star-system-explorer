@@ -9,7 +9,7 @@ import { readTrueFace, type AirLook } from "../src/true-air.ts";
 import { limbSegments } from "../src/limb.ts";
 import { Session } from "../../ui-contract/src/session.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
-import { readSol, solBatches, solSourceText } from "../../ui-contract/src/sol.ts";
+import { enterSol } from "../../ui-contract/src/sol.ts";
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
 
 const text = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8");
@@ -20,9 +20,7 @@ test("a giant's coloured decks come first, before its closer detail, and are the
     const packs = ["base-physics", "base-time", "base-reference"].map((p) => JSON.parse(text(`packs/${p}/pack.json`)));
     const s = await Session.open(k.client, gmSeat(), { id: "first", seed: "first" }, packs);
     const sys = "u:first/sys:sol";
-    const sheet = readSol(JSON.parse(text("packs/base-sol/pack.json")))!;
-    const { batches, addresses } = solBatches(sheet, sys);
-    for (const b of batches) await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
+    const addresses = await enterSol(s, sys);
     const neptune = (addresses as Record<string, string>)["neptune"]!;
     const order: string[] = [];
     let first: AirLook | null = null;

@@ -3,6 +3,7 @@
 // chart can draw as a preview. Both kernel ops are pure, so nothing here
 // touches the open universe; adopting a preview into the campaign is a later
 // step (see handover/packages/V13.md).
+import { keyOf, kindOf, lastOf, parentAddress, rootOf } from "./address.ts";
 import { starClassWords } from "./star-class.ts";
 import type { Json } from "./json.ts";
 import type { SceneFact, SceneSubject, SystemScene } from "./scene.ts";
@@ -275,7 +276,7 @@ export interface ImportedSystem {
 export function importedSystems(r: V3Imported): ImportedSystem[] {
   const keys = Object.keys(r.facts);
   return keys
-    .filter((a) => /\/sys:[^/]+$/.test(a))
+    .filter((a) => kindOf(a) === "sys")
     .map((a) => ({ address: a, name: String(r.facts[a]?.["name"]?.value ?? r.facts[a]?.["v3.name"]?.value ?? a), bodies: keys.filter((k) => k.startsWith(a + "/")).length }));
 }
 
@@ -302,7 +303,7 @@ export function sceneFromImport(r: V3Imported, system: string): SystemScene {
   let i = 0;
   const subjects: SceneSubject[] = inside.map((a) => {
     const kind = ROLE_KIND[role(a)] ?? "planet";
-    const name = str(a, "name") ?? str(a, "v3.name") ?? a.split("/").pop()!;
+    const name = str(a, "name") ?? str(a, "v3.name") ?? lastOf(a);
     const mass = num(a, "body.mass");
     const radius = num(a, "body.radius");
     const sma = num(a, "orbit.semi_major_axis");
@@ -444,7 +445,7 @@ export function sceneFromFormation(r: FormationRan, seed: string): SystemScene {
   });
   // BX6: a world grown round a companion is addressed under that star and circles it.
   const hostOf = (address: string) => {
-    const ns = address.slice(0, address.lastIndexOf("/"));
+    const ns = parentAddress(address);
     return h.stars.some((x) => x.address === ns) ? ns : starAddr;
   };
   r.run.worlds.forEach((w, i) => {
@@ -496,7 +497,7 @@ export function sceneFromFormation(r: FormationRan, seed: string): SystemScene {
 /** How many of a run's worlds a companion star grew in its own disc (BX6: they are addressed under that star). */
 export function companionWorlds(r: FormationRan): number {
   const stars = new Set(r.run.history.stars.slice(1).map((s) => s.address));
-  return r.run.worlds.filter((w) => stars.has(w.address.slice(0, w.address.lastIndexOf("/")))).length;
+  return r.run.worlds.filter((w) => stars.has(parentAddress(w.address))).length;
 }
 
 /** Why a run made no worlds, in words, when the growth stage says so. */
@@ -530,7 +531,7 @@ export interface ListedSystem {
 /** A listed system's title: its own name, else the seed a grown system's address was made from. */
 export function listedTitle(x: ListedSystem): string {
   if (x.name) return x.name;
-  const tail = x.system.split("/").pop() ?? x.system;
+  const tail = lastOf(x.system);
   return x.source === "formation" && tail.startsWith("sys:@") ? `Seed "${tail.slice(5).replace(/-/g, " ")}"` : tail;
 }
 /** `resolved_system`'s answer: the system as the universe now holds it. */
@@ -684,9 +685,9 @@ export function sceneFromResolved(r: SystemResolved, title?: string): SystemScen
   return {
     schema: "sse.scene.system/0",
     fixture: false,
-    universe: { id: system.split("/")[0]!.replace(/^u:/, ""), seed: str(system, "v3.seed") ?? system },
+    universe: { id: keyOf(rootOf(system)), seed: str(system, "v3.seed") ?? system },
     system,
-    title: title ?? str(system, "name") ?? str(system, "v3.name") ?? system.split("/").pop()!,
+    title: title ?? str(system, "name") ?? str(system, "v3.name") ?? lastOf(system),
     subtitle: `In the campaign · ${grown ? "grown by the formation pipeline" : r.source === "v3" ? "imported from V3" : "from its facts"} · read back from the universe`,
     now_yr,
     span_yr: [0, Math.max(now_yr * 2, 1e10)],

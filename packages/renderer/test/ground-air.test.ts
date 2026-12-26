@@ -13,7 +13,7 @@ import { albedoOfColour, readAirTiles, readTrueAir } from "../src/true-air.ts";
 import type { WeatherCell } from "../src/weather.ts";
 import { Session } from "../../ui-contract/src/session.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
-import { readSol, solBatches, solSourceText } from "../../ui-contract/src/sol.ts";
+import { enterSol } from "../../ui-contract/src/sol.ts";
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
 
 const DUST: [number, number, number] = [0.75, 0.5, 0.3];
@@ -66,12 +66,7 @@ test("GU1 on the Solar System: Mars tan at noon with a blue glow round the setti
     const packs = ["base-physics", "base-time", "base-reference"].map((p) => JSON.parse(text(`packs/${p}/pack.json`)));
     const s = await Session.open(k.client, gmSeat(), { id: "gu1", seed: "gu1" }, packs);
     const sys = "u:gu1/sys:sol";
-    const sheet = readSol(JSON.parse(text("packs/base-sol/pack.json")))!;
-    const { batches, addresses } = solBatches(sheet, sys);
-    for (const b of batches) {
-      const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
-      assert.equal(r.status, "applied");
-    }
+    const addresses = await enterSol(s, sys);
     const worldAir = async (address: string, lat: number, lon: number) => {
       const shape = await readTrueAir(s as never, sys, address);
       assert.ok(typeof shape !== "string", `${address}: ${shape}`);

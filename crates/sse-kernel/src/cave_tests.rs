@@ -11,7 +11,7 @@ use sse_core::math as m;
 #[test]
 fn the_moons_tube_fields_hold_cave_openings() {
     let mut k = open_sol(&[]);
-    let moon = format!("{SOL}/body:2/body:0");
+    let moon = format!("{SOL}/body:earth/body:moon");
     let ask = |k: &mut crate::Kernel, a: serde_json::Value| -> serde_json::Value {
         let r = k.handle_json(&a.to_string());
         serde_json::from_str(&r).expect("json")

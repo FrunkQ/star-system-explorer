@@ -52,10 +52,11 @@ try {
     assert.deepEqual(heavy, [], "no True faces or sky are read behind the start sheet (they held the Solar System door up to 27 s)");
     await shot(gm, "af1-start-sheet");
 
-    // Open the Solar System: the kept campaign names the sheet it entered Sol from.
+    // Open the Solar System, and wait until the kept campaign holds it.
     await gm.locator('[data-door="sol"]').click();
-    await gm.waitForFunction(() => /^fnv1a:[0-9a-f]{8}:/.test(JSON.parse(localStorage.getItem("sse4.campaign") ?? "null")?.workspace?.sol_sheet ?? ""), null, { timeout: 120000 });
-    assert.equal(await gm.locator("[data-sol-stale]").count(), 0, "a Sol entered from today's sheet is not called old");
+    await gm.locator('[aria-label^="Earth"]').first().waitFor({ state: "attached", timeout: 120000 });
+    await gm.waitForFunction(() => { const h = document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash"); return !!h && (localStorage.getItem("sse4.campaign") ?? "").includes(h); }, null, { timeout: 120000 });
+    assert.equal(await gm.locator("[data-sol-news]").count(), 0, "a Sol entered from today's catalogue has no news");
     // A first visit opens in True (alpha setting, AF2), so the new pictures show without a press.
     const styleTrue = () => gm.locator("[data-view-controls]").first().getByRole("group", { name: "View style", exact: true }).getByRole("button", { name: "True", exact: true });
     await gm.waitForFunction(() => !!document.querySelector("[data-view-controls]"), null, { timeout: 120000 });
@@ -74,25 +75,32 @@ try {
       await gm.waitForFunction(() => document.activeElement?.getAttribute("aria-pressed") === "true", null, { timeout: 30000 });
     }
 
-    // A campaign kept from another sheet says so after a reload. The kept save is changed while the app is not
-    // running (a same-origin page with no app on it): the app autosaves after it settles, and a later autosave (the
-    // Sol today pack arriving, say) wrote the real fingerprint back over an edit made under it before the reload.
+    // A catalogue newer than the one the campaign was kept with: the built-in sheet the app loads next names Ceres
+    // otherwise. The campaign keeps what it has, and offers the change.
     const solPlace = await gm.evaluate(() => location.hash);
+    const newer = (t) => t.replace(/(name\\*": *\\*")Ceres(\\*")/, "$1Ceres, measured again$2");
+    let served = 0;
+    await context.route("**/kernel/builtin/**", async (r) => {
+      const res = await r.fetch();
+      const was = await res.text();
+      const body = newer(was);
+      if (body !== was) served++;
+      await r.fulfill({ response: res, body });
+    });
     // An empty page served by the test itself (the static server's bare 404 never finishes loading in Firefox).
     await context.route("**/no-app-here", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>No app here</title>" }));
     await gm.goto(base + "no-app-here");
-    await gm.evaluate(() => {
-      const s = JSON.parse(localStorage.getItem("sse4.campaign"));
-      s.workspace.sol_sheet = "fnv1a:00000000:0b0r";
-      localStorage.setItem("sse4.campaign", JSON.stringify(s));
-    });
     await gm.goto(base + solPlace);
-    // The reopened campaign's own note comes first; the old-Sol note takes its place once it is closed.
+    // The reopened campaign's own note comes first; the catalogue's news takes its place once it is closed.
     await gm.locator("[data-kept-note]").waitFor({ timeout: 120000 });
     await gm.locator("[data-kept-note]").getByRole("button", { name: "OK" }).click();
-    await gm.locator("[data-sol-stale]").waitFor({ timeout: 120000 });
-    assert.match(await gm.locator("[data-sol-stale]").innerText(), /older catalogue/);
-    await shot(gm, "af1-sol-stale");
+    await gm.locator("[data-sol-news]").waitFor({ timeout: 120000 });
+    assert.ok(served > 0, "the newer sheet was served (each kernel the page starts reads it)");
+    assert.match(await gm.locator("[data-sol-news]").innerText(), /1 value is new or changed/);
+    await shot(gm, "af1-sol-news");
+    await gm.locator("[data-sol-bring]").click();
+    await gm.locator("[data-sol-news]").waitFor({ state: "detached", timeout: 60000 });
+    await gm.locator('[aria-label^="Ceres, measured again"]').first().waitFor({ state: "attached", timeout: 120000 });
 
     // Reset settings from More: remembered choices go; the campaign and agent keys stay.
     await gm.evaluate(() => {

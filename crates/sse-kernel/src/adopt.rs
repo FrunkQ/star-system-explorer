@@ -3215,10 +3215,12 @@ pub(crate) fn evidence_of(ch: &Chronicle, system: &Address, at_s: i64) -> serde_
                 }
                 _ => None,
             };
+            let of_sol = crate::sheets::sheet_of(e) == Some(("sse.base-sol", "sol"));
             for k in fields.keys() {
                 let mut who = serde_json::json!({"evidence": evidence_label(e.body.evidence), "by": e.body.kind});
-                if let Some(t) = &cited {
-                    who["source"] = serde_json::Value::String(t.clone());
+                let row_of = of_sol.then(|| crate::sheets::sol_citation(a, k)).flatten();
+                if let Some(t) = row_of.or_else(|| cited.clone()) {
+                    who["source"] = serde_json::Value::String(t);
                 }
                 row.insert(k.clone(), who);
             }

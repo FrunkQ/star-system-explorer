@@ -37,8 +37,8 @@ test("a paste is one change: read back as copied, one Undo withdraws it all, Red
     const read = await s.resolvedSystem(SYS);
     assert.ok(read.ok);
     const subs = sceneFromResolved(read.result).subjects;
-    assert.deepEqual(subs.map((x) => [x.address, x.kind, x.label]), [[`${SYS}/body:6`, "planet", "Tarn"], [`${SYS}/body:6/body:0`, "moon", "Tarn a"]]);
-    assert.equal(read.result.facts[`${SYS}/body:6`]!["orbit.host"], STAR, "written as orbit.host, which the kernel's spec reads");
+    assert.deepEqual(subs.map((x) => [x.address, x.kind, x.label]), [[`${SYS}/body:@1`, "planet", "Tarn"], [`${SYS}/body:@1/body:@1`, "moon", "Tarn a"]]);
+    assert.equal(read.result.facts[`${SYS}/body:@1`]!["orbit.host"], STAR, "written as orbit.host, which the kernel's spec reads");
     const h1 = await s.stateHash();
 
     assert.equal((await undoEdit(s, ws))!.status, "applied");
@@ -53,7 +53,7 @@ test("a paste is one change: read back as copied, one Undo withdraws it all, Red
     assert.notEqual(await s.stateHash(), h1);
 
     // Cut: withdrawn as one change, and Undo puts it back.
-    assert.equal((await withdrawBodies(s, ws, { roots: [`${SYS}/body:6`], words: c.words })).status, "applied");
+    assert.equal((await withdrawBodies(s, ws, { roots: [`${SYS}/body:@1`], words: c.words })).status, "applied");
     assert.ok(!(await s.resolvedSystem(SYS)).ok);
     await undoEdit(s, ws);
     assert.ok((await s.resolvedSystem(SYS)).ok);
@@ -67,7 +67,7 @@ test("impossible values go in their own batch, still one Undo", async () => {
   try {
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
     const ws = plainWorkspace();
-    const a = `${SYS}/body:6`;
+    const a = `${SYS}/body:@1`;
     const r = await placeBodies(s, ws, {
       edits: [
         { address: a, field: "body.kind", value: "planet" },

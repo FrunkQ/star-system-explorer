@@ -66,9 +66,9 @@ test("placing a clip gives new addresses, never ones in use, and moves only the 
   assert.equal(p.placed.length, 2);
   const [root, moon] = p.placed;
   assert.ok(!taken.includes(root!.address));
-  assert.equal(root!.address, "u:kestrel/sys:1/body:6");
+  assert.equal(root!.address, "u:kestrel/sys:1/body:@1");
   assert.equal(root!.parent, STAR);
-  assert.equal(moon!.address, `${root!.address}/body:0`);
+  assert.equal(moon!.address, `${root!.address}/body:@1`);
   assert.equal(moon!.parent, root!.address);
   const sma = (a: string) => p.edits.find((e) => e.address === a && e.field === "orbit.semi_major_axis")?.value as number;
   assert.ok(Math.abs(sma(root!.address) - 2.5 * AU_M) < 1);
@@ -76,5 +76,5 @@ test("placing a clip gives new addresses, never ones in use, and moves only the 
   assert.equal(sma(moon!.address), moonA);
   // Pasting twice never reuses an address.
   const again = placeClip(c, { system: "u:kestrel/sys:1", host: STAR, hostKind: "star", taken: [...taken, ...p.placed.map((x) => x.address)] });
-  assert.equal(again.placed[0]!.address, "u:kestrel/sys:1/body:7");
+  assert.equal(again.placed[0]!.address, "u:kestrel/sys:1/body:@2");
 });

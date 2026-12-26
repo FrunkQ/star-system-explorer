@@ -81,7 +81,7 @@ try {
   await shot(gm, "3-standing");
 
   // Mars given a class C starport: its codes call for a downport, and one press lays one out and puts it down as theirs.
-  const mars = decodeURIComponent(gm.url()).match(/u:[^/]+\/sys:[^/]+\/body:\d+/)?.[0];
+  const mars = decodeURIComponent(gm.url()).match(/u:[^/]+\/sys:[^/]+\/body:[\w@-]+/)?.[0];
   assert.ok(mars, gm.url());
   // The campaign's own kernel is the first the page starts; those after it draw in the background.
   const own = [workers.find((w) => /kernel/.test(w.url()))];

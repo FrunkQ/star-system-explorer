@@ -204,13 +204,13 @@ test("a reference shot keeps its Composite mix, its stretch and the famous pictu
 });
 
 test("a visit lays a clip out as a system of its own, the star on the system's own address", () => {
-  const { edits, addressOf } = clipAsSystem(clip, "u:visit/sys:1", ["u:visit/sys:1/body:0"], 1.4e17);
+  const { edits, addressOf } = clipAsSystem(clip, "u:visit/sys:1", ["u:visit/sys:1/body:@1"], 1.4e17);
   assert.equal(addressOf.get("n0"), "u:visit/sys:1");
-  assert.equal(addressOf.get("n1"), "u:visit/sys:1/body:1", "a taken address is passed over");
-  assert.equal(addressOf.get("n2"), "u:visit/sys:1/body:1/body:0");
+  assert.equal(addressOf.get("n1"), "u:visit/sys:1/body:@2", "a taken address is passed over");
+  assert.equal(addressOf.get("n2"), "u:visit/sys:1/body:@2/body:@1");
   assert.ok(edits.some((e) => e.address === "u:visit/sys:1" && e.field === "name" && e.value === "Kestrel"));
   assert.ok(edits.some((e) => e.address === "u:visit/sys:1" && e.field === "system.age" && e.value === 1.4e17));
-  assert.ok(edits.some((e) => e.address === "u:visit/sys:1/body:1/body:0" && e.field === "orbit.host" && e.value === "u:visit/sys:1/body:1"));
+  assert.ok(edits.some((e) => e.address === "u:visit/sys:1/body:@2/body:@1" && e.field === "orbit.host" && e.value === "u:visit/sys:1/body:@2"));
   assert.ok(!edits.some((e) => e.address === "u:visit/sys:1" && e.field.startsWith("orbit.")), "the star orbits nothing");
 });
 

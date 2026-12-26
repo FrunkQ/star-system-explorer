@@ -95,10 +95,12 @@ const TALL_M = 30;
 const tall = (w: Pick<Woods, "canopy_m">) => Math.min(1, w.canopy_m / TALL_M);
 /**
  * Places looked at closely (a river scan each, about 0.4 s), the likeliest first, until this many have all that is
- * wanted: those have their rain and hills read. Looking at every one took a minute, two on a slow machine, for the same place.
+ * wanted, a storm that soaks it included: those have their hills read. Looking at every one took a minute, two on a slow machine, for the same place.
  */
 const LOOK_CLOSELY = 64;
 const READ_CLOSELY = 4;
+/** Rain that makes a storm worth going for, mm a day: less than this is a wet day, and the search looks further. */
+const SOAKING_MM_DAY = 20;
 /** Places looked at lie at least this far apart, degrees of arc: a region scan is about a degree across. */
 const LOOK_APART_DEG = 1;
 
@@ -192,9 +194,14 @@ export async function findSetting(k: SettingReader, at: { system: string; body: 
   // The ones with the hardest storm coming first, tall woods before low ones.
   const worth = (x: (typeof woods)[number]) => (x.storm?.draw ?? 0) * tall(x.w);
   if (storms.length) woods.sort((a, b) => worth(b) - worth(a));
+  const rainWith = async (spot: GroundSpot, in_days: number) => {
+    const w = await k.weather({ want: "place", system, body, lat: spot.lat_deg, lon: spot.lon_deg, day: at.day + in_days });
+    return (w.ok ? placeWeatherOf(w.data)?.now.falling_mm_day : undefined) ?? 0;
+  };
   const looked: { at: Setting; bank: GroundSpot; worst?: { kind: string; in_days: number; worst_in_days: number } }[] = [];
-  const has = (x: (typeof looked)[number]) => (x.worst ? 2 : 0) + (x.at.river_m !== undefined ? 2 : 0);
-  const whole = (x: (typeof looked)[number]) => (!wants.includes("river") || x.at.river_m !== undefined) && (!wants.includes("storm") || !!x.worst);
+  const soaked = (x: (typeof looked)[number]) => (x.at.storm?.rain_mm_day ?? 0) >= SOAKING_MM_DAY;
+  const has = (x: (typeof looked)[number]) => (x.worst ? 2 : 0) + (x.at.river_m !== undefined ? 2 : 0) + (soaked(x) ? 1 : 0);
+  const whole = (x: (typeof looked)[number]) => (!wants.includes("river") || x.at.river_m !== undefined) && (!wants.includes("storm") || soaked(x));
   for (const { w, storm } of woods.slice(0, LOOK_CLOSELY)) {
     const here: Setting = { ...w };
     let bank: GroundSpot = { lat_deg: w.lat_deg, lon_deg: w.lon_deg };
@@ -202,19 +209,15 @@ export async function findSetting(k: SettingReader, at: { system: string; body: 
       const near = await nearestRiver(k, system, body, radius_m, bank);
       if (near) ((here.river_m = near.off_m), (bank = near.at));
     }
+    // The kernel's own rain there with the storm at its nearest: a near miss on the chart can still be a dry one.
+    if (storm && (here.river_m !== undefined || !wants.includes("river"))) here.storm = { kind: storm.kind, in_days: storm.in_days, rain_mm_day: await rainWith(bank, storm.worst_in_days) };
     looked.push({ at: here, bank, ...(storm ? { worst: storm } : {}) });
     if (looked.filter(whole).length >= READ_CLOSELY) break;
   }
-  looked.sort((a, b) => has(b) - has(a));
-  let best = looked.filter((x) => has(x) === has(looked[0]!)).slice(0, READ_CLOSELY);
-  // The kernel's own rain there with the storm at its nearest: a near miss on the chart can still be a dry one.
-  for (const x of best) {
-    if (!x.worst) continue;
-    const w = await k.weather({ want: "place", system, body, lat: x.bank.lat_deg, lon: x.bank.lon_deg, day: at.day + x.worst.worst_in_days });
-    const there = w.ok ? placeWeatherOf(w.data) : null;
-    x.at.storm = { kind: x.worst.kind, in_days: x.worst.in_days, rain_mm_day: there?.now.falling_mm_day ?? 0 };
-  }
   const scene = (x: (typeof looked)[number]) => (x.at.storm?.rain_mm_day ?? 0) * tall(x.at);
+  looked.sort((a, b) => has(b) - has(a) || scene(b) - scene(a));
+  let best = looked.filter((x) => has(x) === has(looked[0]!)).slice(0, READ_CLOSELY);
+  for (const x of best) if (x.worst && !x.at.storm) x.at.storm = { kind: x.worst.kind, in_days: x.worst.in_days, rain_mm_day: await rainWith(x.bank, x.worst.worst_in_days) };
   const most = Math.max(...best.map(scene));
   best = best.filter((x) => scene(x) >= most / 2);
   if (wants.includes("hills")) {
