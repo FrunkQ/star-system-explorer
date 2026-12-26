@@ -63,6 +63,22 @@ try {
   assert.match(await maker.locator("[data-base-rooms]").innerText(), /command.*quarters/is);
   assert.match(await maker.locator("[data-base-why]").innerText(), /air|wall|soil/i);
   await shot(gm, "1-for-sixty");
+
+  // The same people under a clear dome, on a crater's rim where one near fits; then at work in a mine, with its ore kept.
+  await maker.locator("[data-base-dome]").check();
+  await gm.waitForFunction(() => /clear dome/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
+  await shot(gm, "1b-domed");
+  await maker.locator("[data-base-dome]").uncheck();
+  await maker.locator("[data-base-purpose]").selectOption("mining");
+  await gm.waitForFunction(() => /\bore\b/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
+  await shot(gm, "1c-a-mine");
+  // The same mine strapped round a small asteroid in orbit, then back on the ground.
+  await maker.locator("[data-base-rock]").click();
+  await gm.waitForFunction(() => /wrapped round a rock/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
+  await shot(gm, "1d-round-a-rock");
+  await maker.locator("[data-base-ground]").click();
+  await gm.waitForFunction(() => Number(document.querySelector("[data-base-picture]")?.getAttribute("data-rooms")) > 0, undefined, { timeout: 60000 });
+  await maker.locator("[data-base-purpose]").selectOption("outpost");
   await maker.locator("[data-base-people]").fill("20");
   await gm.waitForFunction((n) => Number(document.querySelector("[data-base-picture]")?.getAttribute("data-rooms")) < n, await rooms(), { timeout: 30000 });
 

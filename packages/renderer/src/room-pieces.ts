@@ -5,6 +5,7 @@
 import type { Part, RoomStyle, RoomTone } from "../../ui-contract/src/index.ts";
 import { hulkPieces, roomMasses, scrapPieces, sharesOf, type MassRoom } from "./room-masses.ts";
 import type { Piece, SystemKind } from "./ship-design.ts";
+import { isWorks, WORKS, worksPieces } from "./works-pieces.ts";
 
 type P2 = [number, number];
 
@@ -136,7 +137,7 @@ function meets(a: P2, b: P2, others: readonly Laid[], level: number): { from: nu
   return out;
 }
 
-const laidOf = (at: RoomAt): Laid => ({ at, o: roomOutline(at.shape, at.turn_deg).map(([y, z]) => [at.y + y, at.z + z]) });
+export const laidOf = (at: RoomAt): Laid => ({ at, o: roomOutline(at.shape, at.turn_deg).map(([y, z]) => [at.y + y, at.z + z]) });
 
 /** Walls as the first prefab has them (no style): a short sill, upright, and a lean at the roof. */
 const PREFAB: Pick<RoomStyle, "legs" | "posts" | "plates" | "window"> = { legs: true, posts: true, plates: true, window: WINDOW };
@@ -176,7 +177,9 @@ export function roomPieces(at: RoomAt, all: readonly RoomAt[], system: SystemKin
   const me = laidOf(at);
   const others = all.filter((r) => r.key !== at.key).map(laidOf);
   const { shape: s, style } = at;
-  const look = style ?? PREFAB;
+  // A tank is one drum on the ground, in its base's own walls and paint.
+  const tank = s.roof === "tank";
+  const look = { ...(style ?? PREFAB), ...(tank ? { legs: false, posts: false, plates: false } : {}) };
   const cell = s.cell_m ?? 2 * s.radius_m;
   const [w, h] = [s.radius_m, (s.span_m ?? 2 * s.radius_m) / 2];
   const lo = at.x0 + (at.upper ? 0 : CLEAR);
@@ -193,6 +196,7 @@ export function roomPieces(at: RoomAt, all: readonly RoomAt[], system: SystemKin
   // What its masses, or a wreck or a heap in its place, need of it.
   const massRoom = (foot: number): MassRoom => ({ key: at.key, shape: s, y: at.y, z: at.z, turn_deg: at.turn_deg, o: me.o, free: (i, t) => !joins[i]!.some((j) => t > j.from - NEAR && t < j.to + NEAR), door: doorOf(at), foot, own, toned });
   if (s.roof === "hulk" || s.roof === "scrap") return (s.roof === "hulk" ? hulkPieces : scrapPieces)({ key: at.key, shape: s, y: at.y, z: at.z, turn_deg: at.turn_deg, o: me.o, free: () => true, door: null, foot: at.x0, own, toned });
+  if (isWorks(s.roof)) return worksPieces({ key: at.key, shape: s, y: at.y, z: at.z, turn_deg: at.turn_deg, o: me.o, free: () => true, door: null, foot: at.x0, own, toned });
   let cutFrom: (P2 | null)[] = [];
   if (style?.corner) {
     const whole = me.o;
@@ -251,7 +255,26 @@ export function roomPieces(at: RoomAt, all: readonly RoomAt[], system: SystemKin
     prism(crown, hi, ring(rings.at(-1)![1]), head, s.roof === "glass" ? "glass" : undefined);
     crown = hi;
   }
-  if (!look.legs && !at.upper) prism(at.x0, lo, ring(rings[0]![1] - 0.12), ring(rings[0]![1] - 0.12), "trim");
+  // With no legs its own wall comes down to the ground, a little spread: a dark plinth read as a slab it stood off the ground on.
+  if (!look.legs && !at.upper) prism(at.x0, lo, ring(rings[0]![1] - 0.25), ring(rings[0]![1]));
+
+  if (tank && !style?.masses) {
+    // Hoops where its wall stands straight, a pipe down one side and a ladder down the other.
+    const lean = (k: number) => {
+      const i = Math.max(1, rings.findIndex((r) => r[0] >= lo + k * tall));
+      const [p, q] = [rings[i - 1]!, rings[i]!];
+      return (p[1] + ((q[1] - p[1]) * (lo + k * tall - p[0])) / Math.max(1e-6, q[0] - p[0])) * narrow;
+    };
+    const hoops = Math.max(2, Math.round(tall / 3));
+    for (let i = 1; i < hoops; i++) {
+      const d = lean(i / hoops);
+      if (d < 0.35) prism(lo + (i / hoops) * tall - 0.1, lo + (i / hoops) * tall + 0.1, ring(d - 0.07), ring(d - 0.07), "trim");
+    }
+    for (const [a, r] of [[0.6, 0.16], [3.9, 0.07], [3.9 + 0.5 / w, 0.07]] as const) {
+      const d = w - Math.min(...[0.2, 0.5, 0.8].map(lean)) + r;
+      out.push({ ...own, shape: "body", x0: at.x0 + 0.05, x1: lo + 0.86 * tall, r0: r, r1: r, y: at.y + d * Math.cos(a), z: at.z + d * Math.sin(a), sides: 6, ...toned("trim") });
+    }
+  }
 
   // The roof's plates, one to a cell, cut to the outline.
   const top = rings.at(-1)![1];
@@ -373,7 +396,7 @@ function isDoorWall(at: RoomAt, a: P2, b: P2): boolean {
 }
 
 /** What a room may carry on its roof (a part's `shape.roof`): the thing that says what it is for, from far off. */
-export const ROOFS = ["cupola", "vents", "stacks", "tanks", "fins", "skylights", "mast", "cross", "crane", "glass", "torus", "hulk", "scrap"] as const;
+export const ROOFS = ["cupola", "vents", "stacks", "tanks", "fins", "skylights", "mast", "cross", "crane", "glass", "torus", "vats", "tank", "hulk", "scrap", ...WORKS] as const;
 
 function roofKit(at: RoomAt, x: number, own: Pick<Piece, "system" | "label" | "part" | "member">, toned: (t?: RoomTone) => object, inset = 0): Piece[] {
   const { shape: s } = at;
@@ -445,6 +468,21 @@ function roofKit(at: RoomAt, x: number, own: Pick<Piece, "system" | "label" | "p
     }
     can(0, 0, -0.3, 2.7, 0.2 * r, 0.16 * r, "trim");
     can(0, 0, 2.7, 3.1, 0.13 * r, 0.05 * r, "light");
+  } else if (s.roof === "vats") {
+    // Three round digesters, a gas dome on the widest, and the pipe that joins them.
+    for (const [z, r1, up] of [[-0.55, 0.62 * w, 1.5], [0.12, 0.5 * w, 1.1], [0.66, 0.4 * w, 1.9]] as const) {
+      can(0, z * h, -0.4, up, r1);
+      can(0, z * h, up - 0.35, up - 0.2, r1 + 0.05, r1 + 0.05, "trim");
+      can(0, z * h, up, up + 0.45 * r1, r1, 0.55 * r1, z < -0.5 ? "glass" : undefined);
+      can(0, z * h, up + 0.45 * r1, up + 0.6 * r1, 0.55 * r1, 0.1, z < -0.5 ? "glass" : undefined);
+    }
+    box(0.72 * w, 0, 0.12, 0.85 * h, 0.3, 0.55, "trim");
+  } else if (s.roof === "tank") {
+    // A domed head, a rail round it and the valves on top.
+    const c = Math.max(0.2, w - inset);
+    for (const [a, b, p, k] of [[0, 0.16, 1, 0.86], [0.16, 0.28, 0.86, 0.58], [0.28, 0.33, 0.58, 0.2]] as const) can(0, 0, a * c, b * c, p * c, k * c, undefined, 20);
+    can(0, 0, 0.3 * c, 0.33 * c + 0.7, 0.28, 0.22, "trim", 8);
+    can(0.3 * c, 0, 0.2 * c, 0.3 * c + 0.4, 0.14, 0.14, "trim", 6);
   } else if (s.roof === "crane") {
     // A gantry over the workshop's roof hatch.
     for (const y of [-0.55, 0.55]) for (const z of [-0.5, 0.5]) box(y * w, z * h, 0.1, 0.1, -0.3, 2.2, "trim");
@@ -456,10 +494,12 @@ function roofKit(at: RoomAt, x: number, own: Pick<Piece, "system" | "label" | "p
 }
 
 /** The ground a room with no legs covers, in the build's (y, z): what its foot is carried down round on a slope. */
-export function roomSkirt(at: RoomAt, all: readonly RoomAt[]): { o: P2[]; soil: boolean } | null {
+export function roomSkirt(at: RoomAt, all: readonly RoomAt[]): { o: P2[]; soil: boolean; legs?: boolean; hollow?: boolean } | null {
   if (at.upper) return null;
+  if (isWorks(at.shape.roof)) return { o: laidOf(at).o, soil: false, ...(at.shape.roof === "dome" ? { hollow: true } : {}) };
   const covered = (at.cover_m ?? 0) > 0;
-  if (!covered && (at.style?.legs ?? true)) return null;
+  // One on legs has a platform only where the legs would be long ones.
+  if (!covered && at.shape.roof !== "tank" && (at.style?.legs ?? true)) return { o: insetBy(laidOf(at).o, laidOf(at).o.map(() => -0.5)), soil: false, legs: true };
   const foot = roomPieces({ ...at, shape: { ...at.shape, roof: undefined } } as RoomAt, all, "crew", "").filter((p) => p.prism && Math.abs(p.x0 - at.x0) < 1e-6)[0];
   return foot ? { o: foot.prism!.foot.map(([y, z]) => [y + at.y, z + at.z]), soil: covered } : null;
 }

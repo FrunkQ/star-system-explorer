@@ -197,6 +197,7 @@ jobs:
       - run: node tests/ui/by-hand.e2e.mjs --screens ui-screens/by-hand
       - run: node tests/ui/ground-built.e2e.mjs --screens ui-screens/ground-built
       - run: node tests/ui/base-maker.e2e.mjs --screens ui-screens/base-maker
+      - run: node tests/ui/base-afloat.e2e.mjs --screens ui-screens/base-afloat
       - run: node tests/ui/base-yard.e2e.mjs --screens ui-screens/base-yard
       - run: node tests/ui/local-galaxy.e2e.mjs --screens ui-screens/local-galaxy
       - run: node tests/ui/lenses.e2e.mjs chromium firefox --screens ui-screens

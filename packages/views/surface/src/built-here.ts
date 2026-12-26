@@ -31,6 +31,31 @@ export async function builtFrom(session: ViewSession, subject: PlayerSubject | u
   return plain<BuiltFrom>({ ship: r.ship, needs: sums?.ok ? sums.sums.needs : null, style: recipe?.style ?? "", seed: recipe?.seed ?? 1, ...(recipe?.overrides ? { overrides: recipe.overrides } : {}), ...(build ? { build } : {}), ...paint });
 }
 
+/** Something afloat in a world's air, and what its model is rebuilt from (none: it has a level, and no picture). */
+export interface Afloat {
+  id: string;
+  name: string;
+  p_bar: number;
+  z_m: number;
+  lat_deg: number;
+  model: BuiltFrom | null;
+}
+
+/** The campaign's constructs afloat in a world's air, highest first (BM4). */
+export async function afloatIn(session: ViewSession, a: { system: string; body: string; since_present_s: number; choices: readonly ShipChoice[] }): Promise<Afloat[]> {
+  if (!session.shipsAt) return [];
+  const [ships, scene] = await Promise.all([session.shipsAt({ at_s: a.since_present_s, system: a.system }), session.scene(a.system).catch(() => null)]);
+  if (!ships.ok) return [];
+  const subjects = scene?.ok ? scene.scene.subjects : [];
+  const here = ships.ships.ships.flatMap((s) => (s.aloft && s.with === a.body ? [{ s, at: s.aloft }] : [])).sort((x, y) => x.at.p_bar - y.at.p_bar).slice(0, BUILT_MOST);
+  return Promise.all(
+    here.map(async ({ s, at }) => {
+      const c = subjects.find((x) => x.address === s.construct);
+      return { id: s.construct, name: s.name, p_bar: at.p_bar, z_m: at.z_m, lat_deg: at.lat_deg, model: await builtFrom(session, c, c ? navShipOf(factOf(c, "construct.nav_ship"), a.choices) : null) };
+    }),
+  );
+}
+
 /** The campaign's landed constructs within reach of a site, nearest first; `skip` is the party's ship, drawn as the lander. */
 export async function builtRound(
   session: ViewSession,

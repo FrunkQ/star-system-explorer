@@ -509,7 +509,27 @@ loads?: { [key in string]: number },
  * What it is to run on: "solar", "fission", "fusion", or solar and
  * one of the others. Left out, what suits the spot.
  */
-power?: Array<string>, } | { "op": "log_flight", construct: string, piece?: unknown, event?: unknown, name?: string, about?: string, withdraw?: string, writer?: string, reason?: string, at_s: bigint, } | { "op": "flight_log", construct: string, at_s?: bigint, where_at?: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "solve_flight", piece: unknown, accel_g?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_track", construct: string, at_s: bigint, from_s?: bigint, to_s?: bigint, all?: boolean, points?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "can_fly", ship: unknown, from: string, stops: Array<{ to: string, aim?: "hold" | "dock" | "land" | "fly_past" }>, cargo_t?: number, depart_s?: number, 
+power?: Array<string>, 
+/**
+ * How many ships it can fill from its own tanks.
+ */
+ships_fuelled?: number, 
+/**
+ * Which of the rules' `stores.wares` its people work at, by id: what
+ * a gas field, a refinery or a mine keeps till a ship takes it.
+ */
+wares?: Array<string>, 
+/**
+ * It floats in the world's air (BM4) at this pressure, bar; 0 asks for
+ * the level as warm as its people keep it. The air there stands in
+ * for the ground's, and the answer's `aloft` says what it is.
+ */
+aloft_bar?: number, 
+/**
+ * What its envelope is filled with, one of the rules' `float.fills`;
+ * left out, the first that lifts enough.
+ */
+fill?: string, } | { "op": "log_flight", construct: string, piece?: unknown, event?: unknown, name?: string, about?: string, withdraw?: string, writer?: string, reason?: string, at_s: bigint, } | { "op": "flight_log", construct: string, at_s?: bigint, where_at?: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "solve_flight", piece: unknown, accel_g?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_track", construct: string, at_s: bigint, from_s?: bigint, to_s?: bigint, all?: boolean, points?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "can_fly", ship: unknown, from: string, stops: Array<{ to: string, aim?: "hold" | "dock" | "land" | "fly_past" }>, cargo_t?: number, depart_s?: number, 
 /**
  * The longest each stop may wait for its window, days (default: the
  * pack's in-system window). A shorter wait is a narrower, quicker search.

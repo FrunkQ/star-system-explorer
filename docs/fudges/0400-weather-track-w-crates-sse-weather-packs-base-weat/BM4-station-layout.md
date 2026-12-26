@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| BM4-station-layout. `base-farm.ts` and `base-float.ts`; `aloft` drift in `crates/sse-weather/src/aloft.rs` | Where the tanks, the plant, the decks, the roof and the arms go on a gas station is authored for the picture. A floating one goes round with the mean wind of its latitude and never wanders north or south | What it holds and how big its envelope is are the kernel's; the arrangement is not a calculation | The turning weight of what hangs under the lift, and the eddies' own drift | starting set, 26 Dec 2026 |

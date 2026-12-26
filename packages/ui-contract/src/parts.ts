@@ -103,6 +103,8 @@ export interface PartShape {
   opening?: "door" | "gate" | "blind";
   /** What a room carries on its roof, by the name the renderer knows (room-pieces.ts `ROOFS`): it says what the room is. */
   roof?: string;
+  /** How much of its block a room that is no plain block fills, 0 to 1 (a ball, a dome, a tower that steps in); all of it when missing. */
+  fills?: number;
   /** A lathe drawn with this many flat sides round (an octagonal or hexagonal bus) in place of a smooth round; a
    * truss, with this many spars. */
   sides?: number;
@@ -466,7 +468,7 @@ export function shapeVolume(s: PartShape): number {
     }
     return v;
   }
-  if (s.look === "room") return s.length_m * (2 * s.radius_m * (s.span_m ?? 2 * s.radius_m) - (s.round_ends ?? 0) * (2 - Math.PI / 2) * s.radius_m ** 2);
+  if (s.look === "room") return (s.fills ?? 1) * s.length_m * (2 * s.radius_m * (s.span_m ?? 2 * s.radius_m) - (s.round_ends ?? 0) * (2 - Math.PI / 2) * s.radius_m ** 2);
   if (s.hint === "box" || s.hint === "panel") return s.length_m * (s.span_m ?? 2 * s.radius_m) * 2 * s.radius_m;
   return 0;
 }

@@ -172,7 +172,7 @@ pub(crate) fn write(
                     }
                     also.push(a.clone());
                     match &here {
-                        Some(s @ (State::Orbit { .. } | State::Landed { .. } | State::Docked { .. } | State::Mounted { .. } | State::BetweenStars { .. } | State::Adrift { .. })) => {
+                        Some(s @ (State::Orbit { .. } | State::Landed { .. } | State::Aloft { .. } | State::Docked { .. } | State::Mounted { .. } | State::BetweenStars { .. } | State::Adrift { .. })) => {
                             seeds.push((a.clone(), seed(s.clone(), format!("split from {construct}"))));
                         }
                         Some(_) => notes.push(format!("{a} split from {construct} on a course or past its end: give it its own first piece")),
@@ -414,9 +414,13 @@ pub(crate) fn on_release(
                 _ => None,
             }
         }
-        (s @ (State::Landed { .. } | State::BetweenStars { .. } | State::Adrift { .. }), _) => {
-            Some(s.clone())
-        }
+        (
+            s @ (State::Landed { .. }
+            | State::Aloft { .. }
+            | State::BetweenStars { .. }
+            | State::Adrift { .. }),
+            _,
+        ) => Some(s.clone()),
         _ => None,
     };
     let Some(state) = state else {
@@ -998,6 +1002,31 @@ fn ground_json(p: &Piece) -> Option<serde_json::Value> {
     Some(g)
 }
 
+/// Where in a world's air something afloat is by now (BM4): over what
+/// latitude and longitude, and at what level.
+fn aloft_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
+    let State::Aloft {
+        lat_deg,
+        lon_deg,
+        epoch_s,
+        p_bar,
+        z_m,
+        drift_deg_day,
+        implausible,
+        ..
+    } = &p.state
+    else {
+        return None;
+    };
+    let lon = sse_nav::flightlog::drifted_lon(*lon_deg, *drift_deg_day, *epoch_s, at_s);
+    let mut a =
+        serde_json::json!({ "lat_deg": lat_deg, "lon_deg": lon, "p_bar": p_bar, "z_m": z_m });
+    if let Some(x) = implausible {
+        a["implausible"] = x.as_str().into();
+    }
+    Some(a)
+}
+
 /// Whether a read says the craft is somewhere in its log's span (not before it, gone or unlogged).
 fn flying(kind: &str) -> bool {
     !matches!(kind, "before" | "gone" | "unlogged")
@@ -1060,6 +1089,9 @@ pub(crate) fn ships_at(
             if let Some(g) = log.piece_at(at_s).and_then(|(_, p)| ground_json(p)) {
                 v["ground"] = g;
             }
+            if let Some(a) = log.piece_at(at_s).and_then(|(_, p)| aloft_json(p, at_s)) {
+                v["aloft"] = a;
+            }
             ships.push(v);
         } else {
             elsewhere.push(ship_json(&cs, &log.name, "record", &at, false));
@@ -1108,11 +1140,11 @@ pub(crate) fn ships_at(
             };
             // At a world (not the star): gathered by the body it is with.
             let world = match at.kind.as_str() {
-                "orbit" | "landed" => at.with.clone(),
+                "orbit" | "landed" | "aloft" => at.with.clone(),
                 "docked" | "mounted" => cur
                     .with
                     .clone()
-                    .filter(|_| matches!(cur.kind.as_str(), "orbit" | "landed")),
+                    .filter(|_| matches!(cur.kind.as_str(), "orbit" | "landed" | "aloft")),
                 _ => None,
             }
             .filter(|w| eph.resolve(w).is_some_and(|(n, _)| n != "star"));
@@ -1250,6 +1282,7 @@ fn stage(p: &Piece, t_s: i64) -> &'static str {
             _ => "coasting",
         },
         State::Landed { .. } => "landed",
+        State::Aloft { .. } => "aloft",
         State::Docked { .. } => "docked",
         State::Mounted { .. } => "mounted",
         State::BetweenStars { .. } => "between_stars",
@@ -1303,7 +1336,10 @@ pub(crate) fn now(
     let mut v = serde_json::to_value(&at).expect("plain");
     v["stage"] = stage.clone().into();
     v["construct"] = c.to_string().into();
-    if matches!(stage.as_str(), "parked" | "landed" | "docked" | "mounted") {
+    if matches!(
+        stage.as_str(),
+        "parked" | "landed" | "aloft" | "docked" | "mounted"
+    ) {
         if let Some(w) = &at.with {
             v["at"] = w.clone().into();
         }
@@ -1879,6 +1915,11 @@ pub(crate) fn cancel_outcome(
             ),
             "safe",
         ),
+        State::Aloft { body, .. } => (
+            Some(keep("flight cancelled before leaving: stays afloat")),
+            format!("does not leave: stays afloat at {}", eph.name_of(body)),
+            "safe",
+        ),
         State::Docked { to } | State::Mounted { to, .. } => (
             Some(keep("flight cancelled before leaving: stays docked")),
             format!("does not undock: stays with {to}"),
@@ -2082,10 +2123,10 @@ pub(crate) fn change(
             Ok(serde_json::json!({ "change": "put_back", "flight_id": flight, "withdrawn": ids.len(), "written": written }))
         }
         "move" => {
-            let to = w.to.ok_or_else(|| bad("move needs `to`: the state to put the ship in (an orbit, landed or docked)"))?;
+            let to = w.to.ok_or_else(|| bad("move needs `to`: the state to put the ship in (an orbit, landed, aloft or docked)"))?;
             let state: State = serde_json::from_value(to).map_err(|e| bad(format!("to: {e}")))?;
-            if !matches!(state, State::Orbit { .. } | State::Landed { .. } | State::Docked { .. }) {
-                return Err(bad("a move puts a ship in an orbit, on the ground or docked"));
+            if !matches!(state, State::Orbit { .. } | State::Landed { .. } | State::Aloft { .. } | State::Docked { .. }) {
+                return Err(bad("a move puts a ship in an orbit, on the ground, afloat or docked"));
             }
             let old = plan_ahead(&u.record, &c, w.when_s);
             if w.dry_run {

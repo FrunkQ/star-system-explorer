@@ -413,6 +413,20 @@ export function longExposure(fh: FromHere, p_bar: number, mu0: number): number {
   return Math.max(1, 0.5 / Math.max(share, 1e-12));
 }
 
+/** A screen value, 0 to 255, for linear light under an exposure: a gentle shoulder, so 1 stays near 0.8 and very bright
+ * light rolls to white. */
+export function shown(v: number, exposure: number): number {
+  const x = v * exposure * Math.PI;
+  const t = x / (1 + x / 4);
+  return t <= 0 ? 0 : t >= 1 ? 255 : 255 * (t <= 0.0031308 ? 12.92 * t : 1.055 * Math.pow(t, 1 / 2.4) - 0.055);
+}
+
+/** The view's own directions, x east, y north, z up: forward, right and up. */
+export function facing(view: Pick<InsideView, "yaw" | "pitch">): [Rgb, Rgb, Rgb] {
+  const [cy, sy, cp, sp] = [Math.cos(view.yaw), Math.sin(view.yaw), Math.cos(view.pitch), Math.sin(view.pitch)];
+  return [[sy * cp, cy * cp, sp], [cy, -sy, 0], [-sy * sp, -cy * sp, cp]];
+}
+
 /**
  * Draw the view into RGBA bytes (w × h). Linear light × π is a white card's brightness under that light, so As lit
  * shows Earth's noon on a card as white; a gentle shoulder keeps the brightest light from clipping hard.
@@ -423,14 +437,7 @@ export function drawInside(fh: FromHere, table: SkyTable, view: InsideView, w: n
   const beam = beamAt(fh, l, table.mu0);
   const sunR = Math.max(view.sun_radius, 0.002);
   const discLight = beam.map((b) => b / (Math.PI * sunR * sunR)) as Rgb;
-  const cy = Math.cos(view.yaw);
-  const sy = Math.sin(view.yaw);
-  const cp = Math.cos(view.pitch);
-  const sp = Math.sin(view.pitch);
-  // Camera basis: forward, right, up (x east, y north, z up).
-  const fwd = [sy * cp, cy * cp, sp];
-  const right = [cy, -sy, 0];
-  const upv = [-sy * sp, -cy * sp, cp];
+  const [fwd, right, upv] = facing(view);
   const tanY = Math.tan(view.fov / 2);
   const tanX = (tanY * w) / h;
   const sun = view.sun;
@@ -438,11 +445,7 @@ export function drawInside(fh: FromHere, table: SkyTable, view: InsideView, w: n
   const z0 = l.z_m;
   const nearUp = nearestDeck(fh, z0, 1);
   const nearDown = nearestDeck(fh, z0, -1);
-  const enc = (v: number) => {
-    const x = v * exposure * Math.PI;
-    const t = x / (1 + x / 4); // shoulder: 1 stays near 0.8, very bright light rolls to white
-    return t <= 0 ? 0 : t >= 1 ? 255 : 255 * (t <= 0.0031308 ? 12.92 * t : 1.055 * Math.pow(t, 1 / 2.4) - 0.055);
-  };
+  const enc = (v: number) => shown(v, exposure);
   const sample = (arr: Float32Array, e: number, a: number, k: number) => {
     const e0 = Math.max(0, Math.min(TABLE_E - 1, Math.floor(e)));
     const e1 = Math.min(TABLE_E - 1, e0 + 1);

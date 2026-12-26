@@ -24,6 +24,10 @@ export interface BaseOrder {
   temperature_k?: number;
   /** Landing pads, over the purpose's own. */
   pads?: number;
+  /** A clear dome over all of it but the pads, the fuel and what burns: inside it people walk about with no suit. */
+  dome?: boolean;
+  /** How far out that dome must stand, m: on a crater's rim. It is never smaller than what it covers. */
+  dome_m?: number;
   /** More about the people and the setting, for the look: rich, old, new, strange, garrison... */
   words?: readonly string[];
 }
@@ -54,7 +58,7 @@ export interface MadeBase {
   why: string[];
 }
 
-/** The most rooms one base is laid out with: more people than they hold is a town, which the settlement shapes draw. */
+/** The most rooms one base is laid out with: more people than that are housed in blocks of streets round it. */
 export const ROOMS_MOST = 90;
 
 function rng32(seed: number): () => number {
@@ -233,8 +237,8 @@ function layOut(list: readonly BaseRoomRule[], o: BaseOrder, s: BaseSums, style:
       const nearest = (id: string) => Math.min(12, ...rooms.filter((r) => (id === "hub" ? r === rooms[0] : r.id === id)).map((r) => Math.hypot(r.e - e, r.n - nn)));
       const near = (rule.near ?? []).reduce((t, id) => t + (rooms.some((r) => (id === "hub" ? r === rooms[0] : r.id === id)) ? nearest(id) : 0), 0) / Math.max(1, rule.near?.length ?? 1);
       const far = (rule.far ?? []).reduce((t, id) => t + (rooms.some((r) => r.id === id) ? Math.max(0, 8 - nearest(id)) : 0), 0);
-      // A second way out is worth most on the far side from the first.
-      const spread = rule.id === "airlock" && n > 1 ? -1.1 * nearest("airlock") : 0;
+      // A second way out, or a second store or plant, is worth most on the far side from the first.
+      const spread = rule.spread && n > 1 ? -1.1 * nearest(rule.id) : 0;
       const score = (0.35 + 0.45 * tight) * d + 0.5 * near + 0.5 * far + spread + (lane ? 0.35 * gap : apart ? 0 : 1.6 - tight) + (from.passage ? 0.6 : 0) + 3.2 * rnd();
       if (!best || score < best.score) best = { score, room, way: lane, clear: before };
     }
@@ -313,12 +317,33 @@ function panelField(name: string, area_m2: number, table_m2: number, south: bool
 export interface Drawn {
   shell_m2: number;
   loads: Record<string, number>;
+  ships_fuelled: number;
+  wares: string[];
+}
+
+/** How many ships a base keeps fuel for, by what it is for and how many pads it has. */
+export const shipsFuelled = (purpose: BasePurpose | undefined, pads: number): number => (purpose?.ships_fuelled ?? 0) * Math.max(1, pads);
+
+/** A tank's height for each metre of its radius, and the smallest worth standing on its own, m (authored for the picture,
+ * fudge register BM1-stores). */
+const TANK = { tall: 1.8, least_m: 0.9 } as const;
+/** The upright tank that holds so much, in the base's own style. */
+function tankOf(key: string, m3: number, style: RoomStyle | null, paint: number): BuiltPart {
+  const r = Math.max(TANK.least_m, Math.cbrt(m3 / (TANK.tall * Math.PI)));
+  const p = style?.paints?.[paint % Math.max(1, style.paints.length)];
+  const near = (x: number) => Math.round(x * 100) / 100;
+  return { key, part: "room-tank", radius_m: near(r), length_m: near(TANK.tall * r), ...(p ? { paint: p } : {}), ...(style ? { style: style.id } : {}) };
+}
+/** A few tanks side by side, the tallest first with the rest round it, their feet on one level. */
+function tankFarm(name: string, tanks: readonly BuiltPart[]): BuildRecipe {
+  const [root, ...rest] = [...tanks].sort((a, b) => b.length_m! - a.length_m!);
+  return { format: "sse.build/1", name, parts: [root!, ...rest.map((t, i): BuiltPart => ({ ...t, on: root!.key, place: "hull", along: t.length_m! / (2 * root!.length_m!), clock_deg: 90 + 120 * i, out_m: 1.6 }))] };
 }
 
 /** How many of each thing that may draw power: rooms by kind, and what stands by them by design. */
 export function loadsOf(plan: BasePlan, pieces: readonly SetPiece[]): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const id of [...plan.rooms.map((r) => r.part.replace(/^room-/, "")), ...pieces.flatMap((p) => p.design ?? [])]) out[id] = (out[id] ?? 0) + 1;
+  for (const id of [...plan.rooms.map((r) => r.part.replace(/^room-/, "")), ...pieces.flatMap((p) => p.design ?? (p.id.startsWith("works-") ? p.recipe.parts[0]!.part : []))]) out[id] = (out[id] ?? 0) + 1;
   return out;
 }
 
@@ -387,10 +412,13 @@ function putPower(yard: ReturnType<typeof yardOf>, name: string, s: BaseSums, pa
     const p = yard.stand(piece, r, off, toward);
     yard.links.push({ from: nearestDoor(yard.doors, p) ?? yard.hall, to: [p.east_m, p.north_m], kind });
   };
+  // The panels go behind the door or to a side of it, whichever is farthest from the west: a base is come upon from there
+  // (it is put to the east of whoever stands there), and a field of panels in front hides all of it.
+  const behind = [ahead + Math.PI, ahead + Math.PI / 2, ahead - Math.PI / 2].reduce((a, b) => (Math.sin(b) > Math.sin(a) + 1e-6 ? b : a));
   const table = parts.get("solar-table")?.figures.area_m2?.v ?? 0;
   if (s.panels_m2 && table) {
     const field = panelField(`${name} solar field`, s.panels_m2, table, latitude_deg >= 0);
-    put({ id: "solar", name: `${name} solar field`, recipe: field }, 0.62 * Math.sqrt(field.parts.length * 13.5 * 6.2) + 4, 0, ahead + Math.PI, "path");
+    put({ id: "solar", name: `${name} solar field`, recipe: field }, 0.62 * Math.sqrt(field.parts.length * 13.5 * 6.2) + 4, 0, behind, "path");
   }
   const kind = s.reactor === "fusion" && parts.has("room-fusion") ? "room-fusion" : "room-reactor";
   if (s.source !== "solar" && parts.has(kind)) {
@@ -401,14 +429,180 @@ function putPower(yard: ReturnType<typeof yardOf>, name: string, s: BaseSums, pa
   }
 }
 
-const POWER_IDS = ["solar", "reactor"];
-/** The same set with its power sized afresh, for a plan changed by hand: what stood where it was stays there. */
+/** Its tanks, as the kernel sized them: air and water in a farm on each side of the base, fuel out by the pads, every one
+ * apart from the next so that a stone from the sky or a raider takes one and not all. */
+function putStores(yard: ReturnType<typeof yardOf>, name: string, s: BaseSums, palette: PartsPalette, style: RoomStyle | null, was: ReadonlyMap<string, SetPiece> = new Map()): void {
+  if (!palette.parts.some((p) => p.id === "room-tank")) return;
+  const ahead = yard.main?.a ?? 0;
+  const put = (id: string, called: string, recipe: BuildRecipe, off: number, toward: number) => {
+    const r = groundReach(recipe, palette) + 1;
+    const old = was.get(id);
+    if (old && yard.clear(old.east_m, old.north_m, r)) {
+      const p = { ...old, recipe };
+      yard.took(p, r);
+      return void yard.pieces.push(p);
+    }
+    const p = yard.stand({ id, name: called, recipe }, r, off, toward);
+    yard.links.push({ from: nearestDoor(yard.doors, p) ?? yard.hall, to: [p.east_m, p.north_m], kind: "path" });
+  };
+  putWares(yard, name, s, palette, style, was);
+  const own = s.stores.filter((x) => !x.indoors && !x.keep && x.id !== "fuel");
+  const count = Math.max(0, ...own.map((x) => x.count));
+  for (let i = 0; i < count; i++) {
+    const tanks = own.filter((x) => i < x.count).map((x, k) => tankOf(x.id, x.each_m3, style, k));
+    put(`tanks-${i + 1}`, `${name} tanks ${i + 1}`.trim(), tankFarm(`${name} tanks`.trim(), tanks), 0, ahead + 0.6 + (2 * Math.PI * i) / count);
+  }
+  const fuel = s.stores.find((x) => x.id === "fuel");
+  // Out where a leak or a fire reaches nobody, and fanned out toward the pads.
+  if (fuel) for (let i = 0; i < fuel.count; i++) put(`fuel-${i + 1}`, `${name} fuel ${i + 1}`.trim(), tankFarm(`${name} fuel`.trim(), [tankOf("fuel", fuel.each_m3, style, 2)]), yard.reach + 45, ahead + (i % 2 ? 1 : -1) * (0.7 + 0.45 * Math.floor(i / 2)));
+}
+
+/** How a ware's store is shaped, as its part and its height for each metre of its radius: high pressure asks for balls,
+ * a liquid stands as tall as its tank's foot can bear, loose rock runs out of a silo's (fudge register, BM2-works). */
+const KEEPS = {
+  pressure: { part: "room-ball", tall: 2.25, solid: 4 / 3 },
+  tall: { part: "room-tank", tall: 3.4, solid: 3.4 },
+  silo: { part: "room-silo", tall: 4, solid: 4 },
+} as const;
+/** The most of them on one yard, in two rows with the pipes between, and the room round each as a share of its radius. */
+const FARM = { most: 12, gap: 0.55, lane_m: 9 } as const;
+
+/** Two rows of like stores with a pipe rack down the lane between them. */
+function storeRows(name: string, n: number, each: Omit<BuiltPart, "key"> & { radius_m: number }, rack: PartsPalette["parts"][number] | undefined): BuildRecipe {
+  const r = each.radius_m;
+  const cols = Math.ceil(n / 2);
+  const step = 2 * r * (1 + FARM.gap / 2) + 1;
+  const spots = Array.from({ length: n }, (_, i) => ({ e: ((i >> 1) - (cols - 1) / 2) * step, n: (i % 2 ? 1 : -1) * (r + FARM.lane_m / 2) }));
+  const first = spots[0]!;
+  const by = (e: number, nn: number, own: number) => ({ on: "store-1", place: "hull" as const, clock_deg: ((Math.atan2(e - first.e, nn - first.n) * 180) / Math.PI + 360) % 360, out_m: Math.hypot(e - first.e, nn - first.n) - r - own });
+  const parts: BuiltPart[] = spots.map((p, i) => ({ ...each, key: `store-${i + 1}`, ...(i ? { ...by(p.e, p.n, r), along: 0.5 } : {}) }));
+  if (rack && cols > 1) {
+    const long = rack.shape.span_m ?? 2 * rack.shape.radius_m;
+    const many = Math.max(1, Math.round((cols * step) / long));
+    for (let i = 0; i < many; i++) parts.push({ key: `rack-${i + 1}`, part: rack.id, turn_deg: 90, along: rack.shape.length_m / (2 * each.length_m!), ...by((i - (many - 1) / 2) * long, 0, rack.shape.radius_m) });
+  }
+  return { format: "sse.build/1", name, parts };
+}
+
+/** A town (Alex, 26 Dec 2026: "could we use this to build cities?"): past `from` people the base is its middle, with rooms
+ * for `hub`, and everyone else lives in blocks of nine buildings on a grid of streets round it, taller toward the middle
+ * and taller the more there are (fudge register, BM2-town). */
+export const TOWN = { from: 400, hub: 150, tall_m: [14, 150], tall_each: 0.35, gap: 0.8, street_m: 16, blocks: 60 } as const;
+
+/** A block's buildings, set out from its first. */
+function blockOf(name: string, items: readonly (Omit<BuiltPart, "key" | "radius_m" | "length_m"> & { radius_m: number; length_m: number; e: number; n: number })[]): BuildRecipe {
+  const first = items[0]!;
+  return {
+    format: "sse.build/1",
+    name,
+    parts: items.map(({ e, n, ...b }, i): BuiltPart => {
+      const [de, dn] = [e - first.e, n - first.n];
+      return { ...b, key: `home-${i + 1}`, ...(i ? { on: "home-1", place: "hull" as const, along: b.length_m / (2 * first.length_m), clock_deg: ((Math.atan2(de, dn) * 180) / Math.PI + 360) % 360, out_m: Math.hypot(de, dn) - first.radius_m - b.radius_m } : {}) };
+    }),
+  };
+}
+
+/** Homes for so many people round a base, and the streets between; how many homes there are and how far out they reach. */
+function putTown(yard: ReturnType<typeof yardOf>, name: string, people: number, m3_each: number, palette: PartsPalette, style: RoomStyle | null, rnd: () => number): { homes: number; reach: number; streets: BuiltWay[] } {
+  const parts = new Map(palette.parts.map((p) => [p.id, p]));
+  const [tower, terrace] = [parts.get("block-tower"), parts.get("block-terrace")];
+  if (!tower || !terrace) return { homes: 0, reach: yard.reach, streets: [] };
+  /** The part of its own block of space a building fills, from its part. */
+  const fills = (p: typeof tower) => (p.figures.volume_m3?.v ?? 0) / (4 * p.shape.radius_m ** 2 * p.shape.length_m);
+  const tall = Math.min(TOWN.tall_m[1], Math.max(TOWN.tall_m[0], TOWN.tall_each * Math.sqrt(people)));
+  const wide = Math.min(16, Math.max(6.5, tall / 7));
+  const pitch = 2 * wide * (1 + TOWN.gap / 2);
+  const across = 3 * pitch + TOWN.street_m;
+  const room = people * m3_each;
+  // Every spot of the grid whose block clears the middle, nearest first.
+  const far = Math.ceil(Math.sqrt(TOWN.blocks)) + Math.ceil(yard.reach / across);
+  const spots: [number, number][] = [];
+  for (let i = -far; i <= far; i++) for (let k = -far; k <= far; k++) if (Math.max(Math.abs(i), Math.abs(k)) * across - (3 * pitch) / 2 > yard.reach) spots.push([i * across, k * across]);
+  spots.sort((a, b) => Math.hypot(...a) - Math.hypot(...b) || a[0] - b[0] || a[1] - b[1]);
+  const typical = 9 * 4 * wide * wide * tall * fills(tower) * 0.8;
+  const count = Math.min(TOWN.blocks, Math.max(1, Math.ceil(room / typical)));
+  const used = spots.slice(0, count);
+  const edge = Math.hypot(...used.at(-1)!) + pitch;
+  const near = (x: number) => Math.round(x * 100) / 100;
+  // Drawn at the heights their share of the way out gives, then all raised or lowered alike to hold everyone.
+  const drawn = used.map((at) => Array.from({ length: 9 }, (_, i) => {
+    const out = Math.hypot(...at) / edge;
+    const low = rnd() < 0.15 + 0.35 * out;
+    return { e: ((i % 3) - 1) * pitch, n: (Math.floor(i / 3) - 1) * pitch, low, tall: tall * (low ? 0.35 : 1.35 - 0.8 * out) * (0.7 + 0.6 * rnd()), paint: Math.floor(rnd() * 5) };
+  }));
+  const held = drawn.flat().reduce((v, b) => v + 4 * wide * wide * b.tall * fills(b.low ? terrace : tower), 0);
+  const up = room / held;
+  const paints = style?.paints ?? [];
+  used.forEach(([e, n], i) => {
+    const recipe = blockOf(`${name} homes`.trim(), drawn[i]!.map((b) => ({ part: b.low ? "block-terrace" : "block-tower", radius_m: near(wide), length_m: near(Math.max(8, b.tall * up)), e: b.e, n: b.n, ...(paints.length ? { paint: paints[b.paint === 4 ? 1 % paints.length : 0]! } : {}) })));
+    // It stands where its first building does.
+    const [e0, n0] = [e + drawn[i]![0]!.e, n + drawn[i]![0]!.n];
+    yard.took({ id: "", name: "", recipe, east_m: e, north_m: n }, (3 * pitch) / Math.SQRT2);
+    yard.pieces.push({ id: `homes-${i + 1}`, name: `${name} homes ${i + 1}`.trim(), recipe, east_m: near(e0), north_m: near(n0) });
+  });
+  const reach = Math.max(...used.map(([e, n]) => Math.hypot(Math.abs(e) + 1.5 * pitch, Math.abs(n) + 1.5 * pitch))) + 6;
+  // A street down every gap between blocks, as far as there are blocks beside it, and round the middle.
+  const streets: BuiltWay[] = [];
+  const has = new Set(used.map(([e, n]) => `${Math.round(e / across)},${Math.round(n / across)}`));
+  for (let i = -far; i <= far; i++)
+    for (const turn of [false, true]) {
+      const beside = Array.from({ length: 2 * far + 1 }, (_, k) => k - far).filter((k) => [i, i + 1].some((x) => has.has(turn ? `${k},${x}` : `${x},${k}`)));
+      if (!beside.length) continue;
+      const line = (i + 0.5) * across;
+      const run = (a: number, b: number) => Math.abs(b - a) > 1 && streets.push({ kind: "track", points: (turn ? [[a, line], [b, line]] : [[line, a], [line, b]]) as [number, number][] });
+      const [a, b] = [(beside[0]! - 0.5) * across, (beside.at(-1)! + 0.5) * across];
+      // One that would run through the middle stops at its edge.
+      if (Math.abs(line) < yard.reach) (run(a, -yard.reach - 4), run(yard.reach + 4, b));
+      else run(a, b);
+    }
+  return { homes: drawn.flat().length, reach, streets };
+}
+
+/** How high a dome stands for each metre of its reach (fudge register, BM2-town). */
+const DOME_RISE = 0.5;
+/** A clear dome that covers so far from the middle, and what stands there. */
+function domeOver(name: string, reach: number, over_m: number): BuildRecipe {
+  const r = Math.ceil(reach);
+  return { format: "sse.build/1", name, parts: [{ key: "dome", part: "works-dome", radius_m: r, length_m: Math.ceil(Math.max(DOME_RISE * r, over_m)) }, { key: "beacon", part: "beacon", on: "dome", place: "front" }] };
+}
+
+/** What its works have won, kept as each kind of thing must be, on the works' side of the base. */
+function putWares(yard: ReturnType<typeof yardOf>, name: string, s: BaseSums, palette: PartsPalette, style: RoomStyle | null, was: ReadonlyMap<string, SetPiece>): void {
+  const parts = new Map(palette.parts.map((p) => [p.id, p]));
+  const near = (x: number) => Math.round(x * 100) / 100;
+  s.stores.forEach((w, k) => {
+    const how = w.keep && KEEPS[w.keep];
+    if (!how || !parts.has(how.part)) return;
+    const r = Math.max(TANK.least_m, Math.cbrt(w.each_m3 / (how.solid * Math.PI)));
+    const paint = style?.paints?.[k % Math.max(1, style.paints.length)];
+    for (let i = 0, left = w.count; left > 0; i++, left -= FARM.most) {
+      const id = `ware-${w.id}-${i + 1}`;
+      const recipe = storeRows(`${name} ${w.id} store`.trim(), Math.min(left, FARM.most), { part: how.part, radius_m: near(r), length_m: near(how.tall * r), ...(paint ? { paint } : {}), ...(style && w.keep === "tall" ? { style: style.id } : {}) }, w.keep === "silo" ? undefined : parts.get("works-rack"));
+      const reach = groundReach(recipe, palette) + 1;
+      const old = was.get(id);
+      if (old && yard.clear(old.east_m, old.north_m, reach)) {
+        yard.took({ ...old, recipe }, reach);
+        yard.pieces.push({ ...old, recipe });
+        continue;
+      }
+      const p = yard.stand({ id, name: `${name} ${w.id} store ${i + 1}`.trim(), recipe }, reach, 0, (yard.main?.a ?? 0) + WORKS_SIDE);
+      yard.links.push({ from: nearestDoor(yard.doors, p) ?? yard.hall, to: [p.east_m, p.north_m], kind: "road" });
+    }
+  });
+}
+/** Which way from its front door a base's works lie, radians: to the side, out of the way of the pads. */
+const WORKS_SIDE = 1.9;
+
+/** What the kernel sizes: its power and its tanks. */
+export const isSized = (id: string) => /^(solar|reactor|tanks-\d+|fuel-\d+|ware-.+)$/.test(id);
+/** The same set with its power and its tanks sized afresh, for a plan changed by hand: what stood where it was stays there. */
 export function withPower(set: Pick<MadeBase, "plan" | "pieces" | "style">, s: BaseSums, palette: PartsPalette, latitude_deg = 0): { plan: BasePlan; pieces: SetPiece[] } {
-  const was = new Map(set.pieces.filter((p) => POWER_IDS.includes(p.id)).map((p) => [p.id, p]));
+  const was = new Map(set.pieces.filter((p) => isSized(p.id)).map((p) => [p.id, p]));
   const [base, ...rest] = set.pieces.filter((p) => !was.has(p.id));
   if (!base || !set.plan.rooms.length) return { plan: set.plan, pieces: [...set.pieces] };
   const yard = yardOf(set.plan, rest, palette, rng32(1));
   putPower(yard, "", s, palette, set.style, latitude_deg, was);
+  putStores(yard, "", s, palette, set.style, was);
   // Ways to what is no longer there go with it.
   const now = new Map(rest.map((p) => [p.id, p]));
   const gone = [...was.values()].filter((p) => now.get(p.id)?.east_m !== p.east_m || now.get(p.id)?.north_m !== p.north_m);
@@ -431,17 +625,20 @@ export function withPiece(set: Pick<MadeBase, "plan" | "pieces">, design: string
 
 /** Lay a base out: the whole set of it. `sums` is the kernel's first ask for this many people here; `again` asks it
  * again with the walls and what draws power drawn. `latitude_deg` is only for which way the panels look. */
-export async function makeBase(o: BaseOrder, rules: BaseDesignRules, palette: PartsPalette, sums: BaseSums, again: (drawn: Drawn) => Promise<BaseSums>, designs: ReadonlyMap<string, BuildRecipe> = new Map(), latitude_deg = 0): Promise<MadeBase> {
-  if (!(o.people > 0)) return emptyField(o, palette, designs);
+export async function makeBase(asked: BaseOrder, rules: BaseDesignRules, palette: PartsPalette, sums: BaseSums, again: (drawn: Drawn) => Promise<BaseSums>, designs: ReadonlyMap<string, BuildRecipe> = new Map(), latitude_deg = 0): Promise<MadeBase> {
+  if (!(asked.people > 0)) return emptyField(asked, palette, designs);
+  // Under a dome the air is everywhere, so its rooms need no passages between them and no soil over them.
+  const o: BaseOrder = asked.dome ? { ...asked, walkable: true } : asked;
+  const hub = o.people > TOWN.from ? TOWN.hub : Math.max(1, Math.round(o.people));
   const parts = new Map(palette.parts.map((p) => [p.id, p]));
   const purpose = rules.purposes.find((p) => p.id === o.purpose) ?? rules.purposes[0];
   const style = styleFor(palette.room_styles ?? [], o, sums, purpose);
   const sealed = !o.walkable;
   const volumeOf = (id: string) => parts.get(id)?.figures.volume_m3?.v ?? 0;
-  const list = programme(rules, purpose, Math.max(1, Math.round(o.people)), sealed, sums.volume_m3, volumeOf);
+  const list = programme(rules, purpose, hub, sealed, (sums.volume_m3 * hub) / Math.max(1, sums.population), volumeOf);
   const laid = layOut(list, o, sums, style, palette);
   const rnd = rng32(o.seed ^ 0x9e37);
-  const cover = sums.cover_m ?? 0;
+  const cover = asked.dome ? 0 : (sums.cover_m ?? 0);
   const paints = style?.paints ?? [];
   const cell = parts.get(laid[0]!.part)!.shape.cell_m ?? 3.6;
   const plan: BasePlan = {
@@ -467,9 +664,18 @@ export async function makeBase(o: BaseOrder, rules: BaseDesignRules, palette: Pa
   // What stands apart, each on its own side, clear of the base and of each other.
   const pieces: SetPiece[] = [];
   const yard = yardOf(plan, pieces, palette, rnd);
-  const { doors, main, hall, links, reach, stand } = yard;
+  const { doors, main, hall, links, stand } = yard;
+  const town = o.people > TOWN.from ? putTown(yard, o.name, o.people - hub, sums.volume_m3 / Math.max(1, sums.population), palette, style, rnd) : null;
+  if (town) yard.reach = town.reach;
+  if (asked.dome && parts.has("works-dome")) {
+    yard.reach = Math.max(yard.reach + 8, asked.dome_m ?? 0);
+    const over = Math.max(...pieces.flatMap((p) => p.recipe.parts.map((b) => b.length_m ?? 0)), 10) * 1.35 + 6;
+    pieces.push({ id: "dome", name: `${o.name} dome`, recipe: domeOver(`${o.name} dome`, yard.reach, over), east_m: 0, north_m: 0 });
+  }
+  yard.took({ id: "", name: "", recipe: { format: "sse.build/1", name: "", parts: [] }, east_m: 0, north_m: 0 }, yard.reach);
+  const reach = yard.reach;
   const ahead = main?.a ?? 0;
-  const pads = Math.max(o.pads ?? 0, purpose?.pads ?? 0, o.people >= 6 ? 1 : 0);
+  const pads = Math.max(o.pads ?? 0, purpose?.pads ?? 0, o.people >= 6 ? 1 : 0, town ? Math.min(6, 1 + Math.ceil(o.people / 4000)) : 0);
   const pad = designs.get("landing-pad");
   // Dust thrown up by a landing flies far where no air stops it.
   const apart_m = (sums.outside_pa ?? 1e5) < 1000 ? 130 : 70;
@@ -485,18 +691,27 @@ export async function makeBase(o: BaseOrder, rules: BaseDesignRules, palette: Pa
     const p = stand({ id: k, design: k, name: `${o.name} ${d.name.toLowerCase()}`, recipe: d }, Math.max(10, groundReach(d, palette)), 0, ahead - 1.9);
     links.push({ from: hall, to: [p.east_m, p.north_m], kind: "track" });
   }
+  // Its works, side by side on the side away from the pads; what burns or vents stands off from the rest.
+  const works = (purpose?.works ?? []).flatMap((w) => (parts.has(w.part) ? Array.from({ length: Math.min(w.most, Math.max(1, Math.round(o.people / w.people_each))) }, (_, i) => ({ ...w, i })) : []));
+  for (const w of works) {
+    const called = parts.get(w.part)!.name;
+    const recipe: BuildRecipe = { format: "sse.build/1", name: called, parts: [{ key: "works", part: w.part, ...(paints.length ? { paint: paints[w.i % paints.length]! } : {}) }] };
+    const p = stand({ id: `${w.part}-${w.i + 1}`, name: `${o.name} ${called}${w.i ? ` ${w.i + 1}` : ""}`, recipe }, groundReach(recipe, palette), w.apart_m ? reach + w.apart_m : 0, ahead + WORKS_SIDE + (w.apart_m ? 0.7 : 0));
+    links.push({ from: hall, to: [p.east_m, p.north_m], kind: w.apart_m ? "path" : "road" });
+  }
   const watch = purpose?.kit?.includes("watch") ? 4 : o.people >= 10 ? 2 : 1;
   for (let i = 0; i < watch; i++) stand({ id: `light-${i + 1}`, design: "light-tower", name: `${o.name} light ${i + 1}`, recipe: tower("Light tower") }, 2, 0, ahead + 0.5 + (2 * Math.PI * i) / watch);
   // Its power last, once everything that draws on it is there.
-  const s = await again({ shell_m2, loads: loadsOf(plan, pieces) });
+  const s = await again({ shell_m2, loads: loadsOf(plan, pieces), ships_fuelled: shipsFuelled(purpose, pads), wares: purpose?.wares ?? [] });
   putPower(yard, o.name, s, palette, style, latitude_deg);
+  putStores(yard, o.name, s, palette, style);
   // A path between every way in that a person uses and the nearest other, so the base is walked round.
   if (o.walkable) for (const d of doors) if (!d.gate && d !== main) links.push({ from: [d.x, d.y], to: hall, kind: "path" });
   for (const g of yard.gates.slice(1)) links.push({ from: [g.x, g.y], to: hall, kind: "track" });
-  plan.ways = routeWays(links, yard.blocked);
+  plan.ways = [...(town?.streets ?? []), ...routeWays(links, yard.blocked)];
 
   const counted = rules.rooms.map((r) => ({ id: r.id, name: r.name, count: laid.filter((x) => x.id === r.id).length })).filter((r) => r.count);
-  const beds = laid.filter((r) => r.id === "quarters").length * (rules.rooms.find((r) => r.id === "quarters")?.people_each ?? 0);
+  const beds = (town ? Math.round(o.people) - hub : 0) + laid.filter((r) => r.id === "quarters").length * (rules.rooms.find((r) => r.id === "quarters")?.people_each ?? 0);
   return {
     pieces: [{ id: "base", name: o.name, recipe: buildOfPlan(plan, palette), east_m: 0, north_m: 0 }, ...pieces],
     plan,
@@ -505,7 +720,7 @@ export async function makeBase(o: BaseOrder, rules: BaseDesignRules, palette: Pa
     beds,
     volume_m3,
     shell_m2,
-    why: whyWords(o, s, style),
+    why: [...(town ? [`Its middle has rooms for ${sayNumber(hub)}; the rest live in ${sayNumber(town.homes)} buildings on the streets round it.`] : []), ...(asked.dome ? ["A clear dome holds the air in over all of it, so people walk about outdoors; the pads, the fuel and the reactor stand outside."] : []), ...whyWords(o, s, style)],
   };
 }
 
@@ -541,6 +756,27 @@ export function powerWords(s: BaseSums): string[] {
   return [because + kind + away];
 }
 
+const tonnes = (kg: number) => `${sayNumber(kg / 1000, 2)} t`;
+/** What it keeps in store, where that comes from and how it is shared out. */
+export function storeWords(s: Pick<BaseSums, "stores">, held: "round" | "racks" = "round"): string[] {
+  const out: string[] = [];
+  const named = (from: string) => s.stores.filter((x) => x.from === from && x.id !== "fuel" && !x.indoors);
+  const list = (xs: readonly { id: string }[]) => xs.map((x) => x.id).join(", ").replace(/, ([^,]*)$/, " and $1").replace(/^./, (c) => c.toUpperCase());
+  const [kept, made, there] = [named("kept"), named("made"), named("outside")];
+  const are = (xs: readonly unknown[]) => (xs.length > 1 ? "are" : "is");
+  if (kept.length) out.push(`${list(kept)} cannot be had here, so it keeps ${sayNumber(kept[0]!.days!)} days of ${kept.length > 1 ? "each" : "it"}.`);
+  if (made.length) out.push(`${list(made)} ${are(made)} made from what the world has, with ${sayNumber(made[0]!.days!)} days kept.`);
+  if (there.length) out.push(`${list(there)} ${are(there)} there for the taking outside, so little is kept.`);
+  for (const x of s.stores) if (x.indoors) out.push(`Its store rooms hold ${sayNumber(x.days!)} days of ${x.id}.`);
+  const tanks = s.stores.filter((x) => !x.indoors && !x.keep);
+  if (tanks.length && held === "round") out.push(`Its tanks stand in ${sayNumber(tanks[0]!.count)} places round it, and any one can be lost with enough left in the rest.`);
+  const fuel = s.stores.find((x) => x.id === "fuel");
+  if (fuel) out.push(`It keeps ${tonnes(fuel.mass_kg)} of fuel for ships.`);
+  const kinds = { pressure: "pressure spheres", tall: "tall tanks", silo: "silos" };
+  for (const x of s.stores) if (x.keep) out.push(`Its works keep ${sayNumber(x.days!)} days of ${x.id}, ${tonnes(x.mass_kg)}, in ${sayNumber(x.count)} ${kinds[x.keep]}.`);
+  return out;
+}
+
 /** Why it is built so, a sentence for each thing the world asked of it. */
 export function whyWords(o: BaseOrder, s: BaseSums, style: RoomStyle | null): string[] {
   const out: string[] = [];
@@ -549,9 +785,10 @@ export function whyWords(o: BaseOrder, s: BaseSums, style: RoomStyle | null): st
   else if (s.push === "even") out.push(`The air outside presses as hard as the air inside, so its walls only keep the weather out.`);
   if (s.dug_in) out.push(`Radiation outside is too strong for a heap of soil alone, so it is dug in as well as covered.`);
   else if ((s.cover_m ?? 0) > 0) out.push(`${sayNumber(s.cover_m!)} m of soil over the rooms keeps radiation down to what its people can live with.`);
-  if (o.walkable) out.push(`People can walk about outside, so some buildings stand on their own.`);
-  else out.push(`Nobody can step outside without a suit, so every room is joined and there is more than one airlock.`);
+  if (o.walkable && !o.dome) out.push(`People can walk about outside, so some buildings stand on their own.`);
+  else if (!o.walkable) out.push(`Nobody can step outside without a suit, so every room is joined and there is more than one airlock.`);
   out.push(...powerWords(s));
+  out.push(...storeWords(s));
   if (s.braced) out.push(`Gusts push hard on anything that stands up, so it keeps low.`);
   if (style) out.push(`${style.name}: ${style.about.charAt(0).toLowerCase()}${style.about.slice(1)}.`);
   return out;
