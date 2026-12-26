@@ -49,3 +49,14 @@ Alex, 01:55 UTC: "names need tweaked not wrapping the sphere on the metamorphosi
 - A deck inside a hull gives its name to the hull (the Gauss-FAC Grendel's was hidden). On decks the name hangs below the windows.
 - The Grail VI, Metamorphosis and Paragon had a ring part round the ball, which would cover the name: it is now a painted stripe behind it.
 - Left: the Contessa's two rings of escape pods still cover some of its name.
+
+## Running lights (26 Dec 2026)
+
+Alex, in the project chat: "do ships have flashing lights? and  running lights?" (02:12 UTC), "maybe just a slider to simple running lights to many more. save hand placement" (02:13), "defaukt to running lights - long ships would have several sets" (02:14).
+
+- `running-lights.ts` finds the places from the ship's own shape: red to port, green to starboard, flashing red above and below, a white flash at the nose, a white light astern. One set for every 45 m or so, six at most. Nobody places a lamp and no pack needed changing.
+- On by default for any craft with engines. The Shipyard's Fit out tab has one slider, "Running lights", kept on the design (`running_lights`, 0 to 1): none, simple, more, many. Past simple come red tips on the panels and rows of white markers along the hull.
+- Real craft of the past (a pack's designs flown by 2025, rockets, assemblies) keep only what they had: none unless asked for. Our choice.
+- They flash in the Shipyard and on a ship landing or landed after dark, and stand steady under reduced motion. On the ground they light what is round them.
+- Looked at: five ships in the Shipyard, its picture taken at each beat; the Kittiwake landed at night, from four sides, with the ship turned for the look. Not seen on the PC's graphics card.
+- Left: the lamps do not light the hull in the Shipyard; ships in flight in the True view carry no lights yet; lights that go out when the power does.

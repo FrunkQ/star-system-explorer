@@ -1,6 +1,7 @@
 // A craft that comes down belly first and stands on its feet (a design whose lander says `belly_down`): its build drawn in
 // each of its two states, engines astern and feet folded for the air, engines and feet down for the ground, as the
 // Shipyard's own states put them (ship-states.ts). Its frame is the build's: x to the nose, y across, z up, metres.
+import { lightsSetting, partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
 import { Matrix4, Vector3 } from "three";
 import type { PartsPalette, ShipState } from "../../ui-contract/src/index.ts";
 import { paintOf, TONES } from "./ground-built.ts";
@@ -55,7 +56,8 @@ export interface BellyShip {
   feet: V3[];
   /** Its nozzles when they are down: each mouth's middle and radius. */
   jets: { at: V3; r_m: number }[];
-  lamps: { at: V3; beacon: boolean }[];
+  /** Its light parts and its running lights, where they are with its feet down. */
+  lamps: ShipLamp[];
   /** Just ahead of its nose, at the height of its deck, from the middle of its feet and its soles: along and up, metres. */
   bow: [number, number];
 }
@@ -131,7 +133,7 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
   });
   const jets = placed.filter((q) => q.part.kind === "engine").map((q) => ({ at: carried(q.key, partToBuild(q, [0, 0, 0])), r_m: 0.8 * q.part.shape.radius_m }));
   if (feet.length < 3 || !jets.length) return null;
-  const lamps = placed.filter((q) => q.part.light).map((q) => ({ at: carried(q.key, partToBuild(q, [q.part.shape.length_m / 2, 0, 0])), beacon: q.part.light!.beam_deg >= 180 }));
+  const lamps = [...partLamps(placed), ...runningLights(placed, lightsSetting(recipe, placed))].map((l) => ({ ...l, at: carried(l.key, l.at) }));
   const mid = feet.reduce((a, f) => a + f[0] / feet.length, 0);
   const bow: [number, number] = [hi[0] - mid + 0.5, (lo[2] + hi[2]) / 2 - down.ship.bounds[0][2]];
   return { entry: up.ship, landed: down.ship, hull: [lo, hi], feet, jets, lamps, bow };

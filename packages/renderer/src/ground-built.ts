@@ -7,6 +7,8 @@
 //   a wreck lies along the ground on its side, sunk a little, turned and rolled by a draw keyed to its address.
 // Its own light parts are lamps in the one light system. Pure numbers in this file but for `createBuilt`, which the
 // surface's GPU path (gpu-surface.ts `setBuilt`) draws with the lander's own paint hooks.
+import { lineRgb } from "./line-colour.ts";
+import { lightsSetting, runningLights } from "./running-lights.ts";
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, SphereGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { attribute, uniform, vec3 } from "three/tsl";
@@ -38,8 +40,10 @@ export interface BuiltLamp {
   flux_lm: number;
   beam_deg: number;
   colour_k?: number;
-  /** A marker that flashes: once in this many seconds, lit for half of it. Absent: steady. */
+  colour_nm?: number;
+  /** A marker that flashes: once in this many seconds, lit for `lit` of it (half when not given). Absent: steady. */
   flash_s?: number;
+  lit?: number;
 }
 
 /** A design ready to stand on the ground: one mesh with a colour at each corner, and what the ground needs of it. */
@@ -78,12 +82,17 @@ const FLOOD_DOWN = (40 * Math.PI) / 180;
 
 /** No lamp flashes faster than twice a second: inside the three a second anything here may show (WCAG 2.2, 2.3.1). */
 const FLASH_MIN_S = 0.5;
-/** How brightly a flashing lamp burns at a moment, 0 to 1: on for half its beat, with a filament's soft edges. Null time: steady. */
-export function flashAt(flash_s: number | undefined, t_s: number | null): number {
+/** How brightly a flashing lamp burns at a moment, 0 to 1: on for half its beat (or `lit` of it), with a filament's soft edges. Null time: steady. */
+export function flashAt(flash_s: number | undefined, t_s: number | null, lit = 0.5): number {
   if (!flash_s || t_s === null) return 1;
   const x = t_s / flash_s - Math.floor(t_s / flash_s);
-  const edge = 0.08;
-  return x < edge ? x / edge : x < 0.5 ? 1 : x < 0.5 + edge ? 1 - (x - 0.5) / edge : 0;
+  const edge = Math.min(0.08, lit / 2);
+  return x < edge ? x / edge : x < lit ? 1 : x < lit + edge ? 1 - (x - lit) / edge : 0;
+}
+
+/** A coloured lamp's glass as a share of a white one's light, brightest channel 1. */
+export function hueOf(l: { colour_nm?: number }): V3 {
+  return l.colour_nm === undefined ? [1, 1, 1] : lineRgb(l.colour_nm * 1e-9);
 }
 
 function lampsOf(placed: readonly PlacedPart[]): BuiltLamp[] {
@@ -157,7 +166,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     ...(legs.length ? { legs: { at: legs, radius_m: Math.max(...legs.map((p) => Math.hypot(...p))) } } : {}),
     ...(deck ? { deck } : {}),
     doors: rooms.map(doorOf).filter((d) => d !== null),
-    lamps: lampsOf(placed),
+    lamps: [...lampsOf(placed), ...runningLights(placed, lightsSetting(recipe, placed)).map(({ key: _on, ...l }): BuiltLamp => ({ ...l, aim: [1, 0, 0] }))],
   };
 }
 
@@ -333,16 +342,17 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   footing.colorNode = paint.lit(vec3(...CONCRETE));
   const lampMat = new MeshBasicNodeMaterial();
   lampMat.colorNode = paint.glow(uLamp);
-  // One more material for each beat a marker flashes at.
-  const beats = new Map<number, { mat: MeshBasicNodeMaterial; on: { value: number } }>();
-  const beatOf = (s: number) => {
-    const had = beats.get(s);
+  // One more material for each colour and each beat a marker flashes at.
+  const beats = new Map<string, { mat: MeshBasicNodeMaterial; on: { value: number }; l: BuiltLamp }>();
+  const beatOf = (l: BuiltLamp) => {
+    const id = `${l.flash_s ?? 0}|${l.lit ?? ""}|${l.colour_nm ?? ""}`;
+    const had = beats.get(id);
     if (had) return had;
     const on = uniform(1);
     const mat = new MeshBasicNodeMaterial();
-    mat.colorNode = paint.glow(uLamp.mul(on) as Node<"vec3">);
-    const b = { mat, on };
-    beats.set(s, b);
+    mat.colorNode = paint.glow(uLamp.mul(vec3(...hueOf(l))).mul(on) as Node<"vec3">);
+    const b = { mat, on, l };
+    beats.set(id, b);
     return b;
   };
   const ink = new MeshBasicNodeMaterial();
@@ -405,7 +415,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         // Lamps shrink to nothing rather than hide, so the first lit frame builds nothing new (as the lander's do).
         if (!thing.wrecked)
           for (const l of thing.model.lamps) {
-            const b = put(root, ball, l.flash_s ? beatOf(l.flash_s).mat : lampMat);
+            const b = put(root, ball, l.flash_s || l.colour_nm ? beatOf(l).mat : lampMat);
             b.position.set(...l.at);
             b.scale.setScalar(lamp.lit ? lamp.r_m(l.flux_lm) : 0);
           }
@@ -416,7 +426,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       for (const [m, g] of geoms) if (!used.has(m)) (g.body.dispose(), g.foot?.dispose(), geoms.delete(m));
     },
     place(eye, l, t_s = null) {
-      for (const [s, b] of beats) b.on.value = flashAt(s, t_s);
+      for (const b of beats.values()) b.on.value = flashAt(b.l.flash_s, t_s, b.l.lit);
       for (const { root, origin } of at) root.position.set(origin[0] - eye[0], origin[1] - eye[1], origin[2] - eye[2]);
       if (l !== look) {
         look = l;

@@ -16,6 +16,8 @@ import type { PlacedPart } from "./ship-build.ts";
 import type { ShipFrame, ShipPose } from "./ship-states.ts";
 import { liveryPaint, type LiveryPaint } from "./livery.ts";
 import { hotSide, scorchOn } from "./livery-marks.ts";
+import { lampGlares } from "./lamp-glare.ts";
+import { partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
 import { namePaint } from "./name-paint.ts";
 import type { Cover } from "./belly-lander.ts";
 import { nameCarrier, partShapes, type Finish } from "./builder-shapes.ts";
@@ -44,6 +46,8 @@ export interface BuilderShow {
   paints?: Readonly<Record<string, string>>;
   /** Materials and textures the build adds to the library (a texturized finish of its own). */
   looks?: Looks;
+  /** Its running lights, 0 (none) to 1 (as many as fit); its own light parts glow whatever this says. */
+  lights?: number;
   markers?: readonly BuilderMarker[];
   hover?: number | null;
   /** Wireframe (WF1): the build drawn through the shared Wireframe looks (wire-look.ts); `true` is Lines. */
@@ -69,6 +73,8 @@ export interface BuilderScene {
   show(s: BuilderShow): void;
   /** Where the parts stand this frame (ship-states.ts), or null for the build as built. Kept until the next call. */
   stand(f: ShipFrame | null): void;
+  /** Light the lamps lit at this moment, s (null: all, steadily), and say how long until one changes, s (Infinity: never). */
+  beat(t_s: number | null): number;
   /** Draw on the stage's renderer, already sized `width` by `height` (drawing pixels: only their ratio is read). */
   draw(c: BuilderCamera, width: number, height: number): void;
   /** The sphere the camera frames and how far it stands (radii at a zoom of 1), as the last draw placed it: for the
@@ -154,6 +160,12 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
   const marks = new Scene();
   const cam = new PerspectiveCamera(35, 1, 0.05, 1e6);
   const bgCam = new PerspectiveCamera(35, 1, 0.05, 1e6);
+
+  const lamps = lampGlares();
+  scene.add(lamps.group);
+  const still = new Matrix4();
+  /** The lights of a build as last worked out: a build shown again with only its selection changed keeps them. */
+  const lit = new WeakMap<readonly PlacedPart[], { setting: number; run: ShipLamp[] }>();
 
   const ghostMat = new MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.38, depthWrite: false });
   // The blueprint's inks (the theme's, through show): the room's lines, its drawings' fill and its lettering.
@@ -625,6 +637,14 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
           }
         }
       }
+      const aboard = (s.placed ?? []).filter((q) => !isGhost(q.key));
+      let run: ShipLamp[] = [];
+      if (s.placed && s.lights && !s.wire) {
+        const had = lit.get(s.placed);
+        run = had?.setting === s.lights ? had.run : runningLights(aboard, s.lights);
+        lit.set(s.placed, { setting: s.lights, run });
+      }
+      lamps.set(s.wire ? [] : [...partLamps(aboard), ...run]);
       ship.updateMatrixWorld(true);
       // Frame on the build without its ghost, so the camera holds still while a part is tried at each point.
       box = boxOf(null);
@@ -661,6 +681,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       const fit = Math.min(half, Math.atan(Math.tan(half) * cam.aspect));
       return { radius_m: radius, dist_k: 1.15 / Math.sin(fit), fovY: (cam.fov * Math.PI) / 180 };
     },
+    beat: (t_s) => lamps.beat(t_s),
     draw(c, width, height) {
       size = { w: width, h: height };
       cam.aspect = width / Math.max(1, height);
@@ -681,6 +702,13 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       cam.up.copy(up);
       cam.lookAt(at);
       cam.updateProjectionMatrix();
+      const m = new Matrix4();
+      lamps.place(cam, (key) => {
+        if (!standing) return still;
+        if (standing.pose.gone.has(key)) return null;
+        const moved = standing.pose.moved.get(key);
+        return moved ? m.multiplyMatrices(standing.turn, moved) : standing.turn;
+      });
       renderer.clear();
       renderer.render(bg, bgCam);
       renderer.clearDepth();
@@ -702,6 +730,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
     },
     dispose() {
       disposeAll();
+      lamps.dispose();
       for (const m of [ghostMat, shadowFill]) m.dispose();
       for (const m of mine.splice(0)) maker.release(m);
       maker.dispose();
