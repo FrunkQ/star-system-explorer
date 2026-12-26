@@ -34,7 +34,7 @@ a row would have read the same.
 **Goldens.** `time.json` and `time-generated.json` moved on purpose: more snapshots, so more chronicle events, another
 digest and work count. Every event in them is the same at the same date. The core golden (`contract.jsonl`) did not move.
 
-**Fudge rows.** `la2-shed-shell.md` (light and rendering), `la2-leaving-worlds-and-belts.md` (orbits and formation).
+**Fudge rows.** `la2-shed-shell.md`, `la2-shell-fade.md`, `la2-look-ahead-moment.md` (light and rendering), `la2-leaving-worlds.md`, `la2-belts-moved.md` (orbits and formation).
 
 **Left as it was.** The temperate zone keeps today's place. A supernova itself is still not drawn at system level. Other
 stars of the system keep today's face. The shell is drawn in system True only, not on the chart or the star's card.

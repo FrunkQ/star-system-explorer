@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `ui-contract/src/fate.ts` `onItsWay` (LA2), a world its star's collapse set loose, in a look ahead | It goes straight on from its orbit, square to the line to the star, at the one speed it ends with (√(GM/−a) of the kernel's hyperbola), and is followed to three times the outermost orbit of today | The kernel gives the orbit it had, its new eccentricity and that speed, not the way it left; near the star it would go a little faster and curve | The hyperbola itself, from the place and speed at the collapse (sse-time has both) | stand-in, right far from the star |
