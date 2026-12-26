@@ -93,9 +93,12 @@ const STORM_EVERY_DAYS = 5;
 /** Woods this tall are as good as taller ones, m. */
 const TALL_M = 30;
 const tall = (w: Pick<Woods, "canopy_m">) => Math.min(1, w.canopy_m / TALL_M);
-/** Places looked at closely (a river scan each), then of those with a river the ones whose rain and hills are read. */
+/**
+ * Places looked at closely (a river scan each, about 0.4 s), the likeliest first, until this many have all that is
+ * wanted: those have their rain and hills read. Looking at every one took a minute, two on a slow machine, for the same place.
+ */
 const LOOK_CLOSELY = 64;
-const READ_CLOSELY = 16;
+const READ_CLOSELY = 4;
 /** Places looked at lie at least this far apart, degrees of arc: a region scan is about a degree across. */
 const LOOK_APART_DEG = 1;
 
@@ -191,6 +194,7 @@ export async function findSetting(k: SettingReader, at: { system: string; body: 
   if (storms.length) woods.sort((a, b) => worth(b) - worth(a));
   const looked: { at: Setting; bank: GroundSpot; worst?: { kind: string; in_days: number; worst_in_days: number } }[] = [];
   const has = (x: (typeof looked)[number]) => (x.worst ? 2 : 0) + (x.at.river_m !== undefined ? 2 : 0);
+  const whole = (x: (typeof looked)[number]) => (!wants.includes("river") || x.at.river_m !== undefined) && (!wants.includes("storm") || !!x.worst);
   for (const { w, storm } of woods.slice(0, LOOK_CLOSELY)) {
     const here: Setting = { ...w };
     let bank: GroundSpot = { lat_deg: w.lat_deg, lon_deg: w.lon_deg };
@@ -199,7 +203,7 @@ export async function findSetting(k: SettingReader, at: { system: string; body: 
       if (near) ((here.river_m = near.off_m), (bank = near.at));
     }
     looked.push({ at: here, bank, ...(storm ? { worst: storm } : {}) });
-    if (looked.filter((x) => x.at.river_m !== undefined && x.worst).length >= READ_CLOSELY) break;
+    if (looked.filter(whole).length >= READ_CLOSELY) break;
   }
   looked.sort((a, b) => has(b) - has(a));
   let best = looked.filter((x) => has(x) === has(looked[0]!)).slice(0, READ_CLOSELY);

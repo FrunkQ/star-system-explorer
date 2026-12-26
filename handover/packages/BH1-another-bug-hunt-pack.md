@@ -10,6 +10,9 @@
 - **A group may say what it wants round it** (`setting`: river, hills, storm). The Surface screen then offers "Find a place for ..." (`findSetting`, `packages/renderer/src/find-ground.ts`). Closed woods on the whole-world tiles, kept where the drainage says a river gathers; storms from the kernel's own list, looked for 240 days ahead; the kernel's rain at the place with the storm at its nearest; then the roughest hills. A mid-latitude cyclone 3,600 km across brings 1 to 7 mm of rain a day at the ground there and a tropical one 60, so "a storm comes" was not enough: rain is read, never guessed.
 - **A thing may say where it stands** (`near`: river, far bank, hills) and be a wreck (`wrecked`). `settleSet` (`settle-set.ts`) moves it to the bank, across the water or to the hillside as the set is put down, and the words say so.
 
+- **A press that did nothing**: "Find a place" could be pressed once the tiles were in but before the world's facts were, and the press was dropped without a word. The browser test hung on it and main went red (26 Dec). The button now waits for both.
+- **How long it looks**: the first version scanned all 64 likely places and took 55 s. It now stops at the first four places that have everything, likeliest first, and its scans list rivers only: 23 s here, for the same place. What is left is mostly the storms ahead (6 s) and the hills (7 s).
+
 ## Samsa
 
 - Orbits: the first try had giants on ovals of 0.04 and the kernel said "watch". At 0.005 for the giants and 0.01 for the rest it says "lasts" in the four universes tried.

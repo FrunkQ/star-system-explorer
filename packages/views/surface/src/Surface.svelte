@@ -2628,7 +2628,7 @@
     {#if !watching}
     <div class="find">
       <button onclick={() => void goToJungle()} disabled={looking || !tiles} title="Look over the whole world for its thickest woods, and take the ones it rains on most" data-find-jungle>{looking ? "Looking…" : "Find a jungle"}</button>
-      {#each wanting as { group } (group.id)}<button onclick={() => void goToSetting(group)} disabled={looking || !tiles} title={`Look over the whole world for woods with ${group.setting!.join(", ")}: where ${group.name} belongs`} data-find-setting={group.id}>{looking ? "Looking…" : `Find a place for ${group.name}`}</button>{/each}
+      {#each wanting as { group } (group.id)}<button onclick={() => void goToSetting(group)} disabled={looking || !tiles || !world} title={`Look over the whole world for woods with ${group.setting!.join(", ")}: where ${group.name} belongs`} data-find-setting={group.id}>{looking ? "Looking…" : `Find a place for ${group.name}`}</button>{/each}
       {#if site && mayMark && ctx?.putOnGround}<button onclick={putAtSite} title="Put a base, a pad, a ship or wrecks at the spot chosen" data-put-at-site>Put something here</button>{/if}
     </div>
     {#if foundSays}<p class="quiet" data-found-jungle>{foundSays}</p>{/if}
