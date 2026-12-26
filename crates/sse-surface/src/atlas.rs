@@ -27,6 +27,8 @@ use sse_core::{Address, ContentHash};
 pub mod rivers;
 #[path = "stamps.rs"]
 pub mod stamps;
+#[path = "valleys.rs"]
+pub mod valleys;
 
 pub const ATLAS_VERSION: &str = "surface-atlas-v1";
 
@@ -350,6 +352,8 @@ struct PlateSurface {
     flow: Option<Vec<(bool, bool, bool, f64)>>,
     /// GU3c: the wear's drainage net, for channels (None unworn).
     net: Option<rivers::RiverNet>,
+    /// RV1: the valleys its rivers stand in (None unworn, or never wet).
+    valleys: Option<std::sync::Arc<valleys::Valleys>>,
     /// PQ17: per cell, the level of the lake in it or beside it (the
     /// highest of its own and its four neighbours' lakes), metres from the
     /// datum; empty unworn or without lakes. Water lies where the ground is
@@ -610,6 +614,14 @@ impl Atlas {
             }
         }
         self.measured = m;
+        // RV1: the map holds the real valleys; the drawn ones go.
+        if self.measured.is_some() {
+            if let Some(ps) = &mut self.plates {
+                if let Some(v) = ps.valleys.take() {
+                    ps.heights = v.worn_heights.clone();
+                }
+            }
+        }
         self
     }
 
@@ -731,6 +743,7 @@ impl Atlas {
             land_material: None,
             flow: None,
             net: None,
+            valleys: None,
             lake_level: vec![],
         });
         a
@@ -755,9 +768,12 @@ impl Atlas {
         let moved = history.steps > 0;
         let nc = worn.heights.len();
         let cell = 4.0 * m::PI * env.reference_radius_m * env.reference_radius_m / nc as f64;
+        let grid = crate::plates::grid_for(history);
+        let net = rivers::RiverNet::from_wear(worn, s.wear.river_area_cells * cell);
         a.plates = Some(PlateSurface {
-            grid: crate::plates::grid_for(history),
+            grid,
             heights: worn.heights.clone(),
+            valleys: None,
             continental: if moved {
                 history.cells.iter().map(|c| c.continental).collect()
             } else {
@@ -794,9 +810,32 @@ impl Atlas {
                     })
                     .collect(),
             ),
-            net: rivers::RiverNet::from_wear(worn, s.wear.river_area_cells * cell),
+            net,
             lake_level: lake_levels(&crate::plates::grid_for(history), worn),
         });
+        // RV1: the rivers' valleys, and the land raised by what they took.
+        let cut = a.plates.as_ref().and_then(|ps| {
+            // The land's swells a reach's sixteenth and longer.
+            let step = m::sqrt(cell) / 16.0;
+            let mut k = 0;
+            while k < 40 && a.octave(k).0 * a.radius_m >= step {
+                k += 1;
+            }
+            valleys::Valleys::from_wear(
+                &s.valleys,
+                &ps.grid,
+                ps.net.as_ref()?,
+                worn,
+                a.radius_m,
+                moved,
+                a.detail_key ^ 0x5256_3176_616c_6c65,
+                &|d| a.height(d, k).0,
+            )
+        });
+        if let (Some((v, raised)), Some(ps)) = (cut, &mut a.plates) {
+            ps.valleys = Some(std::sync::Arc::new(v));
+            ps.heights = raised;
+        }
         a
     }
 
@@ -1112,6 +1151,10 @@ impl Atlas {
             ));
             let _ = h.value(&p.flow);
             h.text(&format!("{:?}|{:?}", p.grid, p.net));
+            if let Some(v) = &p.valleys {
+                h.text(&format!("{v:?}"));
+                bytes += v.bytes();
+            }
             bytes += p.heights.len() * 17 + p.flow.as_ref().map_or(0, |f| f.len() * 11);
         }
         (bytes, h.finish())
@@ -1352,6 +1395,14 @@ impl Atlas {
         (lambda, amp)
     }
 
+    /// The shortest wave ground read with this many octaves carries, m.
+    fn least_wave_m(&self, octaves: u32) -> f64 {
+        match octaves.checked_sub(1) {
+            Some(k) => self.octave(k).0 * self.radius_m,
+            None => 2.0 * self.octave(0).0 * self.radius_m,
+        }
+    }
+
     /// Detail octaves carried at a level.
     pub fn octaves_at(&self, level: u8) -> u32 {
         self.octaves_for(self.spacing_m(level))
@@ -1398,11 +1449,21 @@ impl Atlas {
             + self.impact_tolerance_m(child_level)
             + self.regime_tolerance_m(child_level)
             + stamps::tolerance_m(self, child_level)
+            + match self.plates.as_ref().and_then(|ps| ps.valleys.as_ref()) {
+                Some(v) if self.measured.is_none() => v.tolerance_m(
+                    self.spacing_m(parent),
+                    self.least_wave_m(lo),
+                    self.least_wave_m(hi),
+                ),
+                _ => 0.0,
+            }
     }
 
     /// PQ7: the ground lava floods over, metres: this atlas's own heights
     /// keeping only the detail octaves at least `min_wavelength_km` long, so a
     /// flood's edge depends on the flood's size and never on a tile's level.
+    /// Running rivers' valleys are not in it: they are younger than the flood,
+    /// and cut the lava too ([`Self::carved_last`]).
     pub fn flood_ground(&self, d: [f64; 3], min_wavelength_km: f64) -> f64 {
         let rk = self.radius_m / 1000.0;
         let mut k = 0u32;
@@ -1449,8 +1510,43 @@ impl Atlas {
                 let f = 1.0 / lambda;
                 h += amp * value_noise(self.detail_key, k, [d[0] * f, d[1] * f, d[2] * f]);
             }
+            // Craters and lava lie on the old valleys of a dry world.
+            if !self.rivers_run() {
+                h = self.carved(d, h, octaves);
+            }
         }
         (h, p)
+    }
+
+    /// RV1: rivers run on the world now, so their valleys are cut through
+    /// whatever stands in their way.
+    fn rivers_run(&self) -> bool {
+        self.plates
+            .as_ref()
+            .and_then(|ps| ps.valleys.as_ref())
+            .is_some_and(|v| v.run_now)
+    }
+
+    /// RV1: the height at `d` once its river valleys are cut into `h`, as
+    /// ground read with this many octaves shows them.
+    fn carved(&self, d: [f64; 3], h: f64, octaves: u32) -> f64 {
+        match &self.plates {
+            Some(ps) => match &ps.valleys {
+                Some(v) => v.carve(d, ps.grid.cell_at(d), h, self.least_wave_m(octaves)),
+                None => h,
+            },
+            None => h,
+        }
+    }
+
+    /// RV1: the valleys running rivers cut through all the land's features
+    /// (see [`Self::carved`]; a dry world's are in its height already).
+    pub(crate) fn carved_last(&self, d: [f64; 3], h: f64, octaves: u32) -> f64 {
+        if self.rivers_run() {
+            self.carved(d, h, octaves)
+        } else {
+            h
+        }
     }
 
     /// L7: a measured world's height: the map at the level the octaves ask for; past the map's finest level,
@@ -2243,6 +2339,7 @@ impl Atlas {
                 for &k in stamp_blocks.at((i + 1) as usize, (j + 1) as usize) {
                     h += stamps[k as usize].height_at(d, self.radius_m);
                 }
+                h = self.carved_last(d, h, oct);
                 if let Some(c) = deck {
                     let (al, ch) = c.at_with(d, rk, &storms);
                     p.albedo = al;
@@ -3128,6 +3225,7 @@ impl Heights<'_> {
         for x in st {
             h += x.height_at(d, a.radius_m);
         }
+        h = a.carved_last(d, h, a.octaves_at(self.level));
         if let Some(c) = a.regime_layer.as_ref().and_then(|r| r.clouds.as_ref()) {
             h += c.at(d, rk).1;
         }

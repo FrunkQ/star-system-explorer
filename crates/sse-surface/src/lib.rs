@@ -137,6 +137,9 @@ pub struct SurfaceSettings {
     pub atlas: atlas::AtlasSettings,
     pub plates: plates::PlateSettings,
     pub wear: wear::WearSettings,
+    /// RV1 river valleys (the base pack's values are the defaults).
+    #[serde(default)]
+    pub valleys: atlas::valleys::ValleySettings,
     /// Downslope creep rates (sheet references), read by crater fading and slope wear.
     pub creep: creep::CreepRates,
     pub impacts: impacts::ImpactSettings,

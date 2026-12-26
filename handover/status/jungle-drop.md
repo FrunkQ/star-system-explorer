@@ -15,7 +15,9 @@ Owner thread: "Build the jungle drop" (opened 25 Dec 2026). Plan: project files
 | AS3 a hull under load | done for the stock landers; the Shipyard's own parts later | same |
 | AS4 thunder, wind, rain, the roar of air | done; Alex's ears owed | same |
 | WX7 rain and glow on the window | done; a True look on a real graphics card owed | `packages/TV11-TV13-the-landing-film.md` |
-| DM1 dam and lake | waits for the all-liquids work | |
+| RV1 river valleys cut into the ground | done; a True look on a real graphics card owed | `packages/RV1-river-valleys.md` |
+| Dig and add: the user's own changes to the ground | next, thread "Build the Another Bug Hunt pack" | |
+| DM1 dam and lake | after dig and add, same thread | |
 | TV11 to TV13: the film, its cameras, green screen, gates and horizon | done; the same look owed; plays on watching time, not the campaign's clock | same |
 | FC7: a camera record | not started | |
 | GS1 the scene: world, drop ship, base, guided walk | done; the same look owed | `packages/GS1-the-jungle-drop.md` |

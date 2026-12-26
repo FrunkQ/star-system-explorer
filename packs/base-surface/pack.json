@@ -448,6 +448,16 @@
      "shelf_depth_m": 130.0,
      "dune_slope": 0.0005
     },
+    "valleys": {
+     "about": "RV1: the valleys rivers cut below what a plate cell shows. A valley's relief is relief_per_power x sqrt(mean flow, m3/s) x slope, from stream power balancing uplift (Whipple and Tucker 1999); the numbers are fitted to 17 real rivers on public elevation tiles and checked on 12 others (log RV1, fudge RV1-valleys).",
+     "relief_per_power": 21600.0,
+     "flank_most": 0.55,
+     "flank_half_power": 0.02,
+     "floor_fall_m": 0.045,
+     "plain_sediment_m": 10.0,
+     "wander_share": 0.1,
+     "wander_cells": 0.35
+    },
     "tubes": {
      "earth_width_m": [10.0, 30.0],
      "roof_over_width": 0.25,

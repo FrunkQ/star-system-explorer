@@ -226,8 +226,8 @@ def build():
     return {
         "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1",
         "requires": [{"id": "fan.mothership-ships", "range": "^0.1"}],
-        "licence": "Unofficial fan pack for the adventure Another Bug Hunt, in our own words, for free use at the table. No text, art, "
-                   "maps, plans or logos are copied. Not affiliated with or endorsed by any rights holder. Our own data: CC BY 4.0.",
+        # A licence the store knows; whose names these are is in the notice.
+        "licence": "CC-BY-4.0",
         "provides": {"other": {
             "about": {
                 "label": TITLE, "title": TITLE,
@@ -238,7 +238,8 @@ def build():
                 "note": "Free fan content. Not built into SSE4, not featured, never sold. Built by scripts/build-another-bug-hunt-pack.py.",
             },
             "notice": {"text": "Unofficial fan content for Another Bug Hunt, an adventure for the Mothership roleplaying game. Not affiliated "
-                               "with or endorsed by Tuesday Knight Games or the adventure's writers and artists."},
+                               "with or endorsed by Tuesday Knight Games or the adventure's writers and artists."
+                               " The pack's own data is CC BY 4.0; that covers nothing of theirs. No text, art, maps, plans or logos are copied, and the names belong to their owners."},
             "credits": [
                 "Another Bug Hunt (Tuesday Knight Games, 2023): the names, and what is said of the places, retold in our own words.",
                 "The star, orbits, sizes, air and the other seven worlds are this pack's own; climate, storms, ground and jungle are worked out by SSE4.",
