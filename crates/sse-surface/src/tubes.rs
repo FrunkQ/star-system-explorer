@@ -77,6 +77,10 @@ impl Default for TubeSettings {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct TubeField {
     pub id: String,
+    /// Which of the world's lava sources it is (shields, then plumes, then
+    /// plains), counted before any is dropped: the first part of its
+    /// passages' keys, so a field that closes never renames another's caves.
+    pub key: u32,
     /// The S4 feature the lava came from.
     pub source: String,
     pub dir: [f64; 3],
@@ -243,7 +247,8 @@ pub fn lava_tubes(
             String::new()
         };
         out.push(TubeField {
-            id: format!("tubes:{}", out.len()),
+            id: format!("tubes@{i}"),
+            key: i as u32,
             source: src,
             dir,
             radius_km,

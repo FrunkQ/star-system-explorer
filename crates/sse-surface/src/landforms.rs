@@ -866,6 +866,58 @@ pub(crate) fn decide(
     })
 }
 
+/// The size classes below the fact floor: class, smallest and largest size
+/// (m) and cell level. They double from the table's smallest size up to
+/// `top`, the smallest feature the floor tiles carry. The last is cut at
+/// `top`; where that leaves it the cells of the class before, the two are one
+/// class, so a cell level names one class and a feature's key one feature.
+fn ladder(t: &LandformTable, r_world: f64, top: f64) -> Vec<(u32, f64, f64, u32)> {
+    let mut out: Vec<(u32, f64, f64, u32)> = vec![];
+    let mut k = 0u32;
+    while t.classes.min_size_m * ((1u64 << k) as f64) < top && k < 24 {
+        let lo = t.classes.min_size_m * (1u64 << k) as f64;
+        let hi = (2.0 * lo).min(top);
+        let cell_m = t.classes.cell_sizes * hi;
+        let edge0 = m::PI / 2.0 * r_world;
+        let level = m::ceil(m::log2((edge0 / cell_m).max(1.0))).clamp(0.0, 30.0) as u32;
+        match out.last_mut() {
+            Some(last) if last.3 == level && level > 0 => last.2 = hi,
+            _ => out.push((k, lo, hi, level)),
+        }
+        k += 1;
+    }
+    out
+}
+
+/// The feature below the fact floor one cell holds (face, cell level, i, j),
+/// if any: the feature a key names, placed as any window holding it places it.
+pub fn placed_at(world: &GroundWorld, t: &LandformTable, cell: [u32; 4]) -> Option<Placed> {
+    let [f, level, i, j] = cell;
+    let r = world.atlas.radius_m;
+    let top = carried_min_m(world.atlas, world.floor_level);
+    let &(_, lo, _, _) = ladder(t, r, top).iter().find(|c| c.3 == level)?;
+    let n = (1u64 << level) as f64;
+    if f >= 6 || f64::from(i.max(j)) >= n {
+        return None;
+    }
+    let mid = direction(
+        f as u8,
+        2.0 * (i as f64 + 0.5) / n - 1.0,
+        2.0 * (j as f64 + 0.5) / n - 1.0,
+    );
+    let (lat, lon) = (
+        m::asin(mid[2].clamp(-1.0, 1.0)).to_degrees(),
+        m::atan2(mid[1], mid[0]).to_degrees(),
+    );
+    // A cell's own half-diagonal, with room for the face warp.
+    let radius = 1.2 * m::PI / 2.0 * r / n;
+    place(world, t, lat, lon, radius, lo)
+        .ok()?
+        .landforms
+        .into_iter()
+        .find(|p| p.cell == cell && world.atlas.fills(p.size_m / 1000.0))
+}
+
 /// Place the table's features between `min_size_m` and the fact floor
 /// within `radius_m` of a site.
 pub fn place(
@@ -886,26 +938,29 @@ pub fn place(
     // same world): classes double from the table's smallest size up to the
     // smallest feature the floor tiles carry, where GU3b's stamps take over.
     let top = carried_min_m(atlas, world.floor_level);
-    let mut classes = vec![];
-    let mut k = 0u32;
-    while t.classes.min_size_m * ((1u64 << k) as f64) < top && k < 24 {
-        let lo = t.classes.min_size_m * (1u64 << k) as f64;
-        let hi = (2.0 * lo).min(top);
-        if hi > min_size_m {
-            let cell_m = t.classes.cell_sizes * hi;
-            let edge0 = m::PI / 2.0 * r_world;
-            let level = m::ceil(m::log2((edge0 / cell_m).max(1.0))).clamp(0.0, 30.0) as u32;
-            classes.push((k, lo, hi, level));
-        }
-        k += 1;
+    let mut classes = ladder(t, r_world, top);
+    classes.retain(|c| c.2 > min_size_m);
+    // A feature reads the larger ones round it (their slope, and the rows
+    // they switch on), so each class is placed out to where the classes below
+    // it look: the same features then stand in every window that holds them.
+    let look = t
+        .rows
+        .iter()
+        .flat_map(|r| &r.then)
+        .map(|th| th.within)
+        .fold(1.5, f64::max);
+    let mut reaches = vec![radius_m; classes.len()];
+    for c in 1..classes.len() {
+        reaches[c] = reaches[c - 1] + look * classes[c].2;
     }
+    let widest = reaches.last().copied().unwrap_or(radius_m);
     // Cells per class, gathered by walking the window on a grid finer than a cell.
     let mut cells_by_class = vec![];
     let mut total = 0usize;
-    for &(_, _, _, level) in &classes {
+    for (c, &(_, _, _, level)) in classes.iter().enumerate() {
         let edge = m::PI / 2.0 * r_world / (1u64 << level) as f64;
         let step = 0.5 * edge;
-        let reach = radius_m + edge;
+        let reach = reaches[c] + edge;
         let steps = m::ceil(reach / step) as i64;
         if ((2 * steps + 1) * (2 * steps + 1)) as usize > 8 * t.classes.max_cells {
             return Err("ask a smaller window or a larger smallest size".into());
@@ -934,7 +989,7 @@ pub fn place(
     // The kernel's stamps round the window: what they switch on reaches
     // the drawn rows (their slope is already in the floor tiles).
     let stamped = atlas.stamps_near(site, radius_m, world.floor_level);
-    let near_facts = atlas.stamps_near(site, radius_m + 3.0 * top, world.floor_level);
+    let near_facts = atlas.stamps_near(site, widest + 3.0 * top, world.floor_level);
     let mut reader = Reader::new(world);
     let mut placed: Vec<Placed> = vec![];
     let mut info = vec![];
@@ -959,7 +1014,7 @@ pub fn place(
             let du = (i as f64 + unit(key(1))) / n;
             let dv = (j as f64 + unit(key(2))) / n;
             let d = direction(f, 2.0 * du - 1.0, 2.0 * dv - 1.0);
-            if m::acos(dot(d, site).clamp(-1.0, 1.0)) * r_world > radius_m {
+            if m::acos(dot(d, site).clamp(-1.0, 1.0)) * r_world > reaches[ci] {
                 continue;
             }
             let Some((s, b, c)) = reader.at(d) else {
@@ -1090,6 +1145,9 @@ pub fn place(
             });
         }
     }
+    placed.retain(|p| {
+        m::acos(dot(to_dir(p.lat_deg, p.lon_deg), site).clamp(-1.0, 1.0)) * r_world <= radius_m
+    });
     let mut counts = BTreeMap::new();
     for p in &placed {
         *counts.entry(p.row.clone()).or_insert(0u32) += 1;

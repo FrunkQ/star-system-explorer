@@ -914,8 +914,13 @@ impl Atlas {
         self
     }
 
-    /// GU3b: the stamped landforms within `radius_m` of a direction, from the
-    /// tiles at `level` (most features at the fact floor's level).
+    /// The stamped landform one cell holds (face, cell level, i, j), if any.
+    pub fn stamp_at(&self, cell: [u32; 4]) -> Option<stamps::Stamp> {
+        stamps::Run::new(self)?
+            .at_cell(cell)
+            .filter(|x| self.fills(x.size_m / 1000.0))
+    }
+
     /// Every stamped landform (all sizes the table stamps) whose centre lies
     /// within `radius_m` of `d`: a region scan.
     /// Only features of `min_size_m` or more (the scan skips smaller
@@ -940,6 +945,8 @@ impl Atlas {
         }
     }
 
+    /// GU3b: the stamped landforms within `radius_m` of a direction, from the
+    /// tiles at `level` (most features at the fact floor's level).
     pub fn stamps_near(&self, d: [f64; 3], radius_m: f64, level: u8) -> Vec<stamps::Stamp> {
         let Some(mut run) = stamps::Run::new(self) else {
             return vec![];

@@ -126,7 +126,7 @@ fn keep_thing_refuses_what_no_level_keeps() {
         serde_json::json!({"op":"keep_thing","address":stars[0],"reason":"stare"}),
     );
     assert_eq!(bad["code"], "bad_request", "{bad}");
-    let feature = format!("{}/body:1/feature:rock@1.2.3.4", stars[0]);
+    let feature = format!("{}/body:1/feature:ocean@4.9", stars[0]);
     let none = ask(
         &mut k,
         serde_json::json!({"op":"keep_thing","address":feature,"reason":"scan"}),

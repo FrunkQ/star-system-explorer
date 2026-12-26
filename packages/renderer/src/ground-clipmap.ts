@@ -153,7 +153,7 @@ export function clipmapBudget(tier: ClipmapTier, spacing_m: number): { levels: n
 
 /** What the clipmap is baked from. */
 export interface ClipmapSetup {
-  /** The body's seed (place-noise.ts `seedOf` of its address). */
+  /** The body's place seed, as the kernel's ground read gives it (`place_seed`). */
   seed: number;
   /** The kernel's tiles at `level`, round the site (more than the level-0 square needs; missing ones are filled from `beyond`). */
   tiles: readonly SurfaceTile[];
@@ -878,6 +878,12 @@ export class GroundClipmap {
     for (const c of this.rockClasses) out.push(...this.rocksNearIn(c, eye_x, eye_y, min_m, per_m));
     out.sort((a, b) => a.rank - b.rank);
     return out.slice(0, cap);
+  }
+
+  /** A rock's id on its world, as the kernel knows it (crates/sse-surface/src/rocks.rs `RockCell`): the level of a grid
+   * whose cells are its class's, then its cell. */
+  rockId(r: { c: number; i: number; j: number }): string {
+    return `rock@${this.face}.${this.s.level + Math.round(Math.log2(this.s.samples)) + r.c}.${r.i}.${r.j}`;
   }
 
   /** One class's rocks round the eye worth drawing as shapes (as `rocksNear`, unsorted; empty for a class too small). */

@@ -67,7 +67,7 @@ Rows live in packs, one file per area (stars: `packs/base-cosmos/levels.json`; g
 ```json
 {
   "id": "rock",
-  "parent": "ground-cell",
+  "parent": "body",
   "child_kind": "feature",
   "key": { "family": "place32", "salt": "ROCK", "parts": ["face", "level", "i", "j"], "version": 1 },
   "stock": { "type": "none", "why": "scenery: a rock gains a budget and a history only when kept" },
@@ -95,6 +95,7 @@ Rows live in packs, one file per area (stars: `packs/base-cosmos/levels.json`; g
 | `look_keeps` | `true` only where the thing would otherwise vanish (a star outside its time frame); otherwise a look never stores |
 | `facts` | the fact prefix its own numbers go under |
 | `below` | the level id its children come from, if any |
+| `kinds`, `kinds_from` | which ids under this parent are this level's: the kinds by name, or a table whose rows are its kinds (`landforms`, `passages`, `regimes`); two rows may not claim one kind |
 | `label` | the stable feature id pattern, where the level has one (GU3d's `<kind>@<key>`) |
 
 The rule for looking (Alex's question 5, built to the recommendation): **a look never stores,
@@ -117,7 +118,10 @@ In `sse-resolve` (pure Rust, any crate may call them):
   first), `two_ends(flows)` (every flow out names its flow in). Each level adds one test that
   calls all three.
 
-In the kernel: the op `keep_thing { address, reason }` keeps any stub whose level is known; the old
+- `keep_all_event(chronicle, state, things, reason, publisher)`: the same for many things in one event.
+
+In the kernel: `keep_scan { system, body, site }` keeps what a region scan finds (R3), and `rename` keeps the feature it
+names. The op `keep_thing { address, reason }` keeps any stub whose level is known; the old
 `promote_star` stays as the name the screens use and is now `keep_thing { reason: "look" }` on a star.
 
 ## 5. What each running builder does with it
@@ -127,10 +131,10 @@ In the kernel: the op `keep_thing { address, reason }` keeps any stub whose leve
   `expected` until CC6), and a close pass is a flow with two ends to a real star stub's address,
   never a freshly drawn mass. Build these on `thing.rs`, not beside it.
 - **Ground materials and rocks**: the draw stays as built (renderer, place32, salt `ROCK`, key
-  face.c.i.j). The rock row above is its level. GU9 "promote a rock" is `keep` with the Rust
-  mirror of the same draw registered as plug-in `ground.rocks.golombek`; the record's facts go
-  under `rock.*` (`d_m`, `a_m`, `b_m`, `h_m`, `facing`, `power`, `shape`). Id `rock@face.c.i.j`,
-  address the body child `feature:rock@face.c.i.j`, the same scheme as every other feature.
+  face.c.i.j). The rock row above is its level, and keeping one is `keep_thing` with the Rust
+  mirror of the same draw (`sse-surface/src/rocks.rs`) as plug-in `ground.rocks.golombek`. Built 26 Dec
+  2026: id `rock@<face>.<level>.<i>.<j>`, the level of a grid whose cells are its class's; facts
+  `place.*`, `feature.*`, `rock.length`, `rock.facing`, `rock.shape`.
 - **Landform labels** and **caves**: feature ids are already Thing addresses. Discovered =
   **kept by `scan`** (shared by the universe, as Alex asked), and who knows of it stays the
   existing known-to record. No separate discovery store. A rename stays the `rename` deed and

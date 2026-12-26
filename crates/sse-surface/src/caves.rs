@@ -39,7 +39,7 @@
 use crate::atlas::{direction, face_of, Atlas, MATERIALS};
 use crate::ground::GroundWorld;
 use crate::landforms::{decide, downslope, Here, LandformTable, PassageRule, Reader, PASSAGE};
-use crate::place_hash::{fnv1a32, fold, unit};
+use crate::place_hash::{fold, unit};
 use crate::tubes::TubeField;
 use serde::{Deserialize, Serialize};
 use sse_core::draw::Draws;
@@ -338,7 +338,7 @@ pub fn passages(
         passages: vec![],
         why: String::new(),
     };
-    for (fi, f) in fields.iter().enumerate() {
+    for f in fields {
         let gap_km = r_km * m::acos(dot(w, f.dir).clamp(-1.0, 1.0));
         if gap_km > f.radius_km + reach || f.length_km <= 0.0 {
             continue;
@@ -358,7 +358,7 @@ pub fn passages(
             m::floor((wy - reach) / cell) as i64,
             m::floor((wy + reach) / cell) as i64,
         );
-        let fk = fi as u64 + 1;
+        let fk = f.key as u64 + 1;
         for i in i0..=i1 {
             for j in j0..=j1 {
                 let ck = |slot: u64, x: u64| key(&[fk, i as u64, j as u64, slot, x]);
@@ -392,7 +392,7 @@ pub fn passages(
                         .any(|q| r_km * m::acos(dot(w, q.0).clamp(-1.0, 1.0)) <= radius_km);
                     if near {
                         // The field number, the field-frame cell and the tube within it.
-                        let id = format!("lava-tube@{}.{}.{}.{}", fi, i, j, t);
+                        let id = format!("lava-tube@{}.{}.{}.{}", f.key, i, j, t);
                         out.passages.push(build(
                             s,
                             f,
@@ -678,6 +678,47 @@ fn build(
     }
 }
 
+/// The window that holds the start of the passage an id names: latitude and
+/// longitude, degrees, and radius, km. None where the id is no passage's
+/// (`lava-tube@<field>.<i>.<j>.<n>`, `<row>@<face>.<level>.<i>.<j>`).
+pub fn window_of(
+    s: &CaveSettings,
+    atlas: &Atlas,
+    fields: &[TubeField],
+    id: &str,
+) -> Option<(f64, f64, f64)> {
+    let (kind, k) = id.split_once('@')?;
+    let k: Vec<i64> = k
+        .split('.')
+        .map(|x| x.parse().ok())
+        .collect::<Option<_>>()?;
+    let [a, b, c, d] = k[..] else {
+        return None;
+    };
+    let r_km = atlas.radius_m / 1000.0;
+    if kind == "lava-tube" {
+        let f = fields.iter().find(|f| i64::from(f.key) == a)?;
+        let (e, n) = frame(f.dir);
+        let cell = s.cell_km.max(1e-3);
+        let (x, y) = ((b as f64 + 0.5) * cell, (c as f64 + 0.5) * cell);
+        if m::hypot(x, y) > f.radius_km + cell {
+            return None;
+        }
+        let (lat, lon) = lat_lon(unplane(f.dir, e, n, x, y, r_km));
+        return Some((lat, lon, cell));
+    }
+    if !(0..6).contains(&a) || !(0..=30).contains(&b) {
+        return None;
+    }
+    let n = 1i64 << b;
+    if !(0..n).contains(&c) || !(0..n).contains(&d) {
+        return None;
+    }
+    let at = |x: i64| 2.0 * (x as f64 + 0.5) / n as f64 - 1.0;
+    let (lat, lon) = lat_lon(crate::atlas::direction(a as u8, at(c), at(d)));
+    Some((lat, lon, 1.2 * m::PI / 2.0 * r_km / n as f64))
+}
+
 /// Tag folded into every passage row key ("CV").
 const TAG: u32 = 0x4356;
 
@@ -710,7 +751,7 @@ pub fn row_passages(
     let atlas = world.atlas;
     let r_world = atlas.radius_m;
     let r_km = r_world / 1000.0;
-    let seed = fnv1a32(&crate::landforms::atlas_address(atlas));
+    let seed = atlas.place_seed();
     let radius_km = radius_km.clamp(0.1, s.window_max_km);
     let site = from_lat_lon(lat_deg, lon_deg);
     let (east, north) = crate::landforms::frame(lat_deg, lon_deg);

@@ -29,6 +29,22 @@ pub const PLUGINS: &[(&str, &str)] = &[
         "surface.vents.heat",
         "sse_surface::vents: a world's active vents from the heat it erupts, each vent's power, plume, floor and life from its own place hash",
     ),
+    (
+        "surface.craters",
+        "sse_surface::impacts: craters from the world's impact history, the listed ones by number and the small ones cell by cell",
+    ),
+    (
+        "surface.landforms",
+        "sse_surface::landforms, stamps, regimes: at most one landform a cell of each size class, by the landform table, and the world's own from its interior",
+    ),
+    (
+        "surface.caves",
+        "sse_surface::caves: lava tubes from the lava that made them, and the landform table's passages cell by cell",
+    ),
+    (
+        "ground.rocks.golombek",
+        "sse_surface::rocks: at most one rock a cell of each size class, from the ground's rock share (Golombek and Rapp 1997), as the renderer draws them",
+    ),
 ];
 
 /// The built-in levels files, in load order.
@@ -51,8 +67,10 @@ pub fn levels() -> &'static Levels {
 /// The star level's id.
 pub const STAR: &str = "star";
 
-/// The vent level's id (L5).
-pub const VENT: &str = "vent";
+/// Whether an address segment is a world: a `body:`, or a `moon:` of one.
+pub fn is_world(kind: &str) -> bool {
+    kind == "body" || kind == "moon"
+}
 
 /// The facts a star keeps: its whole description (read back exactly) and
 /// searchable copies of it.

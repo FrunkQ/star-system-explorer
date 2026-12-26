@@ -51,6 +51,10 @@ try {
   await gm.waitForFunction(() => !document.querySelector("[data-surface-map]")?.hasAttribute("data-map-scanning"), null, { timeout: 60000 });
   console.log(`region scan round the landing: done within ${Date.now() - t0} ms of the map opening`);
   await shot(gm, "nav1-map-around");
+  // R3: what the scan found is on the campaign's record, said so, and pinned as kept.
+  const says = await gm.locator("[data-map-scan-says]").innerText();
+  assert.match(says, /New on this campaign's record/, "the scan keeps what stands out");
+  await gm.waitForFunction(() => document.querySelector("[data-surface-map] [data-poi-kept]"), null, { timeout: 15000 });
   await gm.locator("[data-map-world]").click();
   await gm.waitForSelector("[data-surface-map][data-map-view='world']");
   const points = Number(await gm.locator("[data-surface-map]").getAttribute("data-map-points"));
@@ -114,6 +118,26 @@ try {
   console.log(`press to the next point, finer ground drawn: ${Date.now() - t2} ms`);
   await gm.waitForTimeout(800);
   await shot(gm, "nav1-after-press");
+
+  // R3: a new visit to the campaign finds the scan's points still on its record, and a scan of the same place adds none.
+  const hash = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
+  await gm.waitForFunction((h) => (localStorage.getItem("sse4.campaign") ?? "").includes(h), hash, { timeout: 20000 });
+  await gm.reload();
+  await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") === h, hash, { timeout: 30000 });
+  await go(gm, "surface");
+  await gm.waitForSelector("[data-surface] [data-landmark-row^='peak']", { timeout: 30000 });
+  await gm.locator("[data-landmark-row^='peak']").first().click();
+  await gm.waitForSelector("[data-surface]:not([data-verdict=''])", { timeout: 15000 });
+  await gm.locator("[data-land]").click();
+  await gm.waitForSelector("[data-surface][data-phase='flying'], [data-surface][data-phase='down']", { timeout: 30000 });
+  if ((await attr(gm, "data-phase")) === "flying") await gm.locator("[data-skip]").click();
+  await gm.waitForSelector("[data-surface][data-phase='down']");
+  await gm.locator("[data-map-open]").click();
+  await gm.waitForFunction(() => document.querySelector("[data-surface-map] [data-poi-kept]"), null, { timeout: 15000 });
+  await gm.locator("[data-map-scan-says]").waitFor({ timeout: 60000 });
+  assert.doesNotMatch(await gm.locator("[data-map-scan-says]").innerText(), /New on this|could not/, "nothing is kept twice");
+  assert.equal(await gm.locator("[data-surface-map] [data-poi='@port-test']").count(), 1, "the marked place is still there");
+  await shot(gm, "r3-map-after-reload");
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
   await browser.close();
   console.log("surface-map.e2e: ok");

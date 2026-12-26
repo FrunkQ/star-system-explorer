@@ -839,7 +839,7 @@ impl<'a> GroundWorld<'a> {
         let band = self.band(lat);
         let mut out = GroundTile::new(t, n, self.gs.crater_d_m);
         let measured = self.atlas.measured().is_some();
-        let seed = crate::place_hash::fnv1a32(&self.atlas.address.to_string());
+        let seed = self.atlas.place_seed();
         let lattice = self.gs.layers.dir_lattice;
         for k in 0..n {
             let s = Sample::of(t, k);

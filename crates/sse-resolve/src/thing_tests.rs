@@ -19,7 +19,7 @@ fn a_thing() -> Thing {
     t.claims.insert("mass".into(), 12);
     t.life = Some(Life {
         born_s: -5,
-        ends_s: 100,
+        ends_s: Some(100),
     });
     t.facts.insert("star.mass_msun".into(), Value::Float(0.8));
     t
@@ -110,6 +110,20 @@ fn level_rows_load_and_bad_rows_are_refused() {
     let rock = l.get("rock").unwrap();
     assert!(!rock.keeps(Keep::Look), "a look never keeps scenery");
     assert!(rock.keeps(Keep::Scan) && rock.keeps(Keep::Pin));
+    // Kinds name the level of a drawn child: its own list, or a table's rows.
+    let shared = row(r#","kinds":["rock"],"kinds_from":["stones"]"#);
+    let l = Levels::load(&[&shared], &known).unwrap();
+    let stones = |t: &str, k: &str| t == "stones" && k == "boulder";
+    for (segment, kind, found) in [
+        ("feature", "rock", true),
+        ("feature", "boulder", true),
+        ("feature", "crater", false),
+        ("body", "rock", false),
+    ] {
+        assert_eq!(l.of_kind(segment, kind, &stones).is_some(), found, "{kind}");
+    }
+    let twin = shared.replace(r#""id":"rock""#, r#""id":"stone""#);
+    assert!(Levels::load(&[&shared, &twin], &known).is_err(), "one kind");
     // Each fault on its own is refused.
     for (bad, why) in [
         (row("").replace("ROCK", "RK"), "salt"),

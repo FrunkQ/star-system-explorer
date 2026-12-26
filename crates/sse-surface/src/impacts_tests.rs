@@ -232,7 +232,7 @@ fn lava_plains_bury_and_flood_older_craters() {
     assert!(!flooded.is_empty());
     assert!(flooded
         .iter()
-        .all(|c| c.cause.contains("flooded by plains:")));
+        .all(|c| c.cause.contains("flooded by plains@")));
     // Mars builds tall shields; the Moon, too small, builds none.
     assert!(m.shields.iter().any(|x| x.height_m > 15_000.0));
     assert!(run_for("Moon").0.shields.is_empty());

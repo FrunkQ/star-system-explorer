@@ -51,6 +51,9 @@
     onGo,
     mayMark = false,
     onMark,
+    rockHere,
+    onNameRock,
+    onKeep,
     onClose,
   }: {
     system: string;
@@ -67,7 +70,7 @@
     heading_deg: number;
     /** Points already known for this world (the register's landmarks, cave openings), merged into the book. */
     seed: readonly PointOfInterest[];
-    /** The world's hand-made places (NAV5), as its latest system read has them. */
+    /** What is on the world's record (NAV5, R3): hand-made places and kept features, as its latest system read has it. */
     places?: readonly PointOfInterest[];
     reads: LandingGround;
     measured?: boolean;
@@ -79,6 +82,11 @@
     mayMark?: boolean;
     /** Mark a place where the eye stands: null when made, or why not. */
     onMark?: (at: { lat: number; lon: number }, name: string, kind: string) => Promise<string | null>;
+    /** How wide the rock beside the eye is, m (null: none near enough), and the write that keeps and names it. */
+    rockHere?: () => number | null;
+    onNameRock?: (name: string) => Promise<string | null>;
+    /** Put what the scan round the place found on the campaign's record (R3): how many were new, or why not. */
+    onKeep?: (scan: { lat_deg: number; lon_deg: number; radius_m: number; min_size_m: number }) => Promise<{ kept: number } | { why: string }>;
     onClose: () => void;
   } = $props();
 
@@ -99,7 +107,7 @@
     const b = book;
     const p = places;
     untrack(() => {
-      b.setPlaces(p);
+      b.setRecord(p);
       version++;
     });
   });
@@ -110,15 +118,25 @@
   let markKind = $state<string>(PLACE_KINDS[0]);
   let markBusy = $state(false);
   let markSays = $state("");
+  /** The mark form's own choice for "not a place: this rock". */
+  const ROCK = "this rock";
+  let rockWide = $state<number | null>(null);
+  function startMark() {
+    marking = true;
+    markSays = "";
+    rockWide = onNameRock ? (rockHere?.() ?? null) : null;
+    if (rockWide === null && markKind === ROCK) markKind = PLACE_KINDS[0];
+  }
   async function mark() {
     const name = markName.trim();
     if (!name || !onMark || markBusy) return;
     markBusy = true;
     markSays = "";
-    const why = await onMark({ lat: Math.round(eye.lat * 1e5) / 1e5, lon: Math.round(eye.lon * 1e5) / 1e5 }, name, markKind);
+    const here = { lat: Math.round(eye.lat * 1e5) / 1e5, lon: Math.round(eye.lon * 1e5) / 1e5 };
+    const why = markKind === ROCK ? ((await onNameRock?.(name)) ?? null) : await onMark(here, name, markKind);
     markBusy = false;
     if (why) return void (markSays = why);
-    markSays = `${name} is marked here.`;
+    markSays = markKind === ROCK ? `The rock beside you is ${name}.` : `${name} is marked here.`;
     marking = false;
     markName = "";
   }
@@ -137,11 +155,16 @@
     const tick = setInterval(() => (elapsed = (performance.now() - started) / 1000), 250);
     void reads
       .groundCharacter({ system, body, tiles: [], site: { lat_deg: at.lat, lon_deg: at.lon, ...POI_SCAN } })
-      .then((r) => {
+      .then(async (r) => {
         if (r.ok) {
           const found = poisFromGroundRead(r.ground as unknown as LabelledGroundRead, measured);
           b.add(found, { lat_deg: at.lat, lon_deg: at.lon, radius_m: AROUND_M });
           scanSays = `${found.length} point${found.length === 1 ? "" : "s"} found within ${Math.round(AROUND_M / 1000)} km in ${sayNumber((performance.now() - started) / 1000, 2)} s.`;
+          version++;
+          // What was found joins the campaign's record, so it is there next time (R3).
+          const put = await untrack(() => onKeep)?.({ lat_deg: at.lat, lon_deg: at.lon, ...POI_SCAN });
+          if (put && "why" in put) scanSays += ` They could not be kept: ${put.why}`;
+          else if (put?.kept) scanSays += ` New on this campaign's record: the ${put.kept === 1 ? "one that stands out" : `${put.kept} that stand out`}.`;
         } else scanSays = `The scan round here could not be read: ${r.message}`;
         version++;
       })
@@ -267,7 +290,7 @@
       {#if view === "world"}<canvas bind:this={worldCanvas}></canvas>{:else if far}<canvas bind:this={aroundCanvas}></canvas>{:else}<p class="quiet">The ground round here is still being read.</p>{/if}
       {#each view === "world" ? worldPoints : aroundPoints as p (p.id)}
         {@const q = view === "world" ? toWorld(p.lat_deg, p.lon_deg) : toAround(p.lat_deg, p.lon_deg)}
-        <button type="button" class="pin {p.from}" class:notable={p.notable} style:left="{q.x}%" style:top="{q.y}%" title={`${poiWords(p)}: ${p.kind}`} onclick={(e) => (e.stopPropagation(), goPoint(p))} data-poi={p.id}></button>
+        <button type="button" class="pin {p.from}" class:notable={p.notable} style:left="{q.x}%" style:top="{q.y}%" title={`${poiWords(p)}: ${p.kind}`} onclick={(e) => (e.stopPropagation(), goPoint(p))} data-poi={p.id} data-poi-kept={p.kept ? "" : undefined}></button>
       {/each}
       {#if view === "world"}
         {#each book.scans as s, i (i)}
@@ -281,7 +304,7 @@
       {#if scanning}
         <p class="quiet" data-map-scan-progress>Finding points within {Math.round(AROUND_M / 1000)} km… {Math.round(elapsed)} s <span class="bar" aria-hidden="true"><span></span></span></p>
       {:else if scanSays}
-        <p class="quiet">{scanSays}</p>
+        <p class="quiet" data-map-scan-says>{scanSays}</p>
       {/if}
       {#if mayMark && onMark}
         {#if marking}
@@ -289,12 +312,13 @@
             <input type="text" placeholder="Name of the place" bind:value={markName} maxlength="80" aria-label="Name of the place" data-mark-name />
             <select bind:value={markKind} aria-label="What it is" data-mark-kind>
               {#each PLACE_KINDS as k (k)}<option value={k}>{k}</option>{/each}
+              {#if rockWide !== null}<option value={ROCK}>the rock beside me, {fmtD(rockWide)}</option>{/if}
             </select>
             <button type="submit" disabled={!markName.trim() || markBusy} data-mark-save>{markBusy ? "Marking…" : "Mark"}</button>
             <button type="button" onclick={() => (marking = false)}>Cancel</button>
           </form>
         {:else}
-          <button type="button" onclick={() => ((marking = true), (markSays = ""))} data-map-mark>Mark a place where I stand</button>
+          <button type="button" onclick={startMark} data-map-mark>Mark a place where I stand</button>
         {/if}
         {#if markSays}<p class="quiet small" data-mark-says>{markSays}</p>{/if}
       {/if}

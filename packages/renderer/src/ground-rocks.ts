@@ -9,7 +9,7 @@
 // keyed by whole numbers like every drawn detail, place-noise.ts) and holds rocks from a sixth to a third of a cell
 // across, so a cell holds at most one rock. A cell keeps its rock when a keyed draw falls under the expected count
 // there, worked from the law over the class's sizes: no neighbour search, the same answer on every device, stable as
-// you walk up, and a draw the kernel can repeat exactly to promote a named boulder to a fact (GU9).
+// you walk up, and a draw the kernel repeats exactly to keep a named rock as a thing of its own (sse-surface rocks.rs, level `rock`).
 //
 // How drawn: every rock is stamped into the drawn ground's heights at each level with three nodes or more across it
 // (fading in to six), like the landforms (ground-landforms.ts): never into the chain of levels, so the ground still

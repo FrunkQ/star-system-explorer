@@ -39,6 +39,7 @@ pub mod plates;
 pub mod plumes;
 pub mod rays;
 pub mod regimes;
+pub mod rocks;
 pub mod scenario;
 pub mod site;
 pub mod sketch;
@@ -1531,6 +1532,8 @@ mod rb2b_tests;
 mod rb5_tests;
 #[cfg(test)]
 mod regimes_tests;
+#[cfg(test)]
+mod rocks_tests;
 #[cfg(test)]
 mod solids_tests;
 #[cfg(test)]

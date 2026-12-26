@@ -77,7 +77,7 @@ fn an_io_like_world_has_hundreds_of_vents_that_carry_its_erupted_heat() {
     // A vent's floor: Loki's 1e13 W patera is about 200 km across.
     let big = v.vents.iter().map(|x| x.power_w).fold(0.0, f64::max);
     assert!(big <= s.power_w[1] * (1.0 + 1e-9));
-    let loki = vent_at(&s, &io(1.77), "x", [0, 0, 0], 1e13);
+    let loki = vent_at(&s, &io(1.77), 7, [0, 0, 0], 1e13);
     let r = m::sqrt(1e13 / (m::PI * s.floor_flux_w_m2));
     assert!((80e3..130e3).contains(&r), "{r}");
     assert!(loki.patera_radius_m > 0.0);

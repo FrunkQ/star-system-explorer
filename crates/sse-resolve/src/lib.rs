@@ -31,7 +31,7 @@ pub use resolve::{
     children, phase_at, recorded, resolve, resolve_all, resolve_recorded, ChildRef, Children,
     Phase, Recorded, Resolved,
 };
-pub use thing::{keep_event, kept, kept_of, release_event, How, Keep, Life, Thing};
+pub use thing::{keep_all_event, keep_event, kept, kept_of, release_event, How, Keep, Life, Thing};
 
 use sse_flow::CostClass;
 

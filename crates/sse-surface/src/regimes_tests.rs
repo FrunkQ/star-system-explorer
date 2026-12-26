@@ -176,7 +176,7 @@ fn shrinking_lid_worlds_get_scarps_and_mars_a_rift() {
         .iter()
         .find(|l| l.kind == "rift")
         .expect("a rift beside the tallest shield");
-    assert!(rift.cause.contains("shield:") && rift.height_m < -3000.0);
+    assert!(rift.cause.contains("shield@") && rift.height_m < -3000.0);
     assert!(rift.size_km > 1000.0);
 }
 

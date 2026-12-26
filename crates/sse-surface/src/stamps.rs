@@ -336,6 +336,17 @@ impl<'a> Run<'a> {
         (region, world)
     }
 
+    /// The stamp of one cell (face, cell level, i, j), if it holds one: the
+    /// feature a key names, with nothing round it looked for. Classes double,
+    /// so a cell level belongs to one class.
+    pub(crate) fn at_cell(&mut self, cell: [u32; 4]) -> Option<Stamp> {
+        let [f, level, i, jj] = cell;
+        let j = (0..self.classes).find(|j| self.cell_level(self.sizes(*j).1).0 == level)?;
+        (f < 6 && u64::from(i.max(jj)) < 1u64 << level)
+            .then(|| self.cell(j, f as u8, i, jj))
+            .flatten()
+    }
+
     /// The cell level of a class whose largest size is `hi`, and a cell's edge, m.
     fn cell_level(&self, hi: f64) -> (u32, f64) {
         let edge0 = m::PI / 2.0 * self.atlas.radius_m;

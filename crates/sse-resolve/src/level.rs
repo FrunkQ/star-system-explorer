@@ -124,6 +124,16 @@ pub struct Level {
     /// The stable id pattern, where the level has one (`rock@{face}...`).
     #[serde(default)]
     pub label: Option<String>,
+    /// Which kinds of thing are this level's, where several levels share one
+    /// address segment: the word before the `@` in a child's key
+    /// (`feature:crater@12` is a `crater`).
+    #[serde(default)]
+    pub kinds: Vec<String>,
+    /// Tables whose own rows are kinds of this level too, by name: the caller
+    /// of [`Levels::of_kind`] says what the table in force holds, so a row a
+    /// pack adds to one is kept like the rest.
+    #[serde(default)]
+    pub kinds_from: Vec<String>,
     /// A sentence on what the level is, for the reach report and screens.
     #[serde(default)]
     pub about: String,
@@ -269,9 +279,11 @@ struct File {
 
 impl Levels {
     /// Load levels files (`{"format": "sse.levels/1", "levels": [...]}`),
-    /// checking every row; a level id defined twice is an error.
+    /// checking every row; a level id defined twice, or a kind two levels
+    /// claim, is an error.
     pub fn load(texts: &[&str], known: &dyn Fn(&str) -> bool) -> Result<Levels, String> {
         let mut rows = BTreeMap::new();
+        let mut claimed: BTreeMap<(String, String), String> = BTreeMap::new();
         for t in texts {
             let f: File = sse_core::json::from_text(t).map_err(|e| format!("levels file: {e}"))?;
             if f.format != FORMAT {
@@ -282,10 +294,33 @@ impl Levels {
                 if rows.contains_key(&l.id) {
                     return Err(format!("level {} defined twice", l.id));
                 }
+                for k in &l.kinds {
+                    if let Some(other) =
+                        claimed.insert((l.child_kind.clone(), k.clone()), l.id.clone())
+                    {
+                        return Err(format!("levels {other} and {} both claim {k:?}", l.id));
+                    }
+                }
                 rows.insert(l.id.clone(), l);
             }
         }
         Ok(Levels { rows })
+    }
+
+    /// The level a drawn child belongs to, by its address segment and the
+    /// kind before the `@` in its key; `in_table` says whether a named table
+    /// (`kinds_from`) holds a row of that kind.
+    pub fn of_kind(
+        &self,
+        segment: &str,
+        kind: &str,
+        in_table: &dyn Fn(&str, &str) -> bool,
+    ) -> Option<&Level> {
+        self.rows.values().find(|l| {
+            l.child_kind == segment
+                && (l.kinds.iter().any(|k| k == kind)
+                    || l.kinds_from.iter().any(|t| in_table(t, kind)))
+        })
     }
 
     pub fn get(&self, id: &str) -> Option<&Level> {

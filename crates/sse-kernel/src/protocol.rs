@@ -5745,9 +5745,11 @@ pub enum Request {
     PromoteStar { address: String },
     /// Keep a stub through the one collapse engine (R0): it is written to the
     /// record once, as one record shape at every level, and read back from
-    /// then on, never redrawn. `reason` is why: `look` (only where the level
+    /// then on, never redrawn. The address says the level: a system's star, or
+    /// a world's feature by the kind in its key (`feature:crater@12`, a
+    /// landform, a cave, a vent, a rock). `reason` is why: `look` (only where the level
     /// keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping
-    /// again for a reason already held writes nothing. Stars only so far.
+    /// again for a reason already held writes nothing.
     #[op(
         medium,
         writes,
@@ -5757,6 +5759,25 @@ pub enum Request {
         edge = "draws the stub once and stores it as one engine record; again for a held reason writes nothing"
     )]
     KeepThing { address: String, reason: String },
+    /// Keep what a region scan of a world finds (R3), for the reason `scan`:
+    /// the landforms, craters and caves round `site` that stand out and are not
+    /// already on the world's charts, each one engine record, all in one event
+    /// (the biggest 64). The same window as `read_ground_character`'s region
+    /// scan, so a map that has just read it pays little. Scanning a place
+    /// again writes only what is new.
+    #[op(
+        heavy,
+        writes,
+        door = "shared",
+        touches = "system record",
+        answers = "scan_kept",
+        edge = "a region scan and a cave survey (both kept for the same place), then one event"
+    )]
+    KeepScan {
+        system: String,
+        body: String,
+        site: GroundSite,
+    },
     /// Make a thing by hand on an authored level (R0b): one engine record,
     /// how `authored`, kept by the edit that makes it. `address` ends in an
     /// authored key (`<body>/feature:@<slug>`: lower-case letters, digits
@@ -8179,6 +8200,19 @@ pub enum Response {
         event_id: Option<String>,
         #[ts(type = "unknown")]
         description: serde_json::Value,
+        state_hash: String,
+    },
+    /// `keep_scan`: how many features stand out in the window (`found`), how
+    /// many were kept for the first time (`new`), and the addresses of all it
+    /// holds; no event when nothing was new.
+    ScanKept {
+        body: String,
+        found: u32,
+        new: u32,
+        addresses: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        event_id: Option<String>,
         state_hash: String,
     },
     /// `keep_thing`: the kept record's level, how it came to be and every reason

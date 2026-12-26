@@ -29,7 +29,7 @@
     climate: ClimateSummary | null;
     /** The register's places, when read (the points-of-interest overlay is offered only then). */
     places?: readonly Landmark[] | null;
-    /** The GM's hand-made places on the world (NAV5). */
+    /** What is on the world's record: hand-made places (NAV5) and kept features (R3). */
     made?: readonly PointOfInterest[];
     /** The world's ground is measured (no made-up names shown; points-of-interest.ts). */
     measured?: boolean;
@@ -104,7 +104,10 @@
     const list = places ?? [];
     const byId = new Map(list.map((l) => [l.id, l]));
     const why = (p: PointOfInterest) => byId.get(p.id) ?? { remarkable: [] as string[], cause: p.from === "place" ? `a ${p.kind} the GM marked` : "" };
-    return poiOrder([...made, ...poisFromLandmarks(list, measured)])
+    // A feature on the record stands in place of the drawn one with its id.
+    const drawn = new Map(poisFromLandmarks(list, measured).map((p) => [p.id, p]));
+    for (const p of made) drawn.set(p.id, p);
+    return poiOrder([...drawn.values()])
       .filter((p) => p.notable)
       .slice(0, 60)
       .map((p) => ({ p, l: why(p), climate: p.id.startsWith("climate@") }));

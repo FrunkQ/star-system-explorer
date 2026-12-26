@@ -151,6 +151,11 @@ fn key_of(id: &str) -> String {
         .collect()
 }
 
+/// The key of a feature id `<kind>@<key>` (the whole id where it has none).
+pub fn key_part(id: &str) -> &str {
+    id.split_once('@').map_or(id, |(_, k)| k)
+}
+
 /// A stable counter from an id, so a feature's name does not depend on the
 /// order features are found in.
 fn counter_of(id: &str) -> u64 {
@@ -415,6 +420,37 @@ impl Globe {
         out
     }
 
+    /// The id of a feature read off this grid: its kind and the one cell it
+    /// is anchored on (`<cells per face>.<cell>`, as a river's), so it never
+    /// depends on how many others were found.
+    pub fn id(&self, kind: &str, cell: usize) -> String {
+        format!("{kind}@{}.{cell}", self.grid.n)
+    }
+
+    /// The highest of some cells (the first of equals).
+    pub fn highest(&self, cells: &[usize]) -> usize {
+        *cells
+            .iter()
+            .max_by(|a, b| {
+                self.height_m[**a]
+                    .total_cmp(&self.height_m[**b])
+                    .then(b.cmp(a))
+            })
+            .expect("a component has cells")
+    }
+
+    /// The lowest of some cells (the first of equals).
+    pub fn lowest(&self, cells: &[usize]) -> usize {
+        *cells
+            .iter()
+            .min_by(|a, b| {
+                self.height_m[**a]
+                    .total_cmp(&self.height_m[**b])
+                    .then(a.cmp(b))
+            })
+            .expect("a component has cells")
+    }
+
     /// Mean direction of cells (normalised).
     fn centre(&self, cells: &[usize]) -> [f64; 3] {
         let mut v = [0.0; 3];
@@ -507,7 +543,7 @@ pub fn register(
         let mut take = |k: &str| {
             let e = n_kind.entry(k.to_string()).or_insert(0);
             *e += 1;
-            (*e <= fs.max_per_kind).then_some(*e)
+            *e <= fs.max_per_kind
         };
         for comp in gl.components(|c| wet[c]) {
             let area = comp.len() as f64 * gl.cell_km2;
@@ -518,15 +554,15 @@ pub fn register(
             } else {
                 "sea"
             };
-            let Some(k) = take(kind) else { continue };
+            if !take(kind) {
+                continue;
+            }
             let liquid = COVERS[gl.cover[comp[0]] as usize];
-            let deep = comp
-                .iter()
-                .map(|c| gl.height_m[*c])
-                .fold(f64::INFINITY, f64::min);
+            let bed = gl.lowest(&comp);
+            let deep = gl.height_m[bed];
             push(
                 &mut out,
-                format!("{kind}-{k}"),
+                gl.id(kind, bed),
                 kind,
                 gl.centre(&comp),
                 2.0 * m::sqrt(area / m::PI),
@@ -557,10 +593,12 @@ pub fn register(
                 } else {
                     "island"
                 };
-                let Some(k) = take(kind) else { continue };
+                if !take(kind) {
+                    continue;
+                }
                 push(
                     &mut out,
-                    format!("{kind}-{k}"),
+                    gl.id(kind, gl.highest(&comp)),
                     kind,
                     gl.centre(&comp),
                     2.0 * m::sqrt(area / m::PI),
@@ -588,14 +626,13 @@ pub fn register(
                 if area < fs.range_min_km2 {
                     continue;
                 }
-                let Some(k) = take("range") else { continue };
-                let top = *comp
-                    .iter()
-                    .max_by(|a, b| gl.height_m[**a].total_cmp(&gl.height_m[**b]).then(b.cmp(a)))
-                    .expect("non-empty");
+                if !take("range") {
+                    continue;
+                }
+                let top = gl.highest(&comp);
                 push(
                     &mut out,
-                    format!("range-{k}"),
+                    gl.id("range", top),
                     "range",
                     gl.centre(&comp),
                     2.0 * m::sqrt(area / m::PI),
@@ -609,14 +646,14 @@ pub fn register(
                 );
                 push(
                     &mut out,
-                    format!("peak-{k}"),
+                    gl.id("peak", top),
                     "peak",
                     gl.grid.dirs[top],
                     0.0,
                     None,
                     Some(gl.height_m[top]),
                     None,
-                    format!("the highest point of range-{k}"),
+                    "the highest point of its range".into(),
                 );
             }
             let ice: Vec<bool> = (0..gl.grid.len())
@@ -627,10 +664,12 @@ pub fn register(
                 if area < fs.ice_min_km2 {
                     continue;
                 }
-                let Some(k) = take("ice-cap") else { continue };
+                if !take("ice-cap") {
+                    continue;
+                }
                 push(
                     &mut out,
-                    format!("ice-cap-{k}"),
+                    gl.id("ice-cap", gl.highest(&comp)),
                     "ice-cap",
                     gl.centre(&comp),
                     2.0 * m::sqrt(area / m::PI),
@@ -650,7 +689,7 @@ pub fn register(
             .expect("cells");
         push(
             &mut out,
-            "deep-1".into(),
+            gl.id("deep", low),
             "deep",
             gl.grid.dirs[low],
             0.0,
@@ -665,7 +704,7 @@ pub fn register(
         {
             push(
                 &mut out,
-                "summit-1".into(),
+                gl.id("summit", top),
                 "summit",
                 gl.grid.dirs[top],
                 0.0,

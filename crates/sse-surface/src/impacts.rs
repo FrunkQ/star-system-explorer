@@ -1022,7 +1022,7 @@ impl CraterField {
             let v = crate::atlas::direction(face, 2.0 * du - 1.0, 2.0 * dv - 1.0);
             let dk = self.size(lo, hi, self.d.unit(key(c, 2)));
             let t = self.date(dk, self.d.unit(key(c, 3)));
-            let id = format!("crater:{k}.{face}.{i}.{j}.{c}");
+            let id = format!("crater@{k}.{face}.{i}.{j}.{c}");
             if let Ok(cr) =
                 self.crater(id, dk, t, v, self.d.unit(key(c, 4)), self.d.unit(key(c, 5)))
             {
@@ -1367,7 +1367,7 @@ pub fn impacts(
         .collect();
     for j in 0..n {
         let (dk, t, v, ua, ur) = draw(&field, j);
-        match field.crater(format!("crater:{j}"), dk, t, v, ua, ur) {
+        match field.crater(format!("crater@{j}"), dk, t, v, ua, ur) {
             Ok(c) => f.craters.push(c),
             Err(why) => *f.erased.entry(why.into()).or_insert(0) += 1,
         }
@@ -1406,7 +1406,8 @@ fn volcanism(field: &mut CraterField, f: &mut Features, env: &SurfaceEnvelope) {
                 let when = t + (t1 - t) * field.d.unit(kk(1));
                 let dir = unit_dir(&field.d, kk(2));
                 f.plains.push(Plains {
-                    id: format!("plains:{}", f.plains.len()),
+                    // Its own draw (time step, unit), never its place in the list.
+                    id: format!("plains@{step}.{u}"),
                     dir,
                     reach_km: vec![],
                     radius_km: r,
@@ -1446,7 +1447,7 @@ fn volcanism(field: &mut CraterField, f: &mut Features, env: &SurfaceEnvelope) {
                 let grow = 1.0 - m::exp(-(end - born) / v.shield_growth_myr.max(1e-9));
                 let h = v.shield_height_m * (sse_core::sheet::G0 / field.g) * grow.max(0.05);
                 f.shields.push(Shield {
-                    id: format!("shield:{}", f.shields.len()),
+                    id: format!("shield@{step}.{u}"),
                     dir: unit_dir(&field.d, kk(2)),
                     height_m: h,
                     radius_km: v.shield_aspect * h / 1000.0,

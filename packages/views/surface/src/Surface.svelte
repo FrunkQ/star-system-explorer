@@ -43,7 +43,7 @@
   import { fallingName, groundUnder, latLonWords, placeWeatherForPlayers, placeWeatherOf, readPlaceWeather, weatherWords, type PlaceWeather, type SoundAir } from "../../../ui-contract/src/index.ts";
   import { hudOn } from "../../../ui-contract/src/index.ts";
   import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
-  import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromPlaces, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+  import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromRecord, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params, follow, onport }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext; onport?: (p: ViewPort | null) => void } = $props();
 
@@ -156,7 +156,7 @@
       const f = facts[sub.address] ?? {};
       // L7: a world whose ground is measured (real heights from its pack); its made-up features are never named on the map.
       measured = f["surface.heights"] !== undefined && f["surface.heights"] !== null;
-      places = poisFromPlaces(facts, sub.address);
+      places = poisFromRecord(facts, sub.address);
       const surf = rs.result.surfaces.find((x) => x.address === sub.address) as { gravity_m_s2?: number; t_surface_now_k?: number; reference_radius_m?: number } | undefined;
       const radius = Number(f["body.radius"] ?? surf?.reference_radius_m ?? 0) || (t.tiles[0]!.spacing_m * t.tiles[0]!.samples * 2) / Math.PI;
       // The star: up the chain of hosts to the one with a temperature; its disc's size from its radius and distance.
@@ -531,7 +531,7 @@
   let groundSays = $state("");
   // The kernel's ground character on the clip tiles and the landforms round the site (GU3's read), once read: the
   // baked ground is made again from them (until then it draws from the site's roughness alone).
-  type GroundChar = { tiles: GroundCharacterTile[]; landforms: Landform[]; stamped: Landform[]; rivers: River[] };
+  type GroundChar = { seed: number; tiles: GroundCharacterTile[]; landforms: Landform[]; stamped: Landform[]; rivers: River[] };
   let groundChar: GroundChar | null = null;
   let builtChar: GroundChar | null = null;
   let groundCharAsk = 0;
@@ -596,6 +596,7 @@
     }
   }
   async function readCharacterNow(ask: number, sub: NonNullable<typeof subject>, at: NonNullable<typeof site>, keys: typeof clipTiles[number]["key"][], read: NonNullable<NonNullable<typeof reads>["groundCharacter"]>) {
+    let seed = 0;
     const tiles: GroundCharacterTile[] = [];
     let landforms: Landform[] = [];
     let stamped: Landform[] = [];
@@ -605,10 +606,11 @@
       if (ask !== groundCharAsk) return;
       // A world with no ground character keeps the site's roughness: nothing else changes.
       if (!r.ok) return;
+      seed = r.ground.place_seed;
       tiles.push(...unpackGroundTiles(r.ground.tiles));
       if (i === 0) ((landforms = r.ground.landforms?.landforms ?? []), (stamped = r.ground.landforms?.stamped ?? []), (rivers = (r.ground.rivers ?? []) as River[]));
     }
-    groundChar = { tiles, landforms, stamped, rivers };
+    groundChar = { seed, tiles, landforms, stamped, rivers };
     // The baked ground is made again from it on the next frame.
     groundStage?.invalidate();
   }
@@ -866,7 +868,7 @@
       if (g === bgen) foundHere = r;
     });
     // A place made with one of them is on the map at once.
-    void session.resolvedSystem(untrack(() => system)).then((r) => g === bgen && r.ok && (places = poisFromPlaces(r.result.facts as Record<string, Record<string, Json>>, b.address)));
+    void session.resolvedSystem(untrack(() => system)).then((r) => g === bgen && r.ok && (places = poisFromRecord(r.result.facts as Record<string, Record<string, Json>>, b.address)));
   });
   const builtText = $derived(JSON.stringify((watching ? show?.built : foundHere) ?? []));
   const modelText = $derived(JSON.stringify((watching ? show?.ship_model : ownModel) ?? null));
@@ -1443,7 +1445,9 @@
     const was = clip;
     clip = clipTiles.length
       ? new GroundClipmap({
-          seed: seedOf(subject!.address),
+          // The kernel's own seed for what it places on this world, so a rock drawn is the rock it keeps. Until its read
+          // lands the ground is drawn smooth, with nothing placed.
+          seed: groundChar?.seed ?? seedOf(subject!.address),
           tiles: clipTiles,
           level: nr.level,
           samples: clipTiles[0]!.samples,
@@ -2347,7 +2351,7 @@
     if (!site || !world) return [];
     const f = siteFrame(site.lat, site.lon);
     const caves = openings.map((o) => ({ passage: o.passage, kind: o.kind, width_m: o.width_m, ...((p) => ({ lat_deg: p.lat, lon_deg: p.lon }))(latLonOf(localToDir(f, (o.ax + o.bx) / 2, (o.ay + o.by) / 2, world!.radius_m))) }));
-    return [...poisFromLandmarks(landmarks, measured), ...poisFromCaves(caves)];
+    return [...poisFromLandmarks(landmarks, measured), ...poisFromCaves(subject!.address, caves)];
   });
   /**
    * Who may jump about on the ground from the map: a seat that may scout (the game master by default; another seat as
@@ -2366,12 +2370,42 @@
     const address = `${body}/feature:@${placeKey(name, new Set(places.map((p) => p.id.replace(/^@/, ""))))}`;
     const made = await ctx.session.send({ kind: "write", op: "make_thing", ask: { address, level: "place", facts: { "feature.kind": kind, "place.lat": (at.lat * Math.PI) / 180, "place.lon": (at.lon * Math.PI) / 180 } } });
     if (made.status !== "applied") return made.status === "refused" ? made.reason : made.status === "error" ? made.message : "The place waits for the game master's screen.";
+    const why = await nameThing(address, name, "Marked");
+    if (!why) await rereadRecord(body);
+    return why;
+  }
+  /** Name a thing on the record, by the one `rename`: null when done, or why not. */
+  async function nameThing(address: string, name: string, did: string): Promise<string | null> {
     // A made place has no date (it is there at every time the map is read), so its name is not dated either.
-    const named = await ctx.session.send({ kind: "rename", address, layer: "common", text: name, at_yr: 0 });
-    if (named.status !== "applied") return `Marked, but not named: ${named.status === "refused" ? named.reason : named.status === "error" ? named.message : "waiting"}`;
-    const rs = await ctx.session.resolvedSystem(system);
-    if (rs.ok && subject?.address === body) places = poisFromPlaces(rs.result.facts as Record<string, Record<string, Json>>, body);
+    const named = await ctx!.session.send({ kind: "rename", address, layer: "common", text: name, at_yr: 0 });
+    if (named.status !== "applied") return `${did}, but not named: ${named.status === "refused" ? named.reason : named.status === "error" ? named.message : "waiting"}`;
     return null;
+  }
+  /** The world's record again after a write: its hand-made places and kept features. */
+  async function rereadRecord(body: string) {
+    const rs = await ctx!.session.resolvedSystem(system);
+    if (rs.ok && subject?.address === body) places = poisFromRecord(rs.result.facts as Record<string, Record<string, Json>>, body);
+  }
+  /** Put what the map's scan found on the campaign's record (R3): one event, only what is new. */
+  async function keepScan(scan: { lat_deg: number; lon_deg: number; radius_m: number; min_size_m: number }): Promise<{ kept: number } | { why: string }> {
+    const body = subject!.address;
+    const r = await ctx!.session.send({ kind: "write", op: "keep_scan", ask: { system, body, site: scan } });
+    if (r.status !== "applied") return { why: r.status === "refused" ? r.reason : r.status === "error" ? r.message : "they wait for the game master's screen." };
+    const kept = Number(r.reply?.new ?? 0);
+    if (kept) await rereadRecord(body);
+    return { kept };
+  }
+  /** The rock beside the eye: the nearest drawn within a few steps. */
+  const ROCK_REACH_M = 12;
+  const rockBeside = () => clip?.rocksNear(eyeNow[0], eyeNow[1], 200, 0.1).filter((r) => Math.hypot(r.x - eyeNow[0], r.y - eyeNow[1]) <= ROCK_REACH_M).sort((a, b) => Math.hypot(a.x - eyeNow[0], a.y - eyeNow[1]) - Math.hypot(b.x - eyeNow[0], b.y - eyeNow[1]))[0]?.rock ?? null;
+  /** Name that rock, which keeps it as it stands (the engine's `rock` level): null when done, or why not. */
+  async function nameRock(name: string): Promise<string | null> {
+    const rock = rockBeside();
+    if (!rock || !clip || !subject) return "No rock stands beside you.";
+    const body = subject.address;
+    const why = await nameThing(`${body}/feature:${clip.rockId(rock)}`, name, "Found");
+    await rereadRecord(body);
+    return why;
   }
   /** Put something on the ground a little way ahead of the walker (CP1), through the one `add_construct` command. */
   function putHere() {
@@ -2608,7 +2642,7 @@
         <!-- The map on the ground opens in the picture's place, beside the card (as the World level's planet map does). -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} {places} {mayMark} onMark={markPlace} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
+          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} {places} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
         </div>
       {/if}
       {#if phase === "flying" && plan}
