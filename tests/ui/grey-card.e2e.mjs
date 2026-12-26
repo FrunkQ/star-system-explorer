@@ -32,6 +32,7 @@ try {
   };
   const out = await shoot("");
   const classicOut = await shoot("?tone=classic");
+  const glare = await shoot("?glare");
   await browser.close();
   if (out.error) throw new Error(out.error);
   const card = 0.1812 * (3 / Math.PI);
@@ -48,6 +49,14 @@ try {
   // The old look on request: AgX lifts the card to about 127.
   console.log(`finished, ?tone=classic: centre shows ${classicOut.finished[1]} (AgX gives about 127)`);
   assert.ok(Math.abs(classicOut.finished[1] - 127) <= 4, `classic: ${classicOut.finished[1]}, not AgX's 127`);
+  // A point's glare: the same wherever it falls between a blur's samples, and no more at the picture's edge than inside
+  // it (before 26 Dec 2026 it was 163 to 301 inside, and 4,595 at the left edge: a flash one frame long).
+  if (glare.error) throw new Error(glare.error);
+  const say = (l) => l.map((v) => v.toFixed(0)).join(", ");
+  console.log(`a point's light with its glare: inside ${say(glare.inside)}; at the edges ${say(glare.edge)}`);
+  assert.ok(Math.min(...glare.inside) > 100, "a point inside shows no glare");
+  assert.ok(Math.max(...glare.inside) <= 1.2 * Math.min(...glare.inside), "a point's glare changes as it moves");
+  assert.ok(Math.max(...glare.edge) <= Math.max(...glare.inside), "a point at the edge flares");
 } finally {
   server.kill();
   rmSync(dir, { recursive: true, force: true });
