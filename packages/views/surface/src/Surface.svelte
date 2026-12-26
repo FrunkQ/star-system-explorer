@@ -557,11 +557,13 @@
 
   // ── The ground round the site ─────────────────────────────────────────────────────────────
   let phase = $state<"choose" | "loading" | "flying" | "down">("choose");
-  let near = $state<Patch | null>(null);
-  let far = $state<Patch | null>(null);
+  // Raw: a patch is replaced whole, never edited, and the cave walls and standing rock read it a million times a build.
+  // Through a deep `$state` those reads froze the page 13.5 s when a site's landforms arrived, against 7.5 s raw.
+  let near = $state.raw<Patch | null>(null);
+  let far = $state.raw<Patch | null>(null);
   // Between them, the middle ground two levels finer than the far (Everest's ridges 8 to 30 km off drawn from the
   // kernel's 300 m samples, not the far ground's 1.5 km ones, which drew them as a flat angular outline).
-  let mid = $state<Patch | null>(null);
+  let mid = $state.raw<Patch | null>(null);
   // The report speaks for the whole band of latitude: only a patch with a sea in it hears of waves and tide.
   const seaHere = $derived(patchHasSea(near) || patchHasSea(far));
   const seaNow = $derived<LandingSea | null>(watching ? (show?.sea ?? null) : seaHere ? seaRead : null);
