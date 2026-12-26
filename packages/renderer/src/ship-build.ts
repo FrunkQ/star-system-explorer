@@ -9,6 +9,7 @@
 // by the editable ship blocks; this file only lays it beside the drawing and words it.
 
 import { isRoom, roomPieces, type RoomAt } from "./room-pieces.ts";
+import { solidPieces } from "./solid-pieces.ts";
 import type { Looks } from "./materials/library.ts";
 import { gapWords, massFromWords, shieldWords, stretchPart, type Part, type PartKind, type PartsPalette, type ShipSums, type ShipTotals } from "../../ui-contract/src/index.ts";
 import { needsFrom, type DesignShip, type Needs, type Piece, type ShipLayout, type SystemKind } from "./ship-design.ts";
@@ -455,6 +456,10 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
       out.push({ system, shape: "panel", x0: q.x0, x1: q.x0 + s.length_m, r0: s.radius_m, r1: s.radius_m, y: q.y, z: q.z, span, sweep: s.sweep_m ?? 0, roll_deg: q.roll_deg - 90, label, part: q.key, member: q.key });
       continue;
     }
+    if (s.solids) {
+      out.push(...solidPieces({ key: q.key, shape: s, x0: q.x0, y: q.y, z: q.z }, system, label));
+      continue;
+    }
     if (isRoom(s)) {
       out.push(...roomPieces(roomAt(q), rooms, system, label));
       continue;
@@ -755,7 +760,7 @@ const GENERIC: Partial<Record<SystemKind, PartKind>> = { tanks: "tank", crew: "h
 export function fromLayout(l: ShipLayout, ship: DesignShip, palette: PartsPalette): { recipe: BuildRecipe; notes: string[] } {
   const notes: string[] = [];
   const parts: BuiltPart[] = [];
-  const pick = (kind: PartKind) => palette.parts.find((p) => p.kind === kind && p.year === undefined && !p.advance);
+  const pick = (kind: PartKind) => palette.parts.find((p) => p.kind === kind && p.year === undefined && !p.advance && !p.shape.solids);
   const fuel = ship.fuels?.[0];
   const drivePart = palette.parts.find((p) => p.kind === "engine" && p.advance && fuel && driveFor(fuel) === p.advance) ?? palette.parts.find((p) => p.advance === "chemical-rocket");
   const axial = l.pieces.filter((p) => p.shape === "body" && Math.hypot(p.y, p.z) < 1e-6 && p.system !== "plume").sort((a, b) => a.x0 - b.x0);

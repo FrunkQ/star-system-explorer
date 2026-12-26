@@ -1,0 +1,138 @@
+// A craft that comes down belly first and stands on its feet (a design whose lander says `belly_down`): its build drawn in
+// each of its two states, engines astern and feet folded for the air, engines and feet down for the ground, as the
+// Shipyard's own states put them (ship-states.ts). Its frame is the build's: x to the nose, y across, z up, metres.
+import { Matrix4, Vector3 } from "three";
+import type { PartsPalette, ShipState } from "../../ui-contract/src/index.ts";
+import { paintOf, TONES } from "./ground-built.ts";
+import { buildPieces, partToBuild, placeBuild, type BuildRecipe } from "./ship-build.ts";
+import { shipMesh, SURFACE_OF } from "./ship-mesh.ts";
+import { shipPose } from "./ship-states.ts";
+
+type V3 = [number, number, number];
+
+export interface PosedShip {
+  positions: Float32Array;
+  normals: Float32Array;
+  /** Linear albedo, and 1 where it is heat shield (its face glows in the air), for each vertex. */
+  colours: Float32Array;
+  hot: Float32Array;
+  /** Where each vertex is on its own flat face, metres: along the ship and across it (a texture keeps to the part as it moves). */
+  coords: Float32Array;
+  /** Where each vertex was on the ship before anything moved, metres: what its livery is painted by. */
+  places: Float32Array;
+  /** The faces by what covers them. */
+  faces: Record<Cover, Uint32Array>;
+  bounds: [V3, V3];
+}
+
+/** Painted plate, heat tiles, or bare frames, bells and doors, or glass. */
+export type Cover = "plate" | "tiles" | "frames" | "glass";
+
+/**
+ * A craft's livery (a design's `look`): library materials for its plate and tiles, bands of colour, and its number.
+ * Presentation only. Places are metres in the build's own frame.
+ */
+export interface Livery {
+  plate?: string;
+  tiles?: string;
+  /** Its frames', legs' and bells' own colour. */
+  frames?: string;
+  /** How far up from the belly the air's soot has crept, metres. */
+  soot_m?: number;
+  /** Bands painted round it: between two places along (`x`) or up (`z`). */
+  bands?: { x?: [number, number]; z?: [number, number]; colour: string; stripes?: boolean }[];
+  /** Its number, stencilled on both sides (null: none): digits, where its middle is along and up, and how high. */
+  number?: { digits: string; at: [number, number]; high_m: number; colour: string } | null;
+}
+
+/** The craft in both states, and where it stands, burns and is lit from. */
+export interface BellyShip {
+  entry: PosedShip;
+  landed: PosedShip;
+  /** The hull with its tiles: what meets the air. */
+  hull: [V3, V3];
+  /** Its feet's soles when they are down. */
+  feet: V3[];
+  /** Its nozzles when they are down: each mouth's middle and radius. */
+  jets: { at: V3; r_m: number }[];
+  lamps: { at: V3; beacon: boolean }[];
+  /** Just ahead of its nose, at the height of its deck, from the middle of its feet and its soles: along and up, metres. */
+  bow: [number, number];
+}
+
+const HULL: V3 = [0.4, 0.4, 0.4];
+
+/** The build in both states; null when it has no part on the palette, no feet or no engine to stand it up. */
+export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], palette: PartsPalette, segments = 12): BellyShip | null {
+  const { placed } = placeBuild(recipe, palette);
+  const pieces = buildPieces(placed).filter((p) => SURFACE_OF[p.system] && p.system !== "radiators");
+  if (!pieces.length) return null;
+  const by = new Map(placed.map((q) => [q.key, q]));
+  const lo: V3 = [Infinity, Infinity, Infinity];
+  const hi: V3 = [-Infinity, -Infinity, -Infinity];
+  const drawn = (state: ShipState | null): { ship: PosedShip; moved: ReadonlyMap<string, Matrix4> } => {
+    const { moved } = shipPose(placed, state, state, 1);
+    const pos: number[] = [];
+    const nor: number[] = [];
+    const col: number[] = [];
+    const hot: number[] = [];
+    const faces: Record<Cover, number[]> = { plate: [], tiles: [], frames: [], glass: [] };
+    const crd: number[] = [];
+    const plc: number[] = [];
+    const bounds: [V3, V3] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+    const v = new Vector3();
+    for (const p of pieces) {
+      const q = p.part ? by.get(p.part) : undefined;
+      const m = q ? moved.get(q.key) : undefined;
+      const c = p.tone ? TONES[p.tone] : (paintOf(q?.built.paint) ?? HULL);
+      const shield = q?.part.kind === "shield";
+      const body = q && ["tank", "bay", "habitat", "shell", "shield"].includes(q.part.kind) && !m;
+      for (const b of Object.values(shipMesh({ pieces: [p] }, { segments, panel_m: 1 }).surfaces)) {
+        const base = pos.length / 3;
+        const flat = !!p.prism || !!p.sides || p.shape !== "body";
+        for (let i = 0; i < b.positions.length; i += 3) {
+          v.fromArray(b.positions, i);
+          const [nx, ny, nz] = [b.normals[i]!, b.normals[i + 1]!, b.normals[i + 2]!];
+          const across = Math.hypot(ny, nz);
+          // A round part's own coordinates run round it; a flat face's are measured on the face.
+          if (!flat) crd.push(b.uvs[(i / 3) * 2]!, b.uvs[(i / 3) * 2 + 1]!);
+          else if (across > 0.5) crd.push(v.x, (nz * v.y - ny * v.z) / across);
+          else crd.push(v.y, nx < 0 ? -v.z : v.z);
+          plc.push(v.x, v.y, v.z);
+          if (m) v.applyMatrix4(m);
+          pos.push(v.x, v.y, v.z);
+          [v.x, v.y, v.z].forEach((x, k) => {
+            (bounds[0][k] = Math.min(bounds[0][k]!, x)), (bounds[1][k] = Math.max(bounds[1][k]!, x));
+            if (body && k !== 2) (lo[k] = Math.min(lo[k]!, x)), (hi[k] = Math.max(hi[k]!, x));
+            // The fins stand above the hull: its height is its rooms' and tanks'.
+            if (body && k === 2 && q.part.kind !== "shell") (lo[2] = Math.min(lo[2]!, x)), (hi[2] = Math.max(hi[2]!, x));
+          });
+          v.fromArray(b.normals, i);
+          if (m) v.transformDirection(m);
+          nor.push(v.x, v.y, v.z);
+          col.push(...c);
+          hot.push(shield ? 1 : 0);
+        }
+        const cover: Cover = shield ? "tiles" : p.tone === "dark" ? "glass" : p.tone || !q?.built.paint ? "frames" : "plate";
+        for (const i of b.indices) faces[cover].push(base + i);
+      }
+    }
+    return { ship: { positions: new Float32Array(pos), normals: new Float32Array(nor), colours: new Float32Array(col), hot: new Float32Array(hot), coords: new Float32Array(crd), places: new Float32Array(plc), faces: { plate: new Uint32Array(faces.plate), tiles: new Uint32Array(faces.tiles), frames: new Uint32Array(faces.frames), glass: new Uint32Array(faces.glass) }, bounds }, moved };
+  };
+  const down = drawn(states[0] ?? null);
+  const up = drawn(states[1] ?? states[0] ?? null);
+  const carried = (key: string, at: V3): V3 => {
+    const m = down.moved.get(key);
+    return m ? (new Vector3(...at).applyMatrix4(m).toArray() as V3) : at;
+  };
+  const feet = placed.filter((q) => q.part.kind === "legs").map((q): V3 => {
+    const c = carried(q.key, partToBuild(q, [q.part.shape.length_m / 2, 0, 0]));
+    return [c[0], c[1], down.ship.bounds[0][2]];
+  });
+  const jets = placed.filter((q) => q.part.kind === "engine").map((q) => ({ at: carried(q.key, partToBuild(q, [0, 0, 0])), r_m: 0.8 * q.part.shape.radius_m }));
+  if (feet.length < 3 || !jets.length) return null;
+  const lamps = placed.filter((q) => q.part.light).map((q) => ({ at: carried(q.key, partToBuild(q, [q.part.shape.length_m / 2, 0, 0])), beacon: q.part.light!.beam_deg >= 180 }));
+  const mid = feet.reduce((a, f) => a + f[0] / feet.length, 0);
+  const bow: [number, number] = [hi[0] - mid + 0.5, (lo[2] + hi[2]) / 2 - down.ship.bounds[0][2]];
+  return { entry: up.ship, landed: down.ship, hull: [lo, hi], feet, jets, lamps, bow };
+}

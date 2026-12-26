@@ -13,7 +13,7 @@
   they never pick the site or steer (seats rule).
 -->
 <script module lang="ts">
-  import type { Arrive, Landmark, LivingLook, Part, PartsPalette, PlacedLight, ShipNeeds, SurfaceTile, ViewPort } from "../../../ui-contract/src/index.ts";
+  import type { Arrive, Landmark, LivingLook, NavShip, Part, PartsPalette, PlacedLight, ShipNeeds, ShipState, SurfaceTile, ViewPort } from "../../../ui-contract/src/index.ts";
   import { exposureScale, meteredAt, nextLightId, onGround } from "../../../ui-contract/src/index.ts";
   import { keepNear, nearFloor, nearTiles } from "../../body/src/finer-tiles.ts";
   import type { StainHue } from "../../../renderer/src/index.ts";
@@ -31,7 +31,7 @@
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { builtFrom, builtRound } from "./built-here.ts";
-  import { FLAME_K, FLAME_SIZE, flameLumens, findJungle, type LivingReader, builtModel, builtPoint, builtWay, footprint, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
+  import { Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findJungle, type LivingReader, builtModel, builtPoint, builtWay, footprint, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
   import { packDesigns, PRESENT_S, readPartsFile, shipChoices, sincePresent, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
@@ -330,6 +330,32 @@
       planning = false;
       if (r.ok) plan = r.plan;
       else planFailed = r.message;
+    });
+  });
+  /**
+   * Whether it can fly back to orbit from here on what the landing leaves in its tanks: the kernel's own take-off check
+   * (`ship_at_world`) on a ship of the lander's figures. Only an engine that says what it does in vacuum is asked.
+   */
+  let leaves = $state<{ can: boolean; words: string } | null>(null);
+  let lgen = 0;
+  $effect(() => {
+    const p = plan;
+    const sub = untrack(() => subject);
+    const g = ++lgen;
+    leaves = null;
+    const e = p?.lander["engine"] as { propellant_kg: number; vacuum_thrust_n?: number; vacuum_isp_s?: number } | undefined;
+    if (watching || !ctx || !p || !sub || !e?.vacuum_thrust_n || !e.vacuum_isp_s) return;
+    const used = p.descent.outcome.propellant_used_kg ?? 0;
+    const wet = p.lander.mass_kg - used;
+    const g0 = constant("g0");
+    const ship = { name: String(p.lander["name"] ?? "lander"), wet_t: wet / 1000, dry_t: (p.lander.mass_kg - e.propellant_kg) / 1000, crew: 0, reserve: 0, accel_g: e.vacuum_thrust_n / wet / g0, exhaust_km_s: (e.vacuum_isp_s * g0) / 1000 };
+    void ctx.session.shipAtWorld({ system, ship: ship as unknown as NavShip, worlds: [sub.address], v_inf_m_s: 0 }).then((r) => {
+      if (g !== lgen || !r.ok) return;
+      const f = r.report.worlds[0]?.checks.find((c) => c.id === "take-off")?.figures;
+      const [need, has] = [f?.["delta_v_m_s"], f?.["usable_delta_v_m_s"]];
+      if (need === undefined || has === undefined) return;
+      const km = (v: number) => say(v, "speed").text;
+      leaves = has >= need ? { can: true, words: `It can leave again: orbit takes ${km(need)}, and it lands with ${km(has)} left.` } : { can: false, words: `It cannot reach orbit again without more propellant: orbit takes ${km(need)}, and it lands with ${km(has)} left.` };
     });
   });
   function pickMap(e: MouseEvent) {
@@ -829,7 +855,7 @@
   // and stations does), the kernel's ship_sums needs of it (SS1) and the build kept with the construct (CM14b: a ship is its parts),
   // and sends them with the landing; every screen builds it from the parts pack (a ship with no kept build opens as
   // parts, as the ship builder opens it) and stands it on its tail where it came down. A stock lander keeps the stock shape.
-  let ownModel = $state<{ ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json } | null>(null);
+  let ownModel = $state<{ ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json } | null>(null);
   let mgen = 0;
   $effect(() => {
     const ph = landerPick === "party" ? partyHere : null;
@@ -837,7 +863,7 @@
     if (watching) return;
     const g = ++mgen;
     ownModel = null;
-    if (design && "build" in design.made) return void (ownModel = { ship: {}, needs: null, style: "", build: design.made.build as Json });
+    if (design && "build" in design.made) return void (ownModel = { ship: {}, needs: null, style: "", build: design.made.build as Json, ...(design.states ? { states: design.states as unknown as Json } : {}), ...(design.look ? { look: design.look as Json } : {}) });
     if (!ph || !ctx) return;
     const session = ctx.session;
     // The design kept with the construct, from the GM's own scene (where its facts are).
@@ -872,19 +898,43 @@
   });
   const builtText = $derived(JSON.stringify((watching ? show?.built : foundHere) ?? []));
   const modelText = $derived(JSON.stringify((watching ? show?.ship_model : ownModel) ?? null));
-  type ShipsPack = { rules: DesignRules; styles: Record<string, ShipStyle>; palette: PartsPalette };
+  /** It came down through air that heated it: it wears the livery of every craft that does (renderer livery.ts), and its soot. */
+  const throughAir = $derived((plan?.descent?.outcome.peak_heat_w_cm2 ?? 0) >= 0.5);
+  const craftName = $derived(`${plan?.lander.name ?? ""}`);
+  type ShipsPack = { rules: DesignRules; styles: Record<string, ShipStyle>; palette: PartsPalette; library: Library };
   const SHIPS_PACK = "packs/base-ships.json";
   let shipsPack = $state.raw<ShipsPack | null>(null);
   $effect(() => {
-    if ((modelText === "null" && builtText === "[]") || shipsPack) return;
+    if ((modelText === "null" && builtText === "[]" && !throughAir) || shipsPack) return;
     // The shell serves the pack beside the page (scripts/build-shell.sh), as the ship views read it.
     const read = (path: string) => fetch(new URL(path, document.baseURI)).then((r) => r.json());
     void Promise.all([read(SHIPS_PACK), readPartsFile()])
-      .then(([p, q]: [{ provides: { other: { ship_design: DesignRules; ship_styles: Record<string, ShipStyle> } } }, PartsFile | null]) => q && (shipsPack = { rules: p.provides.other.ship_design, styles: p.provides.other.ship_styles, palette: q.palette }))
+      .then(([p, q]: [{ provides: { other: { ship_design: DesignRules; ship_styles: Record<string, ShipStyle> } } }, PartsFile | null]) => q && (shipsPack = { rules: p.provides.other.ship_design, styles: p.provides.other.ship_styles, palette: q.palette, library: new Library(readLooks(p.provides.other as Record<string, unknown>)) }))
       .catch(() => undefined);
   });
+  /** It comes down belly first and stands on its feet (the lander's own word for it). */
+  const bellyDown = $derived(plan?.lander["belly_down"] === true);
+  /** What its engines throw out: hydrogen alone leaves no soot to glow. */
+  const exhaust = $derived.by<Exhaust>(() => {
+    const fuels = (JSON.parse(modelText) as { build?: { fuels?: string[] } } | null)?.build?.fuels ?? [];
+    return fuels.length && fuels.every((x) => x === "hydrogen") ? "hydrogen" : "sooty";
+  });
+  /** Several surfaces' triangles as one list. */
+  function joined(list: ({ positions: Float32Array; normals: Float32Array; indices: Uint32Array } | undefined)[]): PaintedPlate {
+    const out = { positions: [] as number[], normals: [] as number[], indices: [] as number[] };
+    for (const b of list) {
+      if (!b) continue;
+      const first = out.positions.length / 3;
+      for (const x of b.positions) out.positions.push(x);
+      for (const x of b.normals) out.normals.push(x);
+      for (const i of b.indices) out.indices.push(first + i);
+    }
+    return out;
+  }
+  /** The stock craft's paint after the same way down, named by where it stands so it keeps its number. */
+  const stockDress = $derived(throughAir && shipsPack ? { library: shipsPack.library, name: craftName } : null);
   const landerShip = $derived.by<LanderShip | null>(() => {
-    const m = JSON.parse(modelText) as { ship: DesignShip; needs: ShipNeeds | null; style: string; seed?: number; overrides?: DesignOverrides; build?: BuildRecipe } | null;
+    const m = JSON.parse(modelText) as { ship: DesignShip; needs: ShipNeeds | null; style: string; seed?: number; overrides?: DesignOverrides; build?: BuildRecipe; states?: ShipState[]; look?: Livery } | null;
     const pk = shipsPack;
     if (!m || !pk) return null;
     const id = m.style && pk.styles[m.style] ? m.style : Object.keys(pk.styles)[0];
@@ -893,13 +943,18 @@
     try {
       if (!m.build && !m.needs) return null;
       const build = m.build ?? fromLayout(designShip(m.ship, needsFrom(m.needs!, m.overrides ?? {}), id, style, m.seed ?? 1), m.ship, pk.palette).recipe;
-      const mesh = shipMesh(buildShape(build, pk.palette), { segments: 16, panel_m: style.skin?.panel_m ?? 2 });
+      const mesh = shipMesh(buildShape(build, pk.palette), { segments: 16, panel_m: 1 });
       // On the ground the drive is off and its radiators are stowed (fudge register, "The lander on the ground").
       const { radiators: _stowed, ...surfaces } = mesh.surfaces;
       void _stowed;
       const albedo: LanderShip["albedo"] = {};
       for (const [k, v] of Object.entries(style.skin?.surfaces ?? {})) albedo[k as keyof LanderShip["albedo"]] = v.albedo as [number, number, number];
-      return { mesh: { ...mesh, surfaces }, albedo };
+      const belly = bellyDown ? bellyShip(build, m.states ?? [], pk.palette) : null;
+      const plate = belly
+        ? { positions: belly.landed.places, normals: belly.landed.normals, indices: belly.landed.faces.plate }
+        : { ...joined([surfaces.hull, surfaces.tanks]), albedo: albedo.hull?.[1] ?? LANDER_HULL_ALBEDO };
+      const livery = throughAir ? standardLivery(craftName, plate, belly ? "belly" : "tail", m.look) : m.look;
+      return { mesh: { ...mesh, surfaces }, albedo, library: pk.library, ...(belly ? { belly } : {}), ...(livery ? { livery } : {}) };
     } catch {
       return null;
     }
@@ -976,14 +1031,16 @@
     builtLitShown = L > 0 ? stands.reduce((n, x) => n + (x.thing.wrecked ? 0 : x.thing.model.lamps.length), 0) : 0;
   }
   /** The ship's own length, stern to bow, when it is drawn; else the stock shape's height from the lander's mass. */
-  const shipLength = $derived(landerShip ? landerShip.mesh.bounds[1][0] - landerShip.mesh.bounds[0][0] : 0);
+  const shipLength = $derived(landerShip?.belly ? landerShip.belly.landed.bounds[1][2] - landerShip.belly.landed.bounds[0][2] : landerShip ? landerShip.mesh.bounds[1][0] - landerShip.mesh.bounds[0][0] : 0);
   /**
    * Down: a few of its own heights west of the lander, facing it, so the ship that came down is in frame (LR6); or
    * where the GM is standing.
    */
   const landerH = $derived(plan ? (shipLength > 0 ? shipLength : landerHeightOf(plan.lander.mass_kg)) : 0);
+  /** How large it is to a camera: its height, or most of its length where it lies along the ground. */
+  const landerSize = $derived(landerShip?.belly ? Math.max(landerH, 0.6 * (landerShip.belly.landed.bounds[1][0] - landerShip.belly.landed.bounds[0][0])) : landerH);
   function toGround(pose?: LandingShow["pose"]) {
-    const back = Math.max(12, 3 * landerH);
+    const back = Math.max(12, 3 * landerSize);
     // Where the lander set down (LR7): the aim, or the nearest fit ground when the aimed spot was too steep for it.
     downAt = performance.now();
     const at = touchdownNow()?.rest.at_m ?? [0, 0];
@@ -1105,7 +1162,7 @@
   let landerAt: [number, number] = [0, 0];
   /** Its tilt, how far it moved off the aim and the hazard level, for tests and the page's marks. */
   let restMark = $state("");
-  const footing = $derived(landerShip ? shipFooting(landerShip.mesh) : STOCK_FOOTING);
+  const footing = $derived(landerShip ? shipFooting(landerShip.mesh, landerShip.belly) : STOCK_FOOTING);
   /** The touchdown judged on how it rests now (the same spot; the drawn ground under it may have sharpened since). */
   let restNow = $state<Touchdown | null>(null);
   const restWords = $derived(restNow && !watching ? touchdownWords(restNow) : "");
@@ -1306,6 +1363,32 @@
     const area = 2 * FLAME_SIZE.r * FLAME_SIZE.length * base.r_m ** 2;
     return { L: FLAME_SIZE.share * (0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]), share: Math.min(1, area / (z * z) / (tall * tall * aspect)) };
   }
+  /**
+   * The entry's fire as the camera's meter sees it: the glowing air, and the hot belly where it is turned to the eye.
+   * From the window it is all there is; from outside, each by its share of the picture.
+   */
+  function fireLooks(aspect: number): { L: number; share: number }[] {
+    if (phase !== "flying" || !craft || !filmLens || !tel || !(tel.heat_w_cm2 > 0)) return [];
+    // The film camera's own place: far downrange the meter's level frame is turned from the site's, where the craft is.
+    const { eye, fwd } = filmLens;
+    const lum = (c: readonly number[]) => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+    const g = craftGlow();
+    const air = SHEATH_SEEN * lum(g.sheath);
+    if (shotOn.camera === "window") return [{ L: air, share: 1 }];
+    const top = craft.up;
+    const v = craft.at.map((x, k) => x + (top[k]! * landerH) / 2 - eye[k]!);
+    const d = Math.hypot(...v);
+    const z = (v[0]! * fwd[0]! + v[1]! * fwd[1]! + v[2]! * fwd[2]!) / Math.hypot(...fwd);
+    if (!(d > 1 && z > d * 0.7)) return [];
+    const tall = 2 * Math.tan((filmLens.fov_deg * Math.PI) / 360);
+    // Its belly's half-length and half-width; a stock craft is about as wide as its base.
+    const hull = landerShip?.belly?.hull;
+    const [a, b] = hull ? [(hull[1][0] - hull[0][0]) / 2, (hull[1][1] - hull[0][1]) / 2] : [0.35 * landerH, 0.35 * landerH];
+    const part = (m2: number) => Math.min(1, m2 / (z * z) / (tall * tall * aspect));
+    // How squarely the belly faces the eye.
+    const faced = Math.max(0, (v[0]! * top[0] + v[1]! * top[1] + v[2]! * top[2]) / d);
+    return [{ L: air, share: part(2.6 * a * 3 * b) }, { L: lum(g.face), share: part(4 * a * b * faced) }].filter((x) => x.L > 0 && x.share > 0);
+  }
   /** The lamps' clock, s, for the ones that flash; null where motion is reduced: they burn steadily. */
   let lampClock: number | null = null;
   /** The scene's lamps this frame, in the site's frame. */
@@ -1321,7 +1404,7 @@
         const ox = p[0] - landerAt[0];
         const oy = p[1] - landerAt[1];
         const h = Math.hypot(ox, oy);
-        if (h < 0.05 * Math.max(1, landerH)) {
+        if (landerShip?.belly ? landerShip.belly.lamps[i]?.beacon : h < 0.05 * Math.max(1, landerH)) {
           if (beacon) out.push(lampOf(`lander/beacon-${i}`, beacon, p));
           continue;
         }
@@ -1336,7 +1419,7 @@
     if (flame && base && craft) {
       const below = (FLAME_SIZE.length / 3) * base.r_m;
       const at: [number, number, number] = [base.at[0] - craft.up[0] * below, base.at[1] - craft.up[1] * below, base.at[2] - craft.up[2] * below];
-      out.push(lampOf("lander/flame", { flux_lm: flameLumens(flame, luxPerUnit(), base.r_m), beam_deg: 180, colour_k: FLAME_K }, [at[0], at[1], Math.max(at[2], groundAt(at[0], at[1]).z + base.r_m)]));
+      out.push(lampOf("lander/flame", { flux_lm: flameLumens(flame, luxPerUnit(), base.r_m), beam_deg: 180, colour_k: FLAMES[exhaust].lamp_k }, [at[0], at[1], Math.max(at[2], groundAt(at[0], at[1]).z + base.r_m)]));
     }
     if (builtLit)
       for (const { thing: t, stand } of stands)
@@ -1743,6 +1826,7 @@
     // The flame itself, when it is in the picture: far too small for the grid of looks, and the brightest thing there.
     const seenFlame = flameLook(eye, fwd, aspect);
     if (seenFlame) pools.push(seenFlame);
+    pools.push(...fireLooks(aspect));
     const glowAt = lamps.length && luxUnit > 0 && airEye.gas[1] + airEye.haze[1] > 0 ? (l: ViewSample) => {
       let g = 0;
       for (const lp of lamps) g += lampGlow(lp, eye as [number, number, number], l.d as [number, number, number], l.hit ? l.hit.dist_m : 1e4, airEye)[1];
@@ -1946,12 +2030,12 @@
     const velocity: [number, number, number] = [(b[0] - a[0]) / dt, (b[1] - a[1]) / dt, (b[2] - a[2]) / dt];
     const p = at(t);
     // The track is laid from the west: it heads east, level where it is.
-    return { at: p, heading: [1, 0, 0], up: craftUp(velocity, upAt(p, R)), velocity };
+    return { at: p, heading: [1, 0, 0], up: craftUp(velocity, upAt(p, R), bellyDown ? Number(plan?.lander["lift_to_drag"] ?? 0) : 0), velocity };
   }
   /** Where the ground's own camera stands beside the landing place, at eye height: well back, to see it come down. */
   function standBy(): [number, number, number] {
     const at = touchdownNow()?.rest.at_m ?? [0, 0];
-    const back = Math.max(45, 12 * landerH);
+    const back = Math.max(45, landerShip?.belly ? 5 * landerSize : 12 * landerH);
     const [x, y] = standOnTrack(wornHere, [at[0], at[1]], back) ?? [at[0] - back, at[1]];
     return [x, y, groundAt(x, y).z + eyeM];
   }
@@ -1982,7 +2066,7 @@
       if (id !== shotOn.id || camera !== shotOn.camera || screen !== shotOn.screen) shotOn = { id, camera, screen };
       craft = craftAt(t);
       const stand = standBy();
-      const v = filmView(camera, { at: craft.at, height_m: landerH || 3, heading: craft.heading, radius_m: world.radius_m, stand, ground: heightFar }, cut?.share ?? 0);
+      const v = filmView(camera, { at: craft.at, height_m: landerSize || 3, ...(landerShip?.belly ? { mid_m: landerH / 2, windscreen: onCraft(craft.at, craft.heading, craft.up, ...landerShip.belly.bow) } : {}), heading: craft.heading, radius_m: world.radius_m, stand, ground: heightFar }, cut?.share ?? 0);
       // The ride shakes what is carried with the craft, never the ground's own camera; still where motion is reduced.
       const load = telemetryAt(flightTel, t).decel_g - (world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8) / 9.8;
       const [sx, sy] = camera === "ground" || reducedMotion() ? [0, 0] : filmShake(load, t);
@@ -2064,9 +2148,14 @@
   function craftGlow() {
     const t = tel;
     const star = world?.host_lsun && world.orbit_m ? { t_k: world.star_k, r_m: world.sun_radius, d_m: 1 } : null;
-    return craftLight(t?.heat_w_cm2 ?? 0, t?.thrust ?? 0, star);
+    return craftLight(t?.heat_w_cm2 ?? 0, t?.thrust ?? 0, star, exhaust);
   }
   const chuteArea = $derived(Number((plan?.lander["chute"] as { area_m2?: number } | undefined)?.area_m2 ?? 0));
+  /** Its engines swing down just before they light, and stay down. */
+  function enginesDown(): boolean {
+    const lit = flightTel.find((x) => x.thrust > 0)?.t_s;
+    return lit !== undefined && flyT >= lit - 3;
+  }
   function flyLander(c: NonNullable<typeof craft>, lights: boolean) {
     // Set again on the ground, whatever it was.
     landerSet = restSet = "-";
@@ -2078,10 +2167,11 @@
       heading_deg: 0,
       height_m: landerH,
       ship: landerShip,
+      dress: stockDress,
       lamp_m: LAMP_DISC * lampH,
       lights: lights && (tel?.altitude_m ?? 0) < 3000,
       lamp: landerLamp,
-      flight: { up: c.up, legs_out: (tel?.speed_m_s ?? 0) < 150, chute_m: tel?.phase === "parachute" ? chuteRadius(chuteArea) : 0, face: g.face, sheath: g.sheath, flame: g.flame, t_s: flyT },
+      flight: { up: c.up, legs_out: (tel?.speed_m_s ?? 0) < 150, engines_down: enginesDown(), chute_m: tel?.phase === "parachute" ? chuteRadius(chuteArea) : 0, face: g.face, sheath: g.sheath, flame: g.flame, t_s: flyT },
     });
   }
   /** The window for this frame: the fire past it, and what runs on it under the cloud. */
@@ -2121,7 +2211,7 @@
     const lights = lamps && sun[2] < 0.1;
     const inAir = phase === "flying" && craft && landerH > 0 ? craft : null;
     if (inAir) flyLander(inAir, lights);
-    const lk = phase === "down" && landerH > 0 ? `${landerH}|${lights}|${landerShip ? modelText : ""}` : "";
+    const lk = phase === "down" && landerH > 0 ? `${landerH}|${lights}|${landerShip ? modelText : ""}|${throughAir}|${!!stockDress}` : "";
     if (lk !== landerSet) {
       landerSet = lk;
       // The lamps are sized for the lander's mass (landerHeightOf), on the stock shape or the ship's own model alike.
@@ -2150,7 +2240,7 @@
       restSet = rk;
       const lampH = plan ? landerHeightOf(plan.lander.mass_kg) : landerH;
       if (r) landerAt = r.at_m;
-      gpu.setLander(r ? { at_m: r.at_m, ground_m: r.base_m, slope: r.slope, ...(footing.stroke > 0 ? { legs_m: r.legs_m } : {}), heading_deg: 0, height_m: landerH, ship: landerShip, lamp_m: LAMP_DISC * lampH, lights: landerLit, lamp: landerLamp } : null);
+      gpu.setLander(r ? { at_m: r.at_m, ground_m: r.base_m, slope: r.slope, ...(footing.stroke > 0 ? { legs_m: r.legs_m } : {}), heading_deg: 0, height_m: landerH, ship: landerShip, dress: stockDress, lamp_m: LAMP_DISC * lampH, lights: landerLit, lamp: landerLamp } : null);
       const now = r && td ? restedAt(td, footing, r, landerH, TOUCHDOWN) : null;
       const mark = now ? `${Math.round(now.rest.tilt_deg * 10) / 10}|${Math.round(now.moved_m)}|${now.level}` : "";
       if (mark !== restMark) (restMark = mark), (restNow = now);
@@ -2316,6 +2406,10 @@
     return tel && tel.heat_w_cm2 >= 0.5 ? `${say(k, "temperature").text}` : "";
   });
   const tel = $derived(plan && phase === "flying" && flightTel.length ? telemetryAt(flightTel, flyT) : null);
+  /** This frame's figures as plain numbers, for whoever films the way down and lays them beside the picture. */
+  const filmNow = $derived(
+    tel ? JSON.stringify({ t_s: flyT, altitude_m: tel.altitude_m, speed_m_s: tel.speed_m_s, decel_g: tel.decel_g, heat_w_cm2: tel.heat_w_cm2, face_k: craftLight(tel.heat_w_cm2, 0, null).face_k, heat_limit_w_cm2: plan?.lander["heat_limit_w_cm2"] ?? null, thrust: tel.thrust, phase: tel.phase, camera: shotOn.camera }) : undefined,
+  );
   const fromSite = $derived(Math.hypot(eyeNow[0], eyeNow[1]));
   const horizon = $derived(world ? horizonDistance(Math.max(0.1, phase === "flying" ? heightHere : eyeNow[2] - (near ? groundAt(eyeNow[0], eyeNow[1]).z : 0)), world.radius_m) : 0);
   const DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -2555,6 +2649,7 @@
           {#if !watching}<div class="times" data-times>{@render hourControls()}</div>{/if}
           {#if watching}<p class="quiet" data-watch-phase>{phase === "loading" ? "Reading the ground…" : "Waiting for the game master to land."}</p>{:else}<button class="land" onclick={() => land()} disabled={phase === "loading"} data-land>{phase === "loading" ? "Reading the ground…" : worst === "danger" ? "Land anyway" : "Land"}</button>{/if}
         {/if}
+        {#if leaves}<p class="quiet" data-can-leave={leaves.can ? "yes" : "no"}>{leaves.words}</p>{/if}
         {#if groundFailed}<p class="quiet">{groundFailed}</p>{/if}
       {/if}
     </div>
@@ -2575,7 +2670,7 @@
   </p>
 {/snippet}
 
-<section class="surface" class:framed bind:this={host} data-surface data-shot={phase === "flying" ? shotOn.id : undefined} data-watching={watching || undefined} data-phase={phase} data-look={look} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
+<section class="surface" class:framed bind:this={host} data-surface data-shot={phase === "flying" ? shotOn.id : undefined} data-film-now={filmNow} data-watching={watching || undefined} data-phase={phase} data-look={look} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
   <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>

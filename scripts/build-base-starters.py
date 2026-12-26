@@ -221,10 +221,11 @@ def varrow():
     a = "authored"
     word = lambda v, unit, note: {"v": v, "unit": unit, "src": a, "note": note}
     star = {"id": "varrow", "name": "Varrow", "kind": "star", "host": None, "values": {
-        "body.mass": val(1.1 * M_SUN, "kg", a, note="1.1 solar masses: a little whiter than the Sun, so its daylight leaves green green"),
-        "body.radius": val(1.08 * R_SUN, "m", a, note="1.08 solar radii"),
-        "star.effective_temperature": val(6000.0, "K", a),
-        "star.luminosity": val(1.36 * L_SUN, "W", a, note="1.36 solar luminosities"),
+        # Light, size and heat are what the ageing model gives this mass at this age (starters_tests.rs holds them to it).
+        "body.mass": val(1.06 * M_SUN, "kg", a, note="1.06 solar masses: a little whiter than the Sun, so its daylight leaves green green"),
+        "body.radius": val(1.092 * R_SUN, "m", a, note="1.092 solar radii"),
+        "star.effective_temperature": val(5960.0, "K", a),
+        "star.luminosity": val(1.355 * L_SUN, "W", a, note="1.355 solar luminosities"),
         "system.age_gyr": val(4.5, "Gyr", a, note="old enough for life to have come ashore"),
     }}
     world = {"id": "ixora", "name": "Ixora", "kind": "planet", "host": "varrow", "values": {
