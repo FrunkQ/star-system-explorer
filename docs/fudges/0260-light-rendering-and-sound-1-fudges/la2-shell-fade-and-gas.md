@@ -1,3 +1,0 @@
-| Where | Instead of the physics | Why | Real physics to replace it | Status |
-|---|---|---|---|---|
-| `ui-contract/src/fate.ts` `shedAsks` (LA2), when a look ahead's shell fades | The gas round the star is taken as one hydrogen atom a cubic centimetre, whatever the system's place; all the mass the star lost since today is taken to leave at its death, from where the giant's surface was, at the one speed the kernel gives | A look ahead is asked about the system alone, without its galaxy; the ageing model writes the loss as one budget | The gas at the system's place in its galaxy (the galaxy track's density there), and the giant's wind as it blew over its last hundred thousand years | stand-in; it sets when the shell fades and how much gas glows |

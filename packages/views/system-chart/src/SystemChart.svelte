@@ -633,6 +633,9 @@
     const dome = skyDomeNow ? { dome: skyDomeNow, dome_weight: w.dome } : {};
     return w.weight ? { ...skyBase, ...dome, weight: w.weight, version: w.version } : { ...skyBase, ...dome };
   });
+  /** The sky behind is all there and has stopped fading up: its stars, then its band, galaxies and glowing regions. It
+   * comes in behind the worlds over the first minute or so, so a film that starts before then sees it arrive. */
+  const skyWhole = $derived(!!keptSky?.done && !!keptSky.nebulae && !!skyDomeNow && adaptingWeights(keptSky, skyNow, skyOpened).settled);
   let surfaces = $state<Map<string, TrueTexture>>(new Map());
   // Each world's plume facts from the same read (its surface record), for plumes above the limb.
   let plumes = $state<Map<string, PlumeFacts>>(new Map());
@@ -1438,7 +1441,7 @@
   const peeked = $derived(peek && peek.address !== ctx.workspace.selection && !drag && !measuring ? all.find((s) => s.address === peek!.address) : undefined);
 </script>
 
-<div class="chart" bind:this={chartEl} bind:clientWidth={w} bind:clientHeight={h} data-stack-live={stackLive ?? undefined} data-stack-laid={stackLaid ?? undefined} data-stack-body={stackBody ?? undefined} data-stack-floor={stackFloor ?? undefined} data-stack-capped={stackCapped ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined} data-true-in-view={reading?.inView ? "reading" : undefined} data-true-chosen={reading ? (chosenRead ? "read" : "reading") : undefined}>
+<div class="chart" bind:this={chartEl} bind:clientWidth={w} bind:clientHeight={h} data-stack-live={stackLive ?? undefined} data-stack-laid={stackLaid ?? undefined} data-stack-body={stackBody ?? undefined} data-stack-floor={stackFloor ?? undefined} data-stack-capped={stackCapped ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined} data-true-in-view={reading?.inView ? "reading" : undefined} data-true-sky={looksTrue ? (skyWhole ? "whole" : "filling") : undefined} data-true-chosen={reading ? (chosenRead ? "read" : "reading") : undefined}>
   {#if skyHit && keptSky && dims === "3d" && looksTrue}
     <SkyCard sky={keptSky} hit={skyHit} session={ctx.session} onclose={() => (skyHit = null)} ongrown={(system, title, note, hash) => (ctx.adopted?.([{ system, title }], note, hash), (skyHit = null), ctx.showSystem?.(system))} />
   {/if}

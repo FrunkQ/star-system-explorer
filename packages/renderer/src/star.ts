@@ -139,6 +139,9 @@ export interface Granules {
   rms: number;
   /** Each cell's strength now, 0 to 1 (star-churn.ts: a cell rises, domes and fades over its life); left out, all 1. */
   amp?: Float64Array;
+  /** How far each cell is pushed back from its ground, as a chord: a cell on its way in or out as the star's count of
+   * cells changes holds less of the surface, down to none (star-churn.ts). Left out, all 0. */
+  back?: Float64Array;
 }
 
 /** How many granules cover a star with `across` granules over its diameter: the sphere's area over a hexagon's. */
@@ -190,7 +193,7 @@ export function granulesFor(address: string, across: number, epoch: number): Gra
 }
 
 /** A set of cell centres made ready to draw: the lookup grid, and the pattern's mean and spread from a fixed sample. */
-export function finishGranules(n: number, spacing: number, pts: Float64Array, amp?: Float64Array): Granules {
+export function finishGranules(n: number, spacing: number, pts: Float64Array, amp?: Float64Array, back?: Float64Array): Granules {
   const golden = Math.PI * (3 - Math.sqrt(5));
   const cell = spacing * 1.5;
   const grid = new Map<number, number[]>();
@@ -200,7 +203,7 @@ export function finishGranules(n: number, spacing: number, pts: Float64Array, am
     if (b) b.push(i);
     else grid.set(k, [i]);
   }
-  const g: Granules = { n, spacing, pts, grid, cell, mean: 0, rms: 1, ...(amp ? { amp } : {}) };
+  const g: Granules = { n, spacing, pts, grid, cell, mean: 0, rms: 1, ...(amp ? { amp } : {}), ...(back ? { back } : {}) };
   // The raw pattern's mean and spread, from a fixed sample of the sphere.
   let s1 = 0;
   let s2 = 0;
@@ -237,7 +240,8 @@ function granulePattern(g: Granules, x: number, y: number, z: number): number {
           const dx = x - g.pts[p * 3]!;
           const dy = y - g.pts[p * 3 + 1]!;
           const dz = z - g.pts[p * 3 + 2]!;
-          const d2 = dx * dx + dy * dy + dz * dz;
+          let d2 = dx * dx + dy * dy + dz * dz;
+          if (g.back && g.back[p]! > 0) d2 = (Math.sqrt(d2) + g.back[p]!) ** 2;
           if (d2 < f1) {
             f2 = f1;
             f1 = d2;

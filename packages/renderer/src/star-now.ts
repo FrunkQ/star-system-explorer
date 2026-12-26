@@ -22,6 +22,8 @@ export interface StarNowAsk {
   light?: StarDraw["light"];
   /** The disc's share of the face's square. */
   disc?: number;
+  /** The disc's width on the screen, dots, where the face is drawn larger than it is shown (its sizes go in steps): cells come up by this. */
+  seen_px?: number;
   /** Tilt of the pole toward the viewer, degrees (star-view.ts `starView`: the latitude under the eye). */
   lat_deg?: number;
   /**
@@ -82,6 +84,7 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
   const lonView = ask.lon_view_deg ?? 0;
   const conv = (s.activity.convection ?? null) as unknown as Convection | null;
   const discPx = face.width * disc;
+  const seenPx = Math.min(discPx, ask.seen_px ?? discPx);
   const shown = shownFlares(s, ask.t, ask.clock, ask.calm);
   // Spots drift by latitude (differential rotation); under reduced motion they hold at the star's present.
   const spots = spotsAt(s, ask.calm ? s.age_s : ask.t);
@@ -101,16 +104,17 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
   // its temperature now, its glow from its light now. Held steady under reduced motion or a beat too fast to show.
   const pulse = pulseAt(s.pulse, ask.t, ask.clock, ask.calm);
   const teffNow = s.teff * pulse.teff;
-  const showCells = !!conv && light === "visible" && granulesShow(conv.granules_across, discPx);
+  const showCells = !!conv && light === "visible" && granulesShow(conv.granules_across, seenPx);
   // Under reduced motion the cells hold still at the star's present.
   const cellT = ask.calm ? s.age_s : ask.t;
   const granules = showCells ? churningGranules(s.address, conv!.granules_across, cellT, conv!.granule_lifetime_s) : null;
-  const lumps = limbLumps(conv, s.radius);
+  // They come up with the cells that lift them.
+  const lumps = limbLumps(conv, s.radius) * (showCells ? granulesShown(conv!.granules_across, seenPx) : 1);
   // The larger cells (the kernel's supergranule scale): drawn where the disc resolves them, each at its own contrast.
   const bigN = Number(conv?.network_cells ?? 0);
   const bigDt = conv && light === "visible" ? bigCellContrast(conv) : 0;
-  const bigCells = bigDt > 0 && bigN > 0 && granulesShow(cellsAcross(Math.max(4, bigN)), discPx) ? { granules: churningBigCells(s.address, bigN, cellT, conv!.supergranule_lifetime_s), dt: bigDt * granulesShown(cellsAcross(Math.max(4, bigN)), discPx) * (!ask.calm ? granuleBlur(conv!.supergranule_lifetime_s, ask.span) : 1) } : null;
-  drawStar(face, { teff_k: teffNow, spots, lon_deg: lonView - turnAt(s, ask.t), lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells ? granulesShown(conv!.granules_across, discPx) * (ask.calm ? 1 : granuleBlur(conv!.granule_lifetime_s, ask.span)) : 1, bigCells, lumps }, disc);
+  const bigCells = bigDt > 0 && bigN > 0 && granulesShow(cellsAcross(Math.max(4, bigN)), seenPx) ? { granules: churningBigCells(s.address, bigN, cellT, conv!.supergranule_lifetime_s), dt: bigDt * granulesShown(cellsAcross(Math.max(4, bigN)), seenPx) * (!ask.calm ? granuleBlur(conv!.supergranule_lifetime_s, ask.span) : 1) } : null;
+  drawStar(face, { teff_k: teffNow, spots, lon_deg: lonView - turnAt(s, ask.t), lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells ? granulesShown(conv!.granules_across, seenPx) * (ask.calm ? 1 : granuleBlur(conv!.granule_lifetime_s, ask.span)) : 1, bigCells, lumps }, disc);
   const boost = flareBoost(s, shown) * pulse.light;
   const discDeg = Math.max(1e-4, ask.disc_deg ?? 0.25);
   const reachDeg = ask.reach_deg ?? haloReachDeg(discDeg);

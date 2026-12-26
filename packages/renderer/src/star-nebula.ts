@@ -19,7 +19,7 @@ const WISPS = 0.75;
 /** Each cloud's width along the shell, over its radius: wide enough that neighbours run together. */
 const ALONG = 0.1;
 /** The shared cloudy detail (volume-tile.ts) laid through the shell: times it repeats in a radius, and its finer layings. */
-const DETAIL = { to_a_radius: 0.8, finer: 2.7, layings: 2 } as const;
+const DETAIL = { to_a_radius: 0.8, finer: 2.7, layings: 2, bend: 0.05 } as const;
 /**
  * The brightest the shell is drawn, on the view's scale (a star's face is 1). In its first years it is brighter than a
  * sunlit world, and a camera set for the worlds would show it burnt out: it is held at this, and the note says by how much.
@@ -120,7 +120,7 @@ export function shellCloud(s: ShedShell, at: Vec3, size: number, per_nit: number
     for (let c = 0; c < 3; c++) rgb[3 * i + c] = l * light.rgb[c]!;
   }
   const held = Math.min(1, SHELL_BRIGHTEST / mean);
-  return { key: `shed|${s.star}|${s.seed}|${s.age_s}`, at: shape.at, sigma: shape.sigma, shape: shape.shape, phase: shape.phase, detail: { tile: volumeTile(), finer: DETAIL.finer, layings: DETAIL.layings }, rgb, origin: [-at[0], -at[1], -at[2]], size, scale: (light.lumens / (s.radius_m * s.radius_m)) * per_nit * held, pixel_sr };
+  return { key: `shed|${s.star}|${s.seed}|${s.age_s}`, at: shape.at, sigma: shape.sigma, shape: shape.shape, phase: shape.phase, detail: { tile: volumeTile(), finer: DETAIL.finer, layings: DETAIL.layings, bend: DETAIL.bend }, rgb, origin: [-at[0], -at[1], -at[2]], size, scale: (light.lumens / (s.radius_m * s.radius_m)) * per_nit * held, pixel_sr };
 }
 
 /** The shell in words, for the view's note. */

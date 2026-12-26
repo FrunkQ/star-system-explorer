@@ -1,3 +1,0 @@
-| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
-|---|---|---|---|---|
-| `ui-contract/src/fate.ts` `beltsMoved` (LA2), belts in a look ahead | A belt is moved by the planets' own rule as a whole: distance times mass kept while mass goes slowly (Jeans 1924); a collapse takes it to a·M′/(2M′ − M) as a circular orbit (Blaauw 1961), without the kick or the new eccentricity each piece gets, and removes it when half the mass or more goes at once. Drag, the star's light and collisions are left out | Belts are not in the ageing model's system; before this they stayed where they are today | The ageing model carrying belts as rings of test orbits, with the dying star's light and wind on small pieces (Veras 2016) | stand-in |

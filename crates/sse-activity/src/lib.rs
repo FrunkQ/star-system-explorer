@@ -38,6 +38,9 @@ const KEV_M: f64 = sse_core::sheet::H * sse_core::sheet::C / (1e3 * sse_core::sh
 
 const PALL81: &str = "Pallavicini, R. et al. 1981, Relations among stellar X-ray emission observed from Einstein, stellar rotation and bolometric luminosity, ApJ 248, 279: hot (O and B) stars give L_X ≈ 10⁻⁷ L_bol from their winds, independent of rotation. doi:10.1086/159152";
 const SKUM72: &str = "Skumanich, A. 1972, Time scales for Ca II emission decay, rotational braking, and lithium depletion, ApJ 171, 565: rotation and Ca II emission fall as the inverse square root of age (so the spin period grows as its square root), calibrated on a Hyades age of 0.4 Gyr. doi:10.1086/151310";
+/// The longest bin of a flare list: 2⁶¹ seconds, a power of two that whole-second dates can count.
+const LONGEST_BIN_S: f64 = (1u64 << 61) as f64;
+const CEILLIER17: &str = "Ceillier, T. et al. 2017, Surface rotation of Kepler red giant stars, A&A 605, A111: spots show a spin in only 2.08 per cent of 17,377 red giants, and those above two solar masses turn, if anything, slower than kept angular momentum alone would have them. https://arxiv.org/abs/1707.05989";
 const SHIB13_T: &str = "Shibayama, T. et al. 2013, Superflares on solar-type stars observed with Kepler I, ApJS 209, 5: flare light as a 10 000 K black body. https://arxiv.org/abs/1308.1480";
 const YASHIRO06: &str = "Yashiro, S. et al. 2006, Different power-law indices in the frequency distributions of flares with and without coronal mass ejections, ApJ 650, L143: the share of flares with ejections rises with flare size, to nearly all of the largest. doi:10.1086/508876";
 
@@ -228,6 +231,20 @@ fn addr(a: &str) -> Result<Address, String> {
     a.parse().map_err(|e| format!("{a}: {e:?}"))
 }
 
+/// How many times a star has swollen past its size at the end of its steady
+/// life (Hurley, Pols and Tout 2000 eq. 9, for the Sun's metals), 1 before
+/// that. A star younger than the time its light takes to spend its own
+/// gravity's energy (Kelvin and Helmholtz) is large because it is still
+/// shrinking, not because it has swollen: 1 too.
+fn swollen(s: &Star) -> f64 {
+    let shrinking_s = G * s.mass_kg * s.mass_kg / (s.radius_m * s.luminosity_w);
+    if s.age_s <= shrinking_s {
+        return 1.0;
+    }
+    let then = sse_atoms::hurley::fits_for(sse_atoms::hurley::Z_SUN).r_tms(s.mass_kg / M_SUN);
+    (s.radius_m / (then * R_SUN)).max(1.0)
+}
+
 /// The star's activity level and cycle.
 pub fn activity(seed: &Seed, s: &Star, set: &Settings) -> Result<Activity, String> {
     if !(s.mass_kg > 0.0 && s.radius_m > 0.0 && s.luminosity_w > 0.0 && s.teff_k > 0.0) {
@@ -255,7 +272,13 @@ pub fn activity(seed: &Seed, s: &Star, set: &Settings) -> Result<Activity, Strin
             why.push(format!("Spun down with age, the spin period growing as the square root of time (Skumanich), from the Sun's 26.1 days at 4.57 billion years: about {:.1} days now.", p / DAY));
             stand_ins.push("spin from age is a Skumanich law scaled by turnover time, never faster than a 1-day birth spin; the life line's own spin wins when it has one (F7)".into());
             refs.push(r(SKUM72));
-            (p, "age")
+            let swell = swollen(s);
+            if swell > 1.0 {
+                why.push(format!("It has swollen to {:.1} times its size at the end of its steady life, and keeps its spin as it does, so it turns {:.0} times slower: once in {:.0} days.", swell, swell * swell, p * swell * swell / DAY));
+                stand_ins.push("a swollen star turns as one body with its mass laid out as before, so its period grows as its radius squared; the wind's own braking of it, and a core left spinning faster, are left out".into());
+                refs.push(r(CEILLIER17));
+            }
+            (p * swell * swell, "age")
         }
     };
     let compact = s.radius_m < set.compact_below_rsun * R_SUN;
@@ -731,17 +754,13 @@ pub fn flares(
             break;
         }
         // Bins of fixed length for this star and decade: about one flare per bin at the cycle peak.
-        let bin = m::pow(2.0, m::round(m::log2(1.0 / rate_max))).max(60.0);
+        // A star that hardly ever flares (a slow giant) keeps the longest bin that dates can count, 7 × 10¹⁰ years,
+        // and a mean far below one in it: "almost never" is an answer, not a refusal.
+        let bin = m::pow(2.0, m::round(m::log2(1.0 / rate_max))).clamp(60.0, LONGEST_BIN_S);
         let stream = Stream::new(&format!("activity.flares.e{}.v1", decade)).map_err(|e| e.0)?;
         let dr = Draws::new(*seed, star.clone(), stream);
         // Bins are whole seconds (a power of two, or a minute), so they are
         // counted in integers from the whole-second dates (TP1).
-        if bin > 4.0e18 {
-            return Err(format!(
-                "flares near {:.0e} J are too rare to place on the time axis",
-                e_lo
-            ));
-        }
         let bin_s = bin as i64;
         let (b0, b1) = (from.s.div_euclid(bin_s), to.s.div_euclid(bin_s));
         if rate_max * bin > 60.0 {

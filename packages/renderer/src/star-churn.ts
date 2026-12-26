@@ -67,7 +67,7 @@ const R2 = [0.7548776662466927, 0.5698402909980532] as const;
  * rises and falls as sin(π · age / life). The same star at the same moment always gives the same cells.
  */
 export function churningGranules(address: string, across: number, t_s: number, life_s: number): Granules {
-  return churn(keyOf(address), Math.max(12, granuleCount(across)), t_s, life_s);
+  return churn(keyOf(address), Math.max(12, granuleCount(across)), t_s, life_s, 12);
 }
 
 /**
@@ -78,7 +78,7 @@ export function churningGranules(address: string, across: number, t_s: number, l
  * At least BIG_CELLS_LEAST, the fewest that tile a sphere.
  */
 export function churningBigCells(address: string, network_cells: number, t_s: number, life_s: number): Granules {
-  return churn(keyOf(address) ^ 0x6a09e667, Math.max(BIG_CELLS_LEAST, Math.round(network_cells)), t_s, life_s);
+  return churn(keyOf(address) ^ 0x6a09e667, Math.max(BIG_CELLS_LEAST, network_cells), t_s, life_s, BIG_CELLS_LEAST);
 }
 
 /** The fewest large cells drawn on a star: a sphere is not tiled by fewer. Stand-in (fudge register, "Large cells on giants"). */
@@ -108,9 +108,24 @@ export function bigCellContrast(c: { supergranule_size_m?: number; supergranule_
   return Math.min(BIG_CELL_DT_MAX, GAMMA_PHOTOSPHERE * mach * mach);
 }
 
-function churn(key: number, n: number, t_s: number, life_s: number): Granules {
+/**
+ * Half the span of counts over which the cell at place `i` in the list comes in: it has no ground at `i + ½` less this
+ * many cells, half its ground at `i + ½` and all of it this many above. A share of the count, so a swelling star's
+ * cells give way a few at a time over several ages instead of one dropping out whole; no more than a dozen, past which
+ * one cell among hundreds is not missed; and none before the `least` are whole. A drawing's choice: the kernel gives how many cells there are.
+ */
+const cameIn = (i: number, least: number) => Math.min(12, Math.max(0.5, 0.15 * i), i + 0.5 - least);
+/** How far back a cell with no ground stands, in spacings: past its nearest neighbour, so nothing of it shows; further, and most of its going would be crowded into the end. */
+const GONE_BACK = 1.1;
+
+/** `count` cells (not always a whole number: the last few are part way in), the first `least` always whole. */
+function churn(key: number, count: number, t_s: number, life_s: number, least: number): Granules {
+  let n = Math.max(least, Math.floor(count));
+  while (n + 0.5 - cameIn(n, least) < count) n++;
   const home = homesFor(n);
-  const spacing = Math.sqrt((4 * Math.PI) / n) * 1.07;
+  const spacing = Math.sqrt((4 * Math.PI) / count) * 1.07;
+  const back = new Float64Array(n);
+  for (let i = least; i < n; i++) back[i] = GONE_BACK * spacing * Math.min(1, Math.max(0, (i + 0.5 + cameIn(i, least) - count) / (2 * cameIn(i, least))));
   const life = Math.max(1, life_s);
   const pts = new Float64Array(n * 3);
   const amp = new Float64Array(n);
@@ -145,7 +160,7 @@ function churn(key: number, n: number, t_s: number, life_s: number): Granules {
     pts[i * 3 + 1] = y;
     pts[i * 3 + 2] = z;
   }
-  return finishGranules(n, spacing, pts, amp);
+  return finishGranules(n, spacing, pts, amp, back);
 }
 
 /**

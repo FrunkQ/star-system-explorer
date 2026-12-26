@@ -476,7 +476,8 @@ mod prominences {
             teff_k,
             luminosity_w: L_SUN * r * r * sse_core::math::pow(teff_k / 5772.0, 4.0),
             age_s: 12.0e9 * JULIAN_YEAR,
-            rotation_period_s: None,
+            // A spin that would hold loops at any size: what stops them here is gravity.
+            rotation_period_s: Some(40.0 * DAY),
             ..sun()
         };
         let small = run(&giant(4.0, 4700.0), 0.0, 365.0);
@@ -489,6 +490,58 @@ mod prominences {
             assert!(p.prominences.is_empty() && p.corona.is_none(), "{r} radii");
             assert!(p.why.iter().any(|w| w.contains("stay cool")), "{:?}", p.why);
         }
+    }
+
+    #[test]
+    fn a_star_slows_as_it_swells() {
+        // LA5: with no measured spin, a giant kept the spin of its steady
+        // days, and so its spots and loops too.
+        let star = |r: f64, teff_k: f64, age_yr: f64| Star {
+            radius_m: r * R_SUN,
+            teff_k,
+            luminosity_w: L_SUN * r * r * sse_core::math::pow(teff_k / 5772.0, 4.0),
+            age_s: age_yr * JULIAN_YEAR,
+            rotation_period_s: None,
+            ..sun()
+        };
+        let act = |s: &Star| activity(&seed(), s, &Settings::default()).unwrap();
+        let days = |s: &Star| act(s).rotation_period_s / DAY;
+        // The Sun's steady life, and a young star still shrinking (T Tauri): the age law alone.
+        assert_eq!(days(&star(1.0, 5772.0, 4.57e9)), 26.09);
+        let old = days(&star(1.3, 5800.0, 10.0e9));
+        assert!((old / (26.09 * sse_core::math::sqrt(10.0 / 4.57)) - 1.0).abs() < 1e-9);
+        assert_eq!(days(&star(2.5, 4300.0, 2.0e6)), 1.0);
+        // Swollen to 6 and 22 radii: turns in years, its period as its radius squared, hardly a spot or a loop.
+        let (six, big) = (star(6.0, 4700.0, 11.0e9), star(22.0, 4200.0, 11.0e9));
+        assert!((300.0..2000.0).contains(&days(&six)), "{}", days(&six));
+        assert!((days(&big) / days(&six) / (22.0_f64 / 6.0 * 22.0 / 6.0) - 1.0).abs() < 1e-9);
+        assert!(
+            act(&six).spot_coverage < 1e-3 * 0.2,
+            "{}",
+            act(&six).spot_coverage
+        );
+        assert!(run(&six, 0.0, 90.0).mean_at_once < 1.0);
+        // At its largest it turns once in thousands of years and all but never flares: an empty list, not a refusal.
+        let largest = star(230.0, 3000.0, 11.0e9);
+        let quiet = act(&largest);
+        let list = flares(
+            &seed(),
+            &quiet,
+            Instant::seconds(0),
+            Instant::seconds((10.0 * JULIAN_YEAR) as i64),
+            1e24,
+            &[],
+            &Settings::default(),
+        )
+        .unwrap();
+        assert!(quiet.flares && list.flares.is_empty());
+        assert!(run(&largest, 0.0, 90.0).prominences.is_empty());
+        // One whose spin is known keeps it.
+        let known = Star {
+            rotation_period_s: Some(30.0 * DAY),
+            ..six
+        };
+        assert_eq!(days(&known), 30.0);
     }
 
     #[test]

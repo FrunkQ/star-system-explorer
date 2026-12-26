@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bigCellContrast, BIG_CELL_DT_MAX, BIG_CELLS_LEAST, cellsAcross, churningBigCells } from "../src/star-churn.ts";
-import { granuleCount } from "../src/star.ts";
+import { granuleCount, granuleDeltaT, GRANULE_DT } from "../src/star.ts";
 import { drawStarNow } from "../src/star-now.ts";
 import type { LiveStar } from "../src/live-star.ts";
 
@@ -36,9 +36,34 @@ test("the large cells' contrast follows their flow: half a per cent on the Sun, 
 test("a red supergiant's large cells are few; the count is the kernel's, never fewer than tile a sphere", () => {
   const few = churningBigCells("u:test/star:a", rsgConvection.network_cells, 0, rsgConvection.supergranule_lifetime_s);
   assert.equal(few.n, BIG_CELLS_LEAST);
+  assert.ok(few.back!.every((x) => x === 0), "all whole");
   const many = churningBigCells("u:test/star:a", 400, 0, 1000);
-  assert.equal(many.n, 400);
+  // The last few of the list are part way in: together they hold the ground of the kernel's count.
+  const held = many.back!.reduce((a, x) => a + 1 - x / (1.1 * many.spacing), 0);
+  assert.ok(Math.abs(held - 400) < 1, `${held} cells' ground among ${many.n}`);
   assert.ok(Math.abs(granuleCount(cellsAcross(400)) - 400) <= 1, "cellsAcross inverts granuleCount");
+});
+
+test("a swelling star's cells give way little by little: none drops out in one step", () => {
+  // Varrow as a giant goes from seven cells to four between 10.192 and 10.196 billion years.
+  const at = Array.from({ length: 600 }, (_, i) => {
+    const y = 1 - (2 * (i + 0.5)) / 600;
+    const q = Math.sqrt(1 - y * y);
+    return [q * Math.cos(i * 2.399963), y, q * Math.sin(i * 2.399963)] as const;
+  });
+  const face = (count: number) => {
+    const g = churningBigCells("u:test/star:a", count, 0, 1e6);
+    return at.map((p) => granuleDeltaT(g, 1, ...p) / GRANULE_DT);
+  };
+  let most = 0;
+  let before = face(8);
+  for (let count = 7.95; count > 4; count -= 0.05) {
+    const now = face(count);
+    most = Math.max(most, Math.sqrt(now.reduce((a, v, i) => a + (v - before[i]!) ** 2, 0) / at.length));
+    before = now;
+  }
+  // The pattern's own spread is 1: two unlike patterns are 1.4 apart.
+  assert.ok(most < 0.25, `the most the face changed in a twentieth of a cell: ${most}`);
 });
 
 /** The spread of the face's brightness over blocks a tenth of the disc wide: the large-scale pattern, not single pixels. */
