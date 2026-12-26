@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { River } from "../src/ground-rivers.ts";
-import { BANK_ROOM_M, bankShift, metresFrom, roughest, settleSet, type SetReader } from "../src/settle-set.ts";
+import { BANK_ROOM_M, bankShift, craterOn, metresFrom, roughest, settleSet, type SetReader } from "../src/settle-set.ts";
 import type { Patch } from "../src/surface-patch.ts";
 import { spotBeside } from "../../ui-contract/src/index.ts";
 
@@ -59,4 +59,27 @@ test("a world with no river near keeps the set where it was put and says so; wha
   assert.match(r.says[0]!, /no river runs within 60 km/);
   const [e, n] = metresFrom(at, r.spots[1]!, R);
   assert.ok(Math.hypot(e + 2000, n - 2500) < 5);
+});
+
+test("a crater is a hollow with a rim all round, of the size asked for, and not a pit too steep to build in", () => {
+  const n = 161;
+  const half_m = 2400;
+  const step_m = 30;
+  const land = (h: (x: number, y: number) => number) => {
+    const height_m = new Float32Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) height_m[j * n + i] = h(i * step_m - half_m, j * step_m - half_m);
+    return { n, half_m, step_m, height_m, cover: new Uint8Array(n * n) } as unknown as Patch;
+  };
+  const bowl = (x: number, y: number, r: number, deep: number) => (e: number, m: number) => -deep * Math.max(0, 1 - ((e - x) ** 2 + (m - y) ** 2) / (r * r));
+  // Two craters on a gentle slope: only the one that fits is taken, wherever the other is.
+  const [small, wide] = [bowl(-900, 600, 200, 60), bowl(700, -500, 700, 180)];
+  const p = land((x, y) => 0.01 * x + small(x, y) + wide(x, y));
+  const a = craterOn(p, 150, 300)!;
+  assert.ok(Math.hypot(a.x + 900, a.y - 600) < 60 && a.deep_m > 40, JSON.stringify(a));
+  const b = craterOn(p, 500, 900)!;
+  assert.ok(Math.hypot(b.x - 700, b.y + 500) < 150, JSON.stringify(b));
+  // A slope, a valley open at both ends and a shaft are none.
+  assert.equal(craterOn(land((x) => 0.1 * x), 200, 600), null);
+  assert.equal(craterOn(land((x) => 0.0004 * x * x), 200, 600), null);
+  assert.equal(craterOn(land(bowl(0, 0, 200, 400)), 180, 260), null);
 });

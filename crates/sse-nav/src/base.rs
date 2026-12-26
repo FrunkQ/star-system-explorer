@@ -64,6 +64,38 @@ pub struct StoreRules {
     pub breathable_o2_pa: [f64; 2],
     /// Carbon dioxide thick enough to be split for its oxygen, Pa.
     pub made_co2_pa: f64,
+    /// What a works wins and keeps till a ship takes it.
+    #[serde(default)]
+    pub wares: Vec<Ware>,
+}
+/// One thing a works wins from the ground, the sea or the air.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct Ware {
+    pub id: String,
+    /// How it is kept: "pressure", "tall" or "silo".
+    pub keep: String,
+    /// What one person's work wins in a day, kg, and how many days of it wait.
+    pub kg_day: f64,
+    pub days: f64,
+    pub kg_m3: f64,
+    /// The size of one store, until there are this many of them.
+    pub each_m3: f64,
+    pub most: u32,
+    /// The hole it comes out of, where it is dug.
+    #[serde(default)]
+    pub dug: Option<Dug>,
+}
+/// What digging a ware moves, and for how long it has been dug.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct Dug {
+    /// Rock one person's work moves in a day, kg.
+    pub kg_day: f64,
+    pub days: f64,
+    pub kg_m3: f64,
+    /// Broken rock lies this much looser than it was in the ground, and this
+    /// much of it is thrown away.
+    pub swell: f64,
+    pub waste: f64,
 }
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct StoreKind {
@@ -217,6 +249,9 @@ pub struct BaseAsk {
     /// A mole of the rules' own air, kg, from the sheet in force.
     #[serde(default)]
     pub inside_molar_kg_mol: Option<f64>,
+    /// Which of the rules' `wares` its people work at.
+    #[serde(default)]
+    pub wares: Vec<String>,
 }
 
 /// One thing kept in store.
@@ -224,7 +259,8 @@ pub struct BaseAsk {
 pub struct Stored {
     pub id: String,
     /// "outside" (there for the taking), "made" (from the world's own air,
-    /// water or ice) or "kept" (all of it brought, or not known to be had).
+    /// water or ice), "kept" (all of it brought, or not known to be had) or
+    /// "won" (what a works is there for).
     pub from: &'static str,
     /// Absent for what is kept by the ship and not by the day.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -235,6 +271,10 @@ pub struct Stored {
     pub each_kg: f64,
     pub each_m3: f64,
     pub indoors: bool,
+    /// How a works' ware is kept (the rules' `keep`); absent for the base's
+    /// own stores.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keep: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
@@ -295,6 +335,11 @@ pub struct BaseSums {
     /// What it keeps, and in how many places (nothing while the outside air
     /// is not known).
     pub stores: Vec<Stored>,
+    /// Rock its mine has taken out, and the loose rock tipped beside it, m3.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pit_m3: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spoil_m3: Option<f64>,
     pub blocks: BTreeMap<&'static str, &'static str>,
 }
 
@@ -455,11 +500,25 @@ pub fn base_sums(
         _ => None,
     };
 
-    let stores = rules
+    let mut stores = rules
         .stores
         .as_ref()
         .and_then(|r| stored(r, a, population, volume, inside_pa, who.inside_k, r_gas))
         .unwrap_or_default();
+    let mut holes = (0.0, 0.0);
+    if let Some(r) = &rules.stores {
+        stores.extend(won(r, a, population));
+        let dug = r.wares.iter().filter(|w| a.wares.contains(&w.id));
+        // One hole feeds everything won from it: the deepest dug is it.
+        for d in dug.filter_map(|w| w.dug.as_ref()) {
+            let day_s = sse_core::sheet::DAY;
+            let moved = [0.0, population, d.kg_day / day_s, 0.0, d.days * day_s, 2.0];
+            let [kg, _] = run(RESERVE, &moved);
+            if kg / d.kg_m3 > holes.0 {
+                holes = (kg / d.kg_m3, kg / d.kg_m3 * d.waste * d.swell);
+            }
+        }
+    }
 
     BaseSums {
         population,
@@ -499,6 +558,8 @@ pub fn base_sums(
         wind_pa,
         braced: wind_pa.is_some_and(|w| w > rules.wind.strong_pa),
         stores,
+        pit_m3: (holes.0 > 0.0).then_some(holes.0),
+        spoil_m3: (holes.1 > 0.0).then_some(holes.1),
         blocks: blocks(),
     }
 }
@@ -581,10 +642,55 @@ fn stored(
                 each_kg,
                 each_m3: each_kg / k.kg_m3,
                 indoors: k.indoors,
+                keep: None,
             })
         })
         .collect();
     Some(out)
+}
+
+/// What its works has won and not yet sent off, in as many stores as it fills.
+fn won(r: &StoreRules, a: &BaseAsk, population: f64) -> Vec<Stored> {
+    let day_s = sse_core::sheet::DAY;
+    r.wares
+        .iter()
+        .filter(|w| a.wares.contains(&w.id))
+        .filter_map(|w| {
+            let kept = |stores: f64| -> [f64; 2] {
+                run(
+                    RESERVE,
+                    &[
+                        0.0,
+                        population,
+                        w.kg_day / day_s,
+                        0.0,
+                        w.days * day_s,
+                        stores,
+                    ],
+                )
+            };
+            let [mass_kg, _] = kept(2.0);
+            if mass_kg <= 0.0 {
+                return None;
+            }
+            let count = (mass_kg / w.kg_m3 / w.each_m3)
+                .ceil()
+                .clamp(1.0, f64::from(w.most.max(1)));
+            // Every one is filled: none is spare, so the block's one over.
+            let [_, each_kg] = kept(count + 1.0);
+            Some(Stored {
+                id: w.id.clone(),
+                from: "won",
+                days: Some(w.days),
+                mass_kg,
+                count: count as u32,
+                each_kg,
+                each_m3: each_kg / w.kg_m3,
+                indoors: false,
+                keep: Some(w.keep.clone()),
+            })
+        })
+        .collect()
 }
 
 /// Each figure's block id.

@@ -5,6 +5,7 @@
 import type { Part, RoomStyle, RoomTone } from "../../ui-contract/src/index.ts";
 import { hulkPieces, roomMasses, scrapPieces, sharesOf, type MassRoom } from "./room-masses.ts";
 import type { Piece, SystemKind } from "./ship-design.ts";
+import { isWorks, WORKS, worksPieces } from "./works-pieces.ts";
 
 type P2 = [number, number];
 
@@ -195,6 +196,7 @@ export function roomPieces(at: RoomAt, all: readonly RoomAt[], system: SystemKin
   // What its masses, or a wreck or a heap in its place, need of it.
   const massRoom = (foot: number): MassRoom => ({ key: at.key, shape: s, y: at.y, z: at.z, turn_deg: at.turn_deg, o: me.o, free: (i, t) => !joins[i]!.some((j) => t > j.from - NEAR && t < j.to + NEAR), door: doorOf(at), foot, own, toned });
   if (s.roof === "hulk" || s.roof === "scrap") return (s.roof === "hulk" ? hulkPieces : scrapPieces)({ key: at.key, shape: s, y: at.y, z: at.z, turn_deg: at.turn_deg, o: me.o, free: () => true, door: null, foot: at.x0, own, toned });
+  if (isWorks(s.roof)) return worksPieces({ key: at.key, shape: s, y: at.y, z: at.z, turn_deg: at.turn_deg, o: me.o, free: () => true, door: null, foot: at.x0, own, toned });
   let cutFrom: (P2 | null)[] = [];
   if (style?.corner) {
     const whole = me.o;
@@ -394,7 +396,7 @@ function isDoorWall(at: RoomAt, a: P2, b: P2): boolean {
 }
 
 /** What a room may carry on its roof (a part's `shape.roof`): the thing that says what it is for, from far off. */
-export const ROOFS = ["cupola", "vents", "stacks", "tanks", "fins", "skylights", "mast", "cross", "crane", "glass", "torus", "vats", "tank", "hulk", "scrap"] as const;
+export const ROOFS = ["cupola", "vents", "stacks", "tanks", "fins", "skylights", "mast", "cross", "crane", "glass", "torus", "vats", "tank", "hulk", "scrap", ...WORKS] as const;
 
 function roofKit(at: RoomAt, x: number, own: Pick<Piece, "system" | "label" | "part" | "member">, toned: (t?: RoomTone) => object, inset = 0): Piece[] {
   const { shape: s } = at;
@@ -492,8 +494,9 @@ function roofKit(at: RoomAt, x: number, own: Pick<Piece, "system" | "label" | "p
 }
 
 /** The ground a room with no legs covers, in the build's (y, z): what its foot is carried down round on a slope. */
-export function roomSkirt(at: RoomAt, all: readonly RoomAt[]): { o: P2[]; soil: boolean; legs?: boolean } | null {
+export function roomSkirt(at: RoomAt, all: readonly RoomAt[]): { o: P2[]; soil: boolean; legs?: boolean; hollow?: boolean } | null {
   if (at.upper) return null;
+  if (isWorks(at.shape.roof)) return { o: laidOf(at).o, soil: false, ...(at.shape.roof === "dome" ? { hollow: true } : {}) };
   const covered = (at.cover_m ?? 0) > 0;
   // One on legs has a platform only where the legs would be long ones.
   if (!covered && at.shape.roof !== "tank" && (at.style?.legs ?? true)) return { o: insetBy(laidOf(at).o, laidOf(at).o.map(() => -0.5)), soil: false, legs: true };

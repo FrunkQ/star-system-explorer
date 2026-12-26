@@ -1015,6 +1015,49 @@ fn a_bases_stores_answer_to_its_people_its_air_and_the_ships_it_fuels() {
     assert_eq!(one(&stores(10.0, 9.0e4, 0.0), "air")["count"], 3);
 }
 
+/// BM2: a works keeps what it wins, gas, liquid and ore each its own way, and
+/// only a mine leaves a hole and a tip.
+#[test]
+fn a_works_keeps_what_it_wins_and_a_mine_leaves_a_hole() {
+    let mut k = kernel();
+    let mut won = |people: f64, wares: &[&str]| {
+        let r = ask(
+            &mut k,
+            json!({"op": "base_sums", "population": people, "pressure_pa": 0.0, "wares": wares}),
+        );
+        assert_eq!(r["type"], "base_sums_are", "{r}");
+        r["sums"].clone()
+    };
+    let one = |s: &J, id: &str| -> J {
+        let all = s["stores"].as_array().unwrap();
+        all.iter()
+            .find(|x| x["id"] == id)
+            .cloned()
+            .unwrap_or(J::Null)
+    };
+    let gas = won(40.0, &["gas"]);
+    // Forty people win 5 t a day each, and three days of it wait.
+    let g = one(&gas, "gas");
+    assert_eq!(g["from"], "won");
+    assert_eq!(g["keep"], "pressure");
+    assert!((g["mass_kg"].as_f64().unwrap() - 6.0e5).abs() < 1e-3, "{g}");
+    // Every store is filled: together they are the whole.
+    let whole = g["each_kg"].as_f64().unwrap() * g["count"].as_f64().unwrap();
+    assert!((whole - 6.0e5).abs() < 1e-3, "{g}");
+    assert_eq!(gas["pit_m3"], J::Null);
+    assert_eq!(one(&gas, "ore"), J::Null);
+    let mine = won(60.0, &["ore"]);
+    assert_eq!(one(&mine, "ore")["keep"], "silo");
+    // 40 t a day each for five years at 2,700 kg/m3; three parts in four
+    // thrown away, and lying a third looser.
+    let pit = mine["pit_m3"].as_f64().unwrap();
+    assert!((pit - 60.0 * 4.0e4 * 1826.0 / 2700.0).abs() < 1.0, "{pit}");
+    let tip = mine["spoil_m3"].as_f64().unwrap();
+    assert!((tip / pit - 0.975).abs() < 1e-9, "{tip}");
+    // None asked for, none kept.
+    assert_eq!(one(&won(60.0, &[]), "ore"), J::Null);
+}
+
 /// BM1: the power follows the rooms drawn, and a base runs on what it is asked
 /// to where the place allows it.
 #[test]

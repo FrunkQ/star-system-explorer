@@ -118,7 +118,7 @@
     if (!now || !pal || !at) return;
     const g = ++gen;
     const { shell_m2 } = shellOf(now.plan, pal);
-    const a = await session.baseSums({ population: crowd(), ...at.ask, power: fuelled(power), shell_m2, loads: loadsOf(now.plan, now.pieces), ships_fuelled: shipsFuelled(rules?.purposes.find((p) => p.id === purpose), now.pieces.filter((p) => p.design === "landing-pad").length) });
+    const a = await session.baseSums({ population: crowd(), ...at.ask, power: fuelled(power), shell_m2, loads: loadsOf(now.plan, now.pieces), ships_fuelled: shipsFuelled(rules?.purposes.find((p) => p.id === purpose), now.pieces.filter((p) => p.design === "landing-pad").length), wares: rules?.purposes.find((p) => p.id === purpose)?.wares ?? [] });
     if (g !== gen || made !== now) return;
     if (!a.ok) return void (note = a.message);
     sums = a.sums;

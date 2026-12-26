@@ -11131,6 +11131,2225 @@
       ]
      },
      {
+      "id": "room-ball",
+      "name": "pressure sphere on legs",
+      "kind": "tank",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 188.989903,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the ball inside its 4 cm steel wall"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         8.1,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.05,
+         0.0,
+         3.6
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.05,
+         3.6,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.05,
+         0.0,
+         -3.6
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.05,
+         -3.6,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 8.1,
+       "radius_m": 3.6,
+       "span_m": 7.2,
+       "look": "room",
+       "cell_m": 3.6,
+       "round_ends": 2,
+       "opening": "blind",
+       "roof": "ball"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "room-silo",
+      "name": "silo on legs",
+      "kind": "tank",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 570.010571,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the round block of space it fills, its hopper and cap included"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         14.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         7.0,
+         0.0,
+         3.6
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         7.0,
+         3.6,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         7.0,
+         0.0,
+         -3.6
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         7.0,
+         -3.6,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 14.0,
+       "radius_m": 3.6,
+       "span_m": 7.2,
+       "look": "room",
+       "cell_m": 3.6,
+       "round_ends": 2,
+       "opening": "blind",
+       "roof": "silo"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "works-columns",
+      "name": "distillation columns",
+      "kind": "bay",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 13996.8,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the block of space it fills, open works included"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         27.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         13.5,
+         0.0,
+         9.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         13.5,
+         9.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         13.5,
+         0.0,
+         -9.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         13.5,
+         -9.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 27.0,
+       "radius_m": 9.0,
+       "span_m": 28.8,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "columns"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "works-compressors",
+      "name": "gas compressors and coolers",
+      "kind": "bay",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 3719.52,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the block of space it fills, open works included"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         8.2,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.1,
+         0.0,
+         9.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.1,
+         9.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.1,
+         0.0,
+         -9.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.1,
+         -9.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 8.2,
+       "radius_m": 9.0,
+       "span_m": 25.2,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "compressors"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "works-flare",
+      "name": "vent stack",
+      "kind": "bay",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 1762.56,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the block of space it fills, open works included"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         34.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         17.0,
+         0.0,
+         3.6
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         17.0,
+         3.6,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         17.0,
+         0.0,
+         -3.6
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         17.0,
+         -3.6,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 34.0,
+       "radius_m": 3.6,
+       "span_m": 7.2,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "flare"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "works-rack",
+      "name": "pipe rack, 4 cells",
+      "kind": "bay",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 311.04,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the block of space it fills, open works included"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         6.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.0,
+         0.0,
+         1.8
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.0,
+         1.8,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.0,
+         0.0,
+         -1.8
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.0,
+         -1.8,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 6.0,
+       "radius_m": 1.8,
+       "span_m": 14.4,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "rack"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "works-wellhead",
+      "name": "well head and pump",
+      "kind": "bay",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 881.28,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the block of space it fills, open works included"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         8.5,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.25,
+         0.0,
+         3.6
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.25,
+         3.6,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.25,
+         0.0,
+         -3.6
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         4.25,
+         -3.6,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 8.5,
+       "radius_m": 3.6,
+       "span_m": 14.4,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "wellhead"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "works-crusher",
+      "name": "crusher and belt",
+      "kind": "bay",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 13063.68,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the block of space it fills, open works included"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         21.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         10.5,
+         0.0,
+         7.2
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         10.5,
+         7.2,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         10.5,
+         0.0,
+         -7.2
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         10.5,
+         -7.2,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 21.0,
+       "radius_m": 7.2,
+       "span_m": 43.2,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "crusher"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "works-furnace",
+      "name": "furnace hall",
+      "kind": "bay",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 13996.8,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the block of space it fills, open works included"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         24.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         12.0,
+         0.0,
+         9.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         12.0,
+         9.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         12.0,
+         0.0,
+         -9.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         12.0,
+         -9.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 24.0,
+       "radius_m": 9.0,
+       "span_m": 32.4,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "furnace"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "block-tower",
+      "name": "tower of homes",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 5474.304,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "about 55 percent of the block of space it stands in: it steps in as it climbs"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         48.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         24.0,
+         0.0,
+         7.2
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         24.0,
+         7.2,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         24.0,
+         0.0,
+         -7.2
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         24.0,
+         -7.2,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 48.0,
+       "radius_m": 7.2,
+       "span_m": 14.4,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "tower"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "block-terrace",
+      "name": "terraced homes",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 3207.6,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "about 55 percent of the block of space it stands in: it steps in as it climbs"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         18.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         9.0,
+         0.0,
+         9.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         9.0,
+         9.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         9.0,
+         0.0,
+         -9.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         9.0,
+         -9.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 18.0,
+       "radius_m": 9.0,
+       "span_m": 18.0,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "terrace"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "works-dome",
+      "name": "clear dome",
+      "kind": "bay",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 34716.693217,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the cap of a ball it closes in"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         16.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         8.0,
+         0.0,
+         36.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         8.0,
+         36.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         8.0,
+         0.0,
+         -36.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         8.0,
+         -36.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 16.0,
+       "radius_m": 36.0,
+       "span_m": 72.0,
+       "look": "room",
+       "cell_m": 3.6,
+       "round_ends": 2,
+       "opening": "blind",
+       "roof": "dome"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
+      "id": "works-rock",
+      "name": "small asteroid",
+      "kind": "bay",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 422133.542916,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "a worn lump fills about 60 percent of the can it fits in"
+       },
+       "mass_t": {
+        "v": 802053.731541,
+        "unit": "t",
+        "src": "authored",
+        "mark": "derived",
+        "check": "unverified",
+        "why": "1.9 t a cubic metre, as the asteroid Itokawa is"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         172.8,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         86.4,
+         0.0,
+         36.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         86.4,
+         36.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         86.4,
+         0.0,
+         -36.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         86.4,
+         -36.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 172.8,
+       "radius_m": 36.0,
+       "span_m": 72.0,
+       "look": "room",
+       "cell_m": 3.6,
+       "round_ends": 2,
+       "opening": "blind",
+       "roof": "rock"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3",
+        "mass_t"
+       ],
+       "src": "geometry"
+      },
+      "to_read": []
+     },
+     {
+      "id": "works-hoop",
+      "name": "belt round a rock",
+      "kind": "truss",
+      "alone": true,
+      "figures": {},
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         6.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.0,
+         0.0,
+         36.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.0,
+         36.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.0,
+         0.0,
+         -36.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.0,
+         -36.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 6.0,
+       "radius_m": 36.0,
+       "span_m": 72.0,
+       "look": "room",
+       "cell_m": 3.6,
+       "round_ends": 2,
+       "opening": "blind",
+       "roof": "hoop"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
       "id": "room-hulk",
       "name": "wrecked ship to live in, 3 by 8 cells",
       "kind": "habitat",

@@ -705,6 +705,47 @@ def generic_parts():
     room("room-tank", "storage tank, upright", 2, 2, round_ends=2, opening="blind", roof="tank", height=9.0)
     out[-1]["kind"] = "tank"
     out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    # Industry (BM2; Alex, 26 Dec 2026: "gas lots of high pressure tanks, liquid - lots of tall tanks. solid - stirage
+    # and holes", "a load of processing facilities - related to those big tanks"): renderer works-pieces.ts.
+    room("room-ball", "pressure sphere on legs", 2, 2, round_ends=2, opening="blind", roof="ball", height=8.1)
+    out[-1]["kind"] = "tank"
+    out[-1]["figures"]["volume_m3"] = fig(round(4 / 3 * PI * (ROOM_CELL - 0.04) ** 3, 6), "m3", "geometry", "derived", why="the ball inside its 4 cm steel wall")
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    room("room-silo", "silo on legs", 2, 2, round_ends=2, opening="blind", roof="silo", height=14.0)
+    out[-1]["kind"] = "tank"
+    out[-1]["figures"]["volume_m3"]["why"] = "the round block of space it fills, its hopper and cap included"
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    for wid, name, across, along, height in (("columns", "distillation columns", 5, 8, 27.0), ("compressors", "gas compressors and coolers", 5, 7, 8.2),
+                                             ("flare", "vent stack", 2, 2, 34.0), ("rack", "pipe rack, 4 cells", 1, 4, 6.0),
+                                             ("wellhead", "well head and pump", 2, 4, 8.5), ("crusher", "crusher and belt", 4, 12, 21.0),
+                                             ("furnace", "furnace hall", 5, 9, 24.0)):
+        room(f"works-{wid}", name, across, along, opening="blind", roof=wid, height=height)
+        out[-1]["kind"] = "bay"
+        out[-1]["figures"]["volume_m3"]["why"] = "the block of space it fills, open works included"
+    # A town's homes and the clear roof that can stand over it (Alex, 26 Dec 2026: "could we use this to build cities?
+    # Maybe even a clear dome as an option over a crater").
+    for wid, name, cells, height in (("tower", "tower of homes", 4, 48.0), ("terrace", "terraced homes", 5, 18.0)):
+        room(f"block-{wid}", name, cells, cells, opening="blind", roof=wid, height=height)
+        out[-1]["figures"]["volume_m3"] = fig(round(0.55 * (cells * ROOM_CELL) ** 2 * height, 6), "m3", "geometry", "derived", why="about 55 percent of the block of space it stands in: it steps in as it climbs")
+        out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    room("works-dome", "clear dome", 20, 20, round_ends=2, opening="blind", roof="dome", height=16.0)
+    out[-1]["kind"] = "bay"
+    out[-1]["figures"]["volume_m3"] = fig(round(PI * 16 / 6 * (3 * 36 ** 2 + 16 ** 2), 6), "m3", "geometry", "derived", why="the cap of a ball it closes in")
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    # A works wrapped round a small asteroid (Alex, 26 Dec 2026: "can you try wrapping a base on a small asteroid?"): the rock
+    # itself, and the belts that hold everything on it.
+    room("works-rock", "small asteroid", 20, 48, round_ends=2, opening="blind", roof="rock", height=172.8)
+    out[-1]["shape"] |= {"span_m": 72.0}
+    out[-1]["kind"] = "bay"
+    rock = 0.6 * PI * 36 ** 2 * 172.8
+    out[-1]["figures"] = {"volume_m3": fig(round(rock, 6), "m3", "geometry", "derived", why="a worn lump fills about 60 percent of the can it fits in"),
+                          "mass_t": fig(round(1.9 * rock, 6), "t", "authored", "derived", check="unverified", why="1.9 t a cubic metre, as the asteroid Itokawa is")}
+    out[-1]["to_read"] = []
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3", "mass_t"], "src": "geometry"}
+    room("works-hoop", "belt round a rock", 20, 20, round_ends=2, opening="blind", roof="hoop", height=6.0)
+    out[-1]["kind"] = "truss"
+    out[-1]["figures"] = {}
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "src": "geometry"}
     # Not rooms anyone built: what a hideout grows round (Alex, 26 Dec 2026: "pirate/scavenger base").
     room("room-hulk", "wrecked ship to live in, 3 by 8 cells", 3, 8, opening="blind", roof="hulk")
     room("room-scrap", "scrap yard, 4 by 4 cells", 4, 4, opening="blind", roof="scrap")

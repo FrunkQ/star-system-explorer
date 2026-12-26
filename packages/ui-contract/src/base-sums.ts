@@ -24,13 +24,15 @@ export interface BaseSumsAsk {
   power?: PowerKind[];
   /** How many ships it can fill from its own tanks. */
   ships_fuelled?: number;
+  /** What its works are there for (base-ships `stores.wares`). */
+  wares?: string[];
 }
 
 /** One thing a base keeps in store (kernel `Stored`): where it can be had there, and how it is shared out so that losing
  * any one store leaves enough. */
 export interface BaseStored {
   id: string;
-  from: "outside" | "made" | "kept";
+  from: "outside" | "made" | "kept" | "won";
   /** Absent for fuel, which is kept by the ship. */
   days?: number;
   mass_kg: number;
@@ -39,6 +41,8 @@ export interface BaseStored {
   each_m3: number;
   /** In its store rooms, not in tanks. */
   indoors: boolean;
+  /** How a works' ware is kept: under pressure, in tall tanks or in silos. */
+  keep?: "pressure" | "tall" | "silo";
 }
 
 export type PowerKind = "solar" | "fission" | "fusion";
@@ -78,6 +82,9 @@ export interface BaseSums {
   braced: boolean;
   /** What it keeps; nothing while the air outside is not known. */
   stores: BaseStored[];
+  /** Rock its mine has taken out, and the loose rock tipped beside it. */
+  pit_m3?: number;
+  spoil_m3?: number;
   /** Each figure's block id. */
   blocks: Record<string, string>;
 }
@@ -109,6 +116,11 @@ export interface BasePurpose {
   pads?: number;
   /** Ships it keeps fuel for, for each pad. */
   ships_fuelled?: number;
+  /** Works that stand by it, by the palette part each is: one for every so many people, at least one and at most so many,
+   * and how far off the kind that burns or vents goes. */
+  works?: { part: string; people_each: number; most: number; apart_m?: number }[];
+  /** What the works win (base-ships `stores.wares`). */
+  wares?: string[];
   /** Things that stand by it: a design's id, or "watch" for a lit ring round it. */
   kit?: string[];
   /** Words a look's `suits` may answer to. */

@@ -18,12 +18,12 @@ const LEVEL_WITHIN_M = 800;
 const WINDS = ["east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east"];
 
 /** `adopt`: the world's own call that the first piece answers. `from`: where someone stands, metres east and north of
- * `middle`, kept clear. On a slope it goes to the levellest ground near, and `moved` says where, in words. */
-export async function putBase(session: ViewSession, workspace: Workspace, o: { label: string; pieces: readonly SetPiece[]; world: World; middle: GroundSpot; palette: PartsPalette; adopt?: string; from?: { x: number; y: number } }): Promise<Awaited<ReturnType<typeof putConstructs>> & { moved?: string }> {
+ * `middle`, kept clear. `just_there`: the spot was chosen for its shape. Else on a slope it goes to the levellest ground near, and `moved` says where, in words. */
+export async function putBase(session: ViewSession, workspace: Workspace, o: { label: string; pieces: readonly SetPiece[]; world: World; middle: GroundSpot; palette: PartsPalette; adopt?: string; from?: { x: number; y: number }; just_there?: boolean }): Promise<Awaited<ReturnType<typeof putConstructs>> & { moved?: string }> {
   const reach = Math.max(...o.pieces.map((p) => Math.hypot(p.east_m, p.north_m) + groundReach(p.recipe, o.palette)));
   const over = Math.min(90, Math.max(30, groundReach(o.pieces[0]!.recipe, o.palette)));
   const system = systemOfPlace(o.world.world);
-  const level = system ? await levelNear(session, system, o.world.world, o.world.radius_m, o.middle, LEVEL_WITHIN_M, over, o.from && { ...o.from, r_m: reach + 10 }).catch(() => null) : null;
+  const level = system && !o.just_there ? await levelNear(session, system, o.world.world, o.world.radius_m, o.middle, LEVEL_WITHIN_M, over, o.from && { ...o.from, r_m: reach + 10 }).catch(() => null) : null;
   const middle = level?.at ?? o.middle;
   const off = level ? Math.hypot(level.east_m, level.north_m) : 0;
   const moved = level && off > 1 ? `${say(off, "length", undefined, { sig: 2 }).text} to the ${WINDS[(Math.round(Math.atan2(level.north_m, level.east_m) / (Math.PI / 4)) + 8) % 8]}, where the ground is leveller` : undefined;

@@ -4180,6 +4180,11 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         ships_fuelled: Option<f64>,
+        /// Which of the rules' `stores.wares` its people work at, by id: what
+        /// a gas field, a refinery or a mine keeps till a ship takes it.
+        #[serde(default)]
+        #[ts(optional, as = "Option<Vec<String>>")]
+        wares: Vec<String>,
     },
     /// V8 flight log: write one entry of a construct's log on the record,
     /// written at `at_s` (the campaign clock). Give one of `piece` (sse-nav

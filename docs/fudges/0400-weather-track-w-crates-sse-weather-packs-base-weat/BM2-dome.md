@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| BM2-dome. `BOWL_RISE`, `BOWL_STEEP` and `CRATER_WITHIN` in `settle-set.ts`; `DOME_WIDER` in `BaseMaker.svelte` | A crater to roof over is any hollow in the ground as drawn whose rim stands 5% to 40% of its reach over the floor on every side, up to three times as wide as the base needs. It is read from heights, not from a list of craters | The survey names only craters tens of kilometres across; the small ones a dome can cover are only in the ground's heights | The crater field's own list at this size, with each one's age and floor | starting set, 26 Dec 2026 |

@@ -469,6 +469,7 @@ impl crate::Kernel {
             loads,
             power,
             ships_fuelled,
+            wares,
         }: crate::protocol::args::BaseSums,
     ) -> Result<Response, Response> {
         let open = match &world {
@@ -514,6 +515,7 @@ impl crate::Kernel {
             open_water: open.open_water,
             ground_ice: open.ground_ice,
             ships_fuelled,
+            wares,
             inside_molar_kg_mol: rules
                 .stores
                 .as_ref()

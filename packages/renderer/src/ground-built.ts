@@ -65,8 +65,8 @@ export interface BuiltModel {
    * It is founded as a slab is, level over the highest ground, each leg carried down. */
   legs?: { at: [number, number][]; radius_m: number };
   /** The ground its rooms cover, each an outline (y, z): what is made up under them on a slope. `legs`: it stands on legs,
-   * and has a platform only where they would be long. */
-  skirts?: { o: [number, number][]; soil: boolean; legs?: boolean; on?: number }[];
+   * and has a platform only where they would be long. `hollow`: only its edge stands on the ground, and its foundation is seen from inside too. */
+  skirts?: { o: [number, number][]; soil: boolean; legs?: boolean; hollow?: boolean; on?: number }[];
   /** More than one level: its chunks and the ramps between them, the floor each corner of the mesh is on and each foot. */
   floors?: { plan: Floors; of: Uint16Array; feet: { at: [number, number]; on: number }[]; posts: { at: [number, number]; on: number }[] };
   /** It is only rows of panels: nothing is trodden round it. */
@@ -415,7 +415,7 @@ const DOOR_FALL = 0.4;
 /** The ground made up to level floors on a slope: from each outline a lip, then a bank out and down to where it meets the
  * land. `land` is its height over the design's stern at a point of the design's (y, z), and `rise` the floor's over that
  * (none: level with it). Before one of its `doors` the bank is gentle enough to walk. */
-function bankUnder(rims: readonly { o: readonly (readonly [number, number])[]; soil: boolean; rise?: (y: number, z: number) => number }[], stern: number, land: (y: number, z: number) => number, doors: readonly (readonly [number, number])[] = []): Bank | null {
+function bankUnder(rims: readonly { o: readonly (readonly [number, number])[]; soil: boolean; hollow?: boolean; rise?: (y: number, z: number) => number }[], stern: number, land: (y: number, z: number) => number, doors: readonly (readonly [number, number])[] = []): Bank | null {
   const out: Bank = { positions: [], normals: [], colours: [], indices: [] };
   const quad = (p: readonly V3[], c: V3, away: readonly [number, number]) => {
     let n = cross([p[1]![0] - p[0]![0], p[1]![1] - p[0]![1], p[1]![2] - p[0]![2]], [p[2]![0] - p[0]![0], p[2]![1] - p[0]![1], p[2]![2] - p[0]![2]]);
@@ -427,7 +427,7 @@ function bankUnder(rims: readonly { o: readonly (readonly [number, number])[]; s
     for (const v of p) (out.positions.push(...v), out.normals.push(...n), out.colours.push(...c));
     out.indices.push(...(back ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]).map((i) => base + i));
   };
-  for (const { o, soil, rise = () => 0 } of rims) {
+  for (const { o, soil, hollow, rise = () => 0 } of rims) {
     const fall = (p: readonly [number, number]) => land(...p) - rise(...p);
     const turn = Math.sign(o.reduce((s, a, i) => s + a[0] * o[(i + 1) % o.length]![1] - o[(i + 1) % o.length]![0] * a[1], 0)) || 1;
     const ways = o.map((a, i): [number, number] => {
@@ -462,6 +462,7 @@ function bankUnder(rims: readonly { o: readonly (readonly [number, number])[]; s
         const [a0, b0] = [stern + rise(...p), stern + rise(...q)];
         if (lip) quad([[a0, ...p], [b0, ...q], [b0 - lip, ...q], [a0 - lip, ...p]], CONCRETE, w);
         quad([[a0 - lip, ...p], [b0 - lip, ...q], feet[k + 1]!, feet[k]!], TONES.soil, w);
+        if (hollow) quad([[a0, ...p], [b0, ...q], [stern + Math.min(rise(...q), land(...q)) - 0.3, ...q], [stern + Math.min(rise(...p), land(...p)) - 0.3, ...p]], CONCRETE, [-w[0], -w[1]]);
       }
     });
   }

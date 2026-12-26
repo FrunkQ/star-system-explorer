@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { buildOfPlan, builtModel, cellsOf, coveredBy, fits, joinsOf, loadsOf, makeBase, makeOrbital, nearestWorn, placeBuild, planOfBuild, restyled, roomChanged, routeWays, shellOf, smallPicture, styleFor, withoutRoom, withPiece, withPower, withRoom, wornGround, type BaseOrder, type BasePlan, type BuildRecipe, type MadeBase } from "../src/index.ts";
+import { TOWN, buildOfPlan, builtModel, cellsOf, coveredBy, fits, groundReach, joinsOf, loadsOf, makeBase, makeOrbital, makeRock, nearestWorn, placeBuild, planOfBuild, restyled, roomChanged, routeWays, shellOf, smallPicture, standBuilt, storeWords, styleFor, withoutRoom, withPiece, withPower, withRoom, wornGround, type BaseOrder, type BasePlan, type BuildRecipe, type MadeBase } from "../src/index.ts";
+import { rockShare } from "../src/works-pieces.ts";
 import type { BaseDesignRules, BaseSums, PartsPalette, StationSums } from "../../ui-contract/src/index.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../packs/${p}/pack.json`, import.meta.url), "utf8")).provides.other;
@@ -322,5 +323,73 @@ test("a base has its waste recycling, away from the beds, and where a hit could 
   for (const part of ["room-stores", "room-plant"]) {
     const [a, b] = of(part);
     assert.ok(b && Math.hypot(a!.e - b.e, a!.n - b.n) > 4, part);
+  }
+});
+
+/** What a works has won, as the kernel gives it (its own test holds the sums). */
+const won = (id: string, keep: string, each_m3: number, count: number) => ({ id, from: "won" as const, keep, days: 5, mass_kg: 1e6, count, each_kg: 1e6 / count, each_m3, indoors: false });
+
+test("gas, liquid and ore each stand in stores of their own kind, clear of everything else", async () => {
+  for (const [purpose, w, part] of [["gas", won("gas", "pressure", 900, 17), "room-ball"], ["refinery", won("liquid", "tall", 3000, 9), "room-tank"], ["mining", won("ore", "silo", 1500, 10), "room-silo"]] as const) {
+    const m = await make({ people: 40, purpose }, { ...MOON, stores: [w] });
+    const stores = m.pieces.filter((p) => p.id.startsWith("ware-"));
+    const drawn = stores.flatMap((p) => p.recipe.parts.filter((b) => b.part === part));
+    assert.equal(drawn.length, w.count, purpose);
+    // Its works stand there too, and nothing stands in anything else.
+    assert.ok(m.pieces.some((p) => p.id.startsWith("works-")), purpose);
+    const apart = m.pieces.slice(1);
+    for (const [i, a] of apart.entries())
+      for (const b of apart.slice(i + 1)) assert.ok(Math.hypot(a.east_m - b.east_m, a.north_m - b.north_m) >= 0.98 * Math.max(groundReach(a.recipe, palette), groundReach(b.recipe, palette)), `${a.id} is in ${b.id}`);
+    assert.ok(storeWords(sums(40, { stores: [w] })).length);
+  }
+});
+
+test("past what one base holds, a town of streets houses the rest, and more people make it larger", async () => {
+  const town = async (people: number) => {
+    const m = await make({ people }, MILD);
+    assert.ok(m.beds >= people, `${m.beds} beds for ${people}`);
+    const homes = m.pieces.filter((p) => p.recipe.parts.some((b) => b.part.startsWith("block-")));
+    assert.ok(homes.length > 0, `${people}`);
+    return Math.max(...homes.map((p) => Math.hypot(p.east_m, p.north_m)));
+  };
+  assert.equal((await make({ people: TOWN.from }, MILD)).pieces.some((p) => p.recipe.parts.some((b) => b.part.startsWith("block-"))), false);
+  assert.ok((await town(50_000)) > (await town(1000)));
+});
+
+test("a clear dome covers all of it but the pads and the reactor, and stands on the rim of a crater it is given", async () => {
+  const m = await make({ people: 60, dome: true }, MOON);
+  const dome = m.pieces.find((p) => p.id === "dome")!;
+  const r = groundReach(dome.recipe, palette);
+  for (const p of m.pieces.filter((x) => /^(pad|reactor)/.test(x.id))) assert.ok(Math.hypot(p.east_m, p.north_m) > r, p.id);
+  assert.ok(m.plan.rooms.every((x) => !x.cover_m), "no soil over rooms under a dome");
+  const wide = await make({ people: 60, dome: true, dome_m: 3 * r }, MOON);
+  const over = wide.pieces.find((p) => p.id === "dome")!;
+  assert.ok(Math.abs(groundReach(over.recipe, palette) - 3 * r) < 0.05 * r);
+  // Over a bowl it is level with the rim, and the ring it stands in is made up to it from inside as well.
+  const model = builtModel(over.recipe, palette)!;
+  const R = 3 * r;
+  const stand = standBuilt({ id: "d", name: "", at_m: [0, 0], model, wrecked: false }, (x, y) => 60 * Math.min(1, (x * x + y * y) / (R * R)) + 0.01 * x);
+  assert.ok(stand.origin[2] > 55, `${stand.origin[2]}`);
+  assert.ok(stand.bank);
+});
+
+test("a works goes right round a small asteroid: everything is strapped on, none of it in the rock or in its neighbour, and more needs a bigger rock", () => {
+  const station = (people: number) => ({ volume_m3: each * people, radiator_m2: 8 * people, solar_m2: 10 * people, gravity_g: 0 }) as unknown as StationSums;
+  const wrap = (people: number, purpose: string, w: ReturnType<typeof won>) => makeRock({ name: "Rock", people, purpose, seed: 1 }, rules, palette, station(people), sums(people, { ...MOON, stores: [w] })).recipe!;
+  const across = (r: BuildRecipe) => r.parts[0]!.radius_m!;
+  const small = wrap(12, "gas", won("gas", "pressure", 900, 5));
+  const large = wrap(300, "refinery", won("liquid", "tall", 3000, 20));
+  assert.ok(across(large) > across(small));
+  for (const r of [small, large]) {
+    const { placed, notes } = placeBuild(r, palette);
+    assert.deepEqual(notes, []);
+    const tied = placed.filter((q) => /^(can|gas|liquid)-/.test(q.key));
+    assert.equal(tied.filter((q) => !q.key.startsWith("can")).length, r === small ? 5 : 20);
+    for (const [i, a] of tied.entries()) {
+      const [ra, la] = [a.part.shape.radius_m, a.part.shape.length_m];
+      const t = (a.x0 + la / 2 - placed[0]!.x0) / placed[0]!.part.shape.length_m;
+      assert.ok(Math.hypot(a.y, a.z) - ra > across(r) * rockShare(t, (Math.atan2(a.y, a.z) * 180) / Math.PI), `${a.key} is in the rock`);
+      for (const b of tied.slice(i + 1)) if (Math.abs(a.x0 + la / 2 - b.x0 - b.part.shape.length_m / 2) < (la + b.part.shape.length_m) / 2) assert.ok(Math.hypot(a.y - b.y, a.z - b.z) > 0.99 * (ra + b.part.shape.radius_m), `${a.key} is in ${b.key}`);
+    }
   }
 });
