@@ -22,6 +22,23 @@ export interface BaseSumsAsk {
   loads?: Record<string, number>;
   /** What it is to run on; nothing: what suits the place. */
   power?: PowerKind[];
+  /** How many ships it can fill from its own tanks. */
+  ships_fuelled?: number;
+}
+
+/** One thing a base keeps in store (kernel `Stored`): where it can be had there, and how it is shared out so that losing
+ * any one store leaves enough. */
+export interface BaseStored {
+  id: string;
+  from: "outside" | "made" | "kept";
+  /** Absent for fuel, which is kept by the ship. */
+  days?: number;
+  mass_kg: number;
+  count: number;
+  each_kg: number;
+  each_m3: number;
+  /** In its store rooms, not in tanks. */
+  indoors: boolean;
 }
 
 export type PowerKind = "solar" | "fission" | "fusion";
@@ -59,6 +76,8 @@ export interface BaseSums {
   radiator_m2: number;
   wind_pa?: number;
   braced: boolean;
+  /** What it keeps; nothing while the air outside is not known. */
+  stores: BaseStored[];
   /** Each figure's block id. */
   blocks: Record<string, string>;
 }
@@ -76,6 +95,8 @@ export interface BaseRoomRule {
   least_sealed?: number;
   near?: string[];
   far?: string[];
+  /** The second of them goes on the far side from the first, so one hit does not take both. */
+  spread?: boolean;
 }
 
 /** What a base is for (base-ships `base_design.purposes`). */
@@ -86,6 +107,8 @@ export interface BasePurpose {
   /** Rooms it wants more of: one for every so many people. */
   rooms?: Record<string, number>;
   pads?: number;
+  /** Ships it keeps fuel for, for each pad. */
+  ships_fuelled?: number;
   /** Things that stand by it: a design's id, or "watch" for a lit ring round it. */
   kit?: string[];
   /** Words a look's `suits` may answer to. */

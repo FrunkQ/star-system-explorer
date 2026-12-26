@@ -581,6 +581,7 @@
             "id": "airlock",
             "name": "Airlock",
             "part": "room-airlock",
+            "spread": true,
             "people_each": 40,
             "least_sealed": 2,
             "near": [
@@ -627,6 +628,8 @@
             "id": "plant",
             "name": "Air and water",
             "part": "room-plant",
+            "least_sealed": 2,
+            "spread": true,
             "people_each": 30,
             "near": [
               "power",
@@ -635,6 +638,23 @@
             "far": [
               "quarters"
             ]
+          },
+          {
+            "id": "recycler",
+            "name": "Waste recycling",
+            "part": "room-recycler",
+            "people_each": 40,
+            "near": [
+              "plant",
+              "greenhouse"
+            ],
+            "far": [
+              "quarters",
+              "mess",
+              "medbay"
+            ],
+            "spread": true,
+            "least_sealed": 1
           },
           {
             "id": "power",
@@ -653,6 +673,8 @@
             "id": "stores",
             "name": "Stores",
             "part": "room-stores",
+            "least_sealed": 2,
+            "spread": true,
             "people_each": 25,
             "near": [
               "garage",
@@ -743,6 +765,7 @@
           {
             "id": "outpost",
             "name": "Outpost",
+            "ships_fuelled": 0.1,
             "about": "A small post that keeps itself going",
             "sites": [
               "any"
@@ -751,6 +774,7 @@
           {
             "id": "science",
             "name": "Research",
+            "ships_fuelled": 0.02,
             "about": "More laboratories, near something worth studying",
             "rooms": {
               "lab": 12
@@ -780,6 +804,7 @@
           {
             "id": "mining",
             "name": "Mining",
+            "ships_fuelled": 1.0,
             "about": "Workshops, stores and garages over comfort",
             "rooms": {
               "workshop": 20,
@@ -803,6 +828,7 @@
           {
             "id": "terraforming",
             "name": "Terraforming",
+            "ships_fuelled": 0.5,
             "about": "Air plants beside a base that runs them",
             "rooms": {
               "plant": 12,
@@ -825,6 +851,7 @@
           {
             "id": "garrison",
             "name": "Garrison",
+            "ships_fuelled": 2.0,
             "about": "Armoury, command and a lit perimeter",
             "rooms": {
               "armoury": 20,
@@ -849,6 +876,7 @@
           {
             "id": "settlement",
             "name": "Settlement",
+            "ships_fuelled": 0.5,
             "about": "Homes, food and common rooms",
             "rooms": {
               "greenhouse": 12,
@@ -871,6 +899,7 @@
           {
             "id": "port",
             "name": "Port",
+            "ships_fuelled": 4.0,
             "about": "Landing pads, stores and garages round a terminal",
             "rooms": {
               "stores": 12,
@@ -894,6 +923,7 @@
           {
             "id": "hideout",
             "name": "Hideout",
+            "ships_fuelled": 0.5,
             "about": "Pirates or scavengers: garages, stores and guns round a ship that never flew again",
             "rooms": {
               "garage": 12,
@@ -927,9 +957,73 @@
         "sources": {
           "nasa-std-3001": "NASA 2015, NASA Space Flight Human-System Standard, NASA-STD-3001 Volume 2 Revision A. https://www.nasa.gov/reference/nasa-std-3001/",
           "10-cfr-20": "US Nuclear Regulatory Commission, 10 CFR 20.1201, Occupational dose limits for adults. https://www.nrc.gov/reading-rm/doc-collections/cfr/part020/part020-1201.html",
+          "nasa-bvad-2018": "NASA 2018, Life Support Baseline Values and Assumptions Document, NASA/TP-2015-218570/REV1. https://ntrs.nasa.gov/citations/20180001338",
           "dartnell-2007": "Dartnell, L. R., Desorgher, L., Ward, J. M. and Coates, A. J. 2007, Geophys. Res. Lett. 34, L02207. doi:10.1029/2006GL027494",
           "lamarsh-baratta-2001": "Lamarsh, J. R. and Baratta, A. J. 2001, Introduction to Nuclear Engineering, 3rd edn, Prentice Hall",
           "authored": "authored for play and pictures; in the fudge register"
+        },
+        "stores": {
+          "kinds": [
+            {
+              "id": "air",
+              "name": "Air",
+              "kg_day": 0.83,
+              "recycled": 0.5,
+              "kg_m3": 40.0,
+              "refills": 1.0,
+              "why": "oxygen breathed, half won back from breathed-out air (the other half leaves as the methane made with it); one filling of every room besides, for when a wall is holed; kept as gas at about 34 bar, which thin tanks hold and nothing need cool",
+              "src": "nasa-bvad-2018"
+            },
+            {
+              "id": "water",
+              "name": "Water",
+              "kg_day": 29.56,
+              "recycled": 0.98,
+              "kg_m3": 1000.0,
+              "why": "3.56 kg to drink and cook with and 26 kg to wash with; 98 percent won back, as on the space station (2023)",
+              "src": "nasa-bvad-2018"
+            },
+            {
+              "id": "food",
+              "name": "Food",
+              "kg_day": 0.62,
+              "recycled": 0.0,
+              "kg_m3": 400.0,
+              "indoors": true,
+              "why": "dry food, packed loosely; kept in the store rooms",
+              "src": "nasa-bvad-2018"
+            },
+            {
+              "id": "fuel",
+              "name": "Fuel",
+              "kg_day": 0.0,
+              "recycled": 0.0,
+              "kg_m3": 70.85,
+              "ship_kg": 100000.0,
+              "why": "liquid hydrogen, the lightest thing there is to keep and so the biggest tanks; a middling starship takes about a hundred tonnes",
+              "src": "authored"
+            }
+          ],
+          "days": {
+            "outside": 3.0,
+            "made": 30.0,
+            "kept": 180.0
+          },
+          "broken_days": 10.0,
+          "air": "dry-air",
+          "split": {
+            "airless": 4,
+            "sealed": 3,
+            "open": 2
+          },
+          "airless_pa": 1000.0,
+          "breathable_o2_pa": [
+            16000.0,
+            50000.0
+          ],
+          "made_co2_pa": 100.0,
+          "why": "what can be had outside is kept for a few days, what is made from the world's own air or ice for a month, what comes from off the world for half a year, and ten days more with nothing won back, for when the recycling itself is hit; where nothing burns small stones up, one more store to lose; oxygen between what a person needs and what is safe to breathe for long; carbon dioxide as thin as this has been split for its oxygen on Mars",
+          "src": "authored"
         },
         "fusion": {
           "electric_share": 0.4,
@@ -957,6 +1051,12 @@
             "id": "plant",
             "w": 30000.0,
             "why": "pumps, splitting water and scrubbing air",
+            "src": "authored"
+          },
+          {
+            "id": "recycler",
+            "w": 15000.0,
+            "why": "warm tanks of microbes, dryers and a furnace",
             "src": "authored"
           },
           {

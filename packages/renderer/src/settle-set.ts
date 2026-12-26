@@ -100,6 +100,54 @@ export function roughest(p: Patch, within_m: number, over_m: number): { x: numbe
   return best;
 }
 
+/** Ground this level or better is as good as a base asks for, as a share (about four degrees). */
+const LEVEL_ENOUGH = 0.07;
+/** A steeper spot nearer beats a leveller one farther off by this much slope a kilometre. */
+const SLOPE_A_KM = 0.03;
+
+/**
+ * Where a thing `over_m` in reach would stand most level round a spot: the spot itself where that is level enough, else
+ * the best dry ground within `within_m`, a near one before one a little leveller; metres east and north, with the slope
+ * (rise over run, across the whole of it) there and at the spot. `keep`: ground it must leave free, where someone stands.
+ */
+export function levellest(p: Patch, within_m: number, over_m: number, keep?: { x: number; y: number; r_m: number }): { x: number; y: number; slope: number; was: number } {
+  const slopeAt = (x: number, y: number): number => {
+    const h = (dx: number, dy: number) => heightAt(p, x + dx * over_m, y + dy * over_m);
+    let worst = 0;
+    for (const [dx, dy] of [[1, 0], [0, 1], [Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]] as const) {
+      const [a, m, b] = [h(-dx, -dy), h(0, 0), h(dx, dy)];
+      worst = Math.max(worst, Math.abs(b - a) / (2 * over_m), Math.abs(m - a) / over_m, Math.abs(b - m) / over_m);
+    }
+    return worst;
+  };
+  const wet = (x: number, y: number) => {
+    const at = (v: number) => Math.min(p.n - 1, Math.max(0, Math.round((v + p.half_m) / p.step_m)));
+    return p.cover[at(y) * p.n + at(x)] === 1;
+  };
+  const was = slopeAt(0, 0);
+  let best = { x: 0, y: 0, slope: was, was };
+  if (was <= LEVEL_ENOUGH && !wet(0, 0)) return best;
+  let cost = wet(0, 0) ? Infinity : was;
+  const step = Math.max(p.step_m, over_m / 2);
+  for (let y = -within_m; y <= within_m; y += step)
+    for (let x = -within_m; x <= within_m; x += step) {
+      const far = Math.hypot(x, y);
+      if (far > within_m || wet(x, y) || (keep && Math.hypot(x - keep.x, y - keep.y) < keep.r_m)) continue;
+      const slope = slopeAt(x, y);
+      const c = Math.max(slope, LEVEL_ENOUGH) + (SLOPE_A_KM * far) / 1000;
+      if (c < cost - 1e-9) ((cost = c), (best = { x, y, slope, was }));
+    }
+  return best;
+}
+
+/** The levellest ground near a spot, read at the finest the kernel has; null where the ground cannot be read. */
+export async function levelNear(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, radius_m: number, at: GroundSpot, within_m: number, over_m: number, keep?: { x: number; y: number; r_m: number }): Promise<{ at: GroundSpot; east_m: number; north_m: number; slope: number; was: number } | null> {
+  const p = await patchRound(k, system, body, at, radius_m, within_m + over_m);
+  if (!p) return null;
+  const b = levellest(p, within_m, over_m, keep);
+  return { at: b.x || b.y ? spotBeside(at, radius_m, b.x, b.y) : at, east_m: b.x, north_m: b.y, slope: b.slope, was: b.was };
+}
+
 async function patchRound(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, at: GroundSpot, radius_m: number, half_m: number): Promise<Patch | null> {
   let level = FINE_LEVEL;
   for (let tries = 0; tries < 3; tries++) {

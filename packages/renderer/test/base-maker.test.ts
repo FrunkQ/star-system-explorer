@@ -16,7 +16,7 @@ const kept = new Map(parts.designs.map((d) => [d.id, d.made.build]));
 const byId = new Map(palette.parts.map((p) => [p.id, p]));
 
 const each = rules.people[0]!.m3_per_person;
-const sums = (people: number, more: Partial<BaseSums>): BaseSums => ({ population: people, people: "human", volume_m3: each * people, inside_pa: 1e5, round: false, dug_in: false, allowed_dose_sv_s: 1.6e-9, power_w: 1e4 * people, source: "solar", source_why: "sun", panels_m2: 100 * people, radiator_m2: 0, braced: false, blocks: {}, ...more });
+const sums = (people: number, more: Partial<BaseSums>): BaseSums => ({ population: people, people: "human", volume_m3: each * people, inside_pa: 1e5, round: false, dug_in: false, allowed_dose_sv_s: 1.6e-9, power_w: 1e4 * people, source: "solar", source_why: "sun", panels_m2: 100 * people, radiator_m2: 0, braced: false, stores: [], blocks: {}, ...more });
 const MOON: Partial<BaseSums> = { push: "out", outside_pa: 0, wall_m: 0.006, round: true, cover_m: 2.3, source: "reactor", source_why: "long_night", standoff_m: 90, panels_m2: undefined };
 const MILD: Partial<BaseSums> = { push: "even", outside_pa: 1e5 };
 const make = (o: Partial<BaseOrder> & { people: number }, s: Partial<BaseSums>): Promise<MadeBase> => {
@@ -284,4 +284,43 @@ test("another thing stood by a base has a place and a name of its own", async ()
   const [a, b] = twice.slice(-2);
   assert.notEqual(a!.id, b!.id);
   for (const p of twice.slice(1)) for (const q of twice.slice(1)) if (p !== q) assert.ok(Math.hypot(p.east_m - q.east_m, p.north_m - q.north_m) > 8, `${p.id} on ${q.id}`);
+});
+
+const stored = (id: string, from: "outside" | "made" | "kept", count: number, each_m3: number) => ({ id, from, ...(id === "fuel" ? {} : { days: 180 }), mass_kg: each_m3 * 100, count, each_kg: each_m3 * 40, each_m3, indoors: id === "food" });
+test("tanks stand apart all round it, in its own style, as big as the kernel asks; a port's fuel dwarfs the rest", async () => {
+  const STORES = { stores: [stored("air", "kept", 4, 60), stored("water", "kept", 4, 20), stored("food", "kept", 4, 5), stored("fuel", "kept", 4, 3700)] };
+  const m = await make({ people: 60, purpose: "port", seed: 3 }, { ...MOON, ...STORES });
+  const farms = m.pieces.filter((p) => p.id.startsWith("tanks-"));
+  const fuel = m.pieces.filter((p) => p.id.startsWith("fuel-"));
+  assert.deepEqual([farms.length, fuel.length], [4, 4]);
+  // On every side: no two within a quarter turn less a little of each other.
+  const ways = farms.map((p) => Math.atan2(p.east_m, p.north_m)).sort((a, b) => a - b);
+  ways.forEach((a, i) => assert.ok((((ways[(i + 1) % 4]! - a) % 6.283) + 6.283) % 6.283 > 0.6, `${ways}`));
+  const [air, water] = [0, 1].map((i) => farms[0]!.recipe.parts[i]!);
+  assert.equal(air!.style, m.style!.id);
+  assert.ok(Math.abs(Math.PI * air!.radius_m! ** 2 * air!.length_m! - 60) < 1.5);
+  assert.ok(water!.length_m! < air!.length_m!);
+  const big = fuel[0]!.recipe.parts[0]!;
+  assert.ok(big.radius_m! > 8 && big.length_m! > 14, `${big.radius_m} by ${big.length_m}`);
+  // Every foot is on one level, and every style can draw one.
+  for (const st of palette.room_styles!) {
+    const model = builtModel({ ...farms[0]!.recipe, parts: farms[0]!.recipe.parts.map((p) => ({ ...p, style: st.id })) }, palette)!;
+    assert.ok(Math.abs(model.bounds[0][0]) < 0.02, `${st.id} ${model.bounds[0][0]}`);
+  }
+  assert.ok(m.why.some((w) => w.startsWith("Air and water cannot be had here")));
+  // Changed by hand, the tanks keep their places and take their new size.
+  const again = withPower(m, sums(60, { ...MOON, stores: STORES.stores.map((x) => ({ ...x, each_m3: x.each_m3 / 2 })) }), palette);
+  const now = again.pieces.find((p) => p.id === "fuel-1")!;
+  assert.deepEqual([now.east_m, now.north_m], [fuel[0]!.east_m, fuel[0]!.north_m]);
+  assert.ok(now.recipe.parts[0]!.radius_m! < big.radius_m!);
+});
+
+test("a base has its waste recycling, away from the beds, and where a hit could be the end of it two stores and two plants far apart", async () => {
+  const m = await make({ people: 30, seed: 5 }, MOON);
+  const of = (part: string) => m.plan.rooms.filter((r) => r.part === part);
+  assert.equal(of("room-recycler").length, 1);
+  for (const part of ["room-stores", "room-plant"]) {
+    const [a, b] = of(part);
+    assert.ok(b && Math.hypot(a!.e - b.e, a!.n - b.n) > 4, part);
+  }
 });

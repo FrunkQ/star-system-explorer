@@ -2148,6 +2148,7 @@ BM1: what a base on the ground needs of its people and its spot: the wall that h
 | `shell_m2` | number (m²) | optional | The outer walls the layout drew, m2. |
 | `loads` | map | optional | How many there are of each room or thing beside it that draws power of its own (the rules' `loads`), by id. |
 | `power` | list of text | optional | What it is to run on: "solar", "fission", "fusion", or solar and one of the others. Left out, what suits the spot. |
+| `ships_fuelled` | number | optional | How many ships it can fill from its own tanks. |
 
 ## `log_flight`
 

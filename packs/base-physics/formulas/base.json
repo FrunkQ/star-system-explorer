@@ -679,6 +679,144 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.base.reserve",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "fixed_reserve",
+     "letter": "M"
+    },
+    {
+     "port": "people",
+     "letter": "N"
+    },
+    {
+     "port": "daily_use",
+     "letter": "r"
+    },
+    {
+     "port": "recycled_share",
+     "letter": "c"
+    },
+    {
+     "port": "reserve_time",
+     "letter": "t"
+    },
+    {
+     "port": "store_count",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "reserve_mass",
+     "letter": "m"
+    },
+    {
+     "port": "mass_each_store",
+     "letter": "e"
+    }
+   ],
+   "checks": [
+    {
+     "port": "people",
+     "min": 0,
+     "finite": true,
+     "says": "people must be zero or more, got {}"
+    },
+    {
+     "port": "reserve_time",
+     "min": 0,
+     "finite": true,
+     "says": "time must be zero or more, got {}"
+    },
+    {
+     "port": "store_count",
+     "min": 2,
+     "finite": true,
+     "says": "a reserve that outlives one store takes two or more, got {}"
+    }
+   ],
+   "references": [
+    "NASA 2018, Life Support Baseline Values and Assumptions Document, NASA/TP-2015-218570/REV1. chapter 3 (what a crew uses in a day). https://ntrs.nasa.gov/citations/20180001338"
+   ],
+   "shown": "m = M + N r (1 − c) t; e = m / (k − 1)",
+   "equation": {
+    "name": "What a base keeps, and how much of it in each store",
+    "formula": "m = M + N * r * (1 - c) * t; e = m / (k - 1)",
+    "inputs": {
+     "M": {
+      "kind": "base.fixed_reserve",
+      "unit": "kg",
+      "name": "what is kept whoever is there"
+     },
+     "N": {
+      "kind": "ship.crew",
+      "unit": "1",
+      "name": "people"
+     },
+     "r": {
+      "kind": "base.daily_use",
+      "unit": "kg s-1",
+      "name": "what one person uses"
+     },
+     "c": {
+      "kind": "base.recycled_share",
+      "unit": "1",
+      "name": "share that is recycled",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "t": {
+      "kind": "base.reserve_time",
+      "unit": "s",
+      "name": "how long it must last"
+     },
+     "k": {
+      "kind": "base.store_count",
+      "unit": "1",
+      "name": "how many stores it is kept in"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "base.reserve_mass",
+      "unit": "kg",
+      "name": "all that must be left after any one store is lost"
+     },
+     "e": {
+      "kind": "base.store_mass",
+      "unit": "kg",
+      "name": "what each store holds"
+     }
+    },
+    "source": {
+     "text": "NASA 2018, Life Support Baseline Values and Assumptions Document, NASA/TP-2015-218570/REV1",
+     "url": "https://ntrs.nasa.gov/citations/20180001338",
+     "where": "chapter 3 (what a crew uses in a day)"
+    },
+    "explain": {
+     "curious": "One tank is one stone away from nobody breathing. Keep it in four, each a third of what is needed, and any one can be lost.",
+     "science": "The reserve is the use that recycling does not give back, times how long it must last. Shared among k stores, the k - 1 that are left hold all of it."
+    },
+    "examples": [
+     {
+      "M": 100.0,
+      "N": 10.0,
+      "r": 0.001,
+      "c": 0.5,
+      "t": 100000.0,
+      "k": 3.0,
+      "m": 600.0,
+      "e": 300.0
+     }
+    ]
+   }
   }
  ]
 }

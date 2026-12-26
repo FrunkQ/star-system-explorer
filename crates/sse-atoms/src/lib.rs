@@ -1210,6 +1210,13 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("base.shield_share", "share its shield lets through"),
     ("base.tissue_absorption", "how readily a body takes gamma rays in"),
     ("base.standoff", "distance from the reactor to where people live"),
+    ("base.fixed_reserve", "what is kept whoever is there"),
+    ("base.daily_use", "what one person uses"),
+    ("base.recycled_share", "share that is recycled"),
+    ("base.reserve_time", "how long a reserve must last"),
+    ("base.store_count", "how many stores a reserve is kept in"),
+    ("base.reserve_mass", "all that must be left after any one store is lost"),
+    ("base.store_mass", "what each store holds"),
     // Flight (TV7).
     ("flight.closing_speed", "speed of a ship towards its target"),
     ("flight.acceleration", "acceleration a ship's drive gives at full thrust"),

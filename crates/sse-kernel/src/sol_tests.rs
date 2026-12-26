@@ -3459,4 +3459,19 @@ fn a_base_reads_its_worlds_open_ground() {
     let earth = ask("Earth");
     near(&earth, "outside_pa", 101_325.0, 0.02);
     assert_eq!(earth["cover_m"], 0.0, "{earth}");
+    // Nothing to breathe on the Moon, carbon dioxide to split on Mars, and
+    // on the Earth the air and the sea are there for the taking.
+    let from = |s: &serde_json::Value, id: &str| {
+        let row = s["stores"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["id"] == id);
+        let row = row.unwrap_or_else(|| panic!("{id}: {s}"));
+        (row["from"].clone(), row["count"].as_u64().unwrap())
+    };
+    assert_eq!(from(&moon, "air"), ("kept".into(), 4));
+    assert_eq!(from(&mars, "air"), ("made".into(), 4));
+    assert_eq!(from(&earth, "air"), ("outside".into(), 2));
+    assert_eq!(from(&earth, "water"), ("outside".into(), 2));
 }

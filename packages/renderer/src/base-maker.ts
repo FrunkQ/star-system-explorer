@@ -233,8 +233,8 @@ function layOut(list: readonly BaseRoomRule[], o: BaseOrder, s: BaseSums, style:
       const nearest = (id: string) => Math.min(12, ...rooms.filter((r) => (id === "hub" ? r === rooms[0] : r.id === id)).map((r) => Math.hypot(r.e - e, r.n - nn)));
       const near = (rule.near ?? []).reduce((t, id) => t + (rooms.some((r) => (id === "hub" ? r === rooms[0] : r.id === id)) ? nearest(id) : 0), 0) / Math.max(1, rule.near?.length ?? 1);
       const far = (rule.far ?? []).reduce((t, id) => t + (rooms.some((r) => r.id === id) ? Math.max(0, 8 - nearest(id)) : 0), 0);
-      // A second way out is worth most on the far side from the first.
-      const spread = rule.id === "airlock" && n > 1 ? -1.1 * nearest("airlock") : 0;
+      // A second way out, or a second store or plant, is worth most on the far side from the first.
+      const spread = rule.spread && n > 1 ? -1.1 * nearest(rule.id) : 0;
       const score = (0.35 + 0.45 * tight) * d + 0.5 * near + 0.5 * far + spread + (lane ? 0.35 * gap : apart ? 0 : 1.6 - tight) + (from.passage ? 0.6 : 0) + 3.2 * rnd();
       if (!best || score < best.score) best = { score, room, way: lane, clear: before };
     }
@@ -313,6 +313,26 @@ function panelField(name: string, area_m2: number, table_m2: number, south: bool
 export interface Drawn {
   shell_m2: number;
   loads: Record<string, number>;
+  ships_fuelled: number;
+}
+
+/** How many ships a base keeps fuel for, by what it is for and how many pads it has. */
+export const shipsFuelled = (purpose: BasePurpose | undefined, pads: number): number => (purpose?.ships_fuelled ?? 0) * Math.max(1, pads);
+
+/** A tank's height for each metre of its radius, and the smallest worth standing on its own, m (authored for the picture,
+ * fudge register BM1-stores). */
+const TANK = { tall: 1.8, least_m: 0.9 } as const;
+/** The upright tank that holds so much, in the base's own style. */
+function tankOf(key: string, m3: number, style: RoomStyle | null, paint: number): BuiltPart {
+  const r = Math.max(TANK.least_m, Math.cbrt(m3 / (TANK.tall * Math.PI)));
+  const p = style?.paints?.[paint % Math.max(1, style.paints.length)];
+  const near = (x: number) => Math.round(x * 100) / 100;
+  return { key, part: "room-tank", radius_m: near(r), length_m: near(TANK.tall * r), ...(p ? { paint: p } : {}), ...(style ? { style: style.id } : {}) };
+}
+/** A few tanks side by side, the tallest first with the rest round it, their feet on one level. */
+function tankFarm(name: string, tanks: readonly BuiltPart[]): BuildRecipe {
+  const [root, ...rest] = [...tanks].sort((a, b) => b.length_m! - a.length_m!);
+  return { format: "sse.build/1", name, parts: [root!, ...rest.map((t, i): BuiltPart => ({ ...t, on: root!.key, place: "hull", along: t.length_m! / (2 * root!.length_m!), clock_deg: 90 + 120 * i, out_m: 1.6 }))] };
 }
 
 /** How many of each thing that may draw power: rooms by kind, and what stands by them by design. */
@@ -387,10 +407,13 @@ function putPower(yard: ReturnType<typeof yardOf>, name: string, s: BaseSums, pa
     const p = yard.stand(piece, r, off, toward);
     yard.links.push({ from: nearestDoor(yard.doors, p) ?? yard.hall, to: [p.east_m, p.north_m], kind });
   };
+  // The panels go behind the door or to a side of it, whichever is farthest from the west: a base is come upon from there
+  // (it is put to the east of whoever stands there), and a field of panels in front hides all of it.
+  const behind = [ahead + Math.PI, ahead + Math.PI / 2, ahead - Math.PI / 2].reduce((a, b) => (Math.sin(b) > Math.sin(a) + 1e-6 ? b : a));
   const table = parts.get("solar-table")?.figures.area_m2?.v ?? 0;
   if (s.panels_m2 && table) {
     const field = panelField(`${name} solar field`, s.panels_m2, table, latitude_deg >= 0);
-    put({ id: "solar", name: `${name} solar field`, recipe: field }, 0.62 * Math.sqrt(field.parts.length * 13.5 * 6.2) + 4, 0, ahead + Math.PI, "path");
+    put({ id: "solar", name: `${name} solar field`, recipe: field }, 0.62 * Math.sqrt(field.parts.length * 13.5 * 6.2) + 4, 0, behind, "path");
   }
   const kind = s.reactor === "fusion" && parts.has("room-fusion") ? "room-fusion" : "room-reactor";
   if (s.source !== "solar" && parts.has(kind)) {
@@ -401,14 +424,43 @@ function putPower(yard: ReturnType<typeof yardOf>, name: string, s: BaseSums, pa
   }
 }
 
-const POWER_IDS = ["solar", "reactor"];
-/** The same set with its power sized afresh, for a plan changed by hand: what stood where it was stays there. */
+/** Its tanks, as the kernel sized them: air and water in a farm on each side of the base, fuel out by the pads, every one
+ * apart from the next so that a stone from the sky or a raider takes one and not all. */
+function putStores(yard: ReturnType<typeof yardOf>, name: string, s: BaseSums, palette: PartsPalette, style: RoomStyle | null, was: ReadonlyMap<string, SetPiece> = new Map()): void {
+  if (!palette.parts.some((p) => p.id === "room-tank")) return;
+  const ahead = yard.main?.a ?? 0;
+  const put = (id: string, called: string, recipe: BuildRecipe, off: number, toward: number) => {
+    const r = groundReach(recipe, palette) + 1;
+    const old = was.get(id);
+    if (old && yard.clear(old.east_m, old.north_m, r)) {
+      const p = { ...old, recipe };
+      yard.took(p, r);
+      return void yard.pieces.push(p);
+    }
+    const p = yard.stand({ id, name: called, recipe }, r, off, toward);
+    yard.links.push({ from: nearestDoor(yard.doors, p) ?? yard.hall, to: [p.east_m, p.north_m], kind: "path" });
+  };
+  const own = s.stores.filter((x) => !x.indoors && x.id !== "fuel");
+  const count = Math.max(0, ...own.map((x) => x.count));
+  for (let i = 0; i < count; i++) {
+    const tanks = own.filter((x) => i < x.count).map((x, k) => tankOf(x.id, x.each_m3, style, k));
+    put(`tanks-${i + 1}`, `${name} tanks ${i + 1}`.trim(), tankFarm(`${name} tanks`.trim(), tanks), 0, ahead + 0.6 + (2 * Math.PI * i) / count);
+  }
+  const fuel = s.stores.find((x) => x.id === "fuel");
+  // Out where a leak or a fire reaches nobody, and fanned out toward the pads.
+  if (fuel) for (let i = 0; i < fuel.count; i++) put(`fuel-${i + 1}`, `${name} fuel ${i + 1}`.trim(), tankFarm(`${name} fuel`.trim(), [tankOf("fuel", fuel.each_m3, style, 2)]), yard.reach + 45, ahead + (i % 2 ? 1 : -1) * (0.7 + 0.45 * Math.floor(i / 2)));
+}
+
+/** What the kernel sizes: its power and its tanks. */
+export const isSized = (id: string) => /^(solar|reactor|tanks-\d+|fuel-\d+)$/.test(id);
+/** The same set with its power and its tanks sized afresh, for a plan changed by hand: what stood where it was stays there. */
 export function withPower(set: Pick<MadeBase, "plan" | "pieces" | "style">, s: BaseSums, palette: PartsPalette, latitude_deg = 0): { plan: BasePlan; pieces: SetPiece[] } {
-  const was = new Map(set.pieces.filter((p) => POWER_IDS.includes(p.id)).map((p) => [p.id, p]));
+  const was = new Map(set.pieces.filter((p) => isSized(p.id)).map((p) => [p.id, p]));
   const [base, ...rest] = set.pieces.filter((p) => !was.has(p.id));
   if (!base || !set.plan.rooms.length) return { plan: set.plan, pieces: [...set.pieces] };
   const yard = yardOf(set.plan, rest, palette, rng32(1));
   putPower(yard, "", s, palette, set.style, latitude_deg, was);
+  putStores(yard, "", s, palette, set.style, was);
   // Ways to what is no longer there go with it.
   const now = new Map(rest.map((p) => [p.id, p]));
   const gone = [...was.values()].filter((p) => now.get(p.id)?.east_m !== p.east_m || now.get(p.id)?.north_m !== p.north_m);
@@ -488,8 +540,9 @@ export async function makeBase(o: BaseOrder, rules: BaseDesignRules, palette: Pa
   const watch = purpose?.kit?.includes("watch") ? 4 : o.people >= 10 ? 2 : 1;
   for (let i = 0; i < watch; i++) stand({ id: `light-${i + 1}`, design: "light-tower", name: `${o.name} light ${i + 1}`, recipe: tower("Light tower") }, 2, 0, ahead + 0.5 + (2 * Math.PI * i) / watch);
   // Its power last, once everything that draws on it is there.
-  const s = await again({ shell_m2, loads: loadsOf(plan, pieces) });
+  const s = await again({ shell_m2, loads: loadsOf(plan, pieces), ships_fuelled: shipsFuelled(purpose, pads) });
   putPower(yard, o.name, s, palette, style, latitude_deg);
+  putStores(yard, o.name, s, palette, style);
   // A path between every way in that a person uses and the nearest other, so the base is walked round.
   if (o.walkable) for (const d of doors) if (!d.gate && d !== main) links.push({ from: [d.x, d.y], to: hall, kind: "path" });
   for (const g of yard.gates.slice(1)) links.push({ from: [g.x, g.y], to: hall, kind: "track" });
@@ -541,6 +594,24 @@ export function powerWords(s: BaseSums): string[] {
   return [because + kind + away];
 }
 
+/** What it keeps in store, where that comes from and how it is shared out. */
+export function storeWords(s: BaseSums): string[] {
+  const out: string[] = [];
+  const named = (from: string) => s.stores.filter((x) => x.from === from && x.id !== "fuel" && !x.indoors);
+  const list = (xs: readonly { id: string }[]) => xs.map((x) => x.id).join(", ").replace(/, ([^,]*)$/, " and $1").replace(/^./, (c) => c.toUpperCase());
+  const [kept, made, there] = [named("kept"), named("made"), named("outside")];
+  const are = (xs: readonly unknown[]) => (xs.length > 1 ? "are" : "is");
+  if (kept.length) out.push(`${list(kept)} cannot be had here, so it keeps ${sayNumber(kept[0]!.days!)} days of ${kept.length > 1 ? "each" : "it"}.`);
+  if (made.length) out.push(`${list(made)} ${are(made)} made from what the world has, with ${sayNumber(made[0]!.days!)} days kept.`);
+  if (there.length) out.push(`${list(there)} ${are(there)} there for the taking outside, so little is kept.`);
+  for (const x of s.stores) if (x.indoors) out.push(`Its store rooms hold ${sayNumber(x.days!)} days of ${x.id}.`);
+  const tanks = s.stores.filter((x) => !x.indoors);
+  if (tanks.length) out.push(`Its tanks stand in ${sayNumber(tanks[0]!.count)} places round it, and any one can be lost with enough left in the rest.`);
+  const fuel = s.stores.find((x) => x.id === "fuel");
+  if (fuel) out.push(`It keeps ${say(fuel.mass_kg, "mass").text} of fuel for ships.`);
+  return out;
+}
+
 /** Why it is built so, a sentence for each thing the world asked of it. */
 export function whyWords(o: BaseOrder, s: BaseSums, style: RoomStyle | null): string[] {
   const out: string[] = [];
@@ -552,6 +623,7 @@ export function whyWords(o: BaseOrder, s: BaseSums, style: RoomStyle | null): st
   if (o.walkable) out.push(`People can walk about outside, so some buildings stand on their own.`);
   else out.push(`Nobody can step outside without a suit, so every room is joined and there is more than one airlock.`);
   out.push(...powerWords(s));
+  out.push(...storeWords(s));
   if (s.braced) out.push(`Gusts push hard on anything that stands up, so it keeps low.`);
   if (style) out.push(`${style.name}: ${style.about.charAt(0).toLowerCase()}${style.about.slice(1)}.`);
   return out;

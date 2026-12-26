@@ -4176,6 +4176,10 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, as = "Option<Vec<String>>")]
         power: Vec<String>,
+        /// How many ships it can fill from its own tanks.
+        #[serde(default)]
+        #[ts(optional)]
+        ships_fuelled: Option<f64>,
     },
     /// V8 flight log: write one entry of a construct's log on the record,
     /// written at `at_s` (the campaign clock). Give one of `piece` (sse-nav

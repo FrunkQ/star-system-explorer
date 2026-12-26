@@ -5,3 +5,5 @@ Owner thread: "Build a procedural base maker" (opened 25 Dec 2026).
 | Package | State | Log |
 |---|---|---|
 | BM1 ground bases, orbital colonies, the Base yard (keep and reuse), alien looks, a hideout, power by choice, hand assembly, roads, points of interest, the Traveller codes | done; a True look on a real graphics card owed | `packages/BM1-base-maker.md` |
+| BM1 stores and tanks, waste recycling, each chunk of rooms at its own height, lamps that keep time | done; second True look owed | `packages/BM1-base-maker.md` |
+| BM2 industry, a base round an asteroid, cities, domes | next | |

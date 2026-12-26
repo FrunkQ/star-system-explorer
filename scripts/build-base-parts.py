@@ -699,6 +699,12 @@ def generic_parts():
     room("room-reactor", "reactor house, 2 by 2 cells", 2, 2, round_ends=2, opening="blind", roof="stacks")
     room("room-comms", "comms module, 2 by 2 cells", 2, 2, roof="mast")
     room("room-fusion", "fusion plant, 3 cells across", 3, 3, round_ends=2, opening="blind", roof="torus")
+    room("room-recycler", "waste recycling module, 2 by 3 cells", 2, 3, opening="blind", roof="vats")
+    # A tank stands up as tall and as wide as what it keeps asks for (Alex, 26 Dec 2026: "perhaps large cylinders for
+    # fules, air, etc rather than building (in teh style of teh architecfure)").
+    room("room-tank", "storage tank, upright", 2, 2, round_ends=2, opening="blind", roof="tank", height=9.0)
+    out[-1]["kind"] = "tank"
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
     # Not rooms anyone built: what a hideout grows round (Alex, 26 Dec 2026: "pirate/scavenger base").
     room("room-hulk", "wrecked ship to live in, 3 by 8 cells", 3, 8, opening="blind", roof="hulk")
     room("room-scrap", "scrap yard, 4 by 4 cells", 4, 4, opening="blind", roof="scrap")

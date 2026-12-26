@@ -2808,7 +2808,10 @@
   });
   function constructAdded(address: string, words: string) {
     constructDialog?.close();
-    clipNote = `Put ${words}. Ships and stations lists it; fly it from Voyage.`;
+    const note = `Put ${words}. Ships and stations lists it; fly it from Voyage.`;
+    clipNote = note;
+    // Read, then gone: it lies on the picture of what was just put there.
+    setTimeout(() => clipNote === note && (clipNote = null), 15_000);
     // Put down from the ground, it stands there in front of them: the ground stays open.
     if (ws.screen !== "surface") ws.select(address);
   }

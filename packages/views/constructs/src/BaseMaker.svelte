@@ -151,7 +151,7 @@
         const here = await findSite(session, { address: world.world, radius_m: world.radius_m, label: world.label }, rules.purposes.find((p) => p.id === o.purpose)?.sites, seed + i, gone);
         const got = await onGround(o, await readBaseSpot(session, world.world, here.spot.lat_deg, here.spot.lon_deg, workspace.time?.view_s), here.spot.lat_deg);
         gone.push(here.spot);
-        r = typeof got === "string" ? got : await putBase(session, workspace, { label: title, pieces: got.pieces, world, middle: here.spot, adopt: c.id });
+        r = typeof got === "string" ? got : await putBase(session, workspace, { label: title, pieces: got.pieces, world, middle: here.spot, palette: palette!, adopt: c.id });
       } else {
         const got = await inOrbit(o);
         // Each on its own part of the round, so two ports never share a spot.
@@ -209,20 +209,20 @@
     busy = true;
     problem = null;
     let at: ConstructPlace = start;
-    let r: Awaited<ReturnType<typeof putConstructs>>;
+    let r: Awaited<ReturnType<typeof putBase>>;
     if (made && world && site) {
       // Where someone stands is not where the base goes: it goes beside them, all of it to the east.
       const west = Math.max(...made.pieces.map((p) => groundReach(p.recipe, palette!) - p.east_m));
       const middle = site.by || siteSeed > 1 ? site.spot : spotBeside(site.spot, world.radius_m, west + 15, 0);
       at = { ...world, ground: middle };
-      r = await putBase(session, workspace, { label, pieces: made.pieces, world, middle, ...(order ? { adopt: order.from.id } : {}) });
+      r = await putBase(session, workspace, { label, pieces: made.pieces, world, middle, palette: palette!, ...(middle === site.spot ? {} : { from: { x: -west - 15, y: 0 } }), ...(order ? { adopt: order.from.id } : {}) });
     } else if (orbital) {
       at = world ? { ...world, ground: undefined } : start;
       r = await putOrbital(orbital, label, at, order?.from.id);
     } else return void (busy = false);
     busy = false;
     if (!r.ok) return void (problem = r.made.length ? `Not all of it was put there: ${r.message}. Undo takes back what was.` : r.message);
-    onadded(r.made[0]!, `${label} ${made && site?.by ? `${site.words} on ${world!.label}` : placeWords(at, star, (a) => `${sayNumber(a, 3)} AU`)}`);
+    onadded(r.made[0]!, `${label} ${made && site?.by ? `${site.words} on ${world!.label}` : placeWords(at, star, (a) => `${sayNumber(a, 3)} AU`)}${r.moved ? `, ${r.moved}` : ""}`);
   }
   const summary = $derived(made ? made.plan.rooms.length : 0);
 </script>

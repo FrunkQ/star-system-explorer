@@ -21,6 +21,7 @@ pub const MEAN_SUNLIGHT: &str = "sse.base.day_mean_sunlight";
 pub const NIGHT_STORE: &str = "sse.base.night_store";
 pub const WIND_PUSH: &str = "sse.base.wind_push";
 pub const REACTOR_STANDOFF: &str = "sse.base.reactor_standoff";
+pub const RESERVE: &str = "sse.base.reserve";
 pub const GAS_DENSITY: &str = "sse.air.ideal_gas_density";
 
 /// base-ships `base_design`: the numbers the sums read (rooms, purposes and
@@ -40,6 +41,58 @@ pub struct BaseRules {
     /// What a room or a thing that stands by draws on top of its people.
     #[serde(default)]
     pub loads: Vec<Load>,
+    /// What it keeps in store, and for how long.
+    #[serde(default)]
+    pub stores: Option<StoreRules>,
+}
+
+/// What a base keeps in store (Alex, 26 Dec 2026): how long for, by where it
+/// can be had, and in how many stores, so that one hit never takes it all.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct StoreRules {
+    pub kinds: Vec<StoreKind>,
+    pub days: StoreDays,
+    /// Days kept over that with nothing won back, for when the recycling is
+    /// what was hit.
+    pub broken_days: f64,
+    /// The air its people breathe, a mixture on the data sheet.
+    pub air: String,
+    pub split: StoreSplit,
+    /// Air thinner than this stops no small stones.
+    pub airless_pa: f64,
+    /// Oxygen a person can breathe unaided, least and most, Pa.
+    pub breathable_o2_pa: [f64; 2],
+    /// Carbon dioxide thick enough to be split for its oxygen, Pa.
+    pub made_co2_pa: f64,
+}
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct StoreKind {
+    pub id: String,
+    /// What one person uses in a day, kg, and the share of it won back.
+    pub kg_day: f64,
+    pub recycled: f64,
+    pub kg_m3: f64,
+    /// Fillings of every room kept besides.
+    #[serde(default)]
+    pub refills: f64,
+    /// One ship's fill, kg.
+    #[serde(default)]
+    pub ship_kg: f64,
+    /// Kept in its rooms, not in tanks.
+    #[serde(default)]
+    pub indoors: bool,
+}
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct StoreDays {
+    pub outside: f64,
+    pub made: f64,
+    pub kept: f64,
+}
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct StoreSplit {
+    pub airless: u32,
+    pub sealed: u32,
+    pub open: u32,
 }
 
 /// One kind of room or thing beside the base, and the power one of it draws.
@@ -148,6 +201,40 @@ pub struct BaseAsk {
     /// one of the others. Empty takes what suits the spot.
     #[serde(default)]
     pub power: Vec<String>,
+    /// Oxygen's and carbon dioxide's shares of the air outside, by number.
+    #[serde(default)]
+    pub o2_share: Option<f64>,
+    #[serde(default)]
+    pub co2_share: Option<f64>,
+    /// Water lies open there, or lies frozen in the ground.
+    #[serde(default)]
+    pub open_water: Option<bool>,
+    #[serde(default)]
+    pub ground_ice: Option<bool>,
+    /// How many ships it can fill before it must make or be brought more.
+    #[serde(default)]
+    pub ships_fuelled: Option<f64>,
+    /// A mole of the rules' own air, kg, from the sheet in force.
+    #[serde(default)]
+    pub inside_molar_kg_mol: Option<f64>,
+}
+
+/// One thing kept in store.
+#[derive(Clone, PartialEq, Debug, Serialize)]
+pub struct Stored {
+    pub id: String,
+    /// "outside" (there for the taking), "made" (from the world's own air,
+    /// water or ice) or "kept" (all of it brought, or not known to be had).
+    pub from: &'static str,
+    /// Absent for what is kept by the ship and not by the day.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub days: Option<f64>,
+    /// What is left after any one store is lost, and what each store holds.
+    pub mass_kg: f64,
+    pub count: u32,
+    pub each_kg: f64,
+    pub each_m3: f64,
+    pub indoors: bool,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
@@ -205,6 +292,9 @@ pub struct BaseSums {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wind_pa: Option<f64>,
     pub braced: bool,
+    /// What it keeps, and in how many places (nothing while the outside air
+    /// is not known).
+    pub stores: Vec<Stored>,
     pub blocks: BTreeMap<&'static str, &'static str>,
 }
 
@@ -365,6 +455,12 @@ pub fn base_sums(
         _ => None,
     };
 
+    let stores = rules
+        .stores
+        .as_ref()
+        .and_then(|r| stored(r, a, population, volume, inside_pa, who.inside_k, r_gas))
+        .unwrap_or_default();
+
     BaseSums {
         population,
         people: who.id.clone(),
@@ -402,8 +498,93 @@ pub fn base_sums(
         radiator_m2,
         wind_pa,
         braced: wind_pa.is_some_and(|w| w > rules.wind.strong_pa),
+        stores,
         blocks: blocks(),
     }
+}
+
+/// What it keeps in store; None while the outside air is not known.
+fn stored(
+    r: &StoreRules,
+    a: &BaseAsk,
+    population: f64,
+    volume_m3: f64,
+    inside_pa: f64,
+    inside_k: f64,
+    r_gas: f64,
+) -> Option<Vec<Stored>> {
+    let p = a.pressure_pa?;
+    let part = |x: Option<f64>| x.map_or(0.0, |x| x * p);
+    let [o2_least, o2_most] = r.breathable_o2_pa;
+    let breathable = (o2_least..=o2_most).contains(&part(a.o2_share));
+    let water = match (a.open_water, a.ground_ice) {
+        (Some(true), _) => "outside",
+        (_, Some(true)) => "made",
+        _ => "kept",
+    };
+    let count = if p < r.airless_pa {
+        r.split.airless
+    } else if breathable {
+        r.split.open
+    } else {
+        r.split.sealed
+    }
+    .max(2);
+    let out = r
+        .kinds
+        .iter()
+        .filter_map(|k| {
+            let by_ship = k.ship_kg > 0.0;
+            let from = match k.id.as_str() {
+                "air" if breathable => "outside",
+                // Split from carbon dioxide, or from water.
+                "air" if part(a.co2_share) > r.made_co2_pa || water != "kept" => "made",
+                "water" => water,
+                // Hydrogen from water, wherever the water lies.
+                "fuel" if water != "kept" => "made",
+                _ => "kept",
+            };
+            let days = match from {
+                "outside" => r.days.outside,
+                "made" => r.days.made,
+                _ => r.days.kept,
+            };
+            let day_s = sse_core::sheet::DAY;
+            let fixed = if by_ship {
+                a.ships_fuelled.unwrap_or(0.0).max(0.0) * k.ship_kg
+            } else if k.refills > 0.0 {
+                let mole = a.inside_molar_kg_mol?;
+                let [rho] = run(GAS_DENSITY, &[inside_pa, mole, inside_k, r_gas]);
+                k.refills * volume_m3 * rho
+            } else {
+                0.0
+            };
+            let reserve = |fixed: f64, won_back: f64, days: f64| {
+                let use_kg_s = k.kg_day / day_s;
+                let t = days * day_s;
+                let [m, each] = run(
+                    RESERVE,
+                    &[fixed, population, use_kg_s, won_back, t, f64::from(count)],
+                );
+                (m, each)
+            };
+            // First with nothing won back, then the days it all works.
+            let broken = if k.recycled > 0.0 { r.broken_days } else { 0.0 };
+            let (fixed, _) = reserve(fixed, 0.0, broken);
+            let (mass_kg, each_kg) = reserve(fixed, k.recycled, days);
+            (mass_kg > 0.0).then(|| Stored {
+                id: k.id.clone(),
+                from,
+                days: (!by_ship).then_some(days),
+                mass_kg,
+                count,
+                each_kg,
+                each_m3: each_kg / k.kg_m3,
+                indoors: k.indoors,
+            })
+        })
+        .collect();
+    Some(out)
 }
 
 /// Each figure's block id.
@@ -419,6 +600,7 @@ pub fn blocks() -> BTreeMap<&'static str, &'static str> {
         ("standoff_m", REACTOR_STANDOFF),
         ("radiator_m2", sums::RADIATOR_AREA),
         ("wind_pa", WIND_PUSH),
+        ("stores", RESERVE),
     ])
 }
 

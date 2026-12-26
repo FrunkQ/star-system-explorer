@@ -56,6 +56,24 @@ down whole from the yard or from "Built to a design". Kept bases and the packs' 
 `settings_in_force` is the first screen's worth of SD5: a screen asks the kernel for settings by key
 (`session.settings`) in place of fetching a pack's file. The other fetches still stand.
 
+## Stores, uneven ground and lamps (26 Dec)
+
+Seen in True on the PC's RTX 4070 (Mars and Earth, seven bases): walls 30 m tall on a 27 degree slope, lamps that dazzled from
+every side, dark slabs under rooms without legs, the solar field in front of the base. What followed, with Alex's words:
+
+- "avoid pointinbg them on very sloping ground": `levelNear` looks for the levellest ground within 800 m, and says so when it moves.
+- "each building on its own levelling plkatform ... sloped corridirs between", "or chunks": `ground-levels.ts`. Rooms that touch are one
+  chunk; a passage with a chunk at each end is a ramp. It is worked out when a base is stood on the ground as drawn, so kept and
+  hand-made bases do it too, and nothing about it is stored. Rows of panels each stand on their own legs.
+- "vary the storage for trype ... spread out across a base for redundancy": `sse.base.reserve` and `BaseSums.stores`: what is kept, for how
+  long by where it can be had (outside, made, kept), in how many stores. Losing any one leaves the whole reserve.
+- "large cylinders ... in teh style of teh architecfure", "from headcount and starship fuelling capability": `room-tank`, one upright tank
+  that takes the base's room style; `putStores` puts a farm on each side and the fuel out by the pads.
+- "ensure we have waste recycling as an area": `room-recycler`. A second plant, store or airlock goes on the far side from the first (`spread`).
+- "they shoudk just flack when time is running at their rate": lamps burn steady while the clock is stopped. The erratic flashing was
+  the pick of the eight lamps that light the ground: it was made by each lamp's light at that moment, so every beat swapped lamps in
+  and out. A lamp now keeps its place by what it burns at when lit (`lit_lm`).
+
 ## Traps
 
 - Ways are kept in metres from the first room's middle, so moving that room must move them back (`roomChanged`).
@@ -65,4 +83,6 @@ down whole from the yard or from "Built to a design". Kept bases and the packs' 
 
 ## Owed
 
-A True look on a real graphics card: bases in each style, roads, a colony.
+A second True look with all of the above, on more kinds of world and in orbit. Alex asked on 26 Dec for: industry (refinery,
+fuelling station, gas, liquid and solid mining, with processing plant by the big tanks), a base wrapped round a small asteroid,
+cities ("megaconstruct sizes") and a clear dome over a crater. Ground dug out for a base should use the stored dig records (DG1).

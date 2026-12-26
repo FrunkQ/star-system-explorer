@@ -63358,6 +63358,144 @@
             ],
             "shown": "r = √(f P s μ / 4π D)",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "people",
+                "says": "people must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "reserve_time",
+                "says": "time must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 2,
+                "port": "store_count",
+                "says": "a reserve that outlives one store takes two or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "M": 100.0,
+                  "N": 10.0,
+                  "c": 0.5,
+                  "e": 300.0,
+                  "k": 3.0,
+                  "m": 600.0,
+                  "r": 0.001,
+                  "t": 100000.0
+                }
+              ],
+              "explain": {
+                "curious": "One tank is one stone away from nobody breathing. Keep it in four, each a third of what is needed, and any one can be lost.",
+                "science": "The reserve is the use that recycling does not give back, times how long it must last. Shared among k stores, the k - 1 that are left hold all of it."
+              },
+              "formula": "m = M + N * r * (1 - c) * t; e = m / (k - 1)",
+              "inputs": {
+                "M": {
+                  "kind": "base.fixed_reserve",
+                  "name": "what is kept whoever is there",
+                  "unit": "kg"
+                },
+                "N": {
+                  "kind": "ship.crew",
+                  "name": "people",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "base.recycled_share",
+                  "name": "share that is recycled",
+                  "unit": "1",
+                  "valid": [
+                    0.0,
+                    1.0
+                  ]
+                },
+                "k": {
+                  "kind": "base.store_count",
+                  "name": "how many stores it is kept in",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "base.daily_use",
+                  "name": "what one person uses",
+                  "unit": "kg s-1"
+                },
+                "t": {
+                  "kind": "base.reserve_time",
+                  "name": "how long it must last",
+                  "unit": "s"
+                }
+              },
+              "name": "What a base keeps, and how much of it in each store",
+              "outputs": {
+                "e": {
+                  "kind": "base.store_mass",
+                  "name": "what each store holds",
+                  "unit": "kg"
+                },
+                "m": {
+                  "kind": "base.reserve_mass",
+                  "name": "all that must be left after any one store is lost",
+                  "unit": "kg"
+                }
+              },
+              "source": {
+                "text": "NASA 2018, Life Support Baseline Values and Assumptions Document, NASA/TP-2015-218570/REV1",
+                "url": "https://ntrs.nasa.gov/citations/20180001338",
+                "where": "chapter 3 (what a crew uses in a day)"
+              }
+            },
+            "id": "sse.base.reserve",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "fixed_reserve"
+              },
+              {
+                "letter": "N",
+                "port": "people"
+              },
+              {
+                "letter": "r",
+                "port": "daily_use"
+              },
+              {
+                "letter": "c",
+                "port": "recycled_share"
+              },
+              {
+                "letter": "t",
+                "port": "reserve_time"
+              },
+              {
+                "letter": "k",
+                "port": "store_count"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "m",
+                "port": "reserve_mass"
+              },
+              {
+                "letter": "e",
+                "port": "mass_each_store"
+              }
+            ],
+            "references": [
+              "NASA 2018, Life Support Baseline Values and Assumptions Document, NASA/TP-2015-218570/REV1. chapter 3 (what a crew uses in a day). https://ntrs.nasa.gov/citations/20180001338"
+            ],
+            "shown": "m = M + N r (1 − c) t; e = m / (k − 1)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.base",
@@ -64374,6 +64512,34 @@
         "range": null
       },
       {
+        "description": "what one person uses",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "base.daily_use",
+        "range": null
+      },
+      {
+        "description": "what is kept whoever is there",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "base.fixed_reserve",
+        "range": null
+      },
+      {
         "description": "share of a reactor's heat that leaves its core as gamma rays",
         "dim": [
           0,
@@ -64556,6 +64722,48 @@
         "range": null
       },
       {
+        "description": "share that is recycled",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "base.recycled_share",
+        "range": null
+      },
+      {
+        "description": "all that must be left after any one store is lost",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "base.reserve_mass",
+        "range": null
+      },
+      {
+        "description": "how long a reserve must last",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "base.reserve_time",
+        "range": null
+      },
+      {
         "description": "half the room's width",
         "dim": [
           1,
@@ -64640,6 +64848,20 @@
         "range": null
       },
       {
+        "description": "how many stores a reserve is kept in",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "base.store_count",
+        "range": null
+      },
+      {
         "description": "share of the stored energy that comes back",
         "dim": [
           0,
@@ -64651,6 +64873,20 @@
           0
         ],
         "id": "base.store_efficiency",
+        "range": null
+      },
+      {
+        "description": "what each store holds",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "base.store_mass",
         "range": null
       },
       {

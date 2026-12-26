@@ -48,6 +48,8 @@ export interface LampLight {
   /** Unit direction the beam points; absent: all round. */
   aim?: V3;
   flux_lm: number;
+  /** What it burns at when lit, for one that flashes: it keeps its place among the lamps drawn through its dark half. */
+  lit_lm?: number;
   /** The beam's half-angle, degrees; 180 all round. */
   beam_deg: number;
   /** Colour temperature, kelvin; absent: white. */
@@ -278,7 +280,7 @@ export const MAX_GLOWS = 4;
  */
 export function lampsToDraw(lights: readonly StageLight[], eye: V3): LampLight[] {
   const lamps = lights.filter((l): l is LampLight => l.kind === "lamp" && l.on && l.flux_lm > 0);
-  const score = (l: LampLight) => lampCandela(l) / (Math.max(0.1, len(sub(l.at, eye))) ** 2 + (l.spread_m ?? 0) ** 2);
+  const score = (l: LampLight) => lampCandela(l.lit_lm === undefined ? l : { ...l, flux_lm: l.lit_lm }) / (Math.max(0.1, len(sub(l.at, eye))) ** 2 + (l.spread_m ?? 0) ** 2);
   return lamps
     .map((l, i) => ({ l, i, s: score(l) }))
     .sort((a, b) => b.s - a.s || a.i - b.i)

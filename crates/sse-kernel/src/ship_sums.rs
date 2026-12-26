@@ -17,6 +17,16 @@ fn row<'a>(r: &'a sse_reference::Reference, table: &str, id: &str) -> Option<&'a
     r.row(table, id)
 }
 
+/// A mole of a gas mixture on the sheet, kg, from its recipe by volume.
+fn mole_of(r: &sse_reference::Reference, id: &str) -> Option<f64> {
+    let recipe = row(r, "mixtures", id)?.get("recipe")?.as_object()?;
+    let gases = recipe
+        .iter()
+        .filter_map(|(k, v)| Some((k.clone(), v.as_f64()?)))
+        .collect();
+    Some(crate::atmos::mean_molar_mass(&gases)).filter(|m| *m > 0.0)
+}
+
 /// How the sheet stores a fuel: its reactant mix (`sse_nav::mix::stores`),
 /// each reactant by mass at its usual ratio and stored density. A fuel that
 /// is no mix, or a part with no density (antimatter), is left out (its tanks
@@ -458,6 +468,7 @@ impl crate::Kernel {
             shell_m2,
             loads,
             power,
+            ships_fuelled,
         }: crate::protocol::args::BaseSums,
     ) -> Result<Response, Response> {
         let open = match &world {
@@ -498,6 +509,15 @@ impl crate::Kernel {
             shell_m2,
             loads,
             power,
+            o2_share: open.o2_share,
+            co2_share: open.co2_share,
+            open_water: open.open_water,
+            ground_ice: open.ground_ice,
+            ships_fuelled,
+            inside_molar_kg_mol: rules
+                .stores
+                .as_ref()
+                .and_then(|s| mole_of(&self.observe.reference, &s.air)),
         };
         let s = sse_nav::base::base_sums(
             rules,
@@ -566,6 +586,10 @@ impl crate::Kernel {
             insolation_w_m2: Some(c.flux_w_m2),
             solar_day_s: day_s.is_finite().then_some(day_s),
             air_molar_mass_kg_mol: (!airless).then_some(c.mean_molar_kg),
+            o2_share: c.gases.get("o2").copied(),
+            co2_share: c.gases.get("co2").copied(),
+            open_water: Some(c.liquid.as_deref() == Some("water") && c.ocean_fraction > 0.0),
+            ground_ice: Some(c.ground_ice_kg_m2.get("h2o").is_some_and(|m| *m > 0.0)),
         })
     }
 }
@@ -580,4 +604,8 @@ struct OpenGround {
     insolation_w_m2: Option<f64>,
     solar_day_s: Option<f64>,
     air_molar_mass_kg_mol: Option<f64>,
+    o2_share: Option<f64>,
+    co2_share: Option<f64>,
+    open_water: Option<bool>,
+    ground_ice: Option<bool>,
 }

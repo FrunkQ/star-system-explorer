@@ -98,7 +98,7 @@ async function shoot(browser, s) {
       }
     };
     const to = async (x, y) => {
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 30; i++) {
         const [a, b] = await at();
         const d = Math.hypot(x - a, y - b);
         if (d < 6) return;
@@ -122,11 +122,12 @@ async function shoot(browser, s) {
     await snap("1-arrived");
     await time("dawn");
     await drone.check({ timeout: 15000 }).catch(() => console.log(`${s.id}: no drone switch in sight`));
-    await to(-25, -25);
-    await face(Math.PI / 5);
+    // Where the base stands: it may have gone to leveller ground than was asked for.
+    const [bx, by] = (await gm.locator(S).getAttribute("data-built-at")).split(",").map(Number);
+    const beside = async (east, north) => (await to(bx + east, by + north), await face(Math.atan2(-north, -east)));
+    await beside(-75, -75);
     await snap("2-drone");
-    await to(-6, 8);
-    await face(-0.15);
+    await beside(-55, 25);
     await snap("3-drone-near");
     await time("dusk");
     await snap("4-dusk");
@@ -134,6 +135,7 @@ async function shoot(browser, s) {
     await snap("5-night");
     await time("midday");
     await drone.uncheck().catch(() => {});
+    await beside(-50, -30);
     await snap("6-on-foot");
   } catch (e) {
     console.log(`${s.id}: ${String(e.message).split("\n")[0]}`);
