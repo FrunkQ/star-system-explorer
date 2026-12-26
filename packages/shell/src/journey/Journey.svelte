@@ -417,7 +417,7 @@
 
 <svelte:window onkeydown={key} />
 
-<section class="journey" class:leaving class:roomy={roomShows} class:through={through} style:--handover-ms="{HANDOVER_MS}ms" style:--dip-s="{ROOM_DIP_S}s" data-journey-room={roomScreen ?? undefined} aria-label="Grand Zoom, from the cosmic web down" data-journey-player data-journey-handover={leaving ? "" : undefined} data-journey-t={sayNumber(t, 3, { decimals: 2 })} data-journey-rung={frame?.rung ?? ""} data-journey-waiting={waiting ?? ""} data-journey-opened={opened.join(" ")} data-journey-film={film ? "" : undefined} data-journey-early={how.early ? "" : undefined} data-journey-done={done ? "" : undefined}>
+<section class="journey" class:leaving class:roomy={roomShows} class:through={through} style:--handover-ms="{HANDOVER_MS}ms" style:--dip-s="{ROOM_DIP_S}s" data-journey-room={roomScreen ?? undefined} aria-label="Grand Zoom, from the cosmic web down" data-journey-player data-journey-handover={leaving ? "" : undefined} data-journey-t={sayNumber(t, 3, { decimals: 2 })} data-journey-turn={sayNumber(turn, 4, { decimals: 3 })} data-journey-rung={frame?.rung ?? ""} data-journey-waiting={waiting ?? ""} data-journey-opened={opened.join(" ")} data-journey-film={film ? "" : undefined} data-journey-early={how.early ? "" : undefined} data-journey-done={done ? "" : undefined}>
   <nav class="line" aria-label="Where the journey is">
     {#each steps as s (s.rung)}
       <button

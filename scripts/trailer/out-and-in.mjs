@@ -94,10 +94,19 @@ try {
   const wind = (ms) => page.evaluate((by) => globalThis.ssePictureTime.step(by), ms);
   if (web > 0) {
     // On its way a moment and back up: that undoes the turn the start has taken, so it turns again from none.
+    // On a fast graphics card the page can miss the first try, so it is asked for the turn and tried again.
+    const turnIs = () => page.evaluate(() => Number(document.querySelector("[data-journey-player]")?.getAttribute("data-journey-turn") ?? "NaN"));
     const straight = async () => {
-      await press("[data-journey-go]");
-      for (let i = 0; i < 12; i++) await wind(90);
-      await press("[data-journey-back]");
+      for (let go = 0; go < 8; go++) {
+        await press("[data-journey-go]");
+        for (let i = 0; i < 12 && (i < 2 || (await turnIs()) !== 0); i++) (await wind(90), await page.waitForTimeout(50));
+        const at = await turnIs();
+        await press("[data-journey-back]");
+        await page.waitForTimeout(200);
+        log("the start's turn is", at);
+        if (at === 0) return;
+      }
+      throw new Error("the start's turn would not go back to none");
     };
     const film = async (name) => {
       await straight();
@@ -105,7 +114,8 @@ try {
       for (let i = 0; i < 10; i++) (await wind(0), await page.waitForTimeout(150));
       mkdirSync(join(out, name), { recursive: true });
       for (let i = 0; i < web * fps; i++) {
-        if (i) await wind(1000 / fps);
+        // Drawn twice: the picture on the canvas can be one step behind.
+        if (i) (await wind(1000 / fps), await wind(0));
         await page.screenshot({ path: join(out, name, `${String(i).padStart(5, "0")}.png`) });
       }
     };
