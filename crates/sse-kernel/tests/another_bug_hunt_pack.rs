@@ -1,5 +1,5 @@
 //! The Another Bug Hunt fan pack (`store-packs/another-bug-hunt`, built by `scripts/build-another-bug-hunt-pack.py`)
-//! loads over the base packs, its two buildings are summed by the kernel's blocks, and every thing it puts down in one
+//! loads over the base packs, its three buildings are summed by the kernel's blocks, and every thing it puts down in one
 //! press is a design it carries or one the parts pack does.
 
 use serde_json::{json, Value as J};
@@ -50,6 +50,12 @@ fn the_pack_reads_and_its_sites_can_be_built() {
         let r = ask(&mut k, json!({"op": "ship_sums", "design": d["id"]}));
         assert_eq!(r["type"], "ship_sums_are", "{r}");
         let dry_t = r["sums"]["totals"]["dry_t"].as_f64().unwrap();
-        assert!(dry_t > 100.0, "{}: {dry_t} t", d["id"]);
+        // The radio tower is a slim hollow shaft; the station and the wreck are hundreds of tonnes.
+        let least_t = if d["id"] == "fan.another-bug-hunt.radio-tower" {
+            20.0
+        } else {
+            100.0
+        };
+        assert!(dry_t > least_t, "{}: {dry_t} t", d["id"]);
     }
 }

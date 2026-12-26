@@ -1,0 +1,3 @@
+| Date | Ruling | Where it applies |
+|---|---|---|
+| 26 Dec 2026 | Where the pack's sites go. Alex, 01:36: "dont show the alien ship - also not that high up and in a slightly moutanous area"; 01:39: "the river will need to flow downhill for the dam"; 01:43, with a map: "big radio tower on the other side of the dam"; 01:47: "weather also has to have a storm incoming imminnt - heavy rainfall. so there must be a location with hills and bad weather about to hit". The place is looked for, on the world as it is worked out; nothing is faked to make one. On a card at 01:40 Alex chose "Build it next, pack goes first" for the dam and lake (DM1). | store-packs/another-bug-hunt, packages/renderer/src/find-ground.ts |
