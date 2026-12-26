@@ -254,6 +254,8 @@ export interface LandingShow {
   /** The plants the GM's world is set to (VG7), as one text: a seat reads what grows again when it changes. */
   plants?: string;
   world: LandingWorld;
+  /** GD1: the date the GM looks ahead to, as this world sees its star and has its sea then (world-then.ts). Absent: today. */
+  then?: import("./world-then.ts").WorldAtDate | null;
   /** What stands on the ground round the site, for each seat to draw. */
   built?: LandingBuilt[];
   /** What was dug out or filled in here, in the order made, as players are told of it. */

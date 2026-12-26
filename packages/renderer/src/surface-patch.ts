@@ -261,6 +261,15 @@ export function sunSeenFrom(eye: readonly [number, number, number], sun: readonl
 }
 
 /** One point of ground for a mesh: height above the datum, and what lies there. */
+/**
+ * The ground with no sea on it (GD1): the same tiles with nothing standing on their floors, no ice and no lying snow.
+ * The kernel's heights are the sea floor's already, so what is left is the basin the water stood in.
+ */
+export function withoutSea(tiles: readonly SurfaceTile[]): SurfaceTile[] {
+  return tiles.map(({ snow: _s, ...t }) => ({ ...t, cover: Uint8Array.from(t.cover, (c) => (c === COVER_WATER || c === COVER_HYDROCARBON || c === COVER_ICE ? 0 : c)) }));
+}
+const COVER_WATER = 1;
+const COVER_HYDROCARBON = 3;
 /** The kernel's cover code for ice (sse-surface atlas COVERS: none, water, magma, hydrocarbon, ice). */
 export const COVER_ICE = 4;
 
@@ -363,9 +372,10 @@ export function groundMesh(key: string, n: number, half_m: number, hole_m: numbe
 
 /**
  * Only the cells of a mesh that touch a liquid (GU2: in True the sea is its own surface over the baked ground, which
- * draws the floor beneath it; where they meet is the shore).
+ * draws the floor beneath it; where they meet is the shore). The liquid runs level to the far side of the cells it
+ * touches, so its edge is where the drawn ground rises through it and not the side of a cell.
  */
-export function wetOnly<M extends { wet: Float32Array; indices: Uint32Array }>(m: M): M {
+export function wetOnly<M extends { positions: Float32Array; wet: Float32Array; indices: Uint32Array }>(m: M): M {
   const keep: number[] = [];
   for (let t = 0; t < m.indices.length; t += 3) {
     const a = m.indices[t]!;
@@ -373,7 +383,22 @@ export function wetOnly<M extends { wet: Float32Array; indices: Uint32Array }>(m
     const c = m.indices[t + 2]!;
     if (m.wet[a]! > 0.5 || m.wet[b]! > 0.5 || m.wet[c]! > 0.5) keep.push(a, b, c);
   }
-  return { ...m, indices: new Uint32Array(keep) };
+  const positions = m.positions.slice();
+  const wet = m.wet.slice();
+  // A dry corner takes the level of the wet ones it shares a cell with, their mean.
+  const level = new Map<number, [number, number]>();
+  for (let t = 0; t < keep.length; t += 3) {
+    const cell = [keep[t]!, keep[t + 1]!, keep[t + 2]!];
+    for (const d of cell)
+      if (!(m.wet[d]! > 0.5))
+        for (const w of cell)
+          if (m.wet[w]! > 0.5) {
+            const l = level.get(d) ?? [0, 0];
+            level.set(d, [l[0] + m.positions[w * 3 + 2]!, l[1] + 1]);
+          }
+  }
+  for (const [d, [sum, n]] of level) ((positions[d * 3 + 2] = sum / n), (wet[d] = 1));
+  return { ...m, positions, wet, indices: new Uint32Array(keep) };
 }
 
 /**

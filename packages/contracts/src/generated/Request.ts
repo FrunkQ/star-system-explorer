@@ -400,7 +400,18 @@ galaxy_floor_msun?: number, z?: number, t_gyr?: number, centre?: [number, number
 /**
  * At most this many frames, evenly spaced, always ending on the epoch.
  */
-frames_max?: number, } | { "op": "survey_caves", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lat_deg: number, lon_deg: number, radius_km?: number, } | { "op": "read_living_cover", system?: string, body?: string, fixture?: string, at_s?: number, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, suppose?: boolean, } | { "op": "read_ground_character", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, site?: GroundSite, } | { "op": "read_dams", system?: string, body?: string, fixture?: string, at_s?: number, quick?: boolean, wall?: Array<[number, number]>, crest_m?: number, through?: [number, number], height_m?: number, freeboard_m?: number, most?: number, } | { "op": "plan_descent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lander: unknown, lat_deg: number, lon_deg: number, entry?: unknown, 
+frames_max?: number, } | { "op": "survey_caves", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lat_deg: number, lon_deg: number, radius_km?: number, } | { "op": "read_living_cover", system?: string, body?: string, fixture?: string, at_s?: number, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, suppose?: boolean, 
+/**
+ * The star's light on the world at the date shown over its light
+ * now (its luminosity over the square of the orbit, then over now).
+ * Left out: as now.
+ */
+starlight?: number, 
+/**
+ * The share of the world's sea still there at that date, 0 to 1.
+ * With none left no rain falls and nothing grows. Left out: all.
+ */
+sea_left?: number, } | { "op": "read_ground_character", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, site?: GroundSite, } | { "op": "read_dams", system?: string, body?: string, fixture?: string, at_s?: number, quick?: boolean, wall?: Array<[number, number]>, crest_m?: number, through?: [number, number], height_m?: number, freeboard_m?: number, most?: number, } | { "op": "plan_descent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lander: unknown, lat_deg: number, lon_deg: number, entry?: unknown, 
 /**
  * GC2: a built deck at the site, judged in place of the bare ground.
  */

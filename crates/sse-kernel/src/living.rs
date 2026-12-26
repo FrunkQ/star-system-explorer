@@ -37,6 +37,65 @@ pub(crate) struct Ask<'a> {
     pub packed: bool,
     pub points: &'a [[f64; 2]],
     pub suppose: bool,
+    /// Another date of its star's life; none for the world as it is.
+    pub date: Option<DateAsk>,
+}
+
+/// The world at another date of its star's life, as far as its plants feel
+/// it. Both numbers come from outside (the look ahead's star, orbit and
+/// events), so nothing about the world's own past or future is kept here.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct DateAsk {
+    /// The star's light on the world then over now.
+    pub starlight: f64,
+    /// The share of its sea still there.
+    pub sea_left: f64,
+}
+
+impl DateAsk {
+    pub fn new(starlight: Option<f64>, sea_left: Option<f64>) -> Result<Option<Self>, Response> {
+        if starlight.is_none() && sea_left.is_none() {
+            return Ok(None);
+        }
+        let d = DateAsk {
+            starlight: starlight.unwrap_or(1.0),
+            sea_left: sea_left.unwrap_or(1.0),
+        };
+        if !(d.starlight >= 0.0 && d.starlight.is_finite() && (0.0..=1.0).contains(&d.sea_left)) {
+            return Err(err(
+                "bad_request",
+                "starlight: 0 or more times today's; sea_left: 0 to 1",
+            ));
+        }
+        Ok(Some(d))
+    }
+
+    /// The conditions at that date: the light scaled, the ground's mean
+    /// temperature moved as its bare temperature moves (the climate's own
+    /// rule for a star that ages, with the air's greenhouse as it is now),
+    /// and no liquid once the sea is gone.
+    fn conditions(&self, now: &Conditions) -> Conditions {
+        let mut c = now.clone();
+        c.flux_w_m2 *= self.starlight;
+        let bare = |flux| sse_physics::warmth::bare_k(flux, now.albedo);
+        let was = bare(now.flux_w_m2);
+        if was > 0.0 {
+            c.t_surface_k *= bare(c.flux_w_m2) / was;
+        }
+        if self.sea_left <= 0.0 {
+            c.liquid = None;
+            c.ocean_fraction = 0.0;
+        }
+        c
+    }
+
+    fn said(&self, then: &Conditions) -> serde_json::Value {
+        serde_json::json!({
+            "starlight": self.starlight,
+            "sea_left": self.sea_left,
+            "t_surface_k": then.t_surface_k,
+        })
+    }
 }
 
 /// The share of each wavelength of the pigments' grid a world's air passes
@@ -220,6 +279,8 @@ const RUNG_M: f64 = 150.0;
 
 struct Reader<'a> {
     sv: &'a Kept,
+    /// The climate the plants are read under: the ground's own, or that of the date asked for.
+    climate: &'a sse_surface::cover::ClimateModel,
     world: LivingWorld<'a>,
     growth: Option<&'a Packed>,
 }
@@ -328,7 +389,8 @@ impl Reader<'_> {
         wet: f64,
     ) -> (sse_life::cover::Cover, sse_life::cover::CoverInput) {
         let layers = self.sv.atlas.layers().expect("checked in read");
-        let temps = layers.climate.season_temps(lat, height_m, land);
+        let temps = self.climate.season_temps(lat, height_m, land);
+        // How much drier the place is than its band: its shape's doing, read off the climate the grid was made with.
         let w0 = layers.climate.band_wetness(lat);
         self.world.at(&Place {
             lat_deg: lat.to_degrees(),
@@ -410,7 +472,7 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
             }
             _ => "nothing on this land feeds on light",
         };
-        return Ok(serde_json::json!({
+        let mut o = serde_json::json!({
             "version": LIVING_VERSION,
             "alive": bio.is_some(),
             "land_life": false,
@@ -418,7 +480,15 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
             "tiles": [],
             "points": [],
             "why": [why],
-        }));
+        });
+        // A dead world is asked how hot it is at a date too.
+        if let Some(d) = &a.date {
+            let (_, _, _, sv, _, _) = surveyed(a.from, None, true)?;
+            if let Some(l) = sv.atlas.layers() {
+                o["then"] = d.said(&d.conditions(&l.climate.world.climate.conditions));
+            }
+        }
+        return Ok(o);
     }
     let (source, body, at_s, sv, _, _) = surveyed(a.from, None, true)?;
     let layers = sv.atlas.layers().filter(|l| l.solid).ok_or_else(|| {
@@ -429,6 +499,22 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
     })?;
     let cs = &sv.settings.climate;
     let cl = &layers.climate.world.climate;
+    // No sea left: no rain falls, so nothing grows and there is nothing to work out.
+    if let Some(d) = a.date.filter(|d| d.sea_left <= 0.0) {
+        return Ok(serde_json::json!({
+            "body": body.address.to_string(),
+            "label": body.label,
+            "source": source,
+            "version": LIVING_VERSION,
+            "alive": bio.is_some(),
+            "land_life": land_life,
+            "supposed": !land_life,
+            "tiles": [],
+            "points": [],
+            "why": ["the sea is gone by this date, so no rain falls and nothing grows"],
+            "then": d.said(&d.conditions(&cl.conditions)),
+        }));
+    }
     let light = match life {
         Some(l) => l.light.clone(),
         None => {
@@ -462,8 +548,29 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
         &a.chosen,
     )
     .map_err(failed)?;
+    // At another date of its star's life: the same plants, under that date's climate.
+    let then = a.date.map(|d| {
+        let c = d.conditions(&cl.conditions);
+        let mut model = layers.climate.clone();
+        // A climate is worked out from its conditions alone (KR2); its date only labels it, and none is given here.
+        model.world.climate = (*sse_climate::climate::orbit_kept(cs, &c, 0.0)).clone();
+        (d.said(&c), model)
+    });
+    let climate = then.as_ref().map_or(&layers.climate, |(_, m)| m);
+    let world = if then.is_some() {
+        LivingWorld::new(
+            sse_life::cover::CoverParams::from_packs(&packs).map_err(failed)?,
+            LivingParams::from_packs(&packs).map_err(failed)?,
+            cs,
+            &climate.world.climate,
+            world.par_share,
+        )
+    } else {
+        world
+    };
     let reader = Reader {
         sv: &sv,
+        climate,
         world,
         growth: look.growth.as_ref().map(|(_, g)| g),
     };
@@ -581,6 +688,9 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
     }
     if let Some(t) = at_s {
         o["at_s"] = t.into();
+    }
+    if let Some((said, _)) = then {
+        o["then"] = said;
     }
     Ok(o)
 }
