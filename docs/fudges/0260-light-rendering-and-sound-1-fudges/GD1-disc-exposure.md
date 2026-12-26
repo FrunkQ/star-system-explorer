@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `renderer/src/ground-air.ts` `holdDisc` (GD1), the exposure under a swollen star | From the ground, once the star's disc is wider than 2 degrees across its half and fully by 9, Auto exposes toward the disc (one and a half times white, never more than two stops down) instead of the ground it lights | One exposure holds the picture; the disc is some sixty times brighter than the rock under it, so either its face shows or the ground does | The eye's own range across one view: each part of the picture adapted to its own light | stand-in; the light itself is unchanged, and compensation still moves it |

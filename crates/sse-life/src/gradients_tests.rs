@@ -103,7 +103,7 @@ fn early_earth_regenerates_the_anaerobic_metabolisms() {
     let r = regenerated(&cats);
     assert!(r.contains(&"anoxygenic-iron".to_string()), "{r:?}");
     assert!(!b.high_power || r.contains(&"oxygenic".to_string()));
-    // With a hydrogen supply too (Kharecha et al. 2005, about 1e12 to 1e13
+    // With a hydrogen supply too (a trial input within 1e12 to 1e13
     // mol per year of volcanic H2), methanogens and hydrogen photosynthesis appear.
     let (cats, _) = run(&archean_with_hydrogen(5.0e12));
     let r = regenerated(&cats);
@@ -123,7 +123,7 @@ fn europa_counts_its_supply_once() {
         Some("aerobic-chemolithotroph"),
         "{r:?}"
     );
-    // Chyba and Hand 2001: 1e10 to 1e14 g per year with oxidant delivery; our
+    // The bracket is 1e10 to 1e14 g per year with oxidant delivery; our
     // inputs sit near the low end. L1a counted the one ocean's supply in
     // both habitats; here it is shared, so the total is half.
     let listed = crate::budget::world_budget(&g, &budget_params(), &all_metabolisms());

@@ -11,7 +11,7 @@ pub const R_GAS: f64 = sse_core::sheet::R_GAS;
 /// The temperature standard values are tabulated at, K.
 pub const T_REF_K: f64 = 298.15;
 
-const THAUER: &str = "Thauer, R. K., Jungermann, K. and Decker, K. 1977, Bacteriological Reviews 41, 100: energy conservation in chemotrophic anaerobic bacteria (free energies of formation, appendix). doi:10.1128/br.41.1.100-180.1977";
+const DICK: &str = "Dick, J. M. 2019, CHNOSZ: thermodynamic calculations and diagrams for geochemistry, Frontiers in Earth Science 7, 180: the OBIGT database of free energies and enthalpies of formation. doi:10.3389/feart.2019.00180";
 const AMEND: &str = "Amend, J. P. and Shock, E. L. 2001, FEMS Microbiology Reviews 25, 175: energetics of overall metabolic reactions of thermophilic and hyperthermophilic Archaea and Bacteria. doi:10.1111/j.1574-6976.2001.tb00576.x";
 const LAROWE: &str = "LaRowe, D. E. and Amend, J. P. 2015, Frontiers in Microbiology 6, 718: power limits for microbial life. doi:10.3389/fmicb.2015.00718";
 
@@ -56,7 +56,7 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
             outputs: vec![port("standard_gibbs", "chem.standard_gibbs", MOLAR_ENERGY, None)],
             params: vec![],
             cost: CostClass::Trivial,
-            references: &[AMEND, THAUER],
+            references: &[AMEND, DICK],
             curious: "Tables give a reaction's energy at 25 °C. A vent at 90 °C or an ice-moon ocean near 0 °C changes it, sometimes enough to decide whether anything can live on it.",
             science: "Integrated Gibbs-Helmholtz equation with the reaction enthalpy held at its 298.15 K value. Good to a few kJ per mole across liquid-water temperatures; beyond about 150 °C the heat-capacity terms of the full revised HKF model matter (Amend and Shock 2001 tabulate those).",
             formula: "ΔG°(T) = ΔH° − T (ΔH° − ΔG°₂₉₈) / 298.15 K",
@@ -77,7 +77,7 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
             outputs: vec![port("gibbs", "chem.reaction_gibbs", MOLAR_ENERGY, None)],
             params: vec![],
             cost: CostClass::Trivial,
-            references: &[THAUER, LAROWE],
+            references: &[DICK, LAROWE],
             curious: "Whether a reaction can feed life depends on how much of each ingredient is actually there. Plenty of fuel and little waste makes it pay; a build-up of waste can shut it off.",
             science: "Free energy of reaction at the local activities. Negative means energy is released. Q is the product of activities raised to their stoichiometric coefficients (products positive, reactants negative); at pH 7 the hydrogen ion activity is 10^-7.",
             formula: "ΔG = ΔG° + R T ln Q",

@@ -97,12 +97,12 @@ export interface LivingReader {
   livingCover?(ask: LivingCoverAsk): Promise<{ ok: true; living: LivingRead } | { ok: false; message: string }>;
 }
 
-/** The living cover on `tiles`, in as many reads as it takes; null where nothing lives on the land, or it cannot be read. */
-export async function readLiving(k: LivingReader, system: string, body: string, tiles: readonly { key: LivingTile["key"] }[]): Promise<LivingRead | null> {
+/** The living cover on `tiles` (`under`: at another date of its star's life), in as many reads as it takes; null where nothing lives on the land, or it cannot be read. */
+export async function readLiving(k: LivingReader, system: string, body: string, tiles: readonly { key: LivingTile["key"] }[], under?: LivingCoverAsk["under"] | null): Promise<LivingRead | null> {
   if (!k.livingCover || !tiles.length) return null;
   let all = null as LivingRead | null;
   for (let i = 0; i < tiles.length; i += LIVING_TILES) {
-    const r = await k.livingCover({ system, body, tiles: tiles.slice(i, i + LIVING_TILES).map((t) => t.key) });
+    const r = await k.livingCover({ system, body, tiles: tiles.slice(i, i + LIVING_TILES).map((t) => t.key), ...(under ? { under } : {}) });
     if (!r.ok || !r.living.land_life) return all;
     const had: LivingRead | null = all;
     all = had ? { ...had, tiles: [...had.tiles, ...r.living.tiles] } : r.living;
@@ -111,12 +111,12 @@ export async function readLiving(k: LivingReader, system: string, body: string, 
 }
 
 /** Tiles for the ground up close: grown, each keeping its cover, with the look its plants are drawn by (null: nothing lives on this land). */
-export async function grownNear(k: LivingReader, system: string, body: string, tiles: readonly SurfaceTile[]): Promise<{ tiles: SurfaceTile[]; look: LivingLook | null }> {
-  const read = await readLiving(k, system, body, tiles);
+export async function grownNear(k: LivingReader, system: string, body: string, tiles: readonly SurfaceTile[], under?: LivingCoverAsk["under"] | null): Promise<{ tiles: SurfaceTile[]; look: LivingLook | null }> {
+  const read = await readLiving(k, system, body, tiles, under);
   return { tiles: withLiving(tiles, read, true), look: read?.look ?? null };
 }
 
 /** Tiles as read, with what grows on them read and laid on. */
-export async function grown(k: LivingReader, system: string, body: string, tiles: readonly SurfaceTile[]): Promise<SurfaceTile[]> {
-  return withLiving(tiles, await readLiving(k, system, body, tiles));
+export async function grown(k: LivingReader, system: string, body: string, tiles: readonly SurfaceTile[], under?: LivingCoverAsk["under"] | null): Promise<SurfaceTile[]> {
+  return withLiving(tiles, await readLiving(k, system, body, tiles, under));
 }

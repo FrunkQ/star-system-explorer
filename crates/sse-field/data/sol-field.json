@@ -89,7 +89,7 @@
      },
      {
       "height_m": 250000.0,
-      "number_density_m3": 2137000000000000.0,
+      "number_density_m3": 1906000000000000.0,
       "mean_mass_u": 19.19
      },
      {
@@ -108,7 +108,7 @@
       "mean_mass_u": 14.33
      }
     ],
-    "source": "US Standard Atmosphere 1976 (NOAA-S/T 76-1562), tables of total number density and mean molecular weight, read at 90 to 500 km (values as tabulated; check: unverified). https://ntrs.nasa.gov/citations/19770009539; shares near 120 km from the same tables (N2 about three quarters, O2 and O about an eighth each)"
+    "source": "US Standard Atmosphere 1976 (NOAA-S/T 76-1562), tables of total number density and mean molecular weight, read at 90 to 500 km (checked against the published fit to its tables, pyatmos 1.2.7: within 0.2 per cent). https://ntrs.nasa.gov/citations/19770009539; shares near 120 km from the same tables (N2 about three quarters, O2 and O about an eighth each)"
    },
    "spin_period_s": 86164.1
   },

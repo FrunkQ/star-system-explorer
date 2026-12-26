@@ -46,7 +46,7 @@
     }
    ],
    "references": [
-    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapters 2 and 4. doi:10.1017/9781139020558"
+    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press. doi:10.1017/9781139020558"
    ],
    "shown": "H = k T / (μ m_u g)",
    "equation": {
@@ -93,7 +93,7 @@
     "source": {
      "text": "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press",
      "doi": "10.1017/9781139020558",
-     "where": "chapter 2, the barometric law"
+     "where": "the barometric law"
     },
     "explain": {
      "curious": "How quickly the air thins as you climb. Every scale height up, the pressure drops to about a third.",
@@ -148,7 +148,7 @@
     }
    ],
    "references": [
-    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapters 2 and 4. doi:10.1017/9781139020558"
+    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press. doi:10.1017/9781139020558"
    ],
    "shown": "P = M_atm g / (4π R²)",
    "equation": {
@@ -181,7 +181,7 @@
     "source": {
      "text": "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press",
      "doi": "10.1017/9781139020558",
-     "where": "chapter 2, hydrostatic balance"
+     "where": "hydrostatic balance"
     },
     "explain": {
      "curious": "Air pressure is the weight of all the air above you, spread over the ground.",
@@ -249,7 +249,7 @@
     }
    ],
    "references": [
-    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapters 2 and 4. doi:10.1017/9781139020558",
+    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press. doi:10.1017/9781139020558",
     "Chamberlain, J. W. and Hunten, D. M. 1987, Theory of Planetary Atmospheres, 2nd edn, Academic Press"
    ],
    "shown": "λ = G M m / (k T r)",

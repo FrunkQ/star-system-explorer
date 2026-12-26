@@ -149,9 +149,10 @@ fn a_stamp_is_one_world_from_any_tile_and_any_cache() {
 /// item 11) decides every cell exactly as the full read does, on worlds of
 /// every kind (about six cells in seven are settled without the land).
 ///
-/// Six places on each world, so the stamps kept do not hang on one draw:
-/// since the field draw (6 Dec 2026) Earth keeps none at the first place
-/// and the check counts the stamps over all six.
+/// Ten places on each world, so the stamps kept do not hang on one draw:
+/// since the field draw (6 Dec 2026) Earth keeps none at the first place,
+/// and since CR12 (26 Dec 2026) three over the first six. The check counts
+/// them over all ten.
 #[test]
 fn testing_the_draw_first_keeps_the_same_stamps() {
     for name in ["Mars", "Earth", "Io"] {
@@ -164,6 +165,10 @@ fn testing_the_draw_first_keeps_the_same_stamps() {
             [-0.7, -0.2, 0.6],
             [0.3, 0.9, -0.3],
             [-0.5, -0.5, -0.5],
+            [0.6, -0.7, 0.2],
+            [-0.9, 0.1, -0.4],
+            [0.2, 0.4, 0.9],
+            [0.5, 0.1, -0.8],
         ] {
             let l = m::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
             let d = [d[0] / l, d[1] / l, d[2] / l];
@@ -207,7 +212,7 @@ fn testing_the_draw_first_keeps_the_same_stamps() {
             );
         }
         assert!(
-            kept_all > 10,
+            kept_all > 17,
             "{name}: the scans kept only {kept_all} stamps"
         );
     }

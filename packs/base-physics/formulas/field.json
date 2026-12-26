@@ -46,7 +46,7 @@
     }
    ],
    "references": [
-    "Brace, L. H. and Kliore, A. J. 1991, The structure of the Venus ionosphere, Space Sci. Rev. 55, 81: the ionopause sits where the ionosphere's pressure balances the solar wind's, a few hundred km up on Venus. doi:10.1007/BF00177136",
+    "Chu, F. et al. 2021, The dayside ionopause of Mars: solar wind interaction, pressure balance, and comparisons with Venus, J. Geophys. Res. Planets: the ionopause sits where the ionosphere and the solar wind press equally. https://arxiv.org/abs/2103.12785",
     "Luhmann, J. G. and Cravens, T. E. 1991, Magnetic fields in the ionosphere of Venus, Space Sci. Rev. 55, 201: induced magnetospheres of unmagnetised bodies with air. doi:10.1007/BF00177137"
    ],
    "shown": "h = H ln(P₀ / (k p_out))",
@@ -83,9 +83,9 @@
      }
     },
     "source": {
-     "text": "Brace, L. H. and Kliore, A. J. 1991, Space Sci. Rev. 55, 81",
-     "doi": "10.1007/BF00177136",
-     "where": "the Venus ionopause"
+     "text": "Chu, F. et al. 2021, The dayside ionopause of Mars: solar wind interaction, pressure balance, and comparisons with Venus",
+     "url": "https://arxiv.org/abs/2103.12785",
+     "where": "the pressure balance"
     },
     "explain": {
      "curious": "A world with air but no magnetic field still holds the wind off: the wind lights up the top of its air and pushes against that. Venus and Mars do this a few hundred kilometres up.",

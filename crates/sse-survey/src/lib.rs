@@ -31,8 +31,7 @@ pub const PHOTON_550: f64 = sse_core::sheet::H * C / 550e-9; // not-sheet: 550 n
 
 const SM03: &str = "Seager, S. and Mallén-Ornelas, G. 2003, A unique solution of planet and star parameters from an extrasolar planet transit light curve, ApJ 585, 1038: depth (Rp/R*)², duration, impact parameter. doi:10.1086/346105";
 const WINN10: &str = "Winn, J. N. 2010, Transits and occultations, in Exoplanets (ed. S. Seager), University of Arizona Press: transit probability R*/a, total duration. https://arxiv.org/abs/1001.2010";
-const LF10: &str = "Lovis, C. and Fischer, D. 2010, Radial velocity techniques for exoplanets, in Exoplanets (ed. S. Seager): K = (2πG/P)^⅓ m sin i / (M* + m)^⅔ / √(1 − e²). https://ui.adsabs.harvard.edu/abs/2010exop.book...27L";
-const PERRYMAN: &str = "Perryman, M. 2018, The Exoplanet Handbook, 2nd edn, Cambridge University Press: astrometric signature α = (m/M*)(a/d), imaging contrast and inner working angle, timing. doi:10.1017/9781108304160";
+const WG12: &str = "Wright, J. T. and Gaudi, B. S. 2012, Exoplanet Detection Methods: the velocity semi-amplitude K = (2πG/P)^⅓ m sin i / (M* + m)^⅔ / √(1 − e²), the astrometric signature α = (m/M*)(a/d), imaging contrast and inner working angle. https://arxiv.org/abs/1210.2471";
 const JENKINS10: &str = "Jenkins, J. M. et al. 2010, Overview of the Kepler science processing pipeline, ApJ 713, L87: the 7.1σ detection threshold. doi:10.1088/2041-8205/713/2/L87";
 const WF92: &str = "Wolszczan, A. and Frail, D. A. 1992, A planetary system around the millisecond pulsar PSR1257+12, Nature 355, 145. doi:10.1038/355145a0";
 
@@ -613,7 +612,7 @@ pub fn run(sv: &Survey) -> SurveyResult {
     SurveyResult {
         findings,
         found,
-        references: [SM03, WINN10, LF10, PERRYMAN, JENKINS10, WF92]
+        references: [SM03, WINN10, WG12, JENKINS10, WF92]
             .iter()
             .map(|t| r(t))
             .collect(),

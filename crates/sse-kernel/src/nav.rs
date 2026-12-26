@@ -760,7 +760,7 @@ pub(crate) fn plan_voyage(source: Source, a: VoyageAsk) -> Result<serde_json::Va
         "voyage": voyage,
         "refusals": refusals,
         "model": [
-            "places: the system's bodies and belts; fuel by the pack's rules (a giant to skim, ice beyond the snow line at 2.7 au times the square root of the star's luminosity, Hayashi 1981, a port)",
+            "places: the system's bodies and belts; fuel by the pack's rules (a giant to skim, ice beyond the snow line at 2.7 au times the square root of the star's luminosity, Ida and Lin 2004, https://arxiv.org/abs/astro-ph/0312144)",
             "body to body: NAV's courses (Hohmann and Lambert transfers with their launch windows, torch courses), the quickest and the cheapest of each kept",
             "belts: Hohmann transfers or torch flights to the belt's middle radius, met anywhere on the ring with no window",
             "the same search as between the stars: fuel carried, refuel where fuel is known, the chosen measure minimised",

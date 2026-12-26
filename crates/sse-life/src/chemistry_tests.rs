@@ -52,7 +52,7 @@ fn every_reference_reaction_balances_and_matches_its_published_value() {
 #[test]
 fn the_redox_tower_comes_out_in_order() {
     // Per electron from hydrogen at pH 7: oxygen, then nitrate, then
-    // sulfate, then carbon dioxide (Thauer et al. 1977's tower).
+    // sulfate, then carbon dioxide.
     let t = table();
     let e = |id: &str| at_published(&t, id).per_electron_j.expect("redox");
     let ladder = [

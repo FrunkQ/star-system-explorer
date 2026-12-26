@@ -42,7 +42,7 @@
    ],
    "references": [
     "Amend, J. P. and Shock, E. L. 2001, FEMS Microbiology Reviews 25, 175: energetics of overall metabolic reactions of thermophilic and hyperthermophilic Archaea and Bacteria. doi:10.1111/j.1574-6976.2001.tb00576.x",
-    "Thauer, R. K., Jungermann, K. and Decker, K. 1977, Bacteriological Reviews 41, 100: energy conservation in chemotrophic anaerobic bacteria (free energies of formation, appendix). doi:10.1128/br.41.1.100-180.1977"
+    "Dick, J. M. 2019, CHNOSZ: thermodynamic calculations and diagrams for geochemistry, Frontiers in Earth Science 7, 180: the OBIGT database of free energies and enthalpies of formation. doi:10.3389/feart.2019.00180"
    ],
    "shown": "ΔG°(T) = ΔH° − T (ΔH° − ΔG°₂₉₈) / 298.15 K",
    "equation": {
@@ -134,7 +134,7 @@
     }
    ],
    "references": [
-    "Thauer, R. K., Jungermann, K. and Decker, K. 1977, Bacteriological Reviews 41, 100: energy conservation in chemotrophic anaerobic bacteria (free energies of formation, appendix). doi:10.1128/br.41.1.100-180.1977",
+    "Dick, J. M. 2019, CHNOSZ: thermodynamic calculations and diagrams for geochemistry, Frontiers in Earth Science 7, 180: the OBIGT database of free energies and enthalpies of formation. doi:10.3389/feart.2019.00180",
     "LaRowe, D. E. and Amend, J. P. 2015, Frontiers in Microbiology 6, 718: power limits for microbial life. doi:10.3389/fmicb.2015.00718"
    ],
    "shown": "ΔG = ΔG° + R T ln Q",

@@ -3103,6 +3103,11 @@ pub struct Heights<'a> {
 }
 
 impl Heights<'_> {
+    /// The ground these heights are read from.
+    pub(crate) fn atlas(&self) -> &Atlas {
+        self.atlas
+    }
+
     pub fn at(&mut self, d: [f64; 3]) -> f64 {
         let a = self.atlas;
         let key = a.tile_key_at(d, self.level);

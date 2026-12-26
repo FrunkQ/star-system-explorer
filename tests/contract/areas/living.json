@@ -5,5 +5,8 @@
  {"op": "read_living_cover", "fixture": "Earth"},
  {"op": "read_living_cover", "fixture": "Mars", "suppose": true, "points": [[0, 0], [45, 90]]},
  {"op": "read_living_cover", "fixture": "Titan", "suppose": true, "points": [[0, 0]]},
- {"op": "read_living_cover", "fixture": "Earth", "points": [[95, 0]]}
+ {"op": "read_living_cover", "fixture": "Earth", "points": [[95, 0]]},
+ {"op": "read_living_cover", "fixture": "Earth", "suppose": true, "starlight": 1.1, "points": [[5, 0], [60, 90]]},
+ {"op": "read_living_cover", "fixture": "Earth", "starlight": 2.5, "sea_left": 0},
+ {"op": "read_living_cover", "fixture": "Earth", "starlight": -1}
 ]

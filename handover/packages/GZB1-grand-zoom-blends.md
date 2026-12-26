@@ -76,5 +76,9 @@ then the galaxy we are looking at appears huge in the centre of the screen". Two
   1e23 m across.
 - Mark destination also shows the names of the galaxies passed that have been given one (a few; catalogue numbers are
   left out), and the plain destination label is the mark's alone.
+- The galaxies nearby came in as thousands of equal dots ending in a wall. On a journey each is now as strong as it is
+  bright (`passingLight`: V -21 whole, V -12 a tenth) and fades over the last 45% of the catalogue's reach, and the
+  drawing holds galaxies out to a 16 by 9 window's corners rather than the square's. The 45% is a look, not a law: the
+  galaxies go on past the catalogue, the film's web already shows them.
 - Film: `out-and-in.mjs --labels` keeps the ring, those names, and in the system the worlds' names and orbit lines;
   `--name HALO=NAME` names a galaxy first.

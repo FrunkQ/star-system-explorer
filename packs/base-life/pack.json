@@ -61,7 +61,7 @@
      "weathering_p_mol_m2_yr": "New phosphorus from rock weathering, about 1.5e11 mol per year over Earth's 1.5e14 m² of land (Cleveland et al. 2013), at Earth's mean land rainfall",
      "weathering_precip_m_yr": "Earth's mean rainfall over land, about 0.75 m a year (Trenberth et al. 2007); weathering scales with rain",
      "river_p_share": "Rivers and dust bring the ocean about 3e10 mol of new phosphorus a year (Benitez-Nelson 2000), a fifth of what land weathering releases: a world with no land has no new phosphorus from rivers",
-     "vent_h2_mol_yr_per_w": "Hydrothermal hydrogen, about 3e11 mol a year (Kharecha et al. 2005; Sleep and Bird 2007), over Earth's 47 TW of internal heat (Davies and Davies 2010)",
+     "vent_h2_mol_yr_per_w": "Hydrothermal hydrogen, about 3e11 mol a year (Sleep and Bird 2007), over Earth's 47 TW of internal heat (Davies and Davies 2010)",
      "anoxic_fe2_mol_yr_per_w": "Ferrous iron from vents into an ocean without oxygen: about 1e15 mol a year in the Archean (Canfield et al. 2006) over about three times today's heat flow",
      "anoxic_below_o2": "The O2 mixing ratio at which the sea keeps half its vent iron: the iron supply is graded as 1 / (1 + O2 / this), the same blend the air box uses between oxic and anoxic chemistry (fudge F4); the Archean ocean was anoxic below about this (Lyons et al. 2014). Fudge L3-grades",
      "vents_above_w_m2": "Vents wherever liquid water lies on rock that still makes heat: water cycles through the cooling, cracking rock and comes back with hydrogen from serpentinisation, in proportion to the rock's heat (Vance et al. 2007, Astrobiology 7, 987, doi:10.1089/ast.2007.0075). 0 sets no floor; the heat read is the rock's, not an ice shell's own (Europa's rock gives about 0.005 W/m², its shell about 0.012). Fudge L3-vents",
@@ -470,7 +470,7 @@
      "thinnest_life_gc_m3": 1e-05,
      "surface_layer_m": 1.0,
      "sources": {
-      "laboratory_w_per_cmol": "Tijhuis, L., van Loosdrecht, M. C. M. and Heijnen, J. J. 1993, Biotechnology and Bioengineering 42, 509: a thermodynamically based correlation for maintenance Gibbs energy requirements in aerobic and anaerobic chemotrophic growth (4.5 kJ per C-mol per hour at 298 K, activation energy 69.4 kJ per mol). https://doi.org/10.1002/bit.260420415 (recalled, to verify)",
+      "laboratory_w_per_cmol": "Tijhuis, L., van Loosdrecht, M. C. M. and Heijnen, J. J. 1993, Biotechnology and Bioengineering 42, 509: a thermodynamically based correlation for maintenance Gibbs energy requirements in aerobic and anaerobic chemotrophic growth (4.5 kJ per C-mol per hour at 298 K, activation energy 69.4 kJ per mol). https://doi.org/10.1002/bit.260420415; the two figures are recalled, not read (fudge register, F-CR12b)",
       "starved_w_per_cmol": "Basal power of cells in deep marine sediment, about 1e-20 W per cell (LaRowe, D. E. and Amend, J. P. 2015, Frontiers in Microbiology 6, 718: power limits for microbial life; Hoehler, T. M. and Jorgensen, B. B. 2013, Nature Reviews Microbiology 11, 83: microbial life under extreme energy limitation), at about 1e-14 g C per cell: 1e-6 W per g C. Unverified (paper search out until 1 Dec 2026); measured maintenance spans about seven orders of magnitude between these two values",
       "ea_j_mol": "Tijhuis et al. 1993, as above; applied to the starved value too (fudge register: one activation energy for both)",
       "min_population_cmol": "Smallest population worth calling life: 1e-9 C-mol, about a million cells (a judgement, not a measurement; fudge register)",
@@ -610,7 +610,7 @@
      "min_water_activity": "0.585, the lowest water activity known to support cell division: Aspergillus penicillioides (Stevenson et al. 2017, Environmental Microbiology 19, 687; https://pubmed.ncbi.nlm.nih.gov/27871132/)",
      "max_dose_msv_yr": "About 1000 Sv per year (around 0.1 Gy per hour), within what radiation-resistant microbes such as Deinococcus radiodurans grow under (Daly 2009)",
      "light_efficiency": "0.6% of 400 to 700 nm sunlight stored as fixed carbon, about the global mean that makes about 105 Gt C per year (Field et al. 1998); anoxygenic photosynthesis reaches 1100 nm (bacteriochlorophylls) but is limited by its electron donor",
-     "c_per_donor": "Stoichiometry: 4 Fe2+ per CO2 fixed (Widdel et al. 1993; Canfield et al. 2006); 2 H2 per CO2 (Kharecha et al. 2005); chemolithotroph and methanogen yields are order-of-magnitude growth yields (McCollom and Amend 2005)",
+     "c_per_donor": "Stoichiometry: 4 Fe2+ per CO2 fixed (Widdel et al. 1993; Canfield et al. 2006); 2 H2 per CO2 (the balanced equation); chemolithotroph and methanogen yields are order-of-magnitude growth yields (McCollom and Amend 2005)",
      "reuse": "Ocean: each new phosphorus atom is reused about 1000 times before burial (marine P residence about 20 kyr against a turnover of weeks to decades; Benitez-Nelson 2000); land: about 46 times (Cleveland et al. 2013)",
      "c_per_p": "Redfield ratio 106:1 in water (Redfield 1958); about 1000:1 in land plants and 186:1 in soils (Cleveland and Liptzin 2007)",
      "residence_yr": "Marine phytoplankton turn over in days to weeks (about 6 Gt C standing against about 50 Gt C per year; Bar-On et al. 2018, Field et al. 1998); land plants about 10 years (450 Gt C against about 56 Gt C per year); deep subsurface cells turn over in centuries to millennia (Hoehler and Jorgensen 2013)",
@@ -633,7 +633,7 @@
       "charge": 0,
       "dgf_kj": -237.18,
       "dhf_kj": -285.83,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "h+",
@@ -668,8 +668,8 @@
       },
       "charge": 0,
       "dgf_kj": 17.72,
-      "dhf_kj": -4.2,
-      "source": "thauer"
+      "dhf_kj": -4.18,
+      "source": "obigt"
      },
      {
       "id": "o2",
@@ -691,9 +691,9 @@
        "O": 2
       },
       "charge": 0,
-      "dgf_kj": 16.32,
-      "dhf_kj": -11.7,
-      "source": "thauer"
+      "dgf_kj": 16.54,
+      "dhf_kj": -12.13,
+      "source": "obigt"
      },
      {
       "id": "n2",
@@ -718,7 +718,7 @@
       "charge": 0,
       "dgf_kj": -394.36,
       "dhf_kj": -393.51,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "co2_aq",
@@ -729,9 +729,9 @@
        "O": 2
       },
       "charge": 0,
-      "dgf_kj": -386.02,
+      "dgf_kj": -385.97,
       "dhf_kj": -413.8,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "hco3-",
@@ -743,9 +743,9 @@
        "O": 3
       },
       "charge": -1,
-      "dgf_kj": -586.85,
-      "dhf_kj": -691.99,
-      "source": "thauer"
+      "dgf_kj": -586.94,
+      "dhf_kj": -689.93,
+      "source": "obigt"
      },
      {
       "id": "ch4",
@@ -756,9 +756,9 @@
        "H": 4
       },
       "charge": 0,
-      "dgf_kj": -50.75,
+      "dgf_kj": -50.72,
       "dhf_kj": -74.81,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "ch4_aq",
@@ -769,9 +769,9 @@
        "H": 4
       },
       "charge": 0,
-      "dgf_kj": -34.39,
-      "dhf_kj": -89.04,
-      "source": "thauer"
+      "dgf_kj": -34.06,
+      "dhf_kj": -87.57,
+      "source": "obigt"
      },
      {
       "id": "co",
@@ -782,9 +782,9 @@
        "O": 1
       },
       "charge": 0,
-      "dgf_kj": -137.15,
-      "dhf_kj": -110.53,
-      "source": "thauer"
+      "dgf_kj": -137.17,
+      "dhf_kj": -110.52,
+      "source": "obigt"
      },
      {
       "id": "h2s_aq",
@@ -795,9 +795,9 @@
        "S": 1
       },
       "charge": 0,
-      "dgf_kj": -27.87,
-      "dhf_kj": -39.7,
-      "source": "thauer"
+      "dgf_kj": -27.92,
+      "dhf_kj": -37.66,
+      "source": "obigt"
      },
      {
       "id": "hs-",
@@ -808,9 +808,9 @@
        "S": 1
       },
       "charge": -1,
-      "dgf_kj": 12.05,
-      "dhf_kj": -17.6,
-      "source": "thauer"
+      "dgf_kj": 11.97,
+      "dhf_kj": -16.11,
+      "source": "obigt"
      },
      {
       "id": "s",
@@ -833,9 +833,9 @@
        "O": 4
       },
       "charge": -2,
-      "dgf_kj": -744.6,
-      "dhf_kj": -909.27,
-      "source": "thauer"
+      "dgf_kj": -744.46,
+      "dhf_kj": -909.6,
+      "source": "obigt"
      },
      {
       "id": "nh4+",
@@ -846,9 +846,9 @@
        "H": 4
       },
       "charge": 1,
-      "dgf_kj": -79.37,
-      "dhf_kj": -132.51,
-      "source": "thauer"
+      "dgf_kj": -79.45,
+      "dhf_kj": -133.26,
+      "source": "obigt"
      },
      {
       "id": "no2-",
@@ -859,9 +859,9 @@
        "O": 2
       },
       "charge": -1,
-      "dgf_kj": -37.2,
+      "dgf_kj": -32.22,
       "dhf_kj": -104.6,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "no3-",
@@ -872,9 +872,9 @@
        "O": 3
       },
       "charge": -1,
-      "dgf_kj": -111.34,
-      "dhf_kj": -205.0,
-      "source": "thauer"
+      "dgf_kj": -110.91,
+      "dhf_kj": -206.81,
+      "source": "obigt"
      },
      {
       "id": "fe+2",
@@ -884,9 +884,9 @@
        "Fe": 1
       },
       "charge": 2,
-      "dgf_kj": -78.87,
-      "dhf_kj": -89.1,
-      "source": "thauer"
+      "dgf_kj": -91.5,
+      "dhf_kj": -92.26,
+      "source": "obigt"
      },
      {
       "id": "fe+3",
@@ -896,9 +896,9 @@
        "Fe": 1
       },
       "charge": 3,
-      "dgf_kj": -4.6,
-      "dhf_kj": -48.5,
-      "source": "thauer"
+      "dgf_kj": -17.24,
+      "dhf_kj": -49.58,
+      "source": "obigt"
      },
      {
       "id": "acetate-",
@@ -910,9 +910,9 @@
        "O": 2
       },
       "charge": -1,
-      "dgf_kj": -369.41,
+      "dgf_kj": -369.32,
       "dhf_kj": -486.01,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "glucose",
@@ -924,9 +924,9 @@
        "O": 6
       },
       "charge": 0,
-      "dgf_kj": -917.22,
-      "dhf_kj": -1262.19,
-      "source": "thauer"
+      "dgf_kj": -912.53,
+      "dhf_kj": -1261.89,
+      "source": "obigt"
      },
      {
       "id": "ethanol",
@@ -938,9 +938,9 @@
        "O": 1
       },
       "charge": 0,
-      "dgf_kj": -181.75,
-      "dhf_kj": -288.3,
-      "source": "thauer"
+      "dgf_kj": -180.92,
+      "dhf_kj": -287.73,
+      "source": "obigt"
      },
      {
       "id": "ch2o",
@@ -952,9 +952,9 @@
        "O": 1
       },
       "charge": 0,
-      "dgf_kj": -152.87,
-      "dhf_kj": -210.37,
-      "source": "thauer"
+      "dgf_kj": -152.09,
+      "dhf_kj": -210.32,
+      "source": "obigt"
      }
     ],
     "reactions": [
@@ -977,7 +977,7 @@
       ],
       "electrons": 2,
       "published_kj": -237.2,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "methanogenesis",
@@ -1002,7 +1002,7 @@
       ],
       "electrons": 8,
       "published_kj": -130.7,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "methanogenesis-bicarbonate",
@@ -1030,9 +1030,9 @@
        ]
       ],
       "electrons": 8,
-      "published_kj": -135.6,
+      "published_kj": -135.4,
       "published_ph": 7.0,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "acetoclastic-methanogenesis",
@@ -1055,9 +1055,9 @@
         1
        ]
       ],
-      "published_kj": -31.0,
+      "published_kj": -31.2,
       "published_ph": 7.0,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "sulfate-reduction",
@@ -1085,9 +1085,9 @@
        ]
       ],
       "electrons": 8,
-      "published_kj": -152.2,
+      "published_kj": -152.3,
       "published_ph": 7.0,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "acetogenesis",
@@ -1115,9 +1115,9 @@
        ]
       ],
       "electrons": 8,
-      "published_kj": -104.6,
+      "published_kj": -104.2,
       "published_ph": 7.0,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "denitrification",
@@ -1145,9 +1145,9 @@
        ]
       ],
       "electrons": 10,
-      "published_kj": -1120.5,
+      "published_kj": -1121.3,
       "published_ph": 7.0,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "methane-oxidation",
@@ -1172,7 +1172,7 @@
       ],
       "electrons": 8,
       "published_kj": -818.0,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "glucose-respiration",
@@ -1196,8 +1196,8 @@
        ]
       ],
       "electrons": 24,
-      "published_kj": -2870.0,
-      "source": "thauer"
+      "published_kj": -2876.7,
+      "source": "obigt"
      },
      {
       "id": "alcoholic-fermentation",
@@ -1216,8 +1216,8 @@
         2
        ]
       ],
-      "published_kj": -235.0,
-      "source": "thauer"
+      "published_kj": -238.0,
+      "source": "obigt"
      },
      {
       "id": "ammonium-oxidation",
@@ -1245,9 +1245,9 @@
        ]
       ],
       "electrons": 6,
-      "published_kj": -275.0,
+      "published_kj": -269.9,
       "published_ph": 7.0,
-      "source": "bock"
+      "source": "obigt"
      },
      {
       "id": "nitrite-oxidation",
@@ -1267,9 +1267,9 @@
        ]
       ],
       "electrons": 2,
-      "published_kj": -74.1,
+      "published_kj": -78.7,
       "published_ph": 7.0,
-      "source": "thauer"
+      "source": "obigt"
      },
      {
       "id": "anammox",
@@ -1319,9 +1319,9 @@
        ]
       ],
       "electrons": 8,
-      "published_kj": -798.0,
+      "published_kj": -796.4,
       "published_ph": 7.0,
-      "source": "kelly"
+      "source": "obigt"
      },
      {
       "id": "iron-oxidation",
@@ -1572,11 +1572,9 @@
      }
     ],
     "sources": {
-     "thauer": "Thauer, R. K., Jungermann, K. and Decker, K. 1977, Bacteriological Reviews 41, 100: energy conservation in chemotrophic anaerobic bacteria; free energies of formation (appendix) and reaction free energies at pH 7. https://doi.org/10.1128/br.41.1.100-180.1977 (enthalpies of formation from the NBS tables, Wagman et al. 1982, J. Phys. Chem. Ref. Data 11, suppl. 2; values recalled, to verify: package log E0)",
+     "obigt": "Dick, J. M. 2019, CHNOSZ: thermodynamic calculations and diagrams for geochemistry, Frontiers in Earth Science 7, 180: its OBIGT database of free energies and enthalpies of formation at 298.15 K (read in the copy pychnosz 1.5.5 carries; dissolved species mostly from Shock and Helgeson 1988 and Shock et al. 1989, 1997, gases from Wagman et al. 1982); the reactions' own free energies are worked out from it. https://doi.org/10.3389/feart.2019.00180",
      "convention": "Elements in their standard state and the hydrogen ion at activity 1 have zero free energy and enthalpy of formation by convention",
-     "bock": "Bock, E. and Wagner, M. 2006, in The Prokaryotes, vol. 2, 457: oxidation of inorganic nitrogen compounds as an energy source (about -275 kJ per mol for ammonium to nitrite at pH 7). https://doi.org/10.1007/0-387-30742-7_16 (recalled, to verify)",
      "strous": "Strous, M. et al. 1999, Nature 400, 446: missing lithotroph identified as new planctomycete (anammox, -357 kJ per mol). https://doi.org/10.1038/22749",
-     "kelly": "Kelly, D. P. 1999, Archives of Microbiology 171, 219: thermodynamic aspects of energy conservation by chemolithotrophic sulfur bacteria (about -798 kJ per mol for sulfide to sulfate). https://doi.org/10.1007/s002030050703 (recalled, to verify)",
      "stumm": "Stumm, W. and Morgan, J. J. 1996, Aquatic Chemistry, 3rd ed., Wiley: Fe3+/Fe2+ standard potential +0.77 V, O2/H2O +1.23 V, so -44.2 kJ per mol at pH 0 (textbook)"
     }
    },
@@ -1826,7 +1824,7 @@
      "growth_efficiency": "Calibrated: 0.2 of the catabolic free energy built into biomass reproduces L1a's growth yields (about 0.1 C per H2 aerobically, 0.01 C per H2 for methanogens; McCollom and Amend 2005). Roden and Jin 2011 find yield rises in step with energy, which this assumes; their slope is to be read (fudge register)",
      "activities": "Typical modern seawater and pore water: dissolved O2 near air saturation, nanomolar H2, millimolar bicarbonate, 28 mM sulfate, micromolar reduced species; Fe2+ at Archean-ocean levels (about 50 micromolar). Assumptions to replace with world chemistry; a habitat may set activity.<species>",
      "export": "Ocean: about a fifth of sunlit production sinks out of the surface layer (biological pump, about 10 of 50 Gt C per year; Henson et al. 2011, https://doi.org/10.1029/2011GL046735, recalled); land: nearly all plant production reaches the soil as litter and roots (Schlesinger and Andrews 2000, https://doi.org/10.1023/A:1006247623877, recalled)",
-     "supplies": "reductant_mol_yr is read as hydrogen, the reductant Chyba and Hand 2001 and serpentinisation supply; a pack with better chemistry maps it elsewhere"
+     "supplies": "reductant_mol_yr is read as hydrogen, the reductant serpentinisation supplies; a pack with better chemistry maps it elsewhere"
     }
    },
    "life_history": {
@@ -2106,7 +2104,7 @@
      "Krissansen-Totton, J., Olson, S. and Catling, D. C. 2018, Science Advances 4, eaao5747: O2-CH4 disequilibrium",
      "Luger, R. and Barnes, R. 2015, Astrobiology 15, 119: abiotic oxygen from water loss round M dwarfs",
      "Seager, S., Turner, E. L., Schafer, J. and Ford, E. B. 2005, Astrobiology 5, 372: the vegetation red edge",
-     "Kiang, N. Y., Segura, A., Tinetti, G. et al. 2007, Astrobiology 7, 252 (Spectral signatures of photosynthesis II: coevolution with other stars), https://arxiv.org/abs/astro-ph/0701391: pigment absorption and the red edge shift with the host star",
+     "Kiang, N. Y., Segura, A., Tinetti, G. et al. 2007, Astrobiology 7, 252 (Spectral signatures of photosynthesis II: coevolution with other stars): pigment absorption and the red edge shift with the host star. https://arxiv.org/abs/astro-ph/0701391",
      "Reeburgh, W. S. 2007, Chem. Rev. 107, 486: about 0.5% of production decays as methane",
      "Kasting, J. F. 2005, Precambrian Research 137, 119: Archean methane of 100 to 1000 ppm"
     ],
@@ -2376,7 +2374,7 @@
      ]
     ],
     "sources": [
-     "Kiang, N. Y. et al. 2007, Astrobiology 7, 252, https://arxiv.org/abs/astro-ph/0701391: a pigment's colour follows the photon flux at the ground, and so the host star",
+     "Kiang, N. Y. et al. 2007, Astrobiology 7, 252: a pigment's colour follows the photon flux at the ground, and so the host star. https://arxiv.org/abs/astro-ph/0701391",
      "Arp, T. B. et al. 2020, Science 368, 1490, https://doi.org/10.1126/science.aba6630: photosynthetic pigments sit on the steep flanks of the spectrum, which quiets the supply",
      "DasSarma, S. and Schwieterman, E. W. 2021, International Journal of Astrobiology 20(3), https://doi.org/10.1017/S1473550418000423: retinal pigments, and an early purple Earth",
      "Meador, W. E. and Weaver, W. R. 1980, Journal of the Atmospheric Sciences 37, 630: the two-stream equations whose deep-layer limit gives a stand's reflectance",
