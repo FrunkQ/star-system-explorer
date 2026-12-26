@@ -38,3 +38,9 @@ Brought into view on a slow phone it still costs that long, once. Making that fi
 - `governor.test.ts`: a device at 800 ms a frame takes every reduction inside 15 s; one long pause is not a slow frame.
 - `render.e2e.mjs`: the card's globe is not drawn out of sight and draws when scrolled to. A frame time still blank just
   after a step no longer counts as settled (a tightening). No limit or wait was changed.
+
+## Golden
+
+`tests/golden/areas/living.jsonl`, one line: main was red at 18e1d8d1 because GD1 recorded it before CR12 corrected rock's
+radioactive heat. The same line as PRs 1366, 1367, 1372, 1374 and 1378 carry, equal to CI's own wasm answer. Nothing in this
+package reaches the kernel.
