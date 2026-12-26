@@ -17,6 +17,9 @@ export interface StarNowAsk {
   clock: number;
   /** Star seconds each picture stands for (a picture every tenth of a second: clock / 10). */
   span: number;
+  /** Star seconds this one picture stands for in a look ahead that is running (ui-contract fate.ts `standsFor`): its
+   * cells, and the limb they lift, are the average of all that time, reduced motion or not. */
+  stands_s?: number;
   /** The viewer asked for reduced motion: nothing flashes. */
   calm?: boolean;
   light?: StarDraw["light"];
@@ -108,13 +111,16 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
   // Under reduced motion the cells hold still at the star's present.
   const cellT = ask.calm ? s.age_s : ask.t;
   const granules = showCells ? churningGranules(s.address, conv!.granules_across, cellT, conv!.granule_lifetime_s) : null;
-  // They come up with the cells that lift them.
-  const lumps = limbLumps(conv, s.radius) * (showCells ? granulesShown(conv!.granules_across, seenPx) : 1);
+  // A picture that stands for many cells' lives shows their average (granuleBlur). Held still for reduced motion they
+  // stay sharp, unless the picture is an age of a running look ahead.
+  const averaged = (life_s: number) => granuleBlur(life_s, Math.max(ask.stands_s ?? 0, ask.calm ? 0 : ask.span));
+  // They come up with the cells that lift them, and even out with them.
+  const lumps = limbLumps(conv, s.radius) * (showCells ? granulesShown(conv!.granules_across, seenPx) : 1) * (conv ? averaged(conv.granule_lifetime_s) : 1);
   // The larger cells (the kernel's supergranule scale): drawn where the disc resolves them, each at its own contrast.
   const bigN = Number(conv?.network_cells ?? 0);
   const bigDt = conv && light === "visible" ? bigCellContrast(conv) : 0;
-  const bigCells = bigDt > 0 && bigN > 0 && granulesShow(cellsAcross(Math.max(4, bigN)), seenPx) ? { granules: churningBigCells(s.address, bigN, cellT, conv!.supergranule_lifetime_s), dt: bigDt * granulesShown(cellsAcross(Math.max(4, bigN)), seenPx) * (!ask.calm ? granuleBlur(conv!.supergranule_lifetime_s, ask.span) : 1) } : null;
-  drawStar(face, { teff_k: teffNow, spots, lon_deg: lonView - turnAt(s, ask.t), lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells ? granulesShown(conv!.granules_across, seenPx) * (ask.calm ? 1 : granuleBlur(conv!.granule_lifetime_s, ask.span)) : 1, bigCells, lumps }, disc);
+  const bigCells = bigDt > 0 && bigN > 0 && granulesShow(cellsAcross(Math.max(4, bigN)), seenPx) ? { granules: churningBigCells(s.address, bigN, cellT, conv!.supergranule_lifetime_s), dt: bigDt * granulesShown(cellsAcross(Math.max(4, bigN)), seenPx) * averaged(conv!.supergranule_lifetime_s) } : null;
+  drawStar(face, { teff_k: teffNow, spots, lon_deg: lonView - turnAt(s, ask.t), lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells ? granulesShown(conv!.granules_across, seenPx) * averaged(conv!.granule_lifetime_s) : 1, bigCells, lumps }, disc);
   const boost = flareBoost(s, shown) * pulse.light;
   const discDeg = Math.max(1e-4, ask.disc_deg ?? 0.25);
   const reachDeg = ask.reach_deg ?? haloReachDeg(discDeg);
