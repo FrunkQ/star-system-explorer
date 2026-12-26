@@ -748,7 +748,7 @@
     "n": {
      "value": 0.792,
      "grade": "derived",
-     "source": "McMahon 1973, after Greenhill 1881: a tapering column under its own weight"
+     "source": "McMahon 1973, after Greenhill 1881: a pole of even width under its own weight (Greenhill's constant works out at 0.788)"
     },
     "bs": {
      "value": 0.45,
@@ -870,7 +870,7 @@
     },
     "explain": {
      "curious": "Double a tree's height and its trunk must grow nearly three times as thick, or it folds under itself. Heavy worlds grow stout stems, light ones wands, and thick windy air wants stout stems too.",
-     "science": "The larger of two widths. Buckling under its own weight: H = 0.792 (E / ρg)^⅓ D^⅔, with the plant standing at a share of the height at which it would buckle. Snapping in a storm: the crown's drag at its middle bends a round stem, which breaks at 32 M / (π D³)."
+     "science": "The larger of two widths. Buckling under its own weight: H = 0.792 (E / ρg)^⅓ D^⅔ for a pole of even width, with the plant standing at a share of the height at which it would buckle. Snapping in a storm: the crown's drag at its middle bends a round stem, which breaks at 32 M / (π D³)."
     },
     "examples": [
      {
@@ -915,6 +915,7 @@
    ],
    "references": [
     "Horn, H. S. 1971, The Adaptive Geometry of Trees, Princeton University Press",
+    "Givnish, T. J. 2020, The adaptive geometry of trees revisited, The American Naturalist: Horn's own model favours one layer in any light if growth per unit spent is what counts; many layers may win in bright places by losing less water, needing less branch and suffering less glare. doi:10.1086/708498",
     "Monsi, M. and Saeki, T. 2005, On the factor light in plant communities and its importance for matter production, Annals of Botany 95, 549 (a translation of the 1953 paper). doi:10.1093/aob/mci052"
    ],
    "shown": "n = ln(N / N_least) / k",

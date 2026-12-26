@@ -71,7 +71,10 @@ fn an_o_stars_glow_has_a_teal_heart_and_a_red_rim() {
     let ratio = line(&d.light, "oiii") / line(&d.light, "oiii-4959");
     // Three photons to one from the same level, each 5007 photon a little
     // less energetic.
-    assert!((ratio - 3.0 * 495.891 / 500.684).abs() < 1e-9, "{ratio}");
+    assert!(
+        (ratio - 0.7506 / 0.2494 * 495.891 / 500.684).abs() < 1e-9,
+        "{ratio}"
+    );
     assert!(o3 > 0.3 && o3 < 10.0, "[O III]/Hβ {o3}");
     assert!(s2 > 0.01 && s2 < 0.5, "[S II]/Hα {s2}");
     let (zo, zs) = (zone(&d.light, "oiii"), zone(&d.light, "sii"));

@@ -92,7 +92,7 @@
                   "yield": 0.0046
                 }
               ],
-              "source": "N2+ first negative, prompt (about 1e-8 s; Whiter et al. 2023, doi:10.5194/angeo-41-1-2023); 391.4 nm is about 3.3 times 427.8 nm in photons, from Earth yields per energy: about 1 kR of 557.7 nm and 200 R of 427.8 nm per erg cm⁻² s⁻¹ of electrons (Rees and Luckey 1974, J. Geophys. Res. 79, 5181, doi:10.1029/JA079i034p05181), divided by oxygen's or nitrogen's share of the air near 110 km"
+              "source": "N2+ first negative, 65.8 ± 3.5 ns for the state that gives 391.4 nm (Bennett and Dalby 1959, J. Chem. Phys. 31, 434, doi:10.1063/1.1730370); 391.4 nm is about 3.3 times 427.8 nm in photons, from Earth yields per energy: about 1 kR of 557.7 nm and 200 R of 427.8 nm per erg cm⁻² s⁻¹ of electrons (Rees and Luckey 1974, J. Geophys. Res. 79, 5181, doi:10.1029/JA079i034p05181), divided by oxygen's or nitrogen's share of the air near 110 km"
             }
           },
           {

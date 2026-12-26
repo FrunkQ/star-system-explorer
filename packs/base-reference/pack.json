@@ -17215,7 +17215,7 @@
         "medium": "air",
         "src": "storey2014",
         "also": [
-         "storey-nlevel",
+         "storey2000",
          "nist-asd-ion"
         ],
         "check": "unverified",
@@ -17226,9 +17226,9 @@
          "lower_weight": 9,
          "upper_weight": 5,
          "upper_cm": 20065.5,
-         "share": 0.25
+         "share": 0.2494
         },
-        "note": "Collision strengths 0.24917, 0.75062 and 1.26198 from 3P0, 3P1 and 3P2 to 1D2, summed over the 3P term (weight 9); 1D2 lies 20273.27 cm-1 above 3P0 (table 5), 20065.5 above the term's weighted centre. The 500.7 and 495.9 nm lines share the 1D2 level's decays about three to one; the exact ratio from Storey and Zeippen 2000 (MNRAS 312, 813) is a stand-in until checked (fudge register F64). De-excitation not worked: 1D2's critical density is far above nebular densities."
+        "note": "Collision strengths 0.24917, 0.75062 and 1.26198 from 3P0, 3P1 and 3P2 to 1D2, summed over the 3P term (weight 9); 1D2 lies 20273.27 cm-1 above 3P0 (table 5), 20065.5 above the term's weighted centre. The 500.7 and 495.9 nm lines share the 1D2 level's decays 3.01 to 1 (Storey and Zeippen 2000). De-excitation not worked: 1D2's critical density is far above nebular densities."
        },
        {
         "id": "oiii",
@@ -17237,7 +17237,7 @@
         "medium": "air",
         "src": "storey2014",
         "also": [
-         "storey-nlevel",
+         "storey2000",
          "nist-asd-ion"
         ],
         "check": "unverified",
@@ -17248,9 +17248,9 @@
          "lower_weight": 9,
          "upper_weight": 5,
          "upper_cm": 20065.5,
-         "share": 0.75
+         "share": 0.7506
         },
-        "note": "Collision strengths 0.24917, 0.75062 and 1.26198 from 3P0, 3P1 and 3P2 to 1D2, summed over the 3P term (weight 9); 1D2 lies 20273.27 cm-1 above 3P0 (table 5), 20065.5 above the term's weighted centre. The 500.7 and 495.9 nm lines share the 1D2 level's decays about three to one; the exact ratio from Storey and Zeippen 2000 (MNRAS 312, 813) is a stand-in until checked (fudge register F64). De-excitation not worked: 1D2's critical density is far above nebular densities."
+        "note": "Collision strengths 0.24917, 0.75062 and 1.26198 from 3P0, 3P1 and 3P2 to 1D2, summed over the 3P term (weight 9); 1D2 lies 20273.27 cm-1 above 3P0 (table 5), 20065.5 above the term's weighted centre. The 500.7 and 495.9 nm lines share the 1D2 level's decays 3.01 to 1 (Storey and Zeippen 2000). De-excitation not worked: 1D2's critical density is far above nebular densities."
        }
       ]
      }
@@ -25657,10 +25657,10 @@
      "doi": "10.1007/BF00375484"
     },
     {
-     "id": "storey-nlevel",
-     "text": "Storey, N-level atoms notes (University of Maryland): the [O III] 500.7 and 495.9 nm lines share the 1D2 level's decays about three to one",
-     "status": "unverified",
-     "url": "https://pages.astro.umd.edu/~jpha/N-level.pdf"
+     "id": "storey2000",
+     "text": "Storey, P. J. and Zeippen, C. J. 2000, MNRAS 312, 813: theoretical values for the [O III] 5007/4959 line-intensity ratio (decays 3.01 to 1, intensities 2.98 to 1)",
+     "status": "verified",
+     "doi": "10.1046/j.1365-8711.2000.03184.x"
     },
     {
      "id": "storey2014",

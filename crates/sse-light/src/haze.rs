@@ -255,7 +255,7 @@ pub fn reflect_with(
         }
     });
     let mut references = vec![
-        "van de Hulst, H. C. 1957, Light Scattering by Small Particles (anomalous diffraction). doi:10.1063/1.3060205".to_string(),
+        "van de Hulst, H. C. 1957, Light Scattering by Small Particles, Wiley (Dover 1981), section 11.22 (anomalous diffraction)".to_string(),
         "Meador, W. E. and Weaver, W. R. 1980, J. Atmos. Sci. 37, 630 (two-stream). doi:10.1175/1520-0469(1980)037<0630:TSATRT>2.0.CO;2".to_string(),
     ];
     for t in tables.iter().flatten() {

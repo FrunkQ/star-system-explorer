@@ -978,7 +978,7 @@ fn the_accretion_torque_turns_over_at_equilibrium() {
 
 /// Gravitational waves from a slightly lopsided crust cap an accreting
 /// neutron star's spin where their torque equals the gas's (Bildsten 1998):
-/// near 730 Hz at 1e-9 solar masses a year (Chakrabarty et al. 2003), and no
+/// near 730 Hz at 1e-9 solar masses a year (Chakrabarty 2008), and no
 /// fed neutron star in a sweep of pairs spins past the cap at its own feed.
 #[test]
 fn gravitational_waves_cap_a_recycled_pulsars_spin() {

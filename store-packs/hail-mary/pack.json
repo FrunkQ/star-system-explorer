@@ -141,8 +141,7 @@
          "v": 5.8,
          "unit": "Gyr",
          "src": "mamajek2008",
-         "check": "unverified",
-         "note": "the star's activity"
+         "note": "the star's activity and spin, table 13"
         }
        }
       },
@@ -279,9 +278,9 @@
       },
       {
        "id": "mamajek2008",
-       "status": "unread",
+       "status": "read",
        "doi": "10.1086/591785",
-       "text": "Mamajek, E. E. and Hillenbrand, L. A. 2008, ApJ 687, 1264: ages of nearby stars from their activity. The two ages here are from memory and still to be checked in its tables."
+       "text": "Mamajek, E. E. and Hillenbrand, L. A. 2008, ApJ 687, 1264: ages of nearby stars from their activity and spin; the two ages here are in table 13."
       }
      ]
     },
@@ -326,8 +325,7 @@
          "v": 5.6,
          "unit": "Gyr",
          "src": "mamajek2008",
-         "check": "unverified",
-         "note": "the star's activity"
+         "note": "the star's activity and spin, table 13"
         }
        }
       },
@@ -541,9 +539,9 @@
       },
       {
        "id": "mamajek2008",
-       "status": "unread",
+       "status": "read",
        "doi": "10.1086/591785",
-       "text": "Mamajek, E. E. and Hillenbrand, L. A. 2008, ApJ 687, 1264: ages of nearby stars from their activity. The two ages here are from memory and still to be checked in its tables."
+       "text": "Mamajek, E. E. and Hillenbrand, L. A. 2008, ApJ 687, 1264: ages of nearby stars from their activity and spin; the two ages here are in table 13."
       },
       {
        "id": "bond2017",

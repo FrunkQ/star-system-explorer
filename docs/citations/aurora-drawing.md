@@ -20,9 +20,10 @@ red 250 km in 150 to 350 km. They are the light thread's to use for MF9 part 2's
 
 | # | Reference | Relied on | Status | Checked |
 |---|---|---|---|---|
-| AU7 | Kawamura et al. 2020, Earth Planets Space 72. doi:10.1186/s40623-020-01229-8 | oxygen green 557.7 nm, lifetime 0.7 to 0.75 s, peak 100 to 115 km; red 630.0 and 636.4 nm, about 110 s, 150 to 350 km; N₂⁺ 391.4 and 427.8 nm, about 10⁻⁸ s, 100 to 120 km | checked (Consensus pass) | Earth table, section 15 |
+| AU7 | Kawamura et al. 2020, Earth Planets Space 72. doi:10.1186/s40623-020-01229-8 | oxygen green 557.7 nm, lifetime 0.7 to 0.75 s, peak 100 to 115 km; red 630.0 and 636.4 nm, about 110 s, 150 to 350 km; N₂⁺ 391.4 and 427.8 nm, 100 to 120 km (lifetime: AU9a) | checked (Consensus pass) | Earth table, section 15 |
 | AU8 | Kalogerakis et al. 2009, Ann. Geophys. 27, 2183. doi:10.5194/angeo-27-2183-2009 | the same Earth table | checked (Consensus pass) | as AU7 |
-| AU9 | Whiter et al. 2023, Ann. Geophys. 41, 1. doi:10.5194/angeo-41-1-2023 | the same Earth table | checked (Consensus pass) | as AU7 |
+| AU9 | Whiter et al. 2023, Ann. Geophys. 41, 1. doi:10.5194/angeo-41-1-2023 | heights only: green peaks at 114.8 km on average, N₂⁺ 427.8 nm at 116.6 km | abstract read | not a source for the lifetime |
+| AU9a | Bennett and Dalby 1959, J. Chem. Phys. 31, 434. doi:10.1063/1.1730370 | N₂⁺ 391.4 nm lifetime, 65.8 ± 3.5 ns | abstract read | the pack's 66 ns |
 | AU10 | Dyudina et al. 2016, Saturn's aurora observed by the Cassini camera at visible wavelengths, Icarus 263, 32. doi:10.1016/j.icarus.2015.05.022 | a hydrogen giant's visible aurora: pink low, purple at 1000 to 1500 km, strong H-alpha (the check against which part 2's hydrogen lines are drawn) | checked, primary | quoted |
 | AU11 | Knutsen et al. 2025, Detection of visible-wavelength aurora on Mars, Sci. Adv. 11(20), eads1563. doi:10.1126/sciadv.ads1563 | Mars's green line 101 ± 14 R: a long-exposure subject, near invisible to the Eye exposure | checked, primary | re-read in the pass |
 | AU12 | Slanger et al. 2001, Science 291, 463. doi:10.1126/science.291.5503.463; Gray et al. 2014, Icarus 233, 342. doi:10.1016/j.icarus.2014.01.029 | Venus's green line (night airglow; stronger after ejections) | checked (Consensus pass) | section 15 |

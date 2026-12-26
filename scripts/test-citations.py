@@ -34,6 +34,7 @@ CASES = [
     ("Horizons, 2004-07-02", []),
     ("In 1999 the probe; Since 2005; January 2020; Voyager 1977", []),
     ("Astronomy & Astrophysics 2023", []),
+    ("Wiley (Dover 1981); (Syfy 2015 to 2018, Amazon 2019 to 2022); in Black Holes (Les Houches 1972)", []),
 ]
 
 
@@ -78,8 +79,19 @@ def split_list_tests():
     return bad
 
 
+def json_list_tests():
+    """A block's references are plain strings in a list: each is read, under the block's own id."""
+    block = {"atoms": [{"id": "sse.life.stem", "references": ["McMahon, T. 1973, Science 179, 1201", {"text": "Horn 1971", "doi": "10.1/x"}]}]}
+    got = [(text, ctx) for _, text, ctx in c.json_strings(block, "", "")]
+    want = ("McMahon, T. 1973, Science 179, 1201", "sse.life.stem")
+    if want not in got or not any(t.startswith("Horn 1971 doi:") for t, _ in got):
+        print(f"FAIL strings in lists: {got}")
+        return 1
+    return 0
+
+
 def main():
-    bad = split_list_tests()
+    bad = split_list_tests() + json_list_tests()
     for text, want in CASES:
         got = keys(text)
         if got != want:
@@ -102,7 +114,7 @@ def main():
         bad += 1
     if bad:
         sys.exit(1)
-    print(f"citations tests: {len(CASES) + 8} passed")
+    print(f"citations tests: {len(CASES) + 9} passed")
 
 
 if __name__ == "__main__":
