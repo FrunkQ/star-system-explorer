@@ -308,6 +308,7 @@
        "lights_in",
        "set_groundwork",
        "groundworks_on",
+       "read_dams",
        "keep_design",
        "designs",
        "ship_sums",

@@ -5552,6 +5552,152 @@
    }
   },
   {
+   "id": "sse.surface.dam_lake",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "depth",
+     "letter": "D"
+    },
+    {
+     "port": "volume",
+     "letter": "V"
+    },
+    {
+     "port": "flow",
+     "letter": "Q"
+    },
+    {
+     "port": "density",
+     "letter": "rho"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "filling_time",
+     "letter": "t"
+    },
+    {
+     "port": "foot_pressure",
+     "letter": "P"
+    },
+    {
+     "port": "push_per_metre",
+     "letter": "F"
+    },
+    {
+     "port": "fall_power",
+     "letter": "W"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "density",
+     "says": "density"
+    },
+    {
+     "port": "gravity",
+     "says": "gravity"
+    }
+   ],
+   "references": [
+    "Ling, S. J., Sanny, J. and Moebs, W. 2016, University Physics volume 1, OpenStax, section 14.1: pressure in a liquid at rest and the force on a dam. https://openstax.org/books/university-physics-volume-1/pages/14-1-fluids-density-and-pressure"
+   ],
+   "shown": "t = V / Q,  P = ρ g D,  F = ½ ρ g D²,  W = ρ g Q D",
+   "equation": {
+    "name": "What a dam holds back",
+    "formula": "t = if Q > 0 then V / Q else 0\nP = rho * g * D\nF = rho * g * D * D / 2\nW = rho * g * Q * D",
+    "inputs": {
+     "D": {
+      "kind": "surface.dam_depth",
+      "unit": "m",
+      "name": "how deep the lake stands against the wall's foot"
+     },
+     "V": {
+      "kind": "surface.lake_volume",
+      "unit": "m3",
+      "name": "how much the lake holds"
+     },
+     "Q": {
+      "kind": "surface.river_flow",
+      "unit": "m3 s-1",
+      "name": "the river's mean flow into it"
+     },
+     "rho": {
+      "kind": "material.density",
+      "unit": "kg m-3",
+      "name": "the liquid's density"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the world's gravity at the ground"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "surface.lake_filling_time",
+      "unit": "s",
+      "name": "how long the river takes to fill it (0 where no river runs)"
+     },
+     "P": {
+      "kind": "surface.dam_foot_pressure",
+      "unit": "Pa",
+      "name": "the liquid's pressure at the wall's foot"
+     },
+     "F": {
+      "kind": "surface.dam_push",
+      "unit": "N/m",
+      "name": "the push on each metre of the wall's length"
+     },
+     "W": {
+      "kind": "surface.dam_fall_power",
+      "unit": "W",
+      "name": "the power in the river falling the lake's depth, before any machine's losses"
+     }
+    },
+    "source": {
+     "text": "Ling, S. J., Sanny, J. and Moebs, W. 2016, University Physics volume 1, OpenStax, section 14.1",
+     "url": "https://openstax.org/books/university-physics-volume-1/pages/14-1-fluids-density-and-pressure",
+     "where": "pressure in a liquid at rest and the force on a dam; the filling time is volume over flow, the power weight times fall"
+    },
+    "explain": {
+     "curious": "A dam feels the depth of the water, not the size of the lake: twice as deep pushes four times as hard, and a lake a hundred kilometres long pushes no harder than a pond as deep.",
+     "science": "A liquid at rest presses by its depth, ρ g D at the foot, and by half that on average over the wall. The filling time takes the river's mean flow and leaves out rain on the lake, seepage and drying. The power is all of the fall's; turbines keep about nine tenths of it."
+    },
+    "examples": [
+     {
+      "D": 55.0,
+      "V": 200000000.0,
+      "Q": 400.0,
+      "rho": 1000.0,
+      "g": 9.7,
+      "t": 500000.0,
+      "P": 533500.0,
+      "F": 14671250.0,
+      "W": 213400000.0
+     },
+     {
+      "D": 30.0,
+      "V": 10000000.0,
+      "Q": 0.0,
+      "rho": 450.0,
+      "g": 1.35,
+      "t": 0.0,
+      "P": 18225.0,
+      "F": 273375.0,
+      "W": 0.0
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.surface.river_valley",
    "version": "1.0.0",
    "cost": "trivial",

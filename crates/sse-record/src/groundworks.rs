@@ -31,6 +31,9 @@ pub const MAX_POINTS: usize = 256;
 pub const MAX_WIDE_M: f64 = 100_000.0;
 pub const MAX_CHANGE_M: f64 = 20_000.0;
 
+/// How far below a dam's top its lake is kept where nobody says, m.
+pub const FREEBOARD_M: f64 = 3.0;
+
 /// What a groundwork does to the ground under it.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -55,6 +58,17 @@ pub struct GroundShape {
     /// Bring to a level by digging alone, or by filling alone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub only: Option<Only>,
+    /// DM1: it is a dam: a wall that holds a lake back, the water kept this
+    /// far below the wall's top, m. What the lake is follows from the ground
+    /// (`read_dams`) and is never kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub freeboard_m: Option<f64>,
+}
+
+impl GroundShape {
+    pub fn is_dam(&self) -> bool {
+        self.freeboard_m.is_some()
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -74,6 +88,8 @@ pub struct GroundworkDraft {
     pub name: String,
     /// Who or what made it, in words.
     pub made_by: String,
+    /// What kind of thing it is, in words: "mine pit", "spoil tip", "dam".
+    pub kind: String,
     /// The game master passes it off as a natural feature, under this name
     /// ("" for none).
     pub natural: Option<String>,
@@ -94,6 +110,8 @@ pub struct GroundworkRecord {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub made_by: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub kind: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub natural: Option<String>,
     /// It is known to be somebody's work. False only in what a player is told
@@ -136,6 +154,7 @@ impl GroundworkRecord {
             r.artificial = false;
             r.name = name;
             r.made_by = String::new();
+            r.kind = String::new();
             r.since_s = None;
             r.id = number.to_string();
             if let Ok(a) = r.world.child_key("ground", &r.id) {
@@ -187,6 +206,17 @@ pub fn check(s: &GroundShape) -> Result<(), String> {
     if s.half_width_m + s.side_m <= 0.0 {
         return Err("a groundwork has a width: half_width_m or side_m above 0".into());
     }
+    if let Some(f) = s.freeboard_m {
+        if !(0.0..=1000.0).contains(&f) {
+            return Err("freeboard_m is from 0 to 1000 m".into());
+        }
+        if s.line.len() < 2 || s.only != Some(Only::Fill) || !matches!(s.change, Change::ToM(_)) {
+            return Err(
+                "a dam is a line of two points or more that fills to one level (only: fill, to_m)"
+                    .into(),
+            );
+        }
+    }
     match &s.change {
         Change::ByM(m) => {
             if !(m.abs() <= MAX_CHANGE_M && *m != 0.0) {
@@ -199,6 +229,9 @@ pub fn check(s: &GroundShape) -> Result<(), String> {
             }
         }
         Change::ToM(z) => {
+            if s.is_dam() && z.len() != 1 {
+                return Err("a dam's top is one level: to_m with one number".into());
+            }
             if (z.len() != 1 && z.len() != s.line.len()) || z.iter().any(|x| !x.is_finite()) {
                 return Err("to_m takes one level, or one for each point of the line".into());
             }
@@ -263,7 +296,14 @@ pub fn set_groundwork(
                 }),
             );
         }
-        for (k, v) in [("name", &d.name), ("made_by", &d.made_by)] {
+        if let Some(f) = d.shape.freeboard_m {
+            m.insert("freeboard_m".into(), Value::Float(f));
+        }
+        for (k, v) in [
+            ("name", &d.name),
+            ("made_by", &d.made_by),
+            ("kind", &d.kind),
+        ] {
             if !v.is_empty() {
                 m.insert(k.into(), text(v));
             }
@@ -315,6 +355,7 @@ fn read(e: &Event, m: &BTreeMap<String, Value>) -> Option<GroundworkRecord> {
             Some("fill") => Some(Only::Fill),
             _ => None,
         },
+        freeboard_m: num(m.get("freeboard_m")),
     };
     check(&shape).ok()?;
     let said = |k: &str| field(m, k).map(str::to_string);
@@ -325,6 +366,7 @@ fn read(e: &Event, m: &BTreeMap<String, Value>) -> Option<GroundworkRecord> {
         shape,
         name: said("name").unwrap_or_default(),
         made_by: said("made_by").unwrap_or_default(),
+        kind: said("kind").unwrap_or_default(),
         natural: said("natural"),
         artificial: true,
         since_s: Some(e.body.occurred_at.s),

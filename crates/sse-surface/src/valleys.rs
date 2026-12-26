@@ -68,6 +68,22 @@ struct Reach {
     ends: [End; 2],
     /// The river's level at even steps along the reach, never rising.
     floor_m: [f64; STEPS + 1],
+    /// Its mean flow, m³/s, and how deep the valley is at each end, m.
+    flow_m3_s: f64,
+    deep_m: [f64; 2],
+}
+
+/// A step of a river's valley, on the ground.
+#[derive(Clone, Copy, Debug)]
+pub struct Step {
+    pub at: [f64; 3],
+    /// The river's level there, m from the datum, and its mean flow, m³/s.
+    pub floor_m: f64,
+    pub flow_m3_s: f64,
+    /// How far it falls for each metre along.
+    pub fall: f64,
+    /// About how long a wall across it is, m (from the valley's own numbers).
+    pub across_m: f64,
 }
 
 /// Steps a reach's level is held at.
@@ -260,6 +276,8 @@ impl Valleys {
                 per2: 1.0 / dot(along, along).max(1e-300),
                 ends: [end, far],
                 floor_m: [0.0; STEPS + 1],
+                flow_m3_s: net.flow_m3_s(c),
+                deep_m: [deep, deep_far],
             });
             cells.push((c, rc));
         }
@@ -294,6 +312,8 @@ impl Valleys {
                     ends[c],
                 ],
                 floor_m: [0.0; STEPS + 1],
+                flow_m3_s: 0.0,
+                deep_m: [0.0; 2],
             });
             cells.push((up, c));
         }
@@ -477,6 +497,64 @@ impl Valleys {
         } else {
             h - 2.0 * cut_m + fill_m
         }
+    }
+
+    /// Where the valleys are deep enough for a wall `height_m` high, the
+    /// shortest walls first: one place at most for each stretch of river
+    /// between two of its cells.
+    // plumbing: turns the valley's cross-section round, how wide it is at a height.
+    pub fn deep_steps(&self, height_m: f64) -> Vec<Step> {
+        let mut out: Vec<Step> = vec![];
+        for r in self.reaches.iter().filter(|r| r.flow_m3_s > 0.0) {
+            let len = m::sqrt(dot(r.along, r.along)) * self.radius_m;
+            let mut best: Option<Step> = None;
+            for i in 1..STEPS {
+                let t = i as f64 / STEPS as f64;
+                let deep = lerp(r.deep_m[0], r.deep_m[1], t);
+                let [a, b] = &r.ends;
+                let flank = lerp(a.flank, b.flank, t);
+                if deep <= 1.05 * height_m || flank <= 0.0 {
+                    continue;
+                }
+                let past = -deep / flank * m::ln(1.0 - height_m / deep);
+                let across_m = 2.0 * (lerp(a.half_m, b.half_m, t) + past);
+                if best.is_none_or(|b| across_m < b.across_m) {
+                    let k = ((t * STEPS as f64) as usize).min(STEPS - 1);
+                    best = Some(Step {
+                        at: self.on_ground(unit([
+                            r.from[0] + t * r.along[0],
+                            r.from[1] + t * r.along[1],
+                            r.from[2] + t * r.along[2],
+                        ])),
+                        floor_m: r.floor_at(t),
+                        flow_m3_s: r.flow_m3_s,
+                        fall: (r.floor_m[k] - r.floor_m[k + 1]) * STEPS as f64 / len.max(1.0),
+                        across_m,
+                    });
+                }
+            }
+            out.extend(best);
+        }
+        out.sort_by(|a, b| a.across_m.total_cmp(&b.across_m));
+        out
+    }
+
+    /// The mean flow of the river whose floor `d` (in plate cell `cell`)
+    /// lies on or beside, m³/s; none where no valley reaches.
+    pub(super) fn flow_at(&self, d: [f64; 3], cell: usize) -> Option<f64> {
+        let q = self.straight(d);
+        self.near(cell)
+            .iter()
+            .map(|&k| &self.reaches[k as usize])
+            .filter(|r| r.flow_m3_s > 0.0)
+            .map(|r| {
+                let (t, x) = self.to_reach(r, q);
+                let half = lerp(r.ends[0].half_m, r.ends[1].half_m, t);
+                (x, half, r.flow_m3_s)
+            })
+            .filter(|(x, half, _)| *x < half + 0.1 * self.span_m)
+            .max_by(|a, b| a.2.total_cmp(&b.2))
+            .map(|x| x.2)
     }
 
     /// The deepest valley a child level can show that its parent, whose

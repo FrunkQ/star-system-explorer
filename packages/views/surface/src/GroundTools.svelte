@@ -10,10 +10,11 @@
     points,
     says,
     busy,
+    ready,
     onkeep,
     onclear,
     onclose,
-  }: { tool: GroundTool; wide: number; high: number; name: string; points: number; says: string; busy: boolean; onkeep: () => void; onclear: () => void; onclose: () => void } = $props();
+  }: { tool: GroundTool; wide: number; high: number; name: string; points: number; says: string; busy: boolean; /** There is something to keep. */ ready: boolean; onkeep: () => void; onclear: () => void; onclose: () => void } = $props();
   const t = $derived(GROUND_TOOLS.find((x) => x.id === tool)!);
   // Sliders run by ratio, so a hand's width and a quarry are both easy to reach.
   const WIDE: [number, number] = [2, 2000];
@@ -25,7 +26,7 @@
     const step = 10 ** (Math.floor(Math.log10(v)) - 1);
     return step >= 1 ? Math.round(v / step) * step : Math.round(v / step) / Math.round(1 / step);
   };
-  const need = $derived(points === 0 ? (t.line ? "Press the ground where it starts." : "Press the ground where you want it.") : t.line && points === 1 ? "Press again for the next point." : "");
+  const need = $derived(points === 0 ? (t.line ? "Press the ground where it starts." : tool === "dam" ? "Press the floor of a valley, on its river." : "Press the ground where you want it.") : t.line && points === 1 ? "Press again for the next point." : "");
 </script>
 
 <div class="tools" role="group" aria-label="Shape the ground" data-ground-tools={tool}>
@@ -34,14 +35,14 @@
     <button class="quiet" onclick={onclose} aria-label="Put the tools away" data-ground-tools-close>✕</button>
   </div>
   <div class="row">
-    <label>{t.line ? "Width" : "Across"} <input type="range" min="0" max="1" step="0.01" value={at(WIDE, wide)} oninput={(e) => (wide = of(WIDE, Number(e.currentTarget.value)))} aria-valuetext="{wide} metres" data-ground-wide /><output>{sayNumber(wide, 0, { upTo: 1 })} m</output></label>
+    {#if tool !== "dam"}<label>{t.line ? "Width" : "Across"} <input type="range" min="0" max="1" step="0.01" value={at(WIDE, wide)} oninput={(e) => (wide = of(WIDE, Number(e.currentTarget.value)))} aria-valuetext="{wide} metres" data-ground-wide /><output>{sayNumber(wide, 0, { upTo: 1 })} m</output></label>{/if}
     {#if tool !== "level"}<label>{tool === "dig" || tool === "cut" ? "Deep" : "High"} <input type="range" min="0" max="1" step="0.01" value={at(HIGH, high)} oninput={(e) => (high = of(HIGH, Number(e.currentTarget.value)))} aria-valuetext="{high} metres" data-ground-high /><output>{sayNumber(high, 0, { upTo: 1 })} m</output></label>{/if}
   </div>
   <p class="says" aria-live="polite" data-ground-says>{need || says}</p>
   {#if points > 0 && !need}
     <div class="row">
       <input type="text" bind:value={name} placeholder="Name it (if you like)" aria-label="Its name" maxlength="80" data-ground-name />
-      <button class="keep" onclick={onkeep} disabled={busy} data-ground-keep>Keep it</button>
+      <button class="keep" onclick={onkeep} disabled={busy || !ready} data-ground-keep>Keep it</button>
       <button onclick={onclear} data-ground-clear>Start again</button>
     </div>
   {/if}

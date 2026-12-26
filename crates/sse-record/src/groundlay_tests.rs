@@ -12,6 +12,7 @@ fn shape(line: &[[f64; 2]], half: f64, side: f64, change: Change) -> GroundShape
         side_m: side,
         change,
         only: None,
+        freeboard_m: None,
     }
 }
 

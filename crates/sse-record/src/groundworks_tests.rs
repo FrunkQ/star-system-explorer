@@ -20,9 +20,11 @@ fn pit() -> GroundworkDraft {
             side_m: 20.0,
             change: Change::ByM(-12.0),
             only: None,
+            freeboard_m: None,
         },
         name: "The old quarry".into(),
         made_by: "the colony".into(),
+        kind: "mine pit".into(),
         natural: None,
         writer: "gm".into(),
         reason: Some("the party will fall in".into()),
@@ -97,6 +99,7 @@ fn players_are_told_it_is_artificial_unless_the_gm_says_natural() {
     let gm = &at(&ch, 21, "gm")[0];
     assert!(gm.artificial);
     assert_eq!(gm.made_by, "the colony");
+    assert_eq!(gm.kind, "mine pit");
     assert_eq!(gm.natural.as_deref(), Some("Devil's Bowl"));
 }
 

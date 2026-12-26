@@ -17,7 +17,7 @@ Owner thread: "Build the jungle drop" (opened 25 Dec 2026). Plan: project files
 | WX7 rain and glow on the window | done; a True look on a real graphics card owed | `packages/TV11-TV13-the-landing-film.md` |
 | RV1 river valleys cut into the ground | done; a True look on a real graphics card owed | `packages/RV1-river-valleys.md` |
 | DG1 dig out and fill in ground, with the "artificial" label | done; a True look on a real graphics card owed | `packages/DG1-dig-and-add.md` |
-| DM1 dam and lake | after dig and add, same thread | |
+| DM1 dam and lake | done; a True look on a real graphics card owed | `packages/DM1-dam-and-lake.md` |
 | TV11 to TV13: the film, its cameras, green screen, gates and horizon | done; the same look owed; plays on watching time, not the campaign's clock | same |
 | FC7: a camera record | not started | |
 | GS1 the scene: world, drop ship, base, guided walk | done; the same look owed | `packages/GS1-the-jungle-drop.md` |

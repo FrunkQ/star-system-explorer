@@ -8,6 +8,7 @@ or filled oin when clicked on"; "the yser can "fobb it off as natural feature"",
 - **The record.** One dated event for each work (`record.groundwork`, `crates/sse-record/src/groundworks.rs`): a line of
   points, a width, a side it fades over, and either metres added or a level to bring the ground to. The world's own
   ground is never changed; works are laid over it in the order made. Kernel ops `set_groundwork` and `groundworks_on`.
+  `kind` (added with DM1) says what a work is for; the base maker writes the same records for pits, tips and platforms.
 - **The ground.** The kernel (`groundlay.rs`) and the renderer (`ground-works.ts`) do one sum, held to one golden
   (`tests/fixtures/groundworks.json`). The renderer lays again only the nodes under a work that changed, so taking one
   away gives back exactly what was there. Fresh ground is bare; plants grow on it once it is passed off as natural. The

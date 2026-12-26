@@ -44,10 +44,10 @@
   import { fallingName, groundUnder, latLonWords, placeWeatherForPlayers, placeWeatherOf, readPlaceWeather, weatherWords, type PlaceWeather, type SoundAir } from "../../../ui-contract/src/index.ts";
   import { hudOn } from "../../../ui-contract/src/index.ts";
   import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
-  import { commitGroundwork, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
+  import { bowed, commitGroundwork, damSays, damShape, lakeSide, type Dam, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
-  import { GroundWorks, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
+  import { damModel, damStand, GroundWorks, lakeAt, lakeMesh, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
   import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromRecord, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params, follow, onport }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext; onport?: (p: ViewPort | null) => void } = $props();
@@ -1066,18 +1066,22 @@
   /** Set them on the ground as drawn now, again whenever it sharpens under one of them, and light their lamps at dusk. */
   function placeThings(lit: boolean) {
     if (!gpu || !near) return;
-    const key = `${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}`)}|${lightParts["floodlight"] ? 1 : 0}`;
+    const key = `${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}`)}|${lightParts["floodlight"] ? 1 : 0}`;
     if (key === standsKey) return;
     standsKey = key;
     const half = near.half_m * 0.98;
     stands = things.filter((t) => Math.abs(t.at_m[0]) < half && Math.abs(t.at_m[1]) < half).map((thing) => ({ thing, stand: standBuilt(thing, (x, y) => bareGroundAt(x, y).z) }));
+    const walls = damsHere.map((d): (typeof stands)[number] => ({
+      thing: { id: d.id, name: "dam", at_m: d.line[0]!, model: damModel(d.id, d.line, d.dam.crest_m, d.half_m, d.side, (x, y) => bareGroundAt(x, y).z), wrecked: false },
+      stand: damStand(d.line, d.dam.crest_m, world!.radius_m),
+    }));
     // Every lamp's face is as bright as a floodlight's is over its glass (0.25 m), and as wide as its lumens then make it.
     const fl = lightParts["floodlight"]?.flux_lm ?? 0;
     const unit = luxPerUnit();
     const glass = 0.25;
     const L = lit && fl && unit > 0 ? fl / (Math.PI * Math.PI * glass * glass) / unit : 0;
     const c = linear(thermalColour(LAMP_K));
-    gpu.setBuilt(stands, { lit: L > 0, rgb: [c[0] * L, c[1] * L, c[2] * L], r_m: (lm) => glass * Math.sqrt(lm / Math.max(1, fl)) });
+    gpu.setBuilt([...stands, ...walls], { lit: L > 0, rgb: [c[0] * L, c[1] * L, c[2] * L], r_m: (lm) => glass * Math.sqrt(lm / Math.max(1, fl)) });
     touchedKey = "";
     builtShown = stands.length;
     builtLitShown = L > 0 ? stands.reduce((n, x) => n + (x.thing.wrecked ? 0 : x.thing.model.lamps.length), 0) : 0;
@@ -1153,8 +1157,8 @@
    */
   const groundAt = (x: number, y: number) => {
     const g = bareGroundAt(x, y);
-    const top = slabTop(x, y);
-    if (Number.isFinite(top) && top > g.z) g.z = top;
+    const top = Math.max(slabTop(x, y) || -Infinity, damTop(x, y, g.z));
+    if (top > g.z) g.z = top;
     return g;
   };
   const bareGroundAt = (x: number, y: number) => {
@@ -1396,15 +1400,20 @@
   let tool = $state<GroundTool>("dig");
   let toolWide = $state(40);
   let toolHigh = $state(5);
+  /** A dam's own height, so picking the tool offers one worth building. */
+  let damHigh = $state(60);
   let toolName = $state("");
   /** The points pressed for the tool in hand, in the site's frame, at the height of the ground before this change. */
   let toolPoints = $state.raw<{ x: number; y: number; lat: number; lon: number; z: number }[]>([]);
+  /** The dam in hand (the "dam" tool's own shape is the kernel's to find). */
+  let damDraft = $state.raw<Dam | null>(null);
   let worksBusy = $state(false);
   let worksRefused = $state("");
   const mayShape = $derived.by(() => mayMark && !!ctx?.session.groundworksOn && phase === "down");
   const toolLine = $derived(GROUND_TOOLS.find((t) => t.id === tool)!.line);
-  const draftShape = $derived(toolsOut ? toolShape(tool, toolLine ? toolPoints : toolPoints.slice(-1), toolWide, toolHigh) : null);
-  const drawnWorks = $derived<DrawnWork[]>([...works.map((w) => ({ ...w.shape, ...(!w.artificial || w.natural !== undefined ? { grown: true } : {}) })), ...(draftShape ? [draftShape] : [])]);
+  const draftShape = $derived(!toolsOut ? null : tool === "dam" ? (damDraft && damShape(damDraft)) : toolShape(tool, toolLine ? toolPoints : toolPoints.slice(-1), toolWide, toolHigh));
+  /** What the baked ground lays: every work but the walls of dams, which are drawn as built things. */
+  const drawnWorks = $derived<DrawnWork[]>([...works.filter((w) => !isDam(w.shape)).map((w) => ({ ...w.shape, ...(!w.artificial || w.natural !== undefined ? { grown: true } : {}) })), ...(draftShape && tool !== "dam" ? [draftShape] : [])]);
   const drawnLaid = $derived(world && drawnWorks.length ? new GroundWorks(drawnWorks, world.radius_m) : null);
   $effect(() => {
     const now = drawnWorks;
@@ -1438,8 +1447,147 @@
     workedOut = out;
     groundStage?.invalidate();
   }
+  // ── Dams and their lakes (DM1) ──────────────────────────────────────────────────────────────────────
+  // A dam is kept as a wall filled up to its top; the lake behind it is the kernel's (`read_dams`), worked out from the
+  // ground and never kept. Players are sent the game master's.
+  const isDam = (g: { freeboard_m?: number }) => g.freeboard_m !== undefined;
+  let damDraftSays = $state("");
+  let damGen = 0;
+  /** The dam in hand: the shortest wall through the spot pressed, then bowed toward its lake and asked again. */
+  async function shapeDam(at: { lat: number; lon: number } | undefined, height_m: number) {
+    const g = ++damGen;
+    const s = ctx?.session;
+    if (!at || !s?.readDams || !system || !subject || !world) return void ((damDraft = null), (damDraftSays = ""));
+    damDraftSays = "Finding the shortest wall here, and what it holds back…";
+    const where = { system, body: subject.address, at_s: worksAt() };
+    const first = await s.readDams({ ...where, through: [at.lat, at.lon], height_m });
+    if (g !== damGen) return;
+    const straight = first.ok ? first.read.dams[0] : undefined;
+    if (!straight || !first.ok) {
+      damDraft = null;
+      damDraftSays = first.ok ? `${(first.read.why ?? "no wall fits here").replace(/^./, (c) => c.toUpperCase())}. Try a narrower valley, or a lower wall.` : first.message;
+      return;
+    }
+    const wall = straight.lake ? bowed(straight, world.radius_m) : straight.wall;
+    const r = straight.lake ? await s.readDams({ ...where, wall, crest_m: straight.crest_m }) : first;
+    if (g !== damGen) return;
+    damDraft = (r.ok && r.read.dams[0]) || straight;
+    damDraftSays = damSays(damDraft, first.read.liquid);
+  }
+  $effect(() => {
+    const at = toolsOut && tool === "dam" ? toolPoints[toolPoints.length - 1] : undefined;
+    const high = damHigh;
+    const t = setTimeout(() => void untrack(() => shapeDam(at, high)), at ? 150 : 0);
+    return () => clearTimeout(t);
+  });
+  let ownDams = $state.raw<Record<string, Dam>>({});
+  const damsText = $derived(watching ? JSON.stringify(show?.dams ?? {}) : "");
+  const damsKept = $derived<Record<string, Dam>>(watching ? (JSON.parse(damsText) as Record<string, Dam>) : ownDams);
+  const damWorks = $derived(works.filter((k) => isDam(k.shape)));
+  /** What the kernel is asked again for: the walls, and the ground worked round them. */
+  const damsAsk = $derived(watching || !damWorks.length ? "" : JSON.stringify([subject?.address, works.map((k) => k.shape)]));
+  let damsGen = 0;
+  $effect(() => {
+    void damsAsk;
+    untrack(async () => {
+      const g = ++damsGen;
+      const s = ctx?.session;
+      if (!damsAsk || !s?.readDams || !system || !subject) return void (Object.keys(ownDams).length && (ownDams = {}));
+      const body = subject.address;
+      const read = await Promise.all(damWorks.map(async (k) => ({ k, r: await s.readDams!({ system: system!, body, at_s: worksAt(), wall: k.shape.line, crest_m: "to_m" in k.shape.change ? k.shape.change.to_m[0]! : 0, freeboard_m: k.shape.freeboard_m! }) })));
+      if (g === damsGen) ownDams = Object.fromEntries(read.flatMap(({ k, r }) => (r.ok && r.read.dams[0] ? [[k.id, r.read.dams[0]]] : [])));
+    });
+  });
+  /** A dam as this picture has it: its line and its lake in the site's frame. */
+  interface DamHere {
+    id: string;
+    dam: Dam;
+    line: [number, number][];
+    half_m: number;
+    side: 1 | -1;
+    lake: LakeHere | null;
+  }
+  const damsHere = $derived.by<DamHere[]>(() => {
+    if (!site || !world) return [];
+    const R = world.radius_m;
+    const here = (la: number, lo: number) => siteLocal(siteFrame(la, lo).up);
+    const all = [...damWorks.flatMap((k) => (damsKept[k.id] ? [{ id: k.id, dam: damsKept[k.id]!, half_m: k.shape.half_width_m }] : [])), ...(toolsOut && tool === "dam" && damDraft ? [{ id: "draft", dam: damDraft, half_m: damShape(damDraft).half_width_m }] : [])];
+    return all.flatMap(({ id, dam, half_m }) => {
+      const line = dam.wall.map(([la, lo]) => here(la, lo));
+      const l = dam.lake;
+      const f = l && siteFrame(...l.middle);
+      const lake: LakeHere | null = l && f ? {
+        lake: l,
+        toSite: (e, n) => siteLocal(localToDir(f, e, n, R)),
+        toLake: (x, y) => {
+          const d = localToDir(siteFrame(site!.lat, site!.lon), x, y, R);
+          const up = dot3(d, f.up);
+          return [(R * dot3(d, f.east)) / up, (R * dot3(d, f.north)) / up];
+        },
+      } : null;
+      return Math.hypot(...line[0]!) < FAR_HALF ? [{ id, dam, line, half_m, side: lakeSide(dam, R), lake }] : [];
+    });
+  });
+  /** How far a spot is from a dam's line, m. */
+  const offWall = (d: DamHere, x: number, y: number) => {
+    let best = Infinity;
+    for (let i = 0; i + 1 < d.line.length; i++) {
+      const [a, b] = [d.line[i]!, d.line[i + 1]!];
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy));
+    }
+    return best;
+  };
+  /** The way along a dam, or its lake's surface, where one lies over ground at `z`; else -Infinity. */
+  function damTop(x: number, y: number, z: number): number {
+    let top = -Infinity;
+    for (const d of damsHere) {
+      if (d.dam.crest_m > z && offWall(d, x, y) <= d.half_m) top = Math.max(top, d.dam.crest_m);
+      else if (d.lake) top = Math.max(top, lakeAt(d.lake, x, y, z) || -Infinity);
+    }
+    return top;
+  }
+  const drowned = (x: number, y: number) => {
+    const kept = damsHere.filter((d) => d.id !== "draft");
+    if (!kept.length) return false;
+    const bare = near && Math.max(Math.abs(x), Math.abs(y)) <= near.half_m ? patchPoint(near, x, y).z : Number.NaN;
+    return kept.some((d) => offWall(d, x, y) < d.half_m + 12 || (d.lake && Number.isFinite(lakeAt(d.lake, x, y, bare - 1))));
+  };
+  /** The lakes drawn, as one text each: laid again when one changes. */
+  let lakesDrawn = new Map<string, Dam>();
+  function layLakes() {
+    if (!gpu || !built || !near || !world) return;
+    const now = new Map(damsHere.map((d) => [d.id, d]));
+    const optics = (subject && liquidOf(undefined, subject.address)) || undefined;
+    const bed = (x: number, y: number) => (near && Math.max(Math.abs(x), Math.abs(y)) <= near.half_m ? patchPoint(near, x, y).z : far ? patchPoint(far, x, y).z : Number.NaN);
+    const none = { positions: new Float32Array(), albedo: new Float32Array(), chart: new Float32Array(), kernel_z: new Float32Array(), indices: new Uint32Array(), layer: 2 };
+    const out = [];
+    for (const id of lakesDrawn.keys()) if (!now.get(id)?.lake) (out.push({ key: `lake-${id}`, ...none }), lakesDrawn.delete(id));
+    for (const [id, d] of now) {
+      if (!d.lake || lakesDrawn.get(id) === d.dam) continue;
+      const m = lakeMesh(`lake-${id}`, d.lake, world.radius_m, bed, d.line, d.side, optics);
+      out.push(m ?? { key: `lake-${id}`, ...none });
+      lakesDrawn.set(id, d.dam);
+    }
+    if (out.length) (gpu.swapMeshes(out), groundStage?.invalidate());
+  }
+  /** The kept dams the baked ground was built for: a new one's bed is cleared of woods and loose rock by building it again. */
+  let bedsBuilt = "";
+  const bedsKey = $derived(damsHere.filter((d) => d.id !== "draft").map((d) => `${d.id}:${d.dam.crest_m}:${d.dam.lake?.level_m}`).join());
+  $effect(() => {
+    void damsHere;
+    untrack(() => {
+      if (built && bedsKey !== bedsBuilt) ((built = false), buildMeshes());
+      layLakes();
+      standsKey = "";
+      groundStage?.invalidate();
+    });
+  });
+
   /** What the change in hand would move. */
   const draftSays = $derived.by(() => {
+    if (tool === "dam") return damDraftSays;
     if (!draftShape || !world || !site) return "";
     const R = world.radius_m;
     const under = new GroundWorks(works.map((w) => w.shape), R);
@@ -1549,11 +1697,11 @@
   async function keepWork() {
     if (!draftShape || !subject) return;
     const name = toolName.trim();
-    if (await writeWork(null, { world: subject.address, id: nextGroundworkId(works), shape: draftShape, ...(name ? { name } : {}) })) ((toolPoints = []), (toolName = ""));
+    if (await writeWork(null, { world: subject.address, id: nextGroundworkId(works), shape: draftShape, ...(name ? { name } : {}), ...(tool === "dam" ? { kind: "dam" } : {}) })) ((toolPoints = []), (toolName = ""));
   }
   const passOff = (natural: string | null) => {
     const k = spotWork;
-    if (k) void writeWork(k, { world: k.world, id: k.id, shape: k.shape, ...(k.name ? { name: k.name } : {}), ...(k.made_by ? { made_by: k.made_by } : {}), ...(k.reason ? { reason: k.reason } : {}), ...(natural === null ? {} : { natural }) });
+    if (k) void writeWork(k, { world: k.world, id: k.id, shape: k.shape, ...(k.name ? { name: k.name } : {}), ...(k.made_by ? { made_by: k.made_by } : {}), ...(k.kind ? { kind: k.kind } : {}), ...(k.reason ? { reason: k.reason } : {}), ...(natural === null ? {} : { natural }) });
   };
 
   /** A placed light on the ground in the site's frame, metres; null off the walk's patch (beyond 25 km). */
@@ -1814,6 +1962,7 @@
           ...(groundChar ? { character: groundChar.tiles, landforms: groundChar.landforms.filter((f) => !standsAsRock(f)), stamped: groundChar.stamped, rivers: groundChar.rivers } : {}),
           reach_m: WALK_HALF,
           works: drawnWorks,
+          drowned,
           holes: holeList,
           clear: clearList,
           worn: wornHere,
@@ -1906,8 +2055,10 @@
       // True draws the caves in the ground's own material (above); the other looks keep the mesh here.
       ...solids.map((sd) => ({ ...sd.mesh, looks: ["wireframe"] as ("true" | "wireframe")[] })),
     ]);
-    ((workedDrawn = []), (workedOut = ""));
+    ((workedDrawn = []), (workedOut = ""), (lakesDrawn = new Map()));
+    bedsBuilt = bedsKey;
     layWorked();
+    layLakes();
   }
 
   // The flown descent: the kernel's track laid toward the site from the west (prograde), drawn from where the far
@@ -2170,6 +2321,7 @@
       ...(ownModel ? { ship_model: ownModel } : {}),
       ...(foundHere.length ? { built: foundHere } : {}),
       ...(worksForPlayers.length ? { works: worksForPlayers } : {}),
+      ...(Object.keys(ownDams).length ? { dams: ownDams } : {}),
     };
   }
   function publish(now: number, force = false) {
@@ -2189,7 +2341,7 @@
   // The choosing moments (a site, a lander, landing, taking off) go at once; the pose goes from the frame loop.
   $effect(() => {
     if (watching) return;
-    void [site, landerKey, phase, filmPick, pacePick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, ownModel, foundHere, worksForPlayers, siteWeather, weatherAll, plantsKey];
+    void [site, landerKey, phase, filmPick, pacePick, world, sunHour, sunDecl, drone, look, seaRead, seaHere, hazeRead, ownModel, foundHere, worksForPlayers, ownDams, siteWeather, weatherAll, plantsKey];
     untrack(() => publish(pictureNow(), true));
   });
 
@@ -2944,7 +3096,7 @@
   </p>
 {/snippet}
 
-<section class="surface" class:framed bind:this={host} data-surface data-shot={phase === "flying" ? shotOn.id : undefined} data-film-now={filmNow} data-watching={watching || undefined} data-phase={phase} data-look={look} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
+<section class="surface" class:framed bind:this={host} data-surface data-shot={phase === "flying" ? shotOn.id : undefined} data-film-now={filmNow} data-watching={watching || undefined} data-phase={phase} data-look={look} data-growth={growthRead || undefined} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-still={(phase === "down" && groundStill) || undefined} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-dams={Object.keys(damsKept).length || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-nebulae={siteDome && keptSky?.nebulae ? keptSky.nebulae.n : undefined} data-exposure={Math.round(seenExposure)} data-lamps-drawn={lampsDrawn || undefined} data-lander-drawn={landerShown || undefined} data-lander-rest={restMark || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined} data-cave-near={caveNear ? `${caveNear.o.kind}|${Math.round((caveNear.o.ax + caveNear.o.bx) / 2)},${Math.round((caveNear.o.ay + caveNear.o.by) / 2)}|${Math.round(caveNear.o.width_m)}` : undefined} data-cave-openings={openings.length || undefined}  data-cave-solids={solids.length || undefined}  data-below={below || undefined} data-built={builtShown || undefined} data-built-lit={builtLitShown || undefined} data-deck={deckHere?.deck.name}>
   <div class="picture" bind:clientWidth={picW} bind:clientHeight={picH}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
@@ -3046,7 +3198,7 @@
         <p class="walk quiet" data-following>Following the game master on the ground{drone ? " (drone)" : ""}.</p>
       {:else}
         <div class="walk" data-walk-pad>
-          {#if toolsOut && mayShape}<GroundTools bind:tool bind:wide={toolWide} bind:high={toolHigh} bind:name={toolName} points={toolPoints.length} says={worksRefused || draftSays} busy={worksBusy} onkeep={() => void keepWork()} onclear={() => (toolPoints = [])} onclose={openTools} />{/if}
+          {#if toolsOut && mayShape}<GroundTools bind:tool bind:wide={toolWide} bind:high={() => (tool === "dam" ? damHigh : toolHigh), (v) => (tool === "dam" ? (damHigh = v) : (toolHigh = v))} bind:name={toolName} points={toolPoints.length} says={worksRefused || draftSays} busy={worksBusy} ready={!!draftShape} onkeep={() => void keepWork()} onclear={() => (toolPoints = [])} onclose={openTools} />{/if}
           {#if phase === "down" && restWords && el("landing")}<p class="touchdown" data-touchdown={restNow?.level}>{restWords}</p>{/if}
           <button onpointerdown={() => press("ArrowLeft", true)} onpointerup={() => press("ArrowLeft", false)} onpointerleave={() => press("ArrowLeft", false)} aria-label="Turn left">◀</button>
           <button onpointerdown={() => press("ArrowUp", true)} onpointerup={() => press("ArrowUp", false)} onpointerleave={() => press("ArrowUp", false)} aria-label="Walk forward" data-walk-forward>▲</button>

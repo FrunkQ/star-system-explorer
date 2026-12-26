@@ -21,6 +21,7 @@ pub mod composition;
 pub mod core;
 pub mod cover;
 pub mod creep;
+pub mod dam;
 pub mod detail;
 pub mod frames;
 pub mod fresh_ice;

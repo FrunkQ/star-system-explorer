@@ -404,6 +404,8 @@ export interface ViewSession {
   lightsIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; lights: import("./placed-lights.ts").PlacedLight[] } | { ok: false; code: string; message: string }>;
   /** What was dug out or filled in on a world by a date, in the order it is laid, as `audience` (absent: the GM) is told of it (kernel `groundworks_on`). Read only. */
   groundworksOn?(ask: { world: string; at_s?: number; audience?: string }): Promise<{ ok: true; works: import("./groundworks.ts").Groundwork[] } | { ok: false; code: string; message: string }>;
+  /** Walls across a world's river valleys and the lakes they hold (kernel `read_dams`): of a `wall`, of the shortest one `through` a place, or the best places on the world. Read only. */
+  readDams?(ask: { system: string; body: string; at_s?: number; wall?: [number, number][]; crest_m?: number; through?: [number, number]; height_m?: number; freeboard_m?: number; most?: number }): Promise<{ ok: true; read: import("./groundworks.ts").DamsRead } | { ok: false; code: string; message: string }>;
   /** Set down, switch, move or take away a light (kernel `set_light`, a deed in the record). GM machine only. */
   setLight?(d: import("./placed-lights.ts").LightDraft): Promise<{ ok: true; light: string } | { ok: false; code: string; message: string }>;
   /** Link two places, or withdraw a link (kernel `set_link`, HW1): one dated record event. GM only. */
@@ -2619,6 +2621,12 @@ export class Session implements ViewSession {
   async groundworksOn(ask: { world: string; at_s?: number; audience?: string }): Promise<{ ok: true; works: import("./groundworks.ts").Groundwork[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "groundworks_on", ...ask });
     return r.type === "groundworks_listed" ? { ok: true, works: (r as unknown as { groundworks: import("./groundworks.ts").Groundwork[] }).groundworks } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async readDams(ask: { system: string; body: string; at_s?: number; wall?: [number, number][]; crest_m?: number; through?: [number, number]; height_m?: number; freeboard_m?: number; most?: number }): Promise<{ ok: true; read: import("./groundworks.ts").DamsRead } | { ok: false; code: string; message: string }> {
+    // quick: the ground that is drawn, landed on and judged is the quick survey's; the full one has its rivers elsewhere.
+    const r = await this.#call({ op: "read_dams", quick: true, ...ask });
+    return r.type === "dams_read" ? { ok: true, read: (r as unknown as { dams: import("./groundworks.ts").DamsRead }).dams } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async setLight(d: import("./placed-lights.ts").LightDraft): Promise<{ ok: true; light: string } | { ok: false; code: string; message: string }> {

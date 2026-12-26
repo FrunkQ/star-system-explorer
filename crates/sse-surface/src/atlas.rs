@@ -749,6 +749,13 @@ impl Atlas {
         a
     }
 
+    /// The level of the lake that covers low ground at a place, m, where one
+    /// may (PQ17): ground under it is that lake's bed.
+    pub fn lake_level_at(&self, d: [f64; 3]) -> Option<f64> {
+        let ps = self.plates.as_ref()?;
+        ps.lake_level.get(ps.grid.cell_at(d)).copied().flatten()
+    }
+
     /// The surveyed atlas after wearing down (S3): heights from the worn cell
     /// grid, rivers, lakes and sediment from its drainage. Works for every
     /// solid world: plates where they moved, the regime sketch elsewhere.
@@ -810,8 +817,8 @@ impl Atlas {
                     })
                     .collect(),
             ),
+            lake_level: lake_levels(&crate::plates::grid_for(history), worn, net.as_ref()),
             net,
-            lake_level: lake_levels(&crate::plates::grid_for(history), worn),
         });
         a.cut_valleys(&s.valleys, worn, moved, cell);
         a
@@ -1537,6 +1544,24 @@ impl Atlas {
             .as_ref()
             .and_then(|ps| ps.valleys.as_ref())
             .is_some_and(|v| v.run_now)
+    }
+
+    /// DM1: where its river valleys are deep enough for a wall this high,
+    /// the shortest first (see [`valleys::Valleys::deep_steps`]). None on a
+    /// world whose valleys are not known: never worn, never wet, or a
+    /// measured map with its own.
+    pub fn deep_steps(&self, height_m: f64) -> Vec<valleys::Step> {
+        self.plates
+            .as_ref()
+            .and_then(|ps| ps.valleys.as_ref())
+            .map_or(vec![], |v| v.deep_steps(height_m))
+    }
+
+    /// DM1: the mean flow of the river that runs by `d` now, m³/s.
+    pub fn river_flow_at(&self, d: [f64; 3]) -> Option<f64> {
+        let ps = self.plates.as_ref()?;
+        let v = ps.valleys.as_ref().filter(|v| v.run_now)?;
+        v.flow_at(d, ps.grid.cell_at(d))
     }
 
     /// RV1: the height at `d` once its river valleys are cut into `h`, as
@@ -3136,8 +3161,14 @@ impl TileFeatures {
 
 /// PQ17: each plate cell's lake level, from the wear: a lake cell's own
 /// filled level, or beside a lake the highest of its neighbours' (the water
-/// may stand over low ground just across a cell edge); None elsewhere.
-fn lake_levels(grid: &crate::plates::Grid, worn: &crate::wear::Wear) -> Vec<Option<f64>> {
+/// may stand over low ground just across a cell edge); None elsewhere. A
+/// river's cell takes only the lake its own river runs into (RV1): the
+/// valley of a river leaving a lake, or passing one, lies below its water.
+fn lake_levels(
+    grid: &crate::plates::Grid,
+    worn: &crate::wear::Wear,
+    net: Option<&rivers::RiverNet>,
+) -> Vec<Option<f64>> {
     let nc = worn.lake.len();
     if worn.level_m.len() != nc || !worn.lake.iter().any(|x| *x) {
         return vec![];
@@ -3145,9 +3176,10 @@ fn lake_levels(grid: &crate::plates::Grid, worn: &crate::wear::Wear) -> Vec<Opti
     (0..nc)
         .map(|c| {
             let own = worn.lake[c].then_some(worn.level_m[c]);
+            let river = net.filter(|n| n.bed(c)).map(|n| n.receiver(c));
             grid.neighbours(c)
                 .iter()
-                .filter(|&&n| worn.lake[n])
+                .filter(|&&n| worn.lake[n] && river.is_none_or(|to| to == n))
                 .map(|&n| worn.level_m[n])
                 .chain(own)
                 .fold(None, |a: Option<f64>, x| Some(a.map_or(x, |y| y.max(x))))

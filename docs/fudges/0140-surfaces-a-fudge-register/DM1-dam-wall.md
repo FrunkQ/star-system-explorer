@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| DM1-dam-wall: `DAM` in `packages/renderer/src/ground-dam.ts`, `WALKWAY_HALF_M`, `BOW` and `DAM_FREEBOARD_M` in `packages/ui-contract/src/groundworks.ts` | Every dam is drawn as one kind of wall: concrete, 8 m wide at the top, bowed by 0.16 of its length, its face leaning out 0.22 m for each metre down, with the lake kept 3 m under its top. Nothing checks that it would hold | A picture needs one good shape; thin bowed walls in narrow valleys look like this | The wall's thickness from the push on it (block `sse.surface.dam_lake` gives it), the strength of what it is made of and of the rock at its sides | Open |

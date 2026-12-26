@@ -23325,6 +23325,152 @@
             "equation": {
               "examples": [
                 {
+                  "D": 55.0,
+                  "F": 14671250.0,
+                  "P": 533500.0,
+                  "Q": 400.0,
+                  "V": 200000000.0,
+                  "W": 213400000.0,
+                  "g": 9.7,
+                  "rho": 1000.0,
+                  "t": 500000.0
+                },
+                {
+                  "D": 30.0,
+                  "F": 273375.0,
+                  "P": 18225.0,
+                  "Q": 0.0,
+                  "V": 10000000.0,
+                  "W": 0.0,
+                  "g": 1.35,
+                  "rho": 450.0,
+                  "t": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "A dam feels the depth of the water, not the size of the lake: twice as deep pushes four times as hard, and a lake a hundred kilometres long pushes no harder than a pond as deep.",
+                "science": "A liquid at rest presses by its depth, ρ g D at the foot, and by half that on average over the wall. The filling time takes the river's mean flow and leaves out rain on the lake, seepage and drying. The power is all of the fall's; turbines keep about nine tenths of it."
+              },
+              "formula": "t = if Q > 0 then V / Q else 0\nP = rho * g * D\nF = rho * g * D * D / 2\nW = rho * g * Q * D",
+              "inputs": {
+                "D": {
+                  "kind": "surface.dam_depth",
+                  "name": "how deep the lake stands against the wall's foot",
+                  "unit": "m"
+                },
+                "Q": {
+                  "kind": "surface.river_flow",
+                  "name": "the river's mean flow into it",
+                  "unit": "m3 s-1"
+                },
+                "V": {
+                  "kind": "surface.lake_volume",
+                  "name": "how much the lake holds",
+                  "unit": "m3"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "the world's gravity at the ground",
+                  "unit": "m s-2"
+                },
+                "rho": {
+                  "kind": "material.density",
+                  "name": "the liquid's density",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "What a dam holds back",
+              "outputs": {
+                "F": {
+                  "kind": "surface.dam_push",
+                  "name": "the push on each metre of the wall's length",
+                  "unit": "N/m"
+                },
+                "P": {
+                  "kind": "surface.dam_foot_pressure",
+                  "name": "the liquid's pressure at the wall's foot",
+                  "unit": "Pa"
+                },
+                "W": {
+                  "kind": "surface.dam_fall_power",
+                  "name": "the power in the river falling the lake's depth, before any machine's losses",
+                  "unit": "W"
+                },
+                "t": {
+                  "kind": "surface.lake_filling_time",
+                  "name": "how long the river takes to fill it (0 where no river runs)",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Ling, S. J., Sanny, J. and Moebs, W. 2016, University Physics volume 1, OpenStax, section 14.1",
+                "url": "https://openstax.org/books/university-physics-volume-1/pages/14-1-fluids-density-and-pressure",
+                "where": "pressure in a liquid at rest and the force on a dam; the filling time is volume over flow, the power weight times fall"
+              }
+            },
+            "id": "sse.surface.dam_lake",
+            "inputs": [
+              {
+                "letter": "D",
+                "port": "depth"
+              },
+              {
+                "letter": "V",
+                "port": "volume"
+              },
+              {
+                "letter": "Q",
+                "port": "flow"
+              },
+              {
+                "letter": "rho",
+                "port": "density"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "filling_time"
+              },
+              {
+                "letter": "P",
+                "port": "foot_pressure"
+              },
+              {
+                "letter": "F",
+                "port": "push_per_metre"
+              },
+              {
+                "letter": "W",
+                "port": "fall_power"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "density",
+                "says": "density"
+              },
+              {
+                "port": "gravity",
+                "says": "gravity"
+              }
+            ],
+            "references": [
+              "Ling, S. J., Sanny, J. and Moebs, W. 2016, University Physics volume 1, OpenStax, section 14.1: pressure in a liquid at rest and the force on a dam. https://openstax.org/books/university-physics-volume-1/pages/14-1-fluids-density-and-pressure"
+            ],
+            "shown": "t = V / Q,  P = ρ g D,  F = ½ ρ g D²,  W = ρ g Q D",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
                   "L": 40000.0,
                   "Q": 400.0,
                   "V": 1000000000000.0,
@@ -80299,6 +80445,62 @@
         "range": null
       },
       {
+        "description": "how deep a lake stands against its dam's foot",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_depth",
+        "range": null
+      },
+      {
+        "description": "the power in a river falling a dam's height",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_fall_power",
+        "range": null
+      },
+      {
+        "description": "the liquid's pressure at a dam's foot",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_foot_pressure",
+        "range": null
+      },
+      {
+        "description": "the push on each metre of a dam's length",
+        "dim": [
+          0,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_push",
+        "range": null
+      },
+      {
         "description": "share of the top layer's carbon-bearing ice carried on to dark carbon by radiation",
         "dim": [
           0,
@@ -80730,6 +80932,34 @@
           0
         ],
         "id": "surface.lag_share",
+        "range": null
+      },
+      {
+        "description": "how long a river takes to fill a lake",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.lake_filling_time",
+        "range": null
+      },
+      {
+        "description": "how much a lake holds",
+        "dim": [
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.lake_volume",
         "range": null
       },
       {
@@ -81248,6 +81478,20 @@
           0
         ],
         "id": "surface.ring_deposit_flux",
+        "range": null
+      },
+      {
+        "description": "a river's mean flow, as a volume a second",
+        "dim": [
+          3,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.river_flow",
         "range": null
       },
       {

@@ -12,5 +12,11 @@
  {"op": "groundworks_on", "world": "u:dg1/sys:0/body:3"},
  {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "bad", "at_s": 500},
  {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "bad", "shape": {"line": [], "half_width_m": 5, "side_m": 0, "change": {"by_m": 1}}, "at_s": 500},
- {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "bad", "shape": {"line": [[0, 0]], "half_width_m": 5, "side_m": 0, "change": {"by_m": 1}, "only": "dig"}, "at_s": 500}
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "bad", "shape": {"line": [[0, 0]], "half_width_m": 5, "side_m": 0, "change": {"by_m": 1}, "only": "dig"}, "at_s": 500},
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "dam-1", "shape": {"line": [[-4.5, 137.4], [-4.5, 137.41]], "half_width_m": 4, "side_m": 0, "change": {"to_m": [-4400]}, "only": "fill", "freeboard_m": 3}, "kind": "dam", "at_s": 600},
+ {"op": "groundworks_on", "world": "u:dg1/sys:0/body:3"},
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "bad", "shape": {"line": [[0, 0]], "half_width_m": 5, "side_m": 0, "change": {"to_m": [1]}, "only": "fill", "freeboard_m": 3}, "at_s": 600},
+ {"op": "read_dams", "fixture": "Earth", "quick": true, "height_m": 40, "most": 1},
+ {"op": "read_dams", "fixture": "Moon", "quick": true, "wall": [[1, 1], [1, 1.02]], "crest_m": -100000},
+ {"op": "read_dams", "fixture": "Moon", "quick": true, "wall": [[1, 1]]}
 ]

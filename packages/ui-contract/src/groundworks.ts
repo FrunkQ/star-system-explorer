@@ -5,6 +5,7 @@ import type { AppliedEdit, Workspace } from "./view.ts";
 import type { IntentResult, ViewSession } from "./session.ts";
 import type { Json } from "./json.ts";
 import { sayNumber } from "./figures.ts";
+import { YEAR_S } from "./intent.ts";
 
 /** A groundwork's shape, as the kernel words it. */
 export interface GroundShape {
@@ -18,6 +19,49 @@ export interface GroundShape {
   change: { by_m: number } | { to_m: number[] };
   /** Bring to a level by digging alone, or by filling alone. */
   only?: "dig" | "fill";
+  /** It is a dam: a wall that holds a lake back, the water kept this far below the wall's top, m. */
+  freeboard_m?: number;
+}
+
+/** The lake behind a dam (kernel `read_dams`): never kept, always worked out from the ground. */
+export interface DamLake {
+  /** Its surface, m on the world's datum. */
+  level_m: number;
+  /** It stands at a gap in the ground, below the wall's top. */
+  spills: boolean;
+  /** It runs on past the ground that was looked at. */
+  runs_on: boolean;
+  area_m2: number;
+  volume_m3: number;
+  deepest_m: number;
+  /** How far from the wall the water reaches, m. */
+  reaches_m: number;
+  /** The cells it covers: `cell_m` wide on a flat sheet at `middle`, as [row north, first, last column east]. */
+  middle: [number, number];
+  cell_m: number;
+  rows: [number, number, number][];
+  holds?: { filling_time_s?: number; foot_pressure_pa: number; push_n_m: number; fall_w: number };
+}
+
+/** A wall across a valley and what it holds back (kernel `read_dams`). */
+export interface Dam {
+  wall: [number, number][];
+  length_m: number;
+  crest_m: number;
+  foot_m: number;
+  foot: [number, number];
+  river?: { flow_m3_s: number; fall?: number };
+  lake?: DamLake;
+}
+
+/** What `read_dams` answers: `why` where there is no dam to show. */
+export interface DamsRead {
+  body: string;
+  label: string;
+  liquid?: string;
+  gravity_m_s2: number;
+  dams: Dam[];
+  why?: string;
 }
 
 /** A groundwork as the reader is told of it (kernel `groundworks_on`). */
@@ -28,6 +72,8 @@ export interface Groundwork {
   shape: GroundShape;
   name?: string;
   made_by?: string;
+  /** What kind of thing it is, in words: "mine pit", "spoil tip", "dam". */
+  kind?: string;
   /** The game master passes it off as a natural feature under this name ("" for none). Players are never sent this. */
   natural?: string;
   /** Known to be somebody's work; false only in what a player is told of one passed off as natural. */
@@ -43,6 +89,8 @@ export interface GroundworkDraft {
   shape?: GroundShape;
   name?: string;
   made_by?: string;
+  /** What kind of thing it is, in words: "mine pit", "spoil tip", "dam". */
+  kind?: string;
   natural?: string;
   reason?: string;
   withdraw?: boolean;
@@ -51,13 +99,14 @@ export interface GroundworkDraft {
 }
 
 /** The tools: what a press on the ground does. */
-export type GroundTool = "dig" | "raise" | "level" | "cut" | "bank";
+export type GroundTool = "dig" | "raise" | "level" | "cut" | "bank" | "dam";
 export const GROUND_TOOLS: readonly { id: GroundTool; label: string; says: string; line: boolean }[] = [
   { id: "dig", label: "Dig", says: "Take ground away round a spot", line: false },
   { id: "raise", label: "Raise", says: "Add ground round a spot", line: false },
   { id: "level", label: "Level", says: "Bring the ground round a spot to one height: a pad, a floor, a terrace", line: false },
   { id: "cut", label: "Cut", says: "Dig along a line, falling evenly from its first point to its last: a channel, a road through a hill", line: true },
   { id: "bank", label: "Bank", says: "Build up along a line, level with its first point: a causeway, a rampart, a dyke", line: true },
+  { id: "dam", label: "Dam", says: "Build a wall across a valley, as short as it can be, and let the river fill a lake behind it", line: false },
 ];
 
 /** The shape a tool makes at the points pressed (`ground` their heights), `wide_m` across its full change, `by_m` deep or high. */
@@ -85,7 +134,69 @@ export function toolShape(tool: GroundTool, points: readonly { lat: number; lon:
     }
     case "bank":
       return line.length < 2 || !(by > 0) ? null : shape({ to_m: line.map(() => z + by) }, side, "fill");
+    case "dam":
+      // Its line is found on the ground by the kernel (damShape).
+      return null;
   }
+}
+
+/** Half the width of a dam's walkway, m; how far under its top the lake is kept; how far its middle bows upstream, as a share of its length. */
+const WALKWAY_HALF_M = 4;
+export const DAM_FREEBOARD_M = 3;
+const BOW = 0.16;
+/** Straight pieces a bowed wall is laid in. */
+const BOW_PIECES = 16;
+
+const RAD = Math.PI / 180;
+/** Metres east and north of `at` on a flat sheet there, and back: a wall is short enough for it. */
+const flat = (at: readonly [number, number], p: readonly [number, number], radius_m: number): [number, number] => [(((p[1] - at[1] + 540) % 360) - 180) * RAD * radius_m * Math.cos(at[0] * RAD), (p[0] - at[0]) * RAD * radius_m];
+const back = (at: readonly [number, number], [x, y]: readonly [number, number], radius_m: number): [number, number] => [at[0] + y / radius_m / RAD, at[1] + x / (radius_m * Math.cos(at[0] * RAD)) / RAD];
+
+/** Which side of a dam its lake lies on: +1 to the left of its line from first point to last, -1 to the right. */
+export function lakeSide(dam: Pick<Dam, "wall" | "lake">, radius_m: number): 1 | -1 {
+  const l = dam.lake;
+  if (!l?.rows.length) return 1;
+  let [x, y, n] = [0, 0, 0];
+  for (const [j, a, b] of l.rows) ((n += b - a + 1), (x += ((a + b) / 2) * (b - a + 1)), (y += j * (b - a + 1)));
+  const a = dam.wall[0]!;
+  const b = flat(a, dam.wall[dam.wall.length - 1]!, radius_m);
+  const m = flat(a, l.middle, radius_m);
+  return b[0] * (m[1] + (y / n) * l.cell_m) - b[1] * (m[0] + (x / n) * l.cell_m) >= 0 ? 1 : -1;
+}
+
+/** A dam's wall bowed toward its lake, as an arch leans on its valley's sides. */
+export function bowed(dam: Pick<Dam, "wall" | "lake">, radius_m: number): [number, number][] {
+  const a = dam.wall[0]!;
+  const b = flat(a, dam.wall[dam.wall.length - 1]!, radius_m);
+  const side = lakeSide(dam, radius_m);
+  return Array.from({ length: BOW_PIECES + 1 }, (_, i) => {
+    const t = i / BOW_PIECES;
+    const out = 4 * BOW * t * (1 - t) * side;
+    return back(a, [b[0] * t - b[1] * out, b[1] * t + b[0] * out], radius_m);
+  });
+}
+
+/** The groundwork a dam is kept as: a wall filled up to its top, with a way along it. */
+export function damShape(dam: Pick<Dam, "wall" | "crest_m">, freeboard_m = DAM_FREEBOARD_M): GroundShape {
+  return { line: dam.wall.map(([la, lo]): [number, number] => [la, lo]), half_width_m: WALKWAY_HALF_M, side_m: 0, change: { to_m: [dam.crest_m] }, only: "fill", freeboard_m };
+}
+
+const size = (m: number) => (m >= 1000 ? `${sayNumber(m / 1000, 2)} km` : `${sayNumber(m, 2)} m`);
+const area = (m2: number) => (m2 >= 1e5 ? `${sayNumber(m2 / 1e6, 2)} km²` : `${sayNumber(m2, 2)} m²`);
+const YEAR = Number(YEAR_S);
+const HOUR = 60 * 60;
+const DAY = 24 * HOUR;
+const lasts = (s: number) => (s >= 2 * YEAR ? `${sayNumber(s / YEAR, 2)} years` : s >= 2 * DAY ? `${sayNumber(s / DAY, 2)} days` : s >= 2 * HOUR ? `${sayNumber(s / HOUR, 2)} hours` : `${sayNumber(s / 60, 2)} minutes`);
+
+/** A dam and its lake in a sentence or two. */
+export function damSays(dam: Dam, liquid?: string): string {
+  const l = dam.lake;
+  const wall = `A wall ${size(dam.crest_m - dam.foot_m)} high and ${size(dam.length_m)} long`;
+  if (!l) return `${wall}. It holds nothing back here.`;
+  const held = `holds back a lake${liquid && liquid !== "water" ? ` of ${liquid}` : ""} ${size(l.level_m - dam.foot_m)} deep at the wall, ${l.runs_on ? "more than " : ""}${size(l.reaches_m)} long, ${l.runs_on ? "more than " : ""}${area(l.area_m2)}`;
+  const spills = l.spills ? " It stands lower than the wall because it finds a gap in the ground to leave by." : "";
+  const fill = l.holds?.filling_time_s ? ` The river would take ${l.runs_on ? "more than " : ""}${lasts(l.holds.filling_time_s)} to fill it.` : dam.river ? "" : " No river runs here to fill it.";
+  return `${wall} ${held}.${spills}${fill}`;
 }
 
 /** The id of a new groundwork: one after the last standing, since an id used before keeps its place in the order laid. */
@@ -129,14 +240,18 @@ export function spotSays(works: readonly Groundwork[], did: readonly { work: num
   }
   const by = known.reduce((s, d) => s + d.by_m, 0);
   const lines: string[] = [];
+  const dam = works[last]!.artificial && works[last]!.shape.freeboard_m !== undefined;
   for (const d of [...known].reverse()) {
     const w = works[d.work]!;
-    const who = [w.name, w.made_by ? `${w.name ? "made" : "Made"} by ${w.made_by}` : ""].filter(Boolean).join(", ");
+    // A dam says it is one in the title.
+    const kind = w.kind && !(dam && w === works[last]) ? w.kind : "";
+    const who = [w.name && kind ? `${w.name} (${kind})` : w.name || kind.replace(/^./, (c) => c.toUpperCase()), w.made_by ? `${w.name || kind ? "made" : "Made"} by ${w.made_by}` : ""].filter(Boolean).join(", ");
     if (who) lines.push(`${who}.`);
     if (w.natural !== undefined) lines.push(w.natural ? `Players are told it is a natural feature, ${w.natural}.` : "Players are told it is natural.");
   }
   // Only who knows of every work here can say what the ground was.
   lines.push(known.length === here.length ? `The ground here was ${up(spot.was_m)}; it is now ${spot.now_m < 0 !== spot.was_m < 0 ? up(spot.now_m) : `${metres(spot.now_m)} m`}.` : height);
+  if (dam) return { title: `Artificial: a dam, ${metres(by)} m high here`, lines, work: last };
   return { title: Math.abs(by) < 0.05 ? "Artificial: worked over" : by < 0 ? `Artificial: dug out, ${metres(by)} m` : `Artificial: filled in, ${metres(by)} m`, lines, work: last };
 }
 
@@ -149,6 +264,7 @@ const draftOf = (g: Groundwork): GroundworkDraft => ({
   shape: g.shape,
   ...(g.name ? { name: g.name } : {}),
   ...(g.made_by ? { made_by: g.made_by } : {}),
+  ...(g.kind ? { kind: g.kind } : {}),
   ...(g.natural !== undefined ? { natural: g.natural } : {}),
   ...(g.reason ? { reason: g.reason } : {}),
 });

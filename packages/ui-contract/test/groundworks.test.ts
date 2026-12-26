@@ -2,7 +2,7 @@
 // players, and one change as one Undo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { commitGroundwork, GROUNDWORK, groundworkBack, nextGroundworkId, rockSays, spotSays, toolShape, type Groundwork } from "../src/groundworks.ts";
+import { bowed, commitGroundwork, damSays, damShape, GROUNDWORK, groundworkBack, lakeSide, nextGroundworkId, rockSays, spotSays, toolShape, type Dam, type Groundwork } from "../src/groundworks.ts";
 import type { AppliedEdit, Workspace } from "../src/view.ts";
 import type { ViewSession } from "../src/session.ts";
 
@@ -79,4 +79,46 @@ test("keeping a work is one Undo, and its Undo takes it away, never dated before
   await commitGroundwork(session, ws, work("ground-1"), { ...now, natural: "" }, 6000);
   assert.equal(sent[1]!.natural, "");
   assert.equal("natural" in (groundworkBack(undo[1]!, 0).ask as object), false);
+});
+
+/** A straight wall 200 m long running north on the equator of a world 6000 km in radius, its lake to the east. */
+const R = 6e6;
+const north = 200 / R / (Math.PI / 180);
+const dam: Dam = {
+  wall: [[0, 10], [north, 10]],
+  length_m: 200,
+  crest_m: 160,
+  foot_m: 100,
+  foot: [north / 2, 10],
+  river: { flow_m3_s: 50 },
+  lake: { level_m: 157, spills: false, runs_on: false, area_m2: 5e5, volume_m3: 1e7, deepest_m: 57, reaches_m: 2400, middle: [0, 10], cell_m: 20, rows: [[2, 1, 30], [3, 1, 120], [4, 2, 90]], holds: { filling_time_s: 2e5, foot_pressure_pa: 5e5, push_n_m: 1e7, fall_w: 2e7 } },
+};
+
+test("a dam bows toward its lake whichever way its wall is written", () => {
+  const back: Dam = { ...dam, wall: [dam.wall[1]!, dam.wall[0]!] };
+  assert.equal(lakeSide(dam, R), -1);
+  assert.equal(lakeSide(back, R), 1);
+  for (const d of [dam, back]) {
+    const w = bowed(d, R);
+    assert.deepEqual(w[0], d.wall[0]);
+    const mid = w[Math.floor(w.length / 2)]!;
+    const east_m = (mid[1] - 10) * (Math.PI / 180) * R;
+    assert.ok(east_m > 25 && east_m < 40, `${east_m} m toward the lake`);
+  }
+});
+
+test("a dam is kept as a wall filled up to its top, and says what it holds", () => {
+  const s = damShape(dam);
+  assert.deepEqual([s.change, s.only, s.freeboard_m], [{ to_m: [160] }, "fill", 3]);
+  assert.equal(damSays(dam), "A wall 60 m high and 200 m long holds back a lake 57 m deep at the wall, 2.4 km long, 0.5 km². The river would take 2.3 days to fill it.");
+  assert.match(damSays({ ...dam, lake: { ...dam.lake!, spills: true, runs_on: true } }, "methane"), /lake of methane 57 m deep.*more than 2\.4 km.*finds a gap/);
+  assert.match(damSays({ ...dam, lake: undefined }), /holds nothing back/);
+  const said = spotSays([work("ground-1", { shape: s, name: "Heron Dam" })], [{ work: 0, by_m: 42 }], { now_m: 160, was_m: 118 });
+  assert.equal(said.title, "Artificial: a dam, 42 m high here");
+  assert.ok(said.lines.some((l) => l.includes("Heron Dam")));
+});
+
+test("what a work is for is said to the game master", () => {
+  const w = work("a", { kind: "spoil tip", name: "Tip 2" });
+  assert.ok(spotSays([w], [{ work: 0, by_m: 9 }], { now_m: 39, was_m: 30 }).lines.some((l) => l.startsWith("Tip 2 (spoil tip)")));
 });

@@ -883,6 +883,7 @@ impl Kernel {
             shape,
             name,
             made_by,
+            kind,
             natural,
             writer,
             reason,
@@ -903,6 +904,7 @@ impl Kernel {
                 side_m: 0.0,
                 change: sse_record::groundworks::Change::ByM(0.0),
                 only: None,
+                freeboard_m: None,
             },
             None => return Err(err("bad_groundwork", "give a shape, or withdraw")),
         };
@@ -913,6 +915,7 @@ impl Kernel {
             shape,
             name: name.unwrap_or_default(),
             made_by: made_by.unwrap_or_default(),
+            kind: kind.unwrap_or_default(),
             natural,
             writer: writer.clone(),
             reason,
