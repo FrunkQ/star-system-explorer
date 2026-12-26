@@ -106,6 +106,7 @@ stills now and then: they should come out on top. Famous ones are recognised, so
 |---|---|---|---|---|---|
 | 1 | Trailer clip `09-way-down` of 14 Dec, RTX 4070, marked "good" by its maker | 2, 2 | 3, 3 | A black band on the horizon; a pale patch with a sharp corner; ground emptier the closer it gets; a zigzag line; a flat grey polar cap; nowhere to arrive | Black band fixed (below). Somewhere to arrive: Valles Marineris at dusk, 7.4 S 70 W |
 | 2 | The last 3 km there, 26 Dec, cloud renderer at its lowest quality | 2, 3 | 2, 2 | Near ground smeared; detail arriving in patches with hard edges; stepped skylines; dark streaks on the slope; one flat brown. Both liked the haze and the far ridges | Filmed again on the RTX 4070, since the lowest quality explains some of this |
+| 3 | The same dive, 26 Dec, RTX 4070, top quality | 3, 3 | 3, 2 | Near and middle ground a blur that never sharpens; flat patches with hard edges; faceted rocks the colour of the ground; one murky brown; dark bands on the slope. Both liked the far ridges in haze | Stopped: two rounds with no real gain. The camera cannot mend this; the near ground is its own package |
 
 **The black band** (`packages/renderer/src/ground-air.ts` `viewTables`). Sight lines below the level horizon ended on the
 smooth world at sea level. Where the ground drops below that (a canyon, a basin, all of Mars's north) no ground is drawn
@@ -119,3 +120,7 @@ air. The test fails without the fix. No kernel change, no shader change.
 | 5 | The web | 4, 5 | 5, 5 | Points doubled into dashes; long, dim, and ends where it began |
 | 5 | Down to Ixora | 5, 5 | 5, 6 | The star seems to turn into the planet; Ixora's clouds are hard specks. The galaxy (31 s) is the best frame |
 | 5 | The star ages | 4, 4 | 6, 6 | The swelling star reads as a football; a jump to pink cloud; a still blue dot for an ending |
+| 6 | The collision | 5, 4 | 7, 6 | A smooth brown disc with no arms and a white blob; start nearer first contact |
+| 6 | The web | 6, 6 | 7, 6 | Grey stretches murky; the coloured web is liked |
+| 6 | Down to Ixora | 6, 6 | 6, 6 | The planet system looks like a debug view; stars as soft balls. Ixora itself "nearly film grade" |
+| 6 | The star ages | 4, 3 | 6, 5 | The shell appears on the face of a star that is still whole, fills the picture, then is gone |

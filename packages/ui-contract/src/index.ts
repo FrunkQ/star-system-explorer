@@ -159,7 +159,7 @@ export { specFromScene, sceneAt, snapshotAt, snapshotAge, lightDisagrees, beltsM
 export type { SystemSpec, LookedAhead, FateEvent, FateSnapshot } from "./fate.ts";
 export { checkWorldStack, formatKm, kindPhrase, regionCounts, cutRadius } from "./world.ts";
 export type { WorldStack, WorldShell, WorldRegion, WorldFeature, LadderLine, WorldStackRead } from "./world.ts";
-export { direction as cubeDirection, faceOf, sampleAt, sampleColour, bareColour, liquidBody, liquidSurface, frostAt, globeStats, viewToWorld, MATERIALS as SURFACE_MATERIALS, COVERS as SURFACE_COVERS, edgeNoise, naturalDirection, naturalEdge, sampleNatural, globeCellAngle, NATURAL_WARP, ROUGHNESS, softenGround, SOFT_GROUND_CELLS, unpackTile, plantsLeave } from "./globe.ts";
+export { direction as cubeDirection, faceOf, sampleAt, sampleColour, bareColour, liquidBody, liquidSurface, frostAt, dustyFrostAt, globeStats, viewToWorld, MATERIALS as SURFACE_MATERIALS, COVERS as SURFACE_COVERS, edgeNoise, naturalDirection, naturalEdge, sampleNatural, globeCellAngle, NATURAL_WARP, ROUGHNESS, softenGround, SOFT_GROUND_CELLS, unpackTile, plantsLeave } from "./globe.ts";
 export type { SurfaceTile, Globe, LiquidOptics } from "./globe.ts";
 export { R_EARTH_KM, R_JUPITER_KM, R_SUN_KM, checkReferences, itemFromReference, itemFromSubject, radiusKm, reachKm, starColour, tempFromBV, layoutLineup, layoutPortraits, PORTRAIT_LABEL_PX, canvasScale, sizeWords, scaleBar, formatKmLength } from "./compare.ts";
 export type { ReferenceObject, ReferenceDoc, CompareItem, Placed, Lineup, Portraits, SolDoc } from "./compare.ts";

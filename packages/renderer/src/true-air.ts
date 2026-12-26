@@ -1059,7 +1059,7 @@ export async function readRoughFace(k: FaceReader, tiles: readonly SurfaceTile[]
   const stains = await readStains(k, record);
   const optics = await readGroundOptics(k, groundRowsOf(record, body));
   await breathe();
-  return trueSurfaceOff(withLiquid(withGround(tiles, optics), liquidOf(record, body)), 128, 64, stains);
+  return trueSurfaceOff(withLiquid(withGround(tiles, optics, stains), liquidOf(record, body)), 128, 64, stains);
 }
 
 /**
@@ -1081,7 +1081,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const optics = s.ok && !giantDeck ? await readGroundOptics(k, groundRowsOf(s.record, body)) : null;
   await breathe();
   const ground =
-    optics && s.ok ? await trueSurfaceOff(await grown(k, system, body, withLiquid(withGround(s.tiles, optics), liquidOf(s.record, body))), 128, 64, stains) : null;
+    optics && s.ok ? await trueSurfaceOff(await grown(k, system, body, withLiquid(withGround(s.tiles, optics, stains), liquidOf(s.record, body))), 128, 64, stains) : null;
   // The ground alone, the moment it is laid: a view can show it while the clouds and air are read (a world drawn once,
   // the quick picture first; Alex 9 Dec: the side globe showed a world seconds before the main view did).
   if (ground) opts.ground?.(ground);
