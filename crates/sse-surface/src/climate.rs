@@ -177,11 +177,9 @@ pub fn conditions(
         gravity_m_s2: g,
         solid_surface: !b.deep_envelope,
         rotation_hours,
-        star_locked: locked
-            && b.address
-                .segments()
-                .last()
-                .is_some_and(|s| s.kind() == "body"),
+        // A moon locked to its planet still turns to its star once a month:
+        // only a world whose own orbit is round the star has an endless day.
+        star_locked: locked && b.orbit.is_some() && b.star_au.is_none(),
         obliquity_deg,
         year_days,
         eccentricity: place.map(|p| p.e).unwrap_or(0.0),
