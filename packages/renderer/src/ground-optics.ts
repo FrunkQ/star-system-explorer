@@ -48,6 +48,11 @@ export type GroundRowNames = Record<string, { fresh?: string; mature?: string; f
 export const GROUND_ROWS: GroundRowNames = ROWS.rows;
 
 const rowsByWorld = new Map<string, GroundRowNames>();
+/** FE2: worlds with a sea under air, whose land without a measured row is drawn about its mean (`landTone`). */
+const seaWorlds = new Set<string>();
+/** A tile's address ("<world>/shell:.../tile:...") as its world's own. */
+const worldOf = (address: string) => address.split("/shell:")[0]!;
+const landUnderSea = (address: string | undefined) => !!address && seaWorlds.has(worldOf(address));
 
 /**
  * PQ6b: the rows a world's bare ground reads, from its surface record (`ground.rows`: soil on an airless world, rock
@@ -55,9 +60,14 @@ const rowsByWorld = new Map<string, GroundRowNames>();
  * airless naming.
  */
 export function groundRowsOf(record: unknown, address?: string): GroundRowNames {
-  const r = record as { address?: unknown; ground?: { rows?: unknown } } | null | undefined;
+  const r = record as { address?: unknown; ground?: { rows?: unknown; airless?: unknown }; sea?: unknown } | null | undefined;
   const rows = r?.ground?.rows;
-  const at = address ?? (typeof r?.address === "string" ? r.address : undefined);
+  const given = address ?? (typeof r?.address === "string" ? r.address : undefined);
+  const at = given === undefined ? undefined : worldOf(given);
+  if (at && r?.ground) {
+    if (r.sea && r.ground.airless === false) seaWorlds.add(at);
+    else seaWorlds.delete(at);
+  }
   if (rows && typeof rows === "object") {
     if (at) rowsByWorld.set(at, rows as GroundRowNames);
     return rows as GroundRowNames;
@@ -120,6 +130,7 @@ export function readGroundOptics(k: MatterReader, rows: GroundRowNames = GROUND_
 export function forgetGroundOptics(): void {
   reads.clear();
   rowsByWorld.clear();
+  seaWorlds.clear();
 }
 
 /**
@@ -161,6 +172,32 @@ export function groundAtAlbedo(hue: readonly number[], albedo: number): V3 | nul
 }
 
 /**
+ * How much of its colour fully wet ground loses, sRGB: the kernel's own `wet_darkening` (base-surface `cover`), by which
+ * it darkens its survey colour with a place's wetness (cover.rs). A test holds this copy to the pack.
+ */
+export const WET_DARKENING = 0.3;
+/** A living world's land as it lies: its mean wetness and the mean share of it under loose soil and sand (the kernel's own fields for Earth). */
+export const LAND_AS_IT_LIES: Readonly<{ wet: number; mantle: number }> = { wet: 0.25, mantle: 0.5 };
+/** Bare rock and loose sand or soil against the land's one mean reflectance (fudge register, FE2-land-tones). */
+export const LAND_TONES: Readonly<{ rock: number; mantle: number }> = { rock: 0.65, mantle: 1.35 };
+
+/** How much of its light ground of wetness `wet` (0 to 1) keeps against the same ground dry, by the kernel's darkening. */
+export const wetKeeps = (wet: number): number => dec(255 * (1 - WET_DARKENING * Math.min(1, Math.max(0, wet))));
+
+/**
+ * FE2: how bright bare land is at a place, over the land's one mean reflectance. The kernel gives granite and sediment
+ * under air its regime's single albedo (no measured row yet, fudge pq6b-ground-without-a-row), so a continent came out
+ * one flat tone. That number is the land's mean as it lies, so the places are drawn about it by two of the
+ * kernel's own fields: how wet the ground is (water in the pores darkens soil, Twomey, Bohren and Mergenthaler 1986),
+ * and how much of it lies under loose soil and sand (`dust`, 0 rock the wind keeps swept, 1 mantled), as the Sahara's
+ * dark massifs stand in its bright sand seas (Tsvetsinskaya et al. 2002). 1 at the mean of both.
+ */
+export function landTone(wet: number, mantle: number): number {
+  const of = (m: number) => LAND_TONES.rock + (LAND_TONES.mantle - LAND_TONES.rock) * m;
+  return (wetKeeps(wet) * of(mantle)) / (wetKeeps(LAND_AS_IT_LIES.wet) * of(LAND_AS_IT_LIES.mantle));
+}
+
+/**
  * The tiles with their ground colour laid on (`ground_rgb`, sRGB 0..255) for every bare sample, on every world
  * (MATCH1, 25 Nov: one typed tan palette made Mercury, Mars, Io, Europa and Pluto alike). The hue comes from the
  * material's measured rows on the sheet, blended fresh to mature by the tile's `maturity` (one without is drawn
@@ -174,7 +211,7 @@ export function withGround(tiles: readonly SurfaceTile[], o: GroundOptics): Surf
   const clean = cleanSnowAlbedo(tiles);
   const frost = clean === undefined ? undefined : frostAt(clean);
   return tiles.map((t) => {
-    const g = softenGround(withRows(t, o, clean));
+    const g = softenGround(withRows(t, o, clean, landUnderSea(t.address)));
     return frost && t.snow?.length ? { ...g, frost_rgb: frost } : g;
   });
 }
@@ -204,7 +241,7 @@ export function groundUnderSnow(a: number, f: number, clean: number | undefined)
   return Math.max(0, (a - f * clean) / (1 - f));
 }
 
-function withRows(t: SurfaceTile, o: GroundOptics, clean?: number): SurfaceTile {
+function withRows(t: SurfaceTile, o: GroundOptics, clean?: number, land = false): SurfaceTile {
   const n = t.material.length;
   const rgb = new Float32Array(n * 3).fill(NaN);
   let any = false;
@@ -221,7 +258,11 @@ function withRows(t: SurfaceTile, o: GroundOptics, clean?: number): SurfaceTile 
     const a = (t.albedo[i] ?? NaN) / 1000;
     // Under lying snow or frost the kernel's albedo is the place's, ground and snow mixed: the ground takes its own.
     const f = (t.snow?.[i] ?? 0) / 255;
-    const r = groundAtAlbedo(hue, f > 0 ? groundUnderSnow(a, f, clean) : a);
+    // FE2: ground of a measured row (measured dry) darkened where it is wet; land on its regime's one number drawn about it.
+    const m = MATERIALS[t.material[i]!] ?? "";
+    const w = (t.wetness?.[i] ?? 0) / 255;
+    const wet = m === "ice" ? 1 : row ? wetKeeps(w) : land ? landTone(w, (t.dust?.[i] ?? 255) / 255) : 1;
+    const r = groundAtAlbedo(hue, (f > 0 ? groundUnderSnow(a, f, clean) : a) * wet);
     if (!r) continue;
     rgb[i * 3] = enc(r[0]);
     rgb[i * 3 + 1] = enc(r[1]);

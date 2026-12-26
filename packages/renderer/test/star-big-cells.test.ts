@@ -104,3 +104,15 @@ test("a red supergiant's face shows a few huge cells; the Sun's middle stays eve
   assert.ok(big > 0.05, `red supergiant coarse spread ${big}`);
   assert.ok(even < 0.01, `Sun coarse spread ${even}`);
 });
+
+test("an age of a running look ahead is the average of all the time it stands for: no mottling, even with motion held still", () => {
+  const face = () => ({ width: 256, data: new Uint8ClampedArray(256 * 256 * 4) });
+  const s = star(1610 * R_SUN, 3200, rsgConvection);
+  const ask = { t: 1e15, clock: 0, span: 0, calm: true };
+  const moment = face();
+  drawStarNow(moment, null, s, ask);
+  const run = face();
+  drawStarNow(run, null, s, { ...ask, stands_s: 1e6 * 3.156e7 });
+  assert.ok(coarseSpread(moment) > 0.05, "the moment itself keeps its huge cells");
+  assert.ok(coarseSpread(run) < 0.015, `a million years of them, only its darkened limb left ${coarseSpread(run)}`);
+});
