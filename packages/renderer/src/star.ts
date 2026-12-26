@@ -142,6 +142,8 @@ export interface Granules {
   /** How far each cell is pushed back from its ground, as a chord: a cell on its way in or out as the star's count of
    * cells changes holds less of the surface, down to none (star-churn.ts). Left out, all 0. */
   back?: Float64Array;
+  /** How soft its cells are drawn, 0 crisp lanes to 1 glows that run together (`softness`). */
+  soft: number;
 }
 
 /** How many granules cover a star with `across` granules over its diameter: the sphere's area over a hexagon's. */
@@ -193,7 +195,7 @@ export function granulesFor(address: string, across: number, epoch: number): Gra
 }
 
 /** A set of cell centres made ready to draw: the lookup grid, and the pattern's mean and spread from a fixed sample. */
-export function finishGranules(n: number, spacing: number, pts: Float64Array, amp?: Float64Array, back?: Float64Array): Granules {
+export function finishGranules(n: number, spacing: number, pts: Float64Array, amp?: Float64Array, back?: Float64Array, soft = softness(spacing)): Granules {
   const golden = Math.PI * (3 - Math.sqrt(5));
   const cell = spacing * 1.5;
   const grid = new Map<number, number[]>();
@@ -203,7 +205,7 @@ export function finishGranules(n: number, spacing: number, pts: Float64Array, am
     if (b) b.push(i);
     else grid.set(k, [i]);
   }
-  const g: Granules = { n, spacing, pts, grid, cell, mean: 0, rms: 1, ...(amp ? { amp } : {}), ...(back ? { back } : {}) };
+  const g: Granules = { n, spacing, pts, grid, cell, mean: 0, rms: 1, soft, ...(amp ? { amp } : {}), ...(back ? { back } : {}) };
   // The raw pattern's mean and spread, from a fixed sample of the sphere.
   let s1 = 0;
   let s2 = 0;
@@ -220,11 +222,27 @@ export function finishGranules(n: number, spacing: number, pts: Float64Array, am
   return g;
 }
 
+/** A soft cell's glow: its spread, as a share of the cell spacing. Stand-in, by eye. */
+const SOFT_CELL = 0.34;
+/**
+ * How soft the cells are drawn, 0 to 1, by how much of the star one of them covers. Cells far too small to tell apart
+ * keep crisp lanes; where a cell is a tenth of the star it is a glow that runs into its neighbours, for the light of a
+ * giant leaves over a depth that is itself a few hundredths of the star, and no line on it is drawn sharp. Granules
+ * only: the lanes between a giant's few huge cells (churningBigCells) are far wider than that depth, and stay. Stand-in.
+ */
+const softness = (spacing: number) => {
+  const u = Math.max(0, Math.min(1, (spacing - 0.03) / 0.08));
+  return u * u * (3 - 2 * u);
+};
+
 /**
  * The raw granulation pattern at a point on the unit sphere: bright, domed cell interiors (hot upflow)
  * falling to dark lanes where two cells meet (cool downflow), from the two nearest centres.
  */
 function granulePattern(g: Granules, x: number, y: number, z: number): number {
+  const soft = g.soft;
+  const spread = -0.5 / (SOFT_CELL * g.spacing) ** 2;
+  let glow = 0;
   let f1 = Infinity;
   let f2 = Infinity;
   let near = -1;
@@ -242,6 +260,7 @@ function granulePattern(g: Granules, x: number, y: number, z: number): number {
           const dz = z - g.pts[p * 3 + 2]!;
           let d2 = dx * dx + dy * dy + dz * dz;
           if (g.back && g.back[p]! > 0) d2 = (Math.sqrt(d2) + g.back[p]!) ** 2;
+          if (soft > 0) glow += (g.amp ? 0.35 + 0.65 * g.amp[p]! : 1) * Math.exp(d2 * spread);
           if (d2 < f1) {
             f2 = f1;
             f1 = d2;
@@ -249,6 +268,7 @@ function granulePattern(g: Granules, x: number, y: number, z: number): number {
           } else if (d2 < f2) f2 = d2;
         }
       }
+  if (soft === 1) return glow;
   if (!Number.isFinite(f2)) return 0.5;
   // Lanes take about a third of a cell, rising smoothly into a domed, brightest-in-the-middle cell.
   const a = Math.min(1, Math.sqrt(f1) / (0.75 * g.spacing));
@@ -256,7 +276,8 @@ function granulePattern(g: Granules, x: number, y: number, z: number): number {
   const lane = u * u * (3 - 2 * u);
   // A cell being born or fading is a weaker dome: its upflow is not yet, or no longer, at full strength.
   const k = g.amp && near >= 0 ? g.amp[near]! : 1;
-  return lane * (1 - 0.7 * a * a) * (0.35 + 0.65 * k);
+  const sharp = lane * (1 - 0.7 * a * a) * (0.35 + 0.65 * k);
+  return soft > 0 ? sharp + soft * (glow - sharp) : sharp;
 }
 
 /** The granulation as a temperature change at a point on the star, kelvin (mean zero over the star). */
@@ -305,10 +326,20 @@ export interface StarDraw {
    * `limbLumps`, from the pressure scale height). Seen only where it reaches a pixel: on giants. Left out, a round limb.
    */
   lumps?: number;
+  /** The air's pressure scale height in stellar radii: the limb fades over it. Seen where it reaches a pixel: on giants. Left out, a clean limb. */
+  haze?: number;
 }
 
 /** Most the limb is lifted, in stellar radii per standard deviation; twice this must fit in the square round the disc. */
 export const LUMP_MAX = 0.04;
+
+/** Most the limb's fade is stretched, stellar radii a scale height: three of them fit in the square round the disc. */
+export const HAZE_MAX = 0.025;
+
+/** Readings along a grazing line of sight, for a giant's uneven edge. */
+const LIMB_SAMPLES = 9;
+/** Where on the disc the edge's lift begins to be felt, stellar radii. */
+const LIMB_FROM = 0.6;
 
 const decode = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 
@@ -369,6 +400,25 @@ export function drawStar(out: { width: number; data: Uint8ClampedArray }, s: Sta
   const big = s.light === "visible" && s.bigCells && s.bigCells.dt > 0 ? s.bigCells : null;
   const lump = gran ? Math.min(LUMP_MAX, Math.max(0, s.lumps ?? 0)) : 0;
   const lumpy = lump * R >= 0.25;
+  // The edge seen is the pile-up of all the cells a grazing line of sight passes, as far either side of the limb as the
+  // curve hides one scale height: a few big cells lift it in lumps, many small ones even out. One reading a dot round it.
+  let limb: Float64Array | null = null;
+  if (lumpy) {
+    limb = new Float64Array(Math.max(64, Math.ceil(2 * Math.PI * R)));
+    const arc = Math.sqrt(2 * lump);
+    for (let i = 0; i < limb.length; i++) {
+      const w = (i / limb.length) * 2 * Math.PI;
+      let sum = 0;
+      for (let k = 0; k < LIMB_SAMPLES; k++) {
+        const f = arc * ((2 * k) / (LIMB_SAMPLES - 1) - 1);
+        const [lx, ly, lz] = toStar(Math.cos(w) * Math.cos(f), Math.sin(w) * Math.cos(f), Math.sin(f), s.lat_deg, s.lon_deg);
+        sum += granuleDeltaT(gran!, 1, lx, ly, lz) / GRANULE_DT;
+      }
+      limb[i] = lump * Math.max(-2, Math.min(2, sum / LIMB_SAMPLES));
+    }
+  }
+  const haze = s.light === "visible" && (s.haze ?? 0) * R >= 0.5 ? Math.min(HAZE_MAX, s.haze!) : 0;
+  const hazeEnd = 1 / disc;
   const limbTable = RGB_M.map((l) => Float64Array.from({ length: LIMB_STEPS + 1 }, (_, i) => limbDarkeningAt(i / LIMB_STEPS, l, s.teff_k)));
   const limbAt = (tab: Float64Array, mu: number) => {
     const f = mu * LIMB_STEPS;
@@ -396,10 +446,25 @@ export function drawStar(out: { width: number; data: Uint8ClampedArray }, s: Sta
       if (s.light === "visible") {
         // A lumpy limb (giants): the edge at this bearing lifted or dropped by the cell under it, the disc scaled to it.
         let rl = 1;
-        if (lumpy && b > 1 - 2.5 * lump) {
-          const [lx, ly, lz] = toStar(x / b, y / b, 0, s.lat_deg, s.lon_deg);
-          const zs = Math.max(-2, Math.min(2, granuleDeltaT(gran!, s.teff_k, lx, ly, lz) / (GRANULE_DT * s.teff_k)));
-          rl = 1 + lump * zs;
+        if (limb && b > LIMB_FROM) {
+          const at = ((Math.atan2(y, x) / (2 * Math.PI) + 1) % 1) * limb.length;
+          const i = Math.floor(at) % limb.length;
+          const lift = limb[i]! + (at - Math.floor(at)) * (limb[(i + 1) % limb.length]! - limb[i]!);
+          // The whole lift at the edge and none well inside it, so no seam shows on the face.
+          const u = Math.min(1, (b - LIMB_FROM) / (1 - LIMB_FROM));
+          rl = 1 + lift * u * u * (3 - 2 * u);
+        }
+        if (b >= rl && haze > 0) {
+          // Past the limb a giant's air thins over its scale height: its depth along the line of sight falls by e each
+          // scale height, so what it lets through is exp(-depth), 1 at the limb. It ends where the square does.
+          const past = (b - rl) / haze;
+          const end = Math.max(0, Math.min(1, (hazeEnd - b) / (0.35 * (hazeEnd - 1))));
+          const cover = (1 - Math.exp(-Math.exp(-past))) * end;
+          d[o] = rim0;
+          d[o + 1] = rim1;
+          d[o + 2] = rim2;
+          d[o + 3] = Math.round(255 * cover);
+          continue;
         }
         if (b >= rl) {
           // Clear, in the limb's own colour, so a filtered edge blends toward the limb and never toward black.
@@ -478,7 +543,7 @@ export function drawStar(out: { width: number; data: Uint8ClampedArray }, s: Sta
         bl = base[2]! * ld2 * f2;
         a = 1;
         // Soft rim (pixel coverage).
-        a = Math.min(1, (rl - edgeB) * R + 0.5);
+        a = haze > 0 ? 1 - Math.exp(-Math.exp((rl - edgeB) / haze)) : Math.min(1, (rl - edgeB) * R + 0.5);
       } else {
         // Optically thin corona: column of n^2 through a shell n = n0 exp(-(r - 1)/H), Chapman's approximation
         // for the emission scale H/2; behind the disc the star hides the far half.

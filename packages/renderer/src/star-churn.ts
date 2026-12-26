@@ -10,6 +10,7 @@ export const CHURN_REFERENCES = [
   { text: "Nordlund, A., Stein, R. F. and Asplund, M. (2009). Solar Surface Convection. Living Reviews in Solar Physics 6, 2 (granules about ten pressure scale heights wide, living a few turnover times; new cells rise, old ones fragment and fade).", doi: "10.12942/lrsp-2009-2" },
   { text: "Freytag, B., Steffen, M. and Dorch, B. (2002). Spots on the surface of Betelgeuse: results from new 3D stellar convection models. Astron. Nachr. 323, 213 (a red supergiant's few giant cells raise and lower its visible edge).", doi: "10.1002/1521-3994(200208)323:3/4<213::AID-ASNA213>3.0.CO;2-H" },
   { text: "Chiavassa, A. et al. (2010). Radiative hydrodynamics simulations of red supergiant stars II. A&A 515, A12 (Betelgeuse: a few giant convective cells and an uneven limb).", doi: "10.1051/0004-6361/200913907" },
+  { text: "Paladini, C. et al. (2018). Large granulation cells on the surface of the giant star pi1 Gruis. Nature 553, 310 (cells about a quarter of the star's width; contrast about 12% in the near infrared).", doi: "10.1038/nature25001" },
   { text: "Böhm-Vitense, E. (1958). Über die Wasserstoffkonvektionszone in Sternen verschiedener Effektivtemperaturen und Leuchtkräfte. Z. Astrophys. 46, 108 (mixing-length convection: a parcel's buoyancy pays for its speed, so δT/T grows as the square of its Mach number). Unverified here: paper search unavailable until 1 Dec 2026." },
 ];
 
@@ -78,7 +79,7 @@ export function churningGranules(address: string, across: number, t_s: number, l
  * At least BIG_CELLS_LEAST, the fewest that tile a sphere.
  */
 export function churningBigCells(address: string, network_cells: number, t_s: number, life_s: number): Granules {
-  return churn(keyOf(address) ^ 0x6a09e667, Math.max(BIG_CELLS_LEAST, network_cells), t_s, life_s, BIG_CELLS_LEAST);
+  return churn(keyOf(address) ^ 0x6a09e667, Math.max(BIG_CELLS_LEAST, network_cells), t_s, life_s, BIG_CELLS_LEAST, 0);
 }
 
 /** The fewest large cells drawn on a star: a sphere is not tiled by fewer. Stand-in (fudge register, "Large cells on giants"). */
@@ -89,8 +90,13 @@ export const cellsAcross = (n: number) => Math.sqrt((n * (Math.sqrt(3) / 2)) / M
 
 /** The ratio of specific heats of the photosphere's gas (monatomic, ionising little): 5/3. */
 export const GAMMA_PHOTOSPHERE = 5 / 3;
-/** The largest temperature contrast drawn for the large cells, as a share of the surface temperature. Stand-in. */
-export const BIG_CELL_DT_MAX = 0.2;
+/**
+ * The largest temperature contrast drawn for the large cells, as a share of the surface temperature: what is seen on a
+ * real giant. The images of pi1 Gruis (Paladini et al. 2018) have an intensity contrast of about 12% at 1.68 micrometres
+ * and 3100 K, where dI/I = 2.95 dT/T, so dT/T is about 0.04. Uncapped, mixing length gave a swollen Sun 14%, and one
+ * side of it was drawn nearly black, as if a lamp lit the other.
+ */
+export const BIG_CELL_DT_MAX = 0.04;
 
 /**
  * The large cells' temperature contrast as a share of the surface temperature, from how fast they flow: in mixing-length
@@ -119,7 +125,7 @@ const cameIn = (i: number, least: number) => Math.min(12, Math.max(0.5, 0.15 * i
 const GONE_BACK = 1.1;
 
 /** `count` cells (not always a whole number: the last few are part way in), the first `least` always whole. */
-function churn(key: number, count: number, t_s: number, life_s: number, least: number): Granules {
+function churn(key: number, count: number, t_s: number, life_s: number, least: number, soft?: number): Granules {
   let n = Math.max(least, Math.floor(count));
   while (n + 0.5 - cameIn(n, least) < count) n++;
   const home = homesFor(n);
@@ -160,7 +166,7 @@ function churn(key: number, count: number, t_s: number, life_s: number, least: n
     pts[i * 3 + 1] = y;
     pts[i * 3 + 2] = z;
   }
-  return finishGranules(n, spacing, pts, amp, back);
+  return finishGranules(n, spacing, pts, amp, back, soft);
 }
 
 /**
