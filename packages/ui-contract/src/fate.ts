@@ -2,6 +2,7 @@
 // shows, as the ageing model's SystemSpec; the kernel ages it on a branch of
 // its own; each snapshot comes back as a scene the chart can draw. The main
 // line does not move until the GM keeps the branch.
+import type { FateWorld } from "../../contracts/src/generated/FateWorld.ts";
 import type { WorldFate } from "./world-then.ts";
 import { lastOf } from "./address.ts";
 import { primaryOf, type SceneFact, type SceneEvent, type SceneSubject, type ShedShell, type StarThen, type SystemScene } from "./scene.ts";
@@ -73,6 +74,8 @@ export interface FateSnapshot {
   at_s: number | bigint;
   star: FateStar;
   planets: FatePlanet[];
+  /** What each world with a sea or an air of its own still holds of them (GD2); absent before there were accounts. */
+  worlds?: FateWorld[];
 }
 export interface LookedAhead {
   type: "looked_ahead";
@@ -346,10 +349,19 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot, 
   };
 }
 
-/** What has become of each world by a snapshot's date: its seas gone, or itself. */
+/** The dated events of a world's sea and air, by the field that keeps their date. */
+const WORLD_DATES = { oceans_lost: "seas_lost_myr", seas_dry: "seas_dry_myr", steam_lost: "steam_lost_myr", air_lost: "air_lost_myr" } as const;
+/** The kinds of event that happen to a world and not to the star: said with its name. */
+export const happensTo = (kind: string): boolean => kind === "engulfed" || kind in WORLD_DATES;
+
+/** What has become of each world by a snapshot's date: its sea, its steam and its air, or itself. */
 function worldsThen(r: LookedAhead, snap: FateSnapshot): Record<string, WorldFate> {
   const out: Record<string, WorldFate> = {};
-  for (const e of r.events) if (e.kind === "oceans_lost" && e.age_myr <= snap.age_myr) for (const a of e.subjects) out[a] = { seas_lost_myr: e.age_myr };
+  for (const w of snap.worlds ?? []) out[w.address] = { sea_left: w.sea_left, air_left: w.air_left, steam_pa: w.steam_pa };
+  for (const e of r.events) {
+    const field = WORLD_DATES[e.kind as keyof typeof WORLD_DATES];
+    if (field && e.age_myr <= snap.age_myr) for (const a of e.subjects) out[a] = { ...out[a], [field]: e.age_myr };
+  }
   for (const p of snap.planets) if (p.engulfed || p.unbound) out[p.address] = { ...out[p.address], gone: p.engulfed ? "swallowed" : "loosed" };
   return out;
 }
@@ -372,13 +384,16 @@ export function fateEvents(r: LookedAhead, scene?: SystemScene): SceneEvent[] {
       return;
     }
     const words = KIND_WORDS[e.kind] ?? e.kind;
-    out.push({ id: `ahead-${e.kind === "engulfed" ? "engulfed-" : ""}${i}`, at_yr: e.age_myr * 1e6, label: who.length && (e.kind === "engulfed" || e.kind === "oceans_lost") ? `${words}: ${who.join(", ")}` : words, tone: "future" });
+    out.push({ id: `ahead-${e.kind === "engulfed" ? "engulfed-" : ""}${i}`, at_yr: e.age_myr * 1e6, label: who.length && happensTo(e.kind) ? `${words}: ${who.join(", ")}` : words, tone: "future" });
   });
   return out;
 }
 
 export const KIND_WORDS: Record<string, string> = {
-  oceans_lost: "Oceans lost",
+  oceans_lost: "Oceans begin to boil",
+  seas_dry: "Oceans gone",
+  steam_lost: "Steam lost to space",
+  air_lost: "Air lost",
   leaves_main_sequence: "Leaves the main sequence",
   red_giant: "Red giant",
   engulfed: "Engulfed",

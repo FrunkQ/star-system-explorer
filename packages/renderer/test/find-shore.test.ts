@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { SurfaceTile } from "../../ui-contract/src/index.ts";
-import { coastsOnMap, findShore, groundMesh, standOnShore, wetOnly, withoutSea, type Patch } from "../src/index.ts";
+import { coastsOnMap, findShore, groundMesh, standOnShore, wetOnly, withSeaAt, type Patch } from "../src/index.ts";
 import { faceDirection } from "../src/texture-ladder.ts";
 
 const N = 64;
@@ -83,7 +83,7 @@ test("the sea runs level to the ground that rises through it, not up over it", (
 });
 
 test("with its sea gone the ground is the sea's own floor", () => {
-  const [t] = withoutSea([map[0]!]);
+  const [t] = withSeaAt([map[0]!], Number.NEGATIVE_INFINITY);
   assert.ok(!t!.cover.some((c) => c === 1));
   assert.deepEqual(t!.elevation_dm, map[0]!.elevation_dm, "nothing filled in");
   assert.ok(map[0]!.cover.some((c) => c === 1), "the map itself is untouched");

@@ -218,6 +218,27 @@ fn steam_heats_the_ground_and_thin_air_cools_it() {
     );
 }
 
+/// GD2: the plants burn while they have just died of heat and the air still
+/// holds oxygen enough; steam puts the fires out, and a dry world has none left.
+#[test]
+fn plants_killed_by_heat_burn_until_steam_smothers_them() {
+    let mut k = Kernel::new();
+    let mut burning = |date: Value| {
+        let mut v = json!({"op": "read_living_cover", "fixture": "Earth", "suppose": true, "points": [[5, 0]]});
+        for (key, x) in date.as_object().unwrap() {
+            v[key] = x.clone();
+        }
+        ask(&mut k, v)["then"]["burning"].clone()
+    };
+    assert_eq!(burning(json!({"starlight": 1.0})), Value::Null);
+    assert_eq!(burning(json!({"sea_left": 0.99, "steam_pa": 2.0e4})), true);
+    assert_eq!(burning(json!({"sea_left": 0.99, "steam_pa": 1.0e5})), false);
+    assert_eq!(
+        burning(json!({"sea_left": 0.0, "steam_pa": 0.0, "starlight": 2.0})),
+        false
+    );
+}
+
 /// Packed channels hold the bytes the plain ones say, and a finer tile
 /// agrees with the coarse one it lies in.
 #[test]

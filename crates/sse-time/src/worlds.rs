@@ -20,20 +20,48 @@
 //! hundreds of millions apart. No world is asked what class it is: one with
 //! nothing to lose posts nothing.
 
-use crate::epoch::{Ageing, AgeingRun, Snapshot, TimeEvent};
-use crate::star::AgedState;
+use crate::epoch::{Ageing, AgeingRun, Snapshot};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use sse_core::quantity::consts::{AU, G};
 use sse_core::Address;
+use sse_physics::warmth;
 use sse_resolve::{Account, Amounts, Books, Counter, Transfer};
 use std::collections::BTreeMap;
 
-/// Hydrogen's share of water by mass, and what a mole of each weighs.
-const H2_KG_MOL: f64 = 0.002_015_88;
-const WATER_KG_MOL: f64 = 0.018_015_28;
-const HYDROGEN_OF_WATER: f64 = H2_KG_MOL / WATER_KG_MOL;
-const MYR_S: f64 = 1.0e6 * sse_core::time::YEAR_S as f64;
+const YEAR: f64 = sse_core::time::YEAR_S as f64;
+
+/// Seconds since the star's birth as the million years its life line is read in.
+fn myr(t: f64) -> f64 {
+    t / YEAR / 1.0e6
+}
+
+/// Water, from the data sheet in force.
+struct Water {
+    sheet: std::sync::Arc<sse_reference::Reference>,
+    kg_mol: f64,
+    h2_kg_mol: f64,
+    /// Hydrogen's share of it by mass.
+    hydrogen: f64,
+    /// The heat that turns a kilogram of it to steam, J.
+    latent: f64,
+}
+
+impl Water {
+    fn read() -> Option<Water> {
+        let sheet = sse_physics::sheet_with("substances");
+        let kg_mol = sheet.molar_mass_kg_mol("h2o")?;
+        let h2_kg_mol = sheet.molar_mass_kg_mol("h2")?;
+        let row = sse_physics::row("substances", "h2o")?;
+        Some(Water {
+            latent: sse_physics::row_number(&row, &["phases", "latent_vaporisation"])?,
+            hydrogen: h2_kg_mol / kg_mol,
+            h2_kg_mol,
+            kg_mol,
+            sheet,
+        })
+    }
+}
 
 /// The entries a world's accounts are kept under.
 pub const SEA: &str = "sea";
@@ -42,7 +70,8 @@ pub const ROCK: &str = "rock";
 /// The far end of what a world loses: its star system's loose gas.
 pub const GAS: &str = "gas";
 
-/// How the accounts are kept (`provides.other.time.worlds`).
+/// How the accounts are kept (`provides.other.time.worlds`); a stack without
+/// them keeps none.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct WorldSettings {
     /// What one whole unit of the books stands for, kg.
@@ -55,28 +84,9 @@ pub struct WorldSettings {
     pub steam_left: Vec<f64>,
     /// The sea's temperatures on its boiling line that do, K: plants wilt and
     /// burn long before the sea has fallen enough to see.
-    pub boiling_k: Vec<f64>,
+    pub warm_sea_k: Vec<f64>,
     /// The mean mass of a mole of the air under the steam, kg.
     pub air_kg_mol: f64,
-}
-
-impl Default for WorldSettings {
-    fn default() -> Self {
-        WorldSettings {
-            unit_kg: 1.0e12,
-            step_share: 0.02,
-            sea_left: vec![0.95, 0.85, 0.7, 0.55, 0.4, 0.25, 0.1, 0.0],
-            steam_left: vec![0.75, 0.5, 0.25, 0.1, 0.0],
-            boiling_k: vec![320.0, 340.0, 373.0],
-            air_kg_mol: 0.029,
-        }
-    }
-}
-
-impl WorldSettings {
-    pub fn is_default(&self) -> bool {
-        *self == WorldSettings::default()
-    }
 }
 
 /// A world with something to lose, as it stands at the run's start.
@@ -87,7 +97,8 @@ pub struct WorldSpec {
     /// The planet whose orbit takes it round the star: itself, or the one it
     /// is a moon of.
     pub orbiter: String,
-    pub mass_kg: f64,
+    /// How hard its ground pulls: with the size, all its accounts ask of it.
+    pub gravity_m_s2: f64,
     pub radius_m: f64,
     pub water_kg: f64,
     pub air_kg: f64,
@@ -97,8 +108,8 @@ impl WorldSpec {
     fn area_m2(&self) -> f64 {
         4.0 * m::PI * self.radius_m * self.radius_m
     }
-    fn gravity(&self) -> f64 {
-        G * self.mass_kg / (self.radius_m * self.radius_m)
+    fn mass(&self) -> f64 {
+        self.gravity_m_s2 * self.radius_m * self.radius_m / G
     }
 }
 
@@ -144,11 +155,11 @@ struct Sum<'a> {
     ageing: &'a Ageing<'a>,
     world: &'a WorldSpec,
     set: &'a WorldSettings,
-    /// Water's row on the data sheet, and the heat that turns a kilogram of
-    /// it to steam, J.
-    water: &'a serde_json::Map<String, serde_json::Value>,
-    latent: f64,
-    /// The orbit at each step of the run, au.
+    water: &'a Water,
+    /// Starlight on Earth today, W/m2: what the boiling is measured against.
+    earth_light: f64,
+    m_sun: f64,
+    /// The orbit at each step of the run: seconds since the star's birth, au.
     orbit: Vec<(f64, f64)>,
 }
 
@@ -165,10 +176,10 @@ impl Sum<'_> {
         (p.1 + (q.1 - p.1) * u) * AU
     }
 
-    /// Starlight on the world over Earth's today.
-    fn light(star: &AgedState, a_m: f64) -> f64 {
-        let au = a_m / AU;
-        star.star.luminosity / (au * au)
+    /// Starlight on the world, W/m2.
+    fn light(&self, t: f64, a_m: f64) -> f64 {
+        let star = self.ageing.star.state_at(myr(t)).star;
+        warmth::starlight_w_m2(&[(star.luminosity * warmth::l_sun_w(), a_m)])
     }
 
     /// Water boiled (or rained) and leaked in a second, kg.
@@ -178,8 +189,13 @@ impl Sum<'_> {
         }
         let w = self.world;
         let a = self.a_m(t);
-        let light = Self::light(&self.ageing.star.state_at(t), a);
-        let boil = run("sse.climate.sea_boil_rate", &[light, self.latent])?[0] * w.area_m2();
+        let light = self.light(t, a);
+        let over_earth = light / self.earth_light;
+        let boil = run(
+            "sse.climate.sea_boil_rate",
+            &[over_earth, self.water.latent],
+        )?[0]
+            * w.area_m2();
         let boil = if boil > 0.0 && h.sea <= 0.0 || boil < 0.0 && h.steam <= 0.0 {
             0.0
         } else {
@@ -190,25 +206,25 @@ impl Sum<'_> {
         if h.steam <= 0.0 {
             return Ok((boil, 0.0));
         }
-        let share = run("sse.activity.xuv_share", &[t.max(1.0) * MYR_S])?[0];
-        let xuv = share * light * sse_core::sheet::S_SUN;
+        let share = run("sse.activity.xuv_share", &[t.max(1.0e6 * YEAR)])?[0];
+        let xuv = share * light;
         let driven = run(
             "sse.atmosphere.energy_limited_loss",
-            &[xuv, w.radius_m, w.mass_kg],
+            &[xuv, w.radius_m, w.mass()],
         )?[0];
-        let steam_mol = h.steam / WATER_KG_MOL;
+        let steam_mol = h.steam / self.water.kg_mol;
         let mixing = steam_mol / (steam_mol + h.air / self.set.air_kg_mol);
         let climbs = run(
             "sse.atmosphere.diffusion_limited_escape",
             &[mixing, w.area_m2()],
         )?[0]
-            * H2_KG_MOL;
-        Ok((boil, driven.min(climbs) / HYDROGEN_OF_WATER))
+            * self.water.h2_kg_mol;
+        Ok((boil, driven.min(climbs) / self.water.hydrogen))
     }
 
     /// What moves between two ages, from the rates at `at`.
     fn moved(&self, ta: f64, tb: f64, at: f64, h: &Held) -> Result<Moved, String> {
-        let dt = (tb - ta) * MYR_S;
+        let dt = tb - ta;
         let (boil, leak) = self.rates(at, h)?;
         let boiled = (boil * dt).clamp(-h.steam, h.sea);
         let steam = h.steam + boiled;
@@ -216,7 +232,7 @@ impl Sum<'_> {
         // The wind's own mass, not a rate: a star that sheds its envelope at
         // once sheds it in one step however short.
         let star = &self.ageing.star;
-        let shed = (star.mass_at(ta) - star.mass_at(tb)).max(0.0) * sse_core::sheet::M_SUN;
+        let shed = (star.mass_at(myr(ta)) - star.mass_at(myr(tb))).max(0.0) * self.m_sun;
         let (over, air) = (steam - leaked, h.air);
         let total = over + air;
         let mut out = Moved {
@@ -245,7 +261,7 @@ impl Sum<'_> {
     }
 }
 
-/// Where a mark is passed: the age, found between the two ends of a step.
+/// Where a mark is passed: the time, found between the two ends of a step.
 fn passed(marks: &[f64], left: f64, was: f64, now: f64, ta: f64, tb: f64) -> Vec<f64> {
     // The last mark is the store run out: the step it empties in is the date.
     marks
@@ -257,9 +273,9 @@ fn passed(marks: &[f64], left: f64, was: f64, now: f64, ta: f64, tb: f64) -> Vec
 
 /// One world's own course: what it held, and when, along its sum.
 struct Course {
-    /// Age and stores at every step of the sum.
+    /// Seconds since the star's birth, and stores, at every step of the sum.
     points: Vec<(f64, Held, Moved)>,
-    /// Ages that want a step of their own.
+    /// Times that want a step of their own.
     marks: Vec<f64>,
     /// When the sea ran dry, the steam had gone, the air had gone.
     dry: Option<f64>,
@@ -285,6 +301,11 @@ impl Course {
     }
 }
 
+/// The next whole year from a time: the finest a run's steps are dated.
+fn whole_years(t: f64) -> f64 {
+    m::ceil(t / YEAR) * YEAR
+}
+
 fn course(sum: &Sum, t0: f64, t1: f64, steps: &[f64]) -> Result<Course, String> {
     let w = sum.world;
     let mut h = Held {
@@ -299,18 +320,13 @@ fn course(sum: &Sum, t0: f64, t1: f64, steps: &[f64]) -> Result<Course, String> 
         clear: None,
         airless: None,
     };
-    let per_pa = w.area_m2() / w.gravity();
+    let per_pa = w.area_m2() / w.gravity_m_s2;
     // The steam that lets the sea get as hot as each marked warmth: where its
     // boiling line passes it.
-    let boils = |p: f64| {
-        let phases = sum.water.get("phases").and_then(|x| x.as_object());
-        phases
-            .and_then(|ph| sse_reference::substance::boiling_on("h2o", ph, WATER_KG_MOL, p))
-            .map_or(0.0, |l| l.0)
-    };
+    let boils = |p: f64| sum.water.sheet.boiling_k("h2o", p).map_or(0.0, |l| l.0);
     let vapour: Vec<f64> = sum
         .set
-        .boiling_k
+        .warm_sea_k
         .iter()
         .map(|k| {
             let (mut lo, mut hi) = (0.0_f64, 1.0e7_f64);
@@ -325,8 +341,8 @@ fn course(sum: &Sum, t0: f64, t1: f64, steps: &[f64]) -> Result<Course, String> 
             hi * per_pa
         })
         .collect();
-    // A year: shorter than anything here takes, and the end of halving.
-    let least = 1.0e-6;
+    // Shorter than anything here takes, and the end of halving.
+    let least = YEAR;
     for s in steps.windows(2) {
         let (mut t, end) = (s[0].max(t0), s[1].min(t1));
         let mut dt = end - t;
@@ -334,7 +350,7 @@ fn course(sum: &Sum, t0: f64, t1: f64, steps: &[f64]) -> Result<Course, String> 
             dt = dt.min(end - t);
             let (mut mv, mut tb);
             loop {
-                tb = if dt >= end - t { end } else { t + dt };
+                tb = whole_years(t + dt).min(end);
                 mv = sum.moved(t, tb, 0.5 * (t + tb), &h)?;
                 if dt <= least || sum.fine(&mv) && sum.fine(&sum.moved(t, tb, tb, &h)?) {
                     break;
@@ -383,18 +399,23 @@ fn course(sum: &Sum, t0: f64, t1: f64, steps: &[f64]) -> Result<Course, String> 
     Ok(c)
 }
 
+/// Seconds from the star's birth to a step of its run.
+fn since_birth(ageing: &Ageing, s: &Snapshot) -> f64 {
+    s.at_s.saturating_sub(ageing.spec.birth_s) as f64
+}
+
 /// The steps a run gains: those its worlds' marks ask for, each between two
 /// it has, with every orbit read evenly between them.
 fn add_steps(ageing: &Ageing, out: &mut AgeingRun, mut marks: Vec<f64>) {
+    let since = |s: &Snapshot| since_birth(ageing, s);
     marks.sort_by(f64::total_cmp);
-    marks.dedup();
-    for t in marks {
-        let i = out.snapshots.partition_point(|s| s.age_myr < t);
-        if i == 0 || i >= out.snapshots.len() || out.snapshots[i].age_myr == t {
+    for t in marks.into_iter().map(whole_years) {
+        let i = out.snapshots.partition_point(|s| since(s) < t);
+        if i == 0 || i >= out.snapshots.len() {
             continue;
         }
         let (a, b) = (&out.snapshots[i - 1], &out.snapshots[i]);
-        let u = (t - a.age_myr) / (b.age_myr - a.age_myr);
+        let u = (t - since(a)) / (since(b) - since(a));
         let planets = a
             .planets
             .iter()
@@ -410,14 +431,12 @@ fn add_steps(ageing: &Ageing, out: &mut AgeingRun, mut marks: Vec<f64>) {
                 n
             })
             .collect();
-        let step = Snapshot {
-            age_myr: t,
-            at_s: crate::branch::universe_time(ageing.spec, t).s,
-            star: ageing.star_now(t),
-            planets,
-            worlds: vec![],
-        };
-        out.snapshots.insert(i, step);
+        let step = ageing.step(myr(t), planets);
+        // Steps are dated to the year: one that would share its neighbour's
+        // date says nothing its neighbour does not.
+        if step.at_s > a.at_s && step.at_s < b.at_s {
+            out.snapshots.insert(i, step);
+        }
     }
 }
 
@@ -426,12 +445,9 @@ fn address(s: &str) -> Result<Address, String> {
 }
 
 /// Water, kg, as whole units of its two elements.
-fn split(kg: f64, unit: f64) -> (i64, i64) {
+fn split(kg: f64, hydrogen: f64, unit: f64) -> (i64, i64) {
     let whole = |x: f64| m::round(x / unit) as i64;
-    (
-        whole(kg * HYDROGEN_OF_WATER),
-        whole(kg * (1.0 - HYDROGEN_OF_WATER)),
-    )
+    (whole(kg * hydrogen), whole(kg * (1.0 - hydrogen)))
 }
 
 fn amounts(h: i64, o: i64, air: i64) -> Amounts {
@@ -451,14 +467,14 @@ fn write(
     w: &WorldSpec,
     c: &Course,
     ages: &[f64],
-    unit: f64,
+    (hydrogen, unit): (f64, f64),
 ) -> Result<(), String> {
     let at = address(&w.address)?;
     let sys = address(&ageing.spec.system)?;
     let (sea, air) = (Account::new(&at, SEA), Account::new(&at, AIR));
     let (rock, gas) = (Account::new(&at, ROCK), Account::new(&sys, GAS));
     let whole = |x: f64| m::round(x / unit) as i64;
-    let (mut sea_h, mut sea_o) = split(w.water_kg, unit);
+    let (mut sea_h, mut sea_o) = split(w.water_kg, hydrogen, unit);
     let (mut air_h, mut air_o, mut dry) = (0_i64, 0_i64, whole(w.air_kg));
     if w.water_kg > 0.0 {
         books.open(sea.clone(), amounts(sea_h, sea_o, 0))?;
@@ -477,7 +493,7 @@ fn write(
             k += 1;
         }
         let h = c.at(*t);
-        let at_s = crate::branch::universe_time(ageing.spec, *t).s;
+        let at_s = ageing.spec.birth_s.saturating_add(*t as i64);
         let mut post = |flow: &str, from: &Account, to: &Account, a: Amounts| {
             books.post(Transfer {
                 at_s,
@@ -488,7 +504,10 @@ fn write(
             })
         };
         // Sea and air: net over the step.
-        let (sh, so) = split(h.sea, unit);
+        // Neither ever holds more than was there: a store rounded up past
+        // it would have to be paid from nowhere.
+        let (sh, so) = split(h.sea, hydrogen, unit);
+        let (sh, so) = (sh.min(sea_h + air_h), so.min(sea_o + air_o));
         let (dh, d_o) = (sea_h - sh, sea_o - so);
         if dh + d_o >= 0 {
             post("boil", &sea, &air, amounts(dh, d_o, 0))?;
@@ -498,10 +517,11 @@ fn write(
         (sea_h, sea_o) = (sh, so);
         (air_h, air_o) = (air_h + dh, air_o + d_o);
         // Hydrogen gone, its oxygen into the rock.
-        let (th, to) = split(h.steam, unit);
-        let lost = leaked.count(leak * HYDROGEN_OF_WATER);
+        let (th, to) = split(h.steam, hydrogen, unit);
+        let (th, to) = (th.min(air_h), to.min(air_o));
+        let lost = leaked.count(leak * hydrogen);
         let gone_h = lost.clamp(0, (air_h - th).max(0));
-        let per = (1.0 - HYDROGEN_OF_WATER) / HYDROGEN_OF_WATER;
+        let per = (1.0 - hydrogen) / hydrogen;
         let mut gone_o = (m::round(gone_h as f64 * per) as i64).clamp(0, (air_o - to).max(0));
         let (mut off_h, mut off_o) = (air_h - th - gone_h, air_o - to - gone_o);
         // With no wind there is nothing to strip: the leak takes the lot.
@@ -527,21 +547,24 @@ fn write(
 /// Work out what every world in the spec keeps and loses along `out`: the
 /// books, each step's `worlds`, the steps and the events the losses add.
 pub fn account(ageing: &Ageing, out: &mut AgeingRun) -> Result<Books, String> {
-    let set: &WorldSettings = &ageing.settings.worlds;
     let mut books = Books::new();
+    let Some(set) = &ageing.settings.worlds else {
+        return Ok(books);
+    };
     let worlds: Vec<&WorldSpec> = ageing
         .spec
         .worlds
         .iter()
-        .filter(|w| w.water_kg + w.air_kg > 0.0 && w.mass_kg > 0.0 && w.radius_m > 0.0)
+        .filter(|w| w.water_kg + w.air_kg > 0.0 && w.gravity_m_s2 > 0.0 && w.radius_m > 0.0)
         .collect();
     if worlds.is_empty() || out.snapshots.len() < 2 {
         return Ok(books);
     }
-    let water = sse_physics::row("substances", "h2o").ok_or("no sheet row for water")?;
-    let latent = sse_physics::row_number(&water, &["phases", "latent_vaporisation"])
-        .ok_or("no sheet value for water's latent heat")?;
-    let ages: Vec<f64> = out.snapshots.iter().map(|s| s.age_myr).collect();
+    let water = Water::read().ok_or("no sheet row for water")?;
+    let earth_light = warmth::starlight_w_m2(&[(warmth::l_sun_w(), AU)]);
+    let m_sun = sse_physics::constant_or_shipped("M_sun").ok_or("no sheet row M_sun")?;
+    let since = |s: &Snapshot| since_birth(ageing, s);
+    let ages: Vec<f64> = out.snapshots.iter().map(since).collect();
     let mut courses = vec![];
     for w in worlds {
         let place = |s: &Snapshot| s.planets.iter().position(|p| p.address == w.orbiter);
@@ -555,7 +578,7 @@ pub fn account(ageing: &Ageing, out: &mut AgeingRun) -> Result<Books, String> {
             .snapshots
             .iter()
             .take_while(here)
-            .map(|s| (s.age_myr, s.planets[k].a_au))
+            .map(|s| (since(s), s.planets[k].a_au))
             .collect();
         if orbit.len() < 2 {
             continue;
@@ -566,41 +589,42 @@ pub fn account(ageing: &Ageing, out: &mut AgeingRun) -> Result<Books, String> {
             world: w,
             set,
             water: &water,
-            latent,
+            earth_light,
+            m_sun,
             orbit,
         };
         courses.push((w, t1, course(&sum, t0, t1, &ages)?));
     }
     let marks = courses.iter().flat_map(|c| c.2.marks.clone()).collect();
     add_steps(ageing, out, marks);
-    let ages: Vec<f64> = out.snapshots.iter().map(|s| s.age_myr).collect();
-    let horizon = ageing.spec.age_myr + ageing.settings.horizon_myr;
+    let ages: Vec<f64> = out.snapshots.iter().map(since).collect();
     for (w, t1, c) in &courses {
         let mine: Vec<f64> = ages.iter().copied().filter(|t| t <= t1).collect();
-        write(ageing, &mut books, w, c, &mine, set.unit_kg)?;
-        for s in out.snapshots.iter_mut().filter(|s| s.age_myr <= *t1) {
-            let h = c.at(s.age_myr);
+        write(
+            ageing,
+            &mut books,
+            w,
+            c,
+            &mine,
+            (water.hydrogen, set.unit_kg),
+        )?;
+        for s in out.snapshots.iter_mut().filter(|s| since(s) <= *t1) {
+            let h = c.at(since(s));
             let share = |x: f64, of: f64| if of > 0.0 { x / of } else { 1.0 };
             s.worlds.push(WorldNow {
                 address: w.address.clone(),
                 sea_left: share(h.sea, w.water_kg),
                 air_left: share(h.air, w.air_kg),
-                steam_pa: h.steam * w.gravity() / w.area_m2(),
+                steam_pa: h.steam * w.gravity_m_s2 / w.area_m2(),
             });
         }
         let n = &w.name;
-        let bar = w.water_kg * w.gravity() / w.area_m2() / 1.0e5;
+        let bar = w.water_kg * w.gravity_m_s2 / w.area_m2() / 1.0e5;
         let mut say = |t: Option<f64>, kind: &str, why: String, nums: &[(&str, f64)]| {
             let Some(t) = t else { return };
-            out.events.push(TimeEvent {
-                age_myr: t,
-                kind: kind.into(),
-                subjects: vec![w.address.clone()],
-                why,
-                level: "sketch".into(),
-                plausible_future: t > horizon,
-                numbers: nums.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
-            });
+            let subjects = vec![w.address.clone()];
+            out.events
+                .push(ageing.event(myr(t), kind, subjects, why, "sketch", nums));
         };
         say(c.dry, "seas_dry", format!(
             "the last of {n}'s sea has boiled away: the light it takes in beyond what a wet air can shed (291 W/m2, Kopparapu et al. 2013) went into turning water to steam. All of it now hangs overhead as a sky of steam, about {bar:.0} bar where none has leaked away"
@@ -612,7 +636,5 @@ pub fn account(ageing: &Ageing, out: &mut AgeingRun) -> Result<Books, String> {
             "{n} has no air left: the wind its dying star blows away has dragged the last of it off as it passed (Zendejas, Segura and Raga 2010)"
         ), &[("air_kg", w.air_kg)]);
     }
-    out.events
-        .sort_by(|a, b| a.age_myr.total_cmp(&b.age_myr).then(a.kind.cmp(&b.kind)));
     Ok(books)
 }

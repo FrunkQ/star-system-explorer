@@ -36,6 +36,7 @@ import { TRANS_H, TRANS_W } from "./air-luts.ts";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
+import { createFire, type Flame } from "./gpu-fire.ts";
 import { cloudLetsThrough, lightAt, type GroundWeather } from "./ground-weather.ts";
 import { discRadiance, groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
 
@@ -168,6 +169,8 @@ export interface SurfaceFrame {
    * (seconds, wraps like the sea's); `ground_z` the drawn ground's height, for the splashes. Null or absent: clear and dry.
    */
   weather?: { here: GroundWeather; time_s: number; gravity_m_s2: number; ground_z?: (x: number, y: number) => number; lightning?: WeatherFrame["lightning"]; eye_m_s?: readonly [number, number, number] } | null;
+  /** GD2: plants burning on the ground, and their flames' light in the drawing's units (gpu-fire.ts). Absent: none. */
+  fire?: { flames: readonly Flame[]; light: readonly [number, number, number]; time_s: number } | null;
   /** The lamps' clock, seconds: marker lamps flash by it. Absent (reduced motion): they burn steadily. */
   lamp_time_s?: number;
   /** Seen from aboard (WX7, gpu-window.ts): the window round the view, what runs on it and what glows past it. Absent: none. */
@@ -334,6 +337,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // The cloud overhead, falling drops and wet ground (WX1, gpu-weather.ts).
   const weather = createWeather(uEyeZ, uEyeXY, uSun);
   scene.add(weather.group);
+  let fire: ReturnType<typeof createFire> | null = null;
 
   // GU1: the shared sky tables (air-luts.ts) and the sky's light on level ground (ground-air.ts), as half floats.
   const lutTex = (data: Float32Array, w: number, h: number) => {
@@ -509,7 +513,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // Below the horizon of a flat eye the dome is ground the meshes did not reach: the last light of the air.
     // The lamps' glow in the air: rays well below the horizon end on the near ground, which adds the same glow in its
     // own shading (the log depth buffer shades the dome under it too), so the dome adds it only above that.
-    const c = weather.through(sky.add(sunL).add(farSky(d)), d, float(1e7)).add(lamps.glowAlong(positionWorld, d.z.greaterThan(DOME_GLOW_BELOW))).mul(uExp);
+    const c = weather.through(sky.mul(select(d.z.lessThan(0), weather.airShare(), float(1))).add(sunL).add(farSky(d)), weather.farEdge(d), float(1e7)).add(lamps.glowAlong(positionWorld, d.z.greaterThan(DOME_GLOW_BELOW))).mul(uExp);
     return vec4(c, 1);
   })();
   const dome = new Mesh(new SphereGeometry(3e6, 64, 32), skyMat);
@@ -1067,6 +1071,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const roof = f.weather?.here.deck;
       const dim = roof && f.eye[2] < roof.base_m ? 1 - roof.cover + roof.cover * cloudLetsThrough(roof.optical_depth) : 1;
       pane.set(f.window ? { ...f.window, daylight: daylight.map((v) => v * dim) as [number, number, number] } : null, camera, f.look, f.exposure);
+      if (f.fire && isTrue && !fire) ((fire = createFire()), site.add(fire.mesh));
+      fire?.set(isTrue ? (f.fire ?? null) : null, { eye: asked.eye, exposure: f.exposure, time_s: f.fire?.time_s ?? 0 });
       weather.set(
         {
           weather: f.weather?.here ?? null,
@@ -1078,6 +1084,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
           exposure: f.exposure,
           daylight,
           ground_albedo: f.groundAlbedo ?? 0.18,
+          ...(f.ground_glow ? { ground_glow: f.ground_glow } : {}),
           ...(f.weather?.lightning ? { lightning: f.weather.lightning } : {}),
           ...(f.weather?.eye_m_s ? { eye_m_s: f.weather.eye_m_s } : {}),
           ...(f.weather?.ground_z ? { ground_z: f.weather.ground_z } : {}),
@@ -1142,6 +1149,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       starGeom.dispose();
       auroraSky?.dispose();
       weather.dispose();
+      fire?.dispose();
       starMat.dispose();
       for (const m of allMats()) m.dispose();
     },

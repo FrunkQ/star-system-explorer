@@ -126,14 +126,12 @@ impl DateAsk {
     fn under_steam(&self, c: &Conditions) -> f64 {
         const FIT_FROM_PA: f64 = 2.7e5;
         if self.sea_left > 0.0 {
-            return sse_physics::row("substances", "h2o")
-                .and_then(|r| {
-                    let phases = r.get("phases")?.as_object()?;
-                    sse_reference::substance::boiling_on("h2o", phases, 0.018_015_28, self.steam_pa)
-                })
+            return sse_physics::sheet_with("substances")
+                .boiling_k("h2o", self.steam_pa)
                 .map_or(0.0, |l| l.0);
         }
-        let light = (c.flux_w_m2 / sse_core::sheet::S_SUN).clamp(1.0, 30.0);
+        let s_sun = sse_physics::constant_or_shipped("S_sun").unwrap_or(f64::INFINITY);
+        let light = (c.flux_w_m2 / s_sun).clamp(1.0, 30.0);
         let hot = sse_physics::run(
             "sse.climate.steam_ground_temperature",
             &[self.steam_pa.max(FIT_FROM_PA), c.gravity_m_s2, light],
@@ -150,6 +148,18 @@ impl DateAsk {
         }
         (then.t_surface_k > most_ground_k)
             .then_some("the ground is hotter by this date than any leaf can live, so nothing grows")
+    }
+
+    /// Whether the plants the heat has just killed are burning: they are dead of heat and not yet of drought, and the air, with
+    /// the steam in it, still holds the oxygen a fire spreads in. Which fires
+    /// and for how long is not worked out: they are over long before the next date.
+    fn burning(&self, now: &Conditions, then: &Conditions, p: &LivingParams) -> bool {
+        let pa = then.pressure_bar * 1.0e5;
+        let o2 = now.gases.get("o2").copied().unwrap_or(0.0);
+        self.sea_left > 0.0
+            && then.t_surface_k > p.most_ground_k
+            && pa > 0.0
+            && o2 * pa / (pa + self.steam_pa) >= p.least_fire_o2
     }
 
     fn said(&self, then: &Conditions) -> serde_json::Value {
@@ -566,14 +576,15 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
     let cl = &layers.climate.world.climate;
     let packs = crate::life::life_packs();
     // Dry or too hot: nothing grows and there is nothing to work out.
-    let most_ground_k = LivingParams::from_packs(&packs)
-        .map_err(failed)?
-        .most_ground_k;
+    let living = LivingParams::from_packs(&packs).map_err(failed)?;
     let barred = a.date.and_then(|d| {
         let then = d.conditions(&cl.conditions);
-        d.bars(&then, most_ground_k).map(|why| (d, then, why))
+        d.bars(&then, living.most_ground_k)
+            .map(|why| (d, then, why))
     });
     if let Some((d, then, why)) = barred {
+        let mut said = d.said(&then);
+        said["burning"] = d.burning(&cl.conditions, &then, &living).into();
         return Ok(serde_json::json!({
             "body": body.address.to_string(),
             "label": body.label,
@@ -585,7 +596,7 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
             "tiles": [],
             "points": [],
             "why": [why],
-            "then": d.said(&then),
+            "then": said,
         }));
     }
     let light = match life {

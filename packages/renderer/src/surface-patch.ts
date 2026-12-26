@@ -260,16 +260,9 @@ export function sunSeenFrom(eye: readonly [number, number, number], sun: readonl
   return Math.min(1, Math.max(0, (elev - top + r) / (2 * r)));
 }
 
-/** One point of ground for a mesh: height above the datum, and what lies there. */
-/**
- * The ground with no sea on it (GD1): the same tiles with nothing standing on their floors, no ice and no lying snow.
- * The kernel's heights are the sea floor's already, so what is left is the basin the water stood in.
- */
-export function withoutSea(tiles: readonly SurfaceTile[]): SurfaceTile[] {
-  return tiles.map(({ snow: _s, ...t }) => ({ ...t, cover: Uint8Array.from(t.cover, (c) => (c === COVER_WATER || c === COVER_HYDROCARBON || c === COVER_ICE ? 0 : c)) }));
-}
-const COVER_WATER = 1;
-const COVER_HYDROCARBON = 3;
+/** The kernel's cover codes for water and liquid hydrocarbon. */
+export const COVER_WATER = 1;
+export const COVER_HYDROCARBON = 3;
 /** The kernel's cover code for ice (sse-surface atlas COVERS: none, water, magma, hydrocarbon, ice). */
 export const COVER_ICE = 4;
 
@@ -284,6 +277,7 @@ export function wetCover(cover: number, depth: number): boolean {
   return cover !== 0 && !(cover === COVER_ICE && !(depth > 0));
 }
 
+/** One point of ground for a mesh: height above the datum, and what lies there. */
 export interface GroundPoint {
   z: number;
   cover: number;

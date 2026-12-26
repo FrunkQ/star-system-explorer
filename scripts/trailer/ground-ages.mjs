@@ -3,7 +3,7 @@
 // Usage (after scripts/build-shell.sh): node scripts/trailer/ground-ages.mjs --out <dir> [--starter varrow] [--world ixora]
 //   [--gyr 45] [--steps 0,20,40-60 (those steps; all of them when left out)] [--list (print the steps and stop)]
 //   [--at lat,lon,heading (stand here; found by "Stand on a shore" when left out, and printed)] [--time dawn|midday|dusk]
-//   [--pitch 4] [--look true|as-is] [--width 1280] [--height 800] [--gpu]
+//   [--pitch 4] [--eye 1.7 (how high the eye stands, m: from some way up the whole basin shows)] [--look true|as-is] [--width 1280] [--height 800] [--gpu]
 // Writes step-<n>.jpg and steps.json (each step's words, age and what is left there). A picture is taken once the page
 // marks it whole for that date ([data-then="<age>"][data-land-whole=whole]).
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -14,7 +14,7 @@ import { chromium, drive, serve, startAt } from "../../tests/ui/harness.mjs";
 const { values: v } = parseArgs({
   options: {
     out: { type: "string" }, starter: { type: "string", default: "varrow" }, world: { type: "string", default: "ixora" }, gyr: { type: "string", default: "45" },
-    steps: { type: "string" }, list: { type: "boolean", default: false }, at: { type: "string" }, time: { type: "string", default: "dusk" }, pitch: { type: "string", default: "4" },
+    steps: { type: "string" }, list: { type: "boolean", default: false }, at: { type: "string" }, time: { type: "string", default: "dusk" }, pitch: { type: "string", default: "4" }, eye: { type: "string", default: "1.7" },
     look: { type: "string", default: "true" }, width: { type: "string", default: "1280" }, height: { type: "string", default: "800" }, gpu: { type: "boolean", default: false },
   },
 });
@@ -52,7 +52,7 @@ try {
     const ground = page.locator("[data-surface]");
     if (v.at) {
       const [lat_deg, lon_deg, heading_deg] = v.at.split(",").map(Number);
-      await drive(page, "place", { place: { scale: "world", system, world: address, screen: "surface", site: { lat_deg, lon_deg, time: v.time, arrive: { height_m: 1.7, heading_deg, pitch_deg: Number(v.pitch) } } } });
+      await drive(page, "place", { place: { scale: "world", system, world: address, screen: "surface", site: { lat_deg, lon_deg, time: v.time, arrive: { height_m: Number(v.eye), heading_deg, pitch_deg: Number(v.pitch) } } } });
     } else {
       await drive(page, "place", { place: { scale: "world", system, world: address, screen: "surface" } });
       await page.locator("[data-find-shore]").click({ timeout: 120000 });

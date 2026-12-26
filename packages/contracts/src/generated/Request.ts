@@ -411,7 +411,16 @@ starlight?: number,
  * The share of the world's sea still there at that date, 0 to 1.
  * With none left no rain falls and nothing grows. Left out: all.
  */
-sea_left?: number, } | { "op": "read_ground_character", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, site?: GroundSite, } | { "op": "plan_descent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lander: unknown, lat_deg: number, lon_deg: number, entry?: unknown, 
+sea_left?: number, 
+/**
+ * The share of its air still there at that date, 0 to 1, steam not
+ * counted. Left out: all.
+ */
+air_left?: number, 
+/**
+ * The weight of the steam overhead at that date, Pa. Left out: none.
+ */
+steam_pa?: number, } | { "op": "read_ground_character", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, site?: GroundSite, } | { "op": "plan_descent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lander: unknown, lat_deg: number, lon_deg: number, entry?: unknown, 
 /**
  * GC2: a built deck at the site, judged in place of the bare ground.
  */

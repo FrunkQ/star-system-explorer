@@ -27,6 +27,8 @@ pub struct LivingParams {
     pub ignition_offset: f64,
     /// The hottest mean ground, K, on which leaves live.
     pub most_ground_k: f64,
+    /// The least share of oxygen in the air in which a fire spreads.
+    pub least_fire_o2: f64,
     #[serde(default)]
     pub sources: Vec<String>,
 }

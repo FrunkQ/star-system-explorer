@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import ReportThis from "./report/ReportThis.svelte";
-  import { KIND_WORDS, fmtAge, lightDisagrees, pictureFrame, pictureNow, snapshotAge, specFromScene, starWords, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { happensTo, KIND_WORDS, fmtAge, lightDisagrees, pictureFrame, pictureNow, snapshotAge, specFromScene, starWords, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -178,7 +178,7 @@
           {#each ahead.events as e, i (i)}
             <li data-kind={e.kind}>
               <button type="button" class="linkbtn" onclick={() => jump(e.age_myr)}>{fmtAge(e.age_myr)}</button>
-              {KIND_WORDS[e.kind] ?? e.kind}{#if e.kind === "engulfed" || e.kind === "oceans_lost"}: {subjectNames(scene, e).join(", ")}{/if}
+              {KIND_WORDS[e.kind] ?? e.kind}{#if happensTo(e.kind)}: {subjectNames(scene, e).join(", ")}{/if}
               {#if e.plausible_future}<span class="pf">plausible</span>{/if}
               <button type="button" class="linkbtn" aria-label="Why: {KIND_WORDS[e.kind] ?? e.kind} at {fmtAge(e.age_myr)}" onclick={() => (why = why === i ? null : i)}>why?</button>
               {#if why === i}<p class="why">{e.why}</p>{/if}

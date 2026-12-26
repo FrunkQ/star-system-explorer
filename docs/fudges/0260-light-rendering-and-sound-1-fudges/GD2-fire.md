@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `renderer/src/gpu-fire.ts`, `renderer/src/ground-then.ts` `FIRE_SMOKE`, `CHAR` (GD2), plants burning | At the date at which the heat has just killed what grew, and while the air still holds oxygen enough, the plants stand in the colour of char, flames of 1,400 K stand on them in wandering lines about a third as tall as the wood, and the air holds the smoke of the worst fires measured (depth 2.5) | Alex: the fires "need to not be fully simulated", about "a frame". They are over long before the next date of a look ahead | Fuel, dryness and wind carrying a front across the world | presentation only: whether they burn is the kernel's answer; nothing of the fire is kept |

@@ -18,7 +18,7 @@ fn wet(water: f64, air: f64) -> SystemSpec {
         address: earth.address.clone(),
         name: "Earth".into(),
         orbiter: earth.address.clone(),
-        mass_kg: 5.972e24,
+        gravity_m_s2: 9.82,
         radius_m: 6.371e6,
         water_kg: water,
         air_kg: air,
@@ -91,7 +91,7 @@ fn the_sum_lands_on_the_same_dates_with_steps_half_as_long() {
     let s = wet(OCEAN, AIR);
     let run = |share: f64| {
         let mut set = scenario::settings();
-        set.worlds.step_share = share;
+        set.worlds.as_mut().unwrap().step_share = share;
         let r = Ageing::new(&set, &s).unwrap().run(12_000.0).unwrap();
         ["seas_dry", "steam_lost", "air_lost"]
             .map(|k| r.events.iter().find(|e| e.kind == k).map(|e| e.age_myr))
@@ -138,7 +138,7 @@ fn a_look_ahead_keeps_its_books_and_replays_to_the_same_head() {
         .iter()
         .filter_map(|e| Page::of_event(e).unwrap())
         .collect();
-    assert_eq!(pages, [look.run.books.clone()]);
+    assert_eq!(pages, std::slice::from_ref(&look.run.books));
     let books: Books = pages[0].books().unwrap();
     assert_eq!(books.page(), pages[0]);
     assert_eq!(branch::replay(&ch).unwrap().events(), ch.events());

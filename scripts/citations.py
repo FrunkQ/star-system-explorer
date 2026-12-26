@@ -26,6 +26,7 @@ and the old file is deleted.
 
 import argparse
 import datetime
+import functools
 import hashlib
 import json
 import os
@@ -49,7 +50,9 @@ CODE_ROOTS = ["packs", "store-packs", "crates", "packages", "worker"]
 NOTE_ROOTS = ["handover/design"]
 GOLDEN = "tests/golden"
 EARLIER = ["docs/citations.md", "docs/citations"]
-SKIP_DIRS = {"node_modules", "target", "dist", ".git", "generated", "screens"}
+SKIP_DIRS = {"node_modules", "target", "dist", ".git", "generated", "screens", "wasm", "builtin"}
+# Written by the shell's build, from this very list and the packs.
+BUILT = {"packages/shell/public/acknowledgements.json", "packages/shell/public/packs"}
 CODE_EXT = {".rs", ".ts", ".js", ".mjs", ".svelte", ".json", ".py"}
 
 # --- recognising a citation -------------------------------------------------------
@@ -205,10 +208,13 @@ def files_under(roots, exts):
             out.append(top)
             continue
         for d, dirs, fs in os.walk(top):
+            if rel(d) in BUILT:
+                dirs[:] = []
+                continue
             dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS)
             for f in sorted(fs):
                 # A citation check's own report lists the evidence it read, not claims SSE4 rests on.
-                if f.endswith("-citation-check.md"):
+                if f.endswith("-citation-check.md") or rel(os.path.join(d, f)) in BUILT:
                     continue
                 if os.path.splitext(f)[1] in exts:
                     out.append(os.path.join(d, f))
@@ -331,6 +337,12 @@ def merge_dois(papers):
     return papers
 
 
+@functools.lru_cache(maxsize=4)
+def marks_in(text):
+    """The doubt marks in a text. Kept, because a long text is asked once for every paper it cites."""
+    return tuple(dict.fromkeys(m.lower() for m in MARK_RE.findall(text)))
+
+
 def add(papers, key, written, year, where, text, s, e, dois, arx):
     p = papers.setdefault(
         key,
@@ -349,8 +361,7 @@ def add(papers, key, written, year, where, text, s, e, dois, arx):
     c = snippet(text, s, e)
     if c not in p["claims"]:
         p["claims"].append(c)
-    for m in MARK_RE.findall(text):
-        m = m.lower()
+    for m in marks_in(text):
         if m not in p["marks"]:
             p["marks"].append(m)
 

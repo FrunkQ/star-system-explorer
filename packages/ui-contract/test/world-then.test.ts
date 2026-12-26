@@ -30,23 +30,41 @@ test("a giant fills the sky, and its light is its size and heat over the distanc
   assert.ok(worldAtDate(scene({ ...giant, radius_sun: 400 }), W, W, undefined, now)!.sun_radius < 1);
 });
 
-test("the seas are there before their date and gone after it, a moon's with its planet's", () => {
+test("without accounts the seas are there before their date and gone after it, a moon's with its planet's", () => {
   const w = worldAtDate(scene(giant, { "sys:s/body:p": { seas_lost_myr: 4600 } }, 1), W, "sys:s/body:p", undefined, now)!;
-  assert.equal(w.sea_left, 0);
+  assert.deepEqual([w.sea_left, w.air_left, w.steam_pa], [0, 1, 0]);
   assert.equal(w.seas_lost_myr, 4600);
-  const said = dateWords(w, { world: "Ixora", star: "Varrow" }, 900).join(" ");
-  assert.match(said, /4\.60? Gyr/);
-  assert.match(said, /not worked out yet/);
   assert.equal(worldAtDate(scene(giant, { [W]: { gone: "swallowed" } }), W, W, undefined, now)!.gone, "swallowed");
 });
 
-test("what grows is asked again only when the answer could differ", () => {
+test("what a world still holds is its accounts', and the page says where it has got to", () => {
+  const names = { world: "Ixora", star: "Varrow" };
+  const said = (fate: object, k = 500, burning = false) => {
+    const w = worldAtDate(scene(giant, { [W]: fate }), W, W, undefined, now)!;
+    return dateWords(w, names, k, burning).join(" ");
+  };
+  const boiling = said({ seas_lost_myr: 4600, sea_left: 0.7, air_left: 1, steam_pa: 5e6 });
+  assert.match(boiling, /boiling away: 70% of it is left/);
+  assert.match(boiling, /steam overhead weighs/);
+  assert.doesNotMatch(boiling, /of today's air/);
+  assert.match(said({ seas_lost_myr: 4600, sea_left: 0.999, air_left: 1, steam_pa: 2e4 }, 340, true), /what is left of it burns/);
+  const bare = said({ seas_lost_myr: 4600, seas_dry_myr: 4604, steam_lost_myr: 6500, sea_left: 0, air_left: 0.4, steam_pa: 0 });
+  assert.match(bare, /last of the sea boiled away at 4\.604 Gyr/);
+  assert.match(bare, /steam was lost to space at 6\.5/);
+  assert.match(bare, /40% of today's air is left/);
+  assert.match(said({ sea_left: 0, air_left: 0, steam_pa: 0, air_lost_myr: 10204 }), /last of the air went at 10\.2/);
+});
+
+test("the ground is laid again only when it could differ", () => {
+  const at = (w: object) => growsKey({ starlight: 1, sea_left: 1, air_left: 1, steam_pa: 0, ...w });
   assert.equal(growsKey(null), "");
-  assert.equal(growsKey({ starlight: 1.003, sea_left: 1 }), "", "a hair more light is today");
-  assert.equal(growsKey({ starlight: 5, sea_left: 0 }), "dry");
-  assert.equal(growsKey({ starlight: 900, sea_left: 0 }), "dry", "with no sea the light changes nothing");
+  assert.equal(at({ starlight: 1.003 }), "", "a hair more light is today");
+  assert.equal(at({ starlight: 5, sea_left: 0 }), "dry");
+  assert.equal(at({ starlight: 900, sea_left: 0, air_left: 0.2 }), "dry", "with no sea nothing grows, whatever else changes");
+  assert.notEqual(at({ sea_left: 0.0001 }), "dry", "a last pool is still a sea");
   assert.equal(growsUnder(""), null);
-  assert.deepEqual(growsUnder("dry"), { starlight: 1, sea_left: 0 });
-  const back = growsUnder(growsKey({ starlight: 1.31, sea_left: 1 }))!;
-  assert.ok(Math.abs(back.starlight / 1.31 - 1) < 0.011 && back.sea_left === 1, JSON.stringify(back));
+  assert.deepEqual(growsUnder("dry"), { starlight: 1, sea_left: 0, air_left: 1, steam_pa: 0 });
+  const back = growsUnder(at({ starlight: 1.31, sea_left: 0.8512, air_left: 0.9, steam_pa: 123456 }))!;
+  assert.ok(Math.abs(back.starlight / 1.31 - 1) < 0.011, JSON.stringify(back));
+  assert.deepEqual([back.sea_left, back.air_left, back.steam_pa], [0.851, 0.9, 120000]);
 });

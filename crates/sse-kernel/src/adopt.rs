@@ -1056,7 +1056,7 @@ fn worlds_in(view: &sse_core::body::Bodies, spec: &SystemSpec) -> Vec<WorldSpec>
                     address: address.clone(),
                     name: crate::names::typed_common(v.row).unwrap_or_else(|| address.clone()),
                     orbiter: p.address.clone(),
-                    mass_kg,
+                    gravity_m_s2: gravity,
                     radius_m,
                     water_kg,
                     air_kg,
