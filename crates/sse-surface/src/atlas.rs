@@ -2506,7 +2506,7 @@ impl Atlas {
                     // Lying snow or frost is laid over the ground once the
                     // ground's own darkening below is done (PQ15d).
                     al = if sl.frost_share > 0.0 {
-                        frost = Some((sl.frost_share, ly.ice_albedo));
+                        frost = Some((sl.frost_share, sl.ice_albedo));
                         sl.ground_albedo
                     } else {
                         sl.albedo
