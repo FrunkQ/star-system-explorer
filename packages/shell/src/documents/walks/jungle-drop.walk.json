@@ -45,13 +45,24 @@
     },
     {
       "id": "find",
-      "caption": "This looks over the whole world for its thickest woods, and takes the ones it rains on most.",
+      "caption": "This lists the kinds of land the world has: what grows, its climates, its landforms.",
       "target": {
-        "css": "[data-find-jungle]"
+        "css": "[data-find-place]"
       },
-      "turn": "Your turn: press Find a jungle.",
+      "turn": "Your turn: press Find a place.",
       "done": {
-        "shows": "[data-found-jungle]"
+        "shows": "[data-land-kinds]"
+      }
+    },
+    {
+      "id": "woods",
+      "caption": "Thick woods looks over the whole world for its thickest, and takes the ones it rains on most.",
+      "target": {
+        "css": "[data-land-kind=\"living:woods\"]"
+      },
+      "turn": "Your turn: press Thick woods.",
+      "done": {
+        "shows": "[data-found-place]"
       }
     },
     {

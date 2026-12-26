@@ -1726,14 +1726,13 @@ fn ios_vents_are_kept_facts_and_lay_plume_rings() {
             let mut t = sse_resolve::Thing::stub(a.clone(), "vent", 1);
             t.claims.insert(
                 "heat".into(),
-                (v["power_w"].as_f64().unwrap() / 1e6).round() as u64,
+                (v["power_w"].as_f64().unwrap() / 1e6).round() as i64,
             );
             t
         })
         .collect();
-    let stock = [("heat".to_string(), (budget / 1e6).round() as u64)].into();
+    let stock = [("heat".to_string(), (budget / 1e6).round() as i64)].into();
     sse_resolve::harness::closure(row, &stock, &things).unwrap();
-    sse_resolve::harness::two_ends(&[], &[]).unwrap();
     // Read back: the survey draws the kept record in place of the draw.
     let s2 = send(&mut k, ask);
     let back = s2["survey"]["vents"]["vents"]

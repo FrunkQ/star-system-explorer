@@ -308,9 +308,30 @@ impl Web {
     /// Tidal tensor (Hessian of the potential) by central differences with
     /// a step of a quarter of the finest included spacing.
     pub fn tidal(&self, cache: &mut Cache, x: [f64; 3], upto: u32) -> [[f64; 3]; 3] {
-        let h = 0.25 * self.spacing(upto.min(self.params.octaves - 1));
-        let mut at =
-            |d: [f64; 3]| self.potential(cache, [x[0] + d[0], x[1] + d[1], x[2] + d[2]], upto);
+        self.tidal_part(cache, x, upto, 1.0)
+    }
+
+    /// As `tidal`, with the last octave at a share of its amplitude: the tide
+    /// smoothed at any scale, not only an octave's.
+    pub fn tidal_part(
+        &self,
+        cache: &mut Cache,
+        x: [f64; 3],
+        upto: u32,
+        last: f64,
+    ) -> [[f64; 3]; 3] {
+        let top = upto.min(self.params.octaves - 1);
+        let h = 0.25 * self.spacing(top);
+        let mut at = |d: [f64; 3]| -> f64 {
+            let y = [x[0] + d[0], x[1] + d[1], x[2] + d[2]];
+            (0..=top)
+                .map(|j| {
+                    let k = m::PI / self.spacing(j);
+                    let part = if j == top { last } else { 1.0 };
+                    -part * self.amplitude[j as usize] * self.octave(cache, j, y) / (k * k)
+                })
+                .sum()
+        };
         let p0 = at([0.0; 3]);
         let mut t = [[0.0; 3]; 3];
         for i in 0..3 {

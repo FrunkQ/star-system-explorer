@@ -104,6 +104,7 @@ export { areaShares, areasFromHoldings, insideRings, itemArea, letterArea, neare
 export * from "./landing.ts";
 export * from "./points-of-interest.ts";
 export * from "./planet-map.ts";
+export { deepestIn, findLand, LAND_GROUPS, landOf, readLand, landShare, thickestWoods, type FoundLand, type Land, type LandGroup, type LandKind, type LandPlace, type LandReader, type Woods } from "./land-kinds.ts";
 export * from "./place-weather.ts";
 export * from "./flash.ts";
 export * from "./map-controls.ts";
