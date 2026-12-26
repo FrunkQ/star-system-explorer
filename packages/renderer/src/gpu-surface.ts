@@ -40,7 +40,7 @@ import { createFire, type Flame } from "./gpu-fire.ts";
 import { makeLightClouds, type LightClouds } from "./gpu-light-cloud.ts";
 import { SHELL_CUBE, type ShellSky } from "./star-nebula.ts";
 import { cloudLetsThrough, lightAt, type GroundWeather } from "./ground-weather.ts";
-import { discRadiance, groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
+import { discRadiance, faceDim, groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
 
 export interface SurfaceMesh {
   key: string;
@@ -1005,7 +1005,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         const pixel = f.fovY / Math.max(1, f.height * (f.quality?.render_scale ?? 1));
         const drawn = Math.min(Math.PI / 2 - 0.01, Math.max(f.sun_radius, 0.7 * pixel));
         uDiscS.value = Math.sin(drawn);
-        uDiscL.value = discRadiance(drawn);
+        const L = discRadiance(drawn);
+        const through = [0, 0, 0];
+        sunThrough(ga, Math.max(0, f.eye[2]), Math.max(0, f.sun[2]), through);
+        uDiscL.value = L * (isTrue ? faceDim(f.exposure * L * Math.max(...through.map((T, c) => T * f.sunRgb[c]!)), drawn) : 1);
         uDiscE.value = Math.max(0.002, Math.min(0.2, (2 * pixel) / drawn));
         const face = isTrue ? f.star_face : null;
         uFaceOn.value = face ? 1 : 0;

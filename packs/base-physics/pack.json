@@ -12015,18 +12015,18 @@
                   "fm": 0.001,
                   "g": 274.0,
                   "gs": 274.0,
-                  "n": 1.44,
+                  "n": 1.4,
                   "own": 3.1e-7,
                   "t": 1.4516496e+17
                 },
                 {
                   "b": -1.23,
-                  "f": 3.3564336039565203e-10,
+                  "f": 4.333888858550196e-10,
                   "f1": 0.00002173,
                   "fm": 0.001,
                   "g": 0.46,
                   "gs": 274.0,
-                  "n": 1.44,
+                  "n": 1.4,
                   "own": 1e-12,
                   "t": 1.4516496e+17
                 },
@@ -12037,7 +12037,7 @@
                   "fm": 0.001,
                   "g": 1000000.0,
                   "gs": 274.0,
-                  "n": 1.44,
+                  "n": 1.4,
                   "own": 0.945,
                   "t": 1.4516496e+17
                 }
@@ -12178,7 +12178,7 @@
                 ]
               },
               {
-                "default": 1.44,
+                "default": 1.4,
                 "description": "how the share falls as a star swells and its surface pull weakens: through Arcturus (0.46 m/s²), whose X-ray share is nearly four powers of ten under the Sun's average (Ayres 2018)",
                 "letter": "n",
                 "param": "gravity_slope",
@@ -12202,7 +12202,7 @@
               "Ribas, I., Guinan, E. F., Güdel, M. and Audard, M. 2005, ApJ 622, 680: section 4: 29.7 erg/cm²/s at 1 au times age^-1.23 from 1 to 1200 Å. https://arxiv.org/abs/astro-ph/0412253",
               "Ayres, T. R. 2018, AJ 156, 163, Beyond the Coronal Graveyard: Arcturus's X-ray share. https://arxiv.org/abs/1808.06092"
             ],
-            "shown": "f = max(min(f_max, f₁ t^−1.23) (g/g☉)^1.44, the surface's own share)",
+            "shown": "f = max(min(f_max, f₁ t^−1.23) (g/g☉)^1.4, the surface's own share)",
             "version": "1.0.0"
           }
         ],
@@ -27364,8 +27364,8 @@
             "equation": {
               "examples": [
                 {
-                  "T": 5772.0,
-                  "f": 1.5230343202556746e-6,
+                  "T": 5800.0,
+                  "f": 1.6606290798854147e-6,
                   "lam": 1.2e-7
                 },
                 {
@@ -27374,8 +27374,8 @@
                   "lam": 1.2e-7
                 },
                 {
-                  "T": 5772.0,
-                  "f": 0.24738333463398451,
+                  "T": 5800.0,
+                  "f": 0.2505601105423025,
                   "lam": 5e-7
                 }
               ],
