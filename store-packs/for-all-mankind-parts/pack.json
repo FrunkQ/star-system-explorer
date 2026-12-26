@@ -1035,7 +1035,7 @@
       "kind": "habitat",
       "figures": {
        "volume_m3": {
-        "v": 21300.451520495,
+        "v": 8432.486820035,
         "unit": "m3",
         "src": "geometry",
         "mark": "derived",
@@ -1053,7 +1053,7 @@
          "power"
         ],
         "at": [
-         32.0,
+         16.0,
          0,
          0
         ],
@@ -1093,7 +1093,7 @@
          "power"
         ],
         "at": [
-         16.0,
+         8.0,
          0.0,
          16.0
         ],
@@ -1113,7 +1113,7 @@
          "power"
         ],
         "at": [
-         16.0,
+         8.0,
          16.0,
          0.0
         ],
@@ -1133,7 +1133,7 @@
          "power"
         ],
         "at": [
-         16.0,
+         8.0,
          0.0,
          -16.0
         ],
@@ -1153,7 +1153,7 @@
          "power"
         ],
         "at": [
-         16.0,
+         8.0,
          -16.0,
          0.0
         ],
@@ -1166,35 +1166,31 @@
       ],
       "shape": {
        "hint": "lathe",
-       "length_m": 32.0,
+       "length_m": 16.0,
        "radius_m": 16.0,
        "profile": [
         [
-         0,
-         1
+         0.0,
+         1.0
         ],
         [
-         0.5,
-         1
-        ],
-        [
-         0.62941,
+         0.258819,
          0.965926
         ],
         [
-         0.75,
+         0.5,
          0.866025
         ],
         [
-         0.853553,
+         0.707107,
          0.707107
         ],
         [
-         0.933013,
+         0.866025,
          0.5
         ],
         [
-         0.982963,
+         0.965926,
          0.258819
         ],
         [
@@ -1203,7 +1199,7 @@
         ]
        ],
        "look": "outline",
-       "shape_src": "ours: half a ball over a straight wall; set with its middle at the floor, the wall is its foundation, down to the ground on a slope"
+       "shape_src": "ours: half a ball, flat side down"
       },
       "scale": {
        "law": "volume",
@@ -9084,9 +9080,9 @@
          "part": "fan.for-all-mankind-parts.base-dome",
          "on": "hub",
          "place": "hull",
-         "length_m": 32.0,
+         "length_m": 16.0,
          "radius_m": 16.0,
-         "along": 0.0,
+         "along": 2.0,
          "clock_deg": 333.970408,
          "out_m": 64.7371,
          "paint": "#A9C4B8"
@@ -9096,9 +9092,9 @@
          "part": "fan.for-all-mankind-parts.base-dome",
          "on": "hub",
          "place": "hull",
-         "length_m": 32.0,
+         "length_m": 16.0,
          "radius_m": 16.0,
-         "along": 0.0,
+         "along": 2.0,
          "clock_deg": 0.0,
          "out_m": 56.0,
          "paint": "#A9C4B8"
@@ -9108,9 +9104,9 @@
          "part": "fan.for-all-mankind-parts.base-dome",
          "on": "hub",
          "place": "hull",
-         "length_m": 32.0,
+         "length_m": 16.0,
          "radius_m": 16.0,
-         "along": 0.0,
+         "along": 2.0,
          "clock_deg": 26.029592,
          "out_m": 64.7371,
          "paint": "#A9C4B8"
@@ -9120,9 +9116,9 @@
          "part": "fan.for-all-mankind-parts.base-dome",
          "on": "hub",
          "place": "hull",
-         "length_m": 32.0,
+         "length_m": 16.0,
          "radius_m": 16.0,
-         "along": 0.0,
+         "along": 2.0,
          "clock_deg": 342.095552,
          "out_m": 101.554626,
          "paint": "#A9C4B8"
@@ -9132,9 +9128,9 @@
          "part": "fan.for-all-mankind-parts.base-dome",
          "on": "hub",
          "place": "hull",
-         "length_m": 32.0,
+         "length_m": 16.0,
          "radius_m": 16.0,
-         "along": 0.0,
+         "along": 2.0,
          "clock_deg": 0.0,
          "out_m": 95.6,
          "paint": "#A9C4B8"
@@ -9144,9 +9140,9 @@
          "part": "fan.for-all-mankind-parts.base-dome",
          "on": "hub",
          "place": "hull",
-         "length_m": 32.0,
+         "length_m": 16.0,
          "radius_m": 16.0,
-         "along": 0.0,
+         "along": 2.0,
          "clock_deg": 17.904448,
          "out_m": 101.554626,
          "paint": "#A9C4B8"
@@ -9561,9 +9557,9 @@
          "part": "fan.for-all-mankind-parts.base-dome",
          "on": "command",
          "place": "hull",
-         "length_m": 24.0,
+         "length_m": 12.0,
          "radius_m": 12.0,
-         "along": 0.0,
+         "along": 1.5,
          "clock_deg": 0.0,
          "out_m": 49.2,
          "paint": "#A9C4B8"

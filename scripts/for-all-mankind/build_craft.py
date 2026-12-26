@@ -100,8 +100,8 @@ def parts():
          "shape": {"hint": "panel", "length_m": 18.0, "radius_m": 0.5, "span_m": 10.0, "taper": 0.22, "sweep_m": 9.0, "shape_src": "ours: a wing or a fin, swept back; it grows both ways"},
          "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}, "year": 1983, "year_src": "the show's timeline"},
         body("wheel-hub", "Wheel hub, twelve ports", "node", 8.0, 5.0, "a drum that a wheel's twelve spokes stand out from", 1990, [[0, 0.8], [0.06, 1], [0.94, 1], [1, 0.8]], lines=CREW, ports=12, stretch=True),
-        body("base-dome", "Pressure dome", "habitat", 32.0, 16.0, "half a ball over a straight wall; set with its middle at the floor, the wall is its foundation, down to the ground on a slope", 2008,
-             [[0, 1], [0.5, 1]] + [[round(0.5 + 0.5 * math.sin(math.radians(a)), 6), round(math.cos(math.radians(a)), 6)] for a in (15, 30, 45, 60, 75, 90)], lines=CREW, ports=4, stretch=True),
+        body("base-dome", "Pressure dome", "habitat", 16.0, 16.0, "half a ball, flat side down", 2008,
+             [[round(math.sin(math.radians(x)), 6), round(math.cos(math.radians(x)), 6)] for x in range(0, 91, 15)], lines=CREW, ports=4, stretch=True),
         body("asteroid-rock", "Asteroid", "decoration", 1100.0, 420.0, "a lumpy potato 1.1 km long: the show gives its length and nothing else", 2003,
              [[0, 0.05], [0.04, 0.42], [0.13, 0.71], [0.24, 0.82], [0.33, 0.78], [0.45, 0.93], [0.58, 1], [0.7, 0.9], [0.8, 0.86], [0.91, 0.58], [0.98, 0.25], [1, 0.05]],
              (1.1e9, "ours: its outline at 2.6 times the weight of water, as stony asteroids are"), lines=[]),
@@ -220,7 +220,7 @@ class Base(Build):
         self.put(key, part, "hull", k0, along=0.5, clock_deg=round(math.degrees(math.atan2(de, dn)) % 360, 9), out_m=round(math.hypot(de, dn) - r0 - r, 9), paint=paint, why=why, **look)
 
     def stand(self, key, part, x, y, height, L=None, R=None, paint=None, **k):
-        """Something that is not a room, standing on the ground with its middle at a point on the grid; `height` is how tall it is (0: half of it is below, as a dome's is)."""
+        """Something that is not a room, standing on the ground with its middle at a point on the grid; `height` is how tall it is."""
         k0, e0, n0, r0 = self.root
         de, dn = x * CELL - e0, y * CELL - n0
         # Its foot is level with the rooms' floor: clipped to the first room's own foot.
@@ -726,7 +726,7 @@ def happy_valley():
     b.on("2008-01-01")
     for i in range(6):
         # Great domes north of the old base; the show has several, their size and number are ours.
-        b.stand(f"dome-{i + 1}", "base-dome", -9 + 10.5 * (i % 3), 23 + 11 * (i // 3), 0.0, L=32.0, R=16.0, paint="#A9C4B8")
+        b.stand(f"dome-{i + 1}", "base-dome", -9 + 10.5 * (i % 3), 23 + 11 * (i // 3), 16.0, L=16.0, R=16.0, paint="#A9C4B8")
     b.room("fusion", "room-fusion", 30, -8, 0, GREY)
     b.room("offices-helios", "room-hall-3x4", 6, 13, 0, HELIOS)
     b.room("offices-kuragin", "room-hall-3x4", 1, 15, 0, SOVIET)
@@ -773,7 +773,7 @@ def isn_base():
     b.room("lab", "room-lab", 3, 0, 270)
     b.room("garage", "room-garage", -3, 0, 90, OCHRE)
     b.room("fusion", "room-fusion", 14, 6, 0, GREY)
-    b.stand("dome", "base-dome", 1.5, 20, 0.0, L=24.0, R=12.0, paint="#A9C4B8")
+    b.stand("dome", "base-dome", 1.5, 20, 12.0, L=12.0, R=12.0, paint="#A9C4B8")
     return b
 
 

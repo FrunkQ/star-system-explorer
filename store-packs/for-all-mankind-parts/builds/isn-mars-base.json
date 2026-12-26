@@ -230,9 +230,9 @@
      "from": "2008-06-01",
      "on": "command",
      "place": "hull",
-     "length_m": 24.0,
+     "length_m": 12.0,
      "radius_m": 12.0,
-     "along": 0.0,
+     "along": 1.5,
      "clock_deg": 0.0,
      "out_m": 49.2,
      "paint": "#A9C4B8"

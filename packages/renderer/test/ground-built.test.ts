@@ -70,3 +70,15 @@ test("a winged craft by itself lies on its belly, and on its launcher it points 
   const up = standBuilt(thing(of("for-all-mankind-parts", "fan.for-all-mankind-parts.space-shuttle-stack")), () => 5);
   assert.ok(up.axes[0][2] > 0.99, "upright on its pad");
 });
+
+test("a dome among a base's rooms has its foot carried down on a slope, as the rooms have", () => {
+  const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../store-packs/${p}`, import.meta.url), "utf8")).provides.other;
+  const [star, fam] = [read("starship-parts/pack.json"), read("for-all-mankind-parts/pack.json")];
+  const all = { ...palette, parts: [...palette.parts, ...(star.palette ?? star).parts, ...(fam.palette ?? fam).parts] };
+  const build = JSON.parse(readFileSync(new URL("../../../store-packs/for-all-mankind-parts/builds/isn-mars-base.json", import.meta.url), "utf8"));
+  const m = builtModel({ parts: build.elements }, all, {})!;
+  assert.equal(m.skirts?.length, 1);
+  const s = standBuilt(thing(m), hill);
+  assert.deepEqual(s.axes[0], [0, 0, 1], "level");
+  assert.ok(s.foundation_m > 1);
+});

@@ -128,6 +128,16 @@ export function deckOf(placed: readonly PlacedPart[]): BuiltDeck | undefined {
   return undefined;
 }
 
+/** What stands among a base's rooms on a round foot of its own (a dome, a tank): the foot's outline, carried down as a room's is. */
+function roundSkirts(placed: readonly PlacedPart[], floor: number): { o: [number, number][]; soil: boolean }[] {
+  return placed.flatMap((q) => {
+    const s = q.part.shape;
+    const r = (s.radius_m ?? 0) * (s.profile?.[0]?.[1] ?? 1);
+    if (isRoom(s) || s.hint !== "lathe" || q.m || r < 1 || Math.abs(q.x0 - floor) > 0.3) return [];
+    return [{ o: Array.from({ length: 24 }, (_, i): [number, number] => [q.y + r * Math.cos((i * Math.PI) / 12), q.z + r * Math.sin((i * Math.PI) / 12)]), soil: false }];
+  });
+}
+
 /** A build as a thing to stand on the ground; null when none of its parts is on the palette. */
 export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: Partial<Record<Surface, readonly number[]>> = {}, segments = 20): BuiltModel | null {
   const { placed } = placeBuild(recipe, palette);
@@ -162,7 +172,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   const rooms = placed.filter((q) => isRoom(q.part.shape)).map(roomAt);
   // A leg is a room's post that starts at the ground.
   const legs = slab ? [] : pieces.filter((p) => rooms.some((r) => r.key === p.part && !r.upper) && p.tone === "trim" && !p.prism && p.x1 - p.x0 > 1 && p.x0 <= mesh.bounds[0][0] + 1e-3).map((p): [number, number] => [p.y, p.z]);
-  const skirts = slab ? [] : rooms.map((r) => roomSkirt(r, rooms)).filter((x) => x !== null);
+  const skirts = slab ? [] : [...rooms.map((r) => roomSkirt(r, rooms)).filter((x) => x !== null), ...(rooms.length ? roundSkirts(placed, mesh.bounds[0][0]) : [])];
   // What sits on the ground is founded as legs are: level over the highest ground under any corner of it.
   const feet = [...legs, ...skirts.flatMap((k) => k.o)];
   return {

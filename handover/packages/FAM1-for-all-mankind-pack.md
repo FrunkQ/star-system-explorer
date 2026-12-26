@@ -9,6 +9,7 @@
 - A built thing sent to the surface carries the parts of its own that the app's parts pack lacks, so players without the pack see it.
 - **Parts on a hub with 8 or 12 ports were drawn sheared**: `facingAxes` (`ship-build.ts`) now squares a part's up to the way its port faces.
 - **A winged craft by itself lies on its belly on the ground**; on a rocket it stands (`ground-built.ts`).
+- **Domes and tanks among a base's rooms** have their feet carried down on a slope as the rooms have (`roundSkirts`, `ground-built.ts`), so the base stands level.
 
 ## Traps
 
