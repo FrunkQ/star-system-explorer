@@ -467,6 +467,31 @@ mod prominences {
     }
 
     #[test]
+    fn a_swollen_giant_has_no_hot_corona_to_hold_loops_in() {
+        // LA3: the Sun on its way up the giant branch. Small giants keep
+        // prominences; past the dividing line (about K2 III, 10 to 20 radii)
+        // the loops stay cool, where they were once drawn wider than the star.
+        let giant = |r: f64, teff_k: f64| Star {
+            radius_m: r * R_SUN,
+            teff_k,
+            luminosity_w: L_SUN * r * r * sse_core::math::pow(teff_k / 5772.0, 4.0),
+            age_s: 12.0e9 * JULIAN_YEAR,
+            rotation_period_s: None,
+            ..sun()
+        };
+        let small = run(&giant(4.0, 4700.0), 0.0, 365.0);
+        assert!(small.corona.is_some() && !small.prominences.is_empty());
+        for q in &small.prominences {
+            assert!(q.height_m < 0.4 * 4.0 * R_SUN, "{q:?}");
+        }
+        for (r, t) in [(30.0, 3900.0), (100.0, 3300.0), (200.0, 2900.0)] {
+            let p = run(&giant(r, t), 0.0, 365.0);
+            assert!(p.prominences.is_empty() && p.corona.is_none(), "{r} radii");
+            assert!(p.why.iter().any(|w| w.contains("stay cool")), "{:?}", p.why);
+        }
+    }
+
+    #[test]
     fn overlapping_windows_agree_and_hot_stars_have_none() {
         let a = run(&sun(), 0.0, 100.0);
         let b = run(&sun(), 50.0, 150.0);

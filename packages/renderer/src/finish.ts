@@ -13,10 +13,10 @@
 // pictures are the tier knob (Light 3 rungs at quarter size, High 6 at half); a render scale below 1 draws the scene
 // smaller and enlarges it by Catmull-Rom (enlarge.ts) rather than the screen's bilinear; and at rest the finish keeps
 // the running mean of the jittered half-float scene (`accumulate`), so glare and exposure act on the averaged picture.
-import { AgXToneMapping, HalfFloatType, NeutralToneMapping, NoBlending, RenderTarget, LinearSRGBColorSpace, SRGBColorSpace, UnsignedByteType, Vector2, type Camera, type Object3D, type Scene } from "three";
+import { AgXToneMapping, HalfFloatType, LinearMipmapLinearFilter, NeutralToneMapping, NoBlending, RenderTarget, LinearSRGBColorSpace, SRGBColorSpace, UnsignedByteType, Vector2, type Camera, type Object3D, type Scene } from "three";
 import { MeshBasicNodeMaterial, QuadMesh, RenderPipeline, type WebGPURenderer } from "three/webgpu";
 import { clamp, float, fract, log, max, min, mix, pow, renderOutput, screenCoordinate, screenUV, select, sin, sqrt, texture, uniform, vec3, vec4, dot, vec2 } from "three/tsl";
-import { gaussianBlur } from "three/addons/tsl/display/GaussianBlurNode.js";
+import { GlareBlurNode } from "./glare-blur.ts";
 import { glareLadder, glareTotal, KERNEL, rungScale } from "./finish-glare.ts";
 import { enlargeNode } from "./enlarge.ts";
 import { toneChoice } from "./star-light.ts";
@@ -71,6 +71,8 @@ export interface Finish {
 
 /** How many doubling blurs the glare uses at most (out to 2^5 = 32 times the first). */
 export const GLARE_RUNGS = 6;
+/** The size of the picture the glare is spread from, against the drawing. */
+const SPREAD = 0.5;
 /** Middle grey, and a stretched print's contrast about it: a print is made harder than the sky it shows, or a disc whose
  * parts are within two stops of each other looks like fog. */
 const GREY = 0.18;
@@ -96,6 +98,11 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   const accQuad = new QuadMesh(accMat);
   // What the finish shows: the scene, or the mean; its value is swapped each frame.
   const src = texture(sceneRT.texture);
+  // What the glare spreads: the same picture at half size, with its smaller copies. A wide blur is drawn small, its taps
+  // many pixels apart, so reading the picture itself it saw a star or a far galaxy, one pixel wide, only when a tap fell
+  // on it: its glow came and went from frame to frame. The small copies hold every pixel's light.
+  const spreadRT = new RenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+  const spread = texture(spreadRT.texture);
   const uSrcSize = uniform(new Vector2(1, 1));
   const size = new Vector2();
   // Built once: six blur slots whose weight, reach and picture size are set each frame, and a switch for enlarging.
@@ -103,15 +110,19 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   // rebuilt chain drew black for seconds on a slow WebGL2 device while its shaders compiled).
   const uEnlarge = uniform(0);
   const uSharp = uniform(1);
-  const slots = Array.from({ length: GLARE_RUNGS }, () => {
-    const weight = uniform(0);
-    const reach = uniform(1);
-    const blur = gaussianBlur(src, reach, KERNEL, { resolutionScale: 1 / 64 });
-    return { weight, reach, blur };
-  });
   // Every read is kept finite: a star's point can pass half-float's top (65504) and an infinity times a zero weight,
   // or through the enlarger's negative lobes, is NaN, which the blurs would spread over the whole picture as black.
   const TOP = 6e4;
+  const spreadMat = new MeshBasicNodeMaterial();
+  spreadMat.colorNode = min(src.sample(screenUV), vec4(TOP));
+  spreadMat.blending = NoBlending;
+  const spreadQuad = new QuadMesh(spreadMat);
+  const slots = Array.from({ length: GLARE_RUNGS }, () => {
+    const weight = uniform(0);
+    const reach = uniform(1);
+    const blur = new GlareBlurNode(spread, reach, KERNEL, { resolutionScale: 1 / 64 });
+    return { weight, reach, blur };
+  });
   const read = (p: Parameters<typeof src.sample>[0]) => min(src.sample(p), vec4(TOP));
   // The sharp picture: enlarged by Catmull-Rom when drawn small (both read; the switch picks).
   const plain = read(screenUV);
@@ -147,6 +158,8 @@ export function startFinish(renderer: WebGPURenderer): Finish {
     builds.begin();
     renderer.setRenderTarget(acc[1 - accAt]!);
     accQuad.render(renderer);
+    renderer.setRenderTarget(spreadRT);
+    spreadQuad.render(renderer);
     renderer.setRenderTarget(trial);
     pipe.render();
     ready = builds.end().size === 0;
@@ -178,10 +191,11 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       // The rung's width in the drawing's own pixels, and its picture's size against the drawing.
       const { scale: rs, step } = rungScale(r.sigma_px * scale);
       // A smaller rung picture than its blur asks for: the blur's samples spread further apart to keep its width.
-      const use = Math.min(rs, cap / scale, 1);
+      // The blur is sized against the half-size picture it reads.
+      const use = Math.min(rs, cap / scale, SPREAD);
       k.weight.value = r.weight;
       k.reach.value = (step * use) / rs;
-      k.blur.resolutionScale = use;
+      k.blur.resolutionScale = use / SPREAD;
     });
   };
 
@@ -194,6 +208,7 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       if (sceneRT.width !== w || sceneRT.height !== h) {
         sceneRT.setSize(w, h);
         for (const a of acc) a.setSize(w, h);
+        spreadRT.setSize(Math.max(1, Math.round(w * SPREAD)), Math.max(1, Math.round(h * SPREAD)));
       }
       uSrcSize.value.set(w, h);
       setLadder(f, scale);
@@ -230,6 +245,10 @@ export function startFinish(renderer: WebGPURenderer): Finish {
         accAt = 1 - accAt;
         src.value = into.texture;
       } else src.value = sceneRT.texture;
+      if (f.glare !== false) {
+        renderer.setRenderTarget(spreadRT);
+        spreadQuad.render(renderer);
+      }
       renderer.setRenderTarget(was);
       uExposure.value = f.exposure;
       uStretch.value = Math.max(0, f.stretch ?? 0);
@@ -244,6 +263,8 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       sceneRT.dispose();
       for (const a of acc) a.dispose();
       accMat.dispose();
+      spreadRT.dispose();
+      spreadMat.dispose();
     },
   };
 }

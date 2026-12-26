@@ -807,12 +807,15 @@ fn lander(s: &EntrySettings, ship: &Ship, h: &Hull, tol: f64) -> Lander {
             thrust_n: thrust,
             isp_s: ship.exhaust_km_s * 1000.0 / G0,
             propellant_kg: ship.propellant() * 1000.0,
+            vacuum_thrust_n: None,
+            vacuum_isp_s: None,
         }),
         heat_limit_w_cm2: h.flux_limit / 1.0e4,
         g_limit: tol,
         touchdown_m_s: touchdown(s, ship),
         lift_to_drag: ship.aero.as_ref().map_or(0.0, |a| a.l_over_d),
         bank_deg: 0.0,
+        belly_down: false,
         jettison_kg: 0.0,
     }
 }

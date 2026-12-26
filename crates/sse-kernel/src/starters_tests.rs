@@ -18,6 +18,11 @@ fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
 /// system when their host is a star, else under their host. Degrees become
 /// radians; the catalogue's kind goes in as body.kind.
 fn open(key: &str, sys: &str) -> (crate::Kernel, Vec<(String, String)>) {
+    open_with(&[], key, sys)
+}
+
+/// The same with some packs loaded first.
+fn open_with(packs: &[&str], key: &str, sys: &str) -> (crate::Kernel, Vec<(String, String)>) {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let pack: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(root.join("packs/base-starters/pack.json")).unwrap(),
@@ -25,6 +30,17 @@ fn open(key: &str, sys: &str) -> (crate::Kernel, Vec<(String, String)>) {
     .unwrap();
     let s = &pack["provides"]["other"]["systems"][key];
     let mut k = crate::Kernel::new();
+    if !packs.is_empty() {
+        let stack: Vec<serde_json::Value> = packs
+            .iter()
+            .map(|p| {
+                let text = std::fs::read_to_string(root.join(format!("packs/{p}/pack.json")));
+                serde_json::from_str(&text.unwrap()).unwrap()
+            })
+            .collect();
+        let r = send(&mut k, serde_json::json!({"op":"load_stack","packs":stack}));
+        assert_eq!(r["type"], "stack_loaded", "{r}");
+    }
     let u = sys.split('/').next().unwrap().trim_start_matches("u:");
     send(
         &mut k,
@@ -59,7 +75,15 @@ fn open(key: &str, sys: &str) -> (crate::Kernel, Vec<(String, String)>) {
             edits.push(serde_json::json!({"address":a,"field":"orbit.host","value":ha}));
         }
         for (f, v) in b["values"].as_object().unwrap() {
-            let x = v["v"].as_f64().unwrap();
+            if f == "system.age_gyr" {
+                let s = v["v"].as_f64().unwrap() * 1e9 * YR;
+                edits.push(serde_json::json!({"address":sys,"field":"system.age","value":s}));
+                continue;
+            }
+            let Some(x) = v["v"].as_f64() else {
+                edits.push(serde_json::json!({"address":a,"field":f,"value":v["v"]}));
+                continue;
+            };
             let x = if v["unit"] == "deg" {
                 x * m::PI / 180.0
             } else {
@@ -177,4 +201,50 @@ fn kepler_16_has_a_world_round_both_stars() {
             .any(|c| c["check"] == "binary_both_stars"),
         "{r}"
     );
+}
+
+/// Varrow's typed light, size and heat are what the ageing model gives its mass at its age, so Look ahead starts from
+/// the star the sky shows: Ixora has its oceans today, loses them only later, and outlives the star's giant days.
+#[test]
+fn varrow_is_the_star_its_mass_and_age_make() {
+    let sys = "u:varrow/sys:0";
+    let (mut k, addr) = open_with(
+        &["base-reference", "base-physics", "base-time"],
+        "varrow",
+        sys,
+    );
+    let spec = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":sys}),
+    )["spec"]
+        .clone();
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"look_ahead","system":spec,"target_myr":11_000.0}),
+    );
+    assert_eq!(r["type"], "looked_ahead", "{r}");
+    let now = &r["snapshots"][0]["star"];
+    let near = |key: &str, typed: f64| {
+        let x = now[key].as_f64().unwrap();
+        assert!((x / typed - 1.0).abs() < 0.01, "{key}: {x}, typed {typed}");
+    };
+    near("luminosity", 1.355);
+    near("radius_rsun", 1.092);
+    near("teff", 5960.0);
+    let events = r["events"].as_array().unwrap();
+    let ixora = at(&addr, "ixora");
+    let of = |kind: &str| {
+        events.iter().find(|e| {
+            e["kind"] == kind
+                && e["subjects"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|a| *a == ixora)
+        })
+    };
+    let lost = of("oceans_lost").expect("a brightening star takes its oceans in the end");
+    let age = lost["age_myr"].as_f64().unwrap();
+    assert!(age > 4550.0, "oceans lost at {age} Myr: {lost}");
+    assert!(of("engulfed").is_none(), "{events:?}");
 }

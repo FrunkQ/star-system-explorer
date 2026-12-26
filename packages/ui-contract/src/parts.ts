@@ -107,6 +107,35 @@ export interface PartShape {
    * tip's leading edge sits from the root's. */
   taper?: number;
   sweep_m?: number;
+  /** Flat-sided bodies in place of the hint's own (a wedge, an armoured hull, a leg with its foot): outlines along the
+   * part, joined corner to corner. The part's volume and area follow them (kernel part.rs `Solid`). */
+  solids?: PartSolid[];
+}
+
+/** One flat-sided body: each station's share along from the stern, and its corners [y, z] in the part's radius, convex and
+ * anticlockwise seen from the nose, as many in each. `tone`: glass and openings, or frames and legs (a picture only). */
+export interface PartSolid {
+  tone?: "dark" | "trim";
+  stations: { at: number; corners: [number, number][] }[];
+}
+
+/** A flat-sided body's volume and outer area, as the kernel works them (build.rs `solid_size`). */
+function solidSize(b: PartSolid, length_m: number, radius_m: number): [number, number] {
+  const area = (c: readonly [number, number][]) => (0.5 * c.reduce((a, p, i) => a + p[0] * c[(i + 1) % c.length]![1] - c[(i + 1) % c.length]![0] * p[1], 0)) * radius_m * radius_m;
+  let [v, a] = [0, 0];
+  for (let k = 1; k < b.stations.length; k++) {
+    const [f, g] = [b.stations[k - 1]!, b.stations[k]!];
+    const h = (g.at - f.at) * length_m;
+    const mid = f.corners.map((p, i): [number, number] => [(p[0] + g.corners[i]![0]) / 2, (p[1] + g.corners[i]![1]) / 2]);
+    v += (h / 6) * (area(f.corners) + 4 * area(mid) + area(g.corners));
+    for (let i = 0; i < mid.length; i++) {
+      const j = (i + 1) % mid.length;
+      const d = [h, (g.corners[j]![0] - f.corners[i]![0]) * radius_m, (g.corners[j]![1] - f.corners[i]![1]) * radius_m];
+      const e = [h, (g.corners[i]![0] - f.corners[j]![0]) * radius_m, (g.corners[i]![1] - f.corners[j]![1]) * radius_m];
+      a += 0.5 * Math.hypot(d[1]! * e[2]! - d[2]! * e[1]!, d[2]! * e[0]! - d[0]! * e[2]!, d[0]! * e[1]! - d[1]! * e[0]!);
+    }
+  }
+  return [v, a + area(b.stations[0]!.corners) + area(b.stations[b.stations.length - 1]!.corners)];
 }
 
 /** How a part resizes in place (ruling 14A.4: "you got the volume, that's all that matters"). `volume`: figures in
@@ -351,6 +380,7 @@ export function clips(a: ConnectionPoint, b: ConnectionPoint, tol = 1e-6): { ok:
 /** The shape's volume: a lathe from its profile (frustum by frustum), a box or panel as length times span times its
  * radius doubled, a dish or truss none. */
 export function shapeVolume(s: PartShape): number {
+  if (s.solids) return s.solids.reduce((v, b) => v + solidSize(b, s.length_m, s.radius_m)[0], 0);
   if (s.hint === "lathe") {
     const prof = s.profile ?? [[0, 1], [1, 1]];
     let v = 0;
@@ -370,6 +400,7 @@ export function shapeVolume(s: PartShape): number {
 
 /** The shape's outer area (a lathe's side and ends; a panel's two faces). */
 export function shapeArea(s: PartShape): number {
+  if (s.solids) return s.solids.reduce((a, b) => a + solidSize(b, s.length_m, s.radius_m)[1], 0);
   if (s.hint === "lathe") {
     const prof = s.profile ?? [[0, 1], [1, 1]];
     let a = 0;

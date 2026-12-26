@@ -43,6 +43,8 @@ export interface FactBinding {
   field?: string;
   from?: "const" | "now";
   value?: number;
+  /** With `value`: a field in powers of ten over it (a star's [Fe/H] over the Sun's metal share). */
+  dex?: string;
   /** Kernel unit id the shown value is in, or the SI size of one shown unit. */
   unit?: string;
   scale?: number | SheetRef;
@@ -96,6 +98,11 @@ export function sig(v: number, digits: number): string {
   return dp > 0 ? v.toFixed(dp) : String(Math.round(v / 10 ** (mag - digits + 1)) * 10 ** (mag - digits + 1));
 }
 
+/** A binding's own value, times ten to the power of the subject's `dex` field where the scene holds one. */
+const constFor = (b: { value?: number; dex?: string }, s: SceneSubject | undefined): number => {
+  const d = b.dex ? s?.facts.find((x) => x.field === b.dex)?.value : undefined;
+  return typeof d === "number" ? b.value! * 10 ** d : b.value!;
+};
 /** The scene's date as a binding asks for it: over its `scale`. */
 const dateFor = (b: { scale?: number | SheetRef }, scene: SystemScene): number => scene.now_yr / numberOf(b.scale ?? 1);
 
@@ -107,7 +114,7 @@ function bindInputs(rule: DerivationRule, s: SceneSubject, star: SceneSubject | 
       continue;
     }
     if (b.from === "const") {
-      out[b.input] = { value: b.value!, ...(b.unit ? { unit: b.unit } : {}), source: "authored" };
+      out[b.input] = { value: constFor(b, b.subject === "star" ? star : s), ...(b.unit ? { unit: b.unit } : {}), source: "authored" };
       continue;
     }
     const subj = b.subject === "star" ? star : s;
@@ -137,7 +144,7 @@ export function thingsOf(scene: SystemScene, doc: DerivationDoc): OwnThing[] {
 function bindFacts(of: readonly FactBinding[], s: SceneSubject, scene: SystemScene): NonNullable<DeriveRef["facts"]> {
   const out: NonNullable<DeriveRef["facts"]> = {};
   for (const b of of) {
-    const v = b.from === "const" ? b.value : b.from === "now" ? dateFor(b, scene) : s.facts.find((x) => x.field === b.field)?.value;
+    const v = b.from === "const" ? constFor(b, s) : b.from === "now" ? dateFor(b, scene) : s.facts.find((x) => x.field === b.field)?.value;
     if (typeof v === "number") out[b.fact] = { value: b.from ? v : v * numberOf(b.scale ?? 1), ...(b.unit ? { unit: b.unit } : {}) };
   }
   return out;

@@ -23,9 +23,12 @@ export async function builtFrom(session: ViewSession, subject: PlayerSubject | u
   if (nav === null) return build ? plain<BuiltFrom>({ build }) : null;
   const r = await shipRecordOf(session, nav);
   if (!r.ok) return build ? plain<BuiltFrom>({ build }) : null;
+  // A design from a pack brings its own paint and states; one that gives no paint is somebody's known craft, so no
+  // stripe or number is made up for it (livery.ts `standardLivery`).
+  const paint = named ? { look: named.design.look ?? { bands: [], number: null }, ...(named.design.states ? { states: named.design.states } : {}) } : {};
   const recipe = subject ? designOf(fact) : null;
   const sums = build ? null : await session.shipSums({ ship: r.ship }).catch(() => null);
-  return plain<BuiltFrom>({ ship: r.ship, needs: sums?.ok ? sums.sums.needs : null, style: recipe?.style ?? "", seed: recipe?.seed ?? 1, ...(recipe?.overrides ? { overrides: recipe.overrides } : {}), ...(build ? { build } : {}) });
+  return plain<BuiltFrom>({ ship: r.ship, needs: sums?.ok ? sums.sums.needs : null, style: recipe?.style ?? "", seed: recipe?.seed ?? 1, ...(recipe?.overrides ? { overrides: recipe.overrides } : {}), ...(build ? { build } : {}), ...paint });
 }
 
 /** The campaign's landed constructs within reach of a site, nearest first; `skip` is the party's ship, drawn as the lander. */

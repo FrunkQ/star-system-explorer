@@ -1,18 +1,20 @@
 // Films a star growing old in True: Look ahead's own steps, one picture each, at Real scale with the interface hidden.
 // Usage (after scripts/build-shell.sh): node scripts/trailer/star-ages.mjs --out <dir> [--gyr 40] [--from 88] [--to 186]
 //   [--notches 18] [--width 1280] [--height 800] [--gpu]
+//   [--starter varrow (a system the app brings, in place of Kestrel)] [--list (print the events and steps, film nothing)]
 // Writes step-<n>.jpg and steps.json (each step's words and age). The sample system Kestrel: its star leaves the main
 // sequence, swallows Ember, Sable and Tarn at about 29.1 Gyr, and ends a white dwarf. Several runs with their own
 // --from and --to may share a folder: each writes steps-<from>.json.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { chromium, serve, startAt } from "../../tests/ui/harness.mjs";
+import { chromium, drive, serve, startAt } from "../../tests/ui/harness.mjs";
 
 const { values: v } = parseArgs({
   options: {
     out: { type: "string" }, gyr: { type: "string", default: "40" }, from: { type: "string", default: "88" }, to: { type: "string", default: "186" },
     notches: { type: "string", default: "18" }, width: { type: "string", default: "1280" }, height: { type: "string", default: "800" }, gpu: { type: "boolean", default: false },
+    starter: { type: "string" }, list: { type: "boolean", default: false },
   },
 });
 if (!v.out) throw new Error("--out <dir> is needed");
@@ -25,50 +27,63 @@ try {
   const page = await (await browser.newContext({ viewport, reducedMotion: "reduce" })).newPage();
   await startAt(page, server.base);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
+  if (v.starter) {
+    await drive(page, "starter", { id: v.starter });
+    await page.locator(`[data-address*="sys:${v.starter}"]`).first().waitFor({ state: "attached", timeout: 120000 });
+  }
   await page.getByRole("button", { name: "Look ahead…" }).click();
   const panel = page.getByRole("group", { name: "Look ahead" });
   await panel.getByLabel("Target age in Gyr").fill(v.gyr);
   await panel.getByRole("button", { name: "Look ahead" }).click();
   await page.waitForSelector(".ahead[data-ahead=open]", { timeout: 30000 });
-  await page.getByRole("button", { name: "True", exact: true }).click();
-  await page.locator("[data-star-live]").waitFor({ state: "attached", timeout: 60000 });
-  await page.getByRole("button", { name: "Real", exact: true }).click();
-  // Taken before the interface is hidden: a hidden control has no role to be found by.
-  const slider = await panel.getByLabel("Age shown").elementHandle();
-  const words = await panel.locator(".scrub").elementHandle();
-  await page.evaluate(() => {
-    const area = (c) => c.clientWidth * c.clientHeight;
-    const picture = [...document.querySelectorAll("canvas")].sort((a, b) => area(b) - area(a))[0];
-    picture.parentElement.dataset.film = "";
-    const style = document.createElement("style");
-    style.textContent = `body * { visibility: hidden !important }
-      [data-film] { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; background: #000; z-index: 99999 }
-      [data-film] canvas { visibility: visible !important }`;
-    document.head.append(style);
-  });
-  await page.waitForTimeout(1500);
-  await page.mouse.move(viewport.width / 2, viewport.height / 2);
-  for (let k = 0; k < Number(v.notches); k++) {
-    await page.mouse.wheel(0, -100);
-    await page.waitForTimeout(60);
-  }
-  const steps = [];
-  const shoot = () => page.screenshot({ type: "jpeg", quality: 92 });
-  for (let i = Number(v.from); i <= Number(v.to); i++) {
-    await slider.evaluate((e, n) => { e.value = String(n); e.dispatchEvent(new Event("input", { bubbles: true })); }, i);
-    await page.waitForTimeout(500);
-    // The surface's cells come after a read of their own, and make the picture's file larger: wait for them, up to 3 s.
-    const bare = await shoot();
-    let picture = bare;
-    for (let k = 0; k < 9 && picture.length < bare.length * 1.12; k++) {
-      await page.waitForTimeout(300);
-      picture = await shoot();
+  if (v.list) {
+    const age = panel.getByLabel("Age shown");
+    console.log(await panel.getByLabel("What happens").innerText());
+    for (let i = 0; i <= Number(await age.getAttribute("max")); i++) {
+      await age.fill(String(i));
+      console.log(i, (await panel.locator(".scrub").innerText()).replace(/\s+/g, " "));
     }
-    writeFileSync(join(v.out, `step-${String(i).padStart(3, "0")}.jpg`), picture);
-    steps.push({ step: i, words: (await words.textContent()).replace(/\s+/g, " ").trim() });
+  } else {
+    await page.getByRole("button", { name: "True", exact: true }).click();
+    await page.locator("[data-star-live]").waitFor({ state: "attached", timeout: 60000 });
+    await page.getByRole("button", { name: "Real", exact: true }).click();
+    // Taken before the interface is hidden: a hidden control has no role to be found by.
+    const slider = await panel.getByLabel("Age shown").elementHandle();
+    const words = await panel.locator(".scrub").elementHandle();
+    await page.evaluate(() => {
+      const area = (c) => c.clientWidth * c.clientHeight;
+      const picture = [...document.querySelectorAll("canvas")].sort((a, b) => area(b) - area(a))[0];
+      picture.parentElement.dataset.film = "";
+      const style = document.createElement("style");
+      style.textContent = `body * { visibility: hidden !important }
+        [data-film] { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; background: #000; z-index: 99999 }
+        [data-film] canvas { visibility: visible !important }`;
+      document.head.append(style);
+    });
+    await page.waitForTimeout(1500);
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
+    for (let k = 0; k < Number(v.notches); k++) {
+      await page.mouse.wheel(0, -100);
+      await page.waitForTimeout(60);
+    }
+    const steps = [];
+    const shoot = () => page.screenshot({ type: "jpeg", quality: 92 });
+    for (let i = Number(v.from); i <= Number(v.to); i++) {
+      await slider.evaluate((e, n) => { e.value = String(n); e.dispatchEvent(new Event("input", { bubbles: true })); }, i);
+      await page.waitForTimeout(500);
+      // The surface's cells come after a read of their own, and make the picture's file larger: wait for them, up to 3 s.
+      const bare = await shoot();
+      let picture = bare;
+      for (let k = 0; k < 9 && picture.length < bare.length * 1.12; k++) {
+        await page.waitForTimeout(300);
+        picture = await shoot();
+      }
+      writeFileSync(join(v.out, `step-${String(i).padStart(3, "0")}.jpg`), picture);
+      steps.push({ step: i, words: (await words.textContent()).replace(/\s+/g, " ").trim() });
+    }
+    writeFileSync(join(v.out, `steps-${v.from}.json`), JSON.stringify(steps, null, 1));
+    console.log(`${steps.length} steps: ${steps[0].words} to ${steps.at(-1).words}`);
   }
-  writeFileSync(join(v.out, `steps-${v.from}.json`), JSON.stringify(steps, null, 1));
-  console.log(`${steps.length} steps: ${steps[0].words} to ${steps.at(-1).words}`);
 } finally {
   await browser.close();
   server.kill();

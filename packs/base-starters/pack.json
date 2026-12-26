@@ -575,27 +575,27 @@
        "host": null,
        "values": {
         "body.mass": {
-         "v": 2.18724e+30,
+         "v": 2.107704e+30,
          "unit": "kg",
          "src": "authored",
-         "note": "1.1 solar masses: a little whiter than the Sun, so its daylight leaves green green"
+         "note": "1.06 solar masses: a little whiter than the Sun, so its daylight leaves green green"
         },
         "body.radius": {
-         "v": 751356000.0,
+         "v": 759704400.0,
          "unit": "m",
          "src": "authored",
-         "note": "1.08 solar radii"
+         "note": "1.092 solar radii"
         },
         "star.effective_temperature": {
-         "v": 6000.0,
+         "v": 5960.0,
          "unit": "K",
          "src": "authored"
         },
         "star.luminosity": {
-         "v": 5.20608e+26,
+         "v": 5.18694e+26,
          "unit": "W",
          "src": "authored",
-         "note": "1.36 solar luminosities"
+         "note": "1.355 solar luminosities"
         },
         "system.age_gyr": {
          "v": 4.5,

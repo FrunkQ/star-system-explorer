@@ -160,6 +160,8 @@ fn a_torch_ship_flies_down_from_orbit() {
         thrust_n: 1.0 * crate::G0 * mass,
         isp_s: 3.0e6 / crate::G0,
         propellant_kg: 40_000.0,
+        vacuum_thrust_n: None,
+        vacuum_isp_s: None,
     });
     let entry = descend(&d.run, &w, &ship, &e);
     assert_eq!(entry.outcome.result, "burned-up", "{:?}", entry.outcome);
@@ -179,7 +181,7 @@ fn a_torch_ship_flies_down_from_orbit() {
 }
 
 #[test]
-fn an_armoured_drop_ship_lets_thick_air_slow_it_and_lands_on_its_engines() {
+fn an_armoured_drop_ship_lands_on_its_engines_and_can_leave_again() {
     // The app's own drop ship (packs/base-parts `designs`), with lift, no parachute: the engines used to light high up,
     // where lift levels it off and a stopping distance along its path looks like the height left, and it fell out of
     // propellant. Air that will do the braking is left to do it.
@@ -208,9 +210,36 @@ fn an_armoured_drop_ship_lets_thick_air_slow_it_and_lands_on_its_engines() {
     };
     let d = descend(&s.descent.run, &w, &ship, &e);
     assert_eq!(d.outcome.result, "landed", "{:?} {:?}", d.outcome, d.events);
+    // It keeps what it needs to leave: an engine that works in vacuum, and hydrogen enough to fly back to orbit.
+    let e = ship.engine.as_ref().unwrap();
+    let used = d.outcome.propellant_used_kg;
+    assert!(used < 0.05 * e.propellant_kg, "{:?}", d.outcome);
+    // The tiles stay inside what they are used again at.
+    assert!(d.outcome.peak_heat_w_cm2 < 0.9 * ship.heat_limit_w_cm2);
+    let wet_t = (ship.mass_kg - used) / 1000.0;
+    let climber: crate::Ship = serde_json::from_value(serde_json::json!({
+        "name": "Kittiwake", "wet_t": wet_t, "dry_t": (ship.mass_kg - e.propellant_kg) / 1000.0, "crew": 4, "reserve": 0.0,
+        "accel_g": e.vacuum_thrust_n.unwrap() / (wet_t * 1000.0) / crate::G0,
+        "exhaust_km_s": e.vacuum_isp_s.unwrap() * crate::G0 / 1000.0,
+    }))
+    .unwrap();
+    // Earth's own pull and orbit are a little harder than the jungle world's.
+    let sys = crate::scenario::sol();
+    let earth = sys.body("Earth").unwrap();
+    let at = crate::entry::at_world(
+        &s.entry,
+        &s.descent,
+        &climber,
+        earth,
+        earth.air.as_ref(),
+        0.0,
+        String::new(),
+    );
+    let up = at.checks.iter().find(|c| c.id == "take-off").unwrap();
     assert!(
-        d.outcome.propellant_used_kg < 0.4 * ship.engine.as_ref().unwrap().propellant_kg,
-        "{:?}",
+        up.figures["delta_v_m_s"] < up.figures["usable_delta_v_m_s"],
+        "{:?} {:?}",
+        up.figures,
         d.outcome
     );
 }
