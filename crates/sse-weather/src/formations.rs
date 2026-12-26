@@ -356,12 +356,12 @@ pub fn systems(
         let d = draws(c, "weather.cyclones.v1");
         let life_max = cy.life_days * 1.4;
         for (ti, st) in p.circ.storm_tracks_deg.iter().enumerate() {
-            let f = 2.0 * omega * m::sin(rad(*st));
-            let h = s.climate.circulation.tropopause_scale_heights * c.scale_height_m();
-            let lambda = cy.eady_wavelengths * cy.n_s * h / f;
-            let circ_km = 2.0 * m::PI * c.radius_m * m::cos(rad(*st));
-            let waves = (circ_km / lambda).max(1.0);
-            let per_day = waves / cy.life_days;
+            let lambda = crate::synoptic::eady_wave_m(fs, s, c, omega, *st);
+            let per_day = sse_physics::run(
+                "sse.weather.cyclone_rate",
+                &[c.radius_m, rad(*st), lambda, cy.life_days],
+            )
+            .map_or(1.0 / cy.life_days, |v| v[1]);
             for hemi in [1.0f64, -1.0] {
                 let first = m::floor(day - life_max) as i64;
                 for k in first..=(m::floor(day) as i64) {
@@ -437,7 +437,11 @@ pub fn systems(
                     }
                 }
                 warm *= c.ocean_fraction;
-                let rate = tc.per_year_earth / 365.25 * warm / tc.earth_warm_fraction;
+                let rate = sse_physics::run(
+                    "sse.weather.tropical_storm_rate",
+                    &[tc.per_year_earth, warm, tc.earth_warm_fraction],
+                )
+                .map_or(0.0, |v| v[0]);
                 let i = slot((hemi > 0.0) as u64, k);
                 if rate <= 0.0 || d.unit(i) >= rate.min(1.0) {
                     continue;
@@ -852,13 +856,8 @@ pub fn imprint(
     let ordered_clear = orders_here(c, systems, date, lat, lon, "order-clear");
     let deep = cell.layers[1].cloud_type == "cumulonimbus";
     if deep {
-        let top_km = s.climate.circulation.tropopause_scale_heights * c.scale_height_m() / KM * 0.9;
-        let ab = if ocean_w > 0.5 {
-            fs.lightning.ocean
-        } else {
-            fs.lightning.land
-        };
-        let per_min = ab[0] * m::pow(top_km, ab[1]);
+        let [land, ocean] = p.flashes_per_min.get_or_init(|| storm_flashes(fs, s, c));
+        let per_min = if ocean_w > 0.5 { ocean } else { land };
         let cells = fs.lightning.storms_per_1e4_km2 * cell.layers[1].cloud_cover / 1.0e4;
         *strikes(cell) += per_min * 60.0 * 24.0 * 365.25 * cells;
     }
@@ -877,9 +876,7 @@ pub fn imprint(
     if orders_here(c, systems, date, lat, lon, "order-calm") {
         for l in cell.layers.iter_mut() {
             // Light air at most: 1 m/s.
-            let v = m::sqrt(l.wind_m_s[0] * l.wind_m_s[0] + l.wind_m_s[1] * l.wind_m_s[1]);
-            let k = if v > 1.0 { 1.0 / v } else { 1.0 };
-            l.wind_m_s = [k * l.wind_m_s[0], k * l.wind_m_s[1]];
+            l.wind_m_s = light_air(l.wind_m_s);
             l.turbulence = 0.0;
         }
     }
@@ -901,9 +898,56 @@ pub fn falls_as(t_k: f64, kind: &str) -> &'static str {
     }
 }
 
+// plumbing: the length of a wind's two parts.
+pub(crate) fn speed(w: [f64; 2]) -> f64 {
+    m::sqrt(w[0] * w[0] + w[1] * w[1])
+}
+
+/// The GM's calm: the same wind, at most 1 m/s.
+pub(crate) fn light_air(w: [f64; 2]) -> [f64; 2] {
+    let v = speed(w);
+    let k = if v > 1.0 { 1.0 / v } else { 1.0 };
+    [k * w[0], k * w[1]]
+}
+
+// plumbing: the compass bearing of a wind's two parts.
+/// The direction a wind comes from, degrees clockwise from north, 0 to 360.
+fn wind_from_deg(w: [f64; 2]) -> f64 {
+    let from = wrap(m::atan2(-w[0], -w[1]) * 180.0 / m::PI);
+    if from < 0.0 {
+        from + 360.0
+    } else {
+        from
+    }
+}
+
+/// Flashes a minute from one deep storm over this world's land and over its sea (`sse.weather.storm_flash_rate`).
+fn storm_flashes(fs: &FormationSettings, s: &crate::WeatherSettings, c: &Conditions) -> [f64; 2] {
+    let top_km = s.climate.circulation.tropopause_scale_heights * c.scale_height_m() / KM * 0.9;
+    [fs.lightning.land, fs.lightning.ocean].map(|[a, b]| {
+        sse_physics::run("sse.weather.storm_flash_rate", &[a, top_km, b]).map_or(0.0, |v| v[0])
+    })
+}
+
+/// The laws of lifted air, held for a call: how it cools and how its vapour thins.
+pub struct Lift {
+    cools: Option<sse_physics::Law>,
+    thins: Option<sse_physics::Law>,
+}
+
+impl Lift {
+    fn take() -> Self {
+        let held = |id: &str| sse_physics::law(id).ok();
+        Lift {
+            cools: held("sse.weather.lifted_temperature"),
+            thins: held("sse.weather.vapour_pressure_aloft"),
+        }
+    }
+}
+
 /// Whether air lifted from the datum to `height_m` above it here reaches the saturation of the world's condensable
-/// (`p.cond`): carried up the dry adiabat (Γ = g / c_p, c_p = 7R/2 per mole of air) from the season's temperature at
-/// this latitude, its vapour's partial pressure falling with the air's (e^(−z/H)). The mixing ratio is the air's own
+/// (`p.cond`): carried up the dry adiabat (`sse.weather.lifted_temperature`) from the season's temperature at this
+/// latitude, its vapour's own pressure falling with the air's (`sse.weather.vapour_pressure_aloft`). The mixing ratio is the air's own
 /// share of the gas, or humid air over the world's own liquid, as `circulation::condensation` reads it.
 pub fn lifted_saturates(
     s: &crate::WeatherSettings,
@@ -934,13 +978,20 @@ pub fn lifted_saturates(
     if !(x > 0.0 && p0 > 0.0) {
         return false;
     }
-    let lapse = c.gravity_m_s2 / (3.5 * sse_climate::conditions::R_GAS / c.mean_molar_kg);
-    let t = t0 - lapse * height_m.max(0.0);
+    let up = height_m.max(0.0);
+    let lift = p.lift.get_or_init(Lift::take);
+    let (Some(cools), Some(thins)) = (&lift.cools, &lift.thins) else {
+        return false;
+    };
+    let Ok(t) = cools.run1(&[t0, c.gravity_m_s2, c.mean_molar_kg, up]) else {
+        return false;
+    };
     if t <= 0.0 {
         return true;
     }
-    x * p0 * m::exp(-height_m.max(0.0) / c.scale_height_m().max(1.0))
-        >= sse_climate::ebm::p_sat(sub, t)
+    thins
+        .run1(&[x, p0, up, c.scale_height_m().max(1.0)])
+        .is_ok_and(|e| e >= sse_climate::ebm::p_sat(sub, t))
 }
 
 /// Cyclonic wind round a low: anticlockwise in the north, clockwise in the south, and the other way round on a
@@ -967,17 +1018,19 @@ pub fn report(
 ) -> Report {
     let l0 = &cell.layers[0];
     let w = l0.wind_m_s;
-    let speed = m::sqrt(w[0] * w[0] + w[1] * w[1]);
-    // Direction the wind comes from, clockwise from north.
-    let from = wrap(m::atan2(-w[0], -w[1]) * 180.0 / m::PI);
-    let from = if from < 0.0 { from + 360.0 } else { from };
+    let speed = speed(w);
+    let from = wind_from_deg(w);
     let tau: f64 = cell.aerosols.iter().map(|a| a.optical_depth).sum();
     let fog = if l0.cloud_type == "stratocumulus" && l0.cloud_cover > 0.9 {
         4.0
     } else {
         1.0
     };
-    let vis = fs.clear_visibility_km / (1.0 + 8.0 * tau + cell.precip_mm_day / 3.0) / fog;
+    let vis = sse_physics::run(
+        "sse.weather.visibility",
+        &[fs.clear_visibility_km, tau, cell.precip_mm_day, fog],
+    )
+    .map_or(fs.clear_visibility_km, |v| v[0]);
     let cover = cell
         .layers
         .iter()

@@ -17,7 +17,7 @@
 
 use crate::barriers::{barrier_hold, jet_cores, JetCore};
 use crate::conditions::Conditions;
-use crate::eddies::{bands, eddy_power, eddy_speed, renewal_s, size_classes};
+use crate::eddies::{bands, eddy_power, eddy_speed, middle_width, renewal_s, size_classes};
 use crate::giants::{zonal_vorticity, GiantLayout, GiantSettings, DEG};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -53,15 +53,18 @@ pub struct MixingProfile {
 /// than a_h. The shares sum to one.
 pub fn read_ages(a_h: f64, tau: f64, n: u32) -> (Vec<f64>, Vec<f64>, f64) {
     let n = n.max(1);
+    // How much of the cloud made that long ago is still on show.
+    let left =
+        |age: f64| sse_physics::run("sse.weather.share_left", &[age, tau]).map_or(0.0, |v| v[0]);
     let mut ages = vec![];
     let mut w = vec![];
     for k in 0..n {
         let a0 = a_h * k as f64 / n as f64;
         let a1 = a_h * (k + 1) as f64 / n as f64;
         ages.push(0.5 * (a0 + a1));
-        w.push(m::exp(-a0 / tau) - m::exp(-a1 / tau));
+        w.push(left(a0) - left(a1));
     }
-    (ages, w, m::exp(-a_h / tau))
+    (ages, w, left(a_h))
 }
 
 /// The eddies' mean strain from their size and speed: each size class's share of the area times its speed over
@@ -72,13 +75,22 @@ pub fn blocks_strain(gs: &GiantSettings, c: &Conditions, l: &GiantLayout) -> f64
     let mut sum = 0.0;
     for b in &bs {
         for [lo, hi] in size_classes(gs, c, b) {
-            let mid = m::sqrt(lo * hi);
-            sum += gs.stirring.eddy_area_share_per_octave * eddy_speed(c, eps, mid) / (0.5 * mid);
+            let mid = middle_width(lo, hi);
+            sum += sse_physics::run(
+                "sse.weather.eddy_strain",
+                &[
+                    gs.stirring.eddy_area_share_per_octave,
+                    eddy_speed(c, eps, mid),
+                    mid,
+                ],
+            )
+            .map_or(0.0, |v| v[0]);
         }
     }
     sum / bs.len().max(1) as f64
 }
 
+// plumbing: how many doublings the picture can show, from its pixels.
 /// Doublings of length from the mean band width to one pixel of a face `px` wide round the equator.
 pub fn doublings(l: &GiantLayout, a_m: f64, px: f64) -> f64 {
     let bs = bands(l);
@@ -160,7 +172,7 @@ pub fn edge_mixing(
     let share = gs.stirring.eddy_area_share_per_octave;
     let (mut held, mut free) = (0.0, 0.0);
     for [lo, hi] in size_classes(gs, c, b) {
-        let w = m::sqrt(lo * hi);
+        let w = middle_width(lo, hi);
         let u = eddy_speed(c, eps, w);
         let mut taper = 1.0;
         for core in cores {
@@ -189,11 +201,8 @@ pub fn mixing_profile(
     let a = c.radius_m;
     let st = &gs.stirring;
     let strain = blocks_strain(gs, c, l);
-    let doubling = if strain > 0.0 {
-        m::ln(2.0) / strain
-    } else {
-        f64::INFINITY
-    };
+    let doubling =
+        sse_physics::run("sse.weather.doubling_time", &[strain]).map_or(f64::INFINITY, |v| v[0]);
     let a_h = stir_horizon(strain, tau, doublings(l, a, st.stir_face_px));
     let (ages, weights, old) = read_ages(a_h, tau, st.stir_reads);
     let cores = jet_cores(gs, c, l);
@@ -218,6 +227,7 @@ pub fn mixing_profile(
     })
 }
 
+// plumbing: one tridiagonal solve on the rows; the spreading rate and the renewal time come from their blocks.
 /// Old cloud's mean on each row, from the face's mean `src` on each row (south to north, `MIX_ROWS` of them):
 /// P − τ (1/cos φ) d/dy(cos φ K dP/dy) = S̄, one tridiagonal solve.
 pub fn mixed_rows(p: &MixingProfile, a_m: f64, src: &[f64]) -> Vec<f64> {

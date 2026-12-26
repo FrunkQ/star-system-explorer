@@ -125,6 +125,14 @@ pub struct Prepared {
     /// them again, two fifths of a ground world's field).
     aerosols: std::cell::OnceCell<aerosols::Prepared>,
     giant: std::cell::OnceCell<giants::GiantPrepared>,
+    /// The day's eddies ([`crate::synoptic::eddies_today`]), the same for every cell.
+    pub(crate) eddies: std::cell::OnceCell<crate::synoptic::Eddies>,
+    /// Lightning from a deep storm over land and over sea, flashes a minute.
+    pub(crate) flashes_per_min: std::cell::OnceCell<[f64; 2]>,
+    /// The laws of lifted air, held.
+    pub(crate) lift: std::cell::OnceCell<formations::Lift>,
+    /// Where the chemical deck sits ([`circulation::deck_place`]).
+    deck: std::cell::OnceCell<(usize, Option<(f64, f64)>)>,
 }
 
 impl RuleBlock {
@@ -221,7 +229,7 @@ impl RuleBlock {
                 .giant
                 .get_or_init(|| giants::prepare(&self.giants, c, date));
             let mut cell = giants::giant_cell(&self.giants, c, gp, lat, lon);
-            giants::set_heights(&self.giants, c, &gp.layout, &mut cell);
+            giants::set_heights(&gp.layout, &gp.deck_heights, &mut cell);
             return cell;
         }
         let mut cell = self.zonal_cell(c, p, lat, lon);
@@ -275,8 +283,9 @@ impl RuleBlock {
         if Self::is_giant(&p) {
             let mut tile = giants::giant_tile(&self.giants, c, date, key, n);
             let l = giants::layout(&self.giants, c);
+            let heights = giants::deck_heights(&self.giants, c, &l);
             for cell in &mut tile.cells {
-                giants::set_heights(&self.giants, c, &l, cell);
+                giants::set_heights(&l, &heights, cell);
             }
             return tile;
         }
@@ -417,12 +426,11 @@ impl RuleBlock {
             .collect();
         let cells = if Self::is_giant(&p) {
             let gp = giants::prepare(&self.giants, c, date);
-            let l = giants::layout(&self.giants, c);
             dirs.into_iter()
                 .map(|d| {
                     let (lat, lon) = lat_lon(d);
                     let mut cell = giants::giant_cell(&self.giants, c, &gp, lat, lon);
-                    giants::set_heights(&self.giants, c, &l, &mut cell);
+                    giants::set_heights(&gp.layout, &gp.deck_heights, &mut cell);
                     cell
                 })
                 .collect()
@@ -487,6 +495,10 @@ impl RuleBlock {
             no_ground: crate::giants::is_giant(c),
             aerosols: Default::default(),
             giant: Default::default(),
+            eddies: Default::default(),
+            flashes_per_min: Default::default(),
+            lift: Default::default(),
+            deck: Default::default(),
         }
     }
 
@@ -572,7 +584,7 @@ impl RuleBlock {
                     .iter()
                     .find(|x| x.cloud_type == "deck")
                     .expect("deck");
-                let (li, base) = circulation::deck_place(s, c, pr);
+                let (li, base) = *p.deck.get_or_init(|| circulation::deck_place(s, c, pr));
                 layers[li] = layer(deck, "deck", &pr.makes, pr.optical_depth, &layers[li]);
                 if let Some((b, t)) = base {
                     layers[li].base_m = b;

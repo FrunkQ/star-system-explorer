@@ -70,8 +70,6 @@ pub struct SoundCues {
     pub air: Option<crate::sound_air::SoundAir>,
 }
 
-const HEARD_KM: f64 = 15.0;
-
 pub(crate) fn level_bounds(c: &Conditions, s: &crate::WeatherSettings) -> [(f64, f64); 3] {
     let h = c.scale_height_m() / 1000.0;
     let top = s.climate.circulation.tropopause_scale_heights * h;
@@ -99,7 +97,7 @@ pub fn column(
         crate::formations::report(&b.formations, &cell, c, &systems, date.day, b.provenance());
     let bounds = level_bounds(c, &b.settings);
     // The dry adiabat by the air's own heat capacity (VC1), held at the tropopause.
-    let t_top = c.t_eff_k() * m::pow(0.5, 0.25);
+    let t_top = crate::circulation::tropopause_k(c);
     let mut levels = vec![];
     if p.circ.regime != "airless" {
         for (i, l) in cell.layers.iter().enumerate().rev() {
@@ -116,13 +114,20 @@ pub fn column(
                 1000.0 * 0.5 * (lo + hi),
                 t_top,
             );
-            let wind = m::sqrt(l.wind_m_s[0] * l.wind_m_s[0] + l.wind_m_s[1] * l.wind_m_s[1]);
+            let wind = crate::formations::speed(l.wind_m_s);
             let icing =
                 l.condensate == "water" && l.cloud_cover > 0.3 && (248.0..273.15).contains(&mid_t);
             let lightning = l.cloud_type == "cumulonimbus" && cell.lightning_km2_yr > 1.0;
             let vis = if l.cloud_cover > 0.05 {
-                (b.formations.clear_visibility_km / (1.0 + l.optical_depth * l.cloud_cover * 5.0))
-                    .max(0.05)
+                sse_physics::run(
+                    "sse.weather.visibility_in_cloud",
+                    &[
+                        b.formations.clear_visibility_km,
+                        l.optical_depth,
+                        l.cloud_cover,
+                    ],
+                )
+                .map_or(b.formations.clear_visibility_km, |v| v[0])
             } else {
                 b.formations.clear_visibility_km
             };
@@ -220,7 +225,7 @@ pub fn sound(
     let systems = b.systems_at(c, &p, date, pins);
     let cell = b.cell_at(c, &p, date, &systems, terrain, lat, lon);
     let w = cell.layers[0].wind_m_s;
-    let wind = m::sqrt(w[0] * w[0] + w[1] * w[1]);
+    let wind = crate::formations::speed(w);
     let main_gas = c
         .gases
         .iter()
@@ -245,7 +250,8 @@ pub fn sound(
         gustiness: cell.layers[0].turbulence,
         precip_kind: cell.precip_kind.clone(),
         precip_mm_day: cell.precip_mm_day,
-        thunder_per_hour: cell.lightning_km2_yr * m::PI * HEARD_KM * HEARD_KM / 8766.0,
+        thunder_per_hour: sse_physics::run("sse.weather.thunder_heard", &[cell.lightning_km2_yr])
+            .map_or(0.0, |v| v[0]),
         pressure_bar: c.pressure_bar,
         main_gas,
         silent,
@@ -320,6 +326,7 @@ pub fn order_calm(id: &str, lat: f64, lon: f64, radius_km: f64, from_day: f64, t
     )
 }
 
+// plumbing: a track drifting with the steering wind, step by step round the sphere.
 /// GM: a storm where and when the story needs one. It drifts with the
 /// local steering wind like a drawn storm of its kind.
 #[allow(clippy::too_many_arguments)]

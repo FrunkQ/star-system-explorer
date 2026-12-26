@@ -183,32 +183,36 @@ const SUN_STEPS: usize = 72;
 /// Latitude step of a world's table of sunlight by latitude ([`sun_table`]), degrees.
 pub const SUN_STEP_DEG: f64 = 2.0;
 
+/// What is left on the day of a thing made at each step back over the year, for one that lasts `life` (a share of
+/// the year; None: for ever): `sse.weather.share_left`.
+fn steps_left(life: Option<f64>) -> Vec<f64> {
+    (0..SUN_STEPS)
+        .map(|j| match life {
+            None => 1.0,
+            Some(l) if l > 0.0 => {
+                let age = j as f64 / SUN_STEPS as f64;
+                sse_physics::run("sse.weather.share_left", &[age, l]).map_or(0.0, |v| v[0])
+            }
+            Some(_) => f64::from(u8::from(j == 0)),
+        })
+        .collect()
+}
+
+// plumbing: an average over the year's steps; the sunlight and the orbit are the climate's laws.
 /// Daily-mean sunlight at a latitude, as a share of the world's mean, averaged over the year before `phase`
-/// (0: northern spring) with each earlier step weighted e^(−age / life): a made thing that lasts `life` (a
-/// share of the year; None: for ever, so the year's mean) is there in proportion. `orbit` gives the solar
-/// longitude, degrees, and the sunlight factor (a / r)² at a phase.
+/// (0: northern spring) with each earlier step weighted by what is `left` of a thing made then ([`steps_left`]).
+/// `orbit` gives the solar longitude, degrees, and the sunlight factor (a / r)² at a phase.
 fn sun_with(
     obliquity_deg: f64,
     lat_deg: f64,
     phase: f64,
-    life: Option<f64>,
+    left: &[f64],
     orbit: impl Fn(f64) -> (f64, f64),
 ) -> f64 {
     let e = obliquity_deg * m::PI / 180.0;
     let (mut s, mut ws) = (0.0, 0.0);
-    for j in 0..SUN_STEPS {
+    for (j, &w) in left.iter().enumerate() {
         let age = j as f64 / SUN_STEPS as f64;
-        let w = match life {
-            None => 1.0,
-            Some(l) if l > 0.0 => m::exp(-age / l),
-            Some(_) => {
-                if j == 0 {
-                    1.0
-                } else {
-                    0.0
-                }
-            }
-        };
         if w <= 0.0 {
             continue;
         }
@@ -226,8 +230,16 @@ fn sun_with(
 
 /// This world's sunlight at a latitude on a date ([`sun_with`]), with a made thing's life in Earth years.
 pub fn sun_shape(c: &Conditions, lat_deg: f64, phase: f64, life_years: Option<f64>) -> f64 {
-    let life = life_years.map(|y| y * 365.25 / c.year_days.max(1e-9));
-    sun_with(c.obliquity_deg, lat_deg, phase, life, |ph| {
+    sun_shape_with(c, lat_deg, phase, &steps_left(year_share(c, life_years)))
+}
+
+/// Earth years as a share of this world's year.
+fn year_share(c: &Conditions, years: Option<f64>) -> Option<f64> {
+    years.map(|y| y * 365.25 / c.year_days.max(1e-9))
+}
+
+fn sun_shape_with(c: &Conditions, lat_deg: f64, phase: f64, left: &[f64]) -> f64 {
+    sun_with(c.obliquity_deg, lat_deg, phase, left, |ph| {
         sse_climate::ebm::orbit_at(c, ph - m::floor(ph))
     })
 }
@@ -239,8 +251,9 @@ pub fn sun_table(c: &Conditions, made: &Made, phase: f64) -> Vec<f64> {
         return vec![];
     }
     let n = m::round(180.0 / SUN_STEP_DEG) as usize;
+    let left = steps_left(year_share(c, made.life_years));
     (0..=n)
-        .map(|i| sun_shape(c, -90.0 + i as f64 * SUN_STEP_DEG, phase, made.life_years))
+        .map(|i| sun_shape_with(c, -90.0 + i as f64 * SUN_STEP_DEG, phase, &left))
         .collect()
 }
 
@@ -260,8 +273,9 @@ pub fn sun_at(table: &[f64], lat_deg: f64) -> f64 {
 
 /// The year's mean sunlight at the reference's latitude, as a share of its world mean, on a round orbit.
 fn sun_of_reference(r: &Reference) -> Option<f64> {
+    let left = steps_left(None);
     r.lat_deg
-        .map(|lat| sun_with(r.obliquity_deg, lat, 0.0, None, |ph| (360.0 * ph, 1.0)))
+        .map(|lat| sun_with(r.obliquity_deg, lat, 0.0, &left, |ph| (360.0 * ph, 1.0)))
 }
 
 /// A colourant this world's air does not make, and why in plain words (`id` "metal_poor": the whole air is too
@@ -318,6 +332,7 @@ fn stream_of(id: &str) -> Stream {
     Stream::new(&format!("weather.giants.colourant.{key}.v1")).expect("stream name")
 }
 
+// plumbing: a draw spread evenly in the logarithm.
 /// The factor a world draws for a colourant inside its row's spread, evenly in the logarithm.
 pub fn drawn_factor(c: &Conditions, r: &Colourant) -> f64 {
     let [lo, hi] = r.spread;
@@ -359,21 +374,23 @@ pub fn made(gs: &GiantSettings, c: &Conditions, decks: &[Deck]) -> (Vec<Made>, V
             .get(&r.id)
             .copied()
             .filter(|v| v.is_finite() && *v >= 0.0);
-        let light_world = if r.reference.flux_w_m2 > 0.0 {
-            m::pow(
-                (c.flux_w_m2 * c.shade.kept_share()).max(0.0) / r.reference.flux_w_m2,
+        let (light_world, grav) = sse_physics::run(
+            "sse.weather.colourant_supply",
+            &[
+                c.flux_w_m2 * c.shade.kept_share(),
+                r.reference.flux_w_m2,
                 r.light_power,
-            )
-        } else {
-            1.0
-        };
+                c.gravity_m_s2,
+                r.reference.gravity_m_s2,
+                r.gravity_power,
+            ],
+        )
+        .map_or((1.0, 1.0), |v| (v[0], v[1]));
         let light = light_world.min(r.light_cap.max(0.0));
-        let grav = if c.gravity_m_s2 > 0.0 {
-            m::pow(r.reference.gravity_m_s2 / c.gravity_m_s2, r.gravity_power)
-        } else {
-            1.0
+        let fill = |x: f64| {
+            sse_physics::run("sse.weather.colourant_fill", &[x, r.half_share.max(1e-30)])
+                .map_or(0.0, |v| v[0])
         };
-        let fill = |x: f64| 1.0 - m::exp(-x / r.half_share.max(1e-30));
         let t_made = prof.t_at(r.made_bar);
         let shares: Vec<f64> = r
             .parents

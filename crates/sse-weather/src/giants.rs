@@ -258,6 +258,7 @@ pub struct HazeAnchor {
 }
 
 impl CondensationHaze {
+    // plumbing: reads the pack's table between its rows, evenly in the log of the heat.
     /// The haze's depth at 550 nm for a giant with this heat from inside.
     pub fn tau_550(&self, heat_w_m2: f64) -> Option<f64> {
         let mut a: Vec<&HazeAnchor> = self.anchors.iter().collect();
@@ -367,9 +368,6 @@ pub fn condensables(stack: &[sse_pack::PackManifest]) -> Result<Vec<Condensable>
         .constant("atm")
         .ok_or("master data sheet: no constant atm")?
         / 1e5;
-    let r_gas = sheet
-        .constant("R_gas")
-        .ok_or("master data sheet: no constant R_gas")?;
     let dens = |id: &str, k: &str| -> Option<f64> {
         sheet
             .row("substances", id)?
@@ -433,6 +431,10 @@ pub fn condensables(stack: &[sse_pack::PackManifest]) -> Result<Vec<Condensable>
                 .and_then(|v| v.as_str())
                 .unwrap_or(id)
                 .to_string();
+            // The reaction's heat, from its fit's slope.
+            let latent_j_kg =
+                sse_physics::run("sse.weather.condensation_latent_heat", &[coeffs[1], mk])
+                    .map_err(|e| format!("substance {id}: {e}"))?[0];
             out.push(Condensable {
                 id: id.clone(),
                 name,
@@ -443,8 +445,8 @@ pub fn condensables(stack: &[sse_pack::PackManifest]) -> Result<Vec<Condensable>
                 vapour: None,
                 log10_kp_atm2: Some([coeffs[0], coeffs[1]]),
                 atm_bar,
-                latent_solid_j_kg: coeffs[1] * m::ln(10.0) * r_gas / mk,
-                latent_liquid_j_kg: coeffs[1] * m::ln(10.0) * r_gas / mk,
+                latent_solid_j_kg: latent_j_kg,
+                latent_liquid_j_kg: latent_j_kg,
             });
         }
     }
@@ -709,10 +711,19 @@ pub fn band_edges(jets: u32) -> Vec<f64> {
     sse_climate::circulation::giant_band_edges(jets)
 }
 
-/// Deformation radius N H / f at a latitude, m.
+/// Deformation radius N H / f at a latitude, m (`sse.weather.deformation_radius`); without end on a world that
+/// does not turn.
 pub fn deformation_m(gs: &GiantSettings, c: &Conditions, lat_deg: f64) -> f64 {
-    let f = 2.0 * c.spin_rate() * m::sin(lat_deg.abs().max(1.0) / DEG);
-    gs.stratification.brunt_s * c.scale_height_m() / f
+    sse_physics::run(
+        "sse.weather.deformation_radius",
+        &[
+            gs.stratification.brunt_s,
+            c.scale_height_m(),
+            c.spin_rate(),
+            lat_deg.abs().max(1.0) / DEG,
+        ],
+    )
+    .map_or(f64::INFINITY, |v| v[0])
 }
 
 /// One cloud deck on a giant (P1), as the layout works it out once for the whole world.
@@ -770,12 +781,14 @@ pub struct SeenAs {
 /// A giant's temperature with height (W-heights, P1): the dry adiabat T = T₁ (p / 1 bar)^κ until it meets the
 /// skin temperature of the heat the world sends out (`sse.weather.skin_temperature`), isothermal above. A world
 /// that sends out no heat the conditions know of keeps the pack's fixed tropopause pressure instead.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct Profile {
     pub t1_k: f64,
     pub kappa: f64,
     pub skin_k: Option<f64>,
     pub tropopause_bar: f64,
+    /// The adiabat's block, held: the searches for a deck's base read it at hundreds of levels.
+    adiabat: Option<sse_physics::Law>,
 }
 
 impl Profile {
@@ -800,21 +813,30 @@ impl Profile {
             kappa: kappa(c),
             skin_k,
             tropopause_bar: trop,
+            adiabat: sse_physics::law("sse.weather.adiabat_temperature").ok(),
         }
     }
 
-    /// Temperature at `p_bar`, K.
+    /// Temperature at `p_bar`, K (`sse.weather.adiabat_temperature`).
     pub fn t_at(&self, p_bar: f64) -> f64 {
-        match self.skin_k {
-            Some(ts) => (self.t1_k * m::pow(p_bar, self.kappa)).max(ts),
-            None => self.t1_k * m::pow(p_bar.max(self.tropopause_bar), self.kappa),
+        let (coldest_k, least_bar) = match self.skin_k {
+            Some(ts) => (ts, 0.0),
+            None => (0.0, self.tropopause_bar),
+        };
+        let x = [self.t1_k, p_bar, self.kappa, coldest_k, least_bar];
+        match &self.adiabat {
+            Some(l) => l.run1(&x).unwrap_or(f64::NAN),
+            None => f64::NAN,
         }
     }
 
-    /// Where the air stops cooling going up, bar.
+    /// Where the air stops cooling going up, bar (`sse.weather.adiabat_top`).
     pub fn top_bar(&self) -> f64 {
         match self.skin_k {
-            Some(ts) if ts < self.t1_k => m::pow(ts / self.t1_k, 1.0 / self.kappa),
+            Some(ts) if ts < self.t1_k => {
+                sse_physics::run("sse.weather.adiabat_top", &[ts, self.t1_k, self.kappa])
+                    .map_or(f64::NAN, |v| v[0])
+            }
             Some(_) => 1.0,
             None => self.tropopause_bar,
         }
@@ -823,11 +845,17 @@ impl Profile {
 
 const BAR_PA: f64 = 1.0e5;
 
+/// The pressure at the top of a deck `thick_h` scale heights thick, bar (`sse.weather.deck_top`).
+pub(crate) fn deck_top_bar(base_bar: f64, thick_h: f64) -> f64 {
+    sse_physics::run("sse.weather.deck_top", &[base_bar, thick_h]).map_or(f64::NAN, |v| v[0])
+}
+
 /// The deepest level the column is worked out to, bar: decks are searched for going up from here, and the air
 /// below it is taken as the dry adiabat of an ideal gas no further ("From here" reads it as where checked physics
 /// ends).
 pub const COLUMN_BOTTOM_BAR: f64 = 1000.0;
 
+// plumbing: a search, steps and halvings in pressure; the laws are in the test it is given.
 /// Where `test` first holds going up from 1000 bar to the top of the profile, bar: steps of a twentieth of a
 /// scale height of pressure, then 40 halvings. None when it never starts to hold (or already holds at the bottom).
 fn first_saturation(top: f64, test: &dyn Fn(f64) -> bool) -> Option<f64> {
@@ -998,7 +1026,7 @@ pub fn mix_decks(gs: &GiantSettings, c: &Conditions) -> Vec<Deck> {
                 condensate,
                 gases: k.gases.clone(),
                 base_bar: pb,
-                top_bar: pb * m::exp(-cv[2]),
+                top_bar: deck_top_bar(pb, cv[2]),
                 base_k: tb,
                 share: q,
                 column_kg_m2: kv[0],
@@ -1069,6 +1097,7 @@ fn haze_at_condensation(h: &CondensationHaze, c: &Conditions, decks: &mut [Deck]
 
 /// The temperature table's three decks (the cited fallback where nothing in the air condenses): base where the
 /// deck's vapour first saturates on the profile, else the pack's fallback pressure, kept in order low to high.
+// plumbing: levels evenly spaced in the log of pressure; the vapour curve and the adiabat are laws of their own.
 /// A gas held to its own vapour curve above its deck (L4): above the deck's base the gas can hold no more than
 /// saturates, x = p_sat(T) / p, and none of it rises past the coldest level below (the cold trap), so above the
 /// tropopause it stays at that level's share. Returned for each gas that makes a deck from the mix by itself:
@@ -1151,7 +1180,7 @@ pub fn main_layer_deck(gs: &GiantSettings, c: &Conditions) -> Option<Deck> {
         ],
     )
     .ok()?;
-    let top_bar = base * m::exp(-ml.depth_h);
+    let top_bar = deck_top_bar(base, ml.depth_h);
     Some(Deck {
         condensate: ml.condensate.clone(),
         gases: ml.needs.keys().cloned().collect(),
@@ -1222,7 +1251,7 @@ pub fn table_decks(gs: &GiantSettings, c: &Conditions) -> Vec<Deck> {
     names
         .iter()
         .zip(base)
-        .map(|(n, b)| table_deck(n, b, b * m::exp(-dh.thickness_h), prof.t_at(b)))
+        .map(|(n, b)| table_deck(n, b, deck_top_bar(b, dh.thickness_h), prof.t_at(b)))
         .collect()
 }
 
@@ -1277,7 +1306,11 @@ pub fn layout(gs: &GiantSettings, c: &Conditions) -> GiantLayout {
     let up = gs.polar.polar_jet_u * u;
     let ld_jet = deformation_m(gs, c, lat_p);
     let pg = &gs.polygon;
-    let waves = 2.0 * m::PI * a * m::cos(lat_p / DEG) / (pg.wavelength_ld * ld_jet);
+    let waves = sse_physics::run(
+        "sse.weather.polygon_waves",
+        &[a, lat_p / DEG, pg.wavelength_ld, ld_jet],
+    )
+    .map_or(0.0, |v| v[0]);
     let lo = pg.min_sides as f64 - 0.5;
     let hi = pg.max_sides as f64 + 0.5;
     let jet_ok = lat_p >= pg.min_lat_deg && up >= pg.min_jet_m_s && waves >= lo && waves < hi;
@@ -1694,31 +1727,46 @@ pub fn kappa(c: &Conditions) -> f64 {
     }
 }
 
-/// Each deck's base and top above the 1 bar level, m: z = H ln(1 bar / p), from the layout's decks.
-pub fn set_heights(gs: &GiantSettings, c: &Conditions, l: &GiantLayout, cell: &mut Cell) {
+/// Each deck's base and top above the 1 bar level, m (`sse.weather.pressure_level_height`), in the order of the
+/// layout's decks: worked out once for a world, read by every cell. None for a deck with no pressures; empty where
+/// the pack gives no heights.
+pub fn deck_heights(gs: &GiantSettings, c: &Conditions, l: &GiantLayout) -> Vec<Option<[f64; 2]>> {
     if gs.clouds.heights.is_none() {
-        return;
+        return vec![];
     }
     let h = c.scale_height_m();
-    for (layer, d) in cell.layers.iter_mut().zip(&l.decks) {
-        if d.base_bar > 0.0 && d.top_bar > 0.0 {
-            layer.base_m = -h * m::ln(d.base_bar);
-            layer.top_m = -h * m::ln(d.top_bar);
+    let z = |p: f64| {
+        sse_physics::run("sse.weather.pressure_level_height", &[h, p]).map_or(f64::NAN, |v| v[0])
+    };
+    l.decks
+        .iter()
+        .map(|d| (d.base_bar > 0.0 && d.top_bar > 0.0).then(|| [z(d.base_bar), z(d.top_bar)]))
+        .collect()
+}
+
+/// A cell's layers at their decks' heights ([`deck_heights`]).
+pub fn set_heights(l: &GiantLayout, heights: &[Option<[f64; 2]>], cell: &mut Cell) {
+    if heights.is_empty() {
+        return;
+    }
+    for (layer, z) in cell.layers.iter_mut().zip(heights) {
+        if let Some([base, top]) = z {
+            layer.base_m = *base;
+            layer.top_m = *top;
         }
     }
     // A darkened share of a haze (a dark spot, L4) sits where the haze does.
     let n = l.decks.len().min(cell.layers.len());
     for i in n..cell.layers.len() {
         let name = cell.layers[i].condensate.clone();
-        if let Some(d) = l.decks.iter().find(|d| {
+        let k = l.decks.iter().position(|d| {
             d.seen
                 .as_ref()
                 .is_some_and(|v| v.darkened.as_deref() == Some(name.as_str()))
-        }) {
-            if d.base_bar > 0.0 && d.top_bar > 0.0 {
-                cell.layers[i].base_m = -h * m::ln(d.base_bar);
-                cell.layers[i].top_m = -h * m::ln(d.top_bar);
-            }
+        });
+        if let Some([base, top]) = k.and_then(|k| heights[k]) {
+            cell.layers[i].base_m = base;
+            cell.layers[i].top_m = top;
         }
     }
 }
@@ -2248,6 +2296,8 @@ pub struct GiantPrepared {
     /// L4: each colourant's sunlight by latitude on the date, over its particles' life
     /// ([`crate::colourants::sun_table`]), in the order of the layout's colourants; empty where it is even.
     pub colourant_sun: Vec<Vec<f64>>,
+    /// Each deck's base and top, m ([`deck_heights`]).
+    pub deck_heights: Vec<Option<[f64; 2]>>,
 }
 
 pub fn prepare(gs: &GiantSettings, c: &Conditions, date: Date) -> GiantPrepared {
@@ -2260,12 +2310,14 @@ pub fn prepare(gs: &GiantSettings, c: &Conditions, date: Date) -> GiantPrepared 
         .iter()
         .map(|k| crate::colourants::sun_table(c, k, phase))
         .collect();
+    let deck_heights = deck_heights(gs, c, &l);
     GiantPrepared {
         layout: l,
         systems,
         plumes,
         day: date.day,
         colourant_sun,
+        deck_heights,
     }
 }
 

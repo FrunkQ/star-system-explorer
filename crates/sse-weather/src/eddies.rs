@@ -85,6 +85,68 @@ pub fn eddy_speed(c: &Conditions, eps: f64, width_m: f64) -> f64 {
     .unwrap_or(0.0)
 }
 
+/// The laws asked for each eddy, held for a whole draw.
+struct EddyLaws {
+    speed: Option<sse_physics::Law>,
+    core: Option<sse_physics::Law>,
+    shear: Option<sse_physics::Law>,
+}
+
+impl EddyLaws {
+    fn take() -> Self {
+        let held = |id: &str| sse_physics::law(id).ok();
+        EddyLaws {
+            speed: held("sse.weather.cascade_speed"),
+            core: held("sse.weather.vortex_core_vorticity"),
+            shear: held("sse.weather.torn_by_shear"),
+        }
+    }
+    /// As [`eddy_speed`].
+    fn speed(&self, c: &Conditions, eps: f64, width_m: f64) -> f64 {
+        if eps <= 0.0 || width_m <= 0.0 {
+            return 0.0;
+        }
+        let x = [eps, width_m, c.t_surface_k, c.mean_molar_kg];
+        let l = self.speed.as_ref();
+        l.and_then(|l| l.run1(&x).ok()).unwrap_or(0.0)
+    }
+    /// The core's vorticity, s⁻¹, without its sense.
+    fn core(&self, speed: f64, radius_m: f64) -> f64 {
+        let l = self.core.as_ref();
+        l.and_then(|l| l.run1(&[speed, radius_m]).ok())
+            .unwrap_or(0.0)
+    }
+    /// As [`torn_by_shear`].
+    fn shear(&self, zeta: f64, omega: f64) -> Shear {
+        let mut v = [1.0, 0.0, 0.0];
+        if omega != 0.0 && omega.is_finite() && zeta.is_finite() {
+            let l = self.shear.as_ref();
+            l.and_then(|l| l.run_into(&[zeta, omega], &mut v).ok())
+                .expect("sse.weather.torn_by_shear takes two finite vorticities");
+        }
+        Shear {
+            aspect: v[0],
+            torn: v[1] > 0.5,
+            life_s: v[2],
+        }
+    }
+}
+
+/// How long an eddy lives, s: the turns it lasts, each once round its edge (`sse.weather.eddy_life`).
+fn eddy_life_s(turns: f64, width_m: f64, speed: f64) -> f64 {
+    sse_physics::run("sse.weather.eddy_life", &[turns, width_m, speed])
+        .map_or(f64::INFINITY, |v| v[0])
+}
+
+// plumbing: how a thing is faded in and out over its life so that nothing pops; what is drawn goes as its square.
+/// The sine over a life: 0 at birth and death, 1 half way.
+fn life_sine(born: f64, ends: f64, day: f64) -> f64 {
+    if day < born || day >= ends || ends <= born {
+        return 0.0;
+    }
+    m::sin(m::PI * (day - born) / (ends - born))
+}
+
 /// One band of a hemisphere: band `k` (0 at the equator) spans latitude from 90° k/jets to 90° (k+1)/jets, one
 /// Rhines width each (`sse_climate::circulation::giant_band_edges`).
 #[derive(Clone, Copy, Debug)]
@@ -113,6 +175,13 @@ impl Band {
     pub fn mid_deg(&self) -> f64 {
         let s = (m::sin(self.lat_lo_deg / DEG) + m::sin(self.lat_hi_deg / DEG)) / 2.0;
         m::asin(s) * DEG
+    }
+    // plumbing: geometry, a latitude drawn evenly by area.
+    /// The latitude with a share `x` of the band's area on its equator side, degrees, without its sign.
+    fn lat_by_area(&self, x: f64) -> f64 {
+        let s_lo = m::sin(self.lat_lo_deg.abs() / DEG);
+        let s_hi = m::sin(self.lat_hi_deg.abs() / DEG);
+        m::asin(s_lo + (s_hi - s_lo) * x) * DEG
     }
 }
 
@@ -157,6 +226,16 @@ pub fn size_classes(gs: &GiantSettings, c: &Conditions, b: &Band) -> Vec<[f64; 2
     out
 }
 
+// plumbing: the middle of a size class, evenly in the logarithm.
+pub(crate) fn middle_width(lo: f64, hi: f64) -> f64 {
+    m::sqrt(lo * hi)
+}
+
+// plumbing: a width drawn inside a size class, evenly in the logarithm.
+fn width_at(lo: f64, hi: f64, x: f64) -> f64 {
+    lo * m::exp(x * m::ln(hi / lo))
+}
+
 /// One eddy (design 3.3). Its centre at a date is `lon_deg` at `born`, drifting with `drift_m_s`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Eddy {
@@ -193,10 +272,7 @@ impl Eddy {
     }
     /// Its strength on a day: rising and falling as sin² over its life, so nothing pops.
     pub fn strength_at(&self, day: f64) -> f64 {
-        if day < self.born || day >= self.ends || self.ends <= self.born {
-            return 0.0;
-        }
-        let x = m::sin(m::PI * (day - self.born) / (self.ends - self.born));
+        let x = life_sine(self.born, self.ends, day);
         self.strength * x * x
     }
 }
@@ -240,17 +316,22 @@ pub fn eddies_between(
     }
     let d = draws(c, "weather.giant_eddies.v1");
     let turn = spin_sign(l);
+    let laws = EddyLaws::take();
     for (bi, b) in bands(l).iter().enumerate() {
         let h = if b.north { 1.0 } else { -1.0 };
         for (ci, [lo, hi]) in size_classes(gs, c, b).into_iter().enumerate() {
-            let mid = m::sqrt(lo * hi);
-            let u_mid = eddy_speed(c, eps, mid);
+            let mid = middle_width(lo, hi);
+            let u_mid = laws.speed(c, eps, mid);
             if u_mid <= 0.0 {
                 continue;
             }
             // One turn of the class's middle eddy at its edge; a window is its life.
-            let window = st.eddy_life_turns * m::PI * mid / u_mid / DAY_S;
-            let alive = st.eddy_area_share_per_octave * b.area_m2(a) / (m::PI * 0.25 * mid * mid);
+            let window = eddy_life_s(st.eddy_life_turns, mid, u_mid) / DAY_S;
+            let alive = sse_physics::run(
+                "sse.weather.eddies_alive",
+                &[st.eddy_area_share_per_octave, b.area_m2(a), mid],
+            )
+            .map_or(0.0, |v| v[0]);
             let first = m::floor(day0 / window) as i64 - 1;
             let last = m::floor(day1 / window) as i64;
             for wi in first..=last {
@@ -262,16 +343,14 @@ pub fn eddies_between(
                     if born > day1 || born + window < day0 {
                         continue;
                     }
-                    let width = lo * m::exp(u(1) * m::ln(hi / lo));
-                    let s_lo = m::sin(b.lat_lo_deg.abs() / DEG);
-                    let s_hi = m::sin(b.lat_hi_deg.abs() / DEG);
-                    let lat = h * m::asin(s_lo + (s_hi - s_lo) * u(2)) * DEG;
+                    let width = width_at(lo, hi, u(1));
+                    let lat = h * b.lat_by_area(u(2));
                     let lon0 = 360.0 * u(3) - 180.0;
                     let sense = if u(4) < 0.5 { 1.0 } else { -1.0 };
-                    let strength = eddy_speed(c, eps, width);
+                    let strength = laws.speed(c, eps, width);
                     let r = 0.5 * width;
-                    let omega = sense * h * turn * 2.0 * m::exp(0.5) * strength / r;
-                    let sh = torn_by_shear(zonal_vorticity(gs, l, a, lat), omega);
+                    let omega = sense * h * turn * laws.core(strength, r);
+                    let sh = laws.shear(zonal_vorticity(gs, l, a, lat), omega);
                     let life_d = if sh.torn {
                         (sh.life_s / DAY_S).min(window)
                     } else {
@@ -326,10 +405,7 @@ impl Plume {
     }
     /// 0 to 1 over its life, rising and falling as sin².
     pub fn fade_at(&self, day: f64) -> f64 {
-        if day < self.born || day >= self.ends || self.ends <= self.born {
-            return 0.0;
-        }
-        let x = m::sin(m::PI * (day - self.born) / (self.ends - self.born));
+        let x = life_sine(self.born, self.ends, day);
         x * x
     }
 }
@@ -349,6 +425,7 @@ pub fn plume_count(gs: &GiantSettings, c: &Conditions) -> (f64, f64) {
     (n, ld)
 }
 
+// plumbing: draws the plumes; how many, how fast and how long are the blocks'.
 /// Every plume alive at some moment from `day0` to `day1`. Each lives one turn of an eddy its own size and rises
 /// where its band's shear turns the way the spin does (cyclonic: where Jupiter's lightning is seen).
 pub fn plumes_between(
@@ -369,7 +446,7 @@ pub fn plumes_between(
     if u <= 0.0 {
         return out;
     }
-    let life = m::PI * size / u / DAY_S;
+    let life = eddy_life_s(1.0, size, u) / DAY_S;
     let a = c.radius_m;
     let d = draws(c, "weather.giant_plumes.v1");
     let turn = spin_sign(l);
@@ -498,7 +575,7 @@ pub fn fall_out_s(
         .as_f64()?;
     let dh = cl.heights.as_ref()?;
     let base = l.decks.last()?.base_bar;
-    let mid = base * m::exp(-0.5 * dh.thickness_h);
+    let mid = crate::giants::deck_top_bar(base, 0.5 * dh.thickness_h);
     let t = crate::giants::Profile::of(gs, c).t_at(mid);
     let dz = dh.thickness_h * c.scale_height_m();
     sse_physics::run(
