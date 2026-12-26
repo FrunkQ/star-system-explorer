@@ -24,8 +24,8 @@ DRIVE, TANK, NAVY, GREEN, RED = "drive-metal", "blanket-white", "#3B4658", "#5B6
 class Ship:
     """A build recipe, added to one part at a time: each part names what it is clipped to and where."""
 
-    def __init__(self, slug, name, about, crew, cargo_t=0.0, fuels=("hydrogen",), shield=None, kind="ship"):
-        self.slug, self.name, self.about, self.crew, self.cargo_t, self.fuels, self.shield, self.kind = slug, name, about, crew, cargo_t, list(fuels), shield, kind
+    def __init__(self, slug, name, about, crew, cargo_t=0.0, fuels=("hydrogen",), shield=None):
+        self.slug, self.name, self.about, self.crew, self.cargo_t, self.fuels, self.shield = slug, name, about, crew, cargo_t, list(fuels), shield
         self.parts, self.last = [], None
 
     def put(self, key, part, place="front", on=None, L=None, R=None, paint=None, **k):
@@ -63,7 +63,7 @@ class Ship:
     def design(self, slug=None, name=None, about=None):
         slug, name = slug or self.slug, name or self.name
         return {
-            "format": "sse.design/1", "id": f"{NS}.{slug}", "name": name, "class": self.kind, "about": about or self.about,
+            "format": "sse.design/1", "id": f"{NS}.{slug}", "name": name, "class": "ship", "about": about or self.about,
             "made": {"build": {"format": "sse.build/1", "name": name, "fuels": self.fuels, "crew": self.crew,
                                **({"cargo_t": self.cargo_t} if self.cargo_t else {}), **({"shield_g_cm2": self.shield} if self.shield else {}), "parts": self.parts}},
             "year": YEAR, "fit_out": {"crew": self.crew, **({"shield_g_cm2": self.shield} if self.shield else {})},
@@ -130,12 +130,13 @@ def freighter():
     s.spikes("drive", 4, 17.0, 2.0, 6.0, R=0.22)
     s.put("radframe", "tank-4m", L=17.6, R=2.6, fuel="hydrogen", paint=TANK)
     s.vanes("radframe", 4, 17.0, 18.0, start=0, part="radiator-panel")
-    s.put("aft-hold", "cargo-hold", L=11.0, R=4.9, paint=YELLOW)
-    s.put("jump", "jump-drive-1", "bay", "aft-hold")
+    s.put("casing", "hull-section-flat", L=11.0, R=4.9, paint=YELLOW)
+    s.put("tank-main", "tank-10m", "bay", "casing", L=11.0, R=4.5, fuel="hydrogen", paint=TANK)
     s.put("reactor", "reactor-shielded", L=7.5, R=4.4, paint=GREY)
     s.put("cryo", "cryo-bay", L=6.6, R=2.4, paint=GREY)
     s.put("whip", "antenna-mast", "port", "cryo", point="port3", L=14.0, R=0.2, paint=STEEL)
     s.put("hold", "cargo-hold", L=35.0, R=4.9, paint=YELLOW)
+    s.put("jump", "jump-drive-1", "bay", "hold")
     s.put("dorsal", "one-way-lander", "hull", "hold", clock_deg=0, along=0.75, paint=WHITE)
     s.around("tank", "tank-4m", "hold", 2, start=45, along=0.45, L=17.0, R=1.5, fuel="hydrogen", paint=TANK)
     s.parts[-1]["clock_deg"] = 315.0
@@ -353,7 +354,7 @@ FUEL = "methane-oxygen"
 
 def small():
     d = Ship("merida-arcane-1", "Mérida Arcane-1", "A dropship: twelve in the back, one vehicle or a container between them, and four engines that swing. It burns methane and oxygen, so it can climb back from "
-             "small worlds with a full tank; from a world like Earth it needs more than it can hold.", 2, 6.0, fuels=(FUEL,), kind="lander")
+             "small worlds with a full tank; from a world like Earth it needs more than it can hold.", 2, 6.0, fuels=(FUEL,))
     d.put("skin", "hull-section-flat", L=5.0, R=2.2, ends=[0.75, 1], paint=GREEN)
     d.put("tank", "tank-4m", "bay", "skin", L=5.0, R=1.5, fuel=FUEL, paint=DARK)
     d.put("cabin", "crew-deck-eight", L=6.6, R=2.2, paint=GREEN)
@@ -407,7 +408,7 @@ def small():
     e.put("cabin", "cryo-bay", L=1.4, R=1.1, paint=WHITE)
     e.put("cap", "hull-section", L=0.6, R=1.1, ends=[1, 0.4], paint=RED)
 
-    h = Ship("heavy-drop-pod", "Heavy drop pod", "Twelve marines, standing. The pod knows one direction.", 12, 1.5, fuels=(FUEL,), kind="lander")
+    h = Ship("heavy-drop-pod", "Heavy drop pod", "Twelve marines, standing. The pod knows one direction.", 12, 1.5, fuels=(FUEL,))
     h.put("shield", "entry-shield", R=2.0, paint="ablator")
     h.put("cabin", "crew-deck", L=3.9, R=1.7, paint=STEEL)
     h.put("cone", "hull-section", L=2.0, R=1.7, ends=[1, 0.5], paint=STEEL)
@@ -415,7 +416,7 @@ def small():
     for i in range(4):
         h.put(f"engine-{i + 1}", "small-thruster", "behind", f"tank-{i + 1}", paint=DRIVE, sym="engine")
 
-    c = Ship("coffin-lander", "Coffin lander", "Four people down to a world, once. The name was the crews' idea.", 4, 0.5, fuels=(FUEL,), kind="lander")
+    c = Ship("coffin-lander", "Coffin lander", "Four people down to a world, once. The name was the crews' idea.", 4, 0.5, fuels=(FUEL,))
     c.put("engine", "small-thruster", paint=DRIVE)
     c.put("tank", "tank-2m", L=1.0, R=1.3, fuel=FUEL, paint=TANK)
     c.put("cabin", "crew-deck-six", L=2.6, R=1.4, paint=WHITE)

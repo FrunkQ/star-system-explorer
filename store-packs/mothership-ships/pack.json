@@ -1247,8 +1247,8 @@
          "paint": "radiator-black"
         },
         {
-         "key": "aft-hold",
-         "part": "cargo-hold",
+         "key": "casing",
+         "part": "hull-section-flat",
          "on": "radframe",
          "place": "front",
          "length_m": 11.0,
@@ -1256,15 +1256,19 @@
          "paint": "#C99A2E"
         },
         {
-         "key": "jump",
-         "part": "jump-drive-1",
-         "on": "aft-hold",
-         "place": "bay"
+         "key": "tank-main",
+         "part": "tank-10m",
+         "on": "casing",
+         "place": "bay",
+         "length_m": 11.0,
+         "radius_m": 4.5,
+         "fuel": "hydrogen",
+         "paint": "blanket-white"
         },
         {
          "key": "reactor",
          "part": "reactor-shielded",
-         "on": "aft-hold",
+         "on": "casing",
          "place": "front",
          "length_m": 7.5,
          "radius_m": 4.4,
@@ -1297,6 +1301,12 @@
          "length_m": 35.0,
          "radius_m": 4.9,
          "paint": "#C99A2E"
+        },
+        {
+         "key": "jump",
+         "part": "jump-drive-1",
+         "on": "hold",
+         "place": "bay"
         },
         {
          "key": "dorsal",
@@ -5888,7 +5898,7 @@
      "format": "sse.design/1",
      "id": "fan.mothership-ships.merida-arcane-1",
      "name": "Mérida Arcane-1",
-     "class": "lander",
+     "class": "ship",
      "about": "A dropship: twelve in the back, one vehicle or a container between them, and four engines that swing. It burns methane and oxygen, so it can climb back from small worlds with a full tank; from a world like Earth it needs more than it can hold.",
      "made": {
       "build": {
@@ -6561,7 +6571,7 @@
      "format": "sse.design/1",
      "id": "fan.mothership-ships.heavy-drop-pod",
      "name": "Heavy drop pod",
-     "class": "lander",
+     "class": "ship",
      "about": "Twelve marines, standing. The pod knows one direction.",
      "made": {
       "build": {
@@ -6697,7 +6707,7 @@
      "format": "sse.design/1",
      "id": "fan.mothership-ships.coffin-lander",
      "name": "Coffin lander",
-     "class": "lander",
+     "class": "ship",
      "about": "Four people down to a world, once. The name was the crews' idea.",
      "made": {
       "build": {
