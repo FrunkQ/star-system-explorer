@@ -6,12 +6,13 @@ import type { ShipDesign } from "./ship-design.ts";
 
 export const PARTS_PACK = "packs/base-parts.json";
 
-/** Several designs put down in one press: the first stands on the spot, the rest so many metres east and north of it. */
+/** Several designs put down in one press: the first stands on the spot, the rest so many metres east and north of it. One
+ * with a height goes into orbit that far above the world instead. */
 export interface DesignGroup {
   id: string;
   name: string;
   about?: string;
-  things: { design: string; name: string; east_m: number; north_m: number }[];
+  things: { design: string; name: string; east_m: number; north_m: number; height_km?: number }[];
 }
 
 export interface PartsFile {

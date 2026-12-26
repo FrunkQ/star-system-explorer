@@ -39,6 +39,8 @@ python3 scripts/build-paper-spacecraft.py --check
 python3 -I scripts/build-hail-mary-pack.py --check
 # The Blake's 7 fan pack is written by its script.
 python3 -I scripts/build-blakes-7-pack.py --check
+# The Another Bug Hunt fan pack is written by its script.
+python3 -I scripts/build-another-bug-hunt-pack.py --check
 # The History of spaceflight pack's Missions set has a card for every log worth riding (TL6; made in the shell).
 node scripts/build-missions-set.mjs --check
 # MP22 closed: no typed constant or material number anywhere outside the sheet.

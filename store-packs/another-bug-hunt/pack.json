@@ -1,0 +1,930 @@
+{
+ "format": "sse.pack/2",
+ "id": "fan.another-bug-hunt",
+ "version": "0.1.0",
+ "kind": [
+  "universe"
+ ],
+ "kernel_range": "^0.1",
+ "requires": [
+  {
+   "id": "fan.mothership-ships",
+   "range": "^0.1"
+  }
+ ],
+ "licence": "Unofficial fan pack for the adventure Another Bug Hunt, in our own words, for free use at the table. No text, art, maps, plans or logos are copied. Not affiliated with or endorsed by any rights holder. Our own data: CC BY 4.0.",
+ "provides": {
+  "other": {
+   "about": {
+    "label": "Another Bug Hunt: Samsa and its sixth world (unofficial fan pack)",
+    "title": "Another Bug Hunt: Samsa and its sixth world (unofficial fan pack)",
+    "text": "We are not compatible with Mothership. We make Mothership compatible with physics. The Samsa system, eight worlds round a yellow-white star, with Samsa VI under jungle and storm; and the places on it to put down in one press: a landing pad, Greta Base, Heron Station, an alien ship on its nose, and The Metamorphosis and a drop ship overhead. You need the adventure to run it: the story is not here.",
+    "fictional": true,
+    "note": "Free fan content. Not built into SSE4, not featured, never sold. Built by scripts/build-another-bug-hunt-pack.py."
+   },
+   "notice": {
+    "text": "Unofficial fan content for Another Bug Hunt, an adventure for the Mothership roleplaying game. Not affiliated with or endorsed by Tuesday Knight Games or the adventure's writers and artists."
+   },
+   "credits": [
+    "Another Bug Hunt (Tuesday Knight Games, 2023): the names, and what is said of the places, retold in our own words.",
+    "The star, orbits, sizes, air and the other seven worlds are this pack's own; climate, storms, ground and jungle are worked out by SSE4."
+   ],
+   "introduction": {
+    "headline": "Another Bug Hunt: Mothership, made compatible with physics",
+    "what": "A storm-soaked jungle world, a silent colony and something standing on its nose in the mountains.",
+    "how": [
+     "Make a system, From your packs: press Samsa. Samsa VI is the sixth world out.",
+     "Right-click Samsa VI and press Land, then Find a jungle.",
+     "Press Put something here, then Samsa VI colony: the pad, the base, the station, the alien ship, and two ships in orbit, all in one press.",
+     "Pick a drop ship and a time of day, and press Land."
+    ]
+   },
+   "systems": {
+    "samsa": {
+     "title": "Samsa",
+     "about": "The Samsa system of Another Bug Hunt. The adventure gives a name, a sixth world under jungle and rain, and nothing else about the sky, so the star, the orbits and the other seven worlds are ours, chosen so the physics gives the world described. Its climate, storms, rivers and woods are worked out, and differ in every campaign.",
+     "bodies": [
+      {
+       "id": "samsa",
+       "name": "Samsa",
+       "kind": "star",
+       "host": null,
+       "values": {
+        "body.mass": {
+         "v": 2.287e+30,
+         "unit": "kg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "1.15 solar masses. The adventure names no star. A brighter one than the Sun carries its mild zone further out, which leaves room for five worlds inside the sixth"
+        },
+        "body.radius": {
+         "v": 843200000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "1.212 solar radii, SSE4's own figure for this mass and age"
+        },
+        "star.effective_temperature": {
+         "v": 6147.0,
+         "unit": "K",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "SSE4's own figure for this mass and age: a yellow-white F8 star"
+        },
+        "star.luminosity": {
+         "v": 7.235e+26,
+         "unit": "W",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "1.89 solar luminosities, SSE4's own figure for this mass and age"
+        },
+        "system.age_gyr": {
+         "v": 3.0,
+         "unit": "Gyr",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "long enough for plants to have come ashore, well inside this star's steady life"
+        }
+       }
+      },
+      {
+       "id": "samsa-1",
+       "name": "Samsa I",
+       "kind": "planet",
+       "host": "samsa",
+       "values": {
+        "body.mass": {
+         "v": 2.986e+24,
+         "unit": "kg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "0.5 Earth masses. Bare rock and iron, one face to the star"
+        },
+        "body.radius": {
+         "v": 4969000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "0.78 Earth radii"
+        },
+        "orbit.semi_major_axis": {
+         "v": 19448000000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "0.13 au"
+        },
+        "orbit.eccentricity": {
+         "v": 0.01,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "nearly round, as worlds this close together need to be"
+        }
+       }
+      },
+      {
+       "id": "samsa-2",
+       "name": "Samsa II",
+       "kind": "planet",
+       "host": "samsa",
+       "values": {
+        "body.mass": {
+         "v": 1.314e+25,
+         "unit": "kg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "2.2 Earth masses. A heavy rock, too hot to hold an air"
+        },
+        "body.radius": {
+         "v": 7964000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "1.25 Earth radii"
+        },
+        "orbit.semi_major_axis": {
+         "v": 32164000000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "0.215 au"
+        },
+        "orbit.eccentricity": {
+         "v": 0.01,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "nearly round, as worlds this close together need to be"
+        }
+       }
+      },
+      {
+       "id": "samsa-3",
+       "name": "Samsa III",
+       "kind": "planet",
+       "host": "samsa",
+       "values": {
+        "body.mass": {
+         "v": 4.061e+25,
+         "unit": "kg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "6.8 Earth masses. Kept some of the gas it was born in"
+        },
+        "body.radius": {
+         "v": 15610000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "2.45 Earth radii"
+        },
+        "orbit.semi_major_axis": {
+         "v": 52359000000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "0.35 au"
+        },
+        "orbit.eccentricity": {
+         "v": 0.01,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "nearly round, as worlds this close together need to be"
+        },
+        "atmosphere.surface_pressure": {
+         "v": 10000000.0,
+         "unit": "Pa",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "100 bar"
+        },
+        "atmosphere.main": {
+         "v": "h2",
+         "unit": "substance",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "its main gas"
+        },
+        "atmosphere.composition.h2": {
+         "v": 0.83,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "by volume"
+        },
+        "atmosphere.composition.he": {
+         "v": 0.15,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "by volume"
+        },
+        "atmosphere.composition.ch4": {
+         "v": 0.02,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "by volume"
+        }
+       }
+      },
+      {
+       "id": "samsa-4",
+       "name": "Samsa IV",
+       "kind": "planet",
+       "host": "samsa",
+       "values": {
+        "body.mass": {
+         "v": 2.09e+24,
+         "unit": "kg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "0.35 Earth masses. Small and dry"
+        },
+        "body.radius": {
+         "v": 4651000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "0.73 Earth radii"
+        },
+        "orbit.semi_major_axis": {
+         "v": 83775000000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "0.56 au"
+        },
+        "orbit.eccentricity": {
+         "v": 0.01,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "nearly round, as worlds this close together need to be"
+        },
+        "body.rotation_period": {
+         "v": 111600.0,
+         "unit": "s",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "a 31 hour day"
+        },
+        "body.obliquity": {
+         "v": 14.0,
+         "unit": "deg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "no source gives its tilt"
+        }
+       }
+      },
+      {
+       "id": "samsa-5",
+       "name": "Samsa V",
+       "kind": "planet",
+       "host": "samsa",
+       "values": {
+        "body.mass": {
+         "v": 7.167e+24,
+         "unit": "kg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "1.2 Earth masses. Lost its seas to its own heat, as Venus did"
+        },
+        "body.radius": {
+         "v": 6690000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "1.05 Earth radii"
+        },
+        "orbit.semi_major_axis": {
+         "v": 130150000000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "0.87 au"
+        },
+        "orbit.eccentricity": {
+         "v": 0.01,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "nearly round, as worlds this close together need to be"
+        },
+        "body.rotation_period": {
+         "v": 10440000.0,
+         "unit": "s",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "a 2900 hour day"
+        },
+        "body.obliquity": {
+         "v": 3.0,
+         "unit": "deg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "no source gives its tilt"
+        },
+        "atmosphere.surface_pressure": {
+         "v": 7000000.0,
+         "unit": "Pa",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "70 bar"
+        },
+        "atmosphere.main": {
+         "v": "co2",
+         "unit": "substance",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "its main gas"
+        },
+        "atmosphere.composition.co2": {
+         "v": 0.96,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "by volume"
+        },
+        "atmosphere.composition.n2": {
+         "v": 0.04,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "by volume"
+        }
+       }
+      },
+      {
+       "id": "samsa-6",
+       "name": "Samsa VI",
+       "kind": "planet",
+       "host": "samsa",
+       "values": {
+        "body.mass": {
+         "v": 5.554e+24,
+         "unit": "kg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "0.93 Earth masses. The adventure's people walk, climb and run there with no word about weight, so it is close to Earth's"
+        },
+        "body.radius": {
+         "v": 6212000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "0.975 Earth radii"
+        },
+        "orbit.semi_major_axis": {
+         "v": 207940000000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "1.39 au"
+        },
+        "orbit.eccentricity": {
+         "v": 0.01,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "nearly round, as worlds this close together need to be"
+        },
+        "body.rotation_period": {
+         "v": 97200.0,
+         "unit": "s",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "a 27 hour day"
+        },
+        "body.obliquity": {
+         "v": 7.0,
+         "unit": "deg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "a small tilt, so the rains stay over the same ground"
+        },
+        "hydrosphere.water_mass": {
+         "v": 9e+20,
+         "unit": "kg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "about two thirds of Earth's oceans: enough for storms and rivers, with land left over"
+        },
+        "atmosphere.surface_pressure": {
+         "v": 135000.0,
+         "unit": "Pa",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "1.35 bar"
+        },
+        "atmosphere.main": {
+         "v": "n2",
+         "unit": "substance",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "its main gas"
+        },
+        "atmosphere.composition.n2": {
+         "v": 0.787,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "by volume"
+        },
+        "atmosphere.composition.o2": {
+         "v": 0.2,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "by volume"
+        },
+        "atmosphere.composition.ar": {
+         "v": 0.01,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "by volume"
+        },
+        "atmosphere.composition.co2": {
+         "v": 0.003,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "by volume"
+        },
+        "life.pigment.flora": {
+         "v": "chlorophyll",
+         "unit": "pigment",
+         "src": "adventure",
+         "check": "authored",
+         "note": "a jungle; the green is ours"
+        },
+        "life.plants.growth": {
+         "v": "jungle",
+         "unit": "growth",
+         "src": "adventure",
+         "check": "authored",
+         "note": "lush jungle all round the base"
+        }
+       }
+      },
+      {
+       "id": "samsa-7",
+       "name": "Samsa VII",
+       "kind": "planet",
+       "host": "samsa",
+       "values": {
+        "body.mass": {
+         "v": 1.433e+27,
+         "unit": "kg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "240 Earth masses. A gas giant"
+        },
+        "body.radius": {
+         "v": 72630000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "11.4 Earth radii"
+        },
+        "orbit.semi_major_axis": {
+         "v": 733030000000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "4.9 au"
+        },
+        "orbit.eccentricity": {
+         "v": 0.005,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "nearly round: a giant on an oval path would in time upset the inner worlds"
+        },
+        "body.rotation_period": {
+         "v": 39600.0,
+         "unit": "s",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "a 11 hour day"
+        },
+        "body.obliquity": {
+         "v": 6.0,
+         "unit": "deg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "no source gives its tilt"
+        }
+       }
+      },
+      {
+       "id": "samsa-8",
+       "name": "Samsa VIII",
+       "kind": "planet",
+       "host": "samsa",
+       "values": {
+        "body.mass": {
+         "v": 1.135e+26,
+         "unit": "kg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "19 Earth masses. An ice giant"
+        },
+        "body.radius": {
+         "v": 26120000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "4.1 Earth radii"
+        },
+        "orbit.semi_major_axis": {
+         "v": 1870000000000.0,
+         "unit": "m",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "12.5 au"
+        },
+        "orbit.eccentricity": {
+         "v": 0.005,
+         "unit": "1",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "nearly round: a giant on an oval path would in time upset the inner worlds"
+        },
+        "body.rotation_period": {
+         "v": 61200.0,
+         "unit": "s",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "a 17 hour day"
+        },
+        "body.obliquity": {
+         "v": 24.0,
+         "unit": "deg",
+         "src": "pack-choice",
+         "check": "authored",
+         "note": "no source gives its tilt"
+        }
+       }
+      }
+     ],
+     "regions": [],
+     "sources": [
+      {
+       "id": "adventure",
+       "status": "read",
+       "text": "Another Bug Hunt, version 1.2 (Tuesday Knight Games, 2023), read on 25 Dec 2026 for place facts only."
+      },
+      {
+       "id": "pack-choice",
+       "status": "authored",
+       "text": "This pack's own pick. The adventure gives no figure; the note says why this one."
+      }
+     ]
+    }
+   },
+   "designs": [
+    {
+     "format": "sse.design/1",
+     "id": "fan.another-bug-hunt.heron-station",
+     "name": "Heron Terraforming Station",
+     "class": "site",
+     "about": "A half-built terraforming plant: control block and relay dish, hangar, reactor and a 60 m chimney. Its layout is ours and its dam is left out",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Heron Terraforming Station",
+       "parts": [
+        {
+         "key": "slab",
+         "part": "slab",
+         "radius_m": 44.0,
+         "length_m": 1.5,
+         "paint": "#55585A"
+        },
+        {
+         "key": "block",
+         "part": "habitat-10m",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 0.0,
+         "clock_deg": 0,
+         "length_m": 14.0,
+         "radius_m": 13.0,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "control",
+         "part": "habitat-10m",
+         "on": "block",
+         "place": "front",
+         "length_m": 5.0,
+         "radius_m": 8.0,
+         "paint": "#8E9291"
+        },
+        {
+         "key": "relay",
+         "part": "dish",
+         "on": "control",
+         "place": "front",
+         "radius_m": 7.0
+        },
+        {
+         "key": "chimney",
+         "part": "hull-section",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 30.0,
+         "clock_deg": 90,
+         "length_m": 60.0,
+         "radius_m": 6.0,
+         "ends": [
+          1,
+          0.62
+         ],
+         "paint": "#55585A"
+        },
+        {
+         "key": "chimney-light",
+         "part": "beacon",
+         "on": "chimney",
+         "place": "front"
+        },
+        {
+         "key": "reactor",
+         "part": "tank-round",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 30.0,
+         "clock_deg": 215,
+         "length_m": 18.0,
+         "radius_m": 9.0,
+         "paint": "#8E9291"
+        },
+        {
+         "key": "hangar-east",
+         "part": "room-garage",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 29.0,
+         "clock_deg": 330,
+         "paint": "#C98A35"
+        },
+        {
+         "key": "hangar-west",
+         "part": "room-garage",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 29.0,
+         "clock_deg": 306,
+         "paint": "#C98A35"
+        },
+        {
+         "key": "tumbler-1",
+         "part": "tank-10m",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 32.0,
+         "clock_deg": 130,
+         "length_m": 13.0,
+         "radius_m": 5.0,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "tumbler-2",
+         "part": "tank-10m",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 32.0,
+         "clock_deg": 155,
+         "length_m": 13.0,
+         "radius_m": 5.0,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "tumbler-3",
+         "part": "tank-10m",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 32.0,
+         "clock_deg": 180,
+         "length_m": 13.0,
+         "radius_m": 5.0,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "mast-1",
+         "part": "truss",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 38.0,
+         "clock_deg": 20,
+         "length_m": 14.0,
+         "radius_m": 0.3
+        },
+        {
+         "key": "lamp-1",
+         "part": "area-light",
+         "on": "mast-1",
+         "place": "front"
+        },
+        {
+         "key": "mast-2",
+         "part": "truss",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 38.0,
+         "clock_deg": 260,
+         "length_m": 14.0,
+         "radius_m": 0.3
+        },
+        {
+         "key": "lamp-2",
+         "part": "area-light",
+         "on": "mast-2",
+         "place": "front"
+        }
+       ],
+       "crew": 40
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.another-bug-hunt.upended-ship",
+     "name": "Upended alien ship",
+     "class": "site",
+     "about": "A burnt, bulbous hull 159 m long, standing on its nose. A stand-in: the size and shape are ours, and it is only a hull",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Upended alien ship",
+       "parts": [
+        {
+         "key": "hull-1",
+         "part": "hull-section-fluted",
+         "length_m": 14.0,
+         "radius_m": 12.0,
+         "ends": [
+          0.4167,
+          1.0
+         ],
+         "paint": "#2B2725"
+        },
+        {
+         "key": "hull-2",
+         "part": "hull-section-fluted",
+         "on": "hull-1",
+         "place": "front",
+         "length_m": 24.0,
+         "radius_m": 21.0,
+         "ends": [
+          0.5714,
+          1.0
+         ],
+         "paint": "#3A3633"
+        },
+        {
+         "key": "hull-3",
+         "part": "hull-section-fluted",
+         "on": "hull-2",
+         "place": "front",
+         "length_m": 30.0,
+         "radius_m": 25.0,
+         "ends": [
+          0.84,
+          1.0
+         ],
+         "paint": "#2B2725"
+        },
+        {
+         "key": "hull-4",
+         "part": "hull-section-fluted",
+         "on": "hull-3",
+         "place": "front",
+         "length_m": 34.0,
+         "radius_m": 25.0,
+         "ends": [
+          1.0,
+          0.92
+         ],
+         "paint": "#3A3633"
+        },
+        {
+         "key": "hull-5",
+         "part": "hull-section-fluted",
+         "on": "hull-4",
+         "place": "front",
+         "length_m": 30.0,
+         "radius_m": 23.0,
+         "ends": [
+          1.0,
+          0.6957
+         ],
+         "paint": "#2B2725"
+        },
+        {
+         "key": "hull-6",
+         "part": "hull-section-fluted",
+         "on": "hull-5",
+         "place": "front",
+         "length_m": 18.0,
+         "radius_m": 16.0,
+         "ends": [
+          1.0,
+          0.5
+         ],
+         "paint": "#3A3633"
+        },
+        {
+         "key": "crown",
+         "part": "tank-round",
+         "on": "hull-6",
+         "place": "front",
+         "length_m": 9.0,
+         "radius_m": 8.0,
+         "paint": "#3A3633"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "groups": [
+    {
+     "id": "fan.another-bug-hunt.samsa-vi-sites",
+     "name": "Samsa VI colony",
+     "about": "The landing pad, Greta Base, Heron Station 3.3 km north-west, the alien ship 7.5 km north, and The Metamorphosis and a drop ship in orbit",
+     "things": [
+      {
+       "design": "landing-pad",
+       "name": "landing zone",
+       "east_m": 0,
+       "north_m": 0
+      },
+      {
+       "design": "modular-base",
+       "name": "Greta Base",
+       "east_m": 95,
+       "north_m": 150
+      },
+      {
+       "design": "light-tower",
+       "name": "pad light",
+       "east_m": 6,
+       "north_m": 17
+      },
+      {
+       "design": "light-tower",
+       "name": "track light",
+       "east_m": 52.6,
+       "north_m": 62.2
+      },
+      {
+       "design": "light-tower",
+       "name": "door light",
+       "east_m": 109,
+       "north_m": 124
+      },
+      {
+       "design": "light-tower",
+       "name": "garage light",
+       "east_m": 65,
+       "north_m": 152
+      },
+      {
+       "design": "fan.another-bug-hunt.heron-station",
+       "name": "Heron Station",
+       "east_m": -2105,
+       "north_m": 2650
+      },
+      {
+       "design": "fan.another-bug-hunt.upended-ship",
+       "name": "alien ship",
+       "east_m": 595,
+       "north_m": 7630
+      },
+      {
+       "design": "fan.mothership-ships.metamorphosis",
+       "name": "The Metamorphosis",
+       "east_m": 0,
+       "north_m": 0,
+       "height_km": 400
+      },
+      {
+       "design": "kittiwake",
+       "name": "drop ship",
+       "east_m": 0,
+       "north_m": 0,
+       "height_km": 300
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
