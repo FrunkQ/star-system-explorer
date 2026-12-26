@@ -50,7 +50,7 @@ try {
       await page.waitForTimeout(60);
     }
     await page.waitForTimeout(700);
-    const sharp = await land.locator("xpath=self::*[@data-ground-still]").waitFor({ timeout: gpu ? 30000 : 8000 }).then(() => "sharp", () => "still sharpening");
+    const sharp = await land.locator("xpath=self::*[@data-ground-still]").waitFor({ state: "attached", timeout: gpu ? 30000 : 8000 }).then(() => "sharp", () => "still sharpening");
     const file = `${out}/${String(i + 1).padStart(2, "0")}.png`;
     await page.screenshot({ path: file, clip: box });
     console.log(`${file}: ${await height()} m up, ${sharp}, ${await land.locator("canvas").first().getAttribute("data-quality")}`);
