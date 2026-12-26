@@ -41,6 +41,8 @@ const motion: GalaxyMotion = {
 /** The colours of its stars, as the galaxy's own light says them. */
 const per = { seen_w: 1e26, linear_srgb: [1, 0.8, 0.6], bands: {} };
 const parts = [{ part: "remains", from: "sat", kind: "stream", stars_msun: 1e6, per_msun: per, blobs: [] }] as unknown as GalaxyLightPart[];
+/** Of the stars a galaxy made, the share still shining, where its light does not say. */
+const SHINES = 0.6;
 const near = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 const total = (c: MovingLights) => c.lum.subarray(0, c.count).reduce((a, v) => a + v, 0);
 const middle = (c: MovingLights) => {
@@ -63,7 +65,7 @@ test("a star let go keeps to its own orbit: `lam` times as far out, and as much 
 });
 
 test("played, no light jumps: every star moves as far as its orbit's speed takes it, and is never dealt again", () => {
-  const g = movingGalaxy(motion, parts);
+  const g = movingGalaxy(motion, { at_s: 0, parts, lit_msun: 0 });
   const step = 1 * MYR;
   // Its own speed, and what the strand's slow widening adds.
   const most = 1.35 * ((2 * Math.PI * R) / T) * step;
@@ -85,7 +87,7 @@ test("played, no light jumps: every star moves as far as its orbit's speed takes
 });
 
 test("the light is kept: a strand gives its stars' light, a dwarf what it still holds, and both come and go when theirs do", () => {
-  const g = movingGalaxy(motion, parts);
+  const g = movingGalaxy(motion, { at_s: 0, parts, lit_msun: 0 });
   const each = 683 * 1e26;
   g.to(LEFT + T);
   assert.ok(Math.abs(total(g.streams) / (each * 1e6) - 1) < 1e-6, String(total(g.streams)));
@@ -93,7 +95,7 @@ test("the light is kept: a strand gives its stars' light, a dwarf what it still 
   g.to(LEFT - 0.2 * GYR);
   assert.equal(g.streams.count, 0, "nothing torn off yet");
   g.to(T / 8);
-  assert.ok(Math.abs(total(g.dwarfs) / (each * 1.75e6) - 1) < 1e-6, "one whole, one three quarters left");
+  assert.ok(Math.abs(total(g.dwarfs) / (each * SHINES * 1.75e6) - 1) < 1e-6, "one whole, one three quarters left");
   assert.equal(satelliteAt(motion.satellites[0]!, T), null, "torn apart by then");
   assert.equal(satelliteAt(motion.satellites[1]!, -MYR), null, "not yet fallen in");
   // The kernel's last step is a little before the present: one still there goes on from it.
@@ -134,7 +136,7 @@ test("tails: a pulled disc's stars follow its corners, and the light it takes is
   const lit = [...parts, { part: "ring", young: { ...per, seen_w: 0 }, old: { ...per, seen_w: 1e26 * 1e8 } }] as unknown as GalaxyLightPart[];
   const middle_s = T / 8 + 50 * MYR;
   // The host: only what was thrown out is drawn, and the host's own picture gives up as much.
-  const h = movingGalaxy({ ...motion, satellites: [], strands: [] }, lit, "visible", false, MOTION.most, { read: pulled([sheet("host")]), lit_msun: 1e8, host_msun: () => 1e8 });
+  const h = movingGalaxy({ ...motion, satellites: [], strands: [] }, { at_s: 0, parts: lit, lit_msun: 1e8 }, "visible", false, MOTION.most, { read: pulled([sheet("host")]), host_msun: () => 1e8 });
   h.to(middle_s);
   assert.equal(h.streams.count, 4 * TAILS.thrown);
   assert.ok(Math.abs(total(h.streams) / (each * 4e5) - 1) < 1e-6, String(total(h.streams)));
@@ -152,14 +154,14 @@ test("tails: a pulled disc's stars follow its corners, and the light it takes is
   }
   // The arriving galaxy: what its sheet draws, its body does not, coming in and going too.
   const d = sheet("arriving", { each_msun: [[4e4, 0], [4e4, 0]], shares: [[T / 8, 0.36, 1, 0], [T / 8 + 100 * MYR, 0.36, 1, 0]], strands: [] });
-  const a = movingGalaxy({ ...motion, satellites: [motion.satellites[1]!], strands: [] }, lit, "visible", false, MOTION.most, { read: pulled([d]), lit_msun: 1e8, host_msun: () => 1e8 });
+  const a = movingGalaxy({ ...motion, satellites: [motion.satellites[1]!], strands: [] }, { at_s: 0, parts: lit, lit_msun: 1e8 }, "visible", false, MOTION.most, { read: pulled([d]), host_msun: () => 1e8 });
   for (const t of [T / 8 - MYR, T / 8 + 2 * MYR, T / 8 + 4 * MYR, T / 8 + 20 * MYR]) {
     a.to(t);
-    assert.ok(Math.abs((total(a.dwarfs) + total(a.streams) + total(a.pulled)) / (each * 1e6) - 1) < 1e-6, `${t}: ${total(a.dwarfs)} ${total(a.streams)}`);
+    assert.ok(Math.abs((total(a.dwarfs) + total(a.streams) + total(a.pulled)) / (each * SHINES * 1e6) - 1) < 1e-6, `${t}: ${total(a.dwarfs)} ${total(a.streams)}`);
   }
   assert.ok(tailShown(d, T / 8 + 4 * MYR) > 0.3 && tailShown(d, T / 8 + 4 * MYR) < 0.7, "half in");
   // Merged since: its stars are in the host's count, so the host gives up what the sheet still draws.
-  const m = movingGalaxy({ ...motion, satellites: [], strands: [] }, lit, "visible", false, MOTION.most, { read: pulled([sheet("arriving", { shares: [[T / 8, 0, 0, 1.6]] })]), lit_msun: 1e8, host_msun: () => 1e8 });
+  const m = movingGalaxy({ ...motion, satellites: [], strands: [] }, { at_s: 0, parts: lit, lit_msun: 1e8 }, "visible", false, MOTION.most, { read: pulled([sheet("arriving", { shares: [[T / 8, 0, 0, 1.6]] })]), host_msun: () => 1e8 });
   m.to(middle_s);
   assert.ok(Math.abs(total(m.streams) + total(m.pulled) + m.host * each * 1e8 - each * 1e8) < 1e-6 * each * 1e8);
 });
@@ -174,10 +176,18 @@ test("today's moment is today's still picture: every torn star's strand lies whe
     const node = r.chart.light!;
     const m = (await session.galaxyMotion(r.chart, MOTION.over_msun))!;
     let met = 0;
+    let bodies = 0;
     for (const c of node.children) {
       if (c.part === "satellite") {
         const s = m.satellites.find((s) => s.address === c.address);
-        if (s) assert.ok(near(satelliteAt(s, node.at_s)!.at, c.at_kpc) < 0.1, c.address);
+        if (!s) continue;
+        assert.ok(near(satelliteAt(s, node.at_s)!.at, c.at_kpc) < 0.1, c.address);
+        // And as bright: its stars are counted as made, its torn ones as still shining.
+        const g = movingGalaxy({ ...m, satellites: [s], strands: [] }, { at_s: 0, parts: node.children, lit_msun: 0 }, "visible", false, 4000);
+        g.to(node.at_s);
+        const told = 683 * c.light.seen_w;
+        assert.ok(Math.abs((total(g.dwarfs) + total(g.pulled)) / told - 1) < 0.05, `${c.address}: ${total(g.dwarfs) + total(g.pulled)} for ${told}`);
+        bodies++;
       }
       if (c.part !== "remains" || c.kind === "mixed remains") continue;
       for (const s of m.strands.filter((s) => s.from === c.from)) {
@@ -186,13 +196,14 @@ test("today's moment is today's still picture: every torn star's strand lies whe
         if (stars < 2e6) continue;
         const at = [0, 1, 2].map((j) => beads.reduce((a, b) => a + b[9]! * b[j]!, 0) / stars);
         const out = beads.reduce((a, b) => a + b[9]! * Math.hypot(b[0]!, b[1]!, b[2]!), 0) / stars;
-        const g = movingGalaxy({ ...m, satellites: [], strands: [s] }, node.children, "visible", false, 4000);
+        const g = movingGalaxy({ ...m, satellites: [], strands: [s] }, { at_s: 0, parts: node.children, lit_msun: 0 }, "visible", false, 4000);
         g.to(node.at_s);
         assert.ok(near(middle(g.streams), at) < 0.12 * out + 0.1, `${c.from} ${s.strand}: ${middle(g.streams)} for ${at}`);
         met++;
       }
     }
     assert.ok(met >= 8, `${met} strands`);
+    assert.ok(bodies >= 5, `${bodies} bodies`);
   } finally {
     await k.close();
   }
@@ -215,7 +226,7 @@ test("tidal dwarfs: one takes its stars off its tail, lives on past it, and is b
     path: [[from_s, 30, 0, 0, 0, 0, 0], [end, 60, 0, 0, 0, 0, 0]],
     ...more,
   });
-  const of = (d: TidalDwarf) => movingGalaxy({ ...motion, satellites: [], strands: [] }, lit, "visible", false, MOTION.most, { read: pulled([sheet("host", { to_s: T / 8 + 1000 * MYR, dwarfs: [d] })]), lit_msun: 1e8, lit_sfr: 1, host_msun: () => 1e8 });
+  const of = (d: TidalDwarf) => movingGalaxy({ ...motion, satellites: [], strands: [] }, { at_s: 0, parts: lit, lit_msun: 1e8, lit_sfr: 1 }, "visible", false, MOTION.most, { read: pulled([sheet("host", { to_s: T / 8 + 1000 * MYR, dwarfs: [d] })]), host_msun: () => 1e8 });
   // Forming, formed, as its tail goes and long after: all the old stars are drawn once.
   const g = of(w());
   // The host's own light per M☉ has its young stars in it.
@@ -254,4 +265,44 @@ test("tails: one still there at the present is drawn whole then, not faded out",
   assert.equal(tailShown(d, now - 10 * MYR), 1);
   assert.equal(tailShown({ ...d, to_s: now - 5 * MYR }, now), 0);
   assert.ok(tailsShow(pulled([d]), now));
+});
+
+test("companions take the colour of the date shown: read again at another date, their light goes smoothly from one to the other", () => {
+  const at = (seen_w: number, linear_srgb: [number, number, number]) => motion.satellites.map((s) => ({ part: "satellite", address: s.address, at_kpc: [0, 0, 0], half_kpc: 1, stars_kept: 1, light: { seen_w, linear_srgb, bands: {} } })) as unknown as GalaxyLightPart[];
+  const whole = { ...motion, strands: [], satellites: motion.satellites.map((s) => ({ ...s, fate: "survives" as const, path: [[0, [10, 0, 0, 0, 0, 0], 1], [T, [10, 0, 0, 0, 0, 0], 1]] as (typeof s)["path"] })) };
+  const late = { at_s: T, parts: at(1e34, [2, 1, 0.5]), lit_msun: 0 };
+  const g = movingGalaxy(whole, late);
+  g.to(T / 2);
+  const old = total(g.dwarfs);
+  const blueness = () => g.dwarfs.rgb[2]! / g.dwarfs.rgb[0]!;
+  assert.ok(Math.abs(blueness() - 0.25) < 1e-6);
+  g.relight({ at_s: T / 4, parts: at(8e34, [0.5, 1, 2]), lit_msun: 0 });
+  g.to(T / 4);
+  assert.ok(Math.abs(total(g.dwarfs) / old / 8 - 1) < 1e-6);
+  assert.ok(Math.abs(blueness() - 4) < 1e-5);
+  let was = total(g.dwarfs);
+  for (let k = 1; k <= 100; k++) {
+    g.to(T / 4 + (0.75 * T * k) / 100);
+    const now = total(g.dwarfs);
+    assert.ok(now <= was * (1 + 1e-9) && now > was * 0.96, `${k}: ${now / was}`);
+    was = now;
+  }
+});
+
+test("a companion that merges goes over into the galaxy, and is not gone in one frame", () => {
+  const merged = { ...motion.satellites[1]!, fate: "merged" as const };
+  const g = movingGalaxy({ ...motion, satellites: [merged], strands: [] }, { at_s: 0, parts, lit_msun: 0 });
+  const end = merged.path.at(-1)![0];
+  const step = MYR * (1000 / 600);
+  let last = 0;
+  let whole = 0;
+  let steps = 0;
+  for (let t = end - 5 * step; t < end + MOTION.settles_yr * 3.15576e7 + 5 * step; t += step) {
+    g.to(t);
+    const now = total(g.dwarfs) + total(g.pulled);
+    if (steps++) assert.ok(Math.abs(now - last) < 0.06 * whole, `${(t - end) / MYR}: ${last} to ${now}`);
+    whole ||= now;
+    last = now;
+  }
+  assert.ok(whole > 0 && last === 0);
 });
