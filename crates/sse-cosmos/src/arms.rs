@@ -101,6 +101,35 @@ impl Growth {
     }
 }
 
+impl Growth {
+    /// How the disc's pattern turns, arms or none: at each reading and at
+    /// `now`, the date (Gyr), how far it has still to go to where it is now
+    /// (radians, so less than nothing before it) and how fast it turns then
+    /// (radians a Gyr). Between two rows the speed changes evenly.
+    // plumbing: the arms' own turning, read out.
+    pub fn turns(&self, now: f64) -> Vec<[f64; 3]> {
+        let mut h = ArmHistory(vec![]);
+        for ((g, _), place) in self.discs.iter().zip(self.turning()) {
+            if place.0 > 0.0 {
+                h.read(g.t_gyr, *place, NONE);
+            }
+        }
+        if h.0.is_empty() {
+            return vec![];
+        }
+        let end = h.turned(now);
+        let before = h.0.iter().map(|x| x.0).filter(|t| *t < now);
+        before
+            .chain([now])
+            .map(|t| {
+                let (a, b, since) = h.last(t);
+                let speed = a.1 + (b.1 - a.1) * (since / STEP).min(1.0);
+                [t, h.turned(t) - end, speed]
+            })
+            .collect()
+    }
+}
+
 /// The arms at one time.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Arms {
@@ -130,6 +159,18 @@ type Reading = (f64, f64, f64, Arms);
 pub struct ArmHistory(Vec<Reading>);
 
 impl ArmHistory {
+    /// One more reading, `arms` in a disc that turns as `place` says.
+    fn read(&mut self, t: f64, place: Turning, arms: Arms) {
+        let turned = if self.0.is_empty() {
+            0.0
+        } else {
+            self.turned(t)
+        };
+        // plumbing: km/s per kpc to radians per Gyr.
+        let turning = place.1 / place.0 * 1.022_712;
+        self.0.push((t, turning, turned, arms));
+    }
+
     /// The reading before the last one, the last one, and how long ago that was.
     fn last(&self, t: f64) -> (&Reading, &Reading, f64) {
         let i = self.0.partition_point(|x| x.0 <= t).max(1) - 1;
@@ -211,12 +252,9 @@ impl GalaxyEnvelope<'_> {
         let mut out = ArmHistory(vec![]);
         for ((g, heated), place) in growth.discs.iter().zip(growth.turning()) {
             let t = g.t_gyr;
-            let turned = if out.0.is_empty() { 0.0 } else { out.turned(t) };
             let a = self.arms_of(&laws, g, *heated, *place);
             let contrast = (a.contrast * strength).min(1.0);
-            // plumbing: km/s per kpc to radians per Gyr.
-            let turning = place.1 / place.0 * 1.022_712;
-            out.0.push((t, turning, turned, Arms { contrast, ..a }));
+            out.read(t, *place, Arms { contrast, ..a });
         }
         out
     }

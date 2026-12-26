@@ -10,7 +10,7 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, TELESCOPE, basis, besideHeavy, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heavyLight, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, TELESCOPE, basis, besideHeavy, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heavyLight, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenAt, takenFrom, turnedAt, turnedBy, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
   import { adaptedKey, constant, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
@@ -98,16 +98,18 @@
 
   // The galaxy's light as emitters, made once per chart, time and band, never per frame (galaxy-light.ts).
   let cloudVersion = 0;
+  // How far the disc has turned at the chart's date from where it is today: nothing today, so today's picture is not laid again.
+  const turnedThen = $derived(motion && chart.light ? turnedAt(motion, chart.light.at_s) : 0);
   const cloud = $derived.by(() => {
     if (!isTrue || !chart.light) return null;
-    const c = galaxyLightCloud(chart, chart.light, shownBand, { telescope });
+    const c = galaxyLightCloud(chart, chart.light, shownBand, { telescope, turned: turnedThen });
     cloudVersion++;
     const key = `galaxy:${chart.halo}:${chart.at_gyr}:${shownBand}:${cloudVersion}`;
     // The gas and dust clouds near the camera, split finer as it nears them (near-volumes.ts).
     const near = c.soft ? nearVolumes(`${key}:near`, c.soft, GALAXY_CLOUDS.most) : null;
     const gives = near?.gives.glow ?? null;
     const dust = c.dust && near ? { ...c.dust, gives: near.gives.dark } : c.dust;
-    return { c, key, near, gives, dust };
+    return { c, key, near, gives, dust, at_s: chart.light.at_s };
   });
   // The disc's bend from the collisions' marks: heights on a grid over the picture, rebuilt with the marks.
   const GRID = 48;
@@ -488,6 +490,29 @@
   const eased = easing();
   // And what a heavy companion takes off the exposure, which ends in one frame when it merges.
   const besideEased = easing();
+  /** What the galaxy's own tails take off a disc drawn (gpu-light-cloud.ts `goes`): off the light and the dust that were
+   * where the tails came from. A disc is drawn for a while about its date, so the sheets of then are all it needs. */
+  const NEAR_S = 3e8 * constant("yr_julian");
+  const kept = new WeakMap<object, { of: object; on: (typeof moving & object)["of"]["takes"]; light: Float32Array; dark: Float32Array | null }>();
+  function goesOf(x: NonNullable<typeof cloud>, own: number) {
+    let g = kept.get(x);
+    if (g?.of !== moving!.of) {
+      const on = moving!.of.takes.filter((s) => s.from_s < x.at_s + NEAR_S && s.to_s > x.at_s - NEAR_S).slice(0, 2);
+      const share = (at: Float32Array, n: number) => {
+        const out = new Float32Array(4 * n);
+        for (const [k, s] of on.entries())
+          for (let i = 0; i < n; i++) {
+            const [ax, ay] = [at[3 * i]!, at[3 * i + 1]!];
+            out[4 * i + 2 * k] = takenFrom(s, ax, ay);
+            out[4 * i + 2 * k + 1] = takenAt(s, Math.hypot(ax, ay));
+          }
+        return out;
+      };
+      g = { of: moving!.of, on, light: share(x.c.at, own), dark: x.dust ? share(x.dust.at, x.dust.sigma.length) : null };
+      kept.set(x, g);
+    }
+    return g.on.length ? { light: g.light, dark: g.dark, now: [...g.on[0]!.now, ...(g.on[1]?.now ?? ([0, 0] as const))] as [number, number, number, number] } : null;
+  }
   /** The galaxy's light for this frame, metered from here: the meter's reading put at middle grey. */
   function lights(fw: Vec3, u: Vec3, fr: StageFrame): LightCloud[] {
     const c = cloud!;
@@ -497,10 +522,14 @@
     const drawn = dissolve.at(c, pictureNow(), moment === null || pictureNow() - movedAt > STILL_MS || kind !== wasKind);
     wasKind = kind;
     if (dissolve.busy()) (againOff?.(), (againOff = pictureFrame(() => stage?.invalidate())));
+    // The disc has gone round since today by this much: it is drawn turned, and all that is read of it from the eye is read
+    // in its own axes.
+    const turn = motion ? turnedAt(motion, moment ?? c.at_s) : 0;
+    const its = { eye: turnedBy([eye[0], eye[1], eye[2]], -turn), fw: turnedBy(fw, -turn), u: turnedBy(u, -turn) };
     // The near clouds first: the meter reads them as they are drawn.
-    const nearOf = (x: typeof c) => x.near?.cloud(eye, { forward: fw, half: Math.atan(Math.tan(FOV / 2) * Math.hypot(1, w / Math.max(1, h))) }) ?? null;
+    const nearOf = (x: typeof c) => x.near?.cloud(its.eye, { forward: its.fw, half: Math.atan(Math.tan(FOV / 2) * Math.hypot(1, w / Math.max(1, h))) }) ?? null;
     const near = nearOf(c);
-    const metered = cloudMeter({ ...c.c, lum: c.c.taken, gives: c.gives, dust: c.dust }, KPC_M, { eye: composed ? framed(fw) : eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) }, composed ? null : near);
+    const metered = cloudMeter({ ...c.c, lum: c.c.taken, gives: c.gives, dust: c.dust }, KPC_M, { eye: composed ? framed(its.fw) : its.eye, forward: its.fw, up: its.u, fovY: FOV, aspect: w / Math.max(1, h) }, composed ? null : near);
     const read = eased(metered);
     if (read > 0 && (!(toldLa > 0) || Math.abs(Math.log2(read / toldLa)) > 0.1)) {
       toldLa = read;
@@ -531,7 +560,8 @@
       const { at, sigma, rgb, shape } = x.c;
       // At rest a companion as heavy as a galaxy is in the galaxy's own cloud; played, it is among the moving ones.
       const own = played ? x.c.own : (x.c.apart.find((g) => g.kind !== "companions")?.from ?? sigma.length);
-      return apart.length || played ? { key: `${x.key}:own`, at: at.subarray(0, 3 * own), sigma: sigma.subarray(0, own), rgb: rgb.subarray(0, 3 * own), shape: shape.subarray(0, 6 * own) } : { key: x.key, at, sigma, rgb, shape };
+      const goes = played ? goesOf(x, own) : null;
+      return apart.length || played ? { key: `${x.key}:own${goes ? `:goes:${moving!.key}` : ""}`, goes, at: at.subarray(0, 3 * own), sigma: sigma.subarray(0, own), rgb: rgb.subarray(0, 3 * own), shape: shape.subarray(0, 6 * own) } : { key: x.key, at, sigma, rgb, shape };
     };
     const pixel_sr = (FOV / Math.max(1, fr.height)) ** 2;
     const s = c.near?.stats();
@@ -541,7 +571,7 @@
     const pulled = p?.count ? [{ key: `${moving!.key}:pulled`, at: p.at, sigma: p.sigma, rgb: p.rgb, live: { stamp: p.stamp, count: p.count, dark: 0 }, origin: [eye[0], eye[1], eye[2]] as Vec3, scale, pixel_sr }] : [];
     return [...(composed && hidden.includes(SUBJECT) ? [] : [...drawn.flatMap(({ of: x, share }) => {
       const close = x === c ? near : nearOf(x);
-      return [{ ...itsOf(x), gives: x.gives, dust: x.dust, order: dustOrder(eye, fw, chart.disc_kpc), origin: [eye[0], eye[1], eye[2]], scale: scale * (played ? moving!.of.host : 1), pixel_sr, alpha: share } as LightCloud, ...(close ? [{ ...close, scale, pixel_sr, alpha: share }] : [])];
+      return [{ ...itsOf(x), gives: x.gives, dust: x.dust, order: dustOrder(its.eye, its.fw, chart.disc_kpc), origin: its.eye, turn, scale: scale * (played ? moving!.of.host : 1), pixel_sr, alpha: share } as LightCloud, ...(close ? [{ ...close, turn, scale, pixel_sr, alpha: share }] : [])];
     }), ...pulled]), ...(played && !composed ? played.map((g) => ({ ...g, times: 1 })) : lifted.filter((g) => !hidden.includes(g.kind))).map((g) => ({
       key: g.key, at: g.at, sigma: g.sigma, rgb: g.rgb, origin: [eye[0], eye[1], eye[2]] as Vec3, scale: scale * g.times, pixel_sr,
       ...("live" in g ? { live: g.live } : { shape: g.shape }),

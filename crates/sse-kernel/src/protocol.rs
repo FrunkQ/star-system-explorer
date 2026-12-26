@@ -6996,7 +6996,7 @@ pub enum Response {
         #[ts(type = "unknown")]
         aftermath: serde_json::Value,
     },
-    /// `galaxy_motion`: `{address, satellites, strands, least_kpc}` (GE3b,
+    /// `galaxy_motion`: `{address, satellites, strands, least_kpc, turns}` (GE3b,
     /// galaxy_light.rs `motion`).
     GalaxyMotionRead {
         #[ts(type = "unknown")]

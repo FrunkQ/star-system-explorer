@@ -41,6 +41,8 @@ const KPC_M = 1e3 * constant("pc");
 export const GALAXY_SHAPES = {
   /** An arm crest's half-width. */
   arm_halfwidth_rd: 0.18,
+  /** Arms stand clear of the disc between them once their contrast is this; fainter ones fade into it. */
+  arm_clear: 0.15,
   /** The share of a ring's light that sits on the arm crests, per unit of the chart's arm contrast: young light (blue
    * stars and their clouds, which trace the arms in blue light) and old light, whose density wave is weaker but real
    * (K-band arm amplitudes of 15 to 60 per cent, Rix and Zaritsky 1995). Laid along the crests as their own emitters, so
@@ -390,16 +392,21 @@ function normalise(w: number[]): number[] {
 
 /**
  * The galaxy's emitters in a band, from the chart (arms, bar, marks) and its light node. Deterministic: the same chart
- * and node give the same emitters on every device.
+ * and node give the same emitters on every device. With `turned` (radians, the disc's pattern from where it is today) they
+ * are laid in the disc's own turning frame, to be drawn turned by as much: its clouds then go round with its arms, and
+ * the discs of two dates lie arm on arm.
  */
-export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand = "visible", opts: { telescope?: boolean } = {}): GalaxyLightCloud {
+export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: GalaxyBand = "visible", opts: { telescope?: boolean; turned?: number } = {}): GalaxyLightCloud {
   const S = GALAXY_SHAPES;
+  const back = opts.turned ?? 0;
+  const chart: GalaxyChart = back ? { ...given, arms: given.arms.map((arm) => arm.map(([r, phi]): [number, number] => [r, phi - back])), bar_angle_deg: given.bar_angle_deg == null ? given.bar_angle_deg : given.bar_angle_deg - (back * 180) / Math.PI } : given;
   const rd = Math.max(chart.disc_kpc, 0.1);
   const sc: DiscScars = scarsAt(chart.assembly?.marks ?? [], chart.at_gyr, rd);
   const seed = seedOf(chart.key || chart.halo || "galaxy");
   const half = S.arm_halfwidth_rd * rd;
   const dense = denseArms(chart.arms, half);
   const c = chart.arm_contrast;
+  const clear = 0.8 * Math.min(1, c / S.arm_clear);
   // The kernel's own bar (GA1): a barred galaxy need have no arms to start from its ends.
   const bar = chart.bar_half_kpc ? { half: chart.bar_half_kpc, angle: ((chart.bar_angle_deg ?? 0) * Math.PI) / 180 } : null;
   const clumps = S.clump_rd.map((f) => f * rd);
@@ -549,7 +556,7 @@ export function galaxyLightCloud(chart: GalaxyChart, light: GalaxyLight, band: G
           const cl = 1 - S.clump_depth + S.clump_depth * 2 * cloud(x, y);
           // The grid holds the light between the crests (the crests' own share is laid along them below), so the arm
           // only thins it here: a crest's grid cell gives way to the crest's emitters.
-          let w = (young ? Math.pow(Math.max(0, cl), S.young_power) : 0.8 + 0.4 * cl) * (1 - 0.8 * arm) * (young ? slope.young : slope.old)(r);
+          let w = (young ? Math.pow(Math.max(0, cl), S.young_power) : 0.8 + 0.4 * cl) * (1 - clear * arm) * (young ? slope.young : slope.old)(r);
           if (bar && r < bar.half * 1.2 && r >= bar.half && !young) {
             const t = phi - bar.angle;
             const along = r * Math.cos(t);
