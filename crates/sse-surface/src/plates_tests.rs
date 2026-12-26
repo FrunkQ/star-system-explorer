@@ -273,46 +273,55 @@ fn the_surveyed_world_refines_the_orbit_world() {
     let (b, e) = env_of(&s, "Earth");
     let mut orbit = s.clone();
     orbit.plates = guide_settings(&s.plates).expect("the base pack guides the survey");
-    let d1 = history(&orbit, &e, &seed(), b.age_gyr);
-    let d2 = history(&s, &e, &seed(), b.age_gyr);
-    assert_eq!(d1.guided_by, None);
-    assert_eq!(d2.guided_by, Some(d1.n));
-    assert_eq!(d2.events, d1.events);
-    assert_eq!(d2.plates, d1.plates);
-    let (g1, g2) = (grid_for(&d1), grid_for(&d2));
-    // A coarse cell is a coast or plate edge if a neighbour differs.
-    let edge: Vec<bool> = (0..g1.len())
-        .map(|c| {
-            g1.neighbours(c).iter().any(|&n| {
-                d1.cells[n].continental != d1.cells[c].continental
-                    || d1.cells[n].plate != d1.cells[c].plate
+    // Any one world swings by about half a point with its draw, so the
+    // agreement is the mean of six worlds (CR12, 26 Dec 2026).
+    let worlds = ["sse4-plates-tests", "b", "c", "d", "e", "f"];
+    let (mut per_cell, mut averaged) = (0.0, 0.0);
+    for name in worlds {
+        let sd = Seed::from_text(name);
+        let d1 = history(&orbit, &e, &sd, b.age_gyr);
+        let d2 = history(&s, &e, &sd, b.age_gyr);
+        assert_eq!(d1.guided_by, None);
+        assert_eq!(d2.guided_by, Some(d1.n));
+        assert_eq!(d2.events, d1.events);
+        assert_eq!(d2.plates, d1.plates);
+        let (g1, g2) = (grid_for(&d1), grid_for(&d2));
+        // A coarse cell is a coast or plate edge if a neighbour differs.
+        let edge: Vec<bool> = (0..g1.len())
+            .map(|c| {
+                g1.neighbours(c).iter().any(|&n| {
+                    d1.cells[n].continental != d1.cells[c].continental
+                        || d1.cells[n].plate != d1.cells[c].plate
+                })
             })
-        })
-        .collect();
-    let mut same = 0usize;
-    let mut frac = vec![(0usize, 0usize); g1.len()];
-    for (i, c) in d2.cells.iter().enumerate() {
-        let j = g1.cell_at(g2.dirs[i]);
-        frac[j].1 += 1;
-        if c.continental {
-            frac[j].0 += 1;
+            .collect();
+        let mut same = 0usize;
+        let mut frac = vec![(0usize, 0usize); g1.len()];
+        for (i, c) in d2.cells.iter().enumerate() {
+            let j = g1.cell_at(g2.dirs[i]);
+            frac[j].1 += 1;
+            if c.continental {
+                frac[j].0 += 1;
+            }
+            if c.continental == d1.cells[j].continental {
+                same += 1;
+            } else {
+                assert!(
+                    edge[j],
+                    "fine cell {i} differs from coarse cell {j} away from any coast"
+                );
+            }
         }
-        if c.continental == d1.cells[j].continental {
-            same += 1;
-        } else {
-            assert!(
-                edge[j],
-                "fine cell {i} differs from coarse cell {j} away from any coast"
-            );
-        }
+        per_cell += same as f64 / d2.cells.len() as f64;
+        averaged += frac
+            .iter()
+            .zip(&d1.cells)
+            .filter(|(f, c)| (2 * f.0 > f.1) == c.continental)
+            .count() as f64
+            / g1.len() as f64;
     }
-    let per_cell = same as f64 / d2.cells.len() as f64;
-    let averaged = frac
-        .iter()
-        .zip(&d1.cells)
-        .filter(|(f, c)| (2 * f.0 > f.1) == c.continental)
-        .count() as f64
-        / g1.len() as f64;
+    per_cell /= worlds.len() as f64;
+    averaged /= worlds.len() as f64;
     assert!(
         per_cell >= 0.95,
         "land and sea agree on {per_cell:.3} of the fine cells"
@@ -324,7 +333,10 @@ fn the_surveyed_world_refines_the_orbit_world() {
     // A free fine run (no guide) is a different world: the reason for S16.
     let mut free = s.clone();
     free.plates.guide = None;
+    let d1 = history(&orbit, &e, &seed(), b.age_gyr);
+    let g1 = grid_for(&d1);
     let f = history(&free, &e, &seed(), b.age_gyr);
+    let g2 = grid_for(&f);
     let free_same = f
         .cells
         .iter()

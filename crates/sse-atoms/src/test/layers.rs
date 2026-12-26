@@ -8,7 +8,7 @@ use sse_flow::{Atom, AtomError, CostClass};
 
 const ATKINS: &str = "Atkins, P. and de Paula, J. 2014, Atkins' Physical Chemistry, 10th edn, Oxford University Press, topic 5B (colligative properties; water's cryoscopic constant 1.86 K kg/mol)";
 const RS: &str = "Robinson, R. A. and Stokes, R. H. 1959, Electrolyte Solutions, 2nd edn, Butterworths, appendix 8.10 (osmotic coefficient of NaCl about 0.93 near 2 mol/kg)";
-const PW: &str = "Petrenko, V. F. and Whitworth, R. W. 1999, Physics of Ice, Oxford University Press (thermal conductivity of ice Ih, k = 651/T W/m/K). doi:10.1093/acprof:oso/9780198518945.001.0001";
+const PW: &str = "Carnahan, E. et al. 2021, New insights into temperature-dependent ice properties, Earth Planet. Sci. Lett. 563, 116886: k = 612/T W/m/K fits the measured conductivity of ice Ih from 30 to 273 K. doi:10.1016/j.epsl.2021.116886";
 const OS: &str = "Ojakangas, G. W. and Stevenson, D. J. 1989, Icarus 81, 220: thermal state of an ice shell on Europa (conductive shell with conductivity falling as 1/T) https://ui.adsabs.harvard.edu/abs/1989Icar...81..220O";
 
 /// Molar mass of NaCl, kg/mol.
@@ -16,7 +16,7 @@ pub const NACL_MOLAR_MASS: f64 = 0.058_44;
 /// Water's cryoscopic constant, K kg/mol.
 pub const WATER_KF: f64 = 1.86;
 /// Ice Ih conductivity coefficient: k = ICE_K / T, W/m.
-pub const ICE_K: f64 = 651.0;
+pub const ICE_K: f64 = sse_core::sheet::conductivity_solid::H2O[0];
 
 pub fn atoms() -> Vec<Box<dyn Atom>> {
     let temp = |name: &str, kind: &str| port(name, kind, D::TEMPERATURE, None);
@@ -66,7 +66,7 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
             references: &[PW, OS],
             curious: "Ice is a blanket. The heat leaking up from below sets how thick the ice can be before the water under it would freeze.",
             science: "Steady conduction through ice Ih whose conductivity falls as 1/T, integrated across the shell. The base sits at the freezing point of the water below. No convection: thick shells convect and carry more heat.",
-            formula: "q = (651 / d) ln(T_base / T_surface)",
+            formula: "q = (612 / d) ln(T_base / T_surface)",
             f: |i, _| {
                 let d = positive(i[0], "thickness")?;
                 let ts = positive(i[1], "surface temperature")?;
@@ -89,7 +89,7 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
             references: &[PW, OS],
             curious: "Given how much heat comes up from inside, how thick the ice lid over an ocean settles.",
             science: "The conductive ice-shell relation solved for thickness. If the base is not warmer than the surface there is no ocean to cover.",
-            formula: "d = (651 / q) ln(T_base / T_surface)",
+            formula: "d = (612 / q) ln(T_base / T_surface)",
             f: |i, _| {
                 let q = positive(i[0], "heat flow")?;
                 let ts = positive(i[1], "surface temperature")?;

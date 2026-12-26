@@ -36,9 +36,9 @@
 //!   chain, a long run an open rille. Every place a roof ends is an
 //!   entrance.
 
-use crate::atlas::{direction, face_of, Atlas, MATERIALS};
+use crate::atlas::{direction, face_of, Atlas, Heights, MATERIALS};
 use crate::ground::GroundWorld;
-use crate::landforms::{decide, downslope, Here, LandformTable, PassageRule, Reader, PASSAGE};
+use crate::landforms::{decide, Here, LandformTable, PassageRule, Reader, PASSAGE};
 use crate::place_hash::{fold, unit};
 use crate::tubes::TubeField;
 use serde::{Deserialize, Serialize};
@@ -327,6 +327,7 @@ pub fn passages(
     let step_floor = s.step_m[0].max(1.0);
     let level = atlas.level_for(step_floor.max(hi * 1000.0 / s.steps_max.max(1) as f64));
     let spacing_m = atlas.spacing_m(level);
+    let mut land = atlas.heights(level);
     let mut out = CaveSurvey {
         version: CAVES_VERSION.into(),
         lat_deg,
@@ -378,15 +379,7 @@ pub fn passages(
                     // Lava does not run uphill past its own source's edge.
                     let mut keep =
                         |q: [f64; 3]| r_km * m::acos(dot(q, f.dir).clamp(-1.0, 1.0)) <= edge_km;
-                    let (p, _) = trace(
-                        s,
-                        atlas,
-                        &|x| d.unit(ck(t, x)),
-                        start,
-                        len,
-                        level,
-                        &mut keep,
-                    );
+                    let (p, _) = trace(s, &mut land, &|x| d.unit(ck(t, x)), start, len, &mut keep);
                     let near = p
                         .iter()
                         .any(|q| r_km * m::acos(dot(w, q.0).clamp(-1.0, 1.0)) <= radius_km);
@@ -433,24 +426,24 @@ pub fn passages(
 
 /// Points along a passage: (direction, ground height m), downhill on the
 /// world's one height map from `start`; and whether it stopped because
-/// `keep` failed at its last point (it left the ground it runs in).
+/// `keep` failed at its last point (it left the ground it runs in). `land` is
+/// shared by every passage of a survey: gathering a tile's features costs far
+/// more than reading it, and passages near a site cross the same tiles.
 /// `u` gives the keyed unit draws.
 fn trace(
     s: &CaveSettings,
-    atlas: &Atlas,
+    land: &mut Heights,
     u: &dyn Fn(u64) -> f64,
     start: [f64; 3],
     len_km: f64,
-    level: u8,
     keep: &mut dyn FnMut([f64; 3]) -> bool,
 ) -> (Vec<([f64; 3], f64)>, bool) {
-    let r = atlas.radius_m;
+    let r = land.atlas().radius_m;
     let steps = s.steps_max.max(1);
     let step_m = (len_km * 1000.0 / steps as f64).clamp(s.step_m[0], s.step_m[1].max(s.step_m[0]));
     let n = m::ceil(len_km * 1000.0 / step_m).clamp(1.0, steps as f64) as u32;
     let ang = step_m / r;
-    let mut hr = atlas.heights(level);
-    let mut h = |p: [f64; 3]| hr.at(p);
+    let mut h = |p: [f64; 3]| land.at(p);
     let turn = s.turn_max_deg.to_radians();
     // Start down the steepest of eight headings; level ground: a drawn one.
     let h0 = h(start);
@@ -791,6 +784,7 @@ pub fn row_passages(
             .max(1.0)
             .max(longest_m / s.steps_max.max(1) as f64),
     );
+    let mut land = atlas.heights(trace_level);
     let boost = vec![1.0; t.rows.len()];
     for &(f, i, j) in &cells {
         let key = |field: u32| fold(seed, &[TAG, f as u32, level, i, j, field]);
@@ -813,7 +807,6 @@ pub fn row_passages(
             w: world,
             slope_deg: smp.slope_deg,
         };
-        let (de, dn) = frame(d);
         let Some(dc) = decide(
             world,
             t,
@@ -823,7 +816,8 @@ pub fn row_passages(
             [0.0, f64::INFINITY],
             edge * edge / 1.0e6,
             key,
-            |u| downslope(world, d, de, dn, 0.0, 0.0, u),
+            // A cave's heading is its path's, traced below: never read here.
+            |_| 0.0,
         ) else {
             continue;
         };
@@ -858,7 +852,7 @@ pub fn row_passages(
             }
             None => false,
         };
-        let (pts, left) = trace(s, atlas, &uk, d, dc.size_m / 1000.0, trace_level, &mut keep);
+        let (pts, left) = trace(s, &mut land, &uk, d, dc.size_m / 1000.0, &mut keep);
         let near = pts
             .iter()
             .any(|q| r_km * m::acos(dot(site, q.0).clamp(-1.0, 1.0)) <= radius_km);
