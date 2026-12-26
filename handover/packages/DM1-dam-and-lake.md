@@ -30,6 +30,8 @@ will need to flow downhill for the dam"; on a card 13:31 UTC: "Carve real valley
 ## Saved answers moved, on purpose
 - `surface-cover.json` and `areas/landforms.jsonl`: Earth's cover beside its lakes (the first point above).
 - `areas/groundworks.jsonl`: the dam's records and `read_dams` are new. `block-contracts.txt`: the new block.
+- `time.json`: the time pack lists the three new operations (`set_groundwork`, `groundworks_on`, `read_dams`), so the
+  pack `manifest` line is another; the run digest is the same.
 
 ## Checked
 `tests/ui/groundworks.e2e.mjs` builds a 60 m dam in a valley the kernel finds on Earth, comes down on its walkway and
