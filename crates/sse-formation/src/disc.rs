@@ -185,6 +185,16 @@ pub(crate) struct Moment<'a> {
     solar_dust: f64,
 }
 
+/// How near the line search closes in before halving, in log radius: far
+/// wider than the temperature's rounding (about 1e-15).
+const CLOSE: f64 = 1.0e-11;
+
+/// A surface density in solar masses per square astronomical unit, in g/cm^2.
+// plumbing: a change of units
+fn grams_per_cm2(s: f64) -> f64 {
+    s * MSUN_KG * 1000.0 / (AU_M * AU_M * 1.0e4)
+}
+
 impl Moment<'_> {
     /// Gas surface density, g/cm^2 (zero inside a circumbinary cavity).
     pub(crate) fn sigma(&self, r: f64) -> f64 {
@@ -192,7 +202,7 @@ impl Moment<'_> {
             .laws
             .surface_density
             .one(&[self.mass, self.rc, r, self.p.inner_edge]);
-        s * MSUN_KG * 1000.0 / (AU_M * AU_M * 1.0e4)
+        grams_per_cm2(s)
     }
     /// Midplane temperature from starlight and accretion heating, K.
     pub(crate) fn temperature(&self, r: f64) -> f64 {
@@ -221,20 +231,76 @@ impl Moment<'_> {
         (h, w)
     }
     /// Radius where the midplane temperature falls to `temp`, AU: bisection in
-    /// log radius over 0.005 to 10,000 AU, fixed 80 steps.
-    // plumbing: a bisection; the temperature is the block's
+    /// log radius over 0.005 to 10,000 AU, until the halves meet. In a disc
+    /// with no cavity the temperature only falls outwards, so a few straight
+    /// line steps in the logarithms first close in on the radius, and a middle
+    /// outside what they showed needs no asking: the same halves, so the same
+    /// radius to the last bit.
+    // plumbing: a root search; the temperature is the block's
     pub(crate) fn line(&self, temp: f64) -> f64 {
         let (mut lo, mut hi) = (m::ln(0.005), m::ln(10_000.0));
-        let f = |x: f64| self.temperature(m::exp(x)) - temp;
-        if f(lo) < 0.0 {
+        // Only the radius changes from step to step (`temperature`'s three
+        // blocks, everything else fixed).
+        let (p, laws) = (self.p, &self.laws);
+        let density =
+            laws.surface_density
+                .fixed(&[Some(self.mass), Some(self.rc), None, Some(p.inner_edge)]);
+        let starlight = laws
+            .starlight
+            .fixed(&[None, Some(p.host_luminosity), Some(p.host_mass)]);
+        let midplane = laws.midplane.fixed(&[
+            None,
+            None,
+            Some(p.host_mass),
+            Some(self.mdot),
+            None,
+            Some(p.kappa),
+            Some(p.mix[0] + p.mix[1]),
+            Some(self.solar_dust),
+        ]);
+        let warmth = |x: f64| {
+            let r = m::exp(x);
+            let s = grams_per_cm2(density.one(&[r]));
+            midplane.one(&[r, starlight.one(&[r]), s])
+        };
+        let (at_lo, at_hi) = (warmth(lo), warmth(hi));
+        if at_lo < temp {
             return m::exp(lo);
         }
-        if f(hi) > 0.0 {
+        if at_hi > temp {
             return m::exp(hi);
+        }
+        // Known warmer than `temp` up to here, and no warmer from here on.
+        let (mut warm, mut cool) = (lo, hi);
+        if p.inner_edge == 0.0 {
+            let height = |t: f64| m::ln(t / temp);
+            let (mut a, mut b) = ((lo, height(at_lo)), (hi, height(at_hi)));
+            let mut ask = |x: f64| {
+                let t = warmth(x);
+                if t > temp {
+                    warm = warm.max(x);
+                } else {
+                    cool = cool.min(x);
+                }
+                (x, height(t))
+            };
+            for _ in 0..8 {
+                let x = b.0 - b.1 * (b.0 - a.0) / (b.1 - a.1);
+                if !(x > lo && x < hi) || (x - b.0).abs() < CLOSE {
+                    break;
+                }
+                a = b;
+                b = ask(x);
+            }
+            ask(b.0 - CLOSE);
+            ask(b.0 + CLOSE);
         }
         for _ in 0..80 {
             let mid = 0.5 * (lo + hi);
-            if f(mid) > 0.0 {
+            if mid == lo || mid == hi {
+                break;
+            }
+            if mid <= warm || (mid < cool && warmth(mid) > temp) {
                 lo = mid;
             } else {
                 hi = mid;

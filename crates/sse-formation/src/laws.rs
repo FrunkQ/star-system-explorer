@@ -20,7 +20,24 @@ impl<const N: usize> Held<N> {
     }
 }
 
+/// A held block with some of its inputs fixed for a loop.
+pub(crate) struct Fixed(sse_physics::FixedLaw);
+
+impl Fixed {
+    pub(crate) fn one(&self, free: &[f64]) -> f64 {
+        let mut out = [0.0];
+        self.0
+            .run_into(free, &mut out)
+            .unwrap_or_else(|e| panic!("{e}"));
+        out[0]
+    }
+}
+
 impl Held<1> {
+    /// It with the inputs given fixed: worth it from about ten runs up.
+    pub(crate) fn fixed(&self, inputs: &[Option<f64>]) -> Fixed {
+        Fixed(self.0.fixed(inputs).unwrap_or_else(|e| panic!("{e}")))
+    }
     pub(crate) fn one(&self, inputs: &[f64]) -> f64 {
         self.get(inputs)[0]
     }
