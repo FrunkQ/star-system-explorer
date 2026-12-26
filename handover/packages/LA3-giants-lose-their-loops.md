@@ -12,5 +12,7 @@ have no hot corona at all (Linsky and Haisch 1979).
 (Antiochos, Haisch and Stern 1986) and there is no corona to hold a bright cloud up in. No prominences then, with the reason in
 `why`. It follows from gravity, field and size, never from a class. The Sun, small giants and fast spinners are as they were, to the bit.
 
+**Golden.** Area `stars`: one new stand-in line in each answer, no number moves (epoch file `2026-12-26-giants-lose-their-loops.md`).
+
 **Left open.** Giants with no measured spin keep their main-sequence spin, and their X-rays are the dwarfs' relation: both too
 high (fudge row beside the new one). Fixing them moves other answers, so it wants its own package.
