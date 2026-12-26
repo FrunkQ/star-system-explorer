@@ -608,10 +608,10 @@ fn brine_freezing_points() {
 
 #[test]
 fn ice_shell_conduction() {
-    // Europa-like: 100 K surface, base at 270 K, 0.05 W/m² gives about 13 km,
+    // Europa-like: 100 K surface, base at 270 K, 0.05 W/m² gives about 12 km,
     // inside the 25 km bound of Ojakangas and Stevenson 1989's conductive shell.
     let d = run("sse.heat.ice_shell_thickness", &[0.05, 100.0, 270.0])[0];
-    close(d, 651.0 / 0.05 * m::ln(2.7), 1e-12, "formula");
+    close(d, 612.0 / 0.05 * m::ln(2.7), 1e-12, "formula");
     assert!(d > 1e4 && d < 2.5e4);
     let q = run("sse.heat.ice_shell_heat_flow", &[d, 100.0, 270.0])[0];
     close(q, 0.05, 1e-12, "round trip");
@@ -915,7 +915,7 @@ fn gibbs_blocks_reproduce_tabulated_values() {
         1e-12,
         "RT ln Q",
     );
-    // pH 7 as the H+ activity: 7 RT ln 10 at 298.15 K is 39.95 kJ (Thauer's
+    // pH 7 as the H+ activity: 7 RT ln 10 at 298.15 K is 39.95 kJ (the
     // table uses -39.87 for ΔG°f of H+ at pH 7).
     let lnq = crate::chem::ln_quotient(&[(1.0, 1.0e-7)]).unwrap();
     let h = run("sse.chem.reaction_gibbs", &[0.0, 298.15, lnq])[0];

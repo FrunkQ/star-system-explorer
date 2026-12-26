@@ -10,8 +10,8 @@ use sse_core::quantity::consts::*;
 use sse_core::Dimension as D;
 use sse_flow::{Atom, AtomError, CostClass};
 
-const OF06: &str = "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books: chapter 2 (Strömgren sphere; case B recombination coefficient 2.59e-13 cm³/s at 10⁴ K) and chapter 4 (Balmer emissivities; Hα/Hβ = 2.86) https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/";
-const RL79: &str = "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, chapter 1: photon numbers from Planck's law. doi:10.1002/9783527618170";
+const OF06: &str = "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books: the Strömgren sphere, and the Balmer lines of case B (Hα/Hβ = 2.86); the recombination coefficient 2.59e-13 cm³/s at 10⁴ K agrees with the fit of Hui and Gnedin 1997 https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/";
+const RL79: &str = "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley: photon numbers from Planck's law. doi:10.1002/9783527618170";
 
 /// Hydrogen's atomic mass, kg, and the mass per hydrogen nucleus with helium and
 /// metals, μ_H = 1/X of the sheet's protosolar mixture (1.42).

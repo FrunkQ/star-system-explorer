@@ -34,7 +34,7 @@
     }
    ],
    "references": [
-    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapters 2 and 4. doi:10.1017/9781139020558"
+    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press. doi:10.1017/9781139020558"
    ],
    "shown": "S = L / (4π d²)",
    "equation": {
@@ -62,7 +62,7 @@
     "source": {
      "text": "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press",
      "doi": "10.1017/9781139020558",
-     "where": "chapter 2, the inverse-square law"
+     "where": "the inverse-square law"
     },
     "explain": {
      "curious": "Starlight spreads out as it travels: twice as far away, a quarter of the light.",
@@ -126,7 +126,7 @@
     }
    ],
    "references": [
-    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapters 2 and 4. doi:10.1017/9781139020558",
+    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press. doi:10.1017/9781139020558",
     "Seager, S. 2010, Exoplanet Atmospheres, Princeton University Press, section 3.1 (heat redistribution factor)"
    ],
    "shown": "T_eq = (f S (1 - A) / σ)^¼",
@@ -169,7 +169,7 @@
     "source": {
      "text": "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press",
      "doi": "10.1017/9781139020558",
-     "where": "chapter 2, planetary energy balance"
+     "where": "planetary energy balance"
     },
     "explain": {
      "curious": "How warm a world would be if it were a bare ball that only absorbs and glows. Earth's comes out at a frozen −18 °C; the air makes up the rest.",
@@ -233,7 +233,7 @@
     }
    ],
    "references": [
-    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press, sections 4.4 and 4.5 (pressure broadening: a grey optical depth growing faster than the air's mass). doi:10.1017/CBO9780511780783",
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press (pressure broadening: a grey optical depth growing faster than the air's mass). doi:10.1017/CBO9780511780783",
     "Robinson, T. D. and Catling, D. C. 2014, Nature Geoscience 7, 12: common 0.1 bar tropopause, with infrared optical depths of the Solar System's thick airs. doi:10.1038/ngeo2020"
    ],
    "shown": "τ = k (p / 1 bar)ⁿ",
@@ -272,7 +272,7 @@
     "source": {
      "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press (the grey greenhouse and pressure broadening); the power law itself is fitted here through Earth (0.84 at 1 bar) and Venus (about 140 at 92 bar), a fitted law in the fudge register until the air's own gases give its opacity",
      "doi": "10.1017/CBO9780511780783",
-     "where": "sections 4.4, 4.5 and 8.7"
+     "where": "the grey greenhouse"
     },
     "explain": {
      "curious": "Thicker air holds back more of the heat a world tries to shed. Earth's one bar keeps it about 33 degrees warmer than bare rock; Venus's 92 bar make it hotter than Mercury.",
@@ -324,8 +324,8 @@
     }
    ],
    "references": [
-    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapters 2 and 4. doi:10.1017/9781139020558",
-    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press, sections 2.7 and 8.7. doi:10.1017/CBO9780511780783"
+    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press. doi:10.1017/9781139020558",
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
    ],
    "shown": "T_s = T_eq (1 + ¾ τ)^¼",
    "equation": {
@@ -357,7 +357,7 @@
     "source": {
      "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
      "doi": "10.1017/CBO9780511780783",
-     "where": "section 8.7, the grey atmosphere"
+     "where": "the grey atmosphere"
     },
     "explain": {
      "curious": "Air that lets sunlight in but holds heat back keeps the ground warmer than the bare-ball figure. The thicker that blanket, the warmer.",
@@ -2143,7 +2143,7 @@
     }
    ],
    "references": [
-    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity. doi:10.1017/CBO9780511780783"
    ],
    "shown": "share = min(f (column / reference)^−p, 1)",
    "equation": {
@@ -2176,7 +2176,7 @@
     "source": {
      "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
      "doi": "10.1017/CBO9780511780783",
-     "where": "chapter 5, absorption in the air"
+     "where": "absorption in the air"
     },
     "explain": {
      "curious": "Thick air soaks up sunlight before it reaches the ground: Venus's surface sees only a few per cent.",
@@ -2260,7 +2260,7 @@
    "references": [
     "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189: differences between seasonal and mean annual energy balance model calculations of climate. doi:10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
     "Williams, D. M. and Kasting, J. F. 1997, Icarus 129, 254: habitable planets with high obliquities; an energy balance model whose diffusion scales with the air column and the spin. doi:10.1006/icar.1997.5759",
-    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity. doi:10.1017/CBO9780511780783"
    ],
    "shown": "B = b̂ 4 OLR / T, D = D₀ (column)^a (Ω₀/Ω)^b, D ≤ m B",
    "equation": {
@@ -2380,7 +2380,7 @@
    ],
    "references": [
     "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189: differences between seasonal and mean annual energy balance model calculations of climate. doi:10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
-    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity. doi:10.1017/CBO9780511780783"
    ],
    "shown": "C_skin = I √(year / π)",
    "equation": {
@@ -2408,7 +2408,7 @@
     "source": {
      "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
      "doi": "10.1017/CBO9780511780783",
-     "where": "chapter 7, the depth a periodic heat wave reaches"
+     "where": "the depth a periodic heat wave reaches"
     },
     "explain": {
      "curious": "Only the top metre or so of rock feels the seasons; below that the ground keeps a steady temperature.",
@@ -2466,7 +2466,7 @@
    "params": [],
    "references": [
     "North, G. R. and Coakley, J. A. 1979, Journal of the Atmospheric Sciences 36, 1189: differences between seasonal and mean annual energy balance model calculations of climate. doi:10.1175/1520-0469(1979)036<1189:DBSAMA>2.0.CO;2",
-    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity (chapters 3 and 7). doi:10.1017/CBO9780511780783"
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press: the linearised outgoing longwave B = 4 OLR / T and a column's heat capacity. doi:10.1017/CBO9780511780783"
    ],
    "shown": "C = f c_w h + (1 − f) C_skin + c_p column",
    "equation": {
