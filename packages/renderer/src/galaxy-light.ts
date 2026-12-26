@@ -715,7 +715,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
       if (ch.light.seen_w >= DISC.over_w) {
         // A heavy one is a disc, turned its own way.
         const [e, f, n] = discAxes(keyedSpin(own));
-        for (const l of discLights(own)) {
+        for (const l of discLights(own, h)) {
           const s = l.size * h * (l.grain ? 1 : Math.cbrt(FLAT));
           const at = (j: 0 | 1 | 2) => h * (l.at[0] * e[j] + l.at[1] * f[j] + l.at[2] * n[j]);
           companions.push({ x: x + at(0), y: y + at(1), z: z + at(2), c: [s * s, s * s, s * s, 0, 0, 0], out: l.share * total, rgb });

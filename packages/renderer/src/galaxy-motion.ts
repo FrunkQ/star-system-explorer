@@ -619,7 +619,7 @@ export function movingGalaxy(m: GalaxyMotion, lit: LitAt, band: GalaxyBand = "vi
   const own = m.satellites.map((s) => {
     const seed = seedOf(s.address);
     const spin = tails?.read.meetings.find((g) => g.with === s.address)?.discs.find((d) => d.of === "arriving")?.spin;
-    return spin || s.stars_msun >= DISC.over_msun ? { lights: discLights(seed), axes: discAxes(spin ?? keyedSpin(seed)) } : { lights: dwarfLights(seed), axes: null };
+    return spin || s.stars_msun >= DISC.over_msun ? { lights: discLights(seed, Math.max(0.02, s.half_kpc)), axes: discAxes(spin ?? keyedSpin(seed)) } : { lights: dwarfLights(seed), axes: null };
   });
   // Each with its old stars and its young ones apart: two colours.
   const tidal = tails
