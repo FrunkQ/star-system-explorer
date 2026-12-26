@@ -145,6 +145,7 @@ pub fn eddy_mixing(share: f64, speed: f64, width_m: f64, shear: f64, taper: f64)
     .unwrap_or(0.0)
 }
 
+// code block: sse.weather.giant_mixing
 /// The spreading rate at `lat` summed over the eddy sizes of its band, with the jets' hold and without:
 /// `(held, free)`, m²/s. Each size is tapered by the cores within four widths, Π_j [1 − h_j exp(−((φ − φ_j)/w_j)²)].
 pub fn edge_mixing(

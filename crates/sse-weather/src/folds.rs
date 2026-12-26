@@ -69,6 +69,7 @@ impl Turning for SystemTurner<'_> {
     }
 }
 
+// code block: sse.weather.sky
 /// Seconds a turner acts at full strength within days [t0, t1]: sin² over its life for one that rises and dies
 /// (the giants' eddies' own profile, renderer `timeActed`), the plain overlap for a steady one.
 pub fn time_acted<T: Turning>(v: &T, t0: f64, t1: f64) -> f64 {
@@ -101,6 +102,7 @@ fn taper(x: f64) -> (f64, f64) {
     (w, dw)
 }
 
+// code block: sse.weather.sky
 /// The vortex's angular speed at `x` of its radii, rad/s, positive anticlockwise seen from above, for a peak wind
 /// `v` at radius `r_m`.
 pub fn turn_rate(v: f64, r_m: f64, x: f64) -> f64 {
@@ -196,6 +198,7 @@ pub fn place_back<T: Turning>(
     )
 }
 
+// code block: sse.weather.sky
 /// [`place_back`] with each turner's part already worked out ([`acts`] for the same age), for many places at once.
 pub fn place_back_by(
     u: &dyn Fn(f64) -> f64,

@@ -117,6 +117,7 @@ pub struct Currents {
     pub source: String,
 }
 
+// code block: sse.weather.sky
 /// Nearness to a coast at a sea place, 0 to 1: exp(−d / L), L the
 /// `upwelling_km`, d the distance to the nearest land lying spin-east
 /// (`spin` +1) or spin-west (−1) of it along the parallel, within 4 L.
@@ -246,6 +247,7 @@ fn draws(c: &Conditions, stream: &str) -> Draws {
     )
 }
 
+// plumbing: a position moved along the sphere at a given wind.
 /// Track points every 6 hours over a life, moving at (east, north) m/s.
 fn track(
     c: &Conditions,
@@ -605,6 +607,7 @@ pub fn systems(
     out
 }
 
+// code block: sse.weather.sky
 /// Adds the formations and systems at one place to a zonal cell.
 #[allow(clippy::too_many_arguments)]
 pub fn imprint(
@@ -994,6 +997,7 @@ pub fn lifted_saturates(
         .is_ok_and(|e| e >= sse_climate::ebm::p_sat(sub, t))
 }
 
+// code block: sse.weather.sky
 /// Cyclonic wind round a low: anticlockwise in the north, clockwise in the south, and the other way round on a
 /// backward spin (`spin_sign` −1), as the folds turn its cloud (RC2).
 fn spin(cell: &mut Cell, lat: f64, sl: f64, so: f64, lon: f64, v: f64, spin_sign: f64) {

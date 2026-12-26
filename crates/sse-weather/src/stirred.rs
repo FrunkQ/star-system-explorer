@@ -197,6 +197,7 @@ fn band_of(l: &GiantLayout, lat: f64) -> usize {
 }
 
 impl<'a> Carrier<'a> {
+    // code block: sse.weather.giant_carry
     /// What moves the cloud from `day0` to `day1`.
     pub fn new(
         gs: &'a GiantSettings,
@@ -353,6 +354,7 @@ impl<'a> Carrier<'a> {
         }
     }
 
+    // code block: sse.weather.giant_carry
     /// The wind at a place on a day, m/s, as a vector along the surface.
     pub fn wind(&self, p: [f64; 3], day: f64) -> [f64; 3] {
         let a = self.a;
@@ -463,6 +465,7 @@ impl<'a> Carrier<'a> {
         psi
     }
 
+    // code block: sse.weather.giant_carry
     /// The eddies' winds at a place on a day, m/s along the surface, and their stream function there, m²/s. Round
     /// eddies: Ψ = −q exp((1 − x²) / 2), x = d / R, q = sense h turn s R; with σ the angle to the centre c,
     /// u = Ψ'(d) (n·c) / sin σ and v = −Ψ'(d) (e·c) / sin σ (the storm's formula, by hand).
@@ -622,6 +625,7 @@ impl<'a> Carrier<'a> {
         )
     }
 
+    // plumbing: the path solver's step control: halves a step that bends too much and multiplies the maps.
     /// Carry `path` back `h` s from day `t`: in one step if that step changes the local map by under
     /// [`STEP_STRAIN`], else as two halves (down to 2^-[`MAX_HALVINGS`] of the step), so the strongest strain is
     /// followed as finely as it needs.
@@ -678,6 +682,7 @@ impl<'a> Carrier<'a> {
         path
     }
 
+    // code block: sse.weather.giant_carry
     /// Where today's face is read for cloud that was at `x` `age` days before `day`: moved on by the drift of what
     /// carries it, so the storms are where they stand today and a band's edge is where it is.
     pub fn read_place(&self, x: [f64; 3], day: f64, age: f64) -> [f64; 3] {
@@ -711,6 +716,7 @@ impl<'a> Carrier<'a> {
     }
 }
 
+// code block: sse.weather.giant_carry
 fn storm_of(
     gs: &GiantSettings,
     l: &GiantLayout,
@@ -755,6 +761,7 @@ fn taper_to(x: f64, reach: f64, span: f64) -> (f64, f64) {
     (w, -dwdt / span)
 }
 
+// code block: sse.weather.giant_carry
 /// A storm's own winds as [`crate::giants::storm_wind`] has them, with the stream function tapered to nothing
 /// between 3 and 4 radii ([`taper_to`]) and screened beyond the jets that hold it (`screen`, JB8), m/s [east,
 /// north]. (`giant_cell` keeps the plain cut; only the carrying needs the winds to end without a seam.)
@@ -809,6 +816,7 @@ fn tangent(p: [f64; 3], q: [f64; 3], a: f64) -> [f64; 2] {
     [dot(d, e) * a, dot(d, n) * a]
 }
 
+// plumbing: the larger singular value and determinant of a 2 by 2 map.
 /// A 2×2 map's larger singular value and determinant, from its columns.
 fn stretch_and_area(ce: [f64; 2], cn: [f64; 2]) -> (f64, f64) {
     let det = ce[0] * cn[1] - cn[0] * ce[1];
@@ -817,6 +825,7 @@ fn stretch_and_area(ce: [f64; 2], cn: [f64; 2]) -> (f64, f64) {
     (m::sqrt(0.5 * (s + m::sqrt(disc))), det)
 }
 
+// code block: sse.weather.giant_carry
 /// The stirred cloud over a patch round a place (WS4, design 3.6): each cell's two generations, where to read
 /// today's face for each and how stretched.
 #[allow(clippy::too_many_arguments)]

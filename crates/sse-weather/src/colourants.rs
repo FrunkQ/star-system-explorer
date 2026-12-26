@@ -158,6 +158,7 @@ pub struct Made {
 }
 
 impl Made {
+    // code block: sse.weather.sky
     /// A place's amount, as a share of `tau_belt`/`tau_zone`, and its particles' absorption factor, from the
     /// sunlight there as a share of the world mean ([`sun_shape`]).
     pub fn local(&self, sun: f64) -> (f64, f64) {

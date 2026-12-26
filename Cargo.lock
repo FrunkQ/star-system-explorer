@@ -1157,6 +1157,7 @@ dependencies = [
  "sse-builtin",
  "sse-climate",
  "sse-core",
+ "sse-flow",
  "sse-pack",
  "sse-physics",
  "sse-reference",

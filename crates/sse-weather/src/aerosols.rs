@@ -634,6 +634,7 @@ pub struct Plume {
 }
 
 impl Plume {
+    // code block: sse.weather.sky
     /// Streak shape at a place, 1 at the vent: falls off along the wind
     /// (e-folding over `length_km`), spreads sideways, and thins as it widens.
     fn shape(&self, c: &Conditions, lat: f64, lon: f64) -> f64 {
@@ -654,6 +655,7 @@ impl Plume {
         m::exp(-x / self.length_km) * (s0 / s) * m::exp(-0.5 * (y / s) * (y / s))
     }
 
+    // code block: sse.weather.sky
     /// Area under the shape, km² (so the deposit holds the erupted mass).
     fn area_km2(&self) -> f64 {
         let s0 = self.sigma0_km.max(1.0);
@@ -1095,6 +1097,7 @@ fn add(list: &mut Vec<Aerosol>, kind: &str, tau: f64, colour: [f64; 3]) {
     }
 }
 
+// code block: sse.weather.sky
 /// Add this date's aerosols to a cell (ash, smoke, dust, haze, smog, spray)
 /// and return the ground facts the cell cannot hold. `sea` is whether the
 /// cell is over open liquid when the ground is known; with `None` spray is

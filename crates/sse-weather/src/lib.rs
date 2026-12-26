@@ -6,6 +6,7 @@
 //! - [`circulation`]: W1, the circulation regime, what condenses, climate averages.
 //! - [`aloft`]: BM4, the air at the level something floats at.
 //! - [`rules`]: the rule-based block, `sse.weather.rules`.
+//! - [`stages`]: RB6w, the per-cell and per-step laws as code blocks.
 
 pub mod aerosols;
 pub mod aloft;
@@ -26,6 +27,7 @@ pub mod rules;
 pub mod scenario;
 pub mod settings;
 pub mod sound_air;
+pub mod stages;
 pub mod stirred;
 pub mod swap;
 pub mod synoptic;
@@ -44,5 +46,7 @@ mod acid_tests;
 mod colourants_tests;
 #[cfg(test)]
 mod place_tests;
+#[cfg(test)]
+mod stages_tests;
 #[cfg(test)]
 mod tests;

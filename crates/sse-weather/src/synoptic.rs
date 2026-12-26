@@ -68,6 +68,7 @@ pub struct Synoptic {
     pub source: String,
 }
 
+// code block: sse.weather.sky
 /// One cell's cover redrawn as the day's pattern.
 pub fn scatter(
     fs: &FormationSettings,
@@ -436,6 +437,7 @@ fn octaves(
     sum / m::sqrt(norm)
 }
 
+// code block: sse.weather.sky
 /// Each cyclone's fronts, per layer, in units of the field's spread.
 fn front_field(
     sy: &Synoptic,

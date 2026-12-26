@@ -1527,6 +1527,7 @@ fn band_x(l: &GiantLayout, lat: f64) -> f64 {
     sse_climate::circulation::giant_band_x(l.jets, lat)
 }
 
+// code block: sse.weather.sky
 /// Zone (1) or belt (0) weight: zones at even bands from the equator.
 ///
 /// Where the equator superrotates, the band either side of it is one equatorial zone: the wind rises poleward
@@ -1548,6 +1549,7 @@ pub fn zone_weight(gs: &GiantSettings, l: &GiantLayout, lat: f64) -> f64 {
     }
 }
 
+// code block: sse.weather.giant_wind
 /// The banded wind without the polar jet, m/s eastward.
 fn band_wind(gs: &GiantSettings, l: &GiantLayout, lat: f64) -> f64 {
     let b = &gs.bands;
@@ -1572,6 +1574,7 @@ fn band_wind(gs: &GiantSettings, l: &GiantLayout, lat: f64) -> f64 {
     l.wind_scale_m_s * m::cos(lat / DEG) * p
 }
 
+// code block: sse.weather.giant_wind
 fn blend_jet(l: &GiantLayout, base: f64, dist_km: f64) -> f64 {
     let w = l.jet_deformation_km.max(1.0);
     let g = m::exp(-(dist_km / w) * (dist_km / w));
@@ -1584,6 +1587,7 @@ pub fn zonal_wind(gs: &GiantSettings, l: &GiantLayout, a_m: f64, lat: f64) -> f6
     spin_sign(l) * blend_jet(l, band_wind(gs, l, lat), dist)
 }
 
+// code block: sse.weather.giant_carry
 /// Relative vorticity of the zonal wind at a latitude, s⁻¹ (anticlockwise
 /// seen from above the north pole positive): ζ = -(1 / a cos φ) d(u cos φ)/dφ.
 pub fn zonal_vorticity(gs: &GiantSettings, l: &GiantLayout, a_m: f64, lat: f64) -> f64 {
@@ -1821,6 +1825,7 @@ fn zones(l: &GiantLayout) -> Vec<u32> {
         .collect()
 }
 
+// code block: sse.weather.storms
 #[allow(clippy::too_many_arguments)]
 fn family(
     gs: &GiantSettings,
@@ -2355,6 +2360,7 @@ pub fn polygon_edge_slope_km(r_jet_km: f64, n: u32, orient_deg: f64, lon: f64) -
     r_jet_km * m::cos(m::PI / n as f64) * m::sin(t) / (c * c)
 }
 
+// code block: sse.weather.sky
 /// The winds of the bands and the circumpolar jet from one stream function (WS1, design 3.1), m/s
 /// [east, north]. ψ = h Ψ(ρ), with Ψ' the zonal wind at the latitude whose polar distance is ρ, and u = −(1/a)
 /// ∂ψ/∂φ, v = (1/(a cos φ)) ∂ψ/∂λ, which has no divergence whatever ρ is. With no polygon ρ is the distance
@@ -2476,6 +2482,7 @@ pub(crate) fn spin_sense(kind: &str) -> Option<f64> {
     }
 }
 
+// code block: sse.weather.sky
 /// A storm's own winds at a place, m/s [east, north], from its stream function written in its ellipse (WS1, design
 /// 3.1): Φ = −q v R exp((1 − r²) / 2) has radial slope q v r exp((1 − r²) / 2), the Gaussian vortex's speed, and
 /// the wind u = −(1/a) ∂Φ/∂φ, v = (1/(a cos φ)) ∂Φ/∂λ runs along the ellipse with no divergence. The slopes are
@@ -2534,6 +2541,7 @@ pub(crate) fn band_wind_at(
     banded_wind(gs, l, a, lat, r_jet, r_pole, edge, slope)
 }
 
+// code block: sse.weather.sky
 /// Where a place sits in the bands' stream function ψ = h Ψ(ρ) ([`banded_wind`]): the hemisphere h and ρ, km.
 pub(crate) fn band_rho_km(l: &GiantLayout, a: f64, lat: f64, lon: f64) -> (f64, f64) {
     let h = if lat >= 0.0 { 1.0 } else { -1.0 };
@@ -2555,6 +2563,7 @@ pub(crate) fn band_rho_km(l: &GiantLayout, a: f64, lat: f64, lon: f64) -> (f64, 
     (h, r + (r_jet - edge) * t)
 }
 
+// code block: sse.weather.giant_carry
 /// How firmly a pole's polygon holds the cloud at a place: 1 inside its edge, falling as a Gaussian over two jet
 /// deformation radii outside (the taper of [`banded_wind`]); 0 at a pole with no polygon. The polygon stands still,
 /// so cloud it holds is not carried round with the rows.
@@ -2578,6 +2587,7 @@ fn add_cover(l: &mut Layer, g: f64, tau: f64) {
     l.optical_depth += tau * g;
 }
 
+// code block: sse.weather.sky
 /// A colourant over a long-lived anticyclone: the vortex holds its air, so what is made over its cloud tops
 /// builds up towards the row's held depth with its fill time, rather than being mixed away (TC1; for Jupiter's red
 /// chromophore, the Great Red Spot).
@@ -2601,6 +2611,7 @@ fn held_colourants(l: &GiantLayout, aerosols: &mut [Aerosol], g: f64, age_days: 
     }
 }
 
+// code block: sse.weather.sky
 /// The weather at one place on a giant: belts and zones by latitude, winds
 /// from the jets, and the storms and polar features darkening or brightening
 /// the cloud around them.
