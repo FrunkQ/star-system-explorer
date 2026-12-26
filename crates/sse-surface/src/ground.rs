@@ -489,6 +489,8 @@ pub struct GroundWorld<'a> {
     climate: Option<&'a Climate>,
     /// W10's daytime swing per climate band (air worlds).
     daytime: Vec<f64>,
+    /// The laws the small landforms ask in every cell.
+    pub(crate) laws: crate::laws::LandLaws,
 }
 
 impl<'a> GroundWorld<'a> {
@@ -546,6 +548,7 @@ impl<'a> GroundWorld<'a> {
             climate,
             daytime,
             surf,
+            laws: crate::laws::LandLaws::take(),
         })
     }
 

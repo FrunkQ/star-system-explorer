@@ -3296,6 +3296,80 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.weather.giant_jet_wind",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "turn",
+     "letter": "s"
+    },
+    {
+     "port": "strength",
+     "letter": "U"
+    },
+    {
+     "port": "latitude",
+     "letter": "a"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "wind",
+     "letter": "u"
+    }
+   ],
+   "references": [
+    "Vasavada, A. R. and Showman, A. P. 2005, Reports on Progress in Physics 68, 1935: Jovian atmospheric dynamics, an update after Galileo and Cassini. https://ui.adsabs.harvard.edu/abs/2005RPPh...68.1935V"
+   ],
+   "shown": "u = ± U cos φ",
+   "equation": {
+    "name": "How fast each of a giant's jet streams blows",
+    "formula": "u = s * U * cos(a)",
+    "inputs": {
+     "s": {
+      "kind": "weather.jet_sign",
+      "unit": "1",
+      "name": "1 for a jet running with the spin, below 0 for one against it, as a share of full strength"
+     },
+     "U": {
+      "kind": "weather.jet_wind",
+      "unit": "m s-1",
+      "name": "the giant's strongest jet"
+     },
+     "a": {
+      "kind": "weather.jet_latitude",
+      "unit": "1",
+      "name": "how far from the equator"
+     }
+    },
+    "outputs": {
+     "u": {
+      "kind": "weather.jet_wind",
+      "unit": "m s-1",
+      "name": "the wind in this jet, eastward"
+     }
+    },
+    "source": {
+     "text": "Vasavada, A. R. and Showman, A. P. 2005, Reports on Progress in Physics 68, 1935: Jovian atmospheric dynamics, an update after Galileo and Cassini",
+     "url": "https://ui.adsabs.harvard.edu/abs/2005RPPh...68.1935V",
+     "where": "alternating jets, strongest at the equator"
+    },
+    "explain": {
+     "curious": "Jupiter's jet streams run east and west by turns, and have barely changed since people first timed them over a century ago.",
+     "science": "Alternating jets weakening as the cosine of latitude; a sketch, with westward jets at half strength."
+    },
+    "examples": [
+     {
+      "s": 1.0,
+      "U": 100.0,
+      "a": 0.5,
+      "u": 87.75825618903727
+     }
+    ]
+   }
   }
  ]
 }

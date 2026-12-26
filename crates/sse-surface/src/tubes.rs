@@ -25,10 +25,11 @@
 //!   then pit chains, then an open sinuous rille.
 
 use crate::impacts::{CraterField, Features};
+use crate::laws;
 use crate::SurfaceEnvelope;
 use serde::{Deserialize, Serialize};
 use sse_core::draw::Draws;
-use sse_core::math as m;
+use sse_core::{math as m, sphere};
 
 pub const TUBES_VERSION: &str = "surface-tubes-v1";
 
@@ -133,11 +134,8 @@ fn stage_of(kept: f64) -> &'static str {
 
 /// How readily tubes form on ground of this slope, 0 to 1.
 pub fn forming_strength(t: &TubeSettings, slope_deg: f64) -> f64 {
-    if slope_deg <= 0.0 {
-        return 0.0;
-    }
-    let z = m::ln(slope_deg / t.slope_best_deg) / m::ln(t.slope_factor.max(1.0001));
-    m::exp(-0.5 * z * z)
+    let x = [slope_deg, t.slope_best_deg, t.slope_factor];
+    laws::once("sse.cave.tube_forming", &x)
 }
 
 /// Every lava source's tube envelope at the epoch.
@@ -151,11 +149,16 @@ pub fn lava_tubes(
     let g = env.gravity_m_s2.max(1e-3);
     let gscale = sse_core::sheet::G0 / g;
     let icy = env.regime_now.contains("ice");
+    let (size, passage, roof_wear) = (
+        laws::held("sse.cave.field_tubes"),
+        laws::held("sse.cave.field_length"),
+        laws::held("sse.cave.roof_wear"),
+    );
     let mut out = vec![];
     // (source id, dir, radius km, formed, slope degrees, what it is)
     let mut sources: Vec<(String, [f64; 3], f64, f64, f64, String)> = vec![];
     for sh in &inp.features.shields {
-        let slope = m::atan(sh.height_m / (sh.radius_km * 1000.0).max(1.0)).to_degrees();
+        let slope = sphere::slope_deg(sh.height_m / (sh.radius_km * 1000.0).max(1.0));
         sources.push((
             sh.id.clone(),
             sh.dir,
@@ -194,20 +197,26 @@ pub fn lava_tubes(
         if forming < 1e-3 {
             continue;
         }
-        let w_typ = t.earth_width_m[0] * gscale;
-        let w_max = t.earth_width_m[1] * gscale;
-        let width = w_typ * m::pow(w_max / w_typ, d.unit(k(1)));
-        let roof = t.roof_over_width * width;
-        let area = m::PI * radius_km * radius_km;
-        let length = t.km_per_km2 * forming * area;
+        let [width, w_max, roof] = laws::ask_all(
+            &size,
+            &[
+                g,
+                sse_core::sheet::G0,
+                t.earth_width_m[0],
+                t.earth_width_m[1],
+                d.unit(k(1)),
+                t.roof_over_width,
+            ],
+        );
+        let length = laws::ask(&passage, &[t.km_per_km2, forming, radius_km]);
         // Impacts breach the roof where a crater's bowl cuts deeper than
         // it (S14a part 3: only the bowl's deep middle, never saturating),
         // and rain wears it down.
         let by_impacts = inp.craters.cut_through_kept(roof, formed, epoch);
         let wet = (epoch.min(inp.wet_myr.1) - formed.max(inp.wet_myr.0)).max(0.0);
         let rain = (inp.rain_m_yr)(dir);
-        let worn_m = t.wear_m_myr_per_m_rain * rain * wet;
-        let by_wear = m::exp(-worn_m / roof.max(1e-3));
+        let [worn_m, by_wear] =
+            laws::ask_all(&roof_wear, &[t.wear_m_myr_per_m_rain, rain, wet, roof]);
         // Later lava or ice over the field buries its tubes: kept, but out
         // of reach until a pit or a rille opens them.
         let open = inp.craters.renewal_kept(formed);

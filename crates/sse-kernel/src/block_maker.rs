@@ -1203,6 +1203,7 @@ pub(crate) fn kind_says(kind: &str) -> Option<&'static str> {
     sse_atoms::KIND_DESCRIPTIONS
         .iter()
         .chain(sse_climate::stages::PORT_SAYS)
+        .chain(sse_surface::profiles::PORT_SAYS)
         .find(|(id, says)| *id == kind && !says.is_empty())
         .map(|(_, says)| *says)
 }

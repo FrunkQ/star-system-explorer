@@ -546,7 +546,7 @@ impl<'a> Run<'a> {
             softness: dc.softness,
             class: j,
             cell: [f as u32, cl, i, jj],
-            relief_m: crate::landforms::relief_at(&ch, self.world.floor_m, dc.size_m),
+            relief_m: crate::landforms::relief_at(&self.world, &ch, dc.size_m),
             dir: d,
             east: e,
             north: nn,
