@@ -1524,6 +1524,7 @@
   // U4 part 2: with a look-ahead open, the views show the snapshot the scrubber is on.
   let ahead = $state<LookedAhead | null>(null);
   let aheadAt = $state(0);
+  let aheadRunning = $state(false);
   // The Look ahead panel, opened by "Age the Sun" (start sheet) and by the ruler's note when it is moved into deep time.
   let aheadOpen = $state(false);
   let aheadTarget = $state(0);
@@ -1673,7 +1674,7 @@
       if ((lens.names ?? "") === layer) layerLabels = m;
     });
   });
-  const shown = $derived(relabel(ahead && ahead.snapshots[aheadAt] ? sceneAt(timed, ahead, ahead.snapshots[aheadAt]!) : timed, layerLabels));
+  const shown = $derived(relabel(ahead && ahead.snapshots[aheadAt] ? sceneAt(timed, ahead, ahead.snapshots[aheadAt]!, aheadRunning) : timed, layerLabels));
   const lit = $derived(describeLight(litFromSystem(shown)));
   const lightNames = $derived(new Map(shown.subjects.map((x) => [x.address, x.label])));
   const lightColours = $derived.by(() => {
@@ -3387,7 +3388,7 @@
             <button type="button" class="linkbtn" onclick={() => void drive("what_if", { does: "drop" })}>Throw away</button>
           {:else}
             {#if !ahead && !viewing}<button type="button" class="linkbtn quiet" onclick={() => void drive("what_if", { does: "open" })} title="Try changes on a branch; the chart's history does not move until you keep them">What if…</button>{/if}
-            <LookAhead bind:this={lookAhead} bind:open={aheadOpen} bind:target={aheadTarget} {session} {scene} seen_s={seenSecond(ws)} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => void drive("desk", { desk: "build" })} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && ws.setClock?.(reopenAt(ws.time!, atAge(ws.birth_s ?? PRESENT_S, now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
+            <LookAhead bind:this={lookAhead} bind:open={aheadOpen} bind:target={aheadTarget} {session} {scene} seen_s={seenSecond(ws)} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} bind:running={aheadRunning} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => void drive("desk", { desk: "build" })} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && ws.setClock?.(reopenAt(ws.time!, atAge(ws.birth_s ?? PRESENT_S, now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
           {/if}
           {#if whatNote}<span class="note" role="status" title={whatNote}>{whatNote}</span>{/if}
         </span>{/if}

@@ -158,7 +158,7 @@ test("GU1 view tables: the sky and the air before far ground, looked up, match t
     const mr = [0, 0, 0];
     const tl = [0, 0, 0];
     const tm = [0, 0, 0];
-    for (const [az, el] of [[0, 30], [0, 3], [5, 6], [40, 1], [90, 10], [180, 0.5], [130, 60], [10, sunDeg + 2]]) {
+    for (const [az, el] of [[0, 30], [0, 3], [5, 6], [40, 1], [90, 10], [180, 0.5], [130, 60], [10, Math.max(0.5, sunDeg + 2)]]) {
       const a = (az * Math.PI) / 180;
       const e = (el * Math.PI) / 180;
       const d = [Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)];
@@ -191,6 +191,24 @@ test("GU1 view tables: the sky and the air before far ground, looked up, match t
       assert.ok(top > 0.01 && top < 10, `largest entry ${top}`);
     }
   }
+});
+
+test("the sky below a level horizon, where the ground drops away, is the horizon's air and never a black band", () => {
+  const R = 3.39e6;
+  const ga = groundAir({ ...airShapeOf({ rayleigh_m: [1.6e-7, 3.6e-7, 8.8e-7], scale_height_m: 11.1e3 }, R), haze: { tau: 0.5, albedo: dustAlbedo, g: 0.7, phase: grainPhase(1.5, dustAlbedo)! } }, R);
+  const sun = sunAt(8);
+  const at = (el: number, z0: number): number => {
+    const e = (el * Math.PI) / 180;
+    const out = [0, 0, 0];
+    skyFromTables(ga, viewTables(ga, z0, sun[2]), [0, Math.cos(e), Math.sin(e)], sun, out);
+    return out[1]!;
+  };
+  // On the smooth world's own level (a canyon floor is below it, and reads the same row), and from three kilometres up.
+  for (const z0 of [0, 3000])
+    for (const el of [-0.2, -2, -6]) {
+      const share = at(el, z0) / at(0.3, z0);
+      assert.ok(share > 0.7 && share < 1.5, `${el}° from ${z0} m: ${share.toFixed(3)} of the light just above the horizon`);
+    }
 });
 
 test("GU1 eye: what is in view, as the sun sinks, never draws brighter than at noon", () => {

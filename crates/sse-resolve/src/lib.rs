@@ -9,6 +9,7 @@
 //! Suites supply envelopes (as data or by building them in code).
 #![forbid(unsafe_code)]
 
+pub mod books;
 pub mod dist;
 pub mod envelope;
 pub mod harness;
@@ -19,6 +20,7 @@ pub mod resolve;
 pub mod scenario;
 pub mod thing;
 
+pub use books::{Account, Amounts, Books, Counter, Transfer};
 pub use dist::{Distribution, Sample};
 pub use envelope::{
     Budget, ChildTemplate, CountSpec, Envelope, EnvelopeError, FieldSpec, LifeSpec, PartitionSpec,
@@ -47,6 +49,8 @@ pub fn ops() -> Vec<(&'static str, CostClass, &'static str)> {
     ]
 }
 
+#[cfg(test)]
+mod books_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

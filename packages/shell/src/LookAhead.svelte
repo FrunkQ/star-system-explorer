@@ -16,6 +16,7 @@
     scene,
     ahead = $bindable(null),
     at = $bindable(0),
+    running = $bindable(false),
     onkept,
     given = null,
     writeBack = false,
@@ -29,6 +30,8 @@
     scene: SystemScene;
     ahead?: LookedAhead | null;
     at?: number;
+    /** Whether the ages are being shown one after another (Run). */
+    running?: boolean;
     onkept: (note: string, now_myr: number | null, state_hash: string) => void;
     given?: SystemSpec | null;
     writeBack?: boolean;
@@ -107,7 +110,6 @@
   // The model's own steps are the beat: long ones while nothing changes, short ones where the star turns quickly.
   const PACES = [3, 8, 20];
   let pace = $state(8);
-  let running = $state(false);
   function play() {
     if (running) return void (running = false);
     if (at >= last) at = 0;

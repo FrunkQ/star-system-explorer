@@ -216,6 +216,23 @@ export function widthLine(width_m: number): { words: string; power: string; exp:
 const SUP: Record<string, string> = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
 const superscript = (n: number) => String(n).replace(/./g, (c) => SUP[c] ?? c);
 
+// --- our galaxy, seen from far off ---------------------------------------------------------------------------------
+
+/**
+ * How wide the picture is, m, when our galaxy starts to be drawn as itself among the galaxies nearby, and when it is
+ * wholly so (Alex, 26 Dec 2026: "how do you make the link between the two?"). At 12 Mpc across, the neighbourhood's own
+ * reach, a galaxy is a point or two of a screen: it comes in as the point of light it is there, and grows from that with
+ * the zoom. It never fades in already large where its own level begins.
+ */
+export const ARRIVES_M: readonly [number, number] = [12e6 * constant("pc"), 5e6 * constant("pc")];
+/** How far our galaxy has come to be drawn as itself in a picture `width_m` across: 0 not yet, 1 wholly. */
+export function arrival(width_m: number): number {
+  const [from, to] = ARRIVES_M;
+  if (!(width_m > 0)) return 0;
+  const k = Math.max(0, Math.min(1, Math.log(from / width_m) / Math.log(from / to)));
+  return k * k * (3 - 2 * k);
+}
+
 // --- the ports' answers ----------------------------------------------------------------------------------------
 
 /** The web cube's field of view, top to bottom (Web3D draws with it; its journey port aims with it). */

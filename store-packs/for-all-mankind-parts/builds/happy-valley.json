@@ -566,7 +566,7 @@
   },
   {
    "key": "dome-1",
-   "part": "crew-sphere",
+   "part": "fan.for-all-mankind-parts.base-dome",
    "placements": [
     {
      "from": "2008-01-01",
@@ -586,7 +586,7 @@
   },
   {
    "key": "dome-2",
-   "part": "crew-sphere",
+   "part": "fan.for-all-mankind-parts.base-dome",
    "placements": [
     {
      "from": "2008-01-01",
@@ -606,7 +606,7 @@
   },
   {
    "key": "dome-3",
-   "part": "crew-sphere",
+   "part": "fan.for-all-mankind-parts.base-dome",
    "placements": [
     {
      "from": "2008-01-01",
@@ -626,7 +626,7 @@
   },
   {
    "key": "dome-4",
-   "part": "crew-sphere",
+   "part": "fan.for-all-mankind-parts.base-dome",
    "placements": [
     {
      "from": "2008-01-01",
@@ -646,7 +646,7 @@
   },
   {
    "key": "dome-5",
-   "part": "crew-sphere",
+   "part": "fan.for-all-mankind-parts.base-dome",
    "placements": [
     {
      "from": "2008-01-01",
@@ -666,7 +666,7 @@
   },
   {
    "key": "dome-6",
-   "part": "crew-sphere",
+   "part": "fan.for-all-mankind-parts.base-dome",
    "placements": [
     {
      "from": "2008-01-01",

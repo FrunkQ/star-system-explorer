@@ -1030,6 +1030,194 @@
       "year_src": "the show's timeline"
      },
      {
+      "id": "fan.for-all-mankind-parts.base-dome",
+      "name": "Pressure dome",
+      "kind": "habitat",
+      "figures": {
+       "volume_m3": {
+        "v": 21300.451520495,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its outline turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         32.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         16.0,
+         0.0,
+         16.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         16.0,
+         16.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         16.0,
+         0.0,
+         -16.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         16.0,
+         -16.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 32.0,
+       "radius_m": 16.0,
+       "profile": [
+        [
+         0,
+         1
+        ],
+        [
+         0.5,
+         1
+        ],
+        [
+         0.62941,
+         0.965926
+        ],
+        [
+         0.75,
+         0.866025
+        ],
+        [
+         0.853553,
+         0.707107
+        ],
+        [
+         0.933013,
+         0.5
+        ],
+        [
+         0.982963,
+         0.258819
+        ],
+        [
+         1.0,
+         0.0
+        ]
+       ],
+       "look": "outline",
+       "shape_src": "ours: half a ball over a straight wall; set with its middle at the floor, the wall is its foundation, down to the ground on a slope"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "grows with its room (ours)"
+      },
+      "year": 2008,
+      "year_src": "the show's timeline"
+     },
+     {
       "id": "fan.for-all-mankind-parts.asteroid-rock",
       "name": "Asteroid",
       "kind": "decoration",
@@ -8893,7 +9081,7 @@
         },
         {
          "key": "dome-1",
-         "part": "crew-sphere",
+         "part": "fan.for-all-mankind-parts.base-dome",
          "on": "hub",
          "place": "hull",
          "length_m": 32.0,
@@ -8905,7 +9093,7 @@
         },
         {
          "key": "dome-2",
-         "part": "crew-sphere",
+         "part": "fan.for-all-mankind-parts.base-dome",
          "on": "hub",
          "place": "hull",
          "length_m": 32.0,
@@ -8917,7 +9105,7 @@
         },
         {
          "key": "dome-3",
-         "part": "crew-sphere",
+         "part": "fan.for-all-mankind-parts.base-dome",
          "on": "hub",
          "place": "hull",
          "length_m": 32.0,
@@ -8929,7 +9117,7 @@
         },
         {
          "key": "dome-4",
-         "part": "crew-sphere",
+         "part": "fan.for-all-mankind-parts.base-dome",
          "on": "hub",
          "place": "hull",
          "length_m": 32.0,
@@ -8941,7 +9129,7 @@
         },
         {
          "key": "dome-5",
-         "part": "crew-sphere",
+         "part": "fan.for-all-mankind-parts.base-dome",
          "on": "hub",
          "place": "hull",
          "length_m": 32.0,
@@ -8953,7 +9141,7 @@
         },
         {
          "key": "dome-6",
-         "part": "crew-sphere",
+         "part": "fan.for-all-mankind-parts.base-dome",
          "on": "hub",
          "place": "hull",
          "length_m": 32.0,
@@ -9370,7 +9558,7 @@
         },
         {
          "key": "dome",
-         "part": "crew-sphere",
+         "part": "fan.for-all-mankind-parts.base-dome",
          "on": "command",
          "place": "hull",
          "length_m": 24.0,

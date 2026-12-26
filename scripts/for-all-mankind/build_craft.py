@@ -23,7 +23,7 @@ VERSION = "0.1.0"
 WHITE, GREY, DARK, STEEL = "#D3D0C6", "#8A8E8D", "#4A4E53", "#686D72"
 BLACK, FOIL, RED, BLUE, OCHRE, SOVIET, HELIOS = "#26282B", "foil-gold", "#A8352A", "#33506E", "#B8792E", "#7E8A72", "#C8602C"
 CREW = ["air", "people", "power"]
-OWN = {"nuclear-engine-k32", "plasma-engine", "methane-engine", "ion-engine-block", "photon-sail", "wheel-hub", "asteroid-rock", "elevator-anchor", "swept-wing"}
+OWN = {"base-dome", "nuclear-engine-k32", "plasma-engine", "methane-engine", "ion-engine-block", "photon-sail", "wheel-hub", "asteroid-rock", "elevator-anchor", "swept-wing"}
 FEED = ["propellant", "power"]
 H2 = "hydrogen"
 
@@ -100,6 +100,8 @@ def parts():
          "shape": {"hint": "panel", "length_m": 18.0, "radius_m": 0.5, "span_m": 10.0, "taper": 0.22, "sweep_m": 9.0, "shape_src": "ours: a wing or a fin, swept back; it grows both ways"},
          "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}, "year": 1983, "year_src": "the show's timeline"},
         body("wheel-hub", "Wheel hub, twelve ports", "node", 8.0, 5.0, "a drum that a wheel's twelve spokes stand out from", 1990, [[0, 0.8], [0.06, 1], [0.94, 1], [1, 0.8]], lines=CREW, ports=12, stretch=True),
+        body("base-dome", "Pressure dome", "habitat", 32.0, 16.0, "half a ball over a straight wall; set with its middle at the floor, the wall is its foundation, down to the ground on a slope", 2008,
+             [[0, 1], [0.5, 1]] + [[round(0.5 + 0.5 * math.sin(math.radians(a)), 6), round(math.cos(math.radians(a)), 6)] for a in (15, 30, 45, 60, 75, 90)], lines=CREW, ports=4, stretch=True),
         body("asteroid-rock", "Asteroid", "decoration", 1100.0, 420.0, "a lumpy potato 1.1 km long: the show gives its length and nothing else", 2003,
              [[0, 0.05], [0.04, 0.42], [0.13, 0.71], [0.24, 0.82], [0.33, 0.78], [0.45, 0.93], [0.58, 1], [0.7, 0.9], [0.8, 0.86], [0.91, 0.58], [0.98, 0.25], [1, 0.05]],
              (1.1e9, "ours: its outline at 2.6 times the weight of water, as stony asteroids are"), lines=[]),
@@ -724,7 +726,7 @@ def happy_valley():
     b.on("2008-01-01")
     for i in range(6):
         # Great domes north of the old base; the show has several, their size and number are ours.
-        b.stand(f"dome-{i + 1}", "crew-sphere", -9 + 10.5 * (i % 3), 23 + 11 * (i // 3), 0.0, L=32.0, R=16.0, paint="#A9C4B8")
+        b.stand(f"dome-{i + 1}", "base-dome", -9 + 10.5 * (i % 3), 23 + 11 * (i // 3), 0.0, L=32.0, R=16.0, paint="#A9C4B8")
     b.room("fusion", "room-fusion", 30, -8, 0, GREY)
     b.room("offices-helios", "room-hall-3x4", 6, 13, 0, HELIOS)
     b.room("offices-kuragin", "room-hall-3x4", 1, 15, 0, SOVIET)
@@ -771,7 +773,7 @@ def isn_base():
     b.room("lab", "room-lab", 3, 0, 270)
     b.room("garage", "room-garage", -3, 0, 90, OCHRE)
     b.room("fusion", "room-fusion", 14, 6, 0, GREY)
-    b.stand("dome", "crew-sphere", 1.5, 20, 0.0, L=24.0, R=12.0, paint="#A9C4B8")
+    b.stand("dome", "base-dome", 1.5, 20, 0.0, L=24.0, R=12.0, paint="#A9C4B8")
     return b
 
 
