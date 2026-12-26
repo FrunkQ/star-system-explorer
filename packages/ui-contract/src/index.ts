@@ -148,13 +148,14 @@ export type { SoundLabel, SoundLayer, SoundTier, SoundSource, ScoreNote, SoundSc
 // AS2: how a world's own air carries a clip and bends a voice.
 export { NEAR_M, airPath, bandAt, airWords } from "./sound-air.ts";
 export type { SoundAir, SoundBand, SoundMaker, AirPath, PathBand } from "./sound-air.ts";
+export * from "./listen.ts";
 export { LIGHT_SCHEMA, BANDS, LINES, HONESTY_WORDS, SYMBOLS, DRAPER_K, planck, thermalColour, checkLightRecipe, paint, describeLight, litFromSystem, litFromPlayers, teffFromSpectral, linearSrgb, xyz, cmf, bandRadiance } from "./light.ts";
 export type { BandRecipe, Honesty, LightDescription, LitBody } from "./light.ts";
 export { indexOf, nodeAt, channelOf, sampleTable, texelOf, rgbaOf } from "./table.ts";
 export type { Table, TableAxis, TableChannel, TableSampling, Spacing } from "./table.ts";
 export { importedSystems, sceneFromImport, reportSummary, leftOutLines, sceneFromFormation, worldWords, noWorldsWhy, companionWorlds, sceneFromResolved, listedTitle, cloudShape, cloudSubjects, v3BeltShape, R_EARTH_M, R_SUN_M } from "./make.ts";
 export type { V3Imported, ImportReport, ImportDifference, ImportLeftOut, ImportedSystem, FormationRan, FormationRequest, FormationWorld, Adopted, SystemResolved, ListedSystem, LeftoverCloud } from "./make.ts";
-export { specFromScene, sceneAt, snapshotAt, snapshotAge, beltsMoved, deathOf, shedAsks, shedShell, LEAVING_SEEN_TO, fateEvents, subjectNames, fmtAge, fmtAgeAmong, starWords, BLACK_HOLE, KIND_WORDS, PHASE_WORDS, Z_SUN } from "./fate.ts";
+export { specFromScene, sceneAt, snapshotAt, snapshotAge, lightDisagrees, beltsMoved, deathOf, shedAsks, shedShell, LEAVING_SEEN_TO, fateEvents, subjectNames, fmtAge, fmtAgeAmong, starWords, BLACK_HOLE, KIND_WORDS, PHASE_WORDS, Z_SUN } from "./fate.ts";
 export type { SystemSpec, LookedAhead, FateEvent, FateSnapshot } from "./fate.ts";
 export { checkWorldStack, formatKm, kindPhrase, regionCounts, cutRadius } from "./world.ts";
 export type { WorldStack, WorldShell, WorldRegion, WorldFeature, LadderLine, WorldStackRead } from "./world.ts";

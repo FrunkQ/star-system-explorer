@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { longTimeWords, webGlowMeter, webLightCloud, WEB_GLOW } from "../src/web-light.ts";
+import type { WebGalaxyData } from "../src/web-cube.ts";
 
 // A 2-a-side cube 8 Mpc across: parcels on their starting grid, one squeezed (room 0.1), one spread (room 4).
 const v = {
@@ -40,6 +41,23 @@ test("the meter reads the web absurdly dim, and falls as the square of the dista
   const g = webGlowMeter(webLightCloud(v, [galaxy]), { eye: [0, 0, 60], forward: [0, 0, -1], up: [0, 1, 0], fovY: 0.8, aspect: 1 });
   assert.ok(Number.isFinite(g) && g > near, `galaxies add light (${g})`);
   assert.equal(webGlowMeter(c, { eye: [0, 0, 60], forward: [0, 0, 1], up: [0, 1, 0], fovY: 0.8, aspect: 1 }), 0, "looking away reads nothing");
+});
+
+test("a galaxy passing the eye neither blinds the meter nor drops out of it with a jump", () => {
+  const read = (galaxies: WebGalaxyData[] | null, eye: [number, number, number]) => webGlowMeter(webLightCloud(v, galaxies), { eye, forward: [0, 0, -1], up: [0, 1, 0], fovY: 0.7, aspect: 16 / 9 });
+  const p = galaxy.position;
+  // Just in front of the eye, inside the web: with a bare inverse square this one galaxy read thousands of times the web.
+  const eye: [number, number, number] = [p[0] - v.centre[0], p[1] - v.centre[1], p[2] - v.centre[2] + 0.05];
+  const web = read(null, eye);
+  const passing = read([galaxy], eye);
+  assert.ok(web > 0 && passing / web < 1.5, `under two thirds of a stop (${web} to ${passing})`);
+});
+
+test("flying through the web, the meter never steps", () => {
+  const c = webLightCloud(v, [galaxy]);
+  const at = (z: number) => webGlowMeter(c, { eye: [0.4, 0.3, z], forward: [0, 0, -1], up: [0, 1, 0], fovY: 0.7, aspect: 16 / 9 });
+  const top = at(6);
+  for (let z = 6; z > -1; z -= 0.01) assert.ok(Math.abs(at(z) - at(z - 0.01)) < 0.02 * top, `a step at ${z.toFixed(2)}: ${at(z)} to ${at(z - 0.01)}, from ${top}`);
 });
 
 test("shutter times in words a person can hold", () => {

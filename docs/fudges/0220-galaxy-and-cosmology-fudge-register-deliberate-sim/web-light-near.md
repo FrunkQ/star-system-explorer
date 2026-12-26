@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer web-light.ts (V9w4) web light: a galaxy near the camera | In True's web a listed galaxy is a point whose light falls as 1/(d² + near²), near = 8 display Mpc, both as drawn and in the camera's meter, not as 1/d² | each galaxy is one pixel: with a bare inverse square one passing the camera flared across the frame for a single picture and pulled the exposure down, dimming the whole web | Draw a galaxy wider than a pixel as its own disc, its light spread over the sky it covers, so its surface brightness stays the same however near it is | documented |

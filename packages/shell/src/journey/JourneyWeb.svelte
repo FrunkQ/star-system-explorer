@@ -39,6 +39,16 @@
     return { home, cube: c.web, galaxies: g.web, strands: st.web, route: [...route.slice(0, -1), drawn] };
   }
   // Kept by the session's node store (UR3): the web's layer, its backdrop and a second journey share one set of reads.
+  /** The dark matter and gas of the same web, for its lens: finer parcels in the cube the light is drawn from. */
+  async function readMatter(s: Session, cube: Cube): Promise<{ strands: Strands; haloes: Galaxies | null } | null> {
+    if (!s.webStrands) return null;
+    const { centre, extent: extent_mpc } = cube.volume;
+    const ask = { centre: [...centre] as V3, extent_mpc, n: STRANDS_N };
+    const st = await s.webStrands(ask);
+    if (!st.ok) return null;
+    const h = await s.webGalaxies?.({ ...ask, strands: true, galaxy_floor_msun: 1e11 * (extent_mpc / 100) ** 3 });
+    return { strands: st.web, haloes: h?.ok ? h.web : null };
+  }
   async function readWeb(s: Session, fly: boolean): Promise<Reads> {
     const h = await s.homeGalaxy(fly);
     if (!h.ok) return `home galaxy: ${h.message}`;
@@ -69,6 +79,8 @@
     inner = null,
     fly = false,
     onway,
+    matter = false,
+    onmatter,
   }: {
     session: ViewSession;
     cam: JourneyCamera | null;
@@ -78,6 +90,10 @@
     /** The journey may fly along the strands before it zooms: told once, before `onready`, with the way where there is one. */
     fly?: boolean;
     onway?: (route: V3[]) => void;
+    /** Seen through the Dark matter and gas lens, where the light is what is drawn otherwise. */
+    matter?: boolean;
+    /** How that lens is getting on: still reading, drawn, or not to be had here. */
+    onmatter?: (is: "reading" | "ready" | "none") => void;
   } = $props();
 
   let cube = $state.raw<WebCube | null>(null);
@@ -101,6 +117,17 @@
       onready?.({ ok: true, note: found ? `home moved ${sayNumber(found.moved_mpc, 2)} Mpc by the cube's step` : "home is under the cube's light floor: aimed at its catalogue place" });
     });
   });
+  // Read at the first press, and kept.
+  let dark = $state.raw<{ strands: Strands; haloes: Galaxies | null } | null>(null);
+  let asked = false;
+  $effect(() => {
+    const c = cube;
+    if (!matter || !c || asked || strands) return;
+    asked = true;
+    untrack(() => onmatter)?.("reading");
+    void readMatter(session, c).then((r) => ((dark = r), onmatter?.(r ? "ready" : "none")));
+  });
+  const drawn = $derived(strands ?? (matter ? (dark?.strands ?? null) : null));
   const aim = $derived.by(() => {
     if (!cam || !target) return null;
     const { eye, target: at } = webEye(cam, target, WEB_CUBE_FOV);
@@ -109,5 +136,5 @@
 </script>
 
 {#if cube}
-  <Web3D {cube} {galaxies} {strands} strandHaloes={strands ? galaxies : null} look="true" hud={false} {inner} aim={aim ?? { eye: [target?.[0] ?? 0, target?.[1] ?? 0, (target?.[2] ?? 0) + 300], target: target ?? [0, 0, 0] }} />
+  <Web3D {cube} {galaxies} strands={drawn} strandHaloes={strands ? galaxies : drawn ? (dark?.haloes ?? null) : null} look="true" hud={false} {inner} aim={aim ?? { eye: [target?.[0] ?? 0, target?.[1] ?? 0, (target?.[2] ?? 0) + 300], target: target ?? [0, 0, 0] }} />
 {/if}

@@ -4,7 +4,7 @@
 // line does not move until the GM keeps the branch.
 import { primaryOf, type SceneFact, type SceneEvent, type SceneSubject, type ShedShell, type StarThen, type SystemScene } from "./scene.ts";
 import { constant } from "./sheet.ts";
-import { roundTo, say } from "./figures.ts";
+import { roundTo, say, sayNumber } from "./figures.ts";
 import { fromYears } from "./clock.ts";
 import { PRESENT_S } from "./present.ts";
 
@@ -185,8 +185,15 @@ function orbitThen(o: NonNullable<SceneSubject["orbit"]>, a_au: number, mass_sha
   return { ...rest, a_au, ...(period_s ? { period_s: period_s * Math.sqrt((a_au / o.a_au) ** 3 / mass_share) } : {}) };
 }
 
-/** Hurley, Pols and Tout (2000) fits are calibrated with the Sun at Z = 0.02. */
-export const Z_SUN = 0.02;
+/** The star's age at the chart's date, the ruler's years. */
+const ageOnChart = ({ now_yr: age }: SystemScene): number => age;
+
+/**
+ * The Sun's measured metal share. The kernel puts it on the scale of its stellar fits itself (sse-atoms `hurley`, where
+ * the Sun is 0.02): given 0.02 here it was scaled twice, and every star aged as if it held two fifths more metal than it
+ * does, 12 % too faint for the Sun.
+ */
+export const Z_SUN = constant("Z_sun");
 
 const num = (facts: readonly SceneFact[], field: string) => {
   const v = facts.find((f) => f.field === field)?.value;
@@ -203,8 +210,7 @@ export function specFromScene(scene: SystemScene, at_s: bigint = PRESENT_S): { s
   const star = primaryOf(scene);
   if (!star) return { error: "no star in this system" };
   const mass = num(star.facts, "mass_sun");
-  // The star's age at the chart's date, the ruler's years.
-  const { now_yr: age_yr } = scene;
+  const age_yr = ageOnChart(scene);
   if (mass === undefined) return { error: `${star.label} has no mass` };
   const assumed: string[] = [];
   const feh = num(star.facts, "metallicity");
@@ -400,6 +406,24 @@ export function snapshotAge(r: LookedAhead, at: number): string {
   }
   const near = (x: FateSnapshot | undefined) => (x && !close(since(x)) ? x.age_myr : undefined);
   return fmtAgeAmong(s.age_myr, near(r.snapshots[at - 1]), near(r.snapshots[at + 1]));
+}
+
+/** How far apart a star's light on the chart and in the ageing model may be before the panel says so, a share. */
+const LIGHT_AGREES = 0.05;
+
+/**
+ * The ageing model reads a star's mass, metals and age and works out its light. A star whose light was typed or measured
+ * can hold another one, and then the worlds of a look ahead start warmer or colder than the chart has them: said here,
+ * never passed over. Null when the two agree, or the chart holds no light, or shows another date than the model's now.
+ */
+export function lightDisagrees(scene: SystemScene, r: LookedAhead): string | null {
+  const star = primaryOf(scene);
+  const set = star && num(star.facts, "luminosity_sun");
+  const model = r.snapshots[0]?.star.luminosity;
+  if (!star || !set || !model || Math.abs(ageOnChart(scene) / 1e6 - r.now_myr) > 0.01 * r.now_myr) return null;
+  if (Math.abs(model / set - 1) <= LIGHT_AGREES) return null;
+  const x = (v: number) => sayNumber(v, 3);
+  return `${star.label} has ${x(set)} times the Sun's light on the chart, but the ageing model gives a star of its mass and age ${x(model)}. Look ahead uses the model's, so its worlds start ${model > set ? "warmer" : "colder"} here than the chart has them. A mass or age that fits the star's light would mend it.`;
 }
 
 /** Names for subjects in event text: the scene's labels, by address. */

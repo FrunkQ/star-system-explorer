@@ -39,6 +39,7 @@
   import { filterLayers } from "../../../skins/player/src/filters.ts";
   import { FilterChain, InfoPanel, onPhone, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import { hearHere } from "../../../sound/src/here.ts";
+  import ListenPanel from "../../../sound/src/ListenPanel.svelte";
   import { hullLoad, landerHull } from "../../../sound/src/lander-hull.ts";
   import { fallingName, groundUnder, latLonWords, placeWeatherForPlayers, placeWeatherOf, readPlaceWeather, weatherWords, type PlaceWeather, type SoundAir } from "../../../ui-contract/src/index.ts";
   import { hudOn } from "../../../ui-contract/src/index.ts";
@@ -2655,6 +2656,9 @@
     </div>
     {#if weatherHere || weatherBusy || weatherFailed}
       <WeatherCard where={site.label || latLonWords(site.lat, site.lon)} weather={weatherHere} busy={weatherBusy} failed={weatherFailed} shown={watching ? null : { on: weatherAll, set: (on) => (weatherAll = on) }} />
+    {/if}
+    {#if !watching && subject}
+      <ListenPanel reads={ctx!.session} {system} body={subject.address} lat={site.lat} lon={site.lon} day={campaignDay} when={weatherHere} />
     {/if}
   {/if}
 {/snippet}

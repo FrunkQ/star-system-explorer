@@ -49,6 +49,15 @@ try {
   assert.ok(await page.locator("[data-journey-caption]").isVisible());
   assert.ok(await page.locator("[data-web-3d][data-journey]").isVisible(), "the web cube's own view, aimed by the journey");
   await shot(page, "1-web");
+  // The web's stop offers the matter that shaped it, and goes back to its light.
+  const webLens = page.locator("[data-journey-web-lens]");
+  assert.equal(await webLens.getAttribute("data-journey-web-lens"), "light");
+  await webLens.getByText("Dark matter").click();
+  await page.waitForSelector("[data-journey-web-lens=ready]", { timeout: 120000 });
+  if ((await page.locator("[data-journey-layer=web] [data-web-3d]").getAttribute("data-tier")) === "gpu") await page.waitForSelector("[data-journey-layer=web] [data-lens=dark-matter]");
+  await shot(page, "1-web-dark-matter");
+  await webLens.getByText("Light", { exact: true }).click();
+  await page.waitForSelector("[data-journey-layer=web] [data-web-3d]:not([data-lens])");
 
   await page.keyboard.press("Space");
   assert.equal(await player.getAttribute("data-journey-early"), null, "waited for the warm-up: not early");

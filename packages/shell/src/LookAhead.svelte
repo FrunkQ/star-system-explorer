@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import ReportThis from "./report/ReportThis.svelte";
-  import { KIND_WORDS, fmtAge, pictureFrame, pictureNow, snapshotAge, specFromScene, starWords, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { KIND_WORDS, fmtAge, lightDisagrees, pictureFrame, pictureNow, snapshotAge, specFromScene, starWords, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -100,6 +100,7 @@
   }
   const snap = $derived(ahead?.snapshots[at]);
   const snapAge = $derived(ahead ? snapshotAge(ahead, at) : "");
+  const disagrees = $derived(ahead ? lightDisagrees(scene, ahead) : null);
   const last = $derived(ahead ? ahead.snapshots.length - 1 : 0);
 
   // Run: the ages shown one after another at a pace the person picks, on the picture's clock (so a film can step it).
@@ -169,6 +170,7 @@
           </label>
           <span class="note">The steps are long while the star is steady and short where it changes quickly.</span>
         </div>
+        {#if disagrees}<p class="note" data-light-disagrees>{disagrees}</p>{/if}
         <p class="note">Beyond {fmtAge(ahead.now_myr + ahead.horizon_myr)} the details are one plausible future, not a prediction: small differences now grow too large to follow.</p>
         <ol class="events" aria-label="What happens">
           {#each ahead.events as e, i (i)}
