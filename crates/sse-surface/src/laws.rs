@@ -37,7 +37,7 @@ pub(crate) fn run(id: &str, x: &[f64]) -> f64 {
 /// (its cache is named by that physics).
 #[derive(Clone, Debug)]
 pub(crate) struct CraterLaws {
-    moon: Law,
+    pub(crate) moon: Law,
     size: Law,
     burst: Law,
     saturation: Law,
@@ -67,18 +67,6 @@ impl CraterLaws {
             shape: held("sse.crater.fresh_shape"),
             roof: held("sse.crater.roof_cut"),
         }
-    }
-
-    /// The Moon's N(>1 km) per km², from its making to `t_myr`.
-    pub(crate) fn moon_count(&self, s: &ImpactSettings, t_myr: f64) -> f64 {
-        let x = [
-            t_myr / 1000.0,
-            s.chron_a,
-            s.chron_b,
-            s.chron_c,
-            s.chron_ref_gyr,
-        ];
-        ask(&self.moon, &x)
     }
 
     /// N(>D) / N(>1 km) of what is made.
@@ -144,8 +132,8 @@ impl CraterLaws {
     }
 
     /// Myr a crater lasts before it is a ghost, at a creep rate in m² per Myr.
-    pub(crate) fn fading_time(&self, s: &ImpactSettings, d_m: f64, creep_m2_myr: f64) -> f64 {
-        let x = [d_m, creep_m2_myr, s.degrade_coeff, s.ghost_fraction];
+    pub(crate) fn fading_time(&self, s: &ImpactSettings, d_m: f64, k: f64) -> f64 {
+        let x = [d_m, k, s.degrade_coeff, s.ghost_fraction];
         ask(&self.fading_time, &x)
     }
 

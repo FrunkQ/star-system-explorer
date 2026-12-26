@@ -43,4 +43,35 @@ Each was copied exactly, so nothing moves. They go in a later batch of their own
 | `plumes.rs` works a plume's height out itself | `sse.surface.plume_flight` | the same law, only its last digits differ |
 
 Also found: caves drew their number of passages with a copy of the Poisson draw that never went over 50 on average; they
-now use the shared one, which has no such limit. The two agree below a mean of 30, where every shipped world is.
+now use the shared one, which has no such limit. Below a mean of 30 the two are the same.
+
+## Did any world change?
+
+Ten worlds (Mars, Moon, Io, Europa, Titan, Venus, Earth, Ganymede, Mercury, Jupiter) were asked for whole tiles, landmarks
+and the ground close up, in the browser's kernel, before and after. Every number is the same but one: how much airless ground
+warms by day (`swing_k`), on the Moon and Mercury, moves in its tenth digit. The old code worked the Stefan-Boltzmann
+constant out from its parts; the block reads it from the data sheet, as every other block does.
+
+## What starts it
+
+`sse_physics::starts::ENGINES` has the surface engine's row: it starts when True draws a world, and its stages are the ones a
+real survey says it ran (`survey_tests.rs::every_fixture_surveys` holds the two together).
+
+## Speed
+
+In the browser's kernel in Node, best of two runs taken turn about with the old kernel, seconds before and after:
+
+| World | Map tiles | Landmarks | Ground close up |
+|---|---|---|---|
+| Mars | 3.9, 4.5 | 1.3, 1.5 | 1.8, 2.8 |
+| Io | 1.1, 1.4 | 0.35, 0.33 | 0.48, 0.62 |
+| Titan | 1.4, 1.6 | 0.30, 0.32 | 0.42, 0.59 |
+| Moon | 2.1, 1.9 | 1.2, 1.2 | 0.63, 0.69 |
+| Venus | 2.0, 2.3 | 0.30, 0.28 | 0.66, 0.93 |
+| Earth | 2.4, 2.6 | 1.2, 1.4 | 1.5, 1.7 |
+
+About 15% more in all. Nearly all of it is the search for each crater's date, which asks `sse.crater.moon_count` some 50
+times a crater with only the date changing: the case the formation work's `Law::fixed` is for. Use it here once it is on main.
+
+Two repeat asks went, with no answer changed: the renewals of the ground in each span of a world's past are worked out once
+for the world and not once for each crater, and the search for a crater's date stops when no number is left between its ends.

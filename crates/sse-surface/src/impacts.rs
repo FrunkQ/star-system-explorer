@@ -582,6 +582,14 @@ pub fn shield_height(sh: &Shield, v: [f64; 3], radius_km: f64) -> f64 {
     profiles::shield(r, sh.height_m)
 }
 
+impl CraterLaws {
+    /// The Moon's N(>1 km) per km², from its making to `t` Myr.
+    pub(crate) fn moon_count(&self, s: &ImpactSettings, t: f64) -> f64 {
+        let x = [t / 1000.0, s.chron_a, s.chron_b, s.chron_c, s.chron_ref_gyr];
+        crate::laws::ask(&self.moon, &x)
+    }
+}
+
 impl CraterField {
     fn regime_at(&self, t: f64) -> &str {
         self.spans

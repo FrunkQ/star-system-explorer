@@ -18,6 +18,7 @@ Owner thread: "Move hard-coded physics into editable blocks" (Opus, from 15 Dec 
 | RB7 | Climate stages usable in pack flows and the flow editor | built (`packages/RB7-climate-in-flows.md`) |
 | RB8 | Copies that never named their block: 9 blocks and further copies run; 2 forgotten blocks wired in; 5 superseded blocks removed; `audit-block-copies.py --unnamed`, in check.sh and CI since 23 Dec (Alex's yes) | merged PR 1290 (`packages/RB8-unnamed-copies.md`) |
 | RB5 | Slips since 7 Dec: rays, vents, streaks, solids, pair draws and orbits, giant vortices (23 blocks) | built (`packages/RB5-slipped-laws.md`): Rust laws 951 to 926 |
+| RB6 surface | The surface engine: 66 formula blocks and 7 locked code blocks, copied exactly; its row in the engines table | built (`packages/RB6-surface-laws.md`); atlas, rivers, sites, stamps and rocks wait for the near ground work, and four laws that exist twice wait for a core golden turn |
 | RB6+ | Big engines area by area (formation, cosmos, surface, weather, flight's entry march), then TypeScript laws onto baked tables | later |
 
 Standing rule for every builder: a new law is a formula block run through `sse_physics` (one call: `run`; in a loop:
