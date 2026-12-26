@@ -107,7 +107,8 @@ impl Growth {
     /// (radians, so less than nothing before it) and how fast it turns then
     /// (radians a Gyr). Between two rows the speed changes evenly.
     // plumbing: the arms' own turning, read out.
-    pub fn turns(&self, now: f64) -> Vec<[f64; 3]> {
+    pub fn turns(&self, now: &GalaxyState) -> Vec<[f64; 3]> {
+        let now = now.t_gyr;
         let mut h = ArmHistory(vec![]);
         for ((g, _), place) in self.discs.iter().zip(self.turning()) {
             if place.0 > 0.0 {

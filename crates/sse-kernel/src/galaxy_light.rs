@@ -468,7 +468,7 @@ pub(crate) fn satellite_tracks(
 // plumbing: the rows in the wire's units.
 fn turns(g: &Galaxy, seconds: &dyn Fn(f64) -> i64) -> Vec<(i64, f64, f64)> {
     let gyr = sse_cosmos::infall::GYR;
-    let rows = g.growth.as_ref().map_or(vec![], |w| w.turns(g.now.t_gyr));
+    let rows = g.growth.as_ref().map_or(vec![], |w| w.turns(&g.now));
     rows.iter()
         .map(|r| (seconds(r[0]), r[1], r[2] / gyr))
         .collect()

@@ -239,6 +239,8 @@ export const TAILS = {
   /** The grain comes as a cell is pulled out to this many times as long as it was: a disc not yet pulled is as smooth as
    * the picture it is taken from. */
   grain_at: 2,
+  /** How far its stars stray from its sheet by their own random speeds, at most, in the disc's depths. */
+  strays: 2,
   /** A sheet comes in and gives way to the rest over this share of its time: the kernel starts and ends it at once. */
   fade: 0.08,
   /** A wash light's width over the room it has, and the most and least of it, kpc and the disc's own depth. */
@@ -504,12 +506,11 @@ function sheetOf(d: TailDisc, from: string, brought: number) {
       // or they would mottle the disc.
       const u = ((wash ? i : i - washes) + (wash ? 0.5 : keyed01(seed, id, 0))) / (wash ? washes : cell.n - washes);
       const share = wash ? (1 - TAILS.in_grains) / washes : TAILS.in_grains / (cell.n - washes);
-      // A smooth one is as wide as the disc is deep, so it needs no straying.
       const v = wash ? (((i * steps.get(washes)!) % washes) + 0.5) / washes : keyed01(seed, id, 1);
       // Drawn out long, the lattice would show as beads on a string: each strays to a place of its own as the grain comes.
       const [su, sv] = wash ? [along((i + keyed01(seed, id, 0)) / washes), along(keyed01(seed, id, 1))] : [along(u), along(v)];
       const part = d.of === "host" ? edge(cell.ring, cell.spoke, u, v) : 1;
-      return { wash, u: along(u), v: along(v), su, sv, off: wash ? ([0, 0, 0] as const) : ([g(id, 2), g(id, 4), g(id, 6)] as const), share: part * (cell.n > washes ? share : 1 / washes), alone: part / washes };
+      return { wash, u: along(u), v: along(v), su, sv, off: [g(id, 2), g(id, 4), g(id, 6)] as const, share: part * (cell.n > washes ? share : 1 / washes), alone: part / washes };
     });
   });
   const whole = inCell.map((of) => of.reduce((a, x) => a + x.share, 0));
@@ -526,8 +527,10 @@ function sheetOf(d: TailDisc, from: string, brought: number) {
     brought,
     msun,
     n,
-    /** `lit`: a cell's light in each ring, and its colour. */
-    draw(t: number, shown: number, lit: readonly Light[], put: (thrown: boolean, x: number, y: number, z: number, size: number, out: number, rgb: readonly number[]) => void) {
+    /** `lit`: a cell's light in each ring, and its colour. `turned`: how far its disc would have gone round since it was
+     * pulled, radians. Its stars stray by that many of the disc's depths, which is what their own random speeds come to,
+     * until their orbits turn them back (`TAILS.strays`): a loop's rim is then soft and not a clean fold. */
+    draw(turned: number, t: number, shown: number, lit: readonly Light[], put: (thrown: boolean, x: number, y: number, z: number, size: number, out: number, rgb: readonly number[]) => void) {
       for (const [k, at] of all.entries()) cornerAt(d, k, t, at);
       // What its dwarfs hold is drawn with them.
       const held = new Map<number, number>();
@@ -535,13 +538,17 @@ function sheetOf(d: TailDisc, from: string, brought: number) {
         const there = tidalShown(w, t);
         if (there > 0) for (const [cell, stars] of w.takes) held.set(cell, (held.get(cell) ?? 0) + there * stars);
       }
+      const strays = TAILS.strays * (1 - Math.exp(-turned / TAILS.strays)) * d.depth_kpc;
       const p = [0, 0, 0];
       const near = new Float64Array(48);
       for (const [n, cell] of cells.entries()) {
         for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) near[3 * (4 * r + k) + j] = corner(cell.ring + r - 1, cell.spoke + k - 1, j);
         const [room, long] = roomOf((r, k, j) => near[3 * (4 * (r + 1) + k + 1) + j]!);
         const grain = Math.min(1, Math.max(0, (long / (had[n]! || 1) - 1) / (TAILS.grain_at - 1)));
-        const wide = Math.min(TAILS.widest, Math.max(d.depth_kpc, TAILS.wide * Math.sqrt(room / Math.max(1, cell.n * (1 - TAILS.grains)))));
+        const even = Math.hypot(Math.max(d.depth_kpc, TAILS.wide * Math.sqrt(room / Math.max(1, cell.n * (1 - TAILS.grains)))), strays);
+        const wide = Math.min(TAILS.widest, even);
+        // A smooth light's own width does its straying, as far as it goes.
+        const [apart, about] = [Math.min(strays, Math.sqrt(even * even - wide * wide)), Math.hypot(d.depth_kpc, strays)];
         // A dwarf's stars come off what the cell has.
         const rest = Math.max(0, 1 - (held.get(cell.cell) ?? 0) / (whole[n]! || 1));
         for (const x of inCell[n]!) {
@@ -551,7 +558,7 @@ function sheetOf(d: TailDisc, from: string, brought: number) {
               const here = grain < 1 ? x.v[r]! * x.u[k]! : 0;
               sum += (here + grain * (x.sv[r]! * x.su[k]! - here)) * near[3 * (4 * r + k) + j]!;
             }
-            p[j] = sum + d.depth_kpc * x.off[j]!;
+            p[j] = sum + (x.wash ? apart : about) * x.off[j]!;
           }
           put(cell.thrown || d.of === "host", p[0]!, p[1]!, p[2]!, x.wash ? wide : STREWN.grain_most, shown * lit[cell.ring]!.per * rest * (grain * x.share + (1 - grain) * (x.wash ? x.alone : 0)), lit[cell.ring]!.rgb);
         }
@@ -773,7 +780,8 @@ export function movingGalaxy(m: GalaxyMotion, lit: LitAt, band: GalaxyBand = "vi
           const ring = lights.ring(x.d.rings_kpc[i]!, i + 1 < x.d.each_msun.length ? x.d.rings_kpc[i + 1]! : Infinity, lit_s);
           return { per: ring.per / x.d.spokes, rgb: ring.rgb };
         });
-        x.draw(t, shown * shining(host ? null : x.from), lit, (thrown, px, py, pz, size, out, rgb) => put(thrown ? streams : pulled, px, py, pz, size, out, rgb));
+        const turned = host ? turnedAt(m, t) - turnedAt(m, x.d.from_s) : (2 * Math.PI * (t - x.d.from_s)) / (DISC.turn_yr * YEAR());
+        x.draw(Math.abs(turned), t, shown * shining(host ? null : x.from), lit, (thrown, px, py, pz, size, out, rgb) => put(thrown ? streams : pulled, px, py, pz, size, out, rgb));
       }
       pulled.stamp++;
       streams.stamp++;
