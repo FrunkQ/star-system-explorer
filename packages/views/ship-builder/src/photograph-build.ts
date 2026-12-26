@@ -5,10 +5,12 @@
 // card's wire look. Presentation only: a still never touches the kernel's state.
 import { mount, unmount } from "svelte";
 import type { AimResult, Pose, PostcardView, ViewContext, ViewPort } from "../../../ui-contract/src/index.ts";
+import { designById, type ShipState } from "../../../ui-contract/src/index.ts";
 import type { BuildRecipe } from "../../../renderer/src/index.ts";
 import { ShipBuilder } from "../../ship/src/index.ts";
 
-/** What a ship design's postcard names: `design:<id>`, a design kept in the campaign. */
+/** What a ship design's postcard names: `design:<id>`, a design kept in the campaign, and `design:<id>#<state>` for the
+ * ship standing in one of its states (YD19). */
 export const DESIGN_ABOUT = "design:";
 
 export interface BuildPhoto {
@@ -31,15 +33,25 @@ export interface BuildPhotoOptions {
 }
 
 /** The kept design a pose names, read from the campaign: its build and name, or why it cannot be drawn. */
-export async function designBuild(ctx: ViewContext, about: string): Promise<{ build: BuildRecipe; name: string } | string> {
+export async function designBuild(ctx: ViewContext, about: string): Promise<{ build: BuildRecipe; name: string; states: ShipState[]; state: string | null } | string> {
   if (!about.startsWith(DESIGN_ABOUT)) return "It is not a ship design's postcard.";
-  const id = about.slice(DESIGN_ABOUT.length);
-  const r = await ctx.session.designs();
-  if (!r.ok) return `The campaign's designs could not be read: ${r.message}`;
-  const d = r.designs.find((x) => x.id === id);
+  const [id, state] = about.slice(DESIGN_ABOUT.length).split("#") as [string, string?];
+  const d = await designById(ctx.session, id);
   if (!d) return "The ship design it shows is not kept in this campaign any more: keep the build as a design, then take the postcard again.";
   if (!("build" in d.design.made)) return "This design has no build of parts to draw.";
-  return { build: d.design.made.build as BuildRecipe, name: d.name || d.id };
+  const states = d.design.states ?? [];
+  const at = states.find((x) => x.id === state) ?? states[0];
+  return { build: d.design.made.build as BuildRecipe, name: d.name, states, state: at?.id ?? null };
+}
+
+/** The builder's stage colour, as the page's theme gives it. */
+function stageColour(host: HTMLElement): string {
+  const probe = document.createElement("i");
+  probe.style.color = "var(--b-stage)";
+  (host.querySelector(".stage") ?? host).append(probe);
+  const c = getComputedStyle(probe).color;
+  probe.remove();
+  return c;
 }
 
 /** Draw a kept ship design from `pose`, off screen, and keep the last frame. */
@@ -52,8 +64,9 @@ export async function photographBuild(o: BuildPhotoOptions): Promise<BuildPhoto>
   const host = document.createElement("div");
   host.setAttribute("aria-hidden", "true");
   host.dataset.stillOf = o.pose.about;
+  // The builder's read-only frame is 360 px tall unless told: it takes the still's own height, or every ship is squashed.
   // Off the page but laid out and painted, so the builder sizes its stage and its frames run.
-  host.style.cssText = `position:fixed;left:-${o.width + 100}px;top:0;width:${o.width}px;height:${o.height}px;overflow:hidden;pointer-events:none;display:grid;`;
+  host.style.cssText = `position:fixed;left:-${o.width + 100}px;top:0;width:${o.width}px;height:${o.height}px;overflow:hidden;pointer-events:none;display:grid;--builder-height:${o.height}px;`;
   document.body.append(host);
   const out = document.createElement("canvas");
   out.width = o.width;
@@ -63,6 +76,7 @@ export async function photographBuild(o: BuildPhotoOptions): Promise<BuildPhoto>
   let k = 0;
   let last = 0;
   let backend: "webgpu" | "webgl2" = "webgl2";
+  let backdrop = "";
   const onFrame = (e: Event) => {
     const d = (e as CustomEvent<{ canvas: HTMLCanvasElement; backend: "webgpu" | "webgl2" }>).detail;
     if (!taking || !d?.canvas) return;
@@ -71,7 +85,10 @@ export async function photographBuild(o: BuildPhotoOptions): Promise<BuildPhoto>
     k++;
     // Same task as the draw: the canvas still holds the frame. The stage may be a little off the still's size (the
     // builder's own frame): laid on to fill it.
-    g.clearRect(0, 0, o.width, o.height);
+    // The builder's canvas is see-through over its stage: the stage's own colour goes under it, or a saved picture has
+    // no background and shows whatever it is laid on.
+    g.fillStyle = backdrop;
+    g.fillRect(0, 0, o.width, o.height);
     g.drawImage(d.canvas, 0, 0, o.width, o.height);
   };
   host.addEventListener("sse-frame", onFrame);
@@ -79,7 +96,7 @@ export async function photographBuild(o: BuildPhotoOptions): Promise<BuildPhoto>
   const look = o.view.style === "wireframe" ? "wire" : "3d";
   const ws = { ...o.ctx.workspace, view: o.view, camera: null, aim: null, select: () => {}, turned: () => {} };
   const ctx: ViewContext = { ...o.ctx, workspace: ws as ViewContext["workspace"] };
-  const c = mount(ShipBuilder, { target: host, props: { ctx, saved: got.build, readonly: true, about: o.pose.about, look, onport: (p: ViewPort | null) => (port = p) } });
+  const c = mount(ShipBuilder, { target: host, props: { ctx, saved: got.build, readonly: true, still: true, states: got.states, standing: got.state ? { state: got.state } : null, about: o.pose.about, look, onport: (p: ViewPort | null) => (port = p) } });
   const left = () => Math.max(0, budget - (performance.now() - t0));
   const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
   try {
@@ -95,6 +112,7 @@ export async function photographBuild(o: BuildPhotoOptions): Promise<BuildPhoto>
     }
     if (!aimed) throw new Error("the ship builder did not start in time");
     if (!aimed.ok) throw new Error(`the ship builder could not take the postcard's camera: ${aimed.why}`);
+    backdrop = stageColour(host);
     taking = true;
     await (port as unknown as ViewPort).drawn();
     while (left() > 0 && (k === 0 || performance.now() - last < quiet)) await pause(Math.max(16, quiet / 4));

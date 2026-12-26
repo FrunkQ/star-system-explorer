@@ -8,7 +8,7 @@
 // every draft is checked as usual. A paper too long for the linked model is
 // refused before sending by the adapter (chat in agents.ts).
 import { draftLoop, type Ask, type LoopResult } from "./loop.ts";
-import { lookupIn, oracRequest, oracSystem, type Entry, type OracTarget } from "./orac.ts";
+import { lookupWith, oracRequest, oracSystem, type Entry, type LiveLookup, type OracTarget } from "./orac.ts";
 
 export interface Paper {
   name: string;
@@ -66,20 +66,20 @@ export function checkPlan(doc: unknown, catalogue: readonly Entry[], kinds: read
   if (!claims.length) out.push("claims must say at least what the paper's main result is");
   claims.forEach((c, i) => (typeof c?.claim === "string" && c.claim.trim()) || out.push(`claim ${i + 1} needs its sentence`));
   const keys = new Set(catalogue.map((e) => e.key));
-  for (const e of exists) if (!e || typeof e.key !== "string" || !keys.has(e.key)) out.push(`exists names ${JSON.stringify(e?.key)}, which is not a catalogue key: read the catalogue (find) and use its keys exactly`);
+  for (const e of exists) if (!e || typeof e.key !== "string" || (!keys.has(e.key) && !e.key.startsWith("figure:"))) out.push(`exists names ${JSON.stringify(e?.key)}, which is not a catalogue key: read the catalogue (find) and use its keys exactly`);
   for (const a of adds) if (!a || !kinds.includes(a.kind)) out.push(`adds names kind ${JSON.stringify(a?.kind)}; the kinds are ${kinds.join(", ")}`);
   missing.forEach((m, i) => (typeof m?.does === "string" && m.does.trim()) || out.push(`missing ${i + 1} needs what it would do`));
   return out;
 }
 
 /** Step one: Orac reads the paper and answers with a plan in words. Nothing is drafted and nothing can be accepted. */
-export async function planPaper(o: { paper: Paper; request: string; here?: string; targets: readonly OracTarget[]; catalogue: readonly Entry[]; ask: Ask; onRound?: Parameters<typeof draftLoop>[0]["onRound"] }): Promise<LoopResult<PaperPlan>> {
+export async function planPaper(o: { paper: Paper; request: string; here?: string; targets: readonly OracTarget[]; catalogue: readonly Entry[]; live?: LiveLookup; ask: Ask; onRound?: Parameters<typeof draftLoop>[0]["onRound"] }): Promise<LoopResult<PaperPlan>> {
   const kinds = o.targets.map((t) => t.kind);
   return draftLoop<PaperPlan>({
     system: oracSystem(o.targets, o.catalogue),
     request: [oracRequest(o.request || "Bring this paper into SSE.", o.here ?? ""), "", paperBlock(o.paper), "", PLAN_RULES].join("\n"),
     ask: o.ask,
-    lookup: lookupIn(o.catalogue),
+    lookup: lookupWith(o.catalogue, o.live),
     tries: 2,
     ...(o.onRound ? { onRound: o.onRound } : {}),
     async check(m) {

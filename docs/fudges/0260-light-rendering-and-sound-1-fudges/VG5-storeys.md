@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| VG5-storeys. `BUSH_SHARE`, `FUNGAL_SHARE`, `GROVE_M`, `GROVE_PULL`, `PLANT_REACH`, `keepAt` in `packages/renderer/src/ground-plants.ts` | Bushes take 0.16 of the low cover and rotters stand on about 0.03 of good damp ground; the second lineage gathers in groves about 90 m across; far trees are thinned to as few as 0.4 with wider crowns; which plant stands on which spot is a keyed draw | The kernel says how much of the ground trees and low plants hide, not how each storey is shared; the reach is what a graphics card can draw | Storeys and patches from seed spread, shade and gaps as trees fall (4.1) | starting set, 25 Dec 2026 |

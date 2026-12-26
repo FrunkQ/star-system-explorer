@@ -41,6 +41,7 @@ use sse_core::math as m;
 use sse_core::{Address, Seed};
 use sse_physics::Law;
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 
 /// One time bin of a component's births: the stars its galaxy made then and
 /// the gas they were made from.
@@ -640,6 +641,8 @@ enum Piece {
         beads: Vec<Bead>,
         whole: Around,
         boxes: Vec<Around>,
+        /// The most each box's beads can come to together, M☉/kpc³.
+        most: Vec<f64>,
     },
 }
 
@@ -748,12 +751,23 @@ impl Cloud {
 #[derive(Clone, Debug)]
 struct Shapes {
     t_gyr: f64,
+    /// Every strand's boxes, faintest first: the most a box can come to, and
+    /// the most it and all fainter ones can come to together.
+    faintest: Vec<(f64, f64)>,
     pieces: Vec<(usize, Piece)>,
 }
 
 impl Shapes {
     fn is_at(&self, t: f64) -> bool {
         self.t_gyr == t
+    }
+
+    /// The faintest box to read, when all the fainter ones together may be
+    /// left out for up to `spare`.
+    // plumbing: a search in a table.
+    fn faintest_read(&self, spare: f64) -> f64 {
+        let k = self.faintest.partition_point(|f| f.1 <= spare);
+        self.faintest.get(k).map_or(f64::INFINITY, |f| f.0)
     }
 }
 
@@ -763,7 +777,14 @@ impl Shapes {
 pub struct Cache {
     at: RefCell<Vec<Shapes>>,
     grids: RefCell<Vec<(u64, u64, std::rc::Rc<ClassGrid>)>>,
+    /// The counts' readings of all components together, by what they were
+    /// read from (bits): a sky asked for in steps and eighths reads the same
+    /// points each time. A pure function of the key, so keeping them changes
+    /// no answer.
+    read: RefCell<BTreeMap<[u64; 5], f64>>,
 }
+/// Readings kept (about 60 bytes each) before they are dropped.
+const READ_CAP: usize = 200_000;
 
 /// Each IMF point's luminosity class at each age bin (the count tree's).
 pub type ClassGrid = Vec<(f64, f64, Vec<usize>)>;
@@ -896,6 +917,10 @@ fn shapes(comps: &[Component], op: &OrbitParams, rp: &RemainsParams, t: f64) -> 
                     kind: if plunges { "shell" } else { "stream" },
                     whole: Around::of(&beads),
                     boxes: beads.chunks(BOXED).map(Around::of).collect(),
+                    most: beads
+                        .chunks(BOXED)
+                        .map(|c| c.iter().map(|b| b.top).sum())
+                        .collect(),
                     beads,
                 },
             ));
@@ -904,7 +929,25 @@ fn shapes(comps: &[Component], op: &OrbitParams, rp: &RemainsParams, t: f64) -> 
             pieces.push((i, Piece::Mixed(cloud)));
         }
     }
-    Shapes { t_gyr: t, pieces }
+    let mut faintest: Vec<(f64, f64)> = pieces
+        .iter()
+        .flat_map(|(_, p)| match p {
+            Piece::Mixed(_) => &[][..],
+            Piece::Strand { most, .. } => most,
+        })
+        .map(|m| (*m, 0.0))
+        .collect();
+    faintest.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut so_far = 0.0;
+    for (most, with_fainter) in &mut faintest {
+        so_far += *most;
+        *with_fainter = so_far;
+    }
+    Shapes {
+        t_gyr: t,
+        faintest,
+        pieces,
+    }
 }
 
 /// What is left of a torn member is called what most of its stars are now.
@@ -1047,7 +1090,9 @@ pub fn threads<'a>(
             let mut then: Vec<[f64; 4]> = (0..=4)
                 .map(|k| row(b.starts_s + (end - b.starts_s) * k as f64 / 4.0))
                 .collect();
-            for k in 1..=AGES {
+            // Still leaving, or gone only now: nothing comes after.
+            let ages = if last > end { AGES } else { 0 };
+            for k in 1..=ages {
                 let u = k as f64 / AGES as f64;
                 let r = row(end + (last - end) * u * u);
                 then.push(r);
@@ -1166,19 +1211,26 @@ pub fn shells(comps: &[Component], op: &OrbitParams, rp: &RemainsParams, t: f64)
 impl Piece {
     /// Solar masses per kpc³ at `x` (kpc).
     fn density(&self, x: [f64; 3]) -> f64 {
+        self.density_over(x, 0.0)
+    }
+
+    /// The same, leaving out every box of beads that cannot come to `from`.
+    // plumbing: a sum with its small terms left out.
+    fn density_over(&self, x: [f64; 3], from: f64) -> f64 {
         match self {
             Piece::Mixed(c) => c.density(m::sqrt(dot(x, x))),
             Piece::Strand {
                 beads,
                 whole,
                 boxes,
+                most,
                 ..
             } => {
                 if !whole.holds(x) {
                     return 0.0;
                 }
-                let near = boxes.iter().zip(beads.chunks(BOXED));
-                near.filter(|(b, _)| b.holds(x))
+                let near = boxes.iter().zip(most).zip(beads.chunks(BOXED));
+                near.filter(|((b, most), _)| **most >= from && b.holds(x))
                     .flat_map(|(_, c)| c)
                     .map(|b| b.density(x))
                     .sum()
@@ -1188,6 +1240,22 @@ impl Piece {
 }
 
 impl Cache {
+    /// The reading kept under `key`, made if it is not there.
+    // plumbing: a kept answer.
+    pub(crate) fn kept(&self, key: [f64; 5], make: impl FnOnce() -> f64) -> f64 {
+        let key = key.map(f64::to_bits);
+        if let Some(v) = self.read.borrow().get(&key) {
+            return *v;
+        }
+        let v = make();
+        let mut read = self.read.borrow_mut();
+        if read.len() >= READ_CAP {
+            read.clear();
+        }
+        read.insert(key, v);
+        v
+    }
+
     /// The count tree's class grid for the remains' ages (`oldest`, at
     /// `t_now`), made once.
     pub fn class_grid(
@@ -1217,6 +1285,21 @@ impl Cache {
         x: [f64; 3],
         t: f64,
     ) -> Vec<(usize, f64)> {
+        self.densities_within(comps, op, rp, x, t, 0.0)
+    }
+
+    /// The same, short by at most `spare` stars per kpc³ in all: the
+    /// faintest beads, which cannot come to it together, are not read.
+    // plumbing: the same reading with its small terms left out.
+    pub fn densities_within(
+        &self,
+        comps: &[Component],
+        op: &OrbitParams,
+        rp: &RemainsParams,
+        x: [f64; 3],
+        t: f64,
+        spare: f64,
+    ) -> Vec<(usize, f64)> {
         if comps.is_empty() {
             return vec![];
         }
@@ -1229,9 +1312,10 @@ impl Cache {
                 0
             }
         };
+        let from = at[k].faintest_read(spare);
         let mut out: Vec<(usize, f64)> = vec![];
         for (i, p) in &at[k].pieces {
-            let d = p.density(x);
+            let d = p.density_over(x, from);
             if d <= 0.0 {
                 continue;
             }

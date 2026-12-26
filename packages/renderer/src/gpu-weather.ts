@@ -1,0 +1,423 @@
+// The weather over the ground on the GPU (WX1): the cloud deck overhead and its shade, the murk of falling drops, wet
+// ground, and the drops themselves, near the eye, as streaks and splashes. Alex, 25 Dec 2026: rain "is not necessarily
+// water", behaves "as it would do at the speed/liquid", and is drawn "as a shader". So nothing is simulated: the
+// kernel's few numbers for this liquid in this air (ground-weather.ts) are uniforms, and each streak's place is worked
+// out in its own vertex from a hash and the time. A Titan rain falls slowly in fat drops because its numbers say so.
+//
+// One TSL source for WebGPU and WebGL2. Everything is camera-relative, as in gpu-surface.ts.
+import { ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, Group, HalfFloatType, InstancedBufferGeometry, BufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, type BufferGeometry } from "three";
+import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
+import { Fn, abs, clamp, cross, dot, exp, float, floor, fract, hash, instanceIndex, length, max, min, mix, normalize, select, smoothstep, sqrt, step, texture, uniform, uv, varying, vec2, vec3, vec4, positionLocal } from "three/tsl";
+import type { FlashAsk } from "../../ui-contract/src/index.ts";
+import { createFlash } from "./gpu-flash.ts";
+import { fresnelNode } from "./sea-node.ts";
+import { cloudLetsThrough, DECK_N, deckPattern, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather } from "./ground-weather.ts";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type N = any;
+
+/** The heads of a deck seen from above are this many times finer than its gaps. A whole number, so its drift still wraps. */
+const TOPS_FINER = 3;
+/** The broad pattern of the tops: this share of the gaps' repeats a metre, turned by this cosine and sine. */
+const TOPS_BROADER = 0.27;
+const ASKEW = [Math.cos(0.65), Math.sin(0.65)] as const;
+/** The pattern repeats over this many deck thicknesses (fudge register, WX1-deck). */
+const DECK_REPEATS = 14;
+/** The most light a flash throws on the ground, in the picture's own white times π (fudge register, WX2-flash). */
+const DAZZLE = 5;
+/** And the lumps of its underside over this many of its height above the ground. */
+const UNDERSIDE_REPEATS = 9;
+/** How soft a cloud's edge is, as a share of the pattern's range. */
+const DECK_EDGE = 0.14;
+/** How strongly a streak shows where the eye resolves it (fudge register, WX1-streaks). */
+const STREAK_SHOWS = 0.32;
+const FLAKE_SHOWS = 0.85;
+/** The share of the wet film smooth enough to mirror the sky (fudge register, WX1-falling). */
+const FILM_MIRRORS = 0.55;
+/** Splashes are drawn this far round the eye, metres, from the drawn ground's height at this many points a side. */
+const SPLASH_REACH_M = 9;
+const SPLASH_N = 24;
+
+/** What each tier draws at most: streaks and splashes. */
+export const DROPS_DRAWN = { streaks: 9000, splashes: 500 };
+
+export interface WeatherFrame {
+  weather: GroundWeather | null;
+  look: "true" | "3d" | "wireframe";
+  eye: readonly [number, number, number];
+  /** How fast the eye itself moves, m/s; absent: at rest. */
+  eye_m_s?: readonly [number, number, number];
+  gravity_m_s2: number;
+  time_s: number;
+  /** One pixel's angle, radians. */
+  pixel: number;
+  exposure: number;
+  /** The light on level ground under a clear sky here, red, green, blue (the drawing's units). */
+  daylight: readonly [number, number, number];
+  ground_albedo: number;
+  /** Lightning here, and what drawing it takes (gpu-flash.ts); absent: none. */
+  lightning?: { ask: FlashAsk; site_z: number; lux_per_unit: number; colour: readonly [number, number, number]; calm: boolean; time_s: number };
+  /** The drawn ground's height (the site's frame), for the splashes; NaN where none is drawn. */
+  ground_z?: (x: number, y: number) => number;
+}
+
+export interface WeatherGpu {
+  readonly group: Group;
+  /** The share of direct sunlight the deck lets onto a camera-relative point. */
+  sunShare(p: Node<"vec3">): Node<"float">;
+  /** The sky's light on level ground at height z (camera-relative) given the clear sky's: under a deck, what soaks through it. */
+  skyUnder(clear: Node<"vec3">, z: Node<"float">): Node<"vec3">;
+  /** The clear air's own glow, dimmed under the deck. */
+  airShare(): Node<"float">;
+  /** Light `c` from distance `dist` along the unit direction `d`, through the drops and the cloud between. */
+  through(c: Node<"vec3">, d: Node<"vec3">, dist: Node<"float">): Node<"vec3">;
+  /** How much of a far thing along `d` the deck leaves to be seen (the stars). */
+  clearAlong(d: Node<"vec3">): Node<"float">;
+  /** The reflectance of wetted ground, and the light its film mirrors. */
+  wetted(alb: Node<"vec3">): Node<"vec3">;
+  /** How wet the ground lies, 0 to 1. */
+  readonly wet: Node<"float">;
+  sheen(n: Node<"vec3">, p: Node<"vec3">): Node<"vec3">;
+  set(f: WeatherFrame, ink: Vector3): void;
+  dispose(): void;
+}
+
+function quads(count: number): InstancedBufferGeometry {
+  const g = new InstancedBufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+  g.setAttribute("uv", new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.instanceCount = count;
+  return g;
+}
+
+export function createWeather(uEyeZ: Node<"float">, uEyeXY: Node<"vec3">, uSun: Node<"vec3">): WeatherGpu {
+  // The deck.
+  const pattern = deckPattern();
+  const bytes = new Uint8Array(pattern.length * 4);
+  for (let i = 0; i < pattern.length; i++) bytes.fill(pattern[i]!, i * 4, i * 4 + 4);
+  const deckTex = new DataTexture(bytes, DECK_N, DECK_N, RGBAFormat, UnsignedByteType);
+  deckTex.wrapS = deckTex.wrapT = RepeatWrapping;
+  deckTex.magFilter = LinearFilter;
+  deckTex.minFilter = LinearMipmapLinearFilter;
+  deckTex.generateMipmaps = true;
+  deckTex.needsUpdate = true;
+  const uCover = uniform(0);
+  const uBase = uniform(1e3);
+  const uTop = uniform(2e3);
+  const uDepth = uniform(0); // optical depth straight up through the deck
+  const uSoaks = uniform(1); // the share of light that comes out below it
+  const uPer = uniform(1e-4); // pattern repeats a metre
+  const uDrift = uniform(new Vector2(0, 0));
+  const uFine = uniform(new Vector3(1e-3, 0, 0)); // the underside's own lumps: repeats a metre, and their drift
+  const uBroad = uniform(new Vector3(1e-5, 0, 0)); // the tops' broad pattern: repeats a metre, and its drift
+  const uDay = uniform(new Vector3(0, 0, 0)); // light on level ground under a clear sky
+  const uRain = uniform(0); // extinction by drops, per m
+  const uMurk = uniform(new Vector3(0, 0, 0)); // the light the drops scatter to the eye
+  const uWet = uniform(0);
+  const uFilm = uniform(FILM_INDEX_UNKNOWN);
+
+  // Lightning's light this frame: where it is (camera-relative) and its strength (gpu-flash.ts).
+  const uFlashAt = uniform(new Vector3(0, 0, 1e6));
+  const uFlashPower = uniform(new Vector3(0, 0, 0));
+  /** What the flash throws on a point `p`, spread by the cloud it shines through (never nearer than its own channel is long). */
+  const flashOn = (p: N): N => {
+    const v: N = p.sub(uFlashAt);
+    return uFlashPower.div(dot(v, v).add(2.5e5).mul(4 * Math.PI));
+  };
+
+  /** How much cloud stands over a point of the site's plane, 0 to 1. */
+  const cloudAt = (xy: N, lod?: N): N => {
+    const at = xy.mul(uPer).add(uDrift);
+    const x: N = lod === undefined ? texture(deckTex, at).x : texture(deckTex, at).level(lod).x;
+    const e = mix(float(1 + DECK_EDGE), float(-DECK_EDGE), uCover);
+    return smoothstep(e.sub(DECK_EDGE), e.add(DECK_EDGE), x);
+  };
+  /** 1 below the deck, falling to 0 at its top. */
+  const under = (z: N): N => float(1).sub(smoothstep(uBase, uTop, z));
+
+  const sunShare = (p: N): N => {
+    const z = uEyeZ.add(p.z);
+    const up = max(uSun.z, float(0.05));
+    const reach = max(uBase.sub(z), float(0)).div(up);
+    const xy = vec2(uEyeXY.x, uEyeXY.y).add(vec2(p.x, p.y)).add(vec2(uSun.x, uSun.y).mul(reach));
+    return float(1).sub(cloudAt(xy, float(2)).mul(under(z)).mul(float(1).sub(exp(uDepth.negate().div(up)))));
+  };
+  const skyUnder = (clear: N, z: N): N => {
+    const c = uCover.mul(under(z));
+    return mix(clear, uDay.mul(uSoaks), c).add(flashOn(vec3(0, 0, z.sub(uEyeZ))));
+  };
+  const airShare = (): N => float(1).sub(uCover.mul(under(uEyeZ)).mul(float(1).sub(uSoaks)));
+
+  /** The length of a ray from the eye, out to `dist`, that lies between two heights; and where it enters. */
+  const between = (dz: N, dist: N, lo: N, hi: N): { len: N; from: N } => {
+    const a = lo.sub(uEyeZ).div(dz);
+    const b = hi.sub(uEyeZ).div(dz);
+    const from = max(min(a, b), float(0));
+    return { from, len: max(min(max(a, b), dist).sub(from), float(0)) };
+  };
+  const slope = (d: N): N => select(d.z.lessThan(0), min(d.z, float(-1e-4)), max(d.z, float(1e-4)));
+  const deckOn = (d: N, dist: N): { hides: N; light: N } => {
+    const dz = slope(d);
+    const { from, len } = between(dz, dist, uBase, uTop);
+    const xy = vec2(uEyeXY.x, uEyeXY.y).add(vec2(d.x, d.y).mul(min(from, float(4e5))));
+    const lump = cloudAt(xy);
+    // Toward the horizon the lumps run together: there the share of sky covered is all that shows.
+    const m = mix(uCover, lump, smoothstep(float(0.01), float(0.09), abs(d.z)));
+    const hides = m.mul(float(1).sub(exp(uDepth.negate().mul(len).div(max(uTop.sub(uBase), float(1))))));
+    // Overcast skies are three times as bright overhead as at the horizon (Moon and Spencer 1942), whatever the cloud is
+    // made of; from above, the deck returns what it does not let through.
+    const thick: N = texture(deckTex, xy.mul(uFine.x).add(vec2(uFine.y, uFine.z))).x;
+    const below = uDay.mul(uSoaks).mul(9 / (7 * Math.PI)).mul(abs(d.z).mul(2).add(1).div(3)).mul(mix(float(1.3), float(0.66), mix(float(0.5), thick, smoothstep(float(0.02), float(0.2), abs(d.z)))));
+    // Tops stand to different heights: the tall ones bright, the gaps between them in shade (fudge register, WX1-deck).
+    // A broad pattern laid across the fine one at an angle, so no repeat shows from orbit; lost toward the horizon.
+    const fineHeads: N = texture(deckTex, xy.mul(uPer.mul(TOPS_FINER)).add(uDrift.mul(TOPS_FINER))).x;
+    const askew = vec2(xy.x.mul(ASKEW[0]).sub(xy.y.mul(ASKEW[1])), xy.x.mul(ASKEW[1]).add(xy.y.mul(ASKEW[0])));
+    const broad: N = texture(deckTex, askew.mul(uBroad.x).add(vec2(uBroad.y, uBroad.z))).x;
+    const heads = smoothstep(float(0.25), float(0.75), fineHeads.mul(0.4).add(broad.mul(0.6)));
+    const near = smoothstep(float(0.02), float(0.25), abs(d.z)).mul(float(1).sub(smoothstep(float(1e5), float(3.5e5), from)));
+    const tops = mix(float(1), mix(float(0.65), float(1.25), heads), near);
+    const above = uDay.mul(float(1).sub(uSoaks)).div(Math.PI).mul(tops);
+    const lit = flashOn(d.mul(min(from, float(4e5)))).div(Math.PI);
+    return { hides, light: mix(below, above, smoothstep(uBase, uTop, uEyeZ)).add(lit) };
+  };
+  const through = (c: N, d: N, dist: N): N => {
+    const deck = deckOn(d, dist);
+    const murk = float(1).sub(exp(uRain.negate().mul(between(slope(d), dist, float(-1e6), uBase).len)));
+    // The drops are below the deck: nearer than it to an eye on the ground, beyond it to one above.
+    const glow = uMurk.add(flashOn(d.mul(min(dist, float(2e3)))).div(2 * Math.PI));
+    const low = mix(mix(c, deck.light, deck.hides), glow, murk);
+    const high = mix(mix(c, glow, murk), deck.light, deck.hides);
+    return select(uEyeZ.lessThan(uBase), low, high);
+  };
+  const clearAlong = (d: N): N => {
+    const deck = deckOn(d, float(1e7));
+    return float(1).sub(deck.hides).mul(exp(uRain.negate().mul(between(slope(d), float(1e7), float(-1e6), uBase).len)));
+  };
+  // Ångström 1925: light going into a film of index n is trapped by total reflection and meets the ground again, so a
+  // wet surface is darker the higher its liquid's index (ground-weather.ts `wetAlbedo`).
+  const wetted = (alb: N): N => mix(alb, alb.div(uFilm.mul(uFilm).mul(vec3(1, 1, 1).sub(alb)).add(alb)), uWet);
+  const sheen = (n: N, p: N): N => {
+    const v: N = normalize(p);
+    const up: N = normalize(n.add(vec3(0, 0, 0.6)));
+    const cosV = max(dot(v.negate(), up), float(0.02));
+    const r: N = v.sub(up.mul(dot(v, up).mul(2)));
+    const sky = uDay.mul(airShare()).mul(9 / (7 * Math.PI)).mul(max(r.z, float(0)).mul(2).add(1).div(3));
+    return sky.mul(fresnelNode(uFilm, cosV)).mul(uWet).mul(FILM_MIRRORS).mul(smoothstep(float(0.2), float(0.8), n.z));
+  };
+
+  // The streaks: one instanced quad each, in three nested boxes round the eye that the drops fall through and wrap in.
+  const group = new Group();
+  const uBox = Array.from({ length: SHELLS }, () => uniform(1));
+  const uOff = Array.from({ length: SHELLS }, () => uniform(new Vector3(0, 0, 0)));
+  const uFor = Array.from({ length: SHELLS }, () => uniform(1));
+  const uVel = uniform(new Vector3(0, 0, -1));
+  const uSpeed = uniform(1);
+  const uWidth = uniform(0.002);
+  const uPixel = uniform(0.001);
+  const uFlake = uniform(0);
+  const uClock = uniform(0);
+  const uInk = uniform(new Vector3(1, 1, 1));
+  const uPlain = uniform(0); // 1 in the diagram looks: the look's own ink
+  const uExp = uniform(1);
+  const dropLight = (): N => mix(uMurk.mul(1.5).mul(uExp), vec3(uInk), uPlain);
+
+  const streakMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
+  const seen = varying(float(0), "vRainSeen") as N;
+  streakMat.positionNode = Fn(() => {
+    const i = float(instanceIndex);
+    const shell = i.sub(floor(i.div(SHELLS)).mul(SHELLS));
+    const pick = (a: N[]): N => select(shell.lessThan(0.5), a[0], select(shell.lessThan(1.5), a[1], a[2]));
+    const box: N = pick(uBox);
+    const h = vec3(hash(instanceIndex.mul(3)), hash(instanceIndex.mul(3).add(1)), hash(instanceIndex.mul(3).add(2)));
+    const q: N = fract(h.add(pick(uOff))).sub(0.5);
+    // A flake wanders as it falls; a drop does not.
+    const sway: N = vec3(fract(h.x.add(uClock.mul(0.31))).sub(0.5).abs().sub(0.25), fract(h.y.add(uClock.mul(0.23))).sub(0.5).abs().sub(0.25), 0).mul(uFlake).mul(0.6);
+    const at: N = q.mul(box).add(sway);
+    const dist = max(length(at), float(0.05));
+    const half = max(uSpeed.mul(STREAK_S * 0.5), uWidth.mul(0.5));
+    const along: N = mix(normalize(uVel), normalize(cross(at as Node<"vec3">, vec3(1, 0.3, 0.1))), uFlake);
+    const side: N = normalize(cross(at as Node<"vec3">, along as Node<"vec3">).add(vec3(1e-6, 0, 0)));
+    const thin = uPixel.mul(dist).mul(0.75);
+    const wide = max(uWidth.mul(0.5), thin);
+    // Drawn no thinner than a pixel, so shown fainter by as much; each box starts where the one inside it ends.
+    const covers = min(uWidth.mul(0.5).div(wide).mul(pick(uFor)), float(1));
+    const m: N = max(max(abs(q.x), abs(q.y)), abs(q.z));
+    const inner = select(shell.lessThan(0.5), float(1), smoothstep(float(0.36), float(0.5), m.mul(box).div(pick([uBox[0]!, uBox[0]!, uBox[1]!]))));
+    seen.assign(covers.mul(inner).mul(float(1).sub(smoothstep(float(0.36), float(0.5), m))).mul(smoothstep(float(0.15), float(0.6), dist)));
+    return at.add(along.mul(positionLocal.y.mul(mix(half, wide, uFlake)))).add(side.mul(positionLocal.x.mul(wide)));
+  })();
+  streakMat.colorNode = Fn(() => {
+    const s = uv().mul(2).sub(1);
+    const line = float(1).sub(s.x.mul(s.x)).mul(float(1).sub(s.y.mul(s.y)));
+    const flake = float(1).sub(smoothstep(float(0.3), float(1), length(s)));
+    const a = mix(line.mul(STREAK_SHOWS), flake.mul(FLAKE_SHOWS), uFlake).mul(seen);
+    return vec4(dropLight(), a.mul(mix(float(1), float(1.6), uPlain)));
+  })();
+  const streakGeom = quads(DROPS_DRAWN.streaks);
+  const streaks = new Mesh(streakGeom, streakMat);
+  streaks.renderOrder = 1100;
+  streaks.frustumCulled = false;
+  group.add(streaks);
+
+  // The splashes: where drops land hard enough to break, a crown up to the height this gravity lets it reach. The
+  // drawn ground's height round the eye rides in a small picture, laid again when the eye has moved.
+  const heights = new Uint16Array(SPLASH_N * SPLASH_N * 4);
+  const heightTex = new DataTexture(heights, SPLASH_N, SPLASH_N, RGBAFormat, HalfFloatType);
+  heightTex.magFilter = heightTex.minFilter = LinearFilter;
+  heightTex.wrapS = heightTex.wrapT = ClampToEdgeWrapping;
+  const uLaid = uniform(new Vector3(0, 0, 0)); // the height picture's middle, camera-relative
+  const uHigh = uniform(0.01);
+  const uLasts = uniform(0.1);
+  const uSplashOff = uniform(new Vector2(0, 0));
+  const uSplashFor = uniform(1);
+  const splashMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
+  const splashSeen = varying(float(0), "vSplashSeen") as N;
+  const splashAge = varying(float(0), "vSplashAge") as N;
+  splashMat.positionNode = Fn(() => {
+    const turn = uClock.div(uLasts).add(hash(instanceIndex.add(7)));
+    const n = floor(turn);
+    const age = fract(turn);
+    const seed = float(instanceIndex).add(n.mul(37));
+    const span = SPLASH_REACH_M * 2;
+    const q = fract(vec2(hash(seed), hash(seed.add(0.5).mul(1.7))).add(uSplashOff)).sub(0.5).mul(span);
+    const at = vec2(q.x, q.y);
+    const rel = at.sub(vec2(uLaid.x, uLaid.y)).div(span * 1.25).add(0.5);
+    const z = texture(heightTex, rel).level(float(0));
+    const ground = vec3(at.x, at.y, z.x.add(uLaid.z));
+    const dist = max(length(ground), float(0.1));
+    const thin = uPixel.mul(dist);
+    const high = max(uHigh.mul(age.mul(float(1).sub(age)).mul(4)), thin);
+    const wide = max(uHigh.mul(0.35).add(uWidth).mul(age.mul(0.8).add(0.5)), thin);
+    const side = normalize(vec3(ground.y.negate(), ground.x, 0).add(vec3(1e-6, 0, 0)));
+    splashAge.assign(age);
+    splashSeen.assign(min(uWidth.mul(3).div(wide).mul(uSplashFor), float(1)).mul(z.y).mul(float(1).sub(smoothstep(float(SPLASH_REACH_M * 0.6), float(SPLASH_REACH_M), length(at)))));
+    return ground.add(side.mul(positionLocal.x.mul(wide))).add(vec3(0, 0, 1).mul(positionLocal.y.add(1).mul(0.5).mul(high)));
+  })();
+  splashMat.colorNode = Fn(() => {
+    const x = uv().x.mul(2).sub(1).abs();
+    const y = uv().y;
+    // A crown seen from the side: a wall leaning out, open in the middle, falling to beads.
+    const wall = float(1).sub(smoothstep(float(0.1), float(0.4), abs(x.sub(y.mul(0.6).add(0.3)))));
+    const a = wall.mul(float(1).sub(splashAge.mul(0.7))).mul(splashSeen).mul(step(float(0), y));
+    return vec4(dropLight(), a.mul(0.6));
+  })();
+  const splashGeom = quads(DROPS_DRAWN.splashes);
+  const splashes = new Mesh(splashGeom, splashMat);
+  splashes.renderOrder = 1101;
+  splashes.frustumCulled = false;
+  group.add(splashes);
+  const all = new Group();
+  const flash = createFlash();
+  all.add(group, flash.mesh);
+  group.visible = false;
+
+  let laidFor: ((x: number, y: number) => number) | null = null;
+  let laid: [number, number, number, number] | null = null;
+  const lay = (f: WeatherFrame) => {
+    const [x, y, z] = f.eye;
+    const g = f.ground_z!;
+    const again = !laid || Math.hypot(x - laid[0], y - laid[1]) > SPLASH_REACH_M * 0.2 || Math.abs(z - laid[2]) > 30 || g !== laidFor || f.time_s - laid[3] > 2 || f.time_s < laid[3];
+    if (again) {
+      laid = [x, y, z, f.time_s];
+      laidFor = g;
+      const span = SPLASH_REACH_M * 2 * 1.25;
+      for (let j = 0; j < SPLASH_N; j++)
+        for (let i = 0; i < SPLASH_N; i++) {
+          const v = g(x + ((i + 0.5) / SPLASH_N - 0.5) * span, y + ((j + 0.5) / SPLASH_N - 0.5) * span);
+          const o = (j * SPLASH_N + i) * 4;
+          heights[o] = DataUtils.toHalfFloat(Number.isFinite(v) ? Math.max(-6e4, Math.min(6e4, v - z)) : 0);
+          heights[o + 1] = DataUtils.toHalfFloat(Number.isFinite(v) ? 1 : 0);
+        }
+      heightTex.needsUpdate = true;
+    }
+    uLaid.value.set(laid![0] - x, laid![1] - y, laid![2] - z);
+  };
+
+  return {
+    group: all,
+    sunShare,
+    skyUnder,
+    airShare,
+    through,
+    clearAlong,
+    wetted,
+    wet: uWet as unknown as Node<"float">,
+    sheen,
+    set(f, ink) {
+      const w = f.weather;
+      const isTrue = f.look === "true";
+      const d = isTrue ? (w?.deck ?? null) : null;
+      uCover.value = d?.cover ?? 0;
+      uDepth.value = d?.optical_depth ?? 0;
+      uSoaks.value = d ? cloudLetsThrough(d.optical_depth) : 1;
+      uBase.value = d?.base_m ?? 1e6;
+      uTop.value = d?.top_m ?? 1.1e6;
+      if (d) {
+        const per = 1 / (DECK_REPEATS * Math.max(200, d.top_m - d.base_m));
+        uPer.value = per;
+        const w1 = (v: number, k: number) => -v * f.time_s * k - Math.floor(-v * f.time_s * k);
+        uDrift.value.set(w1(w!.wind[0], per), w1(w!.wind[1], per));
+        const wide = per * TOPS_BROADER;
+        const [wx, wy] = w!.wind;
+        uBroad.value.set(wide, w1(wx * ASKEW[0] - wy * ASKEW[1], wide), w1(wx * ASKEW[1] + wy * ASKEW[0], wide));
+        // Seen from under a low base only a few kilometres of the deck are overhead: its lumps there are a few of its height across.
+        const fine = 1 / (UNDERSIDE_REPEATS * Math.max(200, d.lift_m));
+        uFine.value.set(per * Math.max(1, Math.round(fine / per)), w1(w!.wind[0], fine), w1(w!.wind[1], fine));
+      }
+      uDay.value.set(...f.daylight);
+      const drops = w?.falls ?? null;
+      uRain.value = isTrue ? (drops?.extinction_m ?? 0) : 0;
+      const dim = d ? 1 - d.cover * (1 - uSoaks.value) : 1;
+      // Inside the murk light comes from every side: the sky's half over the ground's.
+      const k = (dim * (1 + f.ground_albedo)) / (2 * Math.PI);
+      uMurk.value.set(f.daylight[0] * k, f.daylight[1] * k, f.daylight[2] * k);
+      uWet.value = isTrue ? wetness(drops) : 0;
+      uFilm.value = drops?.refractive_index ?? FILM_INDEX_UNKNOWN;
+      const l = f.lightning;
+      const lit = flash.set(l?.ask ?? null, { look: f.look, eye: f.eye, site_z: l?.site_z ?? 0, time_s: l?.time_s ?? 0, lux_per_unit: l?.lux_per_unit ?? 0, exposure: f.exposure, pixel: f.pixel, colour: l?.colour ?? [1, 1, 1], calm: l?.calm ?? false }, ink);
+      // An eye opened for the night is dazzled, not blinded: the brightest a flash makes this place is held to a bright day's.
+      const near = lit ? (Math.max(...lit.power) * f.exposure) / lit.share / (4 * Math.PI * (lit.at[0] ** 2 + lit.at[1] ** 2 + lit.at[2] ** 2 + 2.5e5)) : 0;
+      const held = 1 / (1 + near / DAZZLE);
+      uFlashPower.value.set(...((lit?.power.map((x) => x * held) ?? [0, 0, 0]) as [number, number, number]));
+      if (lit) uFlashAt.value.set(...lit.at);
+      // Nothing falls above the cloud it falls from, in any look.
+      group.visible = !!drops && (!w?.deck || f.eye[2] < w.deck.base_m);
+      if (!drops || !group.visible) return;
+      uExp.value = f.exposure;
+      uInk.value.copy(ink);
+      uPlain.value = isTrue ? 0 : 1;
+      uPixel.value = f.pixel;
+      uFlake.value = drops.kind === "snow" ? 1 : 0;
+      uClock.value = f.time_s % 4096;
+      uWidth.value = drops.width_m;
+      // As a moving eye sees them pass (a craft under its parachute can overtake its own rain).
+      const [ex, ey, ez] = f.eye_m_s ?? [0, 0, 0];
+      uVel.value.set(w!.wind[0] - ex, w!.wind[1] - ey, -drops.fall_m_s - ez);
+      uSpeed.value = uVel.value.length();
+      // No more streaks than there are drops: a drizzle of a few to the cubic metre is drawn drop for drop.
+      const shells = shellsAt(drops, w!.wind, f.eye, f.time_s, DROPS_DRAWN.streaks);
+      shells.forEach((s, i) => (uBox[i]!.value = s.box_m, uOff[i]!.value.set(...s.offset), (uFor[i]!.value = s.stands_for)));
+      const last = shells[SHELLS - 1]!;
+      streakGeom.instanceCount = Math.max(SHELLS, Math.min(DROPS_DRAWN.streaks, Math.ceil(drops.count_m3 * last.box_m ** 3) * SHELLS));
+      splashes.visible = drops.splash > 1 && drops.splash_height_m > 0 && !!f.ground_z;
+      if (splashes.visible) {
+        lay(f);
+        uHigh.value = drops.splash_height_m;
+        uLasts.value = Math.max(0.05, splashLasts(drops.splash_height_m, f.gravity_m_s2));
+        const span = SPLASH_REACH_M * 2;
+        const off = (v: number) => -v / span - Math.floor(-v / span);
+        uSplashOff.value.set(off(f.eye[0]), off(f.eye[1]));
+        const real = landing(drops) * span * span * uLasts.value;
+        splashGeom.instanceCount = Math.max(1, Math.min(DROPS_DRAWN.splashes, Math.ceil(real)));
+        uSplashFor.value = Math.max(1, real / splashGeom.instanceCount);
+      }
+    },
+    dispose() {
+      flash.dispose();
+      for (const g of [streakGeom, splashGeom] as BufferGeometry[]) g.dispose();
+      for (const m of [streakMat, splashMat]) m.dispose();
+      for (const t of [deckTex, heightTex]) t.dispose();
+    },
+  };
+}

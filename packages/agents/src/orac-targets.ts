@@ -77,6 +77,24 @@ function paramText(name: string, value: number, atom: AtomInfo | undefined): str
   return `${name}=${short(value)}${dim} (${p.description}${range})`;
 }
 
+/** Every block in the library (each atom), to wire into a box or a chain: what goes in, what comes out, what may be set. */
+export function atomEntries(atoms: readonly AtomInfo[]): Entry[] {
+  const port = (p: AtomInfo["inputs"][number]) => `${p.name} (${p.says ?? `${p.kind}${p.dim && p.dim !== "1" ? `, ${p.dim}` : ""}`}${p.valid ? `, ${short(p.valid[0])} to ${short(p.valid[1])}` : ""})`;
+  return atoms.map((a) => ({
+    key: `atom:${a.id}`,
+    line: `${a.code ? "[code block] " : ""}${a.explain.curious ?? `${a.inputs.map((i) => i.name).join(", ")} → ${a.outputs.map((o) => o.name).join(", ")}`}`,
+    full: [
+      `${a.id}@${a.version}, ${a.cost_class}${a.code ? "; code block: read-only, its working is kernel code" : ""}`,
+      `in: ${a.inputs.map(port).join("; ") || "none"}`,
+      `out: ${a.outputs.map(port).join("; ")}`,
+      ...(a.params.length ? [`settings: ${a.params.map((p) => paramText(p.name, p.default, a)).join("; ")}`] : []),
+      ...(a.explain.science ? [a.explain.science] : []),
+      ...(a.explain.formula ? [`formula: ${a.explain.formula}`] : []),
+      `its numbers: need figures:block:${a.id}/`,
+    ].join("\n"),
+  }));
+}
+
 export function flowEntries(session: ViewSession, atoms: readonly AtomInfo[] = []): Entry[] {
   return session.flows().flatMap((id) => {
     const f = session.flowDoc(id);

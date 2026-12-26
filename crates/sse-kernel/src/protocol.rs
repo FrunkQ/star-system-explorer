@@ -10,6 +10,16 @@ use sse_op_table::OpTable;
 use std::collections::BTreeMap;
 use ts_rs::TS;
 
+/// A design something is built to when it is made (`create`): its id, the
+/// address segment it goes under (`ship`, `station`, `site`), and its name.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct BuiltTo {
+    pub id: String,
+    pub kind: String,
+    pub label: String,
+}
+
 /// Cost class of an operation in deterministic work units (build plan 2).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "kebab-case")]
@@ -1362,7 +1372,8 @@ pub enum Request {
     },
     /// Weather from the rule-based weather block (weather track): `want` is
     /// `climate`, `systems`, `field` (a cube-sphere `tile` [face, level, x,
-    /// y], `n` × `n` cells), `report`, `glint` (the sun's glint off the seas: slope variance and reflectance, EC2), `column` (descent hazards) or `sound`,
+    /// y], `n` × `n` cells), `report`, `glint` (the sun's glint off the seas: slope variance and reflectance, EC2), `column` (descent hazards), `sound` or `place` (the weather card:
+    /// now, the sea, outside, what is coming and the usual year),
     /// at `day` (days since the campaign epoch) and `lat`/`lon` where a place
     /// is needed. The world is a weather fixture by `world` label, given
     /// `conditions`, or a `body` of an adopted `system` (read at `at_s`, like
@@ -1439,6 +1450,14 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         light_t_k: Option<f64>,
+        /// `want: "place"`: the height pressed on above the datum, m, and
+        /// whether it is under the sea. Neither given: the band's own mix.
+        #[serde(default)]
+        #[ts(optional)]
+        height_m: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        sea: Option<bool>,
     },
     /// Light from bodies (O2): each body's spectrum (own glow, reflected
     /// light, auroral radio, discs, coronae, radiators, transmitters, lamps)
@@ -3054,6 +3073,49 @@ pub enum Request {
         #[ts(optional)]
         radius_km: Option<f64>,
     },
+    /// VG2's living cover: what grows on a world's ground, from the life its
+    /// own history left it and the climate at each place. For a `body` of an
+    /// adopted `system` at `at_s` (or a surface `fixture`): whether land life
+    /// lives here, its lineages' colours and the kinds of plant it grows
+    /// (`look`), and for each of `tiles` every sample's closure, ground
+    /// cover, moisture and canopy height (packed unless `packed` is false),
+    /// and for each of `points` (`[lat_deg, lon_deg]`) the numbers with their
+    /// reasons. A world with no land life answers so at once, with no tiles,
+    /// before any survey. `suppose` true asks what would grow if life had
+    /// reached the land (a what-if, marked as one; a fixture has no history,
+    /// so it answers only so). Read only.
+    #[op(
+        heavy,
+        reads,
+        answers = "living_read",
+        edge = "a world's life as life_view (kept), then where land life lives a survey as survey_surface (kept) and one closed sum per kind of place on each tile (samples at the same height, wetness and latitude share one)"
+    )]
+    ReadLivingCover {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        body: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        tiles: Option<Vec<SurfaceTile>>,
+        #[serde(default)]
+        #[ts(optional)]
+        packed: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        points: Option<Vec<[f64; 2]>>,
+        #[serde(default)]
+        #[ts(optional)]
+        suppose: Option<bool>,
+    },
     /// GU3's ground character (Site level): survey a world as
     /// `survey_surface` does (a `fixture`, or a `body` of an adopted `system`
     /// at `at_s`) and read what its ground is like below the fact floor:
@@ -3141,6 +3203,13 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         entry: Option<sse_nav::descent::EntryState>,
+        /// GC2: a built deck at the site, judged in place of the bare ground.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ name: string; rated_kg: number; radius_m: number; height_m?: number }"
+        )]
+        deck: Option<sse_nav::descent::Deck>,
     },
     /// S2 to S7 in order for one world: a surface `fixture` (`Earth`,
     /// `Moon`, ...; no universe needed) or a `body` of an adopted `system`
@@ -3976,6 +4045,16 @@ pub enum Request {
             type = "{ crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }"
         )]
         aboard: Option<sse_nav::design::Aboard>,
+        /// YD19: named states given beside a `build` that is not kept yet,
+        /// each summed as a design's are.
+        #[serde(default)]
+        #[ts(optional, type = "unknown[]")]
+        states: Option<Vec<sse_nav::states::State>>,
+        /// YD19: the state it is in: the sums are of the build as it stands
+        /// there, with what it let go gone.
+        #[serde(default)]
+        #[ts(optional)]
+        state: Option<String>,
     },
     /// SS2: the one set of station sums. Ask once with the record's figures
     /// for what a shape is sized from (`volume_m3`, `spin_min_radius_m`,
@@ -4673,7 +4752,9 @@ pub enum Request {
     /// Make an authored object from a template under `under`
     /// (`<under>/<kind>:<key>`, the next free number when no key): its facts,
     /// tags and programs in one universe event, its kept values in the record.
-    /// GM machine only.
+    /// GM machine only. In place of a template, `design` makes one built to a
+    /// design (`construct.design`), so a stack with no game pack can place
+    /// what its Shipyard holds.
     #[op(
         light,
         writes,
@@ -4683,7 +4764,12 @@ pub enum Request {
         edge = "one universe event and one record event per kept value"
     )]
     Create {
-        template: String,
+        #[serde(default)]
+        #[ts(optional)]
+        template: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        design: Option<BuiltTo>,
         under: String,
         #[serde(default)]
         #[ts(optional)]
@@ -5946,6 +6032,25 @@ pub enum Request {
         #[ts(optional)]
         pack: Option<String>,
     },
+    /// The figures a person can tweak: every number in the packs' settings and
+    /// in the physics blocks, each with what it is in words, its value now and
+    /// as shipped, and whether a change reaches anything. With nothing asked,
+    /// the families they come in. A change set's `set` item changes one.
+    #[op(medium, reads, answers = "figures", edge = "runs on every device")]
+    Figures {
+        /// Plain words ("how often dust storms"): the nearest figures, best first.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        find: Option<String>,
+        /// Only ids that start with this (`weather_formations/`, `block:sse.tides.`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        under: Option<String>,
+        /// These figures, by id.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        ids: Option<Vec<String>>,
+    },
     /// A shipped block as a form a person can change (block editing
     /// design 10): its formula, every letter with the line it comes in on,
     /// the ports it keeps, and what the form cannot carry, in words. A
@@ -6997,6 +7102,15 @@ pub enum Response {
         #[ts(type = "unknown")]
         ground: serde_json::Value,
     },
+    /// `read_living_cover`: `{body, label, source, at_s?, version, land_life,
+    /// supposed, look? (colours, kinds, light, gravity_m_s2, air_kg_m3,
+    /// wind_m_s, locked, canopy_max_m), tiles (key, samples, packed channels
+    /// or plain arrays), points (lat_deg, lon_deg, cover, biome, input, why),
+    /// why}`.
+    LivingRead {
+        #[ts(type = "unknown")]
+        living: serde_json::Value,
+    },
     /// `plan_descent`: `{body, label, source, at_s?, lander, entry, site
     /// (level, spacing, height, slope, local slope, roughness, relief,
     /// under_liquid, ok, why), air_at_site, gravity_m_s2, hazards (kind,
@@ -7964,6 +8078,14 @@ pub enum Response {
     PackReports {
         #[ts(type = "unknown")]
         reports: serde_json::Value,
+    },
+    /// `figures`: the figures asked for, or with nothing asked the families.
+    Figures {
+        /// How many were met: with nothing asked, every figure the stack holds;
+        /// for a search, more than `rows` lists when it gives only its best.
+        total: u32,
+        rows: Vec<crate::figures::FigureRow>,
+        groups: Vec<crate::figures::FigureGroup>,
     },
     /// `form_of_block`: the block's form, the pack its formula is from, and
     /// what the form cannot carry, in words.

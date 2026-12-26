@@ -31,7 +31,7 @@ export const MAKE_TABS = ["import", "generate"] as const;
 export const DEPTH_IDS = ["curious", "science", "engine"] as const;
 /** The fields `publish_set` may change on the Publish sheet. */
 export const PUBLISH_FIELDS = ["title", "summary", "name", "version", "licence", "handle", "fan_setting", "changes", "tick", "untick", "mine", "picture", "unpicture", "cover", "screen"] as const;
-export const STARTER_IDS = ["alpha_centauri", "sirius", "procyon", "61_cygni", "kepler_16"] as const;
+export const STARTER_IDS = ["alpha_centauri", "sirius", "procyon", "61_cygni", "kepler_16", "varrow"] as const;
 export type StarterId = (typeof STARTER_IDS)[number];
 
 /** What the screen is doing now, as the commands' why-nots need it. Read fresh on every drive. */
@@ -119,6 +119,7 @@ export interface ScreenSeat {
   fresh(): void;
   sol(then?: "ahead"): Promise<void>;
   starter(id: StarterId): Promise<void>;
+  packSystem(id: string): Promise<void>;
   walk(id: string): void;
   /** Open a web address in a new tab; why not when it is not one. */
   link(url: string): string | void;
@@ -133,7 +134,7 @@ export interface ScreenSeat {
   keepClip(text: string): void;
   add(): void;
   /** The construct tool, round this world, or round the star when left out. */
-  addConstruct(at?: string): void;
+  addConstruct(at?: string, ground?: { lat_deg: number; lon_deg: number }): void;
   typeAdd(): void;
   // Bookmarks and postcards.
   /** The one way to a record of where and how (a bookmark, a postcard's, a place): why not, in words. */
@@ -411,7 +412,8 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   },
   { id: "fresh", words: "Open Start fresh (reset settings, or clear everything), which asks before it forgets anything.", args: [], run: (s) => s.fresh() },
   { id: "sol", words: "Open the Solar System as measured, entering it from its catalogue the first time.", args: [pick("then", ["ahead"], "Then look ahead on it.", { optional: true })], run: (s, a) => s.sol(a.then as "ahead" | undefined) },
-  { id: "starter", words: "Open a measured double star (Alpha Centauri, Sirius, Procyon, 61 Cygni, Kepler-16).", args: [pick("id", STARTER_IDS, "The starter.")], run: (s, a) => s.starter(a.id as StarterId) },
+  { id: "starter", words: "Open a system the app brings: a measured double star (Alpha Centauri, Sirius, Procyon, 61 Cygni, Kepler-16), or Varrow, a made-up one with a jungle world.", args: [pick("id", STARTER_IDS, "The starter.")], run: (s, a) => s.starter(a.id as StarterId) },
+  { id: "pack_system", words: "Open a star system that one of the campaign's own packs carries, entering it the first time.", args: [text("id", "The system's id in its pack.")], run: (s, a) => s.packSystem(str(a, "id")) },
   { id: "walk", words: "Begin a guided walk where it begins.", args: [text("id", "The walk's id.")], run: (s, a) => s.walk(str(a, "id")) },
   { id: "link", words: "Open a page in a new tab.", args: [text("url", "The address.")], run: (s, a) => s.link(str(a, "url")) },
   { id: "share", words: "Share with the players: make the players' link and open their screen.", args: [], run: (s) => s.shareOpen() },
@@ -460,9 +462,17 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "add", words: "Add here: a world round the selected star, or a moon round the selected planet.", args: [], keys: [{ key: "a" }], why: (st) => (st.clipArmed ? null : "Adding is on the Edit desk"), run: (s) => s.add() },
   {
     id: "add_construct",
-    words: "Put a ship, station or site from the packs here: round the world selected, or round the star when no world is.",
-    args: [address("at", "The world it goes round; left out: the world selected, else the star.", { optional: true })],
-    run: (s, a) => s.addConstruct(opt(a, "at") ?? constructHost(s.state())),
+    words: "Put a ship, station or site from the packs here: round the world selected, or round the star when no world is. With a latitude and longitude, on that world's ground there.",
+    args: [
+      address("at", "The world it goes round; left out: the world selected, else the star.", { optional: true }),
+      { name: "lat", kind: "number", words: "On the ground of that world: the latitude, degrees.", optional: true },
+      { name: "lon", kind: "number", words: "On the ground of that world: the longitude, degrees.", optional: true },
+    ],
+    run: (s, a) => {
+      const at = opt(a, "at") ?? constructHost(s.state());
+      const spot = typeof a.lat === "number" && typeof a.lon === "number" ? { lat_deg: a.lat, lon_deg: a.lon } : null;
+      return spot ? s.addConstruct(at, spot) : s.addConstruct(at);
+    },
   },
   { id: "type_add", words: "Type the distance for the body or construct being added.", args: [], run: (s) => s.typeAdd() },
   // Bookmarks and postcards.

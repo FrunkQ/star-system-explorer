@@ -103,8 +103,34 @@ function flatSides(b: Builder, n: number, t0: number, t1: number, r0: number, r1
   }
 }
 
+/** A body between two outlines (Piece.prism), each wall flat with its own normal, closed at both ends. */
+function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: number): void {
+  const n = o.foot.length;
+  const at = (x: number, q: readonly number[]): [number, number, number] => [x, p.y + q[0]!, p.z + q[1]!];
+  let run = 0;
+  for (let i = 0; i < n; i++) {
+    const [a, c] = [at(p.x0, o.foot[i]!), at(p.x0, o.foot[(i + 1) % n]!)];
+    const [d, e] = [at(p.x1, o.head[i]!), at(p.x1, o.head[(i + 1) % n]!)];
+    // Along the wall and up it; anticlockwise corners put along x up to the outside.
+    const along = [0, c[1] + e[1] - a[1] - d[1], c[2] + e[2] - a[2] - d[2]];
+    const up = [d[0] - a[0], (d[1] + e[1] - a[1] - c[1]) / 2, (d[2] + e[2] - a[2] - c[2]) / 2];
+    const m = [along[1]! * up[2]! - along[2]! * up[1]!, along[2]! * up[0]! - along[0]! * up[2]!, along[0]! * up[1]! - along[1]! * up[0]!];
+    const l = Math.hypot(m[0]!, m[1]!, m[2]!) || 1;
+    const wide = Math.hypot(c[1] - a[1], c[2] - a[2]);
+    const vert = (q: [number, number, number], u: number, v: number) => b.vert(q[0], q[1], q[2], m[0]! / l, m[1]! / l, m[2]! / l, u / panel, v / panel);
+    const v = [vert(a, 0, run), vert(c, 0, run + wide), vert(e, p.x1 - p.x0, run + wide), vert(d, p.x1 - p.x0, run)];
+    b.i.push(v[0]!, v[1]!, v[2]!, v[0]!, v[2]!, v[3]!);
+    run += wide;
+  }
+  for (const [x, ring, nx] of [[p.x0, o.foot, -1], [p.x1, o.head, 1]] as const) {
+    const v = ring.map((q) => b.vert(x, p.y + q[0], p.z + q[1], nx, 0, 0, q[0] / panel, q[1] / panel));
+    for (let i = 1; i < n - 1; i++) nx > 0 ? b.i.push(v[0]!, v[i]!, v[i + 1]!) : b.i.push(v[0]!, v[i + 1]!, v[i]!);
+  }
+}
+
 /** A frustum about a line parallel to x through (y, z), radius r0 at x0 and r1 at x1, with flat ends. */
 function body(b: Builder, p: Piece, segments: number, panel: number): void {
+  if (p.prism) return prismBody(b, p, p.prism, panel);
   if (p.axis) return acrossBody(b, p, segments, panel);
   if (p.sides && p.sides >= 3) return flatSides(b, p.sides, p.x0, p.x1, p.r0, p.r1, 1, (t, u, w) => [t, p.y + u, p.z + w], (t, u, w) => [t, u, w], panel);
   const len = p.x1 - p.x0;

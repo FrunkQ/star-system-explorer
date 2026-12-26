@@ -94,6 +94,8 @@ impl Kernel {
             block,
             colour,
             light_t_k,
+            height_m,
+            sea,
         }: args::Weather,
     ) -> Result<Response, Response> {
         let mut epoch_myr = 0.0;
@@ -133,6 +135,11 @@ impl Kernel {
             sheet: self.observe.reference.clone(),
             colour: colour.unwrap_or(false),
             light_t_k,
+            ground: (height_m.is_some() || sea.is_some()).then(|| sse_weather::place::Ground {
+                height_m: height_m.unwrap_or(0.0),
+                sea: sea.unwrap_or(false),
+            }),
+            atlas: self.observe.atlas.clone(),
         })
     }
 
@@ -226,6 +233,47 @@ impl Kernel {
         Ok(Response::GroundRead { ground })
     }
 
+    pub(crate) fn read_living_cover(
+        &mut self,
+        args::ReadLivingCover {
+            system,
+            body,
+            fixture,
+            at_s,
+            tiles,
+            packed,
+            points,
+            suppose,
+        }: args::ReadLivingCover,
+    ) -> Result<Response, Response> {
+        let tiles = tiles.unwrap_or_default();
+        let points = points.unwrap_or_default();
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        // The world's own life first: most worlds have none on their land,
+        // and are answered before anything is surveyed.
+        let life = match &w {
+            WorldAsk::System { body, .. } => Some(self.kept_life_and_record(body)?),
+            WorldAsk::Fixture(_) => None,
+        };
+        let (life, recorded) = life.unzip();
+        let recorded = recorded.unwrap_or_default();
+        let chosen = match &w {
+            WorldAsk::System { body, .. } => self.plants_chosen(body)?,
+            WorldAsk::Fixture(_) => Default::default(),
+        };
+        let living = living::read(living::Ask {
+            chosen,
+            from: self.world_from(&w),
+            life: life.as_deref(),
+            recorded: &recorded,
+            tiles: &tiles,
+            packed: packed.unwrap_or(true),
+            points: &points,
+            suppose: suppose.unwrap_or(false),
+        })?;
+        Ok(Response::LivingRead { living })
+    }
+
     pub(crate) fn surface_frames(
         &mut self,
         args::SurfaceFrames {
@@ -261,6 +309,7 @@ impl Kernel {
             lat_deg,
             lon_deg,
             entry,
+            deck,
         }: args::PlanDescent,
     ) -> Result<Response, Response> {
         let quick = quick.unwrap_or(false);
@@ -272,6 +321,7 @@ impl Kernel {
             lat_deg,
             lon_deg,
             entry: entry.as_ref(),
+            deck: deck.as_ref(),
         };
         let w = self.world_ask(fixture, system, body, at_s)?;
         let descent = descent::plan_descent(ask(self.world_from(&w)))?;

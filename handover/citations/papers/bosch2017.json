@@ -1,0 +1,1 @@
+{"key": "bosch2017", "citation": "van den Bosch 2017", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "verified (docs/citations/galaxy-histories.md)", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-cosmos/src/gh2_tests.rs"], "claims": ["/// from redshift 1 nine tenths (van den Bosch 2017,"], "tier": 3}

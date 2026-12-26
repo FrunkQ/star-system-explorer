@@ -5,7 +5,7 @@
 // come from ship-build.ts through the same ship-mesh.ts every ship uses, and nothing here works out a figure. A layer
 // of the world stage (step D): the stage makes the canvas's renderer (clear, so the blueprint room's page shows),
 // sizes it and runs the frames.
-import { AdditiveBlending, AmbientLight, CylinderGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector2, Vector3 } from "three";
+import { AdditiveBlending, AmbientLight, Box3, CylinderGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector2, Vector3 } from "three";
 import type { StageDevice } from "./stage/stage.ts";
 import { shipMesh, type SkinSpec, type Surface } from "./ship-mesh.ts";
 import { FINISH_MATERIAL, Library, paintedMaterial, skinMaterial, type Looks } from "./materials/library.ts";
@@ -13,6 +13,7 @@ import { materialMaker, type LibMaterial } from "./materials/gpu-material.ts";
 import type { Material as LookMaterial } from "./materials/material.ts";
 import type { ShipLayout } from "./ship-design.ts";
 import type { PlacedPart } from "./ship-build.ts";
+import type { ShipFrame, ShipPose } from "./ship-states.ts";
 import { nameCarrier, partShapes, type Finish } from "./builder-shapes.ts";
 import { sayNumber } from "../../ui-contract/src/index.ts";
 import { disposeWireEdges, wireMesh, type WireLook } from "./wire-look.ts";
@@ -62,6 +63,8 @@ export interface BuilderCamera {
 export interface BuilderScene {
   readonly backend: "webgpu" | "webgl2";
   show(s: BuilderShow): void;
+  /** Where the parts stand this frame (ship-states.ts), or null for the build as built. Kept until the next call. */
+  stand(f: ShipFrame | null): void;
   /** Draw on the stage's renderer, already sized `width` by `height` (drawing pixels: only their ratio is read). */
   draw(c: BuilderCamera, width: number, height: number): void;
   /** The sphere the camera frames and how far it stands (radii at a zoom of 1), as the last draw placed it: for the
@@ -204,6 +207,13 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
   let room = new Group();
   let markers: Sprite[] = [];
   let parts: { key: string; mesh: Mesh }[] = [];
+  // Everything drawn of each part (its mesh, its wire twin, its lettering), so a state moves them together.
+  let drawn: { key: string; o: Object3D; hidden: boolean }[] = [];
+  let standing: ShipFrame | null = null;
+  // Cables between a part let out and what let it out: one thin rod, stretched per cable.
+  const rod = new CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, 0.5, 0);
+  let cables: Mesh[] = [];
+  let cableMat: MeshBasicMaterial | null = null;
   const owned: { dispose(): void }[] = [];
   const disposeAll = () => {
     for (const d of owned.splice(0)) d.dispose();
@@ -213,6 +223,8 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
   let box = { lo: new Vector3(-5, -3, -3), hi: new Vector3(5, 3, 3) };
   let size = { w: 1, h: 1 };
   let roomFor = "";
+  /** What the room's drawings depend on besides the build's size: looks, inks, name. */
+  let roomLook = "";
   let title = "";
 
   const geometryOf = (b: NonNullable<ReturnType<typeof shipMesh>["surfaces"][Surface]>) => {
@@ -268,7 +280,13 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
     // The build flattened onto a wall: its own parts, drawn as a faint fill.
     const flat = () => {
       const g = new Group();
-      for (const p of parts) g.add(new Mesh(p.mesh.geometry, shadowFill));
+      for (const p of parts) {
+        const at = standing?.pose.moved.get(p.key);
+        if (standing?.pose.gone.has(p.key)) continue;
+        const m = new Mesh(p.mesh.geometry, shadowFill);
+        if (at) (m.matrixAutoUpdate = false), m.matrix.copy(at);
+        g.add(m);
+      }
       return g;
     };
     const th = Math.max(0.6, len * 0.036);
@@ -421,8 +439,109 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
     bgCam.updateProjectionMatrix();
   }
 
+  /** The box round the build as a pose has it: what is let go, or on its way out, is left out. */
+  function boxOf(pose: ShipPose | null): { lo: Vector3; hi: Vector3 } {
+    const lo = new Vector3(Infinity, Infinity, Infinity);
+    const hi = new Vector3(-Infinity, -Infinity, -Infinity);
+    const b = new Box3();
+    for (const p of parts) {
+      if (pose && (pose.gone.has(p.key) || pose.leaving.has(p.key))) continue;
+      const g = p.mesh.geometry;
+      if (!g.boundingBox) g.computeBoundingBox();
+      b.copy(g.boundingBox!);
+      const at = pose?.moved.get(p.key);
+      if (at) b.applyMatrix4(at);
+      lo.min(b.min);
+      hi.max(b.max);
+    }
+    if (!Number.isFinite(lo.x)) lo.set(-5, -3, -3), hi.set(5, 3, 3);
+    return { lo, hi };
+  }
+  // A pose's own number: the room is drawn again for another pose even when the build's size is the same.
+  const poseIds = new WeakMap<ShipPose, number>();
+  let poseCount = 0;
+  const poseId = (p: ShipPose) => {
+    let id = poseIds.get(p);
+    if (!id) poseIds.set(p, (id = ++poseCount));
+    return id;
+  };
+  let spheres = new WeakMap<ShipPose, { c: Vector3; r: number }>();
+  /** The sphere the camera frames for a pose: round its box, or for a turning ship round the point it turns about. */
+  function sphereOf(pose: ShipPose): { c: Vector3; r: number } {
+    let s = spheres.get(pose);
+    if (s) return s;
+    const { lo, hi } = boxOf(pose);
+    if (pose.spin) {
+      const c = new Vector3(...pose.spin.centre);
+      s = { c, r: Math.hypot(Math.max(hi.x - c.x, c.x - lo.x), Math.max(hi.y - c.y, c.y - lo.y), Math.max(hi.z - c.z, c.z - lo.z)) };
+    } else s = { c: lo.clone().add(hi).multiplyScalar(0.5), r: 0.5 * hi.distanceTo(lo) };
+    spheres.set(pose, s);
+    return s;
+  }
+  /** Put every part where the pose has it, string the cables, frame the camera, and redraw the room once settled. */
+  function place(): void {
+    const f = standing;
+    const m = new Matrix4();
+    for (const d of drawn) {
+      const at = f?.pose.moved.get(d.key);
+      d.o.matrixAutoUpdate = false;
+      if (f) d.o.matrix.copy(at ? m.multiplyMatrices(f.turn, at) : f.turn);
+      else d.o.matrix.identity();
+      d.o.matrixWorldNeedsUpdate = true;
+      d.o.visible = !d.hidden && !f?.pose.gone.has(d.key);
+    }
+    const strung = f?.pose.cables ?? [];
+    while (cables.length > strung.length) ship.remove(cables.pop()!);
+    strung.forEach((c, i) => {
+      cableMat ??= new MeshBasicMaterial();
+      cableMat.color.copy(ink.line).lerp(new Color("#ffffff"), 0.35);
+      let o = cables[i];
+      if (!o) {
+        cables.push((o = new Mesh(rod, cableMat)));
+        o.matrixAutoUpdate = false;
+      }
+      if (o.parent !== ship) ship.add(o);
+      const from = new Vector3(...c.from);
+      const along = new Vector3(...c.to).sub(from);
+      const L = Math.max(1e-6, along.length());
+      const q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), along.divideScalar(L));
+      m.compose(from, q, new Vector3(c.radius_m, L, c.radius_m));
+      o.matrix.multiplyMatrices(f!.turn, m);
+      o.matrixWorldNeedsUpdate = true;
+    });
+    ship.updateMatrixWorld(true);
+    if (!f) return;
+    const [a, b, k] = f.fit;
+    const [sa, sb] = [sphereOf(a), sphereOf(b)];
+    centre = sa.c.clone().lerp(sb.c, k);
+    radius = sa.r + (sb.r - sa.r) * k;
+    if (f.changing) return;
+    box = boxOf(f.pose);
+    drawRoom();
+  }
+  /** Draw the room again when the build's size or look has changed. */
+  function drawRoom(): boolean {
+    const shape = `${[...box.lo.toArray(), ...box.hi.toArray()].map((v) => Math.round(v * 100))}|${roomLook}|${standing ? poseId(standing.pose) : 0}`;
+    if (roomFor === shape) return false;
+    roomFor = shape;
+    buildRoom();
+    return true;
+  }
+
   return {
     backend,
+    stand(f) {
+      if (!f && !standing) return;
+      const was = standing;
+      standing = f;
+      place();
+      if (!f && was) {
+        box = boxOf(null);
+        centre = box.lo.clone().add(box.hi).multiplyScalar(0.5);
+        radius = 0.5 * box.hi.distanceTo(box.lo);
+        drawRoom();
+      }
+    },
     show(s) {
       scene.remove(ship);
       disposeAll();
@@ -437,6 +556,8 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       ship = new Group();
       scene.add(ship);
       parts = [];
+      drawn = [];
+      spheres = new WeakMap();
       const sel = new Set(s.selected ?? []);
       const isGhost = (key: string) => !!s.ghost && (key === s.ghost || key.startsWith(`${s.ghost}-`));
       const wireLook: WireLook | null = s.wire === true ? "lines" : s.wire ? s.wire : null;
@@ -455,7 +576,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
         const mesh = new Mesh(g, ghost || !mat ? ghostMat : mat);
         mesh.userData.key = ghost ? null : key;
         ship.add(mesh);
-        if (!ghost) parts.push({ key, mesh });
+        if (!ghost) parts.push({ key, mesh }), drawn.push({ key, o: mesh, hidden: !!wireLook });
         if (wireLook && !ghost) {
           // Wireframe (WF1): the part through the shared looks, in the blueprint's ink (the accent when selected); the
           // solid part stays for picking, unseen.
@@ -463,6 +584,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
           const w = wireMesh(g, wireLook, sel.has(key) ? WIRE_PICKED : `#${ink.line.getHexString()}`, s.wireGround ?? WIRE_STAGE);
           owned.push({ dispose: () => disposeWireEdges(g) });
           ship.add(w);
+          drawn.push({ key, o: w, hidden: false });
         }
       };
       if (s.placed?.length) {
@@ -474,6 +596,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
           const lt = lettering(host, s.name, new Color(...under));
           owned.push(lt.geometry, lt.material, lt.material.map!);
           ship.add(lt);
+          drawn.push({ key: host.key, o: lt, hidden: false });
         }
       } else {
         const keys = [...new Set(s.layout.pieces.map((p) => p.member ?? ""))];
@@ -489,27 +612,19 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       }
       ship.updateMatrixWorld(true);
       // Frame on the build without its ghost, so the camera holds still while a part is tried at each point.
-      const lo = new Vector3(Infinity, Infinity, Infinity);
-      const hi = new Vector3(-Infinity, -Infinity, -Infinity);
-      for (const p of parts) {
-        p.mesh.geometry.computeBoundingBox();
-        const b = p.mesh.geometry.boundingBox!;
-        lo.min(b.min);
-        hi.max(b.max);
-      }
-      if (!Number.isFinite(lo.x)) lo.set(-5, -3, -3), hi.set(5, 3, 3);
-      box = { lo, hi };
+      box = boxOf(null);
+      const { lo, hi } = box;
       if (s.ink && `${s.ink.line}|${s.ink.label}` !== ink.key) {
         ink = { line: new Color(s.ink.line), label: s.ink.label, key: `${s.ink.line}|${s.ink.label}` };
         shadowFill.color.copy(ink.line);
       }
       if ((s.name ?? "") !== title) title = s.name ?? "";
-      const shape = `${[...lo.toArray(), ...hi.toArray()].map((v) => Math.round(v * 100))}|${parts.length}|${s.wire}|${s.cut}|${ink.key}|${title}`;
-      if (s.frame || roomFor !== shape) {
-        centre = new Vector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2);
-        radius = 0.5 * Math.hypot(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z);
+      roomLook = `${parts.length}|${s.wire}|${s.cut}|${ink.key}|${title}`;
+      if (standing) place();
+      else if (drawRoom() || s.frame) {
+        centre = lo.clone().add(hi).multiplyScalar(0.5);
+        radius = 0.5 * hi.distanceTo(lo);
       }
-      if (roomFor !== shape) ((roomFor = shape), buildRoom());
       // The connection points: rings that always face the camera and draw over the build.
       for (const m of markers) marks.remove(m);
       markers = [];
@@ -563,7 +678,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       ray.setFromCamera(new Vector2((x / width) * 2 - 1, -(y / height) * 2 + 1), cam);
       const hit = ray.intersectObjects(markers as Object3D[], false)[0];
       if (hit) return { marker: hit.object.userData.index as number, part: null };
-      const ph = ray.intersectObjects(parts.map((p) => p.mesh), false)[0];
+      const ph = ray.intersectObjects(parts.filter((p) => !standing?.pose.gone.has(p.key)).map((p) => p.mesh), false)[0];
       return { marker: null, part: (ph?.object.userData.key as string | undefined) ?? null };
     },
     project(p, width, height) {
@@ -576,6 +691,8 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       for (const m of mine.splice(0)) maker.release(m);
       maker.dispose();
       ring.dispose();
+      rod.dispose();
+      cableMat?.dispose();
     },
   };
 }

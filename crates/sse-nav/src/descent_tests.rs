@@ -177,3 +177,40 @@ fn a_torch_ship_flies_down_from_orbit() {
     weak.engine.as_mut().unwrap().thrust_n = 0.3 * crate::G0 * mass;
     assert_eq!(plan_down(&d.run, &w, &weak, &e).outcome.result, "burned-up");
 }
+
+#[test]
+fn an_armoured_drop_ship_lets_thick_air_slow_it_and_lands_on_its_engines() {
+    // The app's own drop ship (packs/base-parts `designs`), with lift, no parachute: the engines used to light high up,
+    // where lift levels it off and a stopping distance along its path looks like the height left, and it fell out of
+    // propellant. Air that will do the braking is left to do it.
+    let pack: serde_json::Value =
+        serde_json::from_str(include_str!("../../../packs/base-parts/pack.json")).unwrap();
+    let design = pack["provides"]["other"]["designs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["id"] == "kittiwake")
+        .unwrap();
+    let ship: crate::descent::Lander = serde_json::from_value(design["lander"].clone()).unwrap();
+    let s = settings();
+    let air = iso(1.5, 290.0, 0.029, 1.4, 9.5);
+    let w = world(
+        "Jungle",
+        6148.0,
+        9.5,
+        &air,
+        s.descent.sutton_graves["N2-O2"],
+    );
+    let e = EntryState {
+        altitude_m: 122_000.0,
+        speed_m_s: 7570.0,
+        flight_path_deg: -2.0,
+    };
+    let d = descend(&s.descent.run, &w, &ship, &e);
+    assert_eq!(d.outcome.result, "landed", "{:?} {:?}", d.outcome, d.events);
+    assert!(
+        d.outcome.propellant_used_kg < 0.4 * ship.engine.as_ref().unwrap().propellant_kg,
+        "{:?}",
+        d.outcome
+    );
+}

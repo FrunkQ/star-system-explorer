@@ -180,6 +180,43 @@ pub fn scatter(
     }
 }
 
+/// The share of a cell under today's patches of something the air carries that is no cloud (AD1, `blooms.rs`): the
+/// same carried field and the same threshold as the day's cloud, drawn from the thing's own name and riding the middle
+/// layer's wind. Averaged over the world it is `cover`. A world with no spin or no circulation wears it evenly.
+// plumbing: where the day's carried noise lies, thresholded so the mean stays the pack's cover.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn patch_cover(
+    fs: &FormationSettings,
+    s: &crate::WeatherSettings,
+    c: &Conditions,
+    p: &Prepared,
+    date: Date,
+    systems: &[WeatherSystem],
+    name: &str,
+    cover: f64,
+    lat: f64,
+    lon: f64,
+) -> f64 {
+    let omega = c.spin_rate();
+    if omega.is_nan() || omega <= 0.0 || cover >= 1.0 - 1e-6 || p.circ.regime == "airless" {
+        return cover;
+    }
+    let sy = &fs.synoptic;
+    let (largest, life_s) = eddy_scales(fs, s, c, p, omega);
+    let turners = crate::formations::turners(systems, p.circ.spin_sign);
+    let slices = Slices::new(date, life_s, &turners);
+    let u = |la: f64| {
+        crate::circulation::zonal_wind(s, &p.circ, la) * (1.0 + s.clouds.wind_rise_per_layer)
+    };
+    let at = slices.places(&u, c.radius_m, lat, lon);
+    // A field number of its own, clear of the cloud layers' first few.
+    let field = name.bytes().fold(1u64 << 32, |h, b| mix(h ^ u64::from(b)));
+    let eta = noise(seed_of(c), field, sy, c, largest, &slices, at);
+    let spread = sy.edge_spread;
+    let t = m::sqrt(1.0 + spread * spread) * inv_phi(1.0 - cover);
+    phi((eta - t) / spread.max(1e-3))
+}
+
 /// The largest eddy, m (half an Eady wavelength at the storm track, the same as the cyclones'), and the time the day's
 /// cloud pattern takes to renew itself, s: that eddy's turnover time, its size over its wind (the cyclones' peak
 /// wind; Tennekes and Lumley 1972). Earth: 2,500 km at 25 m/s, about 1.2 days. Carried for longer, a pattern drawn

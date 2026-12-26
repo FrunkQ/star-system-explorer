@@ -11,9 +11,10 @@ import sendAPostcard from "../documents/walks/send-a-postcard.walk.json";
 import zoomOut from "../documents/walks/zoom-out.walk.json";
 import askWhy from "../documents/walks/ask-why.walk.json";
 import landOnAWorld from "../documents/walks/land-on-a-world.walk.json";
+import jungleDrop from "../documents/walks/jungle-drop.walk.json";
 import growASystem from "../documents/walks/grow-a-system.walk.json";
 
-export const WALKS: readonly GuideDoc[] = [buildAShip, buildAWorld, runAGame, planATrip, findAStory, ageTheSun, sendAPostcard, zoomOut, askWhy, landOnAWorld, growASystem].map((w) => w as GuideDoc);
+export const WALKS: readonly GuideDoc[] = [buildAShip, buildAWorld, runAGame, planATrip, findAStory, ageTheSun, sendAPostcard, zoomOut, askWhy, landOnAWorld, jungleDrop, growASystem].map((w) => w as GuideDoc);
 
 export function walkById(id: string): GuideDoc | null {
   return WALKS.find((w) => w.id === id) ?? null;

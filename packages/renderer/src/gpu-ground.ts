@@ -19,7 +19,10 @@ import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
+import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
+import { PLANT_REACH, type PlantReach } from "./ground-plants.ts";
+import { MAX_WORN } from "./ground-tracks.ts";
 import { createStandingGpu, type StandingMesh } from "./gpu-standing.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -60,6 +63,8 @@ export interface GroundLight {
   sunVis?(p: N, n: N): N;
   /** Light bounced onto `p` from sunlit ground and cliffs round it (LT2), irradiance in the sky light's units, reflected as albedo / π. Absent: none. */
   bounce?(p: N, n: N): N;
+  /** How wet the ground lies under what falls, 0 to 1 (gpu-weather.ts). Absent: dry. */
+  wet?: N;
 }
 
 /** The direct sun's share at `p` once the one lighting system's casters are counted (1 until it feeds them). */
@@ -67,6 +72,14 @@ export const sunVisOf = (light: GroundLight, p: N, n: N): N => (light.sunVis ? l
 /** Bounced light reflected by reflectance `alb` at `p` (vec3; nothing until the one lighting system feeds it). */
 export const bounceOf = (light: GroundLight, alb: N, p: N, n: N): N => (light.bounce ? alb.mul(light.bounce(p, n)).mul(1 / Math.PI) : vec3(0, 0, 0));
 
+
+/** How far a carpet of crowns goes lighter and darker about its colour (fudge register, VG3-crown-shade). */
+const CARPET_DAPPLE = 1.3;
+/** Churned soil's colour about the ground's own brightness: browner, as wet clay and leaf litter are (fudge register, JD2-worn-ground). */
+const MUD_TINT = vec3(1.25, 0.93, 0.62);
+/** Bare earth is no darker than this, whatever grew on it; wet, it reflects this share less. */
+const MUD_LEAST = 0.09;
+const MUD_WET = 0.35;
 
 export interface GroundFrame {
   look: "true" | "3d" | "wireframe";
@@ -83,16 +96,16 @@ export interface GroundFrame {
 
 export interface GroundGpu {
   readonly group: Group;
-  /** What on the ground casts the sun's shadow (gpu-shadow.ts): the rocks drawn as shapes. */
+  /** What on the ground casts the sun's shadow (gpu-shadow.ts): the rocks and plants drawn as shapes. */
   readonly casters: Group;
   /** Re-centre on the eye, bake what is new (a whole new level only while under `budget` nodes this frame; at least one), upload what changed. */
-  place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; busy: boolean; standing: number };
+  place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; busy: boolean; standing: number; plants: PlantsDrawn & { version: number } };
   /** The standing rock to draw in the ground's material (ground-standing.ts; null: none). */
   setStanding(m: StandingMesh | null): void;
   dispose(): void;
 }
 
-export function createGroundGpu(n: number, levels: number, light: GroundLight, march: { sun: number; sky: number; rocks?: number } = GROUND_MARCH.ultra, anisotropy = 1): GroundGpu {
+export function createGroundGpu(n: number, levels: number, light: GroundLight, march: { sun: number; sky: number; rocks?: number; plants?: PlantReach } = { ...GROUND_MARCH.ultra, plants: PLANT_REACH.ultra }, anisotropy = 1): GroundGpu {
   const group = new Group();
   group.frustumCulled = false;
 
@@ -279,7 +292,42 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   };
   // Rocks near the eye as shapes (GU5), on the tiers that draw them; farther and smaller ones are in the heights.
   const rocks = createRocksGpu(light, march.rocks ?? 0, sunReflect);
-  group.add(rocks.group);
+  const plantReach = march.plants ?? PLANT_REACH.basic;
+  const plants = createPlantsGpu(light, plantReach);
+  // Rocks and plants together: what casts.
+  const casters = new Group();
+  casters.frustumCulled = false;
+  casters.add(rocks.group, plants.casters);
+  group.add(casters, plants.group);
+  // Where the wood stops being trees and lies on the ground as a carpet at its own height (VG3), m from the eye: over
+  // the last of the cards, or, where none are drawn, from near enough that the ground is never seen to rise.
+  const uCarpet = uniform(new Vector2(150, 400));
+  // Worn ground (ground-tracks.ts): each strip's ends from the eye and its half width, and one circle round them all,
+  // so ground outside it asks nothing more.
+  const uWornAB = Array.from({ length: MAX_WORN }, () => uniform(new Vector4(0, 0, 0, 0)));
+  const uWornR = Array.from({ length: MAX_WORN }, () => uniform(-1e6));
+  const uWornIn = uniform(new Vector3(0, 0, -1));
+  /** x: how much the ground is worn at `q` (from the eye, m), 0 to 1; y: how deep in a wheel rut. `rough` (-1 to 1) breaks the edge. */
+  const wornAt = (q: N, rough: N): N =>
+    Fn(() => {
+      const out: N = vec2(0, 0).toVar();
+      If(length(q.sub(uWornIn.xy)).lessThan(uWornIn.z), () => {
+        for (let i = 0; i < MAX_WORN; i++) {
+          const ab: N = uWornAB[i]!;
+          const u: N = ab.zw.sub(ab.xy);
+          const l2 = max(dot(u, u), float(1e-4));
+          const v: N = q.sub(ab.xy);
+          const at = clamp(dot(v, u).div(l2), float(0), float(1));
+          const off = length(v.sub(u.mul(at))).sub(uWornR[i]!).add(rough.mul(2.2));
+          const on = float(1).sub(smoothstep(float(-1), float(0.6), off));
+          // Two ruts a truck's width apart, wandering a little; a yard has none.
+          const side = abs(v.x.mul(u.y).sub(v.y.mul(u.x)).div(sqrt(l2)).add(rough.mul(0.5)));
+          const rut = float(1).sub(smoothstep(float(0.15), float(0.5), abs(side.sub(1.1)))).mul(select(l2.greaterThan(1), float(1), float(0)));
+          out.assign(vec2(max(out.x, on), max(out.y, rut.mul(on))));
+        }
+      });
+      return out;
+    })();
   // The structure kit's reads, shared by the ground and the standing rock (gpu-standing.ts) so both draw one material.
   const kit = (uv: N, layer: N): N => texture(kitTex, uv).depth(layer);
   // Hex tiling (Mikkelsen 2022, "Practical real-time hex-tiling", JCGT 11(2); MIT): the picture is read at the three
@@ -447,14 +495,18 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const hz = mix(h, parent, alpha).add(t0.z);
       // Place in the eye's frame, on the curve.
       const xy = placeAt(k, d);
-      const z: N = hz.sub(drop(xy));
+      const z0: N = hz.sub(drop(xy));
+      // The canopy's height over the ground, as the look carries it (ground-clipmap.ts `look`): lifted where no tree is drawn.
+      const luv = g.mul(t7.z).add(t7.xy).add(0.5).div(uN);
+      const canopy = max((texture(look, luv) as N).level(float(0)).w.negate(), float(0)).mul(smoothstep(uCarpet.x, uCarpet.y, length(xy)));
+      const z: N = z0.add(canopy);
       // The normal: the slope along the grid's two ways through the expansion's linear part, eased like the height.
       const J = P(k, 1);
       const ex = vec3(J.x, J.z, dhi);
       const ey = vec3(J.y, J.w, dhj);
       const nrm = normalize(cross(ex, ey));
       vNormal.assign(nrm);
-      vUv.assign(g.mul(t7.z).add(t7.xy).add(0.5).div(uN));
+      vUv.assign(luv);
       vDelta.assign(d);
       // Inside the finer level's square: collapse to its middle (triangles there have no area; see the fragment stage).
       const inner = d.x.greaterThan(t4.x.add(1)).and(d.x.lessThan(t4.z.sub(1))).and(d.y.greaterThan(t4.y.add(1))).and(d.y.lessThan(t4.w.sub(1)));
@@ -611,14 +663,40 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const sy: N = sd.mul(sl.x).add(cd.mul(sl.y));
       const upW = normalize(vec3(0, 0, 1).sub((nMesh as N).mul(nMesh.z)));
       const tilt = select(wall, vec3(tW.x, tW.y, 0).mul(sx).add(upW.mul(sy)), vec3(sx, sy, 0));
-      const nrm: N = normalize((nMesh as N).sub(tilt));
+      const nrm0: N = normalize((nMesh as N).sub(tilt));
       const openSky = mix(float(1), mix(mix(aN.w, bN.w, fb), oN.w, cover), wNear);
       // Brightness between the kernel's samples: patchy, isotropic and mean-preserving (two reads of the same noise
       // picture differenced, so its average is exactly zero), at tens and hundreds of metres; the sample's reflectance
       // stays the kernel's on average. Never on liquid. Fudge row gu4-walls-pictures.
       const vary = kit(site.div(173.1), int(0)).x.sub(kit(site.div(173.1).add(vec2(0.5, 0.29)), int(0)).x)
         .add(kit(site.div(587.9).add(vec2(0.17, 0.83)), int(0)).x.sub(kit(site.div(587.9).add(vec2(0.71, 0.4)), int(0)).x));
-      const alb = lk.xyz.mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1)))));
+      // A carpet of crowns: lit tops and the shade between them, evenly both ways about the wood's colour.
+      const crowns = min(max(lk.w.negate(), float(0)).div(6), float(1)).mul(smoothstep(uCarpet.x, uCarpet.y, length(p)));
+      const lumps = (size: number): N => {
+        const v: N = site.div(size);
+        const i: N = floor(v);
+        const f: N = fract(v);
+        const e = f.mul(f).mul(vec2(3, 3).sub(f.mul(2)));
+        const h = (a: number, b: number): N => {
+          const q: N = fract(vec3(i.x.add(a), i.y.add(b), i.x.add(a)).mul(vec3(0.1031, 0.103, 0.0973)));
+          const r = q.add(dot(q, vec3(q.y, q.z, q.x).add(33.33)));
+          return fract(r.x.add(r.y).mul(r.z));
+        };
+        // Gone before a lump is smaller than a pixel, so a far wood does not shimmer.
+        const seen = float(1).sub(smoothstep(float(0.25), float(0.8), length(fwidth(v))));
+        return mix(mix(h(0, 0), h(1, 0), e.x), mix(h(0, 1), h(1, 1), e.x), e.y).sub(0.5).mul(seen);
+      };
+      const dapple = lumps(11).add(lumps(47).mul(0.6)).mul(crowns).mul(CARPET_DAPPLE);
+      const alb0 = lk.xyz.mul(clamp(float(1).add(dapple), float(0.35), float(1.65))).mul(float(1).add(vary.mul(MID_VARY).mul(select(lk.w.greaterThan(0.5), float(0), float(1)))));
+      // Worn ground: churned soil in place of the structure's own patchiness, darker in the ruts; under rain, standing
+      // water where it lies low (the ruts and the structure's hollows), flat, so it mirrors the sky and the lamps.
+      const patchy = kit(site.div(11.3), int(0)).x.sub(kit(site.div(11.3).add(vec2(0.5, 0.29)), int(0)).x).mul(2);
+      const worn = wornAt(vec2(p.x, p.y), patchy);
+      const wet: N = light.wet ?? float(0);
+      const pool = smoothstep(float(0.5), float(0.62), rank.oneMinus().mul(0.6).add(patchy.mul(0.25)).add(worn.y.mul(0.35))).mul(worn.x).mul(wet).mul(smoothstep(float(0.9), float(0.97), (nMesh as N).z));
+      const churned = vec3(max(dot(alb0, vec3(0.2126, 0.7152, 0.0722)), float(MUD_LEAST))).mul(MUD_TINT).mul(float(1).sub(wet.mul(MUD_WET)));
+      const alb = mix(alb0, churned.mul(float(1).sub(worn.y.mul(0.35))).mul(float(1).sub(pool.mul(0.55))), worn.x);
+      const nrm: N = normalize(mix(nrm0, vec3(0, 0, 1), pool.mul(0.95)));
       // The one reflectance model, with the numbers of the structure on top at this point.
       const kTop = select(cover.greaterThan(0.5), ko, select(fb.greaterThan(fa), kb, ka));
       const sunPart = light.lit(sunReflect(kTop, alb, nrm, p), nrm, p, vShade.x.mul(min(openSky.add(0.25), float(1))).mul(sunVisOf(light, p, nrm)).mul(mix(texelLit, float(1), max(cover, fb))), float(0));
@@ -641,9 +719,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
 
   const uploaded = new Int32Array(levels).fill(-1);
   let lookVersion = -1;
+  let wornKey = "";
   return {
     group,
-    casters: rocks.group,
+    casters,
     setStanding(m) {
       standing.set(m);
       standingRefined = -1;
@@ -657,6 +736,24 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       for (let k = 0; k <= want && c.levels[k]!.filled; k++) finest = k;
       uEyeXY.value.set(f.eye[0], f.eye[1]);
       uEyeZ.value = f.eye[2];
+      const strips = c.s.worn ?? [];
+      const key0 = `${strips.map((w) => `${w.ax},${w.ay},${w.bx},${w.by},${w.r}`).join()}|${f.eye[0]}|${f.eye[1]}`;
+      if (key0 !== wornKey) {
+        wornKey = key0;
+        let [lx, ly, hx, hy] = [Infinity, Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < MAX_WORN; i++) {
+          const w = strips[i];
+          uWornR[i]!.value = w ? w.r : -1e6;
+          if (!w) continue;
+          uWornAB[i]!.value.set(w.ax - f.eye[0], w.ay - f.eye[1], w.bx - f.eye[0], w.by - f.eye[1]);
+          lx = Math.min(lx, w.ax - w.r, w.bx - w.r);
+          ly = Math.min(ly, w.ay - w.r, w.by - w.r);
+          hx = Math.max(hx, w.ax + w.r, w.bx + w.r);
+          hy = Math.max(hy, w.ay + w.r, w.by + w.r);
+        }
+        if (strips.length) uWornIn.value.set((lx + hx) / 2 - f.eye[0], (ly + hy) / 2 - f.eye[1], Math.hypot(hx - lx, hy - ly) / 2 + 4);
+        else uWornIn.value.set(0, 0, -1);
+      }
       uR.value = f.radius_m;
       uSun.value.set(f.sun[0], f.sun[1], f.sun[2]);
       uSunR.value = f.sun_radius;
@@ -757,6 +854,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       params.needsUpdate = true;
       const drawn = finest + 1;
       const rocksDrawn = finest >= 0 ? rocks.place(c, f.eye, f.sun, f.look === "true", f.sun_radius) : 0;
+      const grown = plants.place(c, f.eye, f.sun, f.look === "true" && finest >= 0, f.sun_radius);
+      if (grown.far_m > 0) uCarpet.value.set(CARPET_FROM * grown.far_m, grown.far_m);
       // The rock's ground structure from the kernel's recipe once level 0 is baked (and again when it bakes anew).
       if (c.levels[0]!.filled && standingRefined !== c.levels[0]!.version) {
         standingRefined = c.levels[0]!.version;
@@ -787,10 +886,11 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         if (restart || standingFollowing) standingFollowing = standing.follow((x, y) => c.heightAt(x, y, finest), restart);
       }
       standing.place(f.eye, f.look === "true");
-      return { finest, drawn, triangles: drawn * (n - 1) * (n - 1) * 2, baked, rocks: rocksDrawn, busy: rocks.busy, standing: standing.triangles };
+      return { finest, drawn, triangles: drawn * (n - 1) * (n - 1) * 2, baked, rocks: rocksDrawn, busy: rocks.busy || grown.busy, standing: standing.triangles, plants: { ...grown, version: plants.version } };
     },
     dispose() {
       rocks.dispose();
+      plants.dispose();
       standing.dispose();
       rec0.dispose();
       rec1.dispose();

@@ -8,8 +8,9 @@ export * from "./wire-look.ts";
 export { cloudMeter, cloudNoise, dustOrder, GALAXY_BANDS, GALAXY_CLOUDS, GALAXY_SHAPES, galaxyLightCloud, galaxyLightWords, lightFacePicture, TELESCOPE, telescopeColour } from "./galaxy-light.ts";
 export type { GalaxyBand, GalaxyLightCloud } from "./galaxy-light.ts";
 export * from "./torn-marks.ts";
-export { movingGalaxy, MOTION, TAILS, tailShares, tailShown, satelliteAt, starAt, strandThen, type MovingGalaxy, type MovingLights, type MovingTails } from "./galaxy-motion.ts";
-export { columnLight, faintLight, longerFor, wholeDwarfs } from "./multi-exposure.ts";
+export { makeDissolve, type Dissolve } from "./dissolve.ts";
+export { movingGalaxy, MOTION, TAILS, tailShares, tailShown, tailsShow, TIDAL, tidalAt, tidalShown, tidalStars, satelliteAt, starAt, strandThen, type MovingGalaxy, type MovingLights, type MovingTails, type LitAt } from "./galaxy-motion.ts";
+export { besideHeavy, columnLight, faintLight, heavyLight, longerFor, wholeDwarfs } from "./multi-exposure.ts";
 export { cubeEdges, densityLevel, galaxyLight, mixCss, SPACE_CSS, SPACE_MARK_CSS, webGlow, webLights, webParcelLevels, webParcelPlaces, webParcels, WEB_DARK_GLOW, WEB_DENSITY_LEVELS, WEB_LEVEL_INK, WEB_LEVELS, WEB_KINDS, WEB_MARKS, webMarks, WEB_LIGHT_K, WEB_LIGHT_SHOW, webThreads } from "./web-cube.ts";
 export type { WebCubeData, WebGalaxyData, WebKind, WebLightGroup } from "./web-cube.ts";
 export { longTimeWords, webGlowMeter, webLightCloud, WEB_GLOW, WEB_GLOW_REFS, type WebLightCloud } from "./web-light.ts";
@@ -24,7 +25,7 @@ export { inverseRadius, spotCloud, type GlowSpot } from "./glow-spots.ts";
 export { equirect, starCss, thermalGrey, THERMAL_DECADES, THERMAL_IR_M, trueSurface } from "./true-look.ts";
 export type { TrueTexture } from "./true-look.ts";
 // R1 to R3, R6: air in True (clouds, hazes, giants from their cloud decks), true-air.ts.
-export { flowAtWidth, flowFace, gasAbove, gasTint, readAirTiles, readCloudDecks, readCloudRows, readTrueAir, readTrueFace, readRoughFace, readGasAbsorb, withGasAbsorb, sheetColours, CLOUD_ROW_NAMES, trueGiant, withAir, AIR_REFS, type AirFlow, type AirLook, type FaceReader, type FlowStorm } from "./true-air.ts";
+export { flowAtWidth, flowFace, gasAbove, gasInFront, gasTint, readAirTiles, readCloudDecks, readCloudRows, readTrueAir, readTrueFace, readRoughFace, readGasAbsorb, withGasAbsorb, sheetColours, CLOUD_ROW_NAMES, trueGiant, withAir, AIR_REFS, type AirFlow, type AirLook, type FaceReader, type FlowStorm } from "./true-air.ts";
 export type { CloudDecks } from "./cloud-cover.ts";
 // VP-A3: the air's look-up tables (Hillaire 2020) for its rim and terminator in True.
 export { airLuts, airShapeOf, AIR_LUT_REFS, type AirLuts, type AirShape } from "./air-luts.ts";
@@ -82,7 +83,7 @@ export type { EditContext, EditResult, RecipeEdit, TierCost } from "./recipe-edi
 // O10 convection: granules drawn where the disc resolves them.
 export { coronaScaleHeight, CORONA_K, drawStar, GRANULE_DT, granulesFor, granulesShow, limbDarkening, narrateGranules, narrateStar, SPOT_DELTA_K, spotsFor, STAR_REFERENCES } from "./star.ts";
 export type { Convection, FlarePatch, Granules, Spot, StarDraw } from "./star.ts";
-export { cycleOf, drawLiveStar, flarePlace, flareProfile, flaresAt, PROMINENCE_WINDOW_S, partnerOf, readLiveStar, readingStar, spotsOf, targetsFromFacts, turnAt, type ActivityTarget } from "./live-star.ts";
+export { cycleOf, drawLiveStar, flarePlace, flareProfile, flaresAt, PROMINENCE_WINDOW_S, partnerOf, readLiveStar, readStarAges, keepStar, keptStar, carriedStar, readingStar, LOOK_AHEAD_MOMENT_S, NO_LIGHT, STAR_SETTLE_MS, starGiven, starKey, spotsOf, targetsFromFacts, turnAt, type ActivityTarget } from "./live-star.ts";
 export type { Flare, GivenStar, LiveStar, StarReader } from "./live-star.ts";
 export { drawGlow, glarePsf, glareProfile, glowReach, GLARE_EYE, GLOW_REACH_DEG, HALO_STRENGTH, FLARE_GLOW_GAIN, FLARE_GLOW_MAX, flareGlow, GLOW_REFERENCES, haloReachDeg, narrateGlow } from "./star-glow.ts";
 export { BIG_CELL_DT_MAX, BIG_CELLS_LEAST, bigCellContrast, cellsAcross, churningBigCells, GAMMA_PHOTOSPHERE, CELL_DRIFT, CHURN_REFERENCES, churningGranules, granuleBlur, limbLumps, LUMP_SCALE_HEIGHTS, narrateLumps } from "./star-churn.ts";
@@ -130,6 +131,7 @@ export type { BayFacts, CompoundLayout, CompoundMember, CompoundRules, MountFact
 export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildShape, buildSize, buildTotals, freePoints, fromLayout, partAsBuilt, placeBuild, portFacts } from "./ship-build.ts";
 export { betterDriveYear, brokerDrives, brokerRecipe, drawUp, driveFor, enginesThatFit, jobLegs, readFuelRecipes, waysOut } from "./ship-broker.ts";
 export type { BrokerCourse, BrokerDoors, BrokerDrive, BrokerJob, BrokerLeg, BrokerResult, BrokerSize, BrokerWayOut, FuelRecipes } from "./ship-broker.ts";
+export { hangingOff, MAX_DRAWN_RPM, ShipStand, shipPose, type ShipFrame, type ShipPose, type SpinAbout } from "./ship-states.ts";
 export type { Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, FreePoint, PlacedPart } from "./ship-build.ts";
 export { assemblyAt, assemblySteps, craftModel, dayOf, heldBuilds, packDesigns } from "./assembly.ts";
 export type { Assembly, AssemblyElement, CraftDesign, Placement as AssemblyPlacement } from "./assembly.ts";
@@ -140,6 +142,7 @@ export type { ShipMesh, SkinSpec, Surface, SurfaceBuffers, SurfaceLook } from ".
 export { brightnessAt, edgeOnPaths, faceOnPaths, heightAt, markStrengthAt, SCAR_SHAPES, scarsAt, scarWords } from "./galaxy-marks.ts";
 export type { DiscScars, Frame as ScarFrame, Ring as ScarRing, Ripple } from "./galaxy-marks.ts";
 // V3 gap item 14, stage 4: abilities (aerobraking, landing, skimming) size a shield, lift, legs, chute and scoop.
+export { FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, FLAME_K, FLAME_SIZE, chuteRadius, craftLight, flameLumens, craftUp, cutAt, cutFilm, filmClock, filmPlace, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, type FilmCut, type FilmShot } from "./landing-film.ts";
 export { fitAbilities, fittedChecks, outlineOf, passGlow } from "./ship-abilities.ts";
 export type { Abilities, AbilityRules, AskShipAtWorld, FitResult, Fitted, ShieldKind } from "./ship-abilities.ts";
 export type { ShipView3D } from "./gpu-ship.ts";
@@ -161,7 +164,7 @@ export function stationLayer(...a: Parameters<typeof import("./gpu-station.ts").
   return async (d: StageDevice) => (await import("./gpu-station.ts")).stationLayer(...a)(d);
 }
 
-export { curveDrop, descentTrack, floorFromRefusal, flownEyeZ, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchHasSea, patchKeys, patchPoint, wetCover, COVER_ICE, playbackKeys, readPatch, siteFrame, sunSeenFrom, tileSpot, wetOnly } from "./surface-patch.ts";
+export { curveDrop, eyeLevel, descentTrack, floorFromRefusal, flownEyeZ, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchHasSea, patchKeys, patchPoint, wetCover, COVER_ICE, playbackKeys, readPatch, siteFrame, sunSeenFrom, tileSpot, wetOnly } from "./surface-patch.ts";
 export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-patch.ts";
 // The baked ground below the fact floor (GU2).
 export { finestLevel, levelCentre, levelSpacing, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_PX_PER_SAMPLE, STACK_TILES, STACK_TOP, type GroundStack, type StackLevel, type StackView } from "./ground-stack.ts";
@@ -177,11 +180,14 @@ export type { River, RiverMesh, RiverVertex } from "./ground-rivers.ts";
 export { fresnel, MAX_TRAINS, readSeaOptics, SEA_STEPS, seaBody, seaWords } from "./sea.ts";
 export type { SeaOptics, WaveTrain } from "./sea.ts";
 export { airMass, rayleighPhase, skyIrradiance, skyRadiance, sunAt, sunFromAxes, sunDirection, sunTransmittance } from "./surface-sky.ts";
+export { prepare, type Prepared } from "./surface.ts";
 export type { SurfaceFrame, SurfaceGpu, SurfaceMesh } from "./gpu-surface.ts";
 // Going down into a world with no ground ("From here" FH8, FH9 first cut).
 export { beamAt, billow, deckAround, drawInside, levelAt, lightHere, lightWords, longExposure, pressureAt, readFromHere, skyTable } from "./from-here.ts";
 export type { FromHere, FromHereDeck, FromHereLevel, FromHereNamed, InsideView, SkyTable } from "./from-here.ts";
 export type { LanderPose, LanderShip } from "./surface-lander.ts";
+export { offStrip, standOnTrack, wornGround, type WornStrip } from "./ground-tracks.ts";
+export { builtModel, builtPoint, builtWay, deckOf, flashAt, footprint, standBuilt, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing } from "./ground-built.ts";
 export { settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type LanderFooting, type LanderRest, type Touchdown, type TouchdownLimits } from "./lander-rest.ts";
 // One light system (track LT): lamps placed, carried or on a ship, their light and their glow in the air.
 export { aimOf, airHere, beamSolidAngle, carriedLamp, lampCandela, glowPeak, lampGlow, lampLux, lampOf, lampPoolLooks, lampReach, lampRgb, lampSceneLight, lampsToDraw, luminousEfficacy, luxOfStar, MAX_GLOWS, MAX_LAMPS, NO_AIR, starLuxAtTop } from "./lights.ts";
@@ -197,6 +203,7 @@ export async function surfaceLayer(d: StageDevice) {
 export { circleSteps, globeFrame, graticule, bodySeconds, hoursPerSecond, nearSide, ringEdge, SECONDS_PER_TURN, spinAt } from "./lineup-3d.ts";
 export type { Frame as GlobeFrame, GlobeLine, LineupView } from "./lineup-3d.ts";
 export { linesRgb } from "./line-colour.ts";
+export { shellCloud, shellLight, shellLuminance, shellNote, SHELL_BRIGHTEST } from "./star-nebula.ts";
 export { baumbach, CORONA_DECADES, CORONA_REFERENCES, coronaShape, cycleActivity, drawCorona, narrateCorona } from "./star-corona.ts";
 export { DIFFERENTIAL_ROTATION, rateShare, spotsAt } from "./live-star.ts";
 // A body's face in True, one door for every view (true-body.ts).
@@ -218,6 +225,9 @@ export type { LandformSolid, SolidLandform } from "./ground-standing.ts";
 // Surface stains hued from the data sheet's optics (TRUE4).
 export { grainAlbedo, indexTableOf, layerReflectance, mixAlbedo, seenColour, GRAIN_UM } from "./sheet-optics.ts";
 export type { GrainShare, IndexTable } from "./sheet-optics.ts";
+export { CROWN_SHADE, grown, grownNear, kindRgb, kindWeight, MOIST_SPAN, plantsOver, plantsRgba, readLiving, standRgb, withLiving } from "./living-look.ts";
+export type { LivingReader } from "./living-look.ts";
+export { findJungle, thickestWoods, type FoundWoods, type Woods } from "./find-ground.ts";
 export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, STAIN_GRAIN_UM } from "./stain-look.ts";
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
 // Small bodies' own shapes in True (SB3, small-body.ts).
@@ -229,6 +239,9 @@ export type { SmallFigure, SmallLobe, SmallMesh } from "./small-body.ts";
 // The stars over a landing site and the eye's adaptation (night-sky.ts).
 export { ADAPT_RANGE, adaptedExposure, NIGHT_SKY_LUX, homeShare, nightSkyAlong, nightSkyOnGround, siteSkyTurn, starsOnGround, starsOverSite } from "./night-sky.ts";
 export type { SiteSkyFrame, SiteSkyStar, SiteStar } from "./night-sky.ts";
+export { wetness, deckExposure, deckSeen, groundWeather, lightningAsk, topOverClear } from "./ground-weather.ts";
+export { CHANNEL_K } from "./gpu-flash.ts";
+export type { CloudDeck, GroundWeather } from "./ground-weather.ts";
 // Aurorae (VP-AU5): the plan from read_field and the air, and its exposure.
 export { AURORA_REFERENCES, auroraSky, lineName, cieXyz, COLOUR_VISION_CD_M2, exposeAurora, loadAurora, skyGlowAlong, starFluxAt, toSite, kiloRayleighRadiance, lineRgb, oxygenShare, OXYGEN_STAND_IN, planAurora, RAYLEIGH_PH_M2_S_SR } from "./aurora.ts";
 export type { AuroraDraw, AuroraDrawLayer, AuroraSession, AuroraSky, AuroraEmissionJson, AuroraExposure, AuroraJson, AuroraLayer, AuroraOvalJson, AuroraPlan, AuroraWorld } from "./aurora.ts";

@@ -1,0 +1,259 @@
+//! VG2 checks on whole worlds: the living cover read off a surveyed ground.
+
+use crate::Kernel;
+use serde_json::{json, Value};
+
+fn say(k: &mut Kernel, v: Value) -> Value {
+    serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
+}
+
+fn ask(k: &mut Kernel, v: Value) -> Value {
+    let out = say(k, v);
+    assert_eq!(out["type"], "living_read", "{}", out["message"]);
+    out["living"].clone()
+}
+
+fn earth_of(k: &mut Kernel, sol: &str) -> String {
+    let r = say(k, json!({"op": "resolved_system", "system": sol}));
+    r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Earth")
+        .unwrap()
+        .0
+        .clone()
+}
+
+/// The real Earth: forest where rain falls all year, sand where none does,
+/// nothing on the ice sheet, in the green its record holds.
+#[test]
+fn the_real_earth_grows_where_it_should() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let sol = "u:home/sys:sol";
+    let earth = earth_of(&mut k, sol);
+    let places = [
+        ("Borneo", 1, 114),
+        ("Germany", 51, 10),
+        ("Siberia", 62, 100),
+        ("Outback", -25, 132),
+        ("Sahara", 23, 10),
+        ("Atacama", -23, -69),
+        ("Greenland", 72, -40),
+        ("Everest", 28, 87),
+        ("Pacific", 0, -150),
+    ];
+    let points: Vec<Value> = places.iter().map(|p| json!([p.1, p.2])).collect();
+    let v = ask(
+        &mut k,
+        json!({"op": "read_living_cover", "system": sol, "body": earth, "suppose": true,
+               "points": points, "tiles": [{"face": 0, "level": 0, "x": 0, "y": 0}], "packed": false}),
+    );
+    let at = |name: &str, what: &str| {
+        let i = places.iter().position(|p| p.0 == name).unwrap();
+        v["points"][i]["cover"][what].as_f64().unwrap()
+    };
+    for wood in ["Borneo", "Germany", "Siberia"] {
+        assert!(at(wood, "closure") > 0.4, "{wood}: {}", at(wood, "closure"));
+        let tall = at(wood, "canopy_m");
+        assert!((15.0..60.0).contains(&tall), "{wood}: {tall} m");
+    }
+    assert!(at("Outback", "closure") < 0.05 && at("Outback", "ground_cover") > 0.2);
+    for bare in ["Sahara", "Atacama", "Greenland", "Everest", "Pacific"] {
+        assert!(
+            at(bare, "ground_cover") < 0.05 && at(bare, "closure") == 0.0,
+            "{bare}: {}",
+            at(bare, "ground_cover")
+        );
+    }
+    // Its record says chlorophyll, so its plants are green whatever the draw.
+    assert_eq!(
+        v["land_life"], true,
+        "its record names its plants: {}",
+        v["why"]
+    );
+    {
+        for c in v["look"]["colours"].as_array().unwrap() {
+            if c["lineage"] != "fungal" {
+                assert_eq!(c["pigment"], "chlorophyll", "{c}");
+                let rgb: Vec<f64> = c["rgb"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_f64().unwrap())
+                    .collect();
+                assert!(rgb[1] > 1.5 * rgb[0] && rgb[1] > 1.5 * rgb[2], "{rgb:?}");
+            }
+        }
+    }
+    // The tile and the place tell one story, and a bare sample carries nothing.
+    let t = &v["tiles"][0];
+    let n = t["samples"].as_u64().unwrap() as usize;
+    let of = |what: &str| -> Vec<u64> {
+        t[what]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_u64().unwrap())
+            .collect()
+    };
+    let (closure, ground, canopy) = (of("closure"), of("ground"), of("canopy_dm"));
+    assert_eq!(closure.len(), n * n);
+    let wooded = closure.iter().filter(|c| **c > 50).count();
+    let grassy = ground.iter().filter(|c| **c > 50).count();
+    assert!(
+        wooded > 0 && grassy > wooded && grassy < n * n / 2,
+        "{wooded} {grassy}"
+    );
+    for (c, h) in closure.iter().zip(&canopy) {
+        assert!(*c == 0 || *h > 0, "closed to {c} with no height");
+    }
+}
+
+/// A world with no life on its land answers before anything is surveyed,
+/// says why, and carries no cover; asked to suppose, it says it is supposing.
+#[test]
+fn a_dead_world_carries_nothing() {
+    let mut k = Kernel::new();
+    let tile = json!([{"face": 0, "level": 0, "x": 0, "y": 0}]);
+    let v = ask(
+        &mut k,
+        json!({"op": "read_living_cover", "fixture": "Mars", "tiles": tile}),
+    );
+    assert_eq!(v["land_life"], false);
+    assert_eq!(v["tiles"].as_array().unwrap().len(), 0);
+    assert!(v["why"][0].as_str().unwrap().contains("suppose"));
+    // Mars supposed: too cold and dry for anything to stand up.
+    let v = ask(
+        &mut k,
+        json!({"op": "read_living_cover", "fixture": "Mars", "suppose": true, "points": [[0, 0], [45, 90]]}),
+    );
+    assert_eq!(v["supposed"], true);
+    for p in v["points"].as_array().unwrap() {
+        assert_eq!(p["cover"]["closure"], 0.0, "{p}");
+    }
+    let bad = say(
+        &mut k,
+        json!({"op": "read_living_cover", "fixture": "Mars", "points": [[95, 0]]}),
+    );
+    assert_eq!(bad["code"], "bad_request", "{bad}");
+}
+
+/// Packed channels hold the bytes the plain ones say, and a finer tile
+/// agrees with the coarse one it lies in.
+#[test]
+fn neighbours_and_levels_agree() {
+    let mut k = Kernel::new();
+    let read = |k: &mut Kernel, tiles: Value| {
+        ask(
+            k,
+            json!({"op": "read_living_cover", "fixture": "Earth", "suppose": true, "tiles": tiles, "packed": false}),
+        )
+    };
+    let v = read(
+        &mut k,
+        json!([{"face": 0, "level": 1, "x": 0, "y": 0}, {"face": 0, "level": 1, "x": 1, "y": 0}]),
+    );
+    let n = v["tiles"][0]["samples"].as_u64().unwrap() as usize;
+    // Moisture is a climate field with no edge of its own: samples either
+    // side of a tile's edge are one step apart, wherever both are land.
+    let g = |t: usize, i: usize, j: usize| v["tiles"][t]["moist"][j * n + i].as_i64().unwrap();
+    let mut both = 0;
+    for j in 0..n {
+        let (a, b) = (g(0, n - 1, j), g(1, 0, j));
+        if a > 0 && b > 0 {
+            both += 1;
+            assert!((a - b).abs() <= 24, "row {j}: {a} beside {b}");
+        }
+    }
+    assert!(both > 5, "{both}");
+}
+
+/// VG6, through the kernel's own climate and light: Earth's plants are trees
+/// and bushes, and a small cold world's under a dim sky are not.
+#[test]
+fn earth_keeps_its_trees_and_titan_does_not() {
+    let mut k = Kernel::new();
+    let mut plans = |world: &str| -> Vec<String> {
+        let v = ask(
+            &mut k,
+            json!({"op": "read_living_cover", "fixture": world, "suppose": true, "points": [[0, 0]]}),
+        );
+        v["look"]["kinds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|k| k["part"] != "fungal")
+            .map(|k| k["plan"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let earth = plans("Earth");
+    assert!(
+        !earth.is_empty() && earth.iter().all(|p| p == "branches"),
+        "{earth:?}"
+    );
+    let titan = plans("Titan");
+    assert!(
+        titan.iter().filter(|p| *p != "branches").count() * 2 > titan.len(),
+        "{titan:?}"
+    );
+}
+
+/// VG7: what a maker sets on a world is what its ground is read with, the
+/// world's own picture is drawn again for it.
+#[test]
+fn a_world_set_to_jungle_is_read_as_one() {
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let sol = "u:home/sys:sol";
+    let earth = earth_of(&mut k, sol);
+    let look = |k: &mut Kernel| {
+        ask(
+            k,
+            json!({"op": "read_living_cover", "system": sol, "body": earth, "suppose": true,
+                   "points": [[-25, 132], [23, 10]]}),
+        )
+    };
+    let picture = |k: &mut Kernel| {
+        let r = say(
+            k,
+            json!({"op": "resolved_system", "system": sol, "picture_keys": true}),
+        );
+        r["surfaces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["address"] == earth.as_str())
+            .unwrap()["kept"]["picture"]
+            .clone()
+    };
+    let was = look(&mut k);
+    assert!(was["look"]["growth"].is_null());
+    let drawn = picture(&mut k);
+    for (field, value) in [("growth", "jungle"), ("shapes", "sails")] {
+        let r = say(
+            &mut k,
+            json!({"op": "set_authored", "edit": {"address": earth, "field": format!("life.plants.{field}"),
+                   "value": value, "occurred_at_s": 0}}),
+        );
+        assert_eq!(r["type"], "authored", "{r}");
+    }
+    let now = look(&mut k);
+    assert_eq!(now["look"]["growth"]["id"], "jungle");
+    let cover = |v: &Value, i: usize| v["points"][i]["cover"]["ground_cover"].as_f64().unwrap();
+    assert!(
+        cover(&was, 0) < 0.7 && cover(&now, 0) > 0.9,
+        "{} {}",
+        cover(&was, 0),
+        cover(&now, 0)
+    );
+    assert!(
+        cover(&was, 1) < 0.005 && cover(&now, 1) < 0.05,
+        "sand stays bare: {}",
+        cover(&now, 1)
+    );
+    for p in now["look"]["kinds"].as_array().unwrap() {
+        assert!(p["part"] == "fungal" || p["plan"] == "sails", "{p}");
+    }
+    assert!(!drawn.is_null());
+    assert_ne!(picture(&mut k), drawn);
+}

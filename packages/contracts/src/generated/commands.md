@@ -603,7 +603,7 @@ A body's world stack (`sse.world-stack/1`: shells, regions, features) with its d
 
 ## `weather`
 
-Weather from the rule-based weather block (weather track): `want` is `climate`, `systems`, `field` (a cube-sphere `tile` [face, level, x, y], `n` × `n` cells), `report`, `glint` (the sun's glint off the seas: slope variance and reflectance, EC2), `column` (descent hazards) or `sound`, at `day` (days since the campaign epoch) and `lat`/`lon` where a place is needed. The world is a weather fixture by `world` label, given `conditions`, or a `body` of an adopted `system` (read at `at_s`, like `survey_surface`), whose conditions are built by the same function the surface's wear and cover use (W7a, one climate); `pins` are recorded or GM-authored systems to honour.
+Weather from the rule-based weather block (weather track): `want` is `climate`, `systems`, `field` (a cube-sphere `tile` [face, level, x, y], `n` × `n` cells), `report`, `glint` (the sun's glint off the seas: slope variance and reflectance, EC2), `column` (descent hazards), `sound` or `place` (the weather card: now, the sea, outside, what is coming and the usual year), at `day` (days since the campaign epoch) and `lat`/`lon` where a place is needed. The world is a weather fixture by `world` label, given `conditions`, or a `body` of an adopted `system` (read at `at_s`, like `survey_surface`), whose conditions are built by the same function the surface's wear and cover use (W7a, one climate); `pins` are recorded or GM-authored systems to honour.
 
 - light, reads; needs seat; settling
 - Answers: `weather_read`
@@ -629,6 +629,8 @@ Weather from the rule-based weather block (weather track): `want` is `climate`, 
 | `block` | any JSON | optional | Which weather block, `{id, version, level}`; default the rule block. |
 | `colour` | true or false | optional | `want: "field"` or `"patch"` on a giant: each cell also carries `seen_rgb`, its colour seen from above (linear sRGB as a reflectance, 0 to 1), worked out layer by layer from the gas mix, the decks and the hazes (picture quality P2). |
 | `light_t_k` | number (kelvin) | optional | The light's black-body temperature for `colour`, K; default the Sun's. |
+| `height_m` | number (metres) | optional | `want: "place"`: the height pressed on above the datum, m, and whether it is under the sea. Neither given: the band's own mix. |
+| `sea` | true or false | optional |  |
 
 ## `read_light`
 
@@ -1513,6 +1515,25 @@ S14a's cave survey (Site level): survey a world as `survey_surface` does (a `fix
 | `lon_deg` | number (degrees) | required |  |
 | `radius_km` | number (kilometres) | optional |  |
 
+## `read_living_cover`
+
+VG2's living cover: what grows on a world's ground, from the life its own history left it and the climate at each place. For a `body` of an adopted `system` at `at_s` (or a surface `fixture`): whether land life lives here, its lineages' colours and the kinds of plant it grows (`look`), and for each of `tiles` every sample's closure, ground cover, moisture and canopy height (packed unless `packed` is false), and for each of `points` (`[lat_deg, lon_deg]`) the numbers with their reasons. A world with no land life answers so at once, with no tiles, before any survey. `suppose` true asks what would grow if life had reached the land (a what-if, marked as one; a fixture has no history, so it answers only so). Read only.
+
+- heavy, reads; needs seat; settling
+- Answers: `living_read`
+- Edge: a world's life as life_view (kept), then where land life lives a survey as survey_surface (kept) and one closed sum per kind of place on each tile (samples at the same height, wetness and latitude share one)
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `tiles` | list of SurfaceTile | optional |  |
+| `packed` | true or false | optional |  |
+| `points` | list of list of number | optional |  |
+| `suppose` | true or false | optional |  |
+
 ## `read_ground_character`
 
 GU3's ground character (Site level): survey a world as `survey_surface` does (a `fixture`, or a `body` of an adopted `system` at `at_s`) and read what its ground is like below the fact floor: for each of `tiles` (fact-floor keys or coarser), every sample's numbers (packed like `resolved_system`'s tiles unless `packed` is false); for each of `points` (`[lat_deg, lon_deg]`), the numbers in the read's own names with the tile sample they came from; and with `site`, the landform table's features placed below the fact floor within `radius_m` (default 2000) of it, from `min_size_m` (default 5) up. Read only.
@@ -1554,6 +1575,7 @@ S5's descent scene: survey a world as `survey_surface` does (a `fixture`, or a `
 | `lat_deg` | number (degrees) | required |  |
 | `lon_deg` | number (degrees) | required |  |
 | `entry` | EntryState | optional |  |
+| `deck` | Deck | optional | GC2: a built deck at the site, judged in place of the bare ground. |
 
 ## `survey_surface`
 
@@ -2067,6 +2089,8 @@ SS1: the one set of ship sums. Give `ship` (a stock id or a record) or `build` (
 | `design` | text | optional | SD1: a design the campaign keeps, by id (in place of `ship` or `build`), as in force at `at_s` (absent: now kept). |
 | `at_s` | date (universe seconds) | optional |  |
 | `aboard` | Aboard | optional | What the craft has aboard now: crew, cargo, propellant. |
+| `states` | list of State | optional | YD19: named states given beside a `build` that is not kept yet, each summed as a design's are. |
+| `state` | text | optional | YD19: the state it is in: the sums are of the build as it stands there, with what it let go gone. |
 
 ## `station_sums`
 
@@ -2439,7 +2463,7 @@ The stack's templates (J7, `provides.other.templates`).
 
 ## `create`
 
-Make an authored object from a template under `under` (`<under>/<kind>:<key>`, the next free number when no key): its facts, tags and programs in one universe event, its kept values in the record. GM machine only.
+Make an authored object from a template under `under` (`<under>/<kind>:<key>`, the next free number when no key): its facts, tags and programs in one universe event, its kept values in the record. GM machine only. In place of a template, `design` makes one built to a design (`construct.design`), so a stack with no game pack can place what its Shipyard holds.
 
 - light, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `created`
@@ -2447,7 +2471,8 @@ Make an authored object from a template under `under` (`<under>/<kind>:<key>`, t
 
 | argument | type | | what |
 |---|---|---|---|
-| `template` | text | required |  |
+| `template` | text | optional |  |
+| `design` | BuiltTo | optional |  |
 | `under` | text | required |  |
 | `key` | text | optional |  |
 | `name` | text | optional |  |
@@ -3215,6 +3240,20 @@ ND6 (new-physics demo 2.5): each pack's sources, fudge list (declared, plus ever
 | argument | type | | what |
 |---|---|---|---|
 | `pack` | text | optional |  |
+
+## `figures`
+
+The figures a person can tweak: every number in the packs' settings and in the physics blocks, each with what it is in words, its value now and as shipped, and whether a change reaches anything. With nothing asked, the families they come in. A change set's `set` item changes one.
+
+- medium, reads; needs seat; settling
+- Answers: `figures`
+- Edge: runs on every device
+
+| argument | type | | what |
+|---|---|---|---|
+| `find` | text | optional | Plain words ("how often dust storms"): the nearest figures, best first. |
+| `under` | text | optional | Only ids that start with this (`weather_formations/`, `block:sse.tides.`). |
+| `ids` | list of text | optional | These figures, by id. |
 
 ## `form_of_block`
 

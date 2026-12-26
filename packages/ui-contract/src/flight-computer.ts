@@ -63,11 +63,16 @@ export function verdictWord(v: PlaceRow["verdict"]): string {
   return v.can === "yes" ? "Reachable" : v.can === "cost" ? "At a cost" : "Out of reach";
 }
 
+/** Where the hand-made places of a world stand (CP1), by their ids as the place list was handed them. */
+export type SiteSpots = ReadonlyMap<string, { lat_deg: number; lon_deg: number }>;
+
 /** The place a GM's Move puts the ship in, as a flight-log state; null when a place cannot be moved to directly. */
-export function moveState(place: PlaceRow, at_s: number): Json | null {
+export function moveState(place: PlaceRow, at_s: number, sites?: SiteSpots): Json | null {
   const r = place.target.r_m;
   if ((place.kind === "low_orbit" || place.kind === "sync_orbit" || place.kind === "high_orbit") && typeof r === "number" && r > 0) return { kind: "orbit", around: place.target.body, elements: { a_m: r, e: 0, epoch_s: Math.round(at_s) } };
   if (place.kind === "construct" && place.target.id) return { kind: "docked", to: place.target.id };
+  const site = place.kind === "site" && place.target.id && place.verdict.can !== "no" ? sites?.get(place.target.id) : undefined;
+  if (site) return { kind: "landed", body: place.target.body, lat_deg: site.lat_deg, lon_deg: site.lon_deg, place: place.target.id! };
   if (place.kind === "ground" && place.verdict.can !== "no") return { kind: "landed", body: place.target.body, lat_deg: 0, lon_deg: 0 };
   return null;
 }

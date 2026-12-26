@@ -7,6 +7,7 @@ import { COMPOSITE, COMPOSITE_WORD, GLOBE_INSTRUMENT, SHIP_BUILDER_INSTRUMENT, S
 import { LIBRARY, paintSpaceBehind, photograph, TRUE_RELIEF, type Photo } from "../../../renderer/src/index.ts";
 import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 import { loadSurface } from "../../../views/body/src/surface.ts";
+import { airOver, dayWeather, wearing } from "../../../views/body/src/day-weather.ts";
 import { yearOf } from "../../../views/body/src/ground-season.ts";
 import { layVisit } from "./visiting.ts";
 import { photographView } from "../../../views/system-chart/src/index.ts";
@@ -91,7 +92,10 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
   if (!globe.some((t) => t)) return { ok: false, why: "The kernel gave no surface for this world." };
   const { lon, lat } = globeOfPose(pose);
   const recipe = view.style === "true" ? "true-colour" : "survey-relief";
-  const photo = await photograph({ registry: SHIPPED_RECIPES, library: LIBRARY, recipe, knobs: { relief: TRUE_RELIEF, detail: 0.5 }, globe, air: surf.air, label: where.label, lon, lat, size, frames: opts.frames ?? 16, ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) });
+  // The weather it was taken with, read again for its date; a world that no longer gives it is drawn bare, and says so.
+  const wx = view.weather ? await dayWeather(where.ctx.session, where.system, where.about, view.weather) : null;
+  const photo = await photograph({ registry: SHIPPED_RECIPES, library: LIBRARY, recipe, knobs: { relief: TRUE_RELIEF, detail: 0.5 }, globe, air: wx && typeof wx !== "string" ? airOver(wx, surf.air) : surf.air, label: where.label, lon, lat, size, frames: opts.frames ?? 16, ...(wx && typeof wx !== "string" ? { prepared: wearing(wx) } : {}), ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) });
+  if (typeof wx === "string") photo.note += ` Its weather could not be read again: ${wx}`;
   if (view.style === "true") await inSpace(photo, where.ctx, where.system, lon, lat, skyLightOf(view.camera), where.scene.subjects.find((b) => b.address === where.about)?.orbit?.axes ?? null, view.sky !== false);
   return { ok: true, photo, lon, lat };
 }

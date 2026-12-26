@@ -1,0 +1,113 @@
+// The film of a landing (TV11 to TV13): a flight cut into shots on its own marks, its clock, and where each camera stands.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { DescentPlan, DescentSample } from "../../ui-contract/src/index.ts";
+import { craftLight, craftUp, cutAt, cutFilm, descentTrack, eyeLevel, FILM_CAMERAS, filmClock, filmPlace, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, LANDING_FILM, playOn, playRate, telemetryAt, toTouchdown, type FilmPlace } from "../src/index.ts";
+
+const R = 6.371e6;
+/** An invented descent: 2,000 km of glide from 120 km, heating that peaks a third of the way down, then a parachute. */
+function flight(peak_w_cm2: number): DescentPlan["descent"] {
+  const telemetry: DescentSample[] = [];
+  for (let t = 0; t <= 990; t += 10) {
+    const fast = t <= 500;
+    const left = Math.max(0, 1 - t / 500);
+    telemetry.push({ t_s: t, altitude_m: fast ? 120000 - 220 * t : 10000 - 20 * (t - 500), speed_m_s: fast ? 7800 * left + 20 : 20, vertical_m_s: fast ? -220 : -20, downrange_km: 2000 * (1 - left * left), decel_g: 1, heat_w_cm2: fast ? peak_w_cm2 * Math.exp(-(((t - 330) / 90) ** 2)) : 0, phase: fast ? "entry" : "parachute", thrust: 0 });
+  }
+  return { telemetry, outcome: { duration_s: 1000, touchdown_m_s: 8, downrange_km: 2000 } } as unknown as DescentPlan["descent"];
+}
+const cloud = { top_m: 9000, base_m: 900 };
+function film(peak: number, deck: typeof cloud | null = cloud) {
+  const tel = toTouchdown(flight(peak));
+  const from = filmStart(tel, R);
+  const track = descentTrack(tel, 0, R).slice(from);
+  const cuts = cutFilm(LANDING_FILM, tel, from, deck);
+  return { tel, from, track, cuts, clock: filmClock(track, 0, R, cuts) };
+}
+
+test("a flight with fire and cloud is cut into every shot, end to end, on its own marks", () => {
+  const { tel, from, cuts } = film(100);
+  assert.deepEqual(cuts.map((c) => c.shot.id), LANDING_FILM.map((s) => s.id));
+  assert.equal(cuts[0]!.from_s, tel[from]!.t_s);
+  assert.equal(cuts[cuts.length - 1]!.to_s, 1000, "to the touchdown, not to the last sample");
+  for (let i = 1; i < cuts.length; i++) assert.equal(cuts[i]!.from_s, cuts[i - 1]!.to_s, "no time is skipped at a cut");
+  const height = (id: string) => telemetryAt(tel, cuts.find((c) => c.shot.id === id)!.to_s).altitude_m;
+  assert.ok(Math.abs(height("over") - 9000) < 1 && Math.abs(height("cloud") - 900) < 1, "into the cloud at its top, out at its base");
+  assert.equal(cuts.find((c) => c.shot.id === "fire")!.to_s, 330, "the fire ends at the peak");
+});
+
+test("with nothing to heat it, the shots of the fire are not in the film", () => {
+  const ids = film(0, null).cuts.map((c) => c.shot.id);
+  assert.ok(!ids.includes("edge") && !ids.includes("fire") && !ids.includes("fall"), ids.join(" "));
+  assert.equal(ids[ids.length - 1], "down");
+});
+
+test("the clock only goes forward, and played at film pace takes the film's length", () => {
+  const { clock, cuts } = film(100);
+  for (let i = 1; i < clock.u.length; i++) assert.ok(clock.u[i]! >= clock.u[i - 1]! && clock.t_s[i]! > clock.t_s[i - 1]!);
+  assert.ok(Math.abs(filmPlace(clock, filmTime(clock, 0.4)) - 0.4) < 1e-6);
+  let [u, s] = [0, 0];
+  while (u < 1 && s < 200) (u = playOn(clock, u, 0.1, 60, 1)), (s += 0.1);
+  assert.ok(s > 55 && s < 66, `${s} s`);
+  // Stopped it stands; near nothing it is life; and one slow frame lands where many quick ones do.
+  assert.equal(playOn(clock, 0.3, 5, 60, 0), 0.3);
+  assert.ok(Math.abs(filmTime(clock, playOn(clock, 0.3, 1, 60, 1e-6)) - filmTime(clock, 0.3) - 1) < 0.01);
+  let many = 0.3;
+  for (let i = 0; i < 20; i++) many = playOn(clock, many, 0.05, 60, 1);
+  assert.ok(Math.abs(playOn(clock, 0.3, 1, 60, 1) - many) < 1e-6);
+  assert.ok(playRate(clock, 0.1, 60, 1) > 1 && playRate(clock, 0.1, 60, 0) === 0);
+  assert.equal(cutAt(cuts, 1000)!.cut.shot.id, "down");
+});
+
+test("every camera sees the craft or, aboard, the ground ahead, from above the ground", () => {
+  const { track } = film(100);
+  for (const t of [200, 700, 980]) {
+    const p = flownAt(track, t);
+    const place: FilmPlace = { at: [p.x, p.y, p.z], height_m: 6, heading: [1, 0, 0], radius_m: R, stand: [40, 0, 1.7], ground: () => 0 };
+    for (const camera of FILM_CAMERAS) {
+      const v = filmView(camera, place, 0.5);
+      const down = Math.hypot(v.eye[0], v.eye[1], v.eye[2] + R) - R;
+      assert.ok(down > 0, `${camera} at ${t} s stands ${down} m up`);
+      if (camera === "window") {
+        assert.ok(v.forward[0] > 0.9, "looks ahead");
+        continue;
+      }
+      const to = [place.at[0] - v.eye[0], place.at[1] - v.eye[1], place.at[2] + 3 - v.eye[2]];
+      const l = Math.hypot(...to);
+      const seen = (to[0]! * v.forward[0] + to[1]! * v.forward[1] + to[2]! * v.forward[2]) / l;
+      assert.ok(seen > Math.cos((v.fov_deg * Math.PI) / 360), `${camera} at ${t} s has the craft in the picture`);
+    }
+  }
+});
+
+test("the craft falls base first and stands up as it slows; the load shakes the view", () => {
+  assert.ok(craftUp([1000, 0, 0], [0, 0, 1])[0] < -0.99);
+  assert.deepEqual(craftUp([0, 0, 0], [0, 0, 1]), [0, 0, 1]);
+  assert.deepEqual(filmShake(0, 12), [0, 0]);
+  assert.ok(Math.hypot(...filmShake(5, 12.3)) < 0.02);
+});
+
+test("gates stand ahead at even steps of watching", () => {
+  const { track, clock } = film(100);
+  const g = gatesAhead(track, clock, 0.4, 60, 1);
+  assert.equal(g.length, 7);
+  assert.ok(g[0]!.in_s > 0 && g[0]!.in_s <= 2.001);
+  for (let i = 1; i < g.length; i++) assert.ok(Math.abs(g[i]!.in_s - g[i - 1]!.in_s - 2) < 1e-6);
+});
+
+test("a hot face glows red to white by its heating, and a cold one is dark", () => {
+  assert.ok(craftLight(0, 0, null).face.every((v) => v < 1e-6));
+  const warm = craftLight(20, 0, null);
+  const hot = craftLight(200, 0, null);
+  assert.ok(hot.face_k > warm.face_k && warm.face_k > 1300 && warm.face_k < 1600, `${warm.face_k} K`);
+  assert.ok(hot.face[2] / hot.face[0] > warm.face[2] / warm.face[0], "whiter as it heats");
+});
+
+test("an eye far from the site stands level over its own ground", () => {
+  assert.equal(eyeLevel([100, 100, 50], R), null);
+  const eye: [number, number, number] = [-8e5, 3e5, -2e4];
+  const o = eyeLevel(eye, R)!;
+  const r = Math.hypot(eye[0], eye[1], eye[2] + R);
+  assert.ok(Math.abs(o.height_m - (r - R)) < 1e-6);
+  const up = o.turn([eye[0] / r, eye[1] / r, (eye[2] + R) / r]);
+  assert.ok(Math.hypot(up[0], up[1]) < 1e-9 && Math.abs(up[2] - 1) < 1e-9, "its own up is straight up");
+});

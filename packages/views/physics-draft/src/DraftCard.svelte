@@ -163,6 +163,13 @@
         {/if}
       </section>
 
+      {#if mine?.warns?.length}
+        <section class="block" aria-label="Know before you adopt">
+          <h3>Know before you adopt</h3>
+          <ul class="lines">{#each mine.warns as w (w)}<li>{w}</li>{/each}</ul>
+        </section>
+      {/if}
+
       {#if problems.length}
         <section class="block" aria-label="Before it can be adopted">
           <h3>Before it can be adopted</h3>

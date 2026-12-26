@@ -33,6 +33,7 @@ Run after editing, and in check.sh with --check:
     python3 scripts/build-base-parts.py [--check]
 """
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -52,6 +53,7 @@ SOURCES = {
     "wiki-engines": "Wikipedia, Comparison of orbital rocket engines, the Mass (kg) column, read 28 Nov 2026 (RS-25 3,526; F-1 8,391; J-2 1,438; Merlin 1D FT 470; AJ10-190 118). https://en.wikipedia.org/wiki/Comparison_of_orbital_rocket_engines (unverified: the page does not say dry or wet; liquid rows carry no 'with fuel' label).",
     "nasa-std-5001b": "NASA-STD-5001B with Change 3 (2022), Structural design and test factors of safety for spaceflight hardware, section 4.2.1 Table 1: metallic structures, ultimate design factor 1.4, yield design factor 1.25 (protoflight). https://standards.nasa.gov/standard/nasa/nasa-std-5001 (unverified).",
     "nasa-tnd6876": "Szabo, S. V. and Groesbeck, W. A. 1972, Centaur space vehicle pressurized propellant feed system tests, NASA TN D-6876, page 20: the flight-weight Centaur tank 'was structurally limited to maximum tank pressures of 19.6 N/cm2 (28.5 psia) in the hydrogen tank and 27.6 N/cm2 (40.0 psia) in the liquid oxygen tank'. https://ntrs.nasa.gov/api/citations/19720025206/downloads/19720025206.pdf (unverified).",
+    "nasa-apollo13-ch3": "Report of the Apollo 13 Review Board (1970), chapter 3, description of the Apollo 13 space vehicle: S-IC/S-II interstage weight 10,460 lb, read from a search summary of the copy at http://large.stanford.edu/courses/2012/ph240/johnson1/apollo/docs/ch3.pdf (unverified).",
     "nss-iss-elements": "International Space Station reference guide, Elements chapter (NASA; the copy at nss.org, an edition before Node 3 flew): Destiny length 8.5 m, diameter 4.3 m, mass 14,515 kg; Node 1 length 5.5 m, diameter 4.3 m, mass 11,895 kg. https://nss.org/wp-content/uploads/2017/07/ISS-International-Space-Station-03-Elements.pdf (unverified).",
     "nasa-iss-atcs": "NASA, International Space Station active thermal control system overview: 'Each Radiator ORU measures 76.4 feet (23.3 meters) by 11.2 feet (3.4 meters) and weighs 2,475 pounds (1,122.64 kilograms)'. https://www.nasa.gov/wp-content/uploads/2021/02/473486main_iss_atcs_overview.pdf (unverified).",
     "jpl-dawn-launch": "NASA/JPL 2007, Dawn launch press kit, Quick Facts: 'Two 8.3-meter-by-2.3-meter (27-foot-by-8-foot) solar panels ... Each wing weighs almost 63 kilograms (139 pounds).' https://www.jpl.nasa.gov/news/press_kits/dawn-launch.pdf (unverified).",
@@ -67,7 +69,7 @@ SOURCES = {
     "base-light": "packs/base-light sensing.default_fits, tech today (each instrument cited there: Rosetta OSIRIS, WISE, an X-ray monitor, a radio receiver).",
     "galex": "Martin, D. C. et al. 2005, The Galaxy Evolution Explorer: a space ultraviolet survey mission, ApJ 619, L1: a 50 cm telescope imaging 135 to 280 nm. doi:10.1086/426387 (unverified).",
     "ralph": "Reuter, D. C. et al. 2008, Ralph: a visible/infrared imager for the New Horizons Pluto/Kuiper Belt mission, Space Sci. Rev. 140, 129: a 75 mm aperture; LEISA images 1.25 to 2.5 um at a resolving power of about 240. doi:10.1007/s11214-008-9375-7 (unverified).",
-    "cassini-mag": "Dougherty, M. K. et al. 2004, The Cassini magnetic field investigation, Space Sci. Rev. 114, 331: a fluxgate magnetometer on a boom; its noise of a few picotesla per root hertz (unverified: the figure here is a starting value from memory). doi:10.1007/s11214-004-1432-2",
+    "cassini-mag": "Dougherty, M. K. et al. 2004, The Cassini magnetic field investigation, Space Sci. Rev. 114, 331: the magnetometers and their boom. doi:10.1007/s11214-004-1432-2. Its fluxgate's noise, 'better than 5 pT/√Hz at 1 Hz' measured on the ground: Imperial College London, Cassini magnetometer instrument page, https://www.imperial.ac.uk/space-and-atmospheric-physics/research/missions-and-projects/space-missions/cassini/mag_instrument/.",
 }
 
 # Engine dry masses (CM14c part 3): a cited published table, keyed by GCAT's engine name. An engine not listed here
@@ -131,6 +133,9 @@ MASS_BY_KIND = [
     # CM14e: a dish by the disc of its aperture, from the one flown dish whose structure has a published mass.
     {"kind": "dish", "per": "area_m2", "v": round(50.9 / (PI * (3.66 / 2) ** 2), 4), "unit": "kg m-2", "src": "jpl-descanso-voyager", "check": "unverified",
      "why": "Voyager's high-gain antenna: 50.9 kg of structure with its main reflector, 3.66 m across"},
+    # Hull sections with nothing inside: one flown skin-and-stringer ring by its side's area.
+    {"kind": "shell", "per": "area_m2", "v": round(10460 * 0.45359237 / (PI * 33 * 18 * 0.3048 ** 2), 4), "unit": "kg m-2", "src": "nasa-apollo13-ch3", "check": "unverified",
+     "why": "the Saturn V's ring between its first and second stages: 10,460 lb, 33 ft across and about 18 ft long (the length is from memory, still to be read)"},
 ]
 
 
@@ -224,6 +229,23 @@ def axial(size, lines, length):
         {"id": "front", "place": "front", "size_m": size, "lines": lines, "at": [length, 0, 0], "facing": [1, 0, 0]},
         {"id": "behind", "place": "behind", "size_m": size, "lines": lines, "at": [0, 0, 0], "facing": [-1, 0, 0]},
     ]
+
+
+# How a part folds (YD19, Shipyard design 21 point 7), in the part's own frame: x along it from its stern, y the way it
+# reaches out from the hull it is clipped to. Pose 0 is the shape as drawn. A wing (a panel, a radiator) folds about its
+# root line until it lies along the hull; a leg swings about its upper end until it lies up the hull. The angles are a
+# plain quarter and half turn: how a wing folds is the maker's choice, and any part may state another.
+FOLDS = {"solar": "wing", "radiator": "wing", "legs": "leg"}
+
+
+def fold_of(p):
+    """The part's fold, for the kinds that commonly stow; none for one that already states a motion."""
+    how = FOLDS.get(p["kind"])
+    if p.get("motion") or how is None:
+        return None
+    if how == "wing":
+        return {"kind": "hinge", "axis": [1, 0, 0], "at": [0, 0, 0], "poses": {"out": 0, "stowed": 90}}
+    return {"kind": "hinge", "axis": [0, 0, 1], "at": [p["shape"]["length_m"], 0, 0], "poses": {"down": 0, "stowed": -180}}
 
 
 def hull_ports(size, lines, length, radius, n=4):
@@ -506,10 +528,12 @@ def generic_parts():
     # floodlights. `carried` lights are a walker's own (a hand lamp), not offered in the ship builder.
     led = fig(130.0, "lm W-1", "authored", "authored", check="unverified",
               why="a white LED's light per watt drawn, about 2020 (from memory, unverified)")
-    def light_part(pid, name, lm, beam_deg, why, length_m, radius_m, carried=False, colour_k=None):
+    def light_part(pid, name, lm, beam_deg, why, length_m, radius_m, carried=False, colour_k=None, flash_s=None):
         light = {"flux_lm": lm, "beam_deg": beam_deg, "efficacy_lm_w": led["v"]}
         if colour_k is not None:
             light["colour_k"] = colour_k
+        if flash_s is not None:
+            light["flash_s"] = flash_s
         part = {"id": pid, "name": name, "kind": "light", "alone": False,
                 "figures": {"flux_lm": fig(lm, "lm", "authored", "authored", why=why),
                             "beam_deg": fig(beam_deg, "deg", "authored", "authored", why="the beam's half-angle; 180 shines all round"),
@@ -530,6 +554,54 @@ def generic_parts():
                           "an all-round marker lamp seen kilometres off at night, a starting value for play", 0.2, 0.1))
     out.append(light_part("hand-lamp", "hand lamp", 1000.0, 20.0,
                           "a bright hand torch or head lamp, a starting value for play", 0.15, 0.025, carried=True))
+    # Hull sections and a swing joint: the plain pieces a hull is made up from between its tanks and rooms (skirts,
+    # shoulders, bands, fairings, nose caps). Each end narrows on its own (a build's `ends`). The joint is held at its
+    # middle: let out on a cable it swings across it with everything clipped to both its ends.
+    shell_area = round(2 * PI * 2.0 * 4.0 + 2 * PI * 2.0 ** 2, 6)
+    for sid, name, look in (("hull-section", "hull section", {}), ("hull-section-fluted", "hull section, fluted", {"look": "fluted"}),
+                            ("hull-section-flat", "hull section, eight flat sides", {"sides": 8}), ("hull-section-six", "hull section, six flat sides", {"sides": 6})):
+        out.append({"id": sid, "name": name, "kind": "shell", "alone": False,
+                    "figures": {"area_m2": fig(shell_area, "m2", "geometry", "derived", why="its side and its two ends")},
+                    "points": axial(4.0, ["air", "people", "power", "propellant"], 4.0),
+                    "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, **look},
+                    "scale": {"law": "area", "stretch": True, "widen": True, "taper": True, "with_area": ["area_m2"], "src": "geometry"}})
+    # A strut plate stands out from a hull to hold a pod off it (a build's `out_m`); a petal shroud closes round what
+    # sits inside it, leaving gaps; a round tank; a six-sided frame.
+    out.append({"id": "strut-plate", "name": "strut plate", "kind": "shell", "alone": False,
+                "figures": {"area_m2": fig(2 * 4.0 * 8.0, "m2", "geometry", "derived", why="its two faces")},
+                "points": [{"id": "root", "place": "hull", "size_m": 0.8, "lines": ["power", "propellant"], "at": [2.0, 0, 0], "facing": [0, -1, 0]}],
+                "shape": {"hint": "panel", "length_m": 4.0, "radius_m": 0.2, "span_m": 8.0},
+                "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
+    # Two open panels: a rack of long rods lying along the ship, and a lattice plate. Each is weighed by the metal it has.
+    for pid, name, look, length, r, span, share, more in (("rod-rack", "rack of long rods", "rods", 40.0, 0.05, 10.0, 0.3, {"taper": 0.25}),
+                                                           ("lattice-plate", "lattice plate", "lattice", 6.0, 0.03, 6.0, 0.2, {})):
+        out.append({"id": pid, "name": name, "kind": "shell", "alone": False,
+                    "figures": {"area_m2": fig(round(2 * length * span * share, 6), "m2", "geometry", "derived", why="both faces of the share of it that is metal, not gaps")},
+                    "points": [{"id": "root", "place": "hull", "size_m": 0.8, "lines": ["power"], "at": [length / 2, 0, 0], "facing": [0, -1, 0]}],
+                    "shape": {"hint": "panel", "length_m": length, "radius_m": r, "span_m": span, "look": look, **more},
+                    "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
+    ball = [[round((1 - math.cos(i * PI / 16)) / 2, 6), round(math.sin(i * PI / 16), 6)] for i in range(17)]
+    out.append({"id": "petal-shroud", "name": "petal shroud", "kind": "shell", "alone": False,
+                "figures": {"area_m2": fig(round(0.6 * 4 * PI * 2.0 ** 2, 6), "m2", "geometry", "derived", why="three fifths of the ball it closes round; the rest is gaps")},
+                "points": [{"id": "mouth", "place": "bay", "size_m": 4.0, "lines": ["power", "propellant"], "at": [4.0, 0, 0], "facing": [1, 0, 0]}] + axial(4.0, ["power", "propellant"], 4.0),
+                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "profile": [[a, r if a < 0.5 else max(r, 0.62)] for a, r in ball], "look": "petals"},
+                "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
+    tank = next(x for x in out if x["id"] == "tank-4m")
+    out.append({"id": "tank-round", "name": "propellant tank, round", "kind": "tank", "alone": False,
+                "figures": tank["figures"] | {"volume_m3": fig(round(lathe_volume(ball, 4.0, 2.0), 6), "m3", "geometry", "derived", why="its outline turned about its axis")},
+                "wall_material": tank["wall_material"], "points": axial(4.0, ["propellant"], 4.0),
+                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "profile": ball, "look": "outline"}, "scale": vol(),
+                "to_read": tank["to_read"]})
+    out.append({"id": "frame-six", "name": "open frame, six spars", "kind": "truss", "alone": False, "figures": {},
+                "points": axial(4.0, ["power", "propellant"], 10.0) + [{"id": "inside", "place": "bay", "size_m": 4.0, "lines": ["power", "propellant"], "at": [10.0, 0, 0], "facing": [1, 0, 0]}],
+                "shape": {"hint": "truss", "length_m": 10.0, "radius_m": 3.0, "sides": 6}, "scale": {"law": "volume", "stretch": True, "widen": True, "src": "geometry"},
+                "to_read": ["mass from strength for weight (base-tech materials) and the load it carries"]})
+    out.append({"id": "swing-joint", "name": "swing joint", "kind": "shell", "alone": False,
+                "figures": {"area_m2": fig(round(2 * PI * 1.0 * 1.0 + 2 * PI * 1.0 ** 2, 6), "m2", "geometry", "derived", why="its side and its two ends")},
+                "points": axial(1.27, ["air", "people", "power"], 1.0),
+                "shape": {"hint": "lathe", "length_m": 1.0, "radius_m": 1.0},
+                "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"},
+                "motion": {"kind": "hinge", "axis": [0, 1, 0], "at": [0.5, 0, 0], "poses": {"in-line": 0, "across": 90}}})
     # Crew capsule, docking port, heat and shadow shields and landing legs (CM14c part 2): the mock-up's example ships
     # are assembled from these. Geometry only; their masses are read like every other part's (none typed here).
     cap = [[0, 1], [0.1, 1], [0.9, 0.36], [1, 0.3]]
@@ -565,7 +637,61 @@ def generic_parts():
                 "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 0.12},
                 "scale": {"law": "area", "stretch": True, "widen": True, "with_area": [], "src": "geometry"},
                 "to_read": ["strut size from the landed weight at the world's gravity"]})
+    # Things that stand on the ground (GC2, GC3; Alex 19 Dec 2026: a landing pad is "just part of a modular based
+    # repeatable flat polygon surface with markings and lights - just like a ship component"). On the ground a design
+    # stands on its stern, so a slab is a flat eight-sided body with what stands on it clipped in front of it. A part with
+    # `deck_rated_kg` is a deck to land on: the landing verdict reads it in place of the bare ground. Slabs carry their
+    # own foundation down to the ground (renderer ground-built.ts).
+    slab = lambda r, h: round(8 * math.tan(PI / 8) * r * r * h, 6)
+    slab_scale = {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}
+    out.append({"id": "pad-tile", "name": "landing pad tile", "kind": "deck", "alone": True,
+                "figures": {"area_m2": fig(slab(12.0, 1.0), "m2", "geometry", "derived", why="the octagon it covers"),
+                            "deck_rated_kg": fig(250000.0, "kg", "authored", "authored",
+                                                 why="the craft it is built to take in one standard gravity, a hard landing included; a starting value for play")},
+                "points": axial(4.0, ["power"], 0.6) + hull_ports(2.0, ["power"], 0.6, 12.0, 8),
+                "shape": {"hint": "lathe", "length_m": 0.6, "radius_m": 12.0, "sides": 8},
+                "scale": {**slab_scale, "stretch": False, "widen": False, "law": "fixed", "with_area": []},
+                "to_read": ["its mass, from the load it carries and what it is made of", "the heat and blast it takes from a drive"]})
+    out.append({"id": "slab", "name": "foundation slab", "kind": "deck", "alone": True,
+                "figures": {"area_m2": fig(slab(12.0, 1.0), "m2", "geometry", "derived", why="the octagon it covers")},
+                "points": axial(4.0, ["power"], 0.6) + hull_ports(2.0, ["power"], 0.6, 12.0, 8),
+                "shape": {"hint": "lathe", "length_m": 0.6, "radius_m": 12.0, "sides": 8}, "scale": slab_scale,
+                "to_read": ["its mass, from the load it carries and what it is made of"]})
+    out.append({"id": "pad-marking", "name": "landing marking (ring and H)", "kind": "decoration", "alone": False, "figures": {},
+                "points": [{"id": "face", "place": "behind", "size_m": 4.0, "lines": [], "at": [0, 0, 0], "facing": [-1, 0, 0]}],
+                "shape": {"hint": "lathe", "length_m": 0.01, "radius_m": 10.0, "look": "marking"},
+                "scale": {"law": "area", "stretch": False, "widen": True, "src": "geometry"}})
+    # Prefabricated rooms (JD3; Alex 25 Dec 2026: a base "looking like its modular self using a few new ship parts"):
+    # square cells on legs, joined side by side; the renderer draws them (room-pieces.ts). Across, then along its span.
+    def room(id, name, across, along, **shape):
+        w, d, h = across * ROOM_CELL, along * ROOM_CELL, shape.pop("height", ROOM_HEIGHT)
+        area = w * d - shape.get("round_ends", 0) * (2 - PI / 2) * (w / 2) ** 2
+        out.append({"id": id, "name": name, "kind": "habitat", "alone": True,
+                    "figures": {"volume_m3": fig(round(area * h, 6), "m3", "geometry", "derived", why="its floor times its height")},
+                    "points": axial(2.0, ["air", "people", "power"], h) + hull_ports(1.27, ["air", "people", "power"], h, w / 2, 4),
+                    "shape": {"hint": "box", "length_m": h, "radius_m": w / 2, "span_m": d, "look": "room", "cell_m": ROOM_CELL, **shape},
+                    "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "geometry"},
+                    "to_read": ["its mass, from its walls and what is in it", "the pressure its walls hold"]})
+    room("room-cell", "room module, 1 cell", 1, 1)
+    room("room-passage-2", "passage module, 2 cells", 1, 2)
+    room("room-passage-3", "passage module, 3 cells", 1, 3)
+    room("room-airlock", "airlock passage, 3 cells", 1, 3, opening="door")
+    room("room-hall-3x3", "hall module, 3 by 3 cells", 3, 3)
+    room("room-hall-3x4", "hall module, 3 by 4 cells", 3, 4)
+    room("room-garage", "garage module, 3 by 3 cells", 3, 3, opening="gate")
+    room("room-bay-end", "round-ended module, 2 by 2 cells", 2, 2, round_ends=1)
+    room("room-rotunda", "round module, 3 cells across", 3, 3, round_ends=2, opening="blind")
+    room("room-loft", "raised roof, 2 by 2 cells", 2, 2, opening="blind", height=1.1)
+    out.append(light_part("pad-light", "pad edge light", 400.0, 180.0,
+                          "a low all-round marker lamp at a pad's edge, flashing once a second, a starting value for play", 0.3, 0.12, colour_k=2200.0, flash_s=1.0))
+    out.append(light_part("area-light", "area light", 400000.0, 180.0,
+                          "a site lighting tower's whole head, all round (about 3 kW drawn), a starting value for play", 0.8, 0.4))
     return out
+
+
+# A prefabricated room's cell and height, m: what goes on a lorry or in a drop ship's hold, authored for play.
+ROOM_CELL = 3.6
+ROOM_HEIGHT = 4.0
 
 
 def lathe_volume(prof, L, R):
@@ -584,6 +710,118 @@ def lathe_volume(prof, L, R):
 def _sym(n, base, part, on, clock=0, **kw):
     g = f"{base}-g"
     return [dict({"key": f"{base}{i + 1}", "part": part, "on": on, "place": "hull", "clock_deg": (clock + i * 360 / n) % 360}, **({"sym": g} if n > 1 else {}), **kw) for i in range(n)]
+
+
+def _rooms(root, rows):
+    """Rooms laid out on a grid of cells, east then north, each clipped to the first one's side at its own bearing and distance."""
+    key0, part0, e0, n0, turn0, across0, more0 = root
+    out = [{"key": key0, "part": part0, **({"turn_deg": turn0} if turn0 else {}), **more0}]
+    for key, part, e, n, turn, across, more in rows:
+        de, dn = (e - e0) * ROOM_CELL, (n - n0) * ROOM_CELL
+        out.append({"key": key, "part": part, "on": key0, "place": "hull", "along": 0.5, "clock_deg": round(math.degrees(math.atan2(de, dn)) % 360, 9),
+                    "out_m": round(math.hypot(de, dn) - (across0 + across) * ROOM_CELL / 2, 9), **({"turn_deg": turn} if turn else {}), **more})
+    return out
+
+
+ROOM_PALE, ROOM_OCHRE = {"paint": "#C9C5B8"}, {"paint": "#C98A35"}
+# Designs that stand on the ground (GC3), offered wherever a construct is put: each is only parts, like any ship.
+GROUND_DESIGNS = [
+    {"id": "landing-pad", "name": "Landing pad", "about": "A marked eight-sided tile, edge lights, two lit masts",
+     "parts": [{"key": "tile", "part": "pad-tile", "paint": "#3C3F42"},
+               {"key": "mark", "part": "pad-marking", "on": "tile", "place": "front", "paint": "#E8E4D8"},
+               *_sym(8, "edge", "pad-light", "tile", 22.5, along=1.0),
+               *[x for i, c in enumerate((112.5, 292.5)) for x in (
+                   {"key": f"mast{i + 1}", "part": "truss", "on": "tile", "place": "front", "ring_m": 12.0, "clock_deg": c, "length_m": 9.0, "radius_m": 0.25},
+                   {"key": f"lamp{i + 1}", "part": "floodlight", "on": f"mast{i + 1}", "place": "hull", "clock_deg": (c + 180) % 360, "along": 0.97})]]},
+    {"id": "ground-base", "name": "Ground base", "about": "Upright habitat cans on a slab, joined at a node, with a dish and a lit mast", "crew": 12,
+     "parts": [{"key": "slab", "part": "slab", "radius_m": 14.0, "paint": "#55585A"},
+               {"key": "hall", "part": "habitat-10m", "on": "slab", "place": "front", "length_m": 6.0, "radius_m": 4.2, "paint": "#C9C5B8"},
+               *[{"key": f"hab{i + 1}", "part": "habitat-4m", "on": "slab", "place": "front", "ring_m": 8.4, "clock_deg": c, "length_m": 7.5, "paint": p}
+                 for i, (c, p) in enumerate(((30, "#C9C5B8"), (150, "#C9C5B8"), (270, "#B8632E")))],
+               {"key": "top", "part": "node-4", "on": "hall", "place": "front"},
+               {"key": "dish", "part": "dish", "on": "top", "place": "front"},
+               {"key": "mast", "part": "truss", "on": "slab", "place": "front", "ring_m": 12.0, "clock_deg": 90, "length_m": 12.0, "radius_m": 0.3},
+               {"key": "lamp", "part": "floodlight", "on": "mast", "place": "hull", "clock_deg": 270, "along": 0.97},
+               {"key": "beacon", "part": "beacon", "on": "mast", "place": "front"}]},
+    {"id": "modular-base", "name": "Modular base", "about": "Prefabricated rooms on legs, joined into one base: an airlock, halls, round-ended modules and a garage", "crew": 24,
+     "parts": [*_rooms(("hub", "room-hall-3x3", 3, -2, 0, 3, ROOM_OCHRE), [
+                   ("airlock", "room-airlock", 3, -5, 0, 1, ROOM_PALE),
+                   ("spine-west", "room-passage-3", 1, 0, 90, 1, ROOM_PALE),
+                   ("spine-middle", "room-cell", 3, 0, 0, 1, ROOM_PALE),
+                   ("spine-east", "room-passage-3", 5, 0, 90, 1, ROOM_PALE),
+                   ("garage", "room-garage", 0, 2, 90, 3, ROOM_OCHRE),
+                   ("west-end", "room-bay-end", -1.5, -0.5, 270, 2, ROOM_PALE),
+                   ("quarters-way", "room-passage-2", 0, -1.5, 0, 1, ROOM_PALE),
+                   ("quarters", "room-hall-3x4", -1, -4.5, 0, 3, ROOM_PALE),
+                   ("rotunda-way", "room-cell", 4, 1, 0, 1, ROOM_PALE),
+                   ("rotunda", "room-rotunda", 4, 2.85, 0, 3, ROOM_OCHRE),
+                   ("east-hall", "room-hall-3x4", 8, 0.5, 0, 3, ROOM_PALE),
+                   ("south-way", "room-cell", 5, -3, 0, 1, ROOM_PALE),
+                   ("south-end", "room-bay-end", 6.5, -3.5, 90, 2, ROOM_OCHRE)]),
+               {"key": "hub-loft", "part": "room-loft", "on": "hub", "place": "front", "paint": "#8E9291"},
+               {"key": "quarters-loft", "part": "room-loft", "on": "quarters", "place": "front", "paint": "#8E9291"},
+               {"key": "mast", "part": "truss", "on": "hub-loft", "place": "front", "length_m": 7.0, "radius_m": 0.2},
+               {"key": "beacon", "part": "beacon", "on": "mast", "place": "front"},
+               {"key": "dish", "part": "dish", "on": "quarters-loft", "place": "front"},
+               {"key": "door-lamp", "part": "floodlight", "on": "airlock", "place": "hull", "clock_deg": 180, "along": 0.92, "out_m": 3.7},
+               {"key": "gate-lamp", "part": "floodlight", "on": "garage", "place": "hull", "clock_deg": 270, "along": 0.92}]},
+    {"id": "light-tower", "name": "Light tower", "about": "A tall mast on a small slab with one great lamp that lights the ground all round it",
+     "parts": [{"key": "slab", "part": "slab", "radius_m": 1.5, "paint": "#55585A"},
+               {"key": "mast", "part": "truss", "on": "slab", "place": "front", "length_m": 14.0, "radius_m": 0.3},
+               {"key": "lamp", "part": "area-light", "on": "mast", "place": "front"}]},
+    {"id": "air-plant", "name": "Air plant", "about": "A terraforming plant: three great process towers over their tanks, vents and cooling panels",
+     "parts": [{"key": "slab", "part": "slab", "radius_m": 34.0, "length_m": 1.5, "paint": "#4A4C4E"},
+               *[x for i, c in enumerate((0, 120, 240)) for x in (
+                   {"key": f"tank{i + 1}", "part": "tank-10m", "on": "slab", "place": "front", "ring_m": 17.0, "clock_deg": c, "length_m": 26.0, "radius_m": 9.0, "paint": "#8C8F8E"},
+                   {"key": f"neck{i + 1}", "part": "tank-10m", "on": f"tank{i + 1}", "place": "front", "length_m": 22.0, "radius_m": 5.5, "paint": "#A6A294"},
+                   {"key": f"vent{i + 1}", "part": "tank-10m", "on": f"neck{i + 1}", "place": "front", "length_m": 6.0, "radius_m": 7.0, "paint": "#B8632E"},
+                   {"key": f"mark{i + 1}", "part": "beacon", "on": f"vent{i + 1}", "place": "front"})],
+               {"key": "core", "part": "tank-10m", "on": "slab", "place": "front", "length_m": 40.0, "radius_m": 6.0, "paint": "#6F7476"},
+               *_sym(6, "cool", "radiator-panel", "core", 30, along=0.8, length_m=14.0)]},
+]
+
+# A design that can be flown down carries the figures the descent sums ask of a lander (sse-nav `Lander`), so the Land
+# screen offers it beside the stock ones and draws its own shape. Its figures are the kind of craft it is, authored for
+# play (fudge register, FILM-dropship); how the way down goes is worked out from them, never said here.
+LANDER_DESIGNS = [
+    {"id": "kittiwake", "name": "Kittiwake drop ship", "about": "Blunt, armoured and heavy on engines: cargo hold, crew on top, four legs. It flies itself down",
+     "lander": {"name": "Kittiwake drop ship", "mass_kg": 32000.0, "area_m2": 78.0, "cd": 1.3, "nose_radius_m": 4.2, "engine": {"thrust_n": 960000.0, "isp_s": 320.0, "propellant_kg": 9000.0},
+                "heat_limit_w_cm2": 250.0, "touchdown_m_s": 3.0, "lift_to_drag": 0.3},
+     "crew": 4,
+     "parts": [{"key": "cabin", "part": "crew-capsule", "length_m": 3.2, "radius_m": 2.0, "paint": "#5C6468"},
+               {"key": "hold", "part": "habitat-4m", "on": "cabin", "place": "behind", "length_m": 7.5, "radius_m": 3.4, "paint": "#6B7276"},
+               {"key": "shield", "part": "heat-shield", "on": "hold", "place": "behind", "radius_m": 3.8},
+               *_sym(4, "tank", "tank-2m", "hold", 0, along=0.45, length_m=5.5, radius_m=1.1, paint="#4A5054"),
+               *[{"key": f"engine{i + 1}", "part": "engine-rl10a-3", "on": f"tank{i + 1}", "place": "behind"} for i in range(4)],
+               *_sym(4, "leg", "landing-leg", "hold", 45, along=0.2, length_m=6.0),
+               *_sym(2, "lamp", "floodlight", "hold", 45, along=0.9),
+               {"key": "beacon", "part": "beacon", "on": "cabin", "place": "front"}]},
+]
+
+# Several designs put down together, each some way from the spot chosen (metres east and north of it): the first stands
+# on the spot itself, so a landing aimed there comes down on it.
+GROUPS = [
+    {"id": "landing-base", "name": "Landing base", "about": "A lit landing pad, the base it serves, light towers round them and an air plant beyond",
+     "things": [{"design": "landing-pad", "name": "pad", "east_m": 0, "north_m": 0},
+                {"design": "modular-base", "name": "base", "east_m": 95, "north_m": 150},
+                {"design": "air-plant", "name": "air plant", "east_m": -60, "north_m": 190},
+                {"design": "light-tower", "name": "north light", "east_m": 6, "north_m": 17},
+                {"design": "light-tower", "name": "track light", "east_m": 52.6, "north_m": 62.2},
+                {"design": "light-tower", "name": "door light", "east_m": 109, "north_m": 124},
+                {"design": "light-tower", "name": "garage light", "east_m": 65, "north_m": 152}]},
+]
+
+
+def ground_designs():
+    return [{"format": "sse.design/1", "id": d["id"], "name": d["name"], "class": "site", "about": d["about"],
+             "made": {"build": {"format": "sse.build/1", "name": d["name"], **({"crew": d["crew"]} if "crew" in d else {}), "parts": d["parts"]}}}
+            for d in GROUND_DESIGNS]
+
+
+def lander_designs():
+    return [{"format": "sse.design/1", "id": d["id"], "name": d["name"], "class": "ship", "about": d["about"], "lander": d["lander"],
+             "made": {"build": {"format": "sse.build/1", "name": d["name"], "crew": d["crew"], "parts": d["parts"]}}}
+            for d in LANDER_DESIGNS]
 
 
 EXAMPLES = [
@@ -657,9 +895,9 @@ EXAMPLES = [
 ]
 
 
-def check_examples(parts):
+def check_examples(parts, examples=None):
     ids = {p["id"] for p in parts}
-    for e in EXAMPLES:
+    for e in examples or EXAMPLES:
         keys = set()
         for b in e["build"]["parts"]:
             if b["part"] not in ids:
@@ -728,7 +966,7 @@ def sensor_kinds():
     out.append({"id": "imaging-spectrometer", "label": "imaging spectrometer", "source": "ralph",
                 "instrument": {"name": "imaging spectrometer", "kind": "photon", "from_m": 1.25e-6, "to_m": 2.5e-6, "aperture_m": 0.075, "efficiency": 0.3, "dark_photons_s": 10.0, "threshold_snr": 5.0, "stare_s": 60.0, "method": "spectrum", "resolving_power": 240.0}})
     out.append({"id": "magnetometer", "label": "fluxgate magnetometer", "source": "cassini-mag",
-                "instrument": {"name": "fluxgate magnetometer", "kind": "photon", "from_m": 1.0, "to_m": 1.0, "aperture_m": 0.01, "method": "magnetometer", "noise_density": 1e-11, "threshold_snr": 5.0, "stare_s": 60.0}})
+                "instrument": {"name": "fluxgate magnetometer", "kind": "photon", "from_m": 1.0, "to_m": 1.0, "aperture_m": 0.01, "method": "magnetometer", "noise_density": 5e-12, "threshold_snr": 5.0, "stare_s": 60.0}})
     return out
 
 
@@ -749,8 +987,17 @@ def sensor_parts(kinds):
 def build():
     kinds = sensor_kinds()
     parts = real_parts() + generic_parts() + tech_parts() + sensor_parts(kinds)
+    for p in parts:
+        if (fold := fold_of(p)) is not None:
+            p["motion"] = fold
     refuse_names(parts)
     check_examples(parts)
+    check_examples(parts, [{"id": d["id"], "build": d["made"]["build"]} for d in ground_designs() + lander_designs()])
+    known = {d["id"] for d in ground_designs() + lander_designs()}
+    for g in GROUPS:
+        lost = [t["design"] for t in g["things"] if t["design"] not in known]
+        if lost:
+            raise SystemExit(f"build-base-parts: the group {g['id']} names designs that are not there: {lost}")
     ids = [p["id"] for p in parts]
     dup = sorted({i for i in ids if ids.count(i) > 1})
     if dup:
@@ -773,6 +1020,8 @@ def build():
                 "sensors": {"about": "Sensor kinds (SN1): one sse-sense instrument each; a part names its kind. A setting's pack adds its own (suites of several instruments, a range band) to the same list.", "kinds": kinds},
                 "sources": SOURCES,
                 "examples": EXAMPLES,
+                "designs": ground_designs() + lander_designs(),
+                "groups": GROUPS,
             }
         },
     }

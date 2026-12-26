@@ -9,6 +9,15 @@
  "licence": "Apache-2.0",
  "provides": {
   "other": {
+   "figures": [
+    {"id": "nav/radiation.spe_per_year_1au", "name": "How often a star's flares throw out dangerous radiation, at Earth's distance", "unit": "per year", "usual": [0.3, 30]},
+    {"id": "nav/radiation.spe_msv_1au", "name": "How strong each of those radiation storms is", "unit": "mSv", "usual": [5, 1000]},
+    {"id": "nav/radiation.gcr_msv_day", "name": "Background radiation in open space", "unit": "mSv per day", "usual": [0.3, 10]},
+    {"id": "nav/radiation.belt_msv_hour", "name": "How fierce a giant planet's radiation belts are", "unit": "mSv per hour", "usual": [1, 1000]},
+    {"id": "nav/difficulty.dose_limit_msv", "name": "The radiation dose a trip is marked down for", "unit": "mSv", "usual": [10, 1000]},
+    {"id": "nav/voyage.refuel_days", "name": "How long a refuelling stop takes", "unit": "day", "usual": [0.1, 30]},
+    {"id": "nav/voyage.gamble_min_odds", "name": "The worst odds of finding fuel a route will accept", "unit": "chance", "usual": [0, 1]}
+   ],
    "about": "NAV (T3, design handoff 6.8): the astrogation service's settings. Candidate courses (Hohmann, Lambert arcs on a departure and flight-time grid, torch flights), hazard rules, difficulty points and bands, drift settings and stock ship templates. Numbers marked rough in the sources are order-of-magnitude rules for play, not mission planning.",
    "nav": {
     "departures": 24,

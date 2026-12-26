@@ -19,6 +19,7 @@ export { default as LensSwitch } from "./LensSwitch.svelte";
 export { default as CameraBar } from "./CameraBar.svelte";
 export { default as FrameRail } from "./FrameRail.svelte";
 export { default as InfoPanel } from "./InfoPanel.svelte";
+export { default as WeatherCard } from "./WeatherCard.svelte";
 export { default as ScaleMark } from "./ScaleMark.svelte";
 export { default as TimeBar } from "./TimeBar.svelte";
 export { default as ViewChips } from "./ViewChips.svelte";

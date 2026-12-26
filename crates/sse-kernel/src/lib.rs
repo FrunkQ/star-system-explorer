@@ -70,9 +70,15 @@ mod faces_tests;
 mod fact_table_ts_tests;
 #[cfg(test)]
 mod fact_units_tests;
+mod falling;
+#[cfg(test)]
+mod falling_tests;
 #[cfg(test)]
 mod feed_jet_tests;
 mod fields;
+mod figures;
+#[cfg(test)]
+mod figures_tests;
 mod flight_figures;
 #[cfg(test)]
 mod flight_figures_tests;
@@ -97,6 +103,8 @@ mod from_here_tests;
 mod from_star_tests;
 mod galaxies;
 #[cfg(test)]
+mod galaxy_figures_tests;
+#[cfg(test)]
 mod galaxy_ink_tests;
 mod galaxy_light;
 #[cfg(test)]
@@ -106,6 +114,8 @@ mod galaxy_tails_tests;
 mod giant_colour;
 mod glow;
 mod ground;
+#[cfg(test)]
+mod ground_constructs_tests;
 #[cfg(test)]
 mod gz15_tests;
 #[cfg(test)]
@@ -135,6 +145,9 @@ mod life;
 mod life_tests;
 #[cfg(test)]
 mod light_curve_tests;
+mod living;
+#[cfg(test)]
+mod living_tests;
 mod local_stars;
 #[cfg(test)]
 mod local_stars_tests;
@@ -157,6 +170,7 @@ mod one_builder_tests;
 mod op_table_tests;
 mod ops;
 mod orbits;
+mod outside;
 mod own_chains;
 #[cfg(test)]
 mod own_chains_tests;
@@ -396,6 +410,7 @@ fn load_observe(ms: &[sse_pack::PackManifest]) -> Result<Observe, Vec<String>> {
     let sift = sse_sift::load(ms)?;
     let rules = sift.rules;
     let sifters = sift.sifters;
+    let atlas = std::sync::Arc::new(sift.atlas);
     let mut kept = Vec::new();
     for p in ms {
         if let Some(v) = p.provides.other.get("record") {
@@ -616,6 +631,7 @@ fn load_observe(ms: &[sse_pack::PackManifest]) -> Result<Observe, Vec<String>> {
         setup,
         rules,
         sifters,
+        atlas,
         record,
         facts,
         triggers,
@@ -872,6 +888,9 @@ struct Observe {
     rules: sse_sift::RuleSet,
     /// Sifters (`provides.other.sifters`): the story finder's patterns (U8).
     sifters: Vec<sse_sift::Sifter>,
+    /// The stack's classes (`provides.other.classes`): what a place asks of
+    /// a person outside is read from them (WX0).
+    atlas: std::sync::Arc<sse_sift::Atlas>,
     /// Kept kinds (`provides.other.record`, J1).
     record: sse_record::Registry,
     /// The fact table (launch review 3.5): the built-in names, the stack's
@@ -1762,13 +1781,16 @@ impl Kernel {
     }
 
     pub fn handle(&mut self, mut req: Request) -> Response {
-        if let Err(r) = self.admit(&mut req) {
-            return r;
-        }
         // ER1: the physics in force for the whole call, with its two views:
         // the stack's constants (MP1c; DM6: read at the call's date when any
         // constant has a history) and its sheet for the Look up block (MP17a).
         let physics = self.physics.clone();
+        // SD4: in force from here, so the date itself is read against this
+        // stack's present.
+        let _in_force = sse_physics::Scope::new(&physics);
+        if let Err(r) = self.admit(&mut req) {
+            return r;
+        }
         let c = match self.dated(&req) {
             Some(t) => physics.sheet().handle_on(t),
             None => physics.constants(),

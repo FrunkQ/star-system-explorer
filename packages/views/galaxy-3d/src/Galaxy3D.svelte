@@ -10,9 +10,9 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, TELESCOPE, basis, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heightAt, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, TELESCOPE, basis, besideHeavy, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heavyLight, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
-  import { adaptedKey, constant, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
+  import { adaptedKey, constant, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
     chart,
@@ -372,15 +372,26 @@
   const composed = $derived(multi && isTrue && !wire && shownBand === "visible" && !!cloud);
   /** How far back the camera draws to show them, in the disc's scale lengths, when the mode is turned on. */
   const BACK_RD = 40;
+  /** From this far off, in its scale lengths, the galaxy's exposure gives way to a companion as heavy (besideHeavy). */
+  const HEAVY_RD = 6;
+  const heavyRest = $derived.by(() => {
+    const g = isTrue && !wire ? cloud?.c.apart.find((x) => x.kind === "companions") : null;
+    return g ? heavyLight({ at: cloud!.c.at.subarray(3 * g.from, 3 * g.to), lum: cloud!.c.lum.subarray(g.from, g.to) }, KPC_M) : 0;
+  });
   const APART = { dwarfs: "dwarf galaxies", streams: "streams" } as const;
   const apart = $derived.by(() => {
     if (!composed || !cloud) return [];
     const { at, sigma, rgb, shape, lum } = cloud.c;
-    return cloud.c.apart.map(({ kind, from, to }) => {
+    return cloud.c.apart.flatMap(({ kind, from, to }) => {
+      if (kind === "companions") return [];
       const its = { at: at.subarray(3 * from, 3 * to), sigma: sigma.subarray(from, to), rgb: rgb.subarray(3 * from, 3 * to), shape: shape.subarray(6 * from, 6 * to) };
-      return { ...its, kind, what: APART[kind], key: `${cloud.key}:${kind}`, cd: kind === "streams" ? columnLight({ at: its.at, lum: lum.subarray(from, to) }, KPC_M) : faintLight(wholeDwarfs(its.sigma, lum.subarray(from, to)), KPC_M) };
+      return [{ ...its, kind, what: APART[kind], key: `${cloud.key}:${kind}`, cd: kind === "streams" ? columnLight({ at: its.at, lum: lum.subarray(from, to) }, KPC_M) : faintLight(wholeDwarfs(its.sigma, lum.subarray(from, to)), KPC_M) }];
     });
   });
+  /** The host at a date, from its history as charted. */
+  const then = (c: GalaxyChart, gyr: number) => (gyr >= c.now_gyr ? c.now : (c.history.filter((h) => h.t_gyr <= gyr).at(-1) ?? c.now));
+  /** The light a chart was read with, and when (on the one time axis, as `moment` is). */
+  const litAt = (c: GalaxyChart) => ({ at_s: c.light?.at_s ?? 0, parts: c.light?.children ?? [], lit_msun: then(c, c.at_gyr).stars, lit_sfr: then(c, c.at_gyr).sfr });
   // Time playing (galaxy-motion.ts): the dwarfs and the torn stars, placed anew for each moment shown.
   let movingVersion = 0;
   const moving = $derived.by(() => {
@@ -388,11 +399,18 @@
     const m = motion;
     const band = shownBand;
     const read = tails;
-    // Their colours are read once, from the light in hand: a new chart as time plays never deals the stars again.
-    /** The host's stars at a date, from its history as charted. */
-    const starsAt = (c: GalaxyChart, gyr: number) => (gyr >= c.now_gyr ? c.now : (c.history.filter((h) => h.t_gyr <= gyr).at(-1) ?? c.now)).stars;
-    const pulled = read?.meetings.length ? untrack(() => ({ read, lit_msun: starsAt(chart, chart.at_gyr), host_msun: ((c) => (t: number) => starsAt(c, t / (1e9 * constant("yr_julian"))))(chart) })) : null;
-    return untrack(() => ({ of: movingGalaxy(m, chart.light?.children ?? [], band, telescope, undefined, pulled), key: `moving:${chart.halo}:${band}:${++movingVersion}`, cds: new Map<number, { dwarfs: number; streams: number }>() }));
+    const pulled = read?.meetings.length ? untrack(() => ({ read, host_msun: ((c) => (t: number) => then(c, t / (1e9 * constant("yr_julian"))).stars)(chart) })) : null;
+    return untrack(() => ({ of: movingGalaxy(m, litAt(chart), band, telescope, undefined, pulled), key: `moving:${chart.halo}:${band}:${++movingVersion}`, cds: new Map<number, { dwarfs: number; streams: number }>() }));
+  });
+  // The disc grown anew as time plays brings the light of its date: their colours follow it, and no star is dealt again.
+  $effect(() => {
+    const c = chart;
+    const m = moving;
+    if (!m || !c.light) return;
+    m.of.relight(litAt(c));
+    // Brightnesses measured near that date are measured again.
+    for (const k of m.cds.keys()) if (Math.abs(k * MEASURED - c.light.at_s) < 5 * MEASURED) m.cds.delete(k);
+    untrack(() => stage?.invalidate());
   });
   /** How often, in seconds of the galaxy's time, their brightness is measured for their exposures: between two, in stops. */
   const MEASURED = 1e8 * constant("yr_julian");
@@ -443,12 +461,47 @@
     const d = Math.min(Math.hypot(...eye), outer * 2);
     return [-fw[0] * d, -fw[1] * d, -fw[2] * d];
   };
+  /** How long one disc takes to go over into the next as time plays, and how long after the last moment it is at rest, ms. */
+  const dissolve = makeDissolve<NonNullable<typeof cloud>>(600);
+  const STILL_MS = 1500;
+  let wasKind = "";
+  let againOff: (() => void) | null = null;
+  $effect(() => () => againOff?.());
+  // While time plays the disc is grown anew in steps, a passing companion a step further on in each, and its light over the
+  // meter made the exposure jump with them (by a third at worst, filming the h2 collision). So it is eased, as a camera's is.
+  const EASE_MS = 1000;
+  // When the moment shown last moved: at rest (a day a tail still shows has a moment too) the meter is taken as read.
+  let movedAt = -Infinity;
+  let lastMoment: number | null = null;
+  const easing = () => {
+    let last = 0;
+    let at = 0;
+    return (read: number): number => {
+      const now = pictureNow();
+      if (moment !== lastMoment) (movedAt = lastMoment === null ? -Infinity : now), (lastMoment = moment);
+      const on = moment !== null && now - movedAt < EASE_MS / 2 && read > 0 && last > 0;
+      last = on ? last * (read / last) ** (1 - Math.exp(-Math.max(0, now - at) / EASE_MS)) : read;
+      at = now;
+      return last;
+    };
+  };
+  const eased = easing();
+  // And what a heavy companion takes off the exposure, which ends in one frame when it merges.
+  const besideEased = easing();
   /** The galaxy's light for this frame, metered from here: the meter's reading put at middle grey. */
   function lights(fw: Vec3, u: Vec3, fr: StageFrame): LightCloud[] {
     const c = cloud!;
+    // While time plays the old disc goes over as the new one comes up (dissolve.ts); at rest, or for another galaxy or
+    // another way of seeing it, the new one is all there is.
+    const kind = `${chart.halo}|${shownBand}|${telescope}`;
+    const drawn = dissolve.at(c, pictureNow(), moment === null || pictureNow() - movedAt > STILL_MS || kind !== wasKind);
+    wasKind = kind;
+    if (dissolve.busy()) (againOff?.(), (againOff = pictureFrame(() => stage?.invalidate())));
     // The near clouds first: the meter reads them as they are drawn.
-    const near = c.near?.cloud(eye, { forward: fw, half: Math.atan(Math.tan(FOV / 2) * Math.hypot(1, w / Math.max(1, h))) }) ?? null;
-    const read = cloudMeter({ ...c.c, lum: c.c.taken, gives: c.gives, dust: c.dust }, KPC_M, { eye: composed ? framed(fw) : eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) }, composed ? null : near);
+    const nearOf = (x: typeof c) => x.near?.cloud(eye, { forward: fw, half: Math.atan(Math.tan(FOV / 2) * Math.hypot(1, w / Math.max(1, h))) }) ?? null;
+    const near = nearOf(c);
+    const metered = cloudMeter({ ...c.c, lum: c.c.taken, gives: c.gives, dust: c.dust }, KPC_M, { eye: composed ? framed(fw) : eye, forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) }, composed ? null : near);
+    const read = eased(metered);
     if (read > 0 && (!(toldLa > 0) || Math.abs(Math.log2(read / toldLa)) > 0.1)) {
       toldLa = read;
       La = read;
@@ -462,9 +515,11 @@
     // to fill the frame (no black sky left to keep black) its grey goes back to middle grey.
     const across = Math.hypot(eye[0] - pan[0], eye[1] - pan[1], eye[2]) * Math.tan(FOV / 2);
     const fills = telescope && shownBand === "visible" ? Math.min(1, ((2.5 * chart.disc_kpc) / Math.max(across, 1e-6)) ** 2) : 0;
-    const scale = read > 0 ? (0.18 * (1 + 0.4 * fills) * key ** (1 - fills)) / read : 1;
+    const hosts = read > 0 ? (0.18 * (1 + 0.4 * fills) * key ** (1 - fills)) / read : 1;
     // Each faint kind at its own, longer exposure, and the galaxy's emitters without them.
     const played = moving && moment !== null ? movedTo(moment) : null;
+    // The meter reads the galaxy, not one as heavy beside it, which is shown at the same exposure and must not burn out.
+    const scale = hosts * besideEased(besideHeavy(played ? moving!.of.heavy_cd : heavyRest, hosts, across / (HEAVY_RD * chart.disc_kpc)));
     const lifted: (((typeof apart)[number] | NonNullable<typeof played>[number]) & { times: number })[] = (composed ? (played ?? apart) : []).map((g) => ({ ...g, times: longerFor(g.kind, g.cd, scale) })).filter((g) => g.times > 0);
     const more = lifted.map((g) => ({ id: g.kind, what: g.what, times: g.times, cd: g.cd }));
     untrack(() => {
@@ -472,15 +527,22 @@
       longer = more;
       if (read > 0) onmetered?.({ ...meteredAt(read, (FOV * 180) / Math.PI), subject: "host galaxy", longer });
     });
-    const { at, sigma, rgb, shape, own } = c.c;
-    const its = apart.length || played ? { key: `${c.key}:own`, at: at.subarray(0, 3 * own), sigma: sigma.subarray(0, own), rgb: rgb.subarray(0, 3 * own), shape: shape.subarray(0, 6 * own) } : { key: c.key, at, sigma, rgb, shape };
+    const itsOf = (x: typeof c) => {
+      const { at, sigma, rgb, shape } = x.c;
+      // At rest a companion as heavy as a galaxy is in the galaxy's own cloud; played, it is among the moving ones.
+      const own = played ? x.c.own : (x.c.apart.find((g) => g.kind !== "companions")?.from ?? sigma.length);
+      return apart.length || played ? { key: `${x.key}:own`, at: at.subarray(0, 3 * own), sigma: sigma.subarray(0, own), rgb: rgb.subarray(0, 3 * own), shape: shape.subarray(0, 6 * own) } : { key: x.key, at, sigma, rgb, shape };
+    };
     const pixel_sr = (FOV / Math.max(1, fr.height)) ** 2;
     const s = c.near?.stats();
     if (host && s) host.dataset["nearClouds"] = `${s.glow + s.dark} drawn, ${s.held} held, ${Math.round(s.bytes / 1024)} KiB`;
     // A galaxy the host is pulling apart is as bright as the host, so it is shown with it.
     const p = played ? moving!.of.pulled : null;
     const pulled = p?.count ? [{ key: `${moving!.key}:pulled`, at: p.at, sigma: p.sigma, rgb: p.rgb, live: { stamp: p.stamp, count: p.count, dark: 0 }, origin: [eye[0], eye[1], eye[2]] as Vec3, scale, pixel_sr }] : [];
-    return [...(composed && hidden.includes(SUBJECT) ? [] : [{ ...its, gives: c.gives, dust: c.dust, order: dustOrder(eye, fw, chart.disc_kpc), origin: [eye[0], eye[1], eye[2]], scale: scale * (played ? moving!.of.host : 1), pixel_sr } as LightCloud, ...(near ? [{ ...near, scale, pixel_sr }] : []), ...pulled]), ...(played && !composed ? played.map((g) => ({ ...g, times: 1 })) : lifted.filter((g) => !hidden.includes(g.kind))).map((g) => ({
+    return [...(composed && hidden.includes(SUBJECT) ? [] : [...drawn.flatMap(({ of: x, share }) => {
+      const close = x === c ? near : nearOf(x);
+      return [{ ...itsOf(x), gives: x.gives, dust: x.dust, order: dustOrder(eye, fw, chart.disc_kpc), origin: [eye[0], eye[1], eye[2]], scale: scale * (played ? moving!.of.host : 1), pixel_sr, alpha: share } as LightCloud, ...(close ? [{ ...close, scale, pixel_sr, alpha: share }] : [])];
+    }), ...pulled]), ...(played && !composed ? played.map((g) => ({ ...g, times: 1 })) : lifted.filter((g) => !hidden.includes(g.kind))).map((g) => ({
       key: g.key, at: g.at, sigma: g.sigma, rgb: g.rgb, origin: [eye[0], eye[1], eye[2]] as Vec3, scale: scale * g.times, pixel_sr,
       ...("live" in g ? { live: g.live } : { shape: g.shape }),
     }))];

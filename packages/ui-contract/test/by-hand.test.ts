@@ -6,8 +6,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
-import { commitFields } from "../src/edit.ts";
-import { bearingTo, drawAt, firstHeightKm, mapPointAt, nearestPlaced, parkPiece, placedFormation, placeWords, pointNear, positionEdits, starAloneSave, templatesFor, type ConstructPlace } from "../src/by-hand.ts";
+import { commitFields, undoEdit } from "../src/edit.ts";
+import { poisFromPlaces } from "../src/points-of-interest.ts";
+import { bearingTo, drawAt, firstHeightKm, mapPointAt, nearestPlaced, parkPiece, placedFormation, placeWords, pointNear, positionEdits, putConstructs, SCATTER_MOST, scatterSpots, spotBeside, starAloneSave, templatesFor, type ConstructPlace } from "../src/by-hand.ts";
 import { layoutSystems, readCampaignSystems } from "../src/your-systems.ts";
 import { constant } from "../src/sheet.ts";
 import type { ConstructTemplate } from "../src/constructs.ts";
@@ -58,6 +59,23 @@ test("a placed system keeps its point and the unit it was placed in; parsecs on 
 
 const tpl = (id: string, kind: string): ConstructTemplate => ({ id, kind, label: id, pack: "p", version: "1" });
 
+test("a scatter lands inside its spread, the same each time, and wraps round the world", () => {
+  const at = { lat_deg: 10, lon_deg: 179.99 };
+  const R = 6.0e6;
+  const some = scatterSpots(at, R, 5000, 20, "wrecks");
+  assert.equal(some.length, 20);
+  assert.deepEqual(some, scatterSpots(at, R, 5000, 20, "wrecks"));
+  assert.notDeepEqual(some, scatterSpots(at, R, 5000, 20, "other wrecks"));
+  const far = some.map((s) => {
+    const dLon = ((((s.lon_deg - at.lon_deg + 540) % 360) + 360) % 360) - 180;
+    return Math.hypot(((s.lat_deg - at.lat_deg) * Math.PI * R) / 180, ((dLon * Math.PI * R) / 180) * Math.cos((at.lat_deg * Math.PI) / 180));
+  });
+  assert.ok(Math.max(...far) < 5010 && Math.max(...far) > 3000, `${Math.max(...far)}`);
+  assert.ok(some.every((s) => s.lon_deg >= -180 && s.lon_deg < 180));
+  assert.equal(scatterSpots(at, R, 5000, 1000, "k").length, SCATTER_MOST, "never more than one press can write");
+  assert.deepEqual(scatterSpots({ ...at, place: "p" }, R, 5000, 1, "k"), [{ ...at, place: "p" }], "one goes to the spot itself");
+});
+
 test("a site needs ground: offered at a world, held back round the star with the reason", () => {
   const all = [tpl("yard", "station"), tpl("dig", "site"), tpl("cutter", "ship")];
   const star: ConstructPlace = { around: "star", system: "u:k/sys:1", a_au: 2, angle_deg: 30 };
@@ -68,16 +86,18 @@ test("a site needs ground: offered at a world, held back round the star with the
   assert.equal(firstHeightKm(6.0e6), 3000);
   assert.equal(firstHeightKm(7.0e7), 35000, "a giant: half its radius up");
   assert.equal(firstHeightKm(1.1e4), 6, "a small moon");
-  const p = parkPiece(world, "station", 100) as { state: { kind: string; around: string; elements: { a_m: number; epoch_s: number } } };
+  const p = parkPiece(world, 100) as { state: { kind: string; around: string; elements: { a_m: number; epoch_s: number } } };
   assert.equal(p.state.kind, "orbit");
   assert.equal(p.state.elements.a_m, 9e6);
-  assert.equal((parkPiece(world, "site", 100) as { state: { kind: string } }).state.kind, "landed");
-  const s = parkPiece(star, "station", 100) as { state: { around: string; elements: { a_m: number; mean_longitude_deg: number } } };
+  const down: ConstructPlace = { ...world, ground: { lat_deg: 12, lon_deg: -40, place: "u:k/sys:1/body:3/feature:@pad" } };
+  assert.deepEqual((parkPiece(down, 100, "hit the ridge") as { state: unknown }).state, { kind: "landed", body: "u:k/sys:1/body:3", lat_deg: 12, lon_deg: -40, place: "u:k/sys:1/body:3/feature:@pad", wrecked: "hit the ridge" });
+  assert.equal(placeWords(down, "Kestrel", (a) => `${a} AU`), "on the ground of Tarn");
+  const s = parkPiece(star, 100) as { state: { around: string; elements: { a_m: number; mean_longitude_deg: number } } };
   assert.equal(s.state.around, "u:k/sys:1");
   assert.ok(near(s.state.elements.a_m, 2 * constant("au")));
   assert.equal(s.state.elements.mean_longitude_deg, 30);
-  assert.equal(placeWords(world, "station", "Kestrel", (a) => `${a} AU`), "3000 km above Tarn");
-  assert.equal(placeWords(star, "ship", "Kestrel", (a) => `${a} AU`), "round Kestrel at 2 AU");
+  assert.equal(placeWords(world, "Kestrel", (a) => `${a} AU`), "3000 km above Tarn");
+  assert.equal(placeWords(star, "Kestrel", (a) => `${a} AU`), "round Kestrel at 2 AU");
 });
 
 test("through the kernel: a system placed on the map, its star alone placed beside it, a station parked round its star", async () => {
@@ -137,7 +157,7 @@ test("through the kernel: a system placed on the map, its star alone placed besi
     assert.ok(sun);
     const place: ConstructPlace = { around: "star", system: sys, a_au: 1.5, angle_deg: 60 };
     const when = 1000;
-    const logged = await s.logFlight({ construct: made.result.address, at_s: when, piece: parkPiece(place, yard.kind, when) });
+    const logged = await s.logFlight({ construct: made.result.address, at_s: when, piece: parkPiece(place, when) });
     assert.ok(logged.ok, JSON.stringify(logged));
     assert.ok((await s.logFlight({ construct: made.result.address, at_s: when, name: "Hand Yard" })).ok, "its log carries its name");
     const ships = await s.shipsAt!({ at_s: when, system: sys });
@@ -156,11 +176,46 @@ test("through the kernel: a system placed on the map, its star alone placed besi
     const w: ConstructPlace = { around: "world", world: world.address, label: world.label, radius_m, height_km: firstHeightKm(radius_m), angle_deg: 0 };
     const made2 = await s.createFrom!({ template: yard.id, under: world.address, at_s: 0 });
     assert.ok(made2.ok, JSON.stringify(made2));
-    assert.ok((await s.logFlight({ construct: made2.result.address, at_s: when, piece: parkPiece(w, yard.kind, when) })).ok);
+    assert.ok((await s.logFlight({ construct: made2.result.address, at_s: when, piece: parkPiece(w, when) })).ok);
     const ships2 = await s.shipsAt!({ at_s: when, system: sys });
     assert.ok(ships2.ok);
     const above = ships2.ships.ships.find((x) => x.construct === made2.result.address);
     assert.equal(above?.with, world.address, JSON.stringify(ships2.ships));
+
+    // CP1: a pad built to a design, on the ground, makes its place in the same change; a wreck beside it joins that place.
+    const before = ws.undo.length;
+    const spot: ConstructPlace = { ...w, ground: { lat_deg: 4, lon_deg: 20 } };
+    const pad = await putConstructs(s, ws, { from: { design: { id: "landing-pad", kind: "site", label: "Landing pad" } }, name: "Pad 2", at: [spot], since_present_s: when });
+    assert.ok(pad.ok, JSON.stringify(pad));
+    assert.deepEqual(pad.places, [`${world.address}/feature:@pad-2`]);
+    assert.equal(ws.undo.length, before + 1, "one change, one Undo");
+    const hulk = await putConstructs(s, ws, { from: { template: yard.id }, name: "Hulk", at: [{ ...spot, ground: { ...spot.ground!, place: pad.places[0]! } }], since_present_s: when, wrecked: "lost its engines" });
+    assert.ok(hulk.ok && hulk.places.length === 0, "it joins the place it was dropped on");
+    const stands = async () => {
+      const r = await s.shipsAt!({ at_s: when, system: sys });
+      assert.ok(r.ok, JSON.stringify(r));
+      return new Map(r.ships.ships.flatMap((x) => (x.ground ? [[x.name, x.ground] as const] : [])));
+    };
+    const there2 = await stands();
+    assert.deepEqual(there2.get("Pad 2"), { lat_deg: 4, lon_deg: 20, place: pad.places[0] });
+    assert.equal(there2.get("Hulk")?.wrecked, "lost its engines");
+    const read = await s.resolvedSystem(sys);
+    assert.ok(read.ok);
+    const marked = poisFromPlaces(read.result.facts as never, world.address);
+    assert.deepEqual(marked.map((x) => x.name), ["Pad 2"], "the place is on the world's map");
+    await undoEdit(s, ws);
+    assert.equal((await stands()).has("Hulk"), false, "Undo takes the wreck back");
+    assert.equal((await stands()).has("Pad 2"), true, "and leaves the pad");
+    await undoEdit(s, ws);
+    const gone = await s.resolvedSystem(sys);
+    assert.ok(gone.ok && poisFromPlaces(gone.result.facts as never, world.address).length === 0, "the pad's place goes with it");
+    // Several designs in one press, each where it was asked, and one Undo for the lot.
+    const design = (id: string) => ({ design: { id, kind: "site", label: id } });
+    const base = await putConstructs(s, ws, { name: "Halden", set: [{ from: design("landing-pad"), name: "Halden pad", at: spot }, { from: design("ground-base"), name: "Halden base", at: { ...w, ground: spotBeside({ lat_deg: 4, lon_deg: 20 }, radius_m, 70, 45) } }], since_present_s: when });
+    assert.ok(base.ok, JSON.stringify(base));
+    assert.deepEqual([...(await stands()).keys()].sort(), ["Halden base", "Halden pad"]);
+    await undoEdit(s, ws);
+    assert.equal((await stands()).size, 0, "one Undo takes both back");
   } finally {
     await k.close();
   }

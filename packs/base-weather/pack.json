@@ -9,6 +9,29 @@
  "licence": "Apache-2.0",
  "provides": {
   "other": {
+   "figures": [
+    {"id": "weather_formations/tropical.per_year_earth", "name": "How often tropical storms form, on a world like Earth", "unit": "per year", "usual": [8, 800]},
+    {"id": "weather_formations/tropical.peak_wind_m_s", "name": "Strongest winds in a tropical storm", "unit": "m s-1", "usual": [20, 100]},
+    {"id": "weather_formations/tropical.life_days", "name": "How long a tropical storm lasts", "unit": "day", "usual": [2, 40]},
+    {"id": "weather_formations/tropical.size_km", "name": "How wide a tropical storm is", "unit": "km", "usual": [200, 2000]},
+    {"id": "weather_formations/cyclones.peak_wind_m_s", "name": "Strongest winds in an ordinary storm (a cyclone)", "unit": "m s-1", "usual": [10, 60]},
+    {"id": "weather_formations/cyclones.life_days", "name": "How long an ordinary storm (a cyclone) lasts", "unit": "day", "usual": [2, 15]},
+    {"id": "weather_formations/dust.global_per_year", "name": "How often a dust storm wraps a whole world", "unit": "chance each of its years", "usual": [0, 1]},
+    {"id": "weather_formations/dust.regional_per_year", "name": "How often regional dust storms blow up", "unit": "per world year", "usual": [0, 12]},
+    {"id": "weather_formations/dust.optical_depth", "name": "How thick the dust is in a dust storm", "unit": "optical depth", "usual": [0.5, 10]},
+    {"id": "weather_formations/lightning.storms_per_1e4_km2", "name": "How common thunderstorms are", "unit": "per 10,000 km2", "usual": [0.05, 5]},
+    {"id": "weather_giants/ovals.per_year", "name": "How often a giant planet makes a new great oval storm", "unit": "per year", "usual": [0.002, 1]},
+    {"id": "weather_giants/strings.per_year", "name": "How often a giant planet makes a string of small storms", "unit": "per year", "usual": [0.02, 2]},
+    {"id": "weather_giants/dark_spots.per_year", "name": "How often an ice giant makes a dark spot", "unit": "per year", "usual": [0.02, 2]},
+    {"id": "weather_giants/outbreaks.chance_per_cycle", "name": "Chance of a great storm outbreak each cycle on a giant planet", "unit": "chance", "usual": [0, 1]},
+    {"id": "weather_giants/outbreaks.duration_days", "name": "How long a great storm outbreak lasts on a giant planet", "unit": "day", "usual": [30, 1000]},
+    {"id": "weather_giants/bands.wind_gas_m_s", "name": "Wind speed of a gas giant's bands", "unit": "m s-1", "usual": [30, 600]},
+    {"id": "weather_giants/bands.wind_ice_m_s", "name": "Wind speed of an ice giant's bands", "unit": "m s-1", "usual": [50, 800]},
+    {"id": "weather_aerosols/ash.linger_days", "name": "How long volcanic ash hangs in the air", "unit": "day", "usual": [0.5, 30]},
+    {"id": "weather_aerosols/veil.cooling_k_per_tg_so2", "name": "How much an eruption's sulphur cools a world", "unit": "K per million tonnes of SO2", "usual": [0.002, 0.2]},
+    {"id": "weather_aerosols/impact.winter_k", "name": "How cold the first winter after a great impact is", "unit": "K", "usual": [0.5, 15]},
+    {"id": "weather_aerosols/impact.winter_tau", "name": "How thick the dust is after a great impact", "unit": "optical depth", "usual": [0.5, 20]}
+   ],
    "about": "The rule-based weather block (track W; weather design): circulation regimes, what condenses, climate averages for slow physics, formations by rule and drawn storm systems behind one swappable contract.",
    "weather": {
     "season_samples": 12,
@@ -64,6 +87,7 @@
       },
       "min_flux_w_m2": 1.0,
       "min_pressure_bar": 0.1,
+      "ratio": { "of": "ch4", "to": "co2", "least": 0.1 },
       "cloud_type": "haze",
       "layer": 2,
       "cover": 1.0,
@@ -74,9 +98,18 @@
        0.25
       ],
       "particle_radius_um": 0.72,
-      "source": "Titan's orange photochemical haze from methane under ultraviolet (Mitchell and Lora 2016). Optical depth 9.6 at 500 nm: the sum of the Huygens DISR power-law fits above 80 km, 30 to 80 km and below 30 km (Tomasko et al., DISR results; tau = 1.012e7 lambda^-2.339, 2.029e4 lambda^-1.409, 6.270e2 lambda^-0.9706, lambda in nm). Particles: fractal aggregates of about 3000 monomers of 0.05 um, equal-volume radius 0.72 um, equal projected-area radius 2.03 um (Tomasko et al. 2008; Lavvas, Yelle and Griffith 2010, Icarus 210, 832, find 54 nm and about 4000 monomers). Colour a stand-in (docs/fudges.md)"
+      "source": "In air with carbon dioxide the haze forms only where methane is at least a tenth of it (Trainer et al. 2006, PNAS 103, 18035, laboratory; Haqq-Misra et al. 2008, Astrobiology 8, 1127, model). Titan's orange photochemical haze from methane under ultraviolet (Mitchell and Lora 2016). Optical depth 9.6 at 500 nm: the sum of the Huygens DISR power-law fits above 80 km, 30 to 80 km and below 30 km (Tomasko et al., DISR results; tau = 1.012e7 lambda^-2.339, 2.029e4 lambda^-1.409, 6.270e2 lambda^-0.9706, lambda in nm). Particles: fractal aggregates of about 3000 monomers of 0.05 um, equal-volume radius 0.72 um, equal projected-area radius 2.03 um (Tomasko et al. 2008; Lavvas, Yelle and Griffith 2010, Icarus 210, 832, find 54 nm and about 4000 monomers). Colour a stand-in (docs/fudges.md)"
      }
     ],
+    "falling": {
+     "about": "What a day's weather does not say about what falls (WX1). The drops' widths, speeds, thickness and splash are blocks (sse.weather.largest_drop, rain_drop_width, drop_fall, rain_veil, drop_splash), read with the falling liquid's own density, surface tension and viscosity and this world's gravity and air.",
+     "wet_share": 0.2,
+     "shower_share": 0.05,
+     "drizzle_share": 0.3,
+     "flake_width_m": 0.004,
+     "flake_fill": 0.06,
+     "source": "stand-ins from Earth (docs/fudges.md, WX1-falling): a wet day's rain in about five hours, a thundery day's in little more than one; drizzle drops near 0.3 mm; a snowflake of a few millimetres, about 60 kg/m3"
+    },
     "sound": {
      "about": "What the sound blocks (sse.sound.*, base physics) read about each gas (AS2). vibrations_k: each way a molecule shakes, the temperature it wakes at (K, 1.438777 times its wavenumber in cm-1) and how many equal ways it has; bulk_over_shear: extra stickiness from molecules that spin; pairs: how long a gas takes to start shaking when bumped by another (pressure times time), measured.",
      "bands": {
@@ -532,7 +565,7 @@
      "equator_ice": -1.0,
      "equatorial_bands_gas": 1,
      "equatorial_bands_ice": 99,
-     "source": "Same jets and band edges as the surface pack's S6 cloud deck (base-surface regime_features.clouds): prograde jets = round(1/2 sqrt(a Omega / U_eddy)) from the Rhines scale: one jet is pi sqrt(2U/beta) wide and eastward jets sit twice that apart (Rhines 1975; Gastine et al. 2014), U_eddy the local eddy speed (17 m/s on gas giants, inside Jupiter's 10 to 40 m/s, giving Jupiter 13 prograde jets against 6 to 7 a hemisphere observed; 100 m/s on ice giants, below 50 Earth masses, held so Uranus and Neptune keep their 3, docs/fudges.md), jet speed scale about 150 m/s on gas giants and 400 m/s on ice giants for the band winds and the polar jet, 2 x jets bands of one Rhines width each, evenly spaced in latitude (the eddy speed taken to fall poleward with the band winds' cos(latitude) envelope, as the jets' own speed sets their spacing near u_yy ~ beta: Ingersoll et al. 1981, JGR 86, 8733, doi 10.1029/JA086iA10p08733; then beta and U fall together and the width holds; before 14 Dec 2026 the edges were evenly spaced in sin(latitude), which squeezed the equatorial bands to about half the width of Jupiter's), retrograde jets half the prograde. Zones (anticyclonic shear) and belts (cyclonic) alternate from an equatorial zone, so prograde jets sit on the poleward edge of zones (Vasavada and Showman 2005). Gas giants superrotate at the equator; ice giants have one broad retrograde equatorial jet and prograde jets at high latitude (Vasavada and Showman 2005; Smith et al. 1989). Equatorial speed factors are a cartoon (docs/fudges.md)."
+     "source": "Same jets and band edges as the surface pack's S6 cloud deck (base-surface regime_features.clouds): prograde jets = round(1/2 sqrt(a Omega / U_eddy)) from the Rhines scale: one jet is pi sqrt(2U/beta) wide and eastward jets sit twice that apart (Rhines 1975; the simulations of Gastine et al. 2014 find the same form, taking U from the whole flow, on giants mostly the jets' own, and call the factor of 2 not settled), U_eddy the local eddy speed as Rhines has it (17 m/s on gas giants, inside Jupiter's 10 to 40 m/s, giving Jupiter 13 prograde jets against 6 to 7 a hemisphere observed; 100 m/s on ice giants, below 50 Earth masses, held so Uranus and Neptune keep their 3, docs/fudges.md), jet speed scale about 150 m/s on gas giants and 400 m/s on ice giants for the band winds and the polar jet, 2 x jets bands of one Rhines width each, evenly spaced in latitude (the eddy speed taken to fall poleward with the band winds' cos(latitude) envelope, as the jets' own speed sets their spacing near u_yy ~ beta: Ingersoll et al. 1981, JGR 86, 8733, doi 10.1029/JA086iA10p08733; then beta and U fall together and the width holds; before 14 Dec 2026 the edges were evenly spaced in sin(latitude), which squeezed the equatorial bands to about half the width of Jupiter's), retrograde jets half the prograde. Zones (anticyclonic shear) and belts (cyclonic) alternate from an equatorial zone, so prograde jets sit on the poleward edge of zones (Vasavada and Showman 2005). Gas giants superrotate at the equator; ice giants have one broad retrograde equatorial jet and prograde jets at high latitude (Vasavada and Showman 2005; Smith et al. 1989). Equatorial speed factors are a cartoon (docs/fudges.md)."
     },
     "stratification": {
      "brunt_s": 0.0148,

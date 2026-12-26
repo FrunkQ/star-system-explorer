@@ -14,7 +14,7 @@
       "name": "Working out a system",
       "meaning": "Resolving a system and its worlds from the packs and the chronicle: what every card, chart, edit and search reads. A click must not wait on it.",
       "budget_ms": 100,
-      "sources": ["derive", "flow_starts", "own_chains", "starts_preview", "redo_world", "explain", "draw", "scene", "atoms", "manifest", "pack_reports", "pack_fingerprint", "plan_push", "check_block", "form_of_block", "edit_flow", "try_changes", "resolved_system", "body_result", "reference_tiles", "systems", "read_world_stack", "classify_preview", "atmosphere_advice", "history", "state_hash", "branch_state_hash", "set_authored", "set_authored_batch", "withdraw", "rehost", "preview_tree", "restore", "branch", "branch_set", "commit", "discard", "adopt", "read_reach", "dressing", "adopt_dressing", "hold_dressing", "campaign_tags", "sift", "expects", "class_sample"],
+      "sources": ["derive", "flow_starts", "own_chains", "starts_preview", "redo_world", "explain", "draw", "scene", "atoms", "manifest", "pack_reports", "pack_fingerprint", "plan_push", "check_block", "form_of_block", "figures", "edit_flow", "try_changes", "resolved_system", "body_result", "reference_tiles", "systems", "read_world_stack", "classify_preview", "atmosphere_advice", "history", "state_hash", "branch_state_hash", "set_authored", "set_authored_batch", "withdraw", "rehost", "preview_tree", "restore", "branch", "branch_set", "commit", "discard", "adopt", "read_reach", "dressing", "adopt_dressing", "hold_dressing", "campaign_tags", "sift", "expects", "class_sample"],
       "bench": ["resolve", "sift", "observe", "classify", "place", "traveller-codes"]
     },
     {
@@ -38,7 +38,7 @@
       "name": "Surfaces, caves and descents",
       "meaning": "Surface tiles and their history (plates, wear, impacts), cave surveys, ground character below the fact floor, and descents. A survey is a deliberate act, so the budget is longer.",
       "budget_ms": 2000,
-      "sources": ["surface_frames", "survey_surface", "survey_caves", "read_ground_character", "plan_descent"],
+      "sources": ["surface_frames", "survey_surface", "survey_caves", "read_ground_character", "read_living_cover", "plan_descent"],
       "bench": ["surface", "surface-atlas", "surface-plates", "surface-wear", "surface-impacts", "surface-regimes", "surface-cover"]
     },
     {

@@ -31,6 +31,15 @@ pub struct WorldPhysics {
     pub obliquity_deg: f64,
     #[serde(default)]
     pub tidally_locked: bool,
+    /// The pigments scored under the light at its ground, best first (VG1).
+    #[serde(default)]
+    pub pigments: Vec<crate::pigments::Ranked>,
+    /// The wavelength most photons arrive at, nm.
+    #[serde(default)]
+    pub light_peak_nm: f64,
+    /// Pigments its record names, by lineage.
+    #[serde(default)]
+    pub pigment_pins: BTreeMap<String, String>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -103,9 +112,14 @@ pub struct Diversity {
 pub struct WorldTraits {
     /// Wavelength of peak photon flux at the surface, nm.
     pub photon_peak_nm: f64,
+    /// The main light-feeder's colour in a word (VG1): the land's where there
+    /// is land life, else the microbial films'.
     pub producer_colour: Option<String>,
-    /// The colours physics allows here; the draw picked one.
+    /// The colours of every pigment that could win here, likeliest first.
     pub colour_options: Vec<String>,
+    /// Each lineage's own pigment and colour.
+    #[serde(default)]
+    pub lineage_colours: Vec<crate::pigments::LineageColour>,
     /// `feasible`, `marginal`, `impossible`, `not_evolved`.
     pub flight: String,
     pub max_flyer_kg: Option<f64>,
@@ -379,6 +393,7 @@ pub fn resolve(
     first: &BTreeMap<String, f64>,
     since_catastrophe_myr: Option<f64>,
     physics: &WorldPhysics,
+    pigments: &crate::pigments::PigmentParams,
     seed: Seed,
     birth_s: i64,
 ) -> Result<Biosphere, String> {
@@ -390,6 +405,7 @@ pub fn resolve(
     let mut g = g.clone();
     g.habitats.sort_by(|a, b| a.address.cmp(&b.address));
     let wb = budget_with(&g, bp, hp, &caps);
+    let colour_seed = seed;
     let draws = Draws::new(
         seed,
         g.body.clone(),
@@ -458,10 +474,10 @@ pub fn resolve(
         };
         let plain = match (metab.as_str(), grade) {
             ("oxygenic", "plant") => "forests and grasslands".to_string(),
-            ("oxygenic", "multicellular") => format!("seaweeds and green scums of the {pk}"),
-            ("oxygenic", _) => format!("green films and plankton of the {pk}"),
-            ("anoxygenic-iron", _) => "rusty purple mats".into(),
-            ("anoxygenic-hydrogen", _) => "purple and brown slimes".into(),
+            ("oxygenic", "multicellular") => format!("seaweeds and scums of the {pk}"),
+            ("oxygenic", _) => format!("films and plankton of the {pk}"),
+            ("anoxygenic-iron", _) => "rusty mats".into(),
+            ("anoxygenic-hydrogen", _) => "slimes".into(),
             ("methanogen", _) => "gas-making microbes".into(),
             _ => "rock-eating microbes".into(),
         };
@@ -528,29 +544,35 @@ pub fn resolve(
     };
     let max_land = (animals && land_life).then(|| SIZE_EARTH_LAND_KG * m::pow(gr, -3.0));
     let tallest = (land_life && has("oxygenic")).then(|| PLANT_EARTH_M / gr);
-    // Producer colour: pigments absorb where photons are plentiful.
-    let photon_peak = 3.670e6 / physics.star_teff_k;
-    let light_producers: Vec<&String> = prod
+    // Colour is what a pigment leaves of the light at the ground (VG1); each
+    // lineage draws its own.
+    let feeds_on_light = prod
         .keys()
-        .map(|k| &k.0)
-        .filter(|k| k.starts_with("oxygenic") || k.starts_with("anoxygenic"))
-        .collect();
-    let options: Vec<&str> = if light_producers.is_empty() {
-        vec![]
-    } else if !light_producers.iter().any(|k| k.as_str() == "oxygenic") {
-        vec!["purple", "brown", "olive green"]
-    } else if photon_peak < 550.0 {
-        vec!["blue-green", "yellow", "orange"]
-    } else if photon_peak < 750.0 {
-        vec!["green", "green", "yellow-green", "red-brown"]
-    } else if photon_peak < 1000.0 {
-        vec!["dark red", "black", "purple"]
-    } else {
-        vec!["black", "dark grey"]
-    };
-    let colour = (!options.is_empty()).then(|| pick(&draws, 0, &options));
-    let mut opts_out: Vec<String> = options.iter().map(|s| s.to_string()).collect();
-    opts_out.dedup();
+        .any(|k| k.0.starts_with("oxygenic") || k.0.starts_with("anoxygenic"));
+    let lineage_colours = crate::pigments::lineages(
+        pigments,
+        &physics.pigments,
+        &physics.pigment_pins,
+        (
+            feeds_on_light,
+            land_life,
+            land_life && kinds_alive.iter().any(|k| k == "land-surface"),
+        ),
+        colour_seed,
+        &g.body,
+    )?;
+    let colour = ["flora", "mat"]
+        .iter()
+        .find_map(|l| lineage_colours.iter().find(|c| c.lineage == *l))
+        .map(|c| c.word.clone());
+    let mut opts_out: Vec<String> = vec![];
+    if feeds_on_light {
+        for r in physics.pigments.iter().filter(|r| r.chance > 0.0) {
+            if !opts_out.contains(&r.word) {
+                opts_out.push(r.word.clone());
+            }
+        }
+    }
     // Pace of life from temperature (metabolic theory).
     let temps: Vec<f64> = wb
         .habitats
@@ -615,9 +637,10 @@ pub fn resolve(
         .or_else(|| bp.chemistries.first().cloned())
         .unwrap_or_default();
     let traits = WorldTraits {
-        photon_peak_nm: photon_peak,
+        photon_peak_nm: physics.light_peak_nm,
         producer_colour: colour,
         colour_options: opts_out,
+        lineage_colours,
         flight: flight.into(),
         max_flyer_kg: if flight == "feasible" || flight == "marginal" {
             max_flyer

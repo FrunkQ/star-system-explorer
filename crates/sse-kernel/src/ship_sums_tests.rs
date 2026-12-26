@@ -745,6 +745,32 @@ fn a_ship_s_states_are_summed_one_by_one_and_spin_gives_felt_gravity() {
     }
     assert!(spin["comfort_rpm"].as_f64().is_some(), "{spin}");
 
+    // Where the two halves turn about: their shared centre of mass.
+    assert_eq!(spin["about"]["mount"], "aft", "{spin}");
+    assert!((spin["about"]["near_m"].as_f64().unwrap() - 225.0).abs() < 1e-6);
+
+    // Asked in a state, the sums are of the build as it stands there.
+    let whole = s["sums"]["record"]["wet_t"].as_f64().unwrap();
+    let r = ask(
+        &mut k,
+        json!({"op": "ship_sums", "design": "lab", "state": "together"}),
+    );
+    assert_eq!(r["sums"]["state"], "together", "{r}");
+    let dropped = r["sums"]["record"]["wet_t"].as_f64().unwrap();
+    assert_eq!(dropped, by("together")["wet_t"].as_f64().unwrap());
+    assert!(dropped < whole, "{dropped} of {whole}");
+    let r = ask(
+        &mut k,
+        json!({"op": "ship_sums", "design": "lab", "state": "gone"}),
+    );
+    assert_eq!(r["code"], "unknown_state", "{r}");
+    // The Shipyard asks with a build not kept yet and its states: the same answer.
+    let r = ask(
+        &mut k,
+        json!({"op": "ship_sums", "build": lab["made"]["build"], "states": lab["states"], "year": 2080}),
+    );
+    assert_eq!(r["sums"]["states"], s["sums"]["states"], "{r}");
+
     // A state naming a part the build lacks, or a pose a part does not have.
     let bad = json!({"format": "sse.design/1", "id": "lab-2", "made": {"build": {"name": "x", "parts": [
         {"key": "fore", "part": "habitat-4m"}]}},
@@ -777,6 +803,54 @@ fn a_ship_s_states_are_summed_one_by_one_and_spin_gives_felt_gravity() {
     assert!(
         r["message"].as_str().unwrap().contains("not a state"),
         "{r}"
+    );
+}
+
+/// YD19: a craft put in a state (`construct.state`, a dated fact) flies as
+/// its design stands there from that date on: a dropped stage's mass is gone.
+/// A state its design no longer names counts for nothing.
+#[test]
+fn a_craft_flies_as_the_state_it_was_put_in_from_that_date_on() {
+    let mut k = campaign();
+    let r = ask(
+        &mut k,
+        json!({"op": "keep_design", "design": {"format": "sse.design/1", "id": "lab", "made": {"build":
+            {"name": "lab", "parts": [
+                {"key": "fore", "part": "habitat-4m"},
+                {"key": "stage", "part": "tank-4m", "on": "fore"}]}},
+            "states": [{"id": "stack", "to": [{"state": "dropped", "s": 30}]},
+                {"id": "dropped", "mounts": {"stage": "released"}}]}, "at_s": 0}),
+    );
+    assert_eq!(r["type"], "design_kept", "{r}");
+    let set = |k: &mut Kernel, field: &str, value: J, at_s: i64| {
+        let r = ask(
+            k,
+            json!({"op": "set_authored", "edit": {"address": "u:sd/ship:lab-1", "field": field,
+                "value": value, "occurred_at_s": at_s}}),
+        );
+        assert_eq!(r["type"], "authored", "{r}");
+    };
+    set(&mut k, "construct.design", json!({"design": "lab"}), 0);
+    let a: sse_core::Address = "u:sd/ship:lab-1".parse().unwrap();
+    let wet = |k: &mut Kernel, at_s: i64| {
+        let ship = k.ship_of_construct(&a, at_s).expect("it has a ship");
+        ship["wet_t"].as_f64().unwrap()
+    };
+    let whole = wet(&mut k, 50);
+    set(
+        &mut k,
+        "construct.state",
+        json!({"state": "dropped", "from": "stack", "since_s": 100, "s": 30}),
+        100,
+    );
+    assert_eq!(wet(&mut k, 50), whole, "before the drop it is whole");
+    let after = wet(&mut k, 200);
+    assert!(after < whole, "{after} of {whole}");
+    set(&mut k, "construct.state", json!({"state": "gone"}), 300);
+    assert_eq!(
+        wet(&mut k, 400),
+        whole,
+        "a state the design lacks is as built"
     );
 }
 

@@ -10,10 +10,12 @@ import { hudShows, readViewChoice, type HudElement, type ViewChoice, type ViewCo
 /** One element of the one list, with the levels where it means something (19.3). */
 export interface HudItem extends HudElement {
   levels: readonly Level[];
+  /** Why a view that does not draw it yet does not, where that is one reason everywhere. */
+  waits?: string;
 }
 
-/** Why a camera view's own elements wait (the gates and the horizon, ship flight design 9.3). */
-export const WHY_FILM_HUD_LATER = "Comes with the flight film's camera views (ride along, from inside)";
+/** Why the gates and the horizon wait anywhere but on the way down to the ground (ship flight design 9.3). */
+export const WHY_FILM_HUD_LATER = "Drawn on the way down to the ground; here it comes with the views from aboard a ship";
 /** Why an element of this level is listed quiet: the view still draws its HUD as one piece (UF2 to UF4 move each level). */
 export const WHY_HUD_NOT_YET = "Not chosen one by one over this view yet";
 
@@ -39,8 +41,8 @@ export const HUD_ITEMS: readonly HudItem[] = [
   { id: "tracks", label: "Tracks", says: "Each craft's track: flown solid, the plan ahead dashed, with ticks at even steps of time", levels: CRAFT },
   { id: "flight", label: "Flight", says: "The followed craft's flight figures: Δv, the next burn, speed and range to the target, braking distance, g", levels: CRAFT },
   { id: "why", label: "Why?", says: "Under each flight figure, the block that worked it out and what it was given", startsOff: true, levels: CRAFT },
-  { id: "trajectory", label: "Trajectory", says: "Diamond gates along the plan ahead, about one every two seconds of watching", can: WHY_FILM_HUD_LATER, levels: NEAR_CRAFT },
-  { id: "horizon", label: "Horizon", says: "An artificial horizon: the level of the world below, or of the orbit plane", can: WHY_FILM_HUD_LATER, levels: NEAR_CRAFT },
+  { id: "trajectory", label: "Trajectory", says: "Diamond gates along the plan ahead, about one every two seconds of watching", waits: WHY_FILM_HUD_LATER, levels: NEAR_CRAFT },
+  { id: "horizon", label: "Horizon", says: "An artificial horizon: the level of the world below, or of the orbit plane", waits: WHY_FILM_HUD_LATER, levels: NEAR_CRAFT },
   { id: "landing", label: "Landing", says: "The site marker, the verdict, slope and hazard tint, the path down and the height above the ground", levels: ["world", "ground"] },
   // What the user needs to know down there (one render engine design 21.5, UF4), at the World and Ground or Depths levels.
   { id: "outside", label: "Outside", says: "The air outside: its pressure, temperature, what it is, the wind, and whether it is safe to go out", levels: WORLD_DOWN },
@@ -67,7 +69,7 @@ export const HUD_PRESET_WORDS: Record<HudPreset, string> = { off: "Off", names: 
 
 /** An element as offered on this view: quiet with its reason where the view does not draw it one by one yet. */
 export function hudItemHere(item: HudItem, spec: ViewControlsSpec): HudItem {
-  const can = item.can ?? (spec.hudDraws?.includes(item.id) ? true : (spec.hudWhy?.[item.id] ?? WHY_HUD_NOT_YET));
+  const can = item.can ?? (spec.hudDraws?.includes(item.id) ? true : (spec.hudWhy?.[item.id] ?? item.waits ?? WHY_HUD_NOT_YET));
   return { ...item, can };
 }
 

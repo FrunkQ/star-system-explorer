@@ -60,6 +60,10 @@ try {
   const body = gm.locator('.body[data-address*="body:"]').nth(2);
   await body.waitFor({ timeout: 30000 });
   const address = await body.getAttribute("data-address");
+  // The right press alone picks nothing: its card would open under the pointer and take the menu (a phone, 25 Dec 2026).
+  await body.dispatchEvent("pointerdown", { button: 2, bubbles: true });
+  await gm.waitForTimeout(100);
+  assert.equal(await gm.locator(`.body[data-address="${address}"]`).getAttribute("aria-pressed"), "false");
   await body.click({ button: "right" });
   const menu = gm.locator("[data-object-menu]");
   await menu.waitFor({ timeout: 5000 });

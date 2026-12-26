@@ -44,7 +44,7 @@
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
   import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
-  import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
+  import { packSystems, readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
@@ -57,7 +57,8 @@
   import { oracMay } from "../../agents/src/orac.ts";
   import type { IdeaDraft } from "../../agents/src/orac.ts";
   import { chainTarget, loadStarts, startEntries, startsTarget } from "../../agents/src/orac-chains.ts";
-  import { atomIssueTarget, blendTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
+  import { figureEntries, figureLookup, settingTarget } from "../../agents/src/orac-figures.ts";
+  import { atomEntries, atomIssueTarget, blendTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
   import { programTarget, ruleEntries, sifterEntries, sifterTarget } from "../../agents/src/orac-rules.ts";
   import { blockEntries, boxTarget, tableTarget } from "../../agents/src/orac-blocks.ts";
   import { handbookEntries, sheetEntries, substanceTarget } from "../../agents/src/orac-sheet.ts";
@@ -2275,21 +2276,39 @@
   // The double-star doors (BC1's starters, packs/base-starters): Alpha Centauri, Sirius, Procyon, 61 Cygni and Kepler-16 as measured, entered
   // once as catalogued facts by the same door as the Solar System (same sheet shape, one batch per source), then opened
   // like any system in the campaign. They open at the campaign's own date; only Sol sets the clock to today.
-  const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", sirius: "Sirius", procyon: "Procyon", "61_cygni": "61 Cygni", kepler_16: "Kepler-16" } as const;
+  const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", sirius: "Sirius", procyon: "Procyon", "61_cygni": "61 Cygni", kepler_16: "Kepler-16", varrow: "Varrow" } as const;
   async function openStarter(id: keyof typeof STARTER_TITLES) {
+    const title = STARTER_TITLES[id];
+    // Varrow is made up (the jungle drop's own system), so its facts go in as somebody's word, not as measured.
+    const madeUp = id === "varrow";
+    await openSheet(id, title, madeUp ? "authored" : "catalogued", async () => {
+      const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
+      const sheet = readSol(doc, id);
+      if (!sheet) throw new Error(`the ${title} sheet could not be read`);
+      return sheet;
+    }, madeUp ? `${title}, a made-up system.` : `${title}, as measured.`);
+  }
+  // The star systems the campaign's own packs carry (`systems`, by id): entered once as the pack's word, then opened
+  // like any other. A pack's facts are what somebody wrote, so they enter as authored, each with its source.
+  const ownSystems = $derived(makeOpen && session ? packSystems(stackParts().added) : []);
+  async function openPackSystem(id: string) {
+    const p = session ? packSystems(stackParts().added).find((x) => x.id === id) : undefined;
+    if (!p) return void (whatNote = `No pack in this campaign carries a system called ${id}.`);
+    makeDialog?.close();
+    await openSheet(p.id, p.title, "authored", async () => p.sheet, `${p.title}, from ${p.pack}.`);
+  }
+  const starterAddress = (id: string) => `u:${base.universe.id}/sys:${id.replace(/_/g, "-")}`;
+  async function openSheet(id: string, title: string, evidence: "catalogued" | "authored", read: () => Promise<SolSheet>, said: string) {
     const s = session;
     if (!s) return;
-    const address = `u:${base.universe.id}/sys:${id.replace(/_/g, "-")}`;
-    const title = STARTER_TITLES[id];
+    const address = starterAddress(id);
     if (!adoptedSystems.some((x) => x.system === address)) {
       whatNote = `Entering ${title} from its catalogue…`;
       entering = true;
       try {
-        const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
-        const sheet = readSol(doc, id);
-        if (!sheet) throw new Error(`the ${title} sheet could not be read`);
+        const sheet = await read();
         for (const b of solBatches(sheet, address, title).batches) {
-          const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
+          const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence, source: solSourceText(sheet, b.source) });
           if (r.status !== "applied") throw new Error(r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master");
         }
       } catch (e) {
@@ -2298,7 +2317,7 @@
         entering = false;
       }
       adoptedSystems = [...adoptedSystems, { system: address, title }];
-      whatNote = `${title}, as measured.`;
+      whatNote = said;
     }
     railScale = "system";
     ws.screen = "system";
@@ -2406,14 +2425,15 @@
     walking = null;
     if (g.opens) fromStart(g.opens);
     else startOpen = false;
-    // A walk that opens the Solar System begins once it is on the chart, so its first step is not undone by the door.
-    if (g.opens && "door" in g.opens && g.opens.door === "sol") walkWaiting = g;
+    // A walk that opens the Solar System, or a starter, begins once it is on the chart, so its first step is not undone by the door.
+    if (g.opens && "door" in g.opens && (g.opens.door === "sol" || g.opens.starter)) walkWaiting = g;
     else void tick().then(() => (walking = g));
   }
   let walkWaiting = $state<GuideDoc | null>(null);
   $effect(() => {
     const g = walkWaiting;
-    if (g && viewing?.system === SOL && !entering && railScale === "system") untrack(() => ((walkWaiting = null), (walking = g)));
+    const at = g?.opens && "door" in g.opens && g.opens.starter ? starterAddress(g.opens.starter) : SOL;
+    if (g && viewing?.system === at && !entering && railScale === "system") untrack(() => ((walkWaiting = null), (walking = g)));
   });
   function endWalk() {
     if (walking) savePref(WALKED_PREF, withWalked(loadPref(WALKED_PREF), walking.id));
@@ -2478,6 +2498,7 @@
     const fields = () => Object.fromEntries(Object.entries(lensFields).filter(([k]) => k !== "*").map(([k, v]) => [k, v.map((f) => f.id)]));
     return {
       targets: () => [
+        settingTarget(s, ws),
         physicsTarget(s, ws),
         chainTarget(s, ws),
         startsTarget(s, ws),
@@ -2504,7 +2525,8 @@
         // Orac's new-block issue goes out through the same Suggest an idea sheet as anyone's (FB3, Alex 16 Dec 2026).
         atomIssueTarget((d) => ((ideaDraft = { ...d, n: ideaDraft ? ideaDraft.n + 1 : 1 }), agentsDialog?.close(), openHelp("idea"))),
       ],
-      catalogue: () => [...flowEntries(s, atoms), ...startEntries(chainStarts), ...lensEntries(lenses, fields()), ...lookEntries({ views: [...REGISTRY, ...PLAYER_STACK] as never, styles: styleHost.registry(), symbologies: symbols.registry() }), ...dataViewEntries(observeOf(s.stack().base)?.setup ?? null), ...ruleEntries(s), ...sifterEntries(s, STORY_STARTERS), ...blockEntries(s), ...sheetEntries(s), ...triggerEntries(s), ...placeEntries(places()), ...atlasEntries(atlasHost), ...handbookEntries()],
+      live: () => figureLookup(s),
+      catalogue: () => [...figureEntries(s), ...flowEntries(s, atoms), ...atomEntries(atoms), ...startEntries(chainStarts), ...lensEntries(lenses, fields()), ...lookEntries({ views: [...REGISTRY, ...PLAYER_STACK] as never, styles: styleHost.registry(), symbologies: symbols.registry() }), ...dataViewEntries(observeOf(s.stack().base)?.setup ?? null), ...ruleEntries(s), ...sifterEntries(s, STORY_STARTERS), ...blockEntries(s), ...sheetEntries(s), ...triggerEntries(s), ...placeEntries(places()), ...atlasEntries(atlasHost), ...handbookEntries()],
       here: () => [agentContext, ws.bench ? `Flow on the bench: ${ws.bench.flow}${ws.bench.node ? `, node ${ws.bench.node}` : ""}` : "", `Lens in use: ${lens.label}`].filter(Boolean).join("\n"),
     };
   });
@@ -2584,13 +2606,19 @@
   async function undo(back: boolean) {
     if (!session) return;
     const r = await (back ? undoEdit(session, ws) : redoEdit(session, ws));
-    undoNote = r === null ? (back ? "Nothing to undo." : "Nothing to redo.") : r.status === "applied" ? null : "Could not change it back.";
+    undoNote = r === null ? (back ? "Nothing to undo." : "Nothing to redo.") : r.status === "applied" ? null : `Could not change it back${r.status === "refused" ? `: ${r.reason}` : r.status === "error" ? `: ${r.message}` : ""}.`;
   }
 
   // Copy and paste (top-level design 8.2). Copy takes the selected body and everything under it as a clip on the
   // clipboard; Paste reads one on the Edit desk, shows where it would land, and places it as one change (the kernel's
   // batch edit), so one Undo takes the whole paste back. Cut is Copy, then the body is withdrawn, as one change too.
   let clipNote = $state<string | null>(null);
+  // As a way down starts to fly, the last thing done (a base put there) goes from over its figures. Once, at the start:
+  // what is said during the flight (a postcard kept) still shows.
+  const flying = $derived(!!ws.frame?.flying);
+  $effect(() => {
+    if (flying) clipNote = null;
+  });
   let clipDialog: HTMLDialogElement | undefined = $state();
   let pasted = $state<{ clip: Clip; words: string; host: string; hostKind: string; hostLabel: string; a_au?: number; missing: { id: string; version: string; have?: string }[]; placed: { address: string; label: string; kind: string }[] } | null>(null);
   const clipArmed = $derived(desk === "build" && railScale !== "workshop" && hasTool(ws.lens, "clip"));
@@ -2763,12 +2791,15 @@
     constructAt = p;
     constructDialog?.showModal();
   }
-  function openAddConstruct(at?: string) {
+  function openAddConstruct(at?: string, ground?: { lat_deg: number; lon_deg: number }) {
     const star = primaryOf(scene);
     if (!star) return void (clipNote = "There is no star here to put a ship or station round.");
     // Where it goes is the command's to say (round the world selected, else the star): `at` is that world, or none.
     const sel = at ? scene.subjects.find((x) => x.address === at) : undefined;
-    if (sel && sel.kind !== "star" && sel.kind !== "belt" && sel.kind !== "zone") return showConstruct(constructPlaceAt(sel));
+    if (sel && sel.kind !== "star" && sel.kind !== "belt" && sel.kind !== "zone") {
+      const p = constructPlaceAt(sel);
+      return showConstruct(ground && p.around === "world" ? { ...p, ground } : p);
+    }
     const flat = ws.screen === "system" && (ws.view?.style ?? "chart") === "chart";
     if (flat) ws.adding = { host: star.address, label: star.label, a_au: null, what: "construct" };
     else showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar)));
@@ -2786,7 +2817,8 @@
   function constructAdded(address: string, words: string) {
     constructDialog?.close();
     clipNote = `Put ${words}. Ships and stations lists it; fly it from Voyage.`;
-    ws.select(address);
+    // Put down from the ground, it stands there in front of them: the ground stays open.
+    if (ws.screen !== "surface") ws.select(address);
   }
   async function addClip(clip: Clip, words: string): Promise<string | null> {
     if (!session || !addFor) return "The chart is not ready.";
@@ -2993,6 +3025,7 @@
     fresh: openFresh,
     sol: (then) => ((ageSunPending = then === "ahead"), openSol()),
     starter: openStarter,
+    packSystem: openPackSystem,
     walk: (id) => {
       const g = findWalk(id);
       if (g) startWalk(g);
@@ -3102,7 +3135,7 @@
 
   /** The context every view is mounted with (and a postcard's still is drawn with). */
   function viewContext(params: Record<string, Json> = {}): ViewContext {
-    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
+    return { session: session!, workspace: ws, params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => void drive("show_system", { system: sys }), putOnGround: (g) => void drive("add_construct", { at: g.world, lat: g.lat_deg, lon: g.lon_deg }), publish: (pick) => void drive("publish", { pick: pick.join(",") }), goPlace: (p) => void drive("place", { place: p }), runFlow: (flow) => void drive("run_flow", { flow }), startChain: (a) => void drive("start_chain", { chain: a.id, ...(a.from ? { from: a.from } : {}), ...(a.starts ? { starts: a.starts } : {}), ...(a.to ? { to: a.to } : {}), ...(a.reads ? { reads: Object.entries(a.reads).map(([k, v]) => `${k}=${v}`).join(",") } : {}), ...(a.when ? { when: JSON.stringify(a.when) } : {}), ...(a.sets ? { sets: Object.entries(a.sets).map(([k, v]) => `${k}=${v}`).join(",") } : {}) }), redoWorld: (world) => void drive("redo_world", { world }), changeStarts: (a) => void drive("change_starts", { flow: a.flow, starts: JSON.stringify(a.starts) }), ships: () => shipsFeed.view(), ...(minervaHost ? { describe: (a: string) => void drive("agents", { describe: a }) } : {}) };
   }
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
     const h = m.module.mount(node, viewContext(m.params), shown);
@@ -3462,7 +3495,7 @@
 </dialog>
 
 <dialog bind:this={makeDialog} class="help make-dialog" aria-label="Make a system" onclose={() => (makeOpen = !!makeDialog?.open)}>
-  {#if makeOpen && session}<MakeSystem {session} start={makeStart} file={makeFile} view={ws.view} onview={setView} onadopted={(sys, note, hash) => (adopted(sys, note, hash), sys[0] && (makeDialog?.close(), void drive("show_system", { system: sys[0].system })))} context={{ mark: (s) => symbols.marker().mark(subjectOf(s)), symbology: symbols, styles: styleHost }} />{/if}
+  {#if makeOpen && session}<MakeSystem {session} packs={ownSystems} onpack={(id) => void drive("pack_system", { id })} start={makeStart} file={makeFile} view={ws.view} onview={setView} onadopted={(sys, note, hash) => (adopted(sys, note, hash), sys[0] && (makeDialog?.close(), void drive("show_system", { system: sys[0].system })))} context={{ mark: (s) => symbols.marker().mark(subjectOf(s)), symbology: symbols, styles: styleHost }} />{/if}
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 

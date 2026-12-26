@@ -487,3 +487,28 @@ fn a_torn_star_can_be_placed_at_any_time() {
 fn present() -> i64 {
     crate::cosmos::present_s()
 }
+
+/// A galaxy that makes stars at an even pace, told in time bins, has as many
+/// young ones at every date: no flare each time a bin's middle goes by.
+#[test]
+fn a_companion_told_in_time_bins_does_not_flare() {
+    use sse_cosmos::remains::Birth;
+    let births: Vec<Birth> = (0..40)
+        .map(|i| Birth {
+            t_gyr: 0.15 + 0.3 * i as f64,
+            stars: 0.3e9,
+            ..Default::default()
+        })
+        .collect();
+    for k in 0..300 {
+        let at = 5.0 + 0.01 * k as f64;
+        let born = super::galaxy_light::taken_births(&births, at);
+        let all: f64 = born.iter().map(|b| b.1).sum();
+        assert!((all / (at * 1.0e9) - 1.0).abs() < 1.0e-9, "{at}: {all}");
+        // Light goes about as one over the age: each date's sum is the same.
+        let light: f64 = born.iter().map(|b| b.1 / (b.0 + 0.01)).sum();
+        let whole = 1.0e9 * math::ln((at + 0.01) / 0.01);
+        assert!((light / whole - 1.0).abs() < 0.12, "{at}: {light} {whole}");
+        assert!(born.iter().all(|b| b.0 > 0.0));
+    }
+}

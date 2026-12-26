@@ -49,6 +49,7 @@ const WEATHER: &[&str] = &[
     "weather_formations",
     "weather_giants",
     "weather_aerosols",
+    "weather_blooms",
     "climate",
 ];
 
@@ -63,6 +64,7 @@ pub(crate) const READS: &[Read] = &[
     read::<sse_surface::measured::GroundTable>(&["real_ground"], false),
     read::<sse_nav::NavSettings>(&["nav"], false),
     read::<sse_time::epoch::TimeSettings>(&["time"], false),
+    read::<sse_cosmos::scenario::CosmologyPack>(&["cosmology"], true),
     read::<sse_cosmos::tails::TailParams>(&["galaxy_tails"], false),
     read::<crate::tech::Tech>(&["tech"], false),
     read::<sse_physics::repeat::Repeats>(&[sse_physics::repeat::KEY], false),
@@ -79,6 +81,23 @@ pub(crate) const READS: &[Read] = &[
         false,
     ),
 ];
+
+/// Keys read from the loaded packs without a typed read.
+const READ_BY_HAND: &[&str] = &["water_zone"];
+
+/// Whether what a pack puts under `key` reaches the kernel's answers.
+pub(crate) fn is_read(key: &str) -> bool {
+    READ_BY_HAND.contains(&key) || READS.iter().any(|r| r.keys.contains(&key))
+}
+
+/// Why a change to `key`'s settings would do nothing yet; none when it
+/// reaches. A key joins the door with its line in [`READS`], and this turns
+/// with it.
+pub(crate) fn not_yet(key: &str) -> Option<String> {
+    (!is_read(key)).then(|| {
+        format!("SSE4 still reads the built-in {key} settings whatever a pack says, so a change would do nothing")
+    })
+}
 
 /// The stack's refusals from the settings door, empty when it may load.
 pub(crate) fn refusals(physics: &Physics, loaded: &[PackManifest]) -> Vec<StackIssue> {
@@ -106,5 +125,6 @@ pub(crate) fn refusals(physics: &Physics, loaded: &[PackManifest]) -> Vec<StackI
             });
         }
     }
+    out.extend(crate::figures::name_problems(physics.stack()));
     out
 }

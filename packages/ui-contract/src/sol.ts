@@ -47,6 +47,8 @@ export interface SolSource {
   url?: string;
 }
 export interface SolSheet {
+  /** What the system is called on the chart's list (a content pack's own systems). */
+  title?: string;
   about: string;
   bodies: SolBody[];
   regions: SolRegion[];
@@ -61,6 +63,19 @@ export const SOL_TITLE = "The Solar System";
 export function readSol(pack: unknown, id = "sol"): SolSheet | null {
   const s = (pack as { provides?: { other?: { systems?: Record<string, SolSheet> } } } | null)?.provides?.other?.systems?.[id];
   return s && Array.isArray(s.bodies) && Array.isArray(s.regions) && Array.isArray(s.sources) ? s : null;
+}
+
+/** The star systems the campaign's own packs carry, ready to open (`provides.other.systems`), a later pack's winning. */
+export function packSystems(packs: readonly { id: string }[]): { id: string; title: string; about: string; pack: string; sheet: SolSheet }[] {
+  const out = new Map<string, { id: string; title: string; about: string; pack: string; sheet: SolSheet }>();
+  for (const p of packs) {
+    const all = (p as { provides?: { other?: { systems?: Record<string, SolSheet> } } }).provides?.other?.systems ?? {};
+    for (const id of Object.keys(all)) {
+      const sheet = readSol(p, id);
+      if (sheet) out.set(id, { id, title: sheet.title ?? sheet.bodies[0]?.name ?? id, about: sheet.about, pack: p.id, sheet });
+    }
+  }
+  return [...out.values()];
 }
 
 /**
@@ -103,9 +118,10 @@ export function toSI(x: SolValue, what = "a value"): number {
 /**
  * Units the kernel holds a fact in as it is, though they are not SI: surface water in Earth oceans, and a gas named by
  * its substance id on the master data sheet (text), a motion model named by its table id (text, RW17), and a world's
- * measured heights named by their id in packs/base-sol/ground/ground.json (text, L7).
+ * measured heights named by their id in packs/base-sol/ground/ground.json (text, L7), and the pigment its light-feeders
+ * are observed to use, named by its id in packs/base-life (text, VG1), and how thickly its plants grow (text, VG7).
  */
-const KERNEL_UNITS: ReadonlySet<string> = new Set(["earth_oceans", "substance", "model", "heights"]);
+const KERNEL_UNITS: ReadonlySet<string> = new Set(["earth_oceans", "substance", "model", "heights", "pigment", "growth"]);
 function factValue(x: SolValue, what: string): Json {
   return KERNEL_UNITS.has(x.unit) ? x.v : toSI(x, what);
 }

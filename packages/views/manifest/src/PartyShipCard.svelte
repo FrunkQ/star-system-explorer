@@ -3,10 +3,15 @@
   // as the table knows them. Read from this seat's own scene, so the kernel has already left out what the table does
   // not know (Known to, and each fact's tier); nothing here can change the ship (Alex, 24 Nov: play never changes
   // the ship itself, and a players' screen changes nothing at all). A sealed screen has no kernel: it says so.
-  import { FUEL_FIELDS, STATE_WORDS, fuelGauges, seenAboard, shipRecordOf, tonnesWords, type FuelShip, type FuelTank, type PartyShip, type PlayerScene, type ViewContext, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { FUEL_FIELDS, STATE_WORDS, fuelGauges, seenAboard, shipRecordOf, tonnesWords, type FuelShip, type FuelTank, type Intent, type PartyShip, type ShipState, type PlayerScene, type ViewContext, type ViewSession } from "../../../ui-contract/src/index.ts";
   import Picture from "./Picture.svelte";
+  import { StateRow } from "../../ship/src/index.ts";
+  import type { BuildRecipe } from "../../../renderer/src/index.ts";
 
-  let { session, party, tick = "" }: { session: ViewSession | null; party: PartyShip; /** Changes when the table's view changes (a scene hash): the card reads again. */ tick?: string } = $props();
+  let { session, party, tick = "", onask }: { session: ViewSession | null; party: PartyShip; /** Changes when the table's view changes (a scene hash): the card reads again. */ tick?: string; /** Ask the game master for a change of its state; without it the row only looks. */ onask?: (i: Intent) => Promise<{ ok: boolean; reason?: string }> } = $props();
+
+  let standing = $state.raw<{ state: string; from?: string; k?: number } | null>(null);
+  let design = $state.raw<{ build: BuildRecipe; states: ShipState[] } | null>(null);
 
   let scene = $state.raw<PlayerScene | null>(null);
   let fuelShip = $state.raw<FuelShip | null>(null);
@@ -52,7 +57,8 @@
   {#if scene && !ship}
     <p class="muted small" data-party-card-unknown>The table knows nothing more about this ship yet.</p>
   {:else if ship && ctx}
-    <Picture {ctx} construct={ship} nav={party.nav} name={party.name} />
+    <Picture {ctx} construct={ship} nav={party.nav} name={party.name} {design} {standing} />
+    {#if session}<StateRow {session} construct={ship} way={onask ? "ask" : "look"} {tick} {onask} bind:standing bind:design />{/if}
 
     {#if partial}<p class="muted small" data-party-card-partial>Who and what is aboard cannot be read on this screen.</p>{:else}
     <h5>Crew</h5>

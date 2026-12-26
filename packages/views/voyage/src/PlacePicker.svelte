@@ -6,7 +6,7 @@
   Every figure and verdict is the kernel's (`places_for`). Presentation only.
 -->
 <script lang="ts">
-  import { say, placesInOrder, verdictWord, moveState, spanWords, type PlaceRow, type PlacesFound, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { say, placesInOrder, verdictWord, moveState, spanWords, type PlaceRow, type PlacesFound, type SiteSpots, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let {
     ctx,
@@ -14,6 +14,7 @@
     picked = null,
     gm = false,
     moving = null,
+    sites,
     onpick,
     onmove,
   }: {
@@ -23,6 +24,8 @@
     gm?: boolean;
     /** Moving a construct (the GM's teleport): its name; every place offers Move instead of being picked to fly to. */
     moving?: string | null;
+    /** Where the world's hand-made places stand, so a ship can be put at one. */
+    sites?: SiteSpots;
     onpick: (p: PlaceRow) => void;
     onmove?: (p: PlaceRow) => void;
   } = $props();
@@ -75,7 +78,7 @@
           </button>
           <span class="verdict" data-can={can}>{verdictWord(p.verdict)}</span>
           <span class="words small">{p.verdict.words}.{#if p.verdict.way_out?.length}{" "}<span class="muted">Way out: {p.verdict.way_out.join("; ")}.</span>{/if}{#each p.notes ?? [] as n, i (i)}{" "}<span class="muted">{n[0]!.toUpperCase() + n.slice(1)}.</span>{/each}</span>
-          {#if gm && onmove && moveState(p, 0)}<button type="button" class="quiet-btn small" class:strong={!!moving} data-move={k} title="GM only: put it here at once, not flown" onclick={() => onmove(p)}>Move {moving ?? "the ship"} here</button>
+          {#if gm && onmove && moveState(p, 0, sites)}<button type="button" class="quiet-btn small" class:strong={!!moving} data-move={k} title="GM only: put it here at once, not flown" onclick={() => onmove(p)}>Move {moving ?? "the ship"} here</button>
           {:else if moving}<span class="muted small">Not a place a ship can be put directly yet.</span>{/if}
         </li>
       {/each}

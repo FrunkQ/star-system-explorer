@@ -13,6 +13,11 @@ use sse_surface::scenario as surface;
 
 type Out = Result<Response, Response>;
 
+/// The light model of the physics in force.
+pub(crate) fn light_model() -> std::sync::Arc<sse_light::emit::Model> {
+    sse_light::emit::Model::base()
+}
+
 fn to_json<T: serde::Serialize>(t: &T) -> serde_json::Value {
     serde_json::to_value(t).expect("plain data")
 }
@@ -210,7 +215,7 @@ pub(crate) fn read_light(
     fixture: Option<&str>,
     bodies: Option<Vec<sse_light::emit::Conditions>>,
 ) -> Out {
-    let light_model = sse_light::emit::Model::base();
+    let light_model = light_model();
     let model = &*light_model;
     let (source, conds) = match (fixture, bodies) {
         (_, Some(list)) => ("given".to_string(), list),
@@ -366,7 +371,7 @@ pub(crate) fn read_light_paths(
             )))
         }
     };
-    let light = &sse_light::emit::Model::base().table;
+    let light = &light_model().table;
     let mut paths = vec![];
     for (i, a) in asks.iter().enumerate() {
         let p = sse_light::paths::read(a, light).map_err(|e| bad(format!("body {i}: {e}")))?;
@@ -441,7 +446,7 @@ pub(crate) fn detect(
         #[serde(default)]
         radar_cross_section_m2: Option<f64>,
     }
-    let light_model = sse_light::emit::Model::base();
+    let light_model = light_model();
     let model = &*light_model;
     let light_of = |l: Lit, what: &str| -> Result<sse_light::LightDescription, Response> {
         match (l.conditions, l.light) {
@@ -513,7 +518,7 @@ pub(crate) fn read_air_optics(
     airs: Vec<sse_light::air::Air>,
     wavelengths_m: Option<Vec<f64>>,
 ) -> Out {
-    let light_model = sse_light::emit::Model::base();
+    let light_model = light_model();
     let table = &light_model.table;
     let wl = wavelengths_m.unwrap_or_else(|| vec![680e-9, 550e-9, 440e-9]);
     if wl.iter().any(|&l| !(1e-8..=1e-3).contains(&l)) {
@@ -620,7 +625,7 @@ pub(crate) fn fog_of_war(seats: Vec<serde_json::Value>) -> Out {
         #[serde(default)]
         contacts: Vec<sse_sense::fog::Contact>,
     }
-    let light_model = sse_light::emit::Model::base();
+    let light_model = light_model();
     let model = &*light_model;
     let fits = sse_sense::fog::base_fits().map_err(|e| err("bad_light", e))?;
     let mut out = vec![];
@@ -671,7 +676,7 @@ pub(crate) fn read_limb(discs: Vec<serde_json::Value>) -> Out {
         #[serde(default)]
         wavelengths_m: Option<Vec<f64>>,
     }
-    let light_model = sse_light::emit::Model::base();
+    let light_model = light_model();
     let table = &light_model.table;
     let eye = table
         .eye
@@ -799,7 +804,7 @@ pub(crate) fn light_through_gas(
         #[serde(default)]
         floor: f64,
     }
-    let light_model = sse_light::emit::Model::base();
+    let light_model = light_model();
     let table = &light_model.table;
     let eye = table
         .eye
@@ -893,7 +898,7 @@ pub(crate) fn read_spectrum(
         distance_m: f64,
         components: Vec<In>,
     }
-    let light_model = sse_light::emit::Model::base();
+    let light_model = light_model();
     let model = &*light_model;
     let o: Observer = match observer {
         Some(v) => {

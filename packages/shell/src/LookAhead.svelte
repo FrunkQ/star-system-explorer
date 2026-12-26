@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import ReportThis from "./report/ReportThis.svelte";
-  import { KIND_WORDS, fmtAge, fmtAgeAmong, specFromScene, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { KIND_WORDS, fmtAge, pictureFrame, pictureNow, snapshotAge, specFromScene, starWords, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -99,8 +99,38 @@
     open = false;
   }
   const snap = $derived(ahead?.snapshots[at]);
-  // The age shown, with enough figures to tell it from the snapshots either side (they crowd at a star's quick turns).
-  const snapAge = $derived(snap && ahead ? fmtAgeAmong(snap.age_myr, ahead.snapshots[at - 1]?.age_myr, ahead.snapshots[at + 1]?.age_myr) : "");
+  const snapAge = $derived(ahead ? snapshotAge(ahead, at) : "");
+  const last = $derived(ahead ? ahead.snapshots.length - 1 : 0);
+
+  // Run: the ages shown one after another at a pace the person picks, on the picture's clock (so a film can step it).
+  // The model's own steps are the beat: long ones while nothing changes, short ones where the star turns quickly.
+  const PACES = [3, 8, 20];
+  let pace = $state(8);
+  let running = $state(false);
+  function play() {
+    if (running) return void (running = false);
+    if (at >= last) at = 0;
+    running = true;
+  }
+  $effect(() => {
+    if (!running) return;
+    const of = ahead;
+    if (!of) return void (running = false);
+    const beat = 1000 / pace;
+    let due = pictureNow() + beat;
+    let cancel = () => {};
+    const tick = (now: number) => {
+      if (now >= due) {
+        const steps = 1 + Math.floor((now - due) / beat);
+        due += steps * beat;
+        at = Math.min(of.snapshots.length - 1, at + steps);
+        if (at >= of.snapshots.length - 1) return void (running = false);
+      }
+      cancel = pictureFrame(tick);
+    };
+    cancel = pictureFrame(tick);
+    return () => cancel();
+  });
   const beyond = $derived(!!ahead && !!snap && snap.age_myr > ahead.now_myr + ahead.horizon_myr);
   function jump(age: number) {
     if (!ahead) return;
@@ -129,9 +159,16 @@
       {#if problem}<p class="problem" role="alert">{problem}<ReportThis error={problem} /></p>{/if}
       {#if ahead && snap}
         <label class="scrub">
-          <span>Showing <b>{snapAge}</b>: {snap.star.phase}, {snap.star.colour}{#if beyond}<span class="pf">one plausible future</span>{/if}</span>
-          <input type="range" min="0" max={ahead.snapshots.length - 1} step="1" bind:value={at} aria-label="Age shown" aria-valuetext={snapAge} />
+          <span>Showing <b>{snapAge}</b>: {starWords(snap.star)}{#if beyond}<span class="pf">one plausible future</span>{/if}</span>
+          <input type="range" min="0" max={ahead.snapshots.length - 1} step="1" bind:value={at} oninput={() => (running = false)} aria-label="Age shown" aria-valuetext={snapAge} />
         </label>
+        <div class="row pace">
+          <button type="button" class="go" onclick={play} title="Show the ages one after another">{running ? "Pause" : "Run"}</button>
+          <label class="inline">Ages a second
+            <select bind:value={pace} aria-label="Ages a second">{#each PACES as p (p)}<option value={p}>{p}</option>{/each}</select>
+          </label>
+          <span class="note">The steps are long while the star is steady and short where it changes quickly.</span>
+        </div>
         <p class="note">Beyond {fmtAge(ahead.now_myr + ahead.horizon_myr)} the details are one plausible future, not a prediction: small differences now grow too large to follow.</p>
         <ol class="events" aria-label="What happens">
           {#each ahead.events as e, i (i)}
@@ -209,6 +246,21 @@
     font: inherit;
     width: 7em;
     padding: 3px 6px;
+    background: transparent;
+    color: inherit;
+    border: 1px solid var(--sse-rule, currentColor);
+  }
+  .pace {
+    align-items: center;
+  }
+  .inline {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+  select {
+    font: inherit;
+    padding: 2px 4px;
     background: transparent;
     color: inherit;
     border: 1px solid var(--sse-rule, currentColor);

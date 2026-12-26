@@ -8,6 +8,7 @@
 // exhaust, the ship record) is the kernel's `ship_sums` of the recipe (SS1, crates/sse-nav/src/build.rs), worked out
 // by the editable ship blocks; this file only lays it beside the drawing and words it.
 
+import { isRoom, roomPieces, type RoomAt } from "./room-pieces.ts";
 import type { Looks } from "./materials/library.ts";
 import { gapWords, massFromWords, shieldWords, stretchPart, type Part, type PartKind, type PartsPalette, type ShipSums, type ShipTotals } from "../../ui-contract/src/index.ts";
 import { needsFrom, type DesignShip, type Needs, type Piece, type ShipLayout, type SystemKind } from "./ship-design.ts";
@@ -29,11 +30,25 @@ export interface BuiltPart {
   part: string;
   length_m?: number;
   radius_m?: number;
+  /** How wide its stern and nose are, as shares of its radius (0 a point, 1 full width), on a part that tapers. */
+  ends?: [number, number];
+  /** Off the axis: how far its stern end leans in towards the axis, metres (out when negative), its nose end staying
+   * where it is: a booster's skirt or a fairing drawn in to the engines. A picture value: leaning a section over keeps
+   * its room. */
+  lean_m?: number;
+  /** The same for its nose end: with both, a part off the axis lies closer in than where it was clipped; the nose alone
+   * draws a spar in to a point ahead. */
+  lean_nose_m?: number;
   on?: string;
   place?: BuildPlace;
   /** On the hull: the share along the carrier from its stern (0) to its nose (1), and the clock (0 up, 90 to +y). */
   along?: number;
   clock_deg?: number;
+  /** On the hull: held this far off it, metres (a pod on struts, a drive out on pylons); missing rests on it. */
+  out_m?: number;
+  /** A plate standing out from a hull (a strut, a wing): its tip is carried this far towards the nose, metres (astern when
+   * negative). A picture value: a slanted plate keeps its area. */
+  tip_m?: number;
   /** The builder's turn about the joint (a recipe value, never a kernel fact). */
   turn_deg?: number;
   /** At a port: which of the carrier's port points (its id, `port1`...); missing is its first port not yet taken. */
@@ -136,6 +151,7 @@ const SYSTEM_OF: Record<PartKind, SystemKind> = {
   solar: "wings",
   radiator: "radiators",
   bay: "bay",
+  deck: "cargo",
   pod: "cargo",
   sensor: "sensors",
   dish: "sensors",
@@ -156,9 +172,23 @@ const FLAT: readonly string[] = ["panel", "dish"];
 export function partAsBuilt(b: BuiltPart, palette: PartsPalette): { part: Part; note?: string } | null {
   const p = palette.parts.find((x) => x.id === b.part);
   if (!p) return null;
-  if (b.length_m === undefined && b.radius_m === undefined) return { part: p };
-  return stretchPart(p, { ...(b.length_m !== undefined ? { length_m: b.length_m } : {}), ...(b.radius_m !== undefined ? { radius_m: b.radius_m } : {}) });
+  const slant = <T extends { part: Part }>(r: T): T =>
+    b.tip_m && r.part.shape.hint === "panel" ? { ...r, part: { ...r.part, shape: { ...r.part.shape, sweep_m: (r.part.shape.sweep_m ?? 0) - b.tip_m } } } : r;
+  if (b.length_m === undefined && b.radius_m === undefined && b.ends === undefined) return slant({ part: p });
+  return slant(stretchPart(p, { ...(b.length_m !== undefined ? { length_m: b.length_m } : {}), ...(b.radius_m !== undefined ? { radius_m: b.radius_m } : {}), ...(b.ends ? { ends: b.ends } : {}) }));
 }
+
+/** How far a leaning part's stern and nose ends sit from its own line, in the build's (y, z): none on the axis, or on a
+ * part that does not lie along the ship. */
+export function leanOf(q: PlacedPart): { stern: [number, number]; nose: [number, number] } | null {
+  const out = Math.hypot(q.y, q.z);
+  const { lean_m: s = 0, lean_nose_m: n = 0 } = q.built;
+  if ((!s && !n) || out < 1e-6 || !isSquare(q.m)) return null;
+  const by = (m: number): [number, number] => [(-q.y / out) * m, (-q.z / out) * m];
+  return { stern: by(s), nose: by(n) };
+}
+/** Whether a part is held at its middle by its own hinge (a swing joint), so both its ends stay free to clip to. */
+const heldAtMiddle = (p: Part) => p.motion?.kind === "hinge" && !!p.motion.at && p.motion.at[0] > 0 && p.motion.at[0] < p.shape.length_m && p.points.some((x) => x.place === "front") && p.points.some((x) => x.place === "behind");
 
 const rad = (d: number) => (d * Math.PI) / 180;
 
@@ -243,15 +273,22 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette): { placed: Pla
         // A ring of copies (an engine cluster) sits off the axis at its clock; one on the axis has none.
         const ry = b.ring_m ? b.ring_m * Math.sin(rad(b.clock_deg ?? 0)) : 0;
         const rz = b.ring_m ? b.ring_m * Math.cos(rad(b.clock_deg ?? 0)) : 0;
-        if (place === "front") at = { key: b.key, part: p, x0: carrier.x0 + c.length_m, y: carrier.y + ry, z: carrier.z + rz, roll_deg: 0, built: b };
-        else if (place === "behind") at = { key: b.key, part: p, x0: carrier.x0 - L, y: carrier.y + ry, z: carrier.z + rz, roll_deg: 0, built: b };
+        if (place === "front") {
+          // In front of a leaning part is where its nose end has gone, and behind it where its stern has.
+          const [ly, lz] = leanOf(carrier)?.nose ?? [0, 0];
+          at = { key: b.key, part: p, x0: carrier.x0 + c.length_m, y: carrier.y + ly + ry, z: carrier.z + lz + rz, roll_deg: 0, built: b };
+        }
+        else if (place === "behind") {
+          const [ly, lz] = leanOf(carrier)?.stern ?? [0, 0];
+          at = { key: b.key, part: p, x0: carrier.x0 - L, y: carrier.y + ly + ry, z: carrier.z + lz + rz, roll_deg: 0, built: b };
+        }
         else if (place === "bay") {
           at = { key: b.key, part: p, x0: carrier.x0 + (c.length_m - L) / 2, y: carrier.y, z: carrier.z, roll_deg: 0, built: b };
           if (L > c.length_m || R > c.radius_m) notes.push(`${b.key} is bigger than the bay it sits in (${p.name} in ${carrier.part.name}): the bay wants stretching.`);
         } else {
           const clock = b.clock_deg ?? 0;
           const along = Math.min(1, Math.max(0, b.along ?? 0.5));
-          const surface = c.radius_m + (flat ? 0 : R);
+          const surface = c.radius_m + (b.out_m ?? 0) + (flat ? 0 : R);
           const xc = carrier.x0 + along * c.length_m;
           // Clock 0 is up (+z) and 90 is towards +y.
           const y = carrier.y + surface * Math.sin(rad(clock));
@@ -284,7 +321,7 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette): { placed: Pla
         } else if (place === "hull") {
           const clock = b.clock_deg ?? 0;
           const along = Math.min(1, Math.max(0, b.along ?? 0.5));
-          const surface = cs.radius_m + (flat ? 0 : R);
+          const surface = cs.radius_m + (b.out_m ?? 0) + (flat ? 0 : R);
           c = off([-Lc / 2 + along * Lc, surface * Math.sin(rad(clock)), surface * Math.cos(rad(clock))]);
           roll = clock + (b.turn_deg ?? 0);
         } else {
@@ -368,8 +405,32 @@ function sidesOf(s: Part["shape"]): number | undefined {
   return s.hint === "box" ? 4 : undefined;
 }
 
+/** A landing pad's marking on the face at `x`: a ring of short strips near its rim and an H of three bars, as flat paint
+ * `R` across (the H is about half as tall as the pad is wide, bars a tenth of it: authored for the picture). */
+function padMarking(x: number, R: number, y: number, z: number, system: SystemKind, label: string, key: string): Piece[] {
+  const strip = (cy: number, cz: number, span: number, wide: number, roll_deg: number): Piece => ({ system, shape: "panel", x0: x, x1: x, r0: 0, r1: 0, y: y + cy, z: z + cz, span, flat: wide, roll_deg, label, part: key, member: key });
+  const out: Piece[] = [];
+  const n = 32;
+  const wide = 0.05 * R;
+  for (let k = 0; k < n; k++) {
+    const a = (2 * Math.PI * k) / n;
+    // Its root line runs round the ring at this clock and it reaches outward (roll = clock − 90, as a panel's does).
+    out.push(strip((R - wide) * Math.sin(a), (R - wide) * Math.cos(a), wide, 2 * R * Math.tan(Math.PI / n), (a * 180) / Math.PI - 90));
+  }
+  const tall = 0.5 * R;
+  const apart = 0.28 * R;
+  const bar = 0.12 * R;
+  for (const s of [1, -1]) out.push(strip(s * apart, -tall, 2 * tall, bar, -90));
+  out.push(strip(-apart, 0, 2 * apart, bar, 0));
+  return out;
+}
+
+/** A placed room as its pieces are laid out; one standing on another part has no legs. */
+export const roomAt = (q: PlacedPart): RoomAt => ({ key: q.key, shape: q.part.shape, x0: q.x0, y: q.y, z: q.z, turn_deg: q.built.turn_deg ?? 0, upper: q.built.on !== undefined && q.built.place === "front" });
+
 export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
   const out: Piece[] = [];
+  const rooms = placed.filter((q) => isRoom(q.part.shape)).map(roomAt);
   for (const q of placed) {
     const s = q.part.shape;
     const system = SYSTEM_OF[q.part.kind];
@@ -394,16 +455,35 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
       out.push({ system, shape: "panel", x0: q.x0, x1: q.x0 + s.length_m, r0: s.radius_m, r1: s.radius_m, y: q.y, z: q.z, span, sweep: s.sweep_m ?? 0, roll_deg: q.roll_deg - 90, label, part: q.key, member: q.key });
       continue;
     }
+    if (isRoom(s)) {
+      out.push(...roomPieces(roomAt(q), rooms, system, label));
+      continue;
+    }
+    if (s.look === "marking") {
+      out.push(...padMarking(q.x0, s.radius_m, q.y, q.z, system, label, q.key));
+      continue;
+    }
     if (s.look === "open") {
       out.push(...openFrame(q.x0, q.x0 + s.length_m, s.radius_m, q.y, q.z, system, label, q.key));
       continue;
     }
     const prof = profileOf(s);
     const sides = sidesOf(s);
+    const lean = leanOf(q);
     for (let i = 1; i < prof.length; i++) {
       const [a, ra] = prof[i - 1]!;
       const [b, rb] = prof[i]!;
       if (b <= a) continue;
+      if (lean) {
+        // A leaning body in the plans: cut across into short steps, each moved over by its share.
+        const N = 8;
+        for (let k = 0; k < N; k++) {
+          const [f0, f1] = [k / N, (k + 1) / N];
+          const at = a + ((f0 + f1) / 2) * (b - a);
+          out.push({ system, shape: "body", x0: q.x0 + (a + f0 * (b - a)) * s.length_m, x1: q.x0 + (a + f1 * (b - a)) * s.length_m, r0: (ra + f0 * (rb - ra)) * s.radius_m, r1: (ra + f1 * (rb - ra)) * s.radius_m, y: q.y + lean.stern[0] * (1 - at) + lean.nose[0] * at, z: q.z + lean.stern[1] * (1 - at) + lean.nose[1] * at, ...(sides ? { sides } : {}), label, part: q.key, member: q.key });
+        }
+        continue;
+      }
       out.push({ system, shape: "body", x0: q.x0 + a * s.length_m, x1: q.x0 + b * s.length_m, r0: ra * s.radius_m, r1: rb * s.radius_m, y: q.y, z: q.z, ...(sides ? { sides } : {}), label, part: q.key, member: q.key });
     }
   }
@@ -486,13 +566,17 @@ function turnedPieces(q: PlacedPart, system: SystemKind, label: string): Piece[]
   return out;
 }
 
-/** Connection points not yet taken: the free front and back of each part on the axis line it sits on, and its hull for
- * radial parts (offered at four clocks, plus where its own hull points are). Bay mouths with nothing inside. */
-export function freePoints(r: BuildRecipe, placed: readonly PlacedPart[], o: { sym?: number } = {}): FreePoint[] {
+/** What people live and work in, joined end to end or at a side port rather than laid on a hull. */
+const ROOMS: readonly PartKind[] = ["habitat", "node"];
+/** Connection points not yet taken: the free front and back of each part on the axis line it sits on, one point on its
+ * hull, and bay mouths with nothing inside. With the `part` about to be clipped on, only the points it can use: side
+ * ports and nose to nose for rooms and trusses. */
+export function freePoints(r: BuildRecipe, placed: readonly PlacedPart[], o: { sym?: number; part?: Part } = {}): FreePoint[] {
   const out: FreePoint[] = [];
   // Copies round the hull (the mock-up's "Clip on x2 to x4"): fewer starting clocks, since each drop places them all.
-  const sym = Math.max(1, Math.min(4, Math.round(o.sym ?? 1)));
-  const clocks = sym === 1 ? [0, 90, 180, 270] : sym === 2 ? [0, 90] : sym === 3 ? [0, 60] : [0, 45];
+  const sym = Math.max(1, Math.min(6, Math.round(o.sym ?? 1)));
+  const clocks = sym === 1 ? [0, 90, 180, 270] : sym === 2 ? [0, 90] : sym === 3 ? [0, 60] : sym === 4 ? [0, 45] : [0, 30];
+  const atPorts = !o.part || o.part.kind === "truss" || ROOMS.includes(o.part.kind);
   for (const q of placed) {
     const s = q.part.shape;
     const used = (place: BuildPlace) => r.parts.some((b) => b.on === q.key && (b.place ?? "front") === place);
@@ -506,28 +590,28 @@ export function freePoints(r: BuildRecipe, placed: readonly PlacedPart[], o: { s
       // flipped.
       // A part at a side port stands out from it by its stern, like a part in front.
       const pl = q.built.place;
-      const joined = !q.built.on || (pl !== "front" && pl !== "behind" && pl !== "port") ? null : (pl === "front" || pl === "port") !== (q.built.flip === true) ? "behind" : "front";
+      const joined = !q.built.on || heldAtMiddle(q.part) || (pl !== "front" && pl !== "behind" && pl !== "port") ? null : (pl === "front" || pl === "port") !== (q.built.flip === true) ? "behind" : "front";
       if (c.place === "front" && !used("front") && joined !== "front") {
-        out.push({ key: q.key, place: "front", at: w(s.length_m, 0, 0), size_m: c.size_m, facing: d([1, 0, 0]), lines: [...c.lines], label: `In front of ${q.part.name}` });
+        out.push({ key: q.key, place: "front", at: w(s.length_m, ...(leanOf(q)?.nose ?? [0, 0])), size_m: c.size_m, facing: d([1, 0, 0]), lines: [...c.lines], label: `In front of ${q.part.name}` });
         // Nose to nose (a CSM docked to its lander): offered at crew parts' free fronts.
-        if (q.part.kind === "habitat" || q.part.kind === "node") out.push({ key: q.key, place: "front", flip: true, at: w(s.length_m, 0, 0), size_m: c.size_m, label: `Nose to nose with ${q.part.name}` });
+        if (ROOMS.includes(q.part.kind) && (!o.part || ROOMS.includes(o.part.kind))) out.push({ key: q.key, place: "front", flip: true, at: w(s.length_m, 0, 0), size_m: c.size_m, label: `Nose to nose with ${q.part.name}` });
       }
-      if (c.place === "behind" && !used("behind") && joined !== "behind") out.push({ key: q.key, place: "behind", at: w(0, 0, 0), size_m: c.size_m, facing: d([-1, 0, 0]), lines: [...c.lines], label: `Behind ${q.part.name}` });
+      if (c.place === "behind" && !used("behind") && joined !== "behind") out.push({ key: q.key, place: "behind", at: w(0, ...(leanOf(q)?.stern ?? [0, 0])), size_m: c.size_m, facing: d([-1, 0, 0]), lines: [...c.lines], label: `Behind ${q.part.name}` });
       if (c.place === "bay" && !used("bay")) out.push({ key: q.key, place: "bay", at: w(s.length_m / 2, 0, 0), size_m: c.size_m, label: `Inside ${q.part.name}` });
-      if (c.place === "port" && !placed.some((p) => p.built.on === q.key && p.point === c.id))
+      if (c.place === "port" && atPorts && !placed.some((p) => p.built.on === q.key && p.point === c.id))
         out.push({ key: q.key, place: "port", point: c.id, at: sq ? [q.x0 + c.at[0], q.y + c.at[1], q.z + c.at[2]] : partToBuild(q, c.at), size_m: c.size_m, facing: d(c.facing), lines: [...c.lines], label: `At ${q.part.name}'s ${c.id.replace(/(\d+)$/, " $1")}` });
     }
     // An engine's only point is its top; an engine at the root has its top free.
     if (q.part.kind === "engine" && !q.built.on && !used("front")) out.push({ key: q.key, place: "front", at: w(s.length_m, 0, 0), size_m: q.part.points[0]?.size_m ?? 2 * s.radius_m, label: `In front of ${q.part.name}` });
     if (s.hint === "lathe" || s.hint === "truss" || s.hint === "box") {
-      // More stations along a longer part, as the mock-up offers them.
-      const alongs = s.length_m > 9 ? [0.2, 0.5, 0.8] : s.length_m > 3 ? [0.3, 0.7] : [0.5];
-      for (const along of alongs)
-        for (const clock of clocks) {
-          const taken = r.parts.some((b) => b.on === q.key && b.place === "hull" && Math.abs((((b.clock_deg ?? 0) - clock + 540) % 360) - 180) > 150 && Math.abs((b.along ?? 0.5) - along) < 0.12);
-          if (taken) continue;
-          out.push({ key: q.key, place: "hull", at: w(along * s.length_m, s.radius_m * Math.sin(rad(clock)), s.radius_m * Math.cos(rad(clock))), size_m: 0.8, along, clock_deg: clock, label: `On ${q.part.name}'s hull, ${clockWords(clock)}, ${Math.round(along * 100)}% along` });
-        }
+      // One point on the hull, halfway along at the first side with nothing on it: the part is then slid along and
+      // round to where it goes (Alex, 25 Dec 2026: "less attachment points too if you can then slide it").
+      const held = r.parts.filter((b) => b.on === q.key && b.place === "hull");
+      const clock = clocks.find((c) => !held.some((b) => Math.abs((((b.clock_deg ?? 0) - c + 540) % 360) - 180) < 30)) ?? clocks[0]!;
+      const roomy = o.part && ROOMS.includes(o.part.kind) && s.hint !== "box" && q.part.points.some((c) => c.place === "port");
+      const by = leanOf(q);
+      const [ly, lz] = by ? [by.stern[0] + by.nose[0], by.stern[1] + by.nose[1]] : [0, 0];
+      if (!roomy) out.push({ key: q.key, place: "hull", at: w(0.5 * s.length_m, s.radius_m * Math.sin(rad(clock)) + ly / 2, s.radius_m * Math.cos(rad(clock)) + lz / 2), size_m: 0.8, along: 0.5, clock_deg: clock, label: `On ${q.part.name}'s hull, ${clockWords(clock)}` });
     }
   }
   // Points clip only where nothing sits already: a front on the axis taken by the stern of another part is not free.

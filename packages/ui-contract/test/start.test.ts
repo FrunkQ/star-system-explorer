@@ -6,11 +6,11 @@ import { checkStartLines, opensKey, pickLine, shownLines, type StartLinesDoc } f
 const doc = JSON.parse(readFileSync(new URL("../../shell/src/documents/start.lines.json", import.meta.url), "utf8")) as StartLinesDoc & { atlas: { verb: string; opens: object; needs?: string[] }[] };
 const none = new Set<string>();
 
-test("the shipped lines are well formed: 42 lines, three first, ten verbs", () => {
+test("the shipped lines are well formed: 43 lines, three first, eleven verbs", () => {
   assert.deepEqual(checkStartLines(doc), []);
-  assert.equal(doc.lines.length, 42);
+  assert.equal(doc.lines.length, 43);
   assert.deepEqual(doc.lines.filter((l) => l.weight === "first").map((l) => l.id), ["l1", "l2", "l3"]);
-  assert.equal(doc.atlas.length, 10);
+  assert.equal(doc.atlas.length, 11);
 });
 
 test("the ten are grouped by desk, toolkit first, and each walk they name is shipped (GW3)", () => {

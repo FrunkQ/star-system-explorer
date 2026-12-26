@@ -1,14 +1,15 @@
 <!--
   A theme's filter chain drawn over a screen (V2): overlays that never take
   a click and are hidden from assistive technology. The host applies `root`
-  (see filterLayers) to its own container.
+  (see filterLayers) to its own container. `within`: over the nearest
+  positioned box (one picture on the screen) and not the whole screen.
 -->
 <script lang="ts">
-  let { layers }: { layers: readonly { kind: string; overlay: string }[] } = $props();
+  let { layers, within = false }: { layers: readonly { kind: string; overlay: string }[]; within?: boolean } = $props();
 </script>
 
 {#each layers.filter((l) => l.overlay) as l, i (i)}
-  <div class="fx" data-filter={l.kind} style={l.overlay} aria-hidden="true"></div>
+  <div class="fx" class:within data-filter={l.kind} style={l.overlay} aria-hidden="true"></div>
 {/each}
 
 <style>
@@ -17,6 +18,10 @@
     inset: 0;
     z-index: 50;
     pointer-events: none;
+  }
+  .fx.within {
+    position: absolute;
+    z-index: 1;
   }
   @keyframes -global-sse-flicker {
     0% {

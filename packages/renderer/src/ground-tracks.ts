@@ -1,0 +1,88 @@
+// Ground worn bare round what is built and between it: a yard about each founded thing, and a track joining the things of
+// one camp. Nobody draws them: they follow from what stands there, so any base has them. Under rain they are mud (the
+// weather's own wetness, gpu-ground.ts); on a dry or airless world, bare trodden ground. Pure numbers.
+
+/** A strip of worn ground in site metres, from a to b, `r` its half width; a yard is a strip of no length. */
+export interface WornStrip {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  r: number;
+}
+
+/** What stands somewhere, as the tracks ask of it: where, how far its slab reaches, and whether people and craft come to it. */
+export interface TrackEnd {
+  at_m: readonly [number, number];
+  radius_m: number;
+  /** Its ways in, site metres: a track goes to the nearest rather than to its middle. */
+  doors?: readonly (readonly [number, number])[];
+}
+
+/** The yard round a founded thing past its slab, a track's half width, and the longest track worn, m: a picture choice (fudge register, JD2-worn-ground). */
+export const YARD_M = 5;
+export const TRACK_HALF_M = 4.5;
+export const TRACK_MAX_M = 400;
+/** A slab narrower than this is a mast's foot, not a place: no yard and no track. */
+export const PLACE_MIN_M = 5;
+/** The most strips the ground draws. */
+export const MAX_WORN = 10;
+
+/** The worn ground about these things: a yard each, and the shortest set of tracks that joins every one within reach. */
+export function wornGround(ends: readonly TrackEnd[]): WornStrip[] {
+  const places = ends.filter((e) => e.radius_m >= PLACE_MIN_M).slice(0, MAX_WORN / 2);
+  const out: WornStrip[] = places.map((e) => ({ ax: e.at_m[0], ay: e.at_m[1], bx: e.at_m[0], by: e.at_m[1], r: e.radius_m + YARD_M }));
+  // The shortest tree (Prim): the nearest thing not yet joined, joined to the one it is nearest.
+  const forked = new Set<readonly [number, number]>();
+  const joined = new Set<number>(places.length ? [0] : []);
+  for (;;) {
+    let best: [number, number, number] | null = null;
+    for (const i of joined)
+      for (let j = 0; j < places.length; j++) {
+        if (joined.has(j)) continue;
+        const d = Math.hypot(places[i]!.at_m[0] - places[j]!.at_m[0], places[i]!.at_m[1] - places[j]!.at_m[1]);
+        if (d <= TRACK_MAX_M && (!best || d < best[2])) best = [i, j, d];
+      }
+    if (!best) {
+      // A second camp out of reach of the first starts its own tree.
+      const next = places.findIndex((_, j) => !joined.has(j));
+      if (next < 0) return out.slice(0, MAX_WORN);
+      joined.add(next);
+      continue;
+    }
+    const [a, b] = [places[best[0]]!, places[best[1]]!];
+    const nearest = (e: TrackEnd, to: readonly [number, number]) => [...(e.doors ?? [])].sort((p, q) => Math.hypot(p[0] - to[0], p[1] - to[1]) - Math.hypot(q[0] - to[0], q[1] - to[1]))[0] ?? e.at_m;
+    const from = nearest(a, b.at_m);
+    const to = nearest(b, from);
+    out.push({ ax: from[0], ay: from[1], bx: to[0], by: to[1], r: TRACK_HALF_M });
+    // A fork to each other way in, off the middle of the track.
+    for (const [e, used] of [[a, from], [b, to]] as const)
+      for (const d of e.doors ?? []) if (d !== used && !forked.has(d)) (forked.add(d), out.push({ ax: (from[0] + to[0]) / 2, ay: (from[1] + to[1]) / 2, bx: d[0], by: d[1], r: TRACK_HALF_M }));
+    joined.add(best[1]);
+  }
+}
+
+/** How far a point lies outside a strip, m (under 0: inside it). */
+export function offStrip(s: WornStrip, x: number, y: number): number {
+  const [dx, dy] = [s.bx - s.ax, s.by - s.ay];
+  const l2 = dx * dx + dy * dy;
+  const t = l2 > 0 ? Math.min(1, Math.max(0, ((x - s.ax) * dx + (y - s.ay) * dy) / l2)) : 0;
+  return Math.hypot(x - s.ax - t * dx, y - s.ay - t * dy) - s.r;
+}
+
+/**
+ * Where to stand to watch a landing at `at`: `back` metres off along the track that leaves it (an open line to the
+ * place, whatever grows round it); null where no track does.
+ */
+export function standOnTrack(worn: readonly WornStrip[], at: readonly [number, number], back: number): [number, number] | null {
+  for (const s of worn) {
+    const l = Math.hypot(s.bx - s.ax, s.by - s.ay);
+    if (!(l > 0)) continue;
+    for (const [x, y, ux, uy] of [[s.ax, s.ay, (s.bx - s.ax) / l, (s.by - s.ay) / l], [s.bx, s.by, (s.ax - s.bx) / l, (s.ay - s.by) / l]] as const)
+      if (Math.hypot(x - at[0], y - at[1]) < 12) {
+        const d = Math.min(back, l * 0.6);
+        return [x + ux * d, y + uy * d];
+      }
+  }
+  return null;
+}

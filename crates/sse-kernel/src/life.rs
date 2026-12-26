@@ -7,6 +7,7 @@
 use crate::protocol::Response;
 use crate::{adopt, err};
 use sse_core::Address;
+use std::collections::BTreeMap;
 
 /// The outermost `sys` above `a` (the system a body belongs to).
 fn system_of(a: &Address) -> Option<Address> {
@@ -35,21 +36,134 @@ pub(crate) fn surface_settings() -> sse_surface::SurfaceSettings {
     (*sse_surface::settings()).clone()
 }
 
+/// Seconds in a million years.
+const MYR_S: f64 = 1.0e6 * sse_core::sheet::YR_JULIAN;
+
+/// The lineages a world's record may name a pigment for, as
+/// `life.pigment.<lineage>` (VG1): what is seen there outranks the draw.
+const LINEAGES: [&str; 3] = ["mat", "flora", "second"];
+
+/// The record of a world's life: what the suite reads of it, the life packs
+/// and climate settings in force, and its seed.
+#[derive(serde::Serialize)]
+pub(crate) struct LifeAsk<'a> {
+    reading: sse_life::world_life::WorldReading,
+    packs: [sse_pack::PackManifest; 1],
+    climate: &'a sse_climate::ClimateSettings,
+    seed: String,
+}
+
+/// A world's life worked out, or why it could not be.
+#[derive(serde::Serialize)]
+pub(crate) struct WorldLived(Result<sse_life::world_life::WorldLife, String>);
+sse_kept::weigh_by_serde!(WorldLived);
+
+/// The life itself (a refused one is answered in `kept_life`).
+pub(crate) fn whole(w: &WorldLived) -> &sse_life::world_life::WorldLife {
+    w.0.as_ref()
+        .expect("a refused life is answered before it is handed on")
+}
+
+/// The host star's temperature on the date a world's ground is read at.
+pub(crate) fn star_teff_of(b: &sse_surface::Body, a: &sse_surface::atlas::Atlas) -> Option<f64> {
+    star_teff(b, a.epoch_myr as f64 * MYR_S)
+}
+
+/// The host star's temperature `age_s` into a world's life, K, where its
+/// record carries the star's life line.
+pub(crate) fn star_teff(b: &sse_surface::Body, age_s: f64) -> Option<f64> {
+    use sse_formation::hurley::Fits;
+    use sse_surface::Climate;
+    let age = age_s / MYR_S;
+    match &b.climate {
+        Climate::Star {
+            life,
+            z,
+            formed_myr,
+            ..
+        } => Some(life.state_at(&Fits::new(*z), formed_myr + age).teff),
+        Climate::Fixed { then: Some(an), .. } => {
+            Some(an.life.state_at(&Fits::new(an.z), an.formed_myr + age).teff)
+        }
+        Climate::Fixed { then: None, .. } => None,
+    }
+}
+
+/// Stage `life.world`: the chart's life view and the living cover on its
+/// ground read the same one.
+struct World;
+
+impl sse_kept::Stage for World {
+    const ID: &'static str = "life.world";
+    const VERSION: u32 = 1;
+    type Ask<'a> = LifeAsk<'a>;
+    type Out = WorldLived;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |a| {
+        WorldLived(sse_life::world_life::life(
+            &a.reading, &a.packs, a.climate, &a.seed,
+        ))
+    };
+}
+
 impl crate::Kernel {
     /// A world's life: (source, view, what was held or left out).
     pub(crate) fn body_life(
         &mut self,
         body: &str,
     ) -> Result<(String, serde_json::Value, Vec<String>), Response> {
-        let (reading, seed) = self.body_reading(body)?;
-        let s = surface_settings();
-        let life = sse_life::world_life::life(&reading, &life_packs(), &s.climate, &seed)
-            .map_err(|e| err("life_failed", format!("{body}: {e}")))?;
+        let kept = self.kept_life(body)?;
+        let life = whole(&kept);
         Ok((
             body.to_string(),
             serde_json::to_value(&life.view).expect("plain data"),
-            life.held,
+            life.held.clone(),
         ))
+    }
+
+    /// A world's whole life, kept (stage `life.world`).
+    pub(crate) fn kept_life(&mut self, body: &str) -> Result<std::sync::Arc<WorldLived>, Response> {
+        self.kept_life_and_record(body).map(|(l, _)| l)
+    }
+
+    /// As `kept_life`, with the pigments the world's record names, by lineage.
+    pub(crate) fn kept_life_and_record(
+        &mut self,
+        body: &str,
+    ) -> Result<(std::sync::Arc<WorldLived>, BTreeMap<String, String>), Response> {
+        let (reading, seed) = self.body_reading(body)?;
+        let recorded = reading.pigment_pins.clone();
+        let s = surface_settings();
+        let ask = LifeAsk {
+            reading,
+            packs: life_packs(),
+            climate: &s.climate,
+            seed,
+        };
+        let kept = sse_kept::get::<World>(&ask);
+        match &kept.0 {
+            Ok(_) => Ok((kept, recorded)),
+            Err(e) => Err(err("life_failed", format!("{body}: {e}"))),
+        }
+    }
+
+    /// What a world's record says its land's plants are (VG7).
+    pub(crate) fn plants_chosen(&self, body: &str) -> Result<sse_life::plants::Chosen, Response> {
+        let mut out = sse_life::plants::Chosen::default();
+        let (Some(u), Ok(a)) = (self.universe.as_ref(), body.parse::<Address>()) else {
+            return Ok(out);
+        };
+        let Some(sys) = system_of(&a) else {
+            return Ok(out);
+        };
+        let runs = u.runs.get(&sys.to_string());
+        let s = surface_settings();
+        let w = adopt::worlds_at(&u.chronicle, &u.seed, &sys, None, runs, &s)?;
+        if let Some(f) = w.facts.get(&a) {
+            let said = |k: &str| f.get(k).and_then(adopt::as_text).map(str::to_string);
+            out.growth = said("life.plants.growth");
+            out.shapes = said("life.plants.shapes");
+        }
+        Ok(out)
     }
 
     /// What the life suite reads of a world now, and its seed text.
@@ -127,39 +241,31 @@ impl crate::Kernel {
             .as_ref()
             .ok_or_else(|| err("no_universe", "open a universe first"))?;
         let w = adopt::worlds_at(&u.chronicle, &u.seed, &sys, None, u.runs.get(&system), &s)?;
-        let star_teff = {
-            use sse_formation::hurley::Fits;
-            use sse_surface::Climate;
-            match &b.climate {
-                Climate::Star {
-                    life,
-                    z,
-                    formed_myr,
-                    ..
-                } => Some(life.state_at(&Fits::new(*z), formed_myr + epoch_myr).teff),
-                Climate::Fixed { then: Some(an), .. } => Some(
-                    an.life
-                        .state_at(&Fits::new(an.z), an.formed_myr + epoch_myr)
-                        .teff,
-                ),
-                Climate::Fixed { then: None, .. } => None,
-            }
-        }
-        .filter(|t| t.is_finite() && *t > 0.0)
-        .or_else(|| {
-            let st: Address = w.spec.as_ref()?.star_address.parse().ok()?;
-            w.facts
-                .get(&st)?
-                .get("star.effective_temperature")
-                .and_then(adopt::as_f64)
-        })
-        .unwrap_or(sse_core::sheet::T_SUN);
+        let star_teff = star_teff(&b, epoch_myr * MYR_S)
+            .filter(|t| t.is_finite() && *t > 0.0)
+            .or_else(|| {
+                let st: Address = w.spec.as_ref()?.star_address.parse().ok()?;
+                w.facts
+                    .get(&st)?
+                    .get("star.effective_temperature")
+                    .and_then(adopt::as_f64)
+            })
+            .unwrap_or(sse_physics::constant_or_base("T_sun").unwrap_or(f64::NAN));
         let birth_s = w.spec.as_ref().map(|sp| sp.birth_s).unwrap_or_default();
         let has_water = b.oceans > 0.0
             || b.water_fraction > 0.0
             || ice.as_ref().is_some_and(|i| i.ice_share > 0.0)
             || conditions.gases.get("h2o").is_some_and(|x| *x > 0.0);
         let heat_history = heat_lost_by_age(&env, conditions.radius_m);
+        let air_passes = crate::living::air_passes(&conditions);
+        // What its record says its light-feeders use, where one is known.
+        let pigment_pins = LINEAGES
+            .iter()
+            .filter_map(|l| {
+                let v = w.facts.get(&a)?.get(&format!("life.pigment.{l}"))?;
+                Some((l.to_string(), crate::adopt::as_text(v)?.to_string()))
+            })
+            .collect();
         let reading = sse_life::world_life::WorldReading {
             body: body.to_string(),
             name: b.label.clone(),
@@ -177,6 +283,8 @@ impl crate::Kernel {
             has_water,
             birth_s,
             heat_history,
+            air_passes,
+            pigment_pins,
         };
         let seed = format!("{}/life/{body}", u.seed.0.hex());
         Ok((reading, seed, env.core))

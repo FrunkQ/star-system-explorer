@@ -4,13 +4,13 @@
 # Then run `python3 scripts/audit-old-shapes.py --shrink`. Never add a line.
 years crates/sse-atoms/src/test/heat.rs 6
 years crates/sse-climate/examples/bands.rs 2
-years crates/sse-climate/examples/water.rs 7
+years crates/sse-climate/examples/water.rs 5
 years crates/sse-climate/src/climate.rs 20
 years crates/sse-climate/src/exchange.rs 2
 years crates/sse-climate/src/forcing.rs 45
 years crates/sse-climate/src/ocean.rs 2
 years crates/sse-climate/src/settings.rs 8
-years crates/sse-climate/src/water.rs 28
+years crates/sse-climate/src/water.rs 26
 years crates/sse-core/src/time.rs 3
 years crates/sse-cosmos/src/assembly.rs 4
 years crates/sse-cosmos/src/birth.rs 6
@@ -25,7 +25,7 @@ years crates/sse-cosmos/src/galaxy_events.rs 19
 years crates/sse-cosmos/src/glow_mix.rs 3
 years crates/sse-cosmos/src/haloes.rs 5
 years crates/sse-cosmos/src/home.rs 11
-years crates/sse-cosmos/src/infall.rs 51
+years crates/sse-cosmos/src/infall.rs 50
 years crates/sse-cosmos/src/model.rs 26
 years crates/sse-cosmos/src/nucleus.rs 49
 years crates/sse-cosmos/src/origin.rs 60
@@ -33,7 +33,7 @@ years crates/sse-cosmos/src/patch.rs 77
 years crates/sse-cosmos/src/remains.rs 22
 years crates/sse-cosmos/src/rings.rs 29
 years crates/sse-cosmos/src/scenario.rs 22
-years crates/sse-cosmos/src/sky.rs 15
+years crates/sse-cosmos/src/sky.rs 14
 years crates/sse-cosmos/src/slot.rs 18
 years crates/sse-cosmos/src/star_tree.rs 10
 years crates/sse-cosmos/src/stars.rs 14
@@ -95,7 +95,7 @@ years crates/sse-kernel/src/world_stack.rs 6
 years crates/sse-life/src/biosphere.rs 29
 years crates/sse-life/src/budget.rs 33
 years crates/sse-life/src/chemistry.rs 2
-years crates/sse-life/src/cover.rs 23
+years crates/sse-life/src/cover.rs 15
 years crates/sse-life/src/feedback.rs 88
 years crates/sse-life/src/gradients.rs 37
 years crates/sse-life/src/habitat.rs 5
@@ -160,7 +160,7 @@ years crates/sse-trigger/src/intents.rs 21
 years crates/sse-weather/examples/regimes.rs 1
 years crates/sse-weather/src/circulation.rs 5
 years crates/sse-weather/src/contract.rs 3
-years crates/sse-weather/src/formations.rs 7
+years crates/sse-weather/src/formations.rs 5
 years crates/sse-weather/src/giants.rs 1
 years crates/sse-weather/src/hooks.rs 2
 years crates/sse-weather/src/rules.rs 2

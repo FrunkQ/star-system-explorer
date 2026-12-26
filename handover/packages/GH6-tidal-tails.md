@@ -75,7 +75,7 @@ Each disc of `galaxy_tails` has `dwarfs`: dates, gas and old stars as it forms, 
 shares of the sheet's cells it takes, and its own dated path (`TidalDwarf` in `packages/ui-contract/src/galaxy.ts`).
 
 ## Good example
-In a tail today: `u:a1/cell:-1.0.0/halo:2`, companion `prog:m2`, forward, born at 13.57 Gyr, 34 kpc out.
+In a tail today: `u:a1/cell:-1.0.0/halo:2`, companion `prog:m2`, forward, born at 13.57 Gyr, 34 kpc out. (Gone since GH2b moved the orbits. Whole today: `u:a1/cell:-1.0.0/halo:0`, companion `prog:m1`, born at 3.48 Gyr.)
 
 ## Left out
 - Dwarfs on far galaxies' marks, and in the list of a galaxy's satellites.

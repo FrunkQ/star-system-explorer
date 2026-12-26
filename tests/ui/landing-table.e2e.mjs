@@ -52,6 +52,15 @@ try {
   await gm.waitForFunction(() => /landing/.test(document.querySelector("[data-table-sees]")?.textContent ?? ""), null, { timeout: 15000 });
   await pl.waitForSelector("[data-surface][data-watching]:not([data-verdict=''])", { timeout: 60000 });
   assert.equal(await pl.locator("[data-surface]").getAttribute("data-verdict"), await gm.locator("[data-surface]").getAttribute("data-verdict"), "the same verdict on both kernels");
+  // The weather where the party is (WX0): players read Now and Outside; what is coming and the year wait for the GM.
+  await pl.waitForSelector("[data-weather-card] [data-outside]", { timeout: 60000 });
+  const later = pl.locator("[data-weather-card] [data-weather-coming]");
+  assert.equal(await later.count(), 0, "players do not see what is coming");
+  assert.equal(await pl.locator("[data-weather-card] [data-weather-show]").count(), 0, "the choice is the game master's");
+  await gm.locator("[data-weather-show]").check();
+  await later.first().waitFor({ timeout: 30000 });
+  await gm.locator("[data-weather-show]").uncheck();
+  await later.first().waitFor({ state: "detached", timeout: 30000 });
   await shot(pl, "landing-player-site");
 
   // The GM lands: the player flies too; the GM goes down and walks: the player follows.
@@ -59,6 +68,22 @@ try {
   await gm.waitForSelector("[data-surface][data-phase='flying']", { timeout: 30000 });
   await pl.waitForSelector("[data-surface][data-phase='flying']", { timeout: 40000 });
   await shot(pl, "landing-player-flying");
+  // The film: it cuts between views by itself; the GM stops it, moves it on, and picks a view, and the player's picture follows.
+  const film = gm.locator("[data-film-bar]");
+  const slide = (what, to) => film.locator(`[${what}]`).evaluate((e, v) => ((e.value = v), e.dispatchEvent(new Event("input", { bubbles: true }))), String(to));
+  await slide("data-film-pace", 0);
+  const seen = new Set();
+  for (const at of [0.05, 0.4, 0.7, 0.97]) {
+    await slide("data-film-at", at);
+    await gm.waitForTimeout(600);
+    seen.add(await gm.locator("[data-surface]").getAttribute("data-shot"));
+  }
+  assert.ok(seen.size >= 3, `the film cuts between shots: ${[...seen]}`);
+  await slide("data-film-at", 0.4);
+  await film.locator('[data-film-view="chase"]').click();
+  assert.equal(await film.locator('[data-film-view="chase"]').getAttribute("aria-pressed"), "true");
+  await pl.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-shot") === "chase", null, { timeout: 15000 });
+  await shot(pl, "landing-player-chase");
   await gm.locator("[data-skip]").click();
   await pl.waitForSelector("[data-surface][data-phase='down']", { timeout: 30000 });
   const before = await pl.locator("[data-surface]").getAttribute("data-walk");
@@ -68,6 +93,16 @@ try {
   await gm.keyboard.up("ArrowUp");
   await pl.waitForFunction((b) => document.querySelector("[data-surface]")?.getAttribute("data-walk") !== b, before, { timeout: 15000 });
   await shot(pl, "landing-player-down");
+
+  // The GM sets the world's plants to a jungle (VG7): the player's own kernel reads the ground as one, and Undo goes too.
+  const both = (want) => Promise.all([gm, pl].map((p) => p.waitForFunction((w) => (document.querySelector("[data-surface]")?.getAttribute("data-growth") ?? "") === w, want, { timeout: 60000 })));
+  await both("");
+  await gm.locator("[data-plant-growth='jungle']").click({ timeout: 60000 });
+  await both("jungle");
+  assert.equal(await pl.locator("[data-plants]").count(), 0, "plants are the game master's to set");
+  await desk(gm, "Edit");
+  await gm.getByRole("button", { name: "Undo" }).first().click();
+  await both("");
 
   // Hold all on the Switchboard ends it.
   await gm.locator("[data-on-air]").click();

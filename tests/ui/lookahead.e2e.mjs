@@ -8,6 +8,7 @@
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { TRUE } from "./true.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -48,6 +49,55 @@ try {
     await gm.locator('.area-chart .body[aria-label^="Kestrel"]').dispatchEvent("pointerdown");
     await gm.locator(".area-card").getByText(/white dwarf/).first().waitFor({ timeout: 5000 });
     await shot(gm, "u4-lookahead-end");
+    if (TRUE) {
+      // True draws the star at the date shown: the white dwarf, then a cool giant, then today's star once thrown away.
+      const style = (n) => gm.getByRole("button", { name: n, exact: true }).click();
+      await style("True");
+      const teff = async () => Number((await gm.evaluate(() => document.querySelector("[data-star-live]")?.getAttribute("data-star-teff"))) ?? 0);
+      await gm.locator("[data-star-live]").waitFor({ state: "attached", timeout: 60000 });
+      const dwarf = await teff();
+      assert.equal(await gm.locator("[data-true-shell]").count(), 0, "billions of years on, what it threw off is long gone");
+      await shot(gm, "u4-lookahead-true-dwarf");
+      // The event list's own dates: the red giant.
+      await panel.getByLabel("What happens").locator('li[data-kind="planetary_nebula"] button').first().click();
+      // As it dies its outer layers leave as a glowing shell; one step before, they are still the giant's.
+      await gm.locator("[data-true-shell]").waitFor({ state: "attached", timeout: 30000 });
+      assert.match(await gm.locator("[data-true-shell]").textContent(), /outer layers are leaving as a glowing shell/);
+      await shot(gm, "u4-lookahead-true-shell");
+      await scrub.press("ArrowLeft");
+      await gm.locator("[data-true-shell]").waitFor({ state: "detached", timeout: 30000 });
+      await gm.waitForFunction((d) => {
+        const e = document.querySelector("[data-star-live]");
+        return e && Number(e.getAttribute("data-star-teff")) !== d;
+      }, dwarf, { timeout: 60000 });
+      assert.match(await panel.locator(".scrub").innerText(), /giant/);
+      const giant = await teff();
+      assert.ok(giant > 1500 && giant < 4500, `a giant's cool face, not ${giant} K`);
+      await shot(gm, "u4-lookahead-true-giant");
+      await scrub.fill("0");
+      await gm.waitForFunction((d) => {
+        const e = document.querySelector("[data-star-live]");
+        return e && Number(e.getAttribute("data-star-teff")) > d + 300;
+      }, giant, { timeout: 60000 });
+      await scrub.fill(max);
+      await style("Chart");
+    }
+    // Run shows the ages one after another at the pace picked, and stops for a hand on the slider.
+    const age = async () => Number(await scrub.inputValue());
+    await scrub.fill("0");
+    await panel.getByLabel("Ages a second").selectOption("20");
+    await panel.getByRole("button", { name: "Run", exact: true }).click();
+    await gm.waitForFunction(() => Number(document.querySelector('[aria-label="Age shown"]').value) >= 5, null, { timeout: 20000 });
+    await panel.getByRole("button", { name: "Pause", exact: true }).click();
+    const paused = await age();
+    await gm.waitForTimeout(400);
+    assert.equal(await age(), paused, "Pause holds the age shown");
+    await panel.getByRole("button", { name: "Run", exact: true }).click();
+    await gm.waitForFunction((p) => Number(document.querySelector('[aria-label="Age shown"]').value) > p, paused, { timeout: 20000 });
+    await scrub.fill("3");
+    await panel.getByRole("button", { name: "Run", exact: true }).waitFor({ timeout: 5000 });
+    assert.equal(await age(), 3, "a hand on the slider stops the run");
+    await scrub.fill(max);
     // Why for one event.
     await panel.getByRole("button", { name: /^Why: Red giant/ }).click();
     assert.match(await panel.locator(".why").innerText(), /red giant/i);

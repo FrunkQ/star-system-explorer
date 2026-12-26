@@ -174,6 +174,17 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | `ocean` eddy K | Marshall and Radko 2003 | mesoscale eddy diffusivity order 1000 m2/s | unverified | order of magnitude |
 | `ocean_tests.rs` | Trenberth and Caron 2001 | ocean heat transport about 1 to 1.5 PW at 20 to 30 N, falling to under 0.5 PW by 60 N | unverified | test band 0.2 to 1.5 PW |
 | fudge OC1-gaps | Czaja and Marshall 2006 | Atlantic overturning carries about 0.5 PW north | unverified | quoted as the gap's size only |
+| `life_pigments` (VG1) | Kiang et al. 2007, Astrobiology 7, 252 | pigments follow the photon flux at the ground | exists (PubMed) | |
+| `life_pigments` | Arp et al. 2020, Science 368, 1490 | pigments sit on the spectrum's steep flanks, which steadies supply | exists (PubMed) | |
+| `life_pigments` | DasSarma and Schwieterman 2021, Int. J. Astrobiology 20(3) | retinal pigments and an early purple Earth | exists (search) | published online 2018 |
+| `life_pigments` | Meador and Weaver 1980, J. Atmos. Sci. 37, 630 | two-stream deep layer | exists (search) | |
+| `life_pigments` | Terashima et al. 2009, Plant Cell Physiol. 50, 684 | green light is folded through a leaf and mostly taken | abstract read | |
+| `life_plants` (VG4) | McMahon 1973, Science 179, 1201 | height against thickness follows elastic buckling | exists (PubMed) | the quarter is from the abstract's subject, page not read |
+| `sse.life.leaf_layers` (VG4) | Monsi and Saeki 2005 (translation of 1953), Annals of Botany 95, 549 | light fades exponentially through leaf layers | exists (PubMed 15661751) | page not read |
+| `life_plants` | Horn 1971, Adaptive Geometry of Trees | many thin layers in bright light, one in dim | unverified | book |
+| `life_plants` | Kuuluvainen 1992, Oikos 65, 275 | narrow crowns for a low sun, broad for a high one | abstract read | |
+| `life_plants` | Wright et al. 2017, Science 357, 917 | leaf size follows water, warmth and frost | exists (PubMed) | |
+| `life_living` (VG2) | Selby 1993, Hillslope Materials and Processes | loose soil rests at 30 to 35 degrees | unverified | book |
 
 ## Counts
 

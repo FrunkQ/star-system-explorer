@@ -34,6 +34,7 @@ RENAMED = LAW.replace("fn sat", "fn saturation")
 RUNS = 'pub fn sat(t: f64) -> f64 {\n    sse_physics::run("sse.x.sat", &[t]).unwrap()[0] + m::exp(0.0)\n}\n'
 HELD = "pub fn sat(l: &Law, t: f64) -> f64 {\n    l.run1(&[m::exp(t)])\n}\nfn plain(x: f64) -> f64 { x * 2.0 }\n"
 PLUMB = "/// Great-circle distance.\n// plumbing: geometry on a sphere\npub fn arc(a: f64) -> f64 {\n    m::acos(a)\n}\n"
+INSIDE = LAW.replace("    611.0", "    // plumbing: reading a table\n    611.0")
 TWO = LAW + "\n" + LAW.replace("fn sat", "fn other")
 IN_TEST = "#[cfg(test)]\nmod tests {\n    fn sat(t: f64) -> f64 { m::exp(t) }\n}\n"
 
@@ -62,6 +63,10 @@ def main():
         write(root, "crates/a/src/lib.rs", LAW)
         code, out = run(root, "--check")
         expect(code == 1 and "NEW LAW crates/a/src/lib.rs::sat" in out, "a new law goes red", out)
+        write(root, "crates/a/src/lib.rs", INSIDE)
+        code, out = run(root, "--check")
+        expect(code == 1 and "NEW LAW crates/a/src/lib.rs::sat" in out, "a plumbing note inside a law does not cover it", out)
+        write(root, "crates/a/src/lib.rs", LAW)
         code, out = run(root, "--shrink")
         expect(code == 1 and "refused" in out, "--shrink never adds a law", out)
 

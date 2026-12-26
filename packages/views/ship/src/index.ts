@@ -3,3 +3,4 @@
 export { default as ShipPlans } from "./ShipPlans.svelte";
 export { default as ShipAtWorldView } from "./ShipAtWorldView.svelte";
 export { default as ShipBuilder } from "./ShipBuilder.svelte";
+export { default as StateRow } from "./StateRow.svelte";

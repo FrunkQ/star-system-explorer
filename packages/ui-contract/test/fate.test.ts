@@ -11,7 +11,8 @@ import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import { deriveScene } from "../src/derivation.ts";
 import type { SystemScene } from "../src/scene.ts";
-import { fateEvents, sceneAt, specFromScene, Z_SUN } from "../src/fate.ts";
+import { beltsMoved, deathOf, fateEvents, sceneAt, snapshotAge, specFromScene, starWords, Z_SUN, type LookedAhead } from "../src/fate.ts";
+import { LOOK_AHEAD_MOMENT_S, readLiveStar, starGiven, type StarReader } from "../../renderer/src/live-star.ts";
 import { nodeKernel } from "./node-kernel.ts";
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8"));
@@ -53,13 +54,53 @@ test("Kestrel aged to 40 Gyr on a branch: events, snapshots, plausible futures, 
     assert.ok(names.includes("Vault") && names.includes("Hasp"), "outer planets and their moons stay");
     assert.ok(end.subjects[0]!.stamps.includes("plausible-future"));
     assert.match(end.subjects[0]!.subtitle!, /white dwarf/);
+    // The star True draws is the one at each date, read by the kernel: today's, a giant's and the white dwarf's differ.
+    const star = end.subjects[0]!.address;
+    assert.equal(scene.star_then, undefined, "nothing on the main line");
+    const seen = [];
+    for (const snap of [a.snapshots[0]!, a.snapshots.reduce((x, y) => (y.star.radius_rsun > x.star.radius_rsun ? y : x)), last]) {
+      const r = await readLiveStar(s as unknown as StarReader, scene.system, star, starGiven(sceneAt(scene, a, snap), star), "system");
+      assert.ok(typeof r !== "string", String(r));
+      assert.equal(r.teff, snap.star.teff);
+      assert.equal(r.age_s, LOOK_AHEAD_MOMENT_S);
+      seen.push(r);
+    }
+    assert.ok(seen[1]!.radius > 50 * seen[0]!.radius && seen[1]!.teff < 4500, "a cool giant");
+    assert.ok(seen[2]!.radius < 0.05 * seen[0]!.radius, "a white dwarf");
     assert.ok(end.subjects.every((x) => x.facts.every((f) => !f.editable)), "a look-ahead scene cannot be edited");
     assert.ok(end.span_yr[1] >= 40e9);
+    // The belt goes out with the planets: both keep distance × mass (Jeans 1924).
+    const belt = (x: SystemScene) => x.subjects.find((q) => q.kind === "belt")!.band_au!;
+    const vault = (x: SystemScene) => x.subjects.find((q) => q.label === "Vault")!.orbit!;
+    const wider = a.snapshots[0]!.star.mass / last.star.mass;
+    assert.ok(wider > 1.3);
+    assert.ok(Math.abs(belt(end)[0] / belt(scene)[0] / wider - 1) < 1e-9 && Math.abs(belt(end)[1] / belt(scene)[1] / wider - 1) < 1e-9, `the belt widened ${belt(end)[0] / belt(scene)[0]} for ${wider}`);
+    assert.ok(Math.abs(vault(end).a_au / vault(scene).a_au / wider - 1) < 0.02);
+    // What it throws off starts where the giant's surface was, is watched for its first years, and fades away.
+    const died = a.snapshots.findIndex((x) => x.star.phase === "white dwarf");
+    const shed = a.snapshots.map((x) => sceneAt(scene, a, x).shed);
+    assert.ok(shed.slice(0, died).every((x) => !x), "nothing before the death");
+    const giant_m = a.snapshots[died - 1]!.star.radius_rsun * 6.957e8;
+    assert.equal(shed[died]!.age_s, 0);
+    assert.ok(Math.abs(shed[died]!.radius_m / giant_m - 1) < 1e-3, "it leaves from the giant's surface");
+    const first = shed.filter((x) => x && x.age_s < 10 * 31_557_600);
+    assert.ok(first.length > 15, `${first.length} steps in its first ten years`);
+    for (let i = 1; i < first.length; i++) assert.ok(first[i]!.radius_m > first[i - 1]!.radius_m && first[i]!.radius_m < 1.4 * first[i - 1]!.radius_m, "it goes out by small steps");
+    assert.ok(first.every((x) => x!.lines.some((l) => l.power_w > 0) && x!.seed === first[0]!.seed), "the kernel's own light, one pattern");
+    assert.equal(shed.at(-1), undefined, "gone in the end");
+    assert.match(snapshotAge(a, died), /as it throws off its outer layers$/);
+    assert.match(snapshotAge(a, died + 20), / (d|yr) after it threw off its outer layers$/);
+    assert.equal(snapshotAge(a, 0), "4.61 Gyr");
     const marks = fateEvents(a, scene);
     assert.ok(marks.length < a.events.length, "cooling steps and simultaneous engulfings share marks on the ruler");
     assert.ok(marks.some((m) => /^Engulfed: Ember, Sable, Tarn$/.test(m.label)), marks.map((m) => m.label).join("; "));
     // The first snapshot is within the horizon: no plausible-future stamp.
     assert.ok(!sceneAt(scene, a, a.snapshots[0]!).subjects[0]!.stamps.includes("plausible-future"));
+    // A black hole gives off no light: no surface temperature or colour is claimed for it.
+    const hole = sceneAt(scene, a, { ...last, star: { ...last.star, phase: "black hole", colour: "orange", teff: 3900 } });
+    assert.equal(hole.subjects[0]!.subtitle, "black hole");
+    assert.ok(!hole.subjects[0]!.facts.some((f) => f.field === "teff_k"));
+    assert.equal(starWords({ phase: "giant", colour: "red" }), "giant, red");
     // Keep it and move now: the main line changes.
     const kept = await s.commitLookAhead(a.branch, 9_000);
     assert.ok(kept.ok, JSON.stringify(kept));
@@ -69,4 +110,49 @@ test("Kestrel aged to 40 Gyr on a branch: events, snapshots, plausible futures, 
   } finally {
     await k.close();
   }
+});
+
+test("worlds a collapse sets loose are seen leaving, and the belt with them", async () => {
+  // Kestrel's planets ten times as far out, round a star of 20 Suns: it leaves a black hole of a quarter of its mass.
+  const big: SystemScene = structuredClone(kestrel);
+  for (const s of big.subjects) {
+    if (s.kind === "moon") continue;
+    if (s.orbit) s.orbit.a_au *= 10;
+    if (s.band_au) s.band_au = [10 * s.band_au[0], 10 * s.band_au[1]];
+    for (const f of s.facts) if (f.field === "mass_sun") f.value = 20;
+  }
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), big.universe, [json("packs/base-physics/pack.json"), json("packs/base-time/pack.json")]);
+    const spec = specFromScene(big);
+    assert.ok("spec" in spec);
+    const r = await s.lookAhead({ ...spec.spec, age_myr: 2 }, 15);
+    assert.ok(r.ok, JSON.stringify(r));
+    const a = r.result;
+    const boom = deathOf(a)!;
+    assert.equal(boom.how, "collapse");
+    const out = a.events.find((e) => e.kind === "unbound" && e.subjects[0]!.endsWith("body:4"))!;
+    const v = out.numbers.speed_away_kms!;
+    assert.ok(v > 20 && v < 400, `${v} km/s`);
+    const at = a.snapshots.findIndex((x) => x.age_myr >= boom.age_myr);
+    const where = a.snapshots.slice(at).map((x) => ({ yr: (x.age_myr - boom.age_myr) * 1e6, it: sceneAt(big, a, x).subjects.find((q) => q.label === "Vault") }));
+    const seen = where.filter((w) => w.it);
+    assert.ok(seen.length > 10 && seen.length < where.length, "seen going for a while, then gone");
+    for (const { yr, it } of seen) {
+      assert.equal(it!.leaving!.speed_kms, v);
+      const want = Math.hypot(out.numbers.orbit_au!, (yr * 31_557_600 * v * 1e3) / 1.495978707e11);
+      assert.ok(Math.abs(it!.orbit!.a_au / want - 1) < 1e-6, `${it!.orbit!.a_au} AU, not ${want}, after ${yr} years`);
+    }
+    assert.equal(beltsMoved(a, at).share, null, "more than half the mass went at once");
+    assert.ok(!sceneAt(big, a, a.snapshots[at]!).subjects.some((q) => q.kind === "belt"));
+    assert.ok(sceneAt(big, a, a.snapshots[at - 1]!).subjects.some((q) => q.kind === "belt"));
+  } finally {
+    await k.close();
+  }
+});
+
+test("a belt round a star that loses less than half its mass at once goes to Blaauw's wider orbit", () => {
+  const star = (mass: number) => ({ mass, radius_rsun: 0.001 }) as never;
+  const run = { snapshots: [{ age_myr: 1, star: star(4) }, { age_myr: 2, star: star(3) }], events: [{ kind: "supernova", age_myr: 2, subjects: [], numbers: { mass_before: 4, remnant_mass: 3 } }] } as unknown as LookedAhead;
+  assert.ok(Math.abs(beltsMoved(run, 1).share! - 3 / 2) < 1e-12);
 });

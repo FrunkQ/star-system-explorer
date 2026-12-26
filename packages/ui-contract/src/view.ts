@@ -270,6 +270,8 @@ export interface ViewContext {
   changeStarts?(a: import("./own-chains.ts").StartsAsk): void;
   /** Go to a place, as a link or a step on the place line does (DN5: `groundPlace`, the zoom down onto the ground). */
   goPlace?(place: import("./place.ts").Place): void;
+  /** Put a ship, station or site on a world's ground at a spot (CP1, the `add_construct` command). */
+  putOnGround?(at: { world: string; lat_deg: number; lon_deg: number }): void;
   /** Open a system in the chart (Y5e: Go there on a star in the sky, once it has grown into a system). */
   showSystem?(system: string): void;
   /** Open Publish to Explorers on a pick (push to the store, PS7): `pack:<id>`, or things as `family/id` (`designs/<id>`).

@@ -216,3 +216,11 @@ test("several exposures in one picture (Alex, 23 Dec 2026): only where the view 
   assert.deepEqual(readViewChoice(JSON.stringify({ style: "true", seen: "free", camera: "multi", hidden: ["dwarfs"] })).hidden, ["dwarfs"], "what was switched off stays off");
   assert.equal(readViewChoice(JSON.stringify({ style: "true", seen: "free", hidden: [3] })).hidden, undefined);
 });
+
+test("a postcard's view keeps the date of the weather that was on, and nothing that is not a date", () => {
+  const kept = (weather: unknown) => readViewChoice(JSON.stringify({ style: "true", seen: "free", weather })).weather;
+  assert.deepEqual(kept({ day: 3.5, at_s: 302400, other: 1 }), { day: 3.5, at_s: 302400 });
+  assert.deepEqual(kept({ day: 0 }), { day: 0 });
+  assert.equal(kept({ at_s: 5 }), undefined);
+  assert.equal(kept("today"), undefined);
+});

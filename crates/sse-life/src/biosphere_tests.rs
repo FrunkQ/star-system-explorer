@@ -54,8 +54,13 @@ fn a_microbial_world_has_few_guilds() {
     assert!(b.guilds.iter().all(|g| g.grade == "microbial"));
     assert_eq!(b.traits.flight, "not_evolved");
     assert_eq!(b.traits.max_land_animal_kg, None);
-    assert!(
-        ["purple", "brown", "olive green"].contains(&b.traits.producer_colour.as_deref().unwrap())
+    // Films only: no land lineages, and the films' colour is the world's.
+    let c = &b.traits.lineage_colours;
+    assert_eq!(c.len(), 1);
+    assert_eq!(c[0].lineage, "mat");
+    assert_eq!(
+        b.traits.producer_colour.as_deref(),
+        Some(c[0].word.as_str())
     );
     assert!(b.diversity.lineages < earth.diversity.lineages);
 }
@@ -90,6 +95,7 @@ fn resolve_is_order_independent() {
         &first,
         None,
         &physics("earth"),
+        &pigment_params(),
         sse_core::Seed::from_text("x"),
         0,
     )
@@ -105,6 +111,7 @@ fn resolve_is_order_independent() {
         &first,
         None,
         &physics("earth"),
+        &pigment_params(),
         sse_core::Seed::from_text("x"),
         0,
     )
@@ -130,6 +137,8 @@ fn traits_respect_physical_limits_in_random_worlds() {
         Stream::new("life.l1c.test.v1").unwrap(),
     );
     let first = Default::default();
+    let gp = pigment_params();
+    let earth = physics("earth");
     let (mut flyers, mut impossible) = (0, 0);
     for i in 0..10_000u64 {
         let u = |k: u64| d.unit(i * 16 + k);
@@ -141,6 +150,7 @@ fn traits_respect_physical_limits_in_random_worlds() {
             day_hours: lg(4, 0.5, 4.0),
             obliquity_deg: 90.0 * u(5),
             tidally_locked: u(6) < 0.2,
+            ..earth.clone()
         };
         let caps: Vec<String> = all
             .iter()
@@ -158,6 +168,7 @@ fn traits_respect_physical_limits_in_random_worlds() {
             &first,
             None,
             &phys,
+            &gp,
             Seed::from_text(&format!("w{i}")),
             0,
         )
