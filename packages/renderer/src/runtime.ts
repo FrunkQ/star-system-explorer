@@ -2,14 +2,14 @@
 // recipe, draws it, measures every frame, lets the governor walk the degrade
 // order, and reports what it did so the view can show the quality badge.
 // Presentation only: nothing here reaches the kernel or the state hash.
-import { constant, cubeDirection, perf, type Globe, type Tier, type ZoneMap } from "../../ui-contract/src/index.ts";
+import { constant, cubeDirection, perf, pictureTime, type Globe, type Tier, type ZoneMap } from "../../ui-contract/src/index.ts";
 import { iceAges, iceAgeWords, layersFor, narrateFrame, pickAt, recolour, type LayerSpec, type TimeLapse } from "./timelapse.ts";
 import { narrateWeather, weatherAt, withWeather, type WeatherMap } from "./weather.ts";
 import { withFace } from "./globe-face.ts";
 import { withZones } from "./globe-zones.ts";
 import { flowFace, type AirFlow } from "./true-air.ts";
 import type { TrueTexture } from "./true-look.ts";
-import { badge, Governor, type Badge } from "./governor.ts";
+import { badge, FrameTimes, Governor, type Badge } from "./governor.ts";
 import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, pickRecipe, plan, TIER_ORDER, withGrid, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
 import { drawCanvas } from "./canvas.ts";
 import { lightDir, narrate, prepare, relief as reliefOf, type Prepared } from "./surface.ts";
@@ -196,7 +196,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
   let gov: Governor | null = null;
   let govKey = "";
   let tierNote = "";
-  let lastFrameAt = -1;
+  const frameTimes = new FrameTimes();
   let frames = 0;
   let spinFrom: { t: number; lon: number } | null = null;
   const times: number[] = [];
@@ -362,9 +362,8 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     // it (VP4; estimated from the passes' declared costs until per-pass GPU timing lands).
     perf.record("render.globe", work, { detail: pl.tier });
     if (perf.enabled) for (const x of passShares(pl, o.library, full() * full(), speedNow())) perf.record("render.pass", work * x.share, { detail: `${x.pass} (${pl.tier}, estimated share)` });
-    // Continuous frames: the interval between them is the frame time; a lone frame: its own work.
-    const ms = lastFrameAt >= 0 && now - lastFrameAt < 250 ? Math.max(work, now - lastFrameAt) : work;
-    lastFrameAt = o.spin ? now : -1;
+    // Held, frames come at the pace of the steps (a film being captured), which says nothing of the frame itself.
+    const ms = frameTimes.took(now, work, !!o.spin && !pictureTime.held());
     times.push(ms);
     if (times.length > 240) times.shift();
     let moved = false;
