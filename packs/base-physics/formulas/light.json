@@ -2919,6 +2919,110 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.light.share_below",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wavelength",
+     "letter": "lam"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "f"
+    }
+   ],
+   "constants": {
+    "h": "sheet/h",
+    "c": "sheet/c",
+    "k": "sheet/k_B"
+   },
+   "positive": [
+    {
+     "port": "wavelength",
+     "says": "wavelength"
+    },
+    {
+     "port": "temperature",
+     "says": "temperature"
+    }
+   ],
+   "references": [
+    "Planck, M. 1901, Über das Gesetz der Energieverteilung im Normalspektrum, Annalen der Physik 309, 553. doi:10.1002/andp.19013090310"
+   ],
+   "shown": "f = (15/π⁴) ∫ₓ^∞ u³/(eᵘ − 1) du, x = hc/(λ k T)",
+   "equation": {
+    "name": "How much of a hot surface's light is shorter than a wavelength",
+    "formula": "x = h * c / (lam * k * T)\ne = exp(-x)\nhot = 1 - 15 / pi ^ 4 * x * x * x * (1 / 3 - x / 8 + x * x / (30 * 2) - x ^ 4 / (30 * 24 * 7))\ncool = 15 / pi ^ 4 * e * (((x + 3) * x + 6) * x + 6 + e * (((x / 2 + 3 / 4) * x + 3 / 4) * x + 3 / 8) + e * e * (((x / 3 + 1 / 3) * x + 2 / 9) * x + 2 / 27))\nf = if x < 2 then hot else cool",
+    "inputs": {
+     "lam": {
+      "kind": "light.wavelength",
+      "unit": "m",
+      "name": "wavelength"
+     },
+     "T": {
+      "kind": "star.effective_temperature",
+      "unit": "K",
+      "name": "temperature of the surface"
+     },
+     "h": {
+      "kind": "constant.h",
+      "unit": "J s",
+      "name": "Planck constant"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m s-1",
+      "name": "speed of light"
+     },
+     "k": {
+      "kind": "constant.k_B",
+      "unit": "J K-1",
+      "name": "Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "light.share",
+      "unit": "1",
+      "name": "share of its light at shorter wavelengths"
+     }
+    },
+    "source": {
+     "text": "Planck, M. 1901, Annalen der Physik 309, 553",
+     "url": "https://doi.org/10.1002/andp.19013090310",
+     "where": "the radiation law, summed over the shorter wavelengths as a series, to 1 part in 1,000"
+    },
+    "explain": {
+     "curious": "The hotter a thing is, the more of its light is of the harsh, short kind. The Sun gives hardly any. A newborn white dwarf gives almost nothing else.",
+     "science": "Planck's law summed from zero wavelength up: a power series where hc/λkT is under 2, and the first three terms of the exponential series above it."
+    },
+    "examples": [
+     {
+      "lam": 1.2e-07,
+      "T": 5772.0,
+      "f": 1.5230343202556746e-06
+     },
+     {
+      "lam": 1.2e-07,
+      "T": 100000.0,
+      "f": 0.9450560836578417
+     },
+     {
+      "lam": 5e-07,
+      "T": 5772.0,
+      "f": 0.24738333463398451
+     }
+    ]
+   }
   }
  ]
 }

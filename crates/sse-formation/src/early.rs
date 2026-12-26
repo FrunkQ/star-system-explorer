@@ -355,16 +355,12 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
     // Magma ocean: Hamano 2013 type I (a few Myr) beyond the runaway limit, type
     // II (about 100 Myr, water lost to space) inside it. Bodies below 0.1 Earth
     // masses keep no global magma ocean beyond formation.
-    // Runaway limit by planet mass, Kopparapu et al. 2014 table 1 (Sun-like star),
-    // straight between its three masses in log mass, held flat outside them.
-    let runaway = {
-        let lm = m::log10(solids.clamp(0.1, 5.0));
-        if lm < 0.0 {
-            1.107 + (1.107 - 0.99) * lm
-        } else {
-            1.107 + (1.188 - 1.107) * lm / m::log10(5.0)
-        }
-    };
+    // The runaway limit by planet mass (Kopparapu et al. 2014), the one block
+    // that also dates when a star's own ageing boils a world's sea.
+    let runaway = sse_physics::run("sse.climate.runaway_flux", &[solids * M_EARTH_KG])
+        .ok()
+        .and_then(|o| o.first().copied())
+        .unwrap_or(f64::INFINITY);
     let desiccated = solids >= 0.1
         && flux > runaway
         && envelope != Envelope::Kept

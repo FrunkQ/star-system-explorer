@@ -2388,10 +2388,8 @@
     "ignition_slope": 48.0,
     "ignition_offset": 9.08,
     "most_ground_k": 324.0,
-    "least_fire_o2": 0.16,
     "sources": [
      "Leaves stop working for good between 41.5 and 50.8 degrees Celsius, the higher the nearer the equator (O'Sullivan et al. 2017, Global Change Biology 23, 209, https://doi.org/10.1111/gcb.13477); the top of that range is taken as the hottest mean ground plants live on (fudge GD2-plants-heat)",
-     "Below 16 % oxygen in the air fire does not spread (Belcher et al. 2010, Proceedings of the National Academy of Sciences 107, 22448, https://doi.org/10.1073/pnas.1011974107)",
      "Full cover up to 30 degrees: the slopes of loess, a loose soil, are nearly all under 30 degrees (Dong et al. 2022, Frontiers in Earth Science, https://doi.org/10.3389/feart.2021.777467). The 60 degrees where cover ends has no source (fudge VG2-living-cover)",
      "Fire ignition index clamp(48 r - 9.08) with the O2 mixing ratio r: COPSE reloaded, Lenton, Daines and Mills 2018, Earth-Science Reviews 178, 1, https://doi.org/10.1016/j.earscirev.2017.12.004"
     ]

@@ -40,14 +40,16 @@ test("ground above the new shore is bare, the rest still sea, and the ice has go
   assert.equal(map[0]!.cover[15], 4, "the map itself is untouched");
 });
 
-const today = { pressure_pa: 1e5, temperature_k: 290, gravity_m_s2: 9.8, radius_m: 6e6, composition: { N2: 0.8, O2: 0.2 } };
-test("the air at a date is what is left of today's with the steam among it", () => {
-  const f = airFactsThen(today, { air_left: 0.5, steam_pa: 5e4 }, 400)!;
+const world = { gravity_m_s2: 9.8, radius_m: 6e6 };
+test("the air at a date is the kernel's, gas by gas, but for steam deeper than the light tables follow", () => {
+  const f = airFactsThen(world, { pressure_bar: 1, gases: { n2: 0.4, o2: 0.1, h2o: 0.5 }, steam_pa: 5e4, t_surface_k: 400 })!;
   assert.ok(Math.abs(f.pressure_pa - 1e5) < 1e-6);
   assert.deepEqual([f.composition.N2, f.composition.O2, f.composition.H2O].map((x) => Math.round(x! * 1000)), [400, 100, 500]);
   assert.equal(f.temperature_k, 400);
-  assert.equal(airFactsThen(today, { air_left: 0, steam_pa: 0 }, 400), null, "no air at all");
-  assert.ok(airFactsThen(today, { air_left: 1, steam_pa: 2.7e7 }, 1700)!.pressure_pa <= 2e5, "the light tables are never asked about a deep sea of steam");
+  assert.equal(airFactsThen(world, { pressure_bar: 0, gases: {}, steam_pa: 0, t_surface_k: 400 }), null, "no air at all");
+  const deep = airFactsThen(world, { pressure_bar: 271, gases: { n2: 0.8 / 271, o2: 0.2 / 271, h2o: 270 / 271 }, steam_pa: 2.7e7, t_surface_k: 1700 })!;
+  assert.ok(deep.pressure_pa <= 2.0001e5, "the light tables are never asked about a deep sea of steam");
+  assert.ok(Math.abs(deep.composition.N2! - 0.4) < 1e-6, "the gases under it keep their weight");
 });
 
 test("steam closes the sky, and the deeper it is the darker the ground under it", () => {

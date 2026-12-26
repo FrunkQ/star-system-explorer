@@ -188,6 +188,7 @@ pub const DECLARED: &[(&str, Reach)] = &[
     // A world's sea and air under a dying star (GD2): closed forms, the
     // escape reading G.
     ("sse.atmosphere.energy_limited_loss", Reach::Follows(&["G"])),
+    ("sse.atmosphere.light_driven_loss", Reach::Follows(&[])),
     ("sse.atmosphere.wind_stripped", Reach::Follows(&[])),
     // Flight (TV7): closed forms.
     ("sse.flight.braking_distance", Reach::Follows(&[])),

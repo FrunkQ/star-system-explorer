@@ -54,8 +54,6 @@ pub struct TimeSettings {
     pub window_rewrite_da: f64,
     /// Beyond this many Myr after the start, futures are "one plausible future".
     pub horizon_myr: f64,
-    /// Insolation (Earth units) at which an ocean world's greenhouse runs away.
-    pub runaway_greenhouse_flux: f64,
     /// White dwarf colour bands: lower Teff bound and name, hottest first.
     pub colours: Vec<(f64, String)>,
     pub pollution_delay_myr: f64,
@@ -566,12 +564,17 @@ impl<'a> Ageing<'a> {
                 .filter(|x| x.here() && x.spec.oceans && !x.boiled)
             {
                 let flux = |t: f64, a: f64| self.star.state_at(t).star.luminosity / (a * a);
-                if flux(tb, lp.p.a) >= s.runaway_greenhouse_flux {
+                let runaway = sse_physics::run(
+                    "sse.climate.runaway_flux",
+                    &[lp.spec.mass_me * sse_core::sheet::M_EARTH],
+                )
+                .map_err(|e| format!("sse.climate.runaway_flux: {e}"))?[0];
+                if flux(tb, lp.p.a) >= runaway {
                     // Date the crossing by fixed bisection (orbit taken at the step's end).
                     let (mut lo, mut hi) = (ta, tb);
                     for _ in 0..60 {
                         let mid = 0.5 * (lo + hi);
-                        if flux(mid, lp.p.a) >= s.runaway_greenhouse_flux {
+                        if flux(mid, lp.p.a) >= runaway {
                             hi = mid;
                         } else {
                             lo = mid;
@@ -586,7 +589,7 @@ impl<'a> Ageing<'a> {
                         vec![lp.spec.address.clone()],
                         format!(
                             "{} has brightened to {:.3} times the Sun's present luminosity, so {} receives {:.2} times the sunlight that reaches Earth today; above {:.2} an ocean world's water vapour greenhouse runs away and the oceans boil off (Kopparapu et al. 2014)",
-                            self.spec.name, lum, lp.spec.name, lum / (lp.p.a * lp.p.a), s.runaway_greenhouse_flux
+                            self.spec.name, lum, lp.spec.name, lum / (lp.p.a * lp.p.a), runaway
                         ),
                         "standard",
                         &[("luminosity", lum), ("flux", lum / (lp.p.a * lp.p.a))],

@@ -161,6 +161,19 @@ fn a_brighter_star_and_a_lost_sea() {
     assert_eq!(same["look"], now["look"]);
     let t0 = same["then"]["t_surface_k"].as_f64().unwrap();
     let hot = at("Earth", json!({"starlight": 16.0, "sea_left": 0.0}));
+    // The air at the date is handed over whole: half of it under a bar of steam
+    // is a bar and a half, two parts steam to one of what is left.
+    let p0 = same["then"]["pressure_bar"].as_f64().unwrap();
+    let mixed = at(
+        "Earth",
+        json!({"sea_left": 0.9, "air_left": 0.5, "steam_pa": 1.0e5}),
+    );
+    let p = mixed["then"]["pressure_bar"].as_f64().unwrap();
+    assert!((p - (0.5 * p0 + 1.0)).abs() < 1e-9, "{p0} to {p}");
+    let gases = mixed["then"]["gases"].as_object().unwrap();
+    let all: f64 = gases.values().map(|x| x.as_f64().unwrap()).sum();
+    assert!((all - 1.0).abs() < 1e-9, "{all}");
+    assert!((0.6..0.7).contains(&gases["h2o"].as_f64().unwrap()));
     let t = hot["then"]["t_surface_k"].as_f64().unwrap();
     assert!((t / t0 - 2.0).abs() < 1e-9, "{t0} to {t}");
     assert!(hot["look"].is_null() && hot["tiles"].as_array().unwrap().is_empty());

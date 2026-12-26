@@ -153,21 +153,41 @@ impl DateAsk {
     /// Whether the plants the heat has just killed are burning: they are dead of heat and not yet of drought, and the air, with
     /// the steam in it, still holds the oxygen a fire spreads in. Which fires
     /// and for how long is not worked out: they are over long before the next date.
+    /// Whether the air carries a fire is a block (`sse.life.fire_spread`).
     fn burning(&self, now: &Conditions, then: &Conditions, p: &LivingParams) -> bool {
         let pa = then.pressure_bar * 1.0e5;
         let o2 = now.gases.get("o2").copied().unwrap_or(0.0);
         self.sea_left > 0.0
             && then.t_surface_k > p.most_ground_k
             && pa > 0.0
-            && o2 * pa / (pa + self.steam_pa) >= p.least_fire_o2
+            && sse_physics::run("sse.life.fire_spread", &[o2 * pa / (pa + self.steam_pa)])
+                .is_ok_and(|s| s[0] > 0.0)
     }
 
+    /// The date's air and warmth, for whoever draws it: all that lies on the
+    /// ground, the steam in it, and each gas's share of that.
     fn said(&self, then: &Conditions) -> serde_json::Value {
+        let (dry, steam) = (then.pressure_bar, self.steam_pa / 1.0e5);
+        let all = dry + steam;
+        let mixed: f64 = then.gases.values().sum();
+        let mut gases = BTreeMap::new();
+        if all > 0.0 {
+            if mixed > 0.0 {
+                for (g, x) in &then.gases {
+                    gases.insert(g.as_str(), x / mixed * dry / all);
+                }
+            }
+            if steam > 0.0 {
+                *gases.entry("h2o").or_insert(0.0) += steam / all;
+            }
+        }
         serde_json::json!({
             "starlight": self.starlight,
             "sea_left": self.sea_left,
             "air_left": self.air_left,
             "steam_pa": self.steam_pa,
+            "pressure_bar": all,
+            "gases": gases,
             "t_surface_k": then.t_surface_k,
         })
     }

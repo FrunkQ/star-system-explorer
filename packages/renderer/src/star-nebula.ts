@@ -10,6 +10,7 @@ import { LINES, say, sayNumber, type ShedShell } from "../../ui-contract/src/ind
 import type { LightCloud } from "./gpu-light-cloud.ts";
 import type { Vec3 } from "./frames.ts";
 import { cieXyz, linesRgb } from "./line-colour.ts";
+import { cross, unit } from "./plant-shapes.ts";
 import { KM_LM_PER_W } from "./lights.ts";
 import { volumeTile } from "./volume-tile.ts";
 
@@ -106,12 +107,12 @@ function shapeOf(seed: string, thickness: number, elongation: number) {
 /**
  * The shell as a light cloud round the star at `at` (camera-relative, display units), `size` display units in radius.
  * `per_nit` is the view's scale: its linear units for one cd/m² at the exposure the worlds are lit for. Null when it
- * is too faint to show.
+ * is too faint to show. `holds` is how bright and how faint the view can show it, where its exposure is not set for it.
  */
-export function shellCloud(s: ShedShell, at: Vec3, size: number, per_nit: number, pixel_sr: number): LightCloud | null {
+export function shellCloud(s: ShedShell, at: Vec3, size: number, per_nit: number, pixel_sr: number, holds: { brightest: number; faintest: number } = { brightest: SHELL_BRIGHTEST, faintest: SHELL_FAINTEST }): LightCloud | null {
   const light = shellLight(s);
   const mean = shellLuminance(s) * per_nit;
-  if (!(mean > SHELL_FAINTEST) || !(s.radius_m > 0 && size > 0)) return null;
+  if (!(mean > holds.faintest) || !(s.radius_m > 0 && size > 0)) return null;
   const shape = shapeOf(s.seed, s.thickness_m / s.radius_m, s.elongation);
   const rgb = new Float32Array(3 * PARTS);
   for (let i = 0; i < PARTS; i++) {
@@ -119,8 +120,47 @@ export function shellCloud(s: ShedShell, at: Vec3, size: number, per_nit: number
     const l = shape.weight[i]! / (8 * Math.PI * Math.PI * shape.sigma[i]! ** 2);
     for (let c = 0; c < 3; c++) rgb[3 * i + c] = l * light.rgb[c]!;
   }
-  const held = Math.min(1, SHELL_BRIGHTEST / mean);
+  const held = Math.min(1, holds.brightest / mean);
   return { key: `shed|${s.star}|${s.seed}|${s.age_s}`, at: shape.at, sigma: shape.sigma, shape: shape.shape, phase: shape.phase, detail: { tile: volumeTile(), finer: DETAIL.finer, layings: DETAIL.layings, bend: DETAIL.bend }, rgb, origin: [-at[0], -at[1], -at[2]], size, scale: (light.lumens / (s.radius_m * s.radius_m)) * per_nit * held, pixel_sr };
+}
+
+/** Dots along a side of the cube a world's far sky takes the shell in: a sixth of a degree each; the shell is soft. */
+export const SHELL_CUBE = 512;
+
+/** The same shell from a world inside or beside it (GD2), for the far sky behind that world's air. */
+export interface ShellSky {
+  /** The one drawing of the shell (`shellCloud`), about an eye standing where the world is, its mean brightness 1. */
+  cloud: LightCloud;
+  /** What that brightness is, over the star's light at the top of the air. */
+  gain: number;
+  /** Its light on level ground, over the star's: red, green, blue. */
+  on_ground: Vec3;
+  /**
+   * The cube's own axes in the cloud's frame, the third at the star. Each part of the shell is drawn flat to the side of
+   * the cube it falls on, so sides meet a little unevenly: this keeps the star and all round it on one of them.
+   */
+  axes: readonly [Vec3, Vec3, Vec3];
+}
+
+/**
+ * The shell as a world `orbit_m` from the star sees it, the star lying along `star` (a unit direction in the frame the
+ * space view draws in) and giving `lux` there. Nothing is held back: the ground's own exposure opens and closes for it.
+ */
+export function shellOver(s: ShedShell, orbit_m: number, star: Vec3, lux: number): ShellSky | null {
+  const mean = shellLuminance(s);
+  if (!(mean > 0 && orbit_m > 0 && lux > 0)) return null;
+  const cloud = shellCloud(s, star, s.radius_m / orbit_m, 1 / mean, (2 / SHELL_CUBE) ** 2, { brightest: Number.POSITIVE_INFINITY, faintest: 0 });
+  if (!cloud) return null;
+  // The light through a point at distance d from the middle of a glowing sphere of radius r falls as the mean of 1/s²
+  // over the sphere, ln((r + d) / |r − d|) / (2 r d), its own depth being as near as any of it comes. A sky as bright
+  // all over puts a quarter of that on level ground.
+  const { lumens, rgb } = shellLight(s);
+  const [r, d] = [s.radius_m, orbit_m];
+  const near = Math.log((r + d) / Math.max(Math.abs(r - d), s.thickness_m / 2)) / (2 * r * d);
+  const k = ((lumens / (4 * Math.PI)) * Math.max(0, near)) / 4 / lux;
+  const side: Vec3 = Math.abs(star[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const x = unit(cross(side, star));
+  return { axes: [x, cross(star, x), star], cloud: { ...cloud, key: `${cloud.key}|sky` }, gain: mean / lux, on_ground: [k * rgb[0], k * rgb[1], k * rgb[2]] };
 }
 
 /** The shell in words, for the view's note. */

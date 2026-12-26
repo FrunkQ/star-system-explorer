@@ -213,7 +213,7 @@ export async function surfaceLayer(d: StageDevice) {
 export { circleSteps, globeFrame, graticule, bodySeconds, hoursPerSecond, nearSide, ringEdge, SECONDS_PER_TURN, spinAt } from "./lineup-3d.ts";
 export type { Frame as GlobeFrame, GlobeLine, LineupView } from "./lineup-3d.ts";
 export { linesRgb } from "./line-colour.ts";
-export { shellCloud, shellLight, shellLuminance, shellNote, SHELL_BRIGHTEST } from "./star-nebula.ts";
+export { shellCloud, shellLight, shellLuminance, shellNote, shellOver, SHELL_BRIGHTEST, type ShellSky } from "./star-nebula.ts";
 export { baumbach, CORONA_DECADES, CORONA_REFERENCES, coronaShape, cycleActivity, drawCorona, narrateCorona } from "./star-corona.ts";
 export { DIFFERENTIAL_ROTATION, rateShare, spotsAt } from "./live-star.ts";
 // A body's face in True, one door for every view (true-body.ts).
@@ -222,7 +222,7 @@ export { trueStill, trueTurn, type TrueStill, type TrueTurn } from "./true-still
 export type { TrueBody, TrueLook } from "./true-body.ts";
 // Hot things glow in Visible and plumes above the limb (third audit R10 to R12, track TRUE).
 export { PLANT_FIRE_K, flamesOver, type Flame } from "./gpu-fire.ts";
-export { airFactsThen, CHAR, FIRE_SMOKE, pressureThen, readAirThen, seaStandsAt, steamSky, withSeaAt, type ThenAir } from "./ground-then.ts";
+export { airFactsThen, CHAR, FIRE_SMOKE, readAirThen, seaStandsAt, steamSky, withSeaAt, type ThenAir } from "./ground-then.ts";
 export { daylightDilution, daylightFlux, drawnGlow, GLOW_FLOOR, hotGlow } from "./hot-glow.ts";
 export type { Daylight, HotGlow } from "./hot-glow.ts";
 export { plumeBrightness, plumeFacts, plumeGrains, plumeNote } from "./plumes.ts";
@@ -291,4 +291,4 @@ export { FIELD_DEG, paintSpaceBehind } from "./space-behind.ts";
 export { bedAt, bedHeight, bedHere, type Bed, type Layers } from "./ground-beds.ts";
 // GP5: a close pair of stars in True: shapes drawn out by the partner, the stream and the disc it feeds.
 export { boostAt, darkeningExponent, discRings, hotSpotGlow, DISC_RINGS, frameAxes, JET_SEGMENTS, jetBeams, jetKey, jetLights, pairFrame, rocheMesh, streamLine, visibleOver, windGlow, type DiscRead, type JetRead, type PairFlowRead, type PairFrame, type RocheShapeRead, type StreamRead, type ThickRead } from "./pair-look.ts";
-export { coastsOnMap, findShore, standOnShore, type FoundShore, type Shore } from "./find-shore.ts";
+export { coastsOnMap, findShore, standOnShore, toWatersEdge, type FoundShore, type Shore } from "./find-shore.ts";

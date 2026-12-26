@@ -11,9 +11,9 @@
 // A layer of the world stage (step D): the stage makes the canvas's renderer (with a logarithmic depth buffer, which
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, Group, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Points, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D } from "three";
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Points, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D } from "three";
 import { startFinish, type Finish } from "./finish.ts";
-import { LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
+import { CubeRenderTarget, LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
 import { flatLitFill, FLAT_LIT_AMBIENT, wireColour, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
@@ -31,12 +31,14 @@ import { createWindow, type WindowFrame } from "./gpu-window.ts";
 import { castShadows, createSunShadow } from "./gpu-shadow.ts";
 import type { GroundClipmap } from "./ground-clipmap.ts";
 import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
-import { Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalWorld, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, varying } from "three/tsl";
+import { Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalWorld, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, cubeTexture, varying } from "three/tsl";
 import { TRANS_H, TRANS_W } from "./air-luts.ts";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
 import { createFire, type Flame } from "./gpu-fire.ts";
+import { makeLightClouds, type LightClouds } from "./gpu-light-cloud.ts";
+import { SHELL_CUBE, type ShellSky } from "./star-nebula.ts";
 import { cloudLetsThrough, lightAt, type GroundWeather } from "./ground-weather.ts";
 import { discRadiance, groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
 
@@ -144,6 +146,11 @@ export interface SurfaceFrame {
    * this drawing's units (the home star's light at the top of the air is 1), eased in with the stars.
    */
   skyDome?: { dome: Pick<SkyDome, "key" | "width" | "height" | "data">; turn: readonly (readonly [number, number, number])[]; gain: number };
+  /**
+   * True look: what a dying star threw off, as the world inside or beside it sees it (star-nebula.ts `shellOver`): the
+   * space view's own shell, drawn once a moment round the eye and read behind the air as the dome is, by the dome's turn.
+   */
+  shell?: { sky: ShellSky; turn: readonly (readonly [number, number, number])[] } | null;
   /** True look: the night sky's light on level ground per unit sunlight, red, green, blue (night-sky.ts `nightSkyOnGround`). */
   starSky?: [number, number, number];
   /** True look: the ground's mean reflectance round the site, for the light it bounces into shadows (LT2); absent: 0.18. */
@@ -486,6 +493,33 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const T = transAt(uEyeZ, max(d.z, float(0.02)));
     return farNode.sample(uv).level(float(0)).xyz.mul(T).mul(uFarK).mul(select(d.z.lessThan(0), float(0), float(1)));
   };
+  // The shell a dying star threw off (GpuDraw.shell): the Light mechanism's own picture of it, taken from where the world
+  // stands into the six sides of a cube, in the space view's frame.
+  const shellCube = new CubeRenderTarget(SHELL_CUBE, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter });
+  let shellLight: LightClouds | null = null;
+  let shellKey = "";
+  const uShellK = uniform(0);
+  const uShellX = uniform(new Vector3(1, 0, 0));
+  const uShellY = uniform(new Vector3(0, 1, 0));
+  const uShellZ = uniform(new Vector3(0, 0, 1));
+  const drawShell = (s: ShellSky) => {
+    shellLight ??= makeLightClouds();
+    const round = new Scene();
+    for (const o of shellLight.objects([s.cloud])) round.add(o);
+    const cam = new CubeCamera(1e-4, 1e4, shellCube);
+    cam.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(...(s.axes.map((a) => new Vector3(...a)) as [Vector3, Vector3, Vector3])));
+    const [tone, space] = [renderer.toneMapping, renderer.outputColorSpace];
+    renderer.toneMapping = NoToneMapping;
+    renderer.outputColorSpace = LinearSRGBColorSpace;
+    cam.update(renderer, round);
+    renderer.toneMapping = tone;
+    renderer.outputColorSpace = space;
+  };
+  const shellSky = (d: Node<"vec3">): Node<"vec3"> => {
+    const at = vec3(dot(uShellX, d), dot(uShellY, d), dot(uShellZ, d));
+    const T = transAt(uEyeZ, max(d.z, float(0.02)));
+    return cubeTexture(shellCube.texture, at).xyz.mul(T).mul(uShellK).mul(select(d.z.lessThan(0), float(0), float(1)));
+  };
   const blankFace = () => {
     const t = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat);
     t.magFilter = t.minFilter = LinearFilter;
@@ -513,7 +547,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // Below the horizon of a flat eye the dome is ground the meshes did not reach: the last light of the air.
     // The lamps' glow in the air: rays well below the horizon end on the near ground, which adds the same glow in its
     // own shading (the log depth buffer shades the dome under it too), so the dome adds it only above that.
-    const c = weather.through(sky.mul(select(d.z.lessThan(0), weather.airShare(), float(1))).add(sunL).add(farSky(d)), weather.farEdge(d), float(1e7)).add(lamps.glowAlong(positionWorld, d.z.greaterThan(DOME_GLOW_BELOW))).mul(uExp);
+    const c = weather.through(sky.mul(select(d.z.lessThan(0), weather.airShare(), float(1))).add(sunL).add(farSky(d)).add(shellSky(d)), weather.farEdge(d), float(1e7)).add(lamps.glowAlong(positionWorld, d.z.greaterThan(DOME_GLOW_BELOW))).mul(uExp);
     return vec4(c, 1);
   })();
   const dome = new Mesh(new SphereGeometry(3e6, 64, 32), skyMat);
@@ -884,6 +918,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       // The eye's own height and level, wherever along the flight it is.
       const over = eyeLevel(asked.eye, asked.radius_m);
       const far0 = asked.skyDome;
+      const shell0 = asked.shell;
       const f: SurfaceFrame = over
         ? {
             ...asked,
@@ -892,6 +927,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
             up: over.turn(asked.up),
             sun: over.turn(asked.sun),
             ...(far0 ? { skyDome: { ...far0, turn: turnedRows(far0.turn, over.turn) } } : {}),
+            ...(shell0 ? { shell: { ...shell0, turn: turnedRows(shell0.turn, over.turn) } } : {}),
           }
         : asked;
       if (over) site.quaternion.setFromAxisAngle(tiltAxis.set(...over.axis), over.angle);
@@ -1051,6 +1087,17 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         const t = far.turn;
         [uFarX, uFarY, uFarZ].forEach((u, c) => u.value.set(t[0]![c]!, t[1]![c]!, t[2]![c]!));
       }
+      const shed = isTrue ? f.shell : null;
+      uShellK.value = shed ? shed.sky.gain : 0;
+      if (shed) {
+        const t = shed.turn;
+        // Each of the cube's axes, over the site.
+        [uShellX, uShellY, uShellZ].forEach((u, c) => {
+          const [a, b, e] = shed.sky.axes[c]!;
+          u.value.set(...([0, 1, 2].map((r) => t[r]![0] * a + t[r]![1] * b + t[r]![2] * e) as [number, number, number]));
+        });
+        if (shellKey !== shed.sky.cloud.key) ((shellKey = shed.sky.cloud.key), drawShell(shed.sky));
+      }
       const sg = isTrue && f.starSky ? f.starSky : [0, 0, 0];
       uStarSky.value.set(sg[0]!, sg[1]!, sg[2]!);
       stars.visible = isTrue && !!f.stars;
@@ -1148,6 +1195,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       for (const t of [farTex, tTex, eTex, vGas, vGrain, vMulti, vDepth]) t.dispose();
       starGeom.dispose();
       auroraSky?.dispose();
+      shellLight?.dispose();
+      shellCube.dispose();
       weather.dispose();
       fire?.dispose();
       starMat.dispose();

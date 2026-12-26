@@ -2,8 +2,8 @@
 // the sea turned into overhead, and the air that is left. How much is left of each is the kernel's (sse-time worlds.rs,
 // handed on by ui-contract world-then.ts); this file only finds where that much water stands on this world's own map
 // and what that much air looks like from under it. Nothing is kept: the same date draws the same ground.
-import { sheetUnitFactor, type DateUnder, type Json, type SurfaceTile } from "../../ui-contract/src/index.ts";
-import { airFromOptics, airRequest, type Air, type AirFacts } from "./atmosphere.ts";
+import { sheetUnitFactor, type Json, type LivingRead, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { airFromOptics, airRequest, formulaOf, type Air, type AirFacts } from "./atmosphere.ts";
 import type { CloudDeck, GroundWeather } from "./ground-weather.ts";
 import { COVER_HYDROCARBON, COVER_ICE, COVER_WATER } from "./surface-patch.ts";
 import { withGasAbsorb } from "./true-air.ts";
@@ -81,31 +81,29 @@ const STEAM_IN_TABLES_PA = 1e5;
 /** An air thinner than this scatters nothing anybody could see, Pa. */
 const NO_AIR_PA = 1;
 
-/** The air's facts at a date: what is left of today's gases, and the steam in among them by its share of the pressure. */
-export function airFactsThen(now: AirFacts, w: Pick<DateUnder, "air_left" | "steam_pa">, t_k: number): AirFacts | null {
-  const gases = now.pressure_pa * w.air_left;
-  const steam = Math.min(w.steam_pa, STEAM_IN_TABLES_PA);
-  const pressure_pa = gases + steam;
+/** What the kernel says of the air at a date (`read_living_cover`, `then`). */
+export type AirSaid = Pick<NonNullable<LivingRead["then"]>, "pressure_bar" | "gases" | "steam_pa" | "t_surface_k">;
+
+/** That air as the sky's light tables take it: the kernel's gases at the kernel's pressure and warmth, the steam no deeper than the tables follow. */
+export function airFactsThen(world: Pick<AirFacts, "gravity_m_s2" | "radius_m">, said: AirSaid): AirFacts | null {
+  const all = said.pressure_bar * sheetUnitFactor("bar");
+  const beyond = Math.max(0, said.steam_pa - STEAM_IN_TABLES_PA);
+  const pressure_pa = all - beyond;
   if (!(pressure_pa > NO_AIR_PA)) return null;
-  const total = Object.values(now.composition).reduce((a, x) => a + x, 0) || 1;
-  const composition = Object.fromEntries(Object.entries(now.composition).map(([g, x]) => [g, (x / total) * (gases / pressure_pa)]));
-  if (steam > 0) composition.H2O = (composition.H2O ?? 0) + steam / pressure_pa;
-  return { ...now, pressure_pa, temperature_k: t_k, composition };
+  const composition = Object.fromEntries(Object.entries(said.gases).map(([g, x]) => [formulaOf(g), (x * all - (g === "h2o" ? beyond : 0)) / pressure_pa]));
+  return { gravity_m_s2: world.gravity_m_s2, radius_m: world.radius_m, pressure_pa, temperature_k: said.t_surface_k, composition };
 }
 
 type AirReader = Parameters<typeof withGasAbsorb>[0] & { readAirOptics(airs: Json[]): Promise<{ ok: true; airs: Json[] } | { ok: false; message: string }> };
 
 /** That air's optics, by the kernel, as today's are read. Null: no air to draw. */
-export async function readAirThen(k: AirReader, address: string, now: AirFacts, w: Pick<DateUnder, "air_left" | "steam_pa">, t_k: number): Promise<Air | null> {
-  const f = airFactsThen(now, w, t_k);
+export async function readAirThen(k: AirReader, address: string, world: Pick<AirFacts, "gravity_m_s2" | "radius_m">, said: AirSaid): Promise<Air | null> {
+  const f = airFactsThen(world, said);
   const req = f ? airRequest(address, f) : null;
   if (!f || !req) return null;
   const r = await k.readAirOptics([req.air]);
   return r.ok && r.airs[0] ? withGasAbsorb(k, address, f, airFromOptics(r.airs[0] as Parameters<typeof airFromOptics>[0], req)) : null;
 }
-
-/** The weight of all the air at a date, bar. */
-export const pressureThen = (now_bar: number, w: Pick<DateUnder, "air_left" | "steam_pa">): number => now_bar * w.air_left + w.steam_pa / sheetUnitFactor("bar");
 
 /** The share of steam in the air at which cloud closes the sky; how deep a cloud each kilogram of it over a square metre keeps up, and the deepest (fudge register, GD2-steam-sky). */
 const CLOSES_AT = 0.3;

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { SurfaceTile } from "../../ui-contract/src/index.ts";
-import { coastsOnMap, findShore, groundMesh, standOnShore, wetOnly, withSeaAt, type Patch } from "../src/index.ts";
+import { coastsOnMap, findShore, groundMesh, standOnShore, toWatersEdge, wetOnly, withSeaAt, type Patch } from "../src/index.ts";
 import { faceDirection } from "../src/texture-ladder.ts";
 
 const N = 64;
@@ -50,6 +50,18 @@ test("the eye stands on dry land with the sea in front", () => {
   assert.ok(s.x > 0 && s.x <= 100, `${s.x}`);
   assert.ok(Math.abs(Math.abs(s.bearing) - 90) < 15 && s.bearing < 0, `looks west: ${s.bearing}`);
   assert.equal(standOnShore({ ...p, cover: new Uint8Array(n * n) } as Patch), null);
+});
+
+test("the eye moves back out of the shallows, and up to the water from too far off", () => {
+  const n = 161;
+  // Land to the east; the water's edge 40 m east of the eye, then 60 m west of it.
+  const at = (edge_m: number) => ({ n, half_m: 160, step_m: 2, cover: new Uint8Array(n * n), floor_m: Float32Array.from({ length: n * n }, (_, k) => ((k % n) - 80) * 2 - edge_m) }) as unknown as Patch;
+  assert.ok(Math.abs(toWatersEdge(at(40), -90) - -54) <= 3, `${toWatersEdge(at(40), -90)}`);
+  assert.ok(Math.abs(toWatersEdge(at(-60), -90) - 46) <= 3, `${toWatersEdge(at(-60), -90)}`);
+  // A sample that is the sea's is drawn as sea, however its floor slopes.
+  const wet = { ...at(0), cover: Uint8Array.from({ length: n * n }, (_, k) => (k % n < 100 ? 1 : 0)) } as unknown as Patch;
+  assert.ok(Math.abs(toWatersEdge(wet, -90) - -52) <= 3, `${toWatersEdge(wet, -90)}`);
+  assert.equal(toWatersEdge(at(-500), -90), 0, "no water in reach: stay");
 });
 
 test("the ground is read finer until the kernel's floor, and the shore holds there", async () => {

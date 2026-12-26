@@ -144,6 +144,25 @@ fn a_look_ahead_keeps_its_books_and_replays_to_the_same_head() {
     assert_eq!(branch::replay(&ch).unwrap().events(), ch.events());
 }
 
+/// A world too far out for the dying star's wind to clear: the white dwarf's
+/// own hard light, most of what it gives while it is new, takes the air.
+#[test]
+fn a_new_white_dwarfs_light_drives_off_air_its_wind_left() {
+    let mut far = wet(0.0, 100.0 * AIR);
+    let jupiter = far.planets.iter().find(|p| p.name == "Jupiter").unwrap();
+    far.worlds[0].orbiter = jupiter.address.clone();
+    let r = aged(&far, 13_000.0);
+    let died = r.events.iter().find(|e| e.kind == "planetary_nebula");
+    let died = died.unwrap().age_myr;
+    let left = |after: f64| {
+        let c = course(&r);
+        c.iter().rfind(|x| x.0 <= died + after).unwrap().1.air_left
+    };
+    // The giant's own light is soft, however bright: nothing goes before.
+    assert!(left(-1.0) > 0.99, "{}", left(-1.0));
+    assert!(left(1_000.0) < 0.95 * left(-1.0), "{}", left(1_000.0));
+}
+
 #[test]
 fn a_world_with_no_sea_keeps_its_air_until_the_wind_blows() {
     let r = aged(&wet(0.0, AIR), 12_500.0);

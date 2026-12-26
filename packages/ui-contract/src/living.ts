@@ -149,8 +149,8 @@ export interface LivingRead {
   look?: LivingLook;
   tiles: LivingTile[];
   why: string[];
-  /** Asked for another date: what it was asked under, the ground's mean temperature then, K, and whether the plants that heat has just killed burn. */
-  then?: DateUnder & { t_surface_k: number; burning?: boolean };
+  /** Asked for another date: what it was asked under, the ground's mean temperature then, K, all the air on it, steam with it, bar, and each gas's share of that by the kernel's names, and whether the plants that heat has just killed burn. */
+  then?: DateUnder & { t_surface_k: number; pressure_bar: number; gases: Record<string, number>; burning?: boolean };
 }
 
 const WIDTH = { closure: 1, ground: 1, moist: 1, canopy_dm: 2 } as const;

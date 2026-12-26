@@ -1560,6 +1560,14 @@
     {
      "port": "age",
      "letter": "t"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "glow_share",
+     "letter": "own"
     }
    ],
    "outputs": [
@@ -1605,21 +1613,46 @@
       0.01
      ],
      "description": "the most a young, fast-spinning star gives"
+    },
+    {
+     "param": "sun_gravity",
+     "letter": "gs",
+     "default": 274.0,
+     "range": [
+      1.0,
+      10000.0
+     ],
+     "description": "the pull at a surface like the Sun's, m/s², whose share by age is the measured one"
+    },
+    {
+     "param": "gravity_slope",
+     "letter": "n",
+     "default": 1.44,
+     "range": [
+      0.0,
+      4.0
+     ],
+     "description": "how the share falls as a star swells and its surface pull weakens: through Arcturus (0.46 m/s²), whose X-ray share is nearly four powers of ten under the Sun's average (Ayres 2018)"
     }
    ],
    "positive": [
     {
      "port": "age",
      "says": "age"
+    },
+    {
+     "port": "gravity",
+     "says": "surface gravity"
     }
    ],
    "references": [
-    "Ribas, I., Guinan, E. F., Güdel, M. and Audard, M. 2005, ApJ 622, 680: section 4: 29.7 erg/cm²/s at 1 au times age^-1.23 from 1 to 1200 Å. https://arxiv.org/abs/astro-ph/0412253"
+    "Ribas, I., Guinan, E. F., Güdel, M. and Audard, M. 2005, ApJ 622, 680: section 4: 29.7 erg/cm²/s at 1 au times age^-1.23 from 1 to 1200 Å. https://arxiv.org/abs/astro-ph/0412253",
+    "Ayres, T. R. 2018, AJ 156, 163, Beyond the Coronal Graveyard: Arcturus's X-ray share. https://arxiv.org/abs/1808.06092"
    ],
-   "shown": "f = min(f_max, f₁ t^−1.23)",
+   "shown": "f = max(min(f_max, f₁ t^−1.23) (g/g☉)^1.44, the surface's own share)",
    "equation": {
-    "name": "How much of a star's light is X-rays and far ultraviolet, by its age",
-    "formula": "f = min(fm, f1 * (t / Gyr) ^ b)",
+    "name": "How much of a star's light is X-rays and far ultraviolet",
+    "formula": "crown = min(fm, f1 * (t / Gyr) ^ b) * min(g / gs, 1) ^ n\nf = max(crown, own)",
     "inputs": {
      "t": {
       "kind": "star.age",
@@ -1645,6 +1678,26 @@
       "kind": "model.xuv_share_most",
       "unit": "1",
       "name": "the most it can be"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "pull at the star's surface"
+     },
+     "gs": {
+      "kind": "model.sun_gravity",
+      "unit": "m s-2",
+      "name": "pull at a surface like the Sun's"
+     },
+     "n": {
+      "kind": "model.xuv_gravity_slope",
+      "unit": "1",
+      "name": "slope with the pull"
+     },
+     "own": {
+      "kind": "light.share",
+      "unit": "1",
+      "name": "share the surface gives by its own heat"
      }
     },
     "outputs": {
@@ -1657,11 +1710,11 @@
     "source": {
      "text": "Ribas, I., Guinan, E. F., Güdel, M. and Audard, M. 2005, ApJ 622, 680",
      "url": "https://arxiv.org/abs/astro-ph/0412253",
-     "where": "section 4: 29.7 erg/cm²/s at 1 au times age^-1.23 from 1 to 1200 Å"
+     "where": "section 4: 29.7 erg/cm²/s at 1 au times age^-1.23 from 1 to 1200 Å; the fall with gravity through Arcturus (Ayres 2018)"
     },
     "explain": {
-     "curious": "The harsh light that eats at a world's sky fades as its star slows down. Our Sun gave out a hundred times more of it when young.",
-     "science": "Ribas et al. 2005's fit to six Sun-like stars, 1 to 1200 Å, taken as a share of the star's whole light so it carries to brighter and fainter stars; held at the saturated share when young. Red dwarfs stay harsh for longer than this says."
+     "curious": "The harsh light that eats at a world's sky fades as its star slows down. A giant hardly makes any. But the white dwarf left at the end is born so hot that most of its light is of this kind.",
+     "science": "Ribas et al. 2005's fit to Sun-like stars, less for a star whose surface pull is weaker than the Sun's (one anchor, Arcturus, so a rough line); or, where it is more, what the surface gives by its own heat, which is what counts for hot stars and young white dwarfs."
     },
     "examples": [
      {
@@ -1669,10 +1722,43 @@
       "f1": 2.173e-05,
       "b": -1.23,
       "fm": 0.001,
+      "g": 274.0,
+      "gs": 274.0,
+      "n": 1.44,
+      "own": 3.1e-07,
       "f": 3.3255814831544393e-06
+     },
+     {
+      "t": 1.4516496e+17,
+      "f1": 2.173e-05,
+      "b": -1.23,
+      "fm": 0.001,
+      "g": 0.46,
+      "gs": 274.0,
+      "n": 1.44,
+      "own": 1e-12,
+      "f": 3.3564336039565203e-10
+     },
+     {
+      "t": 1.4516496e+17,
+      "f1": 2.173e-05,
+      "b": -1.23,
+      "fm": 0.001,
+      "g": 1000000.0,
+      "gs": 274.0,
+      "n": 1.44,
+      "own": 0.945,
+      "f": 0.945
      }
     ]
-   }
+   },
+   "checks": [
+    {
+     "port": "glow_share",
+     "min": 0,
+     "says": "the surface's own share is negative"
+    }
+   ]
   }
  ]
 }
