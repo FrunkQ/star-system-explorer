@@ -40,3 +40,12 @@ Alex, 01:13 UTC: "need to give these the industrail armoured panel look and char
 - Every ship names bands and most a number (ours, not the book's). Ships over 90 m use `heavy-plate`, the library's armour in plates two and a half times as big, carried in their own build.
 - Heat shields: the escape pod and the coffin lander had none; both now have one, the engine through its middle, as the drop pod and the Dunlin do. The other small craft stay in space.
 - Looked at in the real Shipyard, all sixteen and the Dunlin: no errors. Not seen on the PC's graphics card.
+
+## Names under the wear (26 Dec 2026)
+
+Alex, 01:55 UTC: "names need tweaked not wrapping the sphere on the metamorphosis - and it looks too clean now on wethered ships - should be under the soot".
+
+- The name was a clean sheet bent to a cylinder and stood 3% off the hull. It is now paint in the carrying part's own material (`name-paint.ts`), for every ship in the Shipyard: laid round a ball or a drum, straight on a flat side, on both sides of the ship, under the plates' seams, chips, grime, soot and char.
+- A deck inside a hull gives its name to the hull (the Gauss-FAC Grendel's was hidden). On decks the name hangs below the windows.
+- The Grail VI, Metamorphosis and Paragon had a ring part round the ball, which would cover the name: it is now a painted stripe behind it.
+- Left: the Contessa's two rings of escape pods still cover some of its name.

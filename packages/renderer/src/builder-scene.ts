@@ -16,6 +16,7 @@ import type { PlacedPart } from "./ship-build.ts";
 import type { ShipFrame, ShipPose } from "./ship-states.ts";
 import { liveryPaint, type LiveryPaint } from "./livery.ts";
 import { hotSide, scorchOn } from "./livery-marks.ts";
+import { namePaint } from "./name-paint.ts";
 import type { Cover } from "./belly-lander.ts";
 import { nameCarrier, partShapes, type Finish } from "./builder-shapes.ts";
 import { sayNumber } from "../../ui-contract/src/index.ts";
@@ -127,37 +128,6 @@ function textPlane(text: string, h: number, colour = "#A9CBFF", weight = 500): M
   const g = new PlaneGeometry((h * w) / 90, h);
   g.translate((h * w) / 90 / 2, 0, 0);
   return new Mesh(g, new MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.85, side: DoubleSide }));
-}
-
-/** The ship's name along the side of a part that faces the viewer (the -y side), in ink that stands off its hull. */
-function lettering(host: PlacedPart, name: string, base: Color): Mesh<CylinderGeometry, MeshBasicMaterial> {
-  const L = host.part.shape.length_m;
-  const R = host.part.shape.radius_m * 1.03;
-  const arc = 0.9;
-  const segL = L * 0.75;
-  const W = 192;
-  const H = Math.max(256, Math.min(2048, Math.round((W * segL) / (R * arc))));
-  const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
-  const x = c.getContext("2d")!;
-  x.fillStyle = base.r * 0.3 + base.g * 0.59 + base.b * 0.11 > 0.45 ? "rgba(16,19,26,.95)" : "rgba(244,247,252,.95)";
-  x.translate(W / 2, H / 2);
-  x.rotate(-Math.PI / 2);
-  const text = name.toUpperCase();
-  let px = W * 0.55;
-  x.font = `700 ${px}px "IBM Plex Sans", system-ui, sans-serif`;
-  const w = x.measureText(text).width;
-  if (w > H * 0.92) (px *= (H * 0.92) / w), (x.font = `700 ${px}px "IBM Plex Sans", system-ui, sans-serif`);
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  x.fillText(text, 0, 0);
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  // Around the cylinder (its own y axis turned onto x): the arc centred on the -y side.
-  const g = new CylinderGeometry(R, R, segL, 32, 1, true, Math.PI / 2 - arc / 2, arc).rotateZ(-Math.PI / 2);
-  g.translate(host.x0 + L * 0.5, host.y, host.z);
-  return new Mesh(g, new MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
 }
 
 /** The builder's view for a layer stage made `clear` (`stage.setLayer(builderLayer(...))`). */
@@ -594,25 +564,25 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
         g.setAttribute("facing", g.attributes.normal!);
         return { cover, m };
       };
-      const addMesh = (key: string, g: BufferGeometry, look: { m: LookMaterial; side: "front" | "double" }, coat: ReturnType<typeof dress> = null) => {
+      const addMesh = (key: string, g: BufferGeometry, look: { m: LookMaterial; side: "front" | "double" }, coat: ReturnType<typeof dress> = null, letter: ReturnType<typeof namePaint> | null = null) => {
         const ghost = isGhost(key);
         owned.push(g);
         let mat: LibMaterial["material"] | null = null;
         if (!ghost && coat && worn) {
           // One material for each cover (and one more for the picked parts): the colours are in the geometry.
-          const id = `${coat.cover}|${sel.has(key)}`;
+          const id = `${coat.cover}|${sel.has(key)}|${!!letter}`;
           let lm = coats.get(id);
           if (!lm) {
             coats.set(id, (lm = maker.make(coat.m, { side: "double", own: true })));
-            lm.material.colorNode = worn.paint.albedo(coat.cover);
+            lm.material.colorNode = worn.paint.albedo(coat.cover, letter?.over);
             if (sel.has(key)) lm.addGlow([ACCENT.r, ACCENT.g, ACCENT.b], 0.35);
             mine.push(lm);
           }
           mat = lm.material;
         } else if (!ghost) {
-          if (sel.has(key)) {
-            const lm = maker.make(look.m, { side: look.side, own: true });
-            lm.addGlow([ACCENT.r, ACCENT.g, ACCENT.b], 0.35);
+          if (sel.has(key) || letter) {
+            const lm = maker.make(look.m, { side: look.side, own: true, paint: letter?.over });
+            if (sel.has(key)) lm.addGlow([ACCENT.r, ACCENT.g, ACCENT.b], 0.35);
             mine.push(lm);
             mat = lm.material;
           } else mat = maker.make(look.m, { side: look.side }).material;
@@ -632,16 +602,17 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
         }
       };
       if (s.placed?.length) {
-        for (const q of s.placed) for (const p of partShapes(q, o.segments, { cut: s.cut === true })) addMesh(q.key, p.geometry, finishMaterial(p.finish, s.paints?.[q.key]), dress(q, p.geometry, p.finish));
-        const host = s.name ? nameCarrier(s.placed.filter((q) => !isGhost(q.key))) : null;
-        if (host && s.name && !s.wire && !(s.cut && host.part.kind !== "tank")) {
+        // The ship's name is paint on its part, not a sheet in front of it: it follows the hull and wears with it.
+        const host = s.name && !s.wire ? nameCarrier(s.placed.filter((q) => !isGhost(q.key))) : null;
+        let letter: ReturnType<typeof namePaint> | null = null;
+        if (host && s.name && !(s.cut && host.part.kind !== "tank")) {
           // The ink stands off the colour of what it is on (its paint or finish, through the library).
-          const under = maker.library.resolve(finishMaterial(host.part.kind === "habitat" ? "hull" : "tanks", s.paints?.[host.key]).m).colour;
-          const lt = lettering(host, s.name, new Color(...under));
-          owned.push(lt.geometry, lt.material, lt.material.map!);
-          ship.add(lt);
-          drawn.push({ key: host.key, o: lt, hidden: false });
+          letter = namePaint(host, s.name, maker.library.resolve(finishMaterial(host.part.kind === "habitat" ? "hull" : "tanks", s.paints?.[host.key]).m).colour);
+          owned.push(letter);
         }
+        for (const q of s.placed)
+          for (const p of partShapes(q, o.segments, { cut: s.cut === true }))
+            addMesh(q.key, p.geometry, finishMaterial(p.finish, s.paints?.[q.key]), dress(q, p.geometry, p.finish), q === host && (p.finish === "hull" || p.finish === "tanks") ? letter : null);
       } else {
         const keys = [...new Set(s.layout.pieces.map((p) => p.member ?? ""))];
         for (const key of keys) {

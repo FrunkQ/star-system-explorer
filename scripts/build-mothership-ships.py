@@ -115,7 +115,7 @@ def raider():
     return s
 
 
-def grail(slug="sato-gs-grail-vi", name="Sato GS Grail VI", about=None, band="foil-gold", drum=NAVY):
+def grail(slug="sato-gs-grail-vi", name="Sato GS Grail VI", about=None, drum=NAVY):
     s = Ship(slug, name, about or "An executive transport: a private suite in the ball, the crew in a box slung under the neck, and a sleeper bay for the long part. "
              "Sixteen berths and sixteen sleepers, padded couches for the push, and no guns to speak of.", 16, 60.0)
     s.put("drive", "fusion-drive", L=7.4, R=2.9, paint=DRIVE)
@@ -130,7 +130,6 @@ def grail(slug="sato-gs-grail-vi", name="Sato GS Grail VI", about=None, band="fo
     s.put("reactor", "reactor-shielded", L=5.6, R=2.8, paint=GREY)
     s.put("cryo", "cryo-bay", L=6.6, R=2.3, paint=GREY)
     s.put("ball", "crew-sphere", L=15.4, R=7.6, paint=WHITE)
-    s.put("band", "hull-section", "hull", "ball", along=0.5, out_m=-15.26, L=0.8, R=7.66, paint=band)
     s.put("life", "life-support", L=7.2, R=1.8, paint=GREY)
     s.put("quarters", "crew-block", "port", "life", point="port3", turn_deg=45, L=7.2, R=5.0, paint=WHITE)
     s.put("lock", "airlock", "port", "life", point="port1", L=2.4, R=1.3, paint=YELLOW)
@@ -358,7 +357,6 @@ def paragon():
     s.put("med", "medbay", L=4.0, R=3.4, paint=WHITE)
     s.put("lock", "airlock", "port", "med", point="port3", L=3.0, R=1.8, paint=YELLOW)
     s.put("ball", "crew-sphere", L=33.0, R=16.5, paint=WHITE)
-    s.put("dark", "hull-section", "hull", "ball", along=0.5, out_m=-33.1, L=1.6, R=16.6, paint=DARK)
     s.around("dropship", "carried-dropship", "hold", 2, start=90, out_m=2.1, paint=GREY)
     s.put("laser", "laser-cannon", "hull", "ball", clock_deg=0, along=0.5, paint=STEEL)
     s.around("defence", "point-defence-laser", "ball", 4, start=45, along=0.5)
@@ -430,22 +428,22 @@ def small():
 
 def metamorphosis():
     return grail("metamorphosis", "The Metamorphosis", "The ship that brought you here: a J2C-I executive transport, a Grail VI by its papers, with a fish painted on the ball by somebody who has since left the company. "
-                 "Sixteen berths, sixteen sleepers, and an owner who would like it back.", band="#2F7F86", drum="#5A2F38")
+                 "Sixteen berths, sixteen sleepers, and an owner who would like it back.", drum="#5A2F38")
 
 
 PALE, INK, AMBER, HAZARD, BLOOD, TEAL = "#C9C7BC", "#23262A", "#B98A2E", "!#C9A02C", "#8E3A2C", "#2F7F86"
 # Each ship's bands and number. Ours: the book's colours and markings are not copied.
 LIVERY = {
     "aava-s5": ([(8.4, 9.2, HAZARD), (69.2, 70.8, BLOOD), (71.4, 71.8, BLOOD)], ("41", 74.4, 2.2, 1.9, INK)),
-    "sato-gs-grail-vi": ([(18.0, 18.8, AMBER), (38.8, 39.6, HAZARD), (81.0, 81.5, AMBER)], ("06", 68.2, 3.6, 2.2, INK)),
-    "metamorphosis": ([(18.0, 19.4, TEAL), (38.8, 39.6, HAZARD), (81.0, 81.5, TEAL)], ("19", 68.2, 3.6, 2.2, INK)),
+    "sato-gs-grail-vi": ([(18.0, 18.8, AMBER), (38.8, 39.6, HAZARD), (58.3, 59.3, AMBER), (81.0, 81.5, AMBER)], ("06", 68.2, 3.6, 2.2, INK)),
+    "metamorphosis": ([(18.0, 19.4, TEAL), (38.8, 39.6, HAZARD), (58.3, 59.3, TEAL), (81.0, 81.5, TEAL)], ("19", 68.2, 3.6, 2.2, INK)),
     "valecore-t9lc-platypus": ([(50.0, 51.0, HAZARD), (76.0, 78.0, INK), (107.4, 108.8, HAZARD)], ("50", 100.0, 2.9, 1.9, INK)),
     "arma-type-19": ([(42.2, 43.2, HAZARD), (72.0, 74.0, PALE)], ("19", 82.0, 2.4, 2.2, PALE)),
     "sebaco-ras-62": ([(23.0, 24.0, HAZARD), (131.0, 132.0, INK)], ("62", 135.4, 2.6, 2.4, INK)),
     "gauss-fac-grendel": ([(31.0, 32.4, HAZARD), (74.0, 77.0, BLOOD), (78.0, 78.8, BLOOD)], ("33", 64.0, 0.5, 5.0, PALE)),
     "bas-lehman-contessa": ([(48.0, 49.2, AMBER), (131.0, 132.2, AMBER), (133.0, 133.5, AMBER)], None),
     "tannhauser-hosho": ([(113.0, 114.4, HAZARD), (146.0, 147.6, INK), (241.4, 243.0, AMBER)], ("70", 168.0, 0.4, 4.6, PALE)),
-    "northstar-paragon": ([(44.0, 45.2, HAZARD), (188.0, 189.0, HAZARD), (211.0, 212.4, TEAL)], ("26", 235.5, 8.6, 5.4, INK)),
+    "northstar-paragon": ([(44.0, 45.2, HAZARD), (188.0, 189.0, HAZARD), (211.0, 212.4, TEAL), (229.0, 230.6, INK)], ("26", 235.5, 8.6, 5.4, INK)),
     "boarding-skiff": ([(12.0, 12.6, HAZARD)], None),
     "fighter": ([(94.4, 95.0, HAZARD), (112.6, 113.0, BLOOD)], ("11", 101.0, 0.0, 1.3, PALE)),
     "utility-pod": ([(2.6, 2.85, HAZARD)], ("2", 3.7, 0.65, 0.6, INK)),

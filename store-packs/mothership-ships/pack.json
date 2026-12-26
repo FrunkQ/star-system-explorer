@@ -744,17 +744,6 @@
          "paint": "#B4B1A6"
         },
         {
-         "key": "band",
-         "part": "hull-section",
-         "on": "ball",
-         "place": "hull",
-         "length_m": 0.8,
-         "radius_m": 7.66,
-         "along": 0.5,
-         "out_m": -15.26,
-         "paint": "foil-gold"
-        },
-        {
          "key": "life",
          "part": "life-support",
          "on": "ball",
@@ -887,6 +876,13 @@
         ],
         "colour": "#C9A02C",
         "stripes": true
+       },
+       {
+        "x": [
+         58.3,
+         59.3
+        ],
+        "colour": "#B98A2E"
        },
        {
         "x": [
@@ -1195,17 +1191,6 @@
          "paint": "#B4B1A6"
         },
         {
-         "key": "band",
-         "part": "hull-section",
-         "on": "ball",
-         "place": "hull",
-         "length_m": 0.8,
-         "radius_m": 7.66,
-         "along": 0.5,
-         "out_m": -15.26,
-         "paint": "#2F7F86"
-        },
-        {
          "key": "life",
          "part": "life-support",
          "on": "ball",
@@ -1338,6 +1323,13 @@
         ],
         "colour": "#C9A02C",
         "stripes": true
+       },
+       {
+        "x": [
+         58.3,
+         59.3
+        ],
+        "colour": "#2F7F86"
        },
        {
         "x": [
@@ -6391,17 +6383,6 @@
          "paint": "#B4B1A6"
         },
         {
-         "key": "dark",
-         "part": "hull-section",
-         "on": "ball",
-         "place": "hull",
-         "length_m": 1.6,
-         "radius_m": 16.6,
-         "along": 0.5,
-         "out_m": -33.1,
-         "paint": "#4A4E53"
-        },
-        {
          "key": "dropship-1",
          "part": "carried-dropship",
          "on": "hold",
@@ -6691,6 +6672,13 @@
          212.4
         ],
         "colour": "#2F7F86"
+       },
+       {
+        "x": [
+         229.0,
+         230.6
+        ],
+        "colour": "#23262A"
        }
       ],
       "number": {

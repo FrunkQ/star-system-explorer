@@ -113,8 +113,8 @@ export function standardLivery(name: string, plate: PaintedPlate, stance: Stance
 }
 
 export interface LiveryPaint {
-  /** The albedo of one cover, from the geometry's `tint`, `coord`, `place` and `facing`. */
-  albedo(cover: Cover): N;
+  /** The albedo of one cover, from the geometry's `tint`, `coord`, `place` and `facing`. `over`: more paint on it (a ship's name), under the wear. */
+  albedo(cover: Cover, over?: (c: N) => N): N;
   /** The share of the tiles' heat glow at a point: the gaps between them are the cooler. */
   hot(on?: N): N;
   /** Bare tiles at a point `on` a face, metres, over a colour of the caller's. */
@@ -137,7 +137,7 @@ export function liveryPaint(library: Library | undefined, l: Livery, foot_m: num
     return smoothstep(float(a).sub(e), float(a).add(e), v).mul(float(1).sub(smoothstep(float(b).sub(e), float(b).add(e), v)));
   };
   return {
-    albedo(cover) {
+    albedo(cover, over) {
       let c: N = attribute("tint", "vec3");
       if (cover === "glass") return c;
       if (cover === "frames") return l.frames ? vec3(...hexToLinear(l.frames)) : c;
@@ -166,6 +166,7 @@ export function liveryPaint(library: Library | undefined, l: Livery, foot_m: num
           c = mix(c, vec3(...hexToLinear(l.number.colour)), (texture(map, uv) as N).r.mul(smoothstep(0.5, 0.6, facing.y.abs())));
         }
       }
+      if (over) c = over(c);
       if (id && library) c = materialColour(library, id, c, coord);
       if (cover === "plate" && (l.soot_m || scorched) && library?.texture("grime")) {
         // Soot thins with height, along a ragged edge drawn out the way the air goes.

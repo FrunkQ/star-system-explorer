@@ -514,7 +514,8 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
   return pieces;
 }
 
-/** The part a ship's name is lettered on: its biggest crew or tank part, one on the axis or the viewer's side first. */
+/** The part a ship's name is lettered on: its biggest crew or tank part, one on the axis or the viewer's side first;
+ * or the hull round it, when it is inside one. */
 export function nameCarrier(placed: readonly PlacedPart[]): PlacedPart | null {
   let best: PlacedPart | null = null;
   let score = 0;
@@ -526,5 +527,16 @@ export function nameCarrier(placed: readonly PlacedPart[]): PlacedPart | null {
     const a = q.part.shape.length_m * q.part.shape.radius_m * (q.part.kind === "habitat" ? 3 : 1) * near;
     if (a > score) (score = a), (best = q);
   }
-  return best;
+  return best && (hullOver(best, placed) ?? best);
+}
+
+/** The hull that hides a part: a closed shell wider than it, on the same line, over its middle. */
+function hullOver(q: PlacedPart, placed: readonly PlacedPart[]): PlacedPart | undefined {
+  const { length_m: L, radius_m: R } = q.part.shape;
+  const mid = q.x0 + L / 2;
+  return placed.find((h) => {
+    const s = h.part.shape;
+    if (h.part.kind !== "shell" || s.hint !== "lathe" || s.radius_m <= R || s.length_m < 0.6 * L) return false;
+    return h.x0 < mid && h.x0 + s.length_m > mid && Math.hypot(h.y - q.y, h.z - q.z) < 0.1 * R;
+  });
 }
