@@ -21,7 +21,7 @@ fn a_pair_of_galaxies_tells_its_tails() {
     let r = send(&mut k, json!({"op":"load_stack","packs":[pack]}));
     assert_eq!(r["type"], "stack_loaded");
     send(&mut k, json!({"op":"open_universe","id":"h2","seed":"h2"}));
-    let at = "u:h2/cell:-1.0.0/halo:0";
+    let at = "u:h2/cell:-1.0.-1/halo:0";
     let r = send(
         &mut k,
         json!({"op":"galaxy_tails","address":at,"over_msun":1e9}),
@@ -56,7 +56,7 @@ fn a_pair_of_galaxies_tells_its_tails() {
     }
     let r = send(
         &mut k,
-        json!({"op":"galaxy_aftermath","address":"u:h2/cell:2.0.-1/halo:0"}),
+        json!({"op":"galaxy_aftermath","address":"u:h2/cell:-2.2.-2/halo:0"}),
     );
     assert_eq!(r["aftermath"]["label"], "tails", "{r}");
     assert_eq!(
@@ -68,7 +68,7 @@ fn a_pair_of_galaxies_tells_its_tails() {
     );
 }
 
-/// A galaxy in universe a1 with a dwarf forming in a tail today.
+/// A galaxy in universe a1 with a dwarf still whole in a tail.
 #[test]
 fn a_tail_tells_its_dwarf() {
     let mut k = Kernel::new();
@@ -78,7 +78,7 @@ fn a_tail_tells_its_dwarf() {
     send(&mut k, json!({"op":"open_universe","id":"a1","seed":"a1"}));
     let r = send(
         &mut k,
-        json!({"op":"galaxy_tails","address":"u:a1/cell:-1.0.0/halo:0","over_msun":1e8}),
+        json!({"op":"galaxy_tails","address":"u:a1/cell:-1.-1.0/halo:0","over_msun":1e8}),
     );
     let all = r["tails"]["meetings"].as_array().unwrap().iter();
     let discs = all.flat_map(|m| m["discs"].as_array().unwrap());

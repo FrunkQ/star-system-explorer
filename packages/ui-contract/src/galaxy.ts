@@ -4,6 +4,7 @@
 // physics here: radii, abundances, rates, arm crests and green bands are the
 // kernel's own.
 
+import { secondsToYears } from "./intent.ts";
 import { sayNumber, drawn } from "./figures.ts";
 
 export interface GalaxyAsk {
@@ -724,6 +725,10 @@ export interface CellHalo {
   /** GZ15: its drift (peculiar velocity), km/s. */
   drift_kms?: [number, number, number];
   half_mass_gyr: number;
+  /** GW1: when the web stops feeding it (whole seconds from the origin); null: it never does. */
+  fed_until_s?: number | null;
+  /** GW1: matter within 7 Mpc/h of it, over the universe's average. */
+  surroundings?: number | null;
   spin: number;
   mergers: number;
   major_mergers: number;
@@ -752,6 +757,14 @@ export interface HaloCell {
 export function cellHalo(address: string | null | undefined): { cell: [number, number, number]; halo: string; key: string } | null {
   const m = /\/cell:(-?\d+)\.(-?\d+)\.(-?\d+)\/halo:(\d+)$/.exec(address ?? "");
   return m ? { cell: [Number(m[1]), Number(m[2]), Number(m[3])], halo: `halo:${m[4]}`, key: m[4]! } : null;
+}
+
+/** When the web's feeding stops, in words: it has, it will, or it never does. */
+export function fedWords(fed_until_s: number | null, now_gyr: number): string {
+  if (fed_until_s === null) return "always will be";
+  const t = secondsToYears(fed_until_s) / 1e9;
+  const gyr = `${t.toFixed(t < 1 ? 2 : 1)} Gyr`;
+  return t <= now_gyr ? `until ${gyr} after the Big Bang` : `still, until about ${gyr}`;
 }
 
 /** Which two axes a map shows, and the one it looks along. */

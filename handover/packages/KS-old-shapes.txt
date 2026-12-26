@@ -12,7 +12,7 @@ years crates/sse-climate/src/ocean.rs 2
 years crates/sse-climate/src/settings.rs 8
 years crates/sse-climate/src/water.rs 26
 years crates/sse-core/src/time.rs 3
-years crates/sse-cosmos/src/assembly.rs 4
+years crates/sse-cosmos/src/assembly.rs 3
 years crates/sse-cosmos/src/birth.rs 6
 years crates/sse-cosmos/src/cosmology.rs 15
 years crates/sse-cosmos/src/envelope.rs 51
@@ -23,7 +23,7 @@ years crates/sse-cosmos/src/feed.rs 72
 years crates/sse-cosmos/src/galaxy.rs 52
 years crates/sse-cosmos/src/galaxy_events.rs 19
 years crates/sse-cosmos/src/glow_mix.rs 3
-years crates/sse-cosmos/src/haloes.rs 5
+years crates/sse-cosmos/src/haloes.rs 4
 years crates/sse-cosmos/src/home.rs 11
 years crates/sse-cosmos/src/infall.rs 50
 years crates/sse-cosmos/src/model.rs 26

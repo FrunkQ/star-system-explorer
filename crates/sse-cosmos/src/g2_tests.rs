@@ -111,48 +111,68 @@ fn counts_over_a_sample_volume_follow_sheth_tormen() {
     let med = spins[spins.len() / 2];
     println!("{} haloes, spin median {med:.4}", spins.len());
     assert!((med / 0.035 - 1.0).abs() < 0.1);
-    // Mergers per halo against the Fakhouri, Ma and Boylan-Kolchin integral.
+    // Big mergers per halo, off each one's own tree, against the rate counted
+    // in simulations, which nothing here is drawn from.
     let hs_all: Vec<&hl::Halo> = cells
         .iter()
         .flat_map(|c| c.haloes.iter())
         .filter(|h| h.mass > 1.0e12)
         .collect();
-    let drawn: usize = hs_all.iter().map(|h| h.mergers.len()).sum();
-    let expect: f64 = hs_all
-        .iter()
-        .map(|h| {
-            quad(
-                &|z| {
-                    if h.mass_at(z) < p.min_mass * 0.1 {
-                        0.0
-                    } else {
-                        hl::major_rate(h.mass_at(z), p.major_ratio, z)
-                    }
-                },
-                0.0,
-                p.merger_z_max,
-                12,
-            )
-        })
-        .sum();
+    let since = |z: f64| {
+        let drawn = hs_all
+            .iter()
+            .flat_map(|h| &h.mergers)
+            .filter(|m| m.z < z)
+            .count();
+        let expect: f64 = hs_all
+            .iter()
+            .map(|h| quad(&|z| major_rate(h.mass_at(z), p.major_ratio, z), 0.0, z, 12))
+            .sum();
+        (
+            drawn as f64 / hs_all.len() as f64,
+            expect / hs_all.len() as f64,
+        )
+    };
+    for z in [0.5, 1.0, 2.0, 4.0, 6.0] {
+        let (drawn, counted) = since(z);
+        println!("big mergers a halo since z = {z}: {drawn:.2}, simulations {counted:.2}");
+    }
+    // Two published counts by different rules for when two haloes are one:
+    // the tree's own sum gives about 0.5 a growth of e, the simulations' rate
+    // about 0.75.
+    let (drawn, counted) = since(6.0);
+    assert!((0.5..1.2).contains(&(drawn / counted)), "{drawn} {counted}");
+    let f: Vec<f64> = hs_all.iter().filter_map(|h| h.around).collect();
     println!(
-        "major mergers since z = 6 for {} haloes above 1e12: drawn {drawn}, expected {expect:.1}",
-        hs_all.len()
+        "{} haloes, surroundings mean {:.2}",
+        f.len(),
+        f.iter().sum::<f64>() / f.len() as f64
     );
-    assert!((drawn as f64 - expect).abs() < 4.0 * m::sqrt(expect) + 0.1 * expect);
+}
+
+/// Fakhouri, Ma and Boylan-Kolchin 2010 eq. 1, summed over ratios: major
+/// mergers per halo per unit redshift in the Millennium simulations.
+fn major_rate(mass: f64, min_ratio: f64, z: f64) -> f64 {
+    let (a, alpha, beta, gamma, eta, xt) = (0.0104, 0.133, -1.995, 0.263, 0.0993, 9.72e-3);
+    let at = |xi: f64| {
+        a * m::pow(mass / 1.0e12, alpha)
+            * m::pow(xi, beta)
+            * m::exp(m::pow(xi / xt, gamma))
+            * m::pow(1.0 + z, eta)
+    };
+    quad(&at, min_ratio, 1.0, 4)
 }
 
 #[test]
 fn growth_histories() {
     let (c, _, _) = setup(1.0e10);
     let z_half = |mass: f64| {
-        let (a, b) = hl::correa(&c, mass, 0.0);
         let h = hl::Halo {
             address: String::new(),
             mass,
             position: [0.0; 3],
-            alpha: a,
-            beta: b,
+            supply: crate::supply::Supply::average(&c, mass),
+            around: None,
             z_half: 0.0,
             spin: 0.0,
             mergers: vec![],
@@ -166,20 +186,6 @@ fn growth_histories() {
     assert!(z12 > 0.8 && z12 < 2.0);
     assert!(z15 > 0.2 && z15 < 0.9);
     assert!(z11 > z12 && z12 > z15, "small haloes form first");
-    // Denser surroundings: earlier.
-    let (a, b) = hl::correa(&c, 1.0e12, -0.3);
-    let h = hl::Halo {
-        address: String::new(),
-        mass: 1.0e12,
-        position: [0.0; 3],
-        alpha: a,
-        beta: b,
-        z_half: 0.0,
-        spin: 0.0,
-        mergers: vec![],
-        neighbour: None,
-    };
-    assert!(hl::half_mass_z(&h) > z12);
 }
 
 #[test]

@@ -729,7 +729,7 @@ pub(crate) fn satellites_seen(
         "host_mass_msun": m_host, "r200_kpc": r200_kpc,
         "subhaloes": drawn, "merged": merged, "remains": remains,
         "expected": tree.expected, "accreted_share": tree.accreted_psi,
-        "pinned": tree.progenitors.iter().filter(|p| p.pinned).count(),
+        "big": tree.progenitors.iter().filter(|p| p.ratio >= hs.params.major_ratio).count(),
     });
     if ask.paths {
         let o = ask.observer_pc;

@@ -5,7 +5,7 @@
 //
 //   npm run shell:build (scripts/build-shell.sh), then
 //   node scripts/trailer/collision.mjs --out DIR [--from 8.6] [--to 9.5] [--rate 0.1] [--fps 30] [--scale 1]
-//        [--universe h2] [--halo u:h2/cell:-1.0.0/halo:0] [--seen Tilted] [--gpu --channel chrome] [--every 1] [--height 1353] [--notches 0 (below 0 steps back)] [--base https://v4.starsystemx.com]
+//        [--universe h2] [--halo u:h2/cell:-1.0.-1/halo:0] [--seen Tilted] [--gpu --channel chrome] [--every 1] [--height 1353] [--notches 0 (below 0 steps back)] [--base https://v4.starsystemx.com]
 //
 // The window is 1353 tall so the picture between the bars is 1920 by 1080; --scale 2 films it at 3840 by 2160.
 // Writes DIR/frames/*.png, DIR/collision.mp4 (needs ffmpeg on PATH; --no-cut leaves the frames) and DIR/report.json.
@@ -23,7 +23,7 @@ const flag = (k) => argv.includes(k);
 const out = resolve(arg("--out", "/tmp/collision"));
 const [from, to, rate, fps, scale, every] = [["--from", 8.6], ["--to", 9.5], ["--rate", 0.1], ["--fps", 30], ["--scale", 1], ["--every", 1]].map(([k, d]) => Number(arg(k, d)));
 const seed = arg("--universe", "h2");
-const halo = arg("--halo", `u:${seed}/cell:-1.0.0/halo:0`);
+const halo = arg("--halo", `u:${seed}/cell:-1.0.-1/halo:0`);
 mkdirSync(join(out, "frames"), { recursive: true });
 const t0 = Date.now();
 const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4), ...a);

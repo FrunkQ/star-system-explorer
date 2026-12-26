@@ -11,7 +11,7 @@
   import { untrack } from "svelte";
   import FindHome from "./FindHome.svelte";
   import GalaxyName from "../../galaxy-chart/src/GalaxyName.svelte";
-  import { announcePlace, canNameGalaxy, cellHalo, cellId, cellName, foamCells, galaxyLabel, nameGalaxy, type GalaxyNames, parseCellId, haloRadius, overdensityWords, projectHalo, sci, type CellHalo, type HaloCell, type HomeGalaxy, type Json, type SystemScene, type ViewContext, type WebSlice } from "../../../ui-contract/src/index.ts";
+  import { announcePlace, canNameGalaxy, cellHalo, cellId, cellName, foamCells, galaxyLabel, nameGalaxy, type GalaxyNames, parseCellId, haloRadius, overdensityWords, fedWords, projectHalo, sci, type CellHalo, type HaloCell, type HomeGalaxy, type Json, type SystemScene, type ViewContext, type WebSlice } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   const first = untrack(() => ({ min: String(params.min_mass ?? "1e10"), web: params.web !== false }));
@@ -262,7 +262,10 @@
           <p class="mass"><strong>{sci(one.mass_msun)}</strong> suns of matter, mostly dark</p>
           <dl>
             <dt>Half its mass in place by</dt><dd>{gyr(one.half_mass_gyr)} after the Big Bang</dd>
-            <dt>Mergers since redshift 6</dt><dd>{one.mergers}, {one.major_mergers} of them major{one.last_major_gyr !== null ? `, the last at ${gyr(one.last_major_gyr)}` : ""}</dd>
+            <dt>Great collisions</dt><dd>{one.major_mergers}{one.last_major_gyr !== null ? `, the last at ${gyr(one.last_major_gyr)}` : ""} (with a galaxy at least a quarter its weight)</dd>
+            {#if one.fed_until_s !== undefined}
+              <dt>Fed by the cosmic web</dt><dd data-fed-until>{fedWords(one.fed_until_s, cell.now_gyr)}</dd>
+            {/if}
             <dt>Spin</dt><dd>{one.spin.toFixed(3)} (a typical halo spins at 0.035)</dd>
             <dt>Where</dt><dd>{one.position_mpc.map((v) => v.toFixed(1)).join(", ")} Mpc</dd>
             {#if one.neighbour}

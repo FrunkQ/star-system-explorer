@@ -50,8 +50,7 @@ fn the_haloes_above_a_floor_are_the_cells_own() {
                 assert_eq!(a.address, b.address);
                 assert_eq!(a.mass.to_bits(), b.mass.to_bits());
                 assert_eq!(a.position.map(f64::to_bits), b.position.map(f64::to_bits));
-                assert_eq!(a.alpha.to_bits(), b.alpha.to_bits());
-                assert_eq!(a.beta.to_bits(), b.beta.to_bits());
+                assert_eq!(a.supply, b.supply);
                 assert_eq!(a.spin.to_bits(), b.spin.to_bits());
                 assert!(a.mergers.is_empty() && a.neighbour.is_none());
             }

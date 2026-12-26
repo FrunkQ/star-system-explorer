@@ -14,6 +14,26 @@ use std::sync::OnceLock;
 /// A row naming anything else fails to load.
 pub const PLUGINS: &[(&str, &str)] = &[
     (
+        "cosmos.haloes.sheth-tormen",
+        "sse_cosmos::haloes: the mass function for the patch's density, drawn from the top down under its matter",
+    ),
+    (
+        "cosmos.haloes.peak",
+        "sse_cosmos::haloes: the highest of a few places in the patch",
+    ),
+    (
+        "cosmos.haloes.supply",
+        "sse_cosmos::supply: how long the web feeds it, and its mass through time",
+    ),
+    (
+        "cosmos.assembly.shmf",
+        "sse_cosmos::assembly: the mass function of what falls in, under the host's own mass",
+    ),
+    (
+        "cosmos.infall.orbit",
+        "sse_cosmos::infall: the orbit it falls in on",
+    ),
+    (
         "cosmos.stars.tree",
         "sse_cosmos::star_tree: the luminosity-class count tree under a cell's expected number",
     ),

@@ -32,9 +32,9 @@ fn desi_like_dark_energy_grows_structure_smoothly() {
 #[test]
 fn the_stepped_growth_matches_the_closed_form_for_a_constant() {
     let c = Cosmology::new(Params::default());
-    assert!(c.is_lambda() && c.growth_table.is_empty());
+    assert!(c.is_lambda());
     for a in [0.05, 0.1, 0.25, 0.5, 0.75, 1.0] {
-        let (s, ex) = (c.growth_by_steps(a), c.growth_exact(a));
+        let (s, ex) = (c.growth(a), c.growth_exact(a));
         assert!((s / ex - 1.0).abs() < 0.002, "{a}: {s} {ex}");
     }
     // And a constant written as w0 = −1, wa = 0 changes nothing at all.
@@ -52,7 +52,6 @@ fn the_growth_rate_follows_linders_index() {
     // does cross it, and there γ comes out 0.557 against the fit's 0.546.
     for (w0, wa) in [(-0.8, 0.0), (-0.9, 0.0), (-0.9, -0.3), (-1.1, 0.2)] {
         let c = with_w(w0, wa);
-        assert!(!c.growth_table.is_empty());
         let h = 1.0e-3;
         let f = (m::ln(c.growth(m::exp(h))) - m::ln(c.growth(m::exp(-h)))) / (2.0 * h);
         let e2 = c.e(1.0) * c.e(1.0);

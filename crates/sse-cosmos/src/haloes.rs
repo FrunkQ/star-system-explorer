@@ -19,7 +19,9 @@
 //! - neighbours: each halo's nearest larger halo in the cell, with a two-body
 //!   sketch (bound or not; time to first approach).
 
+use crate::assembly::Fill;
 use crate::cosmology::{Cosmology, DELTA_C, YEAR_S};
+use crate::supply::Supply;
 use crate::web::{Cache, Web};
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
@@ -40,29 +42,15 @@ pub struct HaloParams {
     pub bins_per_dex: u32,
     /// Keyed candidate points per halo; the highest peak wins.
     pub position_candidates: u32,
-    /// Formation-time scatter (sigma of ln of Correa's f(M0)).
-    pub formation_scatter: f64,
-    /// Shift of ln f(M0) per unit of the cell's linear overdensity, subtracted (denser forms earlier).
-    pub formation_environment: f64,
     pub spin_median: f64,
     pub spin_sigma_ln: f64,
     /// Smallest ratio counted as a major merger.
     pub major_ratio: f64,
-    /// How often galaxies of like size collide, times the rate the
-    /// simulations give (`major_rate`): 1 is theirs.
-    #[serde(default = "as_simulated")]
-    pub major_often: f64,
-    /// Earliest redshift mergers are drawn from.
-    pub merger_z_max: f64,
     /// Neighbour search radius, Mpc.
     pub neighbour_mpc: f64,
     /// GH1: how each halo's assembly tree is drawn.
     #[serde(default)]
     pub assembly: crate::assembly::AssemblyParams,
-}
-
-fn as_simulated() -> f64 {
-    1.0
 }
 
 impl Default for HaloParams {
@@ -73,13 +61,9 @@ impl Default for HaloParams {
             max_mass: 1.0e16,
             bins_per_dex: 4,
             position_candidates: 6,
-            formation_scatter: 0.3,
-            formation_environment: 0.3,
             spin_median: 0.035,
             spin_sigma_ln: 0.5,
             major_ratio: 0.25,
-            major_often: as_simulated(),
-            merger_z_max: 6.0,
             neighbour_mpc: 3.0,
             assembly: Default::default(),
         }
@@ -145,18 +129,24 @@ pub fn poisson(d: &Draws, i: u64, lambda: f64) -> u64 {
     k
 }
 
+/// Radius of the ball a halo's surroundings are read in, Mpc/h: Fakhouri and
+/// Ma 2009's own, which their fit is for.
+pub const AROUND_MPC_H: f64 = 7.0;
+
+/// A big arrival: a member of the halo's tree (`assembly`) heavy enough
+/// against what it fell into.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Merger {
+    /// The tree member that fell in.
+    pub from: String,
+    /// When it fell in.
     pub z: f64,
     /// Universe time, Gyr.
     pub t_gyr: f64,
     /// Mass ratio (smaller over larger).
     pub ratio: f64,
-    /// Halo mass at the merger, solar masses.
+    /// Mass of the two together, solar masses.
     pub mass: f64,
-    /// Orbit sketch: circularity and pericentre in virial radii (Benson 2005 ranges).
-    pub circularity: f64,
-    pub pericentre_rvir: f64,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -175,9 +165,11 @@ pub struct Halo {
     pub mass: f64,
     /// Comoving position, Mpc.
     pub position: [f64; 3],
-    /// Growth history M(z) = M0 (1+z)^alpha exp(beta z).
-    pub alpha: f64,
-    pub beta: f64,
+    /// What feeds it, and its mass line (GW1).
+    pub supply: Supply,
+    /// Density of its surroundings (`AROUND_MPC_H`) in units of the mean.
+    /// None for a reference halo with no place in the web.
+    pub around: Option<f64>,
     /// Redshift at which half today's mass was in place.
     pub z_half: f64,
     pub spin: f64,
@@ -187,7 +179,7 @@ pub struct Halo {
 
 impl Halo {
     pub fn mass_at(&self, z: f64) -> f64 {
-        self.mass * m::pow(1.0 + z, self.alpha) * m::exp(self.beta * z)
+        self.mass * self.supply.share_at(z)
     }
 }
 
@@ -208,34 +200,19 @@ pub struct Cell {
 
 /// Correa et al. 2015 (paper I, MNRAS 450, 1514) eqs. 14, 15 and 20 to 23 (constant 1.8837 from eq. B2): alpha and beta of the
 /// McBride form from the power spectrum, for a halo of mass M0 today.
-pub fn correa(c: &Cosmology, m0: f64, shift_ln_f: f64) -> (f64, f64) {
+pub fn correa(c: &Cosmology, m0: f64) -> (f64, f64) {
     let lm = m::log10(m0);
     let zf = -0.0064 * lm * lm + 0.0237 * lm + 1.8837;
     let q = 4.137 * m::pow(zf, -0.9476);
     let s0 = c.sigma_m(m0);
     let sq = c.sigma_m(m0 / q);
-    let f = m::exp(shift_ln_f) / m::sqrt((sq * sq - s0 * s0).max(1.0e-6));
+    let f = 1.0 / m::sqrt((sq * sq - s0 * s0).max(1.0e-6));
     // dD/dz at z = 0 by central difference of D(1/(1+z)).
     let h = 1.0e-3;
     let dd = (c.growth(1.0 / (1.0 + h)) - c.growth(1.0 / (1.0 - h))) / (2.0 * h);
     let alpha = (1.686 * m::sqrt(2.0 / m::PI) * dd + 1.0) * f;
     let beta = -f;
     (alpha, beta)
-}
-
-/// Fakhouri, Ma and Boylan-Kolchin 2010 eq. 1: mergers per halo per unit z
-/// per unit ratio xi.
-pub fn fmbk_rate(mass: f64, xi: f64, z: f64) -> f64 {
-    let (a, alpha, beta, gamma, eta, xt) = (0.0104, 0.133, -1.995, 0.263, 0.0993, 9.72e-3);
-    a * m::pow(mass / 1.0e12, alpha)
-        * m::pow(xi, beta)
-        * m::exp(m::pow(xi / xt, gamma))
-        * m::pow(1.0 + z, eta)
-}
-
-/// Major mergers per unit z (xi from `min_ratio` to 1), by fixed quadrature.
-pub fn major_rate(mass: f64, min_ratio: f64, z: f64) -> f64 {
-    crate::cosmology::quad(&|xi| fmbk_rate(mass, xi, z), min_ratio, 1.0, 4)
 }
 
 pub struct Haloes<'a> {
@@ -346,9 +323,9 @@ impl Haloes<'_> {
     /// floor too). For searches that only want big haloes (GZ12's home).
     pub fn cell_above_full(&self, idx: [i64; 3], bins: &[(f64, f64)], floor: f64) -> Vec<Halo> {
         let mut haloes = self.cell_from(idx, bins, floor, false).haloes;
+        let fill = Fill::new(&self.params.assembly);
         for h in haloes.iter_mut() {
-            let addr: Address = h.address.parse().expect("a halo address");
-            h.mergers = self.mergers(h, &addr);
+            h.mergers = self.mergers(&fill, h);
         }
         self.link_neighbours(&mut haloes);
         haloes
@@ -397,6 +374,9 @@ impl Haloes<'_> {
         let within = Draws::new(self.seed, addr.clone(), stream("cosmos.halo.mass.v1"));
         let place = Draws::new(self.seed, addr.clone(), stream("cosmos.halo.place.v1"));
         let grow = Draws::new(self.seed, addr.clone(), stream("cosmos.halo.growth.v1"));
+        let fill = Fill::new(&p.assembly);
+        let r = AROUND_MPC_H / c.h;
+        let around = c.sigma_m(4.0 / 3.0 * m::PI * r * r * r * c.rho_m());
         let mut haloes = vec![];
         let mut k = 0u64;
         for (lm, n) in drawn {
@@ -421,16 +401,17 @@ impl Haloes<'_> {
                         best = (x, v);
                     }
                 }
-                let shift =
-                    p.formation_scatter * grow.normal(4 * k) - p.formation_environment * delta_l;
-                let (alpha, beta) = correa(c, mh, shift);
+                let supply = Supply::from_web(c, self.web, &mut cache, best.0, mh);
                 let spin = p.spin_median * m::exp(p.spin_sigma_ln * grow.normal(4 * k + 1));
                 let mut h = Halo {
                     address: ha.to_string(),
                     mass: mh,
                     position: best.0,
-                    alpha,
-                    beta,
+                    supply,
+                    around: Some(
+                        self.web
+                            .density_smoothed(&mut cache, best.0, around * around),
+                    ),
                     z_half: 0.0,
                     spin,
                     mergers: vec![],
@@ -438,7 +419,7 @@ impl Haloes<'_> {
                 };
                 h.z_half = half_mass_z(&h);
                 if full {
-                    h.mergers = self.mergers(&h, &ha);
+                    h.mergers = self.mergers(&fill, &h);
                 }
                 haloes.push(h);
                 k += 1;
@@ -468,73 +449,26 @@ impl Haloes<'_> {
 
     /// As `median`, at a given address (a progenitor in an assembly tree).
     pub fn median_at(&self, mass: f64, addr: &Address) -> Halo {
-        let addr = addr.clone();
-        let (alpha, beta) = correa(self.cosmo, mass, 0.0);
         let mut h = Halo {
             address: addr.to_string(),
             mass,
             position: [0.0; 3],
-            alpha,
-            beta,
+            supply: Supply::average(self.cosmo, mass),
+            around: None,
             z_half: 0.0,
             spin: self.params.spin_median,
             mergers: vec![],
             neighbour: None,
         };
         h.z_half = half_mass_z(&h);
-        h.mergers = self.mergers(&h, &addr);
+        h.mergers = self.mergers(&Fill::new(&self.params.assembly), &h);
         h
     }
 
-    /// Major mergers of one halo: a keyed Poisson process in z from merger_z_max to 0
-    /// on a fixed grid of 60 slices, the rate at the halo's mass then.
-    fn mergers(&self, h: &Halo, addr: &Address) -> Vec<Merger> {
-        let p = &self.params;
-        let d = Draws::new(self.seed, addr.clone(), stream("cosmos.halo.merger.v1"));
-        let n = 60u32;
-        let dz = p.merger_z_max / f64::from(n);
-        let mut out = vec![];
-        for s in 0..n {
-            let z = p.merger_z_max - (f64::from(s) + 0.5) * dz;
-            let mz = h.mass_at(z);
-            if mz < p.min_mass * 0.1 {
-                continue;
-            }
-            let lambda = p.major_often * major_rate(mz, p.major_ratio, z) * dz;
-            let count = poisson(&d, u64::from(s) * 16, lambda);
-            for c in 0..count.min(3) {
-                let i = u64::from(s) * 16 + 4 + c * 4;
-                // Ratio drawn from the full FMBK eq. 1 shape on [major_ratio, 1],
-                // xi^beta exp((xi / xi_t)^gamma), by inverting its integral with a
-                // fixed 40-step bisection. (The exponential factor rises about 3 times
-                // from xi = 0.25 to 1, so the bare power law is not enough.)
-                let u = d.unit(i);
-                let total = major_rate(mz, p.major_ratio, z);
-                let (mut lo, mut hi) = (p.major_ratio, 1.0_f64);
-                for _ in 0..40 {
-                    let mid = 0.5 * (lo + hi);
-                    let part =
-                        crate::cosmology::quad(&|x| fmbk_rate(mz, x, z), p.major_ratio, mid, 4);
-                    if part < u * total {
-                        lo = mid;
-                    } else {
-                        hi = mid;
-                    }
-                }
-                let xi = 0.5 * (lo + hi);
-                let zz = z + dz * (d.unit(i + 1) - 0.5);
-                out.push(Merger {
-                    z: zz,
-                    t_gyr: self.cosmo.time_of_scale(1.0 / (1.0 + zz)),
-                    ratio: xi,
-                    mass: h.mass_at(zz),
-                    circularity: 0.3 + 0.7 * d.unit(i + 2),
-                    pericentre_rvir: 0.05 + 0.45 * d.unit(i + 3),
-                });
-            }
-        }
-        out.sort_by(|a, b| b.z.total_cmp(&a.z));
-        out
+    /// The big arrivals in a halo's tree, first to last.
+    fn mergers(&self, fill: &Fill, h: &Halo) -> Vec<Merger> {
+        crate::assembly::mergers(self.cosmo, self.seed, h, fill, self.params.major_ratio)
+            .expect("a halo's own address")
     }
 
     /// Each halo's nearest more massive halo within the search radius, with a two-body sketch.
@@ -602,12 +536,10 @@ impl Haloes<'_> {
             data.insert("ratio".into(), Value::Float(mg.ratio));
             data.insert("z".into(), Value::Float(mg.z));
             data.insert("mass".into(), Value::Float(mg.mass));
-            data.insert("circularity".into(), Value::Float(mg.circularity));
-            data.insert("pericentre_rvir".into(), Value::Float(mg.pericentre_rvir));
             data.insert(
                 "why".into(),
                 Value::Text(format!(
-                    "a halo of {:.1e} solar masses swallows one {:.0} percent of its mass at z = {:.2} (major-merger rate of Fakhouri, Ma and Boylan-Kolchin 2010)",
+                    "a halo of {:.1e} solar masses is made at z = {2:.2} by one swallowing another {1:.0} percent of its mass (counts of Giocoli, Tormen and van den Bosch 2008, more where the web is crowded: Fakhouri and Ma 2009)",
                     mg.mass,
                     mg.ratio * 100.0,
                     mg.z

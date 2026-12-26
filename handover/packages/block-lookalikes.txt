@@ -8,9 +8,17 @@ crates/sse-climate/src/ebm.rs::insolation sse.climate.insolation the daily mean 
 crates/sse-climate/src/ebm.rs::sea_ice_share sse.climate.sea_ice_share runs the block through ice_share_about
 crates/sse-codes/src/plan.rs::luminosity sse.star.luminosity runs sse.star.ms_luminosity
 crates/sse-codes/src/plan.rs::optical_depth sse.gas.optical_depth runs sse.climate.infrared_optical_depth through sse_physics::warmth
+crates/sse-cosmos/src/cosmology.rs::collapse_redshift sse.web.feeding_ends the collapse threshold 1.686, when a patch falls in; the block is when the tide starves one
+crates/sse-cosmos/src/epochs.rs::ionised_fraction sse.web.feeding_ends the collapse threshold 1.686 in the share of matter fallen in; the block is when the tide starves a halo
+crates/sse-cosmos/src/haloes.rs::bin_table sse.web.feeding_ends the collapse threshold 1.686 in the count of haloes; the block is when the tide starves one
+crates/sse-cosmos/src/haloes.rs::conditional_dn_dlnm sse.web.feeding_ends the collapse threshold 1.686 in the count of haloes; the block is when the tide starves one
+crates/sse-cosmos/src/haloes.rs::correa sse.web.feeding_ends the collapse threshold 1.686 in the average growth fit; the block is when the tide starves a halo
+crates/sse-cosmos/src/haloes.rs::dn_dlnm sse.web.feeding_ends the collapse threshold 1.686 in the count of haloes; the block is when the tide starves one
+crates/sse-cosmos/src/haloes.rs::st_bias sse.web.feeding_ends the collapse threshold 1.686 in the count of haloes; the block is when the tide starves one
 crates/sse-cosmos/src/home.rs::halo_at sse.light.halo a dark matter halo, not a halo of light
 crates/sse-cosmos/src/pairs.rs::mass_ratio sse.ship.mass_ratio two stars' mass ratio, drawn; the block is a rocket's
 crates/sse-cosmos/src/rings.rs::default sse.heat.radiogenic_heating potassium-40's half-life, a measured number, in the galaxy's chemistry
+crates/sse-cosmos/src/supply.rs::average_growth sse.web.average_growth runs the block it is handed
 crates/sse-formation/src/early.rs::rocky_radius sse.interior.rocky_radius runs the block through sse_physics::sizes
 crates/sse-formation/src/growth.rs::scale_height sse.air.scale_height a disc's thickness over its distance out, not an air's
 crates/sse-formation/src/growth.rs::scale_height sse.atmosphere.scale_height a disc's thickness over its distance out, not an air's

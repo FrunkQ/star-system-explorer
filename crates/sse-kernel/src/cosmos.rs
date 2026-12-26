@@ -117,6 +117,12 @@ fn with_neighbourhood<R>(
     })
 }
 
+/// When the web stops feeding a halo loose matter (s from the start); None: it never does.
+fn fed_until_s(c: &Cosmology, h: &sse_cosmos::haloes::Halo) -> Option<i64> {
+    let z = h.supply.fed_until_z?;
+    Some(sse_cosmos::accounts::at_s(c, z))
+}
+
 /// A halo cell, made once per world (GZ15c): the same as `hs.cell(idx)`.
 pub(crate) fn halo_cell_kept(
     hs: &Haloes,
@@ -1124,6 +1130,8 @@ fn galaxy_chart_of(
         "epochs": sse_cosmos::epochs::epochs(c, &cp.epochs),
         "place": place,
         "mergers": mergers,
+        // GW1: when the web stopped (or will stop) feeding its halo; null: never.
+        "fed_until_s": fed_until_s(c, &h),
         "events": events,
         "edits": edits,
         "compare": compare,
@@ -1493,6 +1501,8 @@ pub(crate) fn halo_cell(a: CellAsk) -> Result<serde_json::Value, Response> {
                 "drift_kms": at.velocity_kms,
                 "half_mass_gyr": t_of_z(h.z_half),
                 "spin": h.spin,
+                "fed_until_s": fed_until_s(&c, h),
+                "surroundings": h.around,
                 "mergers": h.mergers.len(),
                 "major_mergers": major.len(),
                 "last_major_gyr": major.iter().map(|m| m.t_gyr).fold(None, |a: Option<f64>, t| Some(a.map_or(t, |x| x.max(t)))),
@@ -2215,7 +2225,10 @@ mod tests {
     fn the_sky_from_the_suns_place_counts_like_the_real_one() {
         // On the universe's own home: its place is looked for by the Sun's
         // surroundings (GZ12b), so the counts hold away from the reference galaxy.
-        let mut k = open();
+        // One whose home is near the Milky Way's mass: a lighter home forms
+        // more stars for what it has, so its sky is brighter (over twelve
+        // universes the middle count at V < 3 is 243; GW1's log).
+        let mut k = open_in("gz12c");
         let r = ask(
             &mut k,
             r#"{"op":"sky_from_here","limit_mag":5,"bands":["B","V"],"galaxies":false}"#,

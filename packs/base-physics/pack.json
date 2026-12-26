@@ -59267,7 +59267,7 @@
         "format": "sse.formulas/1"
       },
       {
-        "about": "Physics blocks whose maths is a formula: the cosmic web's strands and its gas, for the Dark matter and gas lens (V9w6), and where life is likelier (V9w7). Where matter starts is the seed's own field (crates/sse-cosmos/src/web.rs).",
+        "about": "Physics blocks whose maths is a formula: the cosmic web's strands and its gas, for the Dark matter and gas lens (V9w6), where life is likelier (V9w7), and what feeds a halo (GW1). Where matter starts is the seed's own field (crates/sse-cosmos/src/web.rs).",
         "atoms": [
           {
             "cost": "trivial",
@@ -59959,6 +59959,531 @@
               "Licquia, T. C. and Newman, J. A. 2015, ApJ 806, 96: the Milky Way holds 6.08 × 10¹⁰ M☉ of stars and forms 1.65 M☉ a year. doi:10.1088/0004-637X/806/1/96"
             ],
             "shown": "p = 1 / (1 + (R / M) / r)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.6744,
+                  "d": 1.686,
+                  "t": 2.0,
+                  "tolerance": 1e-6,
+                  "u": -0.5
+                },
+                {
+                  "D": 2.1075,
+                  "d": 1.686,
+                  "t": 1.0,
+                  "tolerance": 1e-6,
+                  "u": 0.2
+                },
+                {
+                  "D": 0.24085714285714285,
+                  "d": 1.686,
+                  "t": 4.0,
+                  "tolerance": 1e-6,
+                  "u": -3.0
+                }
+              ],
+              "explain": {
+                "curious": "A galaxy grows by pulling in the matter round it. If it sits inside a thick strand of the cosmic web, that matter is being pulled along the strand faster than the galaxy can catch it, and the galaxy is starved.",
+                "science": "A halo forming at growth D stands on a linear density δ_c/D. Simulated haloes go on growing only while that beats λ1 - λ3, the lopsided part of the linear tide smoothed at the halo's own mass. The two are equal at D = δ_c/(λ1 - λ3). A linear tide at the starting place, so later passes and mergers are not in it."
+              },
+              "formula": "D = d / max(t - u, 1 / 10^12)",
+              "inputs": {
+                "d": {
+                  "kind": "model.collapse_threshold",
+                  "name": "linear density at which a round patch has fallen together",
+                  "unit": "1"
+                },
+                "t": {
+                  "kind": "web.tide_squeeze",
+                  "name": "the tide's strongest squeeze at the halo's own size, grown evenly to today",
+                  "unit": "1"
+                },
+                "u": {
+                  "kind": "web.tide_stretch",
+                  "name": "the tide's weakest squeeze there; below zero it stretches",
+                  "unit": "1"
+                }
+              },
+              "name": "When the cosmic web stops feeding a halo",
+              "outputs": {
+                "D": {
+                  "kind": "web.linear_growth",
+                  "name": "growth of small ripples when the feeding ends: above 1 is still to come",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1093/mnras/stx873",
+                "text": "Borzyszkowski et al. 2017, MNRAS 469, 594",
+                "where": "equation 4, with the density of a halo collapsing at growth D put in as δ_c / D, which is our step"
+              }
+            },
+            "id": "sse.web.feeding_ends",
+            "inputs": [
+              {
+                "letter": "t",
+                "port": "web.tide_squeeze"
+              },
+              {
+                "letter": "u",
+                "port": "web.tide_stretch"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "D",
+                "port": "web.linear_growth"
+              }
+            ],
+            "params": [
+              {
+                "default": 1.686,
+                "description": "linear density at which a round patch has fallen together",
+                "letter": "d",
+                "param": "collapse_threshold",
+                "range": [
+                  1.2,
+                  2.2
+                ]
+              }
+            ],
+            "references": [
+              "Borzyszkowski et al. 2017, MNRAS 469, 594: how the cosmic web inhibits halo growth; a halo grows only while its linear density beats the lopsided part of the tide, δ > λ1 - λ3 (equations 3 and 4). doi:10.1093/mnras/stx873"
+            ],
+            "shown": "D = δ_c / (λ1 - λ3)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 0.968,
+                  "M": 1.98840987e+42,
+                  "P": 1.98840987e+42,
+                  "a": 0.135,
+                  "b": -0.0252,
+                  "k": 0.968,
+                  "o": 1.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "F": 0.825494923257675,
+                  "M": 1.98840987e+41,
+                  "P": 1.98840987e+42,
+                  "a": 0.135,
+                  "b": -0.0252,
+                  "k": 0.968,
+                  "o": 0.2,
+                  "tolerance": 1e-6
+                },
+                {
+                  "F": 1.2464514217549187,
+                  "M": 1.9884098700000002e+43,
+                  "P": 1.98840987e+42,
+                  "a": 0.135,
+                  "b": -0.0252,
+                  "k": 0.968,
+                  "o": 10.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Galaxies in busy parts of the universe bump into each other more often. In the emptiest places they mostly live alone.",
+                "science": "The mean merger rate of simulated haloes, for each mass and redshift up to 2, is multiplied by a power of the matter density in a ball of 7 Mpc/h round them. The same factor holds for great and small mergers."
+              },
+              "formula": "F = k * max(o, 1 / 10^6)^a * (M / P)^b",
+              "inputs": {
+                "M": {
+                  "kind": "web.halo_mass",
+                  "name": "the halo's mass today",
+                  "unit": "kg"
+                },
+                "P": {
+                  "kind": "model.pivot_mass",
+                  "name": "10^12 suns, the mass the fit is centred on",
+                  "unit": "kg"
+                },
+                "a": {
+                  "kind": "model.crowd_slope",
+                  "name": "how steeply mergers rise with the density around",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "model.mass_slope",
+                  "name": "how that changes with the halo's mass",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "model.average",
+                  "name": "how often in average surroundings, for a halo of 10^12 suns",
+                  "unit": "1"
+                },
+                "o": {
+                  "kind": "web.surroundings",
+                  "name": "density within 7 Mpc/h of the halo, over the universe's average",
+                  "unit": "1"
+                }
+              },
+              "name": "How much more often galaxies merge where it is crowded",
+              "outputs": {
+                "F": {
+                  "kind": "web.merger_crowding",
+                  "name": "mergers against the average for its mass",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1111/j.1365-2966.2009.14480.x",
+                "text": "Fakhouri and Ma 2009, MNRAS 394, 1825",
+                "where": "equation 11, the fit for the density with the halo's own mass left in"
+              }
+            },
+            "id": "sse.web.crowded_mergers",
+            "inputs": [
+              {
+                "letter": "o",
+                "port": "web.surroundings"
+              },
+              {
+                "letter": "M",
+                "port": "web.halo_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "F",
+                "port": "web.merger_crowding"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.968,
+                "description": "how often in average surroundings, for a halo of 10^12 suns",
+                "letter": "k",
+                "param": "average",
+                "range": [
+                  0.9,
+                  1.1
+                ]
+              },
+              {
+                "default": 1.98840987e+42,
+                "description": "10^12 suns, the mass the fit is centred on, kg",
+                "letter": "P",
+                "param": "pivot_mass",
+                "range": [
+                  1e+41,
+                  1e+44
+                ]
+              },
+              {
+                "default": 0.135,
+                "description": "how steeply mergers rise with the density around",
+                "letter": "a",
+                "param": "crowd_slope",
+                "range": [
+                  0,
+                  0.4
+                ]
+              },
+              {
+                "default": -0.0252,
+                "description": "how that changes with the halo's mass",
+                "letter": "b",
+                "param": "mass_slope",
+                "range": [
+                  -0.1,
+                  0.1
+                ]
+              }
+            ],
+            "references": [
+              "Fakhouri and Ma 2009, MNRAS 394, 1825: environmental dependence of dark matter halo growth I, halo merger rates; equation 11. doi:10.1111/j.1365-2966.2009.14480.x"
+            ],
+            "shown": "f = 0.968 (1 + δ₇)^0.135 (M / 10¹² M☉)^-0.0252",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "K": 0.8355719957448905,
+                  "S": 0.9451906652482969,
+                  "c": 3.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "K": 0.6368613623504084,
+                  "S": 0.8789537874501361,
+                  "c": 5.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "K": 0.45409550366865675,
+                  "S": 0.8180318345562189,
+                  "c": 10.0,
+                  "tolerance": 1e-6
+                },
+                {
+                  "K": 0.3378516507901407,
+                  "S": 0.7792838835967135,
+                  "c": 20.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Astronomers say where a galaxy's halo ends by how dense it is against the rest of the universe. The universe keeps thinning, so the line moves outward and the halo seems to grow, though nothing has fallen in.",
+                "science": "The edge holds 200 times the critical density, which goes as H². For a profile that stands still, M(<r)/r³ ∝ H² gives d ln r = 2/(3 - g) × -d ln H and d ln M = g d ln r, with g the slope of the mass inside r for a Navarro, Frenk and White profile."
+              },
+              "formula": "m = ln(1 + c) - c / (1 + c)\ng = c * c / ((1 + c) * (1 + c) * m)\nS = 2 / (3 - g)\nK = g * S",
+              "inputs": {
+                "c": {
+                  "kind": "web.concentration",
+                  "name": "the halo's edge over its scale radius",
+                  "unit": "1"
+                }
+              },
+              "name": "How a halo that nothing falls into still gains quoted mass",
+              "outputs": {
+                "K": {
+                  "kind": "web.mass_creep",
+                  "name": "how fast the mass inside it rises, the same way",
+                  "unit": "1"
+                },
+                "S": {
+                  "kind": "web.edge_creep",
+                  "name": "how fast the edge moves out, for each fall in the expansion rate, both as logs",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0004-637X/766/1/25",
+                "text": "Diemer et al. 2013, ApJ 766, 25",
+                "where": "a static profile read at a falling reference density; the closed form for an NFW profile is ours"
+              }
+            },
+            "id": "sse.web.settled_creep",
+            "inputs": [
+              {
+                "letter": "c",
+                "port": "web.concentration"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "S",
+                "port": "web.edge_creep"
+              },
+              {
+                "letter": "K",
+                "port": "web.mass_creep"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Diemer et al. 2013, ApJ 766, 25: the pseudo-evolution of halo mass; a halo that nothing falls into still gains quoted mass as the reference density falls. doi:10.1088/0004-637X/766/1/25"
+            ],
+            "shown": "d ln M = 2g / (3 - g) × -d ln H, with g = d ln M / d ln r at the edge",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 0.49999999999999994,
+                  "a": 0.2,
+                  "b": -0.7,
+                  "tolerance": 1e-6,
+                  "u": 0.0,
+                  "y": 0.0
+                },
+                {
+                  "A": 1.798711371344284,
+                  "a": 0.24,
+                  "b": -0.75,
+                  "tolerance": 1e-6,
+                  "u": 1.0,
+                  "y": -1.048711371344284
+                },
+                {
+                  "A": 10.664244564633126,
+                  "a": 0.3,
+                  "b": -0.9,
+                  "tolerance": 1e-6,
+                  "u": 2.5,
+                  "y": -9.314244564633126
+                }
+              ],
+              "explain": {
+                "curious": "Halos of dark matter start small and grow. Early on they grow fast, and later, as space stretches, they slow down.",
+                "science": "The two numbers follow from the spectrum of ripples for the mass the halo ends with. The rate is the same line's slope in the logarithm of the size of space."
+              },
+              "formula": "y = a * u + b * (exp(u) - 1)\nA = max(0, -(a + b * exp(u)))",
+              "inputs": {
+                "a": {
+                  "kind": "web.growth_power",
+                  "name": "the fit's α for the mass it ends with",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "web.growth_fall",
+                  "name": "the fit's β for the same mass",
+                  "unit": "1"
+                },
+                "u": {
+                  "kind": "web.log_stretch",
+                  "name": "how much space has stretched since, ln(1 + z)",
+                  "unit": "1"
+                }
+              },
+              "name": "How a halo grows on average",
+              "outputs": {
+                "A": {
+                  "kind": "web.average_growth_rate",
+                  "name": "how fast it grows then, d ln M / d ln a",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "web.log_mass_share",
+                  "name": "its mass then over its mass today, as a log",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1093/mnras/stv689",
+                "text": "Correa et al. 2015, MNRAS 450, 1514",
+                "where": "equation 14; the growth rate is its slope"
+              }
+            },
+            "id": "sse.web.average_growth",
+            "inputs": [
+              {
+                "letter": "u",
+                "port": "web.log_stretch"
+              },
+              {
+                "letter": "a",
+                "port": "web.growth_power"
+              },
+              {
+                "letter": "b",
+                "port": "web.growth_fall"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "y",
+                "port": "web.log_mass_share"
+              },
+              {
+                "letter": "A",
+                "port": "web.average_growth_rate"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Correa et al. 2015, MNRAS 450, 1514: the accretion history of dark matter haloes; the average growth of main progenitors. doi:10.1093/mnras/stv689"
+            ],
+            "shown": "M(z) = M₀ (1 + z)^α e^(β z)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 0.6,
+                  "F": 0.1,
+                  "K": 0.35,
+                  "r": 2.8499999999999996,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 1.5,
+                  "F": 0.8,
+                  "K": 0.6,
+                  "r": 1.725,
+                  "tolerance": 1e-6
+                },
+                {
+                  "A": 3.0,
+                  "F": 1.0,
+                  "K": 0.8,
+                  "r": 3.0,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Some galaxies have stopped being fed and some have not. We know how fast they all grow on average, so the ones still being fed must be growing faster than the average to make up for the rest.",
+                "science": "Closure: the average growth of a population is the fed haloes' and the settled haloes', each by its share. The logs are averaged, not the masses, which leaves the mean mass within a few hundredths of the published line at a Milky Way's mass and about a tenth low in its past growth at 10¹⁰ Suns."
+              },
+              "formula": "r = max(A, (A - (1 - F) * K) / F)",
+              "inputs": {
+                "A": {
+                  "kind": "web.average_growth_rate",
+                  "name": "average growth of all haloes that end at this mass, d ln M / d ln a",
+                  "unit": "1"
+                },
+                "F": {
+                  "kind": "web.fed_share",
+                  "name": "share of them still being fed",
+                  "unit": "1"
+                },
+                "K": {
+                  "kind": "web.settled_growth_rate",
+                  "name": "growth of one that nothing falls into, the same way",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast a halo grows while the web still feeds it",
+              "outputs": {
+                "r": {
+                  "kind": "web.fed_growth_rate",
+                  "name": "growth of one still being fed, the same way",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1093/mnras/stv689",
+                "text": "Correa et al. 2015, MNRAS 450, 1514",
+                "where": "the average growth; that fed and settled haloes must add up to it is bookkeeping, and ours"
+              }
+            },
+            "id": "sse.web.fed_rate",
+            "inputs": [
+              {
+                "letter": "A",
+                "port": "web.average_growth_rate"
+              },
+              {
+                "letter": "K",
+                "port": "web.settled_growth_rate"
+              },
+              {
+                "letter": "F",
+                "port": "web.fed_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "r",
+                "port": "web.fed_growth_rate"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Correa et al. 2015, MNRAS 450, 1514: the accretion history of dark matter haloes; the average growth of main progenitors. doi:10.1093/mnras/stv689",
+              "Borzyszkowski et al. 2017, MNRAS 469, 594: how the cosmic web inhibits halo growth; a halo grows only while its linear density beats the lopsided part of the tide, δ > λ1 - λ3 (equations 3 and 4). doi:10.1093/mnras/stx873"
+            ],
+            "shown": "r = (A - (1 - F) K) / F",
             "version": "1.0.0"
           }
         ],
@@ -82638,6 +83163,34 @@
         "range": null
       },
       {
+        "description": "average growth of all haloes that end at one mass, for each growth of space",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.average_growth_rate",
+        "range": null
+      },
+      {
+        "description": "edge of a halo over its scale radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.concentration",
+        "range": null
+      },
+      {
         "description": "density at a place in the cosmic web over the universe's mean",
         "dim": [
           0,
@@ -82652,6 +83205,20 @@
         "range": null
       },
       {
+        "description": "how fast the edge of a halo that nothing falls into moves out as the universe thins",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.edge_creep",
+        "range": null
+      },
+      {
         "description": "how fast the universe expands at a time",
         "dim": [
           0,
@@ -82663,6 +83230,34 @@
           0
         ],
         "id": "web.expansion_rate",
+        "range": null
+      },
+      {
+        "description": "growth of a halo the cosmic web still feeds, for each growth of space",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.fed_growth_rate",
+        "range": null
+      },
+      {
+        "description": "share of haloes the cosmic web is still feeding",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.fed_share",
         "range": null
       },
       {
@@ -82691,6 +83286,34 @@
           0
         ],
         "id": "web.gas_temperature",
+        "range": null
+      },
+      {
+        "description": "how the average halo's growth slows",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.growth_fall",
+        "range": null
+      },
+      {
+        "description": "how steeply the average halo grew at first",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.growth_power",
         "range": null
       },
       {
@@ -82736,6 +83359,62 @@
         "range": null
       },
       {
+        "description": "a halo's mass at a date over its mass today, as a log",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.log_mass_share",
+        "range": null
+      },
+      {
+        "description": "how much space has stretched since a date, as a log",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.log_stretch",
+        "range": null
+      },
+      {
+        "description": "how fast the quoted mass of a halo that nothing falls into rises as the universe thins",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.mass_creep",
+        "range": null
+      },
+      {
+        "description": "how often haloes fall into this one, over the average for its mass",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.merger_crowding",
+        "range": null
+      },
+      {
         "description": "spread of density today down to one size of structure, if ripples only grew evenly",
         "dim": [
           0,
@@ -82778,6 +83457,20 @@
         "range": null
       },
       {
+        "description": "growth of a halo that nothing falls into, for each growth of space",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.settled_growth_rate",
+        "range": null
+      },
+      {
         "description": "mass of a galaxy's stars",
         "dim": [
           0,
@@ -82803,6 +83496,48 @@
           0
         ],
         "id": "web.star_rate",
+        "range": null
+      },
+      {
+        "description": "density of matter round a halo, out to several times its reach, over the universe's average",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.surroundings",
+        "range": null
+      },
+      {
+        "description": "strongest squeeze of the cosmic web's tide at a place, grown evenly to today",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.tide_squeeze",
+        "range": null
+      },
+      {
+        "description": "weakest squeeze of the cosmic web's tide at a place, grown evenly to today; below zero it stretches",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "web.tide_stretch",
         "range": null
       },
       {

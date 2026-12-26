@@ -55,6 +55,10 @@ pub const REF_TZA_SIGMA: f64 = 1.0;
 /// threshold for a void share (more draws, a finer quantile).
 const TWEB_DRAWS: u64 = 20_000;
 
+/// The octaves a halo's tide is read from: down to half a Mpc between
+/// points, finer than the patch of the smallest catalogued halo.
+pub const TIDE_OCTAVES: u32 = 8;
+
 impl Default for WebParams {
     fn default() -> Self {
         WebParams {
@@ -97,7 +101,12 @@ pub struct Web {
     pub amplitude: Vec<f64>,
     /// sigma^2(R_j) of the field summed to octave j (the target).
     pub variance: Vec<f64>,
-    draws: Vec<Draws>,
+    /// Every octave a halo's tide is read from (`TIDE_OCTAVES` or more):
+    /// amplitude, variance summed to it, and its draws. The first
+    /// `params.octaves` are the web's own.
+    tide: Vec<(f64, f64, Draws)>,
+    /// λ1 - λ3 of a unit field's tide, sorted: how lopsided tides are.
+    spreads: Vec<f64>,
     /// The T-web threshold in units of the smoothed field's spread that
     /// gives `params.void_fraction` (None: the fixed `tidal_threshold`).
     void_t: Option<(f64, Vec<[f64; 3]>)>,
@@ -206,28 +215,27 @@ impl Web {
             return Err("octaves must be 1 to 16".into());
         }
         let kv = m::pow(kernel_variance_1d(), 3.0);
-        let mut amplitude = vec![];
-        let mut variance = vec![];
+        let mut tide = vec![];
         let mut prev = 0.0;
-        for j in 0..params.octaves {
+        for j in 0..params.octaves.max(TIDE_OCTAVES) {
             let spacing = params.top_spacing_mpc / m::pow(2.0, f64::from(j));
             let s2 = cosmo.sigma2_r(CELL_RADIUS * spacing);
-            amplitude.push(m::sqrt((s2 - prev).max(0.0) / kv));
-            variance.push(s2);
+            let draws = Stream::new(&format!("cosmos.web.o{j}.v1"))
+                .map(|s| Draws::new(*seed, universe.clone(), s))
+                .map_err(|e| e.0)?;
+            tide.push((m::sqrt((s2 - prev).max(0.0) / kv), s2, draws));
             prev = s2;
         }
-        let draws = (0..params.octaves)
-            .map(|j| {
-                Stream::new(&format!("cosmos.web.o{j}.v1"))
-                    .map(|s| Draws::new(*seed, universe.clone(), s))
-                    .map_err(|e| e.0)
-            })
-            .collect::<Result<_, _>>()?;
+        let own = &tide[..params.octaves as usize];
+        let amplitude = own.iter().map(|t| t.0).collect();
+        let variance = own.iter().map(|t| t.1).collect();
+        let unit = tweb_draws(seed, universe)?;
+        let mut spreads: Vec<f64> = unit.iter().map(|e| e[0] - e[2]).collect();
+        spreads.sort_by(f64::total_cmp);
         let void_t = match params.void_fraction {
             Some(f) => {
-                let d = tweb_draws(seed, universe)?;
-                void_threshold(f, REF_TZA_SIGMA, &d)?;
-                Some((f, d))
+                void_threshold(f, REF_TZA_SIGMA, &unit)?;
+                Some((f, unit))
             }
             None => None,
         };
@@ -235,9 +243,21 @@ impl Web {
             params,
             amplitude,
             variance,
-            draws,
+            tide,
+            spreads,
             void_t,
         })
+    }
+
+    /// The share of haloes the web still feeds while a lopsided tide (λ1 -
+    /// λ3, over the field's spread at their mass) up to `most` has not won
+    /// (block `sse.web.feeding_ends`). The lopsided part of a Gaussian tide
+    /// does not depend on the density there (Doroshkevich 1970), so standing
+    /// on a peak does not change the share.
+    // plumbing: counts the draws under the law's limit.
+    pub fn fed_share(&self, most: f64) -> f64 {
+        let n = self.spreads.partition_point(|x| *x < most);
+        n.max(1) as f64 / self.spreads.len() as f64
     }
 
     pub fn spacing(&self, j: u32) -> f64 {
@@ -256,7 +276,7 @@ impl Web {
         let off = 1_i64 << 20;
         let enc = |v: i64| ((v + off) as u64) & 0x1f_ffff;
         let idx = (enc(ix) << 42) | (enc(iy) << 21) | enc(iz);
-        self.draws[j as usize].normal(idx >> 1 | (idx & 1) << 62)
+        self.tide[j as usize].2.normal(idx >> 1 | (idx & 1) << 62)
     }
 
     /// One octave of delta0 at x (comoving Mpc), before its amplitude.
@@ -308,27 +328,64 @@ impl Web {
     /// Tidal tensor (Hessian of the potential) by central differences with
     /// a step of a quarter of the finest included spacing.
     pub fn tidal(&self, cache: &mut Cache, x: [f64; 3], upto: u32) -> [[f64; 3]; 3] {
-        self.tidal_part(cache, x, upto, 1.0)
+        let n = upto.min(self.params.octaves - 1) as usize;
+        self.tidal_of(cache, x, &self.amplitude[..=n])
     }
 
-    /// As `tidal`, with the last octave at a share of its amplitude: the tide
-    /// smoothed at any scale, not only an octave's.
-    pub fn tidal_part(
-        &self,
-        cache: &mut Cache,
-        x: [f64; 3],
-        upto: u32,
-        last: f64,
-    ) -> [[f64; 3]; 3] {
-        let top = upto.min(self.params.octaves - 1);
+    /// The tidal tensor today where matter started at x, of the field
+    /// smoothed to a variance `s2` (linear, today's): every octave coarser
+    /// than that, and the share of the next that makes it up. It reads the
+    /// web down to `TIDE_OCTAVES` however few octaves this web is drawn
+    /// with, so a halo's tide is the same whoever asks. A variance finer
+    /// than the last octave gives all there is.
+    pub fn tide_smoothed(&self, cache: &mut Cache, x: [f64; 3], s2: f64) -> [[f64; 3]; 3] {
+        let parts = self.smoothed_to(s2);
+        self.tidal_of(cache, x, &parts)
+    }
+
+    /// Density in units of the mean today, where matter started at x, of the
+    /// field smoothed to a variance `s2` as `tide_smoothed` does (lognormal,
+    /// as `density`).
+    // plumbing: sums the web's octaves and reads them as `density` does.
+    pub fn density_smoothed(&self, cache: &mut Cache, x: [f64; 3], s2: f64) -> f64 {
+        let parts = self.smoothed_to(s2);
+        let d: f64 = parts
+            .iter()
+            .enumerate()
+            .map(|(j, a)| a * self.octave(cache, j as u32, x))
+            .sum();
+        m::exp(d - 0.5 * s2)
+    }
+
+    /// The octaves' amplitudes that make up a variance `s2`: every octave
+    /// coarser than that, and the share of the next that makes it up.
+    // plumbing: picks octaves until their variances add up.
+    fn smoothed_to(&self, s2: f64) -> Vec<f64> {
+        let mut parts = vec![];
+        let mut below = 0.0;
+        for (amplitude, variance, _) in &self.tide {
+            if *variance >= s2 {
+                let share = (s2 - below).max(0.0) / (variance - below).max(f64::MIN_POSITIVE);
+                parts.push(m::sqrt(share) * amplitude);
+                break;
+            }
+            parts.push(*amplitude);
+            below = *variance;
+        }
+        parts
+    }
+
+    /// The tidal tensor of octaves at the given amplitudes, by central
+    /// differences with a step of a quarter of the finest one's spacing.
+    fn tidal_of(&self, cache: &mut Cache, x: [f64; 3], amplitude: &[f64]) -> [[f64; 3]; 3] {
+        let top = amplitude.len() as u32 - 1;
         let h = 0.25 * self.spacing(top);
         let mut at = |d: [f64; 3]| -> f64 {
             let y = [x[0] + d[0], x[1] + d[1], x[2] + d[2]];
             (0..=top)
                 .map(|j| {
                     let k = m::PI / self.spacing(j);
-                    let part = if j == top { last } else { 1.0 };
-                    -part * self.amplitude[j as usize] * self.octave(cache, j, y) / (k * k)
+                    -amplitude[j as usize] * self.octave(cache, j, y) / (k * k)
                 })
                 .sum()
         };

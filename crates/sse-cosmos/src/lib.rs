@@ -4,6 +4,7 @@
 //! populations and events above it.
 #![forbid(unsafe_code)]
 
+pub mod accounts;
 pub mod aftermath;
 pub mod arms;
 pub mod assembly;
@@ -36,6 +37,7 @@ pub mod star_tree;
 pub mod stars;
 pub mod strands;
 pub mod structure;
+pub mod supply;
 pub mod tail_dwarfs;
 pub mod tails;
 pub mod web;

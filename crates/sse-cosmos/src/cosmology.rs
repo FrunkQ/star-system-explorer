@@ -6,7 +6,7 @@
 //! - cosmic time t(a) by fixed Gauss-Legendre quadrature (with radiation),
 //!   and the matter-plus-Lambda closed form t(a) = 2/(3 H0 sqrt(OL)) asinh(sqrt(OL/Om) a^1.5)
 //!   for the atom (both agree to 0.1 percent below z = 10);
-//! - linear growth D(a): Carroll, Press and Turner 1992 eq. 29, normalised to D(1) = 1,
+//! - linear growth D(a), stepped from its equation, normalised to D(1) = 1,
 //!   with the exact Heath 1977 integral kept as the check;
 //! - matter power spectrum P(k) proportional to k^ns T(k)^2 with the Eisenstein and Hu 1998
 //!   no-wiggle transfer function, normalised to sigma8;
@@ -149,14 +149,16 @@ pub struct Cosmology {
     pub sigma_table: Vec<(f64, f64)>,
     /// Power-spectrum amplitude fixed by sigma8.
     pub amplitude: f64,
-    /// DM2: with w other than −1, the growth factor stepped from its
-    /// equation, (ln a, D unnormalised) on a fixed grid; empty for Λ.
+    /// The growth factor stepped from its equation, (ln a, D unnormalised)
+    /// on a fixed grid, for any dark energy (DM2; Λ too since GW1).
     pub growth_table: Vec<(f64, f64)>,
 }
 
-/// The growth table's grid: ln a from this to 0.5, in this many steps.
+/// The growth table's grid: ln a between these, in this many steps. By its
+/// end dark energy has long stopped growth, so after it growth holds.
 const GROWTH_LN_A0: f64 = -9.210_340_371_976_184; // ln 1e-4
-const GROWTH_STEPS: usize = 2000;
+const GROWTH_LN_A1: f64 = 4.0;
+const GROWTH_STEPS: usize = 2720;
 
 impl Cosmology {
     pub fn new(p: Params) -> Self {
@@ -176,9 +178,7 @@ impl Cosmology {
             amplitude: 1.0,
             growth_table: vec![],
         };
-        if !c.is_lambda() {
-            c.growth_table = c.growth_steps();
-        }
+        c.growth_table = c.growth_steps();
         let r8 = 8.0 / h;
         c.amplitude = (c.p.sigma8 * c.p.sigma8) / c.sigma2_r(r8);
         c.sigma_table = (0..=280)
@@ -241,7 +241,7 @@ impl Cosmology {
             let a = m::exp(x);
             (v, -(2.0 + dlnh(a)) * v + 1.5 * om(a) * d)
         };
-        let h = (0.5 - GROWTH_LN_A0) / GROWTH_STEPS as f64;
+        let h = (GROWTH_LN_A1 - GROWTH_LN_A0) / GROWTH_STEPS as f64;
         let mut x = GROWTH_LN_A0;
         let a0 = m::exp(x);
         let (mut d, mut v) = (a0, a0);
@@ -265,6 +265,9 @@ impl Cosmology {
         let x = m::ln(a.max(1.0e-12));
         if x <= table[0].0 {
             return table[0].1 * a / m::exp(table[0].0);
+        }
+        if x >= table[table.len() - 1].0 {
+            return table[table.len() - 1].1;
         }
         let h = table[1].0 - table[0].0;
         let i = (((x - table[0].0) / h) as usize).min(table.len() - 2);
@@ -338,35 +341,30 @@ impl Cosmology {
         self.time_of_scale(1.0)
     }
 
-    /// Omega_m(a) and Omega_L(a).
-    fn omegas(&self, a: f64) -> (f64, f64) {
-        let e2 = self.e(a) * self.e(a);
-        (
-            self.p.omega_m / (a * a * a) / e2,
-            self.omega_l * self.dark_energy(a) / e2,
-        )
-    }
-
-    /// The growth equation stepped even for Λ (the check against the
-    /// closed forms).
-    pub fn growth_by_steps(&self, a: f64) -> f64 {
-        let t = self.growth_steps();
-        self.growth_stepped(&t, a) / self.growth_stepped(&t, 1.0)
-    }
-
-    /// Linear growth factor, Carroll, Press and Turner 1992, D(1) = 1; with
-    /// w other than −1, stepped from its equation (DM2).
+    /// Linear growth factor, D(1) = 1, stepped from its equation for any
+    /// dark energy. (Carroll, Press and Turner's 1992 fit for Λ was used
+    /// until GW1: good to 0.2% in the past, but after a = 2 it falls back
+    /// to nothing where the true growth levels off.)
     pub fn growth(&self, a: f64) -> f64 {
-        if !self.growth_table.is_empty() {
-            let t = &self.growth_table;
-            return self.growth_stepped(t, a) / self.growth_stepped(t, 1.0);
+        let t = &self.growth_table;
+        self.growth_stepped(t, a) / self.growth_stepped(t, 1.0)
+    }
+
+    /// The scale factor at which growth reaches `d`; None when dark energy
+    /// stops it first.
+    // plumbing: reads the growth table backwards.
+    pub fn scale_of_growth(&self, d: f64) -> Option<f64> {
+        let t = &self.growth_table;
+        let want = d * self.growth_stepped(t, 1.0);
+        let i = t.partition_point(|p| p.1 < want);
+        if i >= t.len() {
+            return None;
         }
-        let g = |om: f64, ol: f64| {
-            2.5 * om / (m::pow(om, 4.0 / 7.0) - ol + (1.0 + 0.5 * om) * (1.0 + ol / 70.0))
-        };
-        let (om, ol) = self.omegas(a);
-        let (o1, l1) = self.omegas(1.0);
-        a * g(om, ol) / g(o1, l1)
+        if i == 0 {
+            return Some(m::exp(t[0].0) * want / t[0].1);
+        }
+        let (p, q) = (t[i - 1], t[i]);
+        Some(m::exp(p.0 + (q.0 - p.0) * (want - p.1) / (q.1 - p.1)))
     }
 
     /// Exact growing mode for matter plus Lambda (Heath 1977): D proportional to
@@ -496,7 +494,7 @@ use sse_atoms::common::{dims, param, port, positive, Def};
 use sse_core::Dimension as D;
 use sse_flow::{Atom, CostClass};
 
-const CPT: &str = "Carroll, S. M., Press, W. H. and Turner, E. L. 1992, ARA&A 30, 499. doi:10.1146/annurev.aa.30.090192.002435";
+const HEATH: &str = "Heath, D. J. 1977, MNRAS 179, 351. doi:10.1093/mnras/179.3.351";
 const PLANCK: &str = "Planck Collaboration 2020, Planck 2018 results VI, A&A 641, A6. doi:10.1051/0004-6361/201833910";
 const PEEBLES: &str = "Peebles, P. J. E. 1993, Principles of Physical Cosmology, Princeton University Press, eq. 13.20";
 
@@ -579,18 +577,24 @@ pub fn atoms() -> Vec<Box<dyn Atom>> {
             outputs: vec![port("growth", "cosmo.growth", D::NONE, None)],
             params: cosmo_params(),
             cost: CostClass::Trivial,
-            references: &[CPT],
+            references: &[HEATH],
             curious: "Small lumps in the early universe grow as gravity pulls matter in; dark energy slows that growth down.",
-            science: "Linear growth factor of density fluctuations, normalised to 1 today; accurate to about 1 percent against the exact integral.",
-            formula: "D(a) = a g(a) / g(1), g = 2.5 Ω_m / (Ω_m^(4/7) − Ω_Λ + (1 + Ω_m/2)(1 + Ω_Λ/70))",
+            science: "Linear growth factor of density fluctuations, normalised to 1 today: Heath's integral, exact for matter, curvature and dark energy (radiation ignored).",
+            formula: "D(a) = G(a) / G(1), G(a) = H(a) ∫₀ᵃ da′ / (a′ H(a′))³",
             f: |i, p| {
                 let a = positive(i[0], "scale factor")?;
-                let gf = |aa: f64| {
-                    let e2 = p[1] / (aa * aa * aa) + p[2] + (1.0 - p[1] - p[2]) / (aa * aa);
-                    let (om, ol) = (p[1] / (aa * aa * aa) / e2, p[2] / e2);
-                    aa * 2.5 * om / (m::pow(om, 4.0 / 7.0) - ol + (1.0 + 0.5 * om) * (1.0 + ol / 70.0))
+                let h = |x: f64| m::sqrt(p[1] / (x * x * x) + (1.0 - p[1] - p[2]) / (x * x) + p[2]);
+                // In s = a^(5/2), which the integral follows while matter rules.
+                let g = |a: f64| {
+                    let top = m::pow(a, 2.5);
+                    let f = |s: f64| {
+                        let x = m::pow(s.max(1.0e-300), 0.4);
+                        let r = x * h(x);
+                        0.4 * m::pow(x, -1.5) / (r * r * r)
+                    };
+                    h(a) * quad(&f, 0.0, top, 32)
                 };
-                Ok(vec![gf(a) / gf(1.0)])
+                Ok(vec![g(a) / g(1.0)])
             },
         }
         .build(),

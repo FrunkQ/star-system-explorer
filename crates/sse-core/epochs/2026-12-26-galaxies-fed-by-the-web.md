@@ -1,0 +1,1 @@
+Every galaxy is fed by the piece of cosmic web it sits in until the web's tide starves it, and everything that ever fell into it, great and small, is one list drawn from its own mass. Galaxies, their collisions, satellites and stars are drawn anew, and the home galaxy with them.

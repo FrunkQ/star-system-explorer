@@ -7,7 +7,7 @@ use crate::Kernel;
 use serde_json::{json, Value};
 
 /// A galaxy with a near-equal companion, two discs' tails and small ones too.
-const AT: &str = "u:h2/cell:-1.0.0/halo:0";
+const AT: &str = "u:h2/cell:1.-1.-1/halo:0";
 
 fn send(k: &mut Kernel, v: Value) -> Value {
     serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
@@ -54,7 +54,7 @@ fn opened() -> Kernel {
 fn chart(k: &mut Kernel) -> Value {
     let r = send(
         k,
-        json!({"op": "galaxy_chart", "halo": AT, "cell": [-1, 0, 0]}),
+        json!({"op": "galaxy_chart", "halo": AT, "cell": [1, -1, -1]}),
     );
     assert_eq!(r["type"], "galaxy_charted", "{r}");
     r["chart"].clone()
@@ -77,7 +77,7 @@ fn every_named_galaxy_figure_reaches_a_galaxy() {
     let first = (chart(&mut k), tails(&mut k));
     let figures = base("base-cosmology")["provides"]["other"]["figures"].clone();
     let figures = figures.as_array().unwrap();
-    assert!(figures.len() >= 19);
+    assert!(figures.len() >= 18);
     let mut still = vec![];
     for f in figures {
         let id = f["id"].as_str().unwrap();
@@ -108,10 +108,10 @@ fn galaxy_figures_do_what_their_names_say() {
     let great = |c: &Value| c["mergers"].as_array().unwrap().len();
     let fell = |c: &Value| c["assembly"]["members"].as_u64().unwrap();
     assert!(great(&was) > 0);
-    // No collisions of like size, and more of them.
-    assert_eq!(great(&at("cosmology/haloes.major_often", 0.0)), 0);
-    assert!(great(&at("cosmology/haloes.major_often", 2.0)) > great(&was));
-    // Half as many small galaxies falling in: about half the members. (Up is
+    // Nothing falling in: no collisions either, for they are the same list.
+    let none = at("cosmology/haloes.assembly.shmf_n0", 0.0);
+    assert_eq!((great(&none), fell(&none)), (0, 0));
+    // Half as many galaxies falling in: about half the members. (Up is
     // held by the galaxy's own mass: it cannot swallow more than it weighs.)
     let fewer = fell(&at("cosmology/haloes.assembly.shmf_n0", 0.105)) as f64;
     let times = fewer / fell(&was) as f64;
@@ -125,8 +125,8 @@ fn galaxy_figures_do_what_their_names_say() {
 /// A cosmology that does not read refuses its pack by name.
 #[test]
 fn a_broken_cosmology_is_refused() {
-    let mut bad = with("cosmology/haloes.major_often", 2.0);
-    bad["provides"]["other"]["cosmology"]["haloes"]["major_often"] = json!("often");
+    let mut bad = with("cosmology/haloes.assembly.shmf_n0", 2.0);
+    bad["provides"]["other"]["cosmology"]["haloes"]["assembly"]["shmf_n0"] = json!("often");
     let r = send(&mut Kernel::new(), json!({"op":"load_stack","packs":[bad]}));
     assert_eq!(r["type"], "stack_rejected", "{r}");
     let why = r["issues"][0].as_str().unwrap();
@@ -140,7 +140,7 @@ fn a_broken_cosmology_is_refused() {
 /// and the pack it makes keeps everything else, the present to the second.
 #[test]
 fn a_galaxy_figure_is_found_and_set() {
-    let id = "cosmology/haloes.major_often";
+    let id = "cosmology/haloes.assembly.shmf_n0";
     let mut k = opened();
     let r = send(
         &mut k,
@@ -152,13 +152,14 @@ fn a_galaxy_figure_is_found_and_set() {
     let r = send(
         &mut k,
         json!({"op": "try_changes", "draft": {"said": "More collisions", "by": "orac",
-            "items": [{"set": id, "value": 2}]}}),
+            "items": [{"set": id, "value": 0.35}]}}),
     );
     assert_eq!(r["ok"], true, "{r}");
-    let was = chart(&mut k)["mergers"].as_array().unwrap().len();
+    let fell = |c: &Value| c["assembly"]["members"].as_u64().unwrap();
+    let was = fell(&chart(&mut k));
     load(&mut k, Some(r["pack"].clone()));
     let now = chart(&mut k);
-    assert!(now["mergers"].as_array().unwrap().len() > was);
+    assert!(fell(&now) > was);
     let c = &r["pack"]["provides"]["other"]["cosmology"];
     let present = base("base-cosmology")["provides"]["other"]["cosmology"]["params"].clone();
     assert_eq!(c["params"], present);

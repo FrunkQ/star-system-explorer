@@ -241,12 +241,24 @@ fn rings_glow_in_hydrogen_by_their_young_stars() {
 /// measured bars are.
 #[test]
 fn the_rings_hold_what_the_galaxy_has() {
-    let mut k = open("gz");
-    // An elliptical, and a disc still making stars.
+    // A great galaxy whose black hole keeps all its gas out, by a pack (left
+    // alone, even the greatest holds a little from the last one it
+    // swallowed), and a disc still making stars.
     for (cell, halo, dead) in [
         ([-1, 0, 0], "u:gz/cell:-1.0.0/halo:0", true),
         ([0, 0, 0], "u:gz/cell:0.0.0/halo:1", false),
     ] {
+        let mut k = open("gz");
+        if dead {
+            let text = include_str!("../../../packs/base-cosmology/pack.json");
+            let mut pack: Value = serde_json::from_str(text).unwrap();
+            pack["id"] = json!("test.quiet");
+            let galaxy = &mut pack["provides"]["other"]["cosmology"]["galaxy"];
+            assert!(galaxy["quench_black_hole"].is_number());
+            galaxy["quench_black_hole"] = json!(1.0e-3);
+            let r = send(&mut k, json!({"op":"load_stack","packs":[pack]}));
+            assert_eq!(r["type"], "stack_loaded", "{r}");
+        }
         let c = send(&mut k, json!({"op":"galaxy_chart","halo":halo,"cell":cell}));
         let now = &c["chart"]["now"];
         assert!(now.is_object(), "{c}");

@@ -62,15 +62,14 @@ crates/sse-climate/src/water.rs::fu_evaporation
 crates/sse-climate/src/water.rs::phi
 crates/sse-climate/src/wind.rs::expect
 crates/sse-codes/src/lib.rs::sig_figures
+crates/sse-cosmos/src/assembly.rs::count
 crates/sse-cosmos/src/assembly.rs::mass_today_for
-crates/sse-cosmos/src/assembly.rs::tree
 crates/sse-cosmos/src/cosmology.rs::atoms
 crates/sse-cosmos/src/cosmology.rs::collapse_redshift
 crates/sse-cosmos/src/cosmology.rs::comoving_mpc
 crates/sse-cosmos/src/cosmology.rs::dark_energy
 crates/sse-cosmos/src/cosmology.rs::e
 crates/sse-cosmos/src/cosmology.rs::erfc
-crates/sse-cosmos/src/cosmology.rs::growth
 crates/sse-cosmos/src/cosmology.rs::growth_exact
 crates/sse-cosmos/src/cosmology.rs::growth_stepped
 crates/sse-cosmos/src/cosmology.rs::growth_steps
@@ -126,9 +125,7 @@ crates/sse-cosmos/src/haloes.rs::bin_table
 crates/sse-cosmos/src/haloes.rs::cell_from
 crates/sse-cosmos/src/haloes.rs::correa
 crates/sse-cosmos/src/haloes.rs::dn_dlnm
-crates/sse-cosmos/src/haloes.rs::fmbk_rate
 crates/sse-cosmos/src/haloes.rs::link_neighbours
-crates/sse-cosmos/src/haloes.rs::mass_at
 crates/sse-cosmos/src/haloes.rs::place
 crates/sse-cosmos/src/haloes.rs::poisson
 crates/sse-cosmos/src/haloes.rs::st_bias
