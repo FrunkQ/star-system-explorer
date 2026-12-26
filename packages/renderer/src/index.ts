@@ -237,7 +237,7 @@ export { grainAlbedo, indexTableOf, layerReflectance, mixAlbedo, seenColour, GRA
 export type { GrainShare, IndexTable } from "./sheet-optics.ts";
 export { CROWN_SHADE, grown, grownNear, kindRgb, kindWeight, MOIST_SPAN, plantsOver, plantsRgba, readLiving, standRgb, withLiving } from "./living-look.ts";
 export type { LivingReader } from "./living-look.ts";
-export { findJungle, findSetting, thickestWoods, type FoundWoods, type Woods } from "./find-ground.ts";
+export { findSetting } from "./find-ground.ts";
 export { readStains, stainFacts, stainHue, stainNote, stainPrepared, stainTiles, STAIN_GRAIN_UM } from "./stain-look.ts";
 export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
 // Small bodies' own shapes in True (SB3, small-body.ts).

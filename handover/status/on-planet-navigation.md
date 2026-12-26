@@ -14,6 +14,7 @@ saved alongside - pois are worth saving for fast access again. And any metadata 
 | NAV4 hop time on a real GPU (Alex's PC) | to do: headless software WebGL makes a hop 8 to 9 s against 2 to 3 s of kernel work | |
 | NAV3 points kept across reloads | waits on the kept-results store: region scans and cave surveys become kept stages (`ground.region`, `surface.caves`), saved in local saves by KR3; nothing to build here. Kept stages landed (`ground.site`, `surface.caves`, PR 1071), so a return visit is a store lookup; KR3 not started | |
 | NAV5 places a GM marks by hand (V3 gaps 3 and 9) | built (this PR), on the collapse engine's R0b `make_thing` | packages/NAV5-named-places.md |
+| FP1 "Find a place": every kind of land a world has, in place of "Find a jungle" (thread "Find a place of any biome") | built, 26 Dec 2026 | packages/FP1-find-a-place.md |
 
 ## Boundaries
 - No new point-of-interest generator: every point is a feature the kernel already labelled (GU3d labels, the survey

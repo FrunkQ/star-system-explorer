@@ -7,7 +7,7 @@ the walk "Drop into the jungle" (`jungle-drop.walk.json`). Its pieces are ordina
 
 - **Varrow and Ixora** (`packs/base-starters`, `varrow`): made up, so they enter as authored, not as measured. Only the
   star, orbit, size, water, air and the plants' pigment are typed. Climate, ground, weather and woods are worked out.
-- **Find a jungle** (`renderer/src/find-ground.ts`, the Land screen): reads what grows over the whole world, takes the
+- **Find a jungle** (now "Thick woods" under "Find a place", `FP1-find-a-place.md`): reads what grows over the whole world, takes the
   eight thickest woods, asks the weather at each, and goes to the one it rains on most. About 7 s here. It says why
   where there are none. The ground differs in every campaign, so a place to go is never typed.
 - **Put something here** works on a spot chosen on the map, before going down.
