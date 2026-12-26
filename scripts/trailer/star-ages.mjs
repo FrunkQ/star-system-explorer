@@ -1,6 +1,6 @@
 // Films a star growing old in True: Look ahead's own steps, one picture each, at Real scale with the interface hidden.
 // Usage (after scripts/build-shell.sh): node scripts/trailer/star-ages.mjs --out <dir> [--gyr 40] [--from 88] [--to 186]
-//   [--notches 18] [--width 1280] [--height 800] [--gpu]
+//   [--notches 18] [--width 1280] [--height 800] [--scale 2 (sharper, the same framing)] [--every 1] [--gpu]
 //   [--starter varrow (a system the app brings, in place of Kestrel)] [--list (print the events and steps, film nothing)]
 // Writes step-<n>.jpg and steps.json (each step's words and age). The sample system Kestrel: its star leaves the main
 // sequence, swallows Ember, Sable and Tarn at about 29.1 Gyr, and ends a white dwarf. Several runs with their own
@@ -14,7 +14,7 @@ const { values: v } = parseArgs({
   options: {
     out: { type: "string" }, gyr: { type: "string", default: "40" }, from: { type: "string", default: "88" }, to: { type: "string", default: "186" },
     notches: { type: "string", default: "18" }, width: { type: "string", default: "1280" }, height: { type: "string", default: "800" }, gpu: { type: "boolean", default: false },
-    starter: { type: "string" }, list: { type: "boolean", default: false }, every: { type: "string", default: "1" },
+    starter: { type: "string" }, list: { type: "boolean", default: false }, every: { type: "string", default: "1" }, scale: { type: "string", default: "1" },
   },
 });
 if (!v.out) throw new Error("--out <dir> is needed");
@@ -24,7 +24,7 @@ const viewport = { width: Number(v.width), height: Number(v.height) };
 const server = await serve();
 const browser = await chromium.launch(v.gpu ? { channel: "chrome", args: ["--force_high_performance_gpu"] } : {});
 try {
-  const page = await (await browser.newContext({ viewport, reducedMotion: "reduce" })).newPage();
+  const page = await (await browser.newContext({ viewport, deviceScaleFactor: Number(v.scale), reducedMotion: "reduce" })).newPage();
   await startAt(page, server.base);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
   if (v.starter) {
