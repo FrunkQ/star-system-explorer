@@ -133,7 +133,8 @@ export { betterDriveYear, brokerDrives, brokerRecipe, drawUp, driveFor, enginesT
 export type { BrokerCourse, BrokerDoors, BrokerDrive, BrokerJob, BrokerLeg, BrokerResult, BrokerSize, BrokerWayOut, FuelRecipes } from "./ship-broker.ts";
 export { hangingOff, MAX_DRAWN_RPM, ShipStand, shipPose, type ShipFrame, type ShipPose, type SpinAbout } from "./ship-states.ts";
 export type { Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, FreePoint, PlacedPart } from "./ship-build.ts";
-export { assemblyAt, assemblySteps, craftModel, dayOf, heldBuilds, packDesigns } from "./assembly.ts";
+export { beatAt, lightsSetting, partLamps, runningLights, SIMPLE_LIGHTS, type ShipLamp } from "./running-lights.ts";
+export { assemblyAt, assemblySteps, craftModel, dayOf, dressed, heldBuilds, packDesigns } from "./assembly.ts";
 export type { Assembly, AssemblyElement, CraftDesign, Placement as AssemblyPlacement } from "./assembly.ts";
 export { engineRing, rocketLine, rocketRecipe } from "./rockets.ts";
 export type { Rocket, RocketStage } from "./rockets.ts";

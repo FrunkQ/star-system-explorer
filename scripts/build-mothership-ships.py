@@ -17,8 +17,8 @@ NS = "fan.mothership-ships"
 VERSION = "0.1.0"
 YEAR = 2366
 
-WHITE, GREY, DARK, STEEL, BLACK, FOIL, YELLOW, RUST = "#D9D8D2", "#8E9294", "#4A4E53", "gunmetal", "radiator-black", "foil-gold", "#C99A2E", "#8C4A32"
-DRIVE, TANK, NAVY, GREEN, RED = "drive-metal", "blanket-white", "#3B4658", "#5B6658", "#A8352A"
+WHITE, GREY, DARK, STEEL, BLACK, FOIL, YELLOW, RUST = "#B4B1A6", "#7C807F", "#4A4E53", "#62676B", "radiator-black", "foil-gold", "#C99A2E", "#8C4A32"
+DRIVE, TANK, NAVY, GREEN, RED = "#3E3F42", "#A09C90", "#3B4658", "#5B6658", "#A8352A"
 
 
 class Ship:
@@ -26,7 +26,8 @@ class Ship:
 
     def __init__(self, slug, name, about, crew, cargo_t=0.0, fuels=("hydrogen",), shield=None):
         self.slug, self.name, self.about, self.crew, self.cargo_t, self.fuels, self.shield = slug, name, about, crew, cargo_t, list(fuels), shield
-        self.parts, self.last = [], None
+        self.parts, self.last, self.looks = [], None, None
+        self.look = {"plate": "armour-plate", "tiles": "armour-tiles", "bands": [], "number": None}
 
     def put(self, key, part, place="front", on=None, L=None, R=None, paint=None, **k):
         """`on` missing is the last part of the main line; front and behind of the main line move along it."""
@@ -60,13 +61,30 @@ class Ship:
         for i in range(cores):
             self.put(f"core-{i + 1}", "jump-core", "bay", inside, paint=FOIL)
 
+    def livery(self, bands=(), number=None, soot_m=None):
+        """What is painted over its plate: bands (from, to, colour), a leading "!" on the colour for warning stripes,
+        and its number (digits, along, up, how high, colour), metres from the stern and above the middle."""
+        self.look["bands"] = [{"x": [a, b], "colour": c.lstrip("!"), **({"stripes": True} if c[0] == "!" else {})} for a, b, c in bands]
+        if number:
+            digits, x, z, high, colour = number
+            self.look["number"] = {"digits": digits, "at": [x, z], "high_m": high, "colour": colour}
+        if soot_m:
+            self.look["soot_m"] = soot_m
+
+    def heavy_plate(self):
+        """Armour in plates two and a half times the size, so that they read on a ship of a hundred metres."""
+        self.look["plate"] = "heavy-plate"
+        return {"materials": [{"id": "heavy-plate", "name": "Heavy plate", "base": "armour-plate", "why": "the library's armour plate in bigger plates, for a big hull", "layers": [
+            {"texture": "armour-plating", "scale": 2.5, "strength": 0.75, "drives": ["colour", "relief"], "relief_m": 0.02}, {"texture": "panels", "scale": 2.0, "strength": 0.25},
+            {"texture": "grime", "scale": 6.0, "strength": 0.45, "drives": ["colour", "rough"]}, {"texture": "chips", "scale": 2.5, "strength": 0.6, "tint": [0.3, 0.3, 0.29]}]}]}
+
     def design(self, slug=None, name=None, about=None):
         slug, name = slug or self.slug, name or self.name
         return {
             "format": "sse.design/1", "id": f"{NS}.{slug}", "name": name, "class": "ship", "about": about or self.about,
             "made": {"build": {"format": "sse.build/1", "name": name, "fuels": self.fuels, "crew": self.crew,
-                               **({"cargo_t": self.cargo_t} if self.cargo_t else {}), **({"shield_g_cm2": self.shield} if self.shield else {}), "parts": self.parts}},
-            "year": YEAR, "fit_out": {"crew": self.crew, **({"shield_g_cm2": self.shield} if self.shield else {})},
+                               **({"cargo_t": self.cargo_t} if self.cargo_t else {}), **({"shield_g_cm2": self.shield} if self.shield else {}), **({"looks": self.looks} if self.looks else {}), "parts": self.parts}},
+            "look": self.look, "year": YEAR, "fit_out": {"crew": self.crew, **({"shield_g_cm2": self.shield} if self.shield else {})},
         }
 
 
@@ -97,7 +115,7 @@ def raider():
     return s
 
 
-def grail(slug="sato-gs-grail-vi", name="Sato GS Grail VI", about=None, band="foil-gold", drum=NAVY):
+def grail(slug="sato-gs-grail-vi", name="Sato GS Grail VI", about=None, drum=NAVY):
     s = Ship(slug, name, about or "An executive transport: a private suite in the ball, the crew in a box slung under the neck, and a sleeper bay for the long part. "
              "Sixteen berths and sixteen sleepers, padded couches for the push, and no guns to speak of.", 16, 60.0)
     s.put("drive", "fusion-drive", L=7.4, R=2.9, paint=DRIVE)
@@ -112,7 +130,6 @@ def grail(slug="sato-gs-grail-vi", name="Sato GS Grail VI", about=None, band="fo
     s.put("reactor", "reactor-shielded", L=5.6, R=2.8, paint=GREY)
     s.put("cryo", "cryo-bay", L=6.6, R=2.3, paint=GREY)
     s.put("ball", "crew-sphere", L=15.4, R=7.6, paint=WHITE)
-    s.put("band", "hull-section", "hull", "ball", along=0.5, out_m=-15.26, L=0.8, R=7.66, paint=band)
     s.put("life", "life-support", L=7.2, R=1.8, paint=GREY)
     s.put("quarters", "crew-block", "port", "life", point="port3", turn_deg=45, L=7.2, R=5.0, paint=WHITE)
     s.put("lock", "airlock", "port", "life", point="port1", L=2.4, R=1.3, paint=YELLOW)
@@ -232,7 +249,8 @@ def corvette():
     s.put("tank", "tank-10m", "bay", "tank-case", L=20.0, R=6.4, fuel="hydrogen", paint=TANK)
     s.put("hangar", "hangar-closed", L=22.0, R=8.2, paint=GREY)
     s.put("dropship", "carried-dropship", "bay", "hangar", paint=GREEN)
-    s.around("fighter", "carried-fighter", "dropship", 2, start=90, paint=STEEL)
+    s.around("fighter", "carried-fighter", "dropship", 2, start=40, out_m=1.05, paint=STEEL)  # over its shoulders, clear of its fins
+    s.parts[-1]["clock_deg"] = 320.0
     s.put("armour", "armoured-hull", L=33.0, R=8.2, ends=[1, 0.76], paint=GREY)
     s.put("decks", "crew-deck-eight", "bay", "armour", L=20.0, R=5.8, paint=GREY)
     s.put("cryo", "cryo-bay", "behind", "decks", L=6.0, R=6.6, paint=GREY)
@@ -299,7 +317,7 @@ def troopship():
     s.put("hangar", "hangar", L=20.0, R=8.0, paint=STEEL)
     s.put("dropship", "carried-dropship", "bay", "hangar", paint=GREEN)
     s.put("dropship-belly", "carried-dropship", "hull", "hangar", clock_deg=180, along=0.5, paint=GREEN)
-    s.around("dropship-side", "carried-dropship", "hangar", 2, start=90, along=0.5, paint=GREEN)
+    s.around("dropship-side", "carried-dropship", "hangar", 2, start=90, along=0.5, out_m=2.1, paint=GREEN)
     s.put("cargo", "cargo-hold", L=13.0, R=8.6, paint=YELLOW)
     s.put("wing-bay", "hangar-closed", L=22.0, R=6.4, paint=GREEN)
     s.put("fighter-1", "carried-fighter", "bay", "wing-bay", paint=STEEL)
@@ -339,8 +357,7 @@ def paragon():
     s.put("med", "medbay", L=4.0, R=3.4, paint=WHITE)
     s.put("lock", "airlock", "port", "med", point="port3", L=3.0, R=1.8, paint=YELLOW)
     s.put("ball", "crew-sphere", L=33.0, R=16.5, paint=WHITE)
-    s.put("dark", "hull-section", "hull", "ball", along=0.5, out_m=-33.1, L=1.6, R=16.6, paint=DARK)
-    s.around("dropship", "carried-dropship", "hold", 2, start=90, paint=GREY)
+    s.around("dropship", "carried-dropship", "hold", 2, start=90, out_m=2.1, paint=GREY)
     s.put("laser", "laser-cannon", "hull", "ball", clock_deg=0, along=0.5, paint=STEEL)
     s.around("defence", "point-defence-laser", "ball", 4, start=45, along=0.5)
     s.around("scan", "deep-space-scanner", "labs", 2, start=0, along=0.5, paint=DARK)
@@ -353,24 +370,6 @@ FUEL = "methane-oxygen"
 
 
 def small():
-    d = Ship("merida-arcane-1", "Mérida Arcane-1", "A dropship: twelve in the back, one vehicle or a container between them, and four engines that swing. It burns methane and oxygen, so it can climb back from "
-             "small worlds with a full tank; from a world like Earth it needs more than it can hold.", 2, 6.0, fuels=(FUEL,))
-    d.put("skin", "hull-section-flat", L=5.0, R=2.2, ends=[0.75, 1], paint=GREEN)
-    d.put("tank", "tank-4m", "bay", "skin", L=5.0, R=1.5, fuel=FUEL, paint=DARK)
-    d.put("cabin", "crew-deck-eight", L=6.6, R=2.2, paint=GREEN)
-    d.put("cockpit", "hull-section-flat", L=3.0, R=2.2, ends=[1, 0.55], paint=GREEN)
-    d.put("nose", "hull-section-flat", L=1.2, R=1.2, ends=[1, 0.4], paint=DARK)
-    d.around("fin", "strut-plate", "tank", 2, start=38, along=0.2, L=2.6, R=0.075, tip_m=-1.6, paint=GREEN)
-    d.parts[-1]["clock_deg"] = 322.0
-    d.around("nacelle", "tank-2m", "cabin", 2, start=90, along=0.45, L=5.6, R=0.9, fuel=FUEL, paint=DARK)
-    d.around("engine-aft", "lander-engine", "nacelle-1", 1, place="behind", paint=DRIVE)
-    d.put("engine-aft-2", "lander-engine", "behind", "nacelle-2", paint=DRIVE)
-    d.around("skid", "nozzle-spike", "cabin", 2, start=140, along=0.35, out_m=0.35, L=7.5, R=0.14, paint=STEEL)
-    d.parts[-1]["clock_deg"] = 220.0
-    d.around("strut", "strut-plate", "cabin", 2, start=140, along=0.35, L=4.0, R=0.02, paint=STEEL)
-    d.parts[-1]["clock_deg"] = 220.0
-    d.put("tail", "airlock", "behind", "skin", L=1.2, R=1.2, paint=YELLOW)
-
     k = Ship("boarding-skiff", "Boarding skiff", "A pipe with a lock at the front and twelve people in it. Good for a week, if nobody argues.", 12, 1.0, fuels=(FUEL,))
     k.put("engine", "lander-engine", paint=DRIVE)
     k.put("tank", "tank-2m", L=4.4, R=1.5, fuel=FUEL, paint=TANK)
@@ -405,11 +404,12 @@ def small():
     e = Ship("escape-pod", "Escape pod", "Two sleepers, a very small rocket, and forty years of patience.", 2, 0.0, fuels=(FUEL,))
     e.put("engine", "small-thruster", paint=DRIVE)
     e.put("tank", "tank-round", L=0.8, R=0.8, fuel=FUEL, paint=TANK)
+    e.put("shield", "entry-shield", "behind", "tank", R=1.15, paint=DARK)
     e.put("cabin", "cryo-bay", L=1.4, R=1.1, paint=WHITE)
     e.put("cap", "hull-section", L=0.6, R=1.1, ends=[1, 0.4], paint=RED)
 
     h = Ship("heavy-drop-pod", "Heavy drop pod", "Twelve marines, standing. The pod knows one direction.", 12, 1.5, fuels=(FUEL,))
-    h.put("shield", "entry-shield", R=2.0, paint="ablator")
+    h.put("shield", "entry-shield", R=2.0, paint=DARK)
     h.put("cabin", "crew-deck", L=3.9, R=1.7, paint=STEEL)
     h.put("cone", "hull-section", L=2.0, R=1.7, ends=[1, 0.5], paint=STEEL)
     h.around("tank", "tank-2m", "cabin", 4, start=45, along=0.55, L=2.0, R=0.42, fuel=FUEL, paint=TANK)
@@ -419,23 +419,49 @@ def small():
     c = Ship("coffin-lander", "Coffin lander", "Four people down to a world, once. The name was the crews' idea.", 4, 0.5, fuels=(FUEL,))
     c.put("engine", "small-thruster", paint=DRIVE)
     c.put("tank", "tank-2m", L=1.0, R=1.3, fuel=FUEL, paint=TANK)
+    c.put("shield", "entry-shield", "behind", "tank", R=1.5, paint=DARK)
     c.put("cabin", "crew-deck-six", L=2.6, R=1.4, paint=WHITE)
     c.put("cap", "hull-section-six", L=0.9, R=1.4, ends=[1, 0.45], paint=RED)
     c.around("leg", "landing-leg", "tank", 4, start=45, along=0.35, L=2.0, R=0.09, lean_m=-0.8, paint=STEEL)
-    return [d, k, f, u, e, h, c]
+    return [k, f, u, e, h, c]
 
 
 def metamorphosis():
     return grail("metamorphosis", "The Metamorphosis", "The ship that brought you here: a J2C-I executive transport, a Grail VI by its papers, with a fish painted on the ball by somebody who has since left the company. "
-                 "Sixteen berths, sixteen sleepers, and an owner who would like it back.", band="#2F7F86", drum="#5A2F38")
+                 "Sixteen berths, sixteen sleepers, and an owner who would like it back.", drum="#5A2F38")
+
+
+PALE, INK, AMBER, HAZARD, BLOOD, TEAL = "#C9C7BC", "#23262A", "#B98A2E", "!#C9A02C", "#8E3A2C", "#2F7F86"
+# Each ship's bands and number. Ours: the book's colours and markings are not copied.
+LIVERY = {
+    "aava-s5": ([(8.4, 9.2, HAZARD), (69.2, 70.8, BLOOD), (71.4, 71.8, BLOOD)], ("41", 74.4, 2.2, 1.9, INK)),
+    "sato-gs-grail-vi": ([(18.0, 18.8, AMBER), (38.8, 39.6, HAZARD), (58.3, 59.3, AMBER), (81.0, 81.5, AMBER)], ("06", 68.2, 3.6, 2.2, INK)),
+    "metamorphosis": ([(18.0, 19.4, TEAL), (38.8, 39.6, HAZARD), (58.3, 59.3, TEAL), (81.0, 81.5, TEAL)], ("19", 68.2, 3.6, 2.2, INK)),
+    "valecore-t9lc-platypus": ([(50.0, 51.0, HAZARD), (76.0, 78.0, INK), (107.4, 108.8, HAZARD)], ("50", 100.0, 2.9, 1.9, INK)),
+    "arma-type-19": ([(42.2, 43.2, HAZARD), (72.0, 74.0, PALE)], ("19", 82.0, 2.4, 2.2, PALE)),
+    "sebaco-ras-62": ([(23.0, 24.0, HAZARD), (131.0, 132.0, INK)], ("62", 135.4, 2.6, 2.4, INK)),
+    "gauss-fac-grendel": ([(31.0, 32.4, HAZARD), (74.0, 77.0, BLOOD), (78.0, 78.8, BLOOD)], ("33", 64.0, 0.5, 5.0, PALE)),
+    "bas-lehman-contessa": ([(48.0, 49.2, AMBER), (131.0, 132.2, AMBER), (133.0, 133.5, AMBER)], None),
+    "tannhauser-hosho": ([(113.0, 114.4, HAZARD), (146.0, 147.6, INK), (241.4, 243.0, AMBER)], ("70", 168.0, 0.4, 4.6, PALE)),
+    "northstar-paragon": ([(44.0, 45.2, HAZARD), (188.0, 189.0, HAZARD), (211.0, 212.4, TEAL), (229.0, 230.6, INK)], ("26", 235.5, 8.6, 5.4, INK)),
+    "boarding-skiff": ([(12.0, 12.6, HAZARD)], None),
+    "fighter": ([(94.4, 95.0, HAZARD), (112.6, 113.0, BLOOD)], ("11", 101.0, 0.0, 1.3, PALE)),
+    "utility-pod": ([(2.6, 2.85, HAZARD)], ("2", 3.7, 0.65, 0.6, INK)),
+    "escape-pod": ([(2.6, 2.8, HAZARD)], None, 1.1),
+    "heavy-drop-pod": ([(3.9, 4.3, HAZARD)], None, 2.4),
+    "coffin-lander": ([(3.8, 4.1, HAZARD)], None, 1.7),
+}
 
 
 def build():
     big = [raider(), grail(), metamorphosis(), freighter(), patrol(), cutter(), corvette(), liner(), troopship(), paragon()]
+    for s in big:
+        s.looks = s.heavy_plate()
     for s in [*big, *small()]:
         for p in s.parts:
             for k in [k for k, v in p.items() if v is None]:
                 del p[k]
+        s.livery(*LIVERY[s.slug])
         yield s.design()
 
 
@@ -448,7 +474,7 @@ def pack():
         "provides": {"other": {
             "about": {
                 "label": "Mothership: ships (unofficial fan pack)", "title": "Mothership: ships (unofficial fan pack)",
-                "text": "Nine ships and seven small craft after the Shipbreaker's Toolkit, and The Metamorphosis, built from Shipyard parts and ready to open and change there. We are not compatible with Mothership. We make Mothership compatible with physics.",
+                "text": "Nine ships and six small craft after the Shipbreaker's Toolkit, and The Metamorphosis, built from Shipyard parts and ready to open and change there. We are not compatible with Mothership. We make Mothership compatible with physics.",
                 "fictional": True, "note": "Free fan content. Not built into SSE4, not featured, never sold. Written by scripts/build-mothership-ships.py.",
             },
             "notice": {"text": "Unofficial fan content about Mothership. Not affiliated with or endorsed by Tuesday Knight Games or any other rights holder."},

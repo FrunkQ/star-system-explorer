@@ -51,6 +51,8 @@ export interface MaterialOptions {
   side?: "front" | "double";
   /** A material only this caller holds (one it will change, as a selected part's highlight). */
   own?: boolean;
+  /** Something painted on the bare colour, under the material's layers, so its seams, grime and chips run over it. */
+  paint?: (colour: N) => N;
 }
 
 /** A library material as drawn, with the few things a view changes after it is made. */
@@ -104,11 +106,12 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
   const white = o.white ?? 1;
   const phone = o.backend === "webgl2";
 
-  function build(m: Material | string, side: Side): LibMaterial {
+  function build(m: Material | string, side: Side, paint?: MaterialOptions["paint"]): LibMaterial {
     const r = library.resolve(m);
     const mat = new MeshPhysicalNodeMaterial({ side });
     const coord = uv();
     let colour: N = vec3(...r.colour);
+    if (paint) colour = paint(colour);
     let rough: N = float(r.roughness);
     let metal: N = float(r.metallic);
     let height: N = null;
@@ -178,8 +181,8 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
     library,
     make(m, opt = {}) {
       const side = opt.side === "double" ? DoubleSide : FrontSide;
-      if (opt.own) {
-        const lm = build(m, side);
+      if (opt.own || opt.paint) {
+        const lm = build(m, side, opt.paint);
         owned.add(lm);
         return lm;
       }

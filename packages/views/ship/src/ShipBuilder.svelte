@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
-  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
+  import { PAINT_SWATCHES, SIMPLE_LIGHTS, lightsSetting, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
   import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, readPartsFile, type PartsFile, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent, statesFor, stateName, type ShipState } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
   import ShipStates from "./ShipStates.svelte";
@@ -359,6 +359,10 @@
   function setShield(g: number) {
     recipe = { ...recipe, shield_g_cm2: g > 0 ? g : undefined };
   }
+  function setLights(k: number) {
+    recipe = { ...recipe, running_lights: k };
+  }
+  const lightsNow = $derived(layout ? lightsSetting(recipe, layout.placed) : 0);
   function setFitting(id: string, n: number) {
     const f = { ...(recipe.fittings ?? {}) };
     if (n > 0) f[id] = Math.round(n);
@@ -735,6 +739,10 @@
       drawLayer: (f) => {
         if (!scene) return false;
         standNow();
+        // Its lamps: a frame is drawn again when the next one changes, and none in between.
+        const wait = scene.beat(calm() ? null : pictureNow() / 1000);
+        clearTimeout(beat);
+        if (Number.isFinite(wait)) beat = setTimeout(() => world?.invalidate(), Math.max(20, wait * 1000 + 5));
         scene.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, f.width, f.height);
         // A state that makes the ship longer or sets it turning is stood further off at the same zoom: the camera is told
         // again, or a postcard taken now would stand as near as the last state's did.
@@ -750,6 +758,7 @@
     untrack(() => onport)?.(s.port);
     return () => {
       untrack(() => onport)?.(null);
+      clearTimeout(beat);
       s.dispose();
       world = null;
       scene = null;
@@ -811,7 +820,7 @@
     for (const b of recipe.parts) if (b.paint) paints[b.key] = b.paint;
     const frame = reframe !== lastFrame;
     lastFrame = reframe;
-    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, ...(recipe.looks ? { looks: recipe.looks } : {}), markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, frame, ...(ink ? { ink } : {}) });
+    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, ...(recipe.looks ? { looks: recipe.looks } : {}), markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, lights: lightsSetting(recipe, l.placed), frame, ...(ink ? { ink } : {}) });
     standFresh = true;
     world?.invalidate();
   });
@@ -825,6 +834,7 @@
     const at = untrack(() => shownState);
     return new ShipStand(layout.placed, states, states.some((x) => x.id === at) ? at : (states[0]?.id ?? null), about);
   });
+  let beat: ReturnType<typeof setTimeout> | undefined;
   let standMoves = false;
   let standFrame: ShipFrame | null = null;
   let standFresh = true;
@@ -1238,6 +1248,10 @@
         {:else if tab === "states"}
           <ShipStates {states} rows={stateRows} sums={sums?.states ?? []} shown={shownState} {selected} picked={groupOf(selected)} onshow={showState} onselect={(k) => (selected = k)} onchange={(s, fresh) => { if (fresh) push(); ownStates = s; }} />
         {:else if tab === "fit"}
+          <div class="sect" data-fit-lights>
+            <div class="row"><label for="b-lights">Running lights</label><input id="b-lights" type="range" min="0" max="1" step="0.05" value={lightsNow} onpointerdown={push} oninput={(e) => setLights(+e.currentTarget.value)} data-lights /><output>{lightsNow === 0 ? "none" : lightsNow <= SIMPLE_LIGHTS ? "simple" : lightsNow < 0.6 ? "more" : "many"}</output></div>
+            <p class="note">Red to port, green to starboard, white at the stern and flashing beacons. A long ship gets several sets, and more adds rows of markers. They find their own places as the ship changes.</p>
+          </div>
           <div class="sect" data-fit-crew>
             <div class="row fitrow"><label for="b-crew">Crew aboard</label><input id="b-crew" type="number" class="inp num" min="0" max="10000" step="1" value={recipe.crew ?? 0} onfocus={push} oninput={(e) => setCrew(+e.currentTarget.value)} data-fit-crew-count /></div>
             <span class="lbl">Crew fittings</span>

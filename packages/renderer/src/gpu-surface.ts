@@ -1010,7 +1010,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         }
 
       }
-      lander.place(asked.eye, f.look);
+      lander.place(asked.eye, f.look, f.lamp_time_s ?? null);
       builtHere.place(asked.eye, f.look, f.lamp_time_s ?? null);
       if (ground && groundMap) {
         groundLast = ground.place(groundMap, { look: f.look, ...(f.wire ? { wire: f.wire } : {}), eye: asked.eye, sun: asked.sun, sun_radius: f.sun_radius, radius_m: f.radius_m });
