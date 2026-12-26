@@ -659,6 +659,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const calm = float(1).sub(smoothstep(float(RIPPLES_TO[0]), float(RIPPLES_TO[1]), steep));
       const lain = (kind: N): N => select(kind.equal(int(RIPPLED[0]!)).or(kind.equal(int(RIPPLED[1]!))), calm, float(1));
       const wA = wNear.mul(lain(ka));
+      const wB: N = wNear.mul(lain(kb));
       const wO = wNear.mul(lain(ko));
       // The sun's heading in the near picture's frame (the plane's axes, turned as `sr`), for the texels' own horizons.
       const axX = select(wall, vec3(tW.x, tW.y, 0), vec3(1, 0, 0));
@@ -675,19 +676,19 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const slope = (t: N): N => t.yz.sub(0.5).mul(2);
       // Heights as ranks; the second structure shows through where it stands higher (a height blend, not a fade).
       const hA: N = mix(rough.rank, aN.x, wA);
-      const tA = hA.add(float(1).sub(wb));
-      const tB = mix(float(0.5), bN.x, wNear).add(wb);
+      const tA: N = hA.add(float(1).sub(wb));
+      const tB: N = mix(float(0.5), bN.x, wB).add(wb);
       const top = max(tA, tB).sub(0.15);
       const ga = max(tA.sub(top), float(0));
       const gb = max(tB.sub(top), float(0)).mul(select(wb.greaterThan(0.004), float(1), float(0)));
       const gs = max(ga.add(gb), float(1e-4));
       const fa = ga.div(gs);
       const fb = gb.div(gs);
-      const rank = hA.mul(fa).add(mix(float(0.5), bN.x, wNear).mul(fb));
+      const rank = hA.mul(fa).add(mix(float(0.5), bN.x, wB).mul(fb));
       // The overlay (dust, snow) lies where the rank falls under the kernel's share, hollows first: its area is the share.
       const edge = mix(float(0.2), float(0.08), wNear);
       const cover: N = groundCover(share, rank, edge, px.foot);
-      const sUnder: N = slope(aN).mul(fa.mul(wA)).add(slope(bN).mul(fb.mul(wNear)));
+      const sUnder: N = slope(aN).mul(fa.mul(wA)).add(slope(bN).mul(fb.mul(wB)));
       const sOver = slope(oN).mul(wO);
       const sl: N = mix(sUnder, sOver, cover);
       // Back from the structure's turned frame to east and north (on a wall: along it and up it).
@@ -696,7 +697,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const upW = normalize(vec3(0, 0, 1).sub((nMesh as N).mul(nMesh.z)));
       const tilt = select(wall, vec3(tW.x, tW.y, 0).mul(sx).add(upW.mul(sy)), vec3(sx, sy, 0));
       const nrm0: N = normalize((nMesh as N).sub(tilt));
-      const openSky: N = mix(float(1), mix(mix(aN.w, bN.w, fb), oN.w, cover), wA).mul(rough.open);
+      const openSky: N = mix(float(1), mix(mix(aN.w, bN.w, fb), oN.w, cover), mix(mix(wA, wB, fb), wO, cover)).mul(rough.open);
       // Brightness between the kernel's samples: hollows darker, crests lighter, evenly both ways about the sample's own
       // reflectance (the rank is spread evenly round a half). Never on liquid. Fudge row gu4-patchy-brightness.
       const vary = rough.rank.sub(0.5).mul(2);

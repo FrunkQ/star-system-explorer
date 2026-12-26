@@ -1708,7 +1708,17 @@
         for (let i = 0; i < sd.mesh.positions.length; i += 3)
           if (Math.hypot(sd.mesh.positions[i]!, sd.mesh.positions[i + 1]!) <= sinkR) lowZ = Math.min(lowZ, sd.mesh.positions[i + 2]!);
     const sunk = (q: Patch) => (x: number, y: number) => {
-      const p = patchPoint(q, x, y);
+      const p = { ...patchPoint(q, x, y) };
+      // The far ground starts under the middle ground's rim, by the lowest of it within a far cell, so no line of sight
+      // slips between the two (a pale sliver of sky on a far slope, RTX 4070, 26 Dec 2026).
+      const out = Math.max(Math.abs(x), Math.abs(y));
+      if (q === nf && nm && out < nm.half_m - nf.step_m / 2 && out > nm.half_m - 4 * nf.step_m) {
+        const h = nf.step_m;
+        const drop = curveDrop(Math.hypot(x, y), R);
+        for (let a = -h; a <= h; a += h / 4)
+          for (let b = -h; b <= h; b += h / 4) if (Math.abs(x + a) <= nm.half_m && Math.abs(y + b) <= nm.half_m) p.z = Math.min(p.z, groundHeightAt(nm, x + a, y + b) - curveDrop(Math.hypot(x + a, y + b), R) + drop);
+        return p;
+      }
       return q === nc && sinkR > 0 && Math.hypot(x, y) <= sinkR && Number.isFinite(lowZ) ? { ...p, z: Math.min(p.z, lowZ - 20) } : p;
     };
     // Rings, finest drawn over coarser where they overlap (a higher layer): the near ground (3D, or every look with no
