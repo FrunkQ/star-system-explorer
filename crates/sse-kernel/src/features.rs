@@ -84,8 +84,7 @@ pub(crate) struct World<'a> {
     pub table: &'a LandformTable,
 }
 
-/// Where a feature is, how big it is, and when it was made (Myr since the
-/// world formed), as every level's record says it.
+/// Where a feature is, how big it is, and how long ago it was made, as every level's record says it.
 struct Spot<'a> {
     id: &'a str,
     lat_deg: f64,
@@ -93,7 +92,7 @@ struct Spot<'a> {
     size_m: f64,
     height_m: Option<f64>,
     name: String,
-    formed_myr: Option<f64>,
+    age_s: Option<f64>,
 }
 
 impl World<'_> {
@@ -125,9 +124,7 @@ impl World<'_> {
             debug_assert!(level.owns_fact(k), "{k} on a {}", level.id);
             t.facts.insert(k.into(), v);
         }
-        if let (Some(now), Some(formed), Some(reg)) = (self.at_s, s.formed_myr, self.names.register)
-        {
-            let age_s = (reg.epoch_myr - formed).max(0.0) * 1.0e6 * year_s();
+        if let (Some(now), Some(age_s)) = (self.at_s, s.age_s) {
             t.life = Some(Life {
                 born_s: now.saturating_sub(age_s as i64),
                 ends_s: None,
@@ -147,7 +144,7 @@ impl World<'_> {
                 size_m: p.size_m,
                 height_m: Some(p.height_m),
                 name: l.name,
-                formed_myr: None,
+                age_s: None,
             },
             stands(&p.shape, p.facing_rad, p.softness),
         )
@@ -166,7 +163,7 @@ impl World<'_> {
                 size_m: p.width_m,
                 height_m: None,
                 name: self.names.passage(p).name,
-                formed_myr: None,
+                age_s: None,
             },
             [
                 ("cave.length", f(p.length_km * 1000.0)),
@@ -192,7 +189,7 @@ impl World<'_> {
                 size_m: f.extent_km * 1000.0,
                 height_m: f.height_m,
                 name: l.name,
-                formed_myr: f.formed_myr,
+                age_s: self.names.register.and_then(|r| r.age_s(f)),
             },
             [],
         )
@@ -209,7 +206,7 @@ impl World<'_> {
                 size_m,
                 height_m: Some(-c.depth_m.abs()),
                 name: self.names.sized("crater", key_part(&c.id), size_m).name,
-                formed_myr: Some(c.formed_myr),
+                age_s: self.sv.atlas.crater_field().map(|f| f.age_s(c)),
             },
             [
                 ("crater.rim", Value::Float(c.rim_m)),
@@ -227,6 +224,7 @@ impl World<'_> {
 
     /// What a region scan finds that is worth keeping: features that stand
     /// out, not already charted, of a level a scan keeps. The biggest first.
+    // plumbing: distances on the sphere; no law of its own.
     pub fn scan(&self, lat_deg: f64, lon_deg: f64, radius_m: f64, min_m: f64) -> Vec<Thing> {
         let centre = crate::ground::dir(lat_deg, lon_deg);
         let mut out: Vec<Thing> = vec![];
@@ -279,10 +277,6 @@ fn numbers<const N: usize>(id: &str) -> Option<[u32; N]> {
     v.try_into().ok()
 }
 
-fn year_s() -> f64 {
-    sse_physics::constant_or_base("yr_julian").expect("the sheet's year")
-}
-
 /// A thing's size across, m, as its record says.
 pub(crate) fn size_of(t: &Thing) -> f64 {
     num(t, "place.size").unwrap_or(0.0)
@@ -324,7 +318,7 @@ fn vent(w: &World, level: &Level, id: &str) -> Option<Thing> {
             size_m,
             height_m: None,
             name: w.names.sized("vent", key_part(id), size_m).name,
-            formed_myr: None,
+            age_s: None,
         },
         [
             ("vent.power", f(v.power_w)),
@@ -337,10 +331,11 @@ fn vent(w: &World, level: &Level, id: &str) -> Option<Thing> {
     let mw = sse_core::math::round((v.power_w / 1.0e6).max(0.0));
     t.claims.insert("heat".into(), mw as u64);
     if let Some(now) = w.at_s {
-        let born = now - (v.age_yr * year_s()) as i64;
+        let [run, all] = v.span_s();
+        let born = now - run as i64;
         t.life = Some(Life {
             born_s: born,
-            ends_s: Some(born + (v.life_yr * year_s()) as i64),
+            ends_s: Some(born + all as i64),
         });
     }
     Some(t)
@@ -393,7 +388,7 @@ fn landform(w: &World, level: &Level, id: &str) -> Option<Thing> {
             size_m: p.size_m,
             height_m: Some(p.height_m),
             name: w.names.placed(&p).name,
-            formed_myr: None,
+            age_s: None,
         },
         stands(&p.shape, p.facing_rad, p.softness),
     )
@@ -413,6 +408,7 @@ fn cave(w: &World, level: &Level, id: &str) -> Option<Thing> {
 }
 
 /// `ground.rocks.golombek`: the rock one cell of the ground holds.
+// plumbing: a direction to latitude and longitude; no law of its own.
 fn rock(w: &World, level: &Level, id: &str) -> Option<Thing> {
     use sse_surface::rocks::{rock_of_cell, RockCell, RockGround};
     let gs = sse_surface::ground::settings();
@@ -440,7 +436,7 @@ fn rock(w: &World, level: &Level, id: &str) -> Option<Thing> {
             size_m: r.d_m,
             height_m: Some(r.h_m),
             name: w.names.sized("rock", key_part(id), r.d_m).name,
-            formed_myr: None,
+            age_s: None,
         },
         [
             ("rock.length", f(r.a_m)),
@@ -454,6 +450,7 @@ fn rock(w: &World, level: &Level, id: &str) -> Option<Thing> {
 /// a kept one's own numbers in place of the draw's, and one the draw no
 /// longer makes still there. So a kept or edited landform is drawn as its
 /// record says, whatever the rules become.
+// plumbing: places on the site's own frame; no law of its own.
 pub(crate) fn overlay(
     lists: &mut serde_json::Value,
     names: &Names,
@@ -464,11 +461,9 @@ pub(crate) fn overlay(
 ) {
     use serde_json::json;
     let scan = lists["scan"] == true;
+    let middle = ["lat_deg", "lon_deg"].map(|k| lists[k].as_f64().unwrap_or(0.0));
     let (e, n) = {
-        let (lat, lon) = (
-            lists["lat_deg"].as_f64().unwrap_or(0.0).to_radians(),
-            lists["lon_deg"].as_f64().unwrap_or(0.0).to_radians(),
-        );
+        let (lat, lon) = (middle[0].to_radians(), middle[1].to_radians());
         use sse_core::math::{cos, sin};
         (
             [-sin(lon), cos(lon), 0.0],
@@ -508,6 +503,9 @@ pub(crate) fn overlay(
             rec["x_m"] = (r_world * dot(d, e)).into();
             rec["y_m"] = (r_world * dot(d, n)).into();
         }
+        // The window's list has headings from its middle's east.
+        let turned = num(t, "landform.facing")
+            .map(|f| f + landforms::east_turn(middle, [lat, lon].map(f64::to_degrees)));
         let mut found = false;
         for list in ["stamped", "landforms"] {
             let Some(l) = lists[list].as_array_mut() else {
@@ -520,6 +518,9 @@ pub(crate) fn overlay(
             for (k, v) in rec.as_object().expect("an object") {
                 l[at][k.as_str()] = v.clone();
             }
+            if list == "landforms" {
+                l[at]["facing_rad"] = turned.into();
+            }
         }
         if !found && near && size_of(t) >= min_m {
             let mut l = names.sized(
@@ -529,6 +530,9 @@ pub(crate) fn overlay(
             );
             l.notable = true;
             rec["label"] = serde_json::to_value(l).expect("plain data");
+            if !scan {
+                rec["facing_rad"] = turned.into();
+            }
             let list = if scan { "stamped" } else { "landforms" };
             if let Some(l) = lists[list].as_array_mut() {
                 l.push(rec);

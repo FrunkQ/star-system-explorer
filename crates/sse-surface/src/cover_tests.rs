@@ -981,17 +981,24 @@ fn features_are_named_and_renames_change_only_names() {
         ],
     )
     .unwrap();
+    let epoch = r2.epoch_myr;
+    let ago = |t: f64| (epoch - t) * crate::creep::MYR_S;
     assert_eq!(
-        r2.name_of(&ocean.id, None, 3999.0).unwrap(),
+        r2.name_of(&ocean.id, None, ago(3999.0)).unwrap(),
         ocean.original_name
     );
-    assert_eq!(r2.name_of(&ocean.id, None, 4050.0).unwrap(), "Great Sea");
     assert_eq!(
-        r2.name_of(&ocean.id, Some("seat:natives"), 4200.0).unwrap(),
+        r2.name_of(&ocean.id, None, ago(4050.0)).unwrap(),
+        "Great Sea"
+    );
+    assert_eq!(
+        r2.name_of(&ocean.id, Some("seat:natives"), ago(4200.0))
+            .unwrap(),
         "Mother Water"
     );
     assert_eq!(
-        r2.name_of(&ocean.id, Some("seat:others"), 4200.0).unwrap(),
+        r2.name_of(&ocean.id, Some("seat:others"), ago(4200.0))
+            .unwrap(),
         "Great Sea"
     );
     r2.rename(Rename {
@@ -1004,13 +1011,16 @@ fn features_are_named_and_renames_change_only_names() {
     })
     .unwrap();
     assert_eq!(
-        r2.name_of(&ocean.id, None, 4400.0).unwrap(),
+        r2.name_of(&ocean.id, None, ago(4400.0)).unwrap(),
         ocean.original_name
     );
     assert_eq!(r2.names(&ocean.id).len(), 4);
     assert!(r2.names(&ocean.id)[0].original);
     assert_eq!(r2.get(&ocean.id).unwrap().address, ocean.address);
-    assert_eq!(r2.name_of("gm:pass", None, 4000.0).unwrap(), "Wolf Pass");
+    assert_eq!(
+        r2.name_of("gm:pass", None, ago(4000.0)).unwrap(),
+        "Wolf Pass"
+    );
     assert!(r2
         .rename(Rename {
             feature: "nowhere".into(),

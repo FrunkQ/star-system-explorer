@@ -1095,6 +1095,11 @@ impl CraterField {
         self.n_prod(d_km, t0_myr, t1_myr)
     }
 
+    /// How long before the survey's date a crater was made, s.
+    pub fn age_s(&self, c: &Crater) -> f64 {
+        (self.epoch - c.formed_myr).max(0.0) * crate::creep::MYR_S
+    }
+
     pub fn epoch_myr(&self) -> f64 {
         self.epoch
     }
@@ -1297,11 +1302,12 @@ pub fn impacts(
             })
             .collect();
         let mut order: Vec<usize> = (0..f.plains.len()).collect();
-        order.sort_by(|a, b| f.plains[*a].formed_myr.total_cmp(&f.plains[*b].formed_myr));
+        let laid: Vec<f64> = f.plains.iter().map(|p| p.formed_myr).collect();
+        order.sort_by(|a, b| laid[*a].total_cmp(&laid[*b]));
         let reach_max = is.volcanism.flood_reach_max.max(1.0);
         let tries = is.volcanism.vent_tries.clamp(1, 16) as u64;
         for i in order {
-            let (r, when) = (f.plains[i].radius_km, f.plains[i].formed_myr);
+            let (r, when) = (f.plains[i].radius_km, laid[i]);
             // L5: the melt surfaces at the lowest of its possible places, the
             // ground read at the unit's own breadth (a basin, not a pit).
             if tries > 1 {

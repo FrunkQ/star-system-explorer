@@ -193,6 +193,13 @@ pub struct Vent {
     pub kept: bool,
 }
 
+impl Vent {
+    /// How long it has been active and how long it will be in all, s.
+    pub fn span_s(&self) -> [f64; 2] {
+        [self.age_yr, self.life_yr].map(|y| y * crate::creep::YR_S)
+    }
+}
+
 /// A kept vent's record, as the kernel reads it back (`vent.*` facts).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct KeptVent {
@@ -422,8 +429,7 @@ pub fn vents(
         let dir = place(s, body, k.key);
         let (lat_deg, lon_deg) = lat_lon(dir);
         let at = out.vents.iter().position(|v| v.key == k.key);
-        let (life_yr, age_yr) =
-            at.map_or((0.0, 0.0), |p| (out.vents[p].life_yr, out.vents[p].age_yr));
+        let ran = at.map_or((0.0, 0.0), |p| (out.vents[p].life_yr, out.vents[p].age_yr));
         let v = Vent {
             id: id_of(k.key),
             key: k.key,
@@ -435,8 +441,8 @@ pub fn vents(
             plume_height_m: k.plume_height_m,
             ring_radius_m: k.ring_radius_m,
             patera_radius_m: k.patera_radius_m,
-            life_yr,
-            age_yr,
+            life_yr: ran.0,
+            age_yr: ran.1,
             kept: true,
         };
         match at {

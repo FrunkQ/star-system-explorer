@@ -66,13 +66,7 @@ impl RockGround {
         if share == NONE16 || max == NONE16 {
             return None;
         }
-        let mut era = 0u32;
-        let mut age = t.surface_age_myr[k] as f64;
-        while age >= 1.0 && era < 15 {
-            age /= 2.0;
-            era += 1;
-        }
-        let round = (era as f64 / 12.0).min(1.0)
+        let round = (t.age_doublings(k) as f64 / 12.0).min(1.0)
             * (1.0 - (t.slope_ddeg[k] as f64 / 10.0 / 35.0).min(1.0)).max(0.0);
         Some(RockGround {
             share: share as f64 / 1000.0,
@@ -103,13 +97,10 @@ pub struct Rock {
     pub off: [f64; 2],
 }
 
-/// Share of the ground under rocks wider than `d` m, for rock share `k`.
-fn share_above(k: f64, d: f64) -> f64 {
-    k * m::exp(-(1.79 + 0.152 / k) * d)
-}
-
 /// The keyed rock of one cell, if it holds one: `seed` is the world's place
 /// seed, `class` halvings of a floor sample, `cell_m` the cell's width.
+// plumbing: the renderer's keyed scatter bit for bit (packages/renderer/src/ground-rocks.ts); how many and how big is
+// `ground.rs`'s rock share.
 pub fn rock_of_cell(
     seed: u32,
     face: u32,
@@ -127,7 +118,9 @@ pub fn rock_of_cell(
     if hi <= lo {
         return None;
     }
-    let area = share_above(g.share, lo) - share_above(g.share, hi);
+    let fall = crate::ground::rock_fall(g.share);
+    let above = |d: f64| g.share * m::exp(-fall * d);
+    let area = above(lo) - above(hi);
     let mean_d2 = (lo * lo + lo * hi + hi * hi) / 3.0;
     let expected = area / (m::PI / 4.0 * mean_d2) * cell_m * cell_m;
     let h = fold(seed, &[SALT, face, class, i as u32, j as u32]);

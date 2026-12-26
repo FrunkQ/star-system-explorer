@@ -197,6 +197,15 @@ pub struct Tile {
     pub hash: String,
 }
 
+impl Tile {
+    /// How many times sample `k`'s age has doubled since a million years (0:
+    /// younger), at most 15: the step the packed channel carries to the
+    /// renderer's rocks.
+    pub fn age_doublings(&self, k: usize) -> u32 {
+        (u32::BITS - self.surface_age_myr[k].leading_zeros()).min(15)
+    }
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(tag = "refused", rename_all = "kebab-case")]
 pub enum Refusal {
@@ -521,9 +530,6 @@ impl Atlas {
         let regime = span
             .map(|x| x.regime.clone())
             .unwrap_or_else(|| env.regime_now.clone());
-        let regime_age_myr = span
-            .map(|x| (t - x.from_gyr) * 1000.0)
-            .unwrap_or(t * 1000.0);
         let model = SketchModel::new(s, env, &regime, seed);
         let epoch_myr = m::round(t * 1000.0) as i64;
         let address = env
@@ -547,7 +553,9 @@ impl Atlas {
             (_, "ocean") => 0,
             _ => 2,
         };
-        let place_seed = sse_core::draw::lane32::place_seed(seed, &address);
+        // The world's own address, not this survey's dated one: what stands at
+        // a place is the same thing at every date (R3).
+        let place_seed = sse_core::draw::lane32::place_seed(seed, &env.address);
         Atlas {
             address,
             epoch_myr,
@@ -558,7 +566,9 @@ impl Atlas {
             model,
             detail_key: d.u64(0),
             place_seed,
-            regime_age_myr,
+            regime_age_myr: span
+                .map(|x| (t - x.from_gyr) * 1000.0)
+                .unwrap_or(t * 1000.0),
             material_land,
             plates: None,
             impacts: None,
@@ -2550,6 +2560,7 @@ impl Atlas {
                         .map(|t| (self.epoch_myr as f64 - t).max(0.0))
                         .map_or(age[k] as f64, |x| x.min(age[k] as f64))
                 };
+                let open_s = || open_myr() * 1.0e6 * sse_core::sheet::YR_JULIAN;
                 // Ground under lying snow or frost is bare ground with the
                 // snow laid over it last (IC2): it weathers and stains as its
                 // open neighbours do, whether the snow hides part or all of it.
@@ -2564,7 +2575,7 @@ impl Atlas {
                     // the ice and what radiation made of it. Stains already on
                     // the ice (S7) scale it as they scaled clean ice.
                     let go = crate::ice_ground::ground_optics();
-                    let rgb = tl.rgb(open_myr() * 1.0e6 * sse_core::sheet::YR_JULIAN, dc[1]);
+                    let rgb = tl.rgb(open_s(), dc[1]);
                     let k = if go.ice > 0.0 { al / go.ice } else { 1.0 };
                     for (t, v) in top.iter_mut().zip(rgb) {
                         *t = m::round((v * k).clamp(0.0, 1.0) * 1000.0) as u16;
@@ -2574,12 +2585,7 @@ impl Atlas {
                     // IG1: old open ice gathers a dark lag of dust and rock,
                     // buried where fresh ice settles on it (PQ12).
                     let go = crate::ice_ground::ground_optics();
-                    let ins = [
-                        open_myr() * 1.0e6 * sse_core::sheet::YR_JULIAN,
-                        al,
-                        go.dust,
-                        self.fresh_ice_kg_m2_s,
-                    ];
+                    let ins = [open_s(), al, go.dust, self.fresh_ice_kg_m2_s];
                     // Neighbouring samples mostly share their inputs (the same
                     // ground age and optics); the block is a pure function, so
                     // the last answer is reused when every input bit matches (KR5).

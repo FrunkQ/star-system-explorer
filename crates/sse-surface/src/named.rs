@@ -993,29 +993,35 @@ impl Register {
         Ok(())
     }
 
-    /// The name a feature carries at a date for an audience: the latest
-    /// rename for that audience, else the latest general one, else the original.
-    pub fn name_of(&self, id: &str, audience: Option<&str>, at_myr: f64) -> Option<String> {
-        let f = self.get(id)?;
-        Some(self.name_over(id, audience, at_myr, &f.original_name))
+    /// How long before this survey's date a feature was made, s, where known.
+    pub fn age_s(&self, f: &NamedFeature) -> Option<f64> {
+        let made = f.formed_myr?;
+        Some((self.epoch_myr - made).max(0.0) * crate::creep::MYR_S)
     }
 
-    /// The name a feature with this original carries at a date for an
-    /// audience (also for a generated feature's label, which has no row).
+    /// The name a feature carries for an audience `ago_s` seconds before this
+    /// survey's date (0: at it): the latest rename for that audience, else
+    /// the latest general one, else the original.
+    pub fn name_of(&self, id: &str, audience: Option<&str>, ago_s: f64) -> Option<String> {
+        let f = self.get(id)?;
+        Some(self.name_over(id, audience, ago_s, &f.original_name))
+    }
+
+    /// The name a feature with this original carries for an audience at a
+    /// date, as `name_of` counts it (also for a generated feature's label, which has no row).
     pub fn name_over(
         &self,
         id: &str,
         audience: Option<&str>,
-        at_myr: f64,
+        ago_s: f64,
         original: &str,
     ) -> String {
+        let at = self.epoch_myr - ago_s / crate::creep::MYR_S;
         let pick = |aud: Option<&str>| {
             self.renames
                 .iter()
                 .enumerate()
-                .filter(|(_, r)| {
-                    r.feature == id && r.at_myr <= at_myr && r.audience.as_deref() == aud
-                })
+                .filter(|(_, r)| r.feature == id && r.at_myr <= at && r.audience.as_deref() == aud)
                 .max_by(|a, b| a.1.at_myr.total_cmp(&b.1.at_myr).then(a.0.cmp(&b.0)))
                 .map(|x| x.1)
         };

@@ -258,7 +258,7 @@ impl<'a> Names<'a> {
 
     fn over(&self, mut l: Label) -> Label {
         if let Some(reg) = self.register {
-            l.name = reg.name_over(&l.id, None, reg.epoch_myr, &l.name);
+            l.name = reg.name_over(&l.id, None, 0.0, &l.name);
         }
         l.name = self.record.name(&l.id, l.name);
         l
@@ -321,10 +321,7 @@ impl<'a> Names<'a> {
         let mut l = self
             .lab
             .label(kind, None, key, |f| (f == "size_m").then_some(size_m));
-        if let Some(n) = self
-            .register
-            .and_then(|reg| reg.name_of(&l.id, None, reg.epoch_myr))
-        {
+        if let Some(n) = self.register.and_then(|reg| reg.name_of(&l.id, None, 0.0)) {
             l.name = self.record.name(&l.id, n);
             return l;
         }
@@ -381,7 +378,7 @@ fn site_of(a: &SiteAsk<'_>) -> Result<SiteFields, (String, String)> {
                 let fd = dir(f.lat_deg, f.lon_deg);
                 let d = fd[0] * centre[0] + fd[1] * centre[1] + fd[2] * centre[2];
                 if sse_core::math::acos(d.clamp(-1.0, 1.0)) * r_world <= radius {
-                    let name = reg.name_of(&f.id, None, reg.epoch_myr).unwrap_or_default();
+                    let name = reg.name_of(&f.id, None, 0.0).unwrap_or_default();
                     feats.push(serde_json::json!({
                         "id": f.id, "address": f.address, "kind": f.kind,
                         "name": record.name(&f.id, name),

@@ -681,6 +681,7 @@ fn build(
 /// The window that holds the start of the passage an id names: latitude and
 /// longitude, degrees, and radius, km. None where the id is no passage's
 /// (`lava-tube@<field>.<i>.<j>.<n>`, `<row>@<face>.<level>.<i>.<j>`).
+// plumbing: reads a key back to a place on the sphere; no law of its own.
 pub fn window_of(
     s: &CaveSettings,
     atlas: &Atlas,

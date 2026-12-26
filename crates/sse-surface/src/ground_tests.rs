@@ -236,6 +236,52 @@ fn landforms_are_one_world_from_any_window() {
     }
 }
 
+/// A key names its feature (R3): each feature a wide window places is the one
+/// its own cell places with nothing else asked for, so what the larger ones
+/// round it do to it does not depend on how much was looked at.
+#[test]
+fn a_landforms_cell_alone_places_it() {
+    let gs = ground::settings();
+    // The table crowded, so nearly every feature has larger ones round it:
+    // at the real counts so few do that a window too narrow to see them
+    // went unnoticed.
+    let mut t = landforms::table().as_ref().clone();
+    for r in &mut t.rows {
+        r.per_km2 *= 200.0;
+    }
+    let mut seen = 0;
+    for name in ["Io", "Earth", "Mars"] {
+        let sv = surveyed(name);
+        let w = GroundWorld::of(&sv, &gs).expect("ground");
+        for k in 0..3 {
+            let (la, lo) = (((k * 37) % 120) as f64 - 60.0, ((k * 73) % 360) as f64);
+            for p in landforms::place(&w, &t, la, lo, 400.0, 5.0)
+                .unwrap()
+                .landforms
+                .iter()
+                .step_by(9)
+            {
+                let q = landforms::placed_at(&w, &t, p.cell)
+                    .unwrap_or_else(|| panic!("{name} {la} {lo}: nothing at {:?}", p.cell));
+                // The window's frame: where it lies from the middle, and
+                // which way the middle's east is.
+                let turn = landforms::east_turn([la, lo], [q.lat_deg, q.lon_deg]);
+                let off = sse_core::math::sin(q.facing_rad + turn - p.facing_rad);
+                assert!(off.abs() < 1e-9, "{name} {la} {lo}: {off} off, {p:?}");
+                let q = landforms::Placed {
+                    x_m: p.x_m,
+                    y_m: p.y_m,
+                    facing_rad: p.facing_rad,
+                    ..q
+                };
+                assert_eq!(&q, p, "{name} {la} {lo}");
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen > 100, "{seen} landforms");
+}
+
 /// Standing rock is the same from any landing spot: two windows some
 /// hundreds of metres apart place the same caprock forms with the same caps and soft
 /// bands (the beds are read in the feature's own column, never across the
@@ -383,8 +429,8 @@ fn labels_are_place_keyed_data_driven_and_renameable() {
     };
     reg.rename(rn(&a.id)).expect("a label id is renameable");
     assert!(reg.rename(rn("nothing-here")).is_err());
-    assert_eq!(reg.name_over(&a.id, None, 4500.0, &a.name), "Hope Mesa");
-    assert_eq!(reg.name_over(&y.id, None, 4500.0, &y.name), y.name);
+    assert_eq!(reg.name_over(&a.id, None, 0.0, &a.name), "Hope Mesa");
+    assert_eq!(reg.name_over(&y.id, None, 0.0, &y.name), y.name);
 }
 
 /// Rock layers (research item 3): lava beds thicken as 1/g (yield-strength
