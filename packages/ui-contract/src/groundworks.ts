@@ -4,6 +4,7 @@
 import type { AppliedEdit, Workspace } from "./view.ts";
 import type { IntentResult, ViewSession } from "./session.ts";
 import type { Json } from "./json.ts";
+import { sayNumber } from "./figures.ts";
 
 /** A groundwork's shape, as the kernel words it. */
 export interface GroundShape {
@@ -93,11 +94,11 @@ export function nextGroundworkId(standing: readonly { id: string }[]): string {
   return `ground-${Math.max(0, ...n) + 1}`;
 }
 
-const metres = (m: number) => (Math.abs(m) >= 10 ? Math.round(Math.abs(m)).toLocaleString("en-GB") : (Math.round(Math.abs(m) * 10) / 10).toString());
+const metres = (m: number) => sayNumber(Math.abs(m), 0, { upTo: Math.abs(m) >= 10 ? 0 : 1 });
 
 /** Rock moved, in words a person can picture. */
 export function rockSays(dug_m3: number, filled_m3: number): string {
-  const size = (v: number) => (v >= 1e9 ? `${(v / 1e9).toPrecision(2)} km³` : `${Number(v.toPrecision(2)).toLocaleString("en-GB")} m³`);
+  const size = (v: number) => (v >= 1e9 ? `${sayNumber(v / 1e9, 2)} km³` : `${sayNumber(v, 2)} m³`);
   const parts = [...(dug_m3 >= 0.5 ? [`digs out ${size(dug_m3)}`] : []), ...(filled_m3 >= 0.5 ? [`fills in ${size(filled_m3)}`] : [])];
   return parts.length ? parts.join(", ") : "moves no ground";
 }

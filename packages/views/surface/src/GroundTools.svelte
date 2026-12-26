@@ -19,7 +19,12 @@
   const WIDE: [number, number] = [2, 2000];
   const HIGH: [number, number] = [0.5, 200];
   const at = ([a, b]: [number, number], v: number) => Math.log(v / a) / Math.log(b / a);
-  const of = ([a, b]: [number, number], u: number) => Number((a * (b / a) ** u).toPrecision(2));
+  /** Two figures: finer than a hand can set. */
+  const of = ([a, b]: [number, number], u: number) => {
+    const v = a * (b / a) ** u;
+    const step = 10 ** (Math.floor(Math.log10(v)) - 1);
+    return step >= 1 ? Math.round(v / step) * step : Math.round(v / step) / Math.round(1 / step);
+  };
   const need = $derived(points === 0 ? (t.line ? "Press the ground where it starts." : "Press the ground where you want it.") : t.line && points === 1 ? "Press again for the next point." : "");
 </script>
 
@@ -29,8 +34,8 @@
     <button class="quiet" onclick={onclose} aria-label="Put the tools away" data-ground-tools-close>✕</button>
   </div>
   <div class="row">
-    <label>{t.line ? "Width" : "Across"} <input type="range" min="0" max="1" step="0.01" value={at(WIDE, wide)} oninput={(e) => (wide = of(WIDE, Number(e.currentTarget.value)))} aria-valuetext="{wide} metres" data-ground-wide /><output>{sayNumber(wide, 0)} m</output></label>
-    {#if tool !== "level"}<label>{tool === "dig" || tool === "cut" ? "Deep" : "High"} <input type="range" min="0" max="1" step="0.01" value={at(HIGH, high)} oninput={(e) => (high = of(HIGH, Number(e.currentTarget.value)))} aria-valuetext="{high} metres" data-ground-high /><output>{sayNumber(high, high < 10 ? 1 : 0)} m</output></label>{/if}
+    <label>{t.line ? "Width" : "Across"} <input type="range" min="0" max="1" step="0.01" value={at(WIDE, wide)} oninput={(e) => (wide = of(WIDE, Number(e.currentTarget.value)))} aria-valuetext="{wide} metres" data-ground-wide /><output>{sayNumber(wide, 0, { upTo: 1 })} m</output></label>
+    {#if tool !== "level"}<label>{tool === "dig" || tool === "cut" ? "Deep" : "High"} <input type="range" min="0" max="1" step="0.01" value={at(HIGH, high)} oninput={(e) => (high = of(HIGH, Number(e.currentTarget.value)))} aria-valuetext="{high} metres" data-ground-high /><output>{sayNumber(high, 0, { upTo: 1 })} m</output></label>{/if}
   </div>
   <p class="says" aria-live="polite" data-ground-says>{need || says}</p>
   {#if points > 0 && !need}
