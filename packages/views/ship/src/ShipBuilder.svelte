@@ -98,7 +98,8 @@
   const craftShown = $derived.by(() => {
     const words = craftFind.toLowerCase().split(/\s+/).filter(Boolean);
     const hit = craft.filter((d) => words.every((w) => `${d.name} ${d.about ?? ""}`.toLowerCase().includes(w)));
-    return hit.sort((a, b) => (a.year ?? 0) - (b.year ?? 0)).slice(0, 40);
+    // Short until searched, so the rockets' search box below stays in view (Explorers check, 16 Dec 2026).
+    return hit.sort((a, b) => (a.year ?? 0) - (b.year ?? 0)).slice(0, words.length ? 40 : 12);
   });
   function openCraft(d: CraftDesign) {
     push();
@@ -117,7 +118,7 @@
   const rocketsShown = $derived.by(() => {
     const words = rocketFind.toLowerCase().split(/\s+/).filter(Boolean);
     const hit = rockets.filter((r) => words.every((w) => `${r.name} ${r.family ?? ""}`.toLowerCase().includes(w)));
-    return hit.sort((a, b) => (b.launches ?? 0) - (a.launches ?? 0)).slice(0, 40);
+    return hit.sort((a, b) => (b.launches ?? 0) - (a.launches ?? 0)).slice(0, words.length ? 40 : 12);
   });
   function openRocket(rk: Rocket) {
     if (!palette) return;
@@ -1375,13 +1376,13 @@
             {#each examples as e (e.id)}<button type="button" onclick={() => ((pop = null), openExample(e))} data-example-ship={e.id}><b>{e.name}</b><span>{e.about}{e.year !== undefined ? ` · ${e.year}` : ""}</span></button>{/each}
             {#if assemblies.length}<span class="lbl">From the history of spaceflight</span>{/if}
             {#each assemblies as a (a.id)}<button type="button" onclick={() => ((pop = null), openStation(a))} data-assembly={a.id}><b>{a.name}</b><span>built piece by piece, {a.elements.length} pieces; step through the days it grew</span></button>{/each}
-            {#if rockets.length}<span class="lbl">Every rocket flown ({rockets.length})</span>
-              <input type="search" class="find" placeholder="Find a rocket: N1, Saturn, Soyuz..." bind:value={rocketFind} aria-label="Find a rocket" data-rocket-find />
-              {#each rocketsShown as r (r.id)}<button type="button" onclick={() => ((pop = null), openRocket(r))} data-rocket={r.id}><b>{r.name}</b><span>{rocketLine(r)}</span></button>{/each}
-            {/if}
             {#if craft.length}<span class="lbl">Every craft from its parts ({craft.length})</span>
               <input type="search" class="find" placeholder="Find a craft: Soyuz, Voyager, Dragon..." bind:value={craftFind} aria-label="Find a craft" data-craft-find />
               {#each craftShown as d (d.id)}<button type="button" onclick={() => ((pop = null), openCraft(d))} data-craft={d.id}><b>{d.name}</b><span>{d.year ?? ""}{d.class ? ` · ${d.class}` : ""}</span></button>{/each}
+            {/if}
+            {#if rockets.length}<span class="lbl">Every rocket flown ({rockets.length})</span>
+              <input type="search" class="find" placeholder="Find a rocket: N1, Saturn, Soyuz..." bind:value={rocketFind} aria-label="Find a rocket" data-rocket-find />
+              {#each rocketsShown as r (r.id)}<button type="button" onclick={() => ((pop = null), openRocket(r))} data-rocket={r.id}><b>{r.name}</b><span>{rocketLine(r)}</span></button>{/each}
             {/if}
             {#if catalogue.length}<span class="lbl">From the catalogue (converted from the old layout)</span>{/if}
             {#each catalogue as c (c.id)}<button type="button" onclick={() => ((pop = null), onopen?.(c.id))} data-catalogue-ship={c.id}><b>{c.name}</b>{#if c.drive}<span>{c.drive}</span>{/if}</button>{/each}
