@@ -10,7 +10,8 @@ Use this before a clip goes into the trailer library as "good", and when a packa
 2. **Film about ten seconds** and take twelve evenly spaced frames, named `01` to `12`, in a new empty folder. No
    interface, no words, no file name that says what it is. `scripts/trailer/fresh-eyes.mjs` does this for a dive over any
    ground; for a finished clip, `ffmpeg -i clip.mp4 -vf fps=12/SECONDS,scale=1280:-1 -frames:v 12 -q:v 3 DIR/%02d.jpg`.
-   Judge frames from a real graphics card. The cloud draws at the lowest quality, and critics rightly mark that down.
+   Always film on Alex's PC (his word, 26 Dec 2026: "always use the PC"). The cloud draws at the lowest quality, and
+   critics rightly mark that down.
 3. **Two new critics**, separate agents that do not see each other's answers, with the prompts below word for word. Never
    tell them the goal, the app, what changed, or what the last critics said, and never use a critic twice.
 4. **Act only on what both name**, or on what one names and you can see. Trace each to its cause. A cause in the physics
@@ -58,7 +59,13 @@ send them back if needed".
    project files at `sse4/trailer-library/critics/DRAFT/verdict.md`.
 5. A fault is fixed in the film first (cut, hold, camera, how it was filmed), then in the app. A film is ready when no
    shot is sent back, or when what is left is a named package. Critics see stills: judge motion and sound yourself.
-6. Wording Alex has agreed is his to change. Tell him what the critics said and leave it.
+6. **A film for a known audience** gets one critic from it. The opening film is for r/proceduralgeneration, "to emphasise
+   the physics", in two versions, with the extra text and without (Alex, 26 Dec 2026). For the captioned version, critic
+   one's first line becomes: "You read r/proceduralgeneration every day and have written your own terrain and planet
+   generators. This clip has just been posted there." Critic two stays an ordinary viewer and is told nothing. Add one
+   question for critic one: "What do the words claim, do the pictures bear it out, and what would you ask or argue with in
+   the comments?"
+7. Wording Alex has agreed is his to change. Tell him what the critics said and leave it.
 
 ## Limits
 
