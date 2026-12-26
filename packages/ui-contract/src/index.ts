@@ -245,7 +245,7 @@ export { STRETCH_WORDS, zoneTicks, stretchAt, linesAround, stripRows, auWords, D
 export type { StarZones, Stretch, StripTick, StripBody, StripRow } from "./system-strip.ts";
 // Add by hand, first cut (parity P5a): a system at a point on the Your systems map, a construct under the pointer on the chart.
 export { mapPointAt, drawAt, pointNear, bearingTo, nearestPlaced, POSITION_FIELD, POSITION_UNIT_FIELD, positionEdits, placedFormation, starAloneSave, GROUND_KINDS, templatesFor, firstHeightKm, worldRadiusM, constructUnder, parkPiece, placeWords, spotBeside, scatterSpots, keyedShare, SCATTER_MOST, kindOfDesign, putConstructs } from "./by-hand.ts";
-export type { MapLayoutFrame, StarStart, ConstructPlace, GroundSpot, MadeFrom, AdoptedFrom, DressingCandidate } from "./by-hand.ts";
+export type { MapLayoutFrame, StarStart, AloftSpot, ConstructPlace, GroundSpot, MadeFrom, AdoptedFrom, DressingCandidate } from "./by-hand.ts";
 // Find in Look up: an element, constant or unit by name, symbol or id.
 export { findInSheet } from "./reference-find.ts";
 export type { RefHit } from "./reference-find.ts";
@@ -342,7 +342,7 @@ export * from "./frame.ts";
 export * from "./seat-frame.ts";
 export * from "./trail.ts";
 export { massFromWords, gapWords, shieldWords, sensorLimits, sensorWords } from "./ship-sums.ts";
-export type { BaseDesignRules, BasePurpose, BaseRoomRule, BaseSums, BaseSumsAsk, PowerKind } from "./base-sums.ts";
+export type { AloftAir, BaseDesignRules, BaseLift, BasePurpose, BaseRoomRule, BaseSums, BaseSumsAsk, PowerKind } from "./base-sums.ts";
 export { designOfSet, keptSet, type KeptSet, type SetThing } from "./base-set.ts";
 export { baseOrders, findSite, readBaseSpot, sitesFor, type BaseOrderRow, type BaseSite, type BaseSpot } from "./base-site.ts";
 export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } from "./station-sums.ts";

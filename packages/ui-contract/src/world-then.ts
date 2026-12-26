@@ -86,13 +86,19 @@ const LIGHT_STEP = 1.02;
 /** The world's sea, air and steam to the fineness anybody could see: a step of these is a new ground. */
 const seen = (share: number) => (share <= 0 ? 0 : Math.max(0.001, Math.round(share * 1000) / 1000));
 
+/** And its steam, to two figures. */
+const seenPa = (pa: number) => {
+  if (!(pa > 0)) return 0;
+  const step = 10 ** (Math.floor(Math.log10(pa)) - 1);
+  return Math.round(pa / step) * step;
+};
 /** What the ground is laid by at a date, as text: the same text needs no new read. "" is today. */
 export function growsKey(w: Pick<WorldAtDate, "starlight" | "sea_left" | "air_left" | "steam_pa"> | null): string {
   if (!w) return "";
   // With no sea nothing grows, whatever the light.
   if (w.sea_left <= 0) return "dry";
   const step = Math.round(Math.log(w.starlight) / Math.log(LIGHT_STEP));
-  const [sea, air, steam] = [seen(w.sea_left), seen(w.air_left), Number(w.steam_pa.toPrecision(2))];
+  const [sea, air, steam] = [seen(w.sea_left), seen(w.air_left), seenPa(w.steam_pa)];
   return step === 0 && sea === 1 && air === 1 && steam === 0 ? "" : `${step}/${sea}/${air}/${steam}`;
 }
 
