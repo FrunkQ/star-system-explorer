@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| F-CR12a. blocks `sse.glow.electron_range` and `sse.belts.radiation_yield` | The range of an electron in air, 4.30e-7 + 5.36e-6 E^1.67 g/cm² (E in keV), and Koch and Motz's 6e-4 per MeV for the X-rays a stopped electron gives, are recalled, not read | Rees 1989 is a book no search here can open, and Koch and Motz 1959 is behind a wall; both give the size expected (2.5e-4 g/cm² at 10 keV, 0.8% at 1 MeV in aluminium) | NIST's ESTAR tables of range and radiation yield, once physics.nist.gov can be reached | stand-in |

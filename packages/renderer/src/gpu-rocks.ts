@@ -17,10 +17,10 @@
 // instances; none on the basic tier and phones, where rocks are bumps in the ground only.
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedInterleavedBuffer, InstancedMesh, Matrix4, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Fn, dot, float, instancedDynamicBufferAttribute, int, length, max, mix, normalWorld, normalize, positionWorld, select, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, dot, float, instancedDynamicBufferAttribute, int, length, max, mix, normalWorld, normalize, positionLocal, positionWorld, select, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { bounceOf, MID_VARY, sunVisOf, type GroundLight } from "./gpu-ground.ts";
-import { FACE_HURST, FACE_SLOPE, groundCover, type Relief } from "./gpu-relief.ts";
+import { FACE_HURST, FACE_PIXELS, FACE_SLOPE, groundCover, type Relief } from "./gpu-relief.ts";
 import type { GroundClipmap, NearRock } from "./ground-clipmap.ts";
 import { STRUCTURE } from "./ground-materials.ts";
 import { ROCK_SHAPES } from "./ground-rocks.ts";
@@ -37,7 +37,9 @@ export const ROCK_FOOT = 0.35;
 /** Rocks narrower than this are not drawn as shapes, m (they stay bumps in the ground). */
 export const SHAPE_FROM_M = 0.1;
 /** A rock is drawn as a shape out to this many times its width from the eye. */
-export const SHAPE_REACH = 120;
+export const SHAPE_REACH = 240;
+/** Past this many times its width it is drawn with fewer triangles (it is under some ten pixels wide). */
+const PLAIN_FROM = 70;
 /** Steps of the march toward the sun from each rock (2.2 times longer each: out past a kilometre from a 5 cm rock). */
 const SUN_MARCH = 14;
 /** A class is placed again once the eye has moved this share of its reach. */
@@ -49,6 +51,10 @@ const FACES = [13, 11, 40] as const;
 const EDGE = [26, 20, 9] as const;
 /** Triangle rows along each edge of the icosahedron, less one: enough to carry the edges between the faces. */
 const ROCK_DETAIL = 3;
+/** The same, for a rock far off. */
+const PLAIN_DETAIL = 1;
+/** How much of the sky a standing face sees at its foot, where the ground and the rocks beside it hide the rest. */
+const FOOT_SKY = 0.5;
 
 /** A unit rock: positions and outward normals (x, y, z), indexed the same, no index buffer. */
 export interface RockShape {
@@ -154,7 +160,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
   const group = new Group();
   group.frustumCulled = false;
   const perShape = Math.max(1, Math.ceil((cap * 2) / ROCK_SHAPES));
-  const shapes = rockShapes();
+  const shapes = [...rockShapes(), ...rockShapes(PLAIN_DETAIL)];
   const meshes: InstancedMesh[] = [];
   // Per-rock colour and sunlight share. Given to the shader as the buffers themselves: a BufferAttribute handed to
   // instancedDynamicBufferAttribute is copied into a buffer of the node's own, and its needsUpdate never reaches the
@@ -164,7 +170,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
   const mantles: InstancedInterleavedBuffer[] = [];
   const uEye = uniform(new Vector3(0, 0, 0));
   const mats: MeshBasicNodeMaterial[] = [];
-  for (let s = 0; s < ROCK_SHAPES; s++) {
+  for (let s = 0; s < shapes.length; s++) {
     const g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(shapes[s]!.positions, 3));
     g.setAttribute("normal", new BufferAttribute(shapes[s]!.normals, 3));
@@ -186,16 +192,17 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       const ax = select(up, vec3(1, 0, 0), vec3(across.x, across.y, 0));
       const ay = select(up, vec3(0, 1, 0), normalize(vec3(0, 0, 1).sub(face.mul(face.z))));
       const at = positionWorld.add(uEye);
-      const px = relief.pixel();
+      const near = relief.pixel();
+      const px = { ...near, foot: near.foot.mul(FACE_PIXELS) };
       const grain: N = relief.at(vec2(dot(at, ax), dot(at, ay)), ax, ay, px, float(FACE_SLOPE), float(FACE_HURST));
       const nrm: N = normalize(face.sub(ax.mul(grain.slope.x).add(ay.mul(grain.slope.y))));
       // What lies on the ground lies on the rock's top too, never on its sides.
       const lies = groundCover(over.w.mul(smoothstep(float(0.45), float(0.9), face.z)), grain.rank, float(0.2), px.foot);
       const a: N = mix(own, over.xyz, lies).mul(float(1).add(grain.rank.sub(0.5).mul(2 * MID_VARY)));
       // The open sky over the face: all of it facing up, half of it facing sideways, a little facing down.
-      const sky = mix(float(0.15), float(1), max(nrm.z.mul(0.5).add(0.5), float(0))).mul(grain.open);
+      const sky = mix(float(0.15), float(1), max(nrm.z.mul(0.5).add(0.5), float(0))).mul(grain.open).mul(mix(mix(float(FOOT_SKY), float(1), smoothstep(float(0), float(0.6), positionLocal.z)), float(1), max(face.z, float(0))));
       const p = positionWorld;
-      const kind = int(ROCK_STRUCTURE[Math.floor(s / 4)] ?? ROCK_STRUCTURE[0]);
+      const kind = int(ROCK_STRUCTURE[Math.floor((s % ROCK_SHAPES) / 4)] ?? ROCK_STRUCTURE[0]);
       const lit = light.lit(sunReflect(kind, a, nrm, p), nrm, p, shade.mul(sunVisOf(light, p, nrm)), float(0)).add(light.lit(a, nrm, p, float(0), sky)).add(bounceOf(light, a, p, nrm));
       return vec4(light.seen(lit, p), 1);
     })();
@@ -287,7 +294,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
         const all: { r: NearRock; s: number }[] = [];
         for (const e of byClass.values()) e.rocks.forEach((r, i) => all.push({ r, s: e.sun[i]! }));
         all.sort((a, b) => a.r.rank - b.r.rank);
-        const counts = new Array<number>(ROCK_SHAPES).fill(0);
+        const counts = new Array<number>(meshes.length).fill(0);
         const R = c.s.radius_m;
         let drawn = 0;
         // No rock over a hole a true 3D piece cuts in the ground (a cave's opening, ground-solids.ts): it would float.
@@ -295,7 +302,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
         for (const { r, s: sh } of all) {
           if (drawn >= cap) break;
           if (holes.length && holes.some((h) => inHole(h, r.x, r.y))) continue;
-          const k = r.rock.shape;
+          const k = r.rock.shape + (r.rank > PLAIN_FROM ? ROCK_SHAPES : 0);
           const i = counts[k]!;
           if (i >= perShape) continue;
           counts[k] = i + 1;
@@ -321,7 +328,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
           mantles[k]!.array[i * 4 + 3] = share;
           suns[k]!.array[i] = sh;
         }
-        for (let k = 0; k < ROCK_SHAPES; k++) {
+        for (let k = 0; k < meshes.length; k++) {
           meshes[k]!.count = counts[k]!;
           meshes[k]!.instanceMatrix.needsUpdate = true;
           albs[k]!.needsUpdate = true;

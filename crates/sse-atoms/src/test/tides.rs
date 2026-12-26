@@ -8,7 +8,7 @@ use sse_flow::{Atom, CostClass};
 
 const PCR: &str = "Peale, S. J., Cassen, P. and Reynolds, R. T. 1979, Science 203, 892: melting of Io by tidal dissipation. doi:10.1126/science.203.4383.892";
 const SEGATZ: &str = "Segatz, M., Spohn, T., Ross, M. N. and Schubert, G. 1988, Icarus 75, 187: tidal dissipation in Io https://ui.adsabs.harvard.edu/abs/1988Icar...75..187S";
-const GLADMAN: &str = "Gladman, B. et al. 1996, Icarus 122, 166: synchronous locking of tidally evolving satellites, eq. 9 https://ui.adsabs.harvard.edu/abs/1996Icar..122..166G";
+const GLADMAN: &str = "Efroimsky, M. and Williams, J. G. 2009, Tidal torques: a critical review of some techniques: the torque of a bodily tide; the time is worked out here from a constant k2/Q, circular orbit and uniform braking, t = ω a⁶ C Q / (3 G M² k2 R⁵), C the moment of inertia. https://arxiv.org/abs/0803.3299";
 
 pub fn atoms() -> Vec<Box<dyn Atom>> {
     vec![

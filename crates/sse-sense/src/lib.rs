@@ -36,7 +36,7 @@ mod tests;
 
 const R_PHOTON: &str = "Photon-counting signal to noise, S t / √((S + B + D) t): Howell, S. B. 2006, Handbook of CCD Astronomy, 2nd edn, Cambridge University Press, chapter 4 (the CCD equation). doi:10.1017/CBO9780511807909";
 const R_RADIOMETER: &str = "Radiometer equation ΔT = T_sys / √(B t): Wilson, T. L., Rohlfs, K. and Hüttemeister, S. 2013, Tools of Radio Astronomy, 6th edn, Springer, chapter 4. doi:10.1007/978-3-642-39950-3";
-const R_RADAR: &str = "Radar equation P_r = P G² λ² σ / ((4π)³ R⁴) and effective aperture A_e = G λ² / 4π: Skolnik, M. I. 2001, Introduction to Radar Systems, 3rd edn, McGraw-Hill, chapter 2";
+const R_RADAR: &str = "Radar equation P_r = P G² λ² σ / ((4π)³ R⁴) and effective aperture A_e = G λ² / 4π: Skolnik, M. I. 2001, Introduction to Radar Systems, 3rd edn, McGraw-Hill";
 const R_DUST: &str = "Interstellar extinction falls with wavelength: A_λ/A_V ≈ (λ/0.55 µm)^−1.75 in the near and mid infrared (Draine, B. T. 2003, Interstellar dust grains, ARA&A 41, 241. doi:10.1146/annurev.astro.41.011802.094840); the optical shape follows Cardelli, Clayton and Mathis 1989, ApJ 345, 245. doi:10.1086/167900";
 const R_DIFFRACTION: &str = "Diffraction limit 1.22 λ / D (Airy disc first minimum)";
 const R_DIPOLE: &str = "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press: a dipole's field falls as μ0 M / (4π r³) on its equator plane, twice that along its axis. https://www.cambridge.org/9780521457149";

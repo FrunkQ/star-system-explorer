@@ -538,7 +538,7 @@ impl FormationHistory {
         }
         for (k, src) in [
             ("disc.structure", REF_HARTMANN),
-            ("disc.temperature", REF_NAKAMOTO),
+            ("disc.temperature", REF_MORI),
             ("disc.lines", REF_OBERG),
             ("disc.mix", REF_LODDERS),
             ("disc.lifetime", REF_OWEN),

@@ -644,7 +644,7 @@
       1.0,
       1000000.0
      ],
-     "description": "heat flux inside an active plume, W/m² (about 3,000: Gierasch et al. 2000, from memory, unverified)"
+     "description": "heat flux inside an active plume, W/m² (3,000 is an estimate, in the fudge register)"
     },
     {
      "param": "plume_heat_share",
@@ -678,7 +678,7 @@
     }
    ],
    "references": [
-    "Gierasch, P. J. et al. 2000, Observation of moist convection in Jupiter's atmosphere, Nature 403, 628: moist storms carrying Jupiter's internal heat (unverified). doi:10.1038/35001017"
+    "Sankar, R. and Palotai, C. 2022, A new convective parameterization applied to Jupiter: moist storms carry Jupiter's internal heat up. https://arxiv.org/abs/2202.13543"
    ],
    "shown": "N = s F_int 4π a² / (F_p π r_p²), r_p = L_d / 2; F_c = s F_int",
    "equation": {
@@ -724,8 +724,8 @@
      }
     },
     "source": {
-     "text": "Gierasch et al. 2000, Nature 403, 628",
-     "doi": "10.1038/35001017",
+     "text": "Sankar and Palotai 2022, A new convective parameterization applied to Jupiter",
+     "url": "https://arxiv.org/abs/2202.13543",
      "where": "moist convection carrying the internal heat"
     },
     "explain": {
@@ -852,7 +852,7 @@
     }
    ],
    "references": [
-    "Gierasch, P. J. et al. 2000, Observation of moist convection in Jupiter's atmosphere, Nature 403, 628: moist storms carrying Jupiter's internal heat (unverified). doi:10.1038/35001017",
+    "Sankar, R. and Palotai, C. 2022, A new convective parameterization applied to Jupiter: moist storms carry Jupiter's internal heat up. https://arxiv.org/abs/2202.13543",
     "Ackerman, A. S. and Marley, M. S. 2001, Precipitating condensation clouds in substellar atmospheres, ApJ 556, 872: cloud as a balance of mixing and fall-out (unverified). doi:10.1086/321540"
    ],
    "shown": "ṁ = F_c / (L q), q = x M_g / M, Δm = p_b (1 − e^(−h)) / g; r = ṁ / Δm; τ = τ_fall / (1 + τ_fall r)",
@@ -919,8 +919,8 @@
      }
     },
     "source": {
-     "text": "Gierasch et al. 2000, Nature 403, 628",
-     "doi": "10.1038/35001017",
+     "text": "Sankar and Palotai 2022, A new convective parameterization applied to Jupiter",
+     "url": "https://arxiv.org/abs/2202.13543",
      "where": "moist convection carrying the internal heat; its return flow sinks through the decks"
     },
     "explain": {
@@ -972,7 +972,7 @@
     }
    ],
    "references": [
-    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapter 2 (skin temperature). doi:10.1017/9781139020558"
+    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press (skin temperature). doi:10.1017/9781139020558"
    ],
    "shown": "T_skin = (F / 2σ)^¼",
    "equation": {
@@ -1000,7 +1000,7 @@
     "source": {
      "text": "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press",
      "doi": "10.1017/9781139020558",
-     "where": "chapter 2, the skin temperature of a grey atmosphere"
+     "where": "the skin temperature of a grey atmosphere"
     },
     "explain": {
      "curious": "Climb a giant's air and it cools until the air gets too thin to hold heat in; above that it stops cooling. That coldest point sets which gases can freeze into clouds at all: Saturn's is too warm for methane snow, Uranus's is not.",

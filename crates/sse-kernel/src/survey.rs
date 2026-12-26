@@ -19,6 +19,7 @@ use std::collections::BTreeMap;
 pub const FIXTURE_SEED: &str = "sse.survey-fixture";
 
 /// Where the world comes from.
+#[derive(Clone, Copy)]
 pub(crate) enum From<'a> {
     Fixture(&'a str),
     System {

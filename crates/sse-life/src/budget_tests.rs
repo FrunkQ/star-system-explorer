@@ -77,8 +77,8 @@ fn early_earth_is_far_lower() {
     let early = &all.iter().find(|(n, _)| n == "earth-archean").unwrap().1;
     print("earth-archean", early);
     let ratio = now.production_gc_yr / early.production_gc_yr;
-    // Canfield et al. 2006 (iron-based, 10 to 25 times lower) to Kharecha et
-    // al. 2005 (hydrogen-based, thousands of times lower).
+    // Canfield et al. 2006 (iron-based, 10 to 25 times lower), with room
+    // for a hydrogen-fed ocean, lower still.
     assert!((10.0..3000.0).contains(&ratio), "{ratio}");
     assert!(!early.high_power);
     assert!(early.feeding_levels <= 2);
@@ -92,8 +92,8 @@ fn europa_ocean_within_published_range() {
     let all = budgets();
     let b = &all.iter().find(|(n, _)| n == "europa").unwrap().1;
     print("europa", b);
-    // Chyba and Hand 2001: 1e10 to 1e14 g per year with oxidant delivery;
-    // our inputs are near the low end of their range.
+    // A wide bracket for an ocean fed oxidants through its ice, 1e10 to
+    // 1e14 g per year; our inputs are near the low end.
     assert!(
         (1.0e8..1.0e14).contains(&b.production_gc_yr),
         "{}",

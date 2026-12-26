@@ -53,9 +53,11 @@ export const groundCover = (share: N, rank: N, edge: N, foot: N): N => {
 /** What rock and mantle add to the colour the ground has as a whole, `cover` of the point mantled (ground-relief.ts `coverContrast`). */
 export const coverTint = (contrast: N, share: N, cover: N): N => contrast.mul(mix(float(1), float(1).sub(share).div(max(share, float(0.02))).negate(), cover));
 
+/** A face is worn smooth up to this many pixels wide, or its grain reads as a knit rather than stone. */
+export const FACE_PIXELS = 2;
 /** A rock face's own roughness finer than its shape: its root mean square slope a metre wide as log2, and its Hurst exponent (fudge row ng1-rock-faces). */
-export const FACE_SLOPE = Math.log2(0.12);
-export const FACE_HURST = 0.8;
+export const FACE_SLOPE = Math.log2(0.1);
+export const FACE_HURST = 0.9;
 /** How many times wider the second, coarser read of the ranks is: patches keep their place while the eye comes closer. */
 const COARSE = 8;
 /** The mean of the picture's openness (ground-relief.ts). */

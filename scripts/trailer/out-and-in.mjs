@@ -153,6 +153,9 @@ try {
         ? `/* A few labels: the ring on the destination, the galaxies passed, and the worlds' names over their orbit lines. */
       [data-journey-mark],[data-journey-mark] *,body:has([data-journey-room]) [data-body] .name{visibility:visible!important}
       body:has([data-journey-room]) [data-body] .name{background:none!important;border:0!important;box-shadow:none!important;color:#e8e8e8!important;font-style:normal!important;text-shadow:0 0 3px #000,0 0 3px #000!important}
+      /* Big enough to read in a video on a phone. */
+      [data-journey-mark] p{font-size:27px!important}[data-journey-mark] p span{font-size:20px!important}.lbl.passed{font-size:12px!important}
+      body:has([data-journey-room]) [data-body] .name{font-size:27px!important}
       /* The star's own name waits until the ring that says the same has gone. */
       body:has([data-journey-mark]) [data-body*="/star:"] .name{visibility:hidden!important}`
         : "[data-nearby-name]{visibility:hidden!important}"}

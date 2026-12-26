@@ -357,7 +357,7 @@
        0.2,
        0.5
       ],
-      "source": "Moore, J. M. et al. 2004, in Jupiter: The Planet, Satellites and Magnetosphere, Cambridge, 397: Callisto, a saturated, tectonically dead ice surface. https://ui.adsabs.harvard.edu/abs/2004jpsm.book..397M"
+      "source": "Greeley, R., Klemaszewski, J. E. and Wagner, R. 2000, Galileo views of the geology of Callisto, Planet. Space Sci. 48, 829: old cratered plains over most of the moon, and no clear sign of ice volcanism. doi:10.1016/S0032-0633(00)00050-7"
      },
      "stagnant-lid": {
       "label": "Stagnant lid",
@@ -373,7 +373,7 @@
     },
     "sources": {
      "q_crit_w_m2": "the base-physics atom sse.heat.active_geology_lifetime uses the same threshold",
-     "tide": "despinning time and tidal heating after Gladman et al. 1996, Icarus 122, 166 (doi:10.1006/icar.1996.0117) and Peale and Cassen 1978, blocks sse.tides.locking_time and sse.tides.eccentricity_heating; each world brings its own moment of inertia factor (its core, sse.interior.inertia_two_layer) and k2/Q (its mantle rock, sse.tides.andrade_response) (BE6f). spin_hours: the first spin a locking time starts from. giant_k2_over_q: a giant with no measured response takes Jupiter's, k2/Q = 1.102e-5 (Lainey, V. et al. 2009, Nature 459, 957. doi:10.1038/nature08108)",
+     "tide": "despinning time and tidal heating after Efroimsky and Williams 2009 (arXiv 0803.3299) and Peale and Cassen 1978, blocks sse.tides.locking_time and sse.tides.eccentricity_heating; each world brings its own moment of inertia factor (its core, sse.interior.inertia_two_layer) and k2/Q (its mantle rock, sse.tides.andrade_response) (BE6f). spin_hours: the first spin a locking time starts from. giant_k2_over_q: a giant with no measured response takes Jupiter's, k2/Q = 1.102e-5 (Lainey, V. et al. 2009, Nature 459, 957. doi:10.1038/nature08108)",
      "atlas": "surfaces research report section 3: cube-sphere quadtree, level 0 about 20 km per sample on an Earth (here level 1 at 256 samples per tile), fact floor about 100 m anywhere and 10 m in declared sites; detail octaves fall off with a Hurst exponent of 0.8, typical of planetary topography (Turcotte 1987; Rosenburg et al. 2015 for the Moon)",
      "plates": "semi-Lagrangian kinematic plates on the cube grid in the spirit of Cortial et al. 2019 (Procedural Tectonic Planets, Computer Graphics Forum 38, 2. doi:10.1111/cgf.13614); plate speeds of a few cm/yr scaled by heat flow; sea-floor depth from crust age by the GDH1 plate model (Stein and Stein 1992, Nature 359, 123. doi:10.1038/359123a0); continental elevation by Airy isostasy (factor (rho_m - rho_c)/rho_m, about 0.18); mountain belts worn down with an e-folding time of about 150 Myr (Pinet and Souriau 1988)",
      "wear": "stream-power incision E = K Q^m S solved implicitly in drainage order (Braun and Willett 2013, Geomorphology 180, 170. doi:10.1016/j.geomorph.2012.10.008); depression filling by priority-flood (Barnes et al. 2014, Computers and Geosciences 62, 117. doi:10.1016/j.cageo.2013.04.024); Hack's law L ~ A^0.6 (Hack 1957) as the drainage check; diffusion is an effective coarse-grid value (the local hillslope value is about 0.01 m2/yr); runoff, glaciers (ice balance) and dunes (saltation and dryness, Lancaster's mobility index at least 0.5) from the one climate's water and wind at each cell's height (W9)",
@@ -650,7 +650,7 @@
          300
         ],
         "driver": "heat",
-        "source": "tidal flexing cracks the shell and ridges grow either side (Kattenhorn and Hurford 2009, in Europa, 199; Europa's lineae trend about 45 degrees from east).",
+        "source": "tidal flexing cracks the shell and ridges grow either side (after Kattenhorn and Prockter 2014; Europa's lineae trend about 45 degrees from east).",
         "north_share": 0.5,
         "per_mkm2": 8.0,
         "width_ratio": 0.004
@@ -1091,7 +1091,7 @@
       ],
       "wind_m_s": 60.0,
       "step_m": 100.0,
-      "source": "band: about Earth sea-level pressure and 0 to 50 °C, where a breathable-gas envelope floats in heavier air (Landis 2003, AIP Conf. Proc. 654, 1193. doi:10.1063/1.1541418); drift wind 60 m/s is Venus's cloud-level super-rotation order (Sánchez-Lavega et al. 2017, Space Science Reviews 212, 1541. doi:10.1007/s11214-017-0389-x), a default until a weather stage gives winds"
+      "source": "band: about Earth sea-level pressure and 0 to 50 °C, where a breathable-gas envelope floats in heavier air (Landis 2003, AIP Conf. Proc. 654, 1193. doi:10.1063/1.1541418); drift wind 60 m/s is a default of the order of Venus's cloud-level winds (https://arxiv.org/abs/2302.04689) until a weather stage gives winds"
      },
      "built": [
       {

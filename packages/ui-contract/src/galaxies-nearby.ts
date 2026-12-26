@@ -226,6 +226,16 @@ function readEdge(v: unknown): GroupEdge | null {
 /** A galaxy's place relative to home, Mpc, in the galactic frame (x to our centre, z out of our disc). */
 export const nearbyAt = (g: Pick<NearGalaxy, "dir" | "distance_mpc">): [number, number, number] => [g.dir[0] * g.distance_mpc, g.dir[1] * g.distance_mpc, g.dir[2] * g.distance_mpc];
 
+/**
+ * How strongly a galaxy passed on a journey is drawn, 0 to 1 (GZB1). Among thousands the bright stand out: 0.1 for a
+ * dwarf at V -12, whole at -21. And the catalogue ends at its reach while the galaxies do not, so the last 45% of the
+ * way out they fade: its edge is not seen as a wall.
+ */
+export function passingLight(g: Pick<NearGalaxy, "abs_v" | "distance_mpc">, reach_mpc: number): number {
+  const out = Math.max(0, Math.min(1, (1 - g.distance_mpc / reach_mpc) / 0.45));
+  return (g.abs_v === null ? 0.3 : Math.max(0.1, Math.min(1, (-g.abs_v - 11) / 10))) * out * out * (3 - 2 * out);
+}
+
 /** The galaxies inside a reach, biggest in stars first. */
 export function withinReach(gs: readonly NearGalaxy[], reach_mpc: number): NearGalaxy[] {
   return gs.filter((g) => g.distance_mpc <= reach_mpc).sort((a, b) => b.stellar_mass_msun - a.stellar_mass_msun || (a.address < b.address ? -1 : 1));

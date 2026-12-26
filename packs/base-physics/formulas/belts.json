@@ -42,7 +42,7 @@
     }
    ],
    "references": [
-    "Koch, H. W. and Motz, J. W. 1959, Bremsstrahlung cross-section formulas and related data, Rev. Mod. Phys. 31, 920: the share of an electron's energy radiated as it stops in a material of atomic number Z, Y = k Z T / (1 + k Z T) with k about 6e-4 per MeV. doi:10.1103/RevModPhys.31.920",
+    "Koch, H. W. and Motz, J. W. 1959, Bremsstrahlung cross-section formulas and related data, Rev. Mod. Phys. 31, 920: the share of an electron's energy radiated as it stops in a material of atomic number Z, Y = k Z T / (1 + k Z T) with k about 6e-4 per MeV, recalled, not read (fudge register, F-CR12a). doi:10.1103/RevModPhys.31.920",
     "Hubbell, J. H. and Seltzer, S. M. 2004, Tables of X-ray mass attenuation coefficients and mass energy-absorption coefficients (NIST Standard Reference Database 126): aluminium and liquid water. https://physics.nist.gov/PhysRefData/XrayMassCoef/"
    ],
    "shown": "Y = k Z T / (1 + k Z T)",

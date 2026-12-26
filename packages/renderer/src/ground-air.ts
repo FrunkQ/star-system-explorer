@@ -674,3 +674,34 @@ export const GROUND_AIR_REFS = [
   { what: "Exposure from the log-average luminance of the scene", cite: "Reinhard, Stark, Shirley and Ferwerda 2002, Photographic tone reproduction for digital images, ACM TOG 21(3), 267", url: "https://doi.org/10.1145/566654.566575" },
   { what: "Mars's blue sunset from forward scattering by dust", cite: "Ehlers et al. 2014, Icarus 231, 268", url: "https://doi.org/10.1016/j.icarus.2013.12.012" },
 ];
+
+/**
+ * The brightest the star's disc is drawn, in the drawing's units (its light at the top of the air is 1). A disc the
+ * Sun's size from Earth is some 14,000 of them, which only fills the glare's sums; it is held to a fiftieth of that,
+ * and a wider star, whose light is spread over more sky, is drawn at its own (fudge register, "The star's disc is held").
+ */
+export const DISC_MOST = 0.02 / (Math.PI * 0.0047 * 0.0047);
+
+/** Radiance of a star's disc of angular radius `r` (radians), its light at the eye 1, as it is drawn. */
+export function discRadiance(r: number): number {
+  return Math.min(DISC_MOST, 1 / (Math.PI * Math.sin(r) ** 2));
+}
+
+/** A star's disc this wide (its angular radius, radians) begins to be something to look at, and at the second fills the eye: 2 and 9 degrees. */
+const DISC_COUNTS = [0.035, 0.16] as const;
+/** The brightest a disc that fills the eye is exposed, against white. */
+const DISC_WHITE = 1.5;
+/** And the most it is held down for one, so the ground it lights is never lost: two stops. */
+const DISC_HOLD = 1 / 4;
+
+/**
+ * The exposure held down for a star that fills the view: as a photographer holds a highlight that is the subject, so
+ * that its face shows and is not a white hole (fudge register, GD1-disc-exposure). `radiance` is the disc's as it is
+ * drawn, after the air. The Sun from Earth, a quarter of a degree, is left to burn as it does in any picture.
+ */
+export function holdDisc(exposure: number, radiance: number, r: number): number {
+  const u = Math.min(1, Math.max(0, (r - DISC_COUNTS[0]) / (DISC_COUNTS[1] - DISC_COUNTS[0])));
+  const most = Math.max(DISC_HOLD * exposure, DISC_WHITE / Math.max(1e-9, radiance));
+  if (!u || exposure <= most) return exposure;
+  return exposure * (most / exposure) ** (u * u * (3 - 2 * u));
+}

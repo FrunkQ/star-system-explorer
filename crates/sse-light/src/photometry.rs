@@ -12,9 +12,9 @@ use crate::*;
 use sse_atoms::extinction::ccm_ratio;
 
 /// The AB system's zero point, W m⁻² Hz⁻¹: 3631 Jy, from m = −2.5 log₁₀ f_ν − 48.60
-/// in cgs (Oke and Gunn 1983, a definition).
+/// in cgs (a definition; Blanton and Roweis 2007).
 pub const AB_ZERO: f64 = 3.631e-23;
-pub const R_OKE83: &str = "Oke, J. B. and Gunn, J. E. 1983, Secondary standard stars for absolute spectrophotometry, ApJ 266, 713: the AB magnitude m = −2.5 log₁₀ f_ν − 48.60 (cgs). doi:10.1086/160817";
+pub const R_AB: &str = "Blanton, M. R. and Roweis, S. 2007, AJ 133, 734: the AB magnitude, m = −2.5 log₁₀ f_ν − 48.60 (cgs), its zero point 3631 Jy. doi:10.1086/510127";
 pub const R_BR07: &str = "Blanton, M. R. and Roweis, S. 2007, K-corrections and filter transformations in the ultraviolet, optical, and near infrared, AJ 133, 734: effective wavelengths and AB minus Vega offsets (Table 1). doi:10.1086/510127";
 pub const R_CCM89: &str = "Cardelli, J. A., Clayton, G. C. and Mathis, J. S. 1989, The relationship between infrared, optical, and ultraviolet extinction, ApJ 345, 245. doi:10.1086/167900";
 
@@ -167,7 +167,7 @@ pub fn star_photometry(
 }
 
 pub fn references() -> Vec<Reference> {
-    [R_OKE83, R_BR07, R_CCM89, R_PLANCK]
+    [R_AB, R_BR07, R_CCM89, R_PLANCK]
         .iter()
         .map(|t| Reference::parse(t))
         .collect()

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DataUtils } from "three";
 import { airShapeOf } from "../src/air-luts.ts";
-import { adaptedExposureIn, adaptedExposureView, airFromTables, sunLux, viewLooks, type ViewSample, airyG, cellNear, grainPhase, groundAir, hazeAt, heightAlong, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
+import { adaptedExposureIn, adaptedExposureView, airFromTables, sunLux, viewLooks, type ViewSample, airyG, cellNear, discRadiance, grainPhase, groundAir, hazeAt, heightAlong, holdDisc, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
 import { STRUCTURES } from "../src/ground-materials.ts";
 import { albedoOfColour, readAirTiles, readTrueAir } from "../src/true-air.ts";
 import type { WeatherCell } from "../src/weather.ts";
@@ -25,6 +25,18 @@ const sky = (ga: ReturnType<typeof groundAir>, sunDeg: number, d: number[]) => {
   skyRadiance(ga, 0, d.map((x) => x / l), sunAt(sunDeg), o);
   return o;
 };
+
+test("a star's disc keeps its light as it swells, and only one that fills the eye holds the exposure down", () => {
+  for (const r of [0.08, 0.2, 0.6]) assert.ok(Math.abs(discRadiance(r) * Math.PI * Math.sin(r) ** 2 - 1) < 1e-9, "its light spread over its sky");
+  assert.equal(discRadiance(0.0047), discRadiance(0.001), "a small one is held");
+  assert.equal(holdDisc(8, discRadiance(0.0047), 0.0047), 8, "the Sun from Earth burns as in any picture");
+  const L = discRadiance(0.29) * 0.4;
+  assert.ok(Math.abs(holdDisc(2, L, 0.29) * L - 1.5) < 1e-9);
+  assert.equal(holdDisc(0.1, L, 0.29), 0.1, "never opened up");
+  assert.equal(holdDisc(80, L, 0.29), 20, "never more than two stops, or the ground is lost");
+  const mid = holdDisc(2, L, 0.09);
+  assert.ok(mid < 2 && mid > 1.5 / L, "in between, part of the way");
+});
 
 test("GU1 grains: blue's diffraction lobe is narrower than red's, and the mean asymmetry lands in Mars dust's measured range", () => {
   // Airy's lobe narrows with the size parameter: a 1.5 µm grain at 440 nm is more forward than at 680 nm.

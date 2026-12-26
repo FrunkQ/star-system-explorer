@@ -22,7 +22,7 @@
         }
       ],
       "case": "chemical",
-      "plan": "caf0bb418f3ceec0d2fcafc3613685fd28d454fcdb275baf6be2a823923aea89",
+      "plan": "f02bcb2b05743854728a0dc59e470e72954a413df464fc9651d699f72f8ef35b",
       "refused": 0,
       "ways_out": []
     },
@@ -72,7 +72,7 @@
         }
       ],
       "case": "torch",
-      "plan": "14705a06b2b05ec576abf77dde82e1009425a5d1e04a90fab5cf56736788e116",
+      "plan": "1167dc6ddb0d68bd9e503a6bb7615844c9fbdee5399d89b87b01c8747d69e2e2",
       "refused": 0,
       "ways_out": []
     },
