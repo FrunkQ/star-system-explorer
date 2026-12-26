@@ -2250,6 +2250,10 @@
     void [phase, look, shown.ev, shown.wire, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, starLive, site, near, mid, far, plan, track, clockOfFilm, filmChoice, pace, flightS, openings, siteStars, siteDome, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, roughness, w, h, carry, placed, lightParts, ctx?.workspace.clock?.rate];
     untrack(() => groundStage)?.invalidate();
   });
+  // All read and laid for the date after the last frame of it was drawn: one more, so the page can say it is whole.
+  $effect(() => {
+    if (readyFor !== null && readyFor !== wholeAt && groundStill) untrack(() => groundStage)?.invalidate();
+  });
   /** The sea's clock and the weather's at this moment (render() says why they are as they are). */
   /** Lamps flash at their own rate while the campaign's clock runs, and burn steady while it is stopped (Alex, 26 Dec 2026). */
   const stopped = () => !watching && ctx?.workspace.clock?.rate === 0;

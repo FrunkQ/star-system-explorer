@@ -566,11 +566,9 @@ impl<'a> Ageing<'a> {
                 .filter(|x| x.here() && x.spec.oceans && !x.boiled)
             {
                 let flux = |t: f64, a: f64| self.star.state_at(t).star.luminosity / (a * a);
-                let runaway = sse_physics::run(
-                    "sse.climate.runaway_flux",
-                    &[lp.spec.mass_me * m_earth],
-                )
-                .map_err(|e| format!("sse.climate.runaway_flux: {e}"))?[0];
+                let runaway =
+                    sse_physics::run("sse.climate.runaway_flux", &[lp.spec.mass_me * m_earth])
+                        .map_err(|e| format!("sse.climate.runaway_flux: {e}"))?[0];
                 if flux(tb, lp.p.a) >= runaway {
                     // Date the crossing by fixed bisection (orbit taken at the step's end).
                     let (mut lo, mut hi) = (ta, tb);

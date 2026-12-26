@@ -24,7 +24,8 @@ date's star over a world whose sea was there or not. This gives every world its 
   stands into a cube and read behind the air as the sky's dome is (`shellOver`, `gpu-surface.ts` `shellSky`). Its light falls
   on the ground and the camera's meter reads it.
 - **The star boils on the clock** from the ground as it does from space. In a look ahead a swollen star's cells live 1.4 s
-  each and the page says how much of the star's time that is.
+  each and the page says how much of the star's time that is. A star that fills the view has its face drawn as from space
+  (`faceDim`), where the ground's exposure burnt it white.
 - The run gains the steps the sea falls between (its own are hundreds of millions of years apart), and the events
   `seas_dry`, `steam_lost`, `air_lost`. Each step says each world's `sea_left`, `air_left` and `steam_pa`.
 - A look ahead that is kept writes its books as one derived event, `books.page`, in a form any level of the engine can use
@@ -53,7 +54,8 @@ GD2-steam-sky, GD2-fire. A black body's glow overstates a Sun-like star's own sh
 **Still worked out twice, on purpose.** Formation decides which young worlds keep their first hydrogen with its own hard light
 curve (`early.rs` `xuv_fluence`, Jackson 2012) and a loss summed over a billion years (`sse.atmosphere.envelope_loss`). Joining
 them moves every grown world and the core golden, so it goes with "air that ages" (AG1, AG2), which Alex said yes to at 21:26.
-`diffusion_limited_escape` is one block that life and this both call.
+`diffusion_limited_escape` is one block that life and this both call. `atmos.rs` `escape_flux` keeps a limit of its own, with
+a number no paper read supports (the reference check, 26 Dec); it goes the same way.
 
 **What the next package needs.** One kernel answer to "this world at this date" (Alex, 21:26: "yes to all", question 5): the
 accounts' sea, air, gases and warmth, which today only `read_living_cover` gives, read by the card, the globe, the climate
