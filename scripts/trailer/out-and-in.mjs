@@ -13,7 +13,7 @@
 // --starter varrow --body ixora goes on down to a world of a system the app brings, in True at real scale: the levels
 // below the galaxy are the app's own pictures, filling the window. --with-star ends on the
 // world and its star together. --room-ms N waits for each of them to be drawn; --from-t N
-// films only from that second of the journey.
+// films only from that second of the journey, --to-t N only up to it.
 //
 // --rest N films N seconds at each stop. Writes DIR/frames/*.png (the journey's pictures alone, on black),
 // DIR/frames.json (each frame's journey time, level and width) and DIR/report.json.
@@ -36,6 +36,7 @@ const grow = arg("--grow", "intro-1");
 const starter = arg("--starter");
 const body = arg("--body");
 const from = Number(arg("--from-t", "0"));
+const until = Number(arg("--to-t", "1e9"));
 const roomMs = Number(arg("--room-ms", "300"));
 const [fps, every, width, height, scale, rest, web] = [["--fps", 30], ["--every", 1], ["--width", 1920], ["--height", 1080], ["--scale", 1], ["--rest", 0], ["--web", 0]].map(([k, d]) => Number(arg(k, d)));
 mkdirSync(join(out, "frames"), { recursive: true });
@@ -125,6 +126,8 @@ try {
   log("every level ready");
   await page.addStyleTag({
     content: `html,body{background:#000!important} body *{visibility:hidden!important} [data-journey-player] canvas{visibility:visible!important} [data-journey-player]{background:#000!important}
+      /* The galaxies nearby are drawn as a picture of shapes, not on a canvas: left hidden, that whole level is missing. */
+      [data-journey-layer=cluster]:not(.hidden) svg,[data-journey-layer=cluster]:not(.hidden) svg *{visibility:visible!important} [data-journey-layer=cluster] svg{overflow:visible!important}
       /* The film is the whole window, not the player's square: each level's camera shows more to the sides. */
       [data-journey-player] .square{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important}
       .area-card,.camera-at{translate:-20000px 0!important}
@@ -188,7 +191,7 @@ try {
       records.push({ file, ...s });
       if (records.length % 20 === 0) log(records.length, s.t, s.rung, s.width);
     }
-    if (s.done) break;
+    if (s.done || s.t >= until) break;
     if (s.go === "Go on" && ++still > rest * fps) (await page.evaluate(() => document.querySelector("[data-journey-go]").click()), (still = 0));
   }
 } catch (e) {

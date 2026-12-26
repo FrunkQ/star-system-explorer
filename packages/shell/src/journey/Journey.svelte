@@ -42,7 +42,7 @@
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { savePref } from "../prefs.ts";
   import { SPACE_CSS } from "../../../renderer/src/index.ts";
-  import { REDUCED_FADE_S, ROOM_DIP_S, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, markOf, markShows, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, ROOM_DIP_S, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, markOf, markShows, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -270,7 +270,12 @@
   const NEARBY_MPC = NEARBY_REACHES.find((r) => r.id === "neighbourhood")!.mpc;
   const clusterAt = $derived(plan ? plan.path.findIndex((p) => p.rung === "cluster") : -1);
   const webBehind = $derived(clusterAt > 0 && plan?.path[clusterAt - 1]?.rung === "web" && shown(clusterAt));
-  const layerShown = (i: number) => shown(i) || (webBehind && i === clusterAt - 1);
+  // Our galaxy is drawn as itself from far off, while the galaxies nearby are still all round it: a point of light there,
+  // grown by the zoom alone, so the galaxy the journey ends on is seen to be one of the web's. From its own seam on it is
+  // whole, and only its neighbours and the web behind them go.
+  const galaxyAt = $derived(plan ? plan.path.findIndex((p) => p.rung === "galaxy") : -1);
+  const arrives = $derived(clusterAt >= 0 && galaxyAt === clusterAt + 1 && proper(galaxyAt) ? (shown(clusterAt) ? arrival(camOf(clusterAt)!.width_m) : 0) : 0);
+  const layerShown = (i: number) => shown(i) || (webBehind && i === clusterAt - 1) || (arrives > 0 && i === galaxyAt);
   // The levels are light on black, so a seam is a sum of light (GZB1): each layer is added to the ones below it
   // (`plus-lighter`), the incoming one weighted by how far the seam has gone and the outgoing one by what is left, so
   // the picture's light never dips or doubles and no layer's black ground hides another. The web behind the galaxies
@@ -284,14 +289,16 @@
   const layerOpacity = (i: number) => {
     if (webBehind && i === clusterAt - 1) return camOf(clusterAt)?.opacity ?? 0;
     if (webBehind && i === clusterAt) return (1 - (camOf(clusterAt - 1)?.opacity ?? 0)) * (camOf(clusterAt)?.opacity ?? 0);
+    if (arrives > 0 && i === galaxyAt) return Math.max(own(i), arrives);
     return own(i);
   };
   // A level part gone over the chart room: the room's names wait, or they would lie bunched up over the galaxy.
   const through = $derived(roomShows && !!plan?.path.some((_, i) => !roomEntry(i) && layerShown(i) && layerOpacity(i) > 0));
-  // Our galaxy is the galaxy level's to draw from the moment that level is on screen (handed over by address).
-  const galaxyAt = $derived(plan ? plan.path.findIndex((p) => p.rung === "galaxy") : -1);
-  const homeHanded = $derived(galaxyAt >= 0 && shown(galaxyAt));
+  // Our galaxy is the galaxy level's to draw as far as that level is on screen (handed over by address).
+  const homeHanded = $derived(galaxyAt >= 0 && shown(galaxyAt) ? 1 : arrives);
   const layerZ = (i: number) => (webBehind && i === clusterAt - 1 ? 0 : layerOrder(i) + 1);
+  /** The camera our galaxy is seen by: its own level's, or before that the galaxies nearby's, which it is among. */
+  const galaxyCam = (i: number): JourneyCamera | null => (camOf(i) ? camFor(i) : arrives > 0 ? { ...camOf(clusterAt)!, entry: i, rung: "galaxy" } : camFor(i));
   const restsNow = $derived(!playing || !!frame?.done || (!!frame?.stop && released <= (plan?.stops.filter((s) => s.hold_s === null).indexOf(frame.stop!) ?? -1)));
   const picture = (i: number): "proper" | "coarse" | "hold" => {
     const p = levelShows(ready[i], how, showed[i] ?? null, restsNow);
@@ -460,7 +467,7 @@
             {:else if e.rung === "web"}
               <JourneyWeb {session} cam={turned(webBehind ? (camOf(i + 1) ?? camFor(i)) : camFor(i))} matter={webLens === "matter" && atStop} onmatter={(is) => (matterIs = is)} onready={readyOf(i)} fly={!reduced && i === 0} onway={(r) => t === 0 && (route = r)} inner={webBehind ? { radius_mpc: NEARBY_MPC, alpha: camOf(i)?.opacity ?? 0 } : null} />
             {:else if e.rung === "galaxy"}
-              <JourneyGalaxy {session} {system} onplace={(has) => (closeIn = has)} cam={camFor(i) ?? { entry: i, rung: "galaxy", width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={readyOf(i)} />
+              <JourneyGalaxy {session} {system} onplace={(has) => (closeIn = has)} cam={galaxyCam(i) ?? { entry: i, rung: "galaxy", width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={readyOf(i)} />
             {:else if e.rung === "cluster"}
               {@const c = camFor(i)}
               <Nearby {session} handed={homeHanded} coarse oncoarse={coarseOf(i)} picture={pic === "coarse" ? "coarse" : "proper"} seen="free" scale="real" hud={false} look="true" onchart={() => {}} aim={c ? nearbyAim(c, 560) : nearbyAim({ width_m: e.stop_m, eye_dir: [0.85, 0, 0.52] }, 560)} onread={(ok) => readyOf(i)({ ok, note: ok ? "" : "the galaxies nearby could not be read" })} />
