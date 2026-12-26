@@ -37,3 +37,9 @@ the walk "Drop into the jungle" (`jungle-drop.walk.json`). Its pieces are ordina
 - The dam and its lake (DM1) wait for the all-liquids work, so the pad does not yet stand below a dammed river.
 - The Kittiwake's figures are typed (fudge row GS1-drop-ship).
 - The walk plays on the watching clock, like the film. True on a real graphics card is owed.
+
+## Varrow's figures mended (26 Dec 2026)
+
+Look ahead said Ixora had already lost its oceans. Varrow was typed at 1.1 solar masses and 1.36 times the Sun's light; the ageing model gives that mass 1.72 times at 4.5 billion years. Its light is what the jungle's climate was tuned to, so the mass moved: 1.06 solar masses, 1.355 L, 1.092 R, 5,960 K, all as the model gives them. The orbit (1.115 au) and age stay. Now Ixora loses its oceans in 100 million years (it gets 1.09 times Earth's sunlight against the 1.10 limit), is not swallowed by the giant, and ends 2.03 au from a 0.574 solar mass white dwarf. `varrow_is_the_star_its_mass_and_age_make` holds the typed figures to the model within 1%, and fails on the old ones.
+
+Look ahead reads a star's mass and age, not its typed light, so any other hand-typed star can disagree with itself the same way; nothing checks that yet.

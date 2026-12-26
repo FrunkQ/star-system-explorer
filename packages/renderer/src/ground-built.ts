@@ -69,10 +69,10 @@ export interface BuiltModel {
 
 const HULL: V3 = [0.6, 0.58, 0.54];
 /** Glass and openings, and frames and legs, whatever the part is painted: authored for the picture (fudge register, JD3-rooms). */
-const TONES: Record<NonNullable<Piece["tone"]>, V3> = { dark: [0.025, 0.028, 0.03], trim: [0.16, 0.155, 0.145], glass: [0.07, 0.13, 0.12], light: [0.6, 0.6, 0.56], soil: [0.2, 0.175, 0.145] };
+export const TONES: Record<NonNullable<Piece["tone"]>, V3> = { dark: [0.025, 0.028, 0.03], trim: [0.16, 0.155, 0.145], glass: [0.07, 0.13, 0.12], light: [0.6, 0.6, 0.56], soil: [0.2, 0.175, 0.145] };
 
 /** A part's paint as a linear albedo; a named finish (or none) leaves the style's own colour. */
-function paintOf(p: string | undefined): V3 | null {
+export function paintOf(p: string | undefined): V3 | null {
   if (!p || !/^#[0-9a-f]{6}$/i.test(p)) return null;
   return [1, 3, 5].map((i) => linear255(parseInt(p.slice(i, i + 2), 16))) as V3;
 }

@@ -233,8 +233,76 @@ pub struct Shape {
     /// presentation only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub roof: Option<String>,
+    /// Flat-sided bodies in place of the hint's own: a wedge, an armoured
+    /// hull, a leg with its foot. Its volume and area follow them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub solids: Option<Vec<Solid>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shape_src: Option<String>,
+}
+
+/// One flat-sided body of a part: outlines along it, joined corner to corner.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Solid {
+    /// "dark" glass and openings, "trim" frames and legs: presentation only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tone: Option<String>,
+    pub stations: Vec<Station>,
+}
+
+/// An outline across a part: its share along from the stern, and its corners
+/// `[y, z]` in the part's radius, convex and anticlockwise seen from the nose.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Station {
+    pub at: f64,
+    pub corners: Vec<[f64; 2]>,
+}
+
+/// Caps on a part's flat-sided bodies.
+pub const MAX_SOLIDS: usize = 32;
+pub const MAX_CORNERS: usize = 24;
+
+/// The solids are drawable: outlines in order along the part, the same corners
+/// in each, convex and anticlockwise.
+fn check_solids(solids: &[Solid]) -> Result<(), String> {
+    if solids.is_empty() || solids.len() > MAX_SOLIDS {
+        return Err(format!("a shape has 1 to {MAX_SOLIDS} solids"));
+    }
+    for s in solids {
+        let n = s.stations.first().map_or(0, |a| a.corners.len());
+        if s.stations.len() < 2 || s.stations.len() > MAX_PROFILE {
+            return Err(format!("a solid has 2 to {MAX_PROFILE} stations"));
+        }
+        if !(3..=MAX_CORNERS).contains(&n) {
+            return Err(format!("an outline has 3 to {MAX_CORNERS} corners"));
+        }
+        if let Some(t) = &s.tone {
+            one_of("tone", t, &["dark", "trim"])?;
+        }
+        for (i, a) in s.stations.iter().enumerate() {
+            finite("a station's place", a.at)?;
+            if i > 0 && a.at <= s.stations[i - 1].at {
+                return Err("a solid's stations run from its stern to its nose".into());
+            }
+            if a.corners.len() != n {
+                return Err("a solid's outlines have the same number of corners".into());
+            }
+            for c in &a.corners {
+                finite("a corner", c[0])?;
+                finite("a corner", c[1])?;
+            }
+            let turn = |k: usize| {
+                let (p, q, r) = (a.corners[k], a.corners[(k + 1) % n], a.corners[(k + 2) % n]);
+                (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0])
+            };
+            if (0..n).any(|k| turn(k) < -1e-9) {
+                return Err("an outline is convex, its corners anticlockwise".into());
+            }
+        }
+    }
+    Ok(())
 }
 
 /// How a part grows when the builder stretches or widens it.
@@ -614,6 +682,9 @@ impl Part {
         }
         if let Some(s) = self.shape.sweep_m {
             finite("shape sweep_m", s)?;
+        }
+        if let Some(s) = &self.shape.solids {
+            check_solids(s)?;
         }
         if let Some(p) = &self.shape.profile {
             if p.len() < 2 || p.len() > MAX_PROFILE {

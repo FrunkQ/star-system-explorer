@@ -11335,6 +11335,2257 @@
       ]
      },
      {
+      "id": "armour-tail",
+      "name": "armoured hull, tail tank",
+      "kind": "tank",
+      "alone": false,
+      "figures": {
+       "volume_m3": {
+        "v": 384.299912,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "worked out from its outlines"
+       },
+       "design_pressure_pa": {
+        "v": 275790.0,
+        "unit": "Pa",
+        "src": "nasa-tnd6876",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "40.0 psia, the Centaur oxygen tank's structural limit (its hydrogen tank's is 28.5 psia)"
+       },
+       "ultimate_factor": {
+        "v": 1.4,
+        "unit": "",
+        "src": "nasa-std-5001b",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "ultimate design factor for metallic structures"
+       },
+       "yield_factor": {
+        "v": 1.25,
+        "unit": "",
+        "src": "nasa-std-5001b",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "yield design factor for metallic structures, protoflight"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         9.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 9.0,
+       "radius_m": 6.2,
+       "span_m": 12.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0,
+           "corners": [
+            [
+             -0.548387,
+             -0.16129
+            ],
+            [
+             0.548387,
+             -0.16129
+            ],
+            [
+             0.741935,
+             -0.048387
+            ],
+            [
+             0.596774,
+             0.33871
+            ],
+            [
+             0.370968,
+             0.467742
+            ],
+            [
+             -0.370968,
+             0.467742
+            ],
+            [
+             -0.596774,
+             0.33871
+            ],
+            [
+             -0.741935,
+             -0.048387
+            ]
+           ]
+          },
+          {
+           "at": 1,
+           "corners": [
+            [
+             -0.741935,
+             -0.387097
+            ],
+            [
+             0.741935,
+             -0.387097
+            ],
+            [
+             1.0,
+             -0.193548
+            ],
+            [
+             0.741935,
+             0.322581
+            ],
+            [
+             0.451613,
+             0.516129
+            ],
+            [
+             -0.451613,
+             0.516129
+            ],
+            [
+             -0.741935,
+             0.322581
+            ],
+            [
+             -1.0,
+             -0.193548
+            ]
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "geometry"
+      },
+      "wall_material": "al-2219-t87"
+     },
+     {
+      "id": "armour-tank",
+      "name": "armoured hull, tank section",
+      "kind": "tank",
+      "alone": false,
+      "figures": {
+       "volume_m3": {
+        "v": 789.600071,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "worked out from its outlines"
+       },
+       "design_pressure_pa": {
+        "v": 275790.0,
+        "unit": "Pa",
+        "src": "nasa-tnd6876",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "40.0 psia, the Centaur oxygen tank's structural limit (its hydrogen tank's is 28.5 psia)"
+       },
+       "ultimate_factor": {
+        "v": 1.4,
+        "unit": "",
+        "src": "nasa-std-5001b",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "ultimate design factor for metallic structures"
+       },
+       "yield_factor": {
+        "v": 1.25,
+        "unit": "",
+        "src": "nasa-std-5001b",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "yield design factor for metallic structures, protoflight"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         14.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 14.0,
+       "radius_m": 6.2,
+       "span_m": 12.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0,
+           "corners": [
+            [
+             -0.741935,
+             -0.387097
+            ],
+            [
+             0.741935,
+             -0.387097
+            ],
+            [
+             1.0,
+             -0.193548
+            ],
+            [
+             0.741935,
+             0.322581
+            ],
+            [
+             0.451613,
+             0.516129
+            ],
+            [
+             -0.451613,
+             0.516129
+            ],
+            [
+             -0.741935,
+             0.322581
+            ],
+            [
+             -1.0,
+             -0.193548
+            ]
+           ]
+          },
+          {
+           "at": 1,
+           "corners": [
+            [
+             -0.741935,
+             -0.387097
+            ],
+            [
+             0.741935,
+             -0.387097
+            ],
+            [
+             1.0,
+             -0.193548
+            ],
+            [
+             0.741935,
+             0.322581
+            ],
+            [
+             0.451613,
+             0.516129
+            ],
+            [
+             -0.451613,
+             0.516129
+            ],
+            [
+             -0.741935,
+             0.322581
+            ],
+            [
+             -1.0,
+             -0.193548
+            ]
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "geometry"
+      },
+      "wall_material": "al-2219-t87"
+     },
+     {
+      "id": "armour-hold",
+      "name": "armoured hull, cargo hold",
+      "kind": "bay",
+      "alone": false,
+      "figures": {
+       "volume_m3": {
+        "v": 237.972791,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "worked out from its outlines"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 4.0,
+       "radius_m": 6.2,
+       "span_m": 12.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0,
+           "corners": [
+            [
+             -0.741935,
+             -0.387097
+            ],
+            [
+             0.741935,
+             -0.387097
+            ],
+            [
+             1.0,
+             -0.193548
+            ],
+            [
+             0.741935,
+             0.322581
+            ],
+            [
+             0.451613,
+             0.516129
+            ],
+            [
+             -0.451613,
+             0.516129
+            ],
+            [
+             -0.741935,
+             0.322581
+            ],
+            [
+             -1.0,
+             -0.193548
+            ]
+           ]
+          },
+          {
+           "at": 1,
+           "corners": [
+            [
+             -0.741935,
+             -0.387097
+            ],
+            [
+             0.741935,
+             -0.387097
+            ],
+            [
+             1.0,
+             -0.193548
+            ],
+            [
+             0.741935,
+             0.322581
+            ],
+            [
+             0.451613,
+             0.516129
+            ],
+            [
+             -0.451613,
+             0.516129
+            ],
+            [
+             -0.741935,
+             0.322581
+            ],
+            [
+             -1.0,
+             -0.193548
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "tone": "trim",
+         "stations": [
+          {
+           "at": 0.12,
+           "corners": [
+            [
+             0.806452,
+             -0.153226
+            ],
+            [
+             0.983871,
+             -0.153226
+            ],
+            [
+             0.983871,
+             0.145161
+            ],
+            [
+             0.806452,
+             0.145161
+            ]
+           ]
+          },
+          {
+           "at": 0.88,
+           "corners": [
+            [
+             0.806452,
+             -0.153226
+            ],
+            [
+             0.983871,
+             -0.153226
+            ],
+            [
+             0.983871,
+             0.145161
+            ],
+            [
+             0.806452,
+             0.145161
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "tone": "trim",
+         "stations": [
+          {
+           "at": 0.12,
+           "corners": [
+            [
+             -0.983871,
+             -0.153226
+            ],
+            [
+             -0.806452,
+             -0.153226
+            ],
+            [
+             -0.806452,
+             0.145161
+            ],
+            [
+             -0.983871,
+             0.145161
+            ]
+           ]
+          },
+          {
+           "at": 0.88,
+           "corners": [
+            [
+             -0.983871,
+             -0.153226
+            ],
+            [
+             -0.806452,
+             -0.153226
+            ],
+            [
+             -0.806452,
+             0.145161
+            ],
+            [
+             -0.983871,
+             0.145161
+            ]
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "geometry"
+      }
+     },
+     {
+      "id": "armour-cabin",
+      "name": "armoured hull, cabin",
+      "kind": "habitat",
+      "alone": false,
+      "figures": {
+       "volume_m3": {
+        "v": 224.482994,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "worked out from its outlines"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         5.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 5.0,
+       "radius_m": 6.2,
+       "span_m": 12.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0,
+           "corners": [
+            [
+             -0.741935,
+             -0.387097
+            ],
+            [
+             0.741935,
+             -0.387097
+            ],
+            [
+             1.0,
+             -0.193548
+            ],
+            [
+             0.741935,
+             0.322581
+            ],
+            [
+             0.451613,
+             0.516129
+            ],
+            [
+             -0.451613,
+             0.516129
+            ],
+            [
+             -0.741935,
+             0.322581
+            ],
+            [
+             -1.0,
+             -0.193548
+            ]
+           ]
+          },
+          {
+           "at": 0.4,
+           "corners": [
+            [
+             -0.725806,
+             -0.387097
+            ],
+            [
+             0.725806,
+             -0.387097
+            ],
+            [
+             0.967742,
+             -0.193548
+            ],
+            [
+             0.709677,
+             0.306452
+            ],
+            [
+             0.419355,
+             0.5
+            ],
+            [
+             -0.419355,
+             0.5
+            ],
+            [
+             -0.709677,
+             0.306452
+            ],
+            [
+             -0.967742,
+             -0.193548
+            ]
+           ]
+          },
+          {
+           "at": 1,
+           "corners": [
+            [
+             -0.548387,
+             -0.33871
+            ],
+            [
+             0.548387,
+             -0.33871
+            ],
+            [
+             0.725806,
+             -0.185484
+            ],
+            [
+             0.516129,
+             0.080645
+            ],
+            [
+             0.322581,
+             0.16129
+            ],
+            [
+             -0.322581,
+             0.16129
+            ],
+            [
+             -0.516129,
+             0.080645
+            ],
+            [
+             -0.725806,
+             -0.185484
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "tone": "dark",
+         "stations": [
+          {
+           "at": 0.5,
+           "corners": [
+            [
+             -0.354839,
+             0.419355
+            ],
+            [
+             0.354839,
+             0.419355
+            ],
+            [
+             0.354839,
+             0.483871
+            ],
+            [
+             -0.354839,
+             0.483871
+            ]
+           ]
+          },
+          {
+           "at": 0.94,
+           "corners": [
+            [
+             -0.298387,
+             0.145161
+            ],
+            [
+             0.298387,
+             0.145161
+            ],
+            [
+             0.298387,
+             0.214516
+            ],
+            [
+             -0.298387,
+             0.214516
+            ]
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "geometry"
+      }
+     },
+     {
+      "id": "armour-nose",
+      "name": "armoured hull, nose",
+      "kind": "shell",
+      "alone": false,
+      "figures": {
+       "area_m2": {
+        "v": 96.878986,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "worked out from its outlines"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         5.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 5.0,
+       "radius_m": 6.2,
+       "span_m": 12.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0,
+           "corners": [
+            [
+             -0.548387,
+             -0.33871
+            ],
+            [
+             0.548387,
+             -0.33871
+            ],
+            [
+             0.725806,
+             -0.185484
+            ],
+            [
+             0.516129,
+             0.080645
+            ],
+            [
+             0.322581,
+             0.16129
+            ],
+            [
+             -0.322581,
+             0.16129
+            ],
+            [
+             -0.516129,
+             0.080645
+            ],
+            [
+             -0.725806,
+             -0.185484
+            ]
+           ]
+          },
+          {
+           "at": 1,
+           "corners": [
+            [
+             -0.177419,
+             -0.217742
+            ],
+            [
+             0.177419,
+             -0.217742
+            ],
+            [
+             0.241935,
+             -0.16129
+            ],
+            [
+             0.16129,
+             -0.080645
+            ],
+            [
+             0.096774,
+             -0.048387
+            ],
+            [
+             -0.096774,
+             -0.048387
+            ],
+            [
+             -0.16129,
+             -0.080645
+            ],
+            [
+             -0.241935,
+             -0.16129
+            ]
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "scale": {
+       "law": "area",
+       "stretch": true,
+       "widen": true,
+       "with_area": [
+        "area_m2"
+       ],
+       "src": "geometry"
+      }
+     },
+     {
+      "id": "belly-tiles",
+      "name": "belly heat shield, carbon-capped tiles",
+      "kind": "shield",
+      "alone": false,
+      "figures": {
+       "area_m2": {
+        "v": 899.86955,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "worked out from its outlines"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         37.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 37.0,
+       "radius_m": 6.2,
+       "span_m": 12.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.0,
+           "corners": [
+            [
+             -0.548387,
+             -0.201613
+            ],
+            [
+             0.548387,
+             -0.201613
+            ],
+            [
+             0.774194,
+             -0.064516
+            ],
+            [
+             0.774194,
+             -0.024194
+            ],
+            [
+             -0.774194,
+             -0.024194
+            ],
+            [
+             -0.774194,
+             -0.064516
+            ]
+           ]
+          },
+          {
+           "at": 0.243243,
+           "corners": [
+            [
+             -0.741935,
+             -0.427419
+            ],
+            [
+             0.741935,
+             -0.427419
+            ],
+            [
+             1.032258,
+             -0.209677
+            ],
+            [
+             1.032258,
+             -0.169355
+            ],
+            [
+             -1.032258,
+             -0.169355
+            ],
+            [
+             -1.032258,
+             -0.209677
+            ]
+           ]
+          },
+          {
+           "at": 0.783784,
+           "corners": [
+            [
+             -0.725806,
+             -0.427419
+            ],
+            [
+             0.725806,
+             -0.427419
+            ],
+            [
+             1.0,
+             -0.209677
+            ],
+            [
+             1.0,
+             -0.169355
+            ],
+            [
+             -1.0,
+             -0.169355
+            ],
+            [
+             -1.0,
+             -0.209677
+            ]
+           ]
+          },
+          {
+           "at": 0.864865,
+           "corners": [
+            [
+             -0.548387,
+             -0.379032
+            ],
+            [
+             0.548387,
+             -0.379032
+            ],
+            [
+             0.758065,
+             -0.201613
+            ],
+            [
+             0.758065,
+             -0.16129
+            ],
+            [
+             -0.758065,
+             -0.16129
+            ],
+            [
+             -0.758065,
+             -0.201613
+            ]
+           ]
+          },
+          {
+           "at": 1.0,
+           "corners": [
+            [
+             -0.177419,
+             -0.258065
+            ],
+            [
+             0.177419,
+             -0.258065
+            ],
+            [
+             0.274194,
+             -0.177419
+            ],
+            [
+             0.274194,
+             -0.137097
+            ],
+            [
+             -0.274194,
+             -0.137097
+            ],
+            [
+             -0.274194,
+             -0.177419
+            ]
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "scale": {
+       "law": "area",
+       "stretch": true,
+       "widen": true,
+       "with_area": [
+        "area_m2"
+       ],
+       "src": "geometry"
+      },
+      "to_read": [
+       "thickness and mass from the entry heating it must take"
+      ]
+     },
+     {
+      "id": "pod-tiles",
+      "name": "heat shield plate for an engine pod",
+      "kind": "shield",
+      "alone": false,
+      "figures": {
+       "area_m2": {
+        "v": 31.60893,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "worked out from its outlines"
+       }
+      },
+      "points": [
+       {
+        "id": "root",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [],
+        "at": [
+         2.7,
+         0,
+         0.15
+        ],
+        "facing": [
+         0,
+         0,
+         1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 5.4,
+       "radius_m": 0.15,
+       "span_m": 0.3,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0,
+           "corners": [
+            [
+             -9.0,
+             -0.8
+            ],
+            [
+             9.0,
+             -0.8
+            ],
+            [
+             9.0,
+             0.8
+            ],
+            [
+             -9.0,
+             0.8
+            ]
+           ]
+          },
+          {
+           "at": 0.8,
+           "corners": [
+            [
+             -9.0,
+             -0.8
+            ],
+            [
+             9.0,
+             -0.8
+            ],
+            [
+             9.0,
+             0.8
+            ],
+            [
+             -9.0,
+             0.8
+            ]
+           ]
+          },
+          {
+           "at": 1,
+           "corners": [
+            [
+             -4.666667,
+             1.333333
+            ],
+            [
+             4.666667,
+             1.333333
+            ],
+            [
+             4.666667,
+             2.933333
+            ],
+            [
+             -4.666667,
+             2.933333
+            ]
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "scale": {
+       "law": "area",
+       "stretch": true,
+       "widen": true,
+       "with_area": [
+        "area_m2"
+       ],
+       "src": "geometry"
+      },
+      "to_read": [
+       "thickness and mass from the entry heating it must take"
+      ]
+     },
+     {
+      "id": "stub-wings",
+      "name": "stub wings, a pair",
+      "kind": "shell",
+      "alone": false,
+      "figures": {
+       "area_m2": {
+        "v": 70.793473,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "worked out from its outlines"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         5.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 5.0,
+       "radius_m": 6.2,
+       "span_m": 12.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0,
+           "corners": [
+            [
+             0.709677,
+             0.032258
+            ],
+            [
+             1.354839,
+             0.032258
+            ],
+            [
+             1.354839,
+             0.120968
+            ],
+            [
+             0.709677,
+             0.120968
+            ]
+           ]
+          },
+          {
+           "at": 1,
+           "corners": [
+            [
+             0.870968,
+             0.048387
+            ],
+            [
+             1.129032,
+             0.048387
+            ],
+            [
+             1.129032,
+             0.104839
+            ],
+            [
+             0.870968,
+             0.104839
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0,
+           "corners": [
+            [
+             -1.354839,
+             0.032258
+            ],
+            [
+             -0.709677,
+             0.032258
+            ],
+            [
+             -0.709677,
+             0.120968
+            ],
+            [
+             -1.354839,
+             0.120968
+            ]
+           ]
+          },
+          {
+           "at": 1,
+           "corners": [
+            [
+             -1.129032,
+             0.048387
+            ],
+            [
+             -0.870968,
+             0.048387
+            ],
+            [
+             -0.870968,
+             0.104839
+            ],
+            [
+             -1.129032,
+             0.104839
+            ]
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "scale": {
+       "law": "area",
+       "stretch": true,
+       "widen": true,
+       "with_area": [
+        "area_m2"
+       ],
+       "src": "geometry"
+      }
+     },
+     {
+      "id": "tail-fins",
+      "name": "canted tail fins, a pair",
+      "kind": "shell",
+      "alone": false,
+      "figures": {
+       "area_m2": {
+        "v": 109.660732,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "worked out from its outlines"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         6.5,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "air",
+         "people",
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 6.5,
+       "radius_m": 6.2,
+       "span_m": 12.4,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0,
+           "corners": [
+            [
+             0.5,
+             0.322581
+            ],
+            [
+             0.548387,
+             0.322581
+            ],
+            [
+             0.854839,
+             1.032258
+            ],
+            [
+             0.822581,
+             1.032258
+            ]
+           ]
+          },
+          {
+           "at": 0.55,
+           "corners": [
+            [
+             0.5,
+             0.322581
+            ],
+            [
+             0.548387,
+             0.322581
+            ],
+            [
+             0.854839,
+             1.032258
+            ],
+            [
+             0.822581,
+             1.032258
+            ]
+           ]
+          },
+          {
+           "at": 1,
+           "corners": [
+            [
+             0.5,
+             0.322581
+            ],
+            [
+             0.532258,
+             0.322581
+            ],
+            [
+             0.564516,
+             0.419355
+            ],
+            [
+             0.548387,
+             0.419355
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "stations": [
+          {
+           "at": 0,
+           "corners": [
+            [
+             -0.822581,
+             1.032258
+            ],
+            [
+             -0.854839,
+             1.032258
+            ],
+            [
+             -0.548387,
+             0.322581
+            ],
+            [
+             -0.5,
+             0.322581
+            ]
+           ]
+          },
+          {
+           "at": 0.55,
+           "corners": [
+            [
+             -0.822581,
+             1.032258
+            ],
+            [
+             -0.854839,
+             1.032258
+            ],
+            [
+             -0.548387,
+             0.322581
+            ],
+            [
+             -0.5,
+             0.322581
+            ]
+           ]
+          },
+          {
+           "at": 1,
+           "corners": [
+            [
+             -0.548387,
+             0.419355
+            ],
+            [
+             -0.564516,
+             0.419355
+            ],
+            [
+             -0.532258,
+             0.322581
+            ],
+            [
+             -0.5,
+             0.322581
+            ]
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "scale": {
+       "law": "area",
+       "stretch": true,
+       "widen": true,
+       "with_area": [
+        "area_m2"
+       ],
+       "src": "geometry"
+      }
+     },
+     {
+      "id": "engine-particle-bed",
+      "name": "particle-bed nuclear rocket in a swinging pod",
+      "kind": "engine",
+      "alone": false,
+      "figures": {
+       "exhaust_km_s": {
+        "v": 9.8,
+        "unit": "km s-1",
+        "src": "wiki-timberwind",
+        "mark": "derived",
+        "check": "unverified",
+        "why": "its specific impulse in vacuum times standard gravity, to two figures"
+       },
+       "isp_s": {
+        "v": 1000,
+        "unit": "s",
+        "src": "wiki-timberwind",
+        "mark": "cited",
+        "check": "unverified"
+       },
+       "thrust_n": {
+        "v": 441300.0,
+        "unit": "N",
+        "src": "wiki-timberwind",
+        "mark": "cited",
+        "check": "unverified"
+       },
+       "dry_t": {
+        "v": 1.5,
+        "unit": "t",
+        "src": "wiki-timberwind",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "the engine alone: no shielding, no pod"
+       }
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "front",
+        "size_m": 2.5,
+        "lines": [
+         "propellant",
+         "power"
+        ],
+        "at": [
+         6.2,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 6.2,
+       "radius_m": 1.25,
+       "span_m": 2.5,
+       "solids": [
+        {
+         "stations": [
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             0.702148,
+             0.290839
+            ],
+            [
+             0.290839,
+             0.702148
+            ],
+            [
+             -0.290839,
+             0.702148
+            ],
+            [
+             -0.702148,
+             0.290839
+            ],
+            [
+             -0.702148,
+             -0.290839
+            ],
+            [
+             -0.290839,
+             -0.702148
+            ],
+            [
+             0.290839,
+             -0.702148
+            ],
+            [
+             0.702148,
+             -0.290839
+            ]
+           ]
+          },
+          {
+           "at": 0.42,
+           "corners": [
+            [
+             0.960835,
+             0.397991
+            ],
+            [
+             0.397991,
+             0.960835
+            ],
+            [
+             -0.397991,
+             0.960835
+            ],
+            [
+             -0.960835,
+             0.397991
+            ],
+            [
+             -0.960835,
+             -0.397991
+            ],
+            [
+             -0.397991,
+             -0.960835
+            ],
+            [
+             0.397991,
+             -0.960835
+            ],
+            [
+             0.960835,
+             -0.397991
+            ]
+           ]
+          },
+          {
+           "at": 0.8,
+           "corners": [
+            [
+             0.960835,
+             0.397991
+            ],
+            [
+             0.397991,
+             0.960835
+            ],
+            [
+             -0.397991,
+             0.960835
+            ],
+            [
+             -0.960835,
+             0.397991
+            ],
+            [
+             -0.960835,
+             -0.397991
+            ],
+            [
+             -0.397991,
+             -0.960835
+            ],
+            [
+             0.397991,
+             -0.960835
+            ],
+            [
+             0.960835,
+             -0.397991
+            ]
+           ]
+          },
+          {
+           "at": 1,
+           "corners": [
+            [
+             0.443462,
+             0.183688
+            ],
+            [
+             0.183688,
+             0.443462
+            ],
+            [
+             -0.183688,
+             0.443462
+            ],
+            [
+             -0.443462,
+             0.183688
+            ],
+            [
+             -0.443462,
+             -0.183688
+            ],
+            [
+             -0.183688,
+             -0.443462
+            ],
+            [
+             0.183688,
+             -0.443462
+            ],
+            [
+             0.443462,
+             -0.183688
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "tone": "trim",
+         "stations": [
+          {
+           "at": 0,
+           "corners": [
+            [
+             0.776059,
+             0.321454
+            ],
+            [
+             0.321454,
+             0.776059
+            ],
+            [
+             -0.321454,
+             0.776059
+            ],
+            [
+             -0.776059,
+             0.321454
+            ],
+            [
+             -0.776059,
+             -0.321454
+            ],
+            [
+             -0.321454,
+             -0.776059
+            ],
+            [
+             0.321454,
+             -0.776059
+            ],
+            [
+             0.776059,
+             -0.321454
+            ]
+           ]
+          },
+          {
+           "at": 0.12,
+           "corners": [
+            [
+             0.635629,
+             0.263286
+            ],
+            [
+             0.263286,
+             0.635629
+            ],
+            [
+             -0.263286,
+             0.635629
+            ],
+            [
+             -0.635629,
+             0.263286
+            ],
+            [
+             -0.635629,
+             -0.263286
+            ],
+            [
+             -0.263286,
+             -0.635629
+            ],
+            [
+             0.263286,
+             -0.635629
+            ],
+            [
+             0.635629,
+             -0.263286
+            ]
+           ]
+          },
+          {
+           "at": 0.3,
+           "corners": [
+            [
+             0.295641,
+             0.122459
+            ],
+            [
+             0.122459,
+             0.295641
+            ],
+            [
+             -0.122459,
+             0.295641
+            ],
+            [
+             -0.295641,
+             0.122459
+            ],
+            [
+             -0.295641,
+             -0.122459
+            ],
+            [
+             -0.122459,
+             -0.295641
+            ],
+            [
+             0.122459,
+             -0.295641
+            ],
+            [
+             0.295641,
+             -0.122459
+            ]
+           ]
+          }
+         ]
+        }
+       ],
+       "shape_src": "estimated: a pod drawn round an engine of this thrust; the real size is to be read"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "one engine, one size"
+      },
+      "motion": {
+       "kind": "hinge",
+       "axis": [
+        0,
+        1,
+        0
+       ],
+       "at": [
+        3.72,
+        0,
+        0
+       ],
+       "poses": {
+        "astern": 0,
+        "down": -90
+       }
+      },
+      "mix": "uranium-235",
+      "carries": [
+       "hydrogen"
+      ],
+      "energy_from": "fuel",
+      "level": 4,
+      "era": "inner-system",
+      "era_src": "authored: designed about 1990, never flown; the first future era",
+      "to_read": [
+       "the shielding its crew needs",
+       "how it stops and starts again between landing and lift-off"
+      ]
+     },
+     {
+      "id": "folding-foot",
+      "name": "landing foot, folds into the belly",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "reach_m": {
+        "v": 2.2,
+        "unit": "m",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "how far it stands below where it is fixed"
+       }
+      },
+      "points": [
+       {
+        "id": "root",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [],
+        "at": [
+         0.9,
+         0,
+         0
+        ],
+        "facing": [
+         0,
+         0,
+         1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 1.8,
+       "radius_m": 0.5,
+       "span_m": 1.0,
+       "solids": [
+        {
+         "tone": "trim",
+         "stations": [
+          {
+           "at": 0.38,
+           "corners": [
+            [
+             -0.32,
+             -4.0
+            ],
+            [
+             0.32,
+             -4.0
+            ],
+            [
+             0.32,
+             0.2
+            ],
+            [
+             -0.32,
+             0.2
+            ]
+           ]
+          },
+          {
+           "at": 0.62,
+           "corners": [
+            [
+             -0.32,
+             -4.0
+            ],
+            [
+             0.32,
+             -4.0
+            ],
+            [
+             0.32,
+             0.2
+            ],
+            [
+             -0.32,
+             0.2
+            ]
+           ]
+          }
+         ]
+        },
+        {
+         "tone": "trim",
+         "stations": [
+          {
+           "at": 0,
+           "corners": [
+            [
+             -1.2,
+             -4.4
+            ],
+            [
+             1.2,
+             -4.4
+            ],
+            [
+             1.2,
+             -3.9
+            ],
+            [
+             -1.2,
+             -3.9
+            ]
+           ]
+          },
+          {
+           "at": 1,
+           "corners": [
+            [
+             -1.2,
+             -4.4
+            ],
+            [
+             1.2,
+             -4.4
+            ],
+            [
+             1.2,
+             -3.9
+            ],
+            [
+             -1.2,
+             -3.9
+            ]
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "motion": {
+       "kind": "slide",
+       "axis": [
+        0,
+        0,
+        1
+       ],
+       "poses": {
+        "down": 0,
+        "up": 2.0
+       }
+      },
+      "to_read": [
+       "its size and mass from the landed weight at the world's gravity"
+      ]
+     },
+     {
       "id": "tech-chemical-rocket",
       "name": "hydrogen-oxygen rocket",
       "kind": "engine",
@@ -15344,6 +17595,7 @@
     "wiki-mplm": "Wikipedia, Multi-Purpose Logistics Module, specifications: length 6.6 m, width 4.57 m, mass 4,082 kg empty, read 28 Nov 2026 (the body text says about 4,400 kg). https://en.wikipedia.org/wiki/Multi-Purpose_Logistics_Module (unverified).",
     "wiki-et": "Wikipedia, Space Shuttle external tank, read 29 Nov 2026: 'The Super Lightweight Tank (SLWT) was first flown in 1998 on STS-91'; the original tank 'was fabricated from 2219 aluminum alloy'; 'AL 2195 is an Al-Li alloy ... used for the SLW version of the ET'. https://en.wikipedia.org/wiki/Space_Shuttle_external_tank (unverified).",
     "eoportal-srtm": "eoPortal, SRTM (Shuttle Radar Topography Mission): 'The mast is a truss structure that consists of 87 cubical sections (referred to as bays) with a total mass of 360 kg', deployed 'to a length of 60 m'; Farr and Kobrick 2000 (NTRS 20000053500): bays 'each about 70x80 cm', carbon-fibre longerons with titanium wire cross-braces. https://www.eoportal.org/satellite-missions/srtm (unverified).",
+    "wiki-timberwind": "Wikipedia, Project Timberwind, the Timberwind 45 table, read 25 Dec 2026: a particle-bed nuclear rocket heating hydrogen, vacuum thrust 441.3 kN, sea-level thrust 392.8 kN, specific impulse 1000 s in vacuum and 890 s at sea level, engine mass 1,500 kg. A design; the programme ended in 1994 before an engine flew. https://en.wikipedia.org/wiki/Project_Timberwind (unverified).",
     "wiki-rl10": "Wikipedia, RL10, the versions table, read 29 Nov 2026: RL10A-3C dry mass '131 kg (289 lb)', RL10A-3S '134 kg (296 lb)'. https://en.wikipedia.org/wiki/RL10 (unverified).",
     "wiki-lr87": "Wikipedia, Aerojet LR87, the engine table, read 29 Nov 2026: Mass row 'LR87-11 758 kg' for the two-chamber engine (Aerojet model AJ23-139). https://en.wikipedia.org/wiki/Aerojet_LR87 (unverified).",
     "purdue-lr91": "Purdue School of Aeronautics and Astronautics propulsion pages, LR91-AJ-11: 'Weight 1314 lb'; 'similar to one chamber of the LR87-AJ-11'. https://engineering.purdue.edu/~propulsi/propulsion/rockets/liquids/lr91aj11.html (unverified).",
@@ -16281,7 +18533,7 @@
          "on": "tile",
          "place": "front",
          "ring_m": 12.0,
-         "clock_deg": 112.5,
+         "clock_deg": 0,
          "length_m": 9.0,
          "radius_m": 0.25
         },
@@ -16290,7 +18542,7 @@
          "part": "floodlight",
          "on": "mast1",
          "place": "hull",
-         "clock_deg": 292.5,
+         "clock_deg": 180,
          "along": 0.97
         },
         {
@@ -16299,7 +18551,7 @@
          "on": "tile",
          "place": "front",
          "ring_m": 12.0,
-         "clock_deg": 292.5,
+         "clock_deg": 180,
          "length_m": 9.0,
          "radius_m": 0.25
         },
@@ -16308,7 +18560,7 @@
          "part": "floodlight",
          "on": "mast2",
          "place": "hull",
-         "clock_deg": 112.5,
+         "clock_deg": 0,
          "along": 0.97
         }
        ]
@@ -16892,190 +19144,303 @@
      "id": "kittiwake",
      "name": "Kittiwake drop ship",
      "class": "ship",
-     "about": "Blunt, armoured and heavy on engines: cargo hold, crew on top, four legs. It flies itself down",
+     "about": "An armoured nuclear drop ship. It comes in on its tiled belly, swings four engines down to land, and carries the hydrogen to fly back to orbit",
      "lander": {
       "name": "Kittiwake drop ship",
-      "mass_kg": 32000.0,
-      "area_m2": 78.0,
+      "mass_kg": 111000.0,
+      "area_m2": 300.0,
       "cd": 1.3,
-      "nose_radius_m": 4.2,
+      "nose_radius_m": 4.0,
       "engine": {
-       "thrust_n": 960000.0,
-       "isp_s": 320.0,
-       "propellant_kg": 9000.0
+       "thrust_n": 1571200.0,
+       "isp_s": 890.0,
+       "propellant_kg": 74000.0,
+       "vacuum_thrust_n": 1765200.0,
+       "vacuum_isp_s": 1000.0
       },
-      "heat_limit_w_cm2": 250.0,
+      "heat_limit_w_cm2": 66.0,
       "touchdown_m_s": 3.0,
-      "lift_to_drag": 0.3
+      "lift_to_drag": 0.5,
+      "belly_down": true
      },
      "made": {
       "build": {
        "format": "sse.build/1",
        "name": "Kittiwake drop ship",
        "crew": 4,
+       "fuels": [
+        "hydrogen"
+       ],
        "parts": [
         {
-         "key": "cabin",
-         "part": "crew-capsule",
-         "length_m": 3.2,
-         "radius_m": 2.0,
-         "paint": "#5C6468"
+         "key": "tail",
+         "part": "armour-tail",
+         "paint": "#4C5350"
+        },
+        {
+         "key": "tank",
+         "part": "armour-tank",
+         "on": "tail",
+         "place": "front",
+         "paint": "#545B57"
         },
         {
          "key": "hold",
-         "part": "habitat-4m",
+         "part": "armour-hold",
+         "on": "tank",
+         "place": "front",
+         "paint": "#4C5350"
+        },
+        {
+         "key": "cabin",
+         "part": "armour-cabin",
+         "on": "hold",
+         "place": "front",
+         "paint": "#545B57"
+        },
+        {
+         "key": "nose",
+         "part": "armour-nose",
+         "on": "cabin",
+         "place": "front",
+         "paint": "#4C5350"
+        },
+        {
+         "key": "tiles",
+         "part": "belly-tiles",
+         "on": "tank",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.678571429,
+         "out_m": -12.4,
+         "paint": "#303234"
+        },
+        {
+         "key": "fins",
+         "part": "tail-fins",
+         "on": "tank",
+         "place": "behind",
+         "paint": "#454B49"
+        },
+        {
+         "key": "wings-aft",
+         "part": "stub-wings",
+         "on": "tank",
+         "place": "behind",
+         "paint": "#454B49"
+        },
+        {
+         "key": "wings-fore",
+         "part": "stub-wings",
+         "on": "hold",
+         "place": "behind",
+         "paint": "#454B49"
+        },
+        {
+         "key": "engine-aft-right",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 9.4,
+         "clock_deg": 90,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "plate-aft-right",
+         "part": "pod-tiles",
+         "on": "engine-aft-right",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.565,
+         "paint": "#303234"
+        },
+        {
+         "key": "engine-aft-left",
+         "part": "engine-particle-bed",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 9.4,
+         "clock_deg": 270,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "plate-aft-left",
+         "part": "pod-tiles",
+         "on": "engine-aft-left",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.565,
+         "paint": "#303234"
+        },
+        {
+         "key": "engine-fore-right",
+         "part": "engine-particle-bed",
+         "on": "hold",
+         "place": "behind",
+         "ring_m": 9.4,
+         "clock_deg": 90,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "plate-fore-right",
+         "part": "pod-tiles",
+         "on": "engine-fore-right",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.565,
+         "paint": "#303234"
+        },
+        {
+         "key": "engine-fore-left",
+         "part": "engine-particle-bed",
+         "on": "hold",
+         "place": "behind",
+         "ring_m": 9.4,
+         "clock_deg": 270,
+         "paint": "#5D6460"
+        },
+        {
+         "key": "plate-fore-left",
+         "part": "pod-tiles",
+         "on": "engine-fore-left",
+         "place": "hull",
+         "clock_deg": 180,
+         "along": 0.565,
+         "paint": "#303234"
+        },
+        {
+         "key": "foot-aft-right",
+         "part": "folding-foot",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.02,
+         "clock_deg": 124.9
+        },
+        {
+         "key": "foot-aft-left",
+         "part": "folding-foot",
+         "on": "tank",
+         "place": "behind",
+         "ring_m": 4.02,
+         "clock_deg": 235.1
+        },
+        {
+         "key": "foot-fore-right",
+         "part": "folding-foot",
          "on": "cabin",
          "place": "behind",
-         "length_m": 7.5,
-         "radius_m": 3.4,
-         "paint": "#6B7276"
+         "ring_m": 4.02,
+         "clock_deg": 124.9
         },
         {
-         "key": "shield",
-         "part": "heat-shield",
-         "on": "hold",
+         "key": "foot-fore-left",
+         "part": "folding-foot",
+         "on": "cabin",
          "place": "behind",
-         "radius_m": 3.8
-        },
-        {
-         "key": "tank1",
-         "part": "tank-2m",
-         "on": "hold",
-         "place": "hull",
-         "clock_deg": 0.0,
-         "sym": "tank-g",
-         "along": 0.45,
-         "length_m": 5.5,
-         "radius_m": 1.1,
-         "paint": "#4A5054"
-        },
-        {
-         "key": "tank2",
-         "part": "tank-2m",
-         "on": "hold",
-         "place": "hull",
-         "clock_deg": 90.0,
-         "sym": "tank-g",
-         "along": 0.45,
-         "length_m": 5.5,
-         "radius_m": 1.1,
-         "paint": "#4A5054"
-        },
-        {
-         "key": "tank3",
-         "part": "tank-2m",
-         "on": "hold",
-         "place": "hull",
-         "clock_deg": 180.0,
-         "sym": "tank-g",
-         "along": 0.45,
-         "length_m": 5.5,
-         "radius_m": 1.1,
-         "paint": "#4A5054"
-        },
-        {
-         "key": "tank4",
-         "part": "tank-2m",
-         "on": "hold",
-         "place": "hull",
-         "clock_deg": 270.0,
-         "sym": "tank-g",
-         "along": 0.45,
-         "length_m": 5.5,
-         "radius_m": 1.1,
-         "paint": "#4A5054"
-        },
-        {
-         "key": "engine1",
-         "part": "engine-rl10a-3",
-         "on": "tank1",
-         "place": "behind"
-        },
-        {
-         "key": "engine2",
-         "part": "engine-rl10a-3",
-         "on": "tank2",
-         "place": "behind"
-        },
-        {
-         "key": "engine3",
-         "part": "engine-rl10a-3",
-         "on": "tank3",
-         "place": "behind"
-        },
-        {
-         "key": "engine4",
-         "part": "engine-rl10a-3",
-         "on": "tank4",
-         "place": "behind"
-        },
-        {
-         "key": "leg1",
-         "part": "landing-leg",
-         "on": "hold",
-         "place": "hull",
-         "clock_deg": 45.0,
-         "sym": "leg-g",
-         "along": 0.2,
-         "length_m": 6.0
-        },
-        {
-         "key": "leg2",
-         "part": "landing-leg",
-         "on": "hold",
-         "place": "hull",
-         "clock_deg": 135.0,
-         "sym": "leg-g",
-         "along": 0.2,
-         "length_m": 6.0
-        },
-        {
-         "key": "leg3",
-         "part": "landing-leg",
-         "on": "hold",
-         "place": "hull",
-         "clock_deg": 225.0,
-         "sym": "leg-g",
-         "along": 0.2,
-         "length_m": 6.0
-        },
-        {
-         "key": "leg4",
-         "part": "landing-leg",
-         "on": "hold",
-         "place": "hull",
-         "clock_deg": 315.0,
-         "sym": "leg-g",
-         "along": 0.2,
-         "length_m": 6.0
-        },
-        {
-         "key": "lamp1",
-         "part": "floodlight",
-         "on": "hold",
-         "place": "hull",
-         "clock_deg": 45.0,
-         "sym": "lamp-g",
-         "along": 0.9
-        },
-        {
-         "key": "lamp2",
-         "part": "floodlight",
-         "on": "hold",
-         "place": "hull",
-         "clock_deg": 225.0,
-         "sym": "lamp-g",
-         "along": 0.9
+         "ring_m": 4.02,
+         "clock_deg": 235.1
         },
         {
          "key": "beacon",
          "part": "beacon",
-         "on": "cabin",
-         "place": "front"
+         "on": "hold",
+         "place": "hull",
+         "clock_deg": 0,
+         "along": 0.5,
+         "out_m": -2.95
+        },
+        {
+         "key": "lamp-right",
+         "part": "floodlight",
+         "on": "nose",
+         "place": "behind",
+         "ring_m": 2.9,
+         "clock_deg": 125
+        },
+        {
+         "key": "lamp-left",
+         "part": "floodlight",
+         "on": "nose",
+         "place": "behind",
+         "ring_m": 2.9,
+         "clock_deg": 235
         }
        ]
       }
-     }
+     },
+     "look": {
+      "plate": "armour-plate",
+      "tiles": "armour-tiles",
+      "frames": "#5A5B58",
+      "soot_m": 2.2,
+      "bands": [
+       {
+        "x": [
+         29.4,
+         30.0
+        ],
+        "colour": "#B98A2E"
+       },
+       {
+        "z": [
+         5.4,
+         6.0
+        ],
+        "colour": "#B98A2E"
+       },
+       {
+        "x": [
+         24.55,
+         25.05
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       }
+      ],
+      "number": {
+       "digits": "07",
+       "at": [
+        13.4,
+        1.2
+       ],
+       "high_m": 2.1,
+       "colour": "#C9C7BC"
+      }
+     },
+     "states": [
+      {
+       "id": "landed",
+       "name": "Landing",
+       "poses": {
+        "engine-aft-right": "down",
+        "engine-aft-left": "down",
+        "engine-fore-right": "down",
+        "engine-fore-left": "down"
+       },
+       "to": [
+        {
+         "state": "entry",
+         "s": 12
+        }
+       ]
+      },
+      {
+       "id": "entry",
+       "name": "Entry and climb",
+       "poses": {
+        "foot-aft-right": "up",
+        "foot-aft-left": "up",
+        "foot-fore-right": "up",
+        "foot-fore-left": "up"
+       },
+       "to": [
+        {
+         "state": "landed",
+         "s": 12
+        }
+       ]
+      }
+     ]
     }
    ],
    "groups": [

@@ -7,6 +7,7 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGeometry, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { roomPieces } from "./room-pieces.ts";
+import { solidPieces } from "./solid-pieces.ts";
 import { leanOf, roomAt, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, type Surface } from "./ship-mesh.ts";
 
@@ -108,10 +109,11 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
     const gs = xs.map((x) => new TorusGeometry(radiusAt(x) * 1.005, Math.max(0.03, R * 0.025), 6, seg).rotateY(Math.PI / 2).translate(x, 0, 0));
     if (gs.length) add(merge(gs), finish);
   };
-  if (s.look === "room") {
-    // The same pieces the ground draws, this room by itself, about its own middle.
-    const all = roomPieces({ ...roomAt(q), x0: -L / 2, y: 0, z: 0 }, [], "crew", q.part.name);
-    for (const [tone, finish] of [[undefined, "hull"], ["trim", "spine"], ["dark", "window"], ["glass", "window"], ["light", "hull"], ["soil", "hull"]] as const) {
+  if (s.look === "room" || s.solids) {
+    // The same pieces the ground draws, this part by itself, about its own middle.
+    const all = s.solids ? solidPieces({ key: q.key, shape: s, x0: -L / 2, y: 0, z: 0 }, "crew", q.part.name) : roomPieces({ ...roomAt(q), x0: -L / 2, y: 0, z: 0 }, [], "crew", q.part.name);
+    const own: Finish = q.part.kind === "shield" ? "shield" : q.part.kind === "tank" ? "tanks" : "hull";
+    for (const [tone, finish] of [[undefined, own], ["trim", q.part.kind === "engine" ? "drive" : "spine"], ["dark", "window"], ["glass", "window"], ["light", own], ["soil", own]] as const) {
       const m = Object.values(shipMesh({ pieces: all.filter((p) => p.tone === tone) }, { segments: seg, panel_m: 1 }).surfaces)[0];
       if (!m) continue;
       const g = new BufferGeometry();
@@ -120,6 +122,8 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
       g.setAttribute("uv", new BufferAttribute(m.uvs, 2));
       g.setIndex(new BufferAttribute(m.indices, 1));
       g.userData.metres = true;
+      // A solid's corners are the build's own (y across, z up), but a part on a hull is turned to its clock: turn it back.
+      if (s.solids && q.built.place === "hull") g.rotateX(((q.roll_deg - 90) * Math.PI) / 180);
       out.push({ geometry: g, finish });
     }
     return out;

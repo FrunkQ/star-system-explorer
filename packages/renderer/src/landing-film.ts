@@ -265,13 +265,30 @@ export const upAt = (p: readonly [number, number, number], radius_m: number): V3
 
 /**
  * Which way the craft's top points: it falls base first, its shield or its engines into the wind, and stands upright
- * once it is slow enough to stand on the ground.
+ * once it is slow enough to stand on the ground. A belly lander leans back from that by the lift it flies on (`lift_to_drag`).
  */
-export function craftUp(velocity: V3, up: V3): V3 {
+export function craftUp(velocity: V3, up: V3, lift_to_drag = 0): V3 {
   const speed = Math.hypot(...velocity);
   const w = smooth(2, 25, speed);
-  const back = norm([-velocity[0], -velocity[1], -velocity[2]]);
+  let back = norm([-velocity[0], -velocity[1], -velocity[2]]);
+  if (lift_to_drag > 0 && speed > 0) {
+    // A flat belly held at an angle a to the wind lifts by 1/tan a of its drag; it flattens out as it slows to land.
+    const lean = Math.atan(lift_to_drag) * smooth(120, 500, speed);
+    const along = up[0] * back[0] + up[1] * back[1] + up[2] * back[2];
+    const lift: V3 = [up[0] - along * back[0], up[1] - along * back[1], up[2] - along * back[2]];
+    if (Math.hypot(...lift) > 1e-3) {
+      const l = norm(lift);
+      back = norm([0, 1, 2].map((k) => back[k]! * Math.cos(lean) + l[k]! * Math.sin(lean)) as V3);
+    }
+  }
   return norm([up[0] + (back[0] - up[0]) * w, up[1] + (back[1] - up[1]) * w, up[2] + (back[2] - up[2]) * w]);
+}
+
+/** A point on a craft flying with its top along `top`: so far toward its nose and so far up from its base, metres. */
+export function onCraft(at: V3, heading: V3, top: V3, ahead_m: number, up_m: number): V3 {
+  const along = heading[0] * top[0] + heading[1] * top[1] + heading[2] * top[2];
+  const nose = norm([heading[0] - along * top[0], heading[1] - along * top[1], heading[2] - along * top[2]]);
+  return [0, 1, 2].map((k) => at[k]! + nose[k]! * ahead_m + top[k]! * up_m) as V3;
 }
 
 export interface FilmView {
@@ -284,6 +301,10 @@ export interface FilmPlace {
   /** The craft's base, its height and the way it is heading over the ground (unit, level). */
   at: V3;
   height_m: number;
+  /** How far over its base its middle is, metres; absent: half its height. */
+  mid_m?: number;
+  /** Where its windscreen is, for a craft whose own hull would fill the view from over it; absent: over the middle. */
+  windscreen?: V3;
   heading: V3;
   radius_m: number;
   /** Where the walk starts beside the landing place, at eye height. */
@@ -311,9 +332,9 @@ export function filmView(camera: FilmCamera, p: FilmPlace, share: number): FilmV
     const floor = Number.isFinite(g) ? g - curveDrop(Math.hypot(e[0], e[1]), p.radius_m) + by : -Infinity;
     return [e[0], e[1], Math.max(e[2], floor)];
   };
-  const mid = add([0, 0, 0.5 * H]);
+  const mid = add([0, 0, p.mid_m ?? 0.5 * H]);
   if (camera === "window") {
-    const eye = clear(add([0, 0, 0.75 * H]), 0.5 * H);
+    const eye = p.windscreen ? clear(p.windscreen, 1.5) : clear(add([0, 0, 0.75 * H]), 0.5 * H);
     const alt = Math.max(0, Math.hypot(eye[0], eye[1], eye[2] + p.radius_m) - p.radius_m);
     const down = Math.acos(p.radius_m / (p.radius_m + alt)) + (WINDOW_DOWN_DEG * Math.PI) / 180;
     return { eye, forward: norm([0, 1, 2].map((k) => ahead[k]! * Math.cos(down) - up[k]! * Math.sin(down)) as V3), up, fov_deg: 60 };
@@ -376,7 +397,7 @@ export interface CraftLight {
  * and of its colour. The flame is a share of an 1,800 K sooty one's light, by the thrust. The two shares are picture
  * choices (fudge register, FILM-craft).
  */
-export function craftLight(heat_w_cm2: number, thrust: number, star: Daylight | null): CraftLight {
+export function craftLight(heat_w_cm2: number, thrust: number, star: Daylight | null, exhaust: Exhaust = "sooty"): CraftLight {
   const face_k = passGlow(heat_w_cm2 * 1e4, FACE_EMISSIVITY).shield_k;
   const seen = (t_k: number, share: number): V3 => {
     const g = hotGlow(t_k, star);
@@ -385,13 +406,26 @@ export function craftLight(heat_w_cm2: number, thrust: number, star: Daylight | 
     const k = (share * (Number.isFinite(g.ratio) ? g.ratio / y : 1)) / Math.PI;
     return [g.rgb[0] * k, g.rgb[1] * k, g.rgb[2] * k];
   };
-  return { face: seen(face_k, 1), sheath: seen(face_k, SHEATH_SHARE), flame: thrust > 0 ? seen(FLAME_K, FLAME_SHARE * thrust) : [0, 0, 0], face_k };
+  const f = FLAMES[exhaust];
+  const lit = thrust > 0 ? seen(f.k, f.share * thrust) : ([0, 0, 0] as V3);
+  const y = 0.2126 * lit[0] + 0.7152 * lit[1] + 0.0722 * lit[2];
+  return { face: seen(face_k, 1), sheath: seen(face_k, SHEATH_SHARE), flame: f.tint ? [y * f.tint[0], y * f.tint[1], y * f.tint[2]] : lit, face_k };
 }
 /** An entry face's emissivity (charred ablators and coated tiles sit near 0.85 to 0.9). */
 export const FACE_EMISSIVITY = 0.85;
 export const SHEATH_SHARE = 0.03;
+/** The glowing air's mean light over its bright part, as a share of `sheath` (both its walls, torn and fading as surface-lander.ts draws it). */
+export const SHEATH_SEEN = 0.5;
 export const FLAME_K = 1800;
 export const FLAME_SHARE = 0.25;
+/** What an engine throws out: fuel that leaves glowing soot, or hydrogen, which burns on in air with next to none. */
+export type Exhaust = "sooty" | "hydrogen";
+/** Each flame's temperature, its light as a share of a solid thing's that hot, its own colour where it is not a hot
+ * body's (linear, its luminance 1), and the lamp's colour temperature. Picture choices (fudge register, JD4-drop-ship). */
+export const FLAMES: Record<Exhaust, { k: number; share: number; tint?: V3; lamp_k: number }> = {
+  sooty: { k: FLAME_K, share: FLAME_SHARE, lamp_k: FLAME_K },
+  hydrogen: { k: 2400, share: 0.002, tint: [0.72, 0.97, 2.1], lamp_k: 12000 },
+};
 
 /** The flame's own size in the base's radius, from the base down, and its mean light over that as a share of `flame`
  * (surface-lander.ts draws it: fading with length, its shell brighter edge on, both walls seen). */

@@ -433,6 +433,12 @@ pub const TANK_SHAPE_FACTOR: f64 = 2.0;
 /// The shape's volume: a lathe frustum by frustum, a box or panel as length
 /// times span times twice its radius, a dish or truss none.
 pub fn shape_volume(s: &Shape) -> f64 {
+    if let Some(solids) = &s.solids {
+        return solids
+            .iter()
+            .map(|b| solid_size(b, s.length_m, s.radius_m).0)
+            .sum();
+    }
     match s.hint.as_str() {
         "lathe" => {
             let prof = profile(s);
@@ -454,6 +460,12 @@ pub fn shape_volume(s: &Shape) -> f64 {
 /// The shape's outer area: a lathe's side and ends, a panel's or dish's two
 /// faces, a box's six.
 pub fn shape_area(s: &Shape) -> f64 {
+    if let Some(solids) = &s.solids {
+        return solids
+            .iter()
+            .map(|b| solid_size(b, s.length_m, s.radius_m).1)
+            .sum();
+    }
     let span = s.span_m.unwrap_or(2.0 * s.radius_m);
     match s.hint.as_str() {
         "lathe" => {
@@ -471,6 +483,58 @@ pub fn shape_area(s: &Shape) -> f64 {
         "panel" | "dish" => 2.0 * s.length_m * span,
         _ => 2.0 * (s.length_m * span + s.length_m * 2.0 * s.radius_m + span * 2.0 * s.radius_m),
     }
+}
+
+/// A flat-sided body's volume and outer area: between two outlines the volume
+/// is the end areas and four times the middle one over six (exact where walls
+/// run straight), the walls their own four-sided faces.
+// plumbing: the volume and area of a prism between outlines (geometry)
+fn solid_size(b: &crate::part::Solid, length_m: f64, radius_m: f64) -> (f64, f64) {
+    let area = |c: &[[f64; 2]]| {
+        let n = c.len();
+        0.5 * (0..n)
+            .map(|i| c[i][0] * c[(i + 1) % n][1] - c[(i + 1) % n][0] * c[i][1])
+            .sum::<f64>()
+            * radius_m
+            * radius_m
+    };
+    let (mut v, mut a) = (0.0, 0.0);
+    for w in b.stations.windows(2) {
+        let h = (w[1].at - w[0].at) * length_m;
+        let mid: Vec<[f64; 2]> = w[0]
+            .corners
+            .iter()
+            .zip(&w[1].corners)
+            .map(|(p, q)| [0.5 * (p[0] + q[0]), 0.5 * (p[1] + q[1])])
+            .collect();
+        v += h / 6.0 * (area(&w[0].corners) + 4.0 * area(&mid) + area(&w[1].corners));
+        let n = mid.len();
+        for i in 0..n {
+            let j = (i + 1) % n;
+            let at = |s: usize, k: usize| {
+                let c = w[s].corners[k];
+                [h * s as f64, c[0] * radius_m, c[1] * radius_m]
+            };
+            // Half the cross product of its diagonals.
+            let (p, q) = (at(0, i), at(1, j));
+            let (r, t) = (at(0, j), at(1, i));
+            let d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+            let e = [t[0] - r[0], t[1] - r[1], t[2] - r[2]];
+            let x = [
+                d[1] * e[2] - d[2] * e[1],
+                d[2] * e[0] - d[0] * e[2],
+                d[0] * e[1] - d[1] * e[0],
+            ];
+            a += 0.5 * sse_core::math::sqrt(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]);
+        }
+    }
+    for end in [b.stations.first(), b.stations.last()]
+        .into_iter()
+        .flatten()
+    {
+        a += area(&end.corners);
+    }
+    (v, a)
 }
 
 fn profile(s: &Shape) -> Vec<[f64; 2]> {
