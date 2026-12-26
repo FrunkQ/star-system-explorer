@@ -220,12 +220,16 @@ export function heightAlong(R: number, z0: number, mu: number, s: number): numbe
   return z0 + (s * s + 2 * r0 * s * mu) / (r + r0);
 }
 
-/** Distance from height z0 along zenith cosine μ to the top of the air, or to the ground if the ray meets it first. */
-export function rayLength(ga: Pick<GroundAir, "luts" | "radius_m">, z0: number, mu: number): number {
+/**
+ * Distance from height z0 along zenith cosine μ to the top of the air, or to the ground if the ray meets it first. The
+ * ground is a sphere `floor_m` above the datum: below it where the land falls away (an empty sea's bed), and a ray
+ * that dips under the datum there goes on through the air over it.
+ */
+export function rayLength(ga: Pick<GroundAir, "luts" | "radius_m">, z0: number, mu: number, floor_m = 0): number {
   const R = ga.radius_m;
   const r0 = R + z0;
   const topH = (ga.luts.top - 1) * R;
-  const discG = -z0 * (2 * R + z0) + r0 * r0 * mu * mu;
+  const discG = (floor_m - z0) * (2 * R + z0 + floor_m) + r0 * r0 * mu * mu;
   if (mu < 0 && discG > 0) return Math.max(0, -r0 * mu - Math.sqrt(discG));
   const discT = (topH - z0) * (2 * R + topH + z0) + r0 * r0 * mu * mu;
   return Math.max(0, -r0 * mu + Math.sqrt(Math.max(0, discT)));
@@ -351,8 +355,8 @@ export function viewReach(ga: Pick<GroundAir, "radius_m">, z0: number): number {
   return Math.max(20e3, Math.sqrt(2 * ga.radius_m * (Math.max(0, z0) + 10e3)));
 }
 
-/** The view tables for an eye at height z0 with the sun at zenith cosine sun_z (a few milliseconds). */
-export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables {
+/** The view tables for an eye at height z0 with the sun at zenith cosine sun_z, over ground as low as `floor_m` (a few milliseconds). */
+export function viewTables(ga: GroundAir, z0: number, sun_z: number, floor_m = 0): ViewTables {
   const R = ga.radius_m;
   const H = ga.shape.scale_height * R;
   const beta = ga.shape.beta.map((b) => b / R);
@@ -422,7 +426,7 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables
         put(i, k, j, 1 / (b * rate), false);
       }
       clear();
-      const L = rayLength(ga, z0, mu);
+      const L = rayLength(ga, z0, mu, floor_m);
       for (let m = 0; m < VT_SKY_STEPS; m++) {
         const a = m / VT_SKY_STEPS;
         const b = (m + 1) / VT_SKY_STEPS;
@@ -438,7 +442,7 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables
     if (top > 0) for (let i = 0; i < t.length; i += 4) for (let c = 0; c < 3; c++) t[i + c]! /= top;
     vt.peak[k] = top > 0 ? top : 1;
   }
-  vt.key = [ga.key, z0, sun_z].join("|");
+  vt.key = [ga.key, z0, sun_z, floor_m].join("|");
   return vt;
 }
 
@@ -661,3 +665,34 @@ export const GROUND_AIR_REFS = [
   { what: "Exposure from the log-average luminance of the scene", cite: "Reinhard, Stark, Shirley and Ferwerda 2002, Photographic tone reproduction for digital images, ACM TOG 21(3), 267", url: "https://doi.org/10.1145/566654.566575" },
   { what: "Mars's blue sunset from forward scattering by dust", cite: "Ehlers et al. 2014, Icarus 231, 268", url: "https://doi.org/10.1016/j.icarus.2013.12.012" },
 ];
+
+/**
+ * The brightest the star's disc is drawn, in the drawing's units (its light at the top of the air is 1). A disc the
+ * Sun's size from Earth is some 14,000 of them, which only fills the glare's sums; it is held to a fiftieth of that,
+ * and a wider star, whose light is spread over more sky, is drawn at its own (fudge register, "The star's disc is held").
+ */
+export const DISC_MOST = 0.02 / (Math.PI * 0.0047 * 0.0047);
+
+/** Radiance of a star's disc of angular radius `r` (radians), its light at the eye 1, as it is drawn. */
+export function discRadiance(r: number): number {
+  return Math.min(DISC_MOST, 1 / (Math.PI * Math.sin(r) ** 2));
+}
+
+/** A star's disc this wide (its angular radius, radians) begins to be something to look at, and at the second fills the eye: 2 and 9 degrees. */
+const DISC_COUNTS = [0.035, 0.16] as const;
+/** The brightest a disc that fills the eye is exposed, against white. */
+const DISC_WHITE = 1.5;
+/** And the most it is held down for one, so the ground it lights is never lost: two stops. */
+const DISC_HOLD = 1 / 4;
+
+/**
+ * The exposure held down for a star that fills the view: as a photographer holds a highlight that is the subject, so
+ * that its face shows and is not a white hole (fudge register, GD1-disc-exposure). `radiance` is the disc's as it is
+ * drawn, after the air. The Sun from Earth, a quarter of a degree, is left to burn as it does in any picture.
+ */
+export function holdDisc(exposure: number, radiance: number, r: number): number {
+  const u = Math.min(1, Math.max(0, (r - DISC_COUNTS[0]) / (DISC_COUNTS[1] - DISC_COUNTS[0])));
+  const most = Math.max(DISC_HOLD * exposure, DISC_WHITE / Math.max(1e-9, radiance));
+  if (!u || exposure <= most) return exposure;
+  return exposure * (most / exposure) ** (u * u * (3 - 2 * u));
+}

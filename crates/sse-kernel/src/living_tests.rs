@@ -139,6 +139,40 @@ fn a_dead_world_carries_nothing() {
     assert_eq!(bad["code"], "bad_request", "{bad}");
 }
 
+/// A date of the star's life, asked of the same world: today's light is
+/// today's plants to the bit, more light is a hotter world by the bare
+/// temperature's own rule, and with the sea gone nothing grows. A world with
+/// nothing living on it still says how hot it is.
+#[test]
+fn a_brighter_star_and_a_lost_sea() {
+    let mut k = Kernel::new();
+    let mut at = |world: &str, date: Value| {
+        let mut v = json!({"op": "read_living_cover", "fixture": world, "suppose": world == "Earth",
+                           "points": [[5, 0], [45, 90]]});
+        for (key, x) in date.as_object().unwrap() {
+            v[key] = x.clone();
+        }
+        ask(&mut k, v)
+    };
+    let now = at("Earth", json!({}));
+    assert!(now["then"].is_null());
+    let same = at("Earth", json!({"starlight": 1.0, "sea_left": 1.0}));
+    assert_eq!(same["points"], now["points"]);
+    assert_eq!(same["look"], now["look"]);
+    let t0 = same["then"]["t_surface_k"].as_f64().unwrap();
+    let hot = at("Earth", json!({"starlight": 16.0, "sea_left": 0.0}));
+    let t = hot["then"]["t_surface_k"].as_f64().unwrap();
+    assert!((t / t0 - 2.0).abs() < 1e-9, "{t0} to {t}");
+    assert!(hot["look"].is_null() && hot["tiles"].as_array().unwrap().is_empty());
+    assert!(hot["why"][0].as_str().unwrap().contains("sea is gone"));
+    let mars = at("Mars", json!({"starlight": 16.0}));
+    assert_eq!(mars["land_life"], false);
+    assert!(mars["then"]["t_surface_k"].as_f64().unwrap() > 400.0);
+    let warm = at("Earth", json!({"starlight": 1.1}));
+    assert_ne!(warm["points"], now["points"]);
+    assert_eq!(warm["look"]["kinds"], now["look"]["kinds"]);
+}
+
 /// Packed channels hold the bytes the plain ones say, and a finer tile
 /// agrees with the coarse one it lies in.
 #[test]

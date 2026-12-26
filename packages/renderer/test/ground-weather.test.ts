@@ -17,6 +17,7 @@ const place = (over: Partial<PlaceWeather["now"]>): PlaceWeather => ({
 test("a clear dry place asks nothing of the picture", () => {
   assert.equal(groundWeather(place({}), 0), null);
   assert.equal(groundWeather(null, 0), null);
+  assert.equal(groundWeather(place({ falling: "rain", falling_mm_day: 0.02, falls: rain }), 0), null, "a day's trace of rain is not falling out of a clear sky");
   assert.equal(underDeck(null), 1);
   assert.equal(deckExposure(null), 1);
 });

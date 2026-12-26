@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `renderer/src/ground-air.ts` `discRadiance`, `DISC_MOST` (GD1), the star in a ground sky | Above a set brightness the star's disc is drawn at that brightness; a star smaller than 0.7 of a pixel is drawn 0.7 of a pixel wide with its light spread over it | A star's surface is a hundred thousand times brighter than the ground it lights: more than half floats and the glare's blur can carry | The full range from ground to star in the drawing's numbers, with the eye's own glare | stand-in; the light on the ground and sky is the star's own whatever the disc shows |

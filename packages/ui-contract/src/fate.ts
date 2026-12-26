@@ -2,6 +2,7 @@
 // shows, as the ageing model's SystemSpec; the kernel ages it on a branch of
 // its own; each snapshot comes back as a scene the chart can draw. The main
 // line does not move until the GM keeps the branch.
+import type { WorldFate } from "./world-then.ts";
 import { lastOf } from "./address.ts";
 import { primaryOf, type SceneFact, type SceneEvent, type SceneSubject, type ShedShell, type StarThen, type SystemScene } from "./scene.ts";
 import { constant } from "./sheet.ts";
@@ -332,10 +333,18 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot):
     surveyed_to_au: Math.ceil(far),
     subjects: live,
     events: [...scene.events.filter((e) => e.tone !== "future"), ...fateEvents(r, scene)],
-    ...(star ? { star_then: starThen(star.address, snap), star_ages: starAgesOf(r, star.address) } : {}),
+    ...(star ? { star_then: starThen(star.address, snap), star_ages: starAgesOf(r, star.address), worlds_then: worldsThen(r, snap) } : {}),
     ...(drawn_to_au > 0 ? { drawn_au: [Math.min(...orbits), drawn_to_au] as [number, number] } : {}),
     ...(r.shed?.[at] ? { shed: r.shed[at] } : {}),
   };
+}
+
+/** What has become of each world by a snapshot's date: its seas gone, or itself. */
+function worldsThen(r: LookedAhead, snap: FateSnapshot): Record<string, WorldFate> {
+  const out: Record<string, WorldFate> = {};
+  for (const e of r.events) if (e.kind === "oceans_lost" && e.age_myr <= snap.age_myr) for (const a of e.subjects) out[a] = { seas_lost_myr: e.age_myr };
+  for (const p of snap.planets) if (p.engulfed || p.unbound) out[p.address] = { ...out[p.address], gone: p.engulfed ? "swallowed" : "loosed" };
+  return out;
 }
 
 export function fateEvents(r: LookedAhead, scene?: SystemScene): SceneEvent[] {
