@@ -46,13 +46,59 @@
        ],
        "crew": 8,
        "cargo_t": 40.0,
+       "looks": {
+        "materials": [
+         {
+          "id": "heavy-plate",
+          "name": "Heavy plate",
+          "base": "armour-plate",
+          "why": "the library's armour plate in bigger plates, for a big hull",
+          "layers": [
+           {
+            "texture": "armour-plating",
+            "scale": 2.5,
+            "strength": 0.75,
+            "drives": [
+             "colour",
+             "relief"
+            ],
+            "relief_m": 0.02
+           },
+           {
+            "texture": "panels",
+            "scale": 2.0,
+            "strength": 0.25
+           },
+           {
+            "texture": "grime",
+            "scale": 6.0,
+            "strength": 0.45,
+            "drives": [
+             "colour",
+             "rough"
+            ]
+           },
+           {
+            "texture": "chips",
+            "scale": 2.5,
+            "strength": 0.6,
+            "tint": [
+             0.3,
+             0.3,
+             0.29
+            ]
+           }
+          ]
+         }
+        ]
+       },
        "parts": [
         {
          "key": "drive",
          "part": "fusion-drive",
          "length_m": 8.0,
          "radius_m": 2.6,
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "spike-1",
@@ -65,7 +111,7 @@
          "clock_deg": 45.0,
          "lean_m": -2.6,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-2",
@@ -78,7 +124,7 @@
          "clock_deg": 135.0,
          "lean_m": -2.6,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-3",
@@ -91,7 +137,7 @@
          "clock_deg": 225.0,
          "lean_m": -2.6,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-4",
@@ -104,7 +150,7 @@
          "clock_deg": 315.0,
          "lean_m": -2.6,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "reactor",
@@ -120,7 +166,7 @@
          "part": "jump-drive-1",
          "on": "reactor",
          "place": "front",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "collar",
@@ -204,7 +250,7 @@
          "clock_deg": 45.0,
          "sym": "tank",
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-2",
@@ -216,7 +262,7 @@
          "clock_deg": 135.0,
          "sym": "tank",
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-3",
@@ -228,7 +274,7 @@
          "clock_deg": 225.0,
          "sym": "tank",
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-4",
@@ -240,7 +286,7 @@
          "clock_deg": 315.0,
          "sym": "tank",
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "spine-2",
@@ -257,7 +303,7 @@
          "place": "front",
          "length_m": 4.6,
          "radius_m": 1.7,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "lock",
@@ -274,7 +320,7 @@
          "place": "front",
          "length_m": 2.6,
          "radius_m": 2.0,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "drum",
@@ -283,7 +329,7 @@
          "place": "front",
          "length_m": 9.6,
          "radius_m": 4.2,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "fin",
@@ -317,7 +363,7 @@
          "radius_m": 1.4,
          "clock_deg": 90,
          "along": 0.6,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "brow",
@@ -330,7 +376,7 @@
           1,
           0.5
          ],
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "nose-port",
@@ -353,7 +399,7 @@
          "part": "fusion-fuel-flask",
          "on": "reactor",
          "place": "bay",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "core-1",
@@ -370,6 +416,43 @@
          "paint": "foil-gold"
         }
        ]
+      }
+     },
+     "look": {
+      "plate": "heavy-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         8.4,
+         9.2
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       },
+       {
+        "x": [
+         69.2,
+         70.8
+        ],
+        "colour": "#8E3A2C"
+       },
+       {
+        "x": [
+         71.4,
+         71.8
+        ],
+        "colour": "#8E3A2C"
+       }
+      ],
+      "number": {
+       "digits": "41",
+       "at": [
+        74.4,
+        2.2
+       ],
+       "high_m": 1.9,
+       "colour": "#23262A"
       }
      },
      "year": 2366,
@@ -392,13 +475,59 @@
        ],
        "crew": 16,
        "cargo_t": 60.0,
+       "looks": {
+        "materials": [
+         {
+          "id": "heavy-plate",
+          "name": "Heavy plate",
+          "base": "armour-plate",
+          "why": "the library's armour plate in bigger plates, for a big hull",
+          "layers": [
+           {
+            "texture": "armour-plating",
+            "scale": 2.5,
+            "strength": 0.75,
+            "drives": [
+             "colour",
+             "relief"
+            ],
+            "relief_m": 0.02
+           },
+           {
+            "texture": "panels",
+            "scale": 2.0,
+            "strength": 0.25
+           },
+           {
+            "texture": "grime",
+            "scale": 6.0,
+            "strength": 0.45,
+            "drives": [
+             "colour",
+             "rough"
+            ]
+           },
+           {
+            "texture": "chips",
+            "scale": 2.5,
+            "strength": 0.6,
+            "tint": [
+             0.3,
+             0.3,
+             0.29
+            ]
+           }
+          ]
+         }
+        ]
+       },
        "parts": [
         {
          "key": "drive",
          "part": "fusion-drive",
          "length_m": 7.4,
          "radius_m": 2.9,
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "spike-1",
@@ -411,7 +540,7 @@
          "clock_deg": 45.0,
          "lean_m": -0.8,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-2",
@@ -424,7 +553,7 @@
          "clock_deg": 105.0,
          "lean_m": -0.8,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-3",
@@ -437,7 +566,7 @@
          "clock_deg": 165.0,
          "lean_m": -0.8,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-4",
@@ -450,7 +579,7 @@
          "clock_deg": 225.0,
          "lean_m": -0.8,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-5",
@@ -463,7 +592,7 @@
          "clock_deg": 285.0,
          "lean_m": -0.8,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-6",
@@ -476,7 +605,7 @@
          "clock_deg": 345.0,
          "lean_m": -0.8,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "shoulder",
@@ -512,7 +641,7 @@
          "length_m": 20.0,
          "radius_m": 3.0,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "vane-1",
@@ -585,7 +714,7 @@
          "part": "jump-drive-2",
          "on": "jacket",
          "place": "bay",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "reactor",
@@ -594,7 +723,7 @@
          "place": "front",
          "length_m": 5.6,
          "radius_m": 2.8,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "cryo",
@@ -603,7 +732,7 @@
          "place": "front",
          "length_m": 6.6,
          "radius_m": 2.3,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "ball",
@@ -612,7 +741,7 @@
          "place": "front",
          "length_m": 15.4,
          "radius_m": 7.6,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "band",
@@ -632,7 +761,7 @@
          "place": "front",
          "length_m": 7.2,
          "radius_m": 1.8,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "quarters",
@@ -643,7 +772,7 @@
          "radius_m": 5.0,
          "point": "port3",
          "turn_deg": 45,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "lock",
@@ -662,7 +791,7 @@
          "place": "front",
          "length_m": 10.4,
          "radius_m": 2.3,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "pod-1",
@@ -721,7 +850,7 @@
          "part": "fusion-fuel-flask",
          "on": "reactor",
          "place": "bay",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "core-1",
@@ -738,6 +867,43 @@
          "paint": "foil-gold"
         }
        ]
+      }
+     },
+     "look": {
+      "plate": "heavy-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         18.0,
+         18.8
+        ],
+        "colour": "#B98A2E"
+       },
+       {
+        "x": [
+         38.8,
+         39.6
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       },
+       {
+        "x": [
+         81.0,
+         81.5
+        ],
+        "colour": "#B98A2E"
+       }
+      ],
+      "number": {
+       "digits": "06",
+       "at": [
+        68.2,
+        3.6
+       ],
+       "high_m": 2.2,
+       "colour": "#23262A"
       }
      },
      "year": 2366,
@@ -760,13 +926,59 @@
        ],
        "crew": 16,
        "cargo_t": 60.0,
+       "looks": {
+        "materials": [
+         {
+          "id": "heavy-plate",
+          "name": "Heavy plate",
+          "base": "armour-plate",
+          "why": "the library's armour plate in bigger plates, for a big hull",
+          "layers": [
+           {
+            "texture": "armour-plating",
+            "scale": 2.5,
+            "strength": 0.75,
+            "drives": [
+             "colour",
+             "relief"
+            ],
+            "relief_m": 0.02
+           },
+           {
+            "texture": "panels",
+            "scale": 2.0,
+            "strength": 0.25
+           },
+           {
+            "texture": "grime",
+            "scale": 6.0,
+            "strength": 0.45,
+            "drives": [
+             "colour",
+             "rough"
+            ]
+           },
+           {
+            "texture": "chips",
+            "scale": 2.5,
+            "strength": 0.6,
+            "tint": [
+             0.3,
+             0.3,
+             0.29
+            ]
+           }
+          ]
+         }
+        ]
+       },
        "parts": [
         {
          "key": "drive",
          "part": "fusion-drive",
          "length_m": 7.4,
          "radius_m": 2.9,
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "spike-1",
@@ -779,7 +991,7 @@
          "clock_deg": 45.0,
          "lean_m": -0.8,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-2",
@@ -792,7 +1004,7 @@
          "clock_deg": 105.0,
          "lean_m": -0.8,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-3",
@@ -805,7 +1017,7 @@
          "clock_deg": 165.0,
          "lean_m": -0.8,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-4",
@@ -818,7 +1030,7 @@
          "clock_deg": 225.0,
          "lean_m": -0.8,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-5",
@@ -831,7 +1043,7 @@
          "clock_deg": 285.0,
          "lean_m": -0.8,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-6",
@@ -844,7 +1056,7 @@
          "clock_deg": 345.0,
          "lean_m": -0.8,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "shoulder",
@@ -880,7 +1092,7 @@
          "length_m": 20.0,
          "radius_m": 3.0,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "vane-1",
@@ -953,7 +1165,7 @@
          "part": "jump-drive-2",
          "on": "jacket",
          "place": "bay",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "reactor",
@@ -962,7 +1174,7 @@
          "place": "front",
          "length_m": 5.6,
          "radius_m": 2.8,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "cryo",
@@ -971,7 +1183,7 @@
          "place": "front",
          "length_m": 6.6,
          "radius_m": 2.3,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "ball",
@@ -980,7 +1192,7 @@
          "place": "front",
          "length_m": 15.4,
          "radius_m": 7.6,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "band",
@@ -1000,7 +1212,7 @@
          "place": "front",
          "length_m": 7.2,
          "radius_m": 1.8,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "quarters",
@@ -1011,7 +1223,7 @@
          "radius_m": 5.0,
          "point": "port3",
          "turn_deg": 45,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "lock",
@@ -1030,7 +1242,7 @@
          "place": "front",
          "length_m": 10.4,
          "radius_m": 2.3,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "pod-1",
@@ -1089,7 +1301,7 @@
          "part": "fusion-fuel-flask",
          "on": "reactor",
          "place": "bay",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "core-1",
@@ -1106,6 +1318,43 @@
          "paint": "foil-gold"
         }
        ]
+      }
+     },
+     "look": {
+      "plate": "heavy-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         18.0,
+         19.4
+        ],
+        "colour": "#2F7F86"
+       },
+       {
+        "x": [
+         38.8,
+         39.6
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       },
+       {
+        "x": [
+         81.0,
+         81.5
+        ],
+        "colour": "#2F7F86"
+       }
+      ],
+      "number": {
+       "digits": "19",
+       "at": [
+        68.2,
+        3.6
+       ],
+       "high_m": 2.2,
+       "colour": "#23262A"
       }
      },
      "year": 2366,
@@ -1128,13 +1377,59 @@
        ],
        "crew": 12,
        "cargo_t": 1000.0,
+       "looks": {
+        "materials": [
+         {
+          "id": "heavy-plate",
+          "name": "Heavy plate",
+          "base": "armour-plate",
+          "why": "the library's armour plate in bigger plates, for a big hull",
+          "layers": [
+           {
+            "texture": "armour-plating",
+            "scale": 2.5,
+            "strength": 0.75,
+            "drives": [
+             "colour",
+             "relief"
+            ],
+            "relief_m": 0.02
+           },
+           {
+            "texture": "panels",
+            "scale": 2.0,
+            "strength": 0.25
+           },
+           {
+            "texture": "grime",
+            "scale": 6.0,
+            "strength": 0.45,
+            "drives": [
+             "colour",
+             "rough"
+            ]
+           },
+           {
+            "texture": "chips",
+            "scale": 2.5,
+            "strength": 0.6,
+            "tint": [
+             0.3,
+             0.3,
+             0.29
+            ]
+           }
+          ]
+         }
+        ]
+       },
        "parts": [
         {
          "key": "drive",
          "part": "fusion-drive",
          "length_m": 15.0,
          "radius_m": 3.4,
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "spike-1",
@@ -1147,7 +1442,7 @@
          "clock_deg": 45.0,
          "lean_m": -6.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-2",
@@ -1160,7 +1455,7 @@
          "clock_deg": 135.0,
          "lean_m": -6.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-3",
@@ -1173,7 +1468,7 @@
          "clock_deg": 225.0,
          "lean_m": -6.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-4",
@@ -1186,7 +1481,7 @@
          "clock_deg": 315.0,
          "lean_m": -6.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "radframe",
@@ -1196,7 +1491,7 @@
          "length_m": 17.6,
          "radius_m": 2.6,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "vane-1",
@@ -1263,7 +1558,7 @@
          "length_m": 11.0,
          "radius_m": 4.5,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "reactor",
@@ -1272,7 +1567,7 @@
          "place": "front",
          "length_m": 7.5,
          "radius_m": 4.4,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "cryo",
@@ -1281,7 +1576,7 @@
          "place": "front",
          "length_m": 6.6,
          "radius_m": 2.4,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "whip",
@@ -1291,7 +1586,7 @@
          "length_m": 14.0,
          "radius_m": 0.2,
          "point": "port3",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "hold",
@@ -1315,7 +1610,7 @@
          "place": "hull",
          "clock_deg": 0,
          "along": 0.75,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "tank-1",
@@ -1328,7 +1623,7 @@
          "sym": "tank",
          "along": 0.45,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-2",
@@ -1341,7 +1636,7 @@
          "sym": "tank",
          "along": 0.45,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "joint",
@@ -1350,7 +1645,7 @@
          "place": "front",
          "length_m": 6.6,
          "radius_m": 2.6,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "tower-top",
@@ -1361,7 +1656,7 @@
          "radius_m": 3.4,
          "point": "port1",
          "turn_deg": 22.5,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "tower",
@@ -1372,7 +1667,7 @@
          "radius_m": 3.4,
          "point": "port3",
          "turn_deg": 22.5,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "lock",
@@ -1396,7 +1691,7 @@
          "place": "front",
          "length_m": 1.0,
          "radius_m": 2.4,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "bridge",
@@ -1408,7 +1703,7 @@
          "clock_deg": 180,
          "along": 1.0,
          "out_m": 6.6,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "bridge-tail",
@@ -1417,14 +1712,14 @@
          "place": "behind",
          "length_m": 9.0,
          "radius_m": 2.5,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "flask-1",
          "part": "fusion-fuel-flask",
          "on": "reactor",
          "place": "bay",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "core-1",
@@ -1441,6 +1736,44 @@
          "paint": "foil-gold"
         }
        ]
+      }
+     },
+     "look": {
+      "plate": "heavy-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         50.0,
+         51.0
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       },
+       {
+        "x": [
+         76.0,
+         78.0
+        ],
+        "colour": "#23262A"
+       },
+       {
+        "x": [
+         107.4,
+         108.8
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       }
+      ],
+      "number": {
+       "digits": "50",
+       "at": [
+        100.0,
+        2.9
+       ],
+       "high_m": 1.9,
+       "colour": "#23262A"
       }
      },
      "year": 2366,
@@ -1464,13 +1797,59 @@
        "crew": 12,
        "cargo_t": 160.0,
        "shield_g_cm2": 20.0,
+       "looks": {
+        "materials": [
+         {
+          "id": "heavy-plate",
+          "name": "Heavy plate",
+          "base": "armour-plate",
+          "why": "the library's armour plate in bigger plates, for a big hull",
+          "layers": [
+           {
+            "texture": "armour-plating",
+            "scale": 2.5,
+            "strength": 0.75,
+            "drives": [
+             "colour",
+             "relief"
+            ],
+            "relief_m": 0.02
+           },
+           {
+            "texture": "panels",
+            "scale": 2.0,
+            "strength": 0.25
+           },
+           {
+            "texture": "grime",
+            "scale": 6.0,
+            "strength": 0.45,
+            "drives": [
+             "colour",
+             "rough"
+            ]
+           },
+           {
+            "texture": "chips",
+            "scale": 2.5,
+            "strength": 0.6,
+            "tint": [
+             0.3,
+             0.3,
+             0.29
+            ]
+           }
+          ]
+         }
+        ]
+       },
        "parts": [
         {
          "key": "block",
          "part": "hull-section-flat",
          "length_m": 8.0,
          "radius_m": 7.4,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drive",
@@ -1479,7 +1858,7 @@
          "place": "bay",
          "length_m": 8.0,
          "radius_m": 4.4,
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "mount",
@@ -1501,7 +1880,7 @@
          "place": "front",
          "length_m": 7.6,
          "radius_m": 4.8,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "tank-aft",
@@ -1511,7 +1890,7 @@
          "length_m": 9.0,
          "radius_m": 5.0,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "spine",
@@ -1531,7 +1910,7 @@
          "clock_deg": 45.0,
          "sym": "tank",
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-2",
@@ -1543,7 +1922,7 @@
          "clock_deg": 135.0,
          "sym": "tank",
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-3",
@@ -1555,7 +1934,7 @@
          "clock_deg": 225.0,
          "sym": "tank",
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-4",
@@ -1567,7 +1946,7 @@
          "clock_deg": 315.0,
          "sym": "tank",
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "cowl",
@@ -1590,7 +1969,7 @@
          "length_m": 15.0,
          "radius_m": 5.0,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "finroot",
@@ -1656,7 +2035,7 @@
          "place": "front",
          "length_m": 7.6,
          "radius_m": 4.4,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "top",
@@ -1706,7 +2085,7 @@
          "length_m": 11.0,
          "radius_m": 0.2,
          "point": "port1",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "skiff",
@@ -1715,7 +2094,7 @@
          "place": "hull",
          "clock_deg": 90,
          "along": 0.4,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "bridge",
@@ -1760,7 +2139,7 @@
          "clock_deg": 90.0,
          "sym": "cannon",
          "along": 0.9,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "cannon-2",
@@ -1770,7 +2149,7 @@
          "clock_deg": 270.0,
          "sym": "cannon",
          "along": 0.9,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "aim",
@@ -1816,9 +2195,39 @@
          "part": "fusion-fuel-flask",
          "on": "reactor",
          "place": "bay",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         }
        ]
+      }
+     },
+     "look": {
+      "plate": "heavy-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         42.2,
+         43.2
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       },
+       {
+        "x": [
+         72.0,
+         74.0
+        ],
+        "colour": "#C9C7BC"
+       }
+      ],
+      "number": {
+       "digits": "19",
+       "at": [
+        82.0,
+        2.4
+       ],
+       "high_m": 2.2,
+       "colour": "#C9C7BC"
       }
      },
      "year": 2366,
@@ -1842,13 +2251,59 @@
        ],
        "crew": 8,
        "cargo_t": 160.0,
+       "looks": {
+        "materials": [
+         {
+          "id": "heavy-plate",
+          "name": "Heavy plate",
+          "base": "armour-plate",
+          "why": "the library's armour plate in bigger plates, for a big hull",
+          "layers": [
+           {
+            "texture": "armour-plating",
+            "scale": 2.5,
+            "strength": 0.75,
+            "drives": [
+             "colour",
+             "relief"
+            ],
+            "relief_m": 0.02
+           },
+           {
+            "texture": "panels",
+            "scale": 2.0,
+            "strength": 0.25
+           },
+           {
+            "texture": "grime",
+            "scale": 6.0,
+            "strength": 0.45,
+            "drives": [
+             "colour",
+             "rough"
+            ]
+           },
+           {
+            "texture": "chips",
+            "scale": 2.5,
+            "strength": 0.6,
+            "tint": [
+             0.3,
+             0.3,
+             0.29
+            ]
+           }
+          ]
+         }
+        ]
+       },
        "parts": [
         {
          "key": "drive",
          "part": "fusion-drive",
          "length_m": 10.0,
          "radius_m": 3.2,
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "spike-1",
@@ -1861,7 +2316,7 @@
          "clock_deg": 45.0,
          "lean_m": -2.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-2",
@@ -1874,7 +2329,7 @@
          "clock_deg": 105.0,
          "lean_m": -2.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-3",
@@ -1887,7 +2342,7 @@
          "clock_deg": 165.0,
          "lean_m": -2.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-4",
@@ -1900,7 +2355,7 @@
          "clock_deg": 225.0,
          "lean_m": -2.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-5",
@@ -1913,7 +2368,7 @@
          "clock_deg": 285.0,
          "lean_m": -2.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-6",
@@ -1926,7 +2381,7 @@
          "clock_deg": 345.0,
          "lean_m": -2.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "throat",
@@ -2106,7 +2561,7 @@
          "clock_deg": 180,
          "along": 0.38,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-side-1",
@@ -2119,7 +2574,7 @@
          "sym": "tank-side",
          "along": 0.38,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-side-2",
@@ -2132,7 +2587,7 @@
          "sym": "tank-side",
          "along": 0.38,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "whip",
@@ -2143,7 +2598,7 @@
          "radius_m": 0.16,
          "clock_deg": 60,
          "along": 0.25,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "hangar",
@@ -2154,7 +2609,7 @@
          "radius_m": 2.8,
          "clock_deg": 0,
          "along": 0.5,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "workpod-1",
@@ -2181,7 +2636,7 @@
          "radius_m": 2.4,
          "clock_deg": 90,
          "along": 0.68,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "med",
@@ -2192,7 +2647,7 @@
          "radius_m": 2.2,
          "clock_deg": 270,
          "along": 0.86,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "cryo",
@@ -2203,7 +2658,7 @@
          "radius_m": 2.4,
          "clock_deg": 0,
          "along": 0.86,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "lock",
@@ -2221,7 +2676,7 @@
          "radius_m": 3.2,
          "clock_deg": 180,
          "along": 0.84,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "stripe-1",
@@ -2266,7 +2721,7 @@
          "place": "front",
          "length_m": 6.0,
          "radius_m": 1.9,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "yoke",
@@ -2275,7 +2730,7 @@
          "place": "front",
          "length_m": 3.0,
          "radius_m": 2.2,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "bridge",
@@ -2293,7 +2748,7 @@
          "place": "hull",
          "clock_deg": 0,
          "along": 0.7,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "pod",
@@ -2309,7 +2764,7 @@
          "part": "fusion-fuel-flask",
          "on": "yoke",
          "place": "bay",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "core-1",
@@ -2326,6 +2781,36 @@
          "paint": "foil-gold"
         }
        ]
+      }
+     },
+     "look": {
+      "plate": "heavy-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         23.0,
+         24.0
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       },
+       {
+        "x": [
+         131.0,
+         132.0
+        ],
+        "colour": "#23262A"
+       }
+      ],
+      "number": {
+       "digits": "62",
+       "at": [
+        135.4,
+        2.6
+       ],
+       "high_m": 2.4,
+       "colour": "#23262A"
       }
      },
      "year": 2366,
@@ -2349,13 +2834,59 @@
        "crew": 60,
        "cargo_t": 200.0,
        "shield_g_cm2": 40.0,
+       "looks": {
+        "materials": [
+         {
+          "id": "heavy-plate",
+          "name": "Heavy plate",
+          "base": "armour-plate",
+          "why": "the library's armour plate in bigger plates, for a big hull",
+          "layers": [
+           {
+            "texture": "armour-plating",
+            "scale": 2.5,
+            "strength": 0.75,
+            "drives": [
+             "colour",
+             "relief"
+            ],
+            "relief_m": 0.02
+           },
+           {
+            "texture": "panels",
+            "scale": 2.0,
+            "strength": 0.25
+           },
+           {
+            "texture": "grime",
+            "scale": 6.0,
+            "strength": 0.45,
+            "drives": [
+             "colour",
+             "rough"
+            ]
+           },
+           {
+            "texture": "chips",
+            "scale": 2.5,
+            "strength": 0.6,
+            "tint": [
+             0.3,
+             0.3,
+             0.29
+            ]
+           }
+          ]
+         }
+        ]
+       },
        "parts": [
         {
          "key": "block",
          "part": "hull-section-flat",
          "length_m": 10.0,
          "radius_m": 6.6,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drive",
@@ -2364,7 +2895,7 @@
          "place": "bay",
          "length_m": 10.0,
          "radius_m": 5.4,
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "neck",
@@ -2373,7 +2904,7 @@
          "place": "front",
          "length_m": 6.0,
          "radius_m": 4.6,
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "radroot",
@@ -2415,7 +2946,7 @@
          "place": "front",
          "length_m": 4.0,
          "radius_m": 6.4,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "jump",
@@ -2434,7 +2965,7 @@
           0.86,
           1
          ],
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "tank",
@@ -2444,7 +2975,7 @@
          "length_m": 20.0,
          "radius_m": 6.4,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "hangar",
@@ -2453,7 +2984,7 @@
          "place": "front",
          "length_m": 22.0,
          "radius_m": 8.2,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "dropship",
@@ -2470,7 +3001,7 @@
          "clock_deg": 40.0,
          "sym": "fighter",
          "out_m": 1.05,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "fighter-2",
@@ -2480,7 +3011,7 @@
          "clock_deg": 320.0,
          "sym": "fighter",
          "out_m": 1.05,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "armour",
@@ -2493,7 +3024,7 @@
           1,
           0.76
          ],
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "decks",
@@ -2502,7 +3033,7 @@
          "place": "bay",
          "length_m": 20.0,
          "radius_m": 5.8,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "cryo",
@@ -2511,7 +3042,7 @@
          "place": "behind",
          "length_m": 6.0,
          "radius_m": 6.6,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "med",
@@ -2520,7 +3051,7 @@
          "place": "front",
          "length_m": 6.0,
          "radius_m": 5.0,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "bow",
@@ -2533,7 +3064,7 @@
           1,
           0.66
          ],
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "chin",
@@ -2558,7 +3089,7 @@
          "clock_deg": 180,
          "along": 0.8,
          "out_m": -0.6,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "keel",
@@ -2571,7 +3102,7 @@
          "along": 0.1,
          "lean_m": -1.1,
          "lean_nose_m": 2.1,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "missile-1",
@@ -2581,7 +3112,7 @@
          "clock_deg": 30.0,
          "sym": "missile",
          "along": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "cannon",
@@ -2591,7 +3122,7 @@
          "clock_deg": 0,
          "along": 0.8,
          "out_m": -1.4,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "fin",
@@ -2603,7 +3134,7 @@
          "clock_deg": 0,
          "along": 0.4,
          "tip_m": 1.5,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "mast",
@@ -2613,7 +3144,7 @@
          "length_m": 12.0,
          "radius_m": 0.22,
          "point": "port1",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "pod-1",
@@ -2779,7 +3310,7 @@
          "part": "fusion-fuel-flask",
          "on": "radroot",
          "place": "bay",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "core-1",
@@ -2796,6 +3327,43 @@
          "paint": "foil-gold"
         }
        ]
+      }
+     },
+     "look": {
+      "plate": "heavy-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         31.0,
+         32.4
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       },
+       {
+        "x": [
+         74.0,
+         77.0
+        ],
+        "colour": "#8E3A2C"
+       },
+       {
+        "x": [
+         78.0,
+         78.8
+        ],
+        "colour": "#8E3A2C"
+       }
+      ],
+      "number": {
+       "digits": "33",
+       "at": [
+        64.0,
+        0.5
+       ],
+       "high_m": 5.0,
+       "colour": "#C9C7BC"
       }
      },
      "year": 2366,
@@ -2819,13 +3387,59 @@
        ],
        "crew": 100,
        "cargo_t": 300.0,
+       "looks": {
+        "materials": [
+         {
+          "id": "heavy-plate",
+          "name": "Heavy plate",
+          "base": "armour-plate",
+          "why": "the library's armour plate in bigger plates, for a big hull",
+          "layers": [
+           {
+            "texture": "armour-plating",
+            "scale": 2.5,
+            "strength": 0.75,
+            "drives": [
+             "colour",
+             "relief"
+            ],
+            "relief_m": 0.02
+           },
+           {
+            "texture": "panels",
+            "scale": 2.0,
+            "strength": 0.25
+           },
+           {
+            "texture": "grime",
+            "scale": 6.0,
+            "strength": 0.45,
+            "drives": [
+             "colour",
+             "rough"
+            ]
+           },
+           {
+            "texture": "chips",
+            "scale": 2.5,
+            "strength": 0.6,
+            "tint": [
+             0.3,
+             0.3,
+             0.29
+            ]
+           }
+          ]
+         }
+        ]
+       },
        "parts": [
         {
          "key": "drive",
          "part": "fusion-drive",
          "length_m": 10.0,
          "radius_m": 3.6,
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "spike-1",
@@ -2838,7 +3452,7 @@
          "clock_deg": 45.0,
          "lean_m": -5.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-2",
@@ -2851,7 +3465,7 @@
          "clock_deg": 135.0,
          "lean_m": -5.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-3",
@@ -2864,7 +3478,7 @@
          "clock_deg": 225.0,
          "lean_m": -5.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-4",
@@ -2877,7 +3491,7 @@
          "clock_deg": 315.0,
          "lean_m": -5.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "throat",
@@ -2899,7 +3513,7 @@
          "place": "front",
          "length_m": 4.0,
          "radius_m": 14.0,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "radroot",
@@ -2908,7 +3522,7 @@
          "place": "front",
          "length_m": 7.0,
          "radius_m": 3.4,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "vane-1",
@@ -2963,7 +3577,7 @@
          "part": "jump-drive-1",
          "on": "radroot",
          "place": "front",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "core",
@@ -2973,7 +3587,7 @@
          "length_m": 25.0,
          "radius_m": 4.0,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "sleepers-1",
@@ -2984,7 +3598,7 @@
          "radius_m": 3.4,
          "clock_deg": 0.0,
          "sym": "sleepers",
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "sleepers-2",
@@ -2995,7 +3609,7 @@
          "radius_m": 3.4,
          "clock_deg": 60.0,
          "sym": "sleepers",
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "sleepers-3",
@@ -3006,7 +3620,7 @@
          "radius_m": 3.4,
          "clock_deg": 120.0,
          "sym": "sleepers",
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "sleepers-4",
@@ -3017,7 +3631,7 @@
          "radius_m": 3.4,
          "clock_deg": 180.0,
          "sym": "sleepers",
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "sleepers-5",
@@ -3028,7 +3642,7 @@
          "radius_m": 3.4,
          "clock_deg": 240.0,
          "sym": "sleepers",
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "sleepers-6",
@@ -3039,7 +3653,7 @@
          "radius_m": 3.4,
          "clock_deg": 300.0,
          "sym": "sleepers",
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "shoulder",
@@ -3052,7 +3666,7 @@
           1,
           0.4
          ],
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "corridor",
@@ -3061,7 +3675,7 @@
          "place": "front",
          "length_m": 20.0,
          "radius_m": 1.6,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "porters",
@@ -3070,7 +3684,7 @@
          "place": "front",
          "length_m": 8.0,
          "radius_m": 2.6,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "corridor-2",
@@ -3079,7 +3693,7 @@
          "place": "front",
          "length_m": 17.0,
          "radius_m": 1.6,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "hub",
@@ -3088,7 +3702,7 @@
          "place": "front",
          "length_m": 4.0,
          "radius_m": 3.0,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "spoke-1",
@@ -3099,7 +3713,7 @@
          "radius_m": 0.9,
          "point": "port1",
          "sym": "spoke",
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "ring-1",
@@ -3111,7 +3725,7 @@
          "point": "tip",
          "across": true,
          "sym": "ring",
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "spoke-3",
@@ -3122,7 +3736,7 @@
          "radius_m": 0.9,
          "point": "port3",
          "sym": "spoke",
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "ring-3",
@@ -3134,7 +3748,7 @@
          "point": "tip",
          "across": true,
          "sym": "ring",
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "spoke-5",
@@ -3145,7 +3759,7 @@
          "radius_m": 0.9,
          "point": "port5",
          "sym": "spoke",
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "ring-5",
@@ -3157,7 +3771,7 @@
          "point": "tip",
          "across": true,
          "sym": "ring",
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "spoke-7",
@@ -3168,7 +3782,7 @@
          "radius_m": 0.9,
          "point": "port7",
          "sym": "spoke",
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "ring-7",
@@ -3180,7 +3794,7 @@
          "point": "tip",
          "across": true,
          "sym": "ring",
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "neck",
@@ -3189,7 +3803,7 @@
          "place": "front",
          "length_m": 7.5,
          "radius_m": 2.8,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "decks",
@@ -3198,7 +3812,7 @@
          "place": "front",
          "length_m": 22.6,
          "radius_m": 5.8,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "lock",
@@ -3217,7 +3831,7 @@
          "place": "front",
          "length_m": 1.6,
          "radius_m": 3.6,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "bridge",
@@ -3769,7 +4383,7 @@
          "part": "fusion-fuel-flask",
          "on": "radroot",
          "place": "bay",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "core-1",
@@ -3787,6 +4401,34 @@
         }
        ]
       }
+     },
+     "look": {
+      "plate": "heavy-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         48.0,
+         49.2
+        ],
+        "colour": "#B98A2E"
+       },
+       {
+        "x": [
+         131.0,
+         132.2
+        ],
+        "colour": "#B98A2E"
+       },
+       {
+        "x": [
+         133.0,
+         133.5
+        ],
+        "colour": "#B98A2E"
+       }
+      ],
+      "number": null
      },
      "year": 2366,
      "fit_out": {
@@ -3809,13 +4451,59 @@
        "crew": 48,
        "cargo_t": 900.0,
        "shield_g_cm2": 30.0,
+       "looks": {
+        "materials": [
+         {
+          "id": "heavy-plate",
+          "name": "Heavy plate",
+          "base": "armour-plate",
+          "why": "the library's armour plate in bigger plates, for a big hull",
+          "layers": [
+           {
+            "texture": "armour-plating",
+            "scale": 2.5,
+            "strength": 0.75,
+            "drives": [
+             "colour",
+             "relief"
+            ],
+            "relief_m": 0.02
+           },
+           {
+            "texture": "panels",
+            "scale": 2.0,
+            "strength": 0.25
+           },
+           {
+            "texture": "grime",
+            "scale": 6.0,
+            "strength": 0.45,
+            "drives": [
+             "colour",
+             "rough"
+            ]
+           },
+           {
+            "texture": "chips",
+            "scale": 2.5,
+            "strength": 0.6,
+            "tint": [
+             0.3,
+             0.3,
+             0.29
+            ]
+           }
+          ]
+         }
+        ]
+       },
        "parts": [
         {
          "key": "drive",
          "part": "fusion-drive",
          "length_m": 22.0,
          "radius_m": 5.6,
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "spike-1",
@@ -3828,7 +4516,7 @@
          "clock_deg": 45.0,
          "lean_m": -2.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-2",
@@ -3841,7 +4529,7 @@
          "clock_deg": 105.0,
          "lean_m": -2.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-3",
@@ -3854,7 +4542,7 @@
          "clock_deg": 165.0,
          "lean_m": -2.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-4",
@@ -3867,7 +4555,7 @@
          "clock_deg": 225.0,
          "lean_m": -2.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-5",
@@ -3880,7 +4568,7 @@
          "clock_deg": 285.0,
          "lean_m": -2.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-6",
@@ -3893,7 +4581,7 @@
          "clock_deg": 345.0,
          "lean_m": -2.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "reactor",
@@ -3902,14 +4590,14 @@
          "place": "front",
          "length_m": 12.0,
          "radius_m": 4.6,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "jump",
          "part": "jump-drive-3",
          "on": "reactor",
          "place": "front",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spine",
@@ -3955,7 +4643,7 @@
          "along": 0.28,
          "out_m": -1.2,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-2",
@@ -3969,7 +4657,7 @@
          "along": 0.28,
          "out_m": -1.2,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-fore-1",
@@ -3983,7 +4671,7 @@
          "along": 0.76,
          "out_m": -1.2,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-fore-2",
@@ -3997,7 +4685,7 @@
          "along": 0.76,
          "out_m": -1.2,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "utility",
@@ -4015,7 +4703,7 @@
          "place": "front",
          "length_m": 20.0,
          "radius_m": 8.0,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "dropship",
@@ -4078,7 +4766,7 @@
          "part": "carried-fighter",
          "on": "wing-bay",
          "place": "bay",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "fighter-side-1",
@@ -4087,7 +4775,7 @@
          "place": "hull",
          "clock_deg": 0.0,
          "sym": "fighter-side",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "fighter-side-2",
@@ -4096,7 +4784,7 @@
          "place": "hull",
          "clock_deg": 120.0,
          "sym": "fighter-side",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "fighter-side-3",
@@ -4105,7 +4793,7 @@
          "place": "hull",
          "clock_deg": 240.0,
          "sym": "fighter-side",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "sleep-1",
@@ -4114,7 +4802,7 @@
          "place": "front",
          "length_m": 6.4,
          "radius_m": 4.4,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "drop-1-1",
@@ -4124,7 +4812,7 @@
          "clock_deg": 22.5,
          "sym": "drop-1",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-1-2",
@@ -4134,7 +4822,7 @@
          "clock_deg": 67.5,
          "sym": "drop-1",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-1-3",
@@ -4144,7 +4832,7 @@
          "clock_deg": 112.5,
          "sym": "drop-1",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-1-4",
@@ -4154,7 +4842,7 @@
          "clock_deg": 157.5,
          "sym": "drop-1",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-1-5",
@@ -4164,7 +4852,7 @@
          "clock_deg": 202.5,
          "sym": "drop-1",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-1-6",
@@ -4174,7 +4862,7 @@
          "clock_deg": 247.5,
          "sym": "drop-1",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-1-7",
@@ -4184,7 +4872,7 @@
          "clock_deg": 292.5,
          "sym": "drop-1",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-1-8",
@@ -4194,7 +4882,7 @@
          "clock_deg": 337.5,
          "sym": "drop-1",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "frame-1",
@@ -4203,7 +4891,7 @@
          "place": "front",
          "length_m": 1.2,
          "radius_m": 5.2,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "sleep-2",
@@ -4212,7 +4900,7 @@
          "place": "front",
          "length_m": 6.4,
          "radius_m": 4.4,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "drop-2-1",
@@ -4222,7 +4910,7 @@
          "clock_deg": 22.5,
          "sym": "drop-2",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-2-2",
@@ -4232,7 +4920,7 @@
          "clock_deg": 67.5,
          "sym": "drop-2",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-2-3",
@@ -4242,7 +4930,7 @@
          "clock_deg": 112.5,
          "sym": "drop-2",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-2-4",
@@ -4252,7 +4940,7 @@
          "clock_deg": 157.5,
          "sym": "drop-2",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-2-5",
@@ -4262,7 +4950,7 @@
          "clock_deg": 202.5,
          "sym": "drop-2",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-2-6",
@@ -4272,7 +4960,7 @@
          "clock_deg": 247.5,
          "sym": "drop-2",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-2-7",
@@ -4282,7 +4970,7 @@
          "clock_deg": 292.5,
          "sym": "drop-2",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-2-8",
@@ -4292,7 +4980,7 @@
          "clock_deg": 337.5,
          "sym": "drop-2",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "frame-2",
@@ -4301,7 +4989,7 @@
          "place": "front",
          "length_m": 1.2,
          "radius_m": 5.2,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "sleep-3",
@@ -4310,7 +4998,7 @@
          "place": "front",
          "length_m": 6.4,
          "radius_m": 4.4,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "drop-3-1",
@@ -4320,7 +5008,7 @@
          "clock_deg": 22.5,
          "sym": "drop-3",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-3-2",
@@ -4330,7 +5018,7 @@
          "clock_deg": 67.5,
          "sym": "drop-3",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-3-3",
@@ -4340,7 +5028,7 @@
          "clock_deg": 112.5,
          "sym": "drop-3",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-3-4",
@@ -4350,7 +5038,7 @@
          "clock_deg": 157.5,
          "sym": "drop-3",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-3-5",
@@ -4360,7 +5048,7 @@
          "clock_deg": 202.5,
          "sym": "drop-3",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-3-6",
@@ -4370,7 +5058,7 @@
          "clock_deg": 247.5,
          "sym": "drop-3",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-3-7",
@@ -4380,7 +5068,7 @@
          "clock_deg": 292.5,
          "sym": "drop-3",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-3-8",
@@ -4390,7 +5078,7 @@
          "clock_deg": 337.5,
          "sym": "drop-3",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "frame-3",
@@ -4399,7 +5087,7 @@
          "place": "front",
          "length_m": 1.2,
          "radius_m": 5.2,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "sleep-4",
@@ -4408,7 +5096,7 @@
          "place": "front",
          "length_m": 6.4,
          "radius_m": 4.4,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "drop-4-1",
@@ -4418,7 +5106,7 @@
          "clock_deg": 22.5,
          "sym": "drop-4",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-4-2",
@@ -4428,7 +5116,7 @@
          "clock_deg": 67.5,
          "sym": "drop-4",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-4-3",
@@ -4438,7 +5126,7 @@
          "clock_deg": 112.5,
          "sym": "drop-4",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-4-4",
@@ -4448,7 +5136,7 @@
          "clock_deg": 157.5,
          "sym": "drop-4",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-4-5",
@@ -4458,7 +5146,7 @@
          "clock_deg": 202.5,
          "sym": "drop-4",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-4-6",
@@ -4468,7 +5156,7 @@
          "clock_deg": 247.5,
          "sym": "drop-4",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-4-7",
@@ -4478,7 +5166,7 @@
          "clock_deg": 292.5,
          "sym": "drop-4",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-4-8",
@@ -4488,7 +5176,7 @@
          "clock_deg": 337.5,
          "sym": "drop-4",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "frame-4",
@@ -4497,7 +5185,7 @@
          "place": "front",
          "length_m": 1.2,
          "radius_m": 5.2,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "sleep-5",
@@ -4506,7 +5194,7 @@
          "place": "front",
          "length_m": 6.4,
          "radius_m": 4.4,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "drop-5-1",
@@ -4516,7 +5204,7 @@
          "clock_deg": 22.5,
          "sym": "drop-5",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-5-2",
@@ -4526,7 +5214,7 @@
          "clock_deg": 67.5,
          "sym": "drop-5",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-5-3",
@@ -4536,7 +5224,7 @@
          "clock_deg": 112.5,
          "sym": "drop-5",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-5-4",
@@ -4546,7 +5234,7 @@
          "clock_deg": 157.5,
          "sym": "drop-5",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-5-5",
@@ -4556,7 +5244,7 @@
          "clock_deg": 202.5,
          "sym": "drop-5",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-5-6",
@@ -4566,7 +5254,7 @@
          "clock_deg": 247.5,
          "sym": "drop-5",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-5-7",
@@ -4576,7 +5264,7 @@
          "clock_deg": 292.5,
          "sym": "drop-5",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-5-8",
@@ -4586,7 +5274,7 @@
          "clock_deg": 337.5,
          "sym": "drop-5",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "frame-5",
@@ -4595,7 +5283,7 @@
          "place": "front",
          "length_m": 1.2,
          "radius_m": 5.2,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "sleep-6",
@@ -4604,7 +5292,7 @@
          "place": "front",
          "length_m": 6.4,
          "radius_m": 4.4,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "drop-6-1",
@@ -4614,7 +5302,7 @@
          "clock_deg": 22.5,
          "sym": "drop-6",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-6-2",
@@ -4624,7 +5312,7 @@
          "clock_deg": 67.5,
          "sym": "drop-6",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-6-3",
@@ -4634,7 +5322,7 @@
          "clock_deg": 112.5,
          "sym": "drop-6",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-6-4",
@@ -4644,7 +5332,7 @@
          "clock_deg": 157.5,
          "sym": "drop-6",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-6-5",
@@ -4654,7 +5342,7 @@
          "clock_deg": 202.5,
          "sym": "drop-6",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-6-6",
@@ -4664,7 +5352,7 @@
          "clock_deg": 247.5,
          "sym": "drop-6",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-6-7",
@@ -4674,7 +5362,7 @@
          "clock_deg": 292.5,
          "sym": "drop-6",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-6-8",
@@ -4684,7 +5372,7 @@
          "clock_deg": 337.5,
          "sym": "drop-6",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "frame-6",
@@ -4693,7 +5381,7 @@
          "place": "front",
          "length_m": 1.2,
          "radius_m": 5.2,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "sleep-7",
@@ -4702,7 +5390,7 @@
          "place": "front",
          "length_m": 6.4,
          "radius_m": 4.4,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "drop-7-1",
@@ -4712,7 +5400,7 @@
          "clock_deg": 22.5,
          "sym": "drop-7",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-7-2",
@@ -4722,7 +5410,7 @@
          "clock_deg": 67.5,
          "sym": "drop-7",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-7-3",
@@ -4732,7 +5420,7 @@
          "clock_deg": 112.5,
          "sym": "drop-7",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-7-4",
@@ -4742,7 +5430,7 @@
          "clock_deg": 157.5,
          "sym": "drop-7",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-7-5",
@@ -4752,7 +5440,7 @@
          "clock_deg": 202.5,
          "sym": "drop-7",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-7-6",
@@ -4762,7 +5450,7 @@
          "clock_deg": 247.5,
          "sym": "drop-7",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-7-7",
@@ -4772,7 +5460,7 @@
          "clock_deg": 292.5,
          "sym": "drop-7",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "drop-7-8",
@@ -4782,7 +5470,7 @@
          "clock_deg": 337.5,
          "sym": "drop-7",
          "out_m": 0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "frame-7",
@@ -4791,7 +5479,7 @@
          "place": "front",
          "length_m": 1.2,
          "radius_m": 5.2,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "decks",
@@ -4831,7 +5519,7 @@
          "place": "hull",
          "clock_deg": 0,
          "along": 0.6,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "cannon-1",
@@ -4841,7 +5529,7 @@
          "clock_deg": 90.0,
          "sym": "cannon",
          "along": 0.8,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "cannon-2",
@@ -4851,7 +5539,7 @@
          "clock_deg": 270.0,
          "sym": "cannon",
          "along": 0.8,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "mast",
@@ -4862,7 +5550,7 @@
          "radius_m": 0.26,
          "clock_deg": 150,
          "along": 0.7,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "pod-1",
@@ -4989,7 +5677,7 @@
          "part": "fusion-fuel-flask",
          "on": "reactor",
          "place": "bay",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "core-1",
@@ -5022,6 +5710,43 @@
        ]
       }
      },
+     "look": {
+      "plate": "heavy-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         113.0,
+         114.4
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       },
+       {
+        "x": [
+         146.0,
+         147.6
+        ],
+        "colour": "#23262A"
+       },
+       {
+        "x": [
+         241.4,
+         243.0
+        ],
+        "colour": "#B98A2E"
+       }
+      ],
+      "number": {
+       "digits": "70",
+       "at": [
+        168.0,
+        0.4
+       ],
+       "high_m": 4.6,
+       "colour": "#C9C7BC"
+      }
+     },
      "year": 2366,
      "fit_out": {
       "crew": 48,
@@ -5044,13 +5769,59 @@
        "crew": 48,
        "cargo_t": 1600.0,
        "shield_g_cm2": 20.0,
+       "looks": {
+        "materials": [
+         {
+          "id": "heavy-plate",
+          "name": "Heavy plate",
+          "base": "armour-plate",
+          "why": "the library's armour plate in bigger plates, for a big hull",
+          "layers": [
+           {
+            "texture": "armour-plating",
+            "scale": 2.5,
+            "strength": 0.75,
+            "drives": [
+             "colour",
+             "relief"
+            ],
+            "relief_m": 0.02
+           },
+           {
+            "texture": "panels",
+            "scale": 2.0,
+            "strength": 0.25
+           },
+           {
+            "texture": "grime",
+            "scale": 6.0,
+            "strength": 0.45,
+            "drives": [
+             "colour",
+             "rough"
+            ]
+           },
+           {
+            "texture": "chips",
+            "scale": 2.5,
+            "strength": 0.6,
+            "tint": [
+             0.3,
+             0.3,
+             0.29
+            ]
+           }
+          ]
+         }
+        ]
+       },
        "parts": [
         {
          "key": "drive",
          "part": "fusion-drive",
          "length_m": 16.0,
          "radius_m": 4.6,
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "spike-1",
@@ -5063,7 +5834,7 @@
          "clock_deg": 45.0,
          "lean_m": -16.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-2",
@@ -5076,7 +5847,7 @@
          "clock_deg": 90.0,
          "lean_m": -16.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-3",
@@ -5089,7 +5860,7 @@
          "clock_deg": 135.0,
          "lean_m": -16.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-4",
@@ -5102,7 +5873,7 @@
          "clock_deg": 180.0,
          "lean_m": -16.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-5",
@@ -5115,7 +5886,7 @@
          "clock_deg": 225.0,
          "lean_m": -16.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-6",
@@ -5128,7 +5899,7 @@
          "clock_deg": 270.0,
          "lean_m": -16.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-7",
@@ -5141,7 +5912,7 @@
          "clock_deg": 315.0,
          "lean_m": -16.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spike-8",
@@ -5154,7 +5925,7 @@
          "clock_deg": 360.0,
          "lean_m": -16.0,
          "sym": "spike",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "reactor",
@@ -5163,14 +5934,14 @@
          "place": "front",
          "length_m": 10.0,
          "radius_m": 3.6,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "jump",
          "part": "jump-drive-4",
          "on": "reactor",
          "place": "front",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "spine",
@@ -5192,7 +5963,7 @@
          "along": 0.12,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-1-2",
@@ -5206,7 +5977,7 @@
          "along": 0.12,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-1-3",
@@ -5220,7 +5991,7 @@
          "along": 0.12,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-1-4",
@@ -5234,7 +6005,7 @@
          "along": 0.12,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-2-1",
@@ -5248,7 +6019,7 @@
          "along": 0.31,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-2-2",
@@ -5262,7 +6033,7 @@
          "along": 0.31,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-2-3",
@@ -5276,7 +6047,7 @@
          "along": 0.31,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-2-4",
@@ -5290,7 +6061,7 @@
          "along": 0.31,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-3-1",
@@ -5304,7 +6075,7 @@
          "along": 0.5,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-3-2",
@@ -5318,7 +6089,7 @@
          "along": 0.5,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-3-3",
@@ -5332,7 +6103,7 @@
          "along": 0.5,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-3-4",
@@ -5346,7 +6117,7 @@
          "along": 0.5,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-4-1",
@@ -5360,7 +6131,7 @@
          "along": 0.69,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-4-2",
@@ -5374,7 +6145,7 @@
          "along": 0.69,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-4-3",
@@ -5388,7 +6159,7 @@
          "along": 0.69,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-4-4",
@@ -5402,7 +6173,7 @@
          "along": 0.69,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-5-1",
@@ -5416,7 +6187,7 @@
          "along": 0.88,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-5-2",
@@ -5430,7 +6201,7 @@
          "along": 0.88,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-5-3",
@@ -5444,7 +6215,7 @@
          "along": 0.88,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-5-4",
@@ -5458,7 +6229,7 @@
          "along": 0.88,
          "out_m": -0.9,
          "fuel": "hydrogen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "sail-1",
@@ -5528,7 +6299,7 @@
          "place": "front",
          "length_m": 10.0,
          "radius_m": 4.2,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "cryo",
@@ -5537,7 +6308,7 @@
          "place": "front",
          "length_m": 14.0,
          "radius_m": 5.0,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "whisker-1",
@@ -5550,7 +6321,7 @@
          "clock_deg": 45.0,
          "lean_m": -22.0,
          "sym": "whisker",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "whisker-2",
@@ -5563,7 +6334,7 @@
          "clock_deg": 135.0,
          "lean_m": -22.0,
          "sym": "whisker",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "whisker-3",
@@ -5576,7 +6347,7 @@
          "clock_deg": 225.0,
          "lean_m": -22.0,
          "sym": "whisker",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "whisker-4",
@@ -5589,7 +6360,7 @@
          "clock_deg": 315.0,
          "lean_m": -22.0,
          "sym": "whisker",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "med",
@@ -5598,7 +6369,7 @@
          "place": "front",
          "length_m": 4.0,
          "radius_m": 3.4,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "lock",
@@ -5617,7 +6388,7 @@
          "place": "front",
          "length_m": 33.0,
          "radius_m": 16.5,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "dark",
@@ -5638,7 +6409,7 @@
          "clock_deg": 90.0,
          "sym": "dropship",
          "out_m": 2.1,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "dropship-2",
@@ -5648,7 +6419,7 @@
          "clock_deg": 270.0,
          "sym": "dropship",
          "out_m": 2.1,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "laser",
@@ -5657,7 +6428,7 @@
          "place": "hull",
          "clock_deg": 0,
          "along": 0.5,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "defence-1",
@@ -5840,14 +6611,14 @@
          "part": "fusion-fuel-flask",
          "on": "reactor",
          "place": "bay",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "flask-2",
          "part": "fusion-fuel-flask",
          "on": "reactor",
          "place": "bay",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "core-1",
@@ -5894,6 +6665,44 @@
        ]
       }
      },
+     "look": {
+      "plate": "heavy-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         44.0,
+         45.2
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       },
+       {
+        "x": [
+         188.0,
+         189.0
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       },
+       {
+        "x": [
+         211.0,
+         212.4
+        ],
+        "colour": "#2F7F86"
+       }
+      ],
+      "number": {
+       "digits": "26",
+       "at": [
+        235.5,
+        8.6
+       ],
+       "high_m": 5.4,
+       "colour": "#23262A"
+      }
+     },
      "year": 2366,
      "fit_out": {
       "crew": 48,
@@ -5919,7 +6728,7 @@
         {
          "key": "engine",
          "part": "lander-engine",
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "tank",
@@ -5929,7 +6738,7 @@
          "length_m": 4.4,
          "radius_m": 1.5,
          "fuel": "methane-oxygen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "cabin",
@@ -5938,7 +6747,7 @@
          "place": "front",
          "length_m": 7.0,
          "radius_m": 1.6,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "nose",
@@ -5973,7 +6782,7 @@
          "sym": "jet",
          "along": 0.9,
          "out_m": -0.35,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "jet-2",
@@ -5986,7 +6795,7 @@
          "sym": "jet",
          "along": 0.9,
          "out_m": -0.35,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "jet-3",
@@ -5999,7 +6808,7 @@
          "sym": "jet",
          "along": 0.9,
          "out_m": -0.35,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "jet-4",
@@ -6012,10 +6821,25 @@
          "sym": "jet",
          "along": 0.9,
          "out_m": -0.35,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         }
        ]
       }
+     },
+     "look": {
+      "plate": "armour-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         12.0,
+         12.6
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       }
+      ],
+      "number": null
      },
      "year": 2366,
      "fit_out": {
@@ -6041,7 +6865,7 @@
         {
          "key": "engine",
          "part": "lander-engine",
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "tank",
@@ -6061,7 +6885,7 @@
          "clock_deg": 90.0,
          "sym": "engine-side",
          "ring_m": 1.15,
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "engine-side-2",
@@ -6071,7 +6895,7 @@
          "clock_deg": 270.0,
          "sym": "engine-side",
          "ring_m": 1.15,
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "reactor",
@@ -6080,7 +6904,7 @@
          "place": "front",
          "length_m": 2.4,
          "radius_m": 1.2,
-         "paint": "#8E9294"
+         "paint": "#7C807F"
         },
         {
          "key": "cabin",
@@ -6089,7 +6913,7 @@
          "place": "front",
          "length_m": 6.0,
          "radius_m": 1.5,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "nose",
@@ -6102,7 +6926,7 @@
           1,
           0.25
          ],
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "gun",
@@ -6124,7 +6948,7 @@
          "sym": "wing",
          "along": 0.3,
          "tip_m": -3.0,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "wing-2",
@@ -6137,7 +6961,7 @@
          "sym": "wing",
          "along": 0.3,
          "tip_m": -3.0,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "line",
@@ -6155,7 +6979,7 @@
          "place": "behind",
          "length_m": 1.0,
          "radius_m": 0.4,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "sail-1",
@@ -6184,6 +7008,36 @@
        ]
       }
      },
+     "look": {
+      "plate": "armour-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         94.4,
+         95.0
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       },
+       {
+        "x": [
+         112.6,
+         113.0
+        ],
+        "colour": "#8E3A2C"
+       }
+      ],
+      "number": {
+       "digits": "11",
+       "at": [
+        101.0,
+        0.0
+       ],
+       "high_m": 1.3,
+       "colour": "#C9C7BC"
+      }
+     },
      "year": 2366,
      "fit_out": {
       "crew": 2
@@ -6208,7 +7062,7 @@
         {
          "key": "engine",
          "part": "small-thruster",
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "tank",
@@ -6218,7 +7072,7 @@
          "length_m": 1.6,
          "radius_m": 0.9,
          "fuel": "methane-oxygen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "cabin",
@@ -6252,7 +7106,7 @@
           0.4
          ],
          "sym": "hand",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "arm-2",
@@ -6277,7 +7131,7 @@
           0.4
          ],
          "sym": "hand",
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "cutter",
@@ -6287,7 +7141,7 @@
          "clock_deg": 180,
          "along": 0.6,
          "out_m": -0.3,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "eye",
@@ -6299,6 +7153,29 @@
          "out_m": -0.25
         }
        ]
+      }
+     },
+     "look": {
+      "plate": "armour-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         2.6,
+         2.85
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       }
+      ],
+      "number": {
+       "digits": "2",
+       "at": [
+        3.7,
+        0.65
+       ],
+       "high_m": 0.6,
+       "colour": "#23262A"
       }
      },
      "year": 2366,
@@ -6324,7 +7201,7 @@
         {
          "key": "engine",
          "part": "small-thruster",
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "tank",
@@ -6334,7 +7211,15 @@
          "length_m": 0.8,
          "radius_m": 0.8,
          "fuel": "methane-oxygen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
+        },
+        {
+         "key": "shield",
+         "part": "entry-shield",
+         "on": "tank",
+         "place": "behind",
+         "radius_m": 1.15,
+         "paint": "#4A4E53"
         },
         {
          "key": "cabin",
@@ -6343,7 +7228,7 @@
          "place": "front",
          "length_m": 1.4,
          "radius_m": 1.1,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "cap",
@@ -6360,6 +7245,22 @@
         }
        ]
       }
+     },
+     "look": {
+      "plate": "armour-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         2.6,
+         2.8
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       }
+      ],
+      "number": null,
+      "soot_m": 1.1
      },
      "year": 2366,
      "fit_out": {
@@ -6386,7 +7287,7 @@
          "key": "shield",
          "part": "entry-shield",
          "radius_m": 2.0,
-         "paint": "ablator"
+         "paint": "#4A4E53"
         },
         {
          "key": "cabin",
@@ -6395,7 +7296,7 @@
          "place": "front",
          "length_m": 3.9,
          "radius_m": 1.7,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "cone",
@@ -6408,7 +7309,7 @@
           1,
           0.5
          ],
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "tank-1",
@@ -6421,7 +7322,7 @@
          "sym": "tank",
          "along": 0.55,
          "fuel": "methane-oxygen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-2",
@@ -6434,7 +7335,7 @@
          "sym": "tank",
          "along": 0.55,
          "fuel": "methane-oxygen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-3",
@@ -6447,7 +7348,7 @@
          "sym": "tank",
          "along": 0.55,
          "fuel": "methane-oxygen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "tank-4",
@@ -6460,7 +7361,7 @@
          "sym": "tank",
          "along": 0.55,
          "fuel": "methane-oxygen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
         },
         {
          "key": "engine-1",
@@ -6468,7 +7369,7 @@
          "on": "tank-1",
          "place": "behind",
          "sym": "engine",
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "engine-2",
@@ -6476,7 +7377,7 @@
          "on": "tank-2",
          "place": "behind",
          "sym": "engine",
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "engine-3",
@@ -6484,7 +7385,7 @@
          "on": "tank-3",
          "place": "behind",
          "sym": "engine",
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "engine-4",
@@ -6492,10 +7393,26 @@
          "on": "tank-4",
          "place": "behind",
          "sym": "engine",
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         }
        ]
       }
+     },
+     "look": {
+      "plate": "armour-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         3.9,
+         4.3
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       }
+      ],
+      "number": null,
+      "soot_m": 2.4
      },
      "year": 2366,
      "fit_out": {
@@ -6521,7 +7438,7 @@
         {
          "key": "engine",
          "part": "small-thruster",
-         "paint": "drive-metal"
+         "paint": "#3E3F42"
         },
         {
          "key": "tank",
@@ -6531,7 +7448,15 @@
          "length_m": 1.0,
          "radius_m": 1.3,
          "fuel": "methane-oxygen",
-         "paint": "blanket-white"
+         "paint": "#A09C90"
+        },
+        {
+         "key": "shield",
+         "part": "entry-shield",
+         "on": "tank",
+         "place": "behind",
+         "radius_m": 1.5,
+         "paint": "#4A4E53"
         },
         {
          "key": "cabin",
@@ -6540,7 +7465,7 @@
          "place": "front",
          "length_m": 2.6,
          "radius_m": 1.4,
-         "paint": "#D9D8D2"
+         "paint": "#B4B1A6"
         },
         {
          "key": "cap",
@@ -6566,7 +7491,7 @@
          "sym": "leg",
          "along": 0.35,
          "lean_m": -0.8,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "leg-2",
@@ -6579,7 +7504,7 @@
          "sym": "leg",
          "along": 0.35,
          "lean_m": -0.8,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "leg-3",
@@ -6592,7 +7517,7 @@
          "sym": "leg",
          "along": 0.35,
          "lean_m": -0.8,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         },
         {
          "key": "leg-4",
@@ -6605,10 +7530,26 @@
          "sym": "leg",
          "along": 0.35,
          "lean_m": -0.8,
-         "paint": "gunmetal"
+         "paint": "#62676B"
         }
        ]
       }
+     },
+     "look": {
+      "plate": "armour-plate",
+      "tiles": "armour-tiles",
+      "bands": [
+       {
+        "x": [
+         3.8,
+         4.1
+        ],
+        "colour": "#C9A02C",
+        "stripes": true
+       }
+      ],
+      "number": null,
+      "soot_m": 1.7
      },
      "year": 2366,
      "fit_out": {

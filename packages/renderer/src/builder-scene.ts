@@ -8,12 +8,15 @@
 import { AdditiveBlending, AmbientLight, Box3, CylinderGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector2, Vector3 } from "three";
 import type { StageDevice } from "./stage/stage.ts";
 import { shipMesh, type SkinSpec, type Surface } from "./ship-mesh.ts";
-import { FINISH_MATERIAL, Library, paintedMaterial, skinMaterial, type Looks } from "./materials/library.ts";
+import { FINISH_MATERIAL, hexToLinear, Library, paintedMaterial, skinMaterial, type Looks } from "./materials/library.ts";
 import { materialMaker, type LibMaterial } from "./materials/gpu-material.ts";
 import type { Material as LookMaterial } from "./materials/material.ts";
 import type { ShipLayout } from "./ship-design.ts";
 import type { PlacedPart } from "./ship-build.ts";
 import type { ShipFrame, ShipPose } from "./ship-states.ts";
+import { liveryPaint, type LiveryPaint } from "./livery.ts";
+import { hotSide, scorchOn } from "./livery-marks.ts";
+import type { Cover } from "./belly-lander.ts";
 import { nameCarrier, partShapes, type Finish } from "./builder-shapes.ts";
 import { sayNumber } from "../../ui-contract/src/index.ts";
 import { disposeWireEdges, wireMesh, type WireLook } from "./wire-look.ts";
@@ -215,6 +218,8 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
   let cables: Mesh[] = [];
   let cableMat: MeshBasicMaterial | null = null;
   const owned: { dispose(): void }[] = [];
+  /** The build's livery as paint, and what its marks are measured from. */
+  let worn: { paint: LiveryPaint; scorch: ReturnType<typeof scorchOn> } | null = null;
   const disposeAll = () => {
     for (const d of owned.splice(0)) d.dispose();
   };
@@ -561,11 +566,50 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       const sel = new Set(s.selected ?? []);
       const isGhost = (key: string) => !!s.ghost && (key === s.ghost || key.startsWith(`${s.ghost}-`));
       const wireLook: WireLook | null = s.wire === true ? "lines" : s.wire ? s.wire : null;
-      const addMesh = (key: string, g: BufferGeometry, look: { m: LookMaterial; side: "front" | "double" }) => {
+      // A livery (a design's `look`) dresses the parts painted a colour in its plate and the shields in its tiles, by the
+      // same nodes the ground view lights; everything else keeps its own finish. A ship that never meets air reads
+      // along its length.
+      const livery = s.looks?.livery;
+      const hot = livery && s.placed?.length ? hotSide(s.placed) : null;
+      worn = livery && hot ? { paint: liveryPaint(maker.library, livery, hot.foot_m, livery.soot_m ? hot.stance : "belly", true), scorch: scorchOn(s.placed!.filter((q) => !isGhost(q.key))) } : null;
+      if (worn) owned.push(worn.paint);
+      const coats = new Map<string, LibMaterial>();
+      const dress = (q: PlacedPart, g: BufferGeometry, f: Finish): { cover: Cover; m: LookMaterial } | null => {
+        if (!worn || !livery) return null;
+        const paint = s.paints?.[q.key];
+        const hex = paint && /^#[0-9a-f]{6}$/i.test(paint) ? hexToLinear(paint) : null;
+        const cover: Cover | null = f === "shield" ? "tiles" : hex && (f === "hull" || f === "tanks") ? "plate" : null;
+        const id = cover === "tiles" ? livery.tiles : livery.plate;
+        const m = cover && id ? maker.library.material(id) : undefined;
+        if (!cover || !m) return null;
+        const p = g.attributes.position!;
+        const n = p.count;
+        const [tint, at] = [hex ?? maker.library.resolve(m).colour, worn.scorch];
+        const [tints, scorch] = [new Float32Array(3 * n), new Float32Array(n)];
+        for (let i = 0; i < n; i++) tints.set(tint, 3 * i), (scorch[i] = at(p.getX(i), p.getY(i), p.getZ(i)));
+        g.setAttribute("tint", new BufferAttribute(tints, 3));
+        g.setAttribute("scorch", new BufferAttribute(scorch, 1));
+        g.setAttribute("coord", g.attributes.uv!);
+        g.setAttribute("place", p);
+        g.setAttribute("facing", g.attributes.normal!);
+        return { cover, m };
+      };
+      const addMesh = (key: string, g: BufferGeometry, look: { m: LookMaterial; side: "front" | "double" }, coat: ReturnType<typeof dress> = null) => {
         const ghost = isGhost(key);
         owned.push(g);
         let mat: LibMaterial["material"] | null = null;
-        if (!ghost) {
+        if (!ghost && coat && worn) {
+          // One material for each cover (and one more for the picked parts): the colours are in the geometry.
+          const id = `${coat.cover}|${sel.has(key)}`;
+          let lm = coats.get(id);
+          if (!lm) {
+            coats.set(id, (lm = maker.make(coat.m, { side: "double", own: true })));
+            lm.material.colorNode = worn.paint.albedo(coat.cover);
+            if (sel.has(key)) lm.addGlow([ACCENT.r, ACCENT.g, ACCENT.b], 0.35);
+            mine.push(lm);
+          }
+          mat = lm.material;
+        } else if (!ghost) {
           if (sel.has(key)) {
             const lm = maker.make(look.m, { side: look.side, own: true });
             lm.addGlow([ACCENT.r, ACCENT.g, ACCENT.b], 0.35);
@@ -588,7 +632,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
         }
       };
       if (s.placed?.length) {
-        for (const q of s.placed) for (const p of partShapes(q, o.segments, { cut: s.cut === true })) addMesh(q.key, p.geometry, finishMaterial(p.finish, s.paints?.[q.key]));
+        for (const q of s.placed) for (const p of partShapes(q, o.segments, { cut: s.cut === true })) addMesh(q.key, p.geometry, finishMaterial(p.finish, s.paints?.[q.key]), dress(q, p.geometry, p.finish));
         const host = s.name ? nameCarrier(s.placed.filter((q) => !isGhost(q.key))) : null;
         if (host && s.name && !s.wire && !(s.cut && host.part.kind !== "tank")) {
           // The ink stands off the colour of what it is on (its paint or finish, through the library).

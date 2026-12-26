@@ -17,8 +17,8 @@ NS = "fan.mothership-ships"
 VERSION = "0.1.0"
 YEAR = 2366
 
-WHITE, GREY, DARK, STEEL, BLACK, FOIL, YELLOW, RUST = "#D9D8D2", "#8E9294", "#4A4E53", "gunmetal", "radiator-black", "foil-gold", "#C99A2E", "#8C4A32"
-DRIVE, TANK, NAVY, GREEN, RED = "drive-metal", "blanket-white", "#3B4658", "#5B6658", "#A8352A"
+WHITE, GREY, DARK, STEEL, BLACK, FOIL, YELLOW, RUST = "#B4B1A6", "#7C807F", "#4A4E53", "#62676B", "radiator-black", "foil-gold", "#C99A2E", "#8C4A32"
+DRIVE, TANK, NAVY, GREEN, RED = "#3E3F42", "#A09C90", "#3B4658", "#5B6658", "#A8352A"
 
 
 class Ship:
@@ -26,7 +26,8 @@ class Ship:
 
     def __init__(self, slug, name, about, crew, cargo_t=0.0, fuels=("hydrogen",), shield=None):
         self.slug, self.name, self.about, self.crew, self.cargo_t, self.fuels, self.shield = slug, name, about, crew, cargo_t, list(fuels), shield
-        self.parts, self.last = [], None
+        self.parts, self.last, self.looks = [], None, None
+        self.look = {"plate": "armour-plate", "tiles": "armour-tiles", "bands": [], "number": None}
 
     def put(self, key, part, place="front", on=None, L=None, R=None, paint=None, **k):
         """`on` missing is the last part of the main line; front and behind of the main line move along it."""
@@ -60,13 +61,30 @@ class Ship:
         for i in range(cores):
             self.put(f"core-{i + 1}", "jump-core", "bay", inside, paint=FOIL)
 
+    def livery(self, bands=(), number=None, soot_m=None):
+        """What is painted over its plate: bands (from, to, colour), a leading "!" on the colour for warning stripes,
+        and its number (digits, along, up, how high, colour), metres from the stern and above the middle."""
+        self.look["bands"] = [{"x": [a, b], "colour": c.lstrip("!"), **({"stripes": True} if c[0] == "!" else {})} for a, b, c in bands]
+        if number:
+            digits, x, z, high, colour = number
+            self.look["number"] = {"digits": digits, "at": [x, z], "high_m": high, "colour": colour}
+        if soot_m:
+            self.look["soot_m"] = soot_m
+
+    def heavy_plate(self):
+        """Armour in plates two and a half times the size, so that they read on a ship of a hundred metres."""
+        self.look["plate"] = "heavy-plate"
+        return {"materials": [{"id": "heavy-plate", "name": "Heavy plate", "base": "armour-plate", "why": "the library's armour plate in bigger plates, for a big hull", "layers": [
+            {"texture": "armour-plating", "scale": 2.5, "strength": 0.75, "drives": ["colour", "relief"], "relief_m": 0.02}, {"texture": "panels", "scale": 2.0, "strength": 0.25},
+            {"texture": "grime", "scale": 6.0, "strength": 0.45, "drives": ["colour", "rough"]}, {"texture": "chips", "scale": 2.5, "strength": 0.6, "tint": [0.3, 0.3, 0.29]}]}]}
+
     def design(self, slug=None, name=None, about=None):
         slug, name = slug or self.slug, name or self.name
         return {
             "format": "sse.design/1", "id": f"{NS}.{slug}", "name": name, "class": "ship", "about": about or self.about,
             "made": {"build": {"format": "sse.build/1", "name": name, "fuels": self.fuels, "crew": self.crew,
-                               **({"cargo_t": self.cargo_t} if self.cargo_t else {}), **({"shield_g_cm2": self.shield} if self.shield else {}), "parts": self.parts}},
-            "year": YEAR, "fit_out": {"crew": self.crew, **({"shield_g_cm2": self.shield} if self.shield else {})},
+                               **({"cargo_t": self.cargo_t} if self.cargo_t else {}), **({"shield_g_cm2": self.shield} if self.shield else {}), **({"looks": self.looks} if self.looks else {}), "parts": self.parts}},
+            "look": self.look, "year": YEAR, "fit_out": {"crew": self.crew, **({"shield_g_cm2": self.shield} if self.shield else {})},
         }
 
 
@@ -388,11 +406,12 @@ def small():
     e = Ship("escape-pod", "Escape pod", "Two sleepers, a very small rocket, and forty years of patience.", 2, 0.0, fuels=(FUEL,))
     e.put("engine", "small-thruster", paint=DRIVE)
     e.put("tank", "tank-round", L=0.8, R=0.8, fuel=FUEL, paint=TANK)
+    e.put("shield", "entry-shield", "behind", "tank", R=1.15, paint=DARK)
     e.put("cabin", "cryo-bay", L=1.4, R=1.1, paint=WHITE)
     e.put("cap", "hull-section", L=0.6, R=1.1, ends=[1, 0.4], paint=RED)
 
     h = Ship("heavy-drop-pod", "Heavy drop pod", "Twelve marines, standing. The pod knows one direction.", 12, 1.5, fuels=(FUEL,))
-    h.put("shield", "entry-shield", R=2.0, paint="ablator")
+    h.put("shield", "entry-shield", R=2.0, paint=DARK)
     h.put("cabin", "crew-deck", L=3.9, R=1.7, paint=STEEL)
     h.put("cone", "hull-section", L=2.0, R=1.7, ends=[1, 0.5], paint=STEEL)
     h.around("tank", "tank-2m", "cabin", 4, start=45, along=0.55, L=2.0, R=0.42, fuel=FUEL, paint=TANK)
@@ -402,6 +421,7 @@ def small():
     c = Ship("coffin-lander", "Coffin lander", "Four people down to a world, once. The name was the crews' idea.", 4, 0.5, fuels=(FUEL,))
     c.put("engine", "small-thruster", paint=DRIVE)
     c.put("tank", "tank-2m", L=1.0, R=1.3, fuel=FUEL, paint=TANK)
+    c.put("shield", "entry-shield", "behind", "tank", R=1.5, paint=DARK)
     c.put("cabin", "crew-deck-six", L=2.6, R=1.4, paint=WHITE)
     c.put("cap", "hull-section-six", L=0.9, R=1.4, ends=[1, 0.45], paint=RED)
     c.around("leg", "landing-leg", "tank", 4, start=45, along=0.35, L=2.0, R=0.09, lean_m=-0.8, paint=STEEL)
@@ -413,12 +433,37 @@ def metamorphosis():
                  "Sixteen berths, sixteen sleepers, and an owner who would like it back.", band="#2F7F86", drum="#5A2F38")
 
 
+PALE, INK, AMBER, HAZARD, BLOOD, TEAL = "#C9C7BC", "#23262A", "#B98A2E", "!#C9A02C", "#8E3A2C", "#2F7F86"
+# Each ship's bands and number. Ours: the book's colours and markings are not copied.
+LIVERY = {
+    "aava-s5": ([(8.4, 9.2, HAZARD), (69.2, 70.8, BLOOD), (71.4, 71.8, BLOOD)], ("41", 74.4, 2.2, 1.9, INK)),
+    "sato-gs-grail-vi": ([(18.0, 18.8, AMBER), (38.8, 39.6, HAZARD), (81.0, 81.5, AMBER)], ("06", 68.2, 3.6, 2.2, INK)),
+    "metamorphosis": ([(18.0, 19.4, TEAL), (38.8, 39.6, HAZARD), (81.0, 81.5, TEAL)], ("19", 68.2, 3.6, 2.2, INK)),
+    "valecore-t9lc-platypus": ([(50.0, 51.0, HAZARD), (76.0, 78.0, INK), (107.4, 108.8, HAZARD)], ("50", 100.0, 2.9, 1.9, INK)),
+    "arma-type-19": ([(42.2, 43.2, HAZARD), (72.0, 74.0, PALE)], ("19", 82.0, 2.4, 2.2, PALE)),
+    "sebaco-ras-62": ([(23.0, 24.0, HAZARD), (131.0, 132.0, INK)], ("62", 135.4, 2.6, 2.4, INK)),
+    "gauss-fac-grendel": ([(31.0, 32.4, HAZARD), (74.0, 77.0, BLOOD), (78.0, 78.8, BLOOD)], ("33", 64.0, 0.5, 5.0, PALE)),
+    "bas-lehman-contessa": ([(48.0, 49.2, AMBER), (131.0, 132.2, AMBER), (133.0, 133.5, AMBER)], None),
+    "tannhauser-hosho": ([(113.0, 114.4, HAZARD), (146.0, 147.6, INK), (241.4, 243.0, AMBER)], ("70", 168.0, 0.4, 4.6, PALE)),
+    "northstar-paragon": ([(44.0, 45.2, HAZARD), (188.0, 189.0, HAZARD), (211.0, 212.4, TEAL)], ("26", 235.5, 8.6, 5.4, INK)),
+    "boarding-skiff": ([(12.0, 12.6, HAZARD)], None),
+    "fighter": ([(94.4, 95.0, HAZARD), (112.6, 113.0, BLOOD)], ("11", 101.0, 0.0, 1.3, PALE)),
+    "utility-pod": ([(2.6, 2.85, HAZARD)], ("2", 3.7, 0.65, 0.6, INK)),
+    "escape-pod": ([(2.6, 2.8, HAZARD)], None, 1.1),
+    "heavy-drop-pod": ([(3.9, 4.3, HAZARD)], None, 2.4),
+    "coffin-lander": ([(3.8, 4.1, HAZARD)], None, 1.7),
+}
+
+
 def build():
     big = [raider(), grail(), metamorphosis(), freighter(), patrol(), cutter(), corvette(), liner(), troopship(), paragon()]
+    for s in big:
+        s.looks = s.heavy_plate()
     for s in [*big, *small()]:
         for p in s.parts:
             for k in [k for k, v in p.items() if v is None]:
                 del p[k]
+        s.livery(*LIVERY[s.slug])
         yield s.design()
 
 

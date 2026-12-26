@@ -122,8 +122,11 @@ export interface LiveryPaint {
   dispose(): void;
 }
 
-/** A livery over a craft whose hot side, its belly or its tail, lies at `foot_m` in its own frame. */
-export function liveryPaint(library: Library | undefined, l: Livery, foot_m: number, stance: Stance = "belly"): LiveryPaint {
+/**
+ * A livery over a craft whose hot side, its belly or its tail, lies at `foot_m` in its own frame. `scorched`: the
+ * geometry also gives `scorch` (livery-marks.ts), and its engines have burnt the hull round them.
+ */
+export function liveryPaint(library: Library | undefined, l: Livery, foot_m: number, stance: Stance = "belly", scorched = false): LiveryPaint {
   const has = (id: string | undefined) => (id && library?.material(id) ? id : null);
   let stencilled: Texture | null = null;
   const coord: N = attribute("coord", "vec2");
@@ -164,11 +167,12 @@ export function liveryPaint(library: Library | undefined, l: Livery, foot_m: num
         }
       }
       if (id && library) c = materialColour(library, id, c, coord);
-      if (cover === "plate" && l.soot_m && library?.texture("grime")) {
+      if (cover === "plate" && (l.soot_m || scorched) && library?.texture("grime")) {
         // Soot thins with height, along a ragged edge drawn out the way the air goes.
-        const ragged = materialColour(library, { id: "soot-edge", colour: [1, 1, 1], layers: [{ texture: "grime", scale: 1.5 }] }, vec3(1, 1, 1), coord.mul(vec2(0.35, 1))).x;
-        const up = (stance === "tail" ? place.x : place.z).sub(foot_m).div(l.soot_m).add(ragged.sub(0.6).mul(1.4));
-        c = c.mul(mix(float(0.22), float(1), clamp(smoothstep(0.1, 1.1, up), 0, 1)));
+        const ragged: N = materialColour(library, { id: "soot-edge", colour: [1, 1, 1], layers: [{ texture: "grime", scale: 1.5 }] }, vec3(1, 1, 1), coord.mul(vec2(0.35, 1))).x;
+        const clean = (up: N): N => mix(float(0.22), float(1), clamp(smoothstep(0.1, 1.1, up.add(ragged.sub(0.6).mul(1.4))), 0, 1));
+        if (l.soot_m) c = c.mul(clean((stance === "tail" ? place.x : place.z).sub(foot_m).div(l.soot_m)));
+        if (scorched) c = c.mul(clean(float(1).sub(attribute("scorch", "float"))));
       }
       return c;
     },

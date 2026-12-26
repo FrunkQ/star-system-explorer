@@ -30,3 +30,13 @@ Alex, in the thread: "use our drop ship - far better!", "ours is maybe too big -
 - 19.8 t full: 9.7 t of ship, 8.1 t of hydrogen, 2 t of people and kit. Down from low orbit round an Earth: 150 kg of hydrogen, 49 W/cm2 at worst against tiles good for 66. Up again with a tonne of people: needs 9.9 km/s, has 10.1.
 - The engine's exhaust is the 1968 study's; its weight is our guess (twenty times its weight in push; the study's manages 1.3). With the Kittiwake's own engine a 17 m ship has about 5 km/s and stays down.
 - Found on the way: the Shipyard stood a flat-sided part on edge when it was clipped to a hull (the Kittiwake's tiles). Fixed in `partShapes`, with a test on both ships.
+
+## Armour, char and tiles (26 Dec 2026)
+
+Alex, 01:13 UTC: "need to give these the industrail armoured panel look and char makrks and heat shield".
+
+- A design's `look` (the jungle drop's livery) is now worn in the Shipyard too: `dressed` in `assembly.ts` puts it in the build's own `looks.livery`, and `builder-scene.ts` paints it with the ground view's own nodes (`livery.ts`). Parts painted a colour get the plate, shields get the tiles; a part painted with a library finish keeps it.
+- Char: `livery-marks.ts` says how near each point of the hull is to an engine's mouth; the shader breaks the edge up. Shipyard only so far: the ground view gives no `scorch`, so a landed ship shows soot from the air but not from its engines.
+- Every ship names bands and most a number (ours, not the book's). Ships over 90 m use `heavy-plate`, the library's armour in plates two and a half times as big, carried in their own build.
+- Heat shields: the escape pod and the coffin lander had none; both now have one, the engine through its middle, as the drop pod and the Dunlin do. The other small craft stay in space.
+- Looked at in the real Shipyard, all sixteen and the Dunlin: no errors. Not seen on the PC's graphics card.
