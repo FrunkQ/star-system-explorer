@@ -47,6 +47,8 @@ mod colourants_tests;
 #[cfg(test)]
 mod place_tests;
 #[cfg(test)]
+mod rb6w_tests;
+#[cfg(test)]
 mod stages_tests;
 #[cfg(test)]
 mod tests;
