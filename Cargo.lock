@@ -671,6 +671,7 @@ dependencies = [
  "sse-flow",
  "sse-pack",
  "sse-physics",
+ "sse-reference",
  "sse-resolve",
 ]
 

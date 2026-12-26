@@ -213,54 +213,10 @@ crates/sse-field/src/belts.rs::moon_grounds
 crates/sse-field/src/glow.rs::levels
 crates/sse-field/src/lib.rs::own_shields
 crates/sse-field/src/sol.rs::solar_system
-crates/sse-formation/src/accrete.rs::add_mass
-crates/sse-formation/src/accrete.rs::coalesce
-crates/sse-formation/src/accrete.rs::collect_dust_dole
-crates/sse-formation/src/accrete.rs::critical_mass
-crates/sse-formation/src/accrete.rs::duration_years
-crates/sse-formation/src/accrete.rs::dust_density
-crates/sse-formation/src/accrete.rs::from_history
-crates/sse-formation/src/accrete.rs::mass_density
-crates/sse-formation/src/accrete.rs::new
-crates/sse-formation/src/accrete.rs::run
-crates/sse-formation/src/disc.rs::claim_bands
-crates/sse-formation/src/disc.rs::cum
-crates/sse-formation/src/disc.rs::disc_draws
-crates/sse-formation/src/disc.rs::irradiation_temperature
-crates/sse-formation/src/disc.rs::line_at
-crates/sse-formation/src/disc.rs::mass_at
-crates/sse-formation/src/disc.rs::mdot_at
-crates/sse-formation/src/disc.rs::midplane_temperature
-crates/sse-formation/src/disc.rs::mix
-crates/sse-formation/src/disc.rs::new
-crates/sse-formation/src/disc.rs::sigma_at
-crates/sse-formation/src/disc.rs::viscous_time
-crates/sse-formation/src/early.rs::envelope_thickness
 crates/sse-formation/src/early.rs::xuv_fluence
-crates/sse-formation/src/growth.rs::core_gas_fraction
 crates/sse-formation/src/growth.rs::grow
-crates/sse-formation/src/growth.rs::isolation_mass
-crates/sse-formation/src/growth.rs::kh_time
-crates/sse-formation/src/growth.rs::omega
-crates/sse-formation/src/growth.rs::pebble_efficiency
-crates/sse-formation/src/growth.rs::scale_height
-crates/sse-formation/src/history.rs::state_at
-crates/sse-formation/src/inherit.rs::z_of_feh
-crates/sse-formation/src/leftovers.rs::diameter_km
 crates/sse-formation/src/leftovers.rs::leftovers
-crates/sse-formation/src/leftovers.rs::resolve
-crates/sse-formation/src/leftovers.rs::weight
-crates/sse-formation/src/leftovers.rs::weight_sum
-crates/sse-formation/src/leftovers.rs::zeta_tail
-crates/sse-formation/src/lifeline.rs::giant_luminosity
-crates/sse-formation/src/lifeline.rs::helium_star_luminosity
-crates/sse-formation/src/lifeline.rs::helium_star_mass
-crates/sse-formation/src/lifeline.rs::helium_star_radius
 crates/sse-formation/src/lifeline.rs::new
-crates/sse-formation/src/lifeline.rs::state_at
-crates/sse-formation/src/lifeline.rs::white_dwarf_radius_rsun
-crates/sse-formation/src/multiple.rs::node
-crates/sse-formation/src/pins.rs::score
 crates/sse-formation/src/pins.rs::solve
 crates/sse-formation/src/secular.rs::advance owed RB6 2026-12-15
 crates/sse-formation/src/secular.rs::build owed RB6 2026-12-15
@@ -280,21 +236,8 @@ crates/sse-formation/src/secular.rs::self_table owed RB6 2026-12-15
 crates/sse-formation/src/secular.rs::shares owed RB6 2026-12-15
 crates/sse-formation/src/secular.rs::tilt_reach owed RB6 2026-12-15
 crates/sse-formation/src/secular.rs::x_of_e owed RB6 2026-12-15
-crates/sse-formation/src/spectral.rs::locus_at
-crates/sse-formation/src/spectral.rs::log_g
-crates/sse-formation/src/spectral.rs::on_scale
-crates/sse-formation/src/spectral.rs::samples
-crates/sse-formation/src/stars.rs::critical_ratio
-crates/sse-formation/src/stars.rs::kroupa_quantile
-crates/sse-formation/src/violent.rs::angmom
-crates/sse-formation/src/violent.rs::collide
 crates/sse-formation/src/violent.rs::hill
-crates/sse-formation/src/violent.rs::next_pair
-crates/sse-formation/src/violent.rs::nice
-crates/sse-formation/src/violent.rs::rayleigh
-crates/sse-formation/src/violent.rs::scatter
 crates/sse-formation/src/violent.rs::stir
-crates/sse-formation/src/violent.rs::stir_pair
 crates/sse-formation/src/violent.rs::upheave
 crates/sse-formation/src/violent.rs::v_esc_earth
 crates/sse-formation/src/violent.rs::v_kep

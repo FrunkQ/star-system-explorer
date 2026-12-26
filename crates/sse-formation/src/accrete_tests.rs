@@ -187,14 +187,14 @@ fn accrete_golden() {
 }
 
 fn dole(seed: &str, mass: f64, feh: f64) -> Run {
-    let metals = sse_core::math::pow(10.0, feh);
+    let cloud = sse_physics::run("sse.accrete.cloud_of_star", &[mass, feh]).unwrap();
     run(&Request {
         master_seed: seed.into(),
         star_mass: mass,
         star_luminosity: 1.0,
         controls: Controls {
-            A: DOLE_A * sse_core::math::sqrt(mass) * metals,
-            K: DOLE_K / metals,
+            A: cloud[0],
+            K: cloud[1],
             ..Controls::DEFAULT
         },
         rule: Rule::Dole1970,
@@ -282,7 +282,7 @@ fn corrected_rule_follows_the_inheritance() {
     // From G0: every solar-patch system's request carries its own [Fe/H] and star.
     for h in crate::scenario::solar_patch().into_iter().flatten().take(8) {
         let req = Request::from_history(&h, "g0");
-        let want = DOLE_A
+        let want = 0.0015
             * sse_core::math::sqrt(h.stars[0].mass)
             * sse_core::math::pow(10.0, h.inheritance.feh);
         assert_eq!(req.controls.A, want);
