@@ -245,8 +245,12 @@ export function hazeOf(tiles: readonly WeatherTile[]): AirShape["haze"] {
  * hangs at a height, what lies above the layer and as much of the rest as shows through it. The mean over the cells, as
  * the rim has one air for the whole world. Without it eight bars of blue air were drawn in front of a layer at a
  * fiftieth of a bar.
+ *
+ * HZ1: with the gas's own thinning (`air`: its `above`, or its scale height alone), air under cloud decks that close over every cell is left out too:
+ * no line of sight from space reaches it (Venus, whose 92 bars were drawn in front of her clouds). It is the clearest
+ * cell that counts, so one gap anywhere keeps the whole air, as on Earth.
  */
-export function gasInFront(tiles: readonly WeatherTile[], pressure_bar: number): number {
+export function gasInFront(tiles: readonly WeatherTile[], pressure_bar: number, air?: Pick<Air, "scale_height_m" | "above">): number {
   const cells = tiles.flatMap((t) => t.cells);
   if (!(pressure_bar > 0) || !cells.length) return 1;
   let sum = 0;
@@ -262,7 +266,29 @@ export function gasInFront(tiles: readonly WeatherTile[], pressure_bar: number):
     }
     sum += seen + through * (pressure_bar - above);
   }
-  return sum / cells.length / pressure_bar;
+  const front = sum / cells.length / pressure_bar;
+  if (!air || !(air.scale_height_m > 0)) return front;
+  const aboveAt = (z_m: number): number => {
+    if (!air.above?.length) return Math.exp(-z_m / air.scale_height_m);
+    const i = z_m / ABOVE_STEP_M;
+    const j = Math.floor(i);
+    const a = air.above[j] ?? 0;
+    return a + ((air.above[j + 1] ?? 0) - a) * (i - j);
+  };
+  let clearest = 0;
+  for (const c of cells) {
+    let seen = 0;
+    let above = 0; // the share of the gas above the decks met so far, from the top down
+    let through = 1;
+    for (const l of [...c.layers].sort((a, b) => (b.top_m ?? 0) - (a.top_m ?? 0))) {
+      const share = aboveAt(Math.max(0, l.top_m ?? 0));
+      seen += through * (share - above);
+      above = share;
+      through *= 1 - Math.min(1, Math.max(0, l.cloud_cover)) * (1 - Math.exp(-DIFFUSIVITY * Math.max(0, l.optical_depth)));
+    }
+    clearest = Math.max(clearest, seen + through * (1 - above));
+  }
+  return Math.min(front, clearest);
 }
 
 /**
@@ -760,6 +786,8 @@ export interface SheetSubstance {
   id: string;
   names?: { physics?: string; plain?: string; story?: string };
   optical?: { condensed_colour_rgb?: { v: number[] } };
+  /** Heat capacity of the gas, rows of [K, J/mol/K]. */
+  thermal?: { cp_ideal_gas?: { rows?: number[][] } };
 }
 
 /** Words that name a phase, not a substance ("ammonia ice" is the substance ammonia, condensed). */
@@ -929,24 +957,75 @@ function absorbingGases(f: AirFacts): { gas: string; number_density_m3: number }
 /**
  * LT3: what an air's gases absorb at its surface (a giant's reference level), per metre, red, green, blue: the kernel's
  * `light_through_gas` over one metre of one molecule per cubic metre, each absorbing gas at its mole fraction (the
- * absorption per molecule of air, as `readGiantGas` reads it), each channel the mean over its CHANNEL_NM wavelengths,
- * times the air's density. Methane's red bands are what keep the long paths through Uranus's and Neptune's rims from
+ * absorption per molecule of air, as `readGiantGas` reads it) times the air's density, at each CHANNEL_NM wavelength
+ * (`withGasAbsorb` keeps them and their means). Methane's red bands are what keep the long paths through Uranus's and Neptune's rims from
  * reddening into pink (Rayleigh alone takes the blue out). Null with no absorbing gas or no reader.
  */
-export async function readGasAbsorb(k: { lightThroughGas?: FaceReader["lightThroughGas"] }, address: string, f: AirFacts, air: Air): Promise<[number, number, number] | null> {
+export async function readGasAbsorb(k: { lightThroughGas?: FaceReader["lightThroughGas"] }, address: string, f: AirFacts, air: Air): Promise<[number[], number[], number[]] | null> {
   const gases = absorbingGases(f);
   if (!k.lightThroughGas || !gases.length || !(air.density_m3 > 0)) return null;
   const wl = CHANNEL_NM.flat().map((nm) => nm * 1e-9);
   const r = await k.lightThroughGas([{ address, t_k: f.temperature_k, wavelengths_m: wl, layers: [{ t_k: f.temperature_k, path_m: 1, gases }], path_factor: 1 }]);
   const tau = r.ok ? (r.passages[0] as { passed?: { optical_depth?: number[] } } | undefined)?.passed?.optical_depth : undefined;
   if (!tau || tau.length !== wl.length) return null;
-  return channelMeans(tau).map((x) => x * air.density_m3) as [number, number, number];
+  let i = 0;
+  return CHANNEL_NM.map((band) => band.map(() => tau[i++]! * air.density_m3)) as [number[], number[], number[]];
 }
 
-/** The air with its gases' absorption read in (`readGasAbsorb`); the air as it was when there is none. */
-export async function withGasAbsorb(k: { lightThroughGas?: FaceReader["lightThroughGas"] }, address: string, f: AirFacts, air: Air): Promise<Air> {
-  const absorb_m = await readGasAbsorb(k, address, f, air);
-  return absorb_m ? { ...air, absorb_m } : air;
+/** Height between the entries of `Air.above`, m. */
+export const ABOVE_STEP_M = 1000;
+
+/**
+ * HZ1: the share of an air's gas above each height, for air that stirs and so cools on the way up by the dry adiabat, as
+ * the kernel's own (sse-climate `air_heat`): dT/dz = -g / cp(T) with each gas's heat capacity from the data sheet, and
+ * d ln p / dz = -Mg / RT. At one temperature all the way Venus kept nine times too much gas over her clouds, and drew
+ * blue. Until the air is all but gone; null when the sheet holds no heat capacity for a gas that matters.
+ */
+export function dryAirAbove(f: AirFacts, scale_height_m: number, rows: readonly SheetSubstance[]): number[] | null {
+  const R = constant("R_gas");
+  const gases: { x: number; cp: readonly (readonly number[])[] }[] = [];
+  let all = 0;
+  for (const [name, x] of Object.entries(f.composition)) {
+    if (!(x > 0)) continue;
+    all += x;
+    const table = rows.find((r) => r.id === (KERNEL_GASES[name] ?? name.toLowerCase()))?.thermal?.cp_ideal_gas?.rows;
+    if (table?.length) gases.push({ x, cp: table });
+  }
+  const known = gases.reduce((s, g) => s + g.x, 0);
+  if (!(known > 0.9 * all) || !(scale_height_m > 0)) return null;
+  const cpAt = (t: number) => {
+    let sum = 0;
+    for (const { x, cp } of gases) {
+      const up = cp.findIndex((r) => r[0]! >= t);
+      const i = up < 0 ? cp.length - 1 : Math.max(Math.min(1, cp.length - 1), up);
+      const [a, b] = [cp[i - 1] ?? cp[i]!, cp[i]!];
+      const w = b[0]! > a[0]! ? Math.min(1, Math.max(0, (t - a[0]!) / (b[0]! - a[0]!))) : 0;
+      sum += x * (a[1]! + (b[1]! - a[1]!) * w);
+    }
+    return sum / known;
+  };
+  const out = [1];
+  let t = f.temperature_k;
+  let ln = 0;
+  while (out.length < 1000 && ln > -12) {
+    // One metre up is T0 / H of cooling at cp = R: g M / R, the same number the scale height came from.
+    const next = t - (ABOVE_STEP_M * (f.temperature_k / scale_height_m) * R) / cpAt(t);
+    if (!(next > 1)) break;
+    ln -= (ABOVE_STEP_M * f.temperature_k) / (scale_height_m * ((t + next) / 2));
+    t = next;
+    out.push(Math.exp(ln));
+  }
+  return out;
+}
+
+/**
+ * The air with its gases' absorption read in (`readGasAbsorb`), and how its gas thins with height (`dryAirAbove`) where
+ * the reader has the data sheet; the air as it was when there is neither.
+ */
+export async function withGasAbsorb(k: { lightThroughGas?: FaceReader["lightThroughGas"]; readMatter?: AirReader["readMatter"] }, address: string, f: AirFacts, air: Air): Promise<Air> {
+  const bands = await readGasAbsorb(k, address, f, air);
+  const above = k.readMatter ? dryAirAbove(f, air.scale_height_m, await readSheetSubstances(k as AirReader)) : null;
+  return { ...air, ...(bands ? { absorb_m: channelMeans(bands.flat()), absorb_bands_m: bands } : {}), ...(above ? { above } : {}) };
 }
 
 /**
@@ -960,7 +1039,7 @@ export async function readTrueAir(k: FaceReader, system: string, body: string): 
 }
 
 /** `readTrueAir` with the surface pressure it was read at, bar. */
-async function readAirAt(k: FaceReader, system: string, body: string): Promise<{ shape: AirShape; pressure_bar: number } | string> {
+async function readAirAt(k: FaceReader, system: string, body: string): Promise<{ shape: AirShape; pressure_bar: number; air: Air } | string> {
   if (!k.resolvedSystem || !k.readAirOptics) return "this view cannot read the air";
   const rs = await k.resolvedSystem(system);
   if (!rs.ok) return rs.message;
@@ -970,8 +1049,9 @@ async function readAirAt(k: FaceReader, system: string, body: string): Promise<{
   if (!facts || !req) return "no air";
   const ao = await k.readAirOptics([req.air]);
   if (!ao.ok || !ao.airs[0]) return ao.ok ? "no optics" : ao.message;
-  const shape = airShapeOf(await withGasAbsorb(k, body, facts, airFromOptics(ao.airs[0] as Parameters<typeof airFromOptics>[0], req)), facts.radius_m);
-  return { shape, pressure_bar: facts.pressure_pa / sheetUnitFactor("bar") };
+  const air = await withGasAbsorb(k, body, facts, airFromOptics(ao.airs[0] as Parameters<typeof airFromOptics>[0], req));
+  const shape = airShapeOf(air, facts.radius_m);
+  return { shape, pressure_bar: facts.pressure_pa / sheetUnitFactor("bar"), air };
 }
 
 /**
@@ -1091,9 +1171,9 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const at_s = opts.at_s ?? (now && now.ok && now.set ? Number(now.at_s) : undefined);
   const air = await readAirTiles(k, system, body, { ...(at_s !== undefined ? { at_s, day: at_s / constant("day") } : {}), colour: giantDeck, n: ground ? AIR_N_GROUND : giantDeck ? GIANT_AIR_N : AIR_N });
   const read = ground ? await readAirAt(k, system, body) : null;
-  const front = read && typeof read !== "string" && air.ok ? gasInFront(air.tiles, read.pressure_bar) : 1;
+  const front = read && typeof read !== "string" && air.ok ? gasInFront(air.tiles, read.pressure_bar, read.air) : 1;
   const thinned = (x: [number, number, number]) => x.map((v) => v * front) as [number, number, number];
-  const gas = !read || typeof read === "string" ? read : front < 1 ? { ...read.shape, beta: thinned(read.shape.beta), ...(read.shape.absorb ? { absorb: thinned(read.shape.absorb) } : {}) } : read.shape;
+  const gas = !read || typeof read === "string" ? read : front < 1 ? { ...read.shape, beta: thinned(read.shape.beta), ...(read.shape.absorb ? { absorb: thinned(read.shape.absorb) } : {}), ...(read.shape.absorb_bands ? { absorb_bands: read.shape.absorb_bands.map((b) => b.map((x) => x * front)) as [number[], number[], number[]] } : {}) } : read.shape;
   // Its haze in the air's shell too (PQ4), so the limb is the haze's colour, not clean air's blue.
   const haze = gas && typeof gas !== "string" && air.ok ? hazeOf(air.tiles) : undefined;
   const shell = gas && typeof gas !== "string" ? (haze ? { ...gas, haze } : gas) : null;
