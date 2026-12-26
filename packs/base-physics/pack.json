@@ -24794,9 +24794,9 @@
                 }
               },
               "source": {
-                "doi": "10.1063/1.3060205",
-                "text": "van de Hulst, H. C. 1957, Light Scattering by Small Particles",
-                "where": "sections 11.22 (extinction, absorbing sphere) and 11.23 (absorption)"
+                "doi": "10.1063/1.4895961",
+                "text": "Parola, A., Piazza, R. and Degiorgio, V. 2014, Optical extinction, refractive index, and multiple scattering for suspensions of interacting colloidal particles",
+                "where": "the extinction of a sphere, there given as van de Hulst's section 11.22; the absorption is derived from the light lost along each path through the sphere"
               }
             },
             "id": "sse.light.particle_albedo",
@@ -24845,7 +24845,9 @@
               }
             ],
             "references": [
-              "van de Hulst, H. C. 1957, Light Scattering by Small Particles, Wiley (Dover 1981), sections 11.22 and 11.23: anomalous diffraction, extinction for an absorbing sphere and absorption. doi:10.1063/1.3060205"
+              "van de Hulst, H. C. 1957, Light Scattering by Small Particles, Wiley (Dover 1981), section 11.22: anomalous diffraction, the extinction of a sphere. ISBN 978-0-486-64228-4",
+              "Parola, A., Piazza, R. and Degiorgio, V. 2014, Optical extinction, refractive index, and multiple scattering for suspensions of interacting colloidal particles: gives van de Hulst's section 11.22 extinction for a sphere. doi:10.1063/1.4895961",
+              "Derived (SSE4): the absorption is the light lost along each straight path through the sphere, averaged over its face; checked by adding the paths up numerically"
             ],
             "shown": "ρ = 2x(n−1), tan β = k/(n−1), Q_ext = 2 − 4e^(−ρ tan β)(cos β/ρ) sin(ρ−β) − 4e^(−ρ tan β)(cos β/ρ)² cos(ρ−2β) + 4(cos β/ρ)² cos 2β; Q_abs = 1 + 2e^(−w)/w + 2(e^(−w)−1)/w², w = 4xk; ω = 1 − Q_abs/Q_ext",
             "version": "1.0.0"
@@ -33503,7 +33505,7 @@
             ],
             "references": [
               "Kalogerakis, K. S. et al. 2009, Ann. Geophys. 27, 2183: whether a long-lived line is seen depends on its radiative lifetime against how often the excited atom is knocked out of its state by collisions, which sets the red oxygen line's height. doi:10.5194/angeo-27-2183-2009",
-              "Kawamura, S. et al. 2020, Earth Planets Space 72: radiative lifetimes of the green (0.7 s) and red (about 110 s) oxygen lines and their heights. doi:10.1186/s40623-020-01229-8"
+              "Kawamura, Y. et al. 2020, Earth Planets Space 72: radiative lifetimes of the green (0.7 s) and red (about 110 s) oxygen lines and their heights. doi:10.1186/s40623-020-01229-8"
             ],
             "shown": "s = 1 / (1 + τ k n)",
             "version": "1.0.0"
@@ -49649,7 +49651,7 @@
               ],
               "explain": {
                 "curious": "A spinning neutron star that is very slightly lopsided sends out gravitational waves, and they carry spin away. The faster it spins the harder they brake it, so gas can only spin it up to about 700 turns a second.",
-                "science": "Accretion heats and loads the crust unevenly, raising mountains a few parts in a billion of the star's shape. A rotating quadrupole radiates gravitational waves with a torque (32/5) G I² ε² Ω⁵ / c⁵ (Bildsten 1998), steep enough in spin that it caps the spin where it equals the gas's torque Ṁ √(G M r_m), whatever the field. The ellipticity is fitted to the observed cutoff near 730 Hz (Chakrabarty et al. 2003). The accretion torque's own turnover near co-rotation is applied separately (sse.remnant.accretion_spin_up), which relaxes towards whichever equilibrium is slower. Values from memory, unverified until the paper search is redone."
+                "science": "Accretion heats and loads the crust unevenly, raising mountains a few parts in a billion of the star's shape. A rotating quadrupole radiates gravitational waves with a torque (32/5) G I² ε² Ω⁵ / c⁵ (Bildsten 1998), steep enough in spin that it caps the spin where it equals the gas's torque Ṁ √(G M r_m), whatever the field. The ellipticity is fitted to the observed cutoff near 730 Hz (Chakrabarty 2008). The accretion torque's own turnover near co-rotation is applied separately (sse.remnant.accretion_spin_up), which relaxes towards whichever equilibrium is slower. Values from memory, unverified until the paper search is redone."
               },
               "formula": "K = 32 / 5 * G * I^2 * eps^2 / c^5\nOm = (Md * sqrt(G * M * rm) / K)^(1/5)\nPgw = 2 * pi / Om",
               "inputs": {
@@ -49725,7 +49727,7 @@
             "models": {
               "eps": {
                 "grade": "fitted",
-                "source": "Bildsten 1998's torque balance read against the spin cutoff near 730 Hz among accreting millisecond pulsars (Chakrabarty et al. 2003): about 3e-9 at 1e-9 solar masses a year; Woan et al. 2018 find radio millisecond pulsars consistent with a least ellipticity near 1e-9",
+                "source": "Bildsten 1998's torque balance read against the spin cutoff near 730 Hz among accreting millisecond pulsars (Chakrabarty 2008): about 3e-9 at 1e-9 solar masses a year; Woan et al. 2018 find radio millisecond pulsars consistent with a least ellipticity near 1e-9",
                 "value": 3e-9
               }
             },
@@ -49755,7 +49757,7 @@
             ],
             "references": [
               "Bildsten, L. 1998, Gravitational radiation and rotation of accreting neutron stars, ApJL 501, L89: an accreting star's slightly lopsided crust radiates gravitational waves whose torque, rising as the spin to the fifth power, balances the accretion torque. https://doi.org/10.1086/311440",
-              "Chakrabarty, D., Morgan, E. H., Muno, M. P. et al. 2003, Nuclear-powered millisecond pulsars and the maximum spin frequency of neutron stars, Nature 424, 42: accreting neutron stars spin no faster than about 730 Hz. https://doi.org/10.1038/nature01732",
+              "Chakrabarty, D. 2008, The spin distribution of millisecond X-ray pulsars, AIP Conference Proceedings 1068, 67: accreting neutron stars spin no faster than about 730 Hz (95% confidence; the 2003 first estimate, Nature 424, 42, was 760 Hz). doi:10.1063/1.3031208",
               "Woan, G., Pitkin, M. D., Haskell, B., Jones, D. I. and Lasky, P. D. 2018, Evidence for a minimum ellipticity in millisecond pulsars, ApJL 863, L40. https://doi.org/10.3847/2041-8213/aad86a"
             ],
             "shown": "N_gw = (32/5) G I² ε² Ω⁵ / c⁵ = Ṁ √(G M r_m):  P_gw = 2π (Ṁ √(G M r_m) / ((32/5) G I² ε² / c⁵))^(−1/5)",
@@ -61990,7 +61992,7 @@
               ],
               "explain": {
                 "curious": "Double a tree's height and its trunk must grow nearly three times as thick, or it folds under itself. Heavy worlds grow stout stems, light ones wands, and thick windy air wants stout stems too.",
-                "science": "The larger of two widths. Buckling under its own weight: H = 0.792 (E / ρg)^⅓ D^⅔, with the plant standing at a share of the height at which it would buckle. Snapping in a storm: the crown's drag at its middle bends a round stem, which breaks at 32 M / (π D³)."
+                "science": "The larger of two widths. Buckling under its own weight: H = 0.792 (E / ρg)^⅓ D^⅔ for a pole of even width, with the plant standing at a share of the height at which it would buckle. Snapping in a storm: the crown's drag at its middle bends a round stem, which breaks at 32 M / (π D³)."
               },
               "formula": "x = H / (n * bs)\nDb = x * sqrt(x * rs * g / Y)\nv = u * sf\nP = ra * v * v * cd * w * d / 4\nDs = cbrt(32 * P * max(H - d / 2, 0 * H) / (pi * sb))\nD = max(Db, Ds)",
               "inputs": {
@@ -62119,7 +62121,7 @@
               },
               "n": {
                 "grade": "derived",
-                "source": "McMahon 1973, after Greenhill 1881: a tapering column under its own weight",
+                "source": "McMahon 1973, after Greenhill 1881: a pole of even width under its own weight (Greenhill's constant works out at 0.788)",
                 "value": 0.792
               },
               "rs": {
@@ -62231,6 +62233,7 @@
             ],
             "references": [
               "Horn, H. S. 1971, The Adaptive Geometry of Trees, Princeton University Press",
+              "Givnish, T. J. 2020, The adaptive geometry of trees revisited, The American Naturalist: Horn's own model favours one layer in any light if growth per unit spent is what counts; many layers may win in bright places by losing less water, needing less branch and suffering less glare. doi:10.1086/708498",
               "Monsi, M. and Saeki, T. 2005, On the factor light in plant communities and its importance for matter production, Annals of Botany 95, 549 (a translation of the 1953 paper). doi:10.1093/aob/mci052"
             ],
             "shown": "n = ln(N / N_least) / k",

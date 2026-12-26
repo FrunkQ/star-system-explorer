@@ -381,7 +381,7 @@
    ],
    "references": [
     "Kalogerakis, K. S. et al. 2009, Ann. Geophys. 27, 2183: whether a long-lived line is seen depends on its radiative lifetime against how often the excited atom is knocked out of its state by collisions, which sets the red oxygen line's height. doi:10.5194/angeo-27-2183-2009",
-    "Kawamura, S. et al. 2020, Earth Planets Space 72: radiative lifetimes of the green (0.7 s) and red (about 110 s) oxygen lines and their heights. doi:10.1186/s40623-020-01229-8"
+    "Kawamura, Y. et al. 2020, Earth Planets Space 72: radiative lifetimes of the green (0.7 s) and red (about 110 s) oxygen lines and their heights. doi:10.1186/s40623-020-01229-8"
    ],
    "shown": "s = 1 / (1 + τ k n)",
    "equation": {

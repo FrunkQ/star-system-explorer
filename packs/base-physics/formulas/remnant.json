@@ -1675,7 +1675,7 @@
     "eps": {
      "value": 3e-09,
      "grade": "fitted",
-     "source": "Bildsten 1998's torque balance read against the spin cutoff near 730 Hz among accreting millisecond pulsars (Chakrabarty et al. 2003): about 3e-9 at 1e-9 solar masses a year; Woan et al. 2018 find radio millisecond pulsars consistent with a least ellipticity near 1e-9"
+     "source": "Bildsten 1998's torque balance read against the spin cutoff near 730 Hz among accreting millisecond pulsars (Chakrabarty 2008): about 3e-9 at 1e-9 solar masses a year; Woan et al. 2018 find radio millisecond pulsars consistent with a least ellipticity near 1e-9"
     }
    },
    "positive": [
@@ -1698,7 +1698,7 @@
    ],
    "references": [
     "Bildsten, L. 1998, Gravitational radiation and rotation of accreting neutron stars, ApJL 501, L89: an accreting star's slightly lopsided crust radiates gravitational waves whose torque, rising as the spin to the fifth power, balances the accretion torque. https://doi.org/10.1086/311440",
-    "Chakrabarty, D., Morgan, E. H., Muno, M. P. et al. 2003, Nuclear-powered millisecond pulsars and the maximum spin frequency of neutron stars, Nature 424, 42: accreting neutron stars spin no faster than about 730 Hz. https://doi.org/10.1038/nature01732",
+    "Chakrabarty, D. 2008, The spin distribution of millisecond X-ray pulsars, AIP Conference Proceedings 1068, 67: accreting neutron stars spin no faster than about 730 Hz (95% confidence; the 2003 first estimate, Nature 424, 42, was 760 Hz). doi:10.1063/1.3031208",
     "Woan, G., Pitkin, M. D., Haskell, B., Jones, D. I. and Lasky, P. D. 2018, Evidence for a minimum ellipticity in millisecond pulsars, ApJL 863, L40. https://doi.org/10.3847/2041-8213/aad86a"
    ],
    "shown": "N_gw = (32/5) G I² ε² Ω⁵ / c⁵ = Ṁ √(G M r_m):  P_gw = 2π (Ṁ √(G M r_m) / ((32/5) G I² ε² / c⁵))^(−1/5)",
@@ -1756,7 +1756,7 @@
     },
     "explain": {
      "curious": "A spinning neutron star that is very slightly lopsided sends out gravitational waves, and they carry spin away. The faster it spins the harder they brake it, so gas can only spin it up to about 700 turns a second.",
-     "science": "Accretion heats and loads the crust unevenly, raising mountains a few parts in a billion of the star's shape. A rotating quadrupole radiates gravitational waves with a torque (32/5) G I² ε² Ω⁵ / c⁵ (Bildsten 1998), steep enough in spin that it caps the spin where it equals the gas's torque Ṁ √(G M r_m), whatever the field. The ellipticity is fitted to the observed cutoff near 730 Hz (Chakrabarty et al. 2003). The accretion torque's own turnover near co-rotation is applied separately (sse.remnant.accretion_spin_up), which relaxes towards whichever equilibrium is slower. Values from memory, unverified until the paper search is redone."
+     "science": "Accretion heats and loads the crust unevenly, raising mountains a few parts in a billion of the star's shape. A rotating quadrupole radiates gravitational waves with a torque (32/5) G I² ε² Ω⁵ / c⁵ (Bildsten 1998), steep enough in spin that it caps the spin where it equals the gas's torque Ṁ √(G M r_m), whatever the field. The ellipticity is fitted to the observed cutoff near 730 Hz (Chakrabarty 2008). The accretion torque's own turnover near co-rotation is applied separately (sse.remnant.accretion_spin_up), which relaxes towards whichever equilibrium is slower. Values from memory, unverified until the paper search is redone."
     },
     "examples": [
      {

@@ -1,11 +1,18 @@
 // A grey card in daylight on the GPU (PQ18): a ball of reflectance 0.18 lit face-on by the star, drawn by the system
 // view's drawing (gpu.ts) without the finish and through it, plain and textured. Built and run by tests/ui/grey-card.e2e.mjs.
 import { createGpu } from "../../../packages/renderer/src/gpu.ts";
+import { glareAt } from "./glare.ts";
 
-type Out = { backend?: string; plain?: number[]; textured?: number[]; finished?: number[]; error?: string };
+type Out = { backend?: string; plain?: number[]; textured?: number[]; finished?: number[]; inside?: number[]; edge?: number[]; error?: string };
 const out: Out = {};
 (async () => {
   try {
+    if (new URLSearchParams(location.search).has("glare")) {
+      const inside = await glareAt([[480, 270], [487, 270], [495, 270], [511, 277], [530, 290]]);
+      const edge = await glareAt([[1, 270], [0, 270], [959, 270], [480, 0], [0, 539]]);
+      (window as unknown as { __done: Out }).__done = { inside, edge };
+      return;
+    }
     const c = document.getElementById("c") as HTMLCanvasElement;
     const gpu = await createGpu(c);
     if (!gpu) throw new Error("no GPU drawing here");

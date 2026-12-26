@@ -70,7 +70,7 @@ def star(sid, name, host, mass, radius, teff, lum, src, extra=None):
 
 def age(gyr):
     """The system's age, told by its first star: without one the kernel cannot age its worlds, and draws none."""
-    return {"system.age_gyr": real(gyr, "Gyr", "mamajek2008", "the star's activity")}
+    return {"system.age_gyr": val(gyr, "Gyr", "mamajek2008", "the star's activity and spin, table 13")}
 
 
 def air(shares, src_note):
@@ -120,9 +120,9 @@ SOURCES = [
     {"id": "ma2018", "status": "unread", "doi": "10.1093/mnras/sty1933",
      "text": "Ma, B. et al. 2018, MNRAS 480, 2411: the claimed planet of 40 Eridani A (8.47 Earths, 42.38 days) and its "
              "star. Later work has shown the signal to be the star's own."},
-    {"id": "mamajek2008", "status": "unread", "doi": "10.1086/591785",
-     "text": "Mamajek, E. E. and Hillenbrand, L. A. 2008, ApJ 687, 1264: ages of nearby stars from their activity. The "
-             "two ages here are from memory and still to be checked in its tables."},
+    {"id": "mamajek2008", "status": "read", "doi": "10.1086/591785",
+     "text": "Mamajek, E. E. and Hillenbrand, L. A. 2008, ApJ 687, 1264: ages of nearby stars from their activity "
+             "and spin; the two ages here are in table 13."},
     {"id": "bond2017", "status": "unread", "doi": "10.3847/1538-4357/aa8a63",
      "text": "Bond, H. E. et al. 2017, ApJ 848, 16: the white dwarf 40 Eridani B and its orbit with C."},
 ]

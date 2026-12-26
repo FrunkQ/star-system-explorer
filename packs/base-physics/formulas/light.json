@@ -1437,7 +1437,9 @@
     }
    ],
    "references": [
-    "van de Hulst, H. C. 1957, Light Scattering by Small Particles, Wiley (Dover 1981), sections 11.22 and 11.23: anomalous diffraction, extinction for an absorbing sphere and absorption. doi:10.1063/1.3060205"
+    "van de Hulst, H. C. 1957, Light Scattering by Small Particles, Wiley (Dover 1981), section 11.22: anomalous diffraction, the extinction of a sphere. ISBN 978-0-486-64228-4",
+    "Parola, A., Piazza, R. and Degiorgio, V. 2014, Optical extinction, refractive index, and multiple scattering for suspensions of interacting colloidal particles: gives van de Hulst's section 11.22 extinction for a sphere. doi:10.1063/1.4895961",
+    "Derived (SSE4): the absorption is the light lost along each straight path through the sphere, averaged over its face; checked by adding the paths up numerically"
    ],
    "shown": "ρ = 2x(n−1), tan β = k/(n−1), Q_ext = 2 − 4e^(−ρ tan β)(cos β/ρ) sin(ρ−β) − 4e^(−ρ tan β)(cos β/ρ)² cos(ρ−2β) + 4(cos β/ρ)² cos 2β; Q_abs = 1 + 2e^(−w)/w + 2(e^(−w)−1)/w², w = 4xk; ω = 1 − Q_abs/Q_ext",
    "equation": {
@@ -1505,9 +1507,9 @@
      }
     },
     "source": {
-     "text": "van de Hulst, H. C. 1957, Light Scattering by Small Particles",
-     "doi": "10.1063/1.3060205",
-     "where": "sections 11.22 (extinction, absorbing sphere) and 11.23 (absorption)"
+     "text": "Parola, A., Piazza, R. and Degiorgio, V. 2014, Optical extinction, refractive index, and multiple scattering for suspensions of interacting colloidal particles",
+     "doi": "10.1063/1.4895961",
+     "where": "the extinction of a sphere, there given as van de Hulst's section 11.22; the absorption is derived from the light lost along each path through the sphere"
     },
     "explain": {
      "curious": "A haze particle either bounces light on or soaks it up. Tholin soaks up blue far more than red, so Titan's haze sends back orange.",
