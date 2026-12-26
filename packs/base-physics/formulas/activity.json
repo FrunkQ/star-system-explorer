@@ -1551,6 +1551,128 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.activity.xuv_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "f"
+    }
+   ],
+   "models": {
+    "Gyr": {
+     "value": 3.15576e+16,
+     "grade": "derived",
+     "source": "1e9 Julian years"
+    }
+   },
+   "params": [
+    {
+     "param": "at_one_gyr",
+     "letter": "f1",
+     "default": 2.173e-05,
+     "range": [
+      1e-07,
+      0.001
+     ],
+     "description": "XUV share of the light of a star of 1 billion years: 29.7 erg/cm²/s at 1 au (Ribas et al. 2005) over the Sun's 1361 W/m²"
+    },
+    {
+     "param": "slope",
+     "letter": "b",
+     "default": -1.23,
+     "range": [
+      -3.0,
+      0.0
+     ],
+     "description": "how it falls with age (Ribas et al. 2005)"
+    },
+    {
+     "param": "most",
+     "letter": "fm",
+     "default": 0.001,
+     "range": [
+      1e-05,
+      0.01
+     ],
+     "description": "the most a young, fast-spinning star gives"
+    }
+   ],
+   "positive": [
+    {
+     "port": "age",
+     "says": "age"
+    }
+   ],
+   "references": [
+    "Ribas, I., Guinan, E. F., Güdel, M. and Audard, M. 2005, ApJ 622, 680: section 4: 29.7 erg/cm²/s at 1 au times age^-1.23 from 1 to 1200 Å. https://arxiv.org/abs/astro-ph/0412253"
+   ],
+   "shown": "f = min(f_max, f₁ t^−1.23)",
+   "equation": {
+    "name": "How much of a star's light is X-rays and far ultraviolet, by its age",
+    "formula": "f = min(fm, f1 * (t / Gyr) ^ b)",
+    "inputs": {
+     "t": {
+      "kind": "star.age",
+      "unit": "s",
+      "name": "age of the star"
+     },
+     "Gyr": {
+      "kind": "model.gyr",
+      "unit": "s",
+      "name": "a billion years"
+     },
+     "f1": {
+      "kind": "model.xuv_share_at_one_gyr",
+      "unit": "1",
+      "name": "share at 1 billion years"
+     },
+     "b": {
+      "kind": "model.xuv_age_slope",
+      "unit": "1",
+      "name": "slope with age"
+     },
+     "fm": {
+      "kind": "model.xuv_share_most",
+      "unit": "1",
+      "name": "the most it can be"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "star.xuv_share",
+      "unit": "1",
+      "name": "share of the star's light in X-rays and far ultraviolet, 1 to 1200 Å"
+     }
+    },
+    "source": {
+     "text": "Ribas, I., Guinan, E. F., Güdel, M. and Audard, M. 2005, ApJ 622, 680",
+     "url": "https://arxiv.org/abs/astro-ph/0412253",
+     "where": "section 4: 29.7 erg/cm²/s at 1 au times age^-1.23 from 1 to 1200 Å"
+    },
+    "explain": {
+     "curious": "The harsh light that eats at a world's sky fades as its star slows down. Our Sun gave out a hundred times more of it when young.",
+     "science": "Ribas et al. 2005's fit to six Sun-like stars, 1 to 1200 Å, taken as a share of the star's whole light so it carries to brighter and fainter stars; held at the saturated share when young. Red dwarfs stay harsh for longer than this says."
+    },
+    "examples": [
+     {
+      "t": 1.4516496e+17,
+      "f1": 2.173e-05,
+      "b": -1.23,
+      "fm": 0.001,
+      "f": 3.3255814831544393e-06
+     }
+    ]
+   }
   }
  ]
 }

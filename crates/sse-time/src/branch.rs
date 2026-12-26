@@ -20,6 +20,7 @@ use sse_core::cbor::Value;
 use sse_core::math as m;
 use sse_core::quantity::consts::AU;
 use sse_core::{Address, ContentHash};
+use sse_resolve::books::BOOKS_PAGE;
 use std::collections::BTreeMap;
 
 pub const REQUEST: &str = "time.request";
@@ -106,6 +107,24 @@ fn derived(
     }
     for e in &run.events {
         out.push((e.age_myr_time(sp), 0, named(e, sp, request_id)?));
+    }
+    if !run.books.is_empty() {
+        let at = universe_time(sp, sp.age_myr);
+        out.push((
+            at,
+            2,
+            EventBody {
+                kind: BOOKS_PAGE.into(),
+                subject: vec![addr(&sp.system)?],
+                occurred_at: at,
+                activated_at: at,
+                recognised_at: SessionStamp(0),
+                causes: vec![request_id],
+                payload: run.books.payload(),
+                evidence: Evidence::Derived,
+                publisher: publisher(),
+            },
+        ));
     }
     // Named transitions before the snapshot at the same instant; stable otherwise.
     out.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));

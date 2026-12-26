@@ -18,7 +18,13 @@
       "share": { "plugin": "cosmos.stars.tree" },
       "place": { "plugin": "cosmos.stars.orbit" },
       "life": { "plugin": "cosmos.stars.life" },
-      "flows": [],
+      "flows": [
+        { "name": "boil", "from": "world.sea", "to": "world.air", "carries": ["hydrogen", "oxygen"], "about": "A sea turned to steam under more light than its air can shed." },
+        { "name": "rain", "from": "world.air", "to": "world.sea", "carries": ["hydrogen", "oxygen"], "about": "Steam raining back out once a world can shed its light again." },
+        { "name": "leak", "from": "world.air", "to": "star.gas", "carries": ["hydrogen"], "about": "Hydrogen from split steam, driven off to space by the star's harshest light." },
+        { "name": "rust", "from": "world.air", "to": "world.rock", "carries": ["oxygen"], "about": "The oxygen that hydrogen leaves behind, taken up by the hot rock." },
+        { "name": "strip", "from": "world.air", "to": "star.gas", "carries": ["hydrogen", "oxygen", "dry_air"], "about": "Air dragged off by the star's wind as it blows past." }
+      ],
       "keep_on": ["name", "visit", "scan", "edit"],
       "look_keeps": true,
       "facts": "star",

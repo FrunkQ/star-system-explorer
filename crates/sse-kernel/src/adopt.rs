@@ -17,6 +17,7 @@ use sse_core::quantity::consts::{AU, JULIAN_YEAR, L_SUN, R_EARTH, R_SUN};
 use sse_core::{Address, ContentHash, Seed};
 use sse_formation::pipeline::SystemRun;
 use sse_time::epoch::{PlanetSpec, SystemSpec};
+use sse_time::worlds::WorldSpec;
 use std::collections::BTreeMap;
 
 /// Event kinds written here.
@@ -987,6 +988,7 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
         planets,
         debris: None,
         sources: "facts of the open universe".into(),
+        worlds: vec![],
         seed: None,
     })
 }
@@ -1018,6 +1020,51 @@ pub(crate) fn with_moons(spec: &mut SystemSpec, facts: &Facts) {
             }
         }
     }
+    if spec.worlds.is_empty() {
+        spec.worlds = worlds_in(&view, spec);
+    }
+}
+
+/// GD2: every world of the spec, moons too, with a sea or air on its record
+/// and ground under it: what a look-ahead keeps accounts for. One the record
+/// gives no size for is left out: nothing says how hard it holds its air.
+fn worlds_in(view: &sse_core::body::Bodies, spec: &SystemSpec) -> Vec<WorldSpec> {
+    let ocean = sse_physics::constant_or_base("M_ocean_earth").unwrap_or(0.0);
+    let mut out = vec![];
+    for p in &spec.planets {
+        for address in std::iter::once(&p.address).chain(&p.moons) {
+            let Some(v) = address.parse().ok().and_then(|a: Address| view.get(&a)) else {
+                continue;
+            };
+            let (Some(mass_kg), Some(radius_m)) = (v.mass_kg(), v.radius_m()) else {
+                continue;
+            };
+            if v.deep_envelope() {
+                continue;
+            }
+            let water_kg = match v.num("hydrosphere.water_mass") {
+                Some(x) => x.max(0.0),
+                None if v.row.get("body.oceans") == Some(&Value::Bool(true)) => ocean,
+                None => 0.0,
+            };
+            let area = 4.0 * m::PI * radius_m * radius_m;
+            let gravity = sse_core::quantity::consts::G * mass_kg / (radius_m * radius_m);
+            let pa = v.num("atmosphere.surface_pressure").unwrap_or(0.0).max(0.0);
+            let air_kg = pa * area / gravity;
+            if water_kg + air_kg > 0.0 {
+                out.push(WorldSpec {
+                    address: address.clone(),
+                    name: crate::names::typed_common(v.row).unwrap_or_else(|| address.clone()),
+                    orbiter: p.address.clone(),
+                    mass_kg,
+                    radius_m,
+                    water_kg,
+                    air_kg,
+                });
+            }
+        }
+    }
+    out
 }
 
 /// Surface bodies from facts (imported or authored systems): planets and

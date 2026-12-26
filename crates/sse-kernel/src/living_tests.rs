@@ -173,6 +173,51 @@ fn a_brighter_star_and_a_lost_sea() {
     assert_eq!(warm["look"]["kinds"], now["look"]["kinds"]);
 }
 
+/// GD2: a sea on the boil is as hot as its own steam lets it get and kills
+/// the plants; a sky of steam melts rock; thinned air holds less warmth.
+#[test]
+fn steam_heats_the_ground_and_thin_air_cools_it() {
+    let mut k = Kernel::new();
+    let mut at = |date: Value| {
+        let mut v = json!({"op": "read_living_cover", "fixture": "Earth", "suppose": true, "points": [[5, 0]]});
+        for (key, x) in date.as_object().unwrap() {
+            v[key] = x.clone();
+        }
+        let r = ask(&mut k, v);
+        (
+            r["then"]["t_surface_k"].as_f64().unwrap(),
+            r["why"].to_string(),
+            r["points"].as_array().unwrap().len(),
+        )
+    };
+    // One bar of steam over a sea: it stands at the boil. Leaves are long dead.
+    let boiling = at(json!({"sea_left": 0.99, "steam_pa": 101_325.0}));
+    assert!((boiling.0 - 373.1).abs() < 1.5, "{boiling:?}");
+    assert!(boiling.1.contains("hotter") && boiling.2 == 0);
+    // Barely any: no hotter than the light alone makes it, and green.
+    let (mild, _, n) = at(json!({"sea_left": 1.0, "steam_pa": 500.0}));
+    assert_eq!((mild, n), (at(json!({"starlight": 1.0})).0, 1));
+    // An ocean of it with no sea below: Turbet et al. 2020's fit, rock's melting point passed.
+    let deep = at(json!({"sea_left": 0.0, "steam_pa": 2.7e7, "starlight": 1.1})).0;
+    assert!((1600.0..1750.0).contains(&deep), "{deep}");
+    // The steam leaks away: cooler all the way down, with no jump at the fit's edge.
+    let run: Vec<f64> = [2.7e6, 2.71e5, 2.69e5, 1.0e5, 0.0]
+        .iter()
+        .map(|p| at(json!({"sea_left": 0.0, "steam_pa": p, "starlight": 1.1})).0)
+        .collect();
+    assert!(
+        run.windows(2).all(|w| w[1] < w[0]) && run[1] - run[2] < 5.0,
+        "{run:?}"
+    );
+    // No air at all: the bare ground under its star, some 33 K under today's Earth.
+    let bare = at(json!({"sea_left": 0.0, "air_left": 0.0})).0;
+    let half = at(json!({"sea_left": 0.0, "air_left": 0.5})).0;
+    assert!(
+        (250.0..260.0).contains(&bare) && bare < half && half < mild,
+        "{bare} {half} {mild}"
+    );
+}
+
 /// Packed channels hold the bytes the plain ones say, and a finer tile
 /// agrees with the coarse one it lies in.
 #[test]

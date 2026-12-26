@@ -84,6 +84,13 @@ pub struct TimeSettings {
         skip_serializing_if = "crate::neutron_star::NeutronStarSettings::is_default"
     )]
     pub neutron_star: crate::neutron_star::NeutronStarSettings,
+    /// GD2: how the accounts of the worlds' seas and air are kept
+    /// (`worlds.rs`), the same way.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::worlds::WorldSettings::is_default"
+    )]
+    pub worlds: crate::worlds::WorldSettings,
     #[serde(default)]
     pub sources: BTreeMap<String, String>,
 }
@@ -139,6 +146,10 @@ pub struct SystemSpec {
     pub debris: Option<DebrisSpec>,
     #[serde(default)]
     pub sources: String,
+    /// GD2: the worlds with a sea or air to lose, moons too. The kernel fills
+    /// them from the open universe's facts, as it does the moons.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub worlds: Vec<crate::worlds::WorldSpec>,
     /// BX2: the seed the death's kick is drawn from (keyed by each body's
     /// address); none is the kernel's default, "sse4".
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -192,6 +203,13 @@ pub struct Snapshot {
     pub at_s: i64,
     pub star: StarNow,
     pub planets: Vec<PlanetNow>,
+    /// GD2: what each world with a sea or air has left of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(
+        feature = "ts",
+        ts(as = "Option<Vec<crate::worlds::WorldNow>>", optional)
+    )]
+    pub worlds: Vec<crate::worlds::WorldNow>,
 }
 
 /// A dated transition with its reason.
@@ -231,6 +249,9 @@ pub struct AgeingRun {
     pub snapshots: Vec<Snapshot>,
     pub events: Vec<TimeEvent>,
     pub windows: Vec<WindowReport>,
+    /// GD2: every transfer of sea and air, with its two ends.
+    #[serde(default, skip_serializing_if = "sse_resolve::books::Page::is_empty")]
+    pub books: sse_resolve::books::Page,
     /// Deterministic work units (steps, window steps), for progress.
     pub work: u64,
 }
@@ -304,7 +325,7 @@ impl<'a> Ageing<'a> {
         })
     }
 
-    fn star_now(&self, t: f64) -> StarNow {
+    pub(crate) fn star_now(&self, t: f64) -> StarNow {
         let s = self.star.state_at(t);
         StarNow {
             phase: s.star.phase.label().into(),
@@ -408,6 +429,7 @@ impl<'a> Ageing<'a> {
             snapshots: vec![],
             events: vec![],
             windows: vec![],
+            books: Default::default(),
             work: 0,
         };
         let m0 = self.star.mass_at(t0);
@@ -717,6 +739,7 @@ impl<'a> Ageing<'a> {
         }
         run.events
             .sort_by(|a, b| a.age_myr.total_cmp(&b.age_myr).then(a.kind.cmp(&b.kind)));
+        run.books = crate::worlds::account(self, &mut run)?.page();
         Ok(Some(run))
     }
 
@@ -964,6 +987,7 @@ impl<'a> Ageing<'a> {
                     unbound: x.unbound,
                 })
                 .collect(),
+            worlds: vec![],
         }
     }
 }

@@ -1104,6 +1104,8 @@ dependencies = [
  "sse-light",
  "sse-pack",
  "sse-physics",
+ "sse-reference",
+ "sse-resolve",
  "ts-rs",
 ]
 

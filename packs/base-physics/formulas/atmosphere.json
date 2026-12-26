@@ -1082,6 +1082,232 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.atmosphere.energy_limited_loss",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "xuv_flux",
+     "letter": "F"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "loss",
+     "letter": "q"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "params": [
+    {
+     "param": "efficiency",
+     "letter": "eps",
+     "default": 0.3,
+     "range": [
+      0.01,
+      1.0
+     ],
+     "description": "share of the absorbed energy that lifts gas out (Luger and Barnes 2015: 0.15 to 0.30, the high end for hydrogen from water)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "checks": [
+    {
+     "port": "xuv_flux",
+     "min": 0,
+     "says": "XUV light is negative"
+    }
+   ],
+   "references": [
+    "Luger, R. and Barnes, R. 2015, Astrobiology 15, 119: eqs. 2 and 5: energy-limited escape; section 3.2: the efficiency. https://arxiv.org/abs/1411.7412"
+   ],
+   "shown": "q = ε π F R³ / (G M)",
+   "equation": {
+    "name": "How fast a star's harshest light can drive a world's hydrogen off",
+    "formula": "q = eps * pi * F * R ^ 3 / (G * M)",
+    "inputs": {
+     "F": {
+      "kind": "planet.xuv_flux",
+      "unit": "W m-2",
+      "name": "X-ray and far-ultraviolet light on the world"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius"
+     },
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "eps": {
+      "kind": "model.escape_efficiency",
+      "unit": "1",
+      "name": "share of the energy that lifts gas out"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "atmosphere.escape_rate",
+      "unit": "kg s-1",
+      "name": "hydrogen lost to space a second, at most"
+     }
+    },
+    "source": {
+     "text": "Luger, R. and Barnes, R. 2015, Astrobiology 15, 119",
+     "url": "https://arxiv.org/abs/1411.7412",
+     "where": "eqs. 2 and 5: energy-limited escape; section 3.2: the efficiency"
+    },
+    "explain": {
+     "curious": "Harsh starlight splits steam high in the sky, and the hydrogen boils away into space. It takes a world like Earth a billion years or more to lose an ocean this way.",
+     "science": "Energy-limited escape: the XUV power the world's disc takes in, times an efficiency, over the depth of its gravity well. An upper bound; diffusion may slow it. Oxygen stays behind below 40 times the XUV that Earth gets (their eq. 9)."
+    },
+    "examples": [
+     {
+      "F": 0.0046,
+      "R": 6371000.0,
+      "M": 5.972e+24,
+      "eps": 0.3,
+      "q": 2812.7183832031283
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.wind_stripped",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wind_mass",
+     "letter": "dM"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "distance",
+     "letter": "a"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "stripped",
+     "letter": "m"
+    }
+   ],
+   "params": [
+    {
+     "param": "entrainment",
+     "letter": "alpha",
+     "default": 0.03,
+     "range": [
+      0.001,
+      1.0
+     ],
+     "description": "how much air the passing wind drags off for each kilogram that meets the world (Cantó and Raga 1991, in the laboratory: 0.03; Zendejas et al. 2010 try 0.01 to 0.3)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "distance",
+     "says": "distance"
+    }
+   ],
+   "checks": [
+    {
+     "port": "wind_mass",
+     "min": 0,
+     "says": "the mass shed is negative"
+    }
+   ],
+   "references": [
+    "Zendejas, J., Segura, A. and Raga, A. C. 2010, Icarus 210, 539: eqs. 2 and 3, integrated over the mass the star sheds. https://arxiv.org/abs/1006.0021"
+   ],
+   "shown": "m = α ΔM (R/a)² / 2",
+   "equation": {
+    "name": "How much air a star's wind drags off a world as it blows past",
+    "formula": "m = alpha * dM * (R / a) ^ 2 / 2",
+    "inputs": {
+     "dM": {
+      "kind": "star.mass_shed",
+      "unit": "kg",
+      "name": "mass the star sheds in its wind"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius"
+     },
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "distance from the star"
+     },
+     "alpha": {
+      "kind": "model.wind_entrainment",
+      "unit": "1",
+      "name": "air dragged off for each kilogram of wind"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "atmosphere.stripped_mass",
+      "unit": "kg",
+      "name": "air dragged off"
+     }
+    },
+    "source": {
+     "text": "Zendejas, J., Segura, A. and Raga, A. C. 2010, Icarus 210, 539",
+     "url": "https://arxiv.org/abs/1006.0021",
+     "where": "eqs. 2 and 3, integrated over the mass the star sheds"
+    },
+    "explain": {
+     "curious": "A dying star blows half of itself away as wind. A world close by stands in that gale for a hundred million years, and it scours the sky down to bare rock.",
+     "science": "A turbulent mixing layer over the leading face takes up α ρ v of air per unit area (Cantó and Raga 1991); with the wind's own mass flux that is α ΔM R²/2a², whatever its speed. No magnetic field is counted."
+    },
+    "examples": [
+     {
+      "dM": 9e+29,
+      "R": 6371000.0,
+      "a": 240000000000.0,
+      "alpha": 0.03,
+      "m": 9.513197109375e+18
+     }
+    ]
+   }
   }
  ]
 }
