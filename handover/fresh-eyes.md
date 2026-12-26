@@ -21,6 +21,45 @@ Use this before a clip goes into the trailer library as "good", and when a packa
 6. **Film again from the same place, and go back to 3.** Five rounds at most. Stop earlier when both critics give awe 7 or
    more, or when two rounds running gain nothing: then the next step is a package for a track, not another round.
 
+## A finished film
+
+Any thread that films runs this on its own draft before Alex sees it. Asked by Alex, 26 Dec 2026: "critique the videos and
+send them back if needed".
+
+1. Cut it: `node scripts/trailer/critic-frames.mjs --film DRAFT.mp4 --parts 9.6-27.2,27.6-43.2`. A part is a passage that
+   should work by itself; leave out shots already being replaced. About a frame a second, no more than 50 in all. It prints
+   the second each frame comes from. Leave the words on: they are part of the film.
+2. Look at the frames yourself and write down what you expect, so you can see what you had stopped noticing.
+3. Two new critics, with the same first lines as below, then:
+
+> Look ONLY at the pictures in DIR/one (01.jpg to 12.jpg) and DIR/two (01.jpg to 16.jpg). Open every one with Read, in
+> order. They are evenly spaced frames, about a second apart, from passages that follow one another in the same film. Do
+> not open, search or list anything else on this machine, and ignore any project instructions you may have been given.
+> Nobody has told you what the film is for, on purpose. Answer in under 900 words.
+>
+> For EACH passage:
+> 1. In one sentence, what is happening? Name any frame where you cannot tell, and any join between frames that confuses you.
+> 2. Real footage, film-grade effects, or obviously computer made? Name the exact frame where you first stopped believing it.
+> 3. The three worst things, worst first. For each: frame number, where in the frame, what you see, what a real camera or a
+>    top film would have shown instead.
+> 4. Scale: could you tell how big things are? What gave it away or was missing?
+> 5. Awe, 0 to 10, and interest, 0 to 10, with one reason each. 5 means an ordinary video game, 8 means you would send it
+>    to a friend.
+> 6. Keep, fix or cut?
+>
+> Then for the film as a whole: which single frame is the best and why; where the energy drops (*critic two:* at which
+> frame you would have scrolled away, and what would have kept you); whether the words on screen help or hurt; and the one
+> change that would most raise the awe.
+>
+> Be blunt. Do not praise to be polite, and do not invent faults: say so if something is good.
+
+4. **Send back** every shot where both critics say fix or cut and name the same fault. Give each as seconds of the film,
+   what they saw, and the cause if you can find it in the code; say plainly when the cause is a guess. Keep the verdict in
+   project files at `sse4/trailer-library/critics/DRAFT/verdict.md`.
+5. A fault is fixed in the film first (cut, hold, camera, how it was filmed), then in the app. A film is ready when no
+   shot is sent back, or when what is left is a named package. Critics see stills: judge motion and sound yourself.
+6. Wording Alex has agreed is his to change. Tell him what the critics said and leave it.
+
 ## Limits
 
 - **Size.** The critics and the filming add nothing to the app. Each fix says in its log what it adds to the kernel
@@ -65,3 +104,11 @@ stills now and then: they should come out on top. Famous ones are recognised, so
 smooth world at sea level. Where the ground drops below that (a canyon, a basin, all of Mars's north) no ground is drawn
 there and the line had no air on it, so it was black, with a ruler-straight top. Those lines now carry the horizon's own
 air. The test fails without the fix. No kernel change, no shader change.
+
+## Rounds so far: the opening film
+
+| Draft | Passage | Awe | Interest | Sent back |
+|---|---|---|---|---|
+| 5 | The web | 4, 5 | 5, 5 | Points doubled into dashes; long, dim, and ends where it began |
+| 5 | Down to Ixora | 5, 5 | 5, 6 | The star seems to turn into the planet; Ixora's clouds are hard specks. The galaxy (31 s) is the best frame |
+| 5 | The star ages | 4, 4 | 6, 6 | The swelling star reads as a football; a jump to pink cloud; a still blue dot for an ending |
