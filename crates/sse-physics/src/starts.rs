@@ -154,33 +154,55 @@ const fn stage(id: &'static str, words: &'static str) -> Stage {
 }
 
 pub const FORMATION: &str = "sse.engine.formation";
+pub const SURFACE: &str = "sse.engine.surface";
 
 /// Every engine that declares itself, in id order. An engine adds its row
 /// here and its test in its own crate.
-pub const ENGINES: &[Engine] = &[Engine {
-    id: FORMATION,
-    words: "How a star system forms",
-    starts: &[SYSTEM_FORMED],
-    stages: &[
-        stage(
-            "inheritance",
-            "What the system is given: gas, dust and spin",
-        ),
-        stage("stars", "Its stars, and their lives"),
-        stage("disc", "The disc round them, and where each ice freezes"),
-        stage("growth", "Planets grow and drift in the disc"),
-        stage(
-            "upheaval",
-            "The violent years: collisions and planets thrown out",
-        ),
-        stage("leftovers", "Belts, comets and what still falls"),
-        stage(
-            "early-life",
-            "Each world's first ages: magma, air and water",
-        ),
-        stage("sse.base.planet-heat", "The heat each solid world makes"),
-    ],
-}];
+pub const ENGINES: &[Engine] = &[
+    Engine {
+        id: FORMATION,
+        words: "How a star system forms",
+        starts: &[SYSTEM_FORMED],
+        stages: &[
+            stage(
+                "inheritance",
+                "What the system is given: gas, dust and spin",
+            ),
+            stage("stars", "Its stars, and their lives"),
+            stage("disc", "The disc round them, and where each ice freezes"),
+            stage("growth", "Planets grow and drift in the disc"),
+            stage(
+                "upheaval",
+                "The violent years: collisions and planets thrown out",
+            ),
+            stage("leftovers", "Belts, comets and what still falls"),
+            stage(
+                "early-life",
+                "Each world's first ages: magma, air and water",
+            ),
+            stage("sse.base.planet-heat", "The heat each solid world makes"),
+        ],
+    },
+    Engine {
+        id: SURFACE,
+        words: "How a world's ground is made",
+        starts: &[PICTURE_DRAWN],
+        stages: &[
+            stage(
+                "envelope",
+                "What it is made of, its heat and its lid over time",
+            ),
+            stage("plates", "Plates, sea floor, continents and plumes"),
+            stage("wear", "Rain, rivers and ice wear the land down"),
+            stage("impacts", "Craters, lava plains and shield volcanoes"),
+            stage(
+                "regime",
+                "The marks of how its crust moves: rifts, ridges, scarps",
+            ),
+            stage("cover", "What lies on top: sea, ice, sand, dust and life"),
+        ],
+    },
+];
 
 /// The engine `id`, if it declares itself.
 pub fn engine(id: &str) -> Option<&'static Engine> {
