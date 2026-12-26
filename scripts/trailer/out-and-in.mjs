@@ -15,12 +15,17 @@
 // world and its star together. --room-ms N waits for each of them to be drawn; --from-t N
 // films only from that second of the journey, --to-t N only up to it.
 //
+// --labels keeps a few of the app's own words in the picture: the ring and name on where the zoom is going, the names of
+// the galaxies passed that have one, and in the system each world's name and orbit line.
+// --name HALO=NAME (as often as wanted) names a galaxy first, the home galaxy too.
+//
 // --rest N films N seconds at each stop. Writes DIR/frames/*.png (the journey's pictures alone, on black),
 // DIR/frames.json (each frame's journey time, level and width) and DIR/report.json.
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
+import { PRESENT_S } from "../../packages/ui-contract/src/present.ts";
 import { GPU_ARGS } from "./match-frame.mjs";
 import { drive } from "../../tests/ui/harness.mjs";
 import { kernelAsk, more } from "../../tests/ui/nav.mjs";
@@ -59,6 +64,14 @@ try {
   await page.addInitScript((u) => {
     if (!localStorage.getItem("sse4.campaign")) localStorage.setItem("sse4.campaign.next-universe", JSON.stringify(u));
   }, { id: seed, seed });
+  // Over True the lines wait to be asked for: names and orbit lines on, the grid and the coloured structures off.
+  if (flag("--labels"))
+    await page.addInitScript(() => {
+      const hud = { hud: true, hudOff: ["scale", "structure"] };
+      localStorage.setItem("sse4.view", JSON.stringify({ style: "true", ...hud }));
+      localStorage.setItem("sse4.hud.system", JSON.stringify(hud));
+      localStorage.setItem("sse4.zoom.mark", "1");
+    });
   await page.goto(`${base ?? `http://localhost:${port}`}/#chart/galaxy//${encodeURIComponent(halo)}`);
   await page.locator("[data-frame-time]").waitFor({ timeout: 120000 });
   const ask = async (req) => {
@@ -68,6 +81,12 @@ try {
     return got;
   };
   await ask({ op: "set_home", halo });
+  for (const [i, k] of argv.entries()) {
+    if (k !== "--name") continue;
+    const [address, text] = argv[i + 1].split("=");
+    const named = await ask({ op: "send_intent", seat: "gm", intent: { kind: "rename", address, layer: "common", text, at_yr: 0 }, at_s: Number(PRESENT_S) });
+    if (!/"applied"/.test(JSON.stringify(named))) throw new Error(`${address} was not named`);
+  }
   if (starter) {
     await drive(page, "starter", { id: starter }, { timeout: 60000 });
     await page.locator(`[data-address*="sys:${starter}"]`).first().waitFor({ state: "attached", timeout: 180000 });
@@ -130,6 +149,12 @@ try {
       [data-journey-layer=cluster]:not(.hidden) svg,[data-journey-layer=cluster]:not(.hidden) svg *{visibility:visible!important} [data-journey-layer=cluster] svg{overflow:visible!important}
       /* The film is the whole window, not the player's square: each level's camera shows more to the sides. */
       [data-journey-player] .square{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important}
+      ${flag("--labels")
+        ? `/* A few labels: the ring on the destination, the galaxies passed, and the worlds' names over their orbit lines. */
+      [data-journey-mark],[data-journey-mark] *,body:has([data-journey-room]) [data-body] .name{visibility:visible!important}`
+        : "[data-nearby-name]{visibility:hidden!important}"}
+      /* The player's own room fills the window too, so its ring lands where the picture puts the destination. */
+      [data-journey-player] .room{position:fixed!important;inset:0!important}
       .area-card,.camera-at{translate:-20000px 0!important}
       body:has([data-journey-room]) canvas{visibility:visible!important} body:has([data-journey-room]) [data-journey-player]{background:transparent!important}`,
   });

@@ -180,14 +180,15 @@
     const kept: { address: string; x: number; y: number }[] = [];
     for (const g of [...inReach.filter((g) => g.address === picked), ...inReach]) {
       const m = at.get(g.address);
-      if (!m || kept.some((k) => k.address === g.address)) continue;
+      // On a journey only the galaxies someone has named: a catalogue's numbers say nothing on the way past.
+      if (!m || (aim && !given[g.address]) || kept.some((k) => k.address === g.address)) continue;
       const x = m.x + m.r + 4;
       const y = m.y + 3;
       // Our galaxy's own name keeps its place among its satellites'.
       if (g.address !== picked && Math.abs(y - (centre.y - 6)) < 12 && Math.abs(x - (centre.x + 6)) < 90) continue;
       if (g.address !== picked && kept.some((k) => Math.abs(k.y - y) < 12 && Math.abs(k.x - x) < 90)) continue;
       kept.push({ address: g.address, x, y });
-      if (kept.length >= 12) break;
+      if (kept.length >= (aim ? 6 : 12)) break;
     }
     return kept;
   });
@@ -606,8 +607,9 @@
             </g>
           {/each}
           {#if N}
-            {#each labels as l (l.address)}<text class="lbl" x={l.x} y={l.y} data-nearby-name>{nameOf(l.address)}</text>{/each}
-            <text class="lbl us-lbl" x={centre.x + 6} y={centre.y - 6} data-home-name>{ours ? nameOf(ours) : "Our galaxy"}</text>
+            {#each labels as l (l.address)}<text class="lbl" class:passed={!!aim} x={l.x} y={l.y} data-nearby-name>{nameOf(l.address)}</text>{/each}
+            <!-- A journey marks its own destination by name. -->
+            {#if !aim}<text class="lbl us-lbl" x={centre.x + 6} y={centre.y - 6} data-home-name>{ours ? nameOf(ours) : "Our galaxy"}</text>{/if}
           {/if}
           {#if L}
             {#if N && edge && R > 0.5 && edge.radius_mpc * pxPerMpc < S / 2}<text class="lbl edge-lbl" x={centre.x} y={centre.y - edge.radius_mpc * pxPerMpc - 4} text-anchor="middle">edge of our group</text>{/if}
@@ -867,6 +869,12 @@
     fill: color-mix(in srgb, var(--sse-ground) 85%, transparent);
     font-size: 10px;
     pointer-events: none;
+  }
+  /* On a journey, over black space whatever the page's own ground. */
+  .lbl.passed {
+    fill: #e8e8e8;
+    font-size: 9px;
+    opacity: 0.85;
   }
   .us-lbl {
     fill: var(--sse-accent);

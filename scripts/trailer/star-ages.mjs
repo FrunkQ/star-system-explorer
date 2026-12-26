@@ -1,6 +1,8 @@
 // Films a star growing old in True: Look ahead's own steps, one picture each, at Real scale with the interface hidden.
 // Usage (after scripts/build-shell.sh): node scripts/trailer/star-ages.mjs --out <dir> [--gyr 40] [--from 88] [--to 186]
 //   [--notches 18] [--width 1280] [--height 800] [--scale 2 (sharper, the same framing)] [--every 1] [--gpu]
+//   [--run (the ages as Run shows them, each picture standing for all the time to the next, so the surface's cells average
+//   out; without it each picture is one moment, its cells sharp)]
 //   [--starter varrow (a system the app brings, in place of Kestrel)] [--list (print the events and steps, film nothing)]
 // Writes step-<n>.jpg and steps.json (each step's words and age). The sample system Kestrel: its star leaves the main
 // sequence, swallows Ember, Sable and Tarn at about 29.1 Gyr, and ends a white dwarf. Several runs with their own
@@ -14,7 +16,7 @@ const { values: v } = parseArgs({
   options: {
     out: { type: "string" }, gyr: { type: "string", default: "40" }, from: { type: "string", default: "88" }, to: { type: "string", default: "186" },
     notches: { type: "string", default: "18" }, width: { type: "string", default: "1280" }, height: { type: "string", default: "800" }, gpu: { type: "boolean", default: false },
-    starter: { type: "string" }, list: { type: "boolean", default: false }, every: { type: "string", default: "1" }, scale: { type: "string", default: "1" },
+    starter: { type: "string" }, list: { type: "boolean", default: false }, every: { type: "string", default: "1" }, run: { type: "boolean", default: false }, scale: { type: "string", default: "1" },
   },
 });
 if (!v.out) throw new Error("--out <dir> is needed");
@@ -50,6 +52,7 @@ try {
     await page.getByRole("button", { name: "Real", exact: true }).evaluate((b) => b.click());
     // Taken before the interface is hidden: a hidden control has no role to be found by.
     const slider = await panel.getByLabel("Age shown").elementHandle();
+    const run = await panel.getByRole("button", { name: "Run", exact: true }).elementHandle();
     const words = await panel.locator(".scrub").elementHandle();
     await page.evaluate(() => {
       const area = (c) => c.clientWidth * c.clientHeight;
@@ -72,10 +75,21 @@ try {
       await page.mouse.wheel(0, -100);
       await page.waitForTimeout(60);
     }
+    const set = (n) => slider.evaluate((e, to) => { e.value = String(to); e.dispatchEvent(new Event("input", { bubbles: true })); }, n);
     const steps = [];
+    if (v.run) {
+      // Run, with the picture's clock held: the pictures are Run's own, and the slider still says which.
+      await set(Number(v.from));
+      await page.evaluate(() => globalThis.ssePictureTime.hold());
+      await run.evaluate((b) => b.click());
+      // A moment for the first picture to be drawn as Run's.
+      await page.evaluate(() => globalThis.ssePictureTime.step(1));
+      await page.waitForTimeout(1500);
+    }
     const shoot = () => page.screenshot({ type: "jpeg", quality: 92 });
     for (let i = Number(v.from); i <= Number(v.to); i += Number(v.every)) {
-      await slider.evaluate((e, n) => { e.value = String(n); e.dispatchEvent(new Event("input", { bubbles: true })); }, i);
+      if (!v.run) await set(i);
+      else while (Number(await slider.evaluate((e) => e.value)) < i) await page.evaluate(() => globalThis.ssePictureTime.step(25));
       await page.waitForTimeout(500);
       // The surface's cells come after a read of their own: wait for it, then a moment for the drawing.
       await page.waitForFunction(() => !document.querySelector("[data-star-reading]"), null, { timeout: 60000 });

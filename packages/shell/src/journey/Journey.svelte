@@ -331,7 +331,9 @@
   // The destination's mark. Our galaxy goes by the name it was given; a picture's own middle is the square's, or the
   // room's screen's as the journey passes onto it.
   let galaxy = $state("Our galaxy");
+  let galaxyNames = $state.raw<Record<string, string>>({});
   void untrack(() => session.galaxyNames()).then(async (n) => {
+    galaxyNames = n;
     if (!Object.keys(n).length) return;
     const h = await session.homeGalaxy();
     if (h.ok) galaxy = galaxyLabel(h.home.halo, n, h.home.halo);
@@ -444,7 +446,7 @@
     {#if !onready}
       <!-- Reduced motion never swings the camera, so it is not offered there. -->
       {#if !reduced}<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span data-journey-path={path} onclick={giveBack}><Segmented label="How the camera gets there" slide options={[{ value: "straight", label: "Straight", hint: "Straight in, the destination in the middle all the way" }, { value: "cinematic", label: "Cinematic", hint: "Round and over it, the destination drifting across the picture" }]} value={path} onchange={setPath} /></span>{/if}
-      <button type="button" class="quiet" class:on={marked} aria-pressed={marked} onclick={(e) => (setMarked(!marked), giveBack(e))} title="HUD: a circle and name on the destination until it is bigger than the circle" data-journey-mark-toggle>Mark destination</button>
+      <button type="button" class="quiet" class:on={marked} aria-pressed={marked} onclick={(e) => (setMarked(!marked), giveBack(e))} title="HUD: a circle and name on the destination until it is bigger than the circle, and the names of the galaxies passed on the way that have been given one" data-journey-mark-toggle>Mark destination</button>
     {/if}
     <button type="button" class="quiet" onclick={backUp} data-journey-back>Back up</button>
     <button type="button" class="go" class:waits={gettingReady} onclick={goOn} data-journey-go title={gettingReady ? (film ? "Filming waits until every level is ready" : "Go now, on plainer pictures where a level has one") : undefined}
@@ -470,7 +472,7 @@
               <JourneyGalaxy {session} {system} onplace={(has) => (closeIn = has)} cam={galaxyCam(i) ?? { entry: i, rung: "galaxy", width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={readyOf(i)} />
             {:else if e.rung === "cluster"}
               {@const c = camFor(i)}
-              <Nearby {session} handed={homeHanded} coarse oncoarse={coarseOf(i)} picture={pic === "coarse" ? "coarse" : "proper"} seen="free" scale="real" hud={false} look="true" onchart={() => {}} aim={c ? nearbyAim(c, 560) : nearbyAim({ width_m: e.stop_m, eye_dir: [0.85, 0, 0.52] }, 560)} onread={(ok) => readyOf(i)({ ok, note: ok ? "" : "the galaxies nearby could not be read" })} />
+              <Nearby {session} handed={homeHanded} coarse oncoarse={coarseOf(i)} picture={pic === "coarse" ? "coarse" : "proper"} seen="free" scale="real" hud={false} names={marked} given={galaxyNames} look="true" onchart={() => {}} aim={c ? nearbyAim(c, 560) : nearbyAim({ width_m: e.stop_m, eye_dir: [0.85, 0, 0.52] }, 560)} onread={(ok) => readyOf(i)({ ok, note: ok ? "" : "the galaxies nearby could not be read" })} />
             {/if}
           </div>
           {/if}

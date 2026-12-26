@@ -74,3 +74,7 @@ then the galaxy we are looking at appears huge in the centre of the screen". Two
 - `Galaxy3D` on a journey reaches out to `outer * 2000`.
 - Tests: `journey-play.test.ts` "our galaxy comes in as a point"; `journey.e2e.mjs` asks for the galaxy whole at over
   1e23 m across.
+- Mark destination also shows the names of the galaxies passed that have been given one (a few; catalogue numbers are
+  left out), and the plain destination label is the mark's alone.
+- Film: `out-and-in.mjs --labels` keeps the ring, those names, and in the system the worlds' names and orbit lines;
+  `--name HALO=NAME` names a galaxy first.
