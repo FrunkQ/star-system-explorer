@@ -4198,6 +4198,17 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, as = "Option<Vec<String>>")]
         wares: Vec<String>,
+        /// It floats in the world's air (BM4) at this pressure, bar; 0 asks for
+        /// the level as warm as its people keep it. The air there stands in
+        /// for the ground's, and the answer's `aloft` says what it is.
+        #[serde(default)]
+        #[ts(optional)]
+        aloft_bar: Option<f64>,
+        /// What its envelope is filled with, one of the rules' `float.fills`;
+        /// left out, the first that lifts enough.
+        #[serde(default)]
+        #[ts(optional)]
+        fill: Option<String>,
     },
     /// V8 flight log: write one entry of a construct's log on the record,
     /// written at `at_s` (the campaign clock). Give one of `piece` (sse-nav

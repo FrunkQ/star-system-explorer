@@ -758,7 +758,7 @@ export function powerWords(s: BaseSums): string[] {
 
 const tonnes = (kg: number) => `${sayNumber(kg / 1000, 2)} t`;
 /** What it keeps in store, where that comes from and how it is shared out. */
-export function storeWords(s: BaseSums): string[] {
+export function storeWords(s: Pick<BaseSums, "stores">, held: "round" | "racks" = "round"): string[] {
   const out: string[] = [];
   const named = (from: string) => s.stores.filter((x) => x.from === from && x.id !== "fuel" && !x.indoors);
   const list = (xs: readonly { id: string }[]) => xs.map((x) => x.id).join(", ").replace(/, ([^,]*)$/, " and $1").replace(/^./, (c) => c.toUpperCase());
@@ -769,7 +769,7 @@ export function storeWords(s: BaseSums): string[] {
   if (there.length) out.push(`${list(there)} ${are(there)} there for the taking outside, so little is kept.`);
   for (const x of s.stores) if (x.indoors) out.push(`Its store rooms hold ${sayNumber(x.days!)} days of ${x.id}.`);
   const tanks = s.stores.filter((x) => !x.indoors && !x.keep);
-  if (tanks.length) out.push(`Its tanks stand in ${sayNumber(tanks[0]!.count)} places round it, and any one can be lost with enough left in the rest.`);
+  if (tanks.length && held === "round") out.push(`Its tanks stand in ${sayNumber(tanks[0]!.count)} places round it, and any one can be lost with enough left in the rest.`);
   const fuel = s.stores.find((x) => x.id === "fuel");
   if (fuel) out.push(`It keeps ${tonnes(fuel.mass_kg)} of fuel for ships.`);
   const kinds = { pressure: "pressure spheres", tall: "tall tanks", silo: "silos" };

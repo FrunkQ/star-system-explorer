@@ -1141,6 +1141,37 @@
           "lamarsh-baratta-2001": "Lamarsh, J. R. and Baratta, A. J. 2001, Introduction to Nuclear Engineering, 3rd edn, Prentice Hall",
           "authored": "authored for play and pictures; in the fudge register"
         },
+        "float": {
+          "kg_m3": 400.0,
+          "tank_share": 0.5,
+          "skin_kg_m2": 0.5,
+          "u_w_m2_k": 1.0,
+          "hotter_k": 100.0,
+          "least_lift": 0.2,
+          "deepest_bar": 15.0,
+          "most_radius_m": 500.0,
+          "fills": [
+            {
+              "id": "air",
+              "name": "the air its people breathe"
+            },
+            {
+              "id": "h2",
+              "name": "hydrogen",
+              "burns": true
+            },
+            {
+              "id": "he",
+              "name": "helium"
+            },
+            {
+              "id": "hot",
+              "name": "the world's own air, heated"
+            }
+          ],
+          "why": "the space station weighs about 420 t for its 1005 m3 of air; a pressure tank weighs about half what it holds; a skin of coated fabric in two layers with a gap; air 100 K hotter than outside, as a hot-air balloon runs; a filling that lifts under a fifth of the air it pushes aside makes an envelope too big to be worth it; divers live at more than 5 bar, and 15 bar is as deep as it goes without being told to",
+          "src": "authored"
+        },
         "stores": {
           "kinds": [
             {

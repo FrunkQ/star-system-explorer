@@ -63488,6 +63488,114 @@
             ],
             "shown": "m = M + N r (1 − c) t; e = m / (k − 1)",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "load_mass",
+                "says": "what hangs under it must weigh zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "skin_mass",
+                "says": "a skin's mass must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 113.09733552923255,
+                  "M": 0.0,
+                  "r": 3.0,
+                  "rho_i": 1.0,
+                  "rho_o": 3.0,
+                  "s": 2.0
+                }
+              ],
+              "explain": {
+                "curious": "A balloon floats because the air it pushes aside weighs more than all of it. In Venus's heavy air a room full of ordinary air floats. In Jupiter's hydrogen nothing is much lighter than the sky, so the balloon must be hot and huge.",
+                "science": "Archimedes: the envelope's volume times the difference of the two densities carries the load and the skin. The skin grows with the square of the radius and the lift with its cube, so the balance is a cubic with one real root, given in closed form. Where what fills it is no lighter than the air outside there is no such radius."
+              },
+              "formula": "L = rho_o - rho_i\na = 3 * s / L\nb = 3 * M / (4 * pi * L)\nq = b / 2 + a^3 / 27\nd = sqrt(b * b / 4 + a^3 * b / 27)\nr = a / 3 + cbrt(q + d) + cbrt(q - d)\nA = 4 * pi * r * r",
+              "inputs": {
+                "M": {
+                  "kind": "base.hung_mass",
+                  "name": "all that hangs under it",
+                  "unit": "kg"
+                },
+                "rho_i": {
+                  "kind": "base.lifting_density",
+                  "name": "density of what fills it",
+                  "unit": "kg m-3"
+                },
+                "rho_o": {
+                  "kind": "base.air_density",
+                  "name": "density of the air outside",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "base.skin_mass",
+                  "name": "mass of a square metre of its skin",
+                  "unit": "kg m-2"
+                }
+              },
+              "name": "How big a round envelope must be to hold a load up in the air round it",
+              "outputs": {
+                "A": {
+                  "kind": "base.envelope_area",
+                  "name": "area of its skin",
+                  "unit": "m2"
+                },
+                "r": {
+                  "kind": "base.envelope_radius",
+                  "name": "radius of the envelope",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "text": "Khoury, G. A. (ed.) 2012, Airship Technology, 2nd edn, Cambridge University Press",
+                "url": "https://www.cambridge.org/9781107019706",
+                "where": "chapter 2 (aerostatics)"
+              }
+            },
+            "id": "sse.base.float",
+            "inputs": [
+              {
+                "letter": "M",
+                "port": "load_mass"
+              },
+              {
+                "letter": "rho_o",
+                "port": "outside_density"
+              },
+              {
+                "letter": "rho_i",
+                "port": "lifting_density"
+              },
+              {
+                "letter": "s",
+                "port": "skin_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "r",
+                "port": "envelope_radius"
+              },
+              {
+                "letter": "A",
+                "port": "envelope_area"
+              }
+            ],
+            "references": [
+              "Khoury, G. A. (ed.) 2012, Airship Technology, 2nd edn, Cambridge University Press. chapter 2 (aerostatics). https://www.cambridge.org/9781107019706"
+            ],
+            "shown": "r³ (4π/3)(ρ_o − ρ_i) = M + 4π r² s; A = 4π r²",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.base",
@@ -64518,6 +64626,34 @@
         "range": null
       },
       {
+        "description": "area of an envelope's skin",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "base.envelope_area",
+        "range": null
+      },
+      {
+        "description": "radius of a floating base's envelope",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "base.envelope_radius",
+        "range": null
+      },
+      {
         "description": "what is kept whoever is there",
         "dim": [
           0,
@@ -64574,6 +64710,20 @@
         "range": null
       },
       {
+        "description": "all that hangs under a floating base's envelope",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "base.hung_mass",
+        "range": null
+      },
+      {
         "description": "pressure of the air inside",
         "dim": [
           -1,
@@ -64613,6 +64763,20 @@
           0
         ],
         "id": "base.latitude_cosine",
+        "range": null
+      },
+      {
+        "description": "density of what fills an envelope",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "base.lifting_density",
         "range": null
       },
       {
@@ -64795,6 +64959,20 @@
           0
         ],
         "id": "base.shield_share",
+        "range": null
+      },
+      {
+        "description": "mass of a square metre of an envelope's skin",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "base.skin_mass",
         "range": null
       },
       {

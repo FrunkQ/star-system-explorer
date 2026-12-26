@@ -1217,6 +1217,11 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("base.store_count", "how many stores a reserve is kept in"),
     ("base.reserve_mass", "all that must be left after any one store is lost"),
     ("base.store_mass", "what each store holds"),
+    ("base.hung_mass", "all that hangs under a floating base's envelope"),
+    ("base.lifting_density", "density of what fills an envelope"),
+    ("base.skin_mass", "mass of a square metre of an envelope's skin"),
+    ("base.envelope_radius", "radius of a floating base's envelope"),
+    ("base.envelope_area", "area of an envelope's skin"),
     // Flight (TV7).
     ("flight.closing_speed", "speed of a ship towards its target"),
     ("flight.acceleration", "acceleration a ship's drive gives at full thrust"),

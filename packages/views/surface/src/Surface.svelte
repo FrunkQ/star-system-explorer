@@ -1051,6 +1051,11 @@
     // A place made with one of them is on the map at once.
     void session.resolvedSystem(untrack(() => system)).then((r) => g === bgen && r.ok && (places = poisFromRecord(r.result.facts as Record<string, Record<string, Json>>, b.address)));
   });
+  /** The date shown, on the flight logs' axis, read again after every write: what floats in a giant's air by then. */
+  const goneDownAt = $derived.by(() => {
+    void ctx?.workspace.revision;
+    return sincePresent(ctx?.workspace.time?.view_s ?? PRESENT_S);
+  });
   const builtText = $derived(JSON.stringify((watching ? show?.built : foundHere) ?? []));
   const modelText = $derived(JSON.stringify((watching ? show?.ship_model : ownModel) ?? null));
   /** It came down through air that heated it: it wears the livery of every craft that does (renderer livery.ts), and its soot. */
@@ -2927,7 +2932,7 @@
   {:else if !subject || subject.kind === "star"}
     <p class="quiet">Choose a world to land on.</p>
   {:else if inside}
-    <div class="godown-at"><GoDown session={ctx!.session} system={inside.system} body={inside.body} label={inside.label} day={inside.day} first={inside.first} depth={el("depth")} /></div>
+    <div class="godown-at"><GoDown session={ctx!.session} system={inside.system} body={inside.body} label={inside.label} day={inside.day} since_present_s={goneDownAt} first={inside.first} depth={el("depth")} /></div>
   {:else if failed}
     <p class="quiet" data-surface-failed>{failed}</p>
   {:else if arriving}

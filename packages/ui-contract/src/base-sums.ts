@@ -26,6 +26,40 @@ export interface BaseSumsAsk {
   ships_fuelled?: number;
   /** What its works are there for (base-ships `stores.wares`). */
   wares?: string[];
+  /** It floats in the world's air at this pressure (BM4); 0 asks for the level as warm as its people keep it. */
+  aloft_bar?: number;
+  /** What its envelope is filled with (base-ships `float.fills`); nothing: the first that lifts enough. */
+  fill?: string;
+}
+
+/** The air at a level something floats at (kernel `AirLevel`, crates/sse-weather/src/aloft.rs). */
+export interface AloftAir {
+  p_bar: number;
+  t_k: number;
+  density_kg_m3: number;
+  /** Above the ground, or above the 1 bar level where there is none. */
+  z_m: number;
+  /** Eastward, and how far round that carries it. */
+  wind_m_s: number;
+  drift_deg_day: number;
+  /** The levels that can be asked for. */
+  least_bar: number;
+  most_bar: number;
+}
+
+/** What holds a floating base up (kernel `Lift`). */
+export interface BaseLift {
+  fill: string;
+  name: string;
+  asked: boolean;
+  hung_kg: number;
+  /** Of the weight of the air it pushes aside, the share it lifts beyond its filling: none or less, it sinks. */
+  lift_share: number;
+  /** Absent where it could not float so filled. */
+  radius_m?: number;
+  inside_k: number;
+  heat_w: number;
+  implausible?: string;
 }
 
 /** One thing a base keeps in store (kernel `Stored`): where it can be had there, and how it is shared out so that losing
@@ -85,6 +119,9 @@ export interface BaseSums {
   /** Rock its mine has taken out, and the loose rock tipped beside it. */
   pit_m3?: number;
   spoil_m3?: number;
+  /** Where it floats: the air there, and what holds it up. */
+  aloft?: AloftAir;
+  lift?: BaseLift;
   /** Each figure's block id. */
   blocks: Record<string, string>;
 }
@@ -133,4 +170,6 @@ export interface BaseDesignRules {
   people: { id: string; name: string; m3_per_person: number }[];
   rooms: BaseRoomRule[];
   purposes: BasePurpose[];
+  /** What a floating base's envelope can be filled with. */
+  float?: { fills: { id: string; name: string }[] };
 }

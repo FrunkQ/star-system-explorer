@@ -587,6 +587,13 @@ def generic_parts():
                 "points": [{"id": "mouth", "place": "bay", "size_m": 4.0, "lines": ["power", "propellant"], "at": [4.0, 0, 0], "facing": [1, 0, 0]}] + axial(4.0, ["power", "propellant"], 4.0),
                 "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "profile": [[a, r if a < 0.5 else max(r, 0.62)] for a, r in ball], "look": "petals"},
                 "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
+    # What holds a base up in a world's air (BM4): a ball of coated fabric, sized by the kernel's `sse.base.float`. Its
+    # inside is no room and no tank, so it is weighed by its skin.
+    out.append({"id": "envelope", "name": "lifting envelope", "kind": "shell", "alone": False,
+                "figures": {"area_m2": fig(round(4 * PI * 2.0 ** 2, 6), "m2", "geometry", "derived", why="the skin of the ball")},
+                "points": axial(4.0, ["air", "power"], 4.0),
+                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "profile": ball, "look": "outline"},
+                "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
     tank = next(x for x in out if x["id"] == "tank-4m")
     out.append({"id": "tank-round", "name": "propellant tank, round", "kind": "tank", "alone": False,
                 "figures": tank["figures"] | {"volume_m3": fig(round(lathe_volume(ball, 4.0, 2.0), 6), "m3", "geometry", "derived", why="its outline turned about its axis")},

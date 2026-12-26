@@ -4,17 +4,18 @@
   column to scale in pressure, with each deck at its true top and base and the named levels the kernel found; drag
   the handle, press a level, or step with ▲ ▼, and the eye sinks or climbs through every level between (seen, never
   jumped: FH design 6, Alex 25 Nov). The speed is a readable one and marked as sped up; under reduced motion it is a
-  plain step. Exposure: Long exposure (default) or As lit (the screen's white is Earth's noon). Look about by
+  plain step. What floats there is marked on the line at its level (BM4): press it and the eye goes beside it. Exposure: Long exposure (default) or As lit (the screen's white is Earth's noon). Look about by
   dragging the picture.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { createStage, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable } from "../../../renderer/src/index.ts";
-  import { pictureNow, say, sayNumber, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { builtModel, createStage, drawHung, standOff, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
+  import { pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { afloatIn, type Afloat } from "./built-here.ts";
 
   // `depth`: the one HUD's Depth element (design 21.5, UF4), the station's pressure, temperature and height from the one
   // bar level over the picture, by its own tick.
-  let { session, system, body, label, day, first, sunRadius = 0.001, depth = true }: { session: ViewSession; system: string; body: string; label: string; day: number; first?: unknown; sunRadius?: number; depth?: boolean } = $props();
+  let { session, system, body, label, day, since_present_s, first, sunRadius = 0.001, depth = true }: { session: ViewSession; system: string; body: string; label: string; day: number; /** The same moment on the flight logs' axis, for what floats there. */ since_present_s?: number; first?: unknown; sunRadius?: number; depth?: boolean } = $props();
 
   let fh = $state<FromHere | null>(null);
   let failed = $state<string | null>(null);
@@ -45,6 +46,40 @@
       });
     });
   });
+
+  // ── What floats there ─
+  let afloat = $state.raw<Afloat[]>([]);
+  let palette: PartsPalette | null = null;
+  const models = new Map<string, BuiltModel | null>();
+  /** The one the eye has gone to, stood off to its south. */
+  let beside = $state<string | null>(null);
+  $effect(() => {
+    const [sys, b, at] = [system, body, since_present_s];
+    if (at === undefined) return;
+    const st = untrack(() => session.stack());
+    const choices = shipChoices([], [...st.base, ...(st.campaign ? [st.campaign] : [])] as unknown as Parameters<typeof shipChoices>[1]);
+    let on = true;
+    void Promise.all([afloatIn(untrack(() => session), { system: sys, body: b, since_present_s: at, choices }), readPartsFile()]).then(([list, file]) => {
+      if (!on) return;
+      palette = file?.palette ?? null;
+      afloat = list;
+    });
+    return () => (on = false);
+  });
+  const besideOne = $derived(afloat.find((x) => x.id === beside) ?? null);
+  function modelOf(x: Afloat): BuiltModel | null {
+    const key = `${x.id} ${JSON.stringify(x.model?.build ?? null)}`;
+    if (!models.has(key)) models.set(key, x.model?.build && palette ? builtModel(x.model.build as unknown as BuildRecipe, palette) : null);
+    return models.get(key)!;
+  }
+  function goBeside(x: Afloat) {
+    beside = x.id;
+    yaw = 0;
+    pitch = 0.06;
+    lat = Math.max(-80, Math.min(80, Math.round(x.lat_deg)));
+    readLat = lat;
+    flyTo(x.p_bar);
+  }
 
   // ── The station and the flown descent ─────────────────────────────────────────────────────
   let station = $state<number | null>(null);
@@ -104,7 +139,7 @@
 
   // ── Drawing ───────────────────────────────────────────────────────────────────────────────
   // The picture is the world stage's plain picture (step D): a per-pixel march on the processor, at 640 by 360 (320
-  // by 180 while flying, so the flight keeps pace), drawn by the stage when something changes and every frame while
+  // by 180 while flying, so the flight keeps pace; twice as fine beside something that floats, for its edges, once the view is still), drawn by the stage when something changes and every frame while
   // flying; the stage owns the canvas, its size and the frames.
   let canvas = $state<HTMLCanvasElement | undefined>();
   let viewEl = $state<HTMLDivElement | undefined>();
@@ -115,7 +150,14 @@
     if (!fh || station === null) return;
     if (!table || table.p_bar !== station || table.mu0 !== mu0) table = skyTable(fh, station, mu0);
     const img = g.createImageData(f.width, f.height);
-    drawInside(fh, table, { yaw, pitch, fov: FOV, sun, sun_radius: sunRadius, exposure }, f.width, f.height, img.data);
+    const view = { yaw, pitch, fov: FOV, sun, sun_radius: sunRadius, exposure };
+    drawInside(fh, table, view, f.width, f.height, img.data);
+    const model = besideOne ? modelOf(besideOne) : null;
+    if (besideOne && model) {
+      // Its middle rides at its level: seen from over or under it while the eye is on its way.
+      const [e, n, foot] = standOff(model);
+      canvas!.dataset.afloatPixels = String(drawHung(fh, station, mu0, view, [{ model, at: [e, n, foot + levelAt(fh, besideOne.p_bar).z_m - levelAt(fh, station).z_m] }], f.width, f.height, img.data));
+    } else delete canvas!.dataset.afloatPixels;
     g.putImageData(img, 0, 0);
   }
   $effect(() => {
@@ -124,7 +166,7 @@
       host: viewEl,
       canvas2d: canvas,
       backend: "canvas2d",
-      pixelRatio: (w) => (flying ? 320 : 640) / Math.max(1, w),
+      pixelRatio: (w) => (flying ? 320 : besideOne && !turning ? 1280 : 640) / Math.max(1, w),
       animate: () => flying,
       paintPlain: paint,
       // The one camera controller on the canvas: looking about from where the line hangs is the controller's look
@@ -148,12 +190,17 @@
     };
   });
   $effect(() => {
-    void [fh, station, mu0, exposure, sun, flying];
+    void [fh, station, mu0, exposure, sun, flying, besideOne, turning];
     untrack(() => stage)?.invalidate();
   });
+  /** The view is being turned: drawn coarser until it rests. */
+  let turning = $state(false);
   $effect(() => {
     void [yaw, pitch];
     untrack(() => stage)?.moved();
+    turning = true;
+    const rest = setTimeout(() => (turning = false), 250);
+    return () => clearTimeout(rest);
   });
   // The look about as the one controller sees it (renderer stage/control.ts): the eye held where the line hangs, the
   // head turned (its yaw the other way round from this view's, which turns clockwise), the march's field.
@@ -249,6 +296,12 @@
               <title>{n.why}</title>
             </g>
           {/each}
+          {#each afloat as x (x.id)}
+            <g class="tick afloat" class:on={x.id === beside} role="button" tabindex="-1" aria-label="Go beside {x.name}" onpointerdown={(e) => e.stopPropagation()} onclick={() => goBeside(x)} onkeydown={() => {}} data-afloat={x.id}>
+              <path d="M8 {yOf(x.p_bar) - 5} a4 4 0 1 1 0.01 0 M8 {yOf(x.p_bar) - 5} v5" />
+              <title>{x.name}, afloat at {fmtP(x.p_bar)} bar: press to go beside it</title>
+            </g>
+          {/each}
           <circle cx="20" cy={yOf(station)} r="6" class="handle" data-handle />
         </svg>
         <button type="button" onclick={() => stepLevel(1)} aria-label="Down to the level below" data-godown-down>▼</button>
@@ -263,6 +316,9 @@
       <label>Latitude <input type="range" min="-80" max="80" step="5" bind:value={lat} onchange={() => (readLat = lat)} data-godown-lat /> {lat}°</label>
     </div>
     <p class="quiet ends">{fh.ends_why}.</p>
+    {#if afloat.length}
+      <p class="quiet floats" data-godown-afloat>Afloat here: {#each afloat as x, i (x.id)}{i ? ", " : ""}<button type="button" class="link" aria-pressed={x.id === beside} onclick={() => goBeside(x)}>{x.name}</button> at {fmtP(x.p_bar)} bar{/each}.</p>
+    {/if}
     {#if fh.said.length}
       <details class="said"><summary>What the kernel stood in for</summary><ul>{#each fh.said as s (s)}<li>{s}</li>{/each}</ul></details>
     {/if}
@@ -354,6 +410,23 @@
     fill: none;
     stroke: var(--sse-ink);
     stroke-width: 0.5;
+  }
+  .afloat path {
+    fill: var(--sse-ground);
+    stroke: var(--sse-accent);
+    stroke-width: 1.2;
+  }
+  .afloat.on path {
+    fill: var(--sse-accent);
+  }
+  .link {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--sse-accent);
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline;
   }
   .tick.end line {
     stroke-dasharray: 2 2;

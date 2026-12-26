@@ -4,6 +4,7 @@
 // says how much is kept (the kernel's `base_sums`), and the rock is as big as all of that needs. Pure numbers.
 import { say, sayNumber, type BaseDesignRules, type BaseSums, type PartsPalette, type StationSums } from "../../ui-contract/src/index.ts";
 import { storeWords } from "./base-maker.ts";
+import { plantOf, tanksOf, type Held } from "./base-farm.ts";
 import type { MadeOrbital, OrbitOrder } from "./base-orbit.ts";
 import type { BuiltPart } from "./ship-build.ts";
 import { rockShare } from "./works-pieces.ts";
@@ -13,14 +14,6 @@ import { rockShare } from "./works-pieces.ts";
 const ROCK = { long: 2.3, belts: [0.5, 0.31, 0.69, 0.14, 0.86], full: 0.86, least_m: 32, most_m: 900, belt_m: 5 } as const;
 /** How far its flat end is as a share of its half width, less a margin: what the plant must fit on. */
 const FLAT = 0.5;
-
-interface Strapped {
-  key: string;
-  part: string;
-  length_m: number;
-  radius_m: number;
-  paint?: string;
-}
 
 /** Lay a works out round a rock. `sums` is the kernel's for its people, `s` for what it keeps and what it runs on. */
 export function makeRock(o: OrbitOrder, rules: BaseDesignRules, palette: PartsPalette, sums: StationSums, s: BaseSums): MadeOrbital {
@@ -35,26 +28,19 @@ export function makeRock(o: OrbitOrder, rules: BaseDesignRules, palette: PartsPa
   // Everything strapped on: cans to live in, then what it keeps.
   const can = parts.get(people <= 60 ? "habitat-4m" : "habitat-10m")!;
   const cans = Math.max(3, Math.ceil(sums.volume_m3 / (can.figures.volume_m3?.v ?? 100)));
-  const homes: Strapped[] = Array.from({ length: cans }, (_, i) => ({ key: `can-${i + 1}`, part: can.id, length_m: can.shape.length_m, radius_m: can.shape.radius_m, paint: paint(i % 5 === 4 ? 1 : 0) }));
+  const homes: Held[] = Array.from({ length: cans }, (_, i) => ({ key: `can-${i + 1}`, part: can.id, length_m: can.shape.length_m, radius_m: can.shape.radius_m, paint: paint(i % 5 === 4 ? 1 : 0) }));
   const near = (x: number) => Math.round(x * 100) / 100;
-  const kept: Strapped[] = s.stores
-    .filter((x) => !x.indoors)
-    .flatMap((x, k) => {
-      const ball = x.keep === "pressure" || x.id === "air";
-      const r = near(Math.max(1.5, ball ? Math.cbrt((3 * x.each_m3) / (4 * Math.PI)) : Math.cbrt(x.each_m3 / (5 * Math.PI))));
-      return Array.from({ length: x.count }, (_, i) => ({ key: `${x.id}-${i + 1}`, part: ball ? "tank-round" : "tank-10m", length_m: near(ball ? 2 * r : 5 * r), radius_m: r, paint: x.keep ? paint(1 + k) : "#D8D6CF" }));
-    });
   // Largest first, so a belt is filled from its big tanks down and no belt is all of one thing by chance.
-  kept.sort((a, b) => b.radius_m - a.radius_m);
+  const kept = tanksOf(s, paint);
 
-  const works = (purpose?.works ?? []).flatMap((w) => (parts.has(w.part) && !w.apart_m ? Array.from({ length: Math.min(w.most, Math.max(1, Math.round(people / w.people_each))) }, () => w.part) : [])).slice(0, 5);
+  const works = plantOf(purpose, people, palette);
   const reachOf = (id: string) => Math.hypot(parts.get(id)!.shape.radius_m, (parts.get(id)!.shape.span_m ?? 0) / 2);
   const widest = Math.max(0, ...works.map(reachOf));
   const ringed = works.length > 2 ? 1.5 : 1.02;
   const flat = works.length > 1 ? widest * (ringed + 0.75) : widest;
 
   // As big a rock as the belts and the plant need: each belt as full as it may be, none under its neighbour.
-  const wide = (x: Strapped) => 2 * x.radius_m + 1.2;
+  const wide = (x: Held) => 2 * x.radius_m + 1.2;
   const total = [...homes, ...kept].reduce((t, x) => t + wide(x), 0);
   const longest = Math.max(...[...homes, ...kept].map((x) => x.length_m));
   const reach = Math.min(ROCK.most_m, Math.max(ROCK.least_m, total / (3.6 * ROCK.full * 2 * Math.PI), flat / FLAT, (longest + 3) / (0.2 * ROCK.long)));
@@ -72,7 +58,7 @@ export function makeRock(o: OrbitOrder, rules: BaseDesignRules, palette: PartsPa
     const half = ROCK.belt_m / 2 / long;
     const r = Math.ceil(1.5 + w * Math.max(...[t - half, t, t + half].flatMap((x) => Array.from({ length: 36 }, (_, i) => rockShare(x, i * 10)))));
     const round = 2 * Math.PI * r;
-    const mine: Strapped[] = [];
+    const mine: Held[] = [];
     let used = 0;
     // The last belt takes what is left whatever that is; the room it is short of is in the rock's size.
     // People in the middle and what is kept to each side of them, half and half, where there is enough to share out.

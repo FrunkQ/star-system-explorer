@@ -2152,6 +2152,8 @@ BM1: what a base on the ground needs of its people and its spot: the wall that h
 | `power` | list of text | optional | What it is to run on: "solar", "fission", "fusion", or solar and one of the others. Left out, what suits the spot. |
 | `ships_fuelled` | number | optional | How many ships it can fill from its own tanks. |
 | `wares` | list of text | optional | Which of the rules' `stores.wares` its people work at, by id: what a gas field, a refinery or a mine keeps till a ship takes it. |
+| `aloft_bar` | number | optional | It floats in the world's air (BM4) at this pressure, bar; 0 asks for the level as warm as its people keep it. The air there stands in for the ground's, and the answer's `aloft` says what it is. |
+| `fill` | text | optional | What its envelope is filled with, one of the rules' `float.fills`; left out, the first that lifts enough. |
 
 ## `log_flight`
 

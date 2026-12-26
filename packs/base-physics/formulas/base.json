@@ -817,6 +817,114 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.base.float",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "load_mass",
+     "letter": "M"
+    },
+    {
+     "port": "outside_density",
+     "letter": "rho_o"
+    },
+    {
+     "port": "lifting_density",
+     "letter": "rho_i"
+    },
+    {
+     "port": "skin_mass",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "envelope_radius",
+     "letter": "r"
+    },
+    {
+     "port": "envelope_area",
+     "letter": "A"
+    }
+   ],
+   "checks": [
+    {
+     "port": "load_mass",
+     "min": 0,
+     "finite": true,
+     "says": "what hangs under it must weigh zero or more, got {}"
+    },
+    {
+     "port": "skin_mass",
+     "min": 0,
+     "finite": true,
+     "says": "a skin's mass must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Khoury, G. A. (ed.) 2012, Airship Technology, 2nd edn, Cambridge University Press. chapter 2 (aerostatics). https://www.cambridge.org/9781107019706"
+   ],
+   "shown": "r³ (4π/3)(ρ_o − ρ_i) = M + 4π r² s; A = 4π r²",
+   "equation": {
+    "name": "How big a round envelope must be to hold a load up in the air round it",
+    "formula": "L = rho_o - rho_i\na = 3 * s / L\nb = 3 * M / (4 * pi * L)\nq = b / 2 + a^3 / 27\nd = sqrt(b * b / 4 + a^3 * b / 27)\nr = a / 3 + cbrt(q + d) + cbrt(q - d)\nA = 4 * pi * r * r",
+    "inputs": {
+     "M": {
+      "kind": "base.hung_mass",
+      "unit": "kg",
+      "name": "all that hangs under it"
+     },
+     "rho_o": {
+      "kind": "base.air_density",
+      "unit": "kg m-3",
+      "name": "density of the air outside"
+     },
+     "rho_i": {
+      "kind": "base.lifting_density",
+      "unit": "kg m-3",
+      "name": "density of what fills it"
+     },
+     "s": {
+      "kind": "base.skin_mass",
+      "unit": "kg m-2",
+      "name": "mass of a square metre of its skin"
+     }
+    },
+    "outputs": {
+     "r": {
+      "kind": "base.envelope_radius",
+      "unit": "m",
+      "name": "radius of the envelope"
+     },
+     "A": {
+      "kind": "base.envelope_area",
+      "unit": "m2",
+      "name": "area of its skin"
+     }
+    },
+    "source": {
+     "text": "Khoury, G. A. (ed.) 2012, Airship Technology, 2nd edn, Cambridge University Press",
+     "url": "https://www.cambridge.org/9781107019706",
+     "where": "chapter 2 (aerostatics)"
+    },
+    "explain": {
+     "curious": "A balloon floats because the air it pushes aside weighs more than all of it. In Venus's heavy air a room full of ordinary air floats. In Jupiter's hydrogen nothing is much lighter than the sky, so the balloon must be hot and huge.",
+     "science": "Archimedes: the envelope's volume times the difference of the two densities carries the load and the skin. The skin grows with the square of the radius and the lift with its cube, so the balance is a cubic with one real root, given in closed form. Where what fills it is no lighter than the air outside there is no such radius."
+    },
+    "examples": [
+     {
+      "M": 0.0,
+      "rho_o": 3.0,
+      "rho_i": 1.0,
+      "s": 2.0,
+      "r": 3.0,
+      "A": 113.09733552923255
+     }
+    ]
+   }
   }
  ]
 }

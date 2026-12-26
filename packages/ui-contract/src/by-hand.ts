@@ -14,6 +14,7 @@ import { yearsToSeconds } from "./intent.ts";
 import { placeKey } from "./points-of-interest.ts";
 import type { SceneSubject } from "./scene.ts";
 import { constant } from "./sheet.ts";
+import { sayNumber } from "./figures.ts";
 
 // ── Systems on the map ──
 
@@ -113,10 +114,23 @@ export interface GroundSpot {
   place?: string;
 }
 
-/** Where a construct goes: round the star at a distance, or at a world (in orbit above it, or on its ground at `ground`). */
+/** A place in a world's air something floats at (BM4): its level by pressure and height (above the ground, or above the 1 bar
+ * level where there is none), what it is over, and how far round the wind there carries it. All but where, the kernel's. */
+export interface AloftSpot {
+  p_bar: number;
+  z_m: number;
+  lat_deg: number;
+  lon_deg: number;
+  drift_deg_day: number;
+  /** Why it could not really float there: it is put there all the same, and says so. */
+  implausible?: string;
+}
+
+/** Where a construct goes: round the star at a distance, or at a world (in orbit above it, afloat in its air at `aloft`, or
+ * on its ground at `ground`). */
 export type ConstructPlace =
   | { around: "star"; system: string; a_au: number; angle_deg: number }
-  | { around: "world"; world: string; label: string; radius_m: number; height_km: number; angle_deg: number; ground?: GroundSpot };
+  | { around: "world"; world: string; label: string; radius_m: number; height_km: number; angle_deg: number; ground?: GroundSpot; aloft?: AloftSpot };
 
 /** The kinds that sit on a world's ground rather than in orbit (a pack's "site": a base, a claim, a dig). */
 export const GROUND_KINDS: readonly string[] = ["site"];
@@ -150,6 +164,7 @@ export function parkPiece(place: ConstructPlace, at_s: number, wrecked?: string)
     const g = place.ground;
     return { from_s: at_s, mark: "authored", why, state: { kind: "landed", body: place.world, lat_deg: g.lat_deg, lon_deg: g.lon_deg, ...(g.place ? { place: g.place } : {}), ...(wrecked !== undefined ? { wrecked } : {}) } };
   }
+  if (place.around === "world" && place.aloft) return { from_s: at_s, mark: "authored", why, state: { kind: "aloft", body: place.world, epoch_s: at_s, ...place.aloft } };
   const around = place.around === "world" ? place.world : place.system;
   const a_m = place.around === "world" ? place.radius_m + place.height_km * 1000 : place.a_au * constant("au");
   return { from_s: at_s, mark: "authored", why, state: { kind: "orbit", around, elements: { a_m, e: 0, mean_longitude_deg: Math.round(place.angle_deg * 100) / 100, epoch_s: at_s } } };
@@ -159,6 +174,7 @@ export function parkPiece(place: ConstructPlace, at_s: number, wrecked?: string)
 export function placeWords(place: ConstructPlace, star: string, au: (a: number) => string): string {
   if (place.around === "star") return `round ${star} at ${au(place.a_au)}`;
   if (place.ground) return `on the ground of ${place.label}`;
+  if (place.aloft) return `afloat in the air of ${place.label} at ${sayNumber(place.aloft.p_bar, 2)} bar`;
   return `${place.height_km} km above ${place.label}`;
 }
 

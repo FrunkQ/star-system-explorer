@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { TOWN, buildOfPlan, builtModel, cellsOf, coveredBy, fits, groundReach, joinsOf, loadsOf, makeBase, makeOrbital, makeRock, nearestWorn, placeBuild, planOfBuild, restyled, roomChanged, routeWays, shellOf, smallPicture, standBuilt, storeWords, styleFor, withoutRoom, withPiece, withPower, withRoom, wornGround, type BaseOrder, type BasePlan, type BuildRecipe, type MadeBase } from "../src/index.ts";
+import { TOWN, buildOfPlan, builtModel, cellsOf, coveredBy, fits, groundReach, joinsOf, loadsOf, makeBase, makeFloating, makeOrbital, makeRock, nearestWorn, placeBuild, planOfBuild, restyled, roomChanged, routeWays, shellOf, smallPicture, standBuilt, storeWords, styleFor, withoutRoom, withPiece, withPower, withRoom, wornGround, type BaseOrder, type BasePlan, type BuildRecipe, type MadeBase } from "../src/index.ts";
 import { rockShare } from "../src/works-pieces.ts";
 import type { BaseDesignRules, BaseSums, PartsPalette, StationSums } from "../../ui-contract/src/index.ts";
 
@@ -392,4 +392,61 @@ test("a works goes right round a small asteroid: everything is strapped on, none
       for (const b of tied.slice(i + 1)) if (Math.abs(a.x0 + la / 2 - b.x0 - b.part.shape.length_m / 2) < (la + b.part.shape.length_m) / 2) assert.ok(Math.hypot(a.y - b.y, a.z - b.z) > 0.99 * (ra + b.part.shape.radius_m), `${a.key} is in ${b.key}`);
     }
   }
+});
+
+test("a gas station in orbit racks what it keeps ahead of its people: every tank there, none in another or in the plant, an arm for each ship", () => {
+  const dark = { source: "reactor" as const, source_why: "dark" as const };
+  for (const [purpose, people, w] of [["gas", 12, won("gas", "pressure", 900, 5)], ["gas", 60, won("gas", "pressure", 940, 24)], ["fuelling", 18, won("fuel", undefined, 1700, 3)], ["refinery", 40, won("liquid", "tall", 1500, 10)]] as const) {
+    const m = makeOrbital({ name: "Gas", people, purpose, seed: 3 }, rules, palette, ships.station_shapes, orbit(people), { ...dark, stores: [w] });
+    const { placed, notes } = placeBuild(m.recipe!, palette);
+    assert.deepEqual(notes, [], purpose);
+    const tanks = placed.filter((q) => q.key.startsWith(`${w.id}-`));
+    assert.equal(tanks.length, w.count);
+    const plant = placed.filter((q) => q.key.startsWith("works-"));
+    assert.ok(plant.length && plant.every((q) => q.part.id !== "works-wellhead"), `${purpose} has a plant and no well`);
+    const end = Math.max(...plant.map((q) => q.x0 + q.part.shape.length_m));
+    for (const [i, a] of tanks.entries()) {
+      assert.ok(a.x0 >= end, `${a.key} is in the plant`);
+      for (const b of tanks.slice(i + 1)) if (a.x0 < b.x0 + b.part.shape.length_m && b.x0 < a.x0 + a.part.shape.length_m) assert.ok(Math.hypot(a.y - b.y, a.z - b.z) >= 0.999 * (a.part.shape.radius_m + b.part.shape.radius_m), `${a.key} is in ${b.key}`);
+    }
+    const berths = rules.purposes.find((p) => p.id === purpose)!.pads ?? 1;
+    assert.equal(placed.filter((q) => q.part.id === "docking-port").length, berths);
+  }
+});
+
+test("afloat, in any look a base on the ground can have: modular rooms on decks, none in another, under a pitched roof and an envelope", () => {
+  const lift = { fill: "hot", radius_m: 60 } as BaseSums["lift"];
+  for (const style of [undefined, ...palette.room_styles!.map((x) => x.id)])
+    for (const people of [6, 45]) {
+      const m = makeFloating({ name: "Aloft", people, purpose: "gas", seed: 3, ...(style ? { style } : {}) }, rules, palette, sums(people, { source: "reactor", source_why: "dark", stores: [won("gas", "pressure", 900, 5)], lift }));
+      const said = `${style ?? "unasked"}, ${people}`;
+      if (style) assert.equal(m.style?.id, style);
+      else assert.ok(m.style?.gable, "it rains in a cloud: pitched roofs unless another look is asked for");
+      const { placed, notes } = placeBuild(m.recipe!, palette);
+      assert.deepEqual(notes, [], said);
+      const rooms = placed.filter((q) => q.part.id.startsWith("room-") && !/^(way|stair)-/.test(q.key) && !q.key.startsWith("works-"));
+      const beds = rooms.filter((q) => q.part.id === "room-quarters").length;
+      assert.ok(rooms.some((q) => q.part.id === "room-command") && beds >= 1, said);
+      assert.ok(rooms.every((q) => !style || m.recipe!.parts.find((x) => x.key === q.key)?.style === style), `${said}: every room in its look`);
+      // Rooms on one deck stand clear of each other: some side of one has all of the other beyond it.
+      const box = (q: (typeof rooms)[number]) => {
+        const b = m.recipe!.parts.find((x) => x.key === q.key)!;
+        const [t, half, deep] = [((b.turn_deg ?? 0) * Math.PI) / 180, q.part.shape.span_m! / 2, q.part.shape.radius_m];
+        const [u, v] = [[Math.cos(t), Math.sin(t)], [-Math.sin(t), Math.cos(t)]] as const;
+        return { sides: [u, v], corners: [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => [q.y + i! * half * u[0]! + j! * deep * v[0]!, q.z + i! * half * u[1]! + j! * deep * v[1]!]) };
+      };
+      for (const [i, a] of rooms.entries())
+        for (const b of rooms.slice(i + 1)) {
+          if (Math.abs(a.x0 - b.x0) > 1) continue;
+          const [p, q] = [box(a), box(b)];
+          const gap = Math.max(...[...p.sides, ...q.sides].flatMap((n) => {
+            const on = (c: number[][]) => c.map((x) => x[0]! * n[0]! + x[1]! * n[1]!);
+            return [Math.min(...on(p.corners)) - Math.max(...on(q.corners)), Math.min(...on(q.corners)) - Math.max(...on(p.corners))];
+          }));
+          assert.ok(gap > -0.01, `${said}: ${a.key} is ${-gap} m into ${b.key}`);
+        }
+      const top = Math.max(...rooms.map((q) => q.x0 + q.part.shape.length_m));
+      const bag = placed.find((q) => q.part.id === "envelope")!;
+      assert.ok(bag.x0 > top && placed.find((q) => q.key === "yoke")!.x0 > top, `${said}: roof and envelope over it all`);
+    }
 });
