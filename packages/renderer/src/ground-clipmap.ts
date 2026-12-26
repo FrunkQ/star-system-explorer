@@ -511,23 +511,24 @@ export class GroundClipmap {
 
   /**
    * Level 0's grain as a whole, for the coarser ground round it: bare rock's colour over the ground's, less 1, the
-   * share mantled, and the roughness (`grain`). Over the nodes that have any; NO_SLOPE where none has.
+   * share mantled, and the roughness (`grain`). Over its dry nodes; the roughness over those that have any (NO_SLOPE where none has).
    */
   meanGrain(): { contrast: [number, number, number]; over: number; log2_slope: number; hurst: number } {
     const c: [number, number, number] = [0, 0, 0];
     let over = 0;
     let slope = 0;
     let of = 0;
+    let rough = 0;
     for (let q = 0; q < this.first.length; q++) {
-      const s = this.grain[q * 4 + 3]!;
-      if (!(s > NO_SLOPE)) continue;
+      if (this.look[q * 4 + 3]! > 0.5) continue;
       of++;
-      slope += s;
+      const s = this.grain[q * 4 + 3]!;
+      if (s > NO_SLOPE) ((slope += s), rough++);
       over += this.recipe0[q * 4 + 3]! / 255;
       for (let b = 0; b < 3; b++) c[b] = c[b]! + this.grain[q * 4 + b]! / Math.max(1e-3, this.look[q * 4 + b]!);
     }
     if (!of) return { contrast: [0, 0, 0], over: 0, log2_slope: NO_SLOPE, hurst: this.hurst };
-    return { contrast: [c[0] / of, c[1] / of, c[2] / of], over: over / of, log2_slope: slope / of, hurst: this.hurst };
+    return { contrast: [c[0] / of, c[1] / of, c[2] / of], over: over / of, log2_slope: rough ? slope / rough : NO_SLOPE, hurst: this.hurst };
   }
 
   /** Whether every level up to `finest` is baked and current. */

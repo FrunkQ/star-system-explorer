@@ -1,0 +1,31 @@
+# NG1: the ground sharpens all the way in, in its own colours
+
+26 Dec 2026. Three rounds of critics who knew nothing of the project (`handover/fresh-eyes.md`) marked a dive into
+Valles Marineris at dusk 3 out of 10 for awe, even on the RTX 4070: a blur that never sharpened, flat patches with hard
+edges, faceted rocks the colour of the ground, one murky brown with no readable low sun, dark parallel bands on the
+slope. Every fix is in the renderer, for any world from its own values. No kernel change, no golden moved.
+
+## Causes and fixes
+
+- **Murky brown.** Land dropped the colour the globe draws (`ground_rgb`): `groundColours` painted a typed colour per
+  material, the finer tiles never went through `withGround`, and `stainsOf` was read under a key without the picture's
+  part, so Mars's rust was never found. Now `surface-patch.ts` `bareAt` carries the tile's own colour into every ring and
+  the baked ground; the camera's meter reads the same.
+- **Blur, and the dark bands.** The mesh is 10 to 20 pixels a cell at every distance, and the structure pictures fade a
+  few metres from a standing eye. Past that they were read again stretched 7 and 53 times: a blur, and on sand its
+  ripples as bands tens of metres wide. (The site has no rock beds, so the bands were not ledges.) Now `ground-relief.ts`
+  and `gpu-relief.ts`: one 256 by 256 picture of rough ground read at a texel a pixel everywhere, its slope from the
+  kernel's roughness and Hurst exponent, the law the levels are baked with.
+- **Rock and mantle** are drawn each in its own colour, over the kernel's share, averaging to the colour from orbit.
+- **Hard-edged patches.** The middle ring's 324 m cells chord across valleys and stood through the baked ground near its
+  rim, with no texture and no land shadow. The rings now give way inside the baked square and wear the same grain and
+  shadows. The baked ground's sun march also read past its own square, where the texture wraps to the far side.
+- **Far shadows** (`gpu-far-land.ts`): three nested squares of heights that every ground marches toward the sun.
+- **No readable low sun.** In dust at dusk the sun itself is nearly gone and the sky does the lighting, but it lit every
+  slope alike. `ground-sky.ts` `skyLean`: a slope that faces the bright side takes more.
+- **Rocks**: solids inside a few keyed planes in place of 180 equal facets, in the bare rock's colour with the mantle on top.
+
+## Traps
+
+- Judge sharpness on the PC only; the cloud's renderer draws four levels at a quarter of the pixels.
+- `coloursKey` in `Surface.svelte` must be the key the stains were stored under.

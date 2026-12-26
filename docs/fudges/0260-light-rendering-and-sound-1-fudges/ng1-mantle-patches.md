@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `gpu-relief.ts` `groundCover`, `ground-relief.ts` `coverContrast` (NG1, "Where the mantle lies") | Dust or snow over a share of a kernel sample lies in the hollows of the drawn grain, over exactly that share, with bare rock between in its own colour; the two average to the sample's colour, the mantle held no darker than 0.4 of it; past a pixel 0.25 to 16 m wide 70 per cent of the difference is mixed away | the kernel gives the share and both colours but not the places | drift and scour by wind over the ground's own relief | Picture choice |

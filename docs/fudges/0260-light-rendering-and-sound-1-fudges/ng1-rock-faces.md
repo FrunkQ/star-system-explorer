@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `gpu-relief.ts` `FACE_SLOPE`, `FACE_HURST`, `gpu-rocks.ts` `rockShapes` (NG1, "Rock faces") | A rock is the solid inside 11 to 13 keyed planes (40 where worn round) touching its bump in the ground, edges a little rounded; its faces and those of standing rock carry the shared grain at a slope of 0.12 a metre wide, Hurst exponent 0.8 | the kernel gives a rock's size and roundness, not how it broke | joints and grain of the rock it came from, and its wear, from rock columns (S9) | Stand-in |

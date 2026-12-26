@@ -96,6 +96,9 @@ export function rockShapes(detail = ROCK_DETAIL): RockShape[] {
     const positions = new Float32Array(pos.count * 3);
     const normals = new Float32Array(pos.count * 3);
     const k = EDGE[group]!;
+    const out1: number[] = [];
+    // Worn edges cut a little inside the planes: how much larger the whole must be to hide its bump again.
+    let grow = 1;
     for (let v = 0; v < pos.count; v++) {
       const l = Math.hypot(pos.getX(v), pos.getY(v), pos.getZ(v)) || 1;
       const d = [pos.getX(v) / l, pos.getY(v) / l, pos.getZ(v) / l] as const;
@@ -110,11 +113,21 @@ export function rockShapes(detail = ROCK_DETAIL): RockShape[] {
       }
       // Below every plane (straight down) the foot closes it.
       const r = Math.min(1.6, sum > 0 ? sum ** (-1 / k) : 1.6);
-      const z = d[2] * r;
+      out1.push(d[0] * r, d[1] * r, d[2] * r);
+      if (d[2] > 0) {
+        const across = Math.abs(d[0]) ** p + Math.abs(d[1]) ** p;
+        let [lo, hi] = [0, 2];
+        for (let it = 0; it < 24; it++) {
+          const at = (lo + hi) / 2;
+          if (across * at ** p + (d[2] * at) ** 2 < 1) lo = at;
+          else hi = at;
+        }
+        grow = Math.max(grow, lo / r);
+      }
       const nl = Math.hypot(n[0]!, n[1]!, n[2]!);
-      positions.set([d[0] * r, d[1] * r, z < 0 ? Math.max(-ROCK_FOOT, z) : z], v * 3);
       normals.set(nl > 0 ? [n[0]! / nl, n[1]! / nl, n[2]! / nl] : [0, 0, -1], v * 3);
     }
+    for (let c = 0; c < out1.length; c++) positions[c] = c % 3 === 2 ? Math.max(-ROCK_FOOT, out1[c]! * grow) : out1[c]! * grow;
     ico.dispose();
     out.push({ positions, normals });
   }
