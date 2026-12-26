@@ -3,6 +3,42 @@
   "about": "The one collapse engine's level rows for the cosmos (R0, handover/design/SSE4-one-engine-interface.md). A level is data: what a parent makes, how its children are keyed, counted, shared, placed and aged, and what keeps one. The physics each plug-in names stays in its own crate.",
   "levels": [
     {
+      "id": "halo",
+      "about": "Haloes of dark matter and gas, each with its galaxy, in a patch of the cosmic web: counted by the mass function for how dense the patch is, the biggest first while its matter lasts, each fed for as long as the web's tide there lets it.",
+      "parent": "web-cell",
+      "child_kind": "halo",
+      "key": { "family": "keyed64", "salt": "cosmos.halo", "version": 1 },
+      "stock": { "type": "budgets", "ids": ["matter"] },
+      "count": { "plugin": "cosmos.haloes.sheth-tormen" },
+      "share": { "plugin": "cosmos.haloes.sheth-tormen" },
+      "place": { "plugin": "cosmos.haloes.peak" },
+      "life": { "plugin": "cosmos.haloes.supply" },
+      "flows": [
+        { "name": "loose", "from": "web-cell.loose", "to": "halo", "carries": ["matter"], "about": "Matter falling in on its own." }
+      ],
+      "keep_on": [],
+      "facts": "halo",
+      "below": "progenitor"
+    },
+    {
+      "id": "progenitor",
+      "about": "The smaller haloes a halo swallowed, each with a galaxy of its own until then: counted by the mass function of what falls in, more where the web is crowded, and dated by the host's own growth.",
+      "parent": "halo",
+      "child_kind": "prog",
+      "key": { "family": "keyed64", "salt": "cosmos.galaxy.satellite.v1", "version": 1 },
+      "stock": { "type": "budgets", "ids": ["matter"] },
+      "count": { "plugin": "cosmos.assembly.shmf" },
+      "share": { "plugin": "cosmos.assembly.shmf" },
+      "place": { "plugin": "cosmos.infall.orbit" },
+      "flows": [
+        { "name": "gather", "from": "web-cell.loose", "to": "progenitor", "carries": ["matter"], "about": "What a smaller halo had gathered by the time it fell in." },
+        { "name": "arrive", "from": "progenitor", "to": "halo", "carries": ["matter"], "about": "A smaller halo falling in whole." }
+      ],
+      "keep_on": [],
+      "facts": "halo",
+      "below": "progenitor"
+    },
+    {
       "id": "star",
       "about": "Star systems in a galaxy's star cells: counted by the luminosity-class tree under each cell's expected number, each with its whole orbit and life in closed form.",
       "parent": "galaxy-ring",

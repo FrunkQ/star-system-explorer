@@ -775,7 +775,10 @@ pub fn meetings(g: &Galaxy, tp: &TailParams, at: Option<f64>) -> Vec<Meeting> {
     }
     for mt in &mut out {
         mt.sheets.retain(|s| {
-            let there = at.is_none_or(|at| s.from <= at && at <= s.to());
+            // The last step stands for the one it ends in: a galaxy followed
+            // to today shows today's tails, whichever way a date is rounded.
+            let last = s.to() + s.tick_s / GYR;
+            let there = at.is_none_or(|at| s.from <= at && at <= last);
             there && (s.arriving || kept.contains(&(s.thrown_msun(), s.from, s.to())))
         });
     }

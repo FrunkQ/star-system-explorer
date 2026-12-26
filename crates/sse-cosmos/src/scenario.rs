@@ -176,7 +176,13 @@ impl CosmologyPack {
             );
             o.insert("present_s".into(), present_s.into());
         }
-        serde_json::from_value(json).map_err(|e| format!("cosmology settings: {e}"))
+        let pack: Self =
+            serde_json::from_value(json).map_err(|e| format!("cosmology settings: {e}"))?;
+        for x in &pack.haloes.fixed {
+            x.check()
+                .map_err(|e| format!("cosmology settings: fixed halo {}: {e}", x.key))?;
+        }
+        Ok(pack)
     }
 }
 

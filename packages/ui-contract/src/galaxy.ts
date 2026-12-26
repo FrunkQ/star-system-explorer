@@ -4,6 +4,7 @@
 // physics here: radii, abundances, rates, arm crests and green bands are the
 // kernel's own.
 
+import { secondsToYears } from "./intent.ts";
 import { sayNumber, drawn } from "./figures.ts";
 
 export interface GalaxyAsk {
@@ -538,8 +539,9 @@ export interface HomeGalaxy {
   /** V9w7, where asked for: the way along the strands from the entry place to home, where they are drawn today. Null: no
    * entry place, or too near to travel. */
   route?: [number, number, number][] | null;
-  /** "web": the kernel's best fit to the home wish; "gm": chosen with "Make this home". */
-  by: "web" | "gm";
+  /** "fixed": the pack's own, the same in every universe (the Milky Way); "web": the kernel's best fit to the home
+   * wish, where the pack fixes none; "gm": chosen with "Make this home". */
+  by: "fixed" | "web" | "gm";
   fits_wish: boolean;
   why: string[];
   /** From `home_galaxy` (not the chart's copy): size (R_200) and circular speed (V_200) today, and the redshift it had half its mass by. */
@@ -724,11 +726,17 @@ export interface CellHalo {
   /** GZ15: its drift (peculiar velocity), km/s. */
   drift_kms?: [number, number, number];
   half_mass_gyr: number;
+  /** GW1: when the web stops feeding it (whole seconds from the origin); null: it never does. */
+  fed_until_s?: number | null;
+  /** GW1: matter within 7 Mpc/h of it, over the universe's average. */
+  surroundings?: number | null;
   spin: number;
   mergers: number;
   major_mergers: number;
   last_major_gyr: number | null;
   neighbour: { address: string; distance_mpc: number; bound: boolean; approach_gyr: number | null } | null;
+  /** GW3: when it falls into a bigger neighbour, and when the two are one (whole seconds from the origin). */
+  falls?: { into: string; t_s: number; merged_s: number } | null;
 }
 
 export interface HaloCell {
@@ -750,8 +758,24 @@ export interface HaloCell {
 
 /** A catalogued halo's address split into its cell and key, or null for a named halo. */
 export function cellHalo(address: string | null | undefined): { cell: [number, number, number]; halo: string; key: string } | null {
-  const m = /\/cell:(-?\d+)\.(-?\d+)\.(-?\d+)\/halo:(\d+)$/.exec(address ?? "");
+  const m = /\/cell:(-?\d+)\.(-?\d+)\.(-?\d+)\/halo:(\d+|[a-z][a-z0-9-]*)$/.exec(address ?? "");
   return m ? { cell: [Number(m[1]), Number(m[2]), Number(m[3])], halo: `halo:${m[4]}`, key: m[4]! } : null;
+}
+
+/** When the web's feeding stops, in words: it has, it will, or it never does. */
+export function fedWords(fed_until_s: number | null, now_gyr: number): string {
+  if (fed_until_s === null) return "always will be";
+  const t = secondsToYears(fed_until_s) / 1e9;
+  const gyr = `${sayNumber(t, 3, { decimals: t < 1 ? 2 : 1 })} Gyr`;
+  return t <= now_gyr ? `until ${gyr} after the Big Bang` : `still, until about ${gyr}`;
+}
+
+/** What becomes of a galaxy its bigger neighbour catches, in words: `into` is that one's name. */
+export function fallWords(falls: { t_s: number; merged_s: number }, into: string, now_gyr: number): string {
+  const [t, merged] = [falls.t_s, falls.merged_s].map((s) => secondsToYears(s) / 1e9) as [number, number];
+  const gyr = (t: number) => `${sayNumber(Math.abs(t - now_gyr), 3, { decimals: 1 })} Gyr`;
+  const joins = merged <= now_gyr ? "now part of it" : `one with it in about ${gyr(merged)}`;
+  return t <= now_gyr ? `fell into ${into} ${gyr(t)} ago, ${joins}` : `falls into ${into} in about ${gyr(t)}, ${joins}`;
 }
 
 /** Which two axes a map shows, and the one it looks along. */

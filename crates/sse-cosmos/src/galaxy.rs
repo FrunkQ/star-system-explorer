@@ -400,9 +400,9 @@ pub fn evolve_feeding(
         halo_metals: 0.0,
         exsitu_metals: 0.0,
         by_member: Default::default(),
-        owed: 0.0,
         next_infall: 0,
     });
+    let loose = feed.map_or(1.0, |(_, arrivals)| crate::feed::loose_share(arrivals));
     let mut next_merger = 0;
     let mut bursts: Vec<(f64, f64)> = edits
         .iter()
@@ -450,10 +450,8 @@ pub fn evolve_feeding(
         ejected -= back;
         ejected_metals -= back_metals;
         metals += back_metals;
-        let mut inflow = fb * dmh * eps + back;
-        if let Some(f) = feeding.as_mut() {
-            inflow = f.pay(t + dt, inflow);
-        }
+        let brought = feeding.as_mut().map_or(0.0, |f| f.brought(t + dt));
+        let inflow = (fb * loose * dmh + brought) * eps + back;
         let t_dep = p.depletion_gyr
             * m::pow(1.0 + z, -p.depletion_z_slope)
             * m::pow((v_c / p.depletion_v).min(1.0), -p.depletion_v_slope);

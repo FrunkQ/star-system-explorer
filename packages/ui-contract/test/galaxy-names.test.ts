@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { editedAt, redoEdit, undoEdit } from "../src/edit.ts";
 import { Session } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
-import { cellName } from "../src/galaxy.ts";
+import { cellHalo, cellName } from "../src/galaxy.ts";
 import { COMMON_NAME, canNameGalaxy, galaxyLabel, isGalaxy, nameGalaxy } from "../src/galaxy-names.ts";
 import { nodeKernel } from "./node-kernel.ts";
 import { plainWorkspace } from "./workspace.ts";
@@ -17,6 +17,12 @@ test("a galaxy goes by its given name, else Our galaxy for home, else its catalo
   assert.equal(galaxyLabel(HOME, {}, HOME), "Our galaxy");
   assert.equal(galaxyLabel(HOME), "Halo 4, cell 0.2.-2");
   assert.equal(galaxyLabel(`${HOME}/prog:3`), "Satellite 3");
+  // The ones every universe has go by the catalogue's own name for them.
+  const ours = "u:k/cell:0.0.0/halo:milky-way";
+  assert.equal(galaxyLabel(ours, {}, ours), "Milky Way");
+  assert.equal(galaxyLabel(`${ours}/prog:gaia-enceladus`), "Gaia Enceladus");
+  assert.equal(galaxyLabel(`${ours}/prog:b12-0`), "Satellite b12-0");
+  assert.deepEqual(cellHalo(ours), { cell: [0, 0, 0], halo: "halo:milky-way", key: "milky-way" });
   assert.equal(galaxyLabel(HOME, { [HOME]: "The Long River" }, HOME), "The Long River");
   assert.ok(isGalaxy(OTHER) && isGalaxy(`${HOME}/prog:3`) && !isGalaxy("u:k/sys:5/body:3"));
 });

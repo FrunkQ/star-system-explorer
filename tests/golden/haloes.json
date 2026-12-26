@@ -2,20 +2,20 @@
   "cells": [
     {
       "address": "u:g2/cell:0.0.0",
-      "delta_l": 1.627296364119021,
-      "digest": "64256cc18e1801703271819259279ca04744822b2cdf4df8572c78ce1365b1f4",
-      "halo_mass": 15131896260432.402,
-      "haloes": 11,
-      "mergers": 20
+      "delta_l": 0.07452952394824508,
+      "digest": "c8f29467725b7524ff6e0f1b9d51a68545f6c3d54c8c1e7bc954fbd3850efa3f",
+      "halo_mass": 5335596670695.328,
+      "haloes": 7,
+      "mergers": 13
     },
     {
       "address": "u:g2/cell:3.-2.1",
-      "delta_l": 0.8023946572151155,
-      "digest": "feef2935a63da4b0fddde57ffe28d10f67a3e01ddbdc1df704c7172dc8a6950c",
-      "halo_mass": 10076010980540.334,
-      "haloes": 12,
-      "mergers": 22
+      "delta_l": 0.3570705576556105,
+      "digest": "12e38abc7e3bdd133ea3bf469a10a2bd1aa0e17f444ecc051b16d136679b7d8d",
+      "halo_mass": 7885499543570.993,
+      "haloes": 4,
+      "mergers": 7
     }
   ],
-  "chronicle_head": "24ec0c3c1323cb2f3b73fc3a6e5ddfb003eaa27535348e00156f1ef27689dceb"
+  "chronicle_head": "c66e3322473887319550c713c0cb4c414d9be4349b81d65ac587749edf0acc66"
 }

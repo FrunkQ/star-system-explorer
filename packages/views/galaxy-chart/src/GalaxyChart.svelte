@@ -195,7 +195,7 @@
     if (chart?.home) homeHalo = chart.home.halo;
   });
   const addressOf = (h: string) => (cellHalo(h) ? h : h === "home" ? homeHalo : null);
-  const galaxyName = (h: string) => given[addressOf(h) ?? ""] ?? NAMED_HALOES.find((n) => n.key === h)?.label ?? galaxyLabel(h);
+  const galaxyName = (h: string) => (addressOf(h) ? galaxyLabel(addressOf(h)!, given, homeHalo) : (NAMED_HALOES.find((n) => n.key === h)?.label ?? galaxyLabel(h)));
   const nameable = $derived(canNameGalaxy(ctx.session, ctx.workspace) ? addressOf(halo) : null);
   $effect(() => {
     const h = halo;

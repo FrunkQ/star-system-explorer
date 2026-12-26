@@ -46,10 +46,8 @@ pub struct SkyParams {
     /// falls inside.
     pub radius_margin_mag: f64,
     /// Y4: how far other galaxies are looked for from our own halo's place
-    /// (GZ12: the universe's home halo), and the radius inside which a web
-    /// halo is taken to be part of our own (fudge F37).
+    /// (GZ12: the universe's home halo).
     pub galaxy_reach_mpc: f64,
-    pub home_exclusion_mpc: f64,
     /// F17: the kinds of cloud the dust sits in. The gas gives a sight
     /// line's mean extinction; the clouds decide how it falls, as a keyed
     /// whole number of clouds of each kind, so most short sight lines are
@@ -112,7 +110,6 @@ impl Default for SkyParams {
             top_lsun: 1.0e6,
             radius_margin_mag: 0.5,
             galaxy_reach_mpc: 12.0,
-            home_exclusion_mpc: 0.3,
             clouds: spitzer_clouds(),
             satellites: SatelliteParams::default(),
         }

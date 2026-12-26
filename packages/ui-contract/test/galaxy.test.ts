@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { leadingArmWords, cellName, placeholderGalaxyName, type GalaxyMark } from "../src/galaxy.ts";
+import { fallWords, fedWords, leadingArmWords, cellName, placeholderGalaxyName, type GalaxyMark } from "../src/galaxy.ts";
 
 test("GH8: the leading arm in words, the latest made by the chart's time", () => {
   const fade = (m: { strength: number; began_gyr: number; fades_gyr: number | null }, t: number) => (t < m.began_gyr ? 0 : m.fades_gyr ? m.strength * Math.exp(-(t - m.began_gyr) / m.fades_gyr) : m.strength);
@@ -32,4 +32,19 @@ test("a cell is named after its most important galaxy: ours at home, a keyed sta
   // GZ12: home is wherever the kernel's home galaxy is; the middle cell is then named after its own biggest.
   assert.equal(cellName([0, 2, -2], "u/web/cell:0.2.-2/halo:4", [0, 2, -2]), "Milky Way neighbourhood");
   assert.match(cellName([0, 0, 0], "u/web/cell:0.0.0/halo:7", [0, 2, -2]), /^[A-Z][a-z]+ neighbourhood$/);
+});
+
+test("GW1: a galaxy's card says until when the web fed it", () => {
+  const s = (gyr: number) => Math.round(gyr * 1e9 * 31_557_600);
+  assert.equal(fedWords(s(6.63), 13.8), "until 6.6 Gyr after the Big Bang");
+  assert.equal(fedWords(s(0.62), 13.8), "until 0.62 Gyr after the Big Bang");
+  assert.equal(fedWords(s(21), 13.8), "still, until about 21.0 Gyr");
+  assert.equal(fedWords(null, 13.8), "always will be");
+});
+
+test("what becomes of a galaxy its neighbour catches", () => {
+  const s = (gyr: number) => gyr * 1e9 * 31557600;
+  assert.equal(fallWords({ t_s: s(17.7), merged_s: s(19) }, "Vela", 13.8), "falls into Vela in about 3.9 Gyr, one with it in about 5.2 Gyr");
+  assert.equal(fallWords({ t_s: s(9.8), merged_s: s(14.8) }, "Vela", 13.8), "fell into Vela 4.0 Gyr ago, one with it in about 1.0 Gyr");
+  assert.equal(fallWords({ t_s: s(3.8), merged_s: s(6) }, "Vela", 13.8), "fell into Vela 10.0 Gyr ago, now part of it");
 });

@@ -85,9 +85,21 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+/// The physics a kept answer was worked out under: the web's, the haloes' and
+/// the galaxies' laws are blocks, and an edited one must reach what is kept.
+/// The one constant they read is told apart too: a stack may give it a
+/// history.
+fn physics_key() -> (sse_core::ContentHash, u64) {
+    (
+        sse_physics::in_force().hash(),
+        sse_physics::constant_or_base("M_sun").map_or(0, f64::to_bits),
+    )
+}
+
 /// What a world's cells and galaxies are made from.
 fn world_key(hs: &Haloes, gp: &sse_cosmos::galaxy::GalaxyParams) -> String {
     serde_json::to_string(&(
+        physics_key(),
         format!("{:?}", hs.seed),
         hs.universe.to_string(),
         &hs.cosmo.p,
@@ -115,6 +127,12 @@ fn with_neighbourhood<R>(
         }
         f(n.as_mut().expect("just set"))
     })
+}
+
+/// When the web stops feeding a halo loose matter (s from the start); None: it never does.
+fn fed_until_s(c: &Cosmology, h: &sse_cosmos::haloes::Halo) -> Option<i64> {
+    let z = h.supply.fed_until_z?;
+    Some(sse_cosmos::accounts::at_s(c, z))
 }
 
 /// A halo cell, made once per world (GZ15c): the same as `hs.cell(idx)`.
@@ -202,6 +220,7 @@ fn fed_kept(
     edits: &[sse_cosmos::galaxy::Edit],
 ) -> Result<(String, Option<std::rc::Rc<sse_cosmos::galaxy::Galaxy>>), Response> {
     let key = serde_json::to_string(&(
+        physics_key(),
         format!("{:?}", hs.seed),
         hs.universe.to_string(),
         h,
@@ -240,7 +259,9 @@ fn aftermath_of(
         None if !edits.is_empty() => Some(fed_galaxy(c, cp, hs, h, edits)?),
         None => None,
     };
-    let now = sse_core::time::Instant::seconds(present_s());
+    // The galaxies' own clock: the calendar's present is a couple of million
+    // years past where a galaxy's whole history stops, and its tails with it.
+    let now = sse_core::time::Instant::seconds(c.date_at(1.0) as i64);
     let sats = &cp.sky.satellites;
     let tails = sse_physics::read::<sse_cosmos::tails::TailParams>();
     let a = match &whole {
@@ -330,14 +351,7 @@ fn remains_kept(
     g: &std::rc::Rc<sse_cosmos::galaxy::Galaxy>,
     stars: &sse_cosmos::stars::StarParams,
 ) -> std::rc::Rc<sse_cosmos::remains::Cache> {
-    // The one constant they read is told apart too: a stack may give it a
-    // history.
-    let key = sse_core::ContentHash::of(&(
-        sse_physics::in_force().hash(),
-        sse_physics::constant_or_base("M_sun").map_or(0, f64::to_bits),
-        stars,
-    ))
-    .expect("the settings hash");
+    let key = sse_core::ContentHash::of(&(physics_key(), stars)).expect("the settings hash");
     REMAINS.with(|r| {
         let mut r = r.borrow_mut();
         let same = |k: &Kept| std::rc::Rc::ptr_eq(&k.0, g) && k.1 == key;
@@ -508,7 +522,8 @@ pub const HOME_KIND: &str = "universe.home";
 pub(crate) struct Home {
     pub halo: sse_cosmos::haloes::Halo,
     pub cell: [i64; 3],
-    /// "web" (the kernel's best fit to the pack's home wish) or "gm".
+    /// "fixed" (the pack's own, the same in every universe), "web" (the
+    /// kernel's best fit to the pack's home wish) or "gm".
     pub by: &'static str,
     pub fits_wish: bool,
     pub why: Vec<String>,
@@ -630,6 +645,7 @@ pub(crate) fn home_of(
         });
     }
     let key = serde_json::to_string(&(
+        physics_key(),
         format!("{:?}", hs.seed),
         hs.universe.to_string(),
         &cp.params,
@@ -663,7 +679,7 @@ pub(crate) fn home_of(
     Ok(Home {
         halo: choice.halo.clone(),
         cell: choice.cell,
-        by: "web",
+        by: if choice.fixed { "fixed" } else { "web" },
         fits_wish: choice.fits_wish,
         why: choice.why.clone(),
         cells_read: choice.cells_read,
@@ -1124,6 +1140,8 @@ fn galaxy_chart_of(
         "epochs": sse_cosmos::epochs::epochs(c, &cp.epochs),
         "place": place,
         "mergers": mergers,
+        // GW1: when the web stopped (or will stop) feeding its halo; null: never.
+        "fed_until_s": fed_until_s(c, &h),
         "events": events,
         "edits": edits,
         "compare": compare,
@@ -1316,10 +1334,11 @@ pub(crate) fn web_slice(a: SliceAsk) -> Result<serde_json::Value, Response> {
                 .map_or(cp.web_light.floor_msun, |f| f.max(cp.web_light.floor_msun)),
             ..cp.web_light.clone()
         };
-        let median = web_light_table(&hs, &cp)?;
+        let es = estimates(&hs, &cp)?;
         let galaxies = sse_cosmos::web_light::cube_galaxies(
             &hs,
-            &median,
+            &cp.galaxy,
+            &es,
             lp,
             scale,
             a.centre,
@@ -1335,7 +1354,7 @@ pub(crate) fn web_slice(a: SliceAsk) -> Result<serde_json::Value, Response> {
             "extent": a.extent_mpc,
             "galaxies": galaxies,
             "galaxy_floor_msun": lp.floor_msun,
-            "model": ["galaxies: G2's haloes from the web light floor up whose matter started inside the cube, each moved from the peak it collapsed from by the cube's own truncated Zel'dovich step, at its mass then (its own growth history); stars and star formation from G3 on the median halo of its mass, per half dex, as shares of its halo then"],
+            "model": ["galaxies: G2's haloes from the web light floor up whose matter started inside the cube, each moved from the peak it collapsed from by the cube's own truncated Zel'dovich step, at its mass then (its own growth history); stars and star formation by the quick estimate (GW2) from its mass and when half of it was in place"],
         }));
     }
     if a.cube {
@@ -1359,41 +1378,41 @@ pub(crate) fn web_slice(a: SliceAsk) -> Result<serde_json::Value, Response> {
 }
 
 thread_local! {
-    /// G3 on median haloes for the web's light: about twelve galaxies run
-    /// through all of time, the same for every cube of one cosmology, so the
-    /// last table is kept (keyed by what it is made from; changes no answer).
-    static WEB_LIGHT: std::cell::RefCell<Option<(String, std::rc::Rc<sse_cosmos::web_light::MedianGalaxies>)>> =
+    /// The quick estimate's table (GW2): several hundred galaxies grown once,
+    /// the same for every place in one universe, so the last one is kept
+    /// (keyed by what it is made from; changes no answer).
+    static ESTIMATES: std::cell::RefCell<Option<(String, std::rc::Rc<sse_cosmos::estimate::Estimates>)>> =
         const { std::cell::RefCell::new(None) };
 }
 
-fn web_light_table(
+/// What galaxies nobody has opened hold, down to the smallest halo with one.
+fn estimates(
     hs: &Haloes,
     cp: &CosmologyPack,
-) -> Result<std::rc::Rc<sse_cosmos::web_light::MedianGalaxies>, Response> {
+) -> Result<std::rc::Rc<sse_cosmos::estimate::Estimates>, Response> {
+    let lo = cp.ledger.galaxy_low_msun.min(cp.web_light.floor_msun);
     let key = serde_json::to_string(&(
+        physics_key(),
         format!("{:?}", hs.seed),
         hs.universe.to_string(),
         &cp.params,
+        &cp.web,
         &cp.haloes,
         &cp.galaxy,
-        &cp.web_light,
+        lo,
     ))
     .map_err(|e| err("internal", e.to_string()))?;
-    if let Some(t) = WEB_LIGHT.with(|w| {
-        w.borrow()
-            .as_ref()
-            .filter(|(k, _)| *k == key)
-            .map(|(_, t)| t.clone())
-    }) {
+    let kept = |e: &std::cell::RefCell<Option<(String, std::rc::Rc<_>)>>| {
+        let e = e.borrow();
+        let same = e.as_ref().filter(|(k, _)| *k == key);
+        same.map(|(_, t)| std::rc::Rc::clone(t))
+    };
+    if let Some(t) = ESTIMATES.with(kept) {
         return Ok(t);
     }
-    let t = std::rc::Rc::new(sse_cosmos::web_light::MedianGalaxies::new(
-        hs,
-        &cp.galaxy,
-        cp.web_light.floor_msun,
-        cp.haloes.max_mass,
-    ));
-    WEB_LIGHT.with(|w| *w.borrow_mut() = Some((key, t.clone())));
+    let t = sse_cosmos::estimate::Estimates::new(hs, &cp.galaxy, lo, cp.haloes.max_mass);
+    let t = std::rc::Rc::new(t);
+    ESTIMATES.with(|w| *w.borrow_mut() = Some((key, t.clone())));
     Ok(t)
 }
 
@@ -1414,18 +1433,13 @@ pub(crate) fn matter_budget(
         universe: root.clone(),
     };
     let lp = &cp.ledger;
-    let res = sse_cosmos::ledger::Reservoirs::new(
-        &hs,
-        &cp.galaxy,
-        lp.galaxy_low_msun,
-        cp.haloes.max_mass,
-    );
-    let l = sse_cosmos::ledger::cell(&hs, &res, lp, cell);
+    let es = estimates(&hs, &cp)?;
+    let l = sse_cosmos::ledger::cell(&hs, &es, lp, cell);
     let mut v = serde_json::to_value(&l).map_err(|e| err("internal", e.to_string()))?;
     v["model"] = serde_json::json!([
         "matter: the cell's mass from the web's density; dark and ordinary in the universe's shares",
         "haloes: the catalogued ones (G2) and, below the floor, the same mass function down to floor_low_msun; the rest of the dark matter never collapsed into those",
-        "reservoirs: G3 on a median halo once per half dex of mass, read off by each halo's mass; hot halo gas is a halo's share of ordinary matter less what its galaxy holds and threw out; gas between galaxies is the rest of the cell's",
+        "reservoirs: the quick estimate (GW2), read off by each halo's mass and by when half of it was in place; hot halo gas is a halo's share of ordinary matter less what its galaxy holds and threw out; gas between galaxies is the rest of the cell's",
         "environments: the T-web at the truncated Zel'dovich smoothing (voids, sheets, filaments, knots) on a grid of equal-mass parcels, each given the room the Zel'dovich step leaves it today",
     ]);
     Ok(v)
@@ -1493,10 +1507,14 @@ pub(crate) fn halo_cell(a: CellAsk) -> Result<serde_json::Value, Response> {
                 "drift_kms": at.velocity_kms,
                 "half_mass_gyr": t_of_z(h.z_half),
                 "spin": h.spin,
+                "fed_until_s": fed_until_s(&c, h),
+                "surroundings": h.around,
                 "mergers": h.mergers.len(),
                 "major_mergers": major.len(),
                 "last_major_gyr": major.iter().map(|m| m.t_gyr).fold(None, |a: Option<f64>, t| Some(a.map_or(t, |x| x.max(t)))),
                 "neighbour": h.neighbour,
+                // GW3: when it falls into that neighbour, and is one with it.
+                "falls": h.falls,
             })
         })
         .collect();
@@ -2215,7 +2233,9 @@ mod tests {
     fn the_sky_from_the_suns_place_counts_like_the_real_one() {
         // On the universe's own home: its place is looked for by the Sun's
         // surroundings (GZ12b), so the counts hold away from the reference galaxy.
-        let mut k = open();
+        // Over twelve universes the count at V < 3 runs from 203 to 273: home
+        // makes stars faster than the Milky Way does (the package log).
+        let mut k = open_in("gz12c");
         let r = ask(
             &mut k,
             r#"{"op":"sky_from_here","limit_mag":5,"bands":["B","V"],"galaxies":false}"#,
