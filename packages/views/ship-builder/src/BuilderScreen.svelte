@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import type { BuildRecipe, DesignShip } from "../../../renderer/src/index.ts";
+  import { dressed, type BuildRecipe, type DesignShip } from "../../../renderer/src/index.ts";
   import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, kindOfDesign, packShipDesigns, shipRecordOf, type ShipDesign, type ShipState, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { ShipBuilder } from "../../ship/src/index.ts";
   import BaseYard from "./BaseYard.svelte";
@@ -32,14 +32,14 @@
     void ctx.workspace.revision;
     void ctx.session.designs().then((r) => {
       if (!r.ok) return;
-      mine = r.designs.flatMap((d) => ("build" in d.design.made && afloat(d.design) ? [{ id: d.id, name: d.name || d.id, build: d.design.made.build as BuildRecipe, states: d.design.states ?? [], was: d.design }] : []));
+      mine = r.designs.flatMap((d) => ("build" in d.design.made && afloat(d.design) ? [{ id: d.id, name: d.name || d.id, build: dressed(d.design.made.build as BuildRecipe, d.design.look), states: d.design.states ?? [], was: d.design }] : []));
     });
   });
   // A pack's ships open as they are, after the catalogue's; keeping one keeps a copy as the campaign's own.
   const PACK = "pack:";
   const theirs = $derived.by(() => {
     void ctx.workspace.revision;
-    return packShipDesigns(ctx.session.stack().base).flatMap(({ design: d }) => ("build" in d.made && afloat(d) ? [{ id: d.id, name: d.name || d.id, build: d.made.build as BuildRecipe, states: d.states ?? [], was: d }] : []));
+    return packShipDesigns(ctx.session.stack().base).flatMap(({ design: d }) => ("build" in d.made && afloat(d) ? [{ id: d.id, name: d.name || d.id, build: dressed(d.made.build as BuildRecipe, d.look), states: d.states ?? [], was: d }] : []));
   });
   const fromPack = $derived(pick.startsWith(PACK) ? (theirs.find((d) => `${PACK}${d.id}` === pick) ?? null) : null);
   const catalogue = $derived([...mine.map((d) => ({ id: `${MINE}${d.id}`, name: `${d.name} (your design)` })), ...STOCK_SHIPS, ...theirs.map((d) => ({ id: `${PACK}${d.id}`, name: d.name, drive: "from a pack" }))]);

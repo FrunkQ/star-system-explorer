@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { MOTION, movingGalaxy, satelliteAt, starAt, TAILS, tailShown, tailsShow, tidalStars, type MovingLights } from "../src/galaxy-motion.ts";
+import { MOTION, movingGalaxy, satelliteAt, starAt, TAILS, tailShown, tailsShow, takenAt, takenFrom, tidalStars, turnedAt, type MovingGalaxy, type MovingLights } from "../src/galaxy-motion.ts";
+import { turnedBy } from "../src/turned.ts";
 import type { GalaxyLightPart, GalaxyMotion, GalaxyTails, MotionStrand, TailDisc, TidalDwarf } from "../../ui-contract/src/index.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
 import { Session } from "../../ui-contract/src/session.ts";
@@ -31,6 +32,7 @@ const strand: MotionStrand = {
 };
 const motion: GalaxyMotion = {
   address: "g",
+  turns: [],
   satellites: [
     { address: "sat", fate: "torn apart", fell_s: 0, ends_s: LEFT, half_kpc: 1, stars_msun: 1e6, path: [[0, ring(0), 1], [T / 4, ring(Math.PI / 2), 0.5], [T / 2, ring(Math.PI), 0]] },
     { address: "stays", fate: "survives", fell_s: 0, ends_s: T / 4, half_kpc: 1, stars_msun: 1e6, path: [[0, ring(0), 1], [T / 4, ring(Math.PI / 2), 1]] },
@@ -129,20 +131,36 @@ const sheet = (of: "host" | "arriving", more: Partial<TailDisc> = {}): TailDisc 
   ),
   ...more,
 });
+/** A host's light with, in each of the sheet's two rings, what that ring holds of its stars: 8 cells of 1e5 in 1e8. */
+const RING = 8e5 / 1e8;
+const hostParts = (young: { seen_w: number }, old: { seen_w: number }) =>
+  [[0, 2, 1 - 2 * RING], [2, 4, RING], [4, 6, RING]].map(([inner_kpc, outer_kpc, x]) => ({ part: "ring", inner_kpc, outer_kpc, young: { ...young, seen_w: young.seen_w * x! }, old: { ...old, seen_w: old.seen_w * x! } }));
+/** The share of a host's light its sheets take off its picture, each ring's share evenly across it. */
+const taken = (g: MovingGalaxy) =>
+  g.takes.reduce((a, x) => a + (x.now[0] + x.now[1]) * [2, 4].reduce((b, r) => b + Array.from({ length: 50 }, (_, i) => takenAt(x, r + (i + 0.5) / 25)).reduce((p, q) => p + q, 0) / 50, 0) * RING, 0);
 const pulled = (discs: TailDisc[]): GalaxyTails => ({ address: "g", meetings: [{ with: "stays", fate: "survives", ends_s: T / 4, stars_msun: 1e6, passes: [], discs }] });
 
 test("tails: a pulled disc's stars follow its corners, and the light it takes is taken from where it was", () => {
   const each = 683 * 1e26;
-  const lit = [...parts, { part: "ring", young: { ...per, seen_w: 0 }, old: { ...per, seen_w: 1e26 * 1e8 } }] as unknown as GalaxyLightPart[];
+  const lit = [...parts, ...hostParts({ ...per, seen_w: 0 }, { ...per, seen_w: 1e26 * 1e8 })] as unknown as GalaxyLightPart[];
   const middle_s = T / 8 + 50 * MYR;
   // The host: only what was thrown out is drawn, and the host's own picture gives up as much.
   const h = movingGalaxy({ ...motion, satellites: [], strands: [] }, { at_s: 0, parts: lit, lit_msun: 1e8 }, "visible", false, MOTION.most, { read: pulled([sheet("host")]), host_msun: () => 1e8 });
   h.to(middle_s);
-  assert.equal(h.streams.count, 4 * TAILS.thrown);
-  assert.ok(Math.abs(total(h.streams) / (each * 4e5) - 1) < 1e-6, String(total(h.streams)));
-  assert.ok(Math.abs(h.host - (1 - 4e5 / 1e8)) < 1e-12);
+  assert.equal(h.streams.count % TAILS.thrown, 0);
+  assert.ok(Math.abs(total(h.streams) / (each * 4e5) - 1) < 0.1, String(total(h.streams)));
+  // Half of its outer ring, with a soft edge to it.
+  assert.equal(h.host, 1);
+  assert.deepEqual([1, 3, 5, 20].map((r) => takenAt(h.takes[0]!, r)), [0, 0.125, 0.375, 0.375]);
+  // Taken from where the cells that left were: the first four of the outer ring's eight.
+  const from = (k: number) => +takenFrom(h.takes[0]!, 5 * Math.cos(((k + 0.5) * Math.PI) / 4), 5 * Math.sin(((k + 0.5) * Math.PI) / 4)).toFixed(6);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(from), [9, 12, 12, 9, 3, 0, 0, 3].map((x) => x / 16));
+  assert.ok(Math.abs(total(h.streams) / (taken(h) * each * 1e8) - 1) < 0.02, String(total(h.streams) / (taken(h) * each * 1e8)));
+  h.to(T / 8 - MYR);
+  assert.deepEqual(h.takes[0]!.now, [0, 0]);
+  h.to(middle_s);
   const out = (i: number) => Math.hypot(h.streams.at[3 * i]!, h.streams.at[3 * i + 1]!);
-  for (let i = 0; i < h.streams.count; i++) assert.ok(out(i) > 3.2 && out(i) < 26.8, `light ${i} at ${out(i)} kpc`);
+  for (let i = 0; i < h.streams.count; i++) assert.ok(out(i) > 1.5 && out(i) < 26.8, `light ${i} at ${out(i)} kpc`);
   // Played, a light keeps its place among the corners: none moves faster than they do.
   const before = h.streams.at.slice();
   h.to(middle_s + MYR);
@@ -212,7 +230,7 @@ test("today's moment is today's still picture: every torn star's strand lies whe
 test("tidal dwarfs: one takes its stars off its tail, lives on past it, and is blue while its gas lasts", () => {
   const each = 683 * 1e26;
   const blue = { seen_w: 1e26 * 1e6, linear_srgb: [0.5, 0.9, 2], bands: {} };
-  const lit = [{ part: "ring", young: blue, old: { ...per, seen_w: 1e26 * 1e8 } }] as unknown as GalaxyLightPart[];
+  const lit = hostParts(blue, { ...per, seen_w: 1e26 * 1e8 }) as unknown as GalaxyLightPart[];
   const [from_s, end] = [T / 8 + 20 * MYR, T / 8 + 1500 * MYR];
   const w = (more: Partial<TidalDwarf> = {}): TidalDwarf => ({
     from_s,
@@ -233,8 +251,8 @@ test("tidal dwarfs: one takes its stars off its tail, lives on past it, and is b
   const all = each * (1e8 + 1e6);
   for (const at of [10, 30, 45, 200, 960, 990, 1200, 1500]) {
     g.to(T / 8 + at * MYR);
-    const drawn = total(g.dwarfs) + total(g.streams) + g.host * all;
-    assert.ok(Math.abs(drawn / all - 1) < 1e-9, `${at}: ${drawn / all}`);
+    const drawn = total(g.dwarfs) + total(g.streams) + (g.host - taken(g)) * all;
+    assert.ok(Math.abs(drawn / all - 1) < 0.03 * RING, `${at}: ${drawn / all}`);
   }
   assert.ok(Math.abs(total(g.dwarfs) / ((all / 1e8) * 5e4) - 1) < 1e-6);
   assert.ok(near(middle(g.dwarfs), [60, 0, 0]) < 0.2, String(middle(g.dwarfs)));
@@ -255,7 +273,7 @@ test("tidal dwarfs: one takes its stars off its tail, lives on past it, and is b
   const torn = of(w({ torn: true, to_s: T / 8 + 300 * MYR }));
   torn.to(T / 8 + 301 * MYR);
   assert.equal(torn.dwarfs.count, 0);
-  assert.ok(Math.abs(total(torn.streams) / ((all / 1e8) * 4e5) - 1) < 1e-6);
+  assert.ok(Math.abs(total(torn.streams) / (taken(torn) * all) - 1) < 0.02);
 });
 
 test("tails: one still there at the present is drawn whole then, not faded out", () => {
@@ -305,4 +323,17 @@ test("a companion that merges goes over into the galaxy, and is not gone in one 
     last = now;
   }
   assert.ok(whole > 0 && last === 0);
+});
+
+test("the disc's turning: smooth through the kernel's rows, its speed too, and steady past them", () => {
+  const m = { turns: [[0, -3, 1], [2, -1.5, 0.5], [6, 0, 0.25]] as [number, number, number][] };
+  assert.deepEqual([0, 2, 6].map((t) => turnedAt(m, t)), [-3, -1.5, 0]);
+  assert.equal(turnedAt(m, 8), 0.5);
+  for (const [t, w] of m.turns.map(([t, , w]) => [t, w] as const)) {
+    if (t) assert.ok(Math.abs((turnedAt(m, t) - turnedAt(m, t - 1e-6)) / 1e-6 - w) < 1e-5, `into ${t}`);
+    if (t < 6) assert.ok(Math.abs((turnedAt(m, t + 1e-6) - turnedAt(m, t)) / 1e-6 - w) < 1e-5, `out of ${t}`);
+  }
+  assert.equal(turnedAt({ turns: [] }, 5), 0);
+  const [x, y] = turnedBy([1, 0, 0], Math.PI / 2);
+  assert.ok(Math.abs(x) < 1e-12 && Math.abs(y - 1) < 1e-12);
 });

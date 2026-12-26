@@ -27,7 +27,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf } from "../../../renderer/src/index.ts";
+  import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { builtFrom, builtRound } from "./built-here.ts";
@@ -953,7 +953,10 @@
         ? { positions: belly.landed.places, normals: belly.landed.normals, indices: belly.landed.faces.plate }
         : { ...joined([surfaces.hull, surfaces.tanks]), albedo: albedo.hull?.[1] ?? LANDER_HULL_ALBEDO };
       const livery = throughAir ? standardLivery(craftName, plate, belly ? "belly" : "tail", m.look) : m.look;
-      return { mesh: { ...mesh, surfaces }, albedo, library: pk.library, ...(belly ? { belly } : {}), ...(livery ? { livery } : {}) };
+      const recipe = build as unknown as BuildRecipe;
+      const { placed: laid } = placeBuild(recipe, pk.palette);
+      const own = belly ? [] : [...partLamps(laid), ...runningLights(laid, lightsSetting(recipe, laid))];
+      return { ...(own.length ? { lamps: own } : {}), mesh: { ...mesh, surfaces }, albedo, library: pk.library, ...(belly ? { belly } : {}), ...(livery ? { livery } : {}) };
     } catch {
       return null;
     }
@@ -1403,13 +1406,19 @@
         const ox = p[0] - landerAt[0];
         const oy = p[1] - landerAt[1];
         const h = Math.hypot(ox, oy);
-        if (landerShip?.belly ? landerShip.belly.lamps[i]?.beacon : h < 0.05 * Math.max(1, landerH)) {
+        // Its own lamps carry their own numbers: a belly lander's are all its own, a tail lander's come after the stock five.
+        const l = landerShip?.belly ? landerShip.belly.lamps[i] : landerShip ? landerShip.lamps?.[i - 5] : undefined;
+        if (l && l.beam_deg >= 180) {
+          out.push(lampOf(`lander/lamp-${i}`, l.flash_s ? { ...l, flux_lm: l.flux_lm * Math.max(1e-4, flashAt(l.flash_s, lampClock, l.lit)) } : l, p));
+          continue;
+        }
+        if (!l && h < 0.05 * Math.max(1, landerH)) {
           if (beacon) out.push(lampOf(`lander/beacon-${i}`, beacon, p));
           continue;
         }
         const down = Math.sin((40 * Math.PI) / 180);
         const across = Math.cos((40 * Math.PI) / 180);
-        out.push(lampOf(`lander/flood-${i}`, flood, p, [(ox / h) * across, (oy / h) * across, -down]));
+        out.push(lampOf(`lander/flood-${i}`, l ?? flood, p, [(ox / h) * across, (oy / h) * across, -down]));
       }
     }
     // The engines' flame lights what it comes down to, as any lamp does.
@@ -1422,7 +1431,7 @@
     }
     if (builtLit)
       for (const { thing: t, stand } of stands)
-        if (!t.wrecked) for (const [i, l] of t.model.lamps.entries()) out.push(lampOf(`${t.id}/lamp-${i}`, l.flash_s ? { ...l, flux_lm: l.flux_lm * Math.max(1e-4, flashAt(l.flash_s, lampClock)) } : l, builtPoint(stand, l.at), builtWay(stand, l.aim)));
+        if (!t.wrecked) for (const [i, l] of t.model.lamps.entries()) out.push(lampOf(`${t.id}/lamp-${i}`, l.flash_s ? { ...l, flux_lm: l.flux_lm * Math.max(1e-4, flashAt(l.flash_s, lampClock, l.lit)) } : l, builtPoint(stand, l.at), builtWay(stand, l.aim)));
     for (const l of placed) {
       const lamp = placedLamp(l);
       if (lamp) out.push(lamp);
@@ -1976,7 +1985,7 @@
    * that changes the picture draws it once (`groundStage.invalidate()`, below) and it rests and sharpens.
    */
   function moving(): boolean {
-    const on = phase === "flying" || (phase === "down" && (WALK_KEYS.some((k) => held.has(k)) || !!seaNow || !!skyHere?.falls || !!lightningHere || (builtLit && !calm && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
+    const on = phase === "flying" || (phase === "down" && (WALK_KEYS.some((k) => held.has(k)) || !!seaNow || !!skyHere?.falls || !!lightningHere || (landerLit && !calm && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
     if (!on) last = 0;
     return on;
   }

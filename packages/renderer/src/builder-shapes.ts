@@ -122,8 +122,6 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
       g.setAttribute("uv", new BufferAttribute(m.uvs, 2));
       g.setIndex(new BufferAttribute(m.indices, 1));
       g.userData.metres = true;
-      // A solid's corners are the build's own (y across, z up), but a part on a hull is turned to its clock: turn it back.
-      if (s.solids && q.built.place === "hull") g.rotateX(((q.roll_deg - 90) * Math.PI) / 180);
       out.push({ geometry: g, finish });
     }
     return out;
@@ -484,7 +482,8 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
  * the viewer's side (the mock-up's Cutaway), so what they hold shows. */
 export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}): ShapePiece[] {
   const L = q.part.shape.length_m;
-  const flat = q.part.kind === "solar" || q.part.kind === "radiator" || q.part.kind === "dish" || q.part.kind === "wing" || (q.part.kind === "shell" && q.part.shape.hint === "panel");
+  // A flat-sided part's corners are the build's own (y across, z up), wherever it is clipped: it is not turned to its clock.
+  const flat = !q.part.shape.solids && (q.part.kind === "solar" || q.part.kind === "radiator" || q.part.kind === "dish" || q.part.kind === "wing" || (q.part.kind === "shell" && q.part.shape.hint === "panel"));
   // A many-sided body (an octagonal probe bus) is drawn with that many sides round.
   const pieces = local(q, (q.part.shape.hint !== "truss" && q.part.shape.sides) || seg, o.cut === true);
   // A turned part (at a port, flipped, on a turned carrier): its own axes, as columns, set on the shape about its centre.
@@ -515,7 +514,8 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
   return pieces;
 }
 
-/** The part a ship's name is lettered on: its biggest crew or tank part, one on the axis or the viewer's side first. */
+/** The part a ship's name is lettered on: its biggest crew or tank part, one on the axis or the viewer's side first;
+ * or the hull round it, when it is inside one. */
 export function nameCarrier(placed: readonly PlacedPart[]): PlacedPart | null {
   let best: PlacedPart | null = null;
   let score = 0;
@@ -527,5 +527,16 @@ export function nameCarrier(placed: readonly PlacedPart[]): PlacedPart | null {
     const a = q.part.shape.length_m * q.part.shape.radius_m * (q.part.kind === "habitat" ? 3 : 1) * near;
     if (a > score) (score = a), (best = q);
   }
-  return best;
+  return best && (hullOver(best, placed) ?? best);
+}
+
+/** The hull that hides a part: a closed shell wider than it, on the same line, over its middle. */
+function hullOver(q: PlacedPart, placed: readonly PlacedPart[]): PlacedPart | undefined {
+  const { length_m: L, radius_m: R } = q.part.shape;
+  const mid = q.x0 + L / 2;
+  return placed.find((h) => {
+    const s = h.part.shape;
+    if (h.part.kind !== "shell" || s.hint !== "lathe" || s.radius_m <= R || s.length_m < 0.6 * L) return false;
+    return h.x0 < mid && h.x0 + s.length_m > mid && Math.hypot(h.y - q.y, h.z - q.z) < 0.1 * R;
+  });
 }

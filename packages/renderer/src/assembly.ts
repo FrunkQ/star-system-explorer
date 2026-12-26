@@ -2,6 +2,7 @@
 // where it sat, and where it moved to; the station on a day is the build of every element there that day, each where
 // its latest placement put it. One mechanism for any construct that grew or was rearranged in orbit (the ISS, Mir,
 // Tiangong), read from pack data, never a special per station.
+import type { Livery } from "./belly-lander.ts";
 import { heldFiles, type Part, type ShipState } from "../../ui-contract/src/index.ts";
 import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
 import type { Rocket } from "./rockets.ts";
@@ -59,7 +60,7 @@ export function assemblyAt(a: Assembly, day: string): { build: BuildRecipe; note
     left = left.filter((b) => !done.has(b.key));
   }
   for (const b of left) notes.push(here.has(b.on ?? "") ? `${b.key} and its carrier ${b.on} hold each other up, so they are left out.` : `${b.key} sits on ${b.on}, which was not there on ${day}, so it is left out.`);
-  return { build: { format: "sse.build/1", name: a.name, parts: out }, notes, present: out.map((b) => b.key) };
+  return { build: { format: "sse.build/1", name: a.name, parts: out, running_lights: 0 }, notes, present: out.map((b) => b.key) };
 }
 
 /** The days the station changed: each first placement, each move and each leaving, in order, with what happened. */
@@ -110,17 +111,25 @@ export interface CraftDesign {
   states?: ShipState[];
 }
 
-/** Every design built from parts in the stack's packs, a later pack's design of the same id winning (as the kernel's
+/** A design's build wearing its livery (its `look`), unless the build already has one of its own. */
+export function dressed(build: BuildRecipe, look: unknown): BuildRecipe {
+  return look && typeof look === "object" && !build.looks?.livery ? { ...build, looks: { ...build.looks, livery: look as Livery } } : build;
+}
+
+/** The last year of real craft: one flown by then is a record of what was, so it is given no lights we made up. */
+const FLOWN_BY = 2025;
+
+/** Every design built from parts in the stack's packs, its `look` worn by its build, a later pack's design of the same id winning (as the kernel's
  * `ShipParts::from_stack` reads them). */
 export function packDesigns(packs: readonly unknown[]): CraftDesign[] {
   const out = new Map<string, CraftDesign>();
   for (const p of packs) {
     const list = (p as { provides?: { other?: { designs?: unknown } } }).provides?.other?.designs;
     if (!Array.isArray(list)) continue;
-    for (const d of list as { id?: unknown; name?: unknown; class?: unknown; about?: unknown; year?: unknown; states?: unknown; made?: { build?: unknown } }[]) {
+    for (const d of list as { id?: unknown; name?: unknown; class?: unknown; about?: unknown; year?: unknown; states?: unknown; look?: unknown; made?: { build?: unknown } }[]) {
       const b = d?.made?.build as BuildRecipe | undefined;
       if (typeof d?.id !== "string" || !b || b.format !== "sse.build/1" || !Array.isArray(b.parts)) continue;
-      out.set(d.id, { id: d.id, name: typeof d.name === "string" ? d.name : d.id, ...(typeof d.class === "string" ? { class: d.class } : {}), ...(typeof d.about === "string" ? { about: d.about } : {}), ...(typeof d.year === "number" ? { year: d.year } : {}), build: b, ...(Array.isArray(d.states) && d.states.length ? { states: d.states as ShipState[] } : {}) });
+      out.set(d.id, { id: d.id, name: typeof d.name === "string" ? d.name : d.id, ...(typeof d.class === "string" ? { class: d.class } : {}), ...(typeof d.about === "string" ? { about: d.about } : {}), ...(typeof d.year === "number" ? { year: d.year } : {}), build: dressed(typeof d.year === "number" && d.year <= FLOWN_BY && b.running_lights === undefined ? { ...b, running_lights: 0 } : b, d.look), ...(Array.isArray(d.states) && d.states.length ? { states: d.states as ShipState[] } : {}) });
     }
   }
   return [...out.values()];

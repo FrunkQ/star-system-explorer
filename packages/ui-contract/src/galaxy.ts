@@ -230,6 +230,9 @@ export interface GalaxyMotion {
   strands: MotionStrand[];
   /** No strand is narrower than this spread. */
   least_kpc: number;
+  /** How the disc's pattern turns: rows of date, radians from where it is today, and radians a second; between two the
+   * speed changes evenly. Empty for a galaxy whose growth is not told. */
+  turns: [number, number, number][];
 }
 /** One strand of stars lost together. A star on it keeps its offset q, and goes round the strand's orbit `lam` times as
  * far out and as slowly: at `lam` times the place the orbit has `since / lam` after the strand left. */

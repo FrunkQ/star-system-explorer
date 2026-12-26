@@ -9,6 +9,8 @@
 // sized from its height alone. Where the lander is the party's own ship (LR6b), the caller passes the ship's model
 // (ship-mesh.ts `shipMesh`, from its design) and its style's albedos as `ship`: it stands on its tail, its drive
 // down, at its own length, its lamps on its sides near the ground.
+import { flashAt, hueOf } from "./ground-built.ts";
+import type { ShipLamp } from "./running-lights.ts";
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { Fn, abs, cameraPosition, dot, exp, float, mix, normalWorld, normalize, positionLocal, positionWorld, sin, step, fract, uniform, uv, vec3, vec4 } from "three/tsl";
@@ -19,6 +21,9 @@ import type { BellyShip, Cover, Livery, PosedShip } from "./belly-lander.ts";
 import { liveryPaint, standardLivery, type LiveryPaint } from "./livery.ts";
 import type { Library } from "./materials/library.ts";
 
+/** The smallest a ship's own lit lamp draws, its radius over its distance from the eye (a picture choice, fudge MS3-glare). */
+export const LAMP_DOT = 0.0015;
+
 /** A ship's own model for the ground: its mesh (x along the ship from the stern, metres) and each surface's albedo. */
 export interface LanderShip {
   mesh: ShipMesh;
@@ -28,6 +33,8 @@ export interface LanderShip {
   /** How it is painted (livery.ts `standardLivery` with its design's `look` over it; absent: plain), and the library its materials are read from. */
   livery?: Livery;
   library?: Library;
+  /** Its own lamps when it stands on its tail (a belly lander names its own): added to the stock ones, in its build's frame. */
+  lamps?: ShipLamp[];
 }
 
 /** Where the lander stands and how it looks, in the site's frame (the same metres as the surface's meshes). */
@@ -87,8 +94,8 @@ export interface LanderOnGround {
   readonly group: Group;
   set(pose: LanderPose | null): void;
   /** Each frame: the scene is drawn about the eye, so the lander is placed relative to it; the look picks the paint. */
-  place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe"): void;
-  /** The lamps' places in the site's frame, for tests and marks. */
+  place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null): void;
+  /** The lamps' places in the site's frame, for tests and marks: a tail lander's five stock ones, then its own. */
   lamps(): [number, number, number][];
   /** Its base in the site's metres: the middle of the face its engines are on, and how wide. */
   base(): { at: [number, number, number]; r_m: number } | null;
@@ -275,8 +282,24 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   // The ship's own model, when set: built once per ship, its parts painted like the stock shape's.
   const own = new Group();
   group.add(own);
-  let ownParts: { mesh: Mesh; lit: Material; lamp?: boolean }[] = [];
-  let ownLamps: [number, number, number][] = [];
+  let ownParts: { mesh: Mesh; lit: Material; lamp?: number; small?: boolean }[] = [];
+  let ownLamps: { at: [number, number, number]; l?: ShipLamp }[] = [];
+  /** The materials of its coloured and flashing lamps, one for each way of burning. */
+  const burns = new Map<string, { mat: MeshBasicNodeMaterial; on: { value: number }; l: ShipLamp }>();
+  const burnOf = (l: ShipLamp | undefined) => {
+    if (!l || (!l.flash_s && !l.colour_nm)) return lampMat;
+    const id = `${l.flash_s ?? 0}|${l.lit ?? ""}|${l.colour_nm ?? ""}`;
+    let b = burns.get(id);
+    if (!b) {
+      const on = uniform(1);
+      const mat = new MeshBasicNodeMaterial();
+      mat.colorNode = paint.glow(uLamp.mul(vec3(...hueOf(l))).mul(on) as Node<"vec3">);
+      burns.set(id, (b = { mat, on, l }));
+    }
+    return b.mat;
+  };
+  /** A lit lamp's radius in the lander's own units, 0 while they are out. */
+  let lampR = 0;
   let ownOf: LanderShip | null = null;
   let ownBase: Base = base;
   let ownPaint: LiveryPaint | null = null;
@@ -298,11 +321,13 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   const lampsOn = () => {
     for (const lp of ownLamps) {
       const g = new SphereGeometry(1, 8, 6);
-      const m = new Mesh(g, lampMat);
-      m.position.set(...lp);
+      const lit = burnOf(lp.l);
+      const m = new Mesh(g, lit);
+      m.position.set(...lp.at);
       m.frustumCulled = false;
       own.add(m);
-      ownParts.push({ mesh: m, lit: lampMat, lamp: true });
+      // A small lamp is a smaller disc than a floodlight.
+      ownParts.push({ mesh: m, lit, lamp: lp.l ? Math.min(1, Math.max(0.35, Math.sqrt(lp.l.flux_lm / 20000))) : 1, small: !!lp.l });
     }
   };
   // The stock shape's own livery: its body and cabin measured in metres at its height, so its plates are as big as any ship's.
@@ -383,7 +408,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     ownStates = { entry: mesh(b.entry), landed: mesh(b.landed) };
     const [hlo, hhi] = [own01(b.hull[0]), own01(b.hull[1])];
     ownBase = { r: (hhi[1] - hlo[1]) / 2, long: (hhi[0] - hlo[0]) / 2, z: hlo[2], jets: b.jets.map((j) => ({ at: own01(j.at), r: j.r_m / H })) };
-    ownLamps = b.lamps.map((l) => own01(l.at));
+    ownLamps = b.lamps.map((l) => ({ at: own01(l.at), l }));
     lampsOn();
   };
   const buildOwn = (sh: LanderShip) => {
@@ -430,9 +455,10 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     const z = Math.min(0.5, (hlo[0] - lo[0]) / len + 0.06);
     for (let i = 0; i < 4; i++) {
       const b = Math.PI / 2 + (i * Math.PI) / 2;
-      ownLamps.push([Math.cos(b) * r * 1.05, Math.sin(b) * r * 1.05, z]);
+      ownLamps.push({ at: [Math.cos(b) * r * 1.05, Math.sin(b) * r * 1.05, z] });
     }
-    ownLamps.push([0, 0, (hhi[0] - lo[0]) / len]);
+    ownLamps.push({ at: [0, 0, (hhi[0] - lo[0]) / len] });
+    for (const l of sh.lamps ?? []) ownLamps.push({ at: [l.at[1] / len, l.at[2] / len, (l.at[0] - lo[0]) / len], l });
     lampsOn();
   };
 
@@ -505,16 +531,23 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       // Unlit lamps shrink to nothing rather than hide: they are drawn every frame, so their glow's pipeline is built
       // with the lander's first frame and the first lit frame (slow on software GL) builds nothing new.
       for (const q of parts) if (q.lamp) q.mesh.scale.setScalar(on ? 1 : 0);
-      for (const q of ownParts) if (q.lamp) q.mesh.scale.setScalar(on ? lr : 0);
+      lampR = on ? lr : 0;
+      for (const q of ownParts) if (q.lamp) q.mesh.scale.setScalar(lampR * q.lamp);
     },
-    place(eye, l) {
+    place(eye, l, t_s = null) {
       if (!pose) return;
+      for (const b of burns.values()) b.on.value = flashAt(b.l.flash_s, t_s, b.l.lit);
       group.position.set(pose.at_m[0] - eye[0], pose.at_m[1] - eye[1], pose.ground_m - eye[2]);
+      // A running light is seen from far past where its glass is wider than a dot, so it never draws smaller than one.
+      if (lampR > 0) {
+        const dot = (LAMP_DOT * group.position.length()) / group.scale.x;
+        for (const q of ownParts) if (q.lamp && q.small) q.mesh.scale.setScalar(Math.max(lampR * q.lamp, dot));
+      }
       if (l !== look) ((look = l), paintFor(l));
     },
     lamps() {
       if (!pose) return [];
-      return (ownParts.length ? ownLamps : lampPlaces).map(([x, y, z]) => new Vector3(x, y, z).applyMatrix4(frame).toArray() as [number, number, number]);
+      return (ownParts.length ? ownLamps.map((l) => l.at) : lampPlaces).map(([x, y, z]) => new Vector3(x, y, z).applyMatrix4(frame).toArray() as [number, number, number]);
     },
     base() {
       // Several nozzles give the light of one as wide as all of them, from their middle.
@@ -525,6 +558,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     },
     dispose() {
       dropOwn();
+      for (const b of burns.values()) b.mat.dispose();
       for (const b of bodies) b.dressed?.dispose();
       stockPaint?.dispose();
       for (const g of geoms) g.dispose();

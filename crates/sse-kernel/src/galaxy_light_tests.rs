@@ -512,3 +512,42 @@ fn a_companion_told_in_time_bins_does_not_flare() {
         assert!(born.iter().all(|b| b.0 > 0.0));
     }
 }
+
+/// The disc's pattern turns as the chart's own arms do, and is where the chart
+/// has it today.
+#[test]
+fn a_disc_turns_as_its_charts_arms_do() {
+    let mut k = open("h2");
+    let address = "u:h2/cell:-1.1.-1/halo:1";
+    let r = send(&mut k, json!({"op":"galaxy_motion","address":address}));
+    let gyr = 3.15576e16;
+    let turns: Vec<[f64; 3]> = r["motion"]["turns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| [0, 1, 2].map(|i| t[i].as_f64().unwrap()))
+        .collect();
+    assert!(turns.len() > 10 && turns.windows(2).all(|w| w[0][0] < w[1][0]));
+    assert_eq!(turns.last().unwrap()[1], 0.0);
+    let at = |t: f64| {
+        let i = turns
+            .partition_point(|r| r[0] <= t)
+            .clamp(1, turns.len() - 1);
+        let (a, b) = (turns[i - 1], turns[i]);
+        let (h, x) = (b[0] - a[0], t - a[0]);
+        a[1] + a[2] * x + (b[2] - a[2]) * x * x / (2.0 * h)
+    };
+    let mut arm = |t: f64| {
+        let r = send(
+            &mut k,
+            json!({"op":"galaxy_chart","cell":[-1,1,-1],"halo":"halo:1","at_gyr":t}),
+        );
+        let first = &r["chart"]["arms"][0][0];
+        (first[0].as_f64().unwrap(), first[1].as_f64().unwrap())
+    };
+    let ((r0, a), (r1, b)) = (arm(12.55), arm(12.95));
+    assert_eq!(r0, r1);
+    let turned = at(12.95 * gyr) - at(12.55 * gyr);
+    println!("the crest goes {} and the pattern {turned}", b - a);
+    assert!((b - a - turned).abs() < 0.02 && turned > 1.0);
+}

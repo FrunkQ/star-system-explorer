@@ -107,6 +107,9 @@ export interface BuildRecipe {
   /** Materials and textures of the build's own (a texturized finish, YD9), kept with it like its name: presentation
    * only, never read by a sum. A part's `paint` may name one of these materials. */
   looks?: Looks;
+  /** Its running lights, 0 (none) to 1 (as many as fit), put where its shape says (running-lights.ts). Absent: the
+   * plain set on a craft with engines. Presentation only, never read by a sum. */
+  running_lights?: number;
   /** Ways laid on the ground round it (BM1): each through its points, metres east and north of the build's own middle. */
   ways?: BuiltWay[];
 }

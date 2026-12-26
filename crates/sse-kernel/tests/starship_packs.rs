@@ -56,8 +56,9 @@ fn every_ship_is_summed() {
     let m2_per_n =
         rule["v"].as_f64().unwrap() / drive["figures"]["thrust_n"]["v"].as_f64().unwrap();
     let designs = ships["provides"]["other"]["designs"].as_array().unwrap();
-    assert_eq!(designs.len(), 17);
-    for d in designs {
+    assert_eq!(designs.len(), 16);
+    let ours = parts["provides"]["other"]["designs"].as_array().unwrap();
+    for d in designs.iter().chain(ours) {
         let r = ask(&mut k, json!({"op": "ship_sums", "design": d["id"]}));
         assert_eq!(r["type"], "ship_sums_are", "{r}");
         let (t, rec) = (&r["sums"]["totals"], &r["sums"]["record"]);
@@ -88,4 +89,90 @@ fn every_ship_is_summed() {
             seen.push(&p["key"]);
         }
     }
+}
+
+/// The light drop ship lands from orbit on a world like Earth and, with its kit left on the ground, has the hydrogen
+/// to take its people (a tonne of them) back to orbit; the figures its landing reads are the ones its own parts add up to.
+#[test]
+fn the_light_drop_ship_lands_and_leaves_again() {
+    let parts = read("store-packs/starship-parts/pack.json");
+    let design = &parts["provides"]["other"]["designs"][0];
+    let ship: sse_nav::descent::Lander = serde_json::from_value(design["lander"].clone()).unwrap();
+    let engine = ship.engine.as_ref().unwrap();
+    let mut k = Kernel::new();
+    let r = ask(
+        &mut k,
+        json!({"op": "load_stack", "packs": [
+            read("packs/base-reference/pack.json"),
+            read("packs/base-tech/pack.json"),
+            read("packs/base-parts/pack.json"),
+            parts
+        ]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let r = ask(&mut k, json!({"op": "ship_sums", "design": design["id"]}));
+    let t = &r["sums"]["totals"];
+    println!("{t}");
+    let (dry, fuel, thrust, exhaust) = (
+        t["dry_t"].as_f64().unwrap() * 1000.0,
+        t["propellant_t"].as_f64().unwrap() * 1000.0,
+        t["thrust_n"].as_f64().unwrap(),
+        t["exhaust_km_s"].as_f64().unwrap(),
+    );
+    let cargo = design["made"]["build"]["cargo_t"].as_f64().unwrap() * 1000.0;
+    for (stated, sum) in [
+        (ship.mass_kg, dry + fuel + cargo),
+        (engine.propellant_kg, fuel),
+        (engine.vacuum_thrust_n.unwrap(), thrust),
+        (engine.vacuum_isp_s.unwrap() * 9.80665 / 1000.0, exhaust),
+    ] {
+        assert!((stated / sum - 1.0).abs() < 0.02, "{stated} against {sum}");
+    }
+
+    let s = sse_nav::settings();
+    let air = sse_nav::scenario::iso_air(1.225, 250.0, 0.029, 1.4, 9.81);
+    let earth = sse_nav::descent::World {
+        name: "Earth".into(),
+        radius_m: 6.371e6,
+        gravity_m_s2: 9.81,
+        ground_m: 0.0,
+        air: &air,
+        sutton_graves_k: s.descent.sutton_graves["N2-O2"],
+        surface_wind_m_s: 0.0,
+    };
+    let entry = sse_nav::descent::EntryState {
+        altitude_m: 122_000.0,
+        speed_m_s: 7820.0,
+        flight_path_deg: -2.0,
+    };
+    let d = sse_nav::descent::descend(&s.descent.run, &earth, &ship, &entry);
+    println!("{:?}", d.outcome);
+    assert_eq!(d.outcome.result, "landed", "{:?}", d.outcome);
+    assert!(d.outcome.peak_heat_w_cm2 < ship.heat_limit_w_cm2);
+    let kit = 1000.0;
+    let wet_t = (ship.mass_kg - kit - d.outcome.propellant_used_kg) / 1000.0;
+    let climber: sse_nav::Ship = serde_json::from_value(json!({
+        "name": "Dunlin", "wet_t": wet_t, "dry_t": (ship.mass_kg - kit - engine.propellant_kg) / 1000.0, "crew": 2, "reserve": 0.0,
+        "accel_g": engine.vacuum_thrust_n.unwrap() / (wet_t * 1000.0) / 9.80665,
+        "exhaust_km_s": exhaust,
+    }))
+    .unwrap();
+    let sys = sse_nav::scenario::sol();
+    let body = sys.body("Earth").unwrap();
+    let at = sse_nav::entry::at_world(
+        &s.entry,
+        &s.descent,
+        &climber,
+        body,
+        body.air.as_ref(),
+        0.0,
+        String::new(),
+    );
+    let up = at.checks.iter().find(|c| c.id == "take-off").unwrap();
+    println!("{:?}", up.figures);
+    assert!(
+        up.figures["delta_v_m_s"] < up.figures["usable_delta_v_m_s"],
+        "{:?}",
+        up.figures
+    );
 }
