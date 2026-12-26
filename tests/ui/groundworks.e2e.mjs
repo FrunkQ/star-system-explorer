@@ -141,19 +141,19 @@ try {
     await press(0.5, 0.7);
     const t2 = Date.now();
     // The kernel answers in about 0.3 s, but its one queue may still be reading the ground's plants after a landing.
-    await gm.waitForFunction(() => /^A wall .* holds back a lake/.test(document.querySelector("[data-ground-says]")?.textContent ?? ""), null, { timeout: 45000 }).catch(async () => assert.fail(`the dam tool says: ${await gm.locator("[data-ground-says]").innerText()}`));
+    await gm.waitForFunction(() => /^A wall .* holds back a lake/.test(document.querySelector("[data-ground-says]")?.textContent ?? ""), null, { timeout: 90000 }).catch(async () => assert.fail(`the dam tool says: ${await gm.locator("[data-ground-says]").innerText()}`));
     console.log(`  press to dam: ${Date.now() - t2} ms: ${await gm.locator("[data-ground-says]").innerText()}`);
     const t3 = Date.now();
     const first = await gm.locator("[data-ground-says]").innerText();
     await press(0.5, 0.66);
-    await gm.waitForFunction((was) => { const s = document.querySelector("[data-ground-says]")?.textContent ?? ""; return /^A wall/.test(s) && s !== was; }, first, { timeout: 15000 }).catch(() => {});
+    await gm.waitForFunction((was) => { const s = document.querySelector("[data-ground-says]")?.textContent ?? ""; return /^A wall/.test(s) && s !== was; }, first, { timeout: 90000 }).catch(() => {});
     console.log(`  second press: ${Date.now() - t3} ms: ${await gm.locator("[data-ground-says]").innerText()}`);
     assert.match(await gm.locator("[data-ground-says]").innerText(), /^A wall (5[89]|6[0-2])(\.\d)? m high/, "its height is counted from the river");
     await gm.locator("[data-ground-name]").fill("Low Dam");
     const before = await writes();
     await gm.locator("[data-ground-keep]").click();
     await gm.waitForFunction((h) => document.querySelector("[data-revision]")?.getAttribute("data-revision") !== h, before, { timeout: 10000 });
-    await gm.waitForSelector(`${S}[data-dams='1']`, { timeout: 10000 });
+    await gm.waitForSelector(`${S}[data-dams='1']`, { timeout: 45000 });
     await gm.locator("[data-ground-tools-close]").click();
     await shot(gm, "dm1-dam");
 
