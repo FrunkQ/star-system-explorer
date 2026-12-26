@@ -181,10 +181,10 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | `life_pigments` | Terashima et al. 2009, Plant Cell Physiol. 50, 684 | green light is folded through a leaf and mostly taken | abstract read | |
 | `life_plants` (VG4) | McMahon 1973, Science 179, 1201 | height against thickness follows elastic buckling | exists (PubMed) | the quarter is from the abstract's subject, page not read |
 | `sse.life.leaf_layers` (VG4) | Monsi and Saeki 2005 (translation of 1953), Annals of Botany 95, 549 | light fades exponentially through leaf layers | exists (PubMed 15661751) | page not read |
-| `life_plants` | Horn 1971, Adaptive Geometry of Trees | many thin layers in bright light, one in dim | unverified | book |
+| `life_plants`, `sse.life.leaf_layers` | Horn 1971, Adaptive Geometry of Trees; Givnish 2020, American Naturalist, doi:10.1086/708498 | many thin layers in bright light, one in dim | confirmed by reviews (book not read); Horn's reason disputed | Givnish: Horn's model favours one layer in any light on growth per unit spent; other gains may still favour many |
 | `life_plants` | Kuuluvainen 1992, Oikos 65, 275 | narrow crowns for a low sun, broad for a high one | abstract read | |
 | `life_plants` | Wright et al. 2017, Science 357, 917 | leaf size follows water, warmth and frost | exists (PubMed) | |
-| `life_living` (VG2) | Selby 1993, Hillslope Materials and Processes | loose soil rests at 30 to 35 degrees | unverified | book |
+| `life_living` (VG2) | Dong et al. 2022, Frontiers in Earth Science, doi:10.3389/feart.2021.777467 | loess slopes are nearly all under 30 degrees | passage read | only `slope_full_deg`; the 60 degrees where cover ends has no source (fudge VG2-living-cover) |
 
 ## Counts
 

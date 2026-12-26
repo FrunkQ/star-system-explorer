@@ -98,6 +98,7 @@ STOP = set(
     Astronomy Astrophysics Astrophysical Journal Review Reviews Letters Proceedings Annual Society Monthly
     Notices Geophysical Research Physics Physical Nature Science Sciences Icarus Academy Academies Press
     University Institute Survey Conference Symposium Meeting Workshop Report Bulletin Transactions
+    Dover Wiley Springer Publishing Engineers Houches Mary Syfy Amazon
     Christmas Easter Monday Tuesday Wednesday Thursday Friday Saturday Sunday
     """.split()
 )
@@ -240,8 +241,13 @@ def json_strings(o, path, ctx):
             )
             yield path, joined, here
     elif isinstance(o, list):
+        # A plain string in a list is how most blocks write their "references".
         for i, v in enumerate(o):
-            yield from json_strings(v, f"{path}[{i}]", ctx)
+            p = f"{path}[{i}]"
+            if isinstance(v, str):
+                yield p, v, ctx
+            else:
+                yield from json_strings(v, p, ctx)
 
 
 def pieces(path):

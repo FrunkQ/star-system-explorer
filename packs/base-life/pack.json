@@ -2390,7 +2390,7 @@
     "ignition_slope": 48.0,
     "ignition_offset": 9.08,
     "sources": [
-     "Loose soil rests at up to about 30 to 35 degrees, and roots hold it on steeper ground (Selby 1993, Hillslope Materials and Processes, 2nd ed., Oxford)",
+     "Full cover up to 30 degrees: the slopes of loess, a loose soil, are nearly all under 30 degrees (Dong et al. 2022, Frontiers in Earth Science, https://doi.org/10.3389/feart.2021.777467). The 60 degrees where cover ends has no source (fudge VG2-living-cover)",
      "Fire ignition index clamp(48 r - 9.08) with the O2 mixing ratio r: COPSE reloaded, Lenton, Daines and Mills 2018, Earth-Science Reviews 178, 1, https://doi.org/10.1016/j.earscirev.2017.12.004"
     ]
    },
@@ -2418,6 +2418,7 @@
     "sources": [
      "McMahon, T. 1973, Science 179, 1201, https://doi.org/10.1126/science.179.4079.1201: a tree's height against its thickness follows elastic buckling (after Greenhill 1881), and the trees measured stand at about a quarter of the height at which they would buckle; crowded ones stand nearer it, and 0.45 is used",
      "Horn, H. S. 1971, The Adaptive Geometry of Trees, Princeton: many thin layers of leaves in bright light, one dense layer in dim light",
+     "Givnish, T. J. 2020, The American Naturalist, https://doi.org/10.1086/708498: Horn's own model favours one layer in any light if growth per unit spent is what counts, so many layers in bright light rest on other gains: less water lost, less branch to build, less glare",
      "Kuuluvainen, T. 1992, Oikos 65, 275, https://doi.org/10.2307/3545019: narrow tall crowns catch a low sun, broad ones a high sun",
      "Wright, I. J. et al. 2017, Science 357, 917, https://doi.org/10.1126/science.aal4760: leaf size follows water, warmth and frost"
     ]
