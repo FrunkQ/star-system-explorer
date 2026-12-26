@@ -1,6 +1,6 @@
 //! R0: the one record, the level rows and the harness.
 
-use crate::harness::{closure, order_free, two_ends, End};
+use crate::harness::{closure, order_free};
 use crate::level::{Level, Levels};
 use crate::thing::*;
 use sse_chronicle::{Chronicle, Publisher, UniverseTime};
@@ -154,7 +154,7 @@ fn level(stock: &str) -> Level {
     let t = row("").replace(r#"{"type":"none","why":"scenery"}"#, stock);
     Levels::load(&[&t], &|_| true).unwrap().rows["rock"].clone()
 }
-fn child(n: u64) -> Thing {
+fn child(n: i64) -> Thing {
     let mut t = Thing::stub(addr(&format!("u:t/cell:0/feature:{n}")), "rock", 1);
     t.claims.insert("mass".into(), n);
     t
@@ -162,14 +162,14 @@ fn child(n: u64) -> Thing {
 
 #[test]
 fn closure_is_exact_for_budgets_and_bounded_for_expected() {
-    let stock: BTreeMap<String, u64> = [("mass".to_string(), 6)].into();
+    let stock: BTreeMap<String, i64> = [("mass".to_string(), 6)].into();
     let exact = level(r#"{"type":"budgets","ids":["mass"]}"#);
     let kids = [child(1), child(2), child(3)];
     assert_eq!(closure(&exact, &stock, &kids).unwrap(), 1.0);
     // One unit short is a fault, absolutely.
     assert!(closure(&exact, &stock, &kids[..2]).is_err());
     let near = level(r#"{"type":"expected","ids":["mass"],"tolerance":0.2,"why":"CC6"}"#);
-    let big: BTreeMap<String, u64> = [("mass".to_string(), 100)].into();
+    let big: BTreeMap<String, i64> = [("mass".to_string(), 100)].into();
     let ninety: Vec<Thing> = (0..9).map(|_| child(10)).collect();
     assert_eq!(closure(&near, &big, &ninety).unwrap(), 0.9);
     let half: Vec<Thing> = (0..5).map(|_| child(10)).collect();
@@ -188,7 +188,7 @@ fn the_order_test_catches_an_answer_that_leaks_order() {
     let keys: Vec<Address> = (0..4).map(|i| addr(&format!("u:t/x:{i}"))).collect();
     order_free(&keys, |a| Ok(Thing::stub(a.clone(), "rock", 1))).unwrap();
     // A maker whose answer depends on how many it made before goes red.
-    let mut n = 0u64;
+    let mut n = 0i64;
     let leaky = order_free(&keys, |a| {
         n += 1;
         let mut t = Thing::stub(a.clone(), "rock", 1);
@@ -196,20 +196,6 @@ fn the_order_test_catches_an_answer_that_leaks_order() {
         Ok(t)
     });
     assert!(leaky.is_err());
-}
-
-#[test]
-fn every_flow_has_two_ends() {
-    let e = |amount| End {
-        flow: "death".into(),
-        from: addr("u:t/sys:1"),
-        to: addr("u:t/ring:0"),
-        amount,
-    };
-    two_ends(&[e(5)], &[e(5)]).unwrap();
-    assert!(two_ends(&[e(5)], &[]).is_err(), "never arrives");
-    assert!(two_ends(&[], &[e(5)]).is_err(), "never left");
-    assert!(two_ends(&[e(5)], &[e(4)]).is_err(), "amounts differ");
 }
 
 fn authored_row(body: &str) -> String {

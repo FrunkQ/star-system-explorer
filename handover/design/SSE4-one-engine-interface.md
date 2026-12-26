@@ -90,7 +90,7 @@ Rows live in packs, one file per area (stars: `packs/base-cosmos/levels.json`; g
 | `key.version` | the level's own rule version, the same number as its stream suffix (stars: `cosmos.stars.v2`, so 2); bump when the rule's answers change; kept Things keep their old version and are read back, never redrawn. It is not the generator: `sse_core::draw::DRAW_ALGORITHM` names how every keyed number is made and changes all levels at once ("Replace the slow hash with a field draw"); a level's key version changes one level only |
 | `stock.type` | `budgets` (exact whole units, `ids` named, closes to the unit), `expected` (a count from a rate that is not yet a share of the parent's mass; `why` names the package that will close it), `none` (honest scenery; `why` required) |
 | `count`, `share`, `place`, `life` | `share`, `place` and `life` may be null (none); each is either a built-in data rule (the `CountSpec`, `PartitionSpec`, `FieldSpec`, `LifeSpec` forms `sse-resolve` already has) or `{"plugin": "<name>"}`, a named physics function registered by the crate that owns the physics |
-| `flows` | `{ "name", "to": <level id>, "stock": <id> }`: dated transfers with two ends (a star's death to its ring's gas; a belt member to a crater; a close pass to both systems) |
+| `flows` | `{ "name", "from": <level id>, "to": <level id>, "carries": [<stock id>] }`: dated transfers with two ends, carrying mass and turning together (section 3A). Names are unique across every row |
 | `keep_on` | the deeds that keep a Thing of this level |
 | `look_keeps` | `true` only where the thing would otherwise vanish (a star outside its time frame); otherwise a look never stores |
 | `facts` | the fact prefix its own numbers go under |
@@ -101,6 +101,22 @@ Rows live in packs, one file per area (stars: `packs/base-cosmos/levels.json`; g
 The rule for looking (Alex's question 5, built to the recommendation): **a look never stores,
 except where the thing would otherwise vanish; naming, visiting, scanning and editing always
 store.**
+
+## 3A. The books: dated transfers (26 Dec 2026)
+
+`sse_resolve::books`. One set of books per budget, for any level.
+
+- **Account**: a thing's address, or one named entry of it (`<world>` and `sea`).
+- **Amounts**: whole signed units by stock id. A stock listed in the row's `signed` may stand below zero (turning about an
+  axis); any other that does is a fault, found by `overdrawn` with its first date.
+- **Transfer**: `{ at_s, flow, from, to, amounts }`. One line is both what left and what arrived, so nothing can go
+  missing between two ends. Mass and the turning it carries go in the same line.
+- **State at a date** is the opening amounts plus every transfer up to it (`balance`, `held`, `under`). Nothing is stepped
+  back from now, and the order the lines were written in never shows.
+- **`Counter`** turns a slow, steady flow into whole units with no drift.
+- Pick a unit that fits 64 bits: a galaxy counts in 10⁴ M☉, a world's sea in 10¹² kg.
+
+Not there yet: storing transfers in a chronicle. The first level that needs it adds that.
 
 ## 4. The operations
 
@@ -115,7 +131,7 @@ In `sse-resolve` (pure Rust, any crate may call them):
 - The harness, `sse_resolve::harness`: `closure(level, parent, children)` (claims sum to the
   stock exactly for `budgets`, to within the row's stated tolerance for `expected`, skipped for
   `none`), `order_free(make, keys)` (the same key gives the same Thing whatever was looked at
-  first), `two_ends(flows)` (every flow out names its flow in). Each level adds one test that
+  first), `two_ends(levels, books)` (every transfer is a flow some row names, carrying only what it may). Each level adds one test that
   calls all three.
 
 - `keep_all_event(chronicle, state, things, reason, publisher)`: the same for many things in one event.
