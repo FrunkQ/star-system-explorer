@@ -37,7 +37,7 @@ export interface Relief {
 /** Patches of mantle are up to about this wide, m: a pixel wider than that holds many, and shows mostly their mix (fudge row ng1-mantle-patches). */
 const PATCH_M: readonly [number, number] = [0.25, 16];
 /** How much of the difference between mantle and bare rock is seen, near and from far: the air leaves a film of dust on bare rock, and a drift is thin at its edge. */
-const NEAR_PATCH = 0.5;
+const NEAR_PATCH = 0.35;
 const FAR_PATCH = 0.2;
 /**
  * The share of a point a mantle over `share` of the ground covers: the lowest-ranked ground first, its edge `edge` wide

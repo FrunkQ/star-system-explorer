@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mix32, low32, seedOf, unit24 } from "../src/place-noise.ts";
 import { GroundClipmap, GROUND_MARCH, rockRoundness, type ClipmapSetup } from "../src/ground-clipmap.ts";
-import { CELL_HI, CELL_LO, ROCK_MIN_M, ROCK_SALT, coveredShare, golombekQ, rockAt, rockProfile, rockShareAbove, rocksIn, rocksPerCell, stampWeight, type RockGround } from "../src/ground-rocks.ts";
+import { cellAside, CELL_HI, CELL_LO, ROCK_MIN_M, ROCK_SALT, coveredShare, golombekQ, rockAt, rockProfile, rockShareAbove, rocksIn, rocksPerCell, stampWeight, type RockGround } from "../src/ground-rocks.ts";
 import type { GroundCharacterTile } from "../src/ground-landforms.ts";
 import { NONE16 } from "../src/ground-landforms.ts";
 import { faceOf, type SurfaceTile } from "../../ui-contract/src/index.ts";
@@ -170,6 +170,20 @@ test("pinned vectors of the rock draw (the kernel's mirror, plug-in ground.rocks
     [123451, "0.074589244525", "0.082541262092", "0.034512093804", "0.000000000000", "1.000000000000", 6, 3],
     [123452, "0.068240928650", "0.070310676698", "0.029154337369", "-0.242535625036", "0.970142500145", 2, 11],
   ]);
+});
+
+test("a cell looks up to half a sample aside for its ground, as the kernel's copy does", () => {
+  assert.deepEqual([cellAside(1, 2, 1201, 80), cellAside(1, 2, 1202, 80), cellAside(0, 0, 5, 6), cellAside(3, 9, 123456, 789)], [[-2, -2], [-2, 1], [0, 0], [-69, -229]]);
+  // Rocks lie on one half of the ground only: across the line between, their number falls off evenly, never at a step.
+  const g = (px: number): RockGround | null => (Math.round(px) <= 1000 ? { share: 0.3, max_m: 2, roundness: 0.5 } : null);
+  const c = 8;
+  const count = (from: number, to: number) => {
+    let n = 0;
+    for (let i = Math.round(from * 2 ** c); i < to * 2 ** c; i++) for (let j = 0; j < 400; j++) if (rockAt(7, 0, c, i, j, 0.4, (px) => g(px))) n++;
+    return n;
+  };
+  const at = [count(999.75, 1000), count(1000.25, 1000.5), count(1000.5, 1000.75), count(1001, 1001.25)];
+  assert.ok(at[0]! > at[1]! && at[1]! > at[2]! && at[2]! > at[0]! * 0.2 && at[3] === 0, `${at}`);
 });
 
 test("the kernel's character read coarser than the tiles (as Land reads it) still reaches every node", () => {

@@ -220,7 +220,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
   }
 
   // Each class's rocks as last placed, and where the eye was then.
-  const byClass = new Map<number, { x: number; y: number; rocks: NearRock[]; sun: Float32Array }>();
+  const byClass = new Map<number, { x: number; y: number; up: number; rocks: NearRock[]; sun: Map<number, number> }>();
   let lastMap: GroundClipmap | null = null;
   let lastVersion = -1;
   // Classes placed before level 0 last moved: kept on screen until their turn comes again.
@@ -251,6 +251,9 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
     return t * t * (3 - 2 * t);
   };
 
+  /** A rock of one class as a number: its cell (whole numbers under 2^26 a side on the largest worlds' finest class). */
+  const rockKey = (r: NearRock): number => r.rock.i * 2 ** 26 + r.rock.j;
+
   let busy = false;
   return {
     group,
@@ -277,22 +280,27 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       // The class the eye has moved furthest within, as a share of its reach (new ground: all of them, one a call).
       let pick = -1;
       let worst = REPLACE_AFTER;
+      // From high up only rocks big enough to be seen are looked for, so the count goes to those.
+      const under = c.heightAt(eye[0], eye[1]);
+      const up = Number.isFinite(under) ? Math.max(0, eye[2] - under) : 0;
       for (const k of c.rockClasses) {
         const reach = SHAPE_REACH * (c.s.spacing_m / 2 ** k) / 3;
         if (reach < SHAPE_FROM_M * SHAPE_REACH) continue;
         const was = byClass.get(k);
-        const moved = !was ? Infinity : stale.has(k) ? 1e9 : Math.hypot(eye[0] - was.x, eye[1] - was.y) / reach;
+        const moved = !was ? Infinity : stale.has(k) ? 1e9 : Math.hypot(eye[0] - was.x, eye[1] - was.y, up - was.up) / reach;
         if (moved > worst) ((worst = moved), (pick = k));
       }
       if (pick >= 0) {
+        // Sunlight worked for a rock holds until the sun or the ground moves.
+        const known = stale.has(pick) ? undefined : byClass.get(pick)?.sun;
         stale.delete(pick);
-        const rocks = c.rocksNearIn(pick, eye[0], eye[1], SHAPE_FROM_M, SHAPE_REACH);
-        const s = new Float32Array(rocks.length);
-        rocks.forEach((r, i) => (s[i] = sunShare(c, r, sun, sun_radius)));
-        byClass.set(pick, { x: eye[0], y: eye[1], rocks, sun: s });
+        const rocks = c.rocksNearIn(pick, eye[0], eye[1], SHAPE_FROM_M, SHAPE_REACH, up);
+        const s = new Map<number, number>();
+        for (const { r, key } of rocks.map((r) => ({ r, key: rockKey(r) }))) s.set(key, known?.get(key) ?? sunShare(c, r, sun, sun_radius));
+        byClass.set(pick, { x: eye[0], y: eye[1], up, rocks, sun: s });
         // Pack every class's rocks into the shapes' instances, nearest for their size first, up to the cap.
         const all: { r: NearRock; s: number }[] = [];
-        for (const e of byClass.values()) e.rocks.forEach((r, i) => all.push({ r, s: e.sun[i]! }));
+        for (const e of byClass.values()) for (const r of e.rocks) all.push({ r, s: e.sun.get(rockKey(r))! });
         all.sort((a, b) => a.r.rank - b.r.rank);
         const counts = new Array<number>(meshes.length).fill(0);
         const R = c.s.radius_m;

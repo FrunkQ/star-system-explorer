@@ -25,7 +25,10 @@ slope. Every fix is in the renderer, for any world from its own values. No kerne
   slope alike. `ground-sky.ts` `skyLean`: a slope that faces the bright side takes more.
 - **Between the rings**: a ring now dips under the baked ground's rim by a tenth of its cell, so no line of sight slips between; the far ring starts under the middle ring's rim by the lowest of it within a far cell (the pale sliver at 3 km).
 - **Soil from 5 to 80 m**: stones and clods add their slope (`gritSlope`), by the structure's own roughness angle.
-- **The dark bands** were ripples of the "rippled sand" picture, drawn on 25 degree slopes and over rocks. Ripples now fade out as the drawn ground steepens, in all three structures a place can show.
+- **The dark bands** were ripples of the "rippled sand" picture, drawn on 25 degree slopes and over rocks. Past 19 degrees a gravel lag (or smooth snow) now takes their place, in all three structures a place can show.
+- **Round the baked ground** the coarser sheet starts under the lowest of it within a cell: at 3 km it lay across valleys as flat lids.
+- **Rocks from high up**: a rock is drawn out to 240 widths (120 before), measured from the eye and not along the ground, up to 9,000 of them on the high tier and 18,000 on ultra, those past 70 widths with 80 triangles. Before, from 80 m up, the whole count went to stones too small to see from there.
+- **Rock fields thin out**: a cell reads its kernel sample up to half a sample aside (`cellAside`, and `RockCell::of` in the kernel, held to the same numbers), so a field no longer ends on a straight line. A kept rock's cell may read another sample than before.
 - **Rocks**: solids inside a few keyed planes in place of 180 equal facets, in the bare rock's colour with the mantle on top.
 
 ## Traps

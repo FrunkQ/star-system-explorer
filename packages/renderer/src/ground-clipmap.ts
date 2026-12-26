@@ -129,7 +129,7 @@ export type ClipmapTier = keyof typeof CLIPMAP_TIERS;
  * a point sees, in the vertex stage; and how many rocks are drawn as shapes near the eye (gpu-rocks.ts; none on the
  * basic tier and phones, where rocks are bumps in the ground only: design 7).
  */
-export const GROUND_MARCH = { ultra: { sun: 14, far: 12, sky: 4, rocks: 12000, plants: PLANT_REACH.ultra }, high: { sun: 8, far: 10, sky: 3, rocks: 6000, plants: PLANT_REACH.high }, basic: { sun: 5, far: 6, sky: 0, rocks: 0, plants: PLANT_REACH.basic } } as const;
+export const GROUND_MARCH = { ultra: { sun: 14, far: 12, sky: 4, rocks: 18000, plants: PLANT_REACH.ultra }, high: { sun: 8, far: 10, sky: 3, rocks: 9000, plants: PLANT_REACH.high }, basic: { sun: 5, far: 6, sky: 0, rocks: 0, plants: PLANT_REACH.basic } } as const;
 
 /** The tier for a TrueRun plan tier ("gpu-ultra", "gpu-high", "gpu-basic", "still"). */
 export function clipmapTier(planTier: string): ClipmapTier {
@@ -942,10 +942,10 @@ export class GroundClipmap {
     return `rock@${this.face}.${this.s.level + Math.round(Math.log2(this.s.samples)) + r.c}.${r.i}.${r.j}`;
   }
 
-  /** One class's rocks round the eye worth drawing as shapes (as `rocksNear`, unsorted; empty for a class too small). */
-  rocksNearIn(c: number, eye_x: number, eye_y: number, min_m = 0.1, per_m = 120): NearRock[] {
+  /** One class's rocks round an eye `above_m` over the ground, worth drawing as shapes (as `rocksNear`, unsorted; empty for a class too small, or too small to see from there). */
+  rocksNearIn(c: number, eye_x: number, eye_y: number, min_m = 0.1, per_m = 120, above_m = 0): NearRock[] {
     const cell = this.s.spacing_m / 2 ** c;
-    if (!this.rockClasses.includes(c) || cell * CELL_HI < min_m || !this.levels[0]!.filled) return [];
+    if (!this.rockClasses.includes(c) || cell * CELL_HI < min_m || per_m * cell * CELL_HI <= above_m || !this.levels[0]!.filled) return [];
     const [ex, ey] = this.nodeOfLocal(eye_x, eye_y);
     // Local metres of a point in level-0 node units by level 0's second-order expansion round the eye (exact to
     // centimetres over its whole square: levelPlace), instead of the cube mapping for every rock.
@@ -953,11 +953,11 @@ export class GroundClipmap {
     const cut = this.s.cut;
     const out: NearRock[] = [];
     const n = this.s.n;
-    const span = (per_m * cell * CELL_HI) / this.s.spacing_m;
+    const span = Math.sqrt((per_m * cell * CELL_HI) ** 2 - above_m * above_m) / this.s.spacing_m;
     for (const r of rocksIn(this.s.seed, this.face, [c], this.s.spacing_m, ex - span, ey - span, ex + span, ey + span, this.cellAt)) {
       if (r.d < min_m) continue;
       const [lx, ly] = placeOf(P, r.px - P.cx, r.py - P.cy);
-      const dist = Math.hypot(lx, ly);
+      const dist = Math.hypot(lx, ly, above_m);
       if (dist > per_m * r.d) continue;
       const x = lx + eye_x;
       const y = ly + eye_y;

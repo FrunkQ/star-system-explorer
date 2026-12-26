@@ -30,6 +30,8 @@ export const CELL_HI = 1 / 3;
 export const STAMP_FROM_NODES = 3;
 /** The salt that separates the rock draw from every other keyed draw on the same nodes. */
 export const ROCK_SALT = 0x524f434b; // "ROCK"
+/** The salt of the kernel sample a cell reads. */
+const EDGE_SALT = 0x45444745; // "EDGE"
 /** Shared rock shapes: four angular, four slabby, four rounded (gpu-rocks.ts makes them). */
 export const ROCK_SHAPES = 12;
 
@@ -145,11 +147,26 @@ export function rockAt(seed: number, face: number, c: number, i: number, j: numb
   return rockOfCell(seed, face, c, i, j, cell_m, cellsOf(ground));
 }
 
+/** How many cells aside a cell looks for its kernel sample: whole numbers, from half a sample back to half a sample on. */
+export function cellAside(face: number, c: number, i: number, j: number): [number, number] {
+  let h = mix32((EDGE_SALT ^ 0x9e3779b9) >>> 0);
+  h = mix32((h ^ face) >>> 0);
+  h = mix32((h ^ c) >>> 0);
+  h = mix32((h ^ low32(i)) >>> 0);
+  h = mix32((h ^ low32(j)) >>> 0);
+  const n = 2 ** c;
+  const half = Math.floor(n / 2);
+  return [(h & (n - 1)) - half, (mix32((h ^ 1) >>> 0) & (n - 1)) - half];
+}
+
 /** The keyed rock of one cell from a CellAt, or null. */
 export function rockOfCell(seed: number, face: number, c: number, i: number, j: number, cell_m: number, cells: CellAt): Rock | null {
   const sc = 2 ** c;
-  // The cell's centre in level-0 node units.
-  const g = cells(i / sc, j / sc, c, cell_m);
+  // The kernel's sample near the cell's centre (level-0 node units), each cell looking up to half a sample aside: over
+  // many cells the ground turns evenly from one sample to the next, so a field of rocks thins out instead of ending on
+  // a line. The kernel's copy (rocks.rs RockCell::of) reads the same one.
+  const [di, dj] = cellAside(face, c, i, j);
+  const g = cells((i + di) / sc, (j + dj) / sc, c, cell_m);
   if (!g) return null;
   const lambda = g.lambda;
   let h = mix32((mix32((seed ^ 0x9e3779b9) >>> 0) ^ ROCK_SALT) >>> 0);

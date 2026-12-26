@@ -1802,19 +1802,28 @@
       for (const sd of solids)
         for (let i = 0; i < sd.mesh.positions.length; i += 3)
           if (Math.hypot(sd.mesh.positions[i]!, sd.mesh.positions[i + 1]!) <= sinkR) lowZ = Math.min(lowZ, sd.mesh.positions[i + 2]!);
+    const bakedHalf = clip ? ((n - 1) / 2) * nr.spacing_m : 0;
+    /** The lowest a finer patch lies within `reach` metres of a point, as a height at that point (the world's curve taken out). */
+    const lowestNear = (fine: Patch, x: number, y: number, reach: number) => {
+      const drop = curveDrop(Math.hypot(x, y), R);
+      let low = Number.POSITIVE_INFINITY;
+      for (let a = -4; a <= 4; a++)
+        for (let b = -4; b <= 4; b++) {
+          const [u, v] = [x + (a / 4) * reach, y + (b / 4) * reach];
+          if (Math.abs(u) <= fine.half_m && Math.abs(v) <= fine.half_m) low = Math.min(low, groundHeightAt(fine, u, v) - curveDrop(Math.hypot(u, v), R) + drop);
+        }
+      return low;
+    };
     const sunk = (q: Patch) => (x: number, y: number) => {
       const p = { ...patchPoint(q, x, y) };
       // The far ground starts under the middle ground's rim, by the lowest of it within a far cell, so no line of sight
       // slips between the two (a pale sliver of sky on a far slope, RTX 4070, 26 Dec 2026).
       const out = Math.max(Math.abs(x), Math.abs(y));
-      if (q === nf && nm && out < nm.half_m - nf.step_m / 2 && out > nm.half_m - 4 * nf.step_m) {
-        const h = nf.step_m;
-        const drop = curveDrop(Math.hypot(x, y), R);
-        for (let a = -h; a <= h; a += h / 4)
-          for (let b = -h; b <= h; b += h / 4) if (Math.abs(x + a) <= nm.half_m && Math.abs(y + b) <= nm.half_m) p.z = Math.min(p.z, groundHeightAt(nm, x + a, y + b) - curveDrop(Math.hypot(x + a, y + b), R) + drop);
-        return p;
-      }
-      return q === nc && sinkR > 0 && Math.hypot(x, y) <= sinkR && Number.isFinite(lowZ) ? { ...p, z: Math.min(p.z, lowZ - 20) } : p;
+      if (q === nc && sinkR > 0 && Math.hypot(x, y) <= sinkR && Number.isFinite(lowZ)) return { ...p, z: Math.min(p.z, lowZ - 20) };
+      if (q === nf && nm && out < nm.half_m - nf.step_m / 2 && out > nm.half_m - 4 * nf.step_m) p.z = Math.min(p.z, lowestNear(nm, x, y, q.step_m));
+      // So does whichever lies round the baked ground: across a valley at its rim the sheet's cells stood as a flat lid.
+      else if (q === nc && clip && out <= bakedHalf) p.z = Math.min(p.z, lowestNear(nr, x, y, q.step_m));
+      return p;
     };
     // Rings, finest drawn over coarser where they overlap (a higher layer): the near ground (3D, or every look with no
     // baked ground), the middle ground, the far ground; each coarser one leaves a hole where the finer always covers.
