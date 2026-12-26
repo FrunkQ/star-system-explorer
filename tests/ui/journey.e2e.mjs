@@ -217,7 +217,7 @@ try {
     // own screen showed. (The chart room's screen is behind the player, not a layer: while it shows, the player is
     // marked roomy.)
     await p3.evaluate(() => {
-      const seen = (window.__zoom = { least: Infinity, galaxyLeast: Infinity, starsLeast: Infinity, starsMost: -Infinity, stars: 0, goals: [], galaxyWhole: -Infinity, roomSeen: false, square: 0, soft: 0, names: 0, shown: 0, without: 0, light: [], pointed: 0 });
+      const seen = (window.__zoom = { least: Infinity, galaxyLeast: Infinity, starsLeast: Infinity, starsMost: -Infinity, stars: 0, goals: [], galaxyWhole: -Infinity, roomSeen: false, square: 0, soft: 0, names: 0, shown: 0, without: 0, light: [], pointed: 0, late: 0 });
       const note = () => {
         const p = document.querySelector("[data-journey-player]");
         if (!p) return;
@@ -237,6 +237,7 @@ try {
         // Our galaxy wholly drawn as itself among its neighbours: how wide the picture then was (Alex, 26 Dec 2026).
         const ours = p.querySelector("[data-journey-layer=galaxy]:not(.hidden)");
         if (Number.isFinite(w) && ours && Number(ours.style.opacity) > 0.99 && alone.includes("cluster")) seen.galaxyWhole = Math.max(seen.galaxyWhole, w);
+        if (w === 22 && alone.includes("cluster") && !(ours && Number(ours.style.opacity) > 0.99)) seen.late++;
         if (p.getAttribute("data-journey-room") === "card") seen.roomSeen = true;
         // A level part faded over the room's wider screen: with its edges softened or filling the page's room to its edges, or a
         // hard square (22 Dec 2026).
@@ -266,7 +267,7 @@ try {
       if (/Go on/.test(await p3.locator("[data-journey-go]").innerText().catch(() => ""))) await p3.keyboard.press("Space");
       await p3.waitForTimeout(200);
     }
-    const { least, galaxyLeast, galaxyWhole, starsLeast, starsMost, stars, goals, roomSeen, square, names, shown, without, light, pointed } = await p3.evaluate(() => window.__zoom);
+    const { least, galaxyLeast, galaxyWhole, starsLeast, starsMost, stars, goals, roomSeen, square, names, shown, without, light, pointed, late } = await p3.evaluate(() => window.__zoom);
     // The galaxy closes in until its stars take over, between its stop (about 2e21 m) and theirs (6e17 m), and they go on from
     // there down to the system's edge with nothing else drawn (GZ7): no width between is without a picture.
     assert.ok(galaxyLeast <= 20 && galaxyLeast >= 18, `closed in to 1e${galaxyLeast} m`);
@@ -279,7 +280,9 @@ try {
     assert.equal(goals.length, 2, `the mark's names: ${goals.join(", ")}`);
     // It was there among its neighbours while still a point of light, on a picture over ten million light years across (1e23 m),
     // not faded in already large where its own level begins (about 1e22 m).
-    assert.ok(galaxyWhole >= 23, `our galaxy drawn whole from 1e${galaxyWhole} m across`);
+    // Every picture under that width is asked, as a slow machine draws none in the last fifth of a decade above it.
+    assert.equal(late, 0, `${late} pictures under 1e23 m across with our galaxy not yet whole`);
+    assert.ok(galaxyWhole >= 22, `our galaxy drawn whole from 1e${galaxyWhole} m across`);
     // Then on down through the chart room's System screen to the view in front (a planetary system, under 1e14 m).
     assert.ok(roomSeen, "carried on down through the chart room's own screen");
     assert.equal(square, 0, "no level is a hard square over the chart room as it fades");
