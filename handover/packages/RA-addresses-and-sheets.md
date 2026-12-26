@@ -41,6 +41,17 @@ and one refusal's words (engine). Epoch `crates/sse-core/epochs/2026-12-26-impor
 `sheets_tests.rs`, `sse-codes` `a_sectors_systems_keep_their_places`, `sse-core` `address`, `slug`, `kinds`;
 `address.test.ts`; `fresh.e2e.mjs` serves a changed sheet and brings it in.
 
+`shipped-addresses.test.ts`: every shipped pack's postcards and every guided walk name a row their system has. Three did not
+once rows took their own ids, and only one of them turned a test red (Bug Hunt's "find a place", by luck of new weather):
+
+- **Bug Hunt's cards** said `body:5`. Samsa's worlds keep the ids they were photographed under (`"5"` is Samsa VI), since a
+  world's ground, storms and woods are drawn from its address: another id is another world.
+- **The spaceflight pack's missions** said `body:2`; now `body:earth`, in the pack and the script that takes them.
+- **The jungle drop walk** said `body:0`; now `body:ixora`.
+
+"Find a place" (`find-ground.ts`) stopped at the first four places with a storm, however little it rained. It now looks on
+until a storm brings 20 mm a day, the heavy rain its test asked for all along.
+
 ## Owed
 
 Planets by rank, `shell:@ocean`, and the rest of the hand splits. Two sectors still draw over one another on the

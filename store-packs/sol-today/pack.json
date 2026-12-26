@@ -302,9 +302,9 @@
                   "scale": "readable",
                   "lens": "symbols"
                 },
-                "selected": "u:sol/sys:sun/body:2",
+                "selected": "u:sol/sys:sun/body:earth",
                 "pose": {
-                  "about": "u:sol/sys:sun/body:2",
+                  "about": "u:sol/sys:sun/body:earth",
                   "eye_dir": [
                     0.7036188506395618,
                     -0.48137155476559973,
@@ -371,9 +371,9 @@
                   "scale": "readable",
                   "lens": "symbols"
                 },
-                "selected": "u:sol/sys:sun/body:2",
+                "selected": "u:sol/sys:sun/body:earth",
                 "pose": {
-                  "about": "u:sol/sys:sun/body:2",
+                  "about": "u:sol/sys:sun/body:earth",
                   "eye_dir": [
                     0.7036188506395618,
                     -0.48137155476559973,
@@ -442,7 +442,7 @@
                 },
                 "selected": "voyager-2",
                 "pose": {
-                  "about": "u:sol/sys:sun/star:0",
+                  "about": "u:sol/sys:sun/star:sun",
                   "eye_dir": [
                     0.7036188506395618,
                     -0.4813715547655997,
@@ -509,9 +509,9 @@
                   "scale": "readable",
                   "lens": "symbols"
                 },
-                "selected": "u:sol/sys:sun/body:2",
+                "selected": "u:sol/sys:sun/body:earth",
                 "pose": {
-                  "about": "u:sol/sys:sun/body:2",
+                  "about": "u:sol/sys:sun/body:earth",
                   "eye_dir": [
                     0.7036188506395618,
                     -0.48137155476559973,
@@ -580,7 +580,7 @@
                 },
                 "selected": "cassini",
                 "pose": {
-                  "about": "u:sol/sys:sun/star:0",
+                  "about": "u:sol/sys:sun/star:sun",
                   "eye_dir": [
                     0.7036188506395618,
                     -0.4813715547655997,
@@ -649,7 +649,7 @@
                 },
                 "selected": null,
                 "pose": {
-                  "about": "u:sol/sys:sun/star:0",
+                  "about": "u:sol/sys:sun/star:sun",
                   "eye_dir": [
                     0.7036188506395618,
                     -0.4813715547655997,
@@ -718,7 +718,7 @@
                 },
                 "selected": "juno",
                 "pose": {
-                  "about": "u:sol/sys:sun/star:0",
+                  "about": "u:sol/sys:sun/star:sun",
                   "eye_dir": [
                     0.7036188506395618,
                     -0.4813715547655997,
@@ -787,7 +787,7 @@
                 },
                 "selected": null,
                 "pose": {
-                  "about": "u:sol/sys:sun/star:0",
+                  "about": "u:sol/sys:sun/star:sun",
                   "eye_dir": [
                     0.7036188506395618,
                     -0.4813715547655997,
@@ -854,9 +854,9 @@
                   "scale": "readable",
                   "lens": "symbols"
                 },
-                "selected": "u:sol/sys:sun/body:2",
+                "selected": "u:sol/sys:sun/body:earth",
                 "pose": {
-                  "about": "u:sol/sys:sun/body:2",
+                  "about": "u:sol/sys:sun/body:earth",
                   "eye_dir": [
                     0.7036188506395618,
                     -0.48137155476559973,
@@ -923,9 +923,9 @@
                   "scale": "readable",
                   "lens": "symbols"
                 },
-                "selected": "u:sol/sys:sun/body:2",
+                "selected": "u:sol/sys:sun/body:earth",
                 "pose": {
-                  "about": "u:sol/sys:sun/body:2",
+                  "about": "u:sol/sys:sun/body:earth",
                   "eye_dir": [
                     0.7036188506395618,
                     -0.48137155476559973,

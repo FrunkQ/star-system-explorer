@@ -65,7 +65,9 @@ def world(n, mass, radius, au, ecc, day_h, tilt, why, **more):
         values["body.rotation_period"] = ours(day_h * HOUR, "s", f"a {day_h:g} hour day")
         values["body.obliquity"] = ours(tilt, "deg", "a small tilt, so the rains stay over the same ground" if n == 6 else "no source gives its tilt")
     roman = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII")[n - 1]
-    return {"id": f"samsa-{n}", "name": f"Samsa {roman}", "kind": "planet", "host": "samsa", "values": {**values, **more}}
+    # A row's id is its address (`body:5` is Samsa VI), which its ground, storms and woods are drawn from and its postcards
+    # were taken at. Never change one: the world would be another world, and the postcards would point at nothing.
+    return {"id": str(n - 1), "name": f"Samsa {roman}", "kind": "planet", "host": "samsa", "values": {**values, **more}}
 
 
 def air(bar, **shares):

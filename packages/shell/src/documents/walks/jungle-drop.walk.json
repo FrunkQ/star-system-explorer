@@ -12,7 +12,7 @@
       "id": "menu",
       "caption": "Ixora is made up: a warm, wet world. Its ground, weather and woods are worked out afresh in every campaign.",
       "target": {
-        "css": "[data-address$=\"sys:varrow/body:0\"]"
+        "css": "[data-address$=\"sys:varrow/body:ixora\"]"
       },
       "gesture": "menu",
       "turn": "Your turn: right-click Ixora.",
