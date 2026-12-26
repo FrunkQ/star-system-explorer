@@ -7,6 +7,9 @@
 - **A pack's own `groups`** are offered under "Put something here" beside the parts pack's (`packGroups`, `AddConstruct.svelte`), with the pack they came from named. Before, only the parts pack's were read.
 - **A thing in a group may have a height** (`height_km`): it goes into orbit that far above the world, in the same press and the same Undo.
 
+- **A group may say what it wants round it** (`setting`: river, hills, storm). The Surface screen then offers "Find a place for ..." (`findSetting`, `packages/renderer/src/find-ground.ts`). Closed woods on the whole-world tiles, kept where the drainage says a river gathers; storms from the kernel's own list, looked for 240 days ahead; the kernel's rain at the place with the storm at its nearest; then the roughest hills. A mid-latitude cyclone 3,600 km across brings 1 to 7 mm of rain a day at the ground there and a tropical one 60, so "a storm comes" was not enough: rain is read, never guessed.
+- **A thing may say where it stands** (`near`: river, far bank, hills) and be a wreck (`wrecked`). `settleSet` (`settle-set.ts`) moves it to the bank, across the water or to the hillside as the set is put down, and the words say so.
+
 ## Samsa
 
 - Orbits: the first try had giants on ovals of 0.04 and the kernel said "watch". At 0.005 for the giants and 0.01 for the rest it says "lasts" in the four universes tried.
@@ -14,11 +17,12 @@
 
 ## Postcards
 
-- Five cards, kept in `store-packs/another-bug-hunt/postcards.json`. The ground pictures were taken by software drawing with the plants forced on (the basic tier draws none), at Samsa VI's zone 2.54 S, 139.24 E of the sample universe; the colony's distances give the other two sites. Nothing in them was painted in afterwards.
+- Four cards, kept in `store-packs/another-bug-hunt/postcards.json`. The ground pictures were taken by software drawing with the plants forced on (the basic tier draws none), at the place "Find a place" chose in the sample universe, 8.46 S, 40.77 W, six hours before a tropical cyclone that brings 63 mm of rain a day. Nothing in them was painted in afterwards.
 - A ground card keeps the place and the time of day, not where the walker stood: "Go there" lands at the site.
 
 ## Owed
 
+- DM1: the dam between Heron Station and the radio tower, with its lake (Alex, 26 Dec 01:40: pack first, then the dam).
 - True on a real graphics card.
 - A postcard of the drop ship coming down, once the armoured Kittiwake is on main.
 - Ground cards redrawn live, when the renderer can.

@@ -8,13 +8,15 @@ export const PARTS_PACK = "packs/base-parts.json";
 
 /** Several designs put down in one press: the first stands on the spot, the rest so many metres east and north of it. One
  * with a height goes into orbit that far above the world instead. One `near` a river takes the whole set to the nearest
- * river's bank; one `near` hills stands on the roughest ground round its spot (renderer settle-set.ts). `wrecked` is what
+ * river's bank, and one `near` the far bank stands across the water from it; one `near` hills stands on the roughest ground round its spot (renderer settle-set.ts). `wrecked` is what
  * brought it down, where it lies there a wreck. */
 export interface DesignGroup {
   id: string;
   name: string;
   about?: string;
-  things: { design: string; name: string; east_m: number; north_m: number; height_km?: number; near?: "river" | "hills"; wrecked?: string }[];
+  /** What it wants round it, for "Find a place" on the Land card to look for (renderer find-ground.ts): woods always. */
+  setting?: ("river" | "hills" | "storm")[];
+  things: { design: string; name: string; east_m: number; north_m: number; height_km?: number; near?: "river" | "far bank" | "hills"; wrecked?: string }[];
 }
 
 export interface PartsFile {

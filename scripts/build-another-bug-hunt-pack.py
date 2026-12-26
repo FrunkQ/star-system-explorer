@@ -120,32 +120,54 @@ def design(id_, name, about, crew, parts):
 
 
 def heron():
-    """The terraforming station: STORY gives a 60 m chimney, a hangar, a reactor and a dish; the arrangement is ours. Its
-    dam and lake come next (DM1): SSE4 cannot yet hold water behind a wall."""
-    parts = [{"key": "slab", "part": "slab", "radius_m": 44.0, "length_m": 1.5, "paint": CONCRETE}]
+    """The terraforming station. STORY gives the arrangement: a great round tower at the end of the dam, a hall of three
+    big drums below it along the river, a paved yard with a hangar and tanks behind, a 60 m chimney. Every size but the
+    chimney's is ours. The dam and lake come next (DM1): SSE4 cannot yet hold water behind a wall."""
+    parts = [{"key": "slab", "part": "slab", "radius_m": 50.0, "length_m": 1.5, "paint": CONCRETE}]
 
     def put(key, part, clock, ring, **k):
         parts.append({"key": key, "part": part, "on": "slab", "place": "front", "ring_m": ring, "clock_deg": clock, **k})
 
-    def on(key, part, under, **k):
-        parts.append({"key": key, "part": part, "on": under, "place": "front", **k})
+    def on(key, part, under, place="front", **k):
+        parts.append({"key": key, "part": part, "on": under, "place": place, **k})
 
-    put("block", "habitat-10m", 0, 0.0, length_m=14.0, radius_m=13.0, paint=SAND)
-    on("control", "habitat-10m", "block", length_m=5.0, radius_m=8.0, paint=GREY)
-    on("relay", "dish", "control", radius_m=7.0)
-    put("chimney", "hull-section", 90, 30.0, length_m=60.0, radius_m=6.0, ends=[1, 0.62], paint=CONCRETE)
+    def spot(east, north):
+        return round(math.degrees(math.atan2(east, north)) % 360, 2), round(math.hypot(east, north), 2)
+
+    # The round tower: a stone drum, a wider gallery, and the control room under a ring of lights.
+    put("tower", "hull-section", *spot(20, 27), length_m=20.0, radius_m=14.0, ends=[1, 0.94], paint=CONCRETE)
+    on("gallery", "habitat-10m", "tower", length_m=5.0, radius_m=16.0, paint=SAND)
+    on("control", "habitat-10m", "gallery", length_m=5.0, radius_m=7.0, paint=GREY)
+    # Three drums side by side on their stands, each lying square to the river, with a wheel at its landward end.
+    for i, north in enumerate((3, -14, -31)):
+        put(f"stand-{i + 1}", "truss", *spot(12, north), length_m=17.0, radius_m=0.8)
+        on(f"wheel-{i + 1}", "hull-section", f"stand-{i + 1}", "port", point="port2", length_m=3.0, radius_m=8.0, paint=GREY)
+        on(f"drum-{i + 1}", "hull-section", f"wheel-{i + 1}", length_m=15.0, radius_m=5.5, paint=SAND)
+        on(f"cap-{i + 1}", "hull-section", f"drum-{i + 1}", length_m=3.0, radius_m=5.5, ends=[1, 0.5], paint=GREY)
+    # The yard behind: hangar, tanks and the chimney.
+    put("hangar-east", "room-garage", *spot(-18, 26), paint=ORANGE)
+    put("hangar-west", "room-garage", *spot(-30, 26), paint=ORANGE)
+    for i, north in enumerate((6, -4, -14)):
+        put(f"tank-{i + 1}", "tank-10m", *spot(-10, north), length_m=7.0, radius_m=3.6, paint=SAND)
+    put("chimney", "hull-section", *spot(-30, -14), length_m=60.0, radius_m=4.0, ends=[1, 0.7], paint=CONCRETE)
     on("chimney-light", "beacon", "chimney")
-    put("reactor", "tank-round", 215, 30.0, length_m=18.0, radius_m=9.0, paint=GREY)
-    put("hangar-east", "room-garage", 330, 29.0, paint=ORANGE)
-    put("hangar-west", "room-garage", 306, 29.0, paint=ORANGE)
-    for i, clock in enumerate((130, 155, 180)):
-        put(f"tumbler-{i + 1}", "tank-10m", clock, 32.0, length_m=13.0, radius_m=5.0, paint=SAND)
-    for i, clock in enumerate((20, 260)):
-        put(f"mast-{i + 1}", "truss", clock, 38.0, length_m=14.0, radius_m=0.3)
+    for i, (east, north) in enumerate(((-6, 40), (-6, -42))):
+        put(f"mast-{i + 1}", "truss", *spot(east, north), length_m=14.0, radius_m=0.3)
         on(f"lamp-{i + 1}", "area-light", f"mast-{i + 1}")
     return design("heron-station", "Heron Terraforming Station",
-                  "A half-built terraforming plant: control block and relay dish, hangar, reactor and a 60 m chimney. Its layout is ours and its dam is still to come",
+                  "A half-built terraforming plant on a river bank: a round control tower, a row of three great drums, a yard with hangar and tanks, and a 60 m chimney. Its sizes are ours and its dam is still to come",
                   40, parts)
+
+
+def radio_tower():
+    """STORY: the tall radio tower across the river from the station, at the dam's other end. Its height is ours."""
+    return design("radio-tower", "Radio tower", "A tall round tower with a railed platform and a dish, across the river from the station. Its height is ours", 0, [
+        {"key": "slab", "part": "slab", "radius_m": 9.0, "length_m": 1.0, "paint": CONCRETE},
+        {"key": "shaft", "part": "hull-section", "on": "slab", "place": "front", "length_m": 46.0, "radius_m": 4.0, "ends": [1, 0.9], "paint": SAND},
+        {"key": "platform", "part": "hull-section", "on": "shaft", "place": "front", "length_m": 2.0, "radius_m": 6.0, "paint": GREY},
+        {"key": "dish", "part": "dish", "on": "platform", "place": "front", "radius_m": 4.5},
+        {"key": "light", "part": "beacon", "on": "shaft", "place": "hull", "along": 0.97, "clock_deg": 0},
+    ])
 
 
 # STORY: huge, burnt, bulbous, long and tapering, down in the crags for about a century, its engines some 18 m off the
@@ -168,7 +190,7 @@ def hulk():
 
 def sites():
     """Where things stand, metres from the landing pad. STORY: a short walk north to the base; the station an hour on
-    foot north-west of it on a river bank, 20 minutes by carrier; the ship six hours north in the mountains, 45 minutes by carrier, and
+    foot north-west of it on a river bank, 20 minutes by carrier; a wreck six hours north in the mountains, 45 minutes by carrier, and
     four hours from the station. A carrier at 10 km/h makes that 3.3 and 7.5 km, which are OURS."""
     base = (95, 150)
 
@@ -176,8 +198,8 @@ def sites():
         return {"design": d, "name": name, "east_m": east, "north_m": north, **k}
 
     return [{
-        "id": f"{NS}.samsa-vi-sites", "name": "Samsa VI colony",
-        "about": "The landing pad, Greta Base, Heron Station on the nearest river, a wreck in the hills 7.5 km north, and The Metamorphosis and a drop ship in orbit",
+        "id": f"{NS}.samsa-vi-sites", "name": "Samsa VI colony", "setting": ["river", "hills", "storm"],
+        "about": "The landing pad, Greta Base, Heron Station on the nearest river with its radio tower on the far bank, a wreck in the hills 7.5 km north, and The Metamorphosis and a drop ship in orbit",
         "things": [
             at("landing-pad", "landing zone", 0, 0),
             at("modular-base", "Greta Base", *base),
@@ -186,6 +208,7 @@ def sites():
             at("light-tower", "door light", 109, 124),
             at("light-tower", "garage light", 65, 152),
             at(f"{NS}.heron-station", "Heron Station", base[0] - 2200, base[1] + 2500, near="river"),
+            at(f"{NS}.radio-tower", "radio tower", base[0] - 2200, base[1] + 2500, near="far bank"),
             at(f"{NS}.hill-wreck", "wreck", base[0] + 500, base[1] + 7480, near="hills", wrecked="a landing, about a century ago"),
             at("fan.mothership-ships.metamorphosis", "The Metamorphosis", 0, 0, height_km=400),
             at("kittiwake", "drop ship", 0, 0, height_km=300),
@@ -207,7 +230,7 @@ def build():
             "about": {
                 "label": TITLE, "title": TITLE,
                 "text": "We are not compatible with Mothership. We make Mothership compatible with physics. The Samsa system, eight worlds round a yellow-white star, with Samsa VI under jungle and storm; and the places on it "
-                        "to put down in one press: a landing pad, Greta Base, Heron Station on its river bank, and The Metamorphosis "
+                        "to put down in one press: a landing pad, Greta Base, Heron Station on its river bank, a radio tower across the water, and The Metamorphosis "
                         "and a drop ship overhead. You need the adventure to run it: the story is not here.",
                 "fictional": True,
                 "note": "Free fan content. Not built into SSE4, not featured, never sold. Built by scripts/build-another-bug-hunt-pack.py.",
@@ -223,13 +246,13 @@ def build():
                 "what": "A storm-soaked jungle world, a colony that has stopped answering, and the ship that brought you.",
                 "how": [
                     "Make a system, From your packs: press Samsa. Samsa VI is the sixth world out.",
-                    "Right-click Samsa VI and press Land, then Find a jungle.",
-                    "Press Put something here, then Samsa VI colony: it goes to the nearest river, with the pad, the base, the station and two ships in orbit, all in one press.",
+                    "Right-click Samsa VI and press Land, then Find a place for Samsa VI colony: closed jungle, a river, hills and a storm on its way. Then Go to 6 hours before the storm.",
+                    "Press Put something here, then Samsa VI colony: the pad and the base, the station on the river bank, and two ships in orbit, all in one press.",
                     "Pick a drop ship and a time of day, and press Land.",
                 ],
             },
             "systems": {"samsa": samsa()},
-            "designs": [heron(), hulk()],
+            "designs": [heron(), radio_tower(), hulk()],
             "groups": sites(),
             "postcard_sets": [json.loads(CARDS.read_text(encoding="utf-8"))],
         }},

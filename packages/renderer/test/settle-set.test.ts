@@ -19,17 +19,19 @@ const river = (pts: [number, number][], state = "flowing"): River => ({
 const things = [{ design: "pad", name: "pad", east_m: 0, north_m: 0 }, { design: "station", name: "station", east_m: -2000, north_m: 2500, near: "river" as const }];
 
 test("the whole set moves so that the thing by the river stands on its bank, on the side it was", () => {
-  const shift = bankShift([river([[-20000, 9000], [20000, 9000]])], at, R, things, 1)!;
+  const { shift, across } = bankShift([river([[-20000, 9000], [20000, 9000]])], at, R, things, 1)!;
   // 20 m of half channel, 10 m of bank (5 m at one in two), and the room round the station.
   assert.ok(Math.abs(shift[0]) < 5, `${shift}`);
   assert.ok(Math.abs(shift[1] - (9000 - 30 - BANK_ROOM_M - 2500)) < 5, `${shift}`);
+  // Straight across the water, as far from it.
+  assert.ok(Math.hypot(across[0] + 2000, across[1] - (9000 + 30 + BANK_ROOM_M)) < 5, `${across}`);
 });
 
 test("a dry bed is no river, and a river that would run through the pad sends the station to the other bank or on", () => {
   assert.equal(bankShift([river([[-20000, 9000], [20000, 9000]], "dry")], at, R, things, 1), null);
   // A bend: past the station's stretch the river turns down through where the pad would stand.
   const bent = [river([[-20000, 9000], [0, 9000], [0, -20000]])];
-  const [e, n] = bankShift(bent, at, R, things, 1)!;
+  const [e, n] = bankShift(bent, at, R, things, 1)!.shift;
   const clear = (x: number, y: number) => Math.min(x < 0 ? Math.abs(y - 9000) : Math.hypot(x, y - 9000), y < 9000 ? Math.abs(x) : Infinity);
   for (const t of things) assert.ok(clear(t.east_m + e, t.north_m + n) >= 30 + BANK_ROOM_M - 5, `${t.name} ${e} ${n}`);
 });

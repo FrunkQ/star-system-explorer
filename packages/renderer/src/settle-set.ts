@@ -11,6 +11,8 @@ export type SetReader = Pick<ViewSession, "groundCharacter" | "surfaceTilesAt">;
 
 /** Room left between a river's bank and the middle of the thing beside it, m: a station's slab and a way round it. */
 export const BANK_ROOM_M = 60;
+/** A set this near to where it belongs is there, m. */
+const SAME_M = 5;
 /** How far a thing among hills may stand from its own spot, m, and the patch of ground its roughness is judged over. */
 export const HILLS_WITHIN_M = 4000;
 const HILLS_OVER_M = 500;
@@ -54,9 +56,10 @@ function nearestOn(r: Reach, x: number, y: number): { x: number; y: number; d: n
 
 /**
  * How far to move a whole set, metres east and north, so that `bank` stands on the bank of the nearest flowing river and
- * nothing else of the set stands in one; null where no river in the read will do.
+ * nothing else of the set stands in one, and where the far bank is across the water from it, metres from the set's own
+ * middle; null where no river in the read will do.
  */
-export function bankShift(rivers: readonly River[], at: GroundSpot, radius_m: number, things: readonly Pick<Thing, "east_m" | "north_m">[], bank: number): [number, number] | null {
+export function bankShift(rivers: readonly River[], at: GroundSpot, radius_m: number, things: readonly Pick<Thing, "east_m" | "north_m" | "near">[], bank: number): { shift: [number, number]; across: [number, number] } | null {
   const reaches = reachesOf(rivers, at, radius_m);
   const w = things[bank]!;
   const tries = reaches
@@ -70,8 +73,8 @@ export function bankShift(rivers: readonly River[], at: GroundSpot, radius_m: nu
     for (const s of [side, -side]) {
       const off = r.half_m + BANK_ROOM_M;
       const shift: [number, number] = [n.x + (s * -ey * off) / l - w.east_m, n.y + (s * ex * off) / l - w.north_m];
-      const clear = things.every((t) => reaches.every((o) => nearestOn(o, t.east_m + shift[0], t.north_m + shift[1]).d >= o.half_m + BANK_ROOM_M - 1));
-      if (clear) return shift;
+      const clear = things.every((t) => t.near === "far bank" || reaches.every((o) => nearestOn(o, t.east_m + shift[0], t.north_m + shift[1]).d >= o.half_m + BANK_ROOM_M - 1));
+      if (clear) return { shift, across: [n.x - (s * -ey * off) / l, n.y - (s * ex * off) / l] };
     }
   }
   return null;
@@ -97,7 +100,7 @@ export function roughest(p: Patch, within_m: number, over_m: number): { x: numbe
   return best;
 }
 
-async function patchRound(k: SetReader, system: string, body: string, at: GroundSpot, radius_m: number, half_m: number): Promise<Patch | null> {
+async function patchRound(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, at: GroundSpot, radius_m: number, half_m: number): Promise<Patch | null> {
   let level = FINE_LEVEL;
   for (let tries = 0; tries < 3; tries++) {
     const r = await k.surfaceTilesAt(system, body, patchKeys(at.lat_deg, at.lon_deg, half_m, level, radius_m).slice(0, 24));
@@ -109,21 +112,40 @@ async function patchRound(k: SetReader, system: string, body: string, at: Ground
   return null;
 }
 
+/** The nearest point of a flowing river within a region scan of a place, and how far off it is, m. */
+export async function nearestRiver(k: Pick<SetReader, "groundCharacter">, system: string, body: string, radius_m: number, at: GroundSpot): Promise<{ at: GroundSpot; off_m: number } | null> {
+  const r = await k.groundCharacter({ system, body, tiles: [], site: { lat_deg: at.lat_deg, lon_deg: at.lon_deg, ...POI_SCAN } });
+  if (!r.ok) return null;
+  const near = reachesOf((r.ground.rivers ?? []) as River[], at, radius_m)
+    .map((x) => nearestOn(x, 0, 0))
+    .sort((a, b) => a.d - b.d)[0];
+  return near ? { at: spotBeside(at, radius_m, near.x, near.y), off_m: near.d } : null;
+}
+
+/** The roughest ground within reach of a place: metres east and north of it, and how much it rises and falls. */
+export async function roughestNear(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, at: GroundSpot, radius_m: number): Promise<{ x: number; y: number; relief_m: number } | null> {
+  const p = await patchRound(k, system, body, at, radius_m, HILLS_WITHIN_M + HILLS_OVER_M);
+  return p && roughest(p, HILLS_WITHIN_M, HILLS_OVER_M);
+}
+
 /** Each thing's spot on the ground (null for one in orbit), and what was moved or could not be, in words. */
 export async function settleSet(k: SetReader, system: string, body: string, radius_m: number, at: GroundSpot, things: readonly Thing[]): Promise<{ spots: (GroundSpot | null)[]; says: string[] }> {
   const says: string[] = [];
   const km = (m: number) => (m >= 10000 ? `${Math.round(m / 1000)} km` : m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
   const down = things.filter((t) => !t.height_km);
   let [e, n] = [0, 0];
+  let across: [number, number] | null = null;
   const bank = down.findIndex((t) => t.near === "river");
   if (bank >= 0) {
     const w = down[bank]!;
     const mid = spotBeside(at, radius_m, w.east_m, w.north_m);
     const r = await k.groundCharacter({ system, body, tiles: [], site: { lat_deg: mid.lat_deg, lon_deg: mid.lon_deg, ...POI_SCAN } });
-    const shift = r.ok ? bankShift((r.ground.rivers ?? []) as River[], at, radius_m, down, bank) : null;
-    if (shift) {
-      [e, n] = shift;
-      says.push(`moved ${km(Math.hypot(e, n))} so that ${w.name} is on a river bank`);
+    const found = r.ok ? bankShift((r.ground.rivers ?? []) as River[], at, radius_m, down, bank) : null;
+    if (found) {
+      across = found.across;
+      // Already on the bank (the place was looked for): a metre or two of rounding moves nothing.
+      if (Math.hypot(...found.shift) > SAME_M) [e, n] = found.shift;
+      if (e || n) says.push(`moved ${km(Math.hypot(e, n))} so that ${w.name} is on a river bank`);
     } else says.push(`no river runs within ${km(POI_SCAN.radius_m)}, so ${w.name} stands without one`);
   }
   const spots: (GroundSpot | null)[] = [];
@@ -132,13 +154,16 @@ export async function settleSet(k: SetReader, system: string, body: string, radi
       spots.push(null);
       continue;
     }
+    if (t.near === "far bank" && across) {
+      spots.push(spotBeside(at, radius_m, across[0], across[1]));
+      continue;
+    }
     const spot = spotBeside(at, radius_m, t.east_m + e, t.north_m + n);
     if (t.near !== "hills") {
       spots.push(spot);
       continue;
     }
-    const p = await patchRound(k, system, body, spot, radius_m, HILLS_WITHIN_M + HILLS_OVER_M);
-    const rough = p && roughest(p, HILLS_WITHIN_M, HILLS_OVER_M);
+    const rough = await roughestNear(k, system, body, spot, radius_m);
     spots.push(rough ? spotBeside(spot, radius_m, rough.x, rough.y) : spot);
   }
   return { spots, says };

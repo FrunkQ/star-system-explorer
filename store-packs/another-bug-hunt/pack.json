@@ -593,7 +593,7 @@
      "id": "fan.another-bug-hunt.heron-station",
      "name": "Heron Terraforming Station",
      "class": "site",
-     "about": "A half-built terraforming plant: control block and relay dish, hangar, reactor and a 60 m chimney. Its layout is ours and its dam is still to come",
+     "about": "A half-built terraforming plant on a river bank: a round control tower, a row of three great drums, a yard with hangar and tanks, and a 60 m chimney. Its sizes are ours and its dam is still to come",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -602,49 +602,232 @@
         {
          "key": "slab",
          "part": "slab",
-         "radius_m": 44.0,
+         "radius_m": 50.0,
          "length_m": 1.5,
          "paint": "#55585A"
         },
         {
-         "key": "block",
-         "part": "habitat-10m",
+         "key": "tower",
+         "part": "hull-section",
          "on": "slab",
          "place": "front",
-         "ring_m": 0.0,
-         "clock_deg": 0,
-         "length_m": 14.0,
-         "radius_m": 13.0,
+         "ring_m": 33.6,
+         "clock_deg": 36.53,
+         "length_m": 20.0,
+         "radius_m": 14.0,
+         "ends": [
+          1,
+          0.94
+         ],
+         "paint": "#55585A"
+        },
+        {
+         "key": "gallery",
+         "part": "habitat-10m",
+         "on": "tower",
+         "place": "front",
+         "length_m": 5.0,
+         "radius_m": 16.0,
          "paint": "#C9C5B8"
         },
         {
          "key": "control",
          "part": "habitat-10m",
-         "on": "block",
+         "on": "gallery",
          "place": "front",
          "length_m": 5.0,
+         "radius_m": 7.0,
+         "paint": "#8E9291"
+        },
+        {
+         "key": "stand-1",
+         "part": "truss",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 12.37,
+         "clock_deg": 75.96,
+         "length_m": 17.0,
+         "radius_m": 0.8
+        },
+        {
+         "key": "wheel-1",
+         "part": "hull-section",
+         "on": "stand-1",
+         "place": "port",
+         "point": "port2",
+         "length_m": 3.0,
          "radius_m": 8.0,
          "paint": "#8E9291"
         },
         {
-         "key": "relay",
-         "part": "dish",
-         "on": "control",
+         "key": "drum-1",
+         "part": "hull-section",
+         "on": "wheel-1",
          "place": "front",
-         "radius_m": 7.0
+         "length_m": 15.0,
+         "radius_m": 5.5,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "cap-1",
+         "part": "hull-section",
+         "on": "drum-1",
+         "place": "front",
+         "length_m": 3.0,
+         "radius_m": 5.5,
+         "ends": [
+          1,
+          0.5
+         ],
+         "paint": "#8E9291"
+        },
+        {
+         "key": "stand-2",
+         "part": "truss",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 18.44,
+         "clock_deg": 139.4,
+         "length_m": 17.0,
+         "radius_m": 0.8
+        },
+        {
+         "key": "wheel-2",
+         "part": "hull-section",
+         "on": "stand-2",
+         "place": "port",
+         "point": "port2",
+         "length_m": 3.0,
+         "radius_m": 8.0,
+         "paint": "#8E9291"
+        },
+        {
+         "key": "drum-2",
+         "part": "hull-section",
+         "on": "wheel-2",
+         "place": "front",
+         "length_m": 15.0,
+         "radius_m": 5.5,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "cap-2",
+         "part": "hull-section",
+         "on": "drum-2",
+         "place": "front",
+         "length_m": 3.0,
+         "radius_m": 5.5,
+         "ends": [
+          1,
+          0.5
+         ],
+         "paint": "#8E9291"
+        },
+        {
+         "key": "stand-3",
+         "part": "truss",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 33.24,
+         "clock_deg": 158.84,
+         "length_m": 17.0,
+         "radius_m": 0.8
+        },
+        {
+         "key": "wheel-3",
+         "part": "hull-section",
+         "on": "stand-3",
+         "place": "port",
+         "point": "port2",
+         "length_m": 3.0,
+         "radius_m": 8.0,
+         "paint": "#8E9291"
+        },
+        {
+         "key": "drum-3",
+         "part": "hull-section",
+         "on": "wheel-3",
+         "place": "front",
+         "length_m": 15.0,
+         "radius_m": 5.5,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "cap-3",
+         "part": "hull-section",
+         "on": "drum-3",
+         "place": "front",
+         "length_m": 3.0,
+         "radius_m": 5.5,
+         "ends": [
+          1,
+          0.5
+         ],
+         "paint": "#8E9291"
+        },
+        {
+         "key": "hangar-east",
+         "part": "room-garage",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 31.62,
+         "clock_deg": 325.3,
+         "paint": "#C98A35"
+        },
+        {
+         "key": "hangar-west",
+         "part": "room-garage",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 39.7,
+         "clock_deg": 310.91,
+         "paint": "#C98A35"
+        },
+        {
+         "key": "tank-1",
+         "part": "tank-10m",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 11.66,
+         "clock_deg": 300.96,
+         "length_m": 7.0,
+         "radius_m": 3.6,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "tank-2",
+         "part": "tank-10m",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 10.77,
+         "clock_deg": 248.2,
+         "length_m": 7.0,
+         "radius_m": 3.6,
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "tank-3",
+         "part": "tank-10m",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 17.2,
+         "clock_deg": 215.54,
+         "length_m": 7.0,
+         "radius_m": 3.6,
+         "paint": "#C9C5B8"
         },
         {
          "key": "chimney",
          "part": "hull-section",
          "on": "slab",
          "place": "front",
-         "ring_m": 30.0,
-         "clock_deg": 90,
+         "ring_m": 33.11,
+         "clock_deg": 244.98,
          "length_m": 60.0,
-         "radius_m": 6.0,
+         "radius_m": 4.0,
          "ends": [
           1,
-          0.62
+          0.7
          ],
          "paint": "#55585A"
         },
@@ -655,74 +838,12 @@
          "place": "front"
         },
         {
-         "key": "reactor",
-         "part": "tank-round",
-         "on": "slab",
-         "place": "front",
-         "ring_m": 30.0,
-         "clock_deg": 215,
-         "length_m": 18.0,
-         "radius_m": 9.0,
-         "paint": "#8E9291"
-        },
-        {
-         "key": "hangar-east",
-         "part": "room-garage",
-         "on": "slab",
-         "place": "front",
-         "ring_m": 29.0,
-         "clock_deg": 330,
-         "paint": "#C98A35"
-        },
-        {
-         "key": "hangar-west",
-         "part": "room-garage",
-         "on": "slab",
-         "place": "front",
-         "ring_m": 29.0,
-         "clock_deg": 306,
-         "paint": "#C98A35"
-        },
-        {
-         "key": "tumbler-1",
-         "part": "tank-10m",
-         "on": "slab",
-         "place": "front",
-         "ring_m": 32.0,
-         "clock_deg": 130,
-         "length_m": 13.0,
-         "radius_m": 5.0,
-         "paint": "#C9C5B8"
-        },
-        {
-         "key": "tumbler-2",
-         "part": "tank-10m",
-         "on": "slab",
-         "place": "front",
-         "ring_m": 32.0,
-         "clock_deg": 155,
-         "length_m": 13.0,
-         "radius_m": 5.0,
-         "paint": "#C9C5B8"
-        },
-        {
-         "key": "tumbler-3",
-         "part": "tank-10m",
-         "on": "slab",
-         "place": "front",
-         "ring_m": 32.0,
-         "clock_deg": 180,
-         "length_m": 13.0,
-         "radius_m": 5.0,
-         "paint": "#C9C5B8"
-        },
-        {
          "key": "mast-1",
          "part": "truss",
          "on": "slab",
          "place": "front",
-         "ring_m": 38.0,
-         "clock_deg": 20,
+         "ring_m": 40.45,
+         "clock_deg": 351.47,
          "length_m": 14.0,
          "radius_m": 0.3
         },
@@ -737,8 +858,8 @@
          "part": "truss",
          "on": "slab",
          "place": "front",
-         "ring_m": 38.0,
-         "clock_deg": 260,
+         "ring_m": 42.43,
+         "clock_deg": 188.13,
          "length_m": 14.0,
          "radius_m": 0.3
         },
@@ -750,6 +871,65 @@
         }
        ],
        "crew": 40
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "fan.another-bug-hunt.radio-tower",
+     "name": "Radio tower",
+     "class": "site",
+     "about": "A tall round tower with a railed platform and a dish, across the river from the station. Its height is ours",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Radio tower",
+       "parts": [
+        {
+         "key": "slab",
+         "part": "slab",
+         "radius_m": 9.0,
+         "length_m": 1.0,
+         "paint": "#55585A"
+        },
+        {
+         "key": "shaft",
+         "part": "hull-section",
+         "on": "slab",
+         "place": "front",
+         "length_m": 46.0,
+         "radius_m": 4.0,
+         "ends": [
+          1,
+          0.9
+         ],
+         "paint": "#C9C5B8"
+        },
+        {
+         "key": "platform",
+         "part": "hull-section",
+         "on": "shaft",
+         "place": "front",
+         "length_m": 2.0,
+         "radius_m": 6.0,
+         "paint": "#8E9291"
+        },
+        {
+         "key": "dish",
+         "part": "dish",
+         "on": "platform",
+         "place": "front",
+         "radius_m": 4.5
+        },
+        {
+         "key": "light",
+         "part": "beacon",
+         "on": "shaft",
+         "place": "hull",
+         "along": 0.97,
+         "clock_deg": 0
+        }
+       ]
       }
      }
     },
@@ -858,7 +1038,12 @@
     {
      "id": "fan.another-bug-hunt.samsa-vi-sites",
      "name": "Samsa VI colony",
-     "about": "The landing pad, Greta Base, Heron Station on the nearest river, a wreck in the hills 7.5 km north, and The Metamorphosis and a drop ship in orbit",
+     "setting": [
+      "river",
+      "hills",
+      "storm"
+     ],
+     "about": "The landing pad, Greta Base, Heron Station on the nearest river with its radio tower on the far bank, a wreck in the hills 7.5 km north, and The Metamorphosis and a drop ship in orbit",
      "things": [
       {
        "design": "landing-pad",
@@ -902,6 +1087,13 @@
        "east_m": -2105,
        "north_m": 2650,
        "near": "river"
+      },
+      {
+       "design": "fan.another-bug-hunt.radio-tower",
+       "name": "radio tower",
+       "east_m": -2105,
+       "north_m": 2650,
+       "near": "far bank"
       },
       {
        "design": "fan.another-bug-hunt.hill-wreck",
