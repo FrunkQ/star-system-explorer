@@ -7,12 +7,17 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import type { BuildRecipe, DesignShip } from "../../../renderer/src/index.ts";
-  import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, packShipDesigns, shipRecordOf, type ShipDesign, type ShipState, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { SHIP_DESIGN_FORMAT, STOCK_SHIPS, designIdOf, kindOfDesign, packShipDesigns, shipRecordOf, type ShipDesign, type ShipState, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
   import { ShipBuilder } from "../../ship/src/index.ts";
+  import BaseYard from "./BaseYard.svelte";
 
   let { ctx, scene = null, onport }: { ctx: ViewContext; scene?: SystemScene | null; onport?: (p: ViewPort | null) => void } = $props();
   // Opens in the look the GM's view is in (Wireframe or 3D), so a postcard taken here keeps it.
   const look = untrack(() => (ctx.workspace.view?.style === "wireframe" ? "wire" : "3d"));
+  // Two benches, one place (BM1; Alex 26 Dec 2026: "a separate tab maybe, a different name, but same area in UI").
+  let bench = $state<"ships" | "bases">("ships");
+  // What stands on the ground opens on the bases' bench, not among the ships.
+  const afloat = (d: ShipDesign) => kindOfDesign(d.class ?? "ship") !== "site";
   let pick = $state<string>(STOCK_SHIPS[0]?.id ?? "");
   let ship = $state<DesignShip | null>(null);
   let note = $state<string | null>(null);
@@ -27,14 +32,14 @@
     void ctx.workspace.revision;
     void ctx.session.designs().then((r) => {
       if (!r.ok) return;
-      mine = r.designs.flatMap((d) => ("build" in d.design.made ? [{ id: d.id, name: d.name || d.id, build: d.design.made.build as BuildRecipe, states: d.design.states ?? [], was: d.design }] : []));
+      mine = r.designs.flatMap((d) => ("build" in d.design.made && afloat(d.design) ? [{ id: d.id, name: d.name || d.id, build: d.design.made.build as BuildRecipe, states: d.design.states ?? [], was: d.design }] : []));
     });
   });
   // A pack's ships open as they are, after the catalogue's; keeping one keeps a copy as the campaign's own.
   const PACK = "pack:";
   const theirs = $derived.by(() => {
     void ctx.workspace.revision;
-    return packShipDesigns(ctx.session.stack().base).flatMap(({ design: d }) => ("build" in d.made ? [{ id: d.id, name: d.name || d.id, build: d.made.build as BuildRecipe, states: d.states ?? [], was: d }] : []));
+    return packShipDesigns(ctx.session.stack().base).flatMap(({ design: d }) => ("build" in d.made && afloat(d) ? [{ id: d.id, name: d.name || d.id, build: d.made.build as BuildRecipe, states: d.states ?? [], was: d }] : []));
   });
   const fromPack = $derived(pick.startsWith(PACK) ? (theirs.find((d) => `${PACK}${d.id}` === pick) ?? null) : null);
   const catalogue = $derived([...mine.map((d) => ({ id: `${MINE}${d.id}`, name: `${d.name} (your design)` })), ...STOCK_SHIPS, ...theirs.map((d) => ({ id: `${PACK}${d.id}`, name: d.name, drive: "from a pack" }))]);
@@ -82,6 +87,11 @@
 </script>
 
 <section class="screen" data-builder-screen data-opened={pick} bind:this={el} style={fillH ? `height: ${fillH}px` : ""}>
+  <div class="benches" role="tablist" aria-label="Shipyard">
+    <button type="button" role="tab" aria-selected={bench === "ships"} onclick={() => (bench = "ships")} data-bench="ships">Ships</button>
+    <button type="button" role="tab" aria-selected={bench === "bases"} onclick={() => (bench = "bases")} data-bench="bases">Base yard</button>
+  </div>
+  {#if bench === "bases"}<BaseYard {ctx} {scene} />{:else}
   {#if note || (ctx.publish && (design || mine.length > 1))}<div class="top">
     {#if note}<p class="note">{note}</p>{/if}
     {#if ctx.publish && design}
@@ -92,11 +102,15 @@
     {/if}
   </div>{/if}
   {#key pick}<ShipBuilder {ctx} {ship} {scene} saved={(design ?? fromPack)?.build ?? null} states={(design ?? fromPack)?.states ?? []} {catalogue} onopen={(id) => (pick = id)} onkeep={(r, _ports, states) => keepDesign(r, states)} keepLabel="Keep as a design" {onport} {look} about={design || fromPack ? `design:${(design ?? fromPack)!.id}` : undefined} />{/key}
+  {/if}
 </section>
 
 <style>
-  .screen { display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 0.5em; box-sizing: border-box; min-width: 0; }
-  .screen > :global(.builder) { height: 100%; min-height: 0; }
+  .screen { display: flex; flex-direction: column; gap: 4px; padding: 0.5em; box-sizing: border-box; min-width: 0; }
+  .screen > :global(.builder), .screen > :global(.yard) { flex: 1; height: auto; min-height: 0; }
+  .benches { display: flex; gap: 2px; }
+  .benches button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 3px 10px; color: var(--sse-ink-muted); font: inherit; cursor: pointer; }
+  .benches button[aria-selected="true"] { color: var(--sse-ink); border-bottom-color: var(--sse-accent); }
   .note { color: var(--sse-ink-muted); font-size: 0.85em; margin: 0; }
   .top { display: flex; flex-wrap: wrap; gap: 0.4em 1em; align-items: baseline; }
   .link { background: none; border: 0; padding: 0; color: var(--sse-accent, inherit); text-decoration: underline; cursor: pointer; font: inherit; font-size: 0.85em; }

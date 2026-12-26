@@ -8,10 +8,11 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, craftStateOf, STATE_FIELD, type ShipState, stateWay, packShipDesigns, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { planOfBuild, type BuildRecipe } from "../../../renderer/src/index.ts";
+  import BaseBlocks from "./BaseBlocks.svelte";
+  import { designById, readPartsFile, type PartsPalette, BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, craftStateOf, STATE_FIELD, type ShipState, stateWay, packShipDesigns, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { KnownTo, dateWords, defaultCalendar, fromPackCalendar, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "./words.ts";
-  import type { BuildRecipe } from "../../../renderer/src/index.ts";
   import { Aboard, Picture } from "../../manifest/src/index.ts";
   import { StateRow } from "../../ship/src/index.ts";
   import { Power } from "../../flow/src/index.ts";
@@ -171,6 +172,29 @@
       designs = [...own, ...theirs.filter((d) => !own.some((o) => o.id === d.id))];
     });
   });
+  // A base made of blocks (BM1): its floor plan opens on its card, whether the build is its own or a design's.
+  let blocksOpen = $state(false);
+  let palette = $state.raw<PartsPalette | null>(null);
+  let blocks = $state.raw<BuildRecipe | null>(null);
+  $effect(() => {
+    const own = current ? buildOf(factOf(current, DESIGN_FIELD)) : null;
+    const ref = builtTo;
+    if (!gm || !current || kindOf(current.address) === "ship" || (!own && !ref)) return void (blocks = null);
+    let live = true;
+    void Promise.all([readPartsFile(), own ? null : designById(session, ref!)]).then(([file, d]) => {
+      if (!live) return;
+      palette = file?.palette ?? null;
+      const b = (own ?? (d?.design.made as { build?: unknown } | undefined)?.build ?? null) as BuildRecipe | null;
+      blocks = b && palette && planOfBuild(b, palette) ? b : null;
+    });
+    return () => (live = false);
+  });
+  async function keepBlocks(b: BuildRecipe): Promise<boolean> {
+    if (!current) return false;
+    const r = await session.send({ kind: "set_value", address: current.address, field: DESIGN_FIELD, value: JSON.parse(JSON.stringify({ build: b })) as Json, at_yr: secondsToYears(await campaignAt()) });
+    note = r.status === "applied" ? null : why(r);
+    return r.status === "applied";
+  }
   const builtTo = $derived(current ? designRefOf(factOf(current, DESIGN_FIELD)) : null);
   async function buildTo(id: string) {
     if (!current || !editing || !id) return;
@@ -372,6 +396,7 @@
             {#if bodyAt(current.address)}<a href={placeHash({ scale: "world", system: scene.system, world: bodyAt(current.address)! })}>Open the world it is at</a>{/if}
             {#if gm && ws.setParty && navOf(current)}<button type="button" class="quiet-btn" aria-pressed={isParty(current)} onclick={() => makeParty(current!)} data-party-ship>{isParty(current) ? "The party's ship" : "Make this the party's ship"}</button>{/if}
             {#if gm || isStation(current)}<button type="button" class="quiet-btn" aria-expanded={pictureOpen} onclick={() => (pictureOpen = !pictureOpen)} data-picture-toggle>Picture</button>{/if}
+            {#if blocks && editing}<button type="button" class="quiet-btn" aria-expanded={blocksOpen} onclick={() => (blocksOpen = !blocksOpen)} data-blocks-toggle>Blocks</button>{/if}
             {#if navOf(current)}<button type="button" class="quiet-btn" aria-expanded={powerOpen} onclick={() => (powerOpen = !powerOpen)} data-power-toggle>Power</button>{/if}
             {#if gm}<button type="button" class="quiet-btn" aria-expanded={aboardOpen} onclick={() => (aboardOpen = !aboardOpen)} data-aboard-toggle>Aboard</button>{/if}
             {#if gm}<button type="button" class="quiet-btn" bind:this={logBtn} aria-expanded={logOpen} onclick={() => (logOpen = !logOpen)} data-log-toggle>Log</button>{/if}
@@ -379,7 +404,12 @@
           </nav>
           {#if pictureOpen}
             <div use:opensFrom={() => document.querySelector("[data-picture-toggle]")}>
-              <Picture {ctx} construct={current} nav={navOf(current)} design={craftDesign} standing={craftStanding} {editing} name={nameOf(current)} station={isStation(current) ? { words: currentTemplate?.explain ?? "", tags: currentTemplate?.tags ?? [], ondesign: setDesign } : null} />
+              <Picture {ctx} construct={current} nav={navOf(current)} design={craftDesign} standing={craftStanding} {editing} name={nameOf(current)} station={isStation(current) && !buildOf(factOf(current, DESIGN_FIELD)) ? { words: currentTemplate?.explain ?? "", tags: currentTemplate?.tags ?? [], ondesign: setDesign } : null} />
+            </div>
+          {/if}
+          {#if blocksOpen && blocks && palette && editing}
+            <div use:opensFrom={() => document.querySelector("[data-blocks-toggle]")}>
+              {#key current.address}<BaseBlocks build={blocks} {palette} onkeep={keepBlocks} />{/key}
             </div>
           {/if}
           {#if aboardOpen}

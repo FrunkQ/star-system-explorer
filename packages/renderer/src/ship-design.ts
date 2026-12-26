@@ -3,7 +3,7 @@
 // rules from the base-ships pack. A style (also pack data) only arranges the parts and sets the look; it never
 // changes a size. A design is kept as a recipe (ship, style, seed, hand overrides), never as a mesh, and is drawn
 // from that recipe on any machine: a side view and a top view with call-outs here, a 3D model in the next stage.
-import type { ShipNeeds } from "../../ui-contract/src/index.ts";
+import type { RoomTone, ShipNeeds } from "../../ui-contract/src/index.ts";
 import type { Abilities, Fitted } from "./ship-abilities.ts";
 import type { SkinSpec } from "./ship-mesh.ts";
 import { ringPoints, type PortMark } from "./compound-layout.ts";
@@ -137,8 +137,13 @@ export interface Piece {
   /** A body with its own outline in place of a round one: the corners of its foot (at x0) and its head (at x1), as many of
    * each, convex and anticlockwise in (y, z) from the piece's own line. What draws only round bodies draws its box. */
   prism?: { foot: [number, number][]; head: [number, number][] };
+  /** One band of a taller turned shape: no lids where the next band covers them, its slope at each end (metres in for
+   * each metre up) so that light runs over the joins, and how many sides round are enough for its size. */
+  band?: { slope0: number; slope1: number; lid0: boolean; lid1: boolean; round: number };
   /** Drawn in a colour of its own, not the part's paint: glass and openings, or frames and legs. */
-  tone?: "dark" | "trim";
+  tone?: RoomTone;
+  /** That tone's own colour (#rrggbb), where the way it is built gives one. */
+  hue?: string;
   /** The part id, for a bay. */
   part?: string;
   /** In a compound, which construct the piece belongs to (its address). */

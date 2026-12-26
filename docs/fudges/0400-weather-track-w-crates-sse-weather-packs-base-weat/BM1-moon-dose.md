@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| BM1-moon-dose. `ground_dose_sv_s` in `crates/sse-kernel/src/fields.rs` | A moon's open ground takes the cosmic rays of open space, cut by its own air and the ground below it. Its planet's magnetic field is left out: neither the rays it turns aside nor the belts it holds, so a base on Europa is told of far too little radiation | The belts' particles are read at a moon as energy into its top layer, not yet as a dose to a person | The belt read's dose at the moon's orbit behind the wall and the soil, added to the cosmic rays' | open, 25 Dec 2026 |

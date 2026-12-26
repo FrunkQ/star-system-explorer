@@ -23,7 +23,7 @@
   import NewWorld from "./NewWorld.svelte";
   import StarPage from "./StarPage.svelte";
   import { AddConstruct } from "../../constructs/src/index.ts";
-  import { constant, firstHeightKm, type ConstructPlace } from "../../../ui-contract/src/index.ts";
+  import { firstHeightKm, worldRadiusM, type ConstructPlace } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene } = $props();
   const ws = $derived(ctx.workspace);
@@ -91,15 +91,9 @@
   // pointer; this is the typed way, from the strip.
   const hosts = $derived(scene.subjects.filter((s) => s.kind !== "star" && s.kind !== "belt" && s.kind !== "zone" && !!s.orbit));
   let constructWhere = $state("");
-  const radiusM = (s: SceneSubject) => {
-    const f = (k: string) => s.facts.find((q) => q.field === k)?.value;
-    const km = f("radius_km");
-    const re = f("radius_earth");
-    return typeof km === "number" ? km * 1000 : typeof re === "number" ? re * constant("R_earth_mean") : 1e6;
-  };
   const constructPlace = $derived.by<ConstructPlace>(() => {
     const h = hosts.find((s) => s.address === constructWhere);
-    return h ? { around: "world", world: h.address, label: h.label, radius_m: radiusM(h), height_km: firstHeightKm(radiusM(h)), angle_deg: 0 } : { around: "star", system: scene.system ?? "", a_au: addAu, angle_deg: 0 };
+    return h ? { around: "world", world: h.address, label: h.label, radius_m: worldRadiusM(h), height_km: firstHeightKm(worldRadiusM(h)), angle_deg: 0 } : { around: "star", system: scene.system ?? "", a_au: addAu, angle_deg: 0 };
   });
   function constructAdded(address: string, words: string) {
     note = `Put ${words}. Ships and stations lists it; fly it from Voyage.`;

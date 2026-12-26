@@ -2112,6 +2112,43 @@ SS2: the one set of station sums. Ask once with the record's figures for what a 
 | `flux_w_m2` | number (W/m²) | optional |  |
 | `frame` | Frame | optional |  |
 
+## `settings_in_force`
+
+SD5: settings blocks by key as the packs in force have them (a pack's `provides.other.<key>`): the topmost loaded pack's, else the built-in one, so a campaign's pack reaches the screens. A key no pack carries is left out of the answer.
+
+- trivial, reads; needs seat; settling
+- Answers: `settings_are`
+- Edge: copies the named blocks out of the loaded packs
+
+| argument | type | | what |
+|---|---|---|---|
+| `keys` | list of text | required |  |
+
+## `base_sums`
+
+BM1: what a base on the ground needs of its people and its spot: the wall that holds its air, soil over the roof against radiation, power (sun or a reactor, and why), panels, night store, radiators and the wind's push. Ask once with the spot's figures, then again with `shell_m2`, the walls the layout drew, for the heat they lose. Give the `world` and what is not said of the spot is read from it; what is still not known is left out, and so is what needs it.
+
+- trivial, reads; needs seat; settling
+- Answers: `base_sums_are`
+- Edge: a few blocks; with a world, one world's conditions and its system's field read
+
+| argument | type | | what |
+|---|---|---|---|
+| `population` | number | required |  |
+| `world` | text | optional | The world it stands on: its air, warmth, sunlight, day and radiation in the open are read from it wherever they are not given below. |
+| `people` | text | optional | A row of the rules' `people`; default the first. |
+| `pressure_pa` | number | optional |  |
+| `temperature_k` | number (kelvin) | optional |  |
+| `dose_sv_s` | number (seconds) | optional | Radiation in the open, Sv a second. |
+| `insolation_w_m2` | number (W/m²) | optional | Starlight at the top of the air, W/m2. |
+| `latitude_deg` | number (degrees) | optional |  |
+| `solar_day_s` | number (seconds) | optional | The day under the star; left out where one face keeps to it. |
+| `gust_m_s` | number (m/s) | optional |  |
+| `air_molar_mass_kg_mol` | number | optional |  |
+| `shell_m2` | number (m²) | optional | The outer walls the layout drew, m2. |
+| `loads` | map | optional | How many there are of each room or thing beside it that draws power of its own (the rules' `loads`), by id. |
+| `power` | list of text | optional | What it is to run on: "solar", "fission", "fusion", or solar and one of the others. Left out, what suits the spot. |
+
 ## `log_flight`
 
 V8 flight log: write one entry of a construct's log on the record, written at `at_s` (the campaign clock). Give one of `piece` (sse-nav `Piece`: `{from_s, to_s?, state, mark, src?, why?}`), `event` (`LogEvent`: `{at_s, kind, mark, ...}`), `name` and `about`, or `withdraw` (an earlier entry's id). A `split` event starts each new construct's log in the state its parent was in then; a `join` docks the construct it names to this one.

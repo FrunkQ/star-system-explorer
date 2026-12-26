@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| BM1-room-styles. `ROOM_STYLES` in `scripts/build-base-parts.py`, `styleFor` in `base-maker.ts` | A look is a set of drawing choices with words for where it suits. The sums only rule looks out: under no air it must be round or covered. The strange ones (grown, foam, crystal, coral, hive, shell, spun, columns) and salvage are bubbles, shards, caps and the like strewn over the rooms by their keys (`room-masses.ts`), with no builder or growth behind them | Two bases on one world should not look alike | Form from the wall, the soil load, the materials to hand and the builders | starting set, 25 Dec 2026; masses 26 Dec |

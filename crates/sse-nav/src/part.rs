@@ -217,7 +217,7 @@ pub struct Shape {
     pub sides: Option<u32>,
     /// A drawing variant the renderer knows ("capsule", "port", "open"
     /// trusswork, "flat" panel facing along its carrier's axis, "marking" a
-    /// landing pad's painted ring and H, "room" a prefabricated room of cells):
+    /// landing pad's painted ring and number, "room" a prefabricated room of cells):
     /// presentation only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub look: Option<String>,
@@ -229,6 +229,10 @@ pub struct Shape {
     pub round_ends: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opening: Option<String>,
+    /// What a room carries on its roof ("vents", "tanks", "cupola"...):
+    /// presentation only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roof: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shape_src: Option<String>,
 }

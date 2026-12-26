@@ -9,7 +9,9 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, packDesigns, placeWords, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type ConstructPlace, type DesignGroup, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import BaseMaker from "./BaseMaker.svelte";
+  import { plainJson } from "./put-base.ts";
+  import { byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, packDesigns, placeWords, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type ConstructPlace, type DesignGroup, keptSet, type KeptSet, type ShipDesign, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -29,6 +31,8 @@
     oncancel?: () => void;
   } = $props();
 
+  /** Pick something made already, or have one laid out for so many people (BM1). */
+  let making = $state(false);
   let templates = $state<ConstructTemplate[] | null>(null);
   let failed = $state<string | null>(null);
   $effect(() => {
@@ -36,14 +40,18 @@
       .templates?.()
       .then((t) => (t.ok ? (templates = t.templates) : (failed = t.message)));
   });
+  const setOf = (d: Pick<ShipDesign, "compound">) => {
+    const k = keptSet(d);
+    return k?.set.length ? { set: k } : {};
+  };
   // The designs a thing here can be built to: the campaign's own, then its packs'.
   let groupsKept = $state.raw<DesignGroup[]>([]);
-  let designs = $state.raw<{ id: string; label: string; about: string; kind: string; pack: string }[]>([]);
+  let designs = $state.raw<{ id: string; label: string; about: string; kind: string; pack: string; set?: KeptSet }[]>([]);
   $effect(() => {
     const s = untrack(() => session);
     void Promise.all([s.designs?.() ?? Promise.resolve({ ok: false as const }), readPartsFile()]).then(([r, file]) => {
-      const own = r.ok ? r.designs.map((d) => ({ id: d.id, label: d.name || d.design.name || d.id, about: d.design.about ?? "", kind: kindOfDesign(d.design.class), pack: "your Shipyard" })) : [];
-      const theirs = [...packDesigns(s.stack().base), ...(file?.designs ?? []).map((design) => ({ pack: "the parts pack", design }))].map(({ pack, design: d }) => ({ id: d.id, label: d.name || d.id, about: d.about ?? "", kind: kindOfDesign(d.class), pack }));
+      const own = r.ok ? r.designs.map((d) => ({ id: d.id, label: d.name || d.design.name || d.id, about: d.design.about ?? "", kind: kindOfDesign(d.design.class), pack: "your Shipyard", ...setOf(d.design) })) : [];
+      const theirs = [...packDesigns(s.stack().base), ...(file?.designs ?? []).map((design) => ({ pack: "the parts pack", design }))].map(({ pack, design: d }) => ({ id: d.id, label: d.name || d.id, about: d.about ?? "", kind: kindOfDesign(d.class), pack, ...setOf(d) }));
       groupsKept = file?.groups ?? [];
       const seen = new Set<string>();
       designs = [...own, ...theirs].filter((d) => !seen.has(d.id) && seen.add(d.id));
@@ -78,13 +86,13 @@
   let choice = $state<string | null>(null);
   // Several designs in one press, all of them known here (a landing pad, the base it serves and its plant).
   const sets = $derived(world ? groupsKept.filter((g) => g.things.every((t) => designs.some((d) => d.id === t.design))) : []);
-  const chosen = $derived.by((): { label: string; pack: string; ground: boolean; from: MadeFrom; set?: DesignGroup } | null => {
+  const chosen = $derived.by((): { label: string; pack: string; ground: boolean; from: MadeFrom; set?: DesignGroup; stands?: KeptSet } | null => {
     const g = sets.find((x) => `g:${x.id}` === choice);
     if (g) return { label: g.name, pack: "the parts pack", ground: true, from: madeOf(g.things[0]!.design), set: g };
     const t = split.offered.find((x) => `t:${x.id}` === choice);
     if (t) return { label: t.label, pack: t.pack, ground: GROUND_KINDS.includes(t.kind), from: { template: t.id } };
     const d = designs.find((x) => `d:${x.id}` === choice);
-    return d ? { label: d.label, pack: d.pack, ground: false, from: { design: { id: d.id, kind: d.kind, label: d.label } } } : null;
+    return d ? { label: d.label, pack: d.pack, ground: !!d.set, from: { design: { id: d.id, kind: d.kind, label: d.label } }, ...(d.set ? { stands: d.set } : {}) } : null;
   });
   function madeOf(id: string): MadeFrom {
     const d = designs.find((x) => x.id === id)!;
@@ -112,12 +120,12 @@
     // axis: seconds from the universe's present (TP2).
     const at_s = sincePresent(workspace.time?.view_s ?? (now.ok ? now.at_s : PRESENT_S));
     const label = name.trim() || chosen.label;
-    const spots: ConstructPlace[] = !chosen.set && place.around === "world" && place.ground ? scatterSpots(place.ground, place.radius_m, Math.max(0, Number(spread_km) || 0) * 1000, Number(many) || 1, `${place.world}/${label}`).map((g) => ({ ...place, ground: g })) : [place];
+    const spots: ConstructPlace[] = !chosen.set && !chosen.stands && place.around === "world" && place.ground ? scatterSpots(place.ground, place.radius_m, Math.max(0, Number(spread_km) || 0) * 1000, Number(many) || 1, `${place.world}/${label}`).map((g) => ({ ...place, ground: g })) : [place];
     const on = place.around === "world" && place.ground ? { ...place, ground: place.ground } : null;
-    const set = chosen.set && on ? chosen.set.things.map((t, i) => ({ from: madeOf(t.design), name: `${label} ${t.name}`, at: i === 0 ? on : { ...on, ground: spotBeside({ lat_deg: on.ground.lat_deg, lon_deg: on.ground.lon_deg }, on.radius_m, t.east_m, t.north_m) } })) : null;
+    const set = chosen.set && on ? chosen.set.things.map((t, i) => ({ from: madeOf(t.design), name: `${label} ${t.name}`, at: i === 0 ? on : { ...on, ground: spotBeside({ lat_deg: on.ground.lat_deg, lon_deg: on.ground.lon_deg }, on.radius_m, t.east_m, t.north_m) } })) : chosen.stands && on ? [{ from: chosen.from, name: label, at: on }, ...chosen.stands.set.map((t) => ({ from: { design: { id: `${label}-${t.id}`, kind: "site", label: t.name, made: plainJson({ build: t.build }) } }, name: `${label} ${t.name}`, at: { ...on, ground: spotBeside({ lat_deg: on.ground.lat_deg, lon_deg: on.ground.lon_deg }, on.radius_m, t.east_m, t.north_m) } }))] : null;
     const r = await putConstructs(session, workspace, {
       name: label,
-      ...(set ? { set } : { from: chosen.from, at: spots }),
+      ...(set ? { set, one_place: !!chosen.stands } : { from: chosen.from, at: spots }),
       since_present_s: at_s,
       ...(ground && wrecked ? { wrecked: cause.trim() } : {}),
       taken: new Set(marked.map((p) => p.id.replace(/^@/, ""))),
@@ -131,7 +139,13 @@
 
 <section class="addc" aria-label="Add a ship, station or site" data-add-construct>
   <h3>Put a ship, station or site {place.around === "world" ? `at ${place.label}` : `round ${star}`}</h3>
-  {#if failed}
+  <div class="row" role="group" aria-label="How">
+    <button type="button" class="how" aria-pressed={!making} onclick={() => (making = false)} data-construct-pick>Pick one</button>
+    <button type="button" class="how" aria-pressed={making} onclick={() => (making = true)} data-construct-make>{world ? "Lay out a base or station" : "Lay out a station"}</button>
+  </div>
+  {#if making}
+    <BaseMaker {session} {workspace} {place} {star} taken={marked} {onadded} />
+  {:else if failed}
     <p class="problem" role="alert">{failed}</p>
   {:else if !templates}
     <p class="muted">Reading the packs' ships and stations…</p>
@@ -168,7 +182,7 @@
       <div class="row">
         <label><input type="checkbox" bind:checked={wrecked} data-construct-wrecked /> Wrecked</label>
         {#if wrecked}<label>by <input type="text" bind:value={cause} placeholder="what brought it down" data-construct-cause /></label>{/if}
-        {#if !at && !chosen?.set}
+        {#if !at && !chosen?.set && !chosen?.stands}
           <label>How many <input type="number" step="1" min="1" max={SCATTER_MOST} bind:value={many} data-construct-many /></label>
           {#if many > 1}<label>scattered over <input type="number" step="0.5" min="0" bind:value={spread_km} data-construct-spread /> km</label>{/if}
         {/if}
@@ -257,6 +271,18 @@
     cursor: pointer;
   }
   .tpl[aria-pressed="true"] {
+    border-color: var(--sse-accent);
+    background: color-mix(in srgb, var(--sse-accent) 12%, transparent);
+  }
+  .how {
+    background: transparent;
+    border: 1px solid var(--sse-line);
+    border-radius: 4px;
+    color: var(--sse-ink);
+    padding: 3px 9px;
+    cursor: pointer;
+  }
+  .how[aria-pressed="true"] {
     border-color: var(--sse-accent);
     background: color-mix(in srgb, var(--sse-accent) 12%, transparent);
   }

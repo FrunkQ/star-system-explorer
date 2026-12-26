@@ -10,7 +10,7 @@
 
 import { isRoom, roomPieces, type RoomAt } from "./room-pieces.ts";
 import type { Looks } from "./materials/library.ts";
-import { gapWords, massFromWords, shieldWords, stretchPart, type Part, type PartKind, type PartsPalette, type ShipSums, type ShipTotals } from "../../ui-contract/src/index.ts";
+import { gapWords, massFromWords, shieldWords, stretchPart, type Part, type PartKind, type PartsPalette, type RoomStyle, type ShipSums, type ShipTotals } from "../../ui-contract/src/index.ts";
 import { needsFrom, type DesignShip, type Needs, type Piece, type ShipLayout, type SystemKind } from "./ship-design.ts";
 
 /** The builder's paint swatches (the mock-up's): a build's own colours, kept in its recipe like its name. */
@@ -68,6 +68,13 @@ export interface BuiltPart {
   fuel?: string;
   /** A finish or a colour (#rrggbb). */
   paint?: string;
+  /** A room: the way it is built (the palette's `room_styles`), and how deep soil is heaped over it, metres. */
+  style?: string;
+  cover_m?: number;
+  /** A room: what its first wall carries, over what its part says (a store given a door of its own). */
+  opening?: "door" | "gate" | "blind";
+  /** A landing marking: the number painted in its ring, for a place with more than one pad. */
+  number?: number;
   /** A drive whose figures its part does not give yet (a tech advance's): the push and exhaust speed stated by the
    * record it came from, with that record named. */
   drive?: { thrust_n: number; exhaust_km_s: number; src: string };
@@ -99,6 +106,14 @@ export interface BuildRecipe {
   /** Materials and textures of the build's own (a texturized finish, YD9), kept with it like its name: presentation
    * only, never read by a sum. A part's `paint` may name one of these materials. */
   looks?: Looks;
+  /** Ways laid on the ground round it (BM1): each through its points, metres east and north of the build's own middle. */
+  ways?: BuiltWay[];
+}
+
+/** A way over the ground: trodden by feet, rutted by wheels, or made (graded and rolled, or laid). */
+export interface BuiltWay {
+  kind: "path" | "track" | "road";
+  points: [number, number][];
 }
 
 /** A part placed: its resized palette part, where its stern sits on the axis, and its centre line off the axis. */
@@ -117,6 +132,8 @@ export interface PlacedPart {
   m?: Axes;
   /** At a port: which of the carrier's ports it took. */
   point?: string;
+  /** A room's style, found in the palette. */
+  style?: RoomStyle;
 }
 
 /** A connection point not yet used, where the builder offers a clip. */
@@ -358,6 +375,9 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette): { placed: Pla
       const sq = isSquare(m);
       at = { key: b.key, part: p, x0: sq ? c[0] - L / 2 : c[0] - backX(p, m, roll), y: c[1], z: c[2], roll_deg: roll, built: b, c, m, ...(point ? { point } : {}) };
     }
+    const style = b.style && palette.room_styles?.find((s) => s.id === b.style);
+    if (style) at.style = style;
+    if (b.opening && isRoom(p.shape)) at.part = { ...p, shape: { ...p.shape, opening: b.opening } };
     placed.push(at);
     byKey.set(b.key, at);
   }
@@ -405,28 +425,100 @@ function sidesOf(s: Part["shape"]): number | undefined {
   return s.hint === "box" ? 4 : undefined;
 }
 
-/** A landing pad's marking on the face at `x`: a ring of short strips near its rim and an H of three bars, as flat paint
- * `R` across (the H is about half as tall as the pad is wide, bars a tenth of it: authored for the picture). */
-function padMarking(x: number, R: number, y: number, z: number, system: SystemKind, label: string, key: string): Piece[] {
-  const strip = (cy: number, cz: number, span: number, wide: number, roll_deg: number): Piece => ({ system, shape: "panel", x0: x, x1: x, r0: 0, r1: 0, y: y + cy, z: z + cz, span, flat: wide, roll_deg, label, part: key, member: key });
+/** Which of seven strokes each numeral takes: top, upper right, lower right, foot, lower left, upper left, middle. */
+const STROKES = ["1111110", "0110000", "1101101", "1111001", "0110011", "1011011", "1011111", "1110000", "1111111", "1111011"];
+
+/** Scorch on a pad where drives come down, outermost first: how far it reaches (share of the pad), how ragged its edge
+ * is, its colour, and whether it lies over the paint (burnt off) or under it (soot blown between). */
+const SCORCH: readonly [reach: number, ragged: number, hue: string, over: boolean][] = [
+  [0.78, 0.45, "#64625C", false],
+  [0.56, 0.5, "#4B4945", false],
+  [0.46, 0.6, "#2E2B28", true],
+  [0.25, 0.5, "#1B1917", true],
+];
+/** Just above paint on a pad, metres: a flat plate is a hundredth of the build's widest body thick each way
+ * (ship-mesh.ts), and a pad reaches twelve. */
+const PAINT_UP = 0.13;
+
+/** A landing pad's marking on the face at `x`: a ring of short strips near its rim, a target in its middle (a small ring
+ * with strips pointing in to it), the pad's number at two sides, each upright to a craft coming in from its own side, and
+ * the scorch of past landings. Sizes authored for the picture. */
+function padMarking(x: number, R: number, y: number, z: number, system: SystemKind, label: string, key: string, number?: number): Piece[] {
+  const own = { system, label, part: key, member: key } as const;
+  // A strip starts at its root and runs `span` along +y, turned by `roll_deg` (-90 runs it along +z).
+  const strip = (cy: number, cz: number, span: number, wide: number, roll_deg: number): Piece => ({ ...own, shape: "panel", x0: x, x1: x, r0: 0, r1: 0, y: y + cy, z: z + cz, span, flat: wide, roll_deg });
   const out: Piece[] = [];
-  const n = 32;
-  const wide = 0.05 * R;
-  for (let k = 0; k < n; k++) {
-    const a = (2 * Math.PI * k) / n;
-    // Its root line runs round the ring at this clock and it reaches outward (roll = clock − 90, as a panel's does).
-    out.push(strip((R - wide) * Math.sin(a), (R - wide) * Math.cos(a), wide, 2 * R * Math.tan(Math.PI / n), (a * 180) / Math.PI - 90));
+  const ring = (r: number, wide: number, n: number) => {
+    for (let k = 0; k < n; k++) {
+      const a = (2 * Math.PI * k) / n;
+      // Its root line runs round the ring at this clock and it reaches outward (roll = clock − 90, as a panel's does).
+      out.push(strip((r - wide) * Math.sin(a), (r - wide) * Math.cos(a), wide, 2 * r * Math.tan(Math.PI / n), (a * 180) / Math.PI - 90));
+    }
+  };
+  ring(R, 0.05 * R, 32);
+  ring(0.34 * R, 0.06 * R, 20);
+  for (const a of number === undefined ? [0, 90, 180, 270] : [90, 270]) out.push(strip(0.42 * R * Math.sin(rad(a)), 0.42 * R * Math.cos(rad(a)), 0.38 * R, 0.1 * R, a - 90));
+  const digits = number === undefined ? [] : [...String(Math.max(0, Math.round(number)))].map(Number);
+  const [half, tall, wide] = [0.1 * R, 0.17 * R, 0.07 * R];
+  for (const side of [-1, 1]) {
+    // The numeral on the far side is turned half round.
+    const put = (cy: number, cz: number, span: number, up: boolean, thick = wide) => out.push(strip(-side * cy, side * (0.62 * R - cz), span, thick, (up ? -90 : 0) + (side > 0 ? 180 : 0)));
+    digits.forEach((d, i) => {
+      const c = (i - (digits.length - 1) / 2) * (2 * half + 2 * wide);
+      const on = STROKES[d]!;
+      // A one stands in the middle of its room, not at the side a seven-stroke numeral puts it.
+      const s = d === 1 ? 0 : half;
+      const up = (cy: number, from: number) => put(cy, from - wide / 2, tall + wide, true);
+      const over = (cz: number) => put(c - half, cz, 2 * half, false);
+      if (on[0] === "1") over(tall);
+      if (on[1] === "1") up(c + s, 0);
+      if (on[2] === "1") up(c + s, -tall);
+      if (on[3] === "1") over(-tall);
+      if (on[4] === "1") up(c - s, -tall);
+      if (on[5] === "1") up(c - s, 0);
+      if (on[6] === "1") over(0);
+      // A line under six and nine, which are each other from the far side.
+      if (d === 6 || d === 9) put(c - half, -tall - 1.35 * wide, 2 * half, false, 0.4 * wide);
+    });
   }
-  const tall = 0.5 * R;
-  const apart = 0.28 * R;
-  const bar = 0.12 * R;
-  for (const s of [1, -1]) out.push(strip(s * apart, -tall, 2 * tall, bar, -90));
-  out.push(strip(-apart, 0, 2 * apart, bar, 0));
+  SCORCH.forEach(([reach, ragged, hue, over], j) => {
+    const n = 48;
+    const edge = Array.from({ length: n }, (_, k): [number, number] => {
+      // Streaks: every other point thrown out or held in by its own amount, the same for this pad every time.
+      const t = Math.sin(127.1 * (k + 1) + 311.7 * (j + 1) + 74.7 * (number ?? 0)) * 43758.5453;
+      const r = reach * R * (1 - ragged * (k % 2 ? t - Math.floor(t) : 0.5 + 0.5 * (t - Math.floor(t))));
+      const a = (-2 * Math.PI * k) / n;
+      return [r * Math.sin(a), r * Math.cos(a)];
+    });
+    // From the middle round and back, so that its face is a fan whatever its edge does.
+    const outline: [number, number][] = [[0, 0], ...edge, edge[0]!];
+    const top = x + (over ? PAINT_UP + 0.012 * j : 0.012 * (j + 1));
+    out.push({ ...own, shape: "body", x0: x, x1: top, r0: reach * R, r1: reach * R, y, z, sides: n, prism: { foot: outline, head: outline }, tone: "dark", hue });
+  });
+  return out;
+}
+
+/** A row of panels on the ground: a plate tilted across its width, low edge to its own front, on posts. */
+function panelTable(q: PlacedPart, system: SystemKind, label: string): Piece[] {
+  const s = q.part.shape;
+  const [w, h] = [s.radius_m, (s.span_m ?? 4 * s.radius_m) / 2];
+  const a = rad(q.built.turn_deg ?? 0);
+  const put = (y: number, z: number): [number, number] => [y * Math.cos(a) + z * Math.sin(a), -y * Math.sin(a) + z * Math.cos(a)];
+  const own = { system, label, part: q.key, member: q.key, y: q.y, z: q.z } as const;
+  // `z` is across the tilt here: low at the front (-z), high at the back.
+  const strip = (z: number) => [put(-h, z - 0.06), put(h, z - 0.06), put(h, z + 0.06), put(-h, z + 0.06)];
+  const [low, high] = [q.x0 + 0.35 * s.length_m, q.x0 + s.length_m];
+  const out: Piece[] = [{ ...own, shape: "body", x0: low, x1: high, r0: w, r1: w, sides: 4, prism: { foot: strip(-w), head: strip(w) }, tone: "dark", hue: "#1B2A4A" }];
+  for (const y of [-0.7, 0.7])
+    for (const z of [-0.6, 0.6]) {
+      const [py, pz] = put(y * h, z * w);
+      out.push({ ...own, shape: "body", x0: q.x0, x1: low + ((z + 1) / 2) * (high - low), r0: 0.07, r1: 0.07, y: q.y + py, z: q.z + pz, sides: 5, tone: "trim" });
+    }
   return out;
 }
 
 /** A placed room as its pieces are laid out; one standing on another part has no legs. */
-export const roomAt = (q: PlacedPart): RoomAt => ({ key: q.key, shape: q.part.shape, x0: q.x0, y: q.y, z: q.z, turn_deg: q.built.turn_deg ?? 0, upper: q.built.on !== undefined && q.built.place === "front" });
+export const roomAt = (q: PlacedPart): RoomAt => ({ key: q.key, shape: q.part.shape, x0: q.x0, y: q.y, z: q.z, turn_deg: q.built.turn_deg ?? 0, upper: q.built.on !== undefined && q.built.place === "front", ...(q.style ? { style: q.style } : {}), ...(q.built.cover_m ? { cover_m: q.built.cover_m } : {}) });
 
 export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
   const out: Piece[] = [];
@@ -459,8 +551,12 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
       out.push(...roomPieces(roomAt(q), rooms, system, label));
       continue;
     }
+    if (s.look === "table") {
+      out.push(...panelTable(q, system, label));
+      continue;
+    }
     if (s.look === "marking") {
-      out.push(...padMarking(q.x0, s.radius_m, q.y, q.z, system, label, q.key));
+      out.push(...padMarking(q.x0, s.radius_m, q.y, q.z, system, label, q.key, q.built.number));
       continue;
     }
     if (s.look === "open") {

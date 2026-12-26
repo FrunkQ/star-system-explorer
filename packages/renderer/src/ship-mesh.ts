@@ -123,20 +123,23 @@ function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: 
     run += wide;
   }
   for (const [x, ring, nx] of [[p.x0, o.foot, -1], [p.x1, o.head, 1]] as const) {
+    if (p.band && !(nx < 0 ? p.band.lid0 : p.band.lid1)) continue;
     const v = ring.map((q) => b.vert(x, p.y + q[0], p.z + q[1], nx, 0, 0, q[0] / panel, q[1] / panel));
     for (let i = 1; i < n - 1; i++) nx > 0 ? b.i.push(v[0]!, v[i]!, v[i + 1]!) : b.i.push(v[0]!, v[i + 1]!, v[i]!);
   }
 }
 
 /** A frustum about a line parallel to x through (y, z), radius r0 at x0 and r1 at x1, with flat ends. */
-function body(b: Builder, p: Piece, segments: number, panel: number): void {
+function body(b: Builder, p: Piece, all: number, panel: number): void {
+  const segments = p.band ? Math.min(all, p.band.round) : all;
   if (p.prism) return prismBody(b, p, p.prism, panel);
   if (p.axis) return acrossBody(b, p, segments, panel);
   if (p.sides && p.sides >= 3) return flatSides(b, p.sides, p.x0, p.x1, p.r0, p.r1, 1, (t, u, w) => [t, p.y + u, p.z + w], (t, u, w) => [t, u, w], panel);
   const len = p.x1 - p.x0;
   // The side's normal tilts by the slope of the frustum.
   const slope = (p.r0 - p.r1) / Math.max(len, 1e-9);
-  const k = 1 / Math.sqrt(1 + slope * slope);
+  const [s0, s1] = p.band ? [p.band.slope0, p.band.slope1] : [slope, slope];
+  const [k0, k1] = [1 / Math.sqrt(1 + s0 * s0), 1 / Math.sqrt(1 + s1 * s1)];
   const base = b.p.length / 3;
   const rMax = Math.max(p.r0, p.r1);
   for (let s = 0; s <= segments; s++) {
@@ -144,8 +147,8 @@ function body(b: Builder, p: Piece, segments: number, panel: number): void {
     const c = Math.cos(a);
     const sn = Math.sin(a);
     const around = (a * rMax) / panel;
-    b.vert(p.x0, p.y + p.r0 * c, p.z + p.r0 * sn, slope * k, c * k, sn * k, 0, around);
-    b.vert(p.x1, p.y + p.r1 * c, p.z + p.r1 * sn, slope * k, c * k, sn * k, len / panel, around);
+    b.vert(p.x0, p.y + p.r0 * c, p.z + p.r0 * sn, s0 * k0, c * k0, sn * k0, 0, around);
+    b.vert(p.x1, p.y + p.r1 * c, p.z + p.r1 * sn, s1 * k1, c * k1, sn * k1, len / panel, around);
   }
   for (let s = 0; s < segments; s++) {
     const a = base + 2 * s;
@@ -153,7 +156,7 @@ function body(b: Builder, p: Piece, segments: number, panel: number): void {
   }
   // End caps (a radius of zero needs none).
   for (const [x, r, nx] of [[p.x0, p.r0, -1], [p.x1, p.r1, 1]] as const) {
-    if (r <= 0) continue;
+    if (r <= 0 || (p.band && !(nx < 0 ? p.band.lid0 : p.band.lid1))) continue;
     const centre = b.vert(x, p.y, p.z, nx, 0, 0, 0, 0);
     const ring = b.p.length / 3;
     for (let s = 0; s <= segments; s++) {

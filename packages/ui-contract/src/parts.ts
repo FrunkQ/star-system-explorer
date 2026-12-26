@@ -91,15 +91,18 @@ export interface PartShape {
    * it, as four-wing arrays that face the Sun together do; a fluted section has raised ribs running along it; petals close round what
    * sits inside and leave gaps; a panel may be a
    * rack of rods lying along the ship, or an open lattice; an outline is drawn just as its profile says, whatever kind the part is).
-   * `marking` is a landing pad's ring and H painted on the face it is clipped to; `room` is a prefabricated room of
-   * square cells on legs, which joins the rooms beside it (renderer room-pieces.ts).
+   * `marking` is a landing pad's ring, target, number and scorch on the face it is clipped to; `room` is a prefabricated room of
+   * square cells on legs, which joins the rooms beside it (renderer room-pieces.ts); `table` is a row of panels on
+   * a frame, tilted across its width.
    * A picture hint only: no figure reads it. */
-  look?: "capsule" | "port" | "open" | "flat" | "fluted" | "petals" | "outline" | "rods" | "lattice" | "marking" | "room";
+  look?: "capsule" | "port" | "open" | "flat" | "fluted" | "petals" | "outline" | "rods" | "lattice" | "marking" | "room" | "table";
   /** Room: how wide a cell is, how many of its ends (across its span) are half round, and what its walls carry: windows
    * (missing), nothing (`blind`), or a way in at the wall its span starts from, a person's (`door`) or a vehicle's (`gate`). */
   cell_m?: number;
   round_ends?: 0 | 1 | 2;
   opening?: "door" | "gate" | "blind";
+  /** What a room carries on its roof, by the name the renderer knows (room-pieces.ts `ROOFS`): it says what the room is. */
+  roof?: string;
   /** A lathe drawn with this many flat sides round (an octagonal or hexagonal bus) in place of a smooth round; a
    * truss, with this many spars. */
   sides?: number;
@@ -256,7 +259,77 @@ export function stackPalette(base: PartsPalette, stack: readonly unknown[]): Par
   return { ...base, parts: [...parts.values()], ...(eras.size ? { eras: [...eras.values()] } : {}) };
 }
 
+/** A way rooms are built (BM1): its walls' outline, windows, corners and colours. A style decides how a room looks and
+ * never its size, so any base can be redrawn in another. Presentation only; a pack may bring its own. */
+export interface RoomStyle {
+  id: string;
+  name: string;
+  about: string;
+  /** Its walls from the floor (0) to the roof (1): how far in from the room's edge they stand there, metres, and the
+   * tone of the band up to the next ring. */
+  wall: [number, number, RoomTone?][];
+  /** It stands clear of the ground on legs; else it sits on it. */
+  legs: boolean;
+  /** Its free corners cut back this far, in this many steps (1 a flat, more a curve). */
+  corner?: { cut_m: number; steps: number };
+  /** A window in each cell of a free wall: its half width in metres, and where it starts and ends up the wall
+   * (between two of the wall's rings, or the wall's own curve would cover it). */
+  window?: { half: number; lo: number; hi: number; glow?: boolean };
+  /** The top of the walls run in to a ridge along the room, or to a point over a round one. */
+  gable?: boolean;
+  /** What stands on the walls where the room is no box with a roof: bubbles, shards, bulbs, tents (room-masses.ts). */
+  masses?: RoomMass[];
+  /** Colours of odd plates let into its walls and roof, here and there: patched with whatever came to hand. */
+  patches?: string[];
+  /** Posts at each cell, and roof plates. */
+  posts?: boolean;
+  plates?: boolean;
+  /** Colours for its tones, and the paints a base in it is given: the first for most rooms, then those set apart. */
+  tones?: Partial<Record<RoomTone, string>>;
+  paints: string[];
+  /** Where and for whom it is a natural choice, read by the base maker: each a weight of 1 when it holds. */
+  suits?: string[];
+}
+
+/** Masses of one kind in a style: a profile turned about an upright line, so many of them, set out one way. */
+export interface RoomMass {
+  /** Along the room's middle, anywhere on its floor, round its free edge, on a packed grid, or wound in a coil. */
+  at: "spine" | "scatter" | "edge" | "grid" | "coil";
+  /** Sizes and spacing in metres; missing they are shares of the room's half width, so a passage's are small. */
+  metres?: boolean;
+  /** How far apart (scattered: one to a square this wide), the least and most radius, and the least and most height in
+   * radii. A coil's `tall` is each step's height in radii, then how high it climbs. */
+  each: number;
+  r: [number, number];
+  tall: [number, number];
+  /** Up its height (0 to 1): how wide it is there as a share of its radius, and the tone of the band above. */
+  profile: [number, number, RoomTone?][];
+  /** Flat sides; missing is round. */
+  sides?: number;
+  /** Metres across for each metre up, away from the room's middle. */
+  lean?: number;
+  /** How far it starts above the walls' foot, least and most. */
+  up?: [number, number];
+  /** How much lower it is at the room's edge than in its middle, 0 to 1. */
+  dome?: number;
+  /** How far inside the edge its middle stays, in its own radii (below 0 is outside). */
+  within?: number;
+  jitter?: number;
+  /** A coil's turns. */
+  turns?: number;
+  tone?: RoomTone;
+  /** A bead at its top. */
+  tip?: { r: number; tone?: RoomTone };
+  /** Only on rooms, or only on passages; only on rooms whose part carries one of these roofs, or none of them. */
+  on?: "halls" | "passages";
+  roofs?: string[];
+  unless?: string[];
+}
+export type RoomTone = "dark" | "trim" | "glass" | "light" | "soil";
+
 export interface PartsPalette {
+  /** The ways rooms are built (BM1). */
+  room_styles?: RoomStyle[];
   /** Eras of spaceflight, in order. */
   eras?: Era[];
   port_sizes: PortSize[];

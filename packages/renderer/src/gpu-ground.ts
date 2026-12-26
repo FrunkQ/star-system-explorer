@@ -22,7 +22,7 @@ import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./groun
 import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
 import { PLANT_REACH, type PlantReach } from "./ground-plants.ts";
-import { MAX_WORN } from "./ground-tracks.ts";
+import { MAX_WORN, nearestWorn } from "./ground-tracks.ts";
 import { createStandingGpu, type StandingMesh } from "./gpu-standing.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -305,7 +305,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   // Worn ground (ground-tracks.ts): each strip's ends from the eye and its half width, and one circle round them all,
   // so ground outside it asks nothing more.
   const uWornAB = Array.from({ length: MAX_WORN }, () => uniform(new Vector4(0, 0, 0, 0)));
-  const uWornR = Array.from({ length: MAX_WORN }, () => uniform(-1e6));
+  // x: half width; y: 1 where wheels have left ruts.
+  const uWornR = Array.from({ length: MAX_WORN }, () => uniform(new Vector2(-1e6, 0)));
   const uWornIn = uniform(new Vector3(0, 0, -1));
   /** x: how much the ground is worn at `q` (from the eye, m), 0 to 1; y: how deep in a wheel rut. `rough` (-1 to 1) breaks the edge. */
   const wornAt = (q: N, rough: N): N =>
@@ -318,11 +319,11 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
           const l2 = max(dot(u, u), float(1e-4));
           const v: N = q.sub(ab.xy);
           const at = clamp(dot(v, u).div(l2), float(0), float(1));
-          const off = length(v.sub(u.mul(at))).sub(uWornR[i]!).add(rough.mul(2.2));
+          const off = length(v.sub(u.mul(at))).sub((uWornR[i] as N).x).add(rough.mul(min((uWornR[i] as N).x.mul(0.5), float(2.2))));
           const on = float(1).sub(smoothstep(float(-1), float(0.6), off));
           // Two ruts a truck's width apart, wandering a little; a yard has none.
           const side = abs(v.x.mul(u.y).sub(v.y.mul(u.x)).div(sqrt(l2)).add(rough.mul(0.5)));
-          const rut = float(1).sub(smoothstep(float(0.15), float(0.5), abs(side.sub(1.1)))).mul(select(l2.greaterThan(1), float(1), float(0)));
+          const rut: N = float(1).sub(smoothstep(float(0.15), float(0.5), abs(side.sub(1.1)))).mul((uWornR[i] as N).y);
           out.assign(vec2(max(out.x, on), max(out.y, rut.mul(on))));
         }
       });
@@ -736,14 +737,14 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       for (let k = 0; k <= want && c.levels[k]!.filled; k++) finest = k;
       uEyeXY.value.set(f.eye[0], f.eye[1]);
       uEyeZ.value = f.eye[2];
-      const strips = c.s.worn ?? [];
-      const key0 = `${strips.map((w) => `${w.ax},${w.ay},${w.bx},${w.by},${w.r}`).join()}|${f.eye[0]}|${f.eye[1]}`;
+      const strips = nearestWorn(c.s.worn ?? [], f.eye[0], f.eye[1]);
+      const key0 = `${strips.map((w) => `${w.ax},${w.ay},${w.bx},${w.by},${w.r},${w.ruts ?? ""}`).join()}|${f.eye[0]}|${f.eye[1]}`;
       if (key0 !== wornKey) {
         wornKey = key0;
         let [lx, ly, hx, hy] = [Infinity, Infinity, -Infinity, -Infinity];
         for (let i = 0; i < MAX_WORN; i++) {
           const w = strips[i];
-          uWornR[i]!.value = w ? w.r : -1e6;
+          uWornR[i]!.value.set(w ? w.r : -1e6, w && (w.ruts ?? Math.hypot(w.bx - w.ax, w.by - w.ay) > 1) ? 1 : 0);
           if (!w) continue;
           uWornAB[i]!.value.set(w.ax - f.eye[0], w.ay - f.eye[1], w.bx - f.eye[0], w.by - f.eye[1]);
           lx = Math.min(lx, w.ax - w.r, w.bx - w.r);

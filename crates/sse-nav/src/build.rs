@@ -102,6 +102,8 @@ pub struct ShipParts {
     /// figures, for the station sums (None until a pack gives them).
     pub station: Option<crate::station::StationRules>,
     pub limits: Option<crate::station::StationLimits>,
+    /// BM1: base-ships `base_design`, for the base sums.
+    pub base: Option<crate::base::BaseRules>,
     /// SN1: sensor kinds by id from the stacked packs' `sensors.kinds`
     /// (base-parts' real instruments, a setting's suites), a later pack's
     /// kind replacing an earlier one of the same id. JSON in sse-sense's
@@ -183,6 +185,11 @@ impl ShipParts {
                     out.station = Some(r);
                 }
             }
+            if let Some(r) = other.get("base_design") {
+                if let Ok(r) = serde_json::from_value::<crate::base::BaseRules>(r.clone()) {
+                    out.base = Some(r);
+                }
+            }
             if let Some(l) = other
                 .get("tech")
                 .and_then(crate::station::StationLimits::from_tech)
@@ -226,6 +233,7 @@ pub fn layer_of(m: &sse_pack::PackManifest) -> BTreeMap<String, Value> {
         "ship_design",
         "builds",
         "station_design",
+        "base_design",
         "tech",
         "sensors",
         "designs",
@@ -336,6 +344,10 @@ fn check(other: &BTreeMap<String, Value>) -> Result<(), String> {
     if let Some(r) = other.get("station_design") {
         serde_json::from_value::<crate::station::StationRules>(r.clone())
             .map_err(|e| format!("station_design: {e}"))?;
+    }
+    if let Some(r) = other.get("base_design") {
+        serde_json::from_value::<crate::base::BaseRules>(r.clone())
+            .map_err(|e| format!("base_design: {e}"))?;
     }
     if let Some(r) = other.get("ship_design") {
         serde_json::from_value::<sums::DesignRules>(r.clone())

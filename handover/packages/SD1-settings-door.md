@@ -102,7 +102,7 @@ Done before the key table freezes, so packs break once. The full rules are in `d
 
 - SD4: light and fog (`LightTable::base()`, 14 sites), cosmology and cosmos, life (`life.rs` still hands `base_life_pack()`
   to the life op), small bodies (its own fall-back), the Sol data. Same recipe.
-- SD5: `session.settings(key)` and the 20 screen fetches; station shapes (`station_shapes`). Then the
+- SD5: `session.settings(keys)` is there (op `settings_in_force`, BM1, 26 Dec 2026; the base maker uses it); still the 20 screen fetches; station shapes (`station_shapes`). Then the
   second download of the built-in packs goes.
 - SD6: the 56 Rust `Default` settings and the crate data files move into their floor packs, by area.
 - The load dialog does not yet offer "load without this pack" as a button: the refusal names the pack and says to load

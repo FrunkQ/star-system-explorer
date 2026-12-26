@@ -440,4 +440,144 @@ impl crate::Kernel {
             sums: serde_json::to_value(s).map_err(|e| err("bad_value", e.to_string()))?,
         })
     }
+
+    pub(crate) fn base_sums(
+        &mut self,
+        crate::protocol::args::BaseSums {
+            population,
+            world,
+            people,
+            pressure_pa,
+            temperature_k,
+            dose_sv_s,
+            insolation_w_m2,
+            latitude_deg,
+            solar_day_s,
+            gust_m_s,
+            air_molar_mass_kg_mol,
+            shell_m2,
+            loads,
+            power,
+        }: crate::protocol::args::BaseSums,
+    ) -> Result<Response, Response> {
+        let open = match &world {
+            Some(w) => self.open_ground(w)?,
+            None => OpenGround::default(),
+        };
+        let p = sse_physics::read::<ShipParts>();
+        let Some(rules) = &p.base else {
+            return Err(err(
+                "no_base_rules",
+                "the packs in force give no base_design (base-ships)",
+            ));
+        };
+        if !(population.is_finite() && population >= 0.0) {
+            return Err(err(
+                "bad_value",
+                format!("population must be zero or more, got {population}"),
+            ));
+        }
+        if let Some(id) = &people {
+            if !rules.people.iter().any(|p| &p.id == id) {
+                return Err(err("bad_value", format!("no such people: {id}")));
+            }
+        }
+        let alloy =
+            alloy_of(&self.observe.reference, &rules.wall.alloy).and_then(|a| a.yield_strength);
+        let ask = sse_nav::base::BaseAsk {
+            population,
+            people,
+            pressure_pa: pressure_pa.or(open.pressure_pa),
+            temperature_k: temperature_k.or(open.temperature_k),
+            dose_sv_s: dose_sv_s.or(open.dose_sv_s),
+            insolation_w_m2: insolation_w_m2.or(open.insolation_w_m2),
+            latitude_deg,
+            solar_day_s: solar_day_s.or(open.solar_day_s),
+            gust_m_s,
+            air_molar_mass_kg_mol: air_molar_mass_kg_mol.or(open.air_molar_mass_kg_mol),
+            shell_m2,
+            loads,
+            power,
+        };
+        let s = sse_nav::base::base_sums(
+            rules,
+            &p.rules.radiator,
+            &ask,
+            alloy.unwrap_or(f64::NAN),
+            sse_physics::constant_or_base("R_gas").unwrap_or(f64::NAN),
+            sse_physics::constant_or_base("atm").unwrap_or(f64::NAN),
+            crate::clock::JULIAN_YEAR_S,
+        );
+        Ok(Response::BaseSumsAre {
+            sums: serde_json::to_value(s).map_err(|e| err("bad_value", e.to_string()))?,
+        })
+    }
+
+    /// Settings blocks as the packs in force have them (SD5), for a screen
+    /// that draws from them.
+    pub(crate) fn settings_in_force(
+        &self,
+        crate::protocol::args::SettingsInForce { keys }: crate::protocol::args::SettingsInForce,
+    ) -> Result<Response, Response> {
+        let p = sse_physics::now().ok_or_else(|| err("no_stack", "no packs are in force"))?;
+        Ok(Response::SettingsAre {
+            settings: keys
+                .into_iter()
+                .filter_map(|k| {
+                    let v = serde_json::to_value(p.settings(&k)?).ok()?;
+                    Some((k, v))
+                })
+                .collect(),
+        })
+    }
+
+    /// What a world's own record says of its open ground (BM1): the climate's
+    /// conditions and the field stage's dose. A deep envelope has no ground
+    /// to say anything of but its sunlight.
+    fn open_ground(&mut self, world: &str) -> Result<OpenGround, Response> {
+        let system = world
+            .parse()
+            .ok()
+            .and_then(|a| crate::system_of(&a))
+            .ok_or_else(|| err("bad_address", format!("{world} is not a world of a system")))?;
+        let (c, _, b, _) = self.body_conditions(&system.to_string(), world, None)?;
+        let mut c: sse_climate::Conditions =
+            serde_json::from_value(c).map_err(|e| err("bad_value", e.to_string()))?;
+        // A moon locked to its planet still turns under its star; the
+        // climate's own flag calls a catalogued moon star-locked (its address
+        // ends in `body`, as a planet's does).
+        c.star_locked &= b.star_au.is_none();
+        let u = self.universe.as_ref().expect("its conditions were read");
+        let dose_sv_s = crate::fields::ground_dose_sv_s(
+            &u.chronicle,
+            &u.seed,
+            &system,
+            u.runs.get(&system.to_string()),
+            &self.observe.reference,
+            world,
+            &c,
+        );
+        let day_s = c.solar_day_hours() * 3600.0;
+        let airless = c.pressure_bar <= 0.0;
+        Ok(OpenGround {
+            pressure_pa: Some(c.pressure_bar * 1e5),
+            temperature_k: Some(c.t_surface_k),
+            dose_sv_s,
+            insolation_w_m2: Some(c.flux_w_m2),
+            solar_day_s: day_s.is_finite().then_some(day_s),
+            air_molar_mass_kg_mol: (!airless).then_some(c.mean_molar_kg),
+        })
+    }
+}
+
+/// A world's open ground as [`crate::Kernel::base_sums`] fills in what was not
+/// said of the spot.
+#[derive(Default)]
+struct OpenGround {
+    pressure_pa: Option<f64>,
+    temperature_k: Option<f64>,
+    dose_sv_s: Option<f64>,
+    insolation_w_m2: Option<f64>,
+    solar_day_s: Option<f64>,
+    air_molar_mass_kg_mol: Option<f64>,
 }

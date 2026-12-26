@@ -111,7 +111,7 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
   if (s.look === "room") {
     // The same pieces the ground draws, this room by itself, about its own middle.
     const all = roomPieces({ ...roomAt(q), x0: -L / 2, y: 0, z: 0 }, [], "crew", q.part.name);
-    for (const [tone, finish] of [[undefined, "hull"], ["trim", "spine"], ["dark", "window"]] as const) {
+    for (const [tone, finish] of [[undefined, "hull"], ["trim", "spine"], ["dark", "window"], ["glass", "window"], ["light", "hull"], ["soil", "hull"]] as const) {
       const m = Object.values(shipMesh({ pieces: all.filter((p) => p.tone === tone) }, { segments: seg, panel_m: 1 }).surfaces)[0];
       if (!m) continue;
       const g = new BufferGeometry();

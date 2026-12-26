@@ -1,0 +1,118 @@
+// The base maker (BM1) in a real browser, against the built shell (scripts/build-shell.sh first).
+// Usage: node tests/ui/base-maker.e2e.mjs [--screens <dir>]. On the ground on Mars the game master lays out a base for a number of
+// people, changes a block by hand, puts it down and sees it and its roads standing; opens its blocks again from its card;
+// then a colony goes into orbit.
+import "./chart-first.mjs";
+import assert from "node:assert/strict";
+import { desk, go, kernelAsk, more } from "./nav.mjs";
+import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+
+const { screens } = cli();
+const server = await serve();
+const shot = shooter(screens, { settle: 1500 });
+const surface = "[data-surface]";
+
+try {
+  const browser = await chromium.launch();
+  const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 })).newPage();
+  const errors = collectErrors(gm);
+  const workers = [];
+  gm.on("worker", (w) => workers.push(w));
+  await startAt(gm, server.base);
+  await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
+  await go(gm, "system");
+  await more(gm, "Start sheet");
+  await gm.locator('[data-door="sol"]').click();
+  await gm.locator('.area-chart .body[aria-label^="Mars"]').first().waitFor({ timeout: 30000 });
+  await go(gm, "packs");
+  const packs = gm.locator("[role=region][aria-label=Packs]");
+  await packs.getByRole("button", { name: "Add the Traveller pack" }).click();
+  await packs.locator("[aria-label=Proposal]").getByRole("button", { name: "Accept" }).click();
+  await gm.waitForFunction(() => [...document.querySelectorAll("[data-pack]")].some((e) => e.dataset.pack === "sse.traveller"));
+  await go(gm, "system");
+  await gm.locator('.area-chart .body[aria-label^="Mars"]').first().locator(".hit").click({ timeout: 30000 });
+  await go(gm, "surface");
+  const map = gm.locator(`${surface} [data-site-map]`);
+  await map.waitFor({ timeout: 60000 });
+  const box = await map.boundingBox();
+  await map.click({ position: { x: ((-20 + 180) / 360) * box.width, y: (90 / 180) * box.height } });
+  await gm.waitForSelector(`${surface}:not([data-verdict=''])`, { timeout: 30000 });
+  await gm.locator("[data-land]").click();
+  await gm.waitForSelector(`${surface}[data-phase='flying'], ${surface}[data-phase='down']`, { timeout: 30000 });
+  if ((await gm.locator(surface).getAttribute("data-phase")) === "flying") await gm.locator("[data-skip]").click();
+  await gm.waitForSelector(`${surface}[data-phase='down']`);
+
+  // A block picked, then pressed near the plan's corner, where nothing stands: it goes to the nearest free place.
+  const pressPlan = async (within, block) => {
+    await within.locator(`[data-block="${block}"]`).click();
+    const plan = within.locator("[data-floor-svg]");
+    const b = await plan.boundingBox();
+    await plan.click({ position: { x: b.width * 0.12, y: b.height * 0.12 } });
+  };
+
+  // A base for twenty where the party stands: under almost no air it is one joined thing, and it says why.
+  await gm.locator("[data-put-here]").click();
+  await gm.locator("[data-construct-make]").click();
+  const maker = gm.locator("[data-base-maker]");
+  const picture = maker.locator("[data-base-picture]");
+  await picture.waitFor({ timeout: 60000 });
+  const rooms = async () => Number(await picture.getAttribute("data-rooms"));
+  const small = await rooms();
+  await maker.locator("[data-base-people]").fill("60");
+  await gm.waitForFunction((n) => Number(document.querySelector("[data-base-picture]")?.getAttribute("data-rooms")) > n, small, { timeout: 30000 });
+  assert.match(await maker.locator("[data-base-rooms]").innerText(), /command.*quarters/is);
+  assert.match(await maker.locator("[data-base-why]").innerText(), /air|wall|soil/i);
+  await shot(gm, "1-for-sixty");
+  await maker.locator("[data-base-people]").fill("20");
+  await gm.waitForFunction((n) => Number(document.querySelector("[data-base-picture]")?.getAttribute("data-rooms")) < n, await rooms(), { timeout: 30000 });
+
+  // One block more, by hand.
+  await maker.locator("[data-base-by-hand]").click();
+  const before = await rooms();
+  await maker.locator("[data-floor-svg]").waitFor();
+  await pressPlan(maker, "room-comms");
+  await gm.waitForFunction((n) => Number(document.querySelector("[data-base-picture]")?.getAttribute("data-rooms")) === n + 1, before, { timeout: 15000 });
+  await shot(gm, "2-by-hand");
+  await maker.locator("[data-base-name]").fill("Ares Deep");
+  const pieces = Number(await picture.getAttribute("data-pieces"));
+  await maker.locator("[data-base-put]").click();
+  await maker.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(await maker.innerText()));
+  await gm.waitForSelector(`${surface}[data-built='${pieces}']`, { timeout: 60000 }).catch(async () => (await shot(gm, "failed"), assert.fail(`${pieces} should stand here, not ${await gm.locator(surface).getAttribute("data-built")}; ${errors.join("; ")}`)));
+  await shot(gm, "3-standing");
+
+  // Mars given a class C starport: its codes call for a downport, and one press lays one out and puts it down as theirs.
+  const mars = decodeURIComponent(gm.url()).match(/u:[^/]+\/sys:[^/]+\/body:\d+/)?.[0];
+  assert.ok(mars, gm.url());
+  // The campaign's own kernel is the first the page starts; those after it draw in the background.
+  const own = [workers.find((w) => /kernel/.test(w.url()))];
+  const said = await kernelAsk(own, { op: "set_authored", edit: { address: mars, field: "society.starport", value: "C", occurred_at_s: 0 } });
+  assert.equal(said.type, "authored", JSON.stringify(said));
+  await gm.locator("[data-put-here]").click();
+  await gm.locator("[data-construct-make]").click();
+  await maker.locator('[data-called="downport"]').click({ timeout: 30000 });
+  await gm.waitForFunction(() => /quarters/i.test(document.querySelector("[data-base-rooms]")?.textContent ?? "") && document.querySelector("[data-base-people]")?.value === "120", undefined, { timeout: 30000 });
+  await maker.locator("[data-base-elsewhere]").click();
+  await gm.waitForFunction(() => /near/i.test(document.querySelector("[data-base-site]")?.textContent ?? ""), undefined, { timeout: 60000 });
+  await shot(gm, "4-its-codes");
+  await maker.locator("[data-base-put]").click();
+  await maker.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(await maker.innerText()));
+  const called = await kernelAsk(own, { op: "dressing", scope: mars });
+  assert.ok(!called.candidates.some((c) => c.template === "downport"), "a downport put down is not asked for again");
+
+  // Its blocks open again from its card, on the desk that edits.
+  await go(gm, "constructs");
+  await gm.locator("[data-construct]", { has: gm.locator("b", { hasText: /^Ares Deep$/ }) }).click();
+  await desk(gm, "Edit");
+  const blocks = gm.locator("[data-blocks-toggle]");
+  await blocks.click({ timeout: 30000 });
+  await pressPlan(gm.locator("[data-base-blocks]"), "room-lab");
+  await shot(gm, "5-blocks");
+  await gm.locator("[data-blocks-keep]").click();
+  await gm.waitForFunction(() => document.querySelector("[data-blocks-keep]")?.disabled, undefined, { timeout: 15000 });
+
+  assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
+  await browser.close();
+  console.log("base-maker.e2e: ok");
+} finally {
+  server.kill();
+}

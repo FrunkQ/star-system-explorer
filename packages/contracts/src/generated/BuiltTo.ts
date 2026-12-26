@@ -4,4 +4,10 @@
  * A design something is built to when it is made (`create`): its id, the
  * address segment it goes under (`ship`, `station`, `site`), and its name.
  */
-export type BuiltTo = { id: string, kind: string, label: string, };
+export type BuiltTo = { id: string, kind: string, label: string, 
+/**
+ * What `construct.design` holds, for a thing that is one of its kind and
+ * keeps its own (`{build: ...}`, or a station's shape) rather than
+ * pointing at a kept design (BM1: a base laid out for its spot).
+ */
+made?: unknown, };

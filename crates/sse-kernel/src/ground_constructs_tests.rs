@@ -87,6 +87,17 @@ fn a_design_can_be_placed_with_no_template() {
     let st = u.chronicle.state_at(crate::UniverseTime::seconds(1));
     let f = format!("{:?}", st.get(&a, "construct.design"));
     assert!(f.contains("landing-pad"), "{f}");
+    // One of its kind says what it is made of, and keeps that in place of a design's id (BM1).
+    let c = make(
+        &mut k,
+        json!({"design":{"id":"base","kind":"site","label":"Base","made":{"build":{"format":"sse.build/1","name":"Base","parts":[{"key":"hub","part":"room-command"}]}}},"name":"Deep"}),
+    );
+    let b = c["address"].as_str().unwrap_or_else(|| panic!("{c}"));
+    let b = b.parse::<sse_core::Address>().unwrap();
+    let u = k.universe().ok().unwrap();
+    let st = u.chronicle.state_at(crate::UniverseTime::seconds(1));
+    let f = format!("{:?}", st.get(&b, "construct.design"));
+    assert!(f.contains("room-command"), "{f}");
     // Both, or neither, is no ask at all; a kind that cannot be an address is refused.
     for bad in [
         json!({}),

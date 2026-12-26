@@ -657,7 +657,7 @@ def generic_parts():
                 "points": axial(4.0, ["power"], 0.6) + hull_ports(2.0, ["power"], 0.6, 12.0, 8),
                 "shape": {"hint": "lathe", "length_m": 0.6, "radius_m": 12.0, "sides": 8}, "scale": slab_scale,
                 "to_read": ["its mass, from the load it carries and what it is made of"]})
-    out.append({"id": "pad-marking", "name": "landing marking (ring and H)", "kind": "decoration", "alone": False, "figures": {},
+    out.append({"id": "pad-marking", "name": "landing marking (ring, target and number)", "kind": "decoration", "alone": False, "figures": {},
                 "points": [{"id": "face", "place": "behind", "size_m": 4.0, "lines": [], "at": [0, 0, 0], "facing": [-1, 0, 0]}],
                 "shape": {"hint": "lathe", "length_m": 0.01, "radius_m": 10.0, "look": "marking"},
                 "scale": {"law": "area", "stretch": False, "widen": True, "src": "geometry"}})
@@ -682,11 +682,160 @@ def generic_parts():
     room("room-bay-end", "round-ended module, 2 by 2 cells", 2, 2, round_ends=1)
     room("room-rotunda", "round module, 3 cells across", 3, 3, round_ends=2, opening="blind")
     room("room-loft", "raised roof, 2 by 2 cells", 2, 2, opening="blind", height=1.1)
+    # The base maker's rooms (BM1; Alex 25 Dec 2026: "command station and living quarters then labs moe quarters,
+    # power, comms etc"): the same cells, each told apart by what is on its roof.
+    room("room-passage-4", "passage module, 4 cells", 1, 4)
+    room("room-command", "command module, 3 by 3 cells", 3, 3, roof="cupola")
+    room("room-quarters", "quarters module, 3 by 3 cells", 3, 3)
+    room("room-mess", "mess hall, 3 by 4 cells", 3, 4, roof="skylights")
+    room("room-lab", "laboratory module, 3 by 3 cells", 3, 3, roof="vents")
+    room("room-medbay", "medical bay, 2 by 3 cells", 2, 3, roof="cross")
+    room("room-stores", "stores module, 2 by 3 cells", 2, 3, opening="blind")
+    room("room-workshop", "workshop module, 3 by 3 cells", 3, 3, roof="crane")
+    room("room-greenhouse", "greenhouse module, 3 by 4 cells", 3, 4, roof="glass")
+    room("room-plant", "air and water module, 2 by 3 cells", 2, 3, opening="blind", roof="tanks")
+    room("room-power", "power module, 2 by 3 cells", 2, 3, opening="blind", roof="fins")
+    room("room-reactor", "reactor house, 2 by 2 cells", 2, 2, round_ends=2, opening="blind", roof="stacks")
+    room("room-comms", "comms module, 2 by 2 cells", 2, 2, roof="mast")
+    room("room-fusion", "fusion plant, 3 cells across", 3, 3, round_ends=2, opening="blind", roof="torus")
+    # Not rooms anyone built: what a hideout grows round (Alex, 26 Dec 2026: "pirate/scavenger base").
+    room("room-hulk", "wrecked ship to live in, 3 by 8 cells", 3, 8, opening="blind", roof="hulk")
+    room("room-scrap", "scrap yard, 4 by 4 cells", 4, 4, opening="blind", roof="scrap")
+    # A row of panels on the ground (BM1): what a base in the sun lays out by the field.
+    out.append({"id": "solar-table", "name": "solar panel row, on the ground", "kind": "solar", "alone": True,
+                "figures": {"area_m2": fig(48.0, "m2", "geometry", "derived", why="4 m by 12 m of panels")},
+                "points": [{"id": "face", "place": "behind", "size_m": 1.0, "lines": ["power"], "at": [0, 0, 0], "facing": [-1, 0, 0]}],
+                "shape": {"hint": "box", "length_m": 2.0, "radius_m": 1.9, "span_m": 12.0, "look": "table"},
+                "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "geometry"},
+                "to_read": ["its power, from its area, its cells and the sunlight on it"]})
     out.append(light_part("pad-light", "pad edge light", 400.0, 180.0,
                           "a low all-round marker lamp at a pad's edge, flashing once a second, a starting value for play", 0.3, 0.12, colour_k=2200.0, flash_s=1.0))
     out.append(light_part("area-light", "area light", 400000.0, 180.0,
                           "a site lighting tower's whole head, all round (about 3 kW drawn), a starting value for play", 0.8, 0.4))
     return out
+
+
+# The ways rooms are built (BM1; Alex 25 Dec 2026: "wanna get creative on how they look too - see the ship generator for
+# ideas"): an outline up the wall as [share of the height, metres in from the edge, tone of the band above], and its
+# windows, corners, legs and colours. Generic: none is any film's or game's. Picture values only.
+# Shapes a style's masses are turned from (renderer room-masses.ts): how wide at each share of the height.
+BUBBLE = [[round(k, 3), round(math.sqrt(max(0.0, 1 - (1.5 * k - 0.5) ** 2)), 3)] for k in (0, 0.2, 0.42, 0.62, 0.79, 0.92, 1)]
+GOURD = [[0, 0.8], [0.12, 1.0], [0.26, 1.04], [0.4, 0.88], [0.52, 0.58], [0.64, 0.34], [0.78, 0.24], [0.88, 0.27], [0.95, 0.18], [1, 0.04]]
+SHARD = [[0, 0.85], [0.12, 1.0], [0.8, 0.86], [1, 0.03]]
+CAP = [[0, 0.42], [0.1, 0.26], [0.52, 0.2], [0.6, 0.45], [0.63, 0.96, "trim"], [0.68, 1.0], [0.78, 0.9], [0.9, 0.56], [1, 0.1]]
+MOUND = [[0, 1.0], [0.1, 0.86], [0.14, 0.92], [0.26, 0.72], [0.31, 0.78], [0.44, 0.58], [0.49, 0.63], [0.62, 0.43], [0.67, 0.47], [0.8, 0.28], [0.85, 0.3], [0.97, 0.14], [1, 0.08]]
+TENT = [[0, 1.0], [0.06, 0.8], [0.16, 0.56], [0.3, 0.36], [0.5, 0.2], [0.74, 0.1], [1, 0.03]]
+ROOM_STYLES = [
+    {"id": "prefab", "name": "Prefab", "about": "Square panels on legs, bolted together from a cargo hold",
+     "wall": [[0, 0.28, "trim"], [0.09, 0], [0.86, 0], [1, 0.45]], "legs": True, "posts": True, "plates": True,
+     "window": {"half": 0.85, "lo": 0.52, "hi": 0.76}, "paints": ["#C9C5B8", "#C98A35", "#8E9291"], "suits": ["even", "wet", "soft", "any"]},
+    {"id": "drum", "name": "Pressure drums", "about": "Round-shouldered hulls that hold their air, belted with frames",
+     "wall": [[0, 1.05], [0.12, 0.45], [0.3, 0.08], [0.42, 0.0, "trim"], [0.48, 0.0], [0.66, 0.16], [0.82, 0.55], [0.93, 1.05], [1, 1.6]], "legs": True, "posts": False, "plates": False,
+     "corner": {"cut_m": 1.3, "steps": 3}, "window": {"half": 0.38, "lo": 0.5, "hi": 0.65}, "paints": ["#E4E3DD", "#B8632E", "#9AA3A8"], "suits": ["round", "airless", "any"]},
+    {"id": "dome", "name": "Domes", "about": "Every room its own low dome, white against the dark",
+     "wall": [[0, 0.0], [0.22, 0.05], [0.42, 0.3], [0.6, 0.75], [0.76, 1.4], [0.89, 2.2], [0.97, 3.0], [1, 3.7]], "legs": False, "posts": False, "plates": False,
+     "corner": {"cut_m": 3.2, "steps": 5}, "window": {"half": 0.6, "lo": 0.24, "hi": 0.4}, "tones": {"trim": "#7C8288"}, "paints": ["#ECEAE2", "#D9D2BF", "#6F7E8C"], "suits": ["round", "airless", "cold", "settled"]},
+    {"id": "printed", "name": "Printed soil", "about": "Built up in layers from the ground it stands on, slits for windows",
+     "wall": [[0, -0.12], [0.1, 0.0], [0.1, -0.08], [0.2, 0.04], [0.2, -0.04], [0.3, 0.08], [0.3, 0.0], [0.4, 0.12], [0.4, 0.04], [0.5, 0.18], [0.5, 0.1], [0.6, 0.26], [0.6, 0.18], [0.7, 0.38], [0.7, 0.3], [0.8, 0.56], [0.8, 0.48], [0.9, 0.84], [0.9, 0.76], [1, 1.25]], "legs": False, "posts": False, "plates": False,
+     "corner": {"cut_m": 1.8, "steps": 4}, "window": {"half": 0.95, "lo": 0.51, "hi": 0.59}, "paints": ["#8A6F56", "#9C7B5C", "#6E5A48"], "suits": ["airless", "dose", "dry", "settled"]},
+    {"id": "bunker", "name": "Bunkers", "about": "Battered walls and firing slits, low in any wind",
+     "wall": [[0, -0.35], [0.8, 0.75], [0.8, 0.55, "trim"], [0.9, 0.55], [1, 0.8]], "legs": False, "posts": False, "plates": True,
+     "corner": {"cut_m": 0.9, "steps": 1}, "window": {"half": 1.05, "lo": 0.6, "hi": 0.68}, "paints": ["#6D716A", "#55584F", "#7E7A68"], "suits": ["wind", "garrison", "hot", "crush"]},
+    {"id": "inflatable", "name": "Inflatables", "about": "Fat fabric cushions, belted down and blown up on the spot",
+     "wall": [[0, 0.7], [0.1, 0.22], [0.24, 0.0], [0.3, 0.12, "trim"], [0.34, 0.12], [0.4, -0.02], [0.52, 0.02], [0.6, 0.2, "trim"], [0.64, 0.2], [0.72, 0.22], [0.86, 0.8], [0.95, 1.5], [1, 2.3]], "legs": False, "posts": False, "plates": False,
+     "corner": {"cut_m": 1.7, "steps": 4}, "window": {"half": 0.34, "lo": 0.41, "hi": 0.51}, "tones": {"trim": "#3E4650"}, "paints": ["#E8E2D0", "#E08A3C", "#C9D2D6"], "suits": ["round", "airless", "small", "new"]},
+    {"id": "frontier", "name": "Frontier", "about": "Pitched roofs and rust, patched with whatever came in on the last ship",
+     "wall": [[0, 0.1, "trim"], [0.07, 0.0], [0.62, 0.0], [0.62, -0.3, "trim"], [0.66, -0.3]], "legs": True, "posts": True, "plates": False, "gable": True,
+     "window": {"half": 0.6, "lo": 0.3, "hi": 0.54}, "tones": {"trim": "#4B3B30"}, "paints": ["#A2603A", "#7D8468", "#B59A6A", "#6B7F86"], "suits": ["even", "wet", "old", "mining"]},
+    {"id": "facet", "name": "Facets", "about": "Cut like crystals, tall panes set between the faces",
+     "wall": [[0, 0.75], [0.45, 0.0], [1, 1.35]], "legs": False, "posts": False, "plates": False,
+     "corner": {"cut_m": 1.9, "steps": 1}, "window": {"half": 0.42, "lo": 0.5, "hi": 0.9}, "tones": {"dark": "#0E2A33", "trim": "#2F4650"}, "paints": ["#9FB4BA", "#5E8790", "#C7B8D0"], "suits": ["round", "rich", "science", "cold"]},
+    {"id": "grown", "name": "Grown", "about": "Seeded, not built: gourds and stalks on spreading roots, lit from inside at the tips",
+     "wall": [[0, -0.7], [0.06, -0.1], [0.14, 0.25], [0.3, 0.45], [0.46, 0.9], [0.56, 1.7]], "legs": False, "posts": False, "plates": False,
+     "corner": {"cut_m": 2.6, "steps": 5}, "window": {"half": 0.28, "lo": 0.2, "hi": 0.3, "glow": True}, "tones": {"trim": "#4A2E3C", "light": "#C8F07A", "glass": "#2C4A2E"}, "paints": ["#B79A84", "#8C5F62", "#6F7A54"], "suits": ["strange", "wet", "even"],
+     "masses": [
+         {"at": "spine", "on": "halls", "each": 1.0, "r": [0.6, 0.8], "tall": [1.5, 2.1], "jitter": 0.4, "profile": GOURD, "lean": 0.12},
+         {"at": "spine", "on": "passages", "each": 1.3, "r": [0.75, 0.95], "tall": [1.1, 1.4], "profile": BUBBLE},
+         {"at": "edge", "each": 0.55, "r": [0.16, 0.34], "tall": [1.8, 3.4], "within": 0.6, "profile": GOURD, "lean": 0.35},
+         {"at": "scatter", "on": "halls", "each": 0.9, "metres": False, "r": [0.035, 0.05], "tall": [34, 60], "profile": [[0, 1.6], [0.2, 1], [1, 0.45]], "lean": 0.4, "tip": {"r": 3.2, "tone": "light"}},
+         {"at": "spine", "roofs": ["mast"], "each": 9, "r": [0.1, 0.1], "tall": [30, 34], "profile": [[0, 2.4], [0.15, 1.2], [0.7, 0.7], [1, 0.4]], "tip": {"r": 3, "tone": "light"}}]},
+    {"id": "foam", "name": "Foam", "about": "Blown, not built: bubbles on bubbles, each one a room",
+     "wall": [[0, 0.5], [0.2, 0.9], [0.4, 1.8]], "legs": False, "posts": False, "plates": False,
+     "corner": {"cut_m": 2.8, "steps": 5}, "tones": {"trim": "#7E96A6", "light": "#BFE9F2", "glass": "#6FA9BC", "dark": "#24404E"}, "paints": ["#DCE6EA", "#B9CFE0", "#E6D3DC"], "suits": ["strange", "round", "airless", "crush"],
+     "masses": [
+         {"at": "spine", "on": "halls", "each": 1.05, "r": [0.7, 0.9], "tall": [1.35, 1.5], "jitter": 0.35, "profile": BUBBLE},
+         {"at": "spine", "on": "passages", "each": 1.15, "r": [0.85, 1.05], "tall": [1.45, 1.5], "profile": BUBBLE},
+         {"at": "edge", "each": 0.5, "r": [0.24, 0.46], "tall": [1.4, 1.5], "within": 0.45, "profile": BUBBLE},
+         {"at": "edge", "each": 0.8, "r": [0.09, 0.17], "tall": [1.4, 1.5], "within": -0.5, "profile": BUBBLE, "tone": "glass"},
+         {"at": "scatter", "on": "halls", "each": 0.7, "r": [0.16, 0.3], "tall": [1.4, 1.5], "up": [0.7, 0.95], "dome": 0, "profile": BUBBLE, "within": 1.6},
+         {"at": "scatter", "roofs": ["glass"], "each": 0.6, "r": [0.3, 0.42], "tall": [1.4, 1.5], "up": [0.5, 0.8], "profile": BUBBLE, "tone": "glass", "within": 1},
+         {"at": "spine", "roofs": ["mast"], "each": 9, "r": [0.05, 0.05], "tall": [60, 66], "profile": [[0, 1.4], [1, 0.5]], "tip": {"r": 7, "tone": "light"}}]},
+    {"id": "crystal", "name": "Crystal", "about": "Grown from a seed in the rock: six-sided shards that lean out from the heart of every room",
+     "wall": [[0, 0.1], [0.34, 1.0], [0.4, 1.9]], "legs": False, "posts": False, "plates": False,
+     "corner": {"cut_m": 2.2, "steps": 1}, "tones": {"trim": "#39536B", "light": "#D9FBFF", "glass": "#4D9BB0", "dark": "#123040"}, "paints": ["#7FB6C9", "#8E7FC4", "#4F7F9A"], "suits": ["strange", "cold", "airless", "round"],
+     "masses": [
+         {"at": "spine", "on": "halls", "each": 0.75, "r": [0.24, 0.36], "tall": [4.2, 6.4], "jitter": 0.7, "sides": 6, "profile": SHARD, "lean": 0.12},
+         {"at": "scatter", "on": "halls", "each": 0.42, "r": [0.13, 0.26], "tall": [3.0, 6.2], "dome": 0.55, "within": 1, "sides": 6, "profile": SHARD, "lean": 0.42},
+         {"at": "spine", "on": "passages", "each": 0.75, "r": [0.42, 0.62], "tall": [1.9, 2.7], "jitter": 0.5, "sides": 6, "profile": SHARD, "lean": 0.35},
+         {"at": "edge", "each": 0.42, "r": [0.09, 0.19], "tall": [2.4, 4.4], "within": 0.6, "sides": 6, "profile": SHARD, "lean": 0.85},
+         {"at": "edge", "each": 1.1, "r": [0.05, 0.09], "tall": [4, 6], "within": 0.2, "sides": 6, "profile": SHARD, "lean": 0.9, "tone": "light"},
+         {"at": "spine", "roofs": ["mast", "cupola"], "each": 9, "r": [0.16, 0.2], "tall": [14, 17], "sides": 6, "profile": SHARD, "tone": "light"}]},
+    {"id": "coral", "name": "Coral", "about": "Stems and broad caps over a crusted reef, each cap shading the one below",
+     "wall": [[0, -0.3], [0.1, 0.25], [0.16, 0.1], [0.28, 0.5], [0.34, 0.35], [0.46, 1.2], [0.5, 2.0]], "legs": False, "posts": False, "plates": False,
+     "corner": {"cut_m": 2.6, "steps": 5}, "window": {"half": 0.25, "lo": 0.18, "hi": 0.27, "glow": True}, "tones": {"trim": "#6E3B52", "light": "#FFD9A0", "glass": "#3F6F6A", "dark": "#3A1F2C"}, "paints": ["#D9826B", "#C9A06A", "#8E5E86"], "suits": ["strange", "wet", "hot"],
+     "masses": [
+         {"at": "spine", "on": "halls", "each": 0.85, "r": [0.62, 0.95], "tall": [1.5, 2.2], "jitter": 0.6, "profile": CAP},
+         {"at": "scatter", "on": "halls", "each": 0.62, "r": [0.26, 0.5], "tall": [1.7, 2.9], "within": 0.5, "profile": CAP, "lean": 0.14},
+         {"at": "edge", "each": 0.6, "r": [0.12, 0.26], "tall": [2.2, 3.6], "within": 0.2, "profile": CAP, "lean": 0.25, "tone": "trim"},
+         {"at": "spine", "on": "passages", "each": 1.1, "r": [0.7, 1.0], "tall": [1.5, 1.9], "jitter": 0.4, "profile": CAP},
+         {"at": "scatter", "roofs": ["mast", "cupola"], "each": 0.8, "r": [0.05, 0.07], "tall": [32, 48], "profile": [[0, 1.5], [1, 0.6]], "lean": 0.12, "tip": {"r": 2.6, "tone": "light"}}]},
+    {"id": "hive", "name": "Hive", "about": "Chewed earth in tall ribbed mounds, full of holes that breathe",
+     "wall": [[0, -0.8], [0.14, 0.0], [0.3, 0.5], [0.44, 1.3], [0.5, 1.9]], "legs": False, "posts": False, "plates": False,
+     "corner": {"cut_m": 2.4, "steps": 4}, "tones": {"trim": "#4C3524", "light": "#F0B45A", "glass": "#6B5A2A", "dark": "#1C120B"}, "paints": ["#9A6B43", "#B0824E", "#7A5236"], "suits": ["strange", "dry", "hot", "dose", "round"],
+     "masses": [
+         {"at": "spine", "on": "halls", "each": 0.95, "r": [0.62, 0.82], "tall": [2.0, 3.0], "jitter": 0.4, "sides": 9, "profile": MOUND, "lean": 0.05},
+         {"at": "edge", "each": 0.62, "r": [0.24, 0.4], "tall": [1.8, 3.4], "within": 0.5, "sides": 8, "profile": MOUND, "lean": 0.08},
+         {"at": "spine", "on": "passages", "each": 1.0, "r": [0.85, 1.1], "tall": [1.0, 1.5], "sides": 9, "profile": MOUND},
+         {"at": "edge", "each": 0.45, "r": [0.05, 0.085], "tall": [1.2, 1.4], "within": 5.4, "up": [0.35, 1.0], "profile": BUBBLE, "tone": "dark", "on": "halls"},
+         {"at": "edge", "each": 0.9, "r": [0.06, 0.09], "tall": [1.2, 1.4], "within": 0.4, "up": [0.12, 0.3], "profile": BUBBLE, "tone": "light"}]},
+    {"id": "shell", "name": "Shell", "about": "Each room wound in on itself, wide at the mouth and small at the top",
+     "wall": [[0, 0.1], [0.2, 0.6], [0.32, 1.6]], "legs": False, "posts": False, "plates": False,
+     "corner": {"cut_m": 3.0, "steps": 6}, "tones": {"trim": "#A5795A", "light": "#FFE9C8", "glass": "#8FB7AE", "dark": "#4A3226"}, "paints": ["#E9DCC6", "#D8A98C", "#A9B9B4"], "suits": ["strange", "round", "even", "wet"],
+     "masses": [
+         {"at": "coil", "on": "halls", "each": 2.0, "r": [0.09, 0.52], "tall": [1.5, 1.25], "turns": 2.1, "profile": BUBBLE},
+         {"at": "spine", "on": "passages", "each": 0.55, "r": [0.8, 1.0], "tall": [1.3, 1.5], "profile": BUBBLE},
+         {"at": "edge", "each": 0.7, "r": [0.05, 0.08], "tall": [5, 9], "within": 0, "profile": [[0, 1.3], [0.4, 0.8], [1, 0.08]], "lean": 0.7, "tone": "trim"}]},
+    {"id": "spun", "name": "Spun", "about": "Silk drawn up over tall spines and pegged out, stiff as board once it sets",
+     "wall": [[0, 0.1], [0.12, 0.5], [0.24, 1.5]], "legs": False, "posts": False, "plates": False,
+     "corner": {"cut_m": 2.0, "steps": 3}, "tones": {"trim": "#3D3A44", "light": "#F3E7FF", "glass": "#A9A0C4", "dark": "#2A2630"}, "paints": ["#E4E0EC", "#CBBBD8", "#B9C4B0"], "suits": ["strange", "even", "wind", "small"],
+     "masses": [
+         {"at": "spine", "on": "halls", "each": 1.0, "r": [1.0, 1.15], "tall": [1.7, 2.3], "jitter": 0.3, "sides": 9, "profile": TENT, "tip": {"r": 0.05, "tone": "light"}},
+         {"at": "edge", "each": 0.8, "r": [0.42, 0.62], "tall": [1.7, 2.4], "within": 0.5, "sides": 7, "profile": TENT, "lean": 0.1},
+         {"at": "spine", "on": "passages", "each": 1.2, "r": [1.15, 1.35], "tall": [1.2, 1.6], "sides": 7, "profile": TENT},
+         {"at": "edge", "each": 0.9, "r": [0.02, 0.03], "tall": [60, 90], "within": -8, "profile": [[0, 1], [1, 0.6]], "lean": -0.55, "sides": 4, "tone": "trim"}]},
+    {"id": "columns", "name": "Stone columns", "about": "Rock coaxed into six-sided pillars, packed tight and never two the same height",
+     "wall": [[0, 0.6], [0.3, 0.9]], "legs": False, "posts": False, "plates": False,
+     "corner": {"cut_m": 1.6, "steps": 1}, "tones": {"trim": "#2C2F33", "light": "#FF9E58", "glass": "#53646B", "dark": "#15171A"}, "paints": ["#5C6066", "#6E6A62", "#474C54"], "suits": ["strange", "crush", "hot", "wind", "dose"],
+     "masses": [
+         {"at": "grid", "metres": True, "each": 1.5, "r": [0.84, 0.84], "tall": [2.6, 7.4], "dome": 0.62, "within": 0.35, "sides": 6, "profile": [[0, 1], [0.985, 1], [1, 0.93]]},
+         {"at": "scatter", "metres": True, "each": 4.2, "r": [0.5, 0.5], "tall": [9, 13], "within": 2, "on": "halls", "sides": 6, "profile": [[0, 1], [0.93, 1], [0.93, 1.06, "light"], [0.96, 1.06], [0.96, 1], [1, 0.9]]}]},
+    {"id": "salvage", "name": "Salvage", "about": "Whatever could be cut off something else, bolted on and never painted to match",
+     "wall": [[0, 0.1, "trim"], [0.07, 0.0], [0.5, 0.05], [0.5, -0.08], [0.88, 0.02], [0.88, -0.1, "trim"], [0.93, -0.1], [1, 0.2]], "legs": True, "posts": True, "plates": True,
+     "window": {"half": 0.45, "lo": 0.55, "hi": 0.74}, "tones": {"trim": "#4A3A30", "light": "#E8A33C"}, "paints": ["#8B5A3C", "#6F7468", "#A8743A", "#5E6B73"], "suits": ["hideout", "old", "mining"],
+     "patches": ["#A44A2A", "#7C858A", "#C2A23C", "#3F5B66", "#8E8A7C", "#5B3A2A", "#D2CDBE"],
+     "masses": [
+         {"at": "scatter", "metres": True, "on": "halls", "each": 3.6, "r": [0.45, 0.95], "tall": [0.9, 1.6], "within": 1.3, "up": [3.1, 3.2], "sides": 4, "profile": [[0, 1], [1, 1]], "tone": "trim"},
+         {"at": "scatter", "metres": True, "on": "halls", "each": 5.2, "r": [0.5, 0.8], "tall": [1.8, 3.0], "within": 1.5, "up": [3.1, 3.2], "profile": [[0, 1], [0.45, 1, "trim"], [0.52, 1], [0.92, 1], [1, 0.5]]},
+         {"at": "scatter", "metres": True, "each": 6.5, "r": [0.06, 0.09], "tall": [55, 95], "within": 6, "up": [3, 3.2], "profile": [[0, 1.4], [1, 0.7]], "lean": 0.12, "tone": "trim", "tip": {"r": 2.4, "tone": "light"}, "on": "halls"},
+         {"at": "edge", "metres": True, "each": 2.6, "r": [0.35, 0.7], "tall": [1.0, 1.9], "within": -1.3, "sides": 4, "up": [-0.7, -0.6], "profile": [[0, 1], [1, 0.96]], "tone": "dark"},
+         {"at": "edge", "metres": True, "each": 5.5, "r": [0.4, 0.6], "tall": [1.8, 2.4], "within": -1.4, "up": [-0.7, -0.6], "profile": [[0, 1], [0.3, 1, "trim"], [0.36, 1], [1, 0.95]]}]},
+    {"id": "monolith", "name": "Monoliths", "about": "Dark slabs that lean outward, no window anyone has found",
+     "wall": [[0, 1.3], [0.93, 0.0], [0.93, 0.1, "light"], [0.955, 0.1], [0.955, 0.0], [1, 0.0]], "legs": False, "posts": False, "plates": False,
+     "tones": {"trim": "#121316", "light": "#7FB8C9", "glass": "#1B2A36"}, "paints": ["#3A3D45", "#4A4E58", "#2E3138"], "suits": ["strange", "crush", "hot"]},
+    {"id": "streamline", "name": "Streamline", "about": "White curves, long ribbon windows and a bright band: the future as it was going to be",
+     "wall": [[0, 0.35, "trim"], [0.1, 0.35], [0.16, 0.0], [0.42, 0.0], [0.42, 0.06, "dark"], [0.62, 0.06], [0.62, 0.0, "light"], [0.67, 0.0], [0.8, 0.12], [0.92, 0.55], [1, 1.15]], "legs": False, "posts": False, "plates": False,
+     "corner": {"cut_m": 2.0, "steps": 5}, "tones": {"light": "#D8542E", "dark": "#142029"}, "paints": ["#F0EEE6", "#E3DCC8", "#8FB7BD"], "suits": ["even", "rich", "port", "settled"]},
+]
 
 
 # A prefabricated room's cell and height, m: what goes on a lorry or in a drop ship's hold, authored for play.
@@ -727,12 +876,16 @@ ROOM_PALE, ROOM_OCHRE = {"paint": "#C9C5B8"}, {"paint": "#C98A35"}
 # Designs that stand on the ground (GC3), offered wherever a construct is put: each is only parts, like any ship.
 GROUND_DESIGNS = [
     {"id": "landing-pad", "name": "Landing pad", "about": "A marked eight-sided tile, edge lights, two lit masts",
-     "parts": [{"key": "tile", "part": "pad-tile", "paint": "#3C3F42"},
+     "parts": [{"key": "tile", "part": "pad-tile", "paint": "#77756E"},
                {"key": "mark", "part": "pad-marking", "on": "tile", "place": "front", "paint": "#E8E4D8"},
                *_sym(8, "edge", "pad-light", "tile", 22.5, along=1.0),
                *[x for i, c in enumerate((112.5, 292.5)) for x in (
                    {"key": f"mast{i + 1}", "part": "truss", "on": "tile", "place": "front", "ring_m": 12.0, "clock_deg": c, "length_m": 9.0, "radius_m": 0.25},
                    {"key": f"lamp{i + 1}", "part": "floodlight", "on": f"mast{i + 1}", "place": "hull", "clock_deg": (c + 180) % 360, "along": 0.97})]]},
+    {"id": "hulk", "name": "Old hulk", "about": "A ship that came down and stayed: engines cold, ribs showing, somebody's lamp over the hole in its side",
+     "parts": [{"key": "hulk", "part": "room-hulk", "paint": "#7D8084", "style": "salvage"}]},
+    {"id": "scrap-yard", "name": "Scrap yard", "about": "A heap, crates and spars behind a fence of old deck plate",
+     "parts": [{"key": "yard", "part": "room-scrap", "paint": "#8B5A3C", "style": "salvage"}]},
     {"id": "ground-base", "name": "Ground base", "about": "Upright habitat cans on a slab, joined at a node, with a dish and a lit mast", "crew": 12,
      "parts": [{"key": "slab", "part": "slab", "radius_m": 14.0, "paint": "#55585A"},
                {"key": "hall", "part": "habitat-10m", "on": "slab", "place": "front", "length_m": 6.0, "radius_m": 4.2, "paint": "#C9C5B8"},
@@ -743,8 +896,8 @@ GROUND_DESIGNS = [
                {"key": "mast", "part": "truss", "on": "slab", "place": "front", "ring_m": 12.0, "clock_deg": 90, "length_m": 12.0, "radius_m": 0.3},
                {"key": "lamp", "part": "floodlight", "on": "mast", "place": "hull", "clock_deg": 270, "along": 0.97},
                {"key": "beacon", "part": "beacon", "on": "mast", "place": "front"}]},
-    {"id": "modular-base", "name": "Modular base", "about": "Prefabricated rooms on legs, joined into one base: an airlock, halls, round-ended modules and a garage", "crew": 24,
-     "parts": [*_rooms(("hub", "room-hall-3x3", 3, -2, 0, 3, ROOM_OCHRE), [
+    {"id": "modular-base", "name": "Modular base", "about": "Prefabricated rooms on legs, joined into one base: command, quarters, a mess hall, round-ended modules, a garage and an airlock", "crew": 24,
+     "parts": [*_rooms(("hub", "room-command", 3, -2, 0, 3, ROOM_OCHRE), [
                    ("airlock", "room-airlock", 3, -5, 0, 1, ROOM_PALE),
                    ("spine-west", "room-passage-3", 1, 0, 90, 1, ROOM_PALE),
                    ("spine-middle", "room-cell", 3, 0, 0, 1, ROOM_PALE),
@@ -752,15 +905,14 @@ GROUND_DESIGNS = [
                    ("garage", "room-garage", 0, 2, 90, 3, ROOM_OCHRE),
                    ("west-end", "room-bay-end", -1.5, -0.5, 270, 2, ROOM_PALE),
                    ("quarters-way", "room-passage-2", 0, -1.5, 0, 1, ROOM_PALE),
-                   ("quarters", "room-hall-3x4", -1, -4.5, 0, 3, ROOM_PALE),
+                   ("quarters", "room-quarters", -1, -4, 0, 3, ROOM_PALE),
                    ("rotunda-way", "room-cell", 4, 1, 0, 1, ROOM_PALE),
                    ("rotunda", "room-rotunda", 4, 2.85, 0, 3, ROOM_OCHRE),
-                   ("east-hall", "room-hall-3x4", 8, 0.5, 0, 3, ROOM_PALE),
+                   ("east-hall", "room-mess", 8, 0.5, 0, 3, ROOM_PALE),
                    ("south-way", "room-cell", 5, -3, 0, 1, ROOM_PALE),
                    ("south-end", "room-bay-end", 6.5, -3.5, 90, 2, ROOM_OCHRE)]),
-               {"key": "hub-loft", "part": "room-loft", "on": "hub", "place": "front", "paint": "#8E9291"},
                {"key": "quarters-loft", "part": "room-loft", "on": "quarters", "place": "front", "paint": "#8E9291"},
-               {"key": "mast", "part": "truss", "on": "hub-loft", "place": "front", "length_m": 7.0, "radius_m": 0.2},
+               {"key": "mast", "part": "truss", "on": "hub", "place": "front", "ring_m": 4.2, "clock_deg": 45, "length_m": 7.0, "radius_m": 0.2},
                {"key": "beacon", "part": "beacon", "on": "mast", "place": "front"},
                {"key": "dish", "part": "dish", "on": "quarters-loft", "place": "front"},
                {"key": "door-lamp", "part": "floodlight", "on": "airlock", "place": "hull", "clock_deg": 180, "along": 0.92, "out_m": 3.7},
@@ -1016,7 +1168,7 @@ def build():
         "provides": {
             "other": {
                 "about": "The parts palette (compound ships, CM13): every part in the one part format (packages/ui-contract/src/parts.ts). Real stages, engines, power sources, arrays, dishes and a bay with the figures they flew with and the year they first flew; generic primitives with geometry only. Physics names only (ruling 14A.5). Built by scripts/build-base-parts.py; do not edit by hand.",
-                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "weapon_target": WEAPON_TARGET, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
+                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "room_styles": ROOM_STYLES, "weapon_target": WEAPON_TARGET, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
                 "sensors": {"about": "Sensor kinds (SN1): one sse-sense instrument each; a part names its kind. A setting's pack adds its own (suites of several instruments, a range band) to the same list.", "kinds": kinds},
                 "sources": SOURCES,
                 "examples": EXAMPLES,

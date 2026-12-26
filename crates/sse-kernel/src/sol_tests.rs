@@ -3415,3 +3415,50 @@ fn earths_year_turns_a_quarter_each_quarter() {
         last = Some(ph);
     }
 }
+
+/// BM1: a base told only which world it stands on reads that world's own air,
+/// sunlight, day and radiation. Absolute: the Moon's day is 29.5 days and its
+/// open ground takes a third of a sievert a year or so (Lunar Lander Neutrons
+/// and Dosimetry: 1.37 mSv a day); Mars's day is 88,775 s.
+#[test]
+fn a_base_reads_its_worlds_open_ground() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let at = |name: &str| {
+        let (a, _) = r["facts"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(_, f)| f["name"] == name)
+            .unwrap_or_else(|| panic!("{name}"));
+        a.clone()
+    };
+    let mut ask = |name: &str| {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"base_sums","population":20,"latitude_deg":10,"world":at(name)}),
+        );
+        assert_eq!(r["type"], "base_sums_are", "{name}: {r}");
+        r["sums"].clone()
+    };
+    let near = |s: &serde_json::Value, f: &str, want: f64, by: f64| {
+        let x = s[f].as_f64().unwrap_or_else(|| panic!("{f}: {s}"));
+        assert!((x / want - 1.0).abs() < by, "{f} {x}, want {want}");
+    };
+    let moon = ask("Moon");
+    near(&moon, "night_s", 2_551_443.0 / 2.0, 0.01);
+    near(&moon, "insolation_w_m2", 1361.0, 0.04);
+    near(&moon, "open_dose_sv_s", 1.37e-3 / 86_400.0, 0.5);
+    assert_eq!(moon["outside_pa"], 0.0);
+    assert_eq!(moon["source_why"], "long_night");
+    let mars = ask("Mars");
+    near(&mars, "night_s", 88_775.0 / 2.0, 0.01);
+    near(&mars, "insolation_w_m2", 589.0, 0.04);
+    assert_eq!(mars["source"], "solar", "{mars}");
+    let earth = ask("Earth");
+    near(&earth, "outside_pa", 101_325.0, 0.02);
+    assert_eq!(earth["cover_m"], 0.0, "{earth}");
+}

@@ -959,6 +959,32 @@ DRESSING = {
     ],
 }
 
+# What the base maker builds for each port and base (BM1, Alex 25 Dec 2026:
+# "tie these into the traveller station codes"): what it is for, how many
+# people work there (the port's or base's own buildings, not the town round
+# it), its landing pads and words for its look. The maker itself is general
+# (renderer base-maker.ts); this pack only says what a code asks of it.
+# Authored: round numbers for a referee to change.
+BASE_ORDERS = {
+    "about": "What the base maker builds for each of the ports and bases a world's codes call for.",
+    "orders": [
+        {"id": "highport_a", "purpose": "port", "people": 5000, "words": ["rich", "port", "ring station"]},
+        {"id": "highport_b", "purpose": "port", "people": 360, "spun": True, "words": ["port"]},
+        {"id": "downport", "purpose": "port", "people": 120, "pads": 4, "words": ["port", "rich"]},
+        {"id": "spaceport_d", "purpose": "port", "people": 14, "pads": 1, "words": ["old", "small"]},
+        {"id": "beacon_e", "purpose": "outpost", "people": 0, "pads": 1, "words": ["old"]},
+        {"id": "naval_base", "purpose": "garrison", "people": 2000, "words": ["garrison", "colony"]},
+        {"id": "naval_depot", "purpose": "garrison", "people": 10000, "words": ["garrison", "colony"]},
+        {"id": "scout_base", "purpose": "science", "people": 60, "spun": True, "words": ["science", "new"]},
+        {"id": "way_station", "purpose": "port", "people": 90, "spun": True, "words": ["port", "old"]},
+        {"id": "military_base", "purpose": "garrison", "people": 200, "pads": 2, "words": ["garrison"]},
+        {"id": "corsair_base", "purpose": "garrison", "people": 40, "spun": True, "words": ["old", "strange"]},
+        {"id": "research_station", "purpose": "science", "people": 12, "words": ["science", "new"]},
+        {"id": "dome_city", "purpose": "settlement", "people": 320, "pads": 1, "words": ["settled", "round"]},
+        {"id": "arcology", "purpose": "settlement", "people": 320, "pads": 1, "words": ["settled", "dose"]},
+    ],
+}
+
 # The standard ships (example packs design 4.1, Alex 23 Nov): the twelve
 # starships and six small craft people expect from the game, as hull
 # tonnage, jump and thrust ratings, cargo, crew and berths: numbers and role
@@ -1223,6 +1249,7 @@ pack = {
         "nav_ships": {"about": "The standard ships for voyages and the ship designer. Hull mass per ton, the torch and the jump rule are this setting's; see nav_setting.",
                       "nav_setting": NAV_SETTING, "ships": NAV_SHIPS},
         "dressing": DRESSING,
+        "base_orders": BASE_ORDERS,
         "record": RECORD,
         # The fact table (FR1): this pack's own names, under its own segment.
         # Game quantities (hull and cargo in displacement tons, thrust in g)

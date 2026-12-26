@@ -12209,6 +12209,145 @@
      }
     ]
    },
+   "base_orders": {
+    "about": "What the base maker builds for each of the ports and bases a world's codes call for.",
+    "orders": [
+     {
+      "id": "highport_a",
+      "purpose": "port",
+      "people": 5000,
+      "words": [
+       "rich",
+       "port",
+       "ring station"
+      ]
+     },
+     {
+      "id": "highport_b",
+      "purpose": "port",
+      "people": 360,
+      "spun": true,
+      "words": [
+       "port"
+      ]
+     },
+     {
+      "id": "downport",
+      "purpose": "port",
+      "people": 120,
+      "pads": 4,
+      "words": [
+       "port",
+       "rich"
+      ]
+     },
+     {
+      "id": "spaceport_d",
+      "purpose": "port",
+      "people": 14,
+      "pads": 1,
+      "words": [
+       "old",
+       "small"
+      ]
+     },
+     {
+      "id": "beacon_e",
+      "purpose": "outpost",
+      "people": 0,
+      "pads": 1,
+      "words": [
+       "old"
+      ]
+     },
+     {
+      "id": "naval_base",
+      "purpose": "garrison",
+      "people": 2000,
+      "words": [
+       "garrison",
+       "colony"
+      ]
+     },
+     {
+      "id": "naval_depot",
+      "purpose": "garrison",
+      "people": 10000,
+      "words": [
+       "garrison",
+       "colony"
+      ]
+     },
+     {
+      "id": "scout_base",
+      "purpose": "science",
+      "people": 60,
+      "spun": true,
+      "words": [
+       "science",
+       "new"
+      ]
+     },
+     {
+      "id": "way_station",
+      "purpose": "port",
+      "people": 90,
+      "spun": true,
+      "words": [
+       "port",
+       "old"
+      ]
+     },
+     {
+      "id": "military_base",
+      "purpose": "garrison",
+      "people": 200,
+      "pads": 2,
+      "words": [
+       "garrison"
+      ]
+     },
+     {
+      "id": "corsair_base",
+      "purpose": "garrison",
+      "people": 40,
+      "spun": true,
+      "words": [
+       "old",
+       "strange"
+      ]
+     },
+     {
+      "id": "research_station",
+      "purpose": "science",
+      "people": 12,
+      "words": [
+       "science",
+       "new"
+      ]
+     },
+     {
+      "id": "dome_city",
+      "purpose": "settlement",
+      "people": 320,
+      "pads": 1,
+      "words": [
+       "settled",
+       "round"
+      ]
+     },
+     {
+      "id": "arcology",
+      "purpose": "settlement",
+      "people": 320,
+      "pads": 1,
+      "words": [
+       "settled",
+       "dose"
+      ]
+     }
+    ]
+   },
    "record": {
     "kept": [
      {
