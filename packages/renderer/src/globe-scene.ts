@@ -204,10 +204,11 @@ function airOf(a: { air: Air; radius_m: number }, thickness: number): { key: str
   const k = Math.max(1, thickness);
   const rayleigh = a.air.rayleigh_m.map((b) => b / k) as [number, number, number];
   const absorb = a.air.absorb_m?.map((x) => x / k) as [number, number, number] | undefined;
+  const bands = a.air.absorb_bands_m?.map((b) => b.map((x) => x / k)) as [number[], number[], number[]] | undefined;
   const key = `air:${rayleigh.join(",")}|${absorb?.join(",") ?? ""}|${a.air.scale_height_m * k}|${a.radius_m}`;
   let e = airs.get(key);
   if (!e) {
-    const shape = airShapeOf({ rayleigh_m: rayleigh, scale_height_m: a.air.scale_height_m * k, ...(absorb ? { absorb_m: absorb } : {}) }, a.radius_m);
+    const shape = airShapeOf({ rayleigh_m: rayleigh, scale_height_m: a.air.scale_height_m * k, ...(absorb ? { absorb_m: absorb } : {}), ...(bands ? { absorb_bands_m: bands } : {}) }, a.radius_m);
     e = { shape, luts: airLuts(shape) };
     if (airs.size > 16) airs.delete(airs.keys().next().value!);
     airs.set(key, e);

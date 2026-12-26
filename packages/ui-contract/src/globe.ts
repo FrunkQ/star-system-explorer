@@ -473,6 +473,20 @@ export function frostAt(albedo: number): V3 {
   return [toSrgb(toLin(ICE_RGB[0]) * k), toSrgb(toLin(ICE_RGB[1]) * k), toSrgb(toLin(ICE_RGB[2]) * k)];
 }
 
+/**
+ * IC4: frost that falls through a dusty air carries that dust down with it, which is why it is darker than clean ice
+ * (Mars's caps reflect 0.4 to 0.5; clean ice about 0.87). So frost of albedo `albedo` is clean ice and the world's own
+ * dust (`dust`, linear reflectance at the three bands) mixed by area until the green band is that albedo, and takes the
+ * dust's warmth with it. Clean ice's hue where the dust is no darker than the frost.
+ */
+export function dustyFrostAt(albedo: number, dust: readonly number[]): V3 {
+  const ice = ICE_RGB.map(toLin);
+  const a = Math.min(1, Math.max(0, albedo));
+  if (!(dust[1]! < a) || a >= ice[1]!) return frostAt(a);
+  const s = (ice[1]! - a) / (ice[1]! - dust[1]!);
+  return [0, 1, 2].map((k) => toSrgb(ice[k]! * (1 - s) + dust[k]! * s)) as unknown as V3;
+}
+
 /** A sample's bare ground colour: its measured one where the renderer laid one on (`ground_rgb`), else its material's. */
 export function bareColour(t: SurfaceTile, i: number): V3 {
   if (t.ground_rgb && t.ground_rgb[i * 3]! >= 0) return [t.ground_rgb[i * 3]!, t.ground_rgb[i * 3 + 1]!, t.ground_rgb[i * 3 + 2]!];
@@ -526,8 +540,13 @@ export function sampleColour(t: SurfaceTile, i: number, light = 1): V3 {
     const f = t.frost_rgb ?? ICE_RGB;
     const mix = (k: number) => toSrgb(toLin(g[k]!) + (toLin(f[k]!) - toLin(g[k]!)) * snow);
     c = [mix(0), mix(1), mix(2)];
-  } else if (cover === "ice") c = [ICE_RGB[0], ICE_RGB[1], ICE_RGB[2]];
-  else c = grownColour(t, i);
+  } else if (cover === "ice") {
+    // IC4: whole ice (a sea's, or a cap that lasts the year) at the kernel's own albedo for the place, as the snow
+    // beside it is, where the renderer draws by albedo.
+    const f = t.frost_rgb;
+    const k = f ? Math.min(1, t.albedo[i]! / 1000) / Math.max(1e-6, toLin(f[1]!)) : 1;
+    c = f ? [toSrgb(toLin(f[0]!) * k), toSrgb(toLin(f[1]!) * k), toSrgb(toLin(f[2]!) * k)] : [ICE_RGB[0], ICE_RGB[1], ICE_RGB[2]];
+  } else c = grownColour(t, i);
   const g = cover === "magma" ? 1 : light;
   return [Math.round(c[0] * g), Math.round(c[1] * g), Math.round(c[2] * g)];
 }
