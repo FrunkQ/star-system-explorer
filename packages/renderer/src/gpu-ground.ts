@@ -21,6 +21,7 @@ import { FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitP
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
 import { coverTint, groundCover, type Relief } from "./gpu-relief.ts";
+import { NO_SLOPE } from "./ground-relief.ts";
 import type { FarLand } from "./gpu-far-land.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
 import { PLANT_REACH, type PlantReach } from "./ground-plants.ts";
@@ -45,6 +46,9 @@ export const KIT_ANISOTROPY = 8;
 export const MID_VARY = 0.12;
 /** Texels of FADE_TEXELS a pixel spans where the structure kit's read begins to give way to the relief, and where it is gone. */
 export const KIT_FADE: readonly [number, number] = [1.5, 6];
+/** The structures that are ripples of loose grains, and the ground's slope (tan) where they begin to fail and where none lie (12 and 25 degrees; dry sand rests at about 32 and its ripples are gone well before; fudge row ng1-ripples-on-slopes). */
+const RIPPLED = [STRUCTURE["rippled sand"]!, STRUCTURE["firn and snow"]!] as const;
+const RIPPLES_TO: readonly [number, number] = [0.21, 0.47];
 /** Hex cells a picture repeat across (hex tiling): about one and a half cells to a repeat. */
 const HEX_SCALE = 1.5;
 
@@ -650,21 +654,27 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const px = relief.pixel();
       const foot = px.foot.div(widthA).mul(FADE_TEXELS);
       const wNear = float(1).sub(smoothstep(float(KIT_FADE[0]), float(KIT_FADE[1]), foot));
+      // Ripples lie on ground gentler than loose sand's rest, and not on the rocks and banks that stand through it.
+      const steep = length(nh).div(max(nMesh.z, float(0.05)));
+      const calm = float(1).sub(smoothstep(float(RIPPLES_TO[0]), float(RIPPLES_TO[1]), steep));
+      const lain = (kind: N): N => select(kind.equal(int(RIPPLED[0]!)).or(kind.equal(int(RIPPLED[1]!))), calm, float(1));
+      const wA = wNear.mul(lain(ka));
+      const wO = wNear.mul(lain(ko));
       // The sun's heading in the near picture's frame (the plane's axes, turned as `sr`), for the texels' own horizons.
       const axX = select(wall, vec3(tW.x, tW.y, 0), vec3(1, 0, 0));
       const axY = select(wall, normalize(vec3(0, 0, 1).sub((nMesh as N).mul(nMesh.z))), vec3(0, 1, 0));
       const nearH = hexKitH(uA, ka, sunHeading(axX, axY, cd, sd));
       const aN = nearH.t;
-      const texelLit = texelLitOf(nearH.h, nMesh, wNear);
+      const texelLit = texelLitOf(nearH.h, nMesh, wA);
       const grain: N = (texture(look, vUv) as N).depth(int(1));
-      const rough = relief.at(plane, axX, axY, px, grain.w, uHurst);
+      const rough = relief.at(plane, axX, axY, px, grain.w, uHurst, select(grain.w.greaterThan(NO_SLOPE + 1), textureLoad(reflTex, ivec2(ka0.mul(3).add(1), int(0))).y, float(0)));
       // Bumps lie flatter on ground already steep, as the levels' own do (ground-clipmap.ts, SLOPE_DAMP).
       const lies = max(float(1).div(float(1).add(dot(nh, nh).div(max(nMesh.z.mul(nMesh.z), float(1e-3))).mul(3))), float(0.35));
       const bN = hexKit(uA.add(vec2(0.5, 0.21)), kb);
       const oN = hexKit(sr.div(widthO), ko);
       const slope = (t: N): N => t.yz.sub(0.5).mul(2);
       // Heights as ranks; the second structure shows through where it stands higher (a height blend, not a fade).
-      const hA = mix(rough.rank, aN.x, wNear);
+      const hA: N = mix(rough.rank, aN.x, wA);
       const tA = hA.add(float(1).sub(wb));
       const tB = mix(float(0.5), bN.x, wNear).add(wb);
       const top = max(tA, tB).sub(0.15);
@@ -675,10 +685,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const fb = gb.div(gs);
       const rank = hA.mul(fa).add(mix(float(0.5), bN.x, wNear).mul(fb));
       // The overlay (dust, snow) lies where the rank falls under the kernel's share, hollows first: its area is the share.
-      const edge = mix(float(0.1), float(0.04), wNear);
-      const cover = groundCover(share, rank, edge, px.foot);
-      const sUnder = slope(aN).mul(fa.mul(wNear)).add(slope(bN).mul(fb.mul(wNear)));
-      const sOver = slope(oN).mul(wNear);
+      const edge = mix(float(0.2), float(0.08), wNear);
+      const cover: N = groundCover(share, rank, edge, px.foot);
+      const sUnder: N = slope(aN).mul(fa.mul(wA)).add(slope(bN).mul(fb.mul(wNear)));
+      const sOver = slope(oN).mul(wO);
       const sl: N = mix(sUnder, sOver, cover);
       // Back from the structure's turned frame to east and north (on a wall: along it and up it).
       const sx: N = cd.mul(sl.x).sub(sd.mul(sl.y)).add(rough.slope.x.mul(lies));
@@ -686,7 +696,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const upW = normalize(vec3(0, 0, 1).sub((nMesh as N).mul(nMesh.z)));
       const tilt = select(wall, vec3(tW.x, tW.y, 0).mul(sx).add(upW.mul(sy)), vec3(sx, sy, 0));
       const nrm0: N = normalize((nMesh as N).sub(tilt));
-      const openSky = mix(float(1), mix(mix(aN.w, bN.w, fb), oN.w, cover), wNear).mul(rough.open);
+      const openSky: N = mix(float(1), mix(mix(aN.w, bN.w, fb), oN.w, cover), wA).mul(rough.open);
       // Brightness between the kernel's samples: hollows darker, crests lighter, evenly both ways about the sample's own
       // reflectance (the rank is spread evenly round a half). Never on liquid. Fudge row gu4-patchy-brightness.
       const vary = rough.rank.sub(0.5).mul(2);

@@ -111,6 +111,16 @@ export function slopeAtMetre(first_m: number, spacing_m: number, hurst: number):
 }
 /** The root mean square slope of bumps `node_m` apart, from `slopeAtMetre` and the Hurst exponent, held to STEEPEST. */
 export const slopeAt = (log2_slope: number, hurst: number, node_m: number): number => Math.min(STEEPEST, 2 ** (log2_slope + (hurst - 1) * Math.log2(node_m)));
+/** Stones and clods: how wide the ones that carry most of a ground's roughness are, m, and how slowly their slope falls with width (fudge row ng1-grit). */
+export const GRIT_M = 0.01;
+export const GRIT_HURST = 0.65;
+/**
+ * The slope stones, clods and ripples add to ground `node_m` wide. The kernel's roughness is that of its hills carried
+ * down, and hills are smoother for their size than what lies on them (natural surfaces break to a lower Hurst exponent
+ * near a metre, Shepard et al. 2001). A structure's roughness angle (ground-materials.ts `rough_deg`, Hapke's mean slope
+ * of everything finer than a picture shows, `tan_rough` its tangent) is what they come to at their own width.
+ */
+export const gritSlope = (tan_rough: number, node_m: number): number => tan_rough * Math.min(1, (node_m / GRIT_M) ** (GRIT_HURST - 1));
 /** No bump finer than the mesh is drawn steeper than this on average (24 degrees: loose stones rest a little over it). */
 export const STEEPEST = 0.45;
 

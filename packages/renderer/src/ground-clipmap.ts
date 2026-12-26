@@ -39,7 +39,7 @@ function smooth(a: number, b: number, x: number): number {
 }
 import { LandformStamps, NONE16, NONE8, type GroundCharacterTile, type Landform } from "./ground-landforms.ts";
 import { RiverCarves, type River } from "./ground-rivers.ts";
-import { cliffOf, packRecipe, recipeOf, STRUCTURE, TALUS } from "./ground-materials.ts";
+import { cliffOf, packRecipe, recipeOf, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { CELL_HI, cellGround, rockClasses, rockProfile, rocksIn, stampWeight, type CellAt, type CellGround, type Rock, type RockGround } from "./ground-rocks.ts";
 
 type V3 = [number, number, number];
@@ -513,22 +513,23 @@ export class GroundClipmap {
    * Level 0's grain as a whole, for the coarser ground round it: bare rock's colour over the ground's, less 1, the
    * share mantled, and the roughness (`grain`). Over its dry nodes; the roughness over those that have any (NO_SLOPE where none has).
    */
-  meanGrain(): { contrast: [number, number, number]; over: number; log2_slope: number; hurst: number } {
+  meanGrain(): { contrast: [number, number, number]; over: number; log2_slope: number; hurst: number; grit: number } {
     const c: [number, number, number] = [0, 0, 0];
     let over = 0;
     let slope = 0;
     let of = 0;
     let rough = 0;
+    let grit = 0;
     for (let q = 0; q < this.first.length; q++) {
       if (this.look[q * 4 + 3]! > 0.5) continue;
       of++;
       const s = this.grain[q * 4 + 3]!;
-      if (s > NO_SLOPE) ((slope += s), rough++);
+      if (s > NO_SLOPE) ((slope += s), (grit += Math.tan(((STRUCTURES[this.recipe0[q * 4]!]?.rough_deg ?? 0) * Math.PI) / 180)), rough++);
       over += this.recipe0[q * 4 + 3]! / 255;
       for (let b = 0; b < 3; b++) c[b] = c[b]! + this.grain[q * 4 + b]! / Math.max(1e-3, this.look[q * 4 + b]!);
     }
-    if (!of) return { contrast: [0, 0, 0], over: 0, log2_slope: NO_SLOPE, hurst: this.hurst };
-    return { contrast: [c[0] / of, c[1] / of, c[2] / of], over: over / of, log2_slope: rough ? slope / rough : NO_SLOPE, hurst: this.hurst };
+    if (!of) return { contrast: [0, 0, 0], over: 0, log2_slope: NO_SLOPE, hurst: this.hurst, grit: 0 };
+    return { contrast: [c[0] / of, c[1] / of, c[2] / of], over: over / of, log2_slope: rough ? slope / rough : NO_SLOPE, hurst: this.hurst, grit: rough ? grit / rough : 0 };
   }
 
   /** Whether every level up to `finest` is baked and current. */

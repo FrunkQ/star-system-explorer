@@ -23,6 +23,9 @@ slope. Every fix is in the renderer, for any world from its own values. No kerne
 - **Far shadows** (`gpu-far-land.ts`): three nested squares of heights that every ground marches toward the sun.
 - **No readable low sun.** In dust at dusk the sun itself is nearly gone and the sky does the lighting, but it lit every
   slope alike. `ground-sky.ts` `skyLean`: a slope that faces the bright side takes more.
+- **Between the rings**: a ring now dips under the baked ground's rim by a tenth of its cell, so no line of sight slips between.
+- **Soil from 5 to 80 m**: stones and clods add their slope (`gritSlope`), by the structure's own roughness angle.
+- **Ripples** no longer climb rocks and steep slopes.
 - **Rocks**: solids inside a few keyed planes in place of 180 equal facets, in the bare rock's colour with the mantle on top.
 
 ## Traps

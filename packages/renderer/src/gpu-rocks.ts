@@ -190,7 +190,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       const grain: N = relief.at(vec2(dot(at, ax), dot(at, ay)), ax, ay, px, float(FACE_SLOPE), float(FACE_HURST));
       const nrm: N = normalize(face.sub(ax.mul(grain.slope.x).add(ay.mul(grain.slope.y))));
       // What lies on the ground lies on the rock's top too, never on its sides.
-      const lies = groundCover(over.w.mul(smoothstep(float(0.45), float(0.9), face.z)), grain.rank, float(0.1), px.foot);
+      const lies = groundCover(over.w.mul(smoothstep(float(0.45), float(0.9), face.z)), grain.rank, float(0.2), px.foot);
       const a: N = mix(own, over.xyz, lies).mul(float(1).add(grain.rank.sub(0.5).mul(2 * MID_VARY)));
       // The open sky over the face: all of it facing up, half of it facing sideways, a little facing down.
       const sky = mix(float(0.15), float(1), max(nrm.z.mul(0.5).add(0.5), float(0))).mul(grain.open);

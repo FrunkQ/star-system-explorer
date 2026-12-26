@@ -3,7 +3,7 @@
 // and the middle and far ground, so no edge between them shows as a change of grain.
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType } from "three";
 import { clamp, cross, dFdx, dFdy, dot, exp2, float, floor, fract, length, log2, max, min, mix, positionWorld, pow, select, smoothstep, sqrt, texture, vec2, vec3 } from "three/tsl";
-import { relief, RELIEF_NODE, RELIEF_SIZE, SLOPE_RANGE, STEEPEST } from "./ground-relief.ts";
+import { GRIT_HURST, GRIT_M, relief, RELIEF_NODE, RELIEF_SIZE, SLOPE_RANGE, STEEPEST } from "./ground-relief.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -27,23 +27,28 @@ export interface Relief {
   pixel(): PixelOnGround;
   /**
    * The ground finer than its mesh at `q` (metres on a plane fixed to the place, axes `ax`, `ay`), its slope from
-   * `log2_slope` (at a metre) and `hurst`.
+   * `log2_slope` (at a metre) and `hurst`, and from its grit's `grit` (tan of its roughness angle; ground-relief.ts
+   * `gritSlope`).
    */
-  at(q: N, ax: N, ay: N, px: PixelOnGround, log2_slope: N, hurst: N): ReliefRead;
+  at(q: N, ax: N, ay: N, px: PixelOnGround, log2_slope: N, hurst: N, grit?: N): ReliefRead;
   dispose(): void;
 }
 
 /** Patches of mantle are up to about this wide, m: a pixel wider than that holds many, and shows mostly their mix (fudge row ng1-mantle-patches). */
 const PATCH_M: readonly [number, number] = [0.25, 16];
-/** How much of the difference is still seen from far: drifts gather in the wider hollows too. */
-const FAR_PATCH = 0.3;
+/** How much of the difference between mantle and bare rock is seen, near and from far: the air leaves a film of dust on bare rock, and a drift is thin at its edge. */
+const NEAR_PATCH = 0.5;
+const FAR_PATCH = 0.2;
 /**
  * The share of a point a mantle over `share` of the ground covers: the lowest-ranked ground first, its edge `edge` wide
  * in rank; and, where a pixel spans `foot` metres and so many patches, nearer the plain share. Its mean is the share.
  */
 export const groundCover = (share: N, rank: N, edge: N, foot: N): N => {
-  const drawn = float(1).sub(smoothstep(share.sub(edge), share.add(edge), rank)).mul(select(share.greaterThan(0.002), float(1), float(0)));
-  return mix(drawn, share, smoothstep(float(Math.log2(PATCH_M[0])), float(Math.log2(PATCH_M[1])), log2(foot)).mul(1 - FAR_PATCH));
+  // Never wider than what is left on either side of it: past that the edge would run off the ranks and the mean with it.
+  const wide = max(min(edge, min(share, float(1).sub(share))), float(1e-3));
+  const drawn = float(1).sub(smoothstep(share.sub(wide), share.add(wide), rank)).mul(select(share.greaterThan(0.002), float(1), float(0)));
+  const seen = mix(float(NEAR_PATCH), float(FAR_PATCH), smoothstep(float(Math.log2(PATCH_M[0])), float(Math.log2(PATCH_M[1])), log2(foot)));
+  return mix(share, drawn, seen);
 };
 /** What rock and mantle add to the colour the ground has as a whole, `cover` of the point mantled (ground-relief.ts `coverContrast`). */
 export const coverTint = (contrast: N, share: N, cover: N): N => contrast.mul(mix(float(1), float(1).sub(share).div(max(share, float(0.02))).negate(), cover));
@@ -102,7 +107,7 @@ export function createRelief(anisotropy: number, hex: boolean): Relief {
       const short = length(cross(dx, dy)).div(long);
       return { dx, dy, foot: max(max(short, long.div(anisotropy)), float(1e-4)) };
     },
-    at(q, ax, ay, px, log2_slope, hurst) {
+    at(q, ax, ay, px, log2_slope, hurst, grit) {
       const lw = log2(px.foot.mul(RELIEF_SIZE));
       const k = floor(lw);
       const t = lw.sub(k);
@@ -124,7 +129,10 @@ export function createRelief(anisotropy: number, hex: boolean): Relief {
       // The mean of two even spreads, spread evenly again (the area under a triangle).
       const u = spread(m.x).add(coarse).mul(0.5);
       const rank = select(u.lessThan(0.5), u.mul(u).mul(2), float(1).sub(float(1).sub(u).mul(float(1).sub(u)).mul(2)));
-      const steep = min(exp2(log2_slope.add(hurst.sub(1).mul(lw.add(Math.log2(RELIEF_NODE))))), float(STEEPEST));
+      const node = lw.add(Math.log2(RELIEF_NODE));
+      const broad = exp2(log2_slope.add(hurst.sub(1).mul(node)));
+      const fine = grit ? grit.mul(min(exp2(node.sub(Math.log2(GRIT_M)).mul(GRIT_HURST - 1)), float(1))) : float(0);
+      const steep = min(sqrt(broad.mul(broad).add(fine.mul(fine))), float(STEEPEST));
       return { slope: m.yz.sub(0.5).mul(2 * SLOPE_RANGE).mul(even).mul(steep), rank, open: m.w.div(OPEN_MEAN) };
     },
     dispose() {

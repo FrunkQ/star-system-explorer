@@ -73,8 +73,8 @@ export interface SurfaceMesh {
   indices: Uint32Array;
   /** Drawn over lower layers where they overlap (a finer ring inside a coarser one). */
   layer: number;
-  /** A sheet of open ground that carries on past the baked ground (the near, middle or far ring): it gives way to the baked ground where that lies, and shows the same grain finer than its cells. */
-  sheet?: boolean;
+  /** A sheet of open ground that carries on past the baked ground (the near, middle or far ring): it gives way to the baked ground where that lies, and shows the same grain finer than its cells. The value is its cell, m. */
+  sheet?: number;
   /** The looks this mesh is drawn in (absent: all). The baked ground replaces the near ground in True (GU2). */
   looks?: SurfaceFrame["look"][];
 }
@@ -216,6 +216,8 @@ export function standInTrains(wave_m: number, period_s: number, dir_rad: number,
  */
 export /** How much of the baked ground's square the coarser sheets give way in, from its middle: the strip left at its rim hides the join. */
 const SHEET_GIVES_WAY = 0.9;
+/** How far a sheet dips under the baked ground's rim, as a share of its cell. */
+const SHEET_DIP = 0.1;
 const FOAM_FILL = 0.35;
 
 export interface SurfaceGpu {
@@ -494,14 +496,26 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const relief = createRelief(backend === "webgpu" ? KIT_ANISOTROPY : 1, backend === "webgpu");
   const uSunSite = uniform(new Vector3(0, 0, 1)); // toward the sun in the site's own frame
   const uLandSteps = uniform(0);
-  const uSheet = uniform(0).onObjectUpdate(({ object }) => ((object?.userData as { sheet?: boolean } | undefined)?.sheet ? 1 : 0));
-  // The baked ground's square: its middle on the site (x, y), its half width less the strip kept, in its own nodes (z;
+  const uSheet = uniform(0).onObjectUpdate(({ object }) => ((object?.userData as { sheet?: number } | undefined)?.sheet ?? 0));
+  // The baked ground's square: its middle on the site (x, y), its half width in its own nodes (z;
   // negative: none), and the turn from site metres to its nodes.
   const uBaked = uniform(new Vector4(0, 0, -1, 0));
   const uBakedInv = uniform(new Vector4(1, 0, 0, 1));
   // Its mean grain: bare rock's colour over the ground's, less 1, and the slope at a metre; its Hurst exponent and share mantled.
   const uGrain = uniform(new Vector4(0, 0, 0, NO_SLOPE));
   const uGrainH = uniform(new Vector2(0.8, 0));
+  const uGrit = uniform(0); // and its stones and clods, as the tangent of their roughness angle
+  /** How far a point of the site (m) lies from the middle of the baked ground's square along its longer way, in its nodes. */
+  const outOnBaked = (at: Node<"vec2">) => {
+    const off = at.sub(uBaked.xy);
+    return max(abs(uBakedInv.x.mul(off.x).add(uBakedInv.y.mul(off.y))), abs(uBakedInv.z.mul(off.x).add(uBakedInv.w.mul(off.y))));
+  };
+  // Where the sheet meets the baked ground it dips under it, by more than its cells' chords stand off the true ground,
+  // so no line of sight slips between the two (a pale sliver on a far slope, RTX 4070, 26 Dec 2026).
+  const sheetDip = Fn(() => {
+    const out = outOnBaked(positionLocal.xy).div(max(uBaked.z, float(1)));
+    return select(uBaked.z.greaterThan(0), uSheet.mul(SHEET_DIP).mul(float(1).sub(smoothstep(float(1), float(1.3), out))), float(0));
+  })();
   const landShade = Fn(() => {
     const flat = max(length(uSunSite.xy), float(1e-4));
     const horizon = atan(farLand.rise(positionLocal.xy, positionLocal.z, uSunSite.xy.div(flat), float(0), int(uLandSteps)));
@@ -512,22 +526,20 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // The ground, true look: albedo lit by the sun through the air and by the sky, seen through the air.
   const trueNode = Fn(() => {
     const wet = attribute("wet", "float");
-    const onSheet = uSheet.greaterThan(0.5).and(wet.lessThan(0.01));
+    const onSheet = uSheet.greaterThan(0).and(wet.lessThan(0.01));
     const here = varying(positionLocal.xy);
     // The coarse sheet gives way to the baked ground inside its square, but for a strip at the rim that hides the join.
     // (Its cells chord across valleys, so where both were drawn it stood through the baked ground in hard-edged pieces.)
-    const off = here.sub(uBaked.xy);
-    const node = vec2(uBakedInv.x.mul(off.x).add(uBakedInv.y.mul(off.y)), uBakedInv.z.mul(off.x).add(uBakedInv.w.mul(off.y)));
-    Discard(onSheet.and(max(abs(node.x), abs(node.y)).lessThan(uBaked.z)));
+    Discard(onSheet.and(outOnBaked(here).lessThan(uBaked.z.mul(SHEET_GIVES_WAY))));
     // The ground finer than the sheet's cells: the same picture the baked ground draws (gpu-relief.ts), with its mean
     // roughness and its mean shares of bare rock and mantle.
     const nMesh = normalize(normalWorld);
     const px = relief.pixel();
-    const rough = relief.at(here, vec3(1, 0, 0), vec3(0, 1, 0), px, uGrain.w, uGrainH.x);
+    const rough = relief.at(here, vec3(1, 0, 0), vec3(0, 1, 0), px, uGrain.w, uGrainH.x, uGrit);
     const lies = max(float(1).div(float(1).add(dot(nMesh.xy, nMesh.xy).div(max(nMesh.z.mul(nMesh.z), float(1e-3))).mul(3))), float(0.35));
     const onIt = select(onSheet, float(1), float(0));
     const n = normalize(nMesh.sub(vec3(rough.slope.x, rough.slope.y, 0).mul(lies).mul(onIt)));
-    const mantled = groundCover(uGrainH.y, rough.rank, float(0.1), px.foot);
+    const mantled = groundCover(uGrainH.y, rough.rank, float(0.2), px.foot);
     const alb = attribute("albedo", "vec3").mul(max(vec3(1, 1, 1).add(coverTint(uGrain.xyz, uGrainH.y, mantled).add(rough.rank.sub(0.5).mul(2 * MID_VARY)).mul(onIt)), vec3(0.05)));
     const sunLight = sunLightOn(n, positionWorld).mul(mix(float(1), varying(landShade), onIt));
     const skyLight = skyLightOn(n, positionWorld).mul(mix(float(1), rough.open, onIt));
@@ -678,12 +690,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const matsFor = (layer: number) => {
     let e = layers.get(layer);
     if (!e) {
-      const make = (node: typeof wireNode, wireframe = false) => {
+      const make = (node: typeof wireNode, wireframe = false, dip = false) => {
         const m = new MeshBasicNodeMaterial({ wireframe });
         m.colorNode = node;
         if (layer > 0) ((m.polygonOffset = true), (m.polygonOffsetFactor = -2 * layer), (m.polygonOffsetUnits = -4 * layer));
         // The tide raises and lowers the sea surface (wet vertices) about mean sea level.
-        m.positionNode = positionLocal.add(vec3(0, 0, attribute("wet", "float").mul(uTide)));
+        const up = attribute("wet", "float").mul(uTide);
+        m.positionNode = positionLocal.add(vec3(0, 0, dip ? up.sub(sheetDip) : up));
         return m;
       };
       // Wireframe's lines (the grid's rows, wireQuadEdges) and fills, the sea's tide on them as on the ground.
@@ -697,7 +710,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const fillLit = make(vec4(vec3(uWireFill).mul(flatShade()), 1));
       // Faces a hair behind their own lines, on top of the layer's own pull toward the eye.
       for (const m of [fill, fillLit]) ((m.polygonOffset = true), (m.polygonOffsetFactor = (m.polygonOffsetFactor || 0) + 1), (m.polygonOffsetUnits = (m.polygonOffsetUnits || 0) + 2));
-      e = { true: make(trueNode), chart: make(chartNode), wire: make(wireNode, true), line: line(false), lineAdd: line(true), fill, fillLit };
+      e = { true: make(trueNode, false, true), chart: make(chartNode), wire: make(wireNode, true), line: line(false), lineAdd: line(true), fill, fillLit };
       layers.set(layer, e);
     }
     return e;
@@ -817,7 +830,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         const m = new Mesh(g, matsFor(s.layer).true);
         m.frustumCulled = false;
         m.renderOrder = s.layer;
-        m.userData.sheet = !!s.sheet;
+        m.userData.sheet = s.sheet ?? 0;
         meshes.set(s.key, m);
         site.add(m);
         const eg = new BufferGeometry();
@@ -1082,11 +1095,12 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         if (key !== bakedKey) {
           bakedKey = key;
           const at = groundMap.square();
-          uBaked.value.set(at.x, at.y, L0.filled ? at.half * SHEET_GIVES_WAY : -1, 0);
+          uBaked.value.set(at.x, at.y, L0.filled ? at.half : -1, 0);
           uBakedInv.value.set(...at.inv);
           const g = groundMap.meanGrain();
           uGrain.value.set(...g.contrast, g.log2_slope);
           uGrainH.value.set(g.hurst, g.over);
+          uGrit.value = g.grit;
         }
       }
       // The sun's shadow picture, drawn again only when the eye, the sun or the casters moved (True only).

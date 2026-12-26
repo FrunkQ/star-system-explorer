@@ -3,7 +3,7 @@
 // light on a slope; and rocks with flat faces that hide the bump they stand on.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coverContrast, NO_SLOPE, relief, RELIEF_SIZE, slopeAt, slopeAtMetre, SLOPE_RANGE, STEEPEST } from "../src/ground-relief.ts";
+import { coverContrast, GRIT_M, gritSlope, NO_SLOPE, relief, RELIEF_SIZE, slopeAt, slopeAtMetre, SLOPE_RANGE, STEEPEST } from "../src/ground-relief.ts";
 import { GroundClipmap, type ClipmapSetup } from "../src/ground-clipmap.ts";
 import { FAR_LAND_N, farLandTable } from "../src/gpu-far-land.ts";
 import { skyLean } from "../src/ground-sky.ts";
@@ -70,6 +70,15 @@ test("the grain carries on at the slope the baked levels have, by the same law, 
   // No roughness known: none drawn.
   assert.equal(slopeAtMetre(0, SPACING, 0.8), NO_SLOPE);
   assert.equal(clipOf({}).meanGrain().log2_slope, NO_SLOPE);
+});
+
+test("stones and clods come to the structure's roughness angle at their own width and fade under the hills above", () => {
+  const tan20 = Math.tan((20 * Math.PI) / 180);
+  assert.equal(gritSlope(tan20, GRIT_M), tan20);
+  assert.equal(gritSlope(tan20, GRIT_M / 10), tan20, "no steeper finer than that");
+  assert.ok(gritSlope(tan20, 1) < tan20 / 4 && gritSlope(tan20, 100) < 0.02);
+  const c = clipOf({ detail: { roughness_m: 2 } });
+  assert.ok(c.meanGrain().grit > 0.05, "the structures' own angle reaches the ground");
 });
 
 test("rock and mantle, each over its share, average to the ground's own colour", () => {
