@@ -18,7 +18,7 @@
    "about": {
     "label": "Another Bug Hunt: Samsa and its sixth world (unofficial fan pack)",
     "title": "Another Bug Hunt: Samsa and its sixth world (unofficial fan pack)",
-    "text": "We are not compatible with Mothership. We make Mothership compatible with physics. The Samsa system, eight worlds round a yellow-white star, with Samsa VI under jungle and storm; and the places on it to put down in one press: a landing pad, Greta Base, Heron Station, an alien ship on its nose, and The Metamorphosis and a drop ship overhead. You need the adventure to run it: the story is not here.",
+    "text": "We are not compatible with Mothership. We make Mothership compatible with physics. The Samsa system, eight worlds round a yellow-white star, with Samsa VI under jungle and storm; and the places on it to put down in one press: a landing pad, Greta Base, Heron Station on its river bank, and The Metamorphosis and a drop ship overhead. You need the adventure to run it: the story is not here.",
     "fictional": true,
     "note": "Free fan content. Not built into SSE4, not featured, never sold. Built by scripts/build-another-bug-hunt-pack.py."
    },
@@ -31,11 +31,11 @@
    ],
    "introduction": {
     "headline": "Another Bug Hunt: Mothership, made compatible with physics",
-    "what": "A storm-soaked jungle world, a silent colony and something standing on its nose in the mountains.",
+    "what": "A storm-soaked jungle world, a colony that has stopped answering, and the ship that brought you.",
     "how": [
      "Make a system, From your packs: press Samsa. Samsa VI is the sixth world out.",
      "Right-click Samsa VI and press Land, then Find a jungle.",
-     "Press Put something here, then Samsa VI colony: the pad, the base, the station, the alien ship, and two ships in orbit, all in one press.",
+     "Press Put something here, then Samsa VI colony: it goes to the nearest river, with the pad, the base, the station and two ships in orbit, all in one press.",
      "Pick a drop ship and a time of day, and press Land."
     ]
    },
@@ -593,7 +593,7 @@
      "id": "fan.another-bug-hunt.heron-station",
      "name": "Heron Terraforming Station",
      "class": "site",
-     "about": "A half-built terraforming plant: control block and relay dish, hangar, reactor and a 60 m chimney. Its layout is ours and its dam is left out",
+     "about": "A half-built terraforming plant: control block and relay dish, hangar, reactor and a 60 m chimney. Its layout is ours and its dam is still to come",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -755,22 +755,22 @@
     },
     {
      "format": "sse.design/1",
-     "id": "fan.another-bug-hunt.upended-ship",
-     "name": "Upended alien ship",
+     "id": "fan.another-bug-hunt.hill-wreck",
+     "name": "Wreck in the hills",
      "class": "site",
-     "about": "A burnt, bulbous hull 159 m long, standing on its nose. A stand-in: the size and shape are ours, and it is only a hull",
+     "about": "A burnt, bulbous hull 156 m long, lying where it fell. A stand-in: the size and shape are ours, and it is only a hull",
      "made": {
       "build": {
        "format": "sse.build/1",
-       "name": "Upended alien ship",
+       "name": "Wreck in the hills",
        "parts": [
         {
          "key": "hull-1",
          "part": "hull-section-fluted",
          "length_m": 14.0,
-         "radius_m": 12.0,
+         "radius_m": 7.0,
          "ends": [
-          0.4167,
+          0.4286,
           1.0
          ],
          "paint": "#2B2725"
@@ -781,9 +781,9 @@
          "on": "hull-1",
          "place": "front",
          "length_m": 24.0,
-         "radius_m": 21.0,
+         "radius_m": 12.0,
          "ends": [
-          0.5714,
+          0.5833,
           1.0
          ],
          "paint": "#3A3633"
@@ -794,9 +794,9 @@
          "on": "hull-2",
          "place": "front",
          "length_m": 30.0,
-         "radius_m": 25.0,
+         "radius_m": 15.0,
          "ends": [
-          0.84,
+          0.8,
           1.0
          ],
          "paint": "#2B2725"
@@ -807,10 +807,10 @@
          "on": "hull-3",
          "place": "front",
          "length_m": 34.0,
-         "radius_m": 25.0,
+         "radius_m": 15.0,
          "ends": [
           1.0,
-          0.92
+          0.9333
          ],
          "paint": "#3A3633"
         },
@@ -820,10 +820,10 @@
          "on": "hull-4",
          "place": "front",
          "length_m": 30.0,
-         "radius_m": 23.0,
+         "radius_m": 14.0,
          "ends": [
           1.0,
-          0.6957
+          0.7143
          ],
          "paint": "#2B2725"
         },
@@ -833,7 +833,7 @@
          "on": "hull-5",
          "place": "front",
          "length_m": 18.0,
-         "radius_m": 16.0,
+         "radius_m": 10.0,
          "ends": [
           1.0,
           0.5
@@ -845,8 +845,8 @@
          "part": "tank-round",
          "on": "hull-6",
          "place": "front",
-         "length_m": 9.0,
-         "radius_m": 8.0,
+         "length_m": 6.0,
+         "radius_m": 5.0,
          "paint": "#3A3633"
         }
        ]
@@ -858,7 +858,7 @@
     {
      "id": "fan.another-bug-hunt.samsa-vi-sites",
      "name": "Samsa VI colony",
-     "about": "The landing pad, Greta Base, Heron Station 3.3 km north-west, the alien ship 7.5 km north, and The Metamorphosis and a drop ship in orbit",
+     "about": "The landing pad, Greta Base, Heron Station on the nearest river, a wreck in the hills 7.5 km north, and The Metamorphosis and a drop ship in orbit",
      "things": [
       {
        "design": "landing-pad",
@@ -900,13 +900,16 @@
        "design": "fan.another-bug-hunt.heron-station",
        "name": "Heron Station",
        "east_m": -2105,
-       "north_m": 2650
+       "north_m": 2650,
+       "near": "river"
       },
       {
-       "design": "fan.another-bug-hunt.upended-ship",
-       "name": "alien ship",
+       "design": "fan.another-bug-hunt.hill-wreck",
+       "name": "wreck",
        "east_m": 595,
-       "north_m": 7630
+       "north_m": 7630,
+       "near": "hills",
+       "wrecked": "a landing, about a century ago"
       },
       {
        "design": "fan.mothership-ships.metamorphosis",

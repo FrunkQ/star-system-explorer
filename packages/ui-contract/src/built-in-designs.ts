@@ -7,12 +7,14 @@ import type { ShipDesign } from "./ship-design.ts";
 export const PARTS_PACK = "packs/base-parts.json";
 
 /** Several designs put down in one press: the first stands on the spot, the rest so many metres east and north of it. One
- * with a height goes into orbit that far above the world instead. */
+ * with a height goes into orbit that far above the world instead. One `near` a river takes the whole set to the nearest
+ * river's bank; one `near` hills stands on the roughest ground round its spot (renderer settle-set.ts). `wrecked` is what
+ * brought it down, where it lies there a wreck. */
 export interface DesignGroup {
   id: string;
   name: string;
   about?: string;
-  things: { design: string; name: string; east_m: number; north_m: number; height_km?: number }[];
+  things: { design: string; name: string; east_m: number; north_m: number; height_km?: number; near?: "river" | "hills"; wrecked?: string }[];
 }
 
 export interface PartsFile {

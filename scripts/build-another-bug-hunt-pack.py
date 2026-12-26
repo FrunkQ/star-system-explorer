@@ -121,7 +121,7 @@ def design(id_, name, about, crew, parts):
 
 def heron():
     """The terraforming station: STORY gives a 60 m chimney, a hangar, a reactor and a dish; the arrangement is ours. Its
-    dam and lake are not here: SSE4 cannot yet hold water behind a wall."""
+    dam and lake come next (DM1): SSE4 cannot yet hold water behind a wall."""
     parts = [{"key": "slab", "part": "slab", "radius_m": 44.0, "length_m": 1.5, "paint": CONCRETE}]
 
     def put(key, part, clock, ring, **k):
@@ -144,13 +144,14 @@ def heron():
         put(f"mast-{i + 1}", "truss", clock, 38.0, length_m=14.0, radius_m=0.3)
         on(f"lamp-{i + 1}", "area-light", f"mast-{i + 1}")
     return design("heron-station", "Heron Terraforming Station",
-                  "A half-built terraforming plant: control block and relay dish, hangar, reactor and a 60 m chimney. Its layout is ours and its dam is left out",
+                  "A half-built terraforming plant: control block and relay dish, hangar, reactor and a 60 m chimney. Its layout is ours and its dam is still to come",
                   40, parts)
 
 
-# STORY: huge, burnt, bulbous, long and tapering, standing on its nose in the crags. Its size and shape in figures are
-# ours: hull sections from the nose up, each (length, radius at the lower end, radius at the upper end), metres.
-HULK = [(14.0, 5.0, 12.0), (24.0, 12.0, 21.0), (30.0, 21.0, 25.0), (34.0, 25.0, 23.0), (30.0, 23.0, 16.0), (18.0, 16.0, 8.0)]
+# STORY: huge, burnt, bulbous, long and tapering, down in the crags for about a century, its engines some 18 m off the
+# ground. Its size and shape in figures are ours: hull sections from the nose, each (length, radius at the lower end,
+# radius at the upper end), metres. It lies along a hillside, below the tops of the trees round it (Alex, 26 Dec 2026).
+HULK = [(14.0, 3.0, 7.0), (24.0, 7.0, 12.0), (30.0, 12.0, 15.0), (34.0, 15.0, 14.0), (30.0, 14.0, 10.0), (18.0, 10.0, 5.0)]
 
 
 def hulk():
@@ -159,15 +160,15 @@ def hulk():
         wide = max(low, high)
         parts.append({"key": f"hull-{i + 1}", "part": "hull-section-fluted", **({"on": f"hull-{i}", "place": "front"} if i else {}),
                       "length_m": long, "radius_m": wide, "ends": [round(low / wide, 4), round(high / wide, 4)], "paint": DARK if i % 2 else "#2B2725"})
-    parts.append({"key": "crown", "part": "tank-round", "on": f"hull-{len(HULK)}", "place": "front", "length_m": 9.0, "radius_m": 8.0, "paint": DARK})
-    return design("upended-ship", "Upended alien ship",
-                  f"A burnt, bulbous hull {sum(h[0] for h in HULK) + 9:.0f} m long, standing on its nose. A stand-in: the size and shape are ours, and it is only a hull",
+    parts.append({"key": "crown", "part": "tank-round", "on": f"hull-{len(HULK)}", "place": "front", "length_m": 6.0, "radius_m": 5.0, "paint": DARK})
+    return design("hill-wreck", "Wreck in the hills",
+                  f"A burnt, bulbous hull {sum(h[0] for h in HULK) + 6:.0f} m long, lying where it fell. A stand-in: the size and shape are ours, and it is only a hull",
                   0, parts)
 
 
 def sites():
     """Where things stand, metres from the landing pad. STORY: a short walk north to the base; the station an hour on
-    foot north-west of it, 20 minutes by carrier; the ship six hours north in the mountains, 45 minutes by carrier, and
+    foot north-west of it on a river bank, 20 minutes by carrier; the ship six hours north in the mountains, 45 minutes by carrier, and
     four hours from the station. A carrier at 10 km/h makes that 3.3 and 7.5 km, which are OURS."""
     base = (95, 150)
 
@@ -176,7 +177,7 @@ def sites():
 
     return [{
         "id": f"{NS}.samsa-vi-sites", "name": "Samsa VI colony",
-        "about": "The landing pad, Greta Base, Heron Station 3.3 km north-west, the alien ship 7.5 km north, and The Metamorphosis and a drop ship in orbit",
+        "about": "The landing pad, Greta Base, Heron Station on the nearest river, a wreck in the hills 7.5 km north, and The Metamorphosis and a drop ship in orbit",
         "things": [
             at("landing-pad", "landing zone", 0, 0),
             at("modular-base", "Greta Base", *base),
@@ -184,8 +185,8 @@ def sites():
             at("light-tower", "track light", 52.6, 62.2),
             at("light-tower", "door light", 109, 124),
             at("light-tower", "garage light", 65, 152),
-            at(f"{NS}.heron-station", "Heron Station", base[0] - 2200, base[1] + 2500),
-            at(f"{NS}.upended-ship", "alien ship", base[0] + 500, base[1] + 7480),
+            at(f"{NS}.heron-station", "Heron Station", base[0] - 2200, base[1] + 2500, near="river"),
+            at(f"{NS}.hill-wreck", "wreck", base[0] + 500, base[1] + 7480, near="hills", wrecked="a landing, about a century ago"),
             at("fan.mothership-ships.metamorphosis", "The Metamorphosis", 0, 0, height_km=400),
             at("kittiwake", "drop ship", 0, 0, height_km=300),
         ],
@@ -206,7 +207,7 @@ def build():
             "about": {
                 "label": TITLE, "title": TITLE,
                 "text": "We are not compatible with Mothership. We make Mothership compatible with physics. The Samsa system, eight worlds round a yellow-white star, with Samsa VI under jungle and storm; and the places on it "
-                        "to put down in one press: a landing pad, Greta Base, Heron Station, an alien ship on its nose, and The Metamorphosis "
+                        "to put down in one press: a landing pad, Greta Base, Heron Station on its river bank, and The Metamorphosis "
                         "and a drop ship overhead. You need the adventure to run it: the story is not here.",
                 "fictional": True,
                 "note": "Free fan content. Not built into SSE4, not featured, never sold. Built by scripts/build-another-bug-hunt-pack.py.",
@@ -219,11 +220,11 @@ def build():
             ],
             "introduction": {
                 "headline": "Another Bug Hunt: Mothership, made compatible with physics",
-                "what": "A storm-soaked jungle world, a silent colony and something standing on its nose in the mountains.",
+                "what": "A storm-soaked jungle world, a colony that has stopped answering, and the ship that brought you.",
                 "how": [
                     "Make a system, From your packs: press Samsa. Samsa VI is the sixth world out.",
                     "Right-click Samsa VI and press Land, then Find a jungle.",
-                    "Press Put something here, then Samsa VI colony: the pad, the base, the station, the alien ship, and two ships in orbit, all in one press.",
+                    "Press Put something here, then Samsa VI colony: it goes to the nearest river, with the pad, the base, the station and two ships in orbit, all in one press.",
                     "Pick a drop ship and a time of day, and press Land.",
                 ],
             },

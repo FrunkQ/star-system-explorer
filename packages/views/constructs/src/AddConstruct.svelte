@@ -11,6 +11,8 @@
   import { untrack } from "svelte";
   import { byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, packDesigns, packGroups, placeWords, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type ConstructPlace, type DesignGroup, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 
+  import { settleSet } from "../../../renderer/src/index.ts";
+
   let {
     session,
     workspace,
@@ -114,7 +116,17 @@
     const label = name.trim() || chosen.label;
     const spots: ConstructPlace[] = !chosen.set && place.around === "world" && place.ground ? scatterSpots(place.ground, place.radius_m, Math.max(0, Number(spread_km) || 0) * 1000, Number(many) || 1, `${place.world}/${label}`).map((g) => ({ ...place, ground: g })) : [place];
     const on = place.around === "world" && place.ground ? { ...place, ground: place.ground } : null;
-    const set = chosen.set && on ? chosen.set.things.map((t, i) => ({ from: madeOf(t.design), name: `${label} ${t.name}`, at: i === 0 ? on : t.height_km ? { ...on, height_km: t.height_km, ground: undefined } : { ...on, ground: spotBeside({ lat_deg: on.ground.lat_deg, lon_deg: on.ground.lon_deg }, on.radius_m, t.east_m, t.north_m) } })) : null;
+    // A set whose things belong by a river or among hills is taken there first (settle-set.ts); the rest stands as it says.
+    const system = world ? systemOfPlace(world.world) : null;
+    const settled = chosen.set && on && system ? await settleSet(session, system, on.world, on.radius_m, on.ground, chosen.set.things) : null;
+    const moved = !!settled?.spots[0] && (settled.spots[0].lat_deg !== on!.ground.lat_deg || settled.spots[0].lon_deg !== on!.ground.lon_deg);
+    const set =
+      settled && on
+        ? chosen.set!.things.map((t, i) => {
+            const spot = settled.spots[i];
+            return { from: madeOf(t.design), name: `${label} ${t.name}`, at: i === 0 && !moved ? on : spot ? { ...on, ground: spot } : { ...on, height_km: t.height_km!, ground: undefined }, ...(t.wrecked !== undefined ? { wrecked: t.wrecked } : {}) };
+          })
+        : null;
     const r = await putConstructs(session, workspace, {
       name: label,
       ...(set ? { set } : { from: chosen.from, at: spots }),
@@ -123,7 +135,7 @@
       taken: new Set(marked.map((p) => p.id.replace(/^@/, ""))),
     });
     busy = false;
-    const words = `${spots.length > 1 ? `${spots.length} of ${label}` : label} ${placeWords(place, star, au)}`;
+    const words = `${spots.length > 1 ? `${spots.length} of ${label}` : label} ${placeWords(place, star, au)}${settled?.says.length ? `, ${settled.says.join("; ")}` : ""}`;
     if (!r.ok) return void (problem = r.made.length ? `${words}: not all of it was put there: ${r.message}. Undo takes back what was.` : r.message);
     onadded(r.made[0]!, words);
   }
