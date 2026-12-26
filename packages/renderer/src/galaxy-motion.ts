@@ -129,14 +129,17 @@ export interface HostTakes {
   share: readonly number[];
   cells: readonly number[];
   spokes: number;
+  /** How much of each ring's old stars the sheet has a claim on at the moment last gone to: the kernel gives the sheet the
+   * stars there were as it left, and a disc goes on making more. */
+  holds: number[];
   /** Where each ring's first cell's middle was, radians in the picture's own turning frame, and the way they are counted. */
   first: readonly number[];
   way: 1 | -1;
   from_s: number;
   to_s: number;
-  /** How much is gone from the places its stars left, and from their whole rings: the gaps they leave are drawn out and
-   * filled as the disc goes round, so the first gives way to the second over one turn. */
-  now: [number, number];
+  /** How much is gone from the places its stars left. The gaps are drawn out and filled as the disc goes round, so over
+   * one turn this gives way to an even thinning (`thinned`). */
+  now: number;
 }
 
 /** The share of each cell of a host's disc that leaves it, ring by ring: the kernel's yes or no for each cell, eased into
@@ -163,9 +166,6 @@ function acrossRings(rings: readonly number[], n: number, r: number, of: (ring: 
   return a + (of(i) - a) * Math.max(0, (r - ra) / (mid(i) - ra));
 }
 
-/** The share of the light `r` kpc out that a sheet takes. */
-export const takenAt = (x: Pick<HostTakes, "rings_kpc" | "share">, r: number): number => acrossRings(x.rings_kpc, x.share.length, r, (i) => x.share[i]!);
-
 /** The share a sheet takes of the light at a place in the picture's turning frame: all of it where its cells left. */
 export function takenFrom(x: HostTakes, at_x: number, at_y: number): number {
   const phi = Math.atan2(at_y, at_x);
@@ -173,7 +173,7 @@ export function takenFrom(x: HostTakes, at_x: number, at_y: number): number {
     const k = ((((x.way * (phi - x.first[ring]!)) / (2 * Math.PI)) % 1) + 1) * x.spokes;
     const u = k - Math.floor(k);
     const cell = (q: number) => x.cells[ring * x.spokes + (q % x.spokes)]!;
-    return cell(Math.floor(k)) * (1 - u) + cell(Math.floor(k) + 1) * u;
+    return x.holds[ring]! * (cell(Math.floor(k)) * (1 - u) + cell(Math.floor(k) + 1) * u);
   });
 }
 
@@ -196,8 +196,11 @@ export interface MovingGalaxy {
   /** What a galaxy pulled apart still holds together, and companions heavy enough to be discs: as bright as the host, so it is shown as the host is. */
   pulled: MovingLights;
   /** The share of the host's own light that is still its own at the moment last gone to: the rest is in the galaxies it
-   * took in. What its own tails take comes off where it was (`takes`). */
+   * took in. */
   host: number;
+  /** The share of its disc's old stars gone from all over it: those in its tails, once the gaps they left (`takes`) have
+   * closed. */
+  thinned: number;
   /** What each sheet of the host's disc takes off the host's picture: the share of its light between each two rings
    * (kpc, edges) and from which places, when, and how much of that is gone at the moment last gone to. */
   takes: HostTakes[];
@@ -376,7 +379,7 @@ function lightOf(m: GalaxyMotion, parts: readonly GalaxyLightPart[], band: Galax
   return { own, shines, mid: all[all.length >> 1] ?? { per: 0, rgb: [1, 1, 1] as [number, number, number] } };
 }
 
-type Light = { per: number; rgb: [number, number, number] };
+type Light = { per: number; rgb: [number, number, number]; msun?: number };
 
 /** A colour and brightness between two read dates: the brightness in stops, the colour by its light. */
 function lightBetween(rows: readonly (readonly [number, Light])[], t: number): Light {
@@ -385,7 +388,7 @@ function lightBetween(rows: readonly (readonly [number, Light])[], t: number): L
   const i = after(rows.length, (k) => rows[k]![0], t);
   const [[ta, a], [tb, b]] = [rows[i - 1]!, rows[i]!];
   const u = (t - ta) / (tb - ta || 1);
-  return { per: a.per > 0 && b.per > 0 ? a.per * (b.per / a.per) ** u : a.per + (b.per - a.per) * u, rgb: [0, 1, 2].map((j) => a.rgb[j]! + (b.rgb[j]! - a.rgb[j]!) * u) as [number, number, number] };
+  return { per: a.per > 0 && b.per > 0 ? a.per * (b.per / a.per) ** u : a.per + (b.per - a.per) * u, msun: (a.msun ?? 0) + ((b.msun ?? 0) - (a.msun ?? 0)) * u, rgb: [0, 1, 2].map((j) => a.rgb[j]! + (b.rgb[j]! - a.rgb[j]!) * u) as [number, number, number] };
 }
 
 /** The light of a galaxy and of each it took in, at any moment, from the dates it was read at. */
@@ -411,7 +414,7 @@ function litGalaxy(m: GalaxyMotion, band: GalaxyBand, telescope: boolean) {
     },
     /** The share still shining of the stars a satellite made (the same for all, and at every date). */
     shines: () => reads[0]!.shines,
-    /** The host's whole light between two distances. */
+    /** The light of the host's old stars between two distances. */
     ring: (a: number, b: number, t: number): Light => lightBetween(rowsOf(`${a}/${b}`, (r) => lightWithin(r.parts, a, b, band, telescope)), t),
     host: (t: number): Light => lightBetween(rowsOf("host", (r) => r.host), t),
     young: (t: number): Light => lightBetween(rowsOf("young", (r) => r.young), t),
@@ -435,16 +438,16 @@ function hostLight(parts: readonly GalaxyLightPart[], msun: number, band: Galaxy
   return { per: sum / msun, rgb: telescope && band === "visible" ? telescopeColour(mean) : mean };
 }
 
-/** The light of the host's rings between two distances, kpc, and its colour. */
+/** The light of the host's old stars between two distances, kpc, and its colour. */
 function lightWithin(parts: readonly GalaxyLightPart[], from: number, to: number, band: GalaxyBand, telescope: boolean): Light {
   const inside = parts.flatMap((p) => {
     if (p.part !== "ring") return [];
     const [a, b] = [Math.max(from, p.inner_kpc), Math.min(to, p.outer_kpc)];
     const share = b > a ? (b * b - a * a) / (p.outer_kpc ** 2 - p.inner_kpc ** 2) : 0;
     const of = (l: typeof p.old) => ({ ...l, seen_w: l.seen_w * share, bands: { ...l.bands, [band]: (l.bands[band] ?? 0) * share } });
-    return share > 0 ? [{ ...p, old: of(p.old), young: of(p.young) }] : [];
+    return share > 0 ? [{ ...p, share, old: of(p.old), young: { ...p.young, seen_w: 0, bands: { ...p.young.bands, [band]: 0 } } }] : [];
   });
-  return hostLight(inside, 1, band, telescope);
+  return { ...hostLight(inside, 1, band, telescope), msun: inside.reduce((a, p) => a + (p.old.stars_msun ?? 0) * p.share, 0) };
 }
 
 /** The host's young stars' light for each M☉ a year they are made at, and its colour. */
@@ -523,6 +526,8 @@ function sheetOf(d: TailDisc, from: string, brought: number) {
   const had = cells.map((cell) => roomOf((r, k, j) => corner(cell.ring + r, cell.spoke + k, j))[1]);
   return {
     d,
+    /** The share of each ring's light it draws. */
+    draws: d.each_msun.map((_, ring) => cells.reduce((a, c, n) => a + (c.ring === ring ? whole[n]! : 0), 0) / d.spokes),
     from,
     brought,
     msun,
@@ -640,9 +645,13 @@ export function movingGalaxy(m: GalaxyMotion, lit: LitAt, band: GalaxyBand = "vi
       const way = Math.sin(angle(0, 1) - angle(0, 0)) < 0 ? -1 : 1;
       const turned = turnedAt(m, d.from_s);
       const first = share.map((_, ring) => angle(ring, 0) - turned + (way * Math.PI) / d.spokes);
-      return [[x, { rings_kpc: d.rings_kpc, share, cells, spokes: d.spokes, first, way, from_s: d.from_s, to_s: d.to_s, now: [0, 0] } as HostTakes] as const];
+      return [[x, { rings_kpc: d.rings_kpc, share, cells, spokes: d.spokes, holds: share.map(() => 1), first, way, from_s: d.from_s, to_s: d.to_s, now: 0 } as HostTakes] as const];
     }),
   );
+  /** The host's old stars in one ring of a sheet, the last ring's with all beyond it, and the share of them that are the
+   * sheet's. */
+  const ringOf = (d: TailDisc, i: number, t: number) => lights.ring(d.rings_kpc[i]!, i + 1 < d.each_msun.length ? d.rings_kpc[i + 1]! : Infinity, t);
+  const holdsOf = (d: TailDisc, i: number, r: Light) => (r.msun! > 0 ? Math.min(1, (d.each_msun[i]![0] * d.spokes) / r.msun!) : 1);
   /** One light: its whole light over a round Gaussian of its width (galaxy-light.ts). */
   const put = (c: MovingLights, x: number, y: number, z: number, size: number, out: number, rgb: readonly number[]) => {
     const i = c.count++;
@@ -662,6 +671,7 @@ export function movingGalaxy(m: GalaxyMotion, lit: LitAt, band: GalaxyBand = "vi
     streams,
     pulled,
     host: 1,
+    thinned: 0,
     takes: [...takes.values()],
     heavy_cd: 0,
     relight: (l) => lights.read(l),
@@ -679,13 +689,21 @@ export function movingGalaxy(m: GalaxyMotion, lit: LitAt, band: GalaxyBand = "vi
       const shining = (from: string | null) => (from ? lights.shines() : 1);
       let off = 0;
       for (const { x, shown, left } of now) off += left ? shown * left[2] * x.brought * lights.shines() : 0;
-      for (const x of takes.values()) x.now = [0, 0];
+      for (const x of takes.values()) x.now = 0;
+      this.thinned = 0;
       for (const { x, shown } of now) {
         const its = takes.get(x);
         if (!its) continue;
         const u = Math.min(1, Math.abs(turnedAt(m, t) - turnedAt(m, x.d.from_s)) / (2 * Math.PI));
         const mixed = u * u * (3 - 2 * u);
-        its.now = [shown * (1 - mixed), shown * mixed];
+        its.now = shown * (1 - mixed);
+        const rings = x.d.each_msun.map((_, i) => ringOf(x.d, i, lit_s));
+        for (const [i, r] of rings.entries()) its.holds[i] = holdsOf(x.d, i, r);
+        if (!(mixed > 0)) continue;
+        // Stars go round at their own speeds and in and out as they do: a turn on, the disc has closed up, thinner all over.
+        const all = lights.ring(0, Infinity, lit_s).per;
+        const gone = x.draws.reduce((a, s, i) => a + s * its.holds[i]! * rings[i]!.per, 0);
+        this.thinned += all > 0 ? (shown * mixed * gone) / all : 0;
       }
       // A dwarf keeps its old stars when the rest of its tail has gone back to the host.
       for (const { d, w, from } of tidal) off += tidalShown(w, t) * w.stars_msun * shining(from) * (1 - tailShown(d, t));
@@ -773,12 +791,13 @@ export function movingGalaxy(m: GalaxyMotion, lit: LitAt, band: GalaxyBand = "vi
       }
       for (const { x, shown } of now) {
         const host = x.d.of === "host";
-        // The host's stars leave with the light and the colour its own picture has where they were.
+        // The host's stars leave with the light and the colour its own picture has where they were. Its young ones are none
+        // of them: they live a tenth of a billion years, so those that shine are born of what stayed.
         const l = host ? null : lights.of(x.from, lit_s);
         const lit = x.d.each_msun.map(([stars], i): Light => {
           if (l) return { per: l.per * stars, rgb: l.rgb };
-          const ring = lights.ring(x.d.rings_kpc[i]!, i + 1 < x.d.each_msun.length ? x.d.rings_kpc[i + 1]! : Infinity, lit_s);
-          return { per: ring.per / x.d.spokes, rgb: ring.rgb };
+          const ring = ringOf(x.d, i, lit_s);
+          return { per: (holdsOf(x.d, i, ring) * ring.per) / x.d.spokes, rgb: ring.rgb };
         });
         const turned = host ? turnedAt(m, t) - turnedAt(m, x.d.from_s) : (2 * Math.PI * (t - x.d.from_s)) / (DISC.turn_yr * YEAR());
         x.draw(Math.abs(turned), t, shown * shining(host ? null : x.from), lit, (thrown, px, py, pz, size, out, rgb) => put(thrown ? streams : pulled, px, py, pz, size, out, rgb));

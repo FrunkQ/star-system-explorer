@@ -10,7 +10,7 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, TELESCOPE, basis, besideHeavy, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heavyLight, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenAt, takenFrom, turnedAt, turnedBy, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, TELESCOPE, basis, besideHeavy, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heavyLight, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
   import { adaptedKey, constant, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
@@ -498,20 +498,20 @@
     let g = kept.get(x);
     if (g?.of !== moving!.of) {
       const on = moving!.of.takes.filter((s) => s.from_s < x.at_s + NEAR_S && s.to_s > x.at_s - NEAR_S).slice(0, 2);
-      const share = (at: Float32Array, n: number) => {
-        const out = new Float32Array(4 * n);
-        for (const [k, s] of on.entries())
-          for (let i = 0; i < n; i++) {
-            const [ax, ay] = [at[3 * i]!, at[3 * i + 1]!];
-            out[4 * i + 2 * k] = takenFrom(s, ax, ay);
-            out[4 * i + 2 * k + 1] = takenAt(s, Math.hypot(ax, ay));
-          }
+      const share = (at: Float32Array, n: number, old: Uint8Array | null) => {
+        const out = new Float32Array(3 * n);
+        for (let i = 0; i < n; i++) {
+          if (old && !old[i]) continue;
+          for (const [k, s] of on.entries()) out[3 * i + k] = takenFrom(s, at[3 * i]!, at[3 * i + 1]!);
+          // Gas closes up behind what left it.
+          out[3 * i + 2] = old ? 1 : 0;
+        }
         return out;
       };
-      g = { of: moving!.of, on, light: share(x.c.at, own), dark: x.dust ? share(x.dust.at, x.dust.sigma.length) : null };
+      g = { of: moving!.of, on, light: share(x.c.at, own, x.c.old), dark: x.dust ? share(x.dust.at, x.dust.sigma.length, null) : null };
       kept.set(x, g);
     }
-    return g.on.length ? { light: g.light, dark: g.dark, now: [...g.on[0]!.now, ...(g.on[1]?.now ?? ([0, 0] as const))] as [number, number, number, number] } : null;
+    return g.on.length ? { light: g.light, dark: g.dark, now: [g.on[0]!.now, g.on[1]?.now ?? 0, moving!.of.thinned] as [number, number, number] } : null;
   }
   /** The galaxy's light for this frame, metered from here: the meter's reading put at middle grey. */
   function lights(fw: Vec3, u: Vec3, fr: StageFrame): LightCloud[] {
