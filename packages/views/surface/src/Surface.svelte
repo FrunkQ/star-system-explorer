@@ -619,16 +619,22 @@
   type Haze = NonNullable<LandingShow["haze"]>;
   let hazeRead = $state<Haze | null>(null);
   let hazeGen = 0;
+  /** Its read is on its way: the sky is about to change. */
+  let hazeBusy = $state(false);
   $effect(() => {
     const s = site;
     const sub = subject;
     const sys = system;
     const g = ++hazeGen;
     hazeRead = null;
+    hazeBusy = false;
     if (watching || !s || !sub || !worldNow?.air) return;
     const day = campaignDay();
+    hazeBusy = true;
     void readAirTiles(ctx!.session as unknown as Parameters<typeof readAirTiles>[0], sys, sub.address, { day, n: 16 }).then((r) => {
       if (g === hazeGen && r.ok) hazeRead = (hazeAt(r.tiles, s.lat, s.lon) as Haze | undefined) ?? null;
+    }).finally(() => {
+      if (g === hazeGen) hazeBusy = false;
     });
   });
   const hazeNow = $derived<Haze | null>(watching ? (show?.haze ?? null) : hazeRead);
@@ -937,7 +943,7 @@
   let wholeAt = $state("");
   const dateKey = $derived(then ? String(then.age_myr) : "now");
   /** GD1, for a film: the ground is laid for the date shown, baked, and drawn since. */
-  const readyFor = $derived(laidFor === grows && !plantsBusy && (!then || kFor === dateKey) ? dateKey : null);
+  const readyFor = $derived(laidFor === grows && !plantsBusy && !hazeBusy && (!then || kFor === dateKey) ? dateKey : null);
   const pictureWhole = $derived(phase === "down" && groundStill && readyFor !== null && wholeAt === readyFor);
   const starName = $derived(scene?.subjects.find((x) => x.address === worldNow?.star)?.label ?? "Its star");
   const thenSays = $derived(then && subject ? dateWords(then, { world: subject.label, star: starName }, then_k, thenAir?.burning) : []);
