@@ -44,6 +44,10 @@ python3 -I scripts/build-another-bug-hunt-pack.py --check
 # The starship parts pack, and the Mothership ships fan pack built from it, are written by their scripts.
 python3 -I scripts/build-starship-parts.py --check
 python3 -I scripts/build-mothership-ships.py --check
+# The For All Mankind fan packs: the rockets on their pads, the craft, then the timeline.
+node scripts/for-all-mankind/stacks.mjs --check
+python3 -I scripts/for-all-mankind/build_craft.py --check
+python3 -I scripts/for-all-mankind/build_timeline.py --check
 # The History of spaceflight pack's Missions set has a card for every log worth riding (TL6; made in the shell).
 node scripts/build-missions-set.mjs --check
 # MP22 closed: no typed constant or material number anywhere outside the sheet.

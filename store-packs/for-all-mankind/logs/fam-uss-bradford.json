@@ -1,0 +1,63 @@
+{
+ "construct": "fam-uss-bradford",
+ "name": "USS Bradford",
+ "about": "The peacekeepers' warship, sent to Mars when Happy Valley rose in 2012. The year is the show's; the days are ours.",
+ "gcat": "FAM-uss-bradford",
+ "pieces": [
+  {
+   "from_s": 378691200,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6978137.0,
+     "e": 0.0,
+     "i_deg": 28.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 378691200
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 391478400
+  },
+  {
+   "from_s": 391478400,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:mars",
+     "arrive_s": 400118400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 400118400
+  },
+  {
+   "from_s": 400118400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 3996200.0,
+     "e": 0.0,
+     "i_deg": 25.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 400118400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": []
+}

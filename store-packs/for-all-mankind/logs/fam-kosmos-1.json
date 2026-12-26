@@ -1,0 +1,103 @@
+{
+ "construct": "fam-kosmos-1",
+ "name": "Kosmos-1",
+ "about": "Kuragin's ship in the race to Titan, launched from Baikonur on 15 July 2012. It came in wrong and skipped off Titan's air, away for good.",
+ "gcat": "FAM-kosmos-1",
+ "pieces": [
+  {
+   "from_s": 394416000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 45.92,
+    "lon_deg": 63.34
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on its pad",
+   "to_s": 395625600
+  },
+  {
+   "from_s": 395625600,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "ascent",
+   "to_s": 395626200
+  },
+  {
+   "from_s": 395626200,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6678137.0,
+     "e": 0.0,
+     "i_deg": 51.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 395626200
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 395647200
+  },
+  {
+   "from_s": 395647200,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "torch",
+     "from_m": [
+      60537019088,
+      -139483265382,
+      4059606
+     ],
+     "to_m": [
+      -1206975460368,
+      -828096491140,
+      62452789393
+     ],
+     "accel_m_s2": 0.04485,
+     "burn_s": 2592000,
+     "to": "u:sol/sys:sun/body:saturn/body:titan"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 410659200
+  },
+  {
+   "from_s": 410659200,
+   "state": {
+    "kind": "gone",
+    "how": "escaped"
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "skips off Titan's air; the day is ours"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 395625600,
+   "kind": "launch",
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  }
+ ]
+}

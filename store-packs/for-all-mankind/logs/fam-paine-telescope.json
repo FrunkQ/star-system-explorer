@@ -1,0 +1,72 @@
+{
+ "construct": "fam-paine-telescope",
+ "name": "Thomas Paine Space Telescope",
+ "about": "The telescope that is mended in 1992 and finds Goldilocks in 2003. First in low orbit, then out near the Earth and Sun's second balance point.",
+ "gcat": "FAM-paine-telescope",
+ "pieces": [
+  {
+   "from_s": -370051200,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "ascent",
+   "to_s": -370050600
+  },
+  {
+   "from_s": -370050600,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6918137.0,
+     "e": 0.0,
+     "i_deg": 28.5,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -370050600
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 13132800
+  },
+  {
+   "from_s": 13132800,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun",
+    "elements": {
+     "a_m": 151093849407,
+     "e": 0.0167,
+     "i_deg": 0.0,
+     "node_deg": 0.0,
+     "peri_deg": 102.94,
+     "m0_deg": 147.0,
+     "epoch_s": 13132800
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "near the second balance point; when it moved is ours"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -370051200,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

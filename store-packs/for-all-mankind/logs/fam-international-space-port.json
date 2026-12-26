@@ -1,0 +1,29 @@
+{
+ "construct": "fam-international-space-port",
+ "name": "International Space Port",
+ "about": "The harbour in Earth orbit that Mars ships leave from, built between 1996 and 1999. Drawn as it stood on the day you look.",
+ "gcat": "FAM-international-space-port",
+ "pieces": [
+  {
+   "from_s": -113097600,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6798137.0,
+     "e": 0.0,
+     "i_deg": 28.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -113097600
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "the first pieces go up; the years are the show's"
+  }
+ ],
+ "events": []
+}

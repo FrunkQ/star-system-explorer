@@ -1,0 +1,107 @@
+{
+ "construct": "fam-zvezda",
+ "name": "Zvezda",
+ "about": "The Soviet base, eight miles from Jamestown, enlarged late in 1980. Drawn as it stood on the day you look.",
+ "gcat": "FAM-zvezda",
+ "pieces": [
+  {
+   "from_s": -801273600,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "ascent",
+   "to_s": -801273000
+  },
+  {
+   "from_s": -801273000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6678137.0,
+     "e": 0.0,
+     "i_deg": 51.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -801273000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -801259200
+  },
+  {
+   "from_s": -801259200,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:earth/body:moon",
+     "arrive_s": -801000000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -801000000
+  },
+  {
+   "from_s": -801000000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 90.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -801000000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -800928000
+  },
+  {
+   "from_s": -800928000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -89.68,
+    "lon_deg": -62.0
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "the show says eight miles from Jamestown; the bearing is ours"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -801273600,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -800928000,
+   "kind": "landing",
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  }
+ ]
+}

@@ -1,0 +1,119 @@
+{
+ "construct": "fam-venera-7",
+ "name": "Venera 7",
+ "about": "Three cosmonauts past Venus and home, launched in secret on an N1 in August 1970, with a probe dropped on the way.",
+ "gcat": "FAM-venera-7",
+ "pieces": [
+  {
+   "from_s": -927181320,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "ascent",
+   "to_s": -927180720
+  },
+  {
+   "from_s": -927180720,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6678137.0,
+     "e": 0.0,
+     "i_deg": 51.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -927180720
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -927169200
+  },
+  {
+   "from_s": -927169200,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:venus",
+     "arrive_s": -916876800
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "out to Venus; the day it gets there is ours",
+   "to_s": -916876800
+  },
+  {
+   "from_s": -916876800,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:earth",
+     "arrive_s": -903572400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "past Venus and home",
+   "to_s": -903571200
+  },
+  {
+   "from_s": -903571200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 47.4,
+    "lon_deg": 69.6
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -927181320,
+   "kind": "launch",
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  },
+  {
+   "at_s": -916876800,
+   "kind": "flyby",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "body": "u:sol/sys:sun/body:venus",
+   "periapsis_m": 6551800
+  },
+  {
+   "at_s": -903572400,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -903571200,
+   "kind": "landing",
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  }
+ ]
+}

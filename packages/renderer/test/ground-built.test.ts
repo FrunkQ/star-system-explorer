@@ -56,3 +56,17 @@ test("a wreck lies the same way every time, another lies another way, and a buil
   }
   assert.ok(footprint(thing(m)) > 5);
 });
+
+test("a winged craft by itself lies on its belly, and on its launcher it points up", () => {
+  const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../store-packs/${p}`, import.meta.url), "utf8"));
+  const held = ["parts", "rockets", "craft-parts"].flatMap((f) => read(`spaceflight-parts/builds/${f}.json`).parts);
+  const all = { ...palette, parts: [...palette.parts, ...held] };
+  const of = (p: string, id: string) => builtModel(read(`${p}/pack.json`).provides.other.designs.find((x: { id: string }) => x.id === id).made.build, all, {})!;
+  const down = of("spaceflight-parts", "space-shuttle-orbiter");
+  const s = standBuilt(thing(down), () => 5);
+  assert.equal(s.axes[0][2], 0, "level");
+  assert.deepEqual(s.axes[2], [0, 0, 1], "its fin up");
+  assert.ok(Math.abs(builtPoint(s, [0, 0, down.bounds[0][2]])[2] - 5) < 1e-9, "its lowest point on the ground");
+  const up = standBuilt(thing(of("for-all-mankind-parts", "fan.for-all-mankind-parts.space-shuttle-stack")), () => 5);
+  assert.ok(up.axes[0][2] > 0.99, "upright on its pad");
+});

@@ -1,0 +1,28 @@
+{
+ "construct": "fam-landing-shuttle-5",
+ "name": "Bradford landing shuttle 5",
+ "about": "One of the eight landing shuttles aboard USS Bradford.",
+ "gcat": "FAM-landing-shuttle-5",
+ "pieces": [
+  {
+   "from_s": 378691200,
+   "state": {
+    "kind": "docked",
+    "to": "fam-uss-bradford"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 378691200,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-uss-bradford"
+  }
+ ]
+}

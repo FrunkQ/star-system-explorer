@@ -1,0 +1,83 @@
+{
+ "construct": "fam-apollo-24-lander",
+ "name": "Apollo 24 LSAM Osprey",
+ "about": "The lander of Apollo 24, which carried its commander on to Jamestown alone.",
+ "gcat": "FAM-apollo-24-lander",
+ "pieces": [
+  {
+   "from_s": -789404400,
+   "state": {
+    "kind": "docked",
+    "to": "fam-apollo-24"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -789098400
+  },
+  {
+   "from_s": -789098400,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:earth/body:moon",
+     "arrive_s": -788918400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -788918400
+  },
+  {
+   "from_s": -788918400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 90.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -788918400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -788832000
+  },
+  {
+   "from_s": -788832000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -89.695,
+    "lon_deg": -156.5
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -789404400,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-apollo-24"
+  },
+  {
+   "at_s": -788832000,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

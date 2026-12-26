@@ -1,0 +1,785 @@
+{
+ "format": "sse.assembly/1",
+ "id": "happy-valley",
+ "name": "Happy Valley",
+ "about": "The first base on Mars. It began in February 1995 as three modules round a hub, with a crew stranded beside it; eight nations made it a colony of hundreds by 1997, and five thousand live there by 2012, most of them below ground.",
+ "sources": {
+  "show": "For All Mankind (Apple TV+), its dates as listed by the For All Mankind Wiki, https://for-all-mankind.fandom.com/wiki/Timeline (read 26 Dec 2026)"
+ },
+ "elements": [
+  {
+   "key": "hub",
+   "part": "room-rotunda",
+   "placements": [
+    {
+     "from": "1995-02-18",
+     "style": "prefab",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "three modules round a hub: the first base, February 1995"
+  },
+  {
+   "key": "module-1",
+   "part": "room-bay-end",
+   "placements": [
+    {
+     "from": "1995-02-18",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 258.690067526,
+     "out_m": 0.178235124,
+     "turn_deg": 90,
+     "style": "prefab",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "module-2",
+   "part": "room-bay-end",
+   "placements": [
+    {
+     "from": "1995-02-18",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 101.309932474,
+     "out_m": 0.178235124,
+     "turn_deg": 270,
+     "style": "prefab",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "module-3",
+   "part": "room-bay-end",
+   "placements": [
+    {
+     "from": "1995-02-18",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 348.690067526,
+     "out_m": 0.178235124,
+     "turn_deg": 180,
+     "style": "prefab",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "lock",
+   "part": "room-airlock",
+   "placements": [
+    {
+     "from": "1995-02-18",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 180.0,
+     "out_m": 3.6,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "sun-1",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1995-02-18",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 244.653824,
+     "out_m": 32.442833
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "sun-2",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1995-02-18",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 248.629378,
+     "out_m": 39.056721
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "sun-3",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1995-02-18",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 251.565051,
+     "out_m": 45.828898
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "reactor-1",
+   "part": "room-reactor",
+   "placements": [
+    {
+     "from": "1995-02-18",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 111.571307191,
+     "out_m": 74.229321756,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "spine-1",
+   "part": "room-passage-4",
+   "placements": [
+    {
+     "from": "1997-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 15.945395901,
+     "out_m": 5.904197801,
+     "style": "prefab",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "the seven-nation colony of 1997"
+  },
+  {
+   "key": "command",
+   "part": "room-command",
+   "placements": [
+    {
+     "from": "1997-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 36.869897646,
+     "out_m": 7.2,
+     "turn_deg": 270,
+     "style": "prefab",
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "quarters-1",
+   "part": "room-quarters",
+   "placements": [
+    {
+     "from": "1997-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 348.690067526,
+     "out_m": 7.556470249,
+     "turn_deg": 90,
+     "style": "prefab",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "mess",
+   "part": "room-mess",
+   "placements": [
+    {
+     "from": "1997-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 0.0,
+     "out_m": 19.8,
+     "style": "prefab",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "lab",
+   "part": "room-lab",
+   "placements": [
+    {
+     "from": "1997-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 23.198590514,
+     "out_m": 16.616783181,
+     "turn_deg": 270,
+     "style": "prefab",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "medbay",
+   "part": "room-medbay",
+   "placements": [
+    {
+     "from": "1997-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 342.645975364,
+     "out_m": 21.173498306,
+     "style": "prefab",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "garage",
+   "part": "room-garage",
+   "placements": [
+    {
+     "from": "1997-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 56.309932474,
+     "out_m": 15.159969183,
+     "turn_deg": 270,
+     "style": "prefab",
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "plant",
+   "part": "room-plant",
+   "placements": [
+    {
+     "from": "1997-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 38.157226587,
+     "out_m": 23.048088867,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "greenhouse-1",
+   "part": "room-greenhouse",
+   "placements": [
+    {
+     "from": "1997-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 15.945395901,
+     "out_m": 28.512593402,
+     "style": "prefab",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "helios-hall",
+   "part": "room-hall-3x4",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 329.534455081,
+     "out_m": 24.701549262,
+     "style": "prefab",
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "Helios's workers and the fuel works, by 2003"
+  },
+  {
+   "key": "quarters-2",
+   "part": "room-quarters",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 337.380135052,
+     "out_m": 36.0,
+     "turn_deg": 90,
+     "style": "prefab",
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "quarters-3",
+   "part": "room-quarters",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 350.537677792,
+     "out_m": 32.995890218,
+     "style": "prefab",
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "korea",
+   "part": "room-hall-3x3",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 315.0,
+     "out_m": 35.020519421,
+     "turn_deg": 90,
+     "style": "prefab",
+     "paint": "#A8352A"
+    }
+   ],
+   "until": "2004-06-01",
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "workshop",
+   "part": "room-workshop",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 30.963756532,
+     "out_m": 31.182853643,
+     "turn_deg": 270,
+     "style": "prefab",
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "stores-1",
+   "part": "room-stores",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 50.527540152,
+     "out_m": 30.640887982,
+     "style": "prefab",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "comms",
+   "part": "room-comms",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 67.619864948,
+     "out_m": 24.09259736,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "reactor-2",
+   "part": "room-reactor",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 108.434948823,
+     "out_m": 87.765696401,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "fuel-1",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "hub",
+     "place": "hull",
+     "length_m": 6.4,
+     "radius_m": 3.2,
+     "along": 0.8,
+     "clock_deg": 80.217593,
+     "out_m": 44.37018,
+     "fuel": "methane-oxygen",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "fuel-2",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "hub",
+     "place": "hull",
+     "length_m": 6.4,
+     "radius_m": 3.2,
+     "along": 0.8,
+     "clock_deg": 81.585318,
+     "out_m": 52.902078,
+     "fuel": "methane-oxygen",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "fuel-3",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "hub",
+     "place": "hull",
+     "length_m": 6.4,
+     "radius_m": 3.2,
+     "along": 0.8,
+     "clock_deg": 82.619364,
+     "out_m": 61.460477,
+     "fuel": "methane-oxygen",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "dome-1",
+   "part": "crew-sphere",
+   "placements": [
+    {
+     "from": "2008-01-01",
+     "on": "hub",
+     "place": "hull",
+     "length_m": 32.0,
+     "radius_m": 16.0,
+     "along": 0.0,
+     "clock_deg": 333.970408,
+     "out_m": 64.7371,
+     "paint": "#A9C4B8"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "dome-2",
+   "part": "crew-sphere",
+   "placements": [
+    {
+     "from": "2008-01-01",
+     "on": "hub",
+     "place": "hull",
+     "length_m": 32.0,
+     "radius_m": 16.0,
+     "along": 0.0,
+     "clock_deg": 0.0,
+     "out_m": 56.0,
+     "paint": "#A9C4B8"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "dome-3",
+   "part": "crew-sphere",
+   "placements": [
+    {
+     "from": "2008-01-01",
+     "on": "hub",
+     "place": "hull",
+     "length_m": 32.0,
+     "radius_m": 16.0,
+     "along": 0.0,
+     "clock_deg": 26.029592,
+     "out_m": 64.7371,
+     "paint": "#A9C4B8"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "dome-4",
+   "part": "crew-sphere",
+   "placements": [
+    {
+     "from": "2008-01-01",
+     "on": "hub",
+     "place": "hull",
+     "length_m": 32.0,
+     "radius_m": 16.0,
+     "along": 0.0,
+     "clock_deg": 342.095552,
+     "out_m": 101.554626,
+     "paint": "#A9C4B8"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "dome-5",
+   "part": "crew-sphere",
+   "placements": [
+    {
+     "from": "2008-01-01",
+     "on": "hub",
+     "place": "hull",
+     "length_m": 32.0,
+     "radius_m": 16.0,
+     "along": 0.0,
+     "clock_deg": 0.0,
+     "out_m": 95.6,
+     "paint": "#A9C4B8"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "dome-6",
+   "part": "crew-sphere",
+   "placements": [
+    {
+     "from": "2008-01-01",
+     "on": "hub",
+     "place": "hull",
+     "length_m": 32.0,
+     "radius_m": 16.0,
+     "along": 0.0,
+     "clock_deg": 17.904448,
+     "out_m": 101.554626,
+     "paint": "#A9C4B8"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "fusion",
+   "part": "room-fusion",
+   "placements": [
+    {
+     "from": "2008-01-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 104.931417178,
+     "out_m": 100.974057813,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "offices-helios",
+   "part": "room-hall-3x4",
+   "placements": [
+    {
+     "from": "2008-01-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 23.962488975,
+     "out_m": 42.38383213,
+     "style": "prefab",
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "offices-kuragin",
+   "part": "room-hall-3x4",
+   "placements": [
+    {
+     "from": "2008-01-01",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 3.691385986,
+     "out_m": 45.116008441,
+     "style": "prefab",
+     "paint": "#7E8A72"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "shield-1",
+   "part": "armoured-hull",
+   "placements": [
+    {
+     "from": "2008-01-01",
+     "on": "hub",
+     "place": "hull",
+     "length_m": 9.0,
+     "radius_m": 6.0,
+     "along": 1.125,
+     "clock_deg": 53.530766,
+     "out_m": 40.081259,
+     "paint": "#A8352A"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "shield-2",
+   "part": "armoured-hull",
+   "placements": [
+    {
+     "from": "2008-01-01",
+     "on": "hub",
+     "place": "hull",
+     "length_m": 9.0,
+     "radius_m": 6.0,
+     "along": 1.125,
+     "clock_deg": 42.614056,
+     "out_m": 49.747036,
+     "paint": "#A8352A"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  }
+ ]
+}

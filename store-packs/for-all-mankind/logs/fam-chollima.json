@@ -1,0 +1,36 @@
+{
+ "construct": "fam-chollima",
+ "name": "Chollima base",
+ "about": "North Korea's base in Argyre, there before 2004. The day and the exact spot are ours.",
+ "gcat": "FAM-chollima",
+ "pieces": [
+  {
+   "from_s": 76204800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -49.84,
+    "lon_deg": -43.31
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 76203600,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 76204800,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

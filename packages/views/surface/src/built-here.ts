@@ -1,6 +1,8 @@
 // What stands on the ground round a landing site (GC1): the campaign's landed constructs near it, each with what its
 // model is rebuilt from, so the game master's screen and every seat draw the same things. Reads only.
-import { buildOf, designById, designOf, designRefOf, DESIGN_FIELD, factOf, navShipOf, shipRecordOf, type BuiltFrom, type LandingBuilt, type NavShip, type PlayerSubject, type ShipChoice, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { buildOf, designById, designOf, designRefOf, DESIGN_FIELD, factOf, navShipOf, shipRecordOf, type BuiltFrom, type Json, type LandingBuilt, type NavShip, type PlayerSubject, type ShipChoice, type ViewSession } from "../../../ui-contract/src/index.ts";
+import type { BuildRecipe } from "../../../renderer/src/index.ts";
+import { packParts } from "./held-here.ts";
 
 /** How far off things are drawn, and the most of them: nearest first. */
 export const BUILT_REACH_M = 12000;
@@ -52,10 +54,14 @@ export async function builtRound(
     .sort((x, y) => x.d - y.d)
     .slice(0, BUILT_MOST);
   const subjects = scene?.ok ? scene.scene.subjects : [];
+  // What a pack's own design uses that the app's parts pack has not got goes with it.
+  const partsFor = near.length ? await packParts(session.stack().base) : null;
   const out = await Promise.all(
     near.map(async ({ s, g }): Promise<LandingBuilt | null> => {
       const c = subjects.find((x) => x.address === s.construct);
       const model = await builtFrom(session, c, c ? navShipOf(factOf(c, "construct.nav_ship"), a.choices) : null);
+      const own = model?.build ? (partsFor?.(model.build as unknown as BuildRecipe) ?? []) : [];
+      if (model && own.length) model.parts = plain<Json[]>(own);
       return model ? { id: s.construct, name: s.name, lat_deg: g.lat_deg, lon_deg: g.lon_deg, ...(g.wrecked !== undefined ? { wrecked: g.wrecked } : {}), model } : null;
     }),
   );

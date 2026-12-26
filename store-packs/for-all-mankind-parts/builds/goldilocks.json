@@ -1,0 +1,24 @@
+{
+ "format": "sse.assembly/1",
+ "id": "goldilocks",
+ "name": "Goldilocks (2003LC)",
+ "about": "The asteroid the whole of season four is about: 1.1 km of iridium-rich rock, turned aside into orbit round Mars in October 2003. Our shape: the show gives its length.",
+ "sources": {
+  "show": "For All Mankind (Apple TV+), its dates as listed by the For All Mankind Wiki, https://for-all-mankind.fandom.com/wiki/Timeline (read 26 Dec 2026)"
+ },
+ "elements": [
+  {
+   "key": "rock",
+   "part": "fan.for-all-mankind-parts.asteroid-rock",
+   "placements": [
+    {
+     "from": "2003-01-01",
+     "paint": "#6E655C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  }
+ ]
+}

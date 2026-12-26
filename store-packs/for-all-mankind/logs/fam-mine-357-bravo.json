@@ -1,0 +1,29 @@
+{
+ "construct": "fam-mine-357-bravo",
+ "name": "357/Bravo",
+ "about": "The lithium claim across Shackleton that nearly started a war. Claimed on 21 May 1983, taken by the Soviets, and taken back by the marines.",
+ "gcat": "FAM-mine-357-bravo",
+ "pieces": [
+  {
+   "from_s": -524361600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -89.1,
+    "lon_deg": 59.1
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -524361600,
+   "kind": "landing",
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  }
+ ]
+}

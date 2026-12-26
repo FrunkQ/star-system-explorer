@@ -1,0 +1,42 @@
+{
+ "construct": "fam-rocket-zvezda-1974-aug-11",
+ "name": "N1 for Zvezda",
+ "about": "The N1 that launches Zvezda on 1974 Aug 11. It stands here for three days before, and is spent on the way up.",
+ "gcat": "FAM-rocket-zvezda-1974-aug-11",
+ "pieces": [
+  {
+   "from_s": -801532800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 45.92,
+    "lon_deg": 63.34
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on its pad; three days is ours",
+   "to_s": -801273000
+  },
+  {
+   "from_s": -801273000,
+   "state": {
+    "kind": "gone",
+    "how": "reentered"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "its stages fall away on the climb"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -801273600,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

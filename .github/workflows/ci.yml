@@ -306,7 +306,7 @@ jobs:
             tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d known-replay known
             expected: ""
           - group: 2
-            tests: bug-hunt landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through
+            tests: bug-hunt for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through
             expected: "object-menu|Build object selector and menus;view-controls|Build galaxy charts and histories"
           - group: 3
             tests: route sector start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage weather-card window

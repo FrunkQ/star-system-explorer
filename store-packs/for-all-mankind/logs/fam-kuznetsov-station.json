@@ -1,0 +1,29 @@
+{
+ "construct": "fam-kuznetsov-station",
+ "name": "Kuznetsov Station",
+ "about": "The mining station on Goldilocks, with about eighty people at work by 2012. It was there by 2012; its first day is ours.",
+ "gcat": "FAM-kuznetsov-station",
+ "pieces": [
+  {
+   "from_s": 162950400,
+   "state": {
+    "kind": "docked",
+    "to": "fam-goldilocks"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on the rock"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 162950400,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-goldilocks"
+  }
+ ]
+}

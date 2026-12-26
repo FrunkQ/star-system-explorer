@@ -1,0 +1,127 @@
+{
+ "construct": "fam-apollo-18-lander",
+ "name": "Apollo 18 LSAM",
+ "about": "The lander of Apollo 18.",
+ "gcat": "FAM-apollo-18-lander",
+ "pieces": [
+  {
+   "from_s": -856468800,
+   "state": {
+    "kind": "docked",
+    "to": "fam-apollo-18"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on the way out",
+   "to_s": -856144800
+  },
+  {
+   "from_s": -856144800,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 90.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -856144800
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -856137600
+  },
+  {
+   "from_s": -856137600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -89.67,
+    "lon_deg": -150.0
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -855791400
+  },
+  {
+   "from_s": -855791400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 90.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -855791400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -855777600
+  },
+  {
+   "from_s": -855777600,
+   "state": {
+    "kind": "docked",
+    "to": "fam-apollo-18"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -855532800
+  },
+  {
+   "from_s": -855532800,
+   "state": {
+    "kind": "gone",
+    "how": "impacted"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "left behind in Moon orbit, to fall"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -856468800,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-apollo-18"
+  },
+  {
+   "at_s": -856137600,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -855792000,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -855777600,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-apollo-18"
+  }
+ ]
+}

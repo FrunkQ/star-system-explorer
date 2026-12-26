@@ -1,0 +1,687 @@
+{
+ "format": "sse.assembly/1",
+ "id": "jamestown",
+ "name": "Jamestown",
+ "about": "The first Moon base, landed by itself on the rim of Shackleton crater in October 1973 for a crew of three. It grew with every Sea Dragon: a second reactor, workshops and garages by 1983, a town that builds Mars ships by 1994.",
+ "sources": {
+  "show": "For All Mankind (Apple TV+), its dates as listed by the For All Mankind Wiki, https://for-all-mankind.fandom.com/wiki/Timeline (read 26 Dec 2026)"
+ },
+ "elements": [
+  {
+   "key": "first",
+   "part": "room-bay-end",
+   "placements": [
+    {
+     "from": "1973-10-12",
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "the single module that landed by itself"
+  },
+  {
+   "key": "first-lock",
+   "part": "room-airlock",
+   "placements": [
+    {
+     "from": "1973-10-12",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 191.309932474,
+     "out_m": 3.778235124,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "sun-1",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1973-10-12",
+     "on": "first",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 90.0,
+     "out_m": 10.8
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "sun-2",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1973-10-12",
+     "on": "first",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 90.0,
+     "out_m": 18.0
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "command",
+   "part": "room-command",
+   "placements": [
+    {
+     "from": "1978-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 11.309932474,
+     "out_m": 0.178235124,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "the first big expansion, once Sea Dragon flew in 1977"
+  },
+  {
+   "key": "quarters",
+   "part": "room-quarters",
+   "placements": [
+    {
+     "from": "1978-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 315.0,
+     "out_m": 3.727922061,
+     "turn_deg": 90,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "way-north",
+   "part": "room-passage-3",
+   "placements": [
+    {
+     "from": "1978-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 5.194428908,
+     "out_m": 14.481649831,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "reactor-1",
+   "part": "room-reactor",
+   "placements": [
+    {
+     "from": "1978-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 49.398705355,
+     "out_m": 59.180720093,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "garage",
+   "part": "room-garage",
+   "placements": [
+    {
+     "from": "1978-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 54.462322208,
+     "out_m": 6.484185481,
+     "turn_deg": 270,
+     "style": "prefab",
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "mess",
+   "part": "room-mess",
+   "placements": [
+    {
+     "from": "1981-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 345.963756532,
+     "out_m": 13.264770378,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "the second expansion, done by 1983"
+  },
+  {
+   "key": "medbay",
+   "part": "room-medbay",
+   "placements": [
+    {
+     "from": "1981-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 323.972626615,
+     "out_m": 17.282646916,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "lab",
+   "part": "room-lab",
+   "placements": [
+    {
+     "from": "1981-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 24.44395478,
+     "out_m": 12.749482752,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "workshop",
+   "part": "room-workshop",
+   "placements": [
+    {
+     "from": "1981-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 45.0,
+     "out_m": 19.001428535,
+     "turn_deg": 270,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "plant",
+   "part": "room-plant",
+   "placements": [
+    {
+     "from": "1981-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 13.240519915,
+     "out_m": 24.235648554,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "comms",
+   "part": "room-comms",
+   "placements": [
+    {
+     "from": "1981-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 333.434948823,
+     "out_m": 24.999378876,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "reactor-2",
+   "part": "room-reactor",
+   "placements": [
+    {
+     "from": "1983-09-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 56.309932474,
+     "out_m": 70.67990755,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "its fuel came on Sea Dragon 16 in August 1983"
+  },
+  {
+   "key": "spine",
+   "part": "room-passage-4",
+   "placements": [
+    {
+     "from": "1986-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 3.17983012,
+     "out_m": 27.049961479,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "greenhouse",
+   "part": "room-greenhouse",
+   "placements": [
+    {
+     "from": "1986-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 351.46923439,
+     "out_m": 27.402747149,
+     "style": "prefab",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "quarters-2",
+   "part": "room-quarters",
+   "placements": [
+    {
+     "from": "1986-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 27.897271031,
+     "out_m": 25.623691311,
+     "turn_deg": 270,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "quarters-3",
+   "part": "room-quarters",
+   "placements": [
+    {
+     "from": "1986-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 12.264773728,
+     "out_m": 33.366968265,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "hall",
+   "part": "room-hall-3x4",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 357.954591511,
+     "out_m": 41.432132614,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "mines, works and an engine test stand by 1992 to 1994"
+  },
+  {
+   "key": "works",
+   "part": "room-workshop",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 25.559965172,
+     "out_m": 36.891175622,
+     "turn_deg": 270,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "stores-1",
+   "part": "room-stores",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 7.853313302,
+     "out_m": 45.494212206,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "stores-2",
+   "part": "room-stores",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 15.422161319,
+     "out_m": 46.949792243,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "garage-2",
+   "part": "room-garage",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 345.465544919,
+     "out_m": 41.206772452,
+     "turn_deg": 90,
+     "style": "prefab",
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "power",
+   "part": "room-power",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 60.395549254,
+     "out_m": 83.891382688,
+     "style": "prefab",
+     "cover_m": 1.0,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "water-1",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "length_m": 5.0,
+     "radius_m": 2.5,
+     "along": 0.625,
+     "clock_deg": 60.945396,
+     "out_m": 30.964269,
+     "fuel": "water",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "water-2",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "length_m": 5.0,
+     "radius_m": 2.5,
+     "along": 0.625,
+     "clock_deg": 65.556045,
+     "out_m": 37.398966,
+     "fuel": "water",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "propellant",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "length_m": 5.0,
+     "radius_m": 2.5,
+     "along": 0.625,
+     "clock_deg": 55.00798,
+     "out_m": 37.8436,
+     "fuel": "hydrogen-oxygen",
+     "paint": "#33506E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "field-1",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 280.304846,
+     "out_m": 36.649224
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "field-2",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 278.746162,
+     "out_m": 43.750607
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "field-3",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 277.594643,
+     "out_m": 50.877885
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "field-4",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 302.471192,
+     "out_m": 43.338257
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "field-5",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 298.300756,
+     "out_m": 49.553363
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "field-6",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1992-06-01",
+     "on": "first",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 295.016893,
+     "out_m": 55.990603
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  }
+ ]
+}

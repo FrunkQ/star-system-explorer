@@ -1,0 +1,55 @@
+{
+ "construct": "fam-hermes",
+ "name": "Hermes",
+ "about": "The lander Hyperion carried. Its place is the real Viking 1's.",
+ "gcat": "FAM-hermes",
+ "pieces": [
+  {
+   "from_s": -768952800,
+   "state": {
+    "kind": "docked",
+    "to": "fam-hyperion"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -740016000
+  },
+  {
+   "from_s": -740016000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": 22.48,
+    "lon_deg": -49.97
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -768952800,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-hyperion"
+  },
+  {
+   "at_s": -740017200,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -740016000,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

@@ -1,0 +1,767 @@
+{
+ "about": "The show's own characters and where they were, by the day. Real people the show also uses are left out. Days are the show's where the mark says authored, and otherwise ours, laid between the days it gives.",
+ "credit": "Dates as collected by the For All Mankind Wiki, https://for-all-mankind.fandom.com (facts only); where the show gives none, ours. Sizes are of our own models",
+ "listed_from_km": 80,
+ "edge_of_space_km": 100,
+ "people": [
+  {
+   "id": "FAM-ed",
+   "name": "Baldwin, Edward",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-gordo",
+   "name": "Stevens, Gordo",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-tracy",
+   "name": "Stevens, Tracy",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-danielle",
+   "name": "Poole, Danielle",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-molly",
+   "name": "Cobb, Molly",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-ellen",
+   "name": "Wilson, Ellen",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-liu",
+   "name": "Liu, Harrison",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-sedgewick",
+   "name": "Sedgewick, Frank",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-vasiliev",
+   "name": "Vasiliev, Mikhail",
+   "being": "human",
+   "citizen": "SU"
+  },
+  {
+   "id": "FAM-campbell",
+   "name": "Campbell, Doreen",
+   "being": "human",
+   "citizen": "IE"
+  },
+  {
+   "id": "FAM-danny",
+   "name": "Stevens, Danny",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-kelly",
+   "name": "Baldwin, Kelly",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-tyler",
+   "name": "Tyler, William",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-baranov",
+   "name": "Baranov, Rolan",
+   "being": "human",
+   "citizen": "SU"
+  },
+  {
+   "id": "FAM-kuznetsov",
+   "name": "Kuznetsov, Grigory",
+   "being": "human",
+   "citizen": "SU"
+  },
+  {
+   "id": "FAM-mayakovsky",
+   "name": "Mayakovsky, Dimitri",
+   "being": "human",
+   "citizen": "SU"
+  },
+  {
+   "id": "FAM-lee",
+   "name": "Lee Jung-Gil",
+   "being": "human",
+   "citizen": "KP"
+  },
+  {
+   "id": "FAM-miles",
+   "name": "Dale, Miles",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-dev",
+   "name": "Ayesa, Dev",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-peters",
+   "name": "Peters, George",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-massey",
+   "name": "Massey, Samantha",
+   "being": "human",
+   "citizen": "US"
+  },
+  {
+   "id": "FAM-jiang",
+   "name": "Jiang Hua",
+   "being": "human",
+   "citizen": "CN"
+  }
+ ],
+ "aboard": [
+  {
+   "person": "FAM-ed",
+   "from_s": -890092800,
+   "to_s": -889142400,
+   "craft": "Apollo 15",
+   "on": "fam-apollo-15",
+   "role": "commander",
+   "src": "for-all-mankind",
+   "mark": "authored"
+  },
+  {
+   "person": "FAM-molly",
+   "from_s": -890092800,
+   "to_s": -889142400,
+   "craft": "Apollo 15",
+   "on": "fam-apollo-15",
+   "role": "lunar module pilot",
+   "src": "for-all-mankind",
+   "mark": "authored"
+  },
+  {
+   "person": "FAM-sedgewick",
+   "from_s": -890092800,
+   "to_s": -889142400,
+   "craft": "Apollo 15",
+   "on": "fam-apollo-15",
+   "role": "command module pilot",
+   "src": "for-all-mankind",
+   "mark": "authored"
+  },
+  {
+   "person": "FAM-molly",
+   "from_s": -817776000,
+   "to_s": -803001600,
+   "craft": "Jamestown",
+   "on": "fam-jamestown",
+   "role": "first crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-danielle",
+   "from_s": -803260800,
+   "to_s": -791078400,
+   "craft": "Jamestown",
+   "on": "fam-jamestown",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-ed",
+   "from_s": -803260800,
+   "to_s": -789091200,
+   "craft": "Jamestown",
+   "on": "fam-jamestown",
+   "role": "commander",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-gordo",
+   "from_s": -803260800,
+   "to_s": -791078400,
+   "craft": "Jamestown",
+   "on": "fam-jamestown",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-vasiliev",
+   "from_s": -800928000,
+   "to_s": -785030400,
+   "craft": "Zvezda",
+   "on": "fam-zvezda",
+   "role": "first crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-ellen",
+   "from_s": -789609600,
+   "to_s": -788832000,
+   "craft": "Apollo 24",
+   "on": "fam-apollo-24",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-liu",
+   "from_s": -789609600,
+   "to_s": -789436800,
+   "craft": "Apollo 24",
+   "on": "fam-apollo-24",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-molly",
+   "from_s": -789436800,
+   "to_s": -788313600,
+   "craft": "Apollo 25",
+   "on": "fam-apollo-25",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-ellen",
+   "from_s": -788832000,
+   "to_s": -775872000,
+   "craft": "Jamestown",
+   "on": "fam-jamestown",
+   "role": "commander",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-ellen",
+   "from_s": -558921600,
+   "to_s": -524620800,
+   "craft": "Jamestown",
+   "on": "fam-jamestown",
+   "role": "commander",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-campbell",
+   "from_s": -524966400,
+   "to_s": -524188800,
+   "craft": "Skylab",
+   "on": "fam-skylab",
+   "role": "solar astronomer",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-molly",
+   "from_s": -524880000,
+   "to_s": -520819200,
+   "craft": "Jamestown",
+   "on": "fam-jamestown",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-ellen",
+   "from_s": -524620800,
+   "to_s": -524275200,
+   "craft": "Columbia",
+   "on": "fam-columbia",
+   "role": "passenger",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-tracy",
+   "from_s": -518400000,
+   "to_s": -513302400,
+   "craft": "Jamestown",
+   "on": "fam-jamestown",
+   "role": "pilot",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-gordo",
+   "from_s": -515030400,
+   "to_s": -513302400,
+   "craft": "Jamestown",
+   "on": "fam-jamestown",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-danielle",
+   "from_s": -513907200,
+   "to_s": -513216000,
+   "craft": "Apollo 75",
+   "on": "fam-apollo-75",
+   "role": "commander",
+   "src": "for-all-mankind",
+   "mark": "authored"
+  },
+  {
+   "person": "FAM-ed",
+   "from_s": -513907200,
+   "to_s": -513129600,
+   "craft": "Pathfinder",
+   "on": "fam-pathfinder",
+   "role": "commander",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-danny",
+   "from_s": -235440000,
+   "to_s": -235180800,
+   "craft": "Phoenix (once Polaris)",
+   "on": "fam-phoenix",
+   "role": "wedding party",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-ed",
+   "from_s": -235440000,
+   "to_s": -235180800,
+   "craft": "Phoenix (once Polaris)",
+   "on": "fam-phoenix",
+   "role": "guest",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-lee",
+   "from_s": -167529600,
+   "to_s": -154483200,
+   "craft": "North Korean Mars capsule",
+   "on": "fam-north-korean-capsule",
+   "role": "commander",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-danny",
+   "from_s": -165110400,
+   "to_s": -153446400,
+   "craft": "Phoenix (once Polaris)",
+   "on": "fam-phoenix",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-ed",
+   "from_s": -165110400,
+   "to_s": -153446400,
+   "craft": "Phoenix (once Polaris)",
+   "on": "fam-phoenix",
+   "role": "commander",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-kuznetsov",
+   "from_s": -164764800,
+   "to_s": -157420800,
+   "craft": "Mars-94",
+   "on": "fam-mars-94",
+   "role": "commander",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-mayakovsky",
+   "from_s": -164764800,
+   "to_s": -157420800,
+   "craft": "Mars-94",
+   "on": "fam-mars-94",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-baranov",
+   "from_s": -164592000,
+   "to_s": -153619200,
+   "craft": "Sojourner 1 (Sojourner-T)",
+   "on": "fam-sojourner-1",
+   "role": "cosmonaut",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-danielle",
+   "from_s": -164592000,
+   "to_s": -153619200,
+   "craft": "Sojourner 1 (Sojourner-T)",
+   "on": "fam-sojourner-1",
+   "role": "commander",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-kelly",
+   "from_s": -164592000,
+   "to_s": -153619200,
+   "craft": "Sojourner 1 (Sojourner-T)",
+   "on": "fam-sojourner-1",
+   "role": "science officer",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-tyler",
+   "from_s": -164592000,
+   "to_s": -153619200,
+   "craft": "Sojourner 1 (Sojourner-T)",
+   "on": "fam-sojourner-1",
+   "role": "pilot",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-kuznetsov",
+   "from_s": -157420800,
+   "to_s": -153619200,
+   "craft": "Sojourner 1 (Sojourner-T)",
+   "on": "fam-sojourner-1",
+   "role": "taken aboard",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-mayakovsky",
+   "from_s": -157420800,
+   "to_s": -153619200,
+   "craft": "Sojourner 1 (Sojourner-T)",
+   "on": "fam-sojourner-1",
+   "role": "taken aboard",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-lee",
+   "from_s": -154483200,
+   "to_s": -132969600,
+   "craft": "North Korean Mars capsule",
+   "on": "fam-north-korean-capsule",
+   "role": "stranded",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-baranov",
+   "from_s": -153619200,
+   "to_s": -82598400,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-danielle",
+   "from_s": -153619200,
+   "to_s": -82598400,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "commander",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-kelly",
+   "from_s": -153619200,
+   "to_s": -132537600,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "science officer",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-kuznetsov",
+   "from_s": -153619200,
+   "to_s": -82598400,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-mayakovsky",
+   "from_s": -153619200,
+   "to_s": -82598400,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-tyler",
+   "from_s": -153619200,
+   "to_s": -82598400,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-danny",
+   "from_s": -153446400,
+   "to_s": -150076800,
+   "craft": "Helios Mars base",
+   "on": "fam-helios-mars-base",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-ed",
+   "from_s": -153446400,
+   "to_s": -150076800,
+   "craft": "Helios Mars base",
+   "on": "fam-helios-mars-base",
+   "role": "commander",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-ed",
+   "from_s": -150076800,
+   "to_s": -82598400,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-lee",
+   "from_s": -132969600,
+   "to_s": -82598400,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-ed",
+   "from_s": 47001600,
+   "to_s": 99014400,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "executive officer",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-peters",
+   "from_s": 47001600,
+   "to_s": 110419200,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "base commander",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-ed",
+   "from_s": 99014400,
+   "to_s": 103248000,
+   "craft": "Ranger-1",
+   "on": "fam-ranger-1",
+   "role": "commander",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-kuznetsov",
+   "from_s": 99014400,
+   "to_s": 101174400,
+   "craft": "Ranger-1",
+   "on": "fam-ranger-1",
+   "role": "crew",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-ed",
+   "from_s": 106012800,
+   "to_s": 423360000,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "resident",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the story stops"
+  },
+  {
+   "person": "FAM-danielle",
+   "from_s": 106704000,
+   "to_s": 109382400,
+   "craft": "Unity",
+   "on": "fam-unity",
+   "role": "passenger",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-massey",
+   "from_s": 106704000,
+   "to_s": 109382400,
+   "craft": "Unity",
+   "on": "fam-unity",
+   "role": "passenger",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-miles",
+   "from_s": 106704000,
+   "to_s": 109382400,
+   "craft": "Unity",
+   "on": "fam-unity",
+   "role": "passenger",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-danielle",
+   "from_s": 109382400,
+   "to_s": 186969600,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "base commander",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-massey",
+   "from_s": 109382400,
+   "to_s": 186969600,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "worker",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-miles",
+   "from_s": 109382400,
+   "to_s": 423360000,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "worker",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the story stops"
+  },
+  {
+   "person": "FAM-dev",
+   "from_s": 114134400,
+   "to_s": 116812800,
+   "craft": "Unity",
+   "on": "fam-unity",
+   "role": "passenger",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-kelly",
+   "from_s": 114134400,
+   "to_s": 116812800,
+   "craft": "Unity",
+   "on": "fam-unity",
+   "role": "passenger",
+   "src": "for-all-mankind",
+   "mark": "authored"
+  },
+  {
+   "person": "FAM-dev",
+   "from_s": 116812800,
+   "to_s": 423360000,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "resident",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the story stops"
+  },
+  {
+   "person": "FAM-kelly",
+   "from_s": 116812800,
+   "to_s": 325987200,
+   "craft": "Happy Valley",
+   "on": "fam-happy-valley",
+   "role": "scientist",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-kelly",
+   "from_s": 325987200,
+   "to_s": 395193600,
+   "craft": "Korolev Outpost One",
+   "on": "fam-korolev-outpost-one",
+   "role": "lead scientist",
+   "src": "estimate",
+   "mark": "estimated"
+  },
+  {
+   "person": "FAM-jiang",
+   "from_s": 347155200,
+   "to_s": 423360000,
+   "craft": "ISN Mars base",
+   "on": "fam-isn-mars-base",
+   "role": "base commander",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the story stops"
+  },
+  {
+   "person": "FAM-kelly",
+   "from_s": 395971200,
+   "to_s": 423360000,
+   "craft": "Sojourner 1 (Sojourner-T)",
+   "on": "fam-sojourner-1",
+   "role": "commander",
+   "src": "estimate",
+   "mark": "estimated",
+   "why": "still there when the story stops"
+  }
+ ]
+}

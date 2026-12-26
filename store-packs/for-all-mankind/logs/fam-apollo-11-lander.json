@@ -1,0 +1,127 @@
+{
+ "construct": "fam-apollo-11-lander",
+ "name": "Apollo 11 Eagle",
+ "about": "The lander of Apollo 11.",
+ "gcat": "FAM-apollo-11-lander",
+ "pieces": [
+  {
+   "from_s": -961266480,
+   "state": {
+    "kind": "docked",
+    "to": "fam-apollo-11"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on the way out",
+   "to_s": -960918120
+  },
+  {
+   "from_s": -960918120,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 1.25,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -960918120
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -960910920
+  },
+  {
+   "from_s": -960910920,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": 0.674,
+    "lon_deg": 23.473
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "to_s": -960879600
+  },
+  {
+   "from_s": -960879600,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 1.25,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -960879600
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -960865800
+  },
+  {
+   "from_s": -960865800,
+   "state": {
+    "kind": "docked",
+    "to": "fam-apollo-11"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -960837000
+  },
+  {
+   "from_s": -960837000,
+   "state": {
+    "kind": "gone",
+    "how": "impacted"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "left behind in Moon orbit, to fall"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -961266480,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-apollo-11"
+  },
+  {
+   "at_s": -960910920,
+   "kind": "landing",
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  },
+  {
+   "at_s": -960880200,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -960865800,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-apollo-11"
+  }
+ ]
+}

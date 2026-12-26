@@ -1,0 +1,1833 @@
+[
+ {
+  "id": "saturn-v-apollo",
+  "rocket": "saturn-v",
+  "name": "Saturn V with Apollo",
+  "year": 1967,
+  "parts": [
+   {
+    "key": "s1",
+    "part": "lv-stage-saturn-s-ic"
+   },
+   {
+    "key": "s1-e1",
+    "part": "lv-engine-f-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 0,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e2",
+    "part": "lv-engine-f-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 90,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e3",
+    "part": "lv-engine-f-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 180,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e4",
+    "part": "lv-engine-f-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 270,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e5",
+    "part": "lv-engine-f-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s2",
+    "part": "lv-stage-s-ii-interstage",
+    "on": "s1",
+    "place": "front"
+   },
+   {
+    "key": "s3",
+    "part": "lv-stage-saturn-s-ii",
+    "on": "s2",
+    "place": "front"
+   },
+   {
+    "key": "s3-e1",
+    "part": "lv-engine-j-2",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 0,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "s3-e2",
+    "part": "lv-engine-j-2",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 90,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "s3-e3",
+    "part": "lv-engine-j-2",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 180,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "s3-e4",
+    "part": "lv-engine-j-2",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 270,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "s3-e5",
+    "part": "lv-engine-j-2",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "s4",
+    "part": "lv-stage-saturn-s-ivb",
+    "on": "s3",
+    "place": "front"
+   },
+   {
+    "key": "s4-e1",
+    "part": "lv-engine-j-2",
+    "on": "s4",
+    "place": "behind",
+    "radius_m": 1.9799999999999998,
+    "length_m": 4.356,
+    "sym": "s4-engines",
+    "mass_in": "s4"
+   },
+   {
+    "key": "adaptor",
+    "part": "hull-section",
+    "on": "s4",
+    "place": "front",
+    "length_m": 8.5,
+    "radius_m": 3.3,
+    "ends": [
+     1,
+     0.6
+    ],
+    "paint": {
+     "base": "#E8E6DF"
+    }
+   },
+   {
+    "key": "load-sm",
+    "part": "svc-apollo",
+    "on": "adaptor",
+    "place": "front"
+   },
+   {
+    "key": "load-cm",
+    "part": "cap-apollo",
+    "on": "load-sm",
+    "place": "front"
+   },
+   {
+    "key": "load-p3",
+    "part": "sf-boom",
+    "on": "load-sm",
+    "place": "port",
+    "point": "bottom",
+    "length_m": 1.5
+   },
+   {
+    "key": "load-p4",
+    "part": "sf-dish",
+    "on": "load-p3",
+    "place": "front",
+    "radius_m": 0.8,
+    "length_m": 0.3
+   },
+   {
+    "key": "load-engine",
+    "part": "sc-engine-sps",
+    "on": "load-sm",
+    "place": "behind"
+   }
+  ]
+ },
+ {
+  "id": "saturn-v-cargo",
+  "rocket": "saturn-v-2",
+  "name": "Saturn V with a station or base",
+  "year": 1973,
+  "parts": [
+   {
+    "key": "s1",
+    "part": "lv-stage-saturn-s-ic"
+   },
+   {
+    "key": "s1-e1",
+    "part": "lv-engine-f-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 0,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e2",
+    "part": "lv-engine-f-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 90,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e3",
+    "part": "lv-engine-f-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 180,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e4",
+    "part": "lv-engine-f-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 270,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e5",
+    "part": "lv-engine-f-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s2",
+    "part": "lv-stage-s-ii-interstage",
+    "on": "s1",
+    "place": "front"
+   },
+   {
+    "key": "s3",
+    "part": "lv-stage-saturn-s-ii",
+    "on": "s2",
+    "place": "front"
+   },
+   {
+    "key": "s3-e1",
+    "part": "lv-engine-j-2",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 0,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "s3-e2",
+    "part": "lv-engine-j-2",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 90,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "s3-e3",
+    "part": "lv-engine-j-2",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 180,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "s3-e4",
+    "part": "lv-engine-j-2",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "ring_m": 3.347104494198968,
+    "clock_deg": 270,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "s3-e5",
+    "part": "lv-engine-j-2",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.6027576245724118,
+    "length_m": 3.526066774059306,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "adaptor",
+    "part": "hull-section",
+    "on": "s3",
+    "place": "front",
+    "length_m": 25,
+    "radius_m": 3.3,
+    "ends": [
+     1,
+     1
+    ],
+    "paint": {
+     "base": "#E8E6DF"
+    }
+   },
+   {
+    "key": "nose",
+    "part": "hull-section",
+    "on": "adaptor",
+    "place": "front",
+    "length_m": 8,
+    "radius_m": 3.3,
+    "ends": [
+     1,
+     0.2
+    ],
+    "paint": {
+     "base": "#E8E6DF"
+    }
+   }
+  ]
+ },
+ {
+  "id": "saturn-ib-apollo",
+  "rocket": "saturn-ib",
+  "name": "Saturn IB with Apollo",
+  "year": 1968,
+  "parts": [
+   {
+    "key": "s1",
+    "part": "lv-stage-saturn-s-ib"
+   },
+   {
+    "key": "s1-e1",
+    "part": "lv-engine-h-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.865763865215279,
+    "length_m": 1.904680503473614,
+    "ring_m": 2.355947941523957,
+    "clock_deg": 0,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e2",
+    "part": "lv-engine-h-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.865763865215279,
+    "length_m": 1.904680503473614,
+    "ring_m": 2.355947941523957,
+    "clock_deg": 45,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e3",
+    "part": "lv-engine-h-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.865763865215279,
+    "length_m": 1.904680503473614,
+    "ring_m": 2.355947941523957,
+    "clock_deg": 90,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e4",
+    "part": "lv-engine-h-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.865763865215279,
+    "length_m": 1.904680503473614,
+    "ring_m": 2.355947941523957,
+    "clock_deg": 135,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e5",
+    "part": "lv-engine-h-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.865763865215279,
+    "length_m": 1.904680503473614,
+    "ring_m": 2.355947941523957,
+    "clock_deg": 180,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e6",
+    "part": "lv-engine-h-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.865763865215279,
+    "length_m": 1.904680503473614,
+    "ring_m": 2.355947941523957,
+    "clock_deg": 225,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e7",
+    "part": "lv-engine-h-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.865763865215279,
+    "length_m": 1.904680503473614,
+    "ring_m": 2.355947941523957,
+    "clock_deg": 270,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e8",
+    "part": "lv-engine-h-1",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.865763865215279,
+    "length_m": 1.904680503473614,
+    "ring_m": 2.355947941523957,
+    "clock_deg": 315,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s2",
+    "part": "lv-stage-saturn-s-ivb",
+    "on": "s1",
+    "place": "front"
+   },
+   {
+    "key": "s2-e1",
+    "part": "lv-engine-j-2",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 1.9799999999999998,
+    "length_m": 4.356,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "adaptor",
+    "part": "hull-section",
+    "on": "s2",
+    "place": "front",
+    "length_m": 8.5,
+    "radius_m": 3.3,
+    "ends": [
+     1,
+     0.6
+    ],
+    "paint": {
+     "base": "#E8E6DF"
+    }
+   },
+   {
+    "key": "load-sm",
+    "part": "svc-apollo",
+    "on": "adaptor",
+    "place": "front"
+   },
+   {
+    "key": "load-cm",
+    "part": "cap-apollo",
+    "on": "load-sm",
+    "place": "front"
+   },
+   {
+    "key": "load-p3",
+    "part": "sf-boom",
+    "on": "load-sm",
+    "place": "port",
+    "point": "bottom",
+    "length_m": 1.5
+   },
+   {
+    "key": "load-p4",
+    "part": "sf-dish",
+    "on": "load-p3",
+    "place": "front",
+    "radius_m": 0.8,
+    "length_m": 0.3
+   },
+   {
+    "key": "load-engine",
+    "part": "sc-engine-sps",
+    "on": "load-sm",
+    "place": "behind"
+   }
+  ]
+ },
+ {
+  "id": "n1",
+  "rocket": "n-1-11a52",
+  "name": "N1",
+  "year": 1969,
+  "parts": [
+   {
+    "key": "s1",
+    "part": "lv-stage-n-1-blok-a"
+   },
+   {
+    "key": "s1-e1",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 0,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e2",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 18.94736842105263,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e3",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 37.89473684210526,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e4",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 56.8421052631579,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e5",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 75.78947368421052,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e6",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 94.73684210526316,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e7",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 113.6842105263158,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e8",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 132.6315789473684,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e9",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 151.57894736842104,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e10",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 170.52631578947367,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e11",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 189.47368421052633,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e12",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 208.42105263157896,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e13",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 227.3684210526316,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e14",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 246.31578947368422,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e15",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 265.2631578947368,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e16",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 284.2105263157895,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e17",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 303.1578947368421,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e18",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 322.10526315789474,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e19",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 5.993559800584257,
+    "clock_deg": 341.05263157894734,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e20",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 3.9806794017527714,
+    "clock_deg": 16.363636363636363,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e21",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 3.9806794017527714,
+    "clock_deg": 49.09090909090909,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e22",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 3.9806794017527714,
+    "clock_deg": 81.81818181818181,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e23",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 3.9806794017527714,
+    "clock_deg": 114.54545454545455,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e24",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 3.9806794017527714,
+    "clock_deg": 147.27272727272728,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e25",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 3.9806794017527714,
+    "clock_deg": 180,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e26",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 3.9806794017527714,
+    "clock_deg": 212.72727272727275,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e27",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 3.9806794017527714,
+    "clock_deg": 245.45454545454547,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e28",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 3.9806794017527714,
+    "clock_deg": 278.1818181818182,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e29",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 3.9806794017527714,
+    "clock_deg": 310.90909090909093,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e30",
+    "part": "lv-engine-nk-15",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.9585144756340407,
+    "length_m": 2.10873184639489,
+    "ring_m": 3.9806794017527714,
+    "clock_deg": 343.6363636363636,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s2",
+    "part": "lv-stage-n-1-blok-b",
+    "on": "s1",
+    "place": "front"
+   },
+   {
+    "key": "s2-e1",
+    "part": "lv-engine-nk-15v",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 1.3655999711665199,
+    "length_m": 3.0043199365663438,
+    "ring_m": 3.7161200302751545,
+    "clock_deg": 0,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-e2",
+    "part": "lv-engine-nk-15v",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 1.3655999711665199,
+    "length_m": 3.0043199365663438,
+    "ring_m": 3.7161200302751545,
+    "clock_deg": 45,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-e3",
+    "part": "lv-engine-nk-15v",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 1.3655999711665199,
+    "length_m": 3.0043199365663438,
+    "ring_m": 3.7161200302751545,
+    "clock_deg": 90,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-e4",
+    "part": "lv-engine-nk-15v",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 1.3655999711665199,
+    "length_m": 3.0043199365663438,
+    "ring_m": 3.7161200302751545,
+    "clock_deg": 135,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-e5",
+    "part": "lv-engine-nk-15v",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 1.3655999711665199,
+    "length_m": 3.0043199365663438,
+    "ring_m": 3.7161200302751545,
+    "clock_deg": 180,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-e6",
+    "part": "lv-engine-nk-15v",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 1.3655999711665199,
+    "length_m": 3.0043199365663438,
+    "ring_m": 3.7161200302751545,
+    "clock_deg": 225,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-e7",
+    "part": "lv-engine-nk-15v",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 1.3655999711665199,
+    "length_m": 3.0043199365663438,
+    "ring_m": 3.7161200302751545,
+    "clock_deg": 270,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-e8",
+    "part": "lv-engine-nk-15v",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 1.3655999711665199,
+    "length_m": 3.0043199365663438,
+    "ring_m": 3.7161200302751545,
+    "clock_deg": 315,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s3",
+    "part": "lv-stage-n-1-blok-v",
+    "on": "s2",
+    "place": "front"
+   },
+   {
+    "key": "s3-e1",
+    "part": "lv-engine-nk-21",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.2000000000000002,
+    "length_m": 2.6400000000000006,
+    "ring_m": 1.94,
+    "clock_deg": 0,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "s3-e2",
+    "part": "lv-engine-nk-21",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.2000000000000002,
+    "length_m": 2.6400000000000006,
+    "ring_m": 1.94,
+    "clock_deg": 90,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "s3-e3",
+    "part": "lv-engine-nk-21",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.2000000000000002,
+    "length_m": 2.6400000000000006,
+    "ring_m": 1.94,
+    "clock_deg": 180,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "s3-e4",
+    "part": "lv-engine-nk-21",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.2000000000000002,
+    "length_m": 2.6400000000000006,
+    "ring_m": 1.94,
+    "clock_deg": 270,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "fairing",
+    "part": "lv-fairing",
+    "on": "s3",
+    "place": "front",
+    "radius_m": 3.2,
+    "length_m": 12.8
+   }
+  ]
+ },
+ {
+  "id": "soyuz-rocket",
+  "rocket": "soyuz-u",
+  "name": "Soyuz rocket",
+  "year": 1973,
+  "parts": [
+   {
+    "key": "s1",
+    "part": "lv-stage-11s59a"
+   },
+   {
+    "key": "s1-e1",
+    "part": "lv-engine-rd-108",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.885,
+    "length_m": 1.9470000000000003,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s2",
+    "part": "lv-stage-11s510",
+    "on": "s1",
+    "place": "front"
+   },
+   {
+    "key": "s2-e1",
+    "part": "lv-engine-rd-0110",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 0.798,
+    "length_m": 1.7556000000000003,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "b1-1",
+    "part": "lv-stage-11s59-strap-on",
+    "on": "s1",
+    "place": "hull",
+    "along": 0.3535714285714286,
+    "clock_deg": 0,
+    "sym": "b1"
+   },
+   {
+    "key": "b1-1-e1",
+    "part": "lv-engine-rd-107",
+    "on": "b1-1",
+    "place": "behind",
+    "radius_m": 0.804,
+    "length_m": 1.7688000000000001,
+    "sym": "b1-engines",
+    "mass_in": "b1-1"
+   },
+   {
+    "key": "b1-2",
+    "part": "lv-stage-11s59-strap-on",
+    "on": "s1",
+    "place": "hull",
+    "along": 0.3535714285714286,
+    "clock_deg": 90,
+    "sym": "b1"
+   },
+   {
+    "key": "b1-2-e1",
+    "part": "lv-engine-rd-107",
+    "on": "b1-2",
+    "place": "behind",
+    "radius_m": 0.804,
+    "length_m": 1.7688000000000001,
+    "sym": "b1-engines",
+    "mass_in": "b1-2"
+   },
+   {
+    "key": "b1-3",
+    "part": "lv-stage-11s59-strap-on",
+    "on": "s1",
+    "place": "hull",
+    "along": 0.3535714285714286,
+    "clock_deg": 180,
+    "sym": "b1"
+   },
+   {
+    "key": "b1-3-e1",
+    "part": "lv-engine-rd-107",
+    "on": "b1-3",
+    "place": "behind",
+    "radius_m": 0.804,
+    "length_m": 1.7688000000000001,
+    "sym": "b1-engines",
+    "mass_in": "b1-3"
+   },
+   {
+    "key": "b1-4",
+    "part": "lv-stage-11s59-strap-on",
+    "on": "s1",
+    "place": "hull",
+    "along": 0.3535714285714286,
+    "clock_deg": 270,
+    "sym": "b1"
+   },
+   {
+    "key": "b1-4-e1",
+    "part": "lv-engine-rd-107",
+    "on": "b1-4",
+    "place": "behind",
+    "radius_m": 0.804,
+    "length_m": 1.7688000000000001,
+    "sym": "b1-engines",
+    "mass_in": "b1-4"
+   },
+   {
+    "key": "fairing",
+    "part": "lv-fairing",
+    "on": "s2",
+    "place": "front",
+    "radius_m": 1.33,
+    "length_m": 5.32
+   }
+  ]
+ },
+ {
+  "id": "proton",
+  "rocket": "proton-k",
+  "name": "Proton",
+  "year": 1967,
+  "parts": [
+   {
+    "key": "s1",
+    "part": "lv-stage-8s810"
+   },
+   {
+    "key": "s1-e1",
+    "part": "lv-engine-rd-253",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.13288900603722,
+    "length_m": 2.4923558132818844,
+    "ring_m": 2.510466543660919,
+    "clock_deg": 0,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e2",
+    "part": "lv-engine-rd-253",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.13288900603722,
+    "length_m": 2.4923558132818844,
+    "ring_m": 2.510466543660919,
+    "clock_deg": 60,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e3",
+    "part": "lv-engine-rd-253",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.13288900603722,
+    "length_m": 2.4923558132818844,
+    "ring_m": 2.510466543660919,
+    "clock_deg": 120,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e4",
+    "part": "lv-engine-rd-253",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.13288900603722,
+    "length_m": 2.4923558132818844,
+    "ring_m": 2.510466543660919,
+    "clock_deg": 180,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e5",
+    "part": "lv-engine-rd-253",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.13288900603722,
+    "length_m": 2.4923558132818844,
+    "ring_m": 2.510466543660919,
+    "clock_deg": 240,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e6",
+    "part": "lv-engine-rd-253",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.13288900603722,
+    "length_m": 2.4923558132818844,
+    "ring_m": 2.510466543660919,
+    "clock_deg": 300,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s2",
+    "part": "lv-stage-8s811",
+    "on": "s1",
+    "place": "front"
+   },
+   {
+    "key": "s2-e1",
+    "part": "lv-engine-rd-0211",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 0.7687499999999999,
+    "length_m": 1.69125,
+    "ring_m": 1.2428124999999999,
+    "clock_deg": 0,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-e2",
+    "part": "lv-engine-rd-0211",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 0.7687499999999999,
+    "length_m": 1.69125,
+    "ring_m": 1.2428124999999999,
+    "clock_deg": 90,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-e3",
+    "part": "lv-engine-rd-0211",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 0.7687499999999999,
+    "length_m": 1.69125,
+    "ring_m": 1.2428124999999999,
+    "clock_deg": 180,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-e4",
+    "part": "lv-engine-rd-0211",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 0.7687499999999999,
+    "length_m": 1.69125,
+    "ring_m": 1.2428124999999999,
+    "clock_deg": 270,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s3",
+    "part": "lv-stage-8s812",
+    "on": "s2",
+    "place": "front"
+   },
+   {
+    "key": "s3-e1",
+    "part": "lv-engine-rd-0210",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 1.2299999999999998,
+    "length_m": 2.7059999999999995,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "fairing",
+    "part": "lv-fairing",
+    "on": "s3",
+    "place": "front",
+    "radius_m": 2.05,
+    "length_m": 8.2
+   }
+  ]
+ },
+ {
+  "id": "space-shuttle-stack",
+  "rocket": "space-shuttle",
+  "name": "Space Shuttle on its tank and boosters",
+  "year": 1981,
+  "parts": [
+   {
+    "key": "s1",
+    "part": "lv-stage-et"
+   },
+   {
+    "key": "s2",
+    "part": "lv-stage-ov",
+    "on": "s1",
+    "place": "hull",
+    "along": 0.39574468085106385,
+    "clock_deg": 0
+   },
+   {
+    "key": "s2-e1",
+    "part": "lv-engine-ssme",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 0.8746659402487615,
+    "length_m": 1.9242650685472755,
+    "ring_m": 1.8266007627388006,
+    "clock_deg": 0,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-e2",
+    "part": "lv-engine-ssme",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 0.8746659402487615,
+    "length_m": 1.9242650685472755,
+    "ring_m": 1.8266007627388006,
+    "clock_deg": 90,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-e3",
+    "part": "lv-engine-ssme",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 0.8746659402487615,
+    "length_m": 1.9242650685472755,
+    "ring_m": 1.8266007627388006,
+    "clock_deg": 180,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-e4",
+    "part": "lv-engine-aj10-190",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 0.8746659402487615,
+    "length_m": 1.9242650685472755,
+    "ring_m": 1.8266007627388006,
+    "clock_deg": 270,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-e5",
+    "part": "lv-engine-aj10-190",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 0.8746659402487615,
+    "length_m": 1.9242650685472755,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-wing-r",
+    "part": "lv-orbiter-wing",
+    "on": "s2",
+    "place": "hull",
+    "along": 0.3,
+    "clock_deg": 90,
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-wing-l",
+    "part": "lv-orbiter-wing",
+    "on": "s2",
+    "place": "hull",
+    "along": 0.3,
+    "clock_deg": 270,
+    "mass_in": "s2"
+   },
+   {
+    "key": "s2-fin",
+    "part": "lv-orbiter-fin",
+    "on": "s2",
+    "place": "hull",
+    "along": 0.12,
+    "clock_deg": 0,
+    "mass_in": "s2"
+   },
+   {
+    "key": "b1-1",
+    "part": "lv-stage-srm-strap-on",
+    "on": "s1",
+    "place": "hull",
+    "along": 0.48404255319148937,
+    "clock_deg": 90,
+    "sym": "b1"
+   },
+   {
+    "key": "b1-1-e1",
+    "part": "lv-engine-srm",
+    "on": "b1-1",
+    "place": "behind",
+    "radius_m": 1.131,
+    "length_m": 2.4882000000000004,
+    "sym": "b1-engines",
+    "mass_in": "b1-1"
+   },
+   {
+    "key": "b1-2",
+    "part": "lv-stage-srm-strap-on",
+    "on": "s1",
+    "place": "hull",
+    "along": 0.48404255319148937,
+    "clock_deg": 270,
+    "sym": "b1"
+   },
+   {
+    "key": "b1-2-e1",
+    "part": "lv-engine-srm",
+    "on": "b1-2",
+    "place": "behind",
+    "radius_m": 1.131,
+    "length_m": 2.4882000000000004,
+    "sym": "b1-engines",
+    "mass_in": "b1-2"
+   }
+  ]
+ },
+ {
+  "id": "energia-buran",
+  "rocket": "energiya-buran",
+  "name": "Energia with Buran",
+  "year": 1983,
+  "parts": [
+   {
+    "key": "s1",
+    "part": "lv-stage-energiya"
+   },
+   {
+    "key": "s1-e1",
+    "part": "lv-engine-rd-0120",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.453125,
+    "length_m": 3.1968750000000004,
+    "ring_m": 2.34921875,
+    "clock_deg": 0,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e2",
+    "part": "lv-engine-rd-0120",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.453125,
+    "length_m": 3.1968750000000004,
+    "ring_m": 2.34921875,
+    "clock_deg": 90,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e3",
+    "part": "lv-engine-rd-0120",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.453125,
+    "length_m": 3.1968750000000004,
+    "ring_m": 2.34921875,
+    "clock_deg": 180,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e4",
+    "part": "lv-engine-rd-0120",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 1.453125,
+    "length_m": 3.1968750000000004,
+    "ring_m": 2.34921875,
+    "clock_deg": 270,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "b1-1",
+    "part": "lv-stage-11s771-strap-on",
+    "on": "s1",
+    "place": "hull",
+    "along": 0.2831325301204819,
+    "clock_deg": 0,
+    "sym": "b1"
+   },
+   {
+    "key": "b1-1-e1",
+    "part": "lv-engine-rd-170",
+    "on": "b1-1",
+    "place": "behind",
+    "radius_m": 1.17,
+    "length_m": 2.574,
+    "sym": "b1-engines",
+    "mass_in": "b1-1"
+   },
+   {
+    "key": "b1-2",
+    "part": "lv-stage-11s771-strap-on",
+    "on": "s1",
+    "place": "hull",
+    "along": 0.2831325301204819,
+    "clock_deg": 90,
+    "sym": "b1"
+   },
+   {
+    "key": "b1-2-e1",
+    "part": "lv-engine-rd-170",
+    "on": "b1-2",
+    "place": "behind",
+    "radius_m": 1.17,
+    "length_m": 2.574,
+    "sym": "b1-engines",
+    "mass_in": "b1-2"
+   },
+   {
+    "key": "b1-3",
+    "part": "lv-stage-11s771-strap-on",
+    "on": "s1",
+    "place": "hull",
+    "along": 0.2831325301204819,
+    "clock_deg": 180,
+    "sym": "b1"
+   },
+   {
+    "key": "b1-3-e1",
+    "part": "lv-engine-rd-170",
+    "on": "b1-3",
+    "place": "behind",
+    "radius_m": 1.17,
+    "length_m": 2.574,
+    "sym": "b1-engines",
+    "mass_in": "b1-3"
+   },
+   {
+    "key": "b1-4",
+    "part": "lv-stage-11s771-strap-on",
+    "on": "s1",
+    "place": "hull",
+    "along": 0.2831325301204819,
+    "clock_deg": 270,
+    "sym": "b1"
+   },
+   {
+    "key": "b1-4-e1",
+    "part": "lv-engine-rd-170",
+    "on": "b1-4",
+    "place": "behind",
+    "radius_m": 1.17,
+    "length_m": 2.574,
+    "sym": "b1-engines",
+    "mass_in": "b1-4"
+   },
+   {
+    "key": "load-ov",
+    "part": "orbiter",
+    "on": "s1",
+    "place": "hull",
+    "along": 0.42,
+    "clock_deg": 0
+   },
+   {
+    "key": "load-p2",
+    "part": "lv-orbiter-wing",
+    "on": "load-ov",
+    "place": "hull",
+    "along": 0.3,
+    "clock_deg": 90,
+    "sym": "load-wings"
+   },
+   {
+    "key": "load-p3",
+    "part": "lv-orbiter-wing",
+    "on": "load-ov",
+    "place": "hull",
+    "along": 0.3,
+    "clock_deg": 270,
+    "sym": "load-wings"
+   },
+   {
+    "key": "load-p4",
+    "part": "lv-orbiter-fin",
+    "on": "load-ov",
+    "place": "hull",
+    "along": 0.12,
+    "clock_deg": 0
+   },
+   {
+    "key": "load-engine-1",
+    "part": "sf-engine",
+    "on": "load-ov",
+    "place": "behind",
+    "ring_m": 1,
+    "clock_deg": 45,
+    "sym": "load-engines",
+    "length_m": 0.8,
+    "radius_m": 0.3
+   },
+   {
+    "key": "load-engine-2",
+    "part": "sf-engine",
+    "on": "load-ov",
+    "place": "behind",
+    "ring_m": 1,
+    "clock_deg": 225,
+    "sym": "load-engines",
+    "length_m": 0.8,
+    "radius_m": 0.3
+   }
+  ]
+ },
+ {
+  "id": "titan-iiie",
+  "rocket": "titan-iiie",
+  "name": "Titan IIIE with Centaur",
+  "year": 1974,
+  "parts": [
+   {
+    "key": "s1",
+    "part": "lv-stage-lr87aj11"
+   },
+   {
+    "key": "s1-e1",
+    "part": "lv-engine-lr87aj11",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.7298999263363575,
+    "length_m": 1.6057798379399866,
+    "ring_m": 0.7586050773468246,
+    "clock_deg": 0,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s1-e2",
+    "part": "lv-engine-lr87aj11",
+    "on": "s1",
+    "place": "behind",
+    "radius_m": 0.7298999263363575,
+    "length_m": 1.6057798379399866,
+    "ring_m": 0.7586050773468246,
+    "clock_deg": 180,
+    "sym": "s1-engines",
+    "mass_in": "s1"
+   },
+   {
+    "key": "s2",
+    "part": "lv-stage-lr91aj11",
+    "on": "s1",
+    "place": "front"
+   },
+   {
+    "key": "s2-e1",
+    "part": "lv-engine-lr91aj11",
+    "on": "s2",
+    "place": "behind",
+    "radius_m": 0.9149999999999999,
+    "length_m": 2.013,
+    "sym": "s2-engines",
+    "mass_in": "s2"
+   },
+   {
+    "key": "s3",
+    "part": "lv-stage-centaur-d-1t",
+    "on": "s2",
+    "place": "front"
+   },
+   {
+    "key": "s3-e1",
+    "part": "lv-engine-rl10a-3",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 0.7298999263363575,
+    "length_m": 1.6057798379399866,
+    "ring_m": 0.7586050773468246,
+    "clock_deg": 0,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "s3-e2",
+    "part": "lv-engine-rl10a-3",
+    "on": "s3",
+    "place": "behind",
+    "radius_m": 0.7298999263363575,
+    "length_m": 1.6057798379399866,
+    "ring_m": 0.7586050773468246,
+    "clock_deg": 180,
+    "sym": "s3-engines",
+    "mass_in": "s3"
+   },
+   {
+    "key": "b1-1",
+    "part": "lv-stage-ua1205-strap-on",
+    "on": "s1",
+    "place": "hull",
+    "along": 0.5,
+    "clock_deg": 90,
+    "sym": "b1"
+   },
+   {
+    "key": "b1-1-e1",
+    "part": "lv-engine-ua1205",
+    "on": "b1-1",
+    "place": "behind",
+    "radius_m": 0.9329999999999999,
+    "length_m": 2.0526,
+    "sym": "b1-engines",
+    "mass_in": "b1-1"
+   },
+   {
+    "key": "b1-2",
+    "part": "lv-stage-ua1205-strap-on",
+    "on": "s1",
+    "place": "hull",
+    "along": 0.5,
+    "clock_deg": 270,
+    "sym": "b1"
+   },
+   {
+    "key": "b1-2-e1",
+    "part": "lv-engine-ua1205",
+    "on": "b1-2",
+    "place": "behind",
+    "radius_m": 0.9329999999999999,
+    "length_m": 2.0526,
+    "sym": "b1-engines",
+    "mass_in": "b1-2"
+   },
+   {
+    "key": "fairing",
+    "part": "lv-fairing",
+    "on": "s3",
+    "place": "front",
+    "radius_m": 1.525,
+    "length_m": 6.1
+   }
+  ]
+ }
+]
