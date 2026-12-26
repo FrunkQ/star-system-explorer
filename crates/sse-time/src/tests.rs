@@ -352,6 +352,45 @@ fn ageing_star_follows_the_sun() {
     assert!(crate::star::blackbody_rgb(3000.0)[2] < 200);
 }
 
+/// What a dying star throws off is gone within one step of the remnant's
+/// cooling: the years after the death get steps of their own (LA2), without
+/// changing anything that happens.
+#[test]
+fn the_years_after_a_star_dies_have_their_own_steps() {
+    let st = scenario::settings();
+    let sp = scenario::solar_system();
+    let a = Ageing::new(&st, &sp).unwrap();
+    let end = a.star.line.t_end;
+    let r = a.run(end + 10_000.0).unwrap();
+    let years: Vec<f64> = r
+        .snapshots
+        .iter()
+        .map(|s| (s.age_myr - end) * 1e6)
+        .filter(|y| (0.0..=30_001.0).contains(y))
+        .collect();
+    assert!(years.len() > st.outflow_steps as usize, "{}", years.len());
+    assert!(years[0] < 1e-3 && years[1] < 0.1, "{years:?}");
+    for w in years[1..].windows(2) {
+        assert!(w[1] > w[0] && w[1] < 1.6 * w[0], "{w:?}");
+    }
+    let mut without = scenario::settings();
+    without.outflow_steps = 0;
+    without.outflow_s = [0.0, 0.0];
+    let b = Ageing::new(&without, &sp).unwrap();
+    let q = b.run(end + 10_000.0).unwrap();
+    let told = |r: &crate::epoch::AgeingRun| -> Vec<(String, f64)> {
+        r.events
+            .iter()
+            .map(|e| (e.kind.clone(), e.age_myr))
+            .collect()
+    };
+    assert_eq!(told(&r), told(&q));
+    assert_eq!(
+        r.snapshots.last().unwrap().star.mass,
+        q.snapshots.last().unwrap().star.mass
+    );
+}
+
 #[test]
 fn age_the_solar_system() {
     let st = scenario::settings();

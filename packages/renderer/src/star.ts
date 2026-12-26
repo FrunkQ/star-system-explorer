@@ -150,6 +150,17 @@ export const granuleCount = (across: number) => Math.round((Math.PI * across * a
  */
 export const granulesShow = (across: number, disc_px: number) => across > 0 && disc_px / across >= GRANULE_MIN_PX && granuleCount(across) <= GRANULE_MAX;
 
+/**
+ * How much of their contrast granules are drawn with, 0 to 1: none where they are too small to show (`granulesShow`),
+ * all of it once each is half as wide again as the least that shows, so cells come up out of a star that grows on the
+ * screen instead of appearing at once.
+ */
+export function granulesShown(across: number, disc_px: number): number {
+  if (!granulesShow(across, disc_px)) return 0;
+  const u = Math.min(1, (disc_px / across / GRANULE_MIN_PX - 1) / 0.5);
+  return u * u * (3 - 2 * u);
+}
+
 const gkey = (i: number, j: number, k: number) => (i + 512) * 1048576 + (j + 512) * 1024 + (k + 512);
 
 /**

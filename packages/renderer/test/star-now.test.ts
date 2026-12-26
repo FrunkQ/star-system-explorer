@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { glarePsf, glareProfile, glowReach, drawGlow, flareGlow, haloReachDeg, GLOW_REACH_DEG, HALO_STRENGTH, FLARE_GLOW_MAX } from "../src/star-glow.ts";
 import { churningGranules, granuleBlur, limbLumps } from "../src/star-churn.ts";
 import { addEjections, ejectionShare, ejectionsAt, flareBoost, patchRadiusDeg, shownFlares, FLASHES_PER_SECOND_MAX } from "../src/star-events.ts";
-import { drawStar, granuleCount } from "../src/star.ts";
+import { drawStar, granuleCount, granulesShown } from "../src/star.ts";
 import { flarePlace, targetsFromFacts, turnAt, type Flare, type LiveStar } from "../src/live-star.ts";
 import { drawStarNow } from "../src/star-now.ts";
 
@@ -294,4 +294,23 @@ test("a spot's edges are spread over a pixel, so its outline moves smoothly and 
     if (dv > 0 && dv < 0.2 * range) small++;
   }
   assert.ok(small > 10, `edge pixels move a little as the spot moves a little (${small})`);
+});
+
+test("a star with fewer, larger cells keeps the ones that stay where they were", () => {
+  // From one age of a look ahead to the next a swelling star loses a cell or two: the rest must not all move.
+  const [a, b] = [churningGranules("sys/star", 7.5, 0, 1e6), churningGranules("sys/star", 7.1, 0, 1e6)];
+  assert.ok(b.n < a.n && b.n > 0.85 * a.n, `${a.n} cells, then ${b.n}`);
+  const moved = Array.from({ length: b.n }, (_, i) => Math.min(...Array.from({ length: a.n }, (_, k) => Math.hypot(b.pts[3 * i]! - a.pts[3 * k]!, b.pts[3 * i + 1]! - a.pts[3 * k + 1]!, b.pts[3 * i + 2]! - a.pts[3 * k + 2]!)))).sort((x, y) => x - y);
+  assert.ok(moved.at(-1)! < 0.1 * a.spacing, `the most a cell moved: ${moved.at(-1)! / a.spacing} of the space between two`);
+  // And they still cover it evenly: no cell stands on another, none leaves a hole.
+  const nearest = Array.from({ length: a.n }, (_, i) => Math.min(...Array.from({ length: a.n }, (_, k) => (k === i ? 9 : Math.hypot(a.pts[3 * i]! - a.pts[3 * k]!, a.pts[3 * i + 1]! - a.pts[3 * k + 1]!, a.pts[3 * i + 2]! - a.pts[3 * k + 2]!)))));
+  assert.ok(nearest.reduce((x, y) => x + y, 0) / a.n > 0.45 * a.spacing);
+});
+
+test("granules come up out of a star that grows on the screen, never all at once", () => {
+  const across = 100;
+  const shown = Array.from({ length: 200 }, (_, i) => granulesShown(across, 100 + 5 * i));
+  assert.equal(shown[0], 0);
+  assert.equal(shown.at(-1), 1);
+  for (let i = 1; i < shown.length; i++) assert.ok(shown[i]! >= shown[i - 1]! && shown[i]! - shown[i - 1]! < 0.1);
 });
