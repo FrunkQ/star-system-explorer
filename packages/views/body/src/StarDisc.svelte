@@ -103,7 +103,7 @@
         const wl = flareWhiteLight(flare);
         const k = (strength * Math.max(1, Number(g.moment.xray_w))) / Math.max(1, flare.peak_w);
         return { lat_deg, lon_deg, strength, ...(wl ? { patch: { radius_deg: patchRadiusDeg(wl.area_m2, g.radius), contrast: patchContrast(wl.t_k, g.teff), k } } : {}) };
-      }), granules, lumps }, band === "visible" ? 0.92 : 0.6);
+      }), granules, lumps, haze: lumps }, band === "visible" ? 0.92 : 0.6);
     x.putImageData(img, 0, 0);
   });
 

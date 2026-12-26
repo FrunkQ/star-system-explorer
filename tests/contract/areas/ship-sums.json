@@ -15,6 +15,7 @@
   {"op": "base_sums", "population": 24, "people": "machines", "pressure_pa": 9200000, "temperature_k": 735},
   {"op": "base_sums", "population": 24, "people": "nobody"},
   {"op": "base_sums", "population": 24, "pressure_pa": 0, "dose_sv_s": 1.6e-8, "insolation_w_m2": 1361, "solar_day_s": 2551443, "loads": {"lab": 2, "landing-pad": 1, "no-such-thing": 4}, "power": ["solar", "fusion"]},
+  {"op": "base_sums", "population": 60, "pressure_pa": 0, "wares": ["ore", "gas"]},
   {"op": "settings_in_force", "keys": ["life_sift", "no_such_settings"]},
   {"op": "keep_design", "design": {"format": "sse.design/1", "id": "far-trader", "name": "Far trader", "class": "ship", "made": {"stated": {"name": "Far trader", "accel_g": 1, "exhaust_km_s": 4.4, "wet_t": 400, "dry_t": 250, "fuels": ["hydrogen-oxygen"]}}}, "source": "contract", "at_s": 0},
   {"op": "designs"},

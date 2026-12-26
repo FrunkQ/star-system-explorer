@@ -67,6 +67,46 @@ fn a_landed_craft_says_where_it_stands_and_a_wreck_what_wrecked_it() {
 }
 
 #[test]
+fn something_afloat_keeps_its_level_and_goes_round_with_the_wind() {
+    let mut k = kernel();
+    let c = send(
+        &mut k,
+        json!({"op":"create","template":"freighter","under":"u:kestrel/sys:0","name":"Tern","at_s":0}),
+    );
+    let c = c["address"].as_str().unwrap().to_string();
+    let r = send(
+        &mut k,
+        json!({"op":"log_flight","construct":c,"at_s":100,"piece":{"from_s":100,"mark":"authored",
+            "state":{"kind":"aloft","body":"Saturn","lat_deg":10.0,"lon_deg":170.0,"epoch_s":100,"p_bar":7.0,"z_m":-90000.0,"drift_deg_day":20.0}}}),
+    );
+    assert_eq!(r["type"], "flight_logged", "{r}");
+    let s = send(
+        &mut k,
+        json!({"op":"ships_at","at_s":100 + 86_400,"fixture":"sol"}),
+    )["ships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["construct"] == c.as_str())
+        .cloned()
+        .expect("it is there");
+    assert_eq!(s["kind"], "aloft");
+    assert_eq!(s["with"], "Saturn");
+    // Twenty degrees on in a day, past the far side of the world.
+    assert_eq!(
+        s["aloft"],
+        json!({"lat_deg":10.0,"lon_deg":-170.0,"p_bar":7.0,"z_m":-90000.0})
+    );
+    assert!(s.get("ground").is_none(), "{s}");
+    assert_eq!(s["words"], "afloat in the air of Saturn at 7 bar");
+    let now = send(
+        &mut k,
+        json!({"op":"flight_now","construct":c,"at_s":200,"fixture":"sol"}),
+    );
+    assert_ne!(now["type"], "error", "{now}");
+}
+
+#[test]
 fn a_design_can_be_placed_with_no_template() {
     let mut k = kernel();
     let make = |k: &mut crate::Kernel, ask: serde_json::Value| {
