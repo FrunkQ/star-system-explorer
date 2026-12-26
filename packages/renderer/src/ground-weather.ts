@@ -5,6 +5,7 @@
 // streak is drawn is the shader's.
 import type { FlashAsk, PlaceWeather } from "../../ui-contract/src/index.ts";
 import { skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
+import { patchMean, type CloudPatch } from "./ground-cloud-patch.ts";
 
 /** The cloud over the site as one deck: heights in the site's frame, metres. */
 export interface CloudDeck {
@@ -15,6 +16,9 @@ export interface CloudDeck {
   /** Its base above the site's ground, m. */
   lift_m: number;
   optical_depth: number;
+  /** FE3: the orbit view's own cloud round the site; `cover` is then the share overhead, and `around` its weather cell's. */
+  patch?: CloudPatch;
+  around?: number;
 }
 
 /** What falls, as the kernel's `falls` sends it (metres, seconds). */
@@ -33,15 +37,20 @@ const CLOUD_G = 0.85;
 const DEPTH_UNKNOWN = 10;
 /** A layer this deep hides the sun's disc: it is part of the deck drawn; a thinner one over it is left out (fudge register, WX1-deck). */
 const DECK_DEPTH = 2;
+/** FE3: cloud within this of the site, or twice its base's height, is the sky overhead; cloud within the second is seen from a high eye. */
+const OVERHEAD_M = 5000;
+const FAR_CLOUD_M = 1e6;
 
+/** How fast a cloud's light falls with its depth, in the sum below (gpu-weather.ts does the same sum). */
+export const SOAK_PER_DEPTH = 0.75 * (1 - CLOUD_G);
 /** The share of the light on a cloud's top that comes out below it: the two-stream answer for a cloud that absorbs nothing. */
-export const cloudLetsThrough = (optical_depth: number): number => 1 / (1 + 0.75 * Math.max(0, optical_depth) * (1 - CLOUD_G));
+export const cloudLetsThrough = (optical_depth: number): number => 1 / (1 + SOAK_PER_DEPTH * Math.max(0, optical_depth));
 
 /** The light on the ground under the deck over the same with a clear sky, on average. */
 export const underDeck = (d: CloudDeck | null): number => (d ? 1 - d.cover * (1 - cloudLetsThrough(d.optical_depth)) : 1);
 
 /** The site's weather for the picture; `site_z` is the ground's height at the site in the drawing's frame. Null: nothing to draw. */
-export function groundWeather(p: PlaceWeather | null, site_z: number): GroundWeather | null {
+export function groundWeather(p: PlaceWeather | null, site_z: number, patch: CloudPatch | null = null): GroundWeather | null {
   if (!p) return null;
   const n = p.now;
   // Cloud on cloud is one deck: the layers thick enough to hide the sun, from the lowest base to the highest top, with
@@ -61,6 +70,15 @@ export function groundWeather(p: PlaceWeather | null, site_z: number): GroundWea
       lift_m,
       optical_depth: used.reduce((sum, c) => sum + c.cover * c.tau, 0) / cover,
     };
+  }
+  if (patch) {
+    // A clear site under a sky with cloud elsewhere in it: that cloud at the world's usual heights.
+    if (!deck && patch.heights) {
+      const far = patchMean(patch, FAR_CLOUD_M);
+      if (far.cover > 0.01) deck = { cover: far.cover, base_m: site_z + patch.heights.base_m, top_m: site_z + patch.heights.top_m, lift_m: patch.heights.base_m, optical_depth: far.depth };
+    }
+    // The light and the camera's meter go by the cloud that stands over the site, not by its cell's share.
+    if (deck) deck = { ...deck, around: deck.cover, cover: patchMean(patch, Math.max(OVERHEAD_M, 2 * deck.lift_m)).cover, patch };
   }
   const falls = n.falls && n.falls.fall_m_s > 0 && n.falls.width_m > 0 ? n.falls : null;
   if (!deck && !falls) return null;

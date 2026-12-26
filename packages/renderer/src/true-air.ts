@@ -1088,7 +1088,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
   // `at_s`: a date asked for (JB7: the picture clock's while it runs), else the campaign's now.
   const now = opts.at_s !== undefined ? null : await k.campaignNow();
-  const at_s = opts.at_s ?? (now && now.ok && now.set ? Number(now.at_s) : undefined);
+  const at_s = opts.at_s ?? (now?.ok ? Number(now.at_s) : undefined);
   const air = await readAirTiles(k, system, body, { ...(at_s !== undefined ? { at_s, day: at_s / constant("day") } : {}), colour: giantDeck, n: ground ? AIR_N_GROUND : giantDeck ? GIANT_AIR_N : AIR_N });
   const read = ground ? await readAirAt(k, system, body) : null;
   const front = read && typeof read !== "string" && air.ok ? gasInFront(air.tiles, read.pressure_bar) : 1;

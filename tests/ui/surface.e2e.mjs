@@ -144,6 +144,8 @@ try {
       // Then the kernel's ground character and landforms arrive (GU3's read) and the baked ground is made from them.
       await gm.waitForFunction(() => document.querySelector("[data-surface]")?.hasAttribute("data-ground-landforms"), null, { timeout: 30000 });
       assert.match(await gm.locator("[data-ground-note]").innerText(), /kernel's ground character sample by sample/);
+      // FE3: the cloud over the site is the one the world is drawn with from orbit.
+      await gm.waitForSelector("[data-surface][data-cloud-from='orbit']", { timeout: 60000 });
       await gm.waitForTimeout(800);
       await shot(gm, "sl1-ground-true");
       // The one HUD over True (19.2): the same elements as over Chart, each with its own tick in the HUD chip's list.

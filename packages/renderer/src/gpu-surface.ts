@@ -241,6 +241,12 @@ export interface SurfaceGpu {
   dispose(): void;
 }
 
+/** A point's bearing from the site, `m` metres out along the ground. */
+function along([x, y]: readonly number[], m: number): [number, number] {
+  const d = Math.hypot(x!, y!);
+  return [(x! / d) * m, (y! / d) * m];
+}
+
 /** The ground's scene for a layer stage asking a logarithmic depth buffer (`stage.setLayer(surfaceLayer)`). */
 export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   renderer.outputColorSpace = LinearSRGBColorSpace;
@@ -287,7 +293,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uHasBody = uniform(0);
   const uN = uniform(0);
   // The cloud overhead, falling drops and wet ground (WX1, gpu-weather.ts).
-  const weather = createWeather(uEyeZ, uEyeXY, uSun);
+  const weather = createWeather(uEyeZ, uSun);
   scene.add(weather.group);
 
   // GU1: the shared sky tables (air-luts.ts) and the sky's light on level ground (ground-air.ts), as half floats.
@@ -979,6 +985,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
           weather: f.weather?.here ?? null,
           look: f.look,
           eye: f.eye,
+          ...(over ? { over: along(asked.eye, over.angle * asked.radius_m) } : {}),
           gravity_m_s2: f.weather?.gravity_m_s2 ?? 1,
           time_s: f.weather?.time_s ?? 0,
           pixel: pxAngle / rs,
