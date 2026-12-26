@@ -51,7 +51,7 @@
    ],
    "references": [
     "Strömgren, B. 1939, The physical state of interstellar hydrogen, ApJ 89, 526. doi:10.1086/144074",
-    "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books: chapter 2 (Strömgren sphere; case B recombination coefficient 2.59e-13 cm³/s at 10⁴ K) and chapter 4 (Balmer emissivities; Hα/Hβ = 2.86) https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
+    "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books: the Strömgren sphere, and the Balmer lines of case B (Hα/Hβ = 2.86); the recombination coefficient 2.59e-13 cm³/s at 10⁴ K agrees with the fit of Hui and Gnedin 1997 https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
    ],
    "shown": "R_S = (3Q / (4π n² α_B))^⅓",
    "equation": {
@@ -84,7 +84,7 @@
     "source": {
      "text": "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books",
      "url": "https://ui.adsabs.harvard.edu/abs/2006agna.book.....O",
-     "where": "section 2.3"
+     "where": "the Strömgren sphere"
     },
     "explain": {
      "curious": "A hot star lights a glowing bubble in the gas round it, out to where every ionising photon has been used up keeping the gas ionised. Thinner gas, bigger bubble.",
@@ -138,7 +138,7 @@
     }
    ],
    "references": [
-    "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books: chapter 2 (Strömgren sphere; case B recombination coefficient 2.59e-13 cm³/s at 10⁴ K) and chapter 4 (Balmer emissivities; Hα/Hβ = 2.86) https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
+    "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books: the Strömgren sphere, and the Balmer lines of case B (Hα/Hβ = 2.86); the recombination coefficient 2.59e-13 cm³/s at 10⁴ K agrees with the fit of Hui and Gnedin 1997 https://uscibooks.aip.org/books/astrophysics-of-gaseous-nebulae-and-active-galactic-nuclei-second-edition/"
    ],
    "shown": "L(Hα) = 0.45 hν(Hα) × recombinations per second",
    "equation": {
@@ -191,7 +191,7 @@
     "source": {
      "text": "Osterbrock, D. E. and Ferland, G. J. 2006, Astrophysics of Gaseous Nebulae and Active Galactic Nuclei, 2nd edn, University Science Books",
      "url": "https://ui.adsabs.harvard.edu/abs/2006agna.book.....O",
-     "where": "section 4.2"
+     "where": "the Balmer lines of case B"
     },
     "explain": {
      "curious": "Each time an electron falls back onto a proton it cascades down the energy ladder, and nearly half the time one step gives out the red light of hydrogen alpha. That is why glowing nebulae are red.",
@@ -348,7 +348,7 @@
     "c_pds": {
      "value": 13300.0,
      "grade": "fitted",
-     "source": "Cioffi, McKee and Bertschinger 1988 eq. 3.32"
+     "source": "Cioffi, McKee and Bertschinger 1988, as Leahy and Williams 2017 use it (3.61e4 yr over e)"
     },
     "xi": {
      "value": 1.1517,
@@ -380,7 +380,7 @@
    ],
    "references": [
     "Sedov, L. I. 1959, Similarity and Dimensional Methods in Mechanics, Academic Press; Taylor, G. I. 1950, The formation of a blast wave by a very intense explosion, Proc. R. Soc. A 201, 159 (ξ = 1.1517 for γ = 5/3). doi:10.1098/rspa.1950.0049",
-    "Cioffi, D. F., McKee, C. F. and Bertschinger, E. 1988, Dynamics of radiative supernova remnants, ApJ 334, 252: t_PDS = 1.33×10⁴ E₅₁^(3/14) n₀^(-4/7) yr, R_PDS = 14.0 E₅₁^(2/7) n₀^(-3/7) pc, R = R_PDS (4t/3t_PDS - 1/3)^(3/10). doi:10.1086/166834"
+    "Cioffi, D. F., McKee, C. F. and Bertschinger, E. 1988, Dynamics of radiative supernova remnants, ApJ 334, 252: t_PDS = 1.33×10⁴ E₅₁^(3/14) n₀^(-4/7) yr, R_PDS = 14.0 E₅₁^(2/7) n₀^(-3/7) pc, R = R_PDS (4t/3t_PDS - 1/3)^(3/10); followed by Leahy and Williams 2017, A Python calculator for supernova remnant evolution. doi:10.1086/166834"
    ],
    "shown": "R = v t;  1.15 (E t²/ρ)^⅕;  R_PDS (4t/3t_PDS − ⅓)^0.3;  speed dR/dt",
    "equation": {

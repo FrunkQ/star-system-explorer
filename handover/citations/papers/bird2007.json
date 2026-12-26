@@ -1,0 +1,1 @@
+{"key": "bird2007", "citation": "Bird 2007", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "a name in a scenario note, not looked for", "found": "", "places": ["crates/sse-life/src/scenario.rs"], "claims": ["/// and Bird 2007) throughout; oxygen at 1e-6 of the air"], "tier": 3}

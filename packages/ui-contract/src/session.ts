@@ -1850,7 +1850,7 @@ export class Session implements ViewSession {
   async livingCover(ask: import("./living.ts").LivingCoverAsk): Promise<{ ok: true; living: import("./living.ts").LivingRead } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master reads what grows on a world" };
     // A picture's read, as the ground tiles it is laid on are.
-    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "read_living_cover", system: ask.system, body: ask.body, packed: true, tiles: ask.tiles as unknown as Json }, true)), true);
+    const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "read_living_cover", system: ask.system, body: ask.body, packed: true, tiles: ask.tiles as unknown as Json, ...ask.under }, true)), true);
     return r.type === "living_read" ? { ok: true, living: unpackLiving((r as unknown as { living: Record<string, unknown> }).living) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 

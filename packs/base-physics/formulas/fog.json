@@ -48,7 +48,7 @@
     }
    ],
    "references": [
-    "Stefan-Boltzmann law: a surface of emissivity ε at temperature T sheds ε σ T⁴ per square metre (Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, section 1.5). doi:10.1002/9783527618170"
+    "Stefan-Boltzmann law: a surface of emissivity ε at temperature T sheds ε σ T⁴ per square metre (Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley). doi:10.1002/9783527618170"
    ],
    "shown": "A = P / (ε σ T⁴)",
    "equation": {
@@ -86,7 +86,7 @@
     "source": {
      "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics",
      "doi": "10.1002/9783527618170",
-     "where": "section 1.5"
+     "where": "the Stefan-Boltzmann law"
     },
     "explain": {
      "curious": "In space the only way to get rid of heat is to glow. Every watt a ship's reactor and engines waste must leave as infrared from its radiators, and that glow is what a telescope sees.",

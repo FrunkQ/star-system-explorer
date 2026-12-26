@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| GD1-air-at-a-date. `ui-contract/src/world-then.ts` `air_left` | The air over a world at a date ahead is drawn as today's, whatever the star has done to it, and the page says so; the ground's mean temperature keeps today's greenhouse and moves by the bare ground's own rise | No kernel law yet takes a world's air away through its star's life, or puts a boiled sea into it | Steam from the sea, its loss at the top of the air, then the rest of the air driven off by the giant's light, booked on the world's accounts | stand-in until GD2 |

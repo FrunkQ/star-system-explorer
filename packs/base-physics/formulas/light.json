@@ -294,7 +294,7 @@
    ],
    "references": [
     "Parker, E. N. 1958, Dynamics of the interplanetary gas and magnetic fields, ApJ 128, 664: the spiral interplanetary field. doi:10.1086/146579",
-    "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press, chapter 9 (magnetopause stand-off from pressure balance, Chapman-Ferraro compression factor 2) https://www.cambridge.org/9780521457149"
+    "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press (magnetopause stand-off from pressure balance, Chapman-Ferraro compression factor 2) https://www.cambridge.org/9780521457149"
    ],
    "shown": "ρ = n₁ m_p (1 au / d)², B_⊥ = B_r1 (1 au / d)² Ω d / v",
    "equation": {
@@ -429,7 +429,7 @@
     }
    ],
    "references": [
-    "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press, chapter 9 (magnetopause stand-off from pressure balance, Chapman-Ferraro compression factor 2) https://www.cambridge.org/9780521457149"
+    "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press (magnetopause stand-off from pressure balance, Chapman-Ferraro compression factor 2) https://www.cambridge.org/9780521457149"
    ],
    "shown": "R_mp = (μ₀ M² / (8π² ρ v²))^⅙",
    "equation": {
@@ -467,7 +467,7 @@
     "source": {
      "text": "Kivelson, M. G. and Russell, C. T. (eds) 1995, Introduction to Space Physics, Cambridge University Press",
      "url": "https://www.cambridge.org/9780521457149",
-     "where": "chapter 9, pressure balance"
+     "where": "pressure balance"
     },
     "explain": {
      "curious": "A magnetic field holds the wind off like a bubble. Earth's bubble reaches about ten Earth radii towards the Sun; a world with no field has none.",
@@ -936,7 +936,7 @@
     }
    ],
    "references": [
-    "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, section 1.8: a grey atmosphere in the Eddington approximation has T⁴ = (3/4) T_eff⁴ (τ + 2/3), and the light leaving at angle cos θ = μ comes from about optical depth μ (Eddington-Barbier). doi:10.1002/9783527618170"
+    "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley: a grey atmosphere in the Eddington approximation has T⁴ = (3/4) T_eff⁴ (τ + 2/3), and the light leaving at angle cos θ = μ comes from about optical depth μ (Eddington-Barbier). doi:10.1002/9783527618170"
    ],
    "shown": "T(μ) = T_eff (3/4 (μ + 2/3))^(1/4)",
    "equation": {
@@ -968,7 +968,7 @@
     "source": {
      "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics",
      "doi": "10.1002/9783527618170",
-     "where": "section 1.8"
+     "where": "the grey atmosphere"
     },
     "explain": {
      "curious": "Look at a star's edge and you look in at a slant, so you see only its cooler upper layers. The edge is darker, and redder, than the middle.",
@@ -1223,7 +1223,7 @@
    ],
    "references": [
     "Cox, C. and Munk, W. 1954, Measurement of the roughness of the sea surface from photographs of the sun's glitter, J. Opt. Soc. Am. 44, 838: the mean square slope of a clean sea, σ² = 0.003 + 5.12×10⁻³ W ± 0.004, W the wind at 12.5 m in m/s, fitted from aerial photographs of the glitter off Hawaii. doi:10.1364/JOSA.44.000838",
-    "Born, M. and Wolf, E. 1999, Principles of Optics, 7th edn, Cambridge University Press, section 1.5.3: at normal incidence a surface reflects ((n − 1)/(n + 1))² of the light, whatever its polarisation"
+    "Born, M. and Wolf, E. 1999, Principles of Optics, 7th edn, Cambridge University Press: at normal incidence a surface reflects ((n − 1)/(n + 1))² of the light, whatever its polarisation"
    ],
    "shown": "σ² = 0.003 + 5.12×10⁻³ U,  R₀ = ((n − 1)/(n + 1))²",
    "equation": {

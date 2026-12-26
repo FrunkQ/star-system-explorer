@@ -63,7 +63,7 @@
     }
    ],
    "references": [
-    "Rees, M. H. 1989, Physics and Chemistry of the Upper Atmosphere, Cambridge University Press, section 3.3: the range of an electron in air, R = 4.30e-7 + 5.36e-6 E^1.67 g cm⁻² with E in keV, a fit to measured ranges from about 0.2 to 50 keV. https://doi.org/10.1017/CBO9780511573118"
+    "Rees, M. H. 1989, Physics and Chemistry of the Upper Atmosphere, Cambridge University Press: the range of an electron in air, R = 4.30e-7 + 5.36e-6 E^1.67 g cm⁻² with E in keV, a fit recalled, not read (fudge register, F-CR12a). https://doi.org/10.1017/CBO9780511573118"
    ],
    "shown": "R = a + b E^1.67 (E in keV, R in g cm⁻²)",
    "equation": {
@@ -121,7 +121,7 @@
     "source": {
      "text": "Rees, M. H. 1989, Physics and Chemistry of the Upper Atmosphere",
      "doi": "10.1017/CBO9780511573118",
-     "where": "section 3.3"
+     "where": "the range of an electron in air"
     },
     "explain": {
      "curious": "Faster electrons dig deeper into the air before they stop. Where they stop is where the aurora glows, so harder electrons make a lower aurora.",

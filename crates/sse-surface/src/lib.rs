@@ -1062,7 +1062,7 @@ pub fn round_ratio(b: &Body) -> f64 {
 
 /// Ice's melting point at low pressure, K.
 const T_MELT_ICE_K: f64 = sse_core::sheet::T0C;
-/// Ice's conductivity k = 651 / T W m⁻¹ K⁻¹ (Petrenko and Whitworth 1999).
+/// Ice's conductivity k = 612 / T W m⁻¹ K⁻¹ (Carnahan et al. 2021).
 const K_ICE_651: f64 = sse_core::sheet::conductivity_solid::H2O[0];
 /// Rudolph et al. 2022: cracks cross Enceladus's shell where it is thinner
 /// than about 15 km.
@@ -1070,7 +1070,7 @@ const CRACK_THROUGH_M: f64 = 15_000.0;
 
 /// How active an ice shell's surface is, 0 to 1: whether tidal cracks can
 /// cross it. The shell's conductive thickness from the heat flowing through
-/// it, d = 651 ln(T_melt / T_surface) / q (k = 651/T), against the depth
+/// it, d = 612 ln(T_melt / T_surface) / q (k = 612/T), against the depth
 /// cracks reach, about 15 km (Rudolph et al. 2022). A thin, warm-based
 /// shell (Europa) breaks and renews its surface; a thick cold one
 /// (Callisto) is a lid that keeps its craters, even if it convects

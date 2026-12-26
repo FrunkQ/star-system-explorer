@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| GD1-plants-heat. `crates/sse-kernel/src/living.rs` `DateAsk` | Under a brighter star the plants are read by the same rain, warmth and light laws as today's, which have no heat too great to grow in; so in a look ahead they thin a little and go only with the sea and its rain | The cover laws were fitted to worlds as they stand; at 1.2 times the light Earth's cover barely changes, at 1.5 it still grows | An upper heat limit for growth, and carbon dioxide drawn down by faster weathering until plants starve | stand-in; it sets how late the plants go, never what stands today |

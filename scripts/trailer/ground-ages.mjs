@@ -1,0 +1,95 @@
+// Films a star's life from the ground of one of its worlds (GD1): one place that stays put, one picture for each of Look
+// ahead's own steps, in True with the interface hidden.
+// Usage (after scripts/build-shell.sh): node scripts/trailer/ground-ages.mjs --out <dir> [--starter varrow] [--world ixora]
+//   [--gyr 45] [--steps 0,20,40-60 (those steps; all of them when left out)] [--list (print the steps and stop)]
+//   [--at lat,lon,heading (stand here; found by "Stand on a shore" when left out, and printed)] [--time dawn|midday|dusk]
+//   [--pitch 4] [--look true|as-is] [--width 1280] [--height 800] [--gpu]
+// Writes step-<n>.jpg and steps.json (each step's words, age and what is left there). A picture is taken once the page
+// marks it whole for that date ([data-then="<age>"][data-land-whole=whole]).
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { chromium, drive, serve, startAt } from "../../tests/ui/harness.mjs";
+
+const { values: v } = parseArgs({
+  options: {
+    out: { type: "string" }, starter: { type: "string", default: "varrow" }, world: { type: "string", default: "ixora" }, gyr: { type: "string", default: "45" },
+    steps: { type: "string" }, list: { type: "boolean", default: false }, at: { type: "string" }, time: { type: "string", default: "dusk" }, pitch: { type: "string", default: "4" },
+    look: { type: "string", default: "true" }, width: { type: "string", default: "1280" }, height: { type: "string", default: "800" }, gpu: { type: "boolean", default: false },
+  },
+});
+if (!v.out) throw new Error("--out <dir> is needed");
+mkdirSync(v.out, { recursive: true });
+const viewport = { width: Number(v.width), height: Number(v.height) };
+const t0 = Date.now();
+const say = (...x) => console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s`, ...x);
+
+const server = await serve();
+const browser = await chromium.launch(v.gpu ? { channel: "chrome", args: ["--force_high_performance_gpu"] } : {});
+try {
+  const page = await (await browser.newContext({ viewport, reducedMotion: "reduce" })).newPage();
+  page.on("pageerror", (e) => say("page error", e.message));
+  await startAt(page, server.base);
+  await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
+  await drive(page, "starter", { id: v.starter });
+  await page.locator(`[data-address*="sys:${v.starter}"]`).first().waitFor({ state: "attached", timeout: 120000 });
+  const address = await page.locator(`[data-address$="${v.world}"]`).first().getAttribute("data-address");
+  const system = address.slice(0, address.lastIndexOf("/"));
+
+  await page.getByRole("button", { name: "Look ahead…" }).click();
+  const panel = page.getByRole("group", { name: "Look ahead" });
+  await panel.getByLabel("Target age in Gyr").fill(v.gyr);
+  await panel.getByRole("button", { name: "Look ahead" }).click();
+  await page.waitForSelector(".ahead[data-ahead=open]", { timeout: 60000 });
+  const age = panel.getByLabel("Age shown");
+  const last = Number(await age.getAttribute("max"));
+  const words = async () => (await panel.locator(".scrub").innerText()).replace(/\s+/g, " ");
+  if (v.list) {
+    console.log(await panel.getByLabel("What happens").innerText());
+    for (let i = 0; i <= last; i++) (await age.fill(String(i)), console.log(i, await words()));
+  } else {
+    say(address, "steps 0 to", last);
+    const ground = page.locator("[data-surface]");
+    if (v.at) {
+      const [lat_deg, lon_deg, heading_deg] = v.at.split(",").map(Number);
+      await drive(page, "place", { place: { scale: "world", system, world: address, screen: "surface", site: { lat_deg, lon_deg, time: v.time, arrive: { height_m: 1.7, heading_deg, pitch_deg: Number(v.pitch) } } } });
+    } else {
+      await drive(page, "place", { place: { scale: "world", system, world: address, screen: "surface" } });
+      await page.locator("[data-find-shore]").click({ timeout: 120000 });
+    }
+    await page.locator("[data-surface][data-phase=down]").waitFor({ timeout: 180000 });
+    say("standing at", await ground.getAttribute("data-place"));
+    if (v.look === "true" && (await ground.getAttribute("data-look")) !== "true") {
+      await page.locator('[data-frame-chip="View style"]').click({ timeout: 60000 });
+      await page.locator("[data-chip-tray]").getByRole("group", { name: "View style" }).getByRole("button", { name: "True", exact: true }).click({ timeout: 60000 });
+      await page.waitForSelector("[data-surface][data-look='true']", { timeout: 60000 });
+      await page.keyboard.press("Escape");
+    }
+    const slider = await age.elementHandle();
+    const said = await panel.locator(".scrub").elementHandle();
+    const note = await page.locator("[data-surface]").elementHandle();
+    await page.evaluate(() => {
+      const picture = document.querySelector("[data-surface] [data-ground]");
+      picture.dataset.film = "";
+      const style = document.createElement("style");
+      style.textContent = `body * { visibility: hidden !important }
+        [data-film] { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; background: #000; z-index: 99999 }
+        [data-film] canvas, [data-film] .gone { visibility: visible !important }`;
+      document.head.append(style);
+    });
+    const wanted = !v.steps ? Array.from({ length: last + 1 }, (_, i) => i) : v.steps.split(",").flatMap((s) => { const [a, b = a] = s.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
+    const steps = [];
+    for (const i of wanted) {
+      await slider.evaluate((e, n) => { e.value = String(n); e.dispatchEvent(new Event("input", { bubbles: true })); }, i);
+      const whole = await page.locator("[data-surface][data-land-whole=whole], [data-then-gone]").first().waitFor({ state: "attached", timeout: 120000 }).then(() => true, () => false);
+      writeFileSync(join(v.out, `step-${String(i).padStart(3, "0")}.jpg`), await page.screenshot({ type: "jpeg", quality: 92, timeout: 180000 }));
+      const marks = await note.evaluate((e) => ({ age_myr: Number(e.dataset.then), sea_left: Number(e.dataset.thenSea), ground_k: Number(e.dataset.thenK) }));
+      steps.push({ step: i, words: (await said.textContent()).replace(/\s+/g, " ").trim(), ...marks, whole });
+      say(i, whole ? "" : "NOT WHOLE", JSON.stringify(marks), steps.at(-1).words.slice(0, 90));
+    }
+    writeFileSync(join(v.out, `steps-${wanted[0]}.json`), JSON.stringify(steps, null, 1));
+  }
+} finally {
+  await browser.close();
+  server.kill();
+}

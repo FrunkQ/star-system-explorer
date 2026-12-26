@@ -4,7 +4,7 @@
 //! (Hartmann et al. 1998, gamma = 1): it spreads, feeds the star and thins,
 //! until photoevaporation clears it. Midplane temperature combines starlight
 //! on a flared disc (Chiang and Goldreich 1997) and accretion heating under an optically thick column
-//! (Nakamoto and Nakagawa 1994). Condensation lines (rock, soot, water, CO2,
+//! (Mori et al. 2019, after Hubeny 1990). Condensation lines (rock, soot, water, CO2,
 //! CO) are where that temperature crosses each condensation temperature, so
 //! they sweep inward as the disc cools. Between them lie the material bands.
 //!
@@ -17,7 +17,7 @@ use sse_core::{Address, Draws, Seed, Stream};
 
 pub const REF_HARTMANN: &str = "Hartmann, L. et al. 1998, ApJ 495, 385: similarity-solution discs, accretion about 1e-8 solar masses a year at 1 Myr";
 pub const REF_CG97: &str = "Chiang, E. I. and Goldreich, P. 1997, ApJ 490, 368, eq. 12a: passive flared disc interior, T = 150 K (r / 1 AU)^-3/7 (L / L_sun)^2/7 (M / M_sun)^-1/7";
-pub const REF_NAKAMOTO: &str = "Nakamoto, T. and Nakagawa, Y. 1994, ApJ 421, 640: midplane temperature of an accreting, irradiated disc";
+pub const REF_MORI: &str = "Mori, S. et al. 2019: midplane temperature of an accreting, irradiated disc (after Hubeny 1990). https://arxiv.org/abs/1901.06921";
 pub const REF_OBERG: &str = "Oberg, K. I., Murray-Clay, R. and Bergin, E. A. 2011, ApJL 743, L16: H2O 135 K, CO2 47 K, CO 20 K";
 pub const REF_LODDERS: &str = "Lodders, K. 2003, ApJ 591, 1220: condensation temperatures (forsterite and iron about 1350 to 1400 K) and protosolar abundances";
 pub const REF_LI_SOOT: &str =

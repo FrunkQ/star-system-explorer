@@ -122,6 +122,8 @@ export interface SystemScene {
   star_then?: StarThen;
   /** Only in a look ahead: the star at every age it can show, in order, so a view can read them before they are asked for. */
   star_ages?: readonly StarThen[];
+  /** Only in a look ahead: what has become of each world by the date shown, by address (world-then.ts). */
+  worlds_then?: Record<string, import("./world-then.ts").WorldFate>;
   /** Only in a look ahead: what the dying star threw off, as the kernel has it at the date shown (its planetary nebula). */
   shed?: ShedShell;
   /**

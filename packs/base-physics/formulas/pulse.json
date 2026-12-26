@@ -562,17 +562,17 @@
     "Pa": {
      "value": 43200.0,
      "grade": "measured",
-     "source": "shortest period of slowly pulsating B stars, half a day (De Cat 2002) Unverified until the paper search returns (from memory)."
+     "source": "shortest period of slowly pulsating B stars, half a day (range 0.5 to 3 days, arXiv 2412.03855)"
     },
     "Pb": {
      "value": 259200.0,
      "grade": "measured",
-     "source": "longest, three days Unverified until the paper search returns (from memory)."
+     "source": "longest, three days (the same range)"
     }
    },
    "positive": [],
    "references": [
-    "De Cat, P. 2002, ASP Conf. Ser. 259, 196: observational status of slowly pulsating B stars https://ui.adsabs.harvard.edu/abs/2002ASPC..259..196D"
+    "A catalogue of new slowly pulsating B-type stars, 2024: their periods run from 0.5 to 3 days. https://arxiv.org/abs/2412.03855"
    ],
    "shown": "P = P_a (P_b / P_a)^u",
    "equation": {
@@ -603,9 +603,9 @@
      }
     },
     "source": {
-     "text": "De Cat, P. 2002, ASP Conference Series 259, 196",
-     "url": "https://ui.adsabs.harvard.edu/abs/2002ASPC..259..196D",
-     "where": "section 2"
+     "text": "A catalogue of new slowly pulsating B-type stars, 2024",
+     "url": "https://arxiv.org/abs/2412.03855",
+     "where": "the range of periods"
     },
     "explain": {
      "curious": "Slowly pulsating B stars do not breathe in and out; their layers slosh to and fro, held by buoyancy, over half a day to three days. That kind of ringing does not follow the density rule, so its period comes from what is observed.",
@@ -989,7 +989,7 @@
    "references": [
     "Murphy, S. J., Hey, D., Van Reeth, T. and Bedding, T. R. 2019, MNRAS 485, 2380: Gaia-derived luminosities of Kepler A/F stars and the pulsator fraction across the delta Scuti instability strip https://doi.org/10.1093/mnras/stz590",
     "Stankov, A. and Handler, G. 2005, ApJS 158, 193: catalog of Galactic beta Cephei stars https://doi.org/10.1086/429408",
-    "De Cat, P. 2002, ASP Conf. Ser. 259, 196: observational status of slowly pulsating B stars https://ui.adsabs.harvard.edu/abs/2002ASPC..259..196D"
+    "A catalogue of new slowly pulsating B-type stars, 2024: their periods run from 0.5 to 3 days. https://arxiv.org/abs/2412.03855"
    ],
    "shown": "share(log L/M) per valve; overtone share; most modes",
    "equation": {

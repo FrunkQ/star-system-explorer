@@ -38,8 +38,8 @@ export const wearing =
 export function airOver(w: DayWeather, air: AirFacts | null): AirFacts | null {
   const o = air?.optics;
   if (!air || !o) return air;
-  const front = gasInFront(w.tiles, air.pressure_pa / 1e5);
+  const front = gasInFront(w.tiles, air.pressure_pa / 1e5, o);
   if (front >= 1) return air;
   const thin = (x: readonly [number, number, number]): [number, number, number] => [x[0] * front, x[1] * front, x[2] * front];
-  return { ...air, optics: { ...o, rayleigh_m: thin(o.rayleigh_m), zenith_depth: thin(o.zenith_depth), ...(o.absorb_m ? { absorb_m: thin(o.absorb_m) } : {}) } };
+  return { ...air, optics: { ...o, rayleigh_m: thin(o.rayleigh_m), zenith_depth: thin(o.zenith_depth), ...(o.absorb_m ? { absorb_m: thin(o.absorb_m) } : {}), ...(o.absorb_bands_m ? { absorb_bands_m: o.absorb_bands_m.map((b) => b.map((x) => x * front)) as [number[], number[], number[]] } : {}) } };
 }

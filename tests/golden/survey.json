@@ -89,13 +89,8 @@
       "url": "https://arxiv.org/abs/1001.2010"
     },
     {
-      "text": "Lovis, C. and Fischer, D. 2010, Radial velocity techniques for exoplanets, in Exoplanets (ed. S. Seager): K = (2πG/P)^⅓ m sin i / (M* + m)^⅔ / √(1 − e²).",
-      "url": "https://ui.adsabs.harvard.edu/abs/2010exop.book...27L"
-    },
-    {
-      "text": "Perryman, M. 2018, The Exoplanet Handbook, 2nd edn, Cambridge University Press: astrometric signature α = (m/M*)(a/d), imaging contrast and inner working angle, timing.",
-      "doi": "10.1017/9781108304160",
-      "url": "https://doi.org/10.1017/9781108304160"
+      "text": "Wright, J. T. and Gaudi, B. S. 2012, Exoplanet Detection Methods: the velocity semi-amplitude K = (2πG/P)^⅓ m sin i / (M* + m)^⅔ / √(1 − e²), the astrometric signature α = (m/M*)(a/d), imaging contrast and inner working angle.",
+      "url": "https://arxiv.org/abs/1210.2471"
     },
     {
       "text": "Jenkins, J. M. et al. 2010, Overview of the Kepler science processing pipeline, ApJ 713, L87: the 7.1σ detection threshold.",

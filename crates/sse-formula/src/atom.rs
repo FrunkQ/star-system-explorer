@@ -137,10 +137,14 @@ enum From {
 }
 
 /// A sheet row's unedited value (`sheet/M_sun`), from the compiled sheet.
+/// A material's row names the material and the property
+/// (`sheet/h2o/conductivity_solid`: ice's fit k = a / T, its a in W/m).
 pub fn sheet_row(row: &str) -> Option<f64> {
     let id = row.strip_prefix("sheet/")?;
-    sse_core::sheet::ALL
-        .iter()
+    use sse_core::sheet::{conductivity_solid, ALL};
+    let materials = [("h2o/conductivity_solid", conductivity_solid::H2O[0])];
+    ALL.iter()
+        .chain(&materials)
         .find(|(k, _)| *k == id)
         .map(|(_, v)| *v)
 }

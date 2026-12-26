@@ -8,7 +8,7 @@ use sse_core::Dimension as D;
 use sse_flow::{Atom, AtomError, CostClass};
 
 const MS95: &str = "McDonough, W. F. and Sun, S.-s. 1995, Chemical Geology 120, 223: the composition of the Earth (bulk silicate Earth U 20.3 ppb, Th 79.5 ppb, K 240 ppm). doi:10.1016/0009-2541(94)00140-4";
-const TS14: &str = "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edn, Cambridge University Press, section 4.5 and table 4.2 (isotope heating rates). doi:10.1017/CBO9780511843877";
+const TS14: &str = "Dye, S. T. 2012, Geo-neutrinos and the radioactive power of the Earth, Rev. Geophys. 50, RG3007: the heat each isotope leaves in the rock. https://arxiv.org/abs/1111.6099";
 const FMM14: &str = "Frank, E. A., Meyer, B. S. and Mojzsis, S. J. 2014, Icarus 243, 274: a radiogenic heating evolution model for cosmochemically Earth-like exoplanets https://ui.adsabs.harvard.edu/abs/2014Icar..243..274F";
 const UJP15: &str = "Unterborn, C. T., Johnson, J. A. and Panero, W. R. 2015, ApJ 806, 139: thorium abundances in solar twins and analogs, implications for the habitability of extrasolar planetary systems https://ui.adsabs.harvard.edu/abs/2015ApJ...806..139U";
 const KAMLAND11: &str = "KamLAND Collaboration (Gando, A. et al.) 2011, Nature Geoscience 4, 647: partial radiogenic heat model for Earth revealed by geoneutrino measurements. doi:10.1038/ngeo1205";
@@ -35,22 +35,22 @@ struct Isotope {
 
 const U238: Isotope = Isotope {
     share: 0.9929,
-    heat: 9.46e-5,
+    heat: 9.513e-5,
     half_life_gyr: 4.468,
 };
 const U235: Isotope = Isotope {
     share: 0.00711,
-    heat: 5.69e-4,
+    heat: 5.6847e-4,
     half_life_gyr: 0.704,
 };
 const TH232: Isotope = Isotope {
     share: 1.0,
-    heat: 2.64e-5,
+    heat: 2.628e-5,
     half_life_gyr: 14.05,
 };
 const K40: Isotope = Isotope {
     share: 1.19e-4,
-    heat: 2.92e-5,
+    heat: 2.847e-5,
     half_life_gyr: 1.248,
 };
 

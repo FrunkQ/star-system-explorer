@@ -19,7 +19,7 @@
 use crate::*;
 use serde::{Deserialize, Serialize};
 
-pub const R_RL79_SHIFT: &str = "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, chapter 4: Doppler factor, relativistic beaming and the transformation of specific intensity (I_ν / ν³ invariant)";
+pub const R_RL79_SHIFT: &str = "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley: Doppler factor, relativistic beaming and the transformation of specific intensity (I_ν / ν³ invariant)";
 pub const R_HOGG99: &str = "Hogg, D. W. 1999, Distance measures in cosmology, arXiv:astro-ph/9905116: flux from luminosity with the luminosity distance d_L = (1 + z) D_M";
 pub const R_GR: &str = "Gravitational redshift of light leaving a static spherical mass: 1 + z = (1 − 2GM / r c²)^(-½) (Schwarzschild); tested on Sirius B by Barstow, M. A. et al. 2005, MNRAS 362, 1134 (80.4 ± 4.8 km/s)";
 

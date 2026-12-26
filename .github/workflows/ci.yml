@@ -208,6 +208,7 @@ jobs:
       - run: node tests/ui/light.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/make.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/lookahead.e2e.mjs chromium firefox --screens ui-screens
+      - run: node tests/ui/ground-ages.e2e.mjs chromium --screens ui-screens
       - run: node tests/ui/cutaway.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/adopt.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/globe.e2e.mjs chromium firefox --screens ui-screens

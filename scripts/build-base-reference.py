@@ -92,6 +92,7 @@ SOURCES = {
     "lodders2003": ("Lodders, K. 2003, ApJ 591, 1220: solar system abundances and condensation temperatures of the elements", "10.1086/375492", None, "verified"),
     "oberg2011": ("Öberg, K. I., Murray-Clay, R. and Bergin, E. A. 2011, ApJL 743, L16: the effects of snowlines on C/O in planetary atmospheres (H2O 135 K, CO2 47 K, CO 20 K)", "10.1088/2041-8205/743/1/L16", None, "unverified"),
     "nubase2020": ("Kondev, F. G., Wang, M., Huang, W. J., Naimi, S. and Audi, G. 2021, Chinese Phys. C 45, 030001: the NUBASE2020 evaluation of nuclear physics properties", "10.1088/1674-1137/abddae", None, "verified"),
+    "dye2012": ("Dye, S. T. 2012, Geo-neutrinos and the radioactive power of the Earth, Rev. Geophys. 50, RG3007: the heat each isotope leaves in the rock, its table of isotopes", None, "https://arxiv.org/abs/1111.6099", "verified"),
     "ruedas2017": ("Ruedas, T. 2017, Geochem. Geophys. Geosyst. 18, 3530: radioactive heat production of six geologically important nuclides", "10.1002/2017GC006997", None, "verified"),
     "kita2013": ("Kita, N. T. et al. 2013, Meteoritics and Planetary Science 48, 1383: 26Al-26Mg isotope systematics of the first solids in the early solar system", "10.1111/maps.12141", None, "verified"),
     "lewis1969": ("Lewis, J. S. 1969, Icarus 10, 365: the clouds of Jupiter and the NH3-H2O and NH3-H2S systems (the NH4SH equilibrium constant)", "10.1016/0019-1035(69)90091-8", None, "unverified"),
@@ -100,7 +101,7 @@ SOURCES = {
     "kaye-laby": ("Kaye and Laby, Tables of Physical and Chemical Constants, section 2.5.7 refractive index of gases (online edition, NPL; now offline)", None, "https://pdg.lbl.gov/2023/AtomicNuclearProperties/explain_gas.html", "unverified"),
     "peck-reeder1972": ("Peck, E. R. and Reeder, K. 1972, J. Opt. Soc. Am. 62, 958: dispersion of air", "10.1364/JOSA.62.000958", None, "unverified"),
     "bodhaine1999": ("Bodhaine, B. A., Wood, N. B., Dutton, E. G. and Slusser, J. R. 1999, J. Atmos. Oceanic Technol. 16, 1854: on Rayleigh optical depth calculations (King factors)", "10.1175/1520-0426(1999)016<1854:ORODC>2.0.CO;2", None, "verified"),
-    "thauer1977": ("Thauer, R. K., Jungermann, K. and Decker, K. 1977, Bacteriological Reviews 41, 100: energy conservation in chemotrophic anaerobic bacteria (appendix: free energies and enthalpies of formation at 298.15 K)", None, "https://pmc.ncbi.nlm.nih.gov/articles/PMC413997", "verified"),
+    "dick2019": ("Dick, J. M. 2019, CHNOSZ: thermodynamic calculations and diagrams for geochemistry, Frontiers in Earth Science 7, 180: its OBIGT database of free energies and enthalpies of formation at 298.15 K (read in the copy pychnosz 1.5.5 carries; dissolved species mostly from Shock and Helgeson 1988 and Shock et al. 1989, 1997, gases from Wagman et al. 1982)", "10.3389/feart.2019.00180", None, "verified"),
     "convention": ("Elements in their standard state and the hydrogen ion at unit activity have zero free energy and enthalpy of formation by convention", None, "https://goldbook.iupac.org/", "textbook"),
     "nssdca-sun": ("NASA NSSDCA Sun fact sheet: sidereal rotation period 25.38 days (the Carrington rotation)", None, "https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html", "unverified"),
     "mcdonough-sun1995": ("McDonough, W. F. and Sun, S.-s. 1995, Chemical Geology 120, 223: the composition of the Earth (CI chondrite and pyrolite columns; read from two machine-readable reproductions, handover/packages/MP-affinity-data)", "10.1016/0009-2541(94)00140-4", None, "unverified"),
@@ -112,7 +113,7 @@ SOURCES = {
     "nssdca-jupiter": ("NASA NSSDCA Jupiter fact sheet (volumetric mean radius 69911 km)", None, "https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html", "verified"),
     "cgpm1901": ("3rd CGPM 1901, Resolution 2: standard acceleration of gravity 980.665 cm/s2", None, "https://www.bipm.org/en/committees/cg/cgpm/3-1901/resolution-2", "textbook"),
     "cgpm1954": ("10th CGPM 1954, Resolution 4: standard atmosphere 101 325 Pa", None, "https://www.bipm.org/en/committees/cg/cgpm/10-1954/resolution-4", "textbook"),
-    "petrenko1999": ("Petrenko, V. F. and Whitworth, R. W. 1999, Physics of Ice, Oxford University Press (ice Ih density and conductivity k = 651/T)", "10.1093/acprof:oso/9780198518945.001.0001", None, "verified"),
+    "carnahan2021": ("Carnahan, E. et al. 2021, New insights into temperature-dependent ice properties, Earth Planet. Sci. Lett. 563, 116886: ice Ih conductivity k = 612/T, 30 to 273 K", "10.1016/j.epsl.2021.116886", None, "verified"),
     "lineweaver2010": ("Lineweaver, C. H. and Norman, M. 2010, Proc. 9th Australian Space Science Conference: the potato radius, rock and ice yield strengths (calibrated stand-in; docs/fudges.md)", None, "https://arxiv.org/abs/1004.1091", "unverified"),
     "atom-isotropic": ("A spherically symmetric atom has no anisotropic polarisability, so its King correction factor is exactly 1 (Bodhaine et al. 1999 discussion of depolarisation)", "10.1175/1520-0426(1999)016<1854:ORODC>2.0.CO;2", None, "textbook"),
     "mastin2009": ("Mastin, L. G. et al. 2009, J. Volcanol. Geotherm. Res. 186, 10: eruption column heights, magma at 2500 kg/m3 dense-rock equivalent", "10.1016/j.jvolgeores.2009.01.008", None, "verified"),
@@ -464,16 +465,16 @@ ISOTOPES = [
     # The heat producers the code reads today (sse-atoms heat.rs; Ruedas 2017, checked in the citations pass).
     iso("u238", "u", 238, 4.468e9, "ruedas2017", "verified", daughter="pb206",
         share_today=val(0.9929, "1", "ruedas2017", note="mass share of the element today"),
-        decay_heat_w_per_kg=val(9.46e-5, "W kg-1", "ruedas2017")),
+        decay_heat_w_per_kg=val(9.513e-5, "W kg-1", "dye2012")),
     iso("u235", "u", 235, 7.04e8, "ruedas2017", "verified", daughter="pb207",
         share_today=val(0.00711, "1", "ruedas2017", note="mass share of the element today"),
-        decay_heat_w_per_kg=val(5.69e-4, "W kg-1", "ruedas2017")),
+        decay_heat_w_per_kg=val(5.6847e-4, "W kg-1", "dye2012")),
     iso("th232", "th", 232, 1.405e10, "nubase2020", "unverified", daughter="pb208", note="ENSDF 14.05 Gyr as the code holds; Ruedas 2017 lists 14.0 Gyr",
         share_today=val(1.0, "1", "ruedas2017"),
-        decay_heat_w_per_kg=val(2.64e-5, "W kg-1", "ruedas2017")),
+        decay_heat_w_per_kg=val(2.628e-5, "W kg-1", "dye2012")),
     iso("k40", "k", 40, 1.248e9, "ruedas2017", "verified", daughter="ar40 ca40",
         share_today=val(1.19e-4, "1", "ruedas2017", note="mass share of the element today"),
-        decay_heat_w_per_kg=val(2.92e-5, "W kg-1", "ruedas2017")),
+        decay_heat_w_per_kg=val(2.847e-5, "W kg-1", "dye2012")),
     iso("al26", "al", 26, 7.17e5, "ruedas2017", "verified", daughter="mg26",
         share_at_sun_birth=val(5.25e-5, "1", "kita2013", note="26Al/27Al by number in the first solids"),
         decay_heat_w_per_kg=val(0.3583, "W kg-1", "ruedas2017")),
@@ -572,7 +573,7 @@ def fs_fit(coeffs, lo, hi, note=None):
 
 
 KING_ONE = ("fudge-register", "authored")  # King factor 1: molecular depolarisation not yet tabulated
-T = "thauer1977"
+T = "dick2019"
 NIST = "nist-webbook"
 
 # ND2 part 2a: what van der Waals widening reads. Polarisability volumes (Å³, NIST CCCBDB) of the
@@ -602,12 +603,12 @@ SUBSTANCES = [
                   "latent_vaporisation": val(2.468e6, "J kg-1", NIST, "verified", at_k=288.0, note="from the slope of the NIST Antoine fit, 273-303 K row"),
                   "latent_fusion": val(3.3355e5, "J kg-1", "crc-handbook", "unverified", at_k=273.15, at_pa=101325.0, note="ice Ih to liquid, 6.009 kJ/mol"),
                   "density_liquid": val(1000.0, "kg m-3", NIST, "verified", at_k=277.0),
-                  "density_solid": val(917.0, "kg m-3", "petrenko1999", "verified", at_k=273.15, note="ice Ih"),
+                  "density_solid": val(917.0, "kg m-3", "crc-handbook", "unverified", at_k=273.15, note="ice Ih"),
                   "vapour_pressure": {"fit": "feistel-wagner-2007", "coeffs": [273.16, 611.657, 20.9969665107897, 3.72437478271362, -13.9205483215524, 29.6988765013566, -40.1972392635944, 29.7880481050215, -9.13050963547721], "valid_k": [50.0, 273.16], "src": FS, "also": ["lisse2021"], "note": "ln(P/Pt) = 1.5 ln(T/Tt) + (1 - Tt/T) sum e_i (T/Tt)^i; coeffs [Tt, Pt Pa, e0..e6]"},
                   # MP18: every phase of water, its boundaries, triple points and the phase_at table (scripts/water_phases.py)
                   **water_phases.build(),
               },
-              thermal={"conductivity_solid": {"fit": "k = a / T", "coeffs": [651.0], "valid_k": [100.0, 273.15], "unit": "W m-1 K-1", "src": "petrenko1999"}},
+              thermal={"conductivity_solid": {"fit": "k = a / T", "coeffs": [612.0], "valid_k": [100.0, 273.15], "unit": "W m-1 K-1", "src": "carnahan2021"}},
               optical={**gas_optics(2.56e-4, [1.0, 0.0, 0.0], "kaye-laby", "unverified", *KING_ONE), "condensed_colour_rgb": val([0.95, 0.95, 0.97], "1", "fudge-register", "authored")},
               chemical={"states": {"liquid": gibbs(-237.18, -285.83, T)}}),
     substance("co2", {"c": 1, "o": 2}, "carbon dioxide", plain="carbon dioxide", story="carbon dioxide",
@@ -620,7 +621,7 @@ SUBSTANCES = [
                   "vapour_pressure_low": fs_fit([14.76, -2571.0, -7.781e4, 4.325e6, -1.207e8, 1.350e9], 40.0, 194.7, "CO2-1"),
               },
               optical={**gas_optics(4.49e-4, [1.15, 0.0, 0.0], "pdg-gas"), "condensed_colour_rgb": val([0.97, 0.97, 1.0], "1", "fudge-register", "authored")},
-              chemical={"states": {"gas": gibbs(-394.36, -393.51, T), "dissolved": gibbs(-386.02, -413.8, T)}},
+              chemical={"states": {"gas": gibbs(-394.36, -393.51, T), "dissolved": gibbs(-385.97, -413.8, T)}},
               cosmochemical={"ice_line_k": val(47.0, "K", "oberg2011", "unverified")}),
     substance("ch4", {"c": 1, "h": 4}, "methane",
               phases={
@@ -634,7 +635,7 @@ SUBSTANCES = [
               optical={**gas_optics(4.44e-4, [1.0, 0.0, 0.0], "kaye-laby", "unverified", *KING_ONE), "condensed_colour_rgb": val([0.9, 0.9, 0.95], "1", "fudge-register", "authored"),
                        "absorption": [band_table("ch4.visible-bands", "ch4-karkoschka1994.csv", 126.5, [100.0, 300.0], "karkoschka1994",
                                                  "The methane bands that colour Uranus and Neptune and darken the giants in the red, measured from the giants' own spectra at their temperatures (125 to 128 K). Sampled every 5 nm from a 1 nm table, so narrow band edges are smoothed; near-zero values are the table's floor.")]},
-              chemical={"states": {"gas": gibbs(-50.75, -74.81, T), "dissolved": gibbs(-34.39, -89.04, T)}}),
+              chemical={"states": {"gas": gibbs(-50.72, -74.81, T), "dissolved": gibbs(-34.06, -87.57, T)}}),
     substance("nh3", {"n": 1, "h": 3}, "ammonia",
               phases={
                   "triple_point_k": val(195.4, "K", NIST, "unverified", note="the climate pack holds 194.95 K, the melting point"),
@@ -662,7 +663,7 @@ SUBSTANCES = [
                                         note="saturated liquid at its normal boiling point; CoolProp's fit gives 1141.20"),
               },
               optical=gas_optics(2.71e-4, [1.096, 1.385e-3, 1.448e-4], "kaye-laby", "unverified"),
-              chemical={"states": {"gas": gibbs(0.0, 0.0, "convention"), "dissolved": gibbs(16.32, -11.7, T)}}),
+              chemical={"states": {"gas": gibbs(0.0, 0.0, "convention"), "dissolved": gibbs(16.54, -12.13, T)}}),
     substance("ar", {"ar": 1}, "argon",
               phases={
                   "triple_point_k": val(83.81, "K", NIST, "unverified"),
@@ -678,7 +679,7 @@ SUBSTANCES = [
                                         note="normal hydrogen at its normal boiling point"),
               },
               optical=gas_optics(1.32e-4, [1.0, 0.0, 0.0], "kaye-laby", "unverified", *KING_ONE),
-              chemical={"states": {"gas": gibbs(0.0, 0.0, "convention"), "dissolved": gibbs(17.72, -4.2, T)}}),
+              chemical={"states": {"gas": gibbs(0.0, 0.0, "convention"), "dissolved": gibbs(17.72, -4.18, T)}}),
     substance("he", {"he": 1}, "helium", optical=gas_optics(3.5e-5, [1.0, 0.0, 0.0], "kaye-laby", "unverified", king_src="atom-isotropic")),
     # Fusion fuels (hull tanks, ship ranges). Formulas name the isotope, so the molar mass is the isotope's own.
     substance("d2", {"h2": 2}, "deuterium", "heavy hydrogen",
@@ -710,7 +711,7 @@ SUBSTANCES = [
                   "vapour_pressure_low": fs_fit([10.43, -721.3, -1.074e4, 2.341e5, -2.392e6, 9.478e6], 14.0, 61.55, "CO-1, alpha carbon monoxide"),
               },
               optical={**gas_optics(3.38e-4, [1.0, 0.0, 0.0], "kaye-laby", "unverified", *KING_ONE), "condensed_colour_rgb": val([0.97, 0.97, 0.97], "1", "fudge-register", "authored")},
-              chemical={"states": {"gas": gibbs(-137.15, -110.53, T)}},
+              chemical={"states": {"gas": gibbs(-137.17, -110.52, T)}},
               cosmochemical={"ice_line_k": val(20.0, "K", "oberg2011", "unverified")}),
     # P1 (giants' decks from the mix): hydrogen sulfide as a volatile, so its ice can make a cloud. The
     # solid's curve is Clausius-Clapeyron from the triple point with Giauque and Blue's sublimation heat
@@ -727,7 +728,7 @@ SUBSTANCES = [
                                       "note": "anchored at the triple point with Giauque and Blue's 25.4 kJ/mol (their data 164 to 187 K); below 164 K an extrapolation"},
               },
               optical={"condensed_colour_rgb": val([0.97, 0.97, 0.97], "1", "fudge-register", "authored", note="H2S ice is white in visible light: the condensates thermochemical models predict for the giants are all white there, and the giants' colour comes from a separate chromophore (West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026); fresh NH4SH ice is colourless and only yellows and browns after irradiation (Loeffler et al. 2016). Authored like the other condensed colours until measured n, k rows are on the sheet")},
-              chemical={"states": {"dissolved": gibbs(-27.87, -39.7, T)}}),
+              chemical={"states": {"dissolved": gibbs(-27.92, -37.66, T)}}),
     # P1: a cloud that is not one gas freezing but two reacting into a solid, NH3 + H2S -> NH4SH(s). It forms
     # where the two partial pressures' product passes the equilibrium constant, log10 K[atm^2] = A - B / T
     # (Lewis 1969, valid about 180 to 300 K per Carlson et al. 1987).
@@ -739,18 +740,18 @@ SUBSTANCES = [
               },
               optical={"condensed_colour_rgb": val([0.97, 0.97, 0.97], "1", "fudge-register", "authored", note="NH4SH ice (the giants' middle cloud) is white in visible light: the condensates thermochemical models predict for the giants are all white there, and the giants' colour comes from a separate chromophore (West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026); fresh NH4SH ice is colourless and only yellows and browns after irradiation (Loeffler et al. 2016). Authored like the other condensed colours until measured n, k rows are on the sheet")}),
     substance("h+", {"h": 1}, "hydrogen ion", charge=1, chemical={"states": {"dissolved": gibbs(0.0, 0.0, "convention")}}),
-    substance("hco3-", {"h": 1, "c": 1, "o": 3}, "bicarbonate", charge=-1, chemical={"states": {"dissolved": gibbs(-586.85, -691.99, T)}}),
-    substance("hs-", {"h": 1, "s": 1}, "bisulfide", charge=-1, chemical={"states": {"dissolved": gibbs(12.05, -17.6, T)}}),
+    substance("hco3-", {"h": 1, "c": 1, "o": 3}, "bicarbonate", charge=-1, chemical={"states": {"dissolved": gibbs(-586.94, -689.93, T)}}),
+    substance("hs-", {"h": 1, "s": 1}, "bisulfide", charge=-1, chemical={"states": {"dissolved": gibbs(11.97, -16.11, T)}}),
     substance("s", {"s": 1}, "sulfur", chemical={"states": {"solid": gibbs(0.0, 0.0, "convention")}}),
-    substance("so4-2", {"s": 1, "o": 4}, "sulfate", charge=-2, chemical={"states": {"dissolved": gibbs(-744.6, -909.27, T)}}),
-    substance("nh4+", {"n": 1, "h": 4}, "ammonium", charge=1, chemical={"states": {"dissolved": gibbs(-79.37, -132.51, T)}}),
-    substance("no2-", {"n": 1, "o": 2}, "nitrite", charge=-1, chemical={"states": {"dissolved": gibbs(-37.2, -104.6, T)}}),
-    substance("no3-", {"n": 1, "o": 3}, "nitrate", charge=-1, chemical={"states": {"dissolved": gibbs(-111.34, -205.0, T)}}),
-    substance("fe+2", {"fe": 1}, "ferrous iron", charge=2, chemical={"states": {"dissolved": gibbs(-78.87, -89.1, T)}}),
-    substance("fe+3", {"fe": 1}, "ferric iron", charge=3, chemical={"states": {"dissolved": gibbs(-4.6, -48.5, T)}}),
-    substance("acetate-", {"c": 2, "h": 3, "o": 2}, "acetate", charge=-1, chemical={"states": {"dissolved": gibbs(-369.41, -486.01, T)}}),
-    substance("glucose", {"c": 6, "h": 12, "o": 6}, "glucose", chemical={"states": {"dissolved": gibbs(-917.22, -1262.19, T)}}),
-    substance("ethanol", {"c": 2, "h": 6, "o": 1}, "ethanol", chemical={"states": {"dissolved": gibbs(-181.75, -288.3, T)}}),
+    substance("so4-2", {"s": 1, "o": 4}, "sulfate", charge=-2, chemical={"states": {"dissolved": gibbs(-744.46, -909.6, T)}}),
+    substance("nh4+", {"n": 1, "h": 4}, "ammonium", charge=1, chemical={"states": {"dissolved": gibbs(-79.45, -133.26, T)}}),
+    substance("no2-", {"n": 1, "o": 2}, "nitrite", charge=-1, chemical={"states": {"dissolved": gibbs(-32.22, -104.6, T)}}),
+    substance("no3-", {"n": 1, "o": 3}, "nitrate", charge=-1, chemical={"states": {"dissolved": gibbs(-110.91, -206.81, T)}}),
+    substance("fe+2", {"fe": 1}, "ferrous iron", charge=2, chemical={"states": {"dissolved": gibbs(-91.5, -92.26, T)}}),
+    substance("fe+3", {"fe": 1}, "ferric iron", charge=3, chemical={"states": {"dissolved": gibbs(-17.24, -49.58, T)}}),
+    substance("acetate-", {"c": 2, "h": 3, "o": 2}, "acetate", charge=-1, chemical={"states": {"dissolved": gibbs(-369.32, -486.01, T)}}),
+    substance("glucose", {"c": 6, "h": 12, "o": 6}, "glucose", chemical={"states": {"dissolved": gibbs(-912.53, -1261.89, T)}}),
+    substance("ethanol", {"c": 2, "h": 6, "o": 1}, "ethanol", chemical={"states": {"dissolved": gibbs(-180.92, -287.73, T)}}),
     # The oxides of rock analyses (element inventory: a rock-riding element's
     # condensation.oxide names one, so a block can bind rock's oxygen).
     substance("sio2", {"si": 1, "o": 2}, "silicon dioxide", plain="silica"),
@@ -766,7 +767,7 @@ SUBSTANCES = [
     substance("p2o5", {"p": 2, "o": 5}, "phosphorus pentoxide"),
     substance("nio", {"ni": 1, "o": 1}, "nickel(II) oxide"),
     substance("ch2o", {"c": 1, "h": 2, "o": 1}, "organic carbon (one sixth of glucose)", plain="organic matter",
-              chemical={"states": {"dissolved": gibbs(-152.87, -210.37, T)}}),
+              chemical={"states": {"dissolved": gibbs(-152.09, -210.32, T)}}),
 ]
 
 # ---------------------------------------------------------------- mixtures

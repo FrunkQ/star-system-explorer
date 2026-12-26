@@ -88,8 +88,8 @@ pub fn archean_earth() -> HabitatGraph {
     earth_with(&[("fe2_mol_yr", 1.0e15)])
 }
 
-/// Archean Earth with volcanic hydrogen as well (mol per year; Kharecha et
-/// al. 2005 put it near 1e12 to 1e13) and the Archean ocean's trace of
+/// Archean Earth with volcanic hydrogen as well (mol per year; a trial input,
+/// 1e12 to 1e13) and the Archean ocean's trace of
 /// sulfate (under 2.5 micromolar; Crowe et al. 2014).
 pub fn archean_with_hydrogen(h2_mol_yr: f64) -> HabitatGraph {
     let (_, s) = worlds()
@@ -191,8 +191,8 @@ pub fn history_params() -> crate::history::HistoryParams {
 
 /// Earth through time for L1b. The physical states are inputs here (L2
 /// couples them to life): no habitats before oceans at 150 Myr; a ferrous
-/// ocean with hydrothermal hydrogen (about 3e11 mol per year; Kharecha et
-/// al. 2005, Sleep and Bird 2007) throughout; oxygen at 1e-6 of the air
+/// ocean with hydrothermal hydrogen (about 3e11 mol per year; Sleep
+/// and Bird 2007) throughout; oxygen at 1e-6 of the air
 /// before 2.1 Gyr, 1% to 3.9 Gyr, 21% after (Lyons et al. 2014), counted only
 /// once life makes oxygen. Catastrophes: Hadean impacts, two Snowball
 /// glaciations, the end-Permian and end-Cretaceous extinctions.

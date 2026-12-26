@@ -270,12 +270,12 @@ fn light_now_lists_its_modulators() {
 }
 
 /// A Cepheid fixture: light from the canonical mass-luminosity relation for
-/// stars crossing the strip on their blue loops (log L = 0.90 + 3.35 log M,
-/// Bono et al. 2000, from memory, unverified), set in the middle of the
+/// stars crossing the strip on their blue loops (log L = 0.72 + 3.35 log M,
+/// Caputo et al. 2005, https://arxiv.org/abs/astro-ph/0505149, eq. 2, at solar makeup), set in the middle of the
 /// strip the strip block draws; or a stated light for the old light stars.
 /// Returns (log period in days, absolute visible magnitude, label).
 fn cepheid(mass: f64, lsun: Option<f64>) -> (f64, f64, String) {
-    let lsun = lsun.unwrap_or_else(|| m::pow(10.0, 0.90 + 3.35 * m::log10(mass)));
+    let lsun = lsun.unwrap_or_else(|| m::pow(10.0, 0.72 + 3.35 * m::log10(mass)));
     let l = lsun * L_SUN;
     // Middle of the strip: where the block's place across it is one half.
     let (mut lo, mut hi) = (4000.0, 9000.0);
@@ -361,10 +361,10 @@ fn leavitt_law_is_a_result_not_an_input() {
     // Known gap, pinned so this goes red when it closes (fudge register,
     // pulsating stars): with one pulsation constant the long-period end
     // comes out too bright, because Q in fact grows with the star's light
-    // over its mass. At ten Suns (about 21 days) the fixture sits 0.6 to 1.1
+    // over its mass. At 11.5 Suns (about 21 days) the fixture sits 0.6 to 1.1
     // magnitudes above the line. Closes with Q from the star's structure
     // after the paper search (1 Dec 2026).
-    let (lp, mv, _) = cepheid(10.0, None);
+    let (lp, mv, _) = cepheid(11.5, None);
     let above = leavitt_v(lp) - mv;
     assert!((1.2..1.45).contains(&lp), "{lp}");
     assert!(

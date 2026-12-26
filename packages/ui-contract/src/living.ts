@@ -10,6 +10,8 @@ export interface LivingCoverAsk {
   system: string;
   body: string;
   tiles: readonly Key[];
+  /** Another date of its star's life (world-then.ts `growsUnder`): the star's light then over now, and the share of the sea left. */
+  under?: { starlight: number; sea_left: number };
 }
 
 /** The most tiles one read takes (kernel living.rs `MAX_TILES`). */
@@ -139,6 +141,8 @@ export interface LivingRead {
   look?: LivingLook;
   tiles: LivingTile[];
   why: string[];
+  /** Asked for another date: the light and sea it was asked under, and the ground's mean temperature then, K. */
+  then?: { starlight: number; sea_left: number; t_surface_k: number };
 }
 
 const WIDTH = { closure: 1, ground: 1, moist: 1, canopy_dm: 2 } as const;
@@ -152,5 +156,5 @@ export function unpackLiving(raw: Record<string, unknown>): LivingRead {
     for (const [k, w] of Object.entries(WIDTH)) out[k] = unpackChannel(k, packed[k] as string | Exclude<Channel, number[]>, w, false);
     return out as unknown as LivingTile;
   });
-  return { alive: raw.alive === true, land_life: raw.land_life === true, ...(raw.look ? { look: raw.look as LivingLook } : {}), tiles, why: (raw.why as string[] | undefined) ?? [] };
+  return { alive: raw.alive === true, land_life: raw.land_life === true, ...(raw.look ? { look: raw.look as LivingLook } : {}), tiles, why: (raw.why as string[] | undefined) ?? [], ...(raw.then ? { then: raw.then as LivingRead["then"] & {} } : {}) };
 }

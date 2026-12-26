@@ -1517,7 +1517,7 @@ S14a's cave survey (Site level): survey a world as `survey_surface` does (a `fix
 
 ## `read_living_cover`
 
-VG2's living cover: what grows on a world's ground, from the life its own history left it and the climate at each place. For a `body` of an adopted `system` at `at_s` (or a surface `fixture`): whether land life lives here, its lineages' colours and the kinds of plant it grows (`look`), and for each of `tiles` every sample's closure, ground cover, moisture and canopy height (packed unless `packed` is false), and for each of `points` (`[lat_deg, lon_deg]`) the numbers with their reasons. A world with no land life answers so at once, with no tiles, before any survey. `suppose` true asks what would grow if life had reached the land (a what-if, marked as one; a fixture has no history, so it answers only so). Read only.
+VG2's living cover: what grows on a world's ground, from the life its own history left it and the climate at each place. For a `body` of an adopted `system` at `at_s` (or a surface `fixture`): whether land life lives here, its lineages' colours and the kinds of plant it grows (`look`), and for each of `tiles` every sample's closure, ground cover, moisture and canopy height (packed unless `packed` is false), and for each of `points` (`[lat_deg, lon_deg]`) the numbers with their reasons. A world with no land life answers so at once, with no tiles, before any survey. `suppose` true asks what would grow if life had reached the land (a what-if, marked as one; a fixture has no history, so it answers only so). `starlight` and `sea_left` ask for another date of its star's life: the same plants under that light, with the world's temperature there (`then`). Read only.
 
 - heavy, reads; needs seat; settling
 - Answers: `living_read`
@@ -1533,6 +1533,8 @@ VG2's living cover: what grows on a world's ground, from the life its own histor
 | `packed` | true or false | optional |  |
 | `points` | list of list of number | optional |  |
 | `suppose` | true or false | optional |  |
+| `starlight` | number | optional | The star's light on the world at the date shown over its light now (its luminosity over the square of the orbit, then over now). Left out: as now. |
+| `sea_left` | number | optional | The share of the world's sea still there at that date, 0 to 1. With none left no rain falls and nothing grows. Left out: all. |
 
 ## `read_ground_character`
 

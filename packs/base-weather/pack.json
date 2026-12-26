@@ -78,7 +78,7 @@
        0.88,
        0.7
       ],
-      "source": "Venus's world-wide sulphuric acid deck from sulphur dioxide and water under sunlight (Sánchez-Lavega et al. 2017); optical depth a stand-in (docs/fudges.md)"
+      "source": "Venus's world-wide sulphuric acid deck from sulphur dioxide and water under sunlight (Banerjee et al. 2026, https://arxiv.org/abs/2601.08507); optical depth a stand-in (docs/fudges.md)"
      },
      {
       "makes": "organic haze",
@@ -317,8 +317,8 @@
       "doi": "10.1088/0004-637X/738/1/71"
      },
      {
-      "text": "Sánchez-Lavega, A. et al. 2017, The atmospheric dynamics of Venus, Space Sci. Rev. 212, 1541-1616",
-      "doi": "10.1007/s11214-017-0389-x"
+      "text": "Banerjee, S. et al. 2026, On the estimation of sulfuric acid vapor concentrations below the Venus cloud deck using the Akatsuki radio science experiment",
+      "url": "https://arxiv.org/abs/2601.08507"
      },
      {
       "text": "Mitchell, J. L. and Lora, J. M. 2016, The climate of Titan, Annu. Rev. Earth Planet. Sci. 44, 353-380",
