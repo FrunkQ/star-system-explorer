@@ -18,6 +18,8 @@ export const HILLS_WITHIN_M = 4000;
 const HILLS_OVER_M = 500;
 /** Ground asked at this level first; the kernel names its own floor when that is coarser. */
 const FINE_LEVEL = 12;
+/** The most tiles one ask brings. */
+const TILES_AN_ASK = 24;
 
 const D = Math.PI / 180;
 /** Metres east and north of a place (small angles, good to under a percent over the scan). */
@@ -100,14 +102,116 @@ export function roughest(p: Patch, within_m: number, over_m: number): { x: numbe
   return best;
 }
 
-async function patchRound(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, at: GroundSpot, radius_m: number, half_m: number): Promise<Patch | null> {
+/** Ground this level or better is as good as a base asks for, as a share (about four degrees). */
+const LEVEL_ENOUGH = 0.07;
+/** A steeper spot nearer beats a leveller one farther off by this much slope a kilometre. */
+const SLOPE_A_KM = 0.03;
+
+/**
+ * Where a thing `over_m` in reach would stand most level round a spot: the spot itself where that is level enough, else
+ * the best dry ground within `within_m`, a near one before one a little leveller; metres east and north, with the slope
+ * (rise over run, across the whole of it) there and at the spot. `keep`: ground it must leave free, where someone stands.
+ */
+export function levellest(p: Patch, within_m: number, over_m: number, keep?: { x: number; y: number; r_m: number }): { x: number; y: number; slope: number; was: number } {
+  const slopeAt = (x: number, y: number): number => {
+    const h = (dx: number, dy: number) => heightAt(p, x + dx * over_m, y + dy * over_m);
+    let worst = 0;
+    for (const [dx, dy] of [[1, 0], [0, 1], [Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]] as const) {
+      const [a, m, b] = [h(-dx, -dy), h(0, 0), h(dx, dy)];
+      worst = Math.max(worst, Math.abs(b - a) / (2 * over_m), Math.abs(m - a) / over_m, Math.abs(b - m) / over_m);
+    }
+    return worst;
+  };
+  const wet = (x: number, y: number) => {
+    const at = (v: number) => Math.min(p.n - 1, Math.max(0, Math.round((v + p.half_m) / p.step_m)));
+    return p.cover[at(y) * p.n + at(x)] === 1;
+  };
+  const was = slopeAt(0, 0);
+  let best = { x: 0, y: 0, slope: was, was };
+  if (was <= LEVEL_ENOUGH && !wet(0, 0)) return best;
+  let cost = wet(0, 0) ? Infinity : was;
+  const step = Math.max(p.step_m, over_m / 2);
+  for (let y = -within_m; y <= within_m; y += step)
+    for (let x = -within_m; x <= within_m; x += step) {
+      const far = Math.hypot(x, y);
+      if (far > within_m || wet(x, y) || (keep && Math.hypot(x - keep.x, y - keep.y) < keep.r_m)) continue;
+      const slope = slopeAt(x, y);
+      const c = Math.max(slope, LEVEL_ENOUGH) + (SLOPE_A_KM * far) / 1000;
+      if (c < cost - 1e-9) ((cost = c), (best = { x, y, slope, was }));
+    }
+  return best;
+}
+
+/** The levellest ground near a spot, read at the finest the kernel has; null where the ground cannot be read. */
+export async function levelNear(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, radius_m: number, at: GroundSpot, within_m: number, over_m: number, keep?: { x: number; y: number; r_m: number }): Promise<{ at: GroundSpot; east_m: number; north_m: number; slope: number; was: number } | null> {
+  const p = await patchRound(k, system, body, at, radius_m, within_m + over_m);
+  if (!p) return null;
+  const b = levellest(p, within_m, over_m, keep);
+  return { at: b.x || b.y ? spotBeside(at, radius_m, b.x, b.y) : at, east_m: b.x, north_m: b.y, slope: b.slope, was: b.was };
+}
+
+/** A round hollow with a rim all round it: its middle, metres east and north, how far out the rim is and how high it stands over the floor. */
+export interface Bowl {
+  x: number;
+  y: number;
+  rim_m: number;
+  deep_m: number;
+}
+/** A hollow counts as a crater where its lowest rim stands this much of the rim's distance over the floor (fudge register, BM2-dome). */
+const BOWL_RISE = 0.05;
+/** And no more than this: a fresh crater is a fifth as deep as it is wide, and anything steeper has no floor to build on (Pike 1977). */
+const BOWL_STEEP = 0.4;
+/** How much of the way to the rim its floor is read over. */
+const BOWL_FLOOR = 0.5;
+
+/** The best crater on a patch whose rim lies between two distances from its middle: the deepest for its size, dry, with a rim on every side. */
+export function craterOn(p: Patch, least_m: number, most_m: number): Bowl | null {
+  const ring = Array.from({ length: 12 }, (_, i) => [Math.cos((i * Math.PI) / 6), Math.sin((i * Math.PI) / 6)] as const);
+  const wet = (x: number, y: number) => {
+    const at = (v: number) => Math.min(p.n - 1, Math.max(0, Math.round((v + p.half_m) / p.step_m)));
+    return p.cover[at(y) * p.n + at(x)] === 1;
+  };
+  let best: (Bowl & { v: number }) | null = null;
+  for (let r = least_m; r <= most_m; r *= 1.15) {
+    const step = Math.max(p.step_m, r / 6);
+    const room = p.half_m - r;
+    for (let y = -room; y <= room; y += step)
+      for (let x = -room; x <= room; x += step) {
+        const mid = heightAt(p, x, y);
+        let rim = Infinity;
+        let floor = mid;
+        for (const [c, s] of ring) {
+          rim = Math.min(rim, heightAt(p, x + c * r, y + s * r));
+          floor = Math.max(floor, heightAt(p, x + c * r * BOWL_FLOOR, y + s * r * BOWL_FLOOR));
+        }
+        // Down from the rim on every side, and lower at the middle than half way out.
+        const deep = rim - mid;
+        const v = Math.min(deep, 2 * (rim - floor)) / r;
+        if (v >= BOWL_RISE && deep <= BOWL_STEEP * r && (!best || v > best.v) && !wet(x, y)) best = { x, y, rim_m: r, deep_m: deep, v };
+      }
+  }
+  return best && { x: best.x, y: best.y, rim_m: best.rim_m, deep_m: best.deep_m };
+}
+
+/** A crater near a spot that a thing `least_m` in reach fits in, so a dome can stand on its rim; null where there is none that size. */
+export async function craterNear(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, radius_m: number, at: GroundSpot, least_m: number, most_m: number): Promise<(Bowl & { at: GroundSpot }) | null> {
+  const p = await patchRound(k, system, body, at, radius_m, CRATER_WITHIN * most_m, 161);
+  const b = p && craterOn(p, least_m, most_m);
+  return b && { ...b, at: spotBeside(at, radius_m, b.x, b.y) };
+}
+/** How far a crater is looked for, in the widest rims looked for. */
+const CRATER_WITHIN = 4;
+
+async function patchRound(k: Pick<SetReader, "surfaceTilesAt">, system: string, body: string, at: GroundSpot, radius_m: number, half_m: number, n = 81): Promise<Patch | null> {
   let level = FINE_LEVEL;
+  // On a small world, or over a wide patch, a coarser level covers it in one ask.
+  while (level > 0 && patchKeys(at.lat_deg, at.lon_deg, half_m, level, radius_m).length > TILES_AN_ASK) level--;
   for (let tries = 0; tries < 3; tries++) {
-    const r = await k.surfaceTilesAt(system, body, patchKeys(at.lat_deg, at.lon_deg, half_m, level, radius_m).slice(0, 24));
+    const r = await k.surfaceTilesAt(system, body, patchKeys(at.lat_deg, at.lon_deg, half_m, level, radius_m));
     if (!r.ok) return null;
     const floor = r.refused.map((x) => floorFromRefusal(x.why)).find((x) => x !== null);
     if (floor !== undefined && floor !== null && floor < level) level = floor;
-    else return r.tiles.length ? readPatch(r.tiles, at.lat_deg, at.lon_deg, radius_m, half_m, 81) : null;
+    else return r.tiles.length ? readPatch(r.tiles, at.lat_deg, at.lon_deg, radius_m, half_m, n) : null;
   }
   return null;
 }

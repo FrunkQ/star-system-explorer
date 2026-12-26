@@ -17,6 +17,16 @@ fn row<'a>(r: &'a sse_reference::Reference, table: &str, id: &str) -> Option<&'a
     r.row(table, id)
 }
 
+/// A mole of a gas mixture on the sheet, kg, from its recipe by volume.
+fn mole_of(r: &sse_reference::Reference, id: &str) -> Option<f64> {
+    let recipe = row(r, "mixtures", id)?.get("recipe")?.as_object()?;
+    let gases = recipe
+        .iter()
+        .filter_map(|(k, v)| Some((k.clone(), v.as_f64()?)))
+        .collect();
+    Some(crate::atmos::mean_molar_mass(&gases)).filter(|m| *m > 0.0)
+}
+
 /// How the sheet stores a fuel: its reactant mix (`sse_nav::mix::stores`),
 /// each reactant by mass at its usual ratio and stored density. A fuel that
 /// is no mix, or a part with no density (antimatter), is left out (its tanks
@@ -458,11 +468,18 @@ impl crate::Kernel {
             shell_m2,
             loads,
             power,
+            ships_fuelled,
+            wares,
+            aloft_bar,
+            fill,
         }: crate::protocol::args::BaseSums,
     ) -> Result<Response, Response> {
-        let open = match &world {
-            Some(w) => self.open_ground(w)?,
-            None => OpenGround::default(),
+        let (mut open, c) = match &world {
+            Some(w) => {
+                let (o, c) = self.open_ground(w)?;
+                (o, Some(c))
+            }
+            None => (OpenGround::default(), None),
         };
         let p = sse_physics::read::<ShipParts>();
         let Some(rules) = &p.base else {
@@ -482,6 +499,38 @@ impl crate::Kernel {
                 return Err(err("bad_value", format!("no such people: {id}")));
             }
         }
+        let aloft = match aloft_bar {
+            None => None,
+            Some(bar) => {
+                Some(self.air_there(rules, c.as_ref(), people.as_deref(), bar, latitude_deg)?)
+            }
+        };
+        if let (Some(l), Some(c)) = (&aloft, &c) {
+            open.pressure_pa = Some(l.p_bar * 1e5);
+            open.temperature_k = Some(l.t_k);
+            open.air_molar_mass_kg_mol = Some(c.mean_molar_kg);
+            // The air above stops the radiation and dims the light by amounts
+            // that are read at the ground alone; nothing can be dug or drawn
+            // from it either.
+            open.dose_sv_s = None;
+            open.insolation_w_m2 = None;
+            open.open_water = Some(false);
+            open.ground_ice = Some(false);
+        }
+        let afloat = aloft.as_ref().map(|l| sse_nav::base::Afloat {
+            density_kg_m3: l.density_kg_m3,
+            molar_kg: rules
+                .float
+                .iter()
+                .flat_map(|r| &r.fills)
+                .map(|f| {
+                    let one = [(f.id.clone(), 1.0)].into_iter().collect();
+                    (f.id.clone(), crate::atmos::mean_molar_mass(&one))
+                })
+                .filter(|(_, m)| *m > 0.0)
+                .collect(),
+            fill,
+        });
         let alloy =
             alloy_of(&self.observe.reference, &rules.wall.alloy).and_then(|a| a.yield_strength);
         let ask = sse_nav::base::BaseAsk {
@@ -498,6 +547,17 @@ impl crate::Kernel {
             shell_m2,
             loads,
             power,
+            o2_share: open.o2_share,
+            co2_share: open.co2_share,
+            open_water: open.open_water,
+            ground_ice: open.ground_ice,
+            ships_fuelled,
+            wares,
+            inside_molar_kg_mol: rules
+                .stores
+                .as_ref()
+                .and_then(|s| mole_of(&self.observe.reference, &s.air)),
+            afloat,
         };
         let s = sse_nav::base::base_sums(
             rules,
@@ -508,9 +568,45 @@ impl crate::Kernel {
             sse_physics::constant_or_base("atm").unwrap_or(f64::NAN),
             crate::clock::JULIAN_YEAR_S,
         );
-        Ok(Response::BaseSumsAre {
-            sums: serde_json::to_value(s).map_err(|e| err("bad_value", e.to_string()))?,
-        })
+        let mut sums = serde_json::to_value(s).map_err(|e| err("bad_value", e.to_string()))?;
+        if let Some(l) = aloft {
+            sums["aloft"] = serde_json::to_value(l).map_err(|e| err("bad_value", e.to_string()))?;
+        }
+        Ok(Response::BaseSumsAre { sums })
+    }
+
+    /// The air a floating base is asked to hold at.
+    fn air_there(
+        &self,
+        rules: &sse_nav::base::BaseRules,
+        c: Option<&sse_climate::Conditions>,
+        people: Option<&str>,
+        bar: f64,
+        latitude_deg: Option<f64>,
+    ) -> Result<sse_weather::aloft::AirLevel, Response> {
+        let c =
+            c.ok_or_else(|| err("bad_value", "aloft_bar needs the world whose air it is in"))?;
+        if !(bar.is_finite() && bar >= 0.0) {
+            return Err(err(
+                "bad_value",
+                format!("aloft_bar must be zero or more, got {bar}"),
+            ));
+        }
+        let block = crate::weather::rule_block();
+        let sky = sse_weather::aloft::Sky::of(&block, c)
+            .ok_or_else(|| err("no_air", "there is no air there to float in"))?;
+        let p = if bar > 0.0 {
+            bar
+        } else {
+            let who = people
+                .and_then(|id| rules.people.iter().find(|p| p.id == id))
+                .or(rules.people.first());
+            sky.level_for(
+                who.map_or(f64::NAN, |w| w.inside_k),
+                rules.float.as_ref().map_or(1.0, |r| r.deepest_bar),
+            )
+        };
+        Ok(sky.level(p, latitude_deg.unwrap_or(0.0)))
     }
 
     /// Settings blocks as the packs in force have them (SD5), for a screen
@@ -534,7 +630,10 @@ impl crate::Kernel {
     /// What a world's own record says of its open ground (BM1): the climate's
     /// conditions and the field stage's dose. A deep envelope has no ground
     /// to say anything of but its sunlight.
-    fn open_ground(&mut self, world: &str) -> Result<OpenGround, Response> {
+    fn open_ground(
+        &mut self,
+        world: &str,
+    ) -> Result<(OpenGround, sse_climate::Conditions), Response> {
         let system = world
             .parse()
             .ok()
@@ -559,14 +658,19 @@ impl crate::Kernel {
         );
         let day_s = c.solar_day_hours() * 3600.0;
         let airless = c.pressure_bar <= 0.0;
-        Ok(OpenGround {
+        let open = OpenGround {
             pressure_pa: Some(c.pressure_bar * 1e5),
             temperature_k: Some(c.t_surface_k),
             dose_sv_s,
             insolation_w_m2: Some(c.flux_w_m2),
             solar_day_s: day_s.is_finite().then_some(day_s),
             air_molar_mass_kg_mol: (!airless).then_some(c.mean_molar_kg),
-        })
+            o2_share: c.gases.get("o2").copied(),
+            co2_share: c.gases.get("co2").copied(),
+            open_water: Some(c.liquid.as_deref() == Some("water") && c.ocean_fraction > 0.0),
+            ground_ice: Some(c.ground_ice_kg_m2.get("h2o").is_some_and(|m| *m > 0.0)),
+        };
+        Ok((open, c))
     }
 }
 
@@ -580,4 +684,8 @@ struct OpenGround {
     insolation_w_m2: Option<f64>,
     solar_day_s: Option<f64>,
     air_molar_mass_kg_mol: Option<f64>,
+    o2_share: Option<f64>,
+    co2_share: Option<f64>,
+    open_water: Option<bool>,
+    ground_ice: Option<bool>,
 }

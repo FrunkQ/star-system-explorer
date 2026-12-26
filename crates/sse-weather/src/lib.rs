@@ -4,9 +4,11 @@
 //! - [`contract`]: the `WeatherField` every reader uses ([`WeatherBlock`]).
 //! - [`conditions`]: the facts a block reads, keyed on conditions, never on kind.
 //! - [`circulation`]: W1, the circulation regime, what condenses, climate averages.
+//! - [`aloft`]: BM4, the air at the level something floats at.
 //! - [`rules`]: the rule-based block, `sse.weather.rules`.
 
 pub mod aerosols;
+pub mod aloft;
 pub mod barriers;
 pub mod blooms;
 pub mod circulation;

@@ -210,6 +210,13 @@
     top: 16px;
     z-index: 3;
   }
+  /* Beside the picture's own figures (top left on the ground), never over them. */
+  @media (min-width: 1100px) {
+    .framed .undo-note {
+      left: 356px;
+      max-width: min(560px, calc(100% - 372px));
+    }
+  }
   .wordsline {
     position: relative;
     display: flex;
