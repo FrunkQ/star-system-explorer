@@ -183,3 +183,18 @@ fn every_stage_is_a_code_block_with_a_source() {
         assert!(text.contains(&format!("pub fn {func}(")), "{}", s.source);
     }
 }
+
+/// The engine's row in the shared table names the climate it reads and every
+/// stage it runs; the reader of a finished sky is for flows alone.
+#[test]
+fn the_weather_engine_declares_the_stages_it_runs() {
+    let e = sse_physics::starts::engine(sse_physics::starts::WEATHER).unwrap();
+    let mut runs = vec![sse_climate::stages::WORLD_CLIMATE_FLOW.to_string()];
+    runs.extend(
+        stages::ids()
+            .into_iter()
+            .filter(|id| id != "sse.weather.read_sky"),
+    );
+    let said: Vec<&str> = e.stages.iter().map(|s| s.id).collect();
+    assert_eq!(said, runs);
+}
