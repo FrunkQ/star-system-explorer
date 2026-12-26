@@ -41,8 +41,8 @@ test("from a world it is the space view's shell about that world's own eye, its 
   const far = shellOver(s, 100 * AU, [0, 0, 1], lux)!.on_ground;
   const y = (0.2126 * far[0] + 0.7152 * far[1] + 0.0722 * far[2]) * lux;
   assert.ok(Math.abs(y / (shellLight(s).lumens / (4 * Math.PI * (100 * AU) ** 2) / 4) - 1) < 1e-3, `${y} lux`);
-  const [x, up, to] = from.axes;
-  for (const [a, b] of [[x, up], [up, to], [to, x]] as const) assert.ok(Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) < 1e-12, "a square frame about the star");
+  for (const [x, up, to] of from.cubes) for (const [a, b] of [[x, up], [up, to], [to, x]] as const) assert.ok(Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) < 1e-12, "a square frame");
+  assert.ok(Math.abs(from.cubes[0][2][0] - 0.6) < 1e-12 && Math.abs(from.cubes[0][2][2] - 0.8) < 1e-12, "the first faces the star");
 });
 
 test("too bright for the view, it is held down and says so", () => {

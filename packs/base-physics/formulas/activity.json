@@ -1627,7 +1627,7 @@
     {
      "param": "gravity_slope",
      "letter": "n",
-     "default": 1.44,
+     "default": 1.4,
      "range": [
       0.0,
       4.0
@@ -1649,7 +1649,7 @@
     "Ribas, I., Guinan, E. F., Güdel, M. and Audard, M. 2005, ApJ 622, 680: section 4: 29.7 erg/cm²/s at 1 au times age^-1.23 from 1 to 1200 Å. https://arxiv.org/abs/astro-ph/0412253",
     "Ayres, T. R. 2018, AJ 156, 163, Beyond the Coronal Graveyard: Arcturus's X-ray share. https://arxiv.org/abs/1808.06092"
    ],
-   "shown": "f = max(min(f_max, f₁ t^−1.23) (g/g☉)^1.44, the surface's own share)",
+   "shown": "f = max(min(f_max, f₁ t^−1.23) (g/g☉)^1.4, the surface's own share)",
    "equation": {
     "name": "How much of a star's light is X-rays and far ultraviolet",
     "formula": "crown = min(fm, f1 * (t / Gyr) ^ b) * min(g / gs, 1) ^ n\nf = max(crown, own)",
@@ -1724,7 +1724,7 @@
       "fm": 0.001,
       "g": 274.0,
       "gs": 274.0,
-      "n": 1.44,
+      "n": 1.4,
       "own": 3.1e-07,
       "f": 3.3255814831544393e-06
      },
@@ -1735,9 +1735,9 @@
       "fm": 0.001,
       "g": 0.46,
       "gs": 274.0,
-      "n": 1.44,
+      "n": 1.4,
       "own": 1e-12,
-      "f": 3.3564336039565203e-10
+      "f": 4.333888858550196e-10
      },
      {
       "t": 1.4516496e+17,
@@ -1746,7 +1746,7 @@
       "fm": 0.001,
       "g": 1000000.0,
       "gs": 274.0,
-      "n": 1.44,
+      "n": 1.4,
       "own": 0.945,
       "f": 0.945
      }

@@ -494,31 +494,44 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     return farNode.sample(uv).level(float(0)).xyz.mul(T).mul(uFarK).mul(select(d.z.lessThan(0), float(0), float(1)));
   };
   // The shell a dying star threw off (GpuDraw.shell): the Light mechanism's own picture of it, taken from where the world
-  // stands into the six sides of a cube, in the space view's frame.
-  const shellCube = new CubeRenderTarget(SHELL_CUBE, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter });
+  // stands into two cubes, in the space view's frame.
+  const shellCubes = [0, 1].map(() => ({
+    into: new CubeRenderTarget(SHELL_CUBE, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter }),
+    // The cube's axes, over the site.
+    axes: [uniform(new Vector3(1, 0, 0)), uniform(new Vector3(0, 1, 0)), uniform(new Vector3(0, 0, 1))] as const,
+  }));
   let shellLight: LightClouds | null = null;
   let shellKey = "";
   const uShellK = uniform(0);
-  const uShellX = uniform(new Vector3(1, 0, 0));
-  const uShellY = uniform(new Vector3(0, 1, 0));
-  const uShellZ = uniform(new Vector3(0, 0, 1));
   const drawShell = (s: ShellSky) => {
     shellLight ??= makeLightClouds();
     const round = new Scene();
     for (const o of shellLight.objects([s.cloud])) round.add(o);
-    const cam = new CubeCamera(1e-4, 1e4, shellCube);
-    cam.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(...(s.axes.map((a) => new Vector3(...a)) as [Vector3, Vector3, Vector3])));
     const [tone, space] = [renderer.toneMapping, renderer.outputColorSpace];
     renderer.toneMapping = NoToneMapping;
     renderer.outputColorSpace = LinearSRGBColorSpace;
-    cam.update(renderer, round);
+    shellCubes.forEach(({ into }, i) => {
+      const cam = new CubeCamera(1e-4, 1e4, into);
+      const [x, y, z] = s.cubes[i]!.map((a) => new Vector3(...a)) as [Vector3, Vector3, Vector3];
+      cam.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
+      cam.update(renderer, round);
+    });
     renderer.toneMapping = tone;
     renderer.outputColorSpace = space;
   };
   const shellSky = (d: Node<"vec3">): Node<"vec3"> => {
-    const at = vec3(dot(uShellX, d), dot(uShellY, d), dot(uShellZ, d));
+    const seen = shellCubes.map(({ into, axes: [x, y, z] }) => {
+      const at = vec3(dot(x, d), dot(y, d), dot(z, d)).toVar();
+      // How far from the nearest edge between two sides, 0 on it.
+      const a = at.abs().toVar();
+      const most = max(a.x, max(a.y, a.z));
+      const least = min(a.x, min(a.y, a.z));
+      const next = a.x.add(a.y).add(a.z).sub(most).sub(least);
+      return { light: cubeTexture(into.texture, at).xyz, weight: smoothstep(float(0), float(0.3), most.sub(next)).add(1e-4).toVar() };
+    });
+    const [p, q] = [seen[0]!, seen[1]!];
     const T = transAt(uEyeZ, max(d.z, float(0.02)));
-    return cubeTexture(shellCube.texture, at).xyz.mul(T).mul(uShellK).mul(select(d.z.lessThan(0), float(0), float(1)));
+    return p.light.mul(p.weight).add(q.light.mul(q.weight)).div(p.weight.add(q.weight)).mul(T).mul(uShellK).mul(select(d.z.lessThan(0), float(0), float(1)));
   };
   const blankFace = () => {
     const t = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat);
@@ -1091,11 +1104,12 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       uShellK.value = shed ? shed.sky.gain : 0;
       if (shed) {
         const t = shed.turn;
-        // Each of the cube's axes, over the site.
-        [uShellX, uShellY, uShellZ].forEach((u, c) => {
-          const [a, b, e] = shed.sky.axes[c]!;
-          u.value.set(...([0, 1, 2].map((r) => t[r]![0] * a + t[r]![1] * b + t[r]![2] * e) as [number, number, number]));
-        });
+        shellCubes.forEach(({ axes }, i) =>
+          axes.forEach((u, c) => {
+            const [a, b, e] = shed.sky.cubes[i]![c]!;
+            u.value.set(...([0, 1, 2].map((r) => t[r]![0] * a + t[r]![1] * b + t[r]![2] * e) as [number, number, number]));
+          }),
+        );
         if (shellKey !== shed.sky.cloud.key) ((shellKey = shed.sky.cloud.key), drawShell(shed.sky));
       }
       const sg = isTrue && f.starSky ? f.starSky : [0, 0, 0];
@@ -1196,7 +1210,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       starGeom.dispose();
       auroraSky?.dispose();
       shellLight?.dispose();
-      shellCube.dispose();
+      for (const c of shellCubes) c.into.dispose();
       weather.dispose();
       fire?.dispose();
       starMat.dispose();

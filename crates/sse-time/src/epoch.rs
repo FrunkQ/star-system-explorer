@@ -559,6 +559,8 @@ impl<'a> Ageing<'a> {
                     );
                 }
             }
+            let m_earth =
+                sse_physics::constant_or_shipped("M_earth").ok_or("no sheet row M_earth")?;
             for lp in live
                 .iter_mut()
                 .filter(|x| x.here() && x.spec.oceans && !x.boiled)
@@ -566,7 +568,7 @@ impl<'a> Ageing<'a> {
                 let flux = |t: f64, a: f64| self.star.state_at(t).star.luminosity / (a * a);
                 let runaway = sse_physics::run(
                     "sse.climate.runaway_flux",
-                    &[lp.spec.mass_me * sse_core::sheet::M_EARTH],
+                    &[lp.spec.mass_me * m_earth],
                 )
                 .map_err(|e| format!("sse.climate.runaway_flux: {e}"))?[0];
                 if flux(tb, lp.p.a) >= runaway {

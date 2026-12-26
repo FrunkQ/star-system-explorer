@@ -11,12 +11,26 @@ date's star over a world whose sea was there or not. This gives every world its 
 - Five new blocks carry the laws: `sse.climate.sea_boil_rate`, `sse.climate.steam_ground_temperature`,
   `sse.activity.xuv_share`, `sse.atmosphere.energy_limited_loss`, `sse.atmosphere.wind_stripped`. How the sum is kept is in
   `packs/base-time/pack.json` `time.worlds`; a stack without it keeps no accounts.
+- **One system** (Alex, 21:10: "DO NOT LET US HAVE repetition. Build one system to support all"). The light at which a sea starts to boil
+  was kept in three places and is one block by the world's mass, `sse.climate.runaway_flux` (Kopparapu 2014), read by
+  formation, the clock and the boil itself. A star's hard light goes by its age, its surface gravity (a swollen giant gives
+  off little) or its own heat where that is more (a new white dwarf is all hard light: `sse.light.share_below`). It lifts
+  the steam's hydrogen first, and what is left over sheds dry air too (`sse.atmosphere.light_driven_loss`, transfer `shed`).
+  Whether an air carries a fire is `sse.life.fire_spread`. Nothing here knows Ixora or Earth by name.
+- **The picture is handed the air.** `read_living_cover` with a date answers the pressure, each gas's share and the ground's
+  warmth; `ground-then.ts` only holds the steam to what the light tables follow. There is no "air is gone" switch: at no
+  pressure there is nothing to scatter, and the stars come out.
+- **The shell a dying star throws off** is the space view's own (`shellCloud`, the Light mechanism), taken from where the world
+  stands into a cube and read behind the air as the sky's dome is (`shellOver`, `gpu-surface.ts` `shellSky`). Its light falls
+  on the ground and the camera's meter reads it.
+- **The star boils on the clock** from the ground as it does from space. In a look ahead a swollen star's cells live 1.4 s
+  each and the page says how much of the star's time that is.
 - The run gains the steps the sea falls between (its own are hundreds of millions of years apart), and the events
   `seas_dry`, `steam_lost`, `air_lost`. Each step says each world's `sea_left`, `air_left` and `steam_pa`.
 - A look ahead that is kept writes its books as one derived event, `books.page`, in a form any level of the engine can use
   (`SSE4-one-engine-interface.md`). A replay writes the same one.
 - `read_living_cover` takes the sea, air and steam left. Plants go at 324 K of ground, long before the sea has fallen enough
-  to see, and it says whether they burn: heat killed them and the air holds the 16% of oxygen a fire needs.
+  to see, and it says whether they burn: heat killed them and the air still carries a fire.
 - The ground view (`renderer/src/ground-then.ts`): the sea stands lower and its bed comes out; the air thins; steam closes
   over as cloud, up to a sky of a hundred bars and more; bare ground past red heat lights the deck above it and the
   meter reads by it. On the one step at which plants have just died they stand charred, with flames and smoke
@@ -29,17 +43,28 @@ steam is gone by 6.5 Gyr, Varrow leaves the main sequence at 8.86 and swells fro
 outer layers. Shore: `--at=-11.93343,24.58686,117 --time dawn --pitch 2`; the falling sea is best from `--eye 60 --pitch=-4`.
 
 **Faults found on the way, fixed for every world.** Glowing ground was drawn white, because the camera's meter took no
-notice of its light. A bright strip stood at the horizon under a closed deck.
+notice of its light. A bright strip stood at the horizon under a closed deck. Dark bars lay across flat ground where finer
+tiles met coarser ones (`groundAtLevel`). "Find a shore" could stop in the shallows (`toWatersEdge`). A date asked for before
+the near ground had landed kept today's sea on it, because the late tiles were laid for the old date.
 
 **Stand-ins**, each a row in the fudge register: GD2-sea-boils, GD2-air-leaks, GD2-plants-heat, GD2-kept-accounts,
-GD2-steam-sky, GD2-fire. GD1's three (sea at a date, air at a date, plants' heat) are closed or replaced.
+GD2-steam-sky, GD2-fire. A black body's glow overstates a Sun-like star's own share below 120 nm. GD1's three (sea at a date, air at a date, plants' heat) are closed or replaced.
+
+**Still worked out twice, on purpose.** Formation decides which young worlds keep their first hydrogen with its own hard light
+curve (`early.rs` `xuv_fluence`, Jackson 2012) and a loss summed over a billion years (`sse.atmosphere.envelope_loss`). Joining
+them moves every grown world and the core golden, so it goes with "air that ages" (AG1, AG2), which Alex said yes to at 21:26.
+`diffusion_limited_escape` is one block that life and this both call.
+
+**What the next package needs.** One kernel answer to "this world at this date" (Alex, 21:26: "yes to all", question 5): the
+accounts' sea, air, gases and warmth, which today only `read_living_cover` gives, read by the card, the globe, the climate
+and the ground alike.
 
 **Not in it.** A kept look ahead does not yet change the world's own page: its sea and air there are still those it was
 made with (GD2-kept-accounts, for the worlds step of the engine). A white dwarf's world does not freeze its last air,
 because it has none by then; a farther world might, and does not.
 
-**Goldens.** `time.json`: the head and manifest only, because the request holds the time settings and those gained a block; the run's
-own digest has not moved. `areas/living.jsonl`: the new answers. The core golden has not moved.
+**Goldens.** `time.json`, `time-generated.json`: the time settings gained a block, and seas start to boil at 1.107 of Earth's sunlight
+for an Earth mass where it was 1.1, about 60 million years later for the Solar System. `areas/living.jsonl`: the new answers. The core golden has not moved.
 
 **Checks.** `worlds_tests.rs` (the fall by hand, nothing lost to the unit, half steps land on the same dates, nothing else of
 a run changes, a replay reaches the same head); `living_tests.rs`; `world-then.test.ts`, `ground-then.test.ts`;

@@ -124,8 +124,13 @@ export function shellCloud(s: ShedShell, at: Vec3, size: number, per_nit: number
   return { key: `shed|${s.star}|${s.seed}|${s.age_s}`, at: shape.at, sigma: shape.sigma, shape: shape.shape, phase: shape.phase, detail: { tile: volumeTile(), finer: DETAIL.finer, layings: DETAIL.layings, bend: DETAIL.bend }, rgb, origin: [-at[0], -at[1], -at[2]], size, scale: (light.lumens / (s.radius_m * s.radius_m)) * per_nit * held, pixel_sr };
 }
 
-/** Dots along a side of the cube a world's far sky takes the shell in: a sixth of a degree each; the shell is soft. */
-export const SHELL_CUBE = 512;
+/** Dots along a side of the cube a world's far sky takes the shell in: a quarter of a degree each; the shell is soft. */
+export const SHELL_CUBE = 384;
+
+type Axes = readonly [Vec3, Vec3, Vec3];
+/** The second cube's axes in the first's: turned so that corners stand where sides stood. */
+const [R2, R3, R6] = [Math.SQRT1_2, 1 / Math.sqrt(3), 1 / Math.sqrt(6)];
+const CORNERWISE: Axes = [[R2, -R2, 0], [R6, R6, -2 * R6], [R3, R3, R3]];
 
 /** The same shell from a world inside or beside it (GD2), for the far sky behind that world's air. */
 export interface ShellSky {
@@ -136,10 +141,11 @@ export interface ShellSky {
   /** Its light on level ground, over the star's: red, green, blue. */
   on_ground: Vec3;
   /**
-   * The cube's own axes in the cloud's frame, the third at the star. Each part of the shell is drawn flat to the side of
-   * the cube it falls on, so sides meet a little unevenly: this keeps the star and all round it on one of them.
+   * The axes of the two cubes it is drawn into, in the cloud's frame. Each part of the shell is drawn flat to the side of
+   * a cube it falls on, so sides meet unevenly: the first cube faces the star, a corner of the second does, and a line of
+   * sight near an edge of one is read from the other.
    */
-  axes: readonly [Vec3, Vec3, Vec3];
+  cubes: readonly [Axes, Axes];
 }
 
 /**
@@ -160,7 +166,9 @@ export function shellOver(s: ShedShell, orbit_m: number, star: Vec3, lux: number
   const k = ((lumens / (4 * Math.PI)) * Math.max(0, near)) / 4 / lux;
   const side: Vec3 = Math.abs(star[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
   const x = unit(cross(side, star));
-  return { axes: [x, cross(star, x), star], cloud: { ...cloud, key: `${cloud.key}|sky` }, gain: mean / lux, on_ground: [k * rgb[0], k * rgb[1], k * rgb[2]] };
+  const first: Axes = [x, cross(star, x), star];
+  const second = CORNERWISE.map((v) => [0, 1, 2].map((k) => v[0] * first[0][k]! + v[1] * first[1][k]! + v[2] * first[2][k]!)) as unknown as Axes;
+  return { cubes: [first, second], cloud: { ...cloud, key: `${cloud.key}|sky` }, gain: mean / lux, on_ground: [k * rgb[0], k * rgb[1], k * rgb[2]] };
 }
 
 /** The shell in words, for the view's note. */
