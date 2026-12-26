@@ -241,8 +241,8 @@ export type { FormsHere, MoonRecipe, WorldKind } from "./add-here.ts";
 export { STRETCH_WORDS, zoneTicks, stretchAt, linesAround, stripRows, auWords, DIST_RANGE, distAt, distPos } from "./system-strip.ts";
 export type { StarZones, Stretch, StripTick, StripBody, StripRow } from "./system-strip.ts";
 // Add by hand, first cut (parity P5a): a system at a point on the Your systems map, a construct under the pointer on the chart.
-export { mapPointAt, drawAt, pointNear, bearingTo, nearestPlaced, POSITION_FIELD, POSITION_UNIT_FIELD, positionEdits, placedFormation, seedSlug, starAloneSave, GROUND_KINDS, templatesFor, firstHeightKm, constructUnder, parkPiece, placeWords, spotBeside, scatterSpots, keyedShare, SCATTER_MOST, kindOfDesign, putConstructs } from "./by-hand.ts";
-export type { MapLayoutFrame, StarStart, ConstructPlace, GroundSpot, MadeFrom } from "./by-hand.ts";
+export { mapPointAt, drawAt, pointNear, bearingTo, nearestPlaced, POSITION_FIELD, POSITION_UNIT_FIELD, positionEdits, placedFormation, seedSlug, starAloneSave, GROUND_KINDS, templatesFor, firstHeightKm, worldRadiusM, constructUnder, parkPiece, placeWords, spotBeside, scatterSpots, keyedShare, SCATTER_MOST, kindOfDesign, putConstructs } from "./by-hand.ts";
+export type { MapLayoutFrame, StarStart, ConstructPlace, GroundSpot, MadeFrom, AdoptedFrom, DressingCandidate } from "./by-hand.ts";
 // Find in Look up: an element, constant or unit by name, symbol or id.
 export { findInSheet } from "./reference-find.ts";
 export type { RefHit } from "./reference-find.ts";
@@ -331,7 +331,7 @@ export { GRAMMAR_PARTS, partOfScale } from "./grammar.ts";
 export type { GrammarPart } from "./grammar.ts";
 export { CONTENTS, bundlePack, heldFiles, namedFiles, safePackPath, type Bundled } from "./pack-bundle.ts";
 export { clips, eraOf, flownBy, PART_FORMAT, PART_USES, paletteByEra, paletteByUse, partWarnings, stackPalette, shapeArea, shapeVolume, stretchPart } from "./parts.ts";
-export type { ConnectionPoint, Era, FigureMark, BrokerRules, Fitting, KindMass, StructureRule, Line as PartLine, PartsPalette, Part, PartFigure, PartKind, PartScale, PartShape, PointPlace, PortSize, ShapeRule } from "./parts.ts";
+export type { ConnectionPoint, Era, FigureMark, BrokerRules, Fitting, KindMass, StructureRule, Line as PartLine, PartsPalette, Part, PartFigure, PartKind, PartScale, PartShape, PointPlace, PortSize, RoomMass, RoomStyle, RoomTone, ShapeRule } from "./parts.ts";
 export { headingDeg, logsAlive, shipsFrom, splitAtNow, trackCovers, tracksWanted } from "./ships.ts";
 export type { DrawnRun, ShipNow, ShipsAt, ShipsGathered, Track, TrackMark, TrackPoint, TrackRun, V3 as ShipV3 } from "./ships.ts";
 export * from "./framing.ts";
@@ -339,6 +339,9 @@ export * from "./frame.ts";
 export * from "./seat-frame.ts";
 export * from "./trail.ts";
 export { massFromWords, gapWords, shieldWords, sensorLimits, sensorWords } from "./ship-sums.ts";
+export type { BaseDesignRules, BasePurpose, BaseRoomRule, BaseSums, BaseSumsAsk, PowerKind } from "./base-sums.ts";
+export { designOfSet, keptSet, type KeptSet, type SetThing } from "./base-set.ts";
+export { baseOrders, findSite, readBaseSpot, sitesFor, type BaseOrderRow, type BaseSite, type BaseSpot } from "./base-site.ts";
 export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } from "./station-sums.ts";
 // FR1: the fact table (each stored name's SI unit, shape and stability), for words and units on screen.
 export { factRow, FACTS, FACT_FAMILIES } from "../../contracts/src/generated/facts.ts";

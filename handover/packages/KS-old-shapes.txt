@@ -61,7 +61,7 @@ years crates/sse-kernel/src/clock.rs 8
 years crates/sse-kernel/src/composition.rs 3
 years crates/sse-kernel/src/cosmos.rs 3
 years crates/sse-kernel/src/dust.rs 2
-years crates/sse-kernel/src/fields.rs 3
+years crates/sse-kernel/src/fields.rs 2
 years crates/sse-kernel/src/frames.rs 1
 years crates/sse-kernel/src/galaxies.rs 75
 years crates/sse-kernel/src/glow.rs 8

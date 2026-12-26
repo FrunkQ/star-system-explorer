@@ -11,6 +11,7 @@ import type { Workspace } from "./view.ts";
 import { editedAt, PRESENCE } from "./edit.ts";
 import { yearsToSeconds } from "./intent.ts";
 import { placeKey } from "./points-of-interest.ts";
+import type { SceneSubject } from "./scene.ts";
 import { constant } from "./sheet.ts";
 
 // ── Systems on the map ──
@@ -209,7 +210,24 @@ export function scatterSpots(at: GroundSpot, radius_m: number, spread_m: number,
 }
 
 /** What a construct is made from: a pack's template, or a design the Shipyard or a pack holds. */
-export type MadeFrom = { template: string } | { design: { id: string; kind: string; label: string } };
+export type MadeFrom = { template: string } | { design: { id: string; kind: string; label: string; made?: Json } };
+
+/** Something a world's packs would put there (kernel `dressing`): a port its class calls for, a base its codes list. */
+export interface DressingCandidate {
+  id: string;
+  world: string;
+  rule: string;
+  /** The template it is made from, and its name. */
+  template: string;
+  label: string;
+  /** surface, high-orbit, low-orbit... */
+  where: string;
+  explain: string;
+  [k: string]: unknown;
+}
+
+/** Made from such a candidate, so it is not offered again; then built as `made` says (a `construct.design` value). */
+export type AdoptedFrom = { adopt: string; made: Json };
 
 /** The address segment something built to a design goes under. A design that says neither ship nor station is a site. */
 export function kindOfDesign(cls: string | undefined): string {
@@ -224,7 +242,7 @@ export function kindOfDesign(cls: string | undefined): string {
 export async function putConstructs(
   session: ViewSession,
   ws: Pick<Workspace, "noteApplied" | "branch"> & Parameters<typeof editedAt>[0],
-  ask: ({ from: MadeFrom; name: string; at: ConstructPlace[] } | { name: string; set: { from: MadeFrom; name: string; at: ConstructPlace; wrecked?: string }[] }) & { since_present_s: number; wrecked?: string; taken?: ReadonlySet<string> },
+  ask: ({ from: MadeFrom; name: string; at: ConstructPlace[] } | { name: string; set: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string }[] }) & { since_present_s: number; wrecked?: string; taken?: ReadonlySet<string>; /** The set stands at one place: the first thing's marks it, the rest join it. */ one_place?: boolean },
 ): Promise<{ ok: true; made: string[]; places: string[] } | { ok: false; message: string; made: string[] }> {
   if (ws.branch) return { ok: false, message: "a what-if takes value edits only: keep it or throw it away first", made: [] };
   if (!session.createFrom) return { ok: false, message: "ships and stations are made on the game master's machine", made: [] };
@@ -241,10 +259,11 @@ export async function putConstructs(
   // What was put before a step failed stays, and one Undo still takes it back.
   const stop = (message: string) => (note(), { ok: false as const, message, made });
   // The same thing at each spot, numbered, or a set of different things, each with its own name.
-  const things: { from: MadeFrom; name: string; at: ConstructPlace; wrecked?: string }[] = "set" in ask ? ask.set : ask.at.map((at, i) => ({ from: ask.from, at, name: ask.at.length > 1 ? `${ask.name} ${i + 1}` : ask.name }));
+  const things: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string }[] = "set" in ask ? ask.set : ask.at.map((at, i) => ({ from: ask.from, at, name: ask.at.length > 1 ? `${ask.name} ${i + 1}` : ask.name }));
   for (const { from, at, name, wrecked = ask.wrecked } of things) {
     let here = at;
-    if (at.around === "world" && at.ground && !at.ground.place) {
+    if (ask.one_place && places[0] && here.around === "world" && here.ground && !here.ground.place) here = { ...here, ground: { ...here.ground, place: places[0] } };
+    if (at.around === "world" && here.around === "world" && at.ground && !here.ground?.place) {
       const key = placeKey(name, taken);
       taken.add(key);
       const place = `${at.world}/feature:@${key}`;
@@ -257,8 +276,12 @@ export async function putConstructs(
       if (named.status !== "applied") return stop(named.status === "refused" ? named.reason : named.status === "error" ? named.message : "the place's name waits for the game master's screen");
       here = { ...at, ground: { ...at.ground, place } };
     }
-    const c = await session.createFrom({ ...from, under: constructUnder(here), name, at_s: made_at_s });
+    const c = "adopt" in from ? ((await session.adoptDressing?.(from.adopt, name, made_at_s)) ?? { ok: false as const, message: "ports and bases are made on the game master's machine" }) : await session.createFrom({ ...from, under: constructUnder(here), name, at_s: made_at_s });
     if (!c.ok) return stop(c.message);
+    if ("adopt" in from) {
+      const d = await session.send({ kind: "set_value", address: c.result.address, field: "construct.design", value: from.made, at_yr: editedAt(ws) });
+      if (d.status !== "applied") return ((made.push(c.result.address), (event_id = c.result.event_id)), stop(d.status === "refused" ? d.reason : d.status === "error" ? d.message : "its build waits for the game master's screen"));
+    }
     made.push(c.result.address);
     event_id = c.result.event_id;
     const logged = await session.logFlight({ construct: c.result.address, at_s: ask.since_present_s, piece: parkPiece(here, ask.since_present_s, wrecked) });
@@ -268,4 +291,12 @@ export async function putConstructs(
   }
   note();
   return { ok: true, made, places };
+}
+
+/** A world's radius from the facts its card shows, metres; about a small moon's where none is known. */
+export function worldRadiusM(x: Pick<SceneSubject, "facts">): number {
+  const f = (k: string) => x.facts.find((q) => q.field === k)?.value;
+  const km = f("radius_km");
+  const re = f("radius_earth");
+  return typeof km === "number" ? km * 1000 : typeof re === "number" ? re * constant("R_earth_mean") : 1e6;
 }

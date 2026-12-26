@@ -521,6 +521,12 @@ export interface ViewSession {
   /** A station's figures from the kernel's station blocks (SS2 `station_sums`): ask once for what its shape is sized
    * from, then with the shape's `frame` for spin, strength, escape speed and berths. */
   stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }>;
+  /** SD5: settings blocks by key as the packs in force have them, the topmost pack's first (`settings_in_force`); a key no
+   * pack carries is missing. A screen reads its rules here, never from a built-in pack file. */
+  settings(keys: readonly string[]): Promise<Record<string, unknown>>;
+  /** BM1: what a base needs of its people and its spot (`base_sums`): ask once for what it is laid out from, then with
+   * the `shell_m2` its layout drew for the heat it loses. */
+  baseSums(ask: import("./base-sums.ts").BaseSumsAsk): Promise<{ ok: true; sums: import("./base-sums.ts").BaseSums } | { ok: false; code: string; message: string }>;
   keepDesign(design: import("./ship-design.ts").ShipDesign, opts?: { reason?: string; source?: string }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   withdrawDesign(id: string): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   /** YD1: judge one part (`sse.part/1`) against the setting's technology: Real, Plausible, Fictional or Unjudged, with
@@ -538,6 +544,10 @@ export interface ViewSession {
   templates?(): Promise<{ ok: true; templates: import("./constructs.ts").ConstructTemplate[] } | { ok: false; code: string; message: string }>;
   /** Make an object from a template under `under` (kernel `create`): its facts and tags as one universe event, its kept values in the record. GM only. */
   createFrom?(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
+  /** What a world's packs would put there (kernel `dressing`: a Traveller world's port and bases by its codes), not yet adopted or held off. GM only. */
+  dressing?(scope: string): Promise<{ ok: true; candidates: import("./by-hand.ts").DressingCandidate[] } | { ok: false; code: string; message: string }>;
+  /** Make one of them real, as an object of the campaign's own (kernel `adopt_dressing`). GM only. */
+  adoptDressing?(candidate: string, name?: string, at_s?: number | bigint): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }>;
   /** Take an object made from a template out of play (kernel `retire`); nothing is deleted. GM only. */
   retire?(address: string, reason?: string, at_s?: number | bigint): Promise<{ ok: true; event_id: string } | { ok: false; code: string; message: string }>;
   /** The record at `address` (kernel `record`): its notes, kept values with their history, and actors. GM only: seats get disclosures. */
@@ -2327,6 +2337,18 @@ export class Session implements ViewSession {
     return r.type === "station_sums_are" ? { ok: true, sums: (r as unknown as { sums: import("./station-sums.ts").StationSums }).sums } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  /** Settings blocks as the packs in force have them (`settings_in_force`). */
+  async settings(keys: readonly string[]): Promise<Record<string, unknown>> {
+    const r = await this.#call({ op: "settings_in_force", keys: [...keys] } as unknown as Json);
+    return r.type === "settings_are" ? (r.settings as Record<string, unknown>) : {};
+  }
+
+  /** BM1: a base's figures from the kernel's base blocks (`base_sums`). */
+  async baseSums(ask: import("./base-sums.ts").BaseSumsAsk): Promise<{ ok: true; sums: import("./base-sums.ts").BaseSums } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "base_sums", ...ask } as unknown as Json);
+    return r.type === "base_sums_are" ? { ok: true, sums: (r as unknown as { sums: import("./base-sums.ts").BaseSums }).sums } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
   /** SD1: keep a ship design in the campaign (shared, logged); a later keep of the same id replaces it. */
   async keepDesign(design: import("./ship-design.ts").ShipDesign, opts: { reason?: string; source?: string } = {}): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master keeps the campaign's designs; seats ask" };
@@ -2400,6 +2422,18 @@ export class Session implements ViewSession {
   async createFrom(ask: import("./by-hand.ts").MadeFrom & { under: string; key?: string; name?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "ships and stations are made on the game master's machine" };
     const w = await this.#write("create", { ...("design" in ask ? { design: ask.design } : { template: ask.template }), under: ask.under, ...(ask.key ? { key: ask.key } : {}), ...(ask.name ? { name: ask.name } : {}), at_s: typeof ask.at_s === "bigint" ? secondsNotAfter(ask.at_s) : (ask.at_s ?? 0) });
+    return !w.ok ? w : w.reply.type === "created" ? { ok: true, result: w.reply as unknown as import("./constructs.ts").Created } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async dressing(scope: string): Promise<{ ok: true; candidates: import("./by-hand.ts").DressingCandidate[] } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master sees what a world's codes call for" };
+    const r = await this.#call({ op: "dressing", scope });
+    return r.type === "dressed" ? { ok: true, candidates: (r as unknown as { candidates: import("./by-hand.ts").DressingCandidate[] }).candidates } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async adoptDressing(candidate: string, name?: string, at_s?: number | bigint): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "ports and bases are made on the game master's machine" };
+    const w = await this.#write("adopt_dressing", { candidate, ...(name ? { name } : {}), at_s: typeof at_s === "bigint" ? secondsNotAfter(at_s) : (at_s ?? 0) });
     return !w.ok ? w : w.reply.type === "created" ? { ok: true, result: w.reply as unknown as import("./constructs.ts").Created } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 

@@ -40,12 +40,20 @@ fn wind_at(d: f64) -> Option<sse_field::Wind> {
     })
 }
 
+/// A shield's yearly doses, mSv: in open space here, and on the ground (the
+/// mean over the globe).
+fn yearly_msv(s: &sse_field::Shield) -> (f64, f64) {
+    (s.free_space_msv_yr, s.surface_mean_msv_yr)
+}
+
 /// A one-line digest of a world's read, for shading a chart.
 fn glance(r: &sse_field::FieldRead, field: &str, dynamo_now: Option<bool>) -> serde_json::Value {
-    let shield = r.shield.as_ref();
-    let share = shield
-        .filter(|s| s.free_space_msv_yr > 0.0)
-        .map(|s| s.surface_mean_msv_yr / s.free_space_msv_yr);
+    let share = r
+        .shield
+        .as_ref()
+        .map(yearly_msv)
+        .filter(|(open, _)| *open > 0.0)
+        .map(|(open, ground)| ground / open);
     serde_json::json!({
         "held_off_by": r.obstacle.kind,
         "bubble_m": r.obstacle.standoff_m,
@@ -210,4 +218,57 @@ pub(crate) fn read_system(
         out.push(v);
     }
     Ok(Response::FieldRead { bodies: out })
+}
+
+/// The dose on a world's open ground, Sv a second (BM1): a planet's from its
+/// system's field read; a moon's read here as a body of its own in the star's
+/// wind, with its air and no field (its planet's field, which would turn some
+/// rays aside and may bring belts of its own, is left out: fudge BM1-moon-dose).
+pub(crate) fn ground_dose_sv_s(
+    ch: &Chronicle,
+    seed: &sse_core::Seed,
+    system: &Address,
+    run: Option<&SystemRun>,
+    sheet: &sse_reference::Reference,
+    world: &str,
+    c: &sse_climate::Conditions,
+) -> Option<f64> {
+    // The field stage gives thousandths of a sievert over a Julian year.
+    let per_s = 1.0e-3 / crate::clock::JULIAN_YEAR_S;
+    if let Ok(Response::FieldRead { bodies }) = read_system(ch, seed, system, None, run, sheet) {
+        if let Some(b) = bodies.iter().find(|b| b["address"] == world) {
+            let shield = serde_json::from_value(b["shield"].clone()).ok()?;
+            return Some(yearly_msv(&shield).1 * per_s);
+        }
+    }
+    let body = sse_field::Body {
+        address: world.to_string(),
+        radius_m: c.radius_m,
+        moment_a_m2: 0.0,
+        air: (c.pressure_bar > 0.0).then(|| sse_field::Air {
+            surface_pressure_pa: c.pressure_bar * 1e5,
+            scale_height_m: c.scale_height_m(),
+        }),
+        // The wind shapes a bubble and no part of the dose: any orbit's serves.
+        wind: wind_at(AU)?,
+        host: None,
+        layers: vec![],
+        surface_gravity_m_s2: c.gravity_m_s2,
+        free_space_dose_msv_day: None,
+        orbits_m: vec![],
+        magnetic_tilt_deg: 0.0,
+        plasma_source_kg_s: 0.0,
+        pedersen_conductance_s: 0.0,
+        moons: vec![],
+        spin_period_s: 0.0,
+        upper_air: None,
+        rings_outer_m: 0.0,
+        gm_m3_s2: 0.0,
+        radial_diffusion_d0_per_s: 0.0,
+        polarity: 0.0,
+    };
+    let set = crate::systems::field_settings(sheet);
+    let r = sse_kept::get::<sse_field::Read>(&(&body, &set));
+    let shield = r.as_ref().as_ref().ok()?.shield.as_ref()?;
+    Some(yearly_msv(shield).1 * per_s)
 }

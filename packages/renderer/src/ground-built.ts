@@ -14,8 +14,8 @@ import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { attribute, uniform, vec3 } from "three/tsl";
 import { keyedShare, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { settle, shipFooting } from "./lander-rest.ts";
-import { doorOf, isRoom } from "./room-pieces.ts";
-import { buildPieces, frameOf, placeBuild, roomAt, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
+import { doorOf, isRoom, roomSkirt } from "./room-pieces.ts";
+import { buildPieces, frameOf, placeBuild, roomAt, type BuildRecipe, type BuiltWay, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, SURFACE_OF, type ShipMesh, type Surface } from "./ship-mesh.ts";
 import type { Piece } from "./ship-design.ts";
 import { linear255 } from "./srgb.ts";
@@ -60,16 +60,20 @@ export interface BuiltModel {
   /** With no slab but rooms on legs (room-pieces.ts): where the legs stand, (y, z), and how far out the rooms reach.
    * It is founded as a slab is, level over the highest ground, each leg carried down. */
   legs?: { at: [number, number][]; radius_m: number };
+  /** Rooms that sit on the ground, or under soil: their outlines at the ground, (y, z), carried down as walls on a slope. */
+  skirts?: { o: [number, number][]; soil: boolean }[];
   /** Its ways in, (y, z), a little outside each: where a track worn to it ends. */
   doors: [number, number][];
   /** The deck a craft may land on, when a part of it is one and nothing stands on that part but its marking. */
   deck?: BuiltDeck;
   lamps: BuiltLamp[];
+  /** Ways laid out with it, metres east and north of its middle (ground-tracks.ts). */
+  ways?: readonly BuiltWay[];
 }
 
 const HULL: V3 = [0.6, 0.58, 0.54];
 /** Glass and openings, and frames and legs, whatever the part is painted: authored for the picture (fudge register, JD3-rooms). */
-export const TONES: Record<NonNullable<Piece["tone"]>, V3> = { dark: [0.025, 0.028, 0.03], trim: [0.16, 0.155, 0.145] };
+export const TONES: Record<NonNullable<Piece["tone"]>, V3> = { dark: [0.025, 0.028, 0.03], trim: [0.16, 0.155, 0.145], glass: [0.07, 0.13, 0.12], light: [0.6, 0.6, 0.56], soil: [0.2, 0.175, 0.145] };
 
 /** A part's paint as a linear albedo; a named finish (or none) leaves the style's own colour. */
 export function paintOf(p: string | undefined): V3 | null {
@@ -132,7 +136,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   const paint = new Map(placed.map((q) => [q.key, paintOf(q.built.paint)]));
   const byColour = new Map<string, typeof pieces>();
   for (const p of pieces) {
-    const k = p.tone ? TONES[p.tone].join() : p.part ? (paint.get(p.part)?.join() ?? "") : "";
+    const k = p.tone ? (paintOf(p.hue) ?? TONES[p.tone]).join() : p.part ? (paint.get(p.part)?.join() ?? "") : "";
     (byColour.get(k) ?? (byColour.set(k, []), byColour.get(k)!)).push(p);
   }
   const pos: number[] = [];
@@ -155,6 +159,9 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   const rooms = placed.filter((q) => isRoom(q.part.shape)).map(roomAt);
   // A leg is a room's post that starts at the ground.
   const legs = slab ? [] : pieces.filter((p) => rooms.some((r) => r.key === p.part && !r.upper) && p.tone === "trim" && !p.prism && p.x1 - p.x0 > 1 && p.x0 <= mesh.bounds[0][0] + 1e-3).map((p): [number, number] => [p.y, p.z]);
+  const skirts = slab ? [] : rooms.map((r) => roomSkirt(r, rooms)).filter((x) => x !== null);
+  // What sits on the ground is founded as legs are: level over the highest ground under any corner of it.
+  const feet = [...legs, ...skirts.flatMap((k) => k.o)];
   return {
     positions: new Float32Array(pos),
     normals: new Float32Array(nor),
@@ -163,10 +170,12 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     bounds: mesh.bounds,
     mesh,
     ...(slab ? { slab: { radius_m: slab.part.shape.radius_m, sides: slab.part.shape.sides ?? 24, top_m: slab.x0 + slab.part.shape.length_m } } : {}),
-    ...(legs.length ? { legs: { at: legs, radius_m: Math.max(...legs.map((p) => Math.hypot(...p))) } } : {}),
+    ...(feet.length ? { legs: { at: feet, radius_m: Math.max(...feet.map((p) => Math.hypot(...p))) } } : {}),
+    ...(skirts.length ? { skirts } : {}),
     ...(deck ? { deck } : {}),
     doors: rooms.map(doorOf).filter((d) => d !== null),
     lamps: [...lampsOf(placed), ...runningLights(placed, lightsSetting(recipe, placed)).map(({ key: _on, ...l }): BuiltLamp => ({ ...l, aim: [1, 0, 0] }))],
+    ...(recipe.ways?.length ? { ways: recipe.ways } : {}),
   };
 }
 
@@ -315,6 +324,23 @@ function legsDown(at: readonly [number, number][], stern: number): { positions: 
   return out;
 }
 
+/** Walls carried down from outlines at a design's stern, one metre deep here and stretched when placed. */
+function skirtsDown(outlines: readonly (readonly (readonly [number, number])[])[], stern: number): { positions: number[]; normals: number[]; indices: number[] } {
+  const out = { positions: [] as number[], normals: [] as number[], indices: [] as number[] };
+  for (const o of outlines)
+    o.forEach((a, i) => {
+      const b = o[(i + 1) % o.length]!;
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const base = out.positions.length / 3;
+      for (const [x, p] of [[stern, a], [stern, b], [stern - 1, b], [stern - 1, a]] as const) {
+        out.positions.push(x, p[0], p[1]);
+        out.normals.push(0, (b[1] - a[1]) / l, -(b[0] - a[0]) / l);
+      }
+      out.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    });
+  return out;
+}
+
 /** Bare concrete's reflectance and a wreck's scorched share of its own: authored for the picture (fudge register, "Built things on the ground"). */
 const CONCRETE: V3 = [0.3, 0.29, 0.27];
 const SCORCHED = 0.45;
@@ -339,7 +365,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const whole = uShade(1);
   const burnt = uShade(SCORCHED);
   const footing = new MeshBasicNodeMaterial({ side: DoubleSide });
-  footing.colorNode = paint.lit(vec3(...CONCRETE));
+  footing.colorNode = paint.lit(attribute("albedo", "vec3") as Node<"vec3">);
   const lampMat = new MeshBasicNodeMaterial();
   lampMat.colorNode = paint.glow(uLamp);
   // One more material for each colour and each beat a marker flashes at.
@@ -372,10 +398,23 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     body.setIndex(new BufferAttribute(m.indices, 1));
     let foot: BufferGeometry | null = null;
     if (m.slab || m.legs) {
-      const f = m.slab ? foundation(m.slab, m.bounds[0][0]) : legsDown(m.legs!.at, m.bounds[0][0]);
+      const stern = m.bounds[0][0];
+      const onLegs = new Set(m.skirts?.flatMap((k) => k.o));
+      const f = m.slab ? foundation(m.slab, stern) : legsDown(m.legs!.at.filter((p) => !onLegs.has(p)), stern);
+      const tones = f.positions.length / 3;
+      const rgb: number[] = Array.from({ length: tones }, () => CONCRETE).flat();
+      for (const soil of [false, true]) {
+        const k = skirtsDown((m.skirts ?? []).filter((x) => x.soil === soil).map((x) => x.o), stern);
+        const base = f.positions.length / 3;
+        f.positions.push(...k.positions);
+        f.normals.push(...k.normals);
+        f.indices.push(...k.indices.map((i) => i + base));
+        for (let i = 0; i < k.positions.length / 3; i++) rgb.push(...(soil ? TONES.soil : CONCRETE));
+      }
       foot = new BufferGeometry();
       foot.setAttribute("position", new BufferAttribute(new Float32Array(f.positions), 3));
       foot.setAttribute("normal", new BufferAttribute(new Float32Array(f.normals), 3));
+      foot.setAttribute("albedo", new BufferAttribute(new Float32Array(rgb), 3));
       foot.setIndex(f.indices);
     }
     const g = { body, foot };

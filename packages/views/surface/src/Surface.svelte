@@ -1046,7 +1046,7 @@
   let builtLitShown = $state(0);
   const clearList: { x: number; y: number; r: number }[] = [];
   /** The yards and tracks worn round what stands here (ground-tracks.ts). */
-  const wornHere = $derived(wornGround(things.filter((t) => (t.model.slab || t.model.legs) && !t.wrecked).map((t) => ({ at_m: t.at_m, radius_m: t.model.slab?.radius_m ?? t.model.legs!.radius_m, doors: t.model.doors.map(([y, z]): [number, number] => [t.at_m[0] + y, t.at_m[1] + z]) }))));
+  const wornHere = $derived(wornGround(things.filter((t) => (t.model.slab || t.model.legs) && !t.wrecked).map((t) => ({ at_m: t.at_m, radius_m: t.model.slab?.radius_m ?? t.model.legs!.radius_m, doors: t.model.doors.map(([y, z]): [number, number] => [t.at_m[0] + y, t.at_m[1] + z]), ways: t.model.ways }))));
   /** The top of a slab under a point, metres; NaN off every slab. */
   function slabTop(x: number, y: number): number {
     for (const { thing: t, stand } of stands) {

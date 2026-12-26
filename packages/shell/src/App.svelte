@@ -27,7 +27,7 @@
   import MakeSystem from "./MakeSystem.svelte";
   import AddHere from "./AddHere.svelte";
   import { AddConstruct } from "../../views/constructs/src/index.ts";
-  import { constant as sheetConstant, firstHeightKm, freeOrbit, type ConstructPlace, type SceneSubject } from "../../ui-contract/src/index.ts";
+  import { firstHeightKm, freeOrbit, worldRadiusM, type ConstructPlace, type SceneSubject } from "../../ui-contract/src/index.ts";
   import StartSheet, { type StartAction } from "./StartSheet.svelte";
   import Walk from "./guide/Walk.svelte";
   import { WALKS, walkById } from "./guide/walks.ts";
@@ -2778,14 +2778,8 @@
   // says how far out, or rests on a world to go above it; at a world chosen from its menu, the picker opens at once.
   let constructDialog: HTMLDialogElement | undefined = $state();
   let constructAt = $state<ConstructPlace | null>(null);
-  const radiusM = (x: SceneSubject): number => {
-    const f = (k: string) => x.facts.find((q) => q.field === k)?.value;
-    const km = f("radius_km");
-    const re = f("radius_earth");
-    return typeof km === "number" ? km * 1000 : typeof re === "number" ? re * sheetConstant("R_earth_mean") : 1e6;
-  };
   function constructPlaceAt(world: SceneSubject | null, a_au = 1, angle_deg = 0): ConstructPlace {
-    return world && world.kind !== "star" ? { around: "world", world: world.address, label: world.label, radius_m: radiusM(world), height_km: firstHeightKm(radiusM(world)), angle_deg } : { around: "star", system: scene.system, a_au, angle_deg };
+    return world && world.kind !== "star" ? { around: "world", world: world.address, label: world.label, radius_m: worldRadiusM(world), height_km: firstHeightKm(worldRadiusM(world)), angle_deg } : { around: "star", system: scene.system, a_au, angle_deg };
   }
   function showConstruct(p: ConstructPlace) {
     constructAt = p;
@@ -4083,6 +4077,10 @@
   .seats-dialog {
     max-width: 640px;
     width: calc(100vw - 32px);
+  }
+  /* The base maker's picture and floor plan want room. */
+  .seats-dialog:has(:global([data-base-maker])) {
+    max-width: 920px;
   }
   .make-dialog {
     box-sizing: border-box;

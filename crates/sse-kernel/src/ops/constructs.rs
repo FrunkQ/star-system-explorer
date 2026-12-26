@@ -28,7 +28,12 @@ impl Kernel {
                 .get(&template)
                 .ok_or_else(|| err("unknown_template", format!("no template {template}")))?
                 .clone(),
-            (None, Some(d)) => sse_trigger::templates::Template::built_to(&d.id, &d.kind, &d.label),
+            (None, Some(d)) => sse_trigger::templates::Template::built_to(
+                &d.id,
+                &d.kind,
+                &d.label,
+                d.made.as_ref(),
+            ),
             _ => {
                 return Err(err(
                     "bad_request",

@@ -18,6 +18,12 @@ pub struct BuiltTo {
     pub id: String,
     pub kind: String,
     pub label: String,
+    /// What `construct.design` holds, for a thing that is one of its kind and
+    /// keeps its own (`{build: ...}`, or a station's shape) rather than
+    /// pointing at a kept design (BM1: a base laid out for its spot).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "unknown")]
+    pub made: Option<serde_json::Value>,
 }
 
 /// Cost class of an operation in deterministic work units (build plan 2).
@@ -4094,6 +4100,83 @@ pub enum Request {
         )]
         frame: Option<sse_nav::station::Frame>,
     },
+    /// SD5: settings blocks by key as the packs in force have them (a pack's
+    /// `provides.other.<key>`): the topmost loaded pack's, else the built-in
+    /// one, so a campaign's pack reaches the screens. A key no pack carries is
+    /// left out of the answer.
+    #[op(
+        trivial,
+        reads,
+        answers = "settings_are",
+        edge = "copies the named blocks out of the loaded packs"
+    )]
+    SettingsInForce { keys: Vec<String> },
+    /// BM1: what a base on the ground needs of its people and its spot: the
+    /// wall that holds its air, soil over the roof against radiation, power
+    /// (sun or a reactor, and why), panels, night store, radiators and the
+    /// wind's push. Ask once with the spot's figures, then again with
+    /// `shell_m2`, the walls the layout drew, for the heat they lose. Give the
+    /// `world` and what is not said of the spot is read from it; what is still
+    /// not known is left out, and so is what needs it.
+    #[op(
+        trivial,
+        reads,
+        answers = "base_sums_are",
+        edge = "a few blocks; with a world, one world's conditions and its system's field read"
+    )]
+    BaseSums {
+        population: f64,
+        /// The world it stands on: its air, warmth, sunlight, day and radiation
+        /// in the open are read from it wherever they are not given below.
+        #[serde(default)]
+        #[ts(optional)]
+        world: Option<String>,
+        /// A row of the rules' `people`; default the first.
+        #[serde(default)]
+        #[ts(optional)]
+        people: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        pressure_pa: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        temperature_k: Option<f64>,
+        /// Radiation in the open, Sv a second.
+        #[serde(default)]
+        #[ts(optional)]
+        dose_sv_s: Option<f64>,
+        /// Starlight at the top of the air, W/m2.
+        #[serde(default)]
+        #[ts(optional)]
+        insolation_w_m2: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        latitude_deg: Option<f64>,
+        /// The day under the star; left out where one face keeps to it.
+        #[serde(default)]
+        #[ts(optional)]
+        solar_day_s: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        gust_m_s: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        air_molar_mass_kg_mol: Option<f64>,
+        /// The outer walls the layout drew, m2.
+        #[serde(default)]
+        #[ts(optional)]
+        shell_m2: Option<f64>,
+        /// How many there are of each room or thing beside it that draws power
+        /// of its own (the rules' `loads`), by id.
+        #[serde(default)]
+        #[ts(optional, as = "Option<std::collections::BTreeMap<String, f64>>")]
+        loads: std::collections::BTreeMap<String, f64>,
+        /// What it is to run on: "solar", "fission", "fusion", or solar and
+        /// one of the others. Left out, what suits the spot.
+        #[serde(default)]
+        #[ts(optional, as = "Option<Vec<String>>")]
+        power: Vec<String>,
+    },
     /// V8 flight log: write one entry of a construct's log on the record,
     /// written at `at_s` (the campaign clock). Give one of `piece` (sse-nav
     /// `Piece`: `{from_s, to_s?, state, mark, src?, why?}`), `event`
@@ -7490,6 +7573,16 @@ pub enum Response {
     },
     /// `station_sums`: the station's figures (sse-nav `StationSums`).
     StationSumsAre {
+        #[ts(type = "unknown")]
+        sums: serde_json::Value,
+    },
+    /// `settings_in_force`: each block by its key.
+    SettingsAre {
+        #[ts(type = "Record<string, unknown>")]
+        settings: std::collections::BTreeMap<String, serde_json::Value>,
+    },
+    /// `base_sums`: the base's figures (sse-nav `BaseSums`).
+    BaseSumsAre {
         #[ts(type = "unknown")]
         sums: serde_json::Value,
     },

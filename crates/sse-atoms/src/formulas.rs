@@ -69,6 +69,8 @@ pub const FAMILIES: &[&str] = &[
     "sound",
     // Living things that feed on light (VG1, VG4).
     "life",
+    // What a base on the ground needs of its world (BM1).
+    "base",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries

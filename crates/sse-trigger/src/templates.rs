@@ -74,8 +74,9 @@ pub struct Template {
 
 impl Template {
     /// What something built to a design starts from: nothing but the design it
-    /// is built to. Its figures are the design's, worked out where they are read.
-    pub fn built_to(design: &str, kind: &str, label: &str) -> Self {
+    /// is built to, or what it is made of where it is one of its kind. Its figures
+    /// are the design's, worked out where they are read.
+    pub fn built_to(design: &str, kind: &str, label: &str, made: Option<&J>) -> Self {
         Template {
             pack: "gm".into(),
             version: "1".into(),
@@ -85,7 +86,8 @@ impl Template {
                 label: label.into(),
                 facts: [(
                     "construct.design".to_string(),
-                    serde_json::json!({ "design": design }),
+                    made.cloned()
+                        .unwrap_or_else(|| serde_json::json!({ "design": design })),
                 )]
                 .into(),
                 kept: BTreeMap::new(),

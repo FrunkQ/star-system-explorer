@@ -74,6 +74,7 @@ pub(crate) const READS: &[Read] = &[
             "ship_design",
             "builds",
             "station_design",
+            "base_design",
             "tech",
             "sensors",
             "designs",

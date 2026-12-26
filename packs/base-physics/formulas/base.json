@@ -1,0 +1,684 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.base",
+ "about": "What a base on the ground needs of its world (BM1): the closed forms the base maker reads through the kernel's base_sums op. The wall that holds its air, the soil that stops radiation, heat through the walls, sunlight and the night's store, the wind's push, and how far off a reactor stands; room, panels, radiators and the density of air come from the ship, station and air blocks.",
+ "atoms": [
+  {
+   "id": "sse.base.pressure_wall",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "inside_pressure",
+     "letter": "pin"
+    },
+    {
+     "port": "outside_pressure",
+     "letter": "po"
+    },
+    {
+     "port": "room_radius",
+     "letter": "r"
+    },
+    {
+     "port": "yield_strength",
+     "letter": "s"
+    },
+    {
+     "port": "safety",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "wall_thickness",
+     "letter": "t"
+    }
+   ],
+   "checks": [
+    {
+     "port": "inside_pressure",
+     "min": 0,
+     "finite": true,
+     "says": "pressure must be zero or more, got {}"
+    },
+    {
+     "port": "outside_pressure",
+     "min": 0,
+     "finite": true,
+     "says": "pressure must be zero or more, got {}"
+    },
+    {
+     "port": "room_radius",
+     "min": 0,
+     "finite": true,
+     "says": "radius must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Young and Budynas 2002, Roark's Formulas for Stress and Strain. chapter 13 (thin cylinder under pressure). https://openlibrary.org/isbn/007072542X"
+   ],
+   "shown": "t = |p_in − p_out| r k / s",
+   "equation": {
+    "name": "How thick a room's wall must be to hold its air",
+    "formula": "dp = max(pin - po, po - pin)\nt = dp * r * k / s",
+    "inputs": {
+     "pin": {
+      "kind": "base.inside_pressure",
+      "unit": "Pa",
+      "name": "pressure of the air inside"
+     },
+     "po": {
+      "kind": "base.outside_pressure",
+      "unit": "Pa",
+      "name": "pressure of the air outside"
+     },
+     "r": {
+      "kind": "base.room_radius",
+      "unit": "m",
+      "name": "half the room's width"
+     },
+     "s": {
+      "kind": "base.yield_strength",
+      "unit": "Pa",
+      "name": "strength of the wall's metal"
+     },
+     "k": {
+      "kind": "station.safety",
+      "unit": "1",
+      "name": "safety factor"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "base.wall_thickness",
+      "unit": "m",
+      "name": "thickness of the wall"
+     }
+    },
+    "source": {
+     "text": "Young and Budynas 2002, Roark's Formulas for Stress and Strain",
+     "url": "https://openlibrary.org/isbn/007072542X",
+     "where": "chapter 13 (thin cylinder under pressure)"
+    },
+    "explain": {
+     "curious": "On an airless world every square metre of wall is pushed out by ten tonnes of the air inside. Where the air outside matches, the wall only keeps the rain off.",
+     "science": "Hoop stress in a thin cylinder, dp r / t, held to the yield strength over a safety factor. For a crushing outside pressure this is the least it could be: buckling, which comes sooner, is not counted."
+    },
+    "examples": [
+     {
+      "pin": 100000.0,
+      "po": 0.0,
+      "r": 2.0,
+      "s": 400000000.0,
+      "k": 4.0,
+      "t": 0.002
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.base.cover_depth",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "open_dose",
+     "letter": "D0"
+    },
+    {
+     "port": "allowed_dose",
+     "letter": "Dm"
+    },
+    {
+     "port": "attenuation",
+     "letter": "L"
+    },
+    {
+     "port": "soil_density",
+     "letter": "rho"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "cover_mass",
+     "letter": "x"
+    },
+    {
+     "port": "cover_depth",
+     "letter": "d"
+    }
+   ],
+   "checks": [
+    {
+     "port": "open_dose",
+     "min": 0,
+     "finite": true,
+     "says": "dose rate must be zero or more, got {}"
+    },
+    {
+     "port": "allowed_dose",
+     "min": 0,
+     "finite": true,
+     "says": "dose rate must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Dartnell, L. R., Desorgher, L., Ward, J. M. and Coates, A. J. 2007, Modelling the surface and subsurface Martian radiation environment: Implications for astrobiology, Geophys. Res. Lett. 34, L02207. dose against depth. doi:10.1029/2006GL027494"
+   ],
+   "shown": "d = L ln(D₀ / D_max) / ρ",
+   "equation": {
+    "name": "How much soil keeps the radiation out",
+    "formula": "x = if D0 <= Dm then 0 * L else L * ln(D0 / Dm)\nd = x / rho",
+    "inputs": {
+     "D0": {
+      "kind": "base.open_dose",
+      "unit": "m2 s-3",
+      "name": "dose rate out in the open"
+     },
+     "Dm": {
+      "kind": "base.allowed_dose",
+      "unit": "m2 s-3",
+      "name": "dose rate the people may take"
+     },
+     "L": {
+      "kind": "base.soil_attenuation",
+      "unit": "kg m-2",
+      "name": "mass of soil that cuts the dose to 1/e"
+     },
+     "rho": {
+      "kind": "base.soil_density",
+      "unit": "kg m-3",
+      "name": "density of the heaped soil"
+     }
+    },
+    "outputs": {
+     "x": {
+      "kind": "base.cover_mass",
+      "unit": "kg m-2",
+      "name": "soil on each square metre"
+     },
+     "d": {
+      "kind": "base.cover_depth",
+      "unit": "m",
+      "name": "depth of the soil"
+     }
+    },
+    "source": {
+     "text": "Dartnell, L. R., Desorgher, L., Ward, J. M. and Coates, A. J. 2007, Modelling the surface and subsurface Martian radiation environment: Implications for astrobiology, Geophys. Res. Lett. 34, L02207",
+     "doi": "10.1029/2006GL027494",
+     "where": "dose against depth"
+    },
+    "explain": {
+     "curious": "The cheapest shield is the ground. A couple of metres of soil over the roof turns the Moon's radiation into something a person can live under for years.",
+     "science": "Exponential attenuation by mass above the roof: cosmic rays and the particles they knock loose fall by 1/e in about 1.6 tonnes on each square metre. The small rise in the first tens of centimetres is left out, so a thin cover is flattered."
+    },
+    "examples": [
+     {
+      "D0": 2.718281828459045e-08,
+      "Dm": 1e-08,
+      "L": 1600.0,
+      "rho": 1600.0,
+      "x": 1600.0,
+      "d": 1.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.base.wall_heat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wall_transmittance",
+     "letter": "U"
+    },
+    {
+     "port": "shell_area",
+     "letter": "A"
+    },
+    {
+     "port": "inside_temperature",
+     "letter": "Ti"
+    },
+    {
+     "port": "outside_temperature",
+     "letter": "To"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "heat_loss",
+     "letter": "Q"
+    }
+   ],
+   "checks": [
+    {
+     "port": "shell_area",
+     "min": 0,
+     "finite": true,
+     "says": "area must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Bergman, T. L., Lavine, A. S., Incropera, F. P. and DeWitt, D. P. 2011, Fundamentals of Heat and Mass Transfer, 7th edn, Wiley. section 3.1 (overall heat transfer coefficient). https://openlibrary.org/isbn/9780470501979"
+   ],
+   "shown": "Q = U A (T_in − T_out)",
+   "equation": {
+    "name": "How much heat goes through the walls",
+    "formula": "Q = U * A * (Ti - To)",
+    "inputs": {
+     "U": {
+      "kind": "base.wall_transmittance",
+      "unit": "W m-2 K-1",
+      "name": "heat a square metre of wall lets through for each degree"
+     },
+     "A": {
+      "kind": "base.shell_area",
+      "unit": "m2",
+      "name": "outer area of the base"
+     },
+     "Ti": {
+      "kind": "base.inside_temperature",
+      "unit": "K",
+      "name": "temperature inside"
+     },
+     "To": {
+      "kind": "base.outside_temperature",
+      "unit": "K",
+      "name": "temperature outside"
+     }
+    },
+    "outputs": {
+     "Q": {
+      "kind": "base.heat_loss",
+      "unit": "W",
+      "name": "heat lost through the walls (gained when negative)"
+     }
+    },
+    "source": {
+     "text": "Bergman, T. L., Lavine, A. S., Incropera, F. P. and DeWitt, D. P. 2011, Fundamentals of Heat and Mass Transfer, 7th edn, Wiley",
+     "url": "https://openlibrary.org/isbn/9780470501979",
+     "where": "section 3.1 (overall heat transfer coefficient)"
+    },
+    "explain": {
+     "curious": "A cold world pulls heat out of every wall, and a hot one pushes it in. A base on Titan spends power to stay warm; one on Venus spends it to stay cool.",
+     "science": "Overall heat transfer: transmittance times area times the difference in temperature. One figure stands for insulation, surface films and joints; sunlight on the walls is left out."
+    },
+    "examples": [
+     {
+      "U": 0.5,
+      "A": 100.0,
+      "Ti": 300.0,
+      "To": 200.0,
+      "Q": 5000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.base.day_mean_sunlight",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "noon_sunlight",
+     "letter": "S"
+    },
+    {
+     "port": "latitude_cosine",
+     "letter": "cl"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mean_sunlight",
+     "letter": "F"
+    }
+   ],
+   "checks": [
+    {
+     "port": "noon_sunlight",
+     "min": 0,
+     "finite": true,
+     "says": "sunlight must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Hartmann, D. L. 1994, Global Physical Climatology, Academic Press. chapter 2 (daily insolation). https://openlibrary.org/isbn/9780123285300"
+   ],
+   "shown": "F = S cos φ / π",
+   "equation": {
+    "name": "How much sunlight flat ground gets, day and night together",
+    "formula": "F = S * max(cl, 0) / pi",
+    "inputs": {
+     "S": {
+      "kind": "base.noon_sunlight",
+      "unit": "W m-2",
+      "name": "sunlight above the air, face on to the star"
+     },
+     "cl": {
+      "kind": "base.latitude_cosine",
+      "unit": "1",
+      "name": "cosine of the latitude",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "base.mean_sunlight",
+      "unit": "W m-2",
+      "name": "sunlight on flat ground averaged over a day"
+     }
+    },
+    "source": {
+     "text": "Hartmann, D. L. 1994, Global Physical Climatology, Academic Press",
+     "url": "https://openlibrary.org/isbn/9780123285300",
+     "where": "chapter 2 (daily insolation)"
+    },
+    "explain": {
+     "curious": "Half of every day is night, and the light slants in for most of the rest, so the ground gets about a third of what the noon sky offers, and less towards the poles.",
+     "science": "Daily mean insolation on a horizontal surface at equinox, S cos(latitude) / pi. Seasons, cloud and dust are left out."
+    },
+    "examples": [
+     {
+      "S": 1000.0,
+      "cl": 1.0,
+      "F": 318.3098861837907,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.base.night_store",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "power",
+     "letter": "P"
+    },
+    {
+     "port": "night_length",
+     "letter": "tn"
+    },
+    {
+     "port": "store_efficiency",
+     "letter": "e"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "stored_energy",
+     "letter": "E"
+    }
+   ],
+   "checks": [
+    {
+     "port": "power",
+     "min": 0,
+     "finite": true,
+     "says": "power must be zero or more, got {}"
+    },
+    {
+     "port": "night_length",
+     "min": 0,
+     "finite": true,
+     "says": "time must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 7 (power). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "E = P t / η",
+   "equation": {
+    "name": "How much energy must be kept for the night",
+    "formula": "E = P * tn / e",
+    "inputs": {
+     "P": {
+      "kind": "station.power",
+      "unit": "W",
+      "name": "power the base draws"
+     },
+     "tn": {
+      "kind": "base.night_length",
+      "unit": "s",
+      "name": "how long the night lasts"
+     },
+     "e": {
+      "kind": "base.store_efficiency",
+      "unit": "1",
+      "name": "share of the stored energy that comes back",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     }
+    },
+    "outputs": {
+     "E": {
+      "kind": "base.stored_energy",
+      "unit": "m2 kg s-2",
+      "name": "energy to keep"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapter 7 (power)"
+    },
+    "explain": {
+     "curious": "Solar panels are easy on a world that turns in a day. On the Moon the night lasts two weeks, and the batteries weigh more than the base.",
+     "science": "Energy is power times time, over what the store gives back."
+    },
+    "examples": [
+     {
+      "P": 1000.0,
+      "tn": 3600.0,
+      "e": 0.9,
+      "E": 4000000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.base.wind_push",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "drag_coefficient",
+     "letter": "Cd"
+    },
+    {
+     "port": "air_density",
+     "letter": "rho"
+    },
+    {
+     "port": "gust_speed",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "wind_pressure",
+     "letter": "p"
+    }
+   ],
+   "checks": [
+    {
+     "port": "air_density",
+     "min": 0,
+     "finite": true,
+     "says": "density must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 6 (drag). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "p = C_d ρ v² / 2",
+   "equation": {
+    "name": "How hard the wind pushes on a wall",
+    "formula": "p = Cd * rho * v * v / 2",
+    "inputs": {
+     "Cd": {
+      "kind": "base.wall_drag",
+      "unit": "1",
+      "name": "drag of an upright wall"
+     },
+     "rho": {
+      "kind": "base.air_density",
+      "unit": "kg m-3",
+      "name": "density of the air"
+     },
+     "v": {
+      "kind": "base.gust_speed",
+      "unit": "m s-1",
+      "name": "speed of the gusts"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "base.wind_pressure",
+      "unit": "Pa",
+      "name": "push on each square metre of wall"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapter 6 (drag)"
+    },
+    "explain": {
+     "curious": "A gale is only as strong as its air is thick. Mars's worst storm would hardly rock a tent; the same speed in Titan's air would flatten a house.",
+     "science": "Drag on a bluff body: its coefficient times the dynamic pressure of the wind."
+    },
+    "examples": [
+     {
+      "Cd": 2.0,
+      "rho": 1.0,
+      "v": 10.0,
+      "p": 100.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.base.reactor_standoff",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gamma_share",
+     "letter": "f"
+    },
+    {
+     "port": "reactor_heat",
+     "letter": "P"
+    },
+    {
+     "port": "shield_share",
+     "letter": "s"
+    },
+    {
+     "port": "absorption",
+     "letter": "m"
+    },
+    {
+     "port": "allowed_dose",
+     "letter": "D"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "standoff",
+     "letter": "r"
+    }
+   ],
+   "checks": [
+    {
+     "port": "reactor_heat",
+     "min": 0,
+     "finite": true,
+     "says": "power must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Lamarsh, J. R. and Baratta, A. J. 2001, Introduction to Nuclear Engineering, 3rd edn, Prentice Hall. chapter 10 (radiation shielding). https://openlibrary.org/isbn/9780201824988"
+   ],
+   "shown": "r = √(f P s μ / 4π D)",
+   "equation": {
+    "name": "How far a reactor must stand from people",
+    "formula": "r = sqrt(f * P * s * m / (4 * pi * D))",
+    "inputs": {
+     "f": {
+      "kind": "base.gamma_share",
+      "unit": "1",
+      "name": "share of a reactor's heat that leaves its core as gamma rays",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "P": {
+      "kind": "base.reactor_heat",
+      "unit": "W",
+      "name": "heat the reactor makes"
+     },
+     "s": {
+      "kind": "base.shield_share",
+      "unit": "1",
+      "name": "share its shield lets through",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "m": {
+      "kind": "base.tissue_absorption",
+      "unit": "m2 kg-1",
+      "name": "how readily a body takes gamma rays in"
+     },
+     "D": {
+      "kind": "base.allowed_dose",
+      "unit": "m2 s-3",
+      "name": "dose rate the people may take"
+     }
+    },
+    "outputs": {
+     "r": {
+      "kind": "base.standoff",
+      "unit": "m",
+      "name": "distance from the reactor to where people live"
+     }
+    },
+    "source": {
+     "text": "Lamarsh, J. R. and Baratta, A. J. 2001, Introduction to Nuclear Engineering, 3rd edn, Prentice Hall",
+     "url": "https://openlibrary.org/isbn/9780201824988",
+     "where": "chapter 10 (radiation shielding)"
+    },
+    "explain": {
+     "curious": "Distance is a shield that weighs nothing. Four times the power needs only twice the distance, so the reactor goes over the next rise.",
+     "science": "Inverse square law for a point source of gamma rays behind a shield, absorbed at the energy absorption coefficient of tissue. Neutrons and air are left out."
+    },
+    "examples": [
+     {
+      "f": 0.05,
+      "P": 12566370.614359172,
+      "s": 1e-06,
+      "m": 0.003,
+      "D": 1e-09,
+      "r": 387.2983346207416,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  }
+ ]
+}

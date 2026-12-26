@@ -1,6 +1,7 @@
 // Ground worn bare round what is built and between it: a yard about each founded thing, and a track joining the things of
 // one camp. Nobody draws them: they follow from what stands there, so any base has them. Under rain they are mud (the
 // weather's own wetness, gpu-ground.ts); on a dry or airless world, bare trodden ground. Pure numbers.
+import type { BuiltWay } from "./ship-build.ts";
 
 /** A strip of worn ground in site metres, from a to b, `r` its half width; a yard is a strip of no length. */
 export interface WornStrip {
@@ -9,6 +10,8 @@ export interface WornStrip {
   bx: number;
   by: number;
   r: number;
+  /** Wheels run on it: two ruts. Missing: they do, on any strip with a length. */
+  ruts?: boolean;
 }
 
 /** What stands somewhere, as the tracks ask of it: where, how far its slab reaches, and whether people and craft come to it. */
@@ -17,6 +20,8 @@ export interface TrackEnd {
   radius_m: number;
   /** Its ways in, site metres: a track goes to the nearest rather than to its middle. */
   doors?: readonly (readonly [number, number])[];
+  /** Ways laid out with it (BM1), from its own middle, metres: these serve in place of tracks worn by themselves. */
+  ways?: readonly BuiltWay[];
 }
 
 /** The yard round a founded thing past its slab, a track's half width, and the longest track worn, m: a picture choice (fudge register, JD2-worn-ground). */
@@ -25,16 +30,25 @@ export const TRACK_HALF_M = 4.5;
 export const TRACK_MAX_M = 400;
 /** A slab narrower than this is a mast's foot, not a place: no yard and no track. */
 export const PLACE_MIN_M = 5;
-/** The most strips the ground draws. */
-export const MAX_WORN = 10;
+/** The most strips the ground draws at once: the nearest to the eye, where a base has more (`nearestWorn`). */
+export const MAX_WORN = 24;
+/** Half widths of the ways laid with a base, m: feet, one vehicle, two that pass. */
+export const WAY_HALF_M: Record<BuiltWay["kind"], number> = { path: 1.1, track: 2.4, road: 4 };
+/** A thing this near a way's bend or end is on it, m past its own reach. */
+const ON_WAY_M = 14;
 
 /** The worn ground about these things: a yard each, and the shortest set of tracks that joins every one within reach. */
 export function wornGround(ends: readonly TrackEnd[]): WornStrip[] {
-  const places = ends.filter((e) => e.radius_m >= PLACE_MIN_M).slice(0, MAX_WORN / 2);
+  const places = ends.filter((e) => e.radius_m >= PLACE_MIN_M).slice(0, 12);
   const out: WornStrip[] = places.map((e) => ({ ax: e.at_m[0], ay: e.at_m[1], bx: e.at_m[0], by: e.at_m[1], r: e.radius_m + YARD_M }));
   // The shortest tree (Prim): the nearest thing not yet joined, joined to the one it is nearest.
   const forked = new Set<readonly [number, number]>();
-  const joined = new Set<number>(places.length ? [0] : []);
+  // What the laid ways already reach is joined.
+  const laid = ends.flatMap((e) => (e.ways ?? []).map((w) => ({ kind: w.kind, points: w.points.map(([x, y]): [number, number] => [x + e.at_m[0], y + e.at_m[1]]) })));
+  const served = (e: TrackEnd) => (e.ways?.length ?? 0) > 0 || laid.some((w) => w.points.some((p) => Math.hypot(p[0] - e.at_m[0], p[1] - e.at_m[1]) < e.radius_m + ON_WAY_M));
+  const joined = new Set<number>(places.flatMap((e, i) => (served(e) ? [i] : [])));
+  for (const w of laid) for (let i = 1; i < w.points.length; i++) out.push({ ax: w.points[i - 1]![0], ay: w.points[i - 1]![1], bx: w.points[i]![0], by: w.points[i]![1], r: WAY_HALF_M[w.kind], ruts: w.kind === "track" });
+  if (!joined.size && places.length) joined.add(0);
   for (;;) {
     let best: [number, number, number] | null = null;
     for (const i of joined)
@@ -46,7 +60,7 @@ export function wornGround(ends: readonly TrackEnd[]): WornStrip[] {
     if (!best) {
       // A second camp out of reach of the first starts its own tree.
       const next = places.findIndex((_, j) => !joined.has(j));
-      if (next < 0) return out.slice(0, MAX_WORN);
+      if (next < 0) return out;
       joined.add(next);
       continue;
     }
@@ -60,6 +74,16 @@ export function wornGround(ends: readonly TrackEnd[]): WornStrip[] {
       for (const d of e.doors ?? []) if (d !== used && !forked.has(d)) (forked.add(d), out.push({ ax: (from[0] + to[0]) / 2, ay: (from[1] + to[1]) / 2, bx: d[0], by: d[1], r: TRACK_HALF_M }));
     joined.add(best[1]);
   }
+}
+
+/** The strips drawn from where the eye is: all of them, or the nearest where there are more than the ground can draw. */
+export function nearestWorn(worn: readonly WornStrip[], x: number, y: number): readonly WornStrip[] {
+  if (worn.length <= MAX_WORN) return worn;
+  return worn
+    .map((s) => ({ s, d: offStrip(s, x, y) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, MAX_WORN)
+    .map((q) => q.s);
 }
 
 /** How far a point lies outside a strip, m (under 0: inside it). */

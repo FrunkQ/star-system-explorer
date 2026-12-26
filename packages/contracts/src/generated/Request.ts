@@ -463,7 +463,42 @@ state?: string, } | { "op": "station_sums", population: number, living?: string,
 /**
  * A port (shipyard, dock, refined fuel): the rules' bonus berths.
  */
-port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "log_flight", construct: string, piece?: unknown, event?: unknown, name?: string, about?: string, withdraw?: string, writer?: string, reason?: string, at_s: bigint, } | { "op": "flight_log", construct: string, at_s?: bigint, where_at?: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "solve_flight", piece: unknown, accel_g?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_track", construct: string, at_s: bigint, from_s?: bigint, to_s?: bigint, all?: boolean, points?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "can_fly", ship: unknown, from: string, stops: Array<{ to: string, aim?: "hold" | "dock" | "land" | "fly_past" }>, cargo_t?: number, depart_s?: number, 
+port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "settings_in_force", keys: Array<string>, } | { "op": "base_sums", population: number, 
+/**
+ * The world it stands on: its air, warmth, sunlight, day and radiation
+ * in the open are read from it wherever they are not given below.
+ */
+world?: string, 
+/**
+ * A row of the rules' `people`; default the first.
+ */
+people?: string, pressure_pa?: number, temperature_k?: number, 
+/**
+ * Radiation in the open, Sv a second.
+ */
+dose_sv_s?: number, 
+/**
+ * Starlight at the top of the air, W/m2.
+ */
+insolation_w_m2?: number, latitude_deg?: number, 
+/**
+ * The day under the star; left out where one face keeps to it.
+ */
+solar_day_s?: number, gust_m_s?: number, air_molar_mass_kg_mol?: number, 
+/**
+ * The outer walls the layout drew, m2.
+ */
+shell_m2?: number, 
+/**
+ * How many there are of each room or thing beside it that draws power
+ * of its own (the rules' `loads`), by id.
+ */
+loads?: { [key in string]: number }, 
+/**
+ * What it is to run on: "solar", "fission", "fusion", or solar and
+ * one of the others. Left out, what suits the spot.
+ */
+power?: Array<string>, } | { "op": "log_flight", construct: string, piece?: unknown, event?: unknown, name?: string, about?: string, withdraw?: string, writer?: string, reason?: string, at_s: bigint, } | { "op": "flight_log", construct: string, at_s?: bigint, where_at?: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "solve_flight", piece: unknown, accel_g?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_track", construct: string, at_s: bigint, from_s?: bigint, to_s?: bigint, all?: boolean, points?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "can_fly", ship: unknown, from: string, stops: Array<{ to: string, aim?: "hold" | "dock" | "land" | "fly_past" }>, cargo_t?: number, depart_s?: number, 
 /**
  * The longest each stop may wait for its window, days (default: the
  * pack's in-system window). A shorter wait is a narrower, quicker search.

@@ -917,3 +917,132 @@ fn a_hinged_part_s_pose_is_named_by_a_state() {
         "{r}"
     );
 }
+
+// --- BM1: what a base needs of its world ---
+
+#[test]
+fn a_moon_base_is_buried_and_nuclear_and_a_mild_one_is_neither() {
+    let mut k = kernel();
+    // The Moon: no air, about half a sievert a year in the open, a two-week night.
+    let moon = ask(
+        &mut k,
+        json!({"op": "base_sums", "population": 12, "pressure_pa": 0, "temperature_k": 250, "dose_sv_s": 1.6e-8,
+            "insolation_w_m2": 1361, "latitude_deg": 20, "solar_day_s": 2551443, "shell_m2": 1000}),
+    );
+    assert_eq!(moon["type"], "base_sums_are", "{moon}");
+    let s = &moon["sums"];
+    let f = |s: &serde_json::Value, k: &str| s[k].as_f64().unwrap_or_else(|| panic!("{k}: {s}"));
+    assert_eq!(s["push"], "out");
+    assert_eq!(s["round"], true);
+    // 0.505 Sv a year down to 0.05 is 2.31 lengths of a tonne and three fifths a square metre: 2.3 m of soil.
+    assert!((f(s, "cover_m") - 2.31).abs() < 0.02, "{s}");
+    assert_eq!(s["source"], "reactor");
+    assert_eq!(s["source_why"], "long_night");
+    assert!((20.0..400.0).contains(&f(s, "standoff_m")), "{s}");
+    // Five or six millimetres of aluminium hold the air in a wide hall.
+    assert!((0.004..0.012).contains(&f(s, "wall_m")), "{s}");
+    // 0.3 x 1000 x 44.
+    assert!((f(s, "heat_w") - 13200.0).abs() < 1.0, "{s}");
+
+    // A mild world with air like the people's own.
+    let mild = ask(
+        &mut k,
+        json!({"op": "base_sums", "population": 12, "pressure_pa": 101325, "temperature_k": 290, "dose_sv_s": 1e-11,
+            "insolation_w_m2": 1361, "latitude_deg": 20, "solar_day_s": 86400}),
+    );
+    let s = &mild["sums"];
+    assert_eq!(s["push"], "even");
+    assert_eq!(s["round"], false);
+    assert_eq!(f(s, "cover_m"), 0.0);
+    assert_eq!(s["source"], "solar");
+    assert!(f(s, "store_j") > 0.0 && s.get("standoff_m").is_none());
+
+    // Air pressing harder than its people bear crushes the walls inward.
+    let deep = ask(
+        &mut k,
+        json!({"op": "base_sums", "population": 12, "pressure_pa": 9.2e6}),
+    );
+    assert_eq!(deep["sums"]["push"], "in");
+    // What is not known is not guessed.
+    let bare = ask(&mut k, json!({"op": "base_sums", "population": 12}));
+    for k in ["wall_m", "cover_m", "heat_w", "sunlight_w_m2", "wind_pa"] {
+        assert!(bare["sums"].get(k).is_none(), "{k}: {bare}");
+    }
+}
+
+/// BM1: the power follows the rooms drawn, and a base runs on what it is asked
+/// to where the place allows it.
+#[test]
+fn a_bases_power_follows_its_rooms_and_what_it_is_asked_to_run_on() {
+    let mut k = kernel();
+    let mut sums = |loads: serde_json::Value, power: serde_json::Value, flux: f64| {
+        let r = ask(
+            &mut k,
+            json!({"op": "base_sums", "population": 24, "pressure_pa": 101325, "insolation_w_m2": flux,
+                "solar_day_s": 86400, "loads": loads, "power": power}),
+        );
+        assert_eq!(r["type"], "base_sums_are", "{r}");
+        r["sums"].clone()
+    };
+    let f = |s: &serde_json::Value, k: &str| s[k].as_f64().unwrap_or_else(|| panic!("{k}: {s}"));
+    let bare = sums(json!({}), json!([]), 1361.0);
+    // Two labs at 20 kW and an air plant at 5 MW; an unknown thing draws nothing.
+    let busy = sums(
+        json!({"lab": 2, "air-plant": 1, "teapot": 9}),
+        json!([]),
+        1361.0,
+    );
+    assert_eq!(f(&bare, "loads_w"), 0.0);
+    assert_eq!(f(&busy, "loads_w"), 5_040_000.0);
+    assert!((f(&busy, "power_w") - f(&bare, "power_w") - 5_040_000.0).abs() < 1e-6);
+    // Too much for the ground its people can cover in panels: a reactor.
+    assert_eq!(
+        (&bare["source"], &busy["source"]),
+        (&json!("solar"), &json!("reactor"))
+    );
+
+    let fission = sums(json!({}), json!(["fission"]), 1361.0);
+    let fusion = sums(json!({}), json!(["fusion"]), 1361.0);
+    assert_eq!(
+        (&fission["reactor"], &fusion["reactor"]),
+        (&json!("fission"), &json!("fusion"))
+    );
+    assert_eq!(fusion["source_why"], "asked");
+    assert!(fusion.get("panels_m2").is_none());
+    // Better at making power, so it burns less heat for the same work.
+    assert!(f(&fusion, "reactor_heat_w") < f(&fission, "reactor_heat_w"));
+    let both = sums(json!({}), json!(["solar", "fusion"]), 1361.0);
+    assert_eq!(both["source"], "both");
+    assert!((2.0 * f(&both, "panels_m2") / f(&bare, "panels_m2") - 1.0).abs() < 1e-9);
+    // No sun to ask for.
+    let dark = sums(json!({}), json!(["solar"]), 0.0);
+    assert_eq!(
+        (&dark["source"], &dark["source_why"]),
+        (&json!("reactor"), &json!("dark"))
+    );
+}
+
+/// SD5: a screen reads its settings from the packs in force: the built-in
+/// block where no pack brings one, a loaded pack's own where it does, and
+/// nothing for a key nobody carries.
+#[test]
+fn settings_are_read_from_the_packs_in_force() {
+    let mut k = kernel();
+    let q = json!({"op": "settings_in_force", "keys": ["base_design", "nobody_has_this"]});
+    let r = ask(&mut k, q.clone());
+    assert_eq!(r["type"], "settings_are", "{r}");
+    let built_in = r["settings"]["base_design"].clone();
+    assert!(built_in["rooms"].as_array().is_some_and(|x| x.len() > 5));
+    assert!(r["settings"].get("nobody_has_this").is_none());
+
+    let mut own = built_in.clone();
+    own["rooms"] = json!([own["rooms"][0]]);
+    let r = ask(
+        &mut k,
+        json!({"op": "load_stack", "packs": [{"format": "sse.pack/2", "kind": ["physics"], "requires": [], "id": "t.base", "version": "1.0.0",
+        "licence": "Apache-2.0", "provides": {"other": {"base_design": own}}}]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let r = ask(&mut k, q);
+    assert_eq!(r["settings"]["base_design"], own, "{r}");
+}

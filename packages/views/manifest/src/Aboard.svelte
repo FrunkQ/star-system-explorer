@@ -138,9 +138,11 @@
     // A number input binds a number, or "" when empty.
     const num = (v: string | number) => (typeof v === "number" ? v : v.trim() === "" ? undefined : Number(v));
     const vals = startingValues(kind, construct.address, { role: f.role, being: f.being, age_yr: num(f.age), state: f.state, what: f.what || name, amount: num(f.amount), unit: f.unit });
+    // The form goes before the values are written: the new row shows part way through them, and a press on "Add someone…"
+    // then would have closed this form in place of opening the next.
+    adding = false;
     for (const [k, v] of vals) if (!(await keep(made.address, k, v, k === ABOARD.on ? (kind === PERSON ? "came aboard" : "loaded") : undefined))) break;
     busy = false;
-    adding = false;
     void done(`${name} ${kind === PERSON ? "is aboard" : "is loaded"}.`);
   }
 

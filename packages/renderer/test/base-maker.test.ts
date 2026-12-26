@@ -1,0 +1,287 @@
+// The base maker (BM1): the same people and seed give the same base; nothing overlaps; every room can be reached; a base
+// under no air is one joined thing with two ways out; the roads keep off the rooms; and a base put together by hand is
+// the same kind of thing.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import { buildOfPlan, builtModel, cellsOf, coveredBy, fits, joinsOf, loadsOf, makeBase, makeOrbital, nearestWorn, placeBuild, planOfBuild, restyled, roomChanged, routeWays, shellOf, smallPicture, styleFor, withoutRoom, withPiece, withPower, withRoom, wornGround, type BaseOrder, type BasePlan, type BuildRecipe, type MadeBase } from "../src/index.ts";
+import type { BaseDesignRules, BaseSums, PartsPalette, StationSums } from "../../ui-contract/src/index.ts";
+
+const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../packs/${p}/pack.json`, import.meta.url), "utf8")).provides.other;
+const parts = read("base-parts") as { palette: PartsPalette; designs: { id: string; made: { build: BuildRecipe } }[] };
+const ships = read("base-ships") as { base_design: BaseDesignRules; station_shapes: Parameters<typeof makeOrbital>[3] };
+const { palette } = parts;
+const rules = ships.base_design;
+const kept = new Map(parts.designs.map((d) => [d.id, d.made.build]));
+const byId = new Map(palette.parts.map((p) => [p.id, p]));
+
+const each = rules.people[0]!.m3_per_person;
+const sums = (people: number, more: Partial<BaseSums>): BaseSums => ({ population: people, people: "human", volume_m3: each * people, inside_pa: 1e5, round: false, dug_in: false, allowed_dose_sv_s: 1.6e-9, power_w: 1e4 * people, source: "solar", source_why: "sun", panels_m2: 100 * people, radiator_m2: 0, braced: false, blocks: {}, ...more });
+const MOON: Partial<BaseSums> = { push: "out", outside_pa: 0, wall_m: 0.006, round: true, cover_m: 2.3, source: "reactor", source_why: "long_night", standoff_m: 90, panels_m2: undefined };
+const MILD: Partial<BaseSums> = { push: "even", outside_pa: 1e5 };
+const make = (o: Partial<BaseOrder> & { people: number }, s: Partial<BaseSums>): Promise<MadeBase> => {
+  const t = sums(o.people, s);
+  return makeBase({ name: "Test", purpose: "outpost", seed: 1, walkable: s === MILD, ...o }, rules, palette, t, async () => t, kept);
+};
+const cellsTaken = (p: BasePlan) => p.rooms.flatMap((r) => coveredBy(r, byId.get(r.part)!).map(String));
+function reached(p: BasePlan, from: string): Set<string> {
+  const j = joinsOf(p, palette);
+  const seen = new Set([from]);
+  for (const k of seen) for (const n of j.get(k) ?? []) seen.add(n);
+  return seen;
+}
+
+test("the same order gives the same base, and another seed another", async () => {
+  const a = await make({ people: 24 }, MILD);
+  assert.deepEqual(await make({ people: 24 }, MILD), a);
+  assert.notDeepEqual((await make({ people: 24, seed: 2 }, MILD)).plan.rooms, a.plan.rooms);
+});
+
+test("no two blocks share a cell, command comes first, and everyone has a bed", async () => {
+  for (const [people, seed] of [[4, 1], [24, 2], [80, 3], [200, 4]] as const)
+    for (const world of [MOON, MILD]) {
+      const m = await make({ people, seed }, world);
+      const c = cellsTaken(m.plan);
+      assert.equal(new Set(c).size, c.length, `${people} people, seed ${seed}`);
+      assert.equal(m.plan.rooms[0]!.part, "room-command");
+      assert.ok(m.beds >= people, `${m.beds} beds for ${people}`);
+      assert.ok(m.volume_m3 >= each * people);
+    }
+});
+
+test("where nobody can step outside, every block is joined, and there are two airlocks that open on clear ground", async () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const m = await make({ people: 30, seed }, MOON);
+    assert.equal(reached(m.plan, m.plan.rooms[0]!.key).size, m.plan.rooms.length, `seed ${seed}`);
+    assert.ok(m.plan.rooms.filter((r) => r.part === "room-airlock").length >= 2);
+    const taken = new Set(cellsTaken(m.plan));
+    for (const r of m.plan.rooms.filter((x) => x.part === "room-airlock" || x.part === "room-garage")) {
+      const [de, dn] = ([[0, -1], [-1, 0], [0, 1], [1, 0]] as const)[(r.turn / 90) as 0 | 1 | 2 | 3];
+      const [w, h] = cellsOf(byId.get(r.part)!, r.turn);
+      const ahead = [Math.floor(r.e + de * (w / 2 + 0.5)), Math.floor(r.n + dn * (h / 2 + 0.5))];
+      assert.ok(!taken.has(String(ahead)), `${r.key} opens on a wall, seed ${seed}`);
+    }
+    // The soil goes over the rooms people live in, not over the doors.
+    assert.ok(m.plan.rooms.filter((r) => r.part === "room-quarters").every((r) => r.cover_m === 2.3));
+    assert.ok(m.plan.rooms.filter((r) => r.part === "room-airlock").every((r) => r.cover_m === undefined));
+  }
+});
+
+test("where people can walk about, some buildings stand alone with a door of their own", async () => {
+  let alone = 0;
+  for (const seed of [1, 2, 3, 4]) {
+    const m = await make({ people: 40, seed }, MILD);
+    const main = reached(m.plan, m.plan.rooms[0]!.key);
+    const seen = new Set(main);
+    // Each group that stands apart has a way in of its own.
+    for (const r of m.plan.rooms) {
+      if (seen.has(r.key)) continue;
+      const group = reached(m.plan, r.key);
+      for (const k of group) seen.add(k);
+      alone++;
+      assert.ok(m.plan.rooms.some((x) => group.has(x.key) && (x.opening === "door" || x.part === "room-airlock" || byId.get(x.part)!.shape.opening === "gate")), `seed ${seed}: ${[...group]}`);
+    }
+  }
+  assert.ok(alone > 2);
+});
+
+test("what stands apart is clear of the base, the reactor as far as the kernel says, and the roads go round the rooms", async () => {
+  const m = await make({ people: 60, purpose: "port", seed: 3 }, MOON);
+  const reactor = m.pieces.find((p) => p.id === "reactor")!;
+  assert.ok(Math.hypot(reactor.east_m, reactor.north_m) >= 90);
+  const pads = m.pieces.filter((p) => p.id.startsWith("pad-"));
+  assert.deepEqual(pads.map((p) => p.recipe.parts.find((b) => b.part === "pad-marking")?.number), [1, 2], "each pad has its own number on it");
+  assert.ok(m.plan.ways.some((w) => w.kind === "road"));
+  const root = m.plan.rooms[0]!;
+  const rooms = m.plan.rooms.flatMap((r) => coveredBy(r, byId.get(r.part)!)).map(([x, y]) => [(x + 0.5 - root.e) * m.plan.cell_m, (y + 0.5 - root.n) * m.plan.cell_m] as const);
+  let inside = 0;
+  for (const w of m.plan.ways)
+    for (let i = 1; i < w.points.length; i++) {
+      const [a, b] = [w.points[i - 1]!, w.points[i]!];
+      const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]));
+      for (let k = 0; k <= n; k++) if (rooms.some(([x, y]) => Math.max(Math.abs(a[0] + ((b[0] - a[0]) * k) / n - x), Math.abs(a[1] + ((b[1] - a[1]) * k) / n - y)) < m.plan.cell_m / 2)) inside++;
+    }
+  assert.equal(inside, 0);
+});
+
+test("a way goes round what stands there, and a second one joins the first", () => {
+  const [w] = routeWays([{ from: [-60, 0], to: [60, 0], kind: "track" }], [{ x: 0, y: 0, r: 20 }]);
+  for (let i = 1; i < w!.points.length; i++) {
+    const [a, b] = [w!.points[i - 1]!, w!.points[i]!];
+    for (let k = 0; k <= 20; k++) assert.ok(Math.hypot(a[0] + ((b[0] - a[0]) * k) / 20, a[1] + ((b[1] - a[1]) * k) / 20) > 20);
+  }
+  const two = routeWays([{ from: [0, 0], to: [100, 0], kind: "road" }, { from: [0, 20], to: [100, 10], kind: "path" }], []);
+  const path = two.filter((x) => x.kind === "path").reduce((t, x) => t + x.points.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - x.points[i]![0], p[1] - x.points[i]![1]), 0), 0);
+  assert.ok(path < 60, `${path} m of new path`);
+});
+
+test("the ground wears where the ways are laid, and draws the nearest where there are many", async () => {
+  const m = await make({ people: 120, purpose: "settlement", seed: 5 }, MILD);
+  const ends = m.pieces.map((p) => ({ at_m: [p.east_m, p.north_m] as [number, number], radius_m: 14, ...(p.recipe.ways ? { ways: p.recipe.ways } : {}) }));
+  const worn = wornGround(ends);
+  const laid = m.plan.ways.reduce((n, w) => n + w.points.length - 1, 0);
+  assert.ok(worn.length >= laid);
+  assert.equal(worn.filter((s) => s.ruts).length, m.plan.ways.filter((w) => w.kind === "track").reduce((n, w) => n + w.points.length - 1, 0));
+  const near = nearestWorn(worn, 0, 0);
+  assert.ok(near.length <= 24);
+});
+
+test("a style is picked for the spot: under no air it is one that holds its air or is dug in, and never the strange one unasked", () => {
+  const styles = palette.room_styles!;
+  for (let seed = 1; seed < 60; seed++) {
+    const s = styleFor(styles, { name: "", people: 20, purpose: "science", seed, walkable: false }, sums(20, MOON))!;
+    assert.ok(s.suits!.includes("round") || s.suits!.includes("dose"), s.id);
+    assert.ok(!s.suits!.includes("strange"), s.id);
+  }
+  assert.ok(new Set(Array.from({ length: 60 }, (_, seed) => styleFor(styles, { name: "", people: 20, purpose: "outpost", seed, walkable: true }, sums(20, MILD))!.id)).size >= 4);
+});
+
+test("a base is built block by block by hand: the round-ended, garage and passage layout on its grid, in any style, and back again", () => {
+  // The layout of the picture the table asked for, from one block: a command hall, three passages behind it, a garage,
+  // homes to the west, a round room and a long hall to the east.
+  let plan: BasePlan = { name: "By hand", cell_m: 3.6, rooms: [{ key: "hub", part: "room-command", e: 0.5, n: 0.5, turn: 0 }], rest: [], ways: [] };
+  const put = (part: string, e: number, n: number, turn = 0) => {
+    assert.ok(fits(plan, { key: "", part, e, n, turn }, palette), `${part} fits at ${e}, ${n}`);
+    plan = withRoom(plan, { part, e, n, turn }).plan;
+  };
+  put("room-airlock", 0.5, -2.5);
+  put("room-cell", 0.5, 2.5);
+  put("room-passage-3", -1.5, 2.5, 90);
+  put("room-passage-3", 2.5, 2.5, 90);
+  put("room-garage", -2.5, 4.5, 90);
+  put("room-bay-end", -4, 2, 270);
+  put("room-passage-2", -2.5, 1);
+  put("room-quarters", -3.5, -1.5);
+  put("room-cell", 1.5, 3.5);
+  put("room-rotunda", 1.5, 5.5);
+  put("room-mess", 5.5, 3);
+  put("room-cell", 2.5, -0.5);
+  put("room-bay-end", 4, -1, 90);
+  assert.equal(reached(plan, "hub").size, plan.rooms.length);
+  assert.ok(!fits(plan, { key: "", part: "room-lab", e: 0.5, n: 1.5, turn: 0 }, palette), "no block goes where one stands");
+  const build = buildOfPlan(plan, palette);
+  assert.deepEqual(placeBuild(build, palette).notes, []);
+  const back = planOfBuild(JSON.parse(JSON.stringify(build)), palette)!;
+  assert.deepEqual(back.rooms, plan.rooms);
+  for (const s of palette.room_styles!) assert.ok(builtModel(buildOfPlan(restyled(plan, null, s), palette), palette)!.indices.length > 1000, s.id);
+  // The parts pack's own modular base opens on the same plan.
+  assert.equal(planOfBuild(kept.get("modular-base")!, palette)!.rooms.length, 14);
+  assert.equal(planOfBuild(kept.get("kittiwake")!, palette), null);
+});
+
+test("moving or losing the first block leaves the ways where they lay", () => {
+  let plan: BasePlan = { name: "", cell_m: 3, rooms: [{ key: "a", part: "room-command", e: 0.5, n: 0.5, turn: 0 }, { key: "b", part: "room-lab", e: 3.5, n: 0.5, turn: 0 }], rest: [{ key: "lamp", part: "floodlight", on: "a", place: "front" }], ways: [{ kind: "path", points: [[0, 0], [30, 0]] }] };
+  plan = roomChanged(plan, "a", { e: 0.5, n: -5.5 });
+  assert.deepEqual(plan.ways[0]!.points[0], [0, 18]);
+  plan = withoutRoom(plan, "a");
+  assert.deepEqual([plan.rooms.length, plan.rest.length], [1, 0]);
+  assert.deepEqual(plan.ways[0]!.points[0], [-9, 0]);
+  assert.ok(shellOf(plan, palette).shell_m2 > 100);
+});
+
+test("nobody at all: a pad, a light and nothing else", async () => {
+  const m = await make({ people: 0 }, MILD);
+  assert.deepEqual([m.pieces.length, m.plan.rooms.length], [2, 0]);
+});
+
+const orbit = (people: number, more: Partial<StationSums> = {}): StationSums => ({ population: people, living: "post", volume_m3: 50 * people, gravity_g: 1, spin_min_radius_m: 224, spin_rpm_limit: 2, power_w: 1e4 * people, solar_m2: 24 * people, radiator_m2: 11 * people, radiator_k: 300, mass_kg: 1, mass_given: false, rule_kg_per_m3: 150, self_gravity: false, self_gravity_m_s: 1, berths: 1, docks: [], blocks: {}, ...more });
+
+test("in orbit: a few people weightless, more swung round where they can stand, a town in the station builder's shapes", () => {
+  const go = (people: number, seed = 1) => makeOrbital({ name: "Test", people, purpose: "outpost", seed }, rules, palette, ships.station_shapes, orbit(people), { source: "solar", source_why: "sun" });
+  for (const people of [2, 6, 14, 30, 100, 400]) {
+    const m = go(people, people);
+    const { placed, notes } = placeBuild(m.recipe!, palette);
+    assert.deepEqual(notes, [], `${people} people`);
+    const area = placed.filter((q) => q.part.kind === "solar").reduce((t, q) => t + (q.part.figures.area_m2?.v ?? 0), 0);
+    assert.ok(Math.abs(area / (24 * people) - 1) < 0.02, `${area} m2 of panels for ${people}`);
+    const cans = placed.filter((q) => q.part.kind === "habitat" || q.part.kind === "bay");
+    assert.ok(cans.reduce((t, q) => t + (q.part.figures.volume_m3?.v ?? 0), 0) >= 50 * people);
+    const far = Math.max(...cans.map((q) => Math.hypot(q.y, q.z)));
+    assert.ok(people < 20 ? far < 40 : Math.abs(far - 224) < 2, `${people} people at ${far} m`);
+    // Balanced: as many cans on one arm as on the one across from it, give or take one.
+    if (people >= 20) assert.ok(cans.filter((q) => q.z > 100).length >= 1 && Math.abs(cans.filter((q) => q.z > 100).length - cans.filter((q) => q.z < -100).length) <= 1);
+  }
+  const town = go(5000);
+  assert.equal(town.recipe, null);
+  assert.equal(ships.station_shapes[town.station!.shape]!.place, "space");
+});
+
+test("the small picture draws it, sky and ground round it", async () => {
+  const m = await make({ people: 12 }, MILD);
+  const models = m.pieces.map((p) => ({ model: builtModel(p.recipe, palette)!, east_m: p.east_m, north_m: p.north_m }));
+  const px = smallPicture({ models, ways: m.plan.ways, ground: [0.1, 0.1, 0.1], sky: [0, 0, 0] }, 160, 100);
+  const shades = new Set<number>();
+  for (let i = 0; i < px.length; i += 4) shades.add((px[i]! << 16) | (px[i + 1]! << 8) | px[i + 2]!);
+  assert.ok(shades.size > 40);
+  assert.equal(px[3], 255);
+});
+
+test("strange looks grow over every block, the same each time, and leave the ways in clear", () => {
+  const strange = palette.room_styles!.filter((s) => s.masses?.length);
+  assert.ok(strange.length >= 8, `${strange.length} looks made of masses`);
+  for (const s of strange) {
+    const lock: BuildRecipe = { format: "sse.build/1", name: "Lock", parts: [{ key: "lock", part: "room-airlock", style: s.id }] };
+    const a = placeBuild(lock, palette);
+    assert.deepEqual(placeBuild(lock, palette).placed, a.placed);
+    const plain = builtModel({ ...lock, parts: [{ key: "lock", part: "room-airlock" }] }, palette)!;
+    const grown = builtModel(lock, palette)!;
+    assert.notEqual(grown.indices.length, plain.indices.length, `${s.id} changes nothing`);
+    for (const v of grown.positions) assert.ok(Number.isFinite(v), s.id);
+    // Its door looks south: nothing stands in the way out, a person's height up and room for shoulders.
+    const cell = byId.get("room-airlock")!.shape;
+    const south = -(cell.span_m ?? 2 * cell.radius_m) / 2;
+    for (let i = 0; i < grown.positions.length; i += 3) {
+      const [up, y, z] = [grown.positions[i]!, grown.positions[i + 1]!, grown.positions[i + 2]!];
+      assert.ok(!(up > 0.6 && up < 1.8 && Math.abs(y) < 0.6 && z < south - 0.6 && z > south - 3), `${s.id} stands in its own door at ${[up, y, z].map((n) => n.toFixed(2))}`);
+    }
+  }
+});
+
+test("a hideout looks thrown together, with a wreck and a scrap yard by it, whatever the ground", async () => {
+  for (const world of [MOON, MILD]) {
+    const m = await make({ people: 20, purpose: "hideout" }, world);
+    assert.equal(m.style?.id, "salvage");
+    assert.deepEqual(["hulk", "scrap-yard"].filter((k) => !m.pieces.some((p) => p.id === k)), []);
+  }
+});
+
+test("its power is what the kernel sized: panels, a reactor of either kind, or both, asked with what was drawn", async () => {
+  let drawn: { shell_m2: number; loads: Record<string, number> } | null = null;
+  const t = sums(24, MILD);
+  const m = await makeBase({ name: "Test", purpose: "outpost", seed: 1, walkable: true, people: 24 }, rules, palette, t, async (d) => ((drawn = d), { ...t, source: "both", source_why: "asked", reactor: "fusion", standoff_m: 60 }), kept);
+  assert.deepEqual(drawn!.loads, loadsOf(m.plan, m.pieces));
+  assert.equal(drawn!.loads["landing-pad"], 1);
+  assert.equal(drawn!.loads.command, 1);
+  assert.ok(m.pieces.some((p) => p.id === "solar"));
+  assert.equal(m.pieces.find((p) => p.id === "reactor")!.recipe.parts[0]!.part, "room-fusion");
+  assert.match(m.why.join(" "), /fusion/);
+});
+
+test("a base changed by hand has its power sized again: what stands stays, and what is not wanted goes with its way", async () => {
+  const m = await make({ people: 24 }, MILD);
+  const solar = m.pieces.find((p) => p.id === "solar")!;
+  const more = withPower(m, sums(24, { ...MILD, panels_m2: 2500 }), palette);
+  const now = more.pieces.find((p) => p.id === "solar")!;
+  assert.ok(now.recipe.parts.length > solar.recipe.parts.length);
+  assert.deepEqual([now.east_m, now.north_m], [solar.east_m, solar.north_m]);
+  assert.equal(more.plan.ways.length, m.plan.ways.length);
+
+  const nuclear = withPower(m, sums(24, { ...MILD, source: "reactor", source_why: "asked", reactor: "fission", panels_m2: undefined, standoff_m: 60 }), palette);
+  assert.ok(!nuclear.pieces.some((p) => p.id === "solar"));
+  const reactor = nuclear.pieces.find((p) => p.id === "reactor")!;
+  const ends = nuclear.plan.ways.map((w) => w.points.at(-1)!);
+  assert.ok(ends.some((e) => Math.hypot(e[0] - reactor.east_m, e[1] - reactor.north_m) < 8), "a way to it");
+  assert.ok(!ends.some((e) => Math.hypot(e[0] - solar.east_m, e[1] - solar.north_m) < 8), "no way to panels that are gone");
+  // Asking for the same twice changes nothing more.
+  assert.deepEqual(withPower({ ...m, ...nuclear }, sums(24, { ...MILD, source: "reactor", source_why: "asked", reactor: "fission", panels_m2: undefined, standoff_m: 60 }), palette), nuclear);
+});
+
+test("another thing stood by a base has a place and a name of its own", async () => {
+  const m = await make({ people: 12 }, MILD);
+  const pad = kept.get("landing-pad")!;
+  const once = withPiece(m, "landing-pad", pad, palette);
+  const twice = withPiece({ ...m, pieces: once }, "landing-pad", pad, palette);
+  const [a, b] = twice.slice(-2);
+  assert.notEqual(a!.id, b!.id);
+  for (const p of twice.slice(1)) for (const q of twice.slice(1)) if (p !== q) assert.ok(Math.hypot(p.east_m - q.east_m, p.north_m - q.north_m) > 8, `${p.id} on ${q.id}`);
+});
