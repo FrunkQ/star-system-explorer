@@ -18,7 +18,7 @@
    "about": {
     "label": "Mothership: ships (unofficial fan pack)",
     "title": "Mothership: ships (unofficial fan pack)",
-    "text": "Nine ships and seven small craft after the Shipbreaker's Toolkit, and The Metamorphosis, built from Shipyard parts and ready to open and change there. We are not compatible with Mothership. We make Mothership compatible with physics.",
+    "text": "Nine ships and six small craft after the Shipbreaker's Toolkit, and The Metamorphosis, built from Shipyard parts and ready to open and change there. We are not compatible with Mothership. We make Mothership compatible with physics.",
     "fictional": true,
     "note": "Free fan content. Not built into SSE4, not featured, never sold. Written by scripts/build-mothership-ships.py."
    },
@@ -2467,8 +2467,9 @@
          "part": "carried-fighter",
          "on": "dropship",
          "place": "hull",
-         "clock_deg": 90.0,
+         "clock_deg": 40.0,
          "sym": "fighter",
+         "out_m": 1.05,
          "paint": "gunmetal"
         },
         {
@@ -2476,8 +2477,9 @@
          "part": "carried-fighter",
          "on": "dropship",
          "place": "hull",
-         "clock_deg": 270.0,
+         "clock_deg": 320.0,
          "sym": "fighter",
+         "out_m": 1.05,
          "paint": "gunmetal"
         },
         {
@@ -4039,6 +4041,7 @@
          "clock_deg": 90.0,
          "sym": "dropship-side",
          "along": 0.5,
+         "out_m": 2.1,
          "paint": "#5B6658"
         },
         {
@@ -4049,6 +4052,7 @@
          "clock_deg": 270.0,
          "sym": "dropship-side",
          "along": 0.5,
+         "out_m": 2.1,
          "paint": "#5B6658"
         },
         {
@@ -5633,6 +5637,7 @@
          "place": "hull",
          "clock_deg": 90.0,
          "sym": "dropship",
+         "out_m": 2.1,
          "paint": "#8E9294"
         },
         {
@@ -5642,6 +5647,7 @@
          "place": "hull",
          "clock_deg": 270.0,
          "sym": "dropship",
+         "out_m": 2.1,
          "paint": "#8E9294"
         },
         {
@@ -5892,213 +5898,6 @@
      "fit_out": {
       "crew": 48,
       "shield_g_cm2": 20.0
-     }
-    },
-    {
-     "format": "sse.design/1",
-     "id": "fan.mothership-ships.merida-arcane-1",
-     "name": "Mérida Arcane-1",
-     "class": "ship",
-     "about": "A dropship: twelve in the back, one vehicle or a container between them, and four engines that swing. It burns methane and oxygen, so it can climb back from small worlds with a full tank; from a world like Earth it needs more than it can hold.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "Mérida Arcane-1",
-       "fuels": [
-        "methane-oxygen"
-       ],
-       "crew": 2,
-       "cargo_t": 6.0,
-       "parts": [
-        {
-         "key": "skin",
-         "part": "hull-section-flat",
-         "length_m": 5.0,
-         "radius_m": 2.2,
-         "ends": [
-          0.75,
-          1
-         ],
-         "paint": "#5B6658"
-        },
-        {
-         "key": "tank",
-         "part": "tank-4m",
-         "on": "skin",
-         "place": "bay",
-         "length_m": 5.0,
-         "radius_m": 1.5,
-         "fuel": "methane-oxygen",
-         "paint": "#4A4E53"
-        },
-        {
-         "key": "cabin",
-         "part": "crew-deck-eight",
-         "on": "skin",
-         "place": "front",
-         "length_m": 6.6,
-         "radius_m": 2.2,
-         "paint": "#5B6658"
-        },
-        {
-         "key": "cockpit",
-         "part": "hull-section-flat",
-         "on": "cabin",
-         "place": "front",
-         "length_m": 3.0,
-         "radius_m": 2.2,
-         "ends": [
-          1,
-          0.55
-         ],
-         "paint": "#5B6658"
-        },
-        {
-         "key": "nose",
-         "part": "hull-section-flat",
-         "on": "cockpit",
-         "place": "front",
-         "length_m": 1.2,
-         "radius_m": 1.2,
-         "ends": [
-          1,
-          0.4
-         ],
-         "paint": "#4A4E53"
-        },
-        {
-         "key": "fin-1",
-         "part": "strut-plate",
-         "on": "tank",
-         "place": "hull",
-         "length_m": 2.6,
-         "radius_m": 0.075,
-         "clock_deg": 38.0,
-         "sym": "fin",
-         "along": 0.2,
-         "tip_m": -1.6,
-         "paint": "#5B6658"
-        },
-        {
-         "key": "fin-2",
-         "part": "strut-plate",
-         "on": "tank",
-         "place": "hull",
-         "length_m": 2.6,
-         "radius_m": 0.075,
-         "clock_deg": 322.0,
-         "sym": "fin",
-         "along": 0.2,
-         "tip_m": -1.6,
-         "paint": "#5B6658"
-        },
-        {
-         "key": "nacelle-1",
-         "part": "tank-2m",
-         "on": "cabin",
-         "place": "hull",
-         "length_m": 5.6,
-         "radius_m": 0.9,
-         "clock_deg": 90.0,
-         "sym": "nacelle",
-         "along": 0.45,
-         "fuel": "methane-oxygen",
-         "paint": "#4A4E53"
-        },
-        {
-         "key": "nacelle-2",
-         "part": "tank-2m",
-         "on": "cabin",
-         "place": "hull",
-         "length_m": 5.6,
-         "radius_m": 0.9,
-         "clock_deg": 270.0,
-         "sym": "nacelle",
-         "along": 0.45,
-         "fuel": "methane-oxygen",
-         "paint": "#4A4E53"
-        },
-        {
-         "key": "engine-aft-1",
-         "part": "lander-engine",
-         "on": "nacelle-1",
-         "place": "behind",
-         "clock_deg": 0.0,
-         "sym": "engine-aft",
-         "paint": "drive-metal"
-        },
-        {
-         "key": "engine-aft-2",
-         "part": "lander-engine",
-         "on": "nacelle-2",
-         "place": "behind",
-         "paint": "drive-metal"
-        },
-        {
-         "key": "skid-1",
-         "part": "nozzle-spike",
-         "on": "cabin",
-         "place": "hull",
-         "length_m": 7.5,
-         "radius_m": 0.14,
-         "clock_deg": 140.0,
-         "sym": "skid",
-         "along": 0.35,
-         "out_m": 0.35,
-         "paint": "gunmetal"
-        },
-        {
-         "key": "skid-2",
-         "part": "nozzle-spike",
-         "on": "cabin",
-         "place": "hull",
-         "length_m": 7.5,
-         "radius_m": 0.14,
-         "clock_deg": 220.0,
-         "sym": "skid",
-         "along": 0.35,
-         "out_m": 0.35,
-         "paint": "gunmetal"
-        },
-        {
-         "key": "strut-1",
-         "part": "strut-plate",
-         "on": "cabin",
-         "place": "hull",
-         "length_m": 4.0,
-         "radius_m": 0.02,
-         "clock_deg": 140.0,
-         "sym": "strut",
-         "along": 0.35,
-         "paint": "gunmetal"
-        },
-        {
-         "key": "strut-2",
-         "part": "strut-plate",
-         "on": "cabin",
-         "place": "hull",
-         "length_m": 4.0,
-         "radius_m": 0.02,
-         "clock_deg": 220.0,
-         "sym": "strut",
-         "along": 0.35,
-         "paint": "gunmetal"
-        },
-        {
-         "key": "tail",
-         "part": "airlock",
-         "on": "skin",
-         "place": "behind",
-         "length_m": 1.2,
-         "radius_m": 1.2,
-         "paint": "#C99A2E"
-        }
-       ]
-      }
-     },
-     "year": 2366,
-     "fit_out": {
-      "crew": 2
      }
     },
     {

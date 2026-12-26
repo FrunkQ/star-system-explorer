@@ -232,7 +232,8 @@ def corvette():
     s.put("tank", "tank-10m", "bay", "tank-case", L=20.0, R=6.4, fuel="hydrogen", paint=TANK)
     s.put("hangar", "hangar-closed", L=22.0, R=8.2, paint=GREY)
     s.put("dropship", "carried-dropship", "bay", "hangar", paint=GREEN)
-    s.around("fighter", "carried-fighter", "dropship", 2, start=90, paint=STEEL)
+    s.around("fighter", "carried-fighter", "dropship", 2, start=40, out_m=1.05, paint=STEEL)  # over its shoulders, clear of its fins
+    s.parts[-1]["clock_deg"] = 320.0
     s.put("armour", "armoured-hull", L=33.0, R=8.2, ends=[1, 0.76], paint=GREY)
     s.put("decks", "crew-deck-eight", "bay", "armour", L=20.0, R=5.8, paint=GREY)
     s.put("cryo", "cryo-bay", "behind", "decks", L=6.0, R=6.6, paint=GREY)
@@ -299,7 +300,7 @@ def troopship():
     s.put("hangar", "hangar", L=20.0, R=8.0, paint=STEEL)
     s.put("dropship", "carried-dropship", "bay", "hangar", paint=GREEN)
     s.put("dropship-belly", "carried-dropship", "hull", "hangar", clock_deg=180, along=0.5, paint=GREEN)
-    s.around("dropship-side", "carried-dropship", "hangar", 2, start=90, along=0.5, paint=GREEN)
+    s.around("dropship-side", "carried-dropship", "hangar", 2, start=90, along=0.5, out_m=2.1, paint=GREEN)
     s.put("cargo", "cargo-hold", L=13.0, R=8.6, paint=YELLOW)
     s.put("wing-bay", "hangar-closed", L=22.0, R=6.4, paint=GREEN)
     s.put("fighter-1", "carried-fighter", "bay", "wing-bay", paint=STEEL)
@@ -340,7 +341,7 @@ def paragon():
     s.put("lock", "airlock", "port", "med", point="port3", L=3.0, R=1.8, paint=YELLOW)
     s.put("ball", "crew-sphere", L=33.0, R=16.5, paint=WHITE)
     s.put("dark", "hull-section", "hull", "ball", along=0.5, out_m=-33.1, L=1.6, R=16.6, paint=DARK)
-    s.around("dropship", "carried-dropship", "hold", 2, start=90, paint=GREY)
+    s.around("dropship", "carried-dropship", "hold", 2, start=90, out_m=2.1, paint=GREY)
     s.put("laser", "laser-cannon", "hull", "ball", clock_deg=0, along=0.5, paint=STEEL)
     s.around("defence", "point-defence-laser", "ball", 4, start=45, along=0.5)
     s.around("scan", "deep-space-scanner", "labs", 2, start=0, along=0.5, paint=DARK)
@@ -353,24 +354,6 @@ FUEL = "methane-oxygen"
 
 
 def small():
-    d = Ship("merida-arcane-1", "Mérida Arcane-1", "A dropship: twelve in the back, one vehicle or a container between them, and four engines that swing. It burns methane and oxygen, so it can climb back from "
-             "small worlds with a full tank; from a world like Earth it needs more than it can hold.", 2, 6.0, fuels=(FUEL,))
-    d.put("skin", "hull-section-flat", L=5.0, R=2.2, ends=[0.75, 1], paint=GREEN)
-    d.put("tank", "tank-4m", "bay", "skin", L=5.0, R=1.5, fuel=FUEL, paint=DARK)
-    d.put("cabin", "crew-deck-eight", L=6.6, R=2.2, paint=GREEN)
-    d.put("cockpit", "hull-section-flat", L=3.0, R=2.2, ends=[1, 0.55], paint=GREEN)
-    d.put("nose", "hull-section-flat", L=1.2, R=1.2, ends=[1, 0.4], paint=DARK)
-    d.around("fin", "strut-plate", "tank", 2, start=38, along=0.2, L=2.6, R=0.075, tip_m=-1.6, paint=GREEN)
-    d.parts[-1]["clock_deg"] = 322.0
-    d.around("nacelle", "tank-2m", "cabin", 2, start=90, along=0.45, L=5.6, R=0.9, fuel=FUEL, paint=DARK)
-    d.around("engine-aft", "lander-engine", "nacelle-1", 1, place="behind", paint=DRIVE)
-    d.put("engine-aft-2", "lander-engine", "behind", "nacelle-2", paint=DRIVE)
-    d.around("skid", "nozzle-spike", "cabin", 2, start=140, along=0.35, out_m=0.35, L=7.5, R=0.14, paint=STEEL)
-    d.parts[-1]["clock_deg"] = 220.0
-    d.around("strut", "strut-plate", "cabin", 2, start=140, along=0.35, L=4.0, R=0.02, paint=STEEL)
-    d.parts[-1]["clock_deg"] = 220.0
-    d.put("tail", "airlock", "behind", "skin", L=1.2, R=1.2, paint=YELLOW)
-
     k = Ship("boarding-skiff", "Boarding skiff", "A pipe with a lock at the front and twelve people in it. Good for a week, if nobody argues.", 12, 1.0, fuels=(FUEL,))
     k.put("engine", "lander-engine", paint=DRIVE)
     k.put("tank", "tank-2m", L=4.4, R=1.5, fuel=FUEL, paint=TANK)
@@ -422,7 +405,7 @@ def small():
     c.put("cabin", "crew-deck-six", L=2.6, R=1.4, paint=WHITE)
     c.put("cap", "hull-section-six", L=0.9, R=1.4, ends=[1, 0.45], paint=RED)
     c.around("leg", "landing-leg", "tank", 4, start=45, along=0.35, L=2.0, R=0.09, lean_m=-0.8, paint=STEEL)
-    return [d, k, f, u, e, h, c]
+    return [k, f, u, e, h, c]
 
 
 def metamorphosis():
@@ -448,7 +431,7 @@ def pack():
         "provides": {"other": {
             "about": {
                 "label": "Mothership: ships (unofficial fan pack)", "title": "Mothership: ships (unofficial fan pack)",
-                "text": "Nine ships and seven small craft after the Shipbreaker's Toolkit, and The Metamorphosis, built from Shipyard parts and ready to open and change there. We are not compatible with Mothership. We make Mothership compatible with physics.",
+                "text": "Nine ships and six small craft after the Shipbreaker's Toolkit, and The Metamorphosis, built from Shipyard parts and ready to open and change there. We are not compatible with Mothership. We make Mothership compatible with physics.",
                 "fictional": True, "note": "Free fan content. Not built into SSE4, not featured, never sold. Written by scripts/build-mothership-ships.py.",
             },
             "notice": {"text": "Unofficial fan content about Mothership. Not affiliated with or endorsed by Tuesday Knight Games or any other rights holder."},

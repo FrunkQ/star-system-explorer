@@ -3,7 +3,7 @@
 Ruling: `handover/decisions/0020-rulings-during-the-build/2026-12-25-mothership-ships-fan-pack.md`. Thread: "Build the Mothership ships pack". No core golden moves.
 
 - `store-packs/starship-parts` (`sse.starship-parts`): general parts, nothing from any book. See its README.
-- `store-packs/mothership-ships` (`fan.mothership-ships`): seventeen designs, all recipes of palette parts. The Metamorphosis is `fan.mothership-ships.metamorphosis`; the Another Bug Hunt pack refers to it by that id.
+- `store-packs/mothership-ships` (`fan.mothership-ships`): sixteen designs, all recipes of palette parts. The Metamorphosis is `fan.mothership-ships.metamorphosis`; the Another Bug Hunt pack refers to it by that id.
 - **One general change to the Shipyard**: a radiator or solar panel now honours the `taper` and `sweep_m` its shape gives, as strut plates already did. Before, both were ignored and it drew square.
 
 ## How the figures were reached
@@ -21,4 +21,12 @@ Ruling: `handover/decisions/0020-rulings-during-the-build/2026-12-25-mothership-
 
 ## Not done
 
-Jump reach and jumping a built ship on the voyage planner (YD16); the book's ground vehicle; a scene of any ship. Flat-sided `shape.solids` (the jungle drop's work) would let the small craft lose their lathe look.
+Jump reach and jumping a built ship on the voyage planner (YD16); the book's ground vehicle; a scene of any ship. Flat-sided `shape.solids` would let the other small craft lose their lathe look, as the Dunlin has.
+
+## The Dunlin (26 Dec 2026)
+
+Alex, in the thread: "use our drop ship - far better!", "ours is maybe too big - that is 17m", "we can maybe tweak the engine physics to something more efficient ?". The Kittiwake is 37 m and 111 t, so the pack carries a 17 m one written from its recipe, with a gas-core engine. Mérida Arcane-1 is gone from the fan pack; the raider, corvette, troopship and explorer carry the Dunlin.
+
+- 19.8 t full: 9.7 t of ship, 8.1 t of hydrogen, 2 t of people and kit. Down from low orbit round an Earth: 150 kg of hydrogen, 49 W/cm2 at worst against tiles good for 66. Up again with a tonne of people: needs 9.9 km/s, has 10.1.
+- The engine's exhaust is the 1968 study's; its weight is our guess (twenty times its weight in push; the study's manages 1.3). With the Kittiwake's own engine a 17 m ship has about 5 km/s and stays down.
+- Found on the way: the Shipyard stood a flat-sided part on edge when it was clipped to a hull (the Kittiwake's tiles). Fixed in `partShapes`, with a test on both ships.

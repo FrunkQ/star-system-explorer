@@ -122,8 +122,6 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
       g.setAttribute("uv", new BufferAttribute(m.uvs, 2));
       g.setIndex(new BufferAttribute(m.indices, 1));
       g.userData.metres = true;
-      // A solid's corners are the build's own (y across, z up), but a part on a hull is turned to its clock: turn it back.
-      if (s.solids && q.built.place === "hull") g.rotateX(((q.roll_deg - 90) * Math.PI) / 180);
       out.push({ geometry: g, finish });
     }
     return out;
@@ -484,7 +482,8 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
  * the viewer's side (the mock-up's Cutaway), so what they hold shows. */
 export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}): ShapePiece[] {
   const L = q.part.shape.length_m;
-  const flat = q.part.kind === "solar" || q.part.kind === "radiator" || q.part.kind === "dish" || q.part.kind === "wing" || (q.part.kind === "shell" && q.part.shape.hint === "panel");
+  // A flat-sided part's corners are the build's own (y across, z up), wherever it is clipped: it is not turned to its clock.
+  const flat = !q.part.shape.solids && (q.part.kind === "solar" || q.part.kind === "radiator" || q.part.kind === "dish" || q.part.kind === "wing" || (q.part.kind === "shell" && q.part.shape.hint === "panel"));
   // A many-sided body (an octagonal probe bus) is drawn with that many sides round.
   const pieces = local(q, (q.part.shape.hint !== "truss" && q.part.shape.sides) || seg, o.cut === true);
   // A turned part (at a port, flipped, on a turned carrier): its own axes, as columns, set on the shape about its centre.
