@@ -28,4 +28,6 @@ slope. Every fix is in the renderer, for any world from its own values. No kerne
 ## Traps
 
 - Judge sharpness on the PC only; the cloud's renderer draws four levels at a quarter of the pixels.
+- A fragment stage may read 16 textures on WebGPU; the ground reads 15. The seventeenth left it undrawn on the RTX 4070
+  while WebGL2 drew it. Add a layer to `look` or `rec` before a texture; `tests/ui/surface.e2e.mjs` counts them (PC run).
 - `coloursKey` in `Surface.svelte` must be the key the stains were stored under.

@@ -146,8 +146,13 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   heights.minFilter = heights.magFilter = NearestFilter;
   heights.wrapS = heights.wrapT = ClampToEdgeWrapping;
   heights.needsUpdate = true;
-  const lookData = new Uint16Array(n * n * 4);
-  const look = new DataTexture(lookData, n, n, RGBAFormat, HalfFloatType);
+  // Its second layer is the grain of the same nodes (ground-clipmap.ts `grain`): bare rock's colour less the ground's, and
+  // how rough. Layers and not textures of their own: a fragment stage may read 16 textures on any device, and one more
+  // left the ground undrawn (RTX 4070, 26 Dec 2026; counted by tests/ui/surface.e2e.mjs).
+  const lookData = new Uint16Array(n * n * 4 * 2);
+  const look = new DataArrayTexture(lookData, n, n, 2);
+  look.format = RGBAFormat;
+  look.type = HalfFloatType;
   look.minFilter = look.magFilter = LinearFilter;
   look.wrapS = look.wrapT = RepeatWrapping;
   look.needsUpdate = true;
@@ -156,19 +161,15 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   params.minFilter = params.magFilter = NearestFilter;
   params.needsUpdate = true;
 
-  // GU4: the ground recipe per level-0 node (two RGBA bytes, nearest: structure numbers do not blend), the structure
+  // GU4: the ground recipe per level-0 node (two layers of RGBA bytes, nearest: structure numbers do not blend), the structure
   // kit (one picture a layer, made a few rows a frame), and each structure's reflectance numbers.
-  const rec0Data = new Uint8Array(n * n * 4);
-  const rec1Data = new Uint8Array(n * n * 4);
-  const recipeTex = (d: Uint8Array) => {
-    const t = new DataTexture(d, n, n, RGBAFormat, UnsignedByteType);
-    t.minFilter = t.magFilter = NearestFilter;
-    t.wrapS = t.wrapT = RepeatWrapping;
-    t.needsUpdate = true;
-    return t;
-  };
-  const rec0 = recipeTex(rec0Data);
-  const rec1 = recipeTex(rec1Data);
+  const recData = new Uint8Array(n * n * 4 * 2);
+  const rec = new DataArrayTexture(recData, n, n, 2);
+  rec.format = RGBAFormat;
+  rec.type = UnsignedByteType;
+  rec.minFilter = rec.magFilter = NearestFilter;
+  rec.wrapS = rec.wrapT = RepeatWrapping;
+  rec.needsUpdate = true;
   const kinds = STRUCTURES.length;
   const kitData = new Uint8Array(KIT_SIZE * KIT_SIZE * kinds * 4);
   // Until a picture is made its layer is flat: middle rank, no slope, open to the sky.
@@ -218,12 +219,6 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   reflTex.minFilter = reflTex.magFilter = NearestFilter;
   reflTex.needsUpdate = true;
 
-  // The grain of level 0's nodes (ground-clipmap.ts `grain`): bare rock's colour less the ground's, and how rough.
-  const grainData = new Uint16Array(n * n * 4);
-  const grainTex = new DataTexture(grainData, n, n, RGBAFormat, HalfFloatType);
-  grainTex.minFilter = grainTex.magFilter = LinearFilter;
-  grainTex.wrapS = grainTex.wrapT = RepeatWrapping;
-  grainTex.needsUpdate = true;
   const uHurst = uniform(0.8);
 
   const uEyeXY = uniform(new Vector2(0, 0));
@@ -521,7 +516,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const z0: N = hz.sub(drop(xy));
       // The canopy's height over the ground, as the look carries it (ground-clipmap.ts `look`): lifted where no tree is drawn.
       const luv = g.mul(t7.z).add(t7.xy).add(0.5).div(uN);
-      const canopy = max((texture(look, luv) as N).level(float(0)).w.negate(), float(0)).mul(smoothstep(uCarpet.x, uCarpet.y, length(xy)));
+      const canopy = max((texture(look, luv) as N).depth(int(0)).level(float(0)).w.negate(), float(0)).mul(smoothstep(uCarpet.x, uCarpet.y, length(xy)));
       const z: N = z0.add(canopy);
       // The normal: the slope along the grid's two ways through the expansion's linear part, eased like the height.
       const J = P(k, 1);
@@ -614,7 +609,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         });
       });
       if (kind === "wire") return vec4(light.ink, 1);
-      const lk = texture(look, vUv);
+      const lk: N = (texture(look, vUv) as N).depth(int(0));
       const nMesh = normalize(vNormal);
       // The mesh sits at the origin with the eye there, so the world position is the camera-relative point.
       const p = positionWorld;
@@ -622,8 +617,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       // The recipe of the nearest kernel sample, its edge with the next softened by noise (the dust picture read large).
       const jitter = vec2(kit(site.div(23.7), int(0)).x, kit(site.div(31.3).add(0.37), int(0)).x).sub(0.5).mul(1.2);
       const ruv = vUv.add(jitter.div(uN));
-      const r0 = texture(rec0, ruv);
-      const r1 = texture(rec1, ruv);
+      const r0 = (texture(rec, ruv) as N).depth(int(0));
+      const r1 = (texture(rec, ruv) as N).depth(int(1));
       // Steep ground takes its pictures on the wall itself, along it and up it, not projected from above (which drew a
       // pit's or a scarp's wall as one picture stretched down it, as sheets). The switch is a ragged line across the
       // slope (the dust picture as noise), so it is never one straight seam; no extra picture reads.
@@ -661,7 +656,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const nearH = hexKitH(uA, ka, sunHeading(axX, axY, cd, sd));
       const aN = nearH.t;
       const texelLit = texelLitOf(nearH.h, nMesh, wNear);
-      const grain: N = texture(grainTex, vUv);
+      const grain: N = (texture(look, vUv) as N).depth(int(1));
       const rough = relief.at(plane, axX, axY, px, grain.w, uHurst);
       // Bumps lie flatter on ground already steep, as the levels' own do (ground-clipmap.ts, SLOPE_DAMP).
       const lies = max(float(1).div(float(1).add(dot(nh, nh).div(max(nMesh.z.mul(nMesh.z), float(1e-3))).mul(3))), float(0.35));
@@ -813,13 +808,11 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         lookVersion = L0.version;
         for (let i = 0; i < n * n * 4; i++) lookData[i] = DataUtils.toHalfFloat(c.look[i]!);
         look.needsUpdate = true;
-        for (let i = 0; i < n * n * 4; i++) grainData[i] = DataUtils.toHalfFloat(c.grain[i]!);
-        grainTex.needsUpdate = true;
+        for (let i = 0; i < n * n * 4; i++) lookData[n * n * 4 + i] = DataUtils.toHalfFloat(c.grain[i]!);
         uHurst.value = c.hurst;
-        rec0Data.set(c.recipe0);
-        rec1Data.set(c.recipe1);
-        rec0.needsUpdate = true;
-        rec1.needsUpdate = true;
+        recData.set(c.recipe0);
+        recData.set(c.recipe1, n * n * 4);
+        rec.needsUpdate = true;
         maker.want(c.structuresUsed);
       }
       // The structure kit, a few rows a frame (the pictures this ground uses first); pictures made for an earlier
@@ -923,9 +916,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       rocks.dispose();
       plants.dispose();
       standing.dispose();
-      grainTex.dispose();
-      rec0.dispose();
-      rec1.dispose();
+      rec.dispose();
       kitTex.dispose();
       hzTex.dispose();
       reflTex.dispose();

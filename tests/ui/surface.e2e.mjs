@@ -30,6 +30,17 @@ try {
     const gm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     collectErrors(gm, errors);
     if (process.env.SL_DEBUG) gm.on("console", (m) => m.type() !== "log" && console.log("console", m.type(), m.text().slice(0, 400)));
+    // The most textures any one fragment shader reads. A device need offer only 16, and WebGPU draws nothing past that.
+    await gm.addInitScript(() => {
+      globalThis.__textures = 0;
+      const gl = globalThis.WebGL2RenderingContext?.prototype;
+      if (!gl) return;
+      const was = gl.shaderSource;
+      gl.shaderSource = function (shader, source) {
+        if (this.getShaderParameter(shader, this.SHADER_TYPE) === this.FRAGMENT_SHADER) globalThis.__textures = Math.max(globalThis.__textures, (source.match(/^\s*uniform\s[^;]*sampler[^;]*;/gm) ?? []).length);
+        return was.call(this, shader, source);
+      };
+    });
     await startAt(gm, base);
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(gm, "system");
@@ -158,6 +169,8 @@ try {
       // The baked ground (GU2): levels below the fact floor round the eye, down to centimetres, named in the note.
       await gm.waitForFunction(() => Number(document.querySelector("[data-surface]")?.getAttribute("data-ground-levels")) >= 8, null, { timeout: 30000 });
       assert.match(await gm.locator("[data-ground-note]").innerText(), /down to \d+ cm round the eye/);
+      const textures = await gm.evaluate(() => globalThis.__textures);
+      assert.ok(textures > 4 && textures <= 16, `the ground reads no more textures than every device has: ${textures}`);
       // Then the kernel's ground character and landforms arrive (GU3's read) and the baked ground is made from them.
       await gm.waitForFunction(() => document.querySelector("[data-surface]")?.hasAttribute("data-ground-landforms"), null, { timeout: 30000 });
       assert.match(await gm.locator("[data-ground-note]").innerText(), /kernel's ground character sample by sample/);
