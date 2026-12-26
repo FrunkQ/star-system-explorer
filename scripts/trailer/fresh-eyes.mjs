@@ -62,18 +62,32 @@ try {
       await page.waitForTimeout(60);
     }
     await page.waitForTimeout(700);
-    const sharp = await land.locator("xpath=self::*[@data-ground-still]").waitFor({ state: "attached", timeout: gpu ? 30000 : 8000 }).then(() => "sharp", () => "still sharpening");
+    // Done when the finer ground is all in and the picture itself has finished sharpening at rest (its quality reads
+    // "...|sharp|32"), for a whole second: late ground starts the sharpening again. Asked in the page, since the interface
+    // is hidden here and a locator would wait for it to be visible.
+    const done = () => page.waitForFunction(() => {
+      const s = [...document.querySelectorAll("[data-surface]")].at(-1);
+      const done = s?.hasAttribute("data-ground-still") && /\|sharp\|/.test(s.querySelector("canvas")?.dataset.quality ?? "");
+      globalThis.__sharpSince = done ? (globalThis.__sharpSince ?? performance.now()) : undefined;
+      return done && performance.now() - globalThis.__sharpSince > 1000;
+    }, null, { timeout: gpu ? 60000 : 8000 }).then(() => "sharp", () => "still sharpening");
     const file = `${out}/${String(i + 1).padStart(2, "0")}.png`;
-    // The ground can still say it is still from the height before: a picture the same as the last one is not taken yet.
-    let shot = await page.screenshot({ clip: box });
-    for (let k = 0; k < 20 && last?.equals(shot); k++) {
-      await page.waitForTimeout(500);
+    const quality = () => land.locator("canvas").first().getAttribute("data-quality");
+    // Taking the picture can itself start the sharpening again, and then it holds the rough frame: take it again.
+    let sharp = "";
+    let shot;
+    for (let k = 0; k < 8; k++) {
+      await page.evaluate(() => delete globalThis.__sharpSince);
+      sharp = await done();
       shot = await page.screenshot({ clip: box });
+      // The marks can still be the height before's: a picture the same as the last one is not taken yet.
+      const again = last?.equals(shot);
+      if (!again && (sharp !== "sharp" || /\|sharp\|/.test((await quality()) ?? ""))) break;
+      sharp = again ? "the same picture as the one before" : "taken while sharpening";
     }
-    if (last?.equals(shot)) console.log(`${file}: the same picture as the one before`);
     writeFileSync(file, shot);
     last = shot;
-    console.log(`${file}: ${await height()} m up, ${sharp}, ${await land.locator("canvas").first().getAttribute("data-quality")}`);
+    console.log(`${file}: ${await height()} m up, ${sharp}, ${await quality()}`);
   }
 } finally {
   await browser.close();
