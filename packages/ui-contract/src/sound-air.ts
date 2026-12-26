@@ -5,6 +5,7 @@
 //
 // A clip was recorded in some air: its "home". That is a world like any other,
 // asked of the kernel the same way, so nothing here knows Earth's numbers.
+import { sayNumber } from "./figures.ts";
 
 /** One pitch through the air, as the kernel gives it. */
 export interface SoundBand {
@@ -107,7 +108,7 @@ const DB = (x: number) => 20 * Math.log10(Math.max(x, 1e-30));
 /** Plain words for the sound's caption: never sound alone. */
 export function airWords(path: AirPath): string[] {
   const out: string[] = [];
-  const share = (r: number) => (r >= 2 ? `${r.toFixed(1)} times` : `${Math.round(Math.abs(r - 1) * 100)}%`);
+  const share = (r: number) => (r >= 2 ? `${sayNumber(r, 2)} times` : `${Math.round(Math.abs(r - 1) * 100)}%`);
   if (Math.abs(path.colour - 1) >= 0.03 && path.colour !== path.note) out.push(`The voice's colour is ${share(path.colour)} ${path.colour > 1 ? "higher" : "deeper"}.`);
   if (Math.abs(path.note - 1) >= 0.02) out.push(`Its note is ${share(path.note)} ${path.note > 1 ? "higher" : "deeper"}.`);
   const push = DB(path.push);
