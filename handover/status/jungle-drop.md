@@ -21,3 +21,4 @@ Owner thread: "Build the jungle drop" (opened 25 Dec 2026). Plan: project files
 | GS1 the scene: world, drop ship, base, guided walk | done; the same look owed | `packages/GS1-the-jungle-drop.md` |
 | JD2 dense jungle, mud, lamps, the flame's light | done; the same look owed | `packages/JD2-JD3-jungle-and-modular-base.md` |
 | JD3 modular rooms and base | done; the same look owed | same |
+| JD4 armoured drop ship on nuclear engines, belly first, can leave again | done; the same look owed | `packages/JD4-the-drop-ship.md` |

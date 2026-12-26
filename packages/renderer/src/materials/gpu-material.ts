@@ -72,6 +72,26 @@ export interface MaterialMaker {
   dispose(): void;
 }
 
+/** A layer's value at a point on the surface in metres, folded to its average where its finest detail is under about a pixel. */
+function layerValue(library: Library, l: Resolved["layers"][number], coord: N, footprint: N): { v: N; mean: number } {
+  const st = library.textureStats(l.texture)!;
+  const p = coord.mul(1 / l.scale);
+  const fold = clamp(footprint.div(st.finest_m * l.scale).sub(0.35).div(0.85), 0, 1);
+  return { v: mix(textureValue(TSL_T, library.texture(l.texture)!, p.x, p.y), float(st.mean), fold), mean: st.mean };
+}
+
+/** What a layer does to the colour (library.ts `applyColour` on the GPU). */
+const layered = (colour: N, l: Resolved["layers"][number], v: N): N => (l.tint ? mix(colour, vec3(...l.tint), v.mul(l.strength)) : colour.mul(v.mul(l.strength).add(1 - l.strength)));
+
+/**
+ * A library material's colour alone over a paint of the caller's own, for a view that lights things itself (the ground
+ * view's one sun, sky and lamps: surface-lander.ts). `coord`: the point on the surface, metres.
+ */
+export function materialColour(library: Library, m: Material | string, paint: N, coord: N): N {
+  const footprint = length(fwidth(coord));
+  return library.resolve(m).layers.filter((l) => l.drives.includes("colour")).reduce((c, l) => layered(c, l, layerValue(library, l, coord, footprint).v), paint);
+}
+
 /**
  * One maker per drawing: materials with the same resolved look are made once and shared, so a ship is a handful of
  * materials and draw calls. `white` is the light a white surface sends back under the view's star in the drawing's
@@ -97,24 +117,14 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
     let cut: N = null;
     const footprint = length(fwidth(coord));
     for (const l of r.layers) {
-      const t = library.texture(l.texture)!;
-      const st = library.textureStats(l.texture)!;
-      const p = coord.mul(1 / l.scale);
-      const raw = textureValue(TSL_T, t, p.x, p.y);
-      // Where the finest detail is under about a pixel, fold to the average.
-      const fold = clamp(footprint.div(st.finest_m * l.scale).sub(0.35).div(0.85), 0, 1);
-      const v = mix(raw, float(st.mean), fold);
+      const { v, mean } = layerValue(library, l, coord, footprint);
       const k = l.strength;
       if (l.drives.includes("colour")) {
-        if (l.tint) colour = mix(colour, vec3(...l.tint), v.mul(k));
-        else {
-          const f = v.mul(k).add(1 - k);
-          colour = colour.mul(f);
-          seams = seams.mul(f);
-        }
+        colour = layered(colour, l, v);
+        if (!l.tint) seams = seams.mul(v.mul(k).add(1 - k));
       }
-      if (l.drives.includes("rough")) rough = clamp(rough.add(float(st.mean).sub(v).mul(0.4 * k)), 0.02, 1);
-      if (l.drives.includes("metal")) metal = clamp(metal.add(v.sub(st.mean).mul(k)), 0, 1);
+      if (l.drives.includes("rough")) rough = clamp(rough.add(float(mean).sub(v).mul(0.4 * k)), 0.02, 1);
+      if (l.drives.includes("metal")) metal = clamp(metal.add(v.sub(mean).mul(k)), 0, 1);
       if (l.drives.includes("relief")) height = (height ?? float(0)).add(v.mul(l.relief_m * k));
       if (l.drives.includes("glow")) glowMask = glowMask.mul(v.mul(k).add(1 - k));
       if (l.drives.includes("cut")) cut = (cut ?? float(1)).mul(v.mul(k).add(1 - k));
