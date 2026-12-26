@@ -61,7 +61,7 @@ fn the_brine_ocean_stays_liquid_by_the_atoms() {
     assert!(
         notes
             .iter()
-            .any(|n| n.starts_with("polar-ice:") && n.contains("0.031 W/m²")),
+            .any(|n| n.starts_with("polar-ice:") && n.contains("0.029 W/m²")),
         "{notes:?}"
     );
     // Make it colder than its freezing point and the stack says so.

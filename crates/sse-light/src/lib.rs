@@ -74,9 +74,9 @@ pub const SIGMA: f64 = sse_core::quantity::consts::STEFAN_BOLTZMANN;
 /// Newton's constant (CODATA 2018).
 pub const G: f64 = sse_core::quantity::consts::G;
 
-pub const R_PLANCK: &str = "Planck's law and the Stefan-Boltzmann law: Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, chapter 1";
+pub const R_PLANCK: &str = "Planck's law and the Stefan-Boltzmann law: Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley";
 pub const R_CODATA: &str = "Tiesinga, E., Mohr, P. J., Newell, D. B. and Taylor, B. N. 2021, CODATA recommended values of the fundamental physical constants: 2018, Rev. Mod. Phys. 93, 025010";
-pub const R_SS73: &str = "Shakura, N. I. and Sunyaev, R. A. 1973, Black holes in binary systems: observational appearance, A&A 24, 337: the thin disc temperature law T⁴ = 3GMṀ/(8πσr³)(1 - (r_in/r)^½)";
+pub const R_SS73: &str = "Zimmerman, E. R. et al. 2005, Multitemperature blackbody spectra of thin accretion disks with and without a zero-torque inner boundary condition, ApJ 618, 832: the thin disc temperature law T⁴ = 3GMṀ/(8πσr³)(1 - (r_in/r)^½), after Shakura and Sunyaev. https://arxiv.org/abs/astro-ph/0408209";
 
 /// The references every light description carries for its maths.
 pub fn base_references() -> Vec<Reference> {

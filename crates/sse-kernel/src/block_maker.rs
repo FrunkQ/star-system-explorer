@@ -188,11 +188,12 @@ pub fn form_of_formula(id: &str, entry: &J) -> (BlockForm, Vec<String>) {
             LetterFrom::Input
         } else if let Some((what, value)) = entry["constants"][sym]
             .as_str()
-            .filter(|_| unit == "1")
+            .filter(|w| unit == "1" || w.matches('/').count() > 1)
             .and_then(|w| Some((w, sse_formula::atom::sheet_row(w)?)))
         {
             // Read bare, in the sheet's own unit (Chandrasekhar's mass in
             // suns): a Look up gives SI, so this is a Number in your working.
+            // So is one figure of a material's fit (`sheet/h2o/...`).
             says.push(format!(
                 "{sym} is the data sheet's {} in the sheet's own unit: in your working it is a Number, fixed at {value}",
                 what.trim_start_matches("sheet/")

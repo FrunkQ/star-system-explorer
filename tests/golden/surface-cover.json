@@ -22,32 +22,32 @@
       "climate": "u:sol/sys:0/body:3|climate-v1|orbit|4500000kyr|d0cac7e2c819a46c",
       "deposits": 0,
       "features": {
-        "continent": 3,
+        "continent": 4,
         "deep": 1,
-        "ice-cap": 17,
-        "island": 26,
-        "lake": 3,
+        "ice-cap": 13,
+        "island": 18,
+        "lake": 1,
         "mine": 20,
         "ocean": 1,
-        "peak": 10,
+        "peak": 8,
         "port": 12,
-        "range": 11,
-        "sea": 7,
+        "range": 9,
+        "sea": 2,
         "settlement": 40
       },
       "first_names": [
-        "Halco Ocean",
-        "Sea of Miel",
-        "Sea of Venmidor",
-        "Sea of Radrina",
-        "Sea of Riselka"
+        "Saganel Ocean",
+        "Sea of Haltor",
+        "Sea of Ganbena",
+        "Lake Gangantor",
+        "Zenrimi"
       ],
-      "layers": "7e6ffba59ca8e8108e4182ac8544d7cecdd68e445fa9101c33b330af4d996708",
-      "register": "adbc1741eca6c934e76829b0bd7f5b7cba7a70dafee71aa59aeec8c9f97c7298",
+      "layers": "65c415b20e3c465350289bd4f9e2899aad080804422195ddd5903bd29fc4be54",
+      "register": "3dd4dec8cb9ac77278097265b6cb03186286e0472c6391f39dc28072332c6df6",
       "tiles": [
-        "e7e5bb3f1796110dc8513c5dbc8c01ae93a06cc0c7cee76024e52ec7242ce86e",
-        "eb8cea28a2f6565e9f8f2ae07310cc9cf4fdb39c524337cc0fbb129106a5a6a0",
-        "232071dd80ff9dd2a20fdfc2464d185773485d35b7bd009be80f2f6eb3f64f34"
+        "db17bbf575ec5c39334d0869ef178e61721334b3b56f81525c807bd0f82c9a33",
+        "e232c2719d43438fd461d4c9fe85a35829acb5631b72f998f0f2b2e217f1674f",
+        "a5e1b6a824b4afab601209ed751c1479b66df69cefcf69d2bc5324dc161dea98"
       ]
     },
     {
@@ -62,7 +62,7 @@
         "crater": 1149,
         "deep": 1,
         "peak": 4,
-        "plains": 45,
+        "plains": 43,
         "range": 4
       },
       "first_names": [
@@ -70,13 +70,13 @@
         "Mount Venisny",
         "Marel Range",
         "Mount Ganul",
-        "Kais Range"
+        "Loor Range"
       ],
       "layers": "e41b4a84485cd8fca0dbb7333cc94faa2bc9535e6e03407740728c45f88d51e5",
-      "register": "90cce00c4b997a215c94e7e59a34aeaaa2751eba529ed9e7696e3a19ff21711e",
+      "register": "b079c871ea22f1c84566e5e0000aedfeeda149319a0379a3c394be9a8aa96911",
       "tiles": [
-        "417c35ee69729bd525d7a3d6e6161f140abdeb98fdce4a1dde95861dc52cdea9",
-        "4b46065d20b1938c447d461f51ce5b2ebf9d9e9aba4f59265babd92a996e4a2e",
+        "99f2d79cd7c1e9d4a570dd50f7cda81aa704b88853b02f8ee01bfae3f2c9d4bf",
+        "59c5e3ab67e10a089e403f046348fc2bd0938dff0ba9e2750b604b7915a46539",
         "eb0fbe478de2c95402918611ce295b10ec23af2e17fde55e575e921fb995e882"
       ]
     }
