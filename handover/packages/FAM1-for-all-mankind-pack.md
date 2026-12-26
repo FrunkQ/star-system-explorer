@@ -9,16 +9,12 @@
 - A built thing sent to the surface carries the parts of its own that the app's parts pack lacks, so players without the pack see it.
 - **Parts on a hub with 8 or 12 ports were drawn sheared**: `facingAxes` (`ship-build.ts`) now squares a part's up to the way its port faces.
 - **A winged craft by itself lies on its belly on the ground**; on a rocket it stands (`ground-built.ts`).
-- **Domes and tanks among a base's rooms** have their feet carried down on a slope as the rooms have (`roundSkirts`, `ground-built.ts`), so the base stands level.
+- **Domes, tanks and masts among a base's rooms** each stand on their own made ground on a slope, as the rooms do since BM1's stepped floors (`looseFeet`, `ground-built.ts`; a chunk of their own in `ground-levels.ts`).
 
 ## Traps
 
 - A log's burn needs `dv_m_s`, `wrecked` is text, and `craft-designs.json` names an assembly by its bare slug.
 - The course finder always goes round the Sun the forward way. A date that asks for more than half a turn the short way sends the ship through the Sun; the kernel test refuses any course inside 0.6 AU.
-
-## Golden
-
-- `tests/golden/areas/living.jsonl`, one line: main's own merge skew, not this package. PR 1364 blessed the line before PR 1363's physics was in; both merged on 26 December and main's answer no longer matched. The kernel's answer on the two together is kept (the same line as in PRs 1366, 1367, 1372 and 1374).
 
 ## Owed
 

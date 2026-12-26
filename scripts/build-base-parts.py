@@ -587,6 +587,13 @@ def generic_parts():
                 "points": [{"id": "mouth", "place": "bay", "size_m": 4.0, "lines": ["power", "propellant"], "at": [4.0, 0, 0], "facing": [1, 0, 0]}] + axial(4.0, ["power", "propellant"], 4.0),
                 "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "profile": [[a, r if a < 0.5 else max(r, 0.62)] for a, r in ball], "look": "petals"},
                 "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
+    # What holds a base up in a world's air (BM4): a ball of coated fabric, sized by the kernel's `sse.base.float`. Its
+    # inside is no room and no tank, so it is weighed by its skin.
+    out.append({"id": "envelope", "name": "lifting envelope", "kind": "shell", "alone": False,
+                "figures": {"area_m2": fig(round(4 * PI * 2.0 ** 2, 6), "m2", "geometry", "derived", why="the skin of the ball")},
+                "points": axial(4.0, ["air", "power"], 4.0),
+                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "profile": ball, "look": "outline"},
+                "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
     tank = next(x for x in out if x["id"] == "tank-4m")
     out.append({"id": "tank-round", "name": "propellant tank, round", "kind": "tank", "alone": False,
                 "figures": tank["figures"] | {"volume_m3": fig(round(lathe_volume(ball, 4.0, 2.0), 6), "m3", "geometry", "derived", why="its outline turned about its axis")},
@@ -666,9 +673,10 @@ def generic_parts():
     # square cells on legs, joined side by side; the renderer draws them (room-pieces.ts). Across, then along its span.
     def room(id, name, across, along, **shape):
         w, d, h = across * ROOM_CELL, along * ROOM_CELL, shape.pop("height", ROOM_HEIGHT)
+        fills = shape.get("fills", 1)
         area = w * d - shape.get("round_ends", 0) * (2 - PI / 2) * (w / 2) ** 2
         out.append({"id": id, "name": name, "kind": "habitat", "alone": True,
-                    "figures": {"volume_m3": fig(round(area * h, 6), "m3", "geometry", "derived", why="its floor times its height")},
+                    "figures": {"volume_m3": fig(round(area * h * fills, 6), "m3", "geometry", "derived", why="its floor times its height")},
                     "points": axial(2.0, ["air", "people", "power"], h) + hull_ports(1.27, ["air", "people", "power"], h, w / 2, 4),
                     "shape": {"hint": "box", "length_m": h, "radius_m": w / 2, "span_m": d, "look": "room", "cell_m": ROOM_CELL, **shape},
                     "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "geometry"},
@@ -699,6 +707,55 @@ def generic_parts():
     room("room-reactor", "reactor house, 2 by 2 cells", 2, 2, round_ends=2, opening="blind", roof="stacks")
     room("room-comms", "comms module, 2 by 2 cells", 2, 2, roof="mast")
     room("room-fusion", "fusion plant, 3 cells across", 3, 3, round_ends=2, opening="blind", roof="torus")
+    room("room-recycler", "waste recycling module, 2 by 3 cells", 2, 3, opening="blind", roof="vats")
+    # A tank stands up as tall and as wide as what it keeps asks for (Alex, 26 Dec 2026: "perhaps large cylinders for
+    # fules, air, etc rather than building (in teh style of teh architecfure)").
+    room("room-tank", "storage tank, upright", 2, 2, round_ends=2, opening="blind", roof="tank", height=9.0)
+    out[-1]["kind"] = "tank"
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    # Industry (BM2; Alex, 26 Dec 2026: "gas lots of high pressure tanks, liquid - lots of tall tanks. solid - stirage
+    # and holes", "a load of processing facilities - related to those big tanks"): renderer works-pieces.ts.
+    room("room-ball", "pressure sphere on legs", 2, 2, round_ends=2, opening="blind", roof="ball", height=8.1,
+         fills=round(4 / 3 * (ROOM_CELL - 0.04) ** 3 / (ROOM_CELL ** 2 * 8.1), 6))
+    out[-1]["kind"] = "tank"
+    out[-1]["figures"]["volume_m3"]["why"] = "the ball inside its 4 cm steel wall"
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    room("room-silo", "silo on legs", 2, 2, round_ends=2, opening="blind", roof="silo", height=14.0)
+    out[-1]["kind"] = "tank"
+    out[-1]["figures"]["volume_m3"]["why"] = "the round block of space it fills, its hopper and cap included"
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    for wid, name, across, along, height in (("columns", "distillation columns", 5, 8, 27.0), ("compressors", "gas compressors and coolers", 5, 7, 8.2),
+                                             ("flare", "vent stack", 2, 2, 34.0), ("rack", "pipe rack, 4 cells", 1, 4, 6.0),
+                                             ("wellhead", "well head and pump", 2, 4, 8.5), ("crusher", "crusher and belt", 4, 12, 21.0),
+                                             ("furnace", "furnace hall", 5, 9, 24.0)):
+        room(f"works-{wid}", name, across, along, opening="blind", roof=wid, height=height)
+        out[-1]["kind"] = "bay"
+        out[-1]["figures"]["volume_m3"]["why"] = "the block of space it fills, open works included"
+    # A town's homes and the clear roof that can stand over it (Alex, 26 Dec 2026: "could we use this to build cities?
+    # Maybe even a clear dome as an option over a crater").
+    for wid, name, cells, height in (("tower", "tower of homes", 4, 48.0), ("terrace", "terraced homes", 5, 18.0)):
+        room(f"block-{wid}", name, cells, cells, opening="blind", roof=wid, height=height, fills=0.55)
+        out[-1]["figures"]["volume_m3"]["why"] = ("about 55 percent of the block of space it stands in: it steps in as it climbs")
+        out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    room("works-dome", "clear dome", 20, 20, round_ends=2, opening="blind", roof="dome", height=16.0,
+         fills=round((3 * 36 ** 2 + 16 ** 2) / (6 * 36 ** 2), 6))
+    out[-1]["kind"] = "bay"
+    out[-1]["figures"]["volume_m3"]["why"] = "the cap of a ball it closes in"
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    # A works wrapped round a small asteroid (Alex, 26 Dec 2026: "can you try wrapping a base on a small asteroid?"): the rock
+    # itself, and the belts that hold everything on it.
+    room("works-rock", "small asteroid", 20, 48, round_ends=2, opening="blind", roof="rock", height=172.8)
+    out[-1]["shape"] |= {"span_m": 72.0, "fills": 0.6}
+    out[-1]["kind"] = "bay"
+    rock = 0.6 * PI * 36 ** 2 * 172.8
+    out[-1]["figures"] = {"volume_m3": fig(round(rock, 6), "m3", "geometry", "derived", why="a worn lump fills about 60 percent of the can it fits in"),
+                          "mass_t": fig(round(1.9 * rock, 6), "t", "authored", "derived", check="unverified", why="1.9 t a cubic metre, as the asteroid Itokawa is")}
+    out[-1]["to_read"] = []
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3", "mass_t"], "src": "geometry"}
+    room("works-hoop", "belt round a rock", 20, 20, round_ends=2, opening="blind", roof="hoop", height=6.0)
+    out[-1]["kind"] = "truss"
+    out[-1]["figures"] = {}
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "src": "geometry"}
     # Not rooms anyone built: what a hideout grows round (Alex, 26 Dec 2026: "pirate/scavenger base").
     room("room-hulk", "wrecked ship to live in, 3 by 8 cells", 3, 8, opening="blind", roof="hulk")
     room("room-scrap", "scrap yard, 4 by 4 cells", 4, 4, opening="blind", roof="scrap")

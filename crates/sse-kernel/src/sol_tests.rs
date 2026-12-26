@@ -3419,6 +3419,73 @@ fn earths_year_turns_a_quarter_each_quarter() {
 /// sunlight, day and radiation. Absolute: the Moon's day is 29.5 days and its
 /// open ground takes a third of a sievert a year or so (Lunar Lander Neutrons
 /// and Dosimetry: 1.37 mSv a day); Mars's day is 88,775 s.
+/// BM4: what holds a floating base up, by the air each world really has.
+#[test]
+fn a_floating_base_is_held_up_by_its_worlds_own_air() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let at = |name: &str| {
+        let facts = r["facts"].as_object().unwrap();
+        let found = facts.iter().find(|(_, f)| f["name"] == name);
+        found.unwrap_or_else(|| panic!("{name}")).0.clone()
+    };
+    let mut ask = |name: &str, bar: f64, fill: Option<&str>| {
+        let mut q = serde_json::json!({"op":"base_sums","population":16,"latitude_deg":0,
+            "world":at(name),"aloft_bar":bar,"wares":["gas"],"power":["fission"]});
+        if let Some(f) = fill {
+            q["fill"] = f.into();
+        }
+        let r = send(&mut k, q);
+        if std::env::var("SSE_SHOW").is_ok() {
+            println!(
+                "{name} {bar} {fill:?} {} {} {}",
+                r["sums"]["aloft"], r["sums"]["lift"], r["sums"]["reactor_heat_w"]
+            );
+        }
+        r
+    };
+    let n = |r: &serde_json::Value, a: &str, b: &str| {
+        r["sums"][a][b]
+            .as_f64()
+            .unwrap_or_else(|| panic!("{a} {b}: {r}"))
+    };
+    // Venus: where it is as warm as a room, about 50 km up, breathed air
+    // floats in the carbon dioxide, and the people live in the balloon.
+    let venus = ask("Venus", 0.0, None);
+    assert_eq!(venus["sums"]["lift"]["fill"], "air", "{venus}");
+    assert!(
+        (45_000.0..62_000.0).contains(&n(&venus, "aloft", "z_m")),
+        "{venus}"
+    );
+    assert!((n(&venus, "aloft", "t_k") - 294.0).abs() < 1.0);
+    // Deeper is denser, so the same load takes a smaller envelope.
+    let high = ask("Venus", 0.2, Some("he"));
+    let low = ask("Venus", 5.0, Some("he"));
+    assert!(n(&low, "lift", "radius_m") < 0.6 * n(&high, "lift", "radius_m"));
+    // Jupiter and Saturn: nothing is much lighter than hydrogen and helium,
+    // so the envelope is hot, and big, and kept so by its reactor.
+    for giant in ["Jupiter", "Saturn"] {
+        let g = ask(giant, 0.0, None);
+        assert_eq!(g["sums"]["lift"]["fill"], "hot", "{g}");
+        assert!(n(&g, "lift", "heat_w") > 1e6, "{g}");
+        assert!(g["sums"]["reactor_heat_w"].as_f64().unwrap() >= n(&g, "lift", "heat_w"));
+        assert!(n(&g, "aloft", "wind_m_s").abs() > 10.0, "{g}");
+        // Helium sinks there. It is said, not refused.
+        let he = ask(giant, 0.0, Some("he"));
+        assert!(he["sums"]["lift"]["radius_m"].is_null(), "{he}");
+        assert!(he["sums"]["lift"]["implausible"].is_string(), "{he}");
+    }
+    // Air with oxygen in it is no place for hydrogen.
+    assert_eq!(ask("Earth", 0.5, None)["sums"]["lift"]["fill"], "he");
+    // The levels it can be asked for end where the air does.
+    let titan = ask("Titan", 50.0, None);
+    assert!(n(&titan, "aloft", "p_bar") < 1.5, "{titan}");
+    assert_eq!(ask("Moon", 1.0, None)["code"], "no_air");
+}
+
 #[test]
 fn a_base_reads_its_worlds_open_ground() {
     let mut k = open_sol(&[]);
@@ -3460,4 +3527,19 @@ fn a_base_reads_its_worlds_open_ground() {
     let earth = ask("Earth");
     near(&earth, "outside_pa", 101_325.0, 0.02);
     assert_eq!(earth["cover_m"], 0.0, "{earth}");
+    // Nothing to breathe on the Moon, carbon dioxide to split on Mars, and
+    // on the Earth the air and the sea are there for the taking.
+    let from = |s: &serde_json::Value, id: &str| {
+        let row = s["stores"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["id"] == id);
+        let row = row.unwrap_or_else(|| panic!("{id}: {s}"));
+        (row["from"].clone(), row["count"].as_u64().unwrap())
+    };
+    assert_eq!(from(&moon, "air"), ("kept".into(), 4));
+    assert_eq!(from(&mars, "air"), ("made".into(), 4));
+    assert_eq!(from(&earth, "air"), ("outside".into(), 2));
+    assert_eq!(from(&earth, "water"), ("outside".into(), 2));
 }
