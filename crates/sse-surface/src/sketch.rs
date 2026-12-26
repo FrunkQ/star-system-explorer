@@ -56,6 +56,7 @@ const OCTAVES: [(u64, f64, f64); 3] = [(16, 0.25, 1.0), (64, 0.04, 0.5), (256, 0
 /// Reference grid that fixes the normalising constants and thresholds.
 const REF_GRID: (u32, u32) = (32, 64);
 
+// plumbing: a random direction.
 fn unit_vec(d: &Draws, i: u64) -> [f64; 3] {
     let (x, y, z) = (d.normal(3 * i), d.normal(3 * i + 1), d.normal(3 * i + 2));
     let n = m::sqrt(x * x + y * y + z * z).max(1e-12);
@@ -98,6 +99,7 @@ fn blobs(d: &Draws) -> Vec<Vec<Blob>> {
     out
 }
 
+// plumbing: the sketch's random bumps: a drawing pattern, no law.
 fn field(bs: &[Blob], v: [f64; 3]) -> f64 {
     let mut f = 0.0;
     for b in bs {
@@ -112,6 +114,7 @@ fn field(bs: &[Blob], v: [f64; 3]) -> f64 {
 /// [`field`] over only the listed bumps (ascending, so the sum adds in the
 /// same order and every bit matches).
 #[inline(always)]
+// plumbing: the sketch's random bumps: a drawing pattern, no law.
 fn field_of(bs: &[Blob], idx: &[u16], v: [f64; 3]) -> f64 {
     let mut f = 0.0;
     for &i in idx {
@@ -161,6 +164,7 @@ fn index_cell(v: [f64; 3]) -> usize {
 }
 
 /// The direction of face coordinates (a, b) in [-1, 1] (as [`index_cell`]).
+// plumbing: a direction from a map square.
 fn index_dir(face: usize, a: f64, b: f64) -> [f64; 3] {
     let s = if face.is_multiple_of(2) { 1.0 } else { -1.0 };
     let d = match face / 2 {
@@ -173,6 +177,8 @@ fn index_dir(face: usize, a: f64, b: f64) -> [f64; 3] {
 }
 
 impl BumpIndex {
+    // plumbing: finds which random bumps reach each map square, to skip
+    // the rest.
     fn new(blobs: &[Vec<Blob>]) -> Self {
         let n = INDEX_N;
         let mut span = Vec::with_capacity(6 * n * n);
@@ -231,6 +237,7 @@ impl BumpIndex {
 }
 
 /// Area-weighted mean and standard deviation.
+// plumbing: a mean and spread, statistics.
 fn moments(x: &[f64], w: &[f64]) -> (f64, f64) {
     let sw: f64 = w.iter().sum();
     let mean = x.iter().zip(w).map(|(a, b)| a * b).sum::<f64>() / sw;
@@ -263,6 +270,7 @@ fn lerp(a: f64, b: f64, t: f64) -> f64 {
 }
 
 /// Cell centres of a latitude-longitude grid, rows from north: (direction, latitude, longitude, area weight).
+// plumbing: a grid of latitudes and longitudes.
 fn grid(nlat: u32, nlon: u32) -> Vec<([f64; 3], f64, f64, f64)> {
     let mut out = Vec::with_capacity((nlat * nlon) as usize);
     for i in 0..nlat {
@@ -333,9 +341,14 @@ impl SketchModel {
         );
         let bs = blobs(&d);
         // Low gravity lets relief stand taller (surface design section 3 term 2).
-        let g = env.gravity_m_s2.max(0.1);
-        let gscale = (sse_core::sheet::G0 / g).clamp(0.5, 3.0);
-        let bands = m::round((6.0 * m::sqrt(10.0 / s.tide.spin_hours.max(1.0))).clamp(1.0, 20.0));
+        let gscale = crate::laws::once(
+            "sse.landform.gravity_relief",
+            &[env.gravity_m_s2, sse_core::sheet::G0],
+        );
+        let bands = m::round(crate::laws::once(
+            "sse.weather.sketch_bands",
+            &[s.tide.spin_hours],
+        ));
         let mut model = SketchModel {
             regime: regime.to_string(),
             style: def.style.clone(),
@@ -430,6 +443,8 @@ impl SketchModel {
         }
     }
 
+    // plumbing: the sketch's stand-in pattern for a stiff lid: two unlike
+    // halves and drawn bumps.
     fn lid_height(&self, v: [f64; 3], f: &Fields) -> f64 {
         let dich = m::tanh(3.0 * dot(v, self.axis));
         let mut x = self.relief * (0.45 * self.split * dich + 0.3 * f.full);
@@ -443,6 +458,8 @@ impl SketchModel {
     }
 
     /// Height (smooth part), albedo and liquid at a unit direction.
+    // plumbing: the sketch's drawing grammar: where each style puts high
+    // and low, no law.
     pub fn at(&self, v: [f64; 3]) -> Point {
         if self.style == "bands" {
             // A giant's bands read only the mid octave (KR5: the rest unworked).
@@ -516,6 +533,7 @@ impl SketchModel {
     }
 
     /// The "bands" grammar at a direction, from its mid octave.
+    // plumbing: the sketch's drawing grammar for a giant's bands.
     fn bands_at(&self, v: [f64; 3], mid: f64) -> Point {
         let [a_lo, a_hi] = self.def.albedo;
         let lat = m::asin(v[2].clamp(-1.0, 1.0));
@@ -642,6 +660,7 @@ pub fn hypsometry(sk: &Sketch) -> (f64, f64, f64) {
 }
 
 /// Amplitude of the degree-1 (hemispheric) part of the heights, metres.
+// plumbing: how lopsided a map of heights is, statistics.
 pub fn hemispheric_split(sk: &Sketch) -> f64 {
     let g = grid(sk.nlat, sk.nlon);
     let mut dv = [0.0; 3];

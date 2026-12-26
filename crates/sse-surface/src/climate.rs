@@ -6,10 +6,11 @@
 //! weather map.
 
 use crate::cover::Air;
+use crate::laws;
 use crate::{Body, Climate as Source, SurfaceEnvelope, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_climate::{Conditions, Extra};
-use sse_core::math as m;
+use sse_core::{math as m, sphere};
 use std::collections::BTreeMap;
 
 const R_EARTH_M: f64 = sse_core::sheet::R_EARTH_MEAN;
@@ -139,7 +140,7 @@ pub fn conditions(
         });
     // Earth's 1 ocean covers 71 % of its surface; a fuller ocean drowns more.
     let ocean_fraction = x.ocean_fraction.unwrap_or(if liquid.is_some() {
-        (0.71 * m::pow(b.oceans.max(0.0), 0.25)).min(1.0)
+        laws::once("sse.surface.sea_cover", &[b.oceans])
     } else {
         0.0
     });
@@ -406,6 +407,7 @@ impl WorldClimate {
 ///   angles to the step between them; its north-south extent is the cell
 ///   size times the step's eastward share, and the crossings a strip's
 ///   lines make sum those extents over the strip's width (Cauchy-Crofton).
+// plumbing: counts land and coast cells by latitude.
 pub fn land_strips(
     grid: &crate::plates::Grid,
     elevation_m: &[f64],
@@ -414,7 +416,7 @@ pub fn land_strips(
     let k = strips.max(1);
     let n = grid.len().min(elevation_m.len());
     let strip_of = |d: [f64; 3]| {
-        let lat = m::asin(d[2].clamp(-1.0, 1.0));
+        let lat = sphere::latitude(d);
         (((lat / m::PI + 0.5) * k as f64) as usize).min(k - 1)
     };
     let mut cells = vec![0.0; k];

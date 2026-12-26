@@ -12,7 +12,8 @@
 //! the sea near the freezing point, a broken edge on every world with a sea.
 
 use crate::cover::Layers;
-use sse_core::math as m;
+use crate::laws;
+use sse_core::{math as m, sphere};
 
 /// EW1: each sea place's own temperature, carried along its basin's flow.
 ///
@@ -478,7 +479,7 @@ impl Layers {
         land: Option<f64>,
         phase: Option<f64>,
     ) -> f64 {
-        let lat = m::asin(v[2].clamp(-1.0, 1.0));
+        let lat = sphere::latitude(v);
         let kc = &self.climate.world.climate;
         if kc.ocean.is_some() {
             if let (Some(share), Some(p)) = (
@@ -600,6 +601,8 @@ fn at_sea(
 /// topology", recomputed only with the climate and the map). The boundary
 /// line follows the boundary coast row by row, a half boundary width out
 /// to sea; the interior line runs back two thirds of the way across.
+// plumbing: draws each gyre as a line on the map; its warmth share is the
+// block's.
 pub fn current_lines(
     kc: &sse_climate::Climate,
     liq: &[bool],
@@ -743,11 +746,7 @@ pub fn current_lines(
             }
             let basin_m =
                 *len0 as f64 * (step_deg.to_radians() * rk_km * 1000.0 * m::cos(mid.to_radians()));
-            let share = if basin_m > 0.0 && width_m > 0.0 {
-                width_m / basin_m * (1.0 - m::exp(-basin_m / width_m))
-            } else {
-                0.0
-            };
+            let share = laws::once("sse.ocean.coast_warmth_share", &[width_m, basin_m]);
             let sea = g.at(&g.sea_m, mid).max(1.0);
             let transport = p * (basin_m / sea).min(1.0);
             let id = format!("gyre-{gyre_no}-{}", bi + 1);

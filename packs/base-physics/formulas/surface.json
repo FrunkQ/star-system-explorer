@@ -5550,6 +5550,1632 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.roundness",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "water_share",
+     "letter": "w"
+    },
+    {
+     "port": "ice_density",
+     "letter": "ri"
+    },
+    {
+     "port": "rock_density",
+     "letter": "rr"
+    },
+    {
+     "port": "ice_strength",
+     "letter": "si"
+    },
+    {
+     "port": "rock_strength",
+     "letter": "sr"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "roundness",
+     "letter": "q"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "params": [
+    {
+     "param": "one",
+     "letter": "s1",
+     "default": 1,
+     "range": [
+      1,
+      1
+     ],
+     "description": "one pascal, to take logarithms against"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "the radius"
+    },
+    {
+     "port": "mass",
+     "says": "the mass"
+    }
+   ],
+   "references": [
+    "Lineweaver, C. H. and Norman, M. 2010, Proceedings of the 9th Australian Space Science Conference, 67: the potato radius, a lower minimum size for dwarf planets. https://arxiv.org/abs/1004.1091"
+   ],
+   "shown": "x = R √(2πGρ²/3σ)",
+   "equation": {
+    "name": "Whether a world is big enough to pull itself round",
+    "formula": "rho = M / (4 / 3 * pi * R * R * R)\na = w / ri\nb = (1 - w) / rr\nf = if a + b > 0 then a / (a + b) else 0\ns = s1 * exp(f * ln(si / s1) + (1 - f) * ln(sr / s1))\nq = R / sqrt(3 * s / (2 * pi * G * rho * rho))",
+    "inputs": {
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "how far it is from the middle to the ground"
+     },
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "how heavy the world is"
+     },
+     "w": {
+      "kind": "body.water_share",
+      "unit": "1",
+      "name": "how much of its mass is water or ice, 0 to 1"
+     },
+     "ri": {
+      "kind": "material.ice_density",
+      "unit": "kg m-3",
+      "name": "how dense its ice is"
+     },
+     "rr": {
+      "kind": "material.rock_density",
+      "unit": "kg m-3",
+      "name": "how dense its rock is"
+     },
+     "si": {
+      "kind": "material.yield_strength",
+      "unit": "Pa",
+      "name": "how hard a push makes the ice give way"
+     },
+     "sr": {
+      "kind": "material.yield_strength",
+      "unit": "Pa",
+      "name": "how hard a push makes the rock give way"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "s1": {
+      "kind": "material.yield_strength",
+      "unit": "Pa",
+      "name": "one pascal, to take logarithms against"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "body.roundness",
+      "unit": "1",
+      "name": "1 or more and it pulls itself round; less and it stays lumpy"
+     }
+    },
+    "source": {
+     "text": "Lineweaver, C. H. and Norman, M. 2010, Proceedings of the 9th Australian Space Science Conference, 67: the potato radius, a lower minimum size for dwarf planets",
+     "url": "https://arxiv.org/abs/1004.1091",
+     "where": "a body rounds once its own weight beats the strength of what it is made of; ice and rock are mixed by volume in the logarithm of strength"
+    },
+    "explain": {
+     "curious": "Small moons look like potatoes and big ones like balls. The change comes at about two hundred kilometres across the middle for ice, more for rock.",
+     "science": "The pressure at the middle, 2πGρ²R²/3, against the yield strength."
+    },
+    "examples": [
+     {
+      "R": 250000.0,
+      "M": 1e+20,
+      "w": 0.3,
+      "ri": 917.0,
+      "rr": 3500.0,
+      "si": 5600000.0,
+      "sr": 154000000.0,
+      "q": 1.01772638619629
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.haze_yield",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "methane",
+     "letter": "c"
+    },
+    {
+     "port": "oxidant",
+     "letter": "o"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "yield",
+     "letter": "y"
+    }
+   ],
+   "params": [
+    {
+     "param": "half_ratio",
+     "letter": "h",
+     "default": 0.1,
+     "range": [
+      0.001,
+      10
+     ],
+     "description": "methane over oxidants at which half the haze forms"
+    },
+    {
+     "param": "sharpness",
+     "letter": "n",
+     "default": 4,
+     "range": [
+      1,
+      20
+     ],
+     "description": "how sharply haze sets in; a stand-in"
+    }
+   ],
+   "references": [
+    "Trainer, M. G. et al. 2006, Proceedings of the National Academy of Sciences 103, 18035: organic haze on Titan and the early Earth. doi:10.1073/pnas.0608561103"
+   ],
+   "shown": "y = rⁿ/(rⁿ + h^n), r = CH₄/(CO₂ + O₂)",
+   "equation": {
+    "name": "How readily an air turns methane into haze",
+    "formula": "x = if o <= 0 or c <= 0 then 0 else (c / (h * o)) ^ n\ny = if o <= 0 then 1 else if c <= 0 then 0 else x / (1 + x)",
+    "inputs": {
+     "c": {
+      "kind": "stain.gas_share",
+      "unit": "1",
+      "name": "how much of the air is methane"
+     },
+     "o": {
+      "kind": "stain.gas_share",
+      "unit": "1",
+      "name": "how much of the air is carbon dioxide and oxygen"
+     },
+     "h": {
+      "kind": "model.half_ratio",
+      "unit": "1",
+      "name": "methane over oxidants at which half the haze forms"
+     },
+     "n": {
+      "kind": "model.sharpness",
+      "unit": "1",
+      "name": "how sharply haze sets in"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "stain.haze_yield",
+      "unit": "1",
+      "name": "how readily haze forms, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Trainer, M. G. et al. 2006, Proceedings of the National Academy of Sciences 103, 18035: organic haze on Titan and the early Earth",
+     "doi": "10.1073/pnas.0608561103",
+     "where": "haze appears from CH4/CO2 of about 0.1 upward in the laboratory"
+    },
+    "explain": {
+     "curious": "Titan is wrapped in orange smog made from methane and sunlight. Put oxygen in that air and the smog would never form.",
+     "science": "A Hill curve in the ratio of methane to oxidants."
+    },
+    "examples": [
+     {
+      "c": 0.001,
+      "o": 0.01,
+      "y": 0.5
+     },
+     {
+      "c": 0.02,
+      "o": 0.0,
+      "y": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.rust_coat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "pressure",
+     "letter": "P"
+    },
+    {
+     "port": "oxidants",
+     "letter": "o"
+    },
+    {
+     "port": "reducers",
+     "letter": "r"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    },
+    {
+     "port": "wet_time",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "oxidising",
+     "letter": "n"
+    },
+    {
+     "port": "coat",
+     "letter": "c"
+    },
+    {
+     "port": "wet_coat",
+     "letter": "v"
+    }
+   ],
+   "params": [
+    {
+     "param": "cancel",
+     "letter": "k",
+     "default": 4,
+     "range": [
+      0,
+      20
+     ],
+     "description": "how much rusting gas each part of methane or hydrogen uses up"
+    },
+    {
+     "param": "air_dose",
+     "letter": "A",
+     "default": 0.001,
+     "range": [
+      1e-06,
+      1
+     ],
+     "description": "bar that rusts the ground in a billion years; set by Mars"
+    },
+    {
+     "param": "water_dose",
+     "letter": "B",
+     "default": 0.1,
+     "range": [
+      0.001,
+      10
+     ],
+     "description": "billions of years of standing water that rust it; a stand-in"
+    }
+   ],
+   "references": [
+    "Bibring, J.-P. et al. 2006, Science 312, 400: global mineralogical and aqueous Mars history. doi:10.1126/science.1122659"
+   ],
+   "shown": "c = 1 − e^(−(p/A)t − w/B)",
+   "equation": {
+    "name": "How much of the ground has rusted",
+    "formula": "a = P * o\nb = P * r\nn = max(a - k * b, 0)\nd = n / A * t + w / B\nc = 1 - exp(-d)\nv = 1 - exp(-w / B)",
+    "inputs": {
+     "P": {
+      "kind": "air.pressure_bar",
+      "unit": "1",
+      "name": "how hard the air presses, in bar"
+     },
+     "o": {
+      "kind": "stain.gas_share",
+      "unit": "1",
+      "name": "how much of the air is oxygen, carbon dioxide and water vapour"
+     },
+     "r": {
+      "kind": "stain.gas_share",
+      "unit": "1",
+      "name": "how much of the air is methane and hydrogen"
+     },
+     "t": {
+      "kind": "stain.age_gyr",
+      "unit": "1",
+      "name": "how old the surface is, in billions of years"
+     },
+     "w": {
+      "kind": "stain.age_gyr",
+      "unit": "1",
+      "name": "how long water has stood on it, in billions of years"
+     },
+     "k": {
+      "kind": "model.cancel",
+      "unit": "1",
+      "name": "how much rusting gas each part of methane or hydrogen uses up"
+     },
+     "A": {
+      "kind": "model.air_dose",
+      "unit": "1",
+      "name": "bar that rusts the ground in a billion years"
+     },
+     "B": {
+      "kind": "model.water_dose",
+      "unit": "1",
+      "name": "billions of years of standing water that rust it"
+     }
+    },
+    "outputs": {
+     "n": {
+      "kind": "stain.gas_bar",
+      "unit": "1",
+      "name": "the rusting gas left over, in bar"
+     },
+     "c": {
+      "kind": "stain.coat",
+      "unit": "1",
+      "name": "how much is rusted, 0 to 1"
+     },
+     "v": {
+      "kind": "stain.coat",
+      "unit": "1",
+      "name": "how much water alone has rusted, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Bibring, J.-P. et al. 2006, Science 312, 400: global mineralogical and aqueous Mars history",
+     "doi": "10.1126/science.1122659",
+     "where": "Mars's dust is coated in fine rust; the two doses are set so that Mars comes out right"
+    },
+    "explain": {
+     "curious": "Mars is red because it has rusted. Four billion years of thin air were enough to stain every grain of its dust.",
+     "science": "A dose of oxidising air and standing water, with an even chance of each patch being reached."
+    },
+    "examples": [
+     {
+      "P": 0.006,
+      "o": 0.95,
+      "r": 0.0,
+      "t": 4.5,
+      "w": 0.0,
+      "n": 0.0057,
+      "c": 0.9999999999927499,
+      "v": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.tholin_coat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "haze_yield",
+     "letter": "y"
+    },
+    {
+     "port": "methane",
+     "letter": "m"
+    },
+    {
+     "port": "starlight",
+     "letter": "F"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "coat",
+     "letter": "c"
+    }
+   ],
+   "params": [
+    {
+     "param": "dose",
+     "letter": "D",
+     "default": 3e-08,
+     "range": [
+      1e-12,
+      1
+     ],
+     "description": "bar times W/m² that stains the ground in a billion years; set by Pluto and Triton"
+    }
+   ],
+   "references": [
+    "Grundy, W. M. et al. 2016, Science 351, aad9189: surface compositions across Pluto and Charon. doi:10.1126/science.aad9189"
+   ],
+   "shown": "c = 1 − e^(−y p F t/D)",
+   "equation": {
+    "name": "How much of the ground tholin has stained",
+    "formula": "d = y * m * F * t / D\nc = 1 - exp(-d)",
+    "inputs": {
+     "y": {
+      "kind": "stain.haze_yield",
+      "unit": "1",
+      "name": "how readily haze forms, 0 to 1"
+     },
+     "m": {
+      "kind": "stain.gas_bar",
+      "unit": "1",
+      "name": "how much methane presses on the ground, in bar"
+     },
+     "F": {
+      "kind": "stain.starlight",
+      "unit": "W m-2",
+      "name": "how much starlight falls on the world"
+     },
+     "t": {
+      "kind": "stain.age_gyr",
+      "unit": "1",
+      "name": "how old the surface is, in billions of years"
+     },
+     "D": {
+      "kind": "model.tholin_dose",
+      "unit": "W m-2",
+      "name": "bar times W/m² that stains the ground in a billion years"
+     }
+    },
+    "outputs": {
+     "c": {
+      "kind": "stain.coat",
+      "unit": "1",
+      "name": "how much is stained, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Grundy, W. M. et al. 2016, Science 351, aad9189: surface compositions across Pluto and Charon",
+     "doi": "10.1126/science.aad9189",
+     "where": "Pluto's red-brown ground; the dose is set so that Pluto is well stained and Triton a little"
+    },
+    "explain": {
+     "curious": "Pluto has a dark red belt, stained by gunk that sunlight cooks out of methane.",
+     "science": "Dose is methane times light times age, with an even chance of each patch being reached."
+    },
+    "examples": [
+     {
+      "y": 1.0,
+      "m": 5e-08,
+      "F": 0.9,
+      "t": 4.5,
+      "c": 0.9988291203792088
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.sulphur_coat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "coat",
+     "letter": "c"
+    }
+   ],
+   "params": [
+    {
+     "param": "half",
+     "letter": "h",
+     "default": 0.5,
+     "range": [
+      0.001,
+      100
+     ],
+     "description": "heat flow at which half the volcanoes that could be are going, W/m²; a stand-in set by Io"
+    }
+   ],
+   "references": [
+    "Veeder, G. J. et al. 2012, Icarus 219, 701: Io, volcanic thermal sources and global heat flow. doi:10.1016/j.icarus.2012.04.004"
+   ],
+   "shown": "c = (q/(q + h))²",
+   "equation": {
+    "name": "How much of a volcanic world sulphur has painted",
+    "formula": "x = q / (q + h)\nc = if q <= 0 then 0 else x * x",
+    "inputs": {
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up through the ground"
+     },
+     "h": {
+      "kind": "model.volcanic_heat_flow",
+      "unit": "W m-2",
+      "name": "heat flow at which half the volcanoes that could be are going, W/m²"
+     }
+    },
+    "outputs": {
+     "c": {
+      "kind": "stain.coat",
+      "unit": "1",
+      "name": "how much is painted, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Veeder, G. J. et al. 2012, Icarus 219, 701: Io, volcanic thermal sources and global heat flow",
+     "doi": "10.1016/j.icarus.2012.04.004",
+     "where": "Io's heat flow of 2 to 3 W/m² coats nearly all of it"
+    },
+    "explain": {
+     "curious": "Io looks like a mouldy pizza. Its volcanoes never stop, and they paint it yellow, orange and white with sulphur.",
+     "science": "A saturating curve in heat flow, squared."
+    },
+    "examples": [
+     {
+      "q": 2.4,
+      "c": 0.6848989298454221
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.outweighs",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "this",
+     "letter": "a"
+    },
+    {
+     "port": "other",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sure",
+     "letter": "s"
+    }
+   ],
+   "params": [
+    {
+     "param": "least",
+     "letter": "m",
+     "default": 1,
+     "range": [
+      0,
+      1000000.0
+     ],
+     "description": "the least the other may count for"
+    }
+   ],
+   "references": [
+    "Rudolph, M. L. et al. 2022, Geophysical Research Letters 49: cooling crusts create concomitant cryovolcanic cracks. doi:10.1029/2021GL094421"
+   ],
+   "shown": "s = x⁴/(1 + x⁴), x = a/b",
+   "equation": {
+    "name": "How surely one thing outweighs another",
+    "formula": "x = a / max(b, m)\ny = x * x * x * x\ns = y / (1 + y)",
+    "inputs": {
+     "a": {
+      "kind": "surface.contest_side",
+      "unit": "1",
+      "name": "the one asked about"
+     },
+     "b": {
+      "kind": "surface.contest_side",
+      "unit": "1",
+      "name": "what it is weighed against, in the same units"
+     },
+     "m": {
+      "kind": "model.least",
+      "unit": "1",
+      "name": "the least the other may count for"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "surface.contest",
+      "unit": "1",
+      "name": "how surely it wins: half where they are equal"
+     }
+    },
+    "source": {
+     "text": "Rudolph, M. L. et al. 2022, Geophysical Research Letters 49: cooling crusts create concomitant cryovolcanic cracks",
+     "doi": "10.1029/2021GL094421",
+     "where": "cracks cross an ice shell thinner than about 15 km; the smooth fourth power is a stand-in for how sharp that edge is"
+    },
+    "explain": {
+     "curious": "Nature seldom flips like a switch. Ice a little too thick to crack still cracks sometimes, so the answer slides from no to yes.",
+     "science": "A steep, smooth step in the ratio of the two. Used for cracks against an ice shell and for an ocean against the ice above it."
+    },
+    "examples": [
+     {
+      "a": 15000.0,
+      "b": 20000.0,
+      "s": 0.2403560830860534
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.polar_heat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "tidal_heat",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "polar_heat",
+     "letter": "p"
+    }
+   ],
+   "params": [
+    {
+     "param": "focus",
+     "letter": "k",
+     "default": 4,
+     "range": [
+      1,
+      50
+     ],
+     "description": "how many times more tidal heat the poles get; a stand-in from Enceladus"
+    }
+   ],
+   "references": [
+    "Čadek, O. et al. 2016, Geophysical Research Letters 43, 5653: Enceladus's internal ocean and ice shell constrained from Cassini gravity, shape, and libration data. doi:10.1002/2016GL068634"
+   ],
+   "shown": "q_pole = q − q_t + k q_t",
+   "equation": {
+    "name": "How much heat reaches the poles of an ice moon",
+    "formula": "p = q - t + k * t",
+    "inputs": {
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up on average"
+     },
+     "t": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "how much of it the tides make"
+     },
+     "k": {
+      "kind": "model.focus",
+      "unit": "1",
+      "name": "how many times more tidal heat the poles get"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up at the poles"
+     }
+    },
+    "source": {
+     "text": "Čadek, O. et al. 2016, Geophysical Research Letters 43, 5653: Enceladus's internal ocean and ice shell constrained from Cassini gravity, shape, and libration data",
+     "doi": "10.1002/2016GL068634",
+     "where": "Enceladus's ice is about a quarter as thick at the south pole as on average"
+    },
+    "explain": {
+     "curious": "Enceladus sprays its sea into space from four cracks at its south pole, where its ice is thinnest.",
+     "science": "Only the heat of the tides gathers at the poles; the rest rises evenly."
+    },
+    "examples": [
+     {
+      "q": 0.04,
+      "t": 0.035,
+      "p": 0.14500000000000002
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.vent_gas_speed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "gas_speed",
+     "letter": "v"
+    },
+    {
+     "port": "grain_speed",
+     "letter": "u"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "params": [
+    {
+     "param": "heat_ratio",
+     "letter": "g",
+     "default": 1.3333333333333333,
+     "range": [
+      1.01,
+      1.6666666666666667
+     ],
+     "description": "heat capacity of the vapour at steady pressure over steady volume"
+    },
+    {
+     "param": "grain_share",
+     "letter": "k",
+     "default": 0.12,
+     "range": [
+      0.001,
+      1
+     ],
+     "description": "grain speed over gas speed"
+    }
+   ],
+   "positive": [
+    {
+     "port": "molar_mass",
+     "says": "the molar mass"
+    }
+   ],
+   "references": [
+    "Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures. doi:10.1038/nature06491"
+   ],
+   "shown": "v = √(2γ/(γ−1) · RT/M)",
+   "equation": {
+    "name": "How fast vapour and ice grains shoot out of a crack",
+    "formula": "v = sqrt(2 * g / (g - 1) * R * T / M)\nu = k * v",
+    "inputs": {
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "how warm the water below is"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "how heavy a mole of the vapour is"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
+     },
+     "g": {
+      "kind": "model.heat_ratio",
+      "unit": "1",
+      "name": "heat capacity of the vapour at steady pressure over steady volume"
+     },
+     "k": {
+      "kind": "model.grain_share",
+      "unit": "1",
+      "name": "grain speed over gas speed"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "plume.gas_speed",
+      "unit": "m s-1",
+      "name": "how fast the vapour leaves"
+     },
+     "u": {
+      "kind": "plume.grain_speed",
+      "unit": "m s-1",
+      "name": "how fast the ice grains leave"
+     }
+    },
+    "source": {
+     "text": "Schmidt, J. et al. 2008, Nature 451, 685: slow dust in Enceladus' plume from condensation and wall collisions in tiger stripe fractures",
+     "doi": "10.1038/nature06491",
+     "where": "gas expanding freely into empty space; grains formed in the cracks lag behind it"
+    },
+    "explain": {
+     "curious": "Water touching empty space boils and freezes at the same time. The vapour leaves Enceladus faster than a rifle bullet.",
+     "science": "All the vapour's heat turned into motion, γ/(γ−1) kT each; grains get a share."
+    },
+    "examples": [
+     {
+      "T": 273.16,
+      "M": 0.018015,
+      "v": 1004.2769728246654,
+      "u": 120.51323673895985
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.vapour_rate",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "strength",
+     "letter": "s"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "vapour",
+     "letter": "m"
+    }
+   ],
+   "params": [
+    {
+     "param": "vent_share",
+     "letter": "k",
+     "default": 0.05,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the share of the world's heat spent at the vents; set by Enceladus"
+    }
+   ],
+   "positive": [
+    {
+     "port": "latent_heat",
+     "says": "the latent heat"
+    }
+   ],
+   "references": [
+    "Hansen, C. J. et al. 2006, Science 311, 1422: Enceladus' water vapor plume. doi:10.1126/science.1121254"
+   ],
+   "shown": "ṁ = k s 4πR²q / L",
+   "equation": {
+    "name": "How much vapour an ice moon's vents pour out",
+    "formula": "P = 4 * pi * R * R * q\nm = k * s * P / L",
+    "inputs": {
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "how far it is from the middle to the ground"
+     },
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up through the ground"
+     },
+     "s": {
+      "kind": "surface.plume_strength",
+      "unit": "1",
+      "name": "how strongly it erupts, 0 to 1"
+     },
+     "L": {
+      "kind": "surface.latent_heat",
+      "unit": "J kg-1",
+      "name": "the heat it takes to boil off a kilogram"
+     },
+     "k": {
+      "kind": "model.vent_share",
+      "unit": "1",
+      "name": "the share of the world's heat spent at the vents"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "plume.vapour_rate",
+      "unit": "kg s-1",
+      "name": "how much vapour leaves each second"
+     }
+    },
+    "source": {
+     "text": "Hansen, C. J. et al. 2006, Science 311, 1422: Enceladus' water vapor plume",
+     "doi": "10.1126/science.1121254",
+     "where": "about 200 kg a second from Enceladus; the share is set by it"
+    },
+    "explain": {
+     "curious": "Enceladus loses a bathtub of water every second. It falls on other moons as snow and makes Saturn's faint E ring.",
+     "science": "A share of all the heat the moon loses goes into boiling water at its cracks."
+    },
+    "examples": [
+     {
+      "R": 252000.0,
+      "q": 0.02,
+      "s": 0.9,
+      "L": 2500000.0,
+      "m": 287.28532781793535
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.season_depth",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "inertia",
+     "letter": "I"
+    },
+    {
+     "port": "heat_per_volume",
+     "letter": "C"
+    },
+    {
+     "port": "year",
+     "letter": "P"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "depth",
+     "letter": "d"
+    }
+   ],
+   "positive": [
+    {
+     "port": "heat_per_volume",
+     "says": "the ground's heat capacity"
+    }
+   ],
+   "references": [
+    "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877"
+   ],
+   "shown": "d = √(κP/π), κ = (I/C)²",
+   "equation": {
+    "name": "How deep a year's warmth sinks into the ground",
+    "formula": "k = I * I / (C * C)\nd = sqrt(k * max(P, 0) / pi)",
+    "inputs": {
+     "I": {
+      "kind": "surface.inertia_number",
+      "unit": "1",
+      "name": "how slowly the ground warms and cools, in J per m² per K per root second"
+     },
+     "C": {
+      "kind": "surface.heat_number",
+      "unit": "1",
+      "name": "how much heat a cubic metre holds for each degree, in J/m³/K"
+     },
+     "P": {
+      "kind": "surface.year_seconds",
+      "unit": "1",
+      "name": "how long the year is, in seconds"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "surface.wave_depth",
+      "unit": "1",
+      "name": "how deep the season reaches, in metres"
+     }
+    },
+    "source": {
+     "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press",
+     "doi": "10.1017/CBO9780511843877",
+     "where": "chapter 4: the periodic heating of a half-space, skin depth √(κP/π)"
+    },
+    "explain": {
+     "curious": "A few metres down, a cellar feels neither summer nor winter. The warmth of one season has not got there before the next arrives.",
+     "science": "The skin depth of a heat wave as long as the year."
+    },
+    "examples": [
+     {
+      "I": 1000.0,
+      "C": 1500000.0,
+      "P": 31560000.0,
+      "d": 2.1130136464785636
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.airless_day_swing",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "inertia",
+     "letter": "I"
+    },
+    {
+     "port": "day_frequency",
+     "letter": "om"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "absorbed",
+     "letter": "A"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "swing",
+     "letter": "d"
+    }
+   ],
+   "constants": {
+    "sigma": "constants/sigma_SB"
+   },
+   "params": [
+    {
+     "param": "one",
+     "letter": "u",
+     "default": 1,
+     "range": [
+      1,
+      1
+     ],
+     "description": "one watt a square metre for each degree, the unit of what the ground stores"
+    }
+   ],
+   "positive": [
+    {
+     "port": "temperature",
+     "says": "the temperature"
+    }
+   ],
+   "references": [
+    "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877"
+   ],
+   "shown": "ΔT = (π/2)F / √((I√(ω/2) + 4σT³)² + I²ω/2)",
+   "equation": {
+    "name": "How much airless ground warms by day",
+    "formula": "a = I * sqrt(om) / sqrt(2) * u\nr = 4 * sigma * T * T * T\nz = sqrt((a + r) * (a + r) + a * a)\nn = (pi * A / sigma) ^ (1 / 4)\ns = pi / 2 * A / z\nd = if n > T then min(s, n - T) else s",
+    "inputs": {
+     "I": {
+      "kind": "surface.thermal_inertia",
+      "unit": "1",
+      "name": "how slowly the ground warms and cools, in J per m² per K per root second"
+     },
+     "om": {
+      "kind": "surface.day_frequency_number",
+      "unit": "1",
+      "name": "how fast the sun goes round the sky, in radians a second"
+     },
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "how warm the ground is on average"
+     },
+     "A": {
+      "kind": "surface.absorbed_sunlight",
+      "unit": "W m-2",
+      "name": "the sunlight it takes in, averaged over the day"
+     },
+     "sigma": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "Stefan-Boltzmann constant"
+     },
+     "u": {
+      "kind": "surface.radiative_slope",
+      "unit": "W m-2 K-1",
+      "name": "one watt a square metre for each degree, the unit of what the ground stores"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "surface.temperature_swing",
+      "unit": "K",
+      "name": "how much warmer than average it gets by day"
+     }
+    },
+    "source": {
+     "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press",
+     "doi": "10.1017/CBO9780511843877",
+     "where": "chapter 4's periodic heating, with the ground's own glow added; noon is held below the ground in balance with the noon sun"
+    },
+    "explain": {
+     "curious": "On the Moon the ground goes from boiling hot to colder than any freezer in a single day. There is no air to carry the warmth away or bring it back.",
+     "science": "The day's heating against what the ground stores and what it radiates."
+    },
+    "examples": [
+     {
+      "I": 50.0,
+      "om": 2.46e-06,
+      "T": 250.0,
+      "A": 290.0,
+      "d": 106.02790069914744
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.air_column",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "surface_temperature",
+     "letter": "T0"
+    },
+    {
+     "port": "surface_pressure",
+     "letter": "p0"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "lapse",
+     "letter": "L"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "tropopause",
+     "letter": "ptop"
+    },
+    {
+     "port": "height",
+     "letter": "z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "pressure",
+     "letter": "p"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "positive": [
+    {
+     "port": "surface_temperature",
+     "says": "the temperature at the ground"
+    },
+    {
+     "port": "molar_mass",
+     "says": "the molar mass"
+    },
+    {
+     "port": "gravity",
+     "says": "the gravity"
+    }
+   ],
+   "references": [
+    "Robinson, T. D. and Catling, D. C. 2014, Nature Geoscience 7, 12: common 0.1 bar tropopause in thick atmospheres set by pressure-dependent infrared transparency. doi:10.1038/ngeo2020"
+   ],
+   "shown": "p = p₀(T/T₀)^(g/RL), then e^(−z/H) above the tropopause",
+   "equation": {
+    "name": "How cold and thin the air is at a height",
+    "formula": "h0 = R / M * T0 / g\ne = if L <= 0 then 0 else g / (R / M * L)\npt = min(ptop, p0)\ntt = if L <= 0 then T0 else T0 * (pt / p0) ^ (1 / e)\nzt = if L <= 0 then 0 * h0 else (T0 - tt) / L\nT = if L <= 0 then T0 else if z <= zt then T0 - L * z else tt\np = if L <= 0 then p0 * exp(-z / h0) else if z <= zt then p0 * (T / T0) ^ e else pt * exp(-(z - zt) / (R / M * tt / g))",
+    "inputs": {
+     "T0": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "how warm the air is at the ground"
+     },
+     "p0": {
+      "kind": "air.pressure_bar",
+      "unit": "1",
+      "name": "how hard the air presses at the ground, in bar"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "how heavy a mole of the air is"
+     },
+     "L": {
+      "kind": "air.lapse_rate_m",
+      "unit": "K m-1",
+      "name": "how fast it cools with each metre up"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull at the ground"
+     },
+     "ptop": {
+      "kind": "air.pressure_bar",
+      "unit": "1",
+      "name": "the pressure where the cooling stops, in bar"
+     },
+     "z": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how high up"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "how warm the air is up there"
+     },
+     "p": {
+      "kind": "air.pressure_bar",
+      "unit": "1",
+      "name": "how hard it presses up there, in bar"
+     }
+    },
+    "source": {
+     "text": "Robinson, T. D. and Catling, D. C. 2014, Nature Geoscience 7, 12: common 0.1 bar tropopause in thick atmospheres set by pressure-dependent infrared transparency",
+     "doi": "10.1038/ngeo2020",
+     "where": "air cools as it rises until about 0.1 bar, then stays level"
+    },
+    "explain": {
+     "curious": "Airliners fly where it is minus fifty outside. Climb higher still and it stops getting colder.",
+     "science": "An adiabat up to the tropopause and air of one temperature above it."
+    },
+    "examples": [
+     {
+      "T0": 288.0,
+      "p0": 1.0,
+      "M": 0.029,
+      "L": 0.0065,
+      "g": 9.8,
+      "ptop": 0.1,
+      "z": 5000.0,
+      "T": 255.5,
+      "p": 0.5327708410785426
+     },
+     {
+      "T0": 288.0,
+      "p0": 1.0,
+      "M": 0.029,
+      "L": 0.0065,
+      "g": 9.8,
+      "ptop": 0.1,
+      "z": 30000.0,
+      "T": 185.87911891710374,
+      "p": 0.007224957736634076
+     },
+     {
+      "T0": 90.0,
+      "p0": 0.001,
+      "M": 0.028,
+      "L": 0.0,
+      "g": 1.0,
+      "ptop": 0.1,
+      "z": 5000.0,
+      "T": 90.0,
+      "p": 0.000829368816061399
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.air_memory",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "crossed",
+     "letter": "x"
+    },
+    {
+     "port": "reach",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "kept",
+     "letter": "a"
+    }
+   ],
+   "references": [
+    "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852: the spatial structure of the annual cycle in surface temperature. doi:10.1175/JCLI-D-13-00021.1"
+   ],
+   "shown": "a = e^(−x/L)",
+   "equation": {
+    "name": "How much air remembers of where it came from",
+    "formula": "a = if L > 0 then exp(-x / L) else 0",
+    "inputs": {
+     "x": {
+      "kind": "surface.cell_width",
+      "unit": "m",
+      "name": "how far the air has gone over this ground"
+     },
+     "L": {
+      "kind": "surface.air_reach",
+      "unit": "m",
+      "name": "how far it goes before it takes on the ground beneath"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "surface.kept_share",
+      "unit": "1",
+      "name": "how much of its old nature it keeps, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "McKinnon, K. A., Stine, A. R. and Huybers, P. 2013, Journal of Climate 26, 7852: the spatial structure of the annual cycle in surface temperature",
+     "doi": "10.1175/JCLI-D-13-00021.1",
+     "where": "air takes on the nature of the land or sea it crosses"
+    },
+    "explain": {
+     "curious": "A sea breeze keeps a coast mild, but a thousand kilometres inland the sea is forgotten. That is why Siberia freezes and Ireland does not.",
+     "science": "The memory fades exponentially with the distance crossed."
+    },
+    "examples": [
+     {
+      "x": 100000.0,
+      "L": 500000.0,
+      "a": 0.8187307530779818
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.sea_cover",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "oceans",
+     "letter": "o"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "cover",
+     "letter": "f"
+    }
+   ],
+   "params": [
+    {
+     "param": "earth_cover",
+     "letter": "e",
+     "default": 0.71,
+     "range": [
+      0.1,
+      1
+     ],
+     "description": "the share one ocean covers on Earth"
+    }
+   ],
+   "references": [
+    "Charette, M. A. and Smith, W. H. F. 2010, Oceanography 23, 112: the volume of Earth's ocean. doi:10.5670/oceanog.2010.51"
+   ],
+   "shown": "f = 0.71 V^¼",
+   "equation": {
+    "name": "How much of a world its seas cover",
+    "formula": "f = min(e * max(o, 0) ^ (1 / 4), 1)",
+    "inputs": {
+     "o": {
+      "kind": "surface.ocean_volume",
+      "unit": "1",
+      "name": "how much sea it has, in Earth's oceans"
+     },
+     "e": {
+      "kind": "model.earth_cover",
+      "unit": "1",
+      "name": "the share one ocean covers on Earth"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "surface.sea_cover",
+      "unit": "1",
+      "name": "how much of the world is under water, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Charette, M. A. and Smith, W. H. F. 2010, Oceanography 23, 112: the volume of Earth's ocean",
+     "doi": "10.5670/oceanog.2010.51",
+     "where": "one ocean covers about 71 % of Earth; the quarter power is a stand-in, used before the ground's own shape is known"
+    },
+    "explain": {
+     "curious": "Twice the water would not cover twice the world. Sea basins are deep bowls, and much of the extra goes into making them deeper.",
+     "science": "Extra water deepens the seas more than it widens them."
+    },
+    "examples": [
+     {
+      "o": 1.0,
+      "f": 0.71
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.settling_fit",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "slope",
+     "letter": "s"
+    },
+    {
+     "port": "height",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mild",
+     "letter": "c"
+    },
+    {
+     "port": "flat",
+     "letter": "f"
+    },
+    {
+     "port": "low",
+     "letter": "l"
+    }
+   ],
+   "params": [
+    {
+     "param": "best_temperature",
+     "letter": "T0",
+     "default": 288,
+     "range": [
+      20,
+      1000
+     ],
+     "description": "the temperature that suits best, K; people's choice"
+    },
+    {
+     "param": "tolerance",
+     "letter": "dT",
+     "default": 15,
+     "range": [
+      1,
+      200
+     ],
+     "description": "how far from that still suits, K"
+    },
+    {
+     "param": "steepest",
+     "letter": "s0",
+     "default": 10,
+     "range": [
+      1,
+      60
+     ],
+     "description": "slope too steep to build on, degrees"
+    },
+    {
+     "param": "highest",
+     "letter": "h0",
+     "default": 3000,
+     "range": [
+      100,
+      50000
+     ],
+     "description": "height too high to suit, m"
+    }
+   ],
+   "references": [
+    "Small, C. and Cohen, J. E. 2004, Current Anthropology 45, 269: continental physiography, climate, and the global distribution of human population. https://www.ldeo.columbia.edu/~small/PDF/ISDE_SmallCohen.pdf"
+   ],
+   "shown": "c = e^(−((T−288)/15)²)",
+   "equation": {
+    "name": "How well a place suits building",
+    "formula": "w = (T - T0) / dT\nc = exp(-(w * w))\nf = clamp(1 - s / s0, 0, 1)\nl = clamp(1 - max(h, 0) / h0, 0, 1)",
+    "inputs": {
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "how warm it is there"
+     },
+     "s": {
+      "kind": "surface.slope_degrees",
+      "unit": "1",
+      "name": "how steep the ground is, in degrees"
+     },
+     "h": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how high it stands"
+     },
+     "T0": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "the temperature that suits best, K"
+     },
+     "dT": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "how far from that still suits, K"
+     },
+     "s0": {
+      "kind": "surface.slope_degrees",
+      "unit": "1",
+      "name": "slope too steep to build on, degrees"
+     },
+     "h0": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "height too high to suit, m"
+     }
+    },
+    "outputs": {
+     "c": {
+      "kind": "surface.fit",
+      "unit": "1",
+      "name": "how mild it is, 0 to 1"
+     },
+     "f": {
+      "kind": "surface.fit",
+      "unit": "1",
+      "name": "how flat it is, 0 to 1"
+     },
+     "l": {
+      "kind": "surface.fit",
+      "unit": "1",
+      "name": "how low it lies, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Small, C. and Cohen, J. E. 2004, Current Anthropology 45, 269: continental physiography, climate, and the global distribution of human population",
+     "url": "https://www.ldeo.columbia.edu/~small/PDF/ISDE_SmallCohen.pdf",
+     "where": "people crowd onto low, mild ground; the numbers here are a stand-in for people and can be changed for others"
+    },
+    "explain": {
+     "curious": "Most people on Earth live low down and near water. Few cities sit above three kilometres.",
+     "science": "A bell in temperature and straight lines in slope and height."
+    },
+    "examples": [
+     {
+      "T": 295.0,
+      "s": 2.0,
+      "h": 200.0,
+      "c": 0.8043041560655723,
+      "f": 0.8,
+      "l": 0.9333333333333333
+     }
+    ]
+   }
   }
  ]
 }

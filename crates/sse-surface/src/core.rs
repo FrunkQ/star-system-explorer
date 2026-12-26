@@ -519,13 +519,7 @@ fn tw(w: f64) -> String {
 /// Every core deeper than the triple point melts on the ε line: the γ line
 /// carried past it gives iron 400 K too low a melting point at 330 GPa.
 pub(crate) fn iron_melt_k(p_gpa: f64) -> f64 {
-    const P_TP: f64 = 98.5;
-    const T_TP: f64 = 3712.0;
-    if p_gpa <= P_TP {
-        1991.0 * m::pow(((p_gpa - 5.2) / 27.39 + 1.0).max(1e-6), 1.0 / 2.38)
-    } else {
-        T_TP * m::pow((p_gpa - P_TP) / 161.2 + 1.0, 1.0 / 1.72)
-    }
+    crate::laws::once("sse.interior.iron_melting", &[p_gpa])
 }
 
 /// Pressure at radius `rc` under a mantle of mean density `rho_m` from `rc`
@@ -567,10 +561,8 @@ fn vinet_compression(p_gpa: f64, k0: f64, k0p: f64) -> f64 {
     if p_gpa <= 0.0 {
         return 1.0;
     }
-    let pres = |c: f64| {
-        let x = m::cbrt(1.0 / c);
-        3.0 * k0 * (1.0 - x) / (x * x) * m::exp(1.5 * (k0p - 1.0) * (1.0 - x))
-    };
+    let law = crate::laws::held("sse.interior.squeeze_pressure");
+    let pres = |c: f64| crate::laws::ask(&law, &[c, k0, k0p]);
     let (mut lo, mut hi) = (1.0, 4.0);
     for _ in 0..60 {
         let mid = 0.5 * (lo + hi);

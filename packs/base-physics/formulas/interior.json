@@ -729,6 +729,371 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.interior.iron_melting",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "pressure",
+     "letter": "P"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "melting",
+     "letter": "T"
+    }
+   ],
+   "params": [
+    {
+     "param": "triple_pressure",
+     "letter": "pt",
+     "default": 98.5,
+     "range": [
+      1,
+      1000
+     ],
+     "description": "pressure where iron changes form as it melts, GPa"
+    },
+    {
+     "param": "low_start",
+     "letter": "ta",
+     "default": 1991,
+     "range": [
+      100,
+      10000
+     ],
+     "description": "melting point where the first line starts, K"
+    },
+    {
+     "param": "low_pressure",
+     "letter": "pa",
+     "default": 5.2,
+     "range": [
+      0,
+      100
+     ],
+     "description": "pressure where the first line starts, GPa"
+    },
+    {
+     "param": "low_width",
+     "letter": "b",
+     "default": 27.39,
+     "range": [
+      1,
+      1000
+     ],
+     "description": "how gently the first line climbs, GPa"
+    },
+    {
+     "param": "least",
+     "letter": "z",
+     "default": 1e-06,
+     "range": [
+      1e-12,
+      0.1
+     ],
+     "description": "the least the first line may fall to"
+    },
+    {
+     "param": "low_bend",
+     "letter": "c",
+     "default": 2.38,
+     "range": [
+      0.5,
+      10
+     ],
+     "description": "how the first line bends"
+    },
+    {
+     "param": "triple_temperature",
+     "letter": "tt",
+     "default": 3712,
+     "range": [
+      100,
+      20000
+     ],
+     "description": "melting point where iron changes form, K"
+    },
+    {
+     "param": "high_width",
+     "letter": "d",
+     "default": 161.2,
+     "range": [
+      1,
+      2000
+     ],
+     "description": "how gently the second line climbs, GPa"
+    },
+    {
+     "param": "high_bend",
+     "letter": "e",
+     "default": 1.72,
+     "range": [
+      0.5,
+      10
+     ],
+     "description": "how the second line bends"
+    }
+   ],
+   "references": [
+    "Anzellini, S. et al. 2013, Science 340, 464: melting of iron at Earth's inner core boundary based on fast X-ray diffraction. doi:10.1126/science.1233514"
+   ],
+   "shown": "T = T₀ ((P − P₀)/a + 1)^(1/c)",
+   "equation": {
+    "name": "How hot iron must be to melt under pressure",
+    "formula": "T = if P <= pt then ta * max((P - pa) / b + 1, z) ^ (1 / c) else tt * ((P - pt) / d + 1) ^ (1 / e)",
+    "inputs": {
+     "P": {
+      "kind": "core.pressure_gpa",
+      "unit": "1",
+      "name": "the squeeze there, in billions of pascals"
+     },
+     "pt": {
+      "kind": "core.pressure_gpa",
+      "unit": "1",
+      "name": "pressure where iron changes form as it melts, GPa"
+     },
+     "ta": {
+      "kind": "core.iron_melting",
+      "unit": "K",
+      "name": "melting point where the first line starts, K"
+     },
+     "pa": {
+      "kind": "core.pressure_gpa",
+      "unit": "1",
+      "name": "pressure where the first line starts, GPa"
+     },
+     "b": {
+      "kind": "core.pressure_gpa",
+      "unit": "1",
+      "name": "how gently the first line climbs, GPa"
+     },
+     "z": {
+      "kind": "model.least",
+      "unit": "1",
+      "name": "the least the first line may fall to"
+     },
+     "c": {
+      "kind": "model.low_bend",
+      "unit": "1",
+      "name": "how the first line bends"
+     },
+     "tt": {
+      "kind": "core.iron_melting",
+      "unit": "K",
+      "name": "melting point where iron changes form, K"
+     },
+     "d": {
+      "kind": "core.pressure_gpa",
+      "unit": "1",
+      "name": "how gently the second line climbs, GPa"
+     },
+     "e": {
+      "kind": "model.high_bend",
+      "unit": "1",
+      "name": "how the second line bends"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "core.iron_melting",
+      "unit": "K",
+      "name": "how hot iron must be to melt there"
+     }
+    },
+    "source": {
+     "text": "Anzellini, S. et al. 2013, Science 340, 464: melting of iron at Earth's inner core boundary based on fast X-ray diffraction",
+     "doi": "10.1126/science.1233514",
+     "where": "equations 2 and 3, one line for each form of iron, meeting at 98.5 GPa"
+    },
+    "explain": {
+     "curious": "Earth's inner core is hotter than molten lava by thousands of degrees, yet it is solid. The squeeze down there will not let iron melt.",
+     "science": "Two Simon lines: face-centred iron below 98.5 GPa, close-packed iron above it."
+    },
+    "examples": [
+     {
+      "P": 50.0,
+      "T": 2991.6701005370105
+     },
+     {
+      "P": 330.0,
+      "T": 6229.18378136264
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.interior.squeeze_pressure",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "compression",
+     "letter": "c"
+    },
+    {
+     "port": "stiffness",
+     "letter": "K"
+    },
+    {
+     "port": "stiffening",
+     "letter": "Kp"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "pressure",
+     "letter": "P"
+    }
+   ],
+   "positive": [
+    {
+     "port": "compression",
+     "says": "the compression"
+    }
+   ],
+   "references": [
+    "Vinet, P., Ferrante, J., Rose, J. H. and Smith, J. R. 1987, Journal of Geophysical Research 92, 9319: compressibility of solids. doi:10.1029/JB092iB09p09319"
+   ],
+   "shown": "P = 3K₀(1−x)/x² e^(1.5(K′−1)(1−x)), x = (ρ₀/ρ)^⅓",
+   "equation": {
+    "name": "How hard you must press to squeeze a solid this much",
+    "formula": "x = cbrt(1 / c)\nP = 3 * K * (1 - x) / (x * x) * exp(3 / 2 * (Kp - 1) * (1 - x))",
+    "inputs": {
+     "c": {
+      "kind": "core.compression",
+      "unit": "1",
+      "name": "how many times denser it has become"
+     },
+     "K": {
+      "kind": "core.stiffness_gpa",
+      "unit": "1",
+      "name": "how hard it is to squeeze at first, in billions of pascals"
+     },
+     "Kp": {
+      "kind": "core.stiffening",
+      "unit": "1",
+      "name": "how fast it stiffens as it is squeezed"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "core.pressure_gpa",
+      "unit": "1",
+      "name": "the squeeze that takes, in billions of pascals"
+     }
+    },
+    "source": {
+     "text": "Vinet, P., Ferrante, J., Rose, J. H. and Smith, J. R. 1987, Journal of Geophysical Research 92, 9319: compressibility of solids",
+     "doi": "10.1029/JB092iB09p09319",
+     "where": "the Vinet equation of state"
+    },
+    "explain": {
+     "curious": "At the middle of the Earth, a bucket of iron would hold more than half as much again as a bucket in a scrapyard.",
+     "science": "One law fits metals, salts and rocks: pressure from how far apart the atoms are pushed together. The engine reads it backwards to find the density."
+    },
+    "examples": [
+     {
+      "c": 1.3,
+      "K": 165.0,
+      "Kp": 5.5,
+      "P": 86.8921452870061
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.interior.water_layer",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "water_share",
+     "letter": "w"
+    },
+    {
+     "port": "ice_density",
+     "letter": "rho"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "depth",
+     "letter": "d"
+    }
+   ],
+   "positive": [
+    {
+     "port": "ice_density",
+     "says": "the layer's density"
+    }
+   ],
+   "references": [
+    "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press. doi:10.1017/CBO9780511843877"
+   ],
+   "shown": "d = R − ((V − wM/ρ)·3/4π)^⅓",
+   "equation": {
+    "name": "How deep a world's water and ice lie over its rock",
+    "formula": "V = 4 / 3 * pi * R * R * R\nv = min(w * M / rho, V)\nd = R - cbrt((V - v) * 3 / (4 * pi))",
+    "inputs": {
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "how far it is from the middle to the ground"
+     },
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "how heavy the world is"
+     },
+     "w": {
+      "kind": "body.water_share",
+      "unit": "1",
+      "name": "how much of its mass is water or ice, 0 to 1"
+     },
+     "rho": {
+      "kind": "material.ice_density",
+      "unit": "kg m-3",
+      "name": "how dense that layer is"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "body.water_layer",
+      "unit": "m",
+      "name": "how deep the layer is"
+     }
+    },
+    "source": {
+     "text": "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edition, Cambridge University Press",
+     "doi": "10.1017/CBO9780511843877",
+     "where": "a shell of ice density over the rest; the geometry of a sphere"
+    },
+    "explain": {
+     "curious": "Europa hides more water than all Earth's oceans, though it is smaller than our Moon. It lies in a shell about a hundred kilometres deep.",
+     "science": "The water's volume is taken off the outside of the sphere as one even shell."
+    },
+    "examples": [
+     {
+      "R": 1560000.0,
+      "M": 4.8e+22,
+      "w": 0.08,
+      "rho": 917.0,
+      "d": 151092.88744839537
+     }
+    ]
+   }
   }
  ]
 }

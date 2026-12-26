@@ -173,6 +173,7 @@ pub fn decode_level(bytes: &[u8], parent: Option<&Level>) -> Result<Level, Strin
 }
 
 /// Root mean square of a tile's residuals (steps of `quantum`) in blocks of [`BLOCK`] samples, inside the border.
+// plumbing: how rough measured heights are, by statistics.
 fn block_slope(hs: &[i32], samples: u32, quantum: i32) -> Vec<f32> {
     // Rounding to whole steps adds q²/12 to the mean square slope (two axes of a central difference); taken off.
     // The block's mean tilt is taken off too: a broad even slope (Mars's northern plains fall gently for thousands of
@@ -332,6 +333,7 @@ impl Measured {
     ///
     /// # Errors
     /// When a file is not the next level of the chain or a tile's parent is missing.
+    // plumbing: the edges of a detail area on the sphere.
     pub fn with_detail(
         mut self,
         files: &[&[u8]],
@@ -795,6 +797,8 @@ pub fn table() -> std::sync::Arc<GroundTable> {
 ///
 /// # Errors
 /// `Missing` while a file is not held; `Bad` when the id or a file is wrong.
+// plumbing: reads measured heights and the circles of named plains from
+// files.
 pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
     static DONE: std::sync::OnceLock<std::sync::Mutex<BTreeMap<String, std::sync::Arc<Measured>>>> =
         std::sync::OnceLock::new();
