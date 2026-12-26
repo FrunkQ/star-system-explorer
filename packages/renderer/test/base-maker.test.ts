@@ -449,6 +449,7 @@ test("afloat, in any look a base on the ground can have: modular rooms on decks,
       const bag = placed.find((q) => q.part.id === "envelope")!;
       assert.ok(bag.x0 > top && placed.find((q) => q.key === "yoke")!.x0 > top, `${said}: roof and envelope over it all`);
     }
+});
 
 test("a mine's pit and tip lie clear of everything that stands there and of each other", async () => {
   const m = await make({ people: 60, purpose: "mining" }, { ...MOON, stores: [won("ore", "silo", 1500, 10)], pit_m3: 1.6e6, spoil_m3: 1.56e6 });
