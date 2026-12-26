@@ -59,6 +59,23 @@ try {
       assert.equal(await gm.locator(".area-card [data-landmark-row]").count(), 0, "no card area beside the frame");
     }
 
+    // Find a place: the kinds of land this world has, and a press goes to one; a second press of it goes to another.
+    await gm.locator("[data-find-place]").click();
+    await gm.locator("[data-land-kinds]").waitFor({ timeout: 60000 });
+    const kinds = await gm.locator("[data-land-kind]").evaluateAll((b) => b.map((x) => x.getAttribute("data-land-kind")));
+    assert.ok(kinds.includes("landform:flat") && kinds.filter((k) => k.startsWith("climate:")).length > 1, `the kinds of land on Earth: ${kinds.join(", ")}`);
+    const climate = gm.locator("[data-land-kind^='climate:']").first();
+    const siteNow = () => gm.locator("[data-surface]").getAttribute("data-site");
+    await climate.click();
+    await gm.locator("[data-found-place]").waitFor({ timeout: 30000 });
+    const firstPlace = await siteNow();
+    assert.ok(firstPlace, "a site is chosen");
+    await climate.click();
+    await gm.waitForFunction((was) => document.querySelector("[data-surface]")?.getAttribute("data-site") !== was, firstPlace, { timeout: 30000 });
+    await shot(gm, "sl1-kinds");
+    await gm.locator("[data-find-place]").click();
+    await gm.locator("[data-land-kinds]").waitFor({ state: "detached", timeout: 5000 });
+
     // A landmark on land: the highest peak.
     const land = gm.locator("[data-landmark-row^='peak']").first();
     await land.click();
@@ -264,10 +281,17 @@ try {
     await gm.waitForTimeout(1500);
     await gm.evaluate((h) => (location.hash = h), link(earth, "-20.25,30.5"));
     await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site") === "-20.25,30.50", null, { timeout: 30000 });
-    // The sample's Moon, authored after the Sun and Earth.
-    const other = earth.replace(/body:@2$/, "body:@3");
+    // The sample's Moon, by its own id in the save. (By number until 26 Dec 2026: ids changed, and this went back to Earth unseen.)
+    const other = earth.replace(/body:@earth$/, "body:@moon");
+    assert.notEqual(other, earth, `the Moon's address, from ${earth}`);
     await gm.evaluate((h) => (location.hash = h), link(other, "5,40"));
     await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site") === "5.00,40.00", null, { timeout: 60000 });
+    // Nothing grows there, so nothing that grows is offered.
+    await gm.locator("[data-find-place]:not([disabled])").click({ timeout: 60000 });
+    await gm.locator("[data-land-kinds]").waitFor({ timeout: 60000 });
+    assert.equal(await gm.locator("[data-land-kind='landform:flat']").count(), 1, "flat ground on the Moon");
+    assert.equal(await gm.locator("[data-land-kind^='living:']").count(), 0, "no woods on the Moon");
+    await shot(gm, "sl1-kinds-moon");
     await landHere();
 
     assert.deepEqual(errors, [], `no page errors: ${errors.join("; ")}`);

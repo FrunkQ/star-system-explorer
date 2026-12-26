@@ -33,7 +33,7 @@
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { builtFrom, builtRound } from "./built-here.ts";
-  import { Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findJungle, findSetting, settleSet, type LivingReader, builtModel, builtPoint, builtWay, footprint, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
+  import { Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, builtPoint, builtWay, footprint, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
   import { lookAtSecond, packDesigns, packGroups, seenSecond, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
@@ -45,6 +45,7 @@
   import { hullLoad, landerHull } from "../../../sound/src/lander-hull.ts";
   import { fallingName, groundUnder, latLonWords, placeWeatherForPlayers, placeWeatherOf, readPlaceWeather, weatherWords, type PlaceWeather, type SoundAir } from "../../../ui-contract/src/index.ts";
   import { hudOn } from "../../../ui-contract/src/index.ts";
+  import { findLand, LAND_GROUPS, readLand, landShare, type Land, type LandKind } from "../../../ui-contract/src/index.ts";
   import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
   import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromRecord, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
@@ -405,7 +406,7 @@
     site = { lat: l.lat_deg, lon: l.lon_deg, label: l.name ?? l.original_name };
     cardOpen = true;
   };
-  // ── Somewhere to go: the wettest of the thickest woods, looked for in what grows here (find-ground.ts) ──────────
+  // ── Somewhere to go: "Find a place" lists the kinds of land this world has and goes to a good one (land-kinds.ts) ──
   let looking = $state(false);
   let foundSays = $state<string | null>(null);
   /** Stand on a shore (GD1): land with something growing on it beside a sea, looking out over the water the way its star rises or sets. */
@@ -432,24 +433,46 @@
     const fine = (v: number) => Math.round(v * 1e5) / 1e5;
     ctx.workspace.landing_site = { body: sub.address, lat_deg: fine(lat_deg), lon_deg: fine(lon_deg), time, arrive: { height_m: eyeM, heading_deg: Math.round(heading_deg), pitch_deg: 0 } };
   }
-  async function goToJungle() {
+  let kindsOpen = $state(false);
+  let kinds = $state.raw<Land | null>(null);
+  /** The kind last gone to and how many times running, so pressing it again goes to the next place like it. */
+  let lookedFor = $state.raw<{ id: string; turn: number } | null>(null);
+  $effect(() => {
+    void tiles;
+    kindsOpen = false;
+    kinds = null;
+    lookedFor = null;
+    foundSays = null;
+  });
+  async function openKinds() {
+    kindsOpen = !kindsOpen;
     const sub = subject;
-    const sys = system;
     const t = tiles;
-    if (watching || !ctx || !sub || !t || looking) return;
+    if (!kindsOpen || watching || !ctx || !sub || !t || looking) return;
     looking = true;
     foundSays = null;
-    const day = campaignDay();
-    const faces = [0, 1, 2, 3, 4, 5].map((f) => t.find((x) => x.key.face === f && x.key.level === 0));
-    const r = await findJungle(ctx.session as LivingReader, sys, sub.address, async (lat, lon) => {
-      const w = await readPlaceWeather(ctx!.session, { system: sys, body: sub.address, lat, lon, day, ground: groundUnder(faces, lat, lon) });
-      return w.ok ? w.weather.now.falling_mm_day : 0;
-    });
+    // Read at each opening: plants set by hand change what grows, and the kernel keeps its own reads.
+    const r = await readLand(ctx.session, { system, body: sub.address, measured }, t);
     looking = false;
-    if (subject?.address !== sub.address) return;
+    if (tiles !== t) return;
+    if (!r.ok) return void ((foundSays = r.why), (kindsOpen = false));
+    kinds = r.land;
+  }
+  async function goToKind(kind: LandKind) {
+    const sub = subject;
+    const t = tiles;
+    if (watching || !ctx || !sub || !kinds || looking) return;
+    looking = true;
+    foundSays = null;
+    stormIn = null;
+    const turn = lookedFor?.id === kind.id ? lookedFor.turn + 1 : 0;
+    lookedFor = { id: kind.id, turn };
+    const r = await findLand(ctx.session, { system, body: sub.address, day: campaignDay() }, kinds, kind.id, { turn });
+    looking = false;
+    if (tiles !== t) return;
     if (!r.ok) return void (foundSays = r.why);
-    foundSays = `Trees up to ${Math.round(r.at.canopy_m)} m close ${Math.round(r.at.closure * 100)}% of the sky, and ${r.rain_mm_day >= 0.1 ? `${sayNumber(r.rain_mm_day, 2)} mm a day is falling` : "nothing is falling now"}.`;
-    site = { lat: Math.round(r.at.lat_deg * 100) / 100, lon: Math.round(r.at.lon_deg * 100) / 100, label: "Jungle" };
+    foundSays = r.at.says;
+    site = { lat: Math.round(r.at.lat_deg * 100) / 100, lon: Math.round(r.at.lon_deg * 100) / 100, label: r.at.label };
     cardOpen = true;
   }
   /** The world has a sea somewhere, today. */
@@ -2809,12 +2832,25 @@
     {#if watching}<p class="quiet">The game master has chosen where to land; this screen follows.</p>{:else}<p class="quiet">Pick a landmark, or press anywhere on the map. Every spot is allowed; its dangers are shown.</p>{/if}
     {#if !watching}
     <div class="find">
-      <button onclick={() => void goToJungle()} disabled={looking || !tiles} title="Look over the whole world for its thickest woods, and take the ones it rains on most" data-find-jungle>{looking ? "Looking…" : "Find a jungle"}</button>
+      <button onclick={() => void openKinds()} disabled={looking || !tiles || !world} aria-expanded={kindsOpen} title="The kinds of land this world has: pick one to go to a good example of it" data-find-place>{looking ? "Looking…" : "Find a place"}</button>
       {#if seaOnMap}<button onclick={() => void goToShore()} disabled={looking || !tiles || !world} title="Look over the whole world for green land beside a deep sea, and stand there looking out over the water" data-find-shore>{looking ? "Looking…" : "Stand on a shore"}</button>{/if}
       {#each wanting as { group } (group.id)}<button onclick={() => void goToSetting(group)} disabled={looking || !tiles || !world} title={`Look over the whole world for woods with ${group.setting!.join(", ")}: where ${group.name} belongs`} data-find-setting={group.id}>{looking ? "Looking…" : `Find a place for ${group.name}`}</button>{/each}
       {#if site && mayMark && ctx?.putOnGround}<button onclick={putAtSite} title="Put a base, a pad, a ship or wrecks at the spot chosen" data-put-at-site>Put something here</button>{/if}
     </div>
-    {#if foundSays}<p class="quiet" data-found-jungle>{foundSays}</p>{/if}
+    {#if kindsOpen && kinds}
+      <div class="kinds" data-land-kinds>
+        {#each LAND_GROUPS as g (g.id)}
+          {@const mine = kinds.kinds.filter((k) => k.group === g.id)}
+          {#if mine.length}
+            <div role="group" aria-label={g.label}>
+              <span class="quiet">{g.label}</span>
+              {#each mine as k (k.id)}<button onclick={() => void goToKind(k)} disabled={looking} aria-pressed={lookedFor?.id === k.id} title={`${k.because}${k.share === undefined ? "" : ` ${landShare(k.share)} of the land.`} Press again for another.`} data-land-kind={k.id}>{k.label}</button>{/each}
+            </div>
+          {/if}
+        {/each}
+      </div>
+    {/if}
+    {#if foundSays}<p class="quiet" data-found-place>{foundSays}</p>{/if}
     {#if stormIn}<div class="find"><button onclick={goBeforeStorm} title="Move the date in view to a few hours before the storm gets there" data-before-storm>Go to just before the storm</button></div>{/if}
     <ul class="marks">
       {#each landmarks.slice(0, 12) as l (l.id)}
@@ -3162,6 +3198,20 @@
   .card h4 {
     margin: 0 0 4px;
   }
+  .kinds {
+    margin: 8px 0 0;
+  }
+  .kinds > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px;
+    margin: 0 0 6px;
+  }
+  .kinds .quiet {
+    flex: 0 0 100%;
+    font-size: 0.85em;
+  }
   .marks {
     list-style: none;
     padding: 0;
@@ -3330,6 +3380,7 @@
   .time-presets.shapes {
     flex-wrap: wrap;
   }
+  .kinds button[aria-pressed="true"],
   .time-presets button[aria-pressed="true"] {
     background: var(--sse-ink);
     color: var(--sse-ground);
