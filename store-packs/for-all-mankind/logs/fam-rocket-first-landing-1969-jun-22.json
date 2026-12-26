@@ -1,0 +1,42 @@
+{
+ "construct": "fam-rocket-first-landing-1969-jun-22",
+ "name": "N1 for First Moon landing (orbiter)",
+ "about": "The N1 that launches First Moon landing (orbiter) on 1969 Jun 22. It stands here for three days before, and is spent on the way up.",
+ "gcat": "FAM-rocket-first-landing-1969-jun-22",
+ "pieces": [
+  {
+   "from_s": -963619200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 45.92,
+    "lon_deg": 63.34
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on its pad; three days is ours",
+   "to_s": -963359400
+  },
+  {
+   "from_s": -963359400,
+   "state": {
+    "kind": "gone",
+    "how": "reentered"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "its stages fall away on the climb"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -963360000,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

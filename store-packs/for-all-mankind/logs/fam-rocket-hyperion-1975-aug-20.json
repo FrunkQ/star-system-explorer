@@ -1,0 +1,42 @@
+{
+ "construct": "fam-rocket-hyperion-1975-aug-20",
+ "name": "Titan IIIE for Hyperion",
+ "about": "The Titan IIIE that launches Hyperion on 1975 Aug 20. It stands here for three days before, and is spent on the way up.",
+ "gcat": "FAM-rocket-hyperion-1975-aug-20",
+ "pieces": [
+  {
+   "from_s": -769219200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.608,
+    "lon_deg": -80.604
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on its pad; three days is ours",
+   "to_s": -768959400
+  },
+  {
+   "from_s": -768959400,
+   "state": {
+    "kind": "gone",
+    "how": "reentered"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "its stages fall away on the climb"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -768960000,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

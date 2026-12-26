@@ -1,0 +1,302 @@
+{
+ "construct": "fam-hopper-3",
+ "name": "Hopper-3",
+ "about": "The bus between Phoenix and the pads of Happy Valley.",
+ "gcat": "FAM-hopper-3",
+ "pieces": [
+  {
+   "from_s": 76204800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.087,
+    "lon_deg": -72.294
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on its pad; the day is ours",
+   "to_s": 109393800
+  },
+  {
+   "from_s": 109393800,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 3916200.0,
+     "e": 0.0,
+     "i_deg": 25.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 109393800
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 109411200
+  },
+  {
+   "from_s": 109411200,
+   "state": {
+    "kind": "docked",
+    "to": "fam-phoenix"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 109425600
+  },
+  {
+   "from_s": 109425600,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 3916200.0,
+     "e": 0.0,
+     "i_deg": 25.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 109425600
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 109432800
+  },
+  {
+   "from_s": 109432800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.087,
+    "lon_deg": -72.294
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 116824200
+  },
+  {
+   "from_s": 116824200,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 3916200.0,
+     "e": 0.0,
+     "i_deg": 25.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 116824200
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 116841600
+  },
+  {
+   "from_s": 116841600,
+   "state": {
+    "kind": "docked",
+    "to": "fam-phoenix"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 116856000
+  },
+  {
+   "from_s": 116856000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 3916200.0,
+     "e": 0.0,
+     "i_deg": 25.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 116856000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 116863200
+  },
+  {
+   "from_s": 116863200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.087,
+    "lon_deg": -72.294
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 385441800
+  },
+  {
+   "from_s": 385441800,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 3916200.0,
+     "e": 0.0,
+     "i_deg": 25.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 385441800
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 385459200
+  },
+  {
+   "from_s": 385459200,
+   "state": {
+    "kind": "docked",
+    "to": "fam-phoenix"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 385473600
+  },
+  {
+   "from_s": 385473600,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 3916200.0,
+     "e": 0.0,
+     "i_deg": 25.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 385473600
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 385480800
+  },
+  {
+   "from_s": 385480800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.087,
+    "lon_deg": -72.294
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 109393200,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 109411200,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-phoenix"
+  },
+  {
+   "at_s": 109431600,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 109432800,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 116823600,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 116841600,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-phoenix"
+  },
+  {
+   "at_s": 116862000,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 116863200,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 385441200,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 385459200,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-phoenix"
+  },
+  {
+   "at_s": 385479600,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 385480800,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

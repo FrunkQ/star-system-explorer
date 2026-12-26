@@ -1,0 +1,158 @@
+{
+ "format": "sse.assembly/1",
+ "id": "helios-mars-base",
+ "name": "Helios Mars base",
+ "about": "Helios's camp at the foot of Gagarin Ridge: landing pods joined up by the crew of Phoenix in February 1995, and gone under a landslide that spring.",
+ "sources": {
+  "show": "For All Mankind (Apple TV+), its dates as listed by the For All Mankind Wiki, https://for-all-mankind.fandom.com/wiki/Timeline (read 26 Dec 2026)"
+ },
+ "elements": [
+  {
+   "key": "hub",
+   "part": "room-hall-3x3",
+   "placements": [
+    {
+     "from": "1995-02-20",
+     "style": "inflatable",
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "lock",
+   "part": "room-airlock",
+   "placements": [
+    {
+     "from": "1995-02-20",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 180.0,
+     "out_m": 3.6,
+     "style": "inflatable",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "beds",
+   "part": "room-bay-end",
+   "placements": [
+    {
+     "from": "1995-02-20",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 258.690067526,
+     "out_m": 0.178235124,
+     "turn_deg": 90,
+     "style": "inflatable",
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "stores",
+   "part": "room-bay-end",
+   "placements": [
+    {
+     "from": "1995-02-20",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 101.309932474,
+     "out_m": 0.178235124,
+     "turn_deg": 270,
+     "style": "inflatable",
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "lab",
+   "part": "room-lab",
+   "placements": [
+    {
+     "from": "1995-02-20",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 0.0,
+     "out_m": -0.0,
+     "turn_deg": 180,
+     "style": "inflatable",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "rig",
+   "part": "truss",
+   "placements": [
+    {
+     "from": "1995-02-20",
+     "on": "hub",
+     "place": "hull",
+     "length_m": 18.0,
+     "radius_m": 0.8,
+     "along": 2.25,
+     "clock_deg": 59.036243,
+     "out_m": 25.28714,
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "sun-1",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1995-02-20",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 241.699244,
+     "out_m": 21.176682
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "sun-2",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1995-02-20",
+     "on": "hub",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 247.619865,
+     "out_m": 27.692597
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  }
+ ]
+}

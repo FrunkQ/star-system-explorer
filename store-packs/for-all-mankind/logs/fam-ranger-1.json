@@ -1,0 +1,92 @@
+{
+ "construct": "fam-ranger-1",
+ "name": "Ranger-1",
+ "about": "Went to catch the asteroid Kronos on 17 March 2003. The rock broke loose, and two of the crew died.",
+ "gcat": "FAM-ranger-1",
+ "pieces": [
+  {
+   "from_s": 92016000,
+   "state": {
+    "kind": "docked",
+    "to": "fam-phoenix"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "at Phoenix",
+   "to_s": 99014400
+  },
+  {
+   "from_s": 99014400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun",
+    "elements": {
+     "a_m": 227942275586,
+     "e": 0.0934,
+     "i_deg": 1.85,
+     "node_deg": 49.56,
+     "peri_deg": 286.5,
+     "m0_deg": 259.7,
+     "epoch_s": 99014400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "out to Kronos, which the show puts near Mars' path",
+   "to_s": 101174400
+  },
+  {
+   "from_s": 101174400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun",
+    "elements": {
+     "a_m": 227942275586,
+     "e": 0.0934,
+     "i_deg": 1.85,
+     "node_deg": 49.56,
+     "peri_deg": 286.5,
+     "m0_deg": 259.7,
+     "epoch_s": 99014400
+    }
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "the try at moving Kronos fails",
+   "to_s": 105840000
+  },
+  {
+   "from_s": 105840000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 3916200.0,
+     "e": 0.0,
+     "i_deg": 25.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 105840000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "limps back to Phoenix"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 92016000,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-phoenix"
+  }
+ ]
+}

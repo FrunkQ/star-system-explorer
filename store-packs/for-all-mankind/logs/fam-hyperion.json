@@ -1,0 +1,86 @@
+{
+ "construct": "fam-hyperion",
+ "name": "Hyperion",
+ "about": "NASA's Mars orbiter of 1975, this history's Viking.",
+ "gcat": "FAM-hyperion",
+ "pieces": [
+  {
+   "from_s": -768960000,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "ascent",
+   "to_s": -768959400
+  },
+  {
+   "from_s": -768959400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6678137.0,
+     "e": 0.0,
+     "i_deg": 28.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -768959400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -768952800
+  },
+  {
+   "from_s": -768952800,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:mars",
+     "arrive_s": -742694400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -742694400
+  },
+  {
+   "from_s": -742694400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 20546200.0,
+     "e": 0.761698,
+     "i_deg": 38.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -742694400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -768960000,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

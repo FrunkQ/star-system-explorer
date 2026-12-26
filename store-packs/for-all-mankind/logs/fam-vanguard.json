@@ -1,0 +1,134 @@
+{
+ "construct": "fam-vanguard",
+ "name": "Vanguard",
+ "about": "Another Pathfinder shuttle, flying by 1995. The day is ours.",
+ "gcat": "FAM-vanguard",
+ "pieces": [
+  {
+   "from_s": -189302400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.615,
+    "lon_deg": -80.694
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "at Kennedy between flights",
+   "to_s": -149644800
+  },
+  {
+   "from_s": -149644800,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Skylab 44",
+   "to_s": -149644200
+  },
+  {
+   "from_s": -149644200,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6678137.0,
+     "e": 0.0,
+     "i_deg": 28.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -149644200
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -149558400
+  },
+  {
+   "from_s": -149558400,
+   "state": {
+    "kind": "docked",
+    "to": "fam-skylab"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Skylab 44",
+   "to_s": -148888800
+  },
+  {
+   "from_s": -148888800,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6678137.0,
+     "e": 0.0,
+     "i_deg": 28.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -148888800
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "undocked",
+   "to_s": -148867200
+  },
+  {
+   "from_s": -148867200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.615,
+    "lon_deg": -80.694
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -149644800,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Skylab 44"
+  },
+  {
+   "at_s": -149558400,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-skylab"
+  },
+  {
+   "at_s": -148868400,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -148867200,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

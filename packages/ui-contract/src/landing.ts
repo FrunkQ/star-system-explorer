@@ -190,6 +190,8 @@ export interface BuiltFrom {
   seed?: number;
   overrides?: Json;
   build?: Json;
+  /** The parts it uses that the app's own parts pack does not have, so every screen can draw it. */
+  parts?: Json[];
 }
 
 /** Something built that stands on the ground near the site (GC1): a base, a pad, a parked ship or a wreck. */

@@ -1,0 +1,36 @@
+{
+ "construct": "fam-isn-mars-base",
+ "name": "ISN Mars base",
+ "about": "The base of the independent spacefaring nations, somewhere near Happy Valley by 2012. The day and spot are ours.",
+ "gcat": "FAM-isn-mars-base",
+ "pieces": [
+  {
+   "from_s": 273542400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -8.7,
+    "lon_deg": -70.2
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 273541200,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 273542400,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

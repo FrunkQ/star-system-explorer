@@ -1,0 +1,78 @@
+{
+ "construct": "fam-soyuz-apollo",
+ "name": "Soyuz (Apollo-Soyuz)",
+ "about": "The Soviet half of the handshake in orbit of September 1983. The show dates the American launch; this one's day is ours.",
+ "gcat": "FAM-soyuz-apollo",
+ "pieces": [
+  {
+   "from_s": -513932400,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "ascent",
+   "to_s": -513931800
+  },
+  {
+   "from_s": -513931800,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6603137.0,
+     "e": 0.0,
+     "i_deg": 51.8,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -513931800
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -513388800
+  },
+  {
+   "from_s": -513388800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 47.4,
+    "lon_deg": 69.6
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -513932400,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -513390000,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -513388800,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

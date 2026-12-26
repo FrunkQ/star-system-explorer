@@ -1,0 +1,30 @@
+{
+ "construct": "fam-chinese-lunar-base",
+ "name": "Chinese lunar base",
+ "about": "China's base, opened in July 1987. Where it stands is ours: the show never says.",
+ "gcat": "FAM-chinese-lunar-base",
+ "pieces": [
+  {
+   "from_s": -393379200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -88.2,
+    "lon_deg": 15.0
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "the month is the show's, the day and place are ours"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -393379200,
+   "kind": "landing",
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  }
+ ]
+}

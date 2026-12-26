@@ -1,0 +1,42 @@
+{
+ "construct": "fam-rocket-discovery-1983-jun-23",
+ "name": "Space Shuttle for Discovery",
+ "about": "The Space Shuttle that launches Discovery on 1983 Jun 23. It stands here for three days before, and is spent on the way up.",
+ "gcat": "FAM-rocket-discovery-1983-jun-23",
+ "pieces": [
+  {
+   "from_s": -521769600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.608,
+    "lon_deg": -80.604
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on its pad; three days is ours",
+   "to_s": -521509800
+  },
+  {
+   "from_s": -521509800,
+   "state": {
+    "kind": "gone",
+    "how": "reentered"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "its stages fall away on the climb"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -521510400,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

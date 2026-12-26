@@ -235,7 +235,9 @@ function facingAxes(f: readonly number[]): Axes {
   const l = Math.hypot(f[0]!, f[1]!, f[2]!) || 1;
   const x = [f[0]! / l, f[1]! / l, f[2]! / l];
   if (Math.abs(x[0]!) > 0.9) return x[0]! > 0 ? SQUARE : END_FOR_END;
-  const z = Math.abs(x[2]!) > 0.9 ? [-Math.sign(x[2]!), 0, 0] : [0, 0, 1];
+  // Up made square to a port that faces part way up (one of a hub's eight or twelve), or the part would be drawn sheared.
+  const up = Math.hypot(x[0]!, x[1]!);
+  const z = Math.abs(x[2]!) > 0.9 ? [-Math.sign(x[2]!), 0, 0] : [(-x[2]! * x[0]!) / up, (-x[2]! * x[1]!) / up, up];
   return [...x, ...cross(z, x), ...z] as Axes;
 }
 const isSquare = (m: Axes | undefined) => !m || m.every((v, i) => Math.abs(v - SQUARE[i]!) < 1e-12);

@@ -1,0 +1,50 @@
+{
+ "construct": "fam-goldilocks",
+ "name": "Goldilocks (2003LC)",
+ "about": "The iridium asteroid, found on 2 July 2003 on its way in from near Jupiter, and turned into orbit round Mars on 7 October 2003 to be its third moon. Its path is ours, laid to meet Mars on the day.",
+ "gcat": "FAM-goldilocks",
+ "pieces": [
+  {
+   "from_s": 110419200,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun",
+    "elements": {
+     "a_m": 492924983956,
+     "e": 0.578,
+     "i_deg": 1.85,
+     "node_deg": 49.56,
+     "peri_deg": 310.4,
+     "m0_deg": 344.016,
+     "epoch_s": 110419200
+    }
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "found on this day; the path is ours",
+   "to_s": 118800000
+  },
+  {
+   "from_s": 118800000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 18146200.0,
+     "e": 0.041331,
+     "i_deg": 20.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 118800000
+    }
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "caught; the size of the orbit is ours"
+  }
+ ],
+ "events": []
+}

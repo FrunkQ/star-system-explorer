@@ -1,0 +1,93 @@
+{
+ "construct": "fam-titan-probe",
+ "name": "Helios Titan probe",
+ "about": "One of the uncrewed probes sent to the outer moons from 2008. Days and place are ours.",
+ "gcat": "FAM-titan-probe",
+ "pieces": [
+  {
+   "from_s": 257644800,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "ascent",
+   "to_s": 257645400
+  },
+  {
+   "from_s": 257645400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6678137.0,
+     "e": 0.0,
+     "i_deg": 28.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 257645400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 257673600
+  },
+  {
+   "from_s": 257673600,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:saturn/body:titan",
+     "arrive_s": 352251000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 352252800
+  },
+  {
+   "from_s": 352252800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:saturn/body:titan",
+    "lat_deg": 4.0,
+    "lon_deg": 170.0
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 257644800,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 352251600,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 352252800,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

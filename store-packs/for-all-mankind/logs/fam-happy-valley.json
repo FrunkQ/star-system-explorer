@@ -1,0 +1,36 @@
+{
+ "construct": "fam-happy-valley",
+ "name": "Happy Valley",
+ "about": "The first base on Mars, in Melas Chasma: a few modules beside a broken ship in 1995, a town of about five thousand by 2012. Drawn as it stood on the day you look.",
+ "gcat": "FAM-happy-valley",
+ "pieces": [
+  {
+   "from_s": -153619200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.075,
+    "lon_deg": -72.3
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -153620400,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -153619200,
+   "kind": "landing",
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  }
+ ]
+}

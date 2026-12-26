@@ -1,0 +1,51 @@
+{
+ "construct": "fam-mir",
+ "name": "Mir",
+ "about": "The Soviet station, already flying in September 1983, where Buran stops on its way to the Moon. The show gives neither its first day nor its last.",
+ "gcat": "FAM-mir",
+ "pieces": [
+  {
+   "from_s": -532137600,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "ascent",
+   "to_s": -532137000
+  },
+  {
+   "from_s": -532137000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6728137.0,
+     "e": 0.0,
+     "i_deg": 51.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -532137000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -532137600,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

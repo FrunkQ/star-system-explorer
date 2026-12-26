@@ -1,0 +1,36 @@
+{
+ "construct": "fam-korolev-outpost-one",
+ "name": "Korolev Outpost One",
+ "about": "The outpost on the rim of Korolev crater, above its lake of ice, there by 2012. The day is ours.",
+ "gcat": "FAM-korolev-outpost-one",
+ "pieces": [
+  {
+   "from_s": 325987200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": 71.78,
+    "lon_deg": 165.48
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 325986000,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 325987200,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

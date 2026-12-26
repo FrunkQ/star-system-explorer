@@ -1,0 +1,42 @@
+{
+ "construct": "fam-rocket-venera-7-1970-aug-15",
+ "name": "N1 for Venera 7",
+ "about": "The N1 that launches Venera 7 on 1970 Aug 15. It stands here for three days before, and is spent on the way up.",
+ "gcat": "FAM-rocket-venera-7-1970-aug-15",
+ "pieces": [
+  {
+   "from_s": -927440520,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 45.92,
+    "lon_deg": 63.34
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on its pad; three days is ours",
+   "to_s": -927180720
+  },
+  {
+   "from_s": -927180720,
+   "state": {
+    "kind": "gone",
+    "how": "reentered"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "its stages fall away on the climb"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -927181320,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}
