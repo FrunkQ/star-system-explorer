@@ -99,6 +99,18 @@ try {
   const called = await kernelAsk(own, { op: "dressing", scope: mars });
   assert.ok(!called.candidates.some((c) => c.template === "downport"), "a downport put down is not asked for again");
 
+  // Three bases more by its codes, one of them a corsair's: one press puts them all there, and the pirates hide on the ground.
+  for (const b of ["C", "S", "M"]) assert.equal((await kernelAsk(own, { op: "set_authored", edit: { address: mars, field: `traveller.bases.${b}`, value: true, occurred_at_s: 0 } })).type, "authored");
+  await gm.locator("[data-put-here]").click();
+  await gm.locator("[data-construct-make]").click();
+  await maker.locator('[data-called="corsair_base"]').click({ timeout: 30000 });
+  await gm.waitForFunction(() => document.querySelector("[data-base-purpose]")?.value === "hideout" && Number(document.querySelector("[data-base-picture]")?.getAttribute("data-pieces")) > 5, undefined, { timeout: 60000 });
+  await shot(gm, "5-corsairs");
+  await maker.locator("[data-called-all]").click();
+  await maker.waitFor({ state: "hidden", timeout: 120000 }).catch(async () => assert.fail(await maker.innerText()));
+  const left = await kernelAsk(own, { op: "dressing", scope: mars });
+  assert.deepEqual(left.candidates.map((c) => c.template).filter((t) => /_base$/.test(t)), [], "all of them stand");
+
   // Its blocks open again from its card, on the desk that edits.
   await go(gm, "constructs");
   await gm.locator("[data-construct]", { has: gm.locator("b", { hasText: /^Ares Deep$/ }) }).click();
@@ -106,7 +118,7 @@ try {
   const blocks = gm.locator("[data-blocks-toggle]");
   await blocks.click({ timeout: 30000 });
   await pressPlan(gm.locator("[data-base-blocks]"), "room-lab");
-  await shot(gm, "5-blocks");
+  await shot(gm, "6-blocks");
   await gm.locator("[data-blocks-keep]").click();
   await gm.waitForFunction(() => document.querySelector("[data-blocks-keep]")?.disabled, undefined, { timeout: 15000 });
 

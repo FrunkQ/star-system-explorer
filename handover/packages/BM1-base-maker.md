@@ -26,7 +26,10 @@ knows to need to place them at an interesting PoI on the planet".
 6. **Where** (`base-site.ts`): the world's own points of interest in the order the purpose likes, then dry level ground
    beside one, judged by the landing sums.
 7. **The codes**: the general half knows nothing of a game. A pack brings `base_orders`; the Traveller pack has 14.
-   "Its codes call for" lists what the world's codes ask for, and one press lays it out and puts it down.
+   "Its codes call for" lists what the world's codes ask for, and one press lays it out and puts it down. "Put all there" does every one
+   the codes call for: ports and stations in orbit, each on its own part of the round, the rest by a place that suits them. An
+   order may say `ground`, as the corsair base does: it is a hideout, whatever its template says (Alex, 26 Dec: "dont
+   forget the traveller pack spawning these").
 
 ## Choices
 

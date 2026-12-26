@@ -978,7 +978,7 @@ BASE_ORDERS = {
         {"id": "scout_base", "purpose": "science", "people": 60, "spun": True, "words": ["science", "new"]},
         {"id": "way_station", "purpose": "port", "people": 90, "spun": True, "words": ["port", "old"]},
         {"id": "military_base", "purpose": "garrison", "people": 200, "pads": 2, "words": ["garrison"]},
-        {"id": "corsair_base", "purpose": "garrison", "people": 40, "spun": True, "words": ["old", "strange"]},
+        {"id": "corsair_base", "purpose": "hideout", "people": 40, "ground": True, "words": ["old"]},
         {"id": "research_station", "purpose": "science", "people": 12, "words": ["science", "new"]},
         {"id": "dome_city", "purpose": "settlement", "people": 320, "pads": 1, "words": ["settled", "round"]},
         {"id": "arcology", "purpose": "settlement", "people": 320, "pads": 1, "words": ["settled", "dose"]},

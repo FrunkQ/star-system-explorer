@@ -12309,12 +12309,11 @@
      },
      {
       "id": "corsair_base",
-      "purpose": "garrison",
+      "purpose": "hideout",
       "people": 40,
-      "spun": true,
+      "ground": true,
       "words": [
-       "old",
-       "strange"
+       "old"
       ]
      },
      {

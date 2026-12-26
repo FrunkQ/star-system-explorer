@@ -8,7 +8,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { CANS_MOST, buildOfPlan, makeBase, makeOrbital, groundReach, restyled, stationPackData, type BasePlan, type BuildRecipe, type MadeBase, type MadeOrbital } from "../../../renderer/src/index.ts";
-  import { baseOrders, findSite, packDesigns, placeWords, putConstructs, readBaseSpot, readPartsFile, sayNumber, spotBeside, type BaseDesignRules, type BaseOrderRow, type BaseSite, type BaseSpot, type ConstructPlace, type DressingCandidate, type PartsFile, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { baseOrders, findSite, packDesigns, placeWords, putConstructs, readBaseSpot, readPartsFile, sayNumber, spotBeside, type BaseDesignRules, type BaseOrderRow, type BaseSite, type BaseSpot, type ConstructPlace, type DressingCandidate, type PartsFile, type PowerKind, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
   import BasePicture from "./BasePicture.svelte";
   import FloorPlan from "./FloorPlan.svelte";
   import { plainJson, putAt, putBase } from "./put-base.ts";
@@ -65,7 +65,7 @@
     order = { row, from: c };
     people = row.people;
     if (rules?.purposes.some((p) => p.id === row.purpose)) purpose = row.purpose;
-    orbit = c.where !== "surface";
+    orbit = !downOnIt(c);
   }
   const label = $derived(name.trim() || (order ? orderName(order.from) : `${rules?.purposes.find((p) => p.id === purpose)?.name ?? "New"} ${isOrbit ? (people > CANS_MOST ? "colony" : "station") : "base"}`));
 
@@ -96,35 +96,83 @@
   let gen = 0;
   const kept = $derived(new Map([...packDesigns(session.stack().base).map((d) => d.design), ...(parts?.designs ?? [])].flatMap((d) => ((d.made as { build?: BuildRecipe }).build ? [[d.id, (d.made as unknown as { build: BuildRecipe }).build] as const] : []))));
   const palette = $derived(parts?.palette ?? null);
+  type Asked = { people: number; purpose: string; seed: number; style?: string; row?: BaseOrderRow; power: PowerKind[] };
+  const asks = (o: Asked) => ({ name: "", people: o.people, purpose: o.purpose, seed: o.seed, ...(o.style ? { style: o.style } : {}), ...(o.row?.words ? { words: o.row.words } : {}), ...(o.row?.pads !== undefined ? { pads: o.row.pads } : {}) });
+  /** A station or colony laid out for this world's sky, or why it could not be. */
+  async function inOrbit(o: Asked): Promise<MadeOrbital | string> {
+    const n = Math.max(1, o.people);
+    // No air there, a day of an hour and a half round the world, and the world's own sunlight.
+    const fuel = await session.baseSums({ population: n, pressure_pa: 0, latitude_deg: 0, solar_day_s: 5400, power: o.power, ...(world ? { world: world.world } : {}) });
+    if (!fuel.ok) return fuel.message;
+    const light = fuel.sums.insolation_w_m2;
+    const sums = await session.stationSums({ population: n, living: n > CANS_MOST ? "home" : "post", ...(light !== undefined ? { flux_w_m2: light } : {}) });
+    if (!sums.ok) return sums.message;
+    return makeOrbital({ ...asks(o), ...(o.row?.spun ? { spun: true } : {}) }, rules!, palette!, shapes?.shapes ?? {}, sums.sums, fuel.sums);
+  }
+  /** A base laid out for a spot on the ground, or why it could not be. */
+  async function onGround(o: Asked, at: BaseSpot, lat_deg: number): Promise<MadeBase | string> {
+    const ask = { population: Math.max(1, o.people), ...at.ask, power: o.power };
+    const first = await session.baseSums(ask);
+    if (!first.ok) return first.message;
+    return makeBase({ ...asks(o), walkable: at.walkable, wet: at.wet, ...(at.temperature_k !== undefined ? { temperature_k: at.temperature_k } : {}) }, rules!, palette!, first.sums, async (drawn) => { const a = await session.baseSums({ ...ask, ...drawn }); return a.ok ? a.sums : first.sums; }, kept, lat_deg);
+  }
   $effect(() => {
-    const [n, p, s, st, sp, sm, orb, o, pw] = [Math.max(0, Math.min(200_000, Math.round(Number(people) || 0))), purpose, seed, styleId, spot, site, isOrbit, order, fuelled(power)];
-    const [r, pal, sh] = [rules, palette, shapes];
-    if (!r || !pal || (!orb && (!sp || !sm))) return;
+    const o: Asked = { people: Math.max(0, Math.min(200_000, Math.round(Number(people) || 0))), purpose, seed, ...(styleId ? { style: styleId } : {}), ...(order ? { row: order.row } : {}), power: fuelled(power) };
+    const [orb, sp, sm] = [isOrbit, spot, site];
+    void shapes;
+    if (!rules || !palette || (!orb && (!sp || !sm))) return;
     const g = ++gen;
     problem = null;
     void untrack(async () => {
-      const common = { name: "", people: n, purpose: p, seed: s, ...(st ? { style: st } : {}), ...(o?.row.words ? { words: o.row.words } : {}), ...(o?.row.pads !== undefined ? { pads: o.row.pads } : {}) };
-      if (orb) {
-        // No air there, a day of an hour and a half round the world, and the world's own sunlight.
-        const power = await session.baseSums({ population: Math.max(1, n), pressure_pa: 0, latitude_deg: 0, solar_day_s: 5400, power: pw, ...(world ? { world: world.world } : {}) });
-        const light = power.ok ? power.sums.insolation_w_m2 : undefined;
-        const sums = await session.stationSums({ population: Math.max(1, n), living: n > CANS_MOST ? "home" : "post", ...(light !== undefined ? { flux_w_m2: light } : {}) });
-        if (g !== gen) return;
-        if (!sums.ok || !power.ok) return void (problem = !sums.ok ? sums.message : !power.ok ? power.message : null);
-        orbital = makeOrbital({ ...common, ...(o?.row.spun ? { spun: true } : {}) }, r, pal, sh?.shapes ?? {}, sums.sums, power.sums);
-        made = null;
-        return;
-      }
-      const ask = { population: Math.max(1, n), ...sp!.ask, power: pw };
-      const first = await session.baseSums(ask);
+      const got = orb ? await inOrbit(o) : await onGround(o, sp!, sm!.spot.lat_deg);
       if (g !== gen) return;
-      if (!first.ok) return void (problem = first.message);
-      const got = await makeBase({ ...common, walkable: sp!.walkable, wet: sp!.wet, ...(sp!.temperature_k !== undefined ? { temperature_k: sp!.temperature_k } : {}) }, r, pal, first.sums, async (drawn) => { const a = await session.baseSums({ ...ask, ...drawn }); return a.ok ? a.sums : first.sums; }, kept, sm!.spot.lat_deg);
-      if (g !== gen) return;
-      made = got;
-      orbital = null;
+      if (typeof got === "string") return void (problem = got);
+      ((made = "pieces" in got ? got : null), (orbital = "pieces" in got ? null : got));
     });
   });
+
+  const downOnIt = (c: DressingCandidate) => c.where === "surface" || !!orders.get(c.template)?.ground;
+  // ── Everything its codes call for, in one press ──
+  let doing = $state<string | null>(null);
+  async function putAll() {
+    if (busy || !world || !rules || !palette) return;
+    busy = true;
+    problem = null;
+    const list = called;
+    const gone: { lat_deg: number; lon_deg: number }[] = [...taken];
+    const stood: { address: string; label: string }[] = [];
+    for (const [i, c] of list.entries()) {
+      const title = orderName(c);
+      doing = `${title}, ${i + 1} of ${list.length}…`;
+      const row = orders.get(c.template)!;
+      const o: Asked = { people: row.people, purpose: rules.purposes.some((p) => p.id === row.purpose) ? row.purpose : purpose, seed: seed + i, row, power: [] };
+      let r: Awaited<ReturnType<typeof putConstructs>> | string;
+      if (downOnIt(c)) {
+        const here = await findSite(session, { address: world.world, radius_m: world.radius_m, label: world.label }, rules.purposes.find((p) => p.id === o.purpose)?.sites, seed + i, gone);
+        const got = await onGround(o, await readBaseSpot(session, world.world, here.spot.lat_deg, here.spot.lon_deg, workspace.time?.view_s), here.spot.lat_deg);
+        gone.push(here.spot);
+        r = typeof got === "string" ? got : await putBase(session, workspace, { label: title, pieces: got.pieces, world, middle: here.spot, adopt: c.id });
+      } else {
+        const got = await inOrbit(o);
+        // Each on its own part of the round, so two ports never share a spot.
+        r = typeof got === "string" ? got : await putOrbital(got, title, { ...world, ground: undefined, angle_deg: (world.angle_deg + (360 * i) / list.length) % 360 }, c.id);
+      }
+      if (typeof r === "string" || !r.ok) {
+        problem = `${title} was not put there: ${typeof r === "string" ? r : r.message}.${stood.length ? ` ${stood.map((x) => x.label).join(", ")} stand${stood.length === 1 ? "s" : ""}.` : ""}`;
+        break;
+      }
+      stood.push({ address: r.made[0]!, label: title });
+      called = called.filter((x) => x.id !== c.id);
+    }
+    ((busy = false), (doing = null));
+    if (!problem && stood.length) onadded(stood[0]!.address, `${stood.map((x) => x.label).join(", ")} on and round ${world.label}`);
+  }
+  async function putOrbital(o: MadeOrbital, title: string, at: ConstructPlace, adopt?: string) {
+    const built = plainJson(o.recipe ? { build: { ...o.recipe, name: title } } : o.station!);
+    const from = adopt ? { adopt, made: built } : { design: { id: "base-colony", kind: "station", label: title, made: built } };
+    return putConstructs(session, workspace, { name: title, set: [{ from, name: title, at }], since_present_s: await putAt(session, workspace) });
+  }
+
   // ── By hand ──
   let byHand = $state(false);
   function planned(plan: BasePlan) {
@@ -170,9 +218,7 @@
       r = await putBase(session, workspace, { label, pieces: made.pieces, world, middle, ...(order ? { adopt: order.from.id } : {}) });
     } else if (orbital) {
       at = world ? { ...world, ground: undefined } : start;
-      const built = plainJson(orbital.recipe ? { build: { ...orbital.recipe, name: label } } : orbital.station!);
-      const from = order ? { adopt: order.from.id, made: built } : { design: { id: "base-colony", kind: "station", label, made: built } };
-      r = await putConstructs(session, workspace, { name: label, set: [{ from, name: label, at }], since_present_s: await putAt(session, workspace) });
+      r = await putOrbital(orbital, label, at, order?.from.id);
     } else return void (busy = false);
     busy = false;
     if (!r.ok) return void (problem = r.made.length ? `Not all of it was put there: ${r.message}. Undo takes back what was.` : r.message);
@@ -189,6 +235,7 @@
       <div class="called" data-base-called>
         <span class="muted">Its codes call for</span>
         {#each called as c (c.id)}<button type="button" aria-pressed={order?.from.id === c.id} title={sentence(c.explain)} onclick={() => answer(c)} data-called={c.template}>{orderName(c)}</button>{/each}
+        {#if called.length > 1}<button type="button" class="go" disabled={busy} onclick={putAll} data-called-all>{doing ?? `Put all ${called.length} there`}</button>{/if}
         {#if order}<button type="button" class="quiet" onclick={() => (order = null)}>None of these</button>{/if}
       </div>
     {/if}

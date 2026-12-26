@@ -31,6 +31,8 @@ export interface BaseOrderRow {
   /** For the look: rich, old, garrison... */
   words?: string[];
   spun?: boolean;
+  /** Down on the world, wherever its template stands: a hideout hides. */
+  ground?: boolean;
 }
 
 /** Every order the campaign's packs bring (`provides.other.base_orders.orders`), by template id, a later pack's winning. */

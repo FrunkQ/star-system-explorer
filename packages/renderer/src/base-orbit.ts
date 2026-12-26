@@ -48,7 +48,7 @@ export function makeOrbital(o: OrbitOrder, rules: BaseDesignRules, palette: Part
   const people = Math.max(1, Math.round(o.people));
   const purpose = rules.purposes.find((p) => p.id === o.purpose) ?? rules.purposes[0];
   const styles = palette.room_styles ?? [];
-  const style = styles.find((s) => s.id === o.style) ?? styles.filter((s) => !s.suits?.includes("strange"))[Math.floor(rnd() * styles.filter((s) => !s.suits?.includes("strange")).length)] ?? null;
+  const style = styles.find((s) => s.id === o.style) ?? styles.find((s) => s.suits?.some((w) => purpose?.words?.includes(w))) ?? styles.filter((s) => !s.suits?.includes("strange"))[Math.floor(rnd() * styles.filter((s) => !s.suits?.includes("strange")).length)] ?? null;
   const g = sums.gravity_g;
   if (people > CANS_MOST) {
     const words = new Set([o.purpose, ...(o.words ?? [])]);
