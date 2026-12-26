@@ -975,7 +975,7 @@
     void session.resolvedSystem(untrack(() => system)).then((r) => g === bgen && r.ok && (places = poisFromRecord(r.result.facts as Record<string, Record<string, Json>>, b.address)));
   });
   /** The day in view, from the present: what a pack's logs have standing here is read again when it turns. */
-  const shownDay = $derived(Math.floor(sincePresent(ctx?.workspace.time?.view_s ?? PRESENT_S) / 86400));
+  const shownDay = $derived(Math.floor(sincePresent(ctx?.workspace.time?.view_s ?? PRESENT_S) / DAY_S));
   // What the packs' flight logs have standing round the site that day (held-here.ts): a base as it was then.
   let heldHere = $state.raw<LandingBuilt[]>([]);
   let hgen = 0;
@@ -997,7 +997,7 @@
   const heldPlacesHere = $derived.by(() => {
     if (watching || !ctx || !subject) return [];
     void ctx.workspace.revision;
-    return heldPlaces(ctx.session.stack().base, subject.address, shownDay * 86400 + 43200);
+    return heldPlaces(ctx.session.stack().base, subject.address, (shownDay + 0.5) * DAY_S);
   });
   const standHere = $derived([...foundHere, ...heldHere]);
   const builtText = $derived(JSON.stringify((watching ? show?.built : standHere) ?? []));
