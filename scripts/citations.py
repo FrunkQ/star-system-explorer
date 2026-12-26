@@ -725,7 +725,7 @@ def batches(out_dir, size, count, start):
 LINE_RE = re.compile(r"^[\W_]*([a-z][a-z0-9]*|doi:\S+?)[*`:.\s]*\|\s*([a-z ]+?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|?\s*`?$", re.I)
 
 
-def score(path, date):
+def score(path, date, via="Consensus"):
     rows = load_master()
     by_id = {r["key"]: r for r in rows}
     done, odd = [], []
@@ -741,7 +741,7 @@ def score(path, date):
                 continue
             r = by_id[rid]
             r["status"] = status
-            r["checked"] = f"{date} Consensus"
+            r["checked"] = f"{date} {via}"
             r["found"] = found.strip()
             r["note"] = (figure.strip() + ("; " if figure.strip() and note.strip() else "") + note.strip())[:600]
             done.append((rid, status))
@@ -767,6 +767,7 @@ def main():
     ap.add_argument("--warn", action="store_true", help="with --check: report missing papers but do not fail")
     ap.add_argument("--score", metavar="FILE")
     ap.add_argument("--date", default=datetime.date.today().isoformat())
+    ap.add_argument("--via", default="Consensus", help="with --score: how the batch was checked, kept beside the date")
     ap.add_argument("--extra", action="append", default=[], help="another folder of design notes to read")
     a = ap.parse_args()
     if a.update or a.add:
@@ -774,7 +775,7 @@ def main():
         live = [r for r in rows if not r.get("gone")]
         print(f"{len(live)} papers on the list ({sum(1 for r in live if r['status'] == 'unchecked')} unchecked)")
     if a.score:
-        score(a.score, a.date)
+        score(a.score, a.date, a.via)
     if a.batches:
         batches(a.batches, a.size, a.count, a.start)
     if a.check:
