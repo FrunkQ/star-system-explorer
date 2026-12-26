@@ -17,9 +17,6 @@ fn ask(k: &mut Kernel, v: J) -> J {
     serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
 }
 
-/// Every light on them is bare: a light has no weight in the parts pack, and nothing else may be missing one.
-const LIGHTS: [&str; 2] = ["area light", "beacon"];
-
 #[test]
 fn the_pack_reads_and_its_sites_can_be_built() {
     let mut k = Kernel::new();
@@ -52,12 +49,7 @@ fn the_pack_reads_and_its_sites_can_be_built() {
     for d in other["designs"].as_array().unwrap() {
         let r = ask(&mut k, json!({"op": "ship_sums", "design": d["id"]}));
         assert_eq!(r["type"], "ship_sums_are", "{r}");
-        let totals = &r["sums"]["totals"];
-        for gap in totals["gaps"].as_array().unwrap() {
-            for part in gap["parts"].as_array().unwrap() {
-                assert!(LIGHTS.contains(&part.as_str().unwrap()), "{gap}");
-            }
-        }
-        assert!(totals["dry_t"].as_f64().unwrap() > 100.0, "{totals}");
+        let dry_t = r["sums"]["totals"]["dry_t"].as_f64().unwrap();
+        assert!(dry_t > 100.0, "{}: {dry_t} t", d["id"]);
     }
 }

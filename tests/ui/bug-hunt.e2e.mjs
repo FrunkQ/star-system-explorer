@@ -1,6 +1,6 @@
 // The Another Bug Hunt fan pack in a real browser, against the built shell (scripts/build-shell.sh first): the pack is
 // added as a file, Make a system opens Samsa, "Find a jungle" finds one on Samsa VI, and "Put something here" offers the
-// pack's own set of sites and puts them down in one press, the drop ship in orbit and the rest on the ground.
+// pack's own set of sites and puts them down in one press, The Metamorphosis and the drop ship in orbit and the rest on the ground.
 // Usage: node tests/ui/bug-hunt.e2e.mjs [--screens DIR]
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
@@ -18,13 +18,16 @@ try {
   const errors = collectErrors(page);
   await startAt(page, server.base);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
-  await more(page, "Campaign…");
-  const od = page.getByRole("dialog", { name: "Campaign" });
-  await od.getByLabel("File", { exact: true }).setInputFiles("store-packs/another-bug-hunt/pack.json");
-  await od.locator("[data-pack-check]").waitFor({ timeout: 120000 });
-  await od.getByRole("button", { name: "Add it to this campaign" }).click();
-  await od.getByText(/^Added\./).waitFor({ timeout: 120000 });
-  await od.getByRole("button", { name: "Close", exact: true }).click();
+  // The packs it needs first (the starship parts, then the ships built from them), as the GM would add them.
+  for (const pack of ["starship-parts", "mothership-ships", "another-bug-hunt"]) {
+    await more(page, "Campaign…");
+    const od = page.getByRole("dialog", { name: "Campaign" });
+    await od.getByLabel("File", { exact: true }).setInputFiles(`store-packs/${pack}/pack.json`);
+    await od.locator("[data-pack-check]").waitFor({ timeout: 120000 });
+    await od.getByRole("button", { name: "Add it to this campaign" }).click();
+    await od.getByText(/^Added\./).waitFor({ timeout: 120000 });
+    await od.getByRole("button", { name: "Close", exact: true }).click();
+  }
 
   await go(page, "system");
   await more(page, "Make a system");
@@ -52,7 +55,7 @@ try {
   await page.waitForSelector(`${surface}[data-built]:not([data-built='0'])`, { timeout: 60000 });
   await shot(page, "3-landed");
   console.log(`built in sight: ${await page.locator(surface).getAttribute("data-built")}`);
-  // The drop ship is the one thing put in orbit: it is on the system chart, going round Samsa VI.
+  // The two ships put in orbit are on the system chart, going round Samsa VI.
   await page.locator("[data-take-off]").click();
   await go(page, "system");
   await shot(page, "4-in-orbit");
