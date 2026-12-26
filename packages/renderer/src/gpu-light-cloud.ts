@@ -9,7 +9,8 @@
 //
 // Why not the other ways light is added: a `glow` is one textured sprite per object, a `sheet` a textured plane, and
 // a `dot` a three.js Points, one pixel across on the WebGPU renderer however large it is asked to be.
-import { AdditiveBlending, CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, BufferGeometry, Data3DTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, Points, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
+import { turnedBy } from "./turned.ts";
+import { AdditiveBlending, CustomBlending, OneFactor, SrcColorFactor, ZeroFactor, Vector3, Vector4, BufferGeometry, Data3DTexture, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, Object3D, Points, RedFormat, RepeatWrapping, Sprite, UnsignedByteType } from "three";
 import { PointsNodeMaterial, SpriteNodeMaterial, type Node } from "three/webgpu";
 import { atan, attribute, clamp, dot, exp, float, length, log, log2, max, mix, modelViewMatrix, positionLocal, positionView, select, sqrt, smoothstep, tanh, texture, texture3D, uniform, uv, varying, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
@@ -115,6 +116,12 @@ export interface LightCloud {
   points_near?: number;
   /** Where the eye is, in the cloud's units (the scene's origin is the eye). */
   origin: Vec3;
+  /** How far the cloud is turned about its own z axis, radians (0 by default): a disc turns whole, with nothing written
+   * again. The origin, the order and all else given with it stay in the cloud's own axes, turned with it. */
+  turn?: number;
+  /** Light and dark clouds on their way to being drawn elsewhere: the share of each that goes, for four causes (four
+   * numbers each emitter, 0..1, part of what `key` names), and how far along each cause is now. */
+  goes?: { light: Float32Array; dark?: Float32Array | null; now: readonly [number, number, number, number] } | null;
   /** Display units per cloud unit (1 by default): a small glow built once at unit size follows a zooming view's scale. */
   size?: number;
   /** cd/m² to the scene's linear units (the view's meter: 0.18 / the metered luminance). */
@@ -169,6 +176,7 @@ interface Built {
   uSlabTo: { value: Vector3 };
   uSlabS: { value: number };
   uEye: { value: Vector3 };
+  uGone: { value: Vector4 };
   uEase: { value: number };
   uEaseDark: { value: number };
   /** A live cloud's buffers, and the stamp they were last written at. */
@@ -281,6 +289,13 @@ export function makeLightClouds(): LightClouds {
     const uSlabTo = uniform(new Vector3(0, 0, 1));
     const uSlabS = uniform(1);
     const uEye = uniform(new Vector3());
+    const uGone = uniform(new Vector4());
+    /** What is left of a cloud that is going (`goes`). */
+    const stays = (rows: Packer, share: Float32Array | null | undefined, n: number): Node<"float"> => {
+      if (!share || share.length !== 4 * n) return float(1);
+      rows.add("cloudGoes", share, 4);
+      return max(float(1).sub(dot(attribute("cloudGoes", "vec4"), uGone)), float(0));
+    };
     const uEase = uniform(1);
     const uEaseDark = uniform(1);
     // The layer this sprite draws: each sprite its own, one material between them.
@@ -431,7 +446,7 @@ export function makeLightClouds(): LightClouds {
       const at = attribute("cloudAt", "vec3");
       const sig = attribute("cloudSigma", "float");
       const pix = pixAt(at);
-      let fade = select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1)).mul(attribute("cloudWeight", "float")).mul(kept(rows, c.gives, uEase, at));
+      let fade = select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1)).mul(attribute("cloudWeight", "float")).mul(kept(rows, c.gives, uEase, at)).mul(stays(rows, c.goes?.light, n));
       if (c.slab) {
         const off = dot(at.sub(uSlabAt), uSlabTo).div(uSlabS);
         // Past three widths there is a ninetieth left: let go, smoothly.
@@ -487,7 +502,7 @@ export function makeLightClouds(): LightClouds {
       m.scaleNode = select(share.greaterThan(0), vec2(major, minor).mul(2 * CLOUD_REACH), vec2(0, 0));
       m.rotationNode = turn;
       const inside = select(length(at.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1));
-      const keep = varying(sig.mul(sig).div(major.mul(minor)).mul(share).mul(inside).mul(dark.weight ? attribute("cloudWeight", "float") : float(1)));
+      const keep = varying(sig.mul(sig).div(major.mul(minor)).mul(share).mul(inside).mul(dark.weight ? attribute("cloudWeight", "float") : float(1)).mul(stays(rows, c.goes?.dark, nd)));
       // A cloud of light fading out takes its dust's hold on what is behind with it.
       const grain = dark.grain ? threads(dark.grain, varying(at.z), varying(major)) : detailed(rows, dark.phase, at);
       const through = exp(attribute("cloudDepth", "vec3").mul(bell()).mul(keep).mul(grain).negate());
@@ -507,7 +522,7 @@ export function makeLightClouds(): LightClouds {
       stars = new Points(geo, m);
       stars.frustumCulled = false;
     }
-    return { key: c.key, glow, dust, stars, uScale, uPoint, uNear2, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha, uSlabAt, uSlabTo, uSlabS, uEye, uEase, uEaseDark, stamp: c.live?.stamp ?? 0, rewrite: rewrites.length ? () => rewrites.forEach((f) => f()) : null };
+    return { key: c.key, glow, dust, stars, uScale, uPoint, uNear2, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha, uSlabAt, uSlabTo, uSlabS, uEye, uGone, uEase, uEaseDark, stamp: c.live?.stamp ?? 0, rewrite: rewrites.length ? () => rewrites.forEach((f) => f()) : null };
   };
   const drop = (b: Built) => {
     for (const o of [b.glow[0], b.dust[0], b.stars]) {
@@ -537,6 +552,7 @@ export function makeLightClouds(): LightClouds {
         b.uAlpha.value = a;
         if (c.slab) (b.uSlabAt.value.set(...c.slab.at), b.uSlabTo.value.set(...c.slab.toward), (b.uSlabS.value = Math.max(1e-30, c.slab.sigma)));
         b.uEye.value.set(...c.origin);
+        b.uGone.value.set(...(c.goes?.now ?? [0, 0, 0, 0]));
         b.uEase.value = c.gives?.ease ?? 1;
         b.uEaseDark.value = c.dust?.gives?.ease ?? 1;
         if (c.live) {
@@ -548,7 +564,9 @@ export function makeLightClouds(): LightClouds {
           if (!o) continue;
           // Layered clouds before anything else drawn see-through, one cloud after another as they are listed.
           if (o.userData.layered) o.renderOrder = -1 + 0.2 * Math.min(turn, 4) + ((o.userData.layer as number) + 1) / 100;
-          o.position.set(-c.origin[0], -c.origin[1], -c.origin[2]);
+          const [x, y] = turnedBy(c.origin, c.turn ?? 0);
+          o.position.set(-x, -y, -c.origin[2]);
+          o.rotation.z = c.turn ?? 0;
           o.scale.setScalar(c.size ?? 1);
           o.userData.lightCloud = true;
           out.push(o);
