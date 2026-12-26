@@ -186,6 +186,7 @@ export type { SurfaceFrame, SurfaceGpu, SurfaceMesh } from "./gpu-surface.ts";
 export { beamAt, billow, deckAround, drawInside, levelAt, lightHere, lightWords, longExposure, pressureAt, readFromHere, skyTable } from "./from-here.ts";
 export type { FromHere, FromHereDeck, FromHereLevel, FromHereNamed, InsideView, SkyTable } from "./from-here.ts";
 export type { LanderPose, LanderShip } from "./surface-lander.ts";
+export { standardLivery, type PaintedPlate, type Stance } from "./livery.ts";
 export { bellyShip, type BellyShip, type Livery, type PosedShip } from "./belly-lander.ts";
 export { offStrip, standOnTrack, wornGround, type WornStrip } from "./ground-tracks.ts";
 export { builtModel, builtPoint, builtWay, deckOf, flashAt, footprint, standBuilt, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing } from "./ground-built.ts";

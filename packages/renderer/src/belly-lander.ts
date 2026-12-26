@@ -41,8 +41,8 @@ export interface Livery {
   soot_m?: number;
   /** Bands painted round it: between two places along (`x`) or up (`z`). */
   bands?: { x?: [number, number]; z?: [number, number]; colour: string; stripes?: boolean }[];
-  /** Its number, stencilled on both sides: digits, where its middle is along and up, and how high. */
-  number?: { digits: string; at: [number, number]; high_m: number; colour: string };
+  /** Its number, stencilled on both sides (null: none): digits, where its middle is along and up, and how high. */
+  number?: { digits: string; at: [number, number]; high_m: number; colour: string } | null;
 }
 
 /** The craft in both states, and where it stands, burns and is lit from. */
@@ -89,11 +89,14 @@ export function bellyShip(recipe: BuildRecipe, states: readonly ShipState[], pal
       const body = q && ["tank", "bay", "habitat", "shell", "shield"].includes(q.part.kind) && !m;
       for (const b of Object.values(shipMesh({ pieces: [p] }, { segments, panel_m: 1 }).surfaces)) {
         const base = pos.length / 3;
+        const flat = !!p.prism || !!p.sides || p.shape !== "body";
         for (let i = 0; i < b.positions.length; i += 3) {
           v.fromArray(b.positions, i);
           const [nx, ny, nz] = [b.normals[i]!, b.normals[i + 1]!, b.normals[i + 2]!];
           const across = Math.hypot(ny, nz);
-          if (across > 0.5) crd.push(v.x, (nz * v.y - ny * v.z) / across);
+          // A round part's own coordinates run round it; a flat face's are measured on the face.
+          if (!flat) crd.push(b.uvs[(i / 3) * 2]!, b.uvs[(i / 3) * 2 + 1]!);
+          else if (across > 0.5) crd.push(v.x, (nz * v.y - ny * v.z) / across);
           else crd.push(v.y, nx < 0 ? -v.z : v.z);
           plc.push(v.x, v.y, v.z);
           if (m) v.applyMatrix4(m);

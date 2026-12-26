@@ -38,3 +38,12 @@ one". 22:40: "can you make the scince work with teh hardware we have?"
 - The craft's nose points east in the site's frame; the pad's masts stand north and south of it for that reason.
 - The take-off check is from `ship_at_world`: a low orbit's speed and a gravity loss, with no air drag. It passes on Earth
   with little to spare.
+
+## JD5: the re-entry livery is standard (Alex, 25 Dec 2026: "have them as standard on every ship that does reentry")
+
+- Rule: a way down whose peak heating reaches 0.5 W/cm² (`throughAir`, Surface.svelte) dresses the craft in `standardLivery` (renderer `livery.ts`): armour plate, armour tiles, soot up 30% of its height, a fleet colour, a warning stripe and a two-digit number from its name. The physics decides, never the kind of craft; the Moon's landers stay plain.
+- It fits any craft: the stock landers, a party ship on its tail, a belly lander. A design's own `look` wins field by field (`bands: []`, `number: null` turn them off).
+- A craft named from a pack's design that gives no `look` (Apollo, the fan ships) gets plate, tiles and soot but no made-up stripe or number. The party's ship now brings its named design's paint and states.
+- The hot face shows its tiles as it glows; the glowing air was already round every craft.
+- Every ship style's heat shield wears `armour-tiles` in the Shipyard and the plans, in place of `ablator`.
+- Not done: the stripe, number and soot are drawn on the way down and on the ground, not in the Shipyard. Not seen on a real graphics card.

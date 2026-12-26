@@ -31,7 +31,7 @@
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { builtFrom, builtRound } from "./built-here.ts";
-  import { Library, readLooks, SHEATH_SEEN, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findJungle, type LivingReader, builtModel, builtPoint, builtWay, footprint, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
+  import { Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findJungle, type LivingReader, builtModel, builtPoint, builtWay, footprint, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
   import { packDesigns, PRESENT_S, readPartsFile, shipChoices, sincePresent, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
@@ -896,11 +896,14 @@
   });
   const builtText = $derived(JSON.stringify((watching ? show?.built : foundHere) ?? []));
   const modelText = $derived(JSON.stringify((watching ? show?.ship_model : ownModel) ?? null));
+  /** It came down through air that heated it: it wears the livery of every craft that does (renderer livery.ts), and its soot. */
+  const throughAir = $derived((plan?.descent?.outcome.peak_heat_w_cm2 ?? 0) >= 0.5);
+  const craftName = $derived(`${plan?.lander.name ?? ""}`);
   type ShipsPack = { rules: DesignRules; styles: Record<string, ShipStyle>; palette: PartsPalette; library: Library };
   const SHIPS_PACK = "packs/base-ships.json";
   let shipsPack = $state.raw<ShipsPack | null>(null);
   $effect(() => {
-    if ((modelText === "null" && builtText === "[]") || shipsPack) return;
+    if ((modelText === "null" && builtText === "[]" && !throughAir) || shipsPack) return;
     // The shell serves the pack beside the page (scripts/build-shell.sh), as the ship views read it.
     const read = (path: string) => fetch(new URL(path, document.baseURI)).then((r) => r.json());
     void Promise.all([read(SHIPS_PACK), readPartsFile()])
@@ -914,6 +917,20 @@
     const fuels = (JSON.parse(modelText) as { build?: { fuels?: string[] } } | null)?.build?.fuels ?? [];
     return fuels.length && fuels.every((x) => x === "hydrogen") ? "hydrogen" : "sooty";
   });
+  /** Several surfaces' triangles as one list. */
+  function joined(list: ({ positions: Float32Array; normals: Float32Array; indices: Uint32Array } | undefined)[]): PaintedPlate {
+    const out = { positions: [] as number[], normals: [] as number[], indices: [] as number[] };
+    for (const b of list) {
+      if (!b) continue;
+      const first = out.positions.length / 3;
+      for (const x of b.positions) out.positions.push(x);
+      for (const x of b.normals) out.normals.push(x);
+      for (const i of b.indices) out.indices.push(first + i);
+    }
+    return out;
+  }
+  /** The stock craft's paint after the same way down, named by where it stands so it keeps its number. */
+  const stockDress = $derived(throughAir && shipsPack ? { library: shipsPack.library, name: craftName } : null);
   const landerShip = $derived.by<LanderShip | null>(() => {
     const m = JSON.parse(modelText) as { ship: DesignShip; needs: ShipNeeds | null; style: string; seed?: number; overrides?: DesignOverrides; build?: BuildRecipe; states?: ShipState[]; look?: Livery } | null;
     const pk = shipsPack;
@@ -924,14 +941,18 @@
     try {
       if (!m.build && !m.needs) return null;
       const build = m.build ?? fromLayout(designShip(m.ship, needsFrom(m.needs!, m.overrides ?? {}), id, style, m.seed ?? 1), m.ship, pk.palette).recipe;
-      const mesh = shipMesh(buildShape(build, pk.palette), { segments: 16, panel_m: style.skin?.panel_m ?? 2 });
+      const mesh = shipMesh(buildShape(build, pk.palette), { segments: 16, panel_m: 1 });
       // On the ground the drive is off and its radiators are stowed (fudge register, "The lander on the ground").
       const { radiators: _stowed, ...surfaces } = mesh.surfaces;
       void _stowed;
       const albedo: LanderShip["albedo"] = {};
       for (const [k, v] of Object.entries(style.skin?.surfaces ?? {})) albedo[k as keyof LanderShip["albedo"]] = v.albedo as [number, number, number];
       const belly = bellyDown ? bellyShip(build, m.states ?? [], pk.palette) : null;
-      return { mesh: { ...mesh, surfaces }, albedo, ...(belly ? { belly, library: pk.library, ...(m.look ? { livery: m.look } : {}) } : {}) };
+      const plate = belly
+        ? { positions: belly.landed.places, normals: belly.landed.normals, indices: belly.landed.faces.plate }
+        : { ...joined([surfaces.hull, surfaces.tanks]), albedo: albedo.hull?.[1] ?? LANDER_HULL_ALBEDO };
+      const livery = throughAir ? standardLivery(craftName, plate, belly ? "belly" : "tail", m.look) : m.look;
+      return { mesh: { ...mesh, surfaces }, albedo, library: pk.library, ...(belly ? { belly } : {}), ...(livery ? { livery } : {}) };
     } catch {
       return null;
     }
@@ -2142,6 +2163,7 @@
       heading_deg: 0,
       height_m: landerH,
       ship: landerShip,
+      dress: stockDress,
       lamp_m: LAMP_DISC * lampH,
       lights: lights && (tel?.altitude_m ?? 0) < 3000,
       lamp: landerLamp,
@@ -2185,7 +2207,7 @@
     const lights = lamps && sun[2] < 0.1;
     const inAir = phase === "flying" && craft && landerH > 0 ? craft : null;
     if (inAir) flyLander(inAir, lights);
-    const lk = phase === "down" && landerH > 0 ? `${landerH}|${lights}|${landerShip ? modelText : ""}` : "";
+    const lk = phase === "down" && landerH > 0 ? `${landerH}|${lights}|${landerShip ? modelText : ""}|${throughAir}|${!!stockDress}` : "";
     if (lk !== landerSet) {
       landerSet = lk;
       // The lamps are sized for the lander's mass (landerHeightOf), on the stock shape or the ship's own model alike.
@@ -2214,7 +2236,7 @@
       restSet = rk;
       const lampH = plan ? landerHeightOf(plan.lander.mass_kg) : landerH;
       if (r) landerAt = r.at_m;
-      gpu.setLander(r ? { at_m: r.at_m, ground_m: r.base_m, slope: r.slope, ...(footing.stroke > 0 ? { legs_m: r.legs_m } : {}), heading_deg: 0, height_m: landerH, ship: landerShip, lamp_m: LAMP_DISC * lampH, lights: landerLit, lamp: landerLamp } : null);
+      gpu.setLander(r ? { at_m: r.at_m, ground_m: r.base_m, slope: r.slope, ...(footing.stroke > 0 ? { legs_m: r.legs_m } : {}), heading_deg: 0, height_m: landerH, ship: landerShip, dress: stockDress, lamp_m: LAMP_DISC * lampH, lights: landerLit, lamp: landerLamp } : null);
       const now = r && td ? restedAt(td, footing, r, landerH, TOUCHDOWN) : null;
       const mark = now ? `${Math.round(now.rest.tilt_deg * 10) / 10}|${Math.round(now.moved_m)}|${now.level}` : "";
       if (mark !== restMark) (restMark = mark), (restNow = now);

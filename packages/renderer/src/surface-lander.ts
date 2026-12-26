@@ -11,12 +11,12 @@
 // down, at its own length, its lamps on its sides near the ground.
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { Fn, abs, cameraPosition, dot, exp, float, mix, normalWorld, normalize, positionWorld, sin, step, fract, uniform, uv, vec3, vec4 } from "three/tsl";
+import { Fn, abs, cameraPosition, dot, exp, float, mix, normalWorld, normalize, positionLocal, positionWorld, sin, step, fract, uniform, uv, vec3, vec4 } from "three/tsl";
 import { LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO } from "../../ui-contract/src/index.ts";
 import type { ShipMesh, Surface } from "./ship-mesh.ts";
 import { STOCK_LEG } from "./lander-rest.ts";
 import type { BellyShip, Cover, Livery, PosedShip } from "./belly-lander.ts";
-import { liveryPaint, type LiveryPaint } from "./livery.ts";
+import { liveryPaint, standardLivery, type LiveryPaint } from "./livery.ts";
 import type { Library } from "./materials/library.ts";
 
 /** A ship's own model for the ground: its mesh (x along the ship from the stern, metres) and each surface's albedo. */
@@ -25,7 +25,7 @@ export interface LanderShip {
   albedo: Partial<Record<Surface, readonly [number, number, number]>>;
   /** It comes down belly first and stands on its feet: drawn from this in place of `mesh`, its height feet to top, its nose east. */
   belly?: BellyShip;
-  /** How a belly lander is painted (its design's `look`), and the library its materials are read from. */
+  /** How it is painted (livery.ts `standardLivery` with its design's `look` over it; absent: plain), and the library its materials are read from. */
   livery?: Livery;
   library?: Library;
 }
@@ -46,6 +46,8 @@ export interface LanderPose {
   height_m: number;
   /** The party's ship's own model (LR6b), stood on its tail and scaled to `height_m` (its length); absent or null: the stock shape. */
   ship?: LanderShip | null;
+  /** The stock shape's paint, when it came down through air: the livery every craft that does so wears. */
+  dress?: { library: Library; name: string } | null;
   /** The lamps' radius, metres; absent: the stock shape's (LAMP_DISC of its height). A ship's own model keeps lamps the size its mass gives the stock shape. */
   lamp_m?: number;
   /** Lamps on. */
@@ -104,6 +106,9 @@ const BEACON_Z = 0.94;
 /** A parachute's lines, in its radii (about its laid-out width; fudge register, FILM-craft). */
 const CHUTE_LINES = 2.2;
 
+/** What a ship's surface wears when it is painted. */
+const COVER_OF: Record<Surface, Cover> = { hull: "plate", tanks: "plate", shield: "tiles", drive: "frames", spine: "frames", radiators: "frames" };
+
 const NONE: readonly [number, number, number] = [0, 0, 0];
 
 export function createLander(paint: LanderPaint): LanderOnGround {
@@ -125,7 +130,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   inkWire.colorNode = paint.ink;
 
   const geoms: BufferGeometry[] = [];
-  const parts: { mesh: Mesh; lit: Material; lamp?: boolean }[] = [];
+  const parts: { mesh: Mesh; lit: Material; lamp?: boolean; dressed?: Material }[] = [];
   const stock = new Group();
   const add = (g: BufferGeometry, lit: Material, at: [number, number, number], rot?: [number, number, number], lamp = false) => {
     geoms.push(g);
@@ -197,7 +202,15 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   const uFlame = uniform(new Vector3(0, 0, 0));
   const uFlicker = uniform(0);
   const faceMat = new MeshBasicNodeMaterial({ side: DoubleSide });
-  faceMat.colorNode = finish(vec3(0.12, 0.1, 0.09)).add(paint.glow(uFace).mul(vec4(1, 1, 1, 0)));
+  /** The base's radius, metres: its tiles keep their size on any craft. */
+  const uBase_m = uniform(1);
+  const faceWears = (l: LiveryPaint | null) => {
+    const bare = vec3(0.12, 0.1, 0.09);
+    const on = positionLocal.xy.mul(uBase_m);
+    faceMat.colorNode = finish(l ? l.tiles(bare, on) : bare).add(paint.glow(l ? uFace.mul(l.hot(on)) : uFace).mul(vec4(1, 1, 1, 0)));
+    faceMat.needsUpdate = true;
+  };
+  faceWears(null);
   /** Light from a thin glowing shell: brighter where the eye looks along it, fading as it streams away, torn by the flow. */
   const streaming = (radiance: Node<"vec3">, fade: number, torn: number) => {
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending });
@@ -292,6 +305,44 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       ownParts.push({ mesh: m, lit: lampMat, lamp: true });
     }
   };
+  // The stock shape's own livery: its body and cabin measured in metres at its height, so its plates are as big as any ship's.
+  const bodies = parts.slice(0, 2);
+  let stockPaint: LiveryPaint | null = null;
+  let stockOf: { library: Library; name: string; height_m: number } | null = null;
+  /** What the hot face's own tiles are read from. */
+  let faceWorn: LiveryPaint | null = null;
+  const dressStock = (d: LanderPose["dress"], height_m: number) => {
+    if (d?.library === stockOf?.library && d?.name === stockOf?.name && (!d || height_m === stockOf?.height_m)) return;
+    for (const b of bodies) b.dressed?.dispose(), delete b.dressed;
+    stockPaint?.dispose();
+    stockPaint = null;
+    stockOf = d ? { ...d, height_m } : null;
+    look = "";
+    if (!d) return;
+    const plate = { positions: [] as number[], normals: [] as number[], indices: [] as number[], albedo: LANDER_HULL_ALBEDO };
+    for (const { mesh } of bodies) {
+      const { position, normal, uv: round } = mesh.geometry.attributes as Record<string, BufferAttribute>;
+      const [first, n] = [plate.positions.length / 3, position!.count];
+      const { radiusBottom, height } = (mesh.geometry as CylinderGeometry).parameters;
+      const coord = new Float32Array(2 * n);
+      for (let i = 0; i < n; i++) {
+        // The cylinder stands along its own y: up the craft is the livery's x, as on a ship on its tail.
+        plate.positions.push((mesh.position.z + position!.getY(i)) * height_m, position!.getX(i) * height_m, -position!.getZ(i) * height_m);
+        plate.normals.push(normal!.getY(i), normal!.getX(i), -normal!.getZ(i));
+        coord.set([round!.getY(i) * height * height_m, round!.getX(i) * 2 * Math.PI * radiusBottom * height_m], 2 * i);
+      }
+      for (const i of mesh.geometry.index!.array) plate.indices.push(first + i);
+      const own = (a: number[]) => new BufferAttribute(new Float32Array(a.slice(3 * first)), 3);
+      mesh.geometry.setAttribute("coord", new BufferAttribute(coord, 2));
+      mesh.geometry.setAttribute("place", own(plate.positions));
+      mesh.geometry.setAttribute("facing", own(plate.normals));
+      mesh.geometry.setAttribute("tint", new BufferAttribute(new Float32Array(3 * n).map((_, i) => LANDER_HULL_ALBEDO * [1, 0.97, 0.9][i % 3]!), 3));
+    }
+    stockPaint = liveryPaint(d.library, standardLivery(d.name, plate, "tail"), BODY.z0 * height_m, "tail");
+    const lit = new MeshBasicNodeMaterial();
+    lit.colorNode = finish(stockPaint.albedo("plate"));
+    for (const b of bodies) b.dressed = lit;
+  };
   const buildBelly = (sh: LanderShip, b: BellyShip) => {
     // Its own frame is the ground's (nose east, up up): only moved to its middle and its soles, in units of its height.
     const [lo, hi] = b.landed.bounds;
@@ -312,6 +363,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       const g = new BufferGeometry();
       g.setAttribute("position", new BufferAttribute(pos, 3));
       g.setAttribute("normal", new BufferAttribute(s.normals, 3));
+      g.setAttribute("facing", new BufferAttribute(s.normals, 3));
       g.setAttribute("tint", new BufferAttribute(s.colours, 3));
       g.setAttribute("coord", new BufferAttribute(s.coords, 2));
       g.setAttribute("place", new BufferAttribute(s.places, 3));
@@ -339,6 +391,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     const [lo, hi] = sh.mesh.bounds;
     const len = hi[0] - lo[0];
     if (!(len > 0)) return;
+    if (sh.library && sh.livery) ownPaint = liveryPaint(sh.library, sh.livery, sh.mesh.hull_bounds[0][0], "tail");
     // Ship x (stern to bow) becomes up; its y and z the ground's east and north: a turn of the axes, so faces keep their winding.
     for (const [surface, b] of Object.entries(sh.mesh.surfaces) as [Surface, NonNullable<ShipMesh["surfaces"][Surface]>][]) {
       const n = b.positions.length / 3;
@@ -358,7 +411,13 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       g.setIndex(new BufferAttribute(b.indices, 1));
       const a = sh.albedo[surface] ?? [LANDER_HULL_ALBEDO, LANDER_HULL_ALBEDO, LANDER_HULL_ALBEDO];
       const lit = new MeshBasicNodeMaterial({ side: DoubleSide });
-      lit.colorNode = finish(vec3(a[0], a[1], a[2]));
+      if (ownPaint) {
+        g.setAttribute("coord", new BufferAttribute(b.uvs, 2));
+        g.setAttribute("place", new BufferAttribute(b.positions, 3));
+        g.setAttribute("facing", new BufferAttribute(b.normals, 3));
+        g.setAttribute("tint", new BufferAttribute(new Float32Array(3 * n).map((_, i) => a[i % 3]!), 3));
+        lit.colorNode = finish(ownPaint.albedo(COVER_OF[surface]));
+      } else lit.colorNode = finish(vec3(a[0], a[1], a[2]));
       const m = new Mesh(g, lit);
       m.frustumCulled = false;
       own.add(m);
@@ -383,7 +442,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   /** The lander's own frame in the site's metres (for its lamps' places). */
   const frame = new Matrix4();
   const paintFor = (l: string) => {
-    for (const p of parts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : inkMat;
+    for (const p of parts) p.mesh.material = l === "true" ? (p.dressed ?? p.lit) : l === "wireframe" ? inkWire : inkMat;
     for (const p of ownParts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : inkMat;
     for (const p of flown) p.mesh.material = l === "true" ? p.lit : l === "wireframe" || p.glows ? inkWire : inkMat;
   };
@@ -398,6 +457,9 @@ export function createLander(paint: LanderPaint): LanderOnGround {
         if (sh) buildOwn(sh);
         look = "";
       }
+      if (p) dressStock(sh ? null : p.dress, p.height_m);
+      const worn = ownPaint ?? stockPaint;
+      if (worn !== faceWorn) faceWears((faceWorn = worn));
       stock.visible = !ownParts.length;
       base = ownParts.length ? ownBase : { r: BODY.r * 1.08, z: BODY.z0 };
       own.visible = !!ownParts.length;
@@ -421,6 +483,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       face.visible = !ownStates;
       flameTo(base.jets ?? [{ at: [0, 0, base.z], r: base.r }]);
       flight.position.set(0, 0, base.z);
+      uBase_m.value = base.r * s;
       canopy.visible = !!fl && fl.chute_m > 0;
       canopy.scale.setScalar(Math.max(1e-6, (fl?.chute_m ?? 0) / s));
       canopy.position.set(0, 0, 0.9);
@@ -462,6 +525,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     },
     dispose() {
       dropOwn();
+      for (const b of bodies) b.dressed?.dispose();
+      stockPaint?.dispose();
       for (const g of geoms) g.dispose();
       for (const m of [hullTrue, legTrue, lampMat, inkMat, inkWire, faceMat, sheathMat, flameMat, clothMat]) m.dispose();
     },
