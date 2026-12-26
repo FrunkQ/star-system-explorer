@@ -26,8 +26,13 @@ bottom?", then "yup - its all coming together" to doing addresses and the ground
 
 ## Faults found and fixed on the way
 
-- A landform's look at its larger neighbours stopped at the edge of the window, so two windows sharing ground could
-  place different small landforms on it.
+- Small landforms were placed before the large ones, though each reads the slope and the switched-on rows of the larger
+  ones it stands on: none ever did. The largest are placed first now.
+- A landform's look at its larger neighbours stopped at the edge of the window, and its heading, distance and slope were
+  worked out in the window's own frame, so two windows sharing ground could place different small landforms on it. Each is
+  now worked out in its own frame, out to where the smaller ones look.
+- Rocks and small landforms were re-rolled each time a world's age passed a step of its survey (the seed was the dated
+  shell's address). The seed is the world's own address, so they stay put at every date.
 - The last two landform size classes could share a cell level, so one key named two features.
 - Vents took a last vent past the heat there was to feed it (3.7% over on an Io-like world once the seed moved); a vent is
   now taken only while the heat left can feed it.
@@ -35,13 +40,16 @@ bottom?", then "yup - its all coming together" to doing addresses and the ground
 
 ## What moved in the goldens
 
-Ids, addresses, made-up names, causes that quote an id, vents and row caves. **No tile height moved.** Core: two lines (a
+Ids, addresses, made-up names, causes that quote an id, vents, row caves, `place_seed`, and which small landforms stand
+where (with the ground they stamp). No height above the scale of a landform moved: the surface goldens' tiles are the same. Core: two lines (a
 survey and a cave survey). Epoch `crates/sse-core/epochs/2026-12-26-features-named-by-their-own-place.md`.
 
 ## Tests, each seen red with its fix taken out
 
 `crates/sse-kernel/src/features_tests.rs` (a scan against each key alone on a fresh kernel, windows, the record drawn, rocks
-and craters by key, one level a kind, a name keeps), `rocks_tests.rs`, `landforms` tests, `thing_tests.rs`, the `engine`
+and craters by key, one level a kind, a name keeps), `rocks_tests.rs`, `ground_tests.rs`
+(`a_landforms_cell_alone_places_it`, on a crowded table: at the real counts the missing reach went unnoticed),
+`atlas_tests.rs` (`a_worlds_places_keep_their_seed_as_it_ages`), `thing_tests.rs`, the `engine`
 contract area, `points-of-interest.test.ts`, `tests/ui/surface-map.e2e.mjs`.
 
 ## Owed

@@ -73,6 +73,9 @@ fn solution_caves_are_one_world_from_any_window() {
     let a = rows_at(&sv, at.0, at.1, 10.0);
     assert!(!a.is_empty(), "wet soluble ground holds caves");
     assert_eq!(a, rows_at(&sv, at.0, at.1, 10.0));
+    // The next window north too: about one cave in five drains to a spring,
+    // so a dozen caves can hold none (counted 26 Dec 2026: 16 of 73).
+    let north = rows_at(&sv, at.0 + 0.18, at.1, 10.0);
     let t = landforms::table();
     let rule = t
         .rows
@@ -82,7 +85,7 @@ fn solution_caves_are_one_world_from_any_window() {
         .expect("the solution cave row");
     let mut shared = 0;
     let mut daylight = 0;
-    for p in a.iter().take(12) {
+    for p in a.iter().take(12).chain(north.iter().take(12)) {
         assert!(p.id.starts_with("solution-cave@"), "{}", p.id);
         assert_eq!(
             (p.kind.as_str(), p.rock.as_str()),
