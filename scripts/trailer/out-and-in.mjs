@@ -11,7 +11,8 @@
 // (DIR/light) and through the Dark matter and gas lens (DIR/matter), so an edit can go from one to the other and back.
 //
 // --starter varrow --body ixora goes on down to a world of a system the app brings, in True at real scale: the levels
-// below the galaxy are the app's own pictures, filling the window. --room-ms N waits for each of them to be drawn; --from-t N
+// below the galaxy are the app's own pictures, filling the window. --with-star ends on the
+// world and its star together. --room-ms N waits for each of them to be drawn; --from-t N
 // films only from that second of the journey.
 //
 // --rest N films N seconds at each stop. Writes DIR/frames/*.png (the journey's pictures alone, on black),
@@ -85,8 +86,10 @@ try {
     await page.waitForTimeout(3000);
     if (world) await drive(page, "camera", { address: world, move: "frame" });
     await page.waitForTimeout(3000);
-    // The close-up may show the world alone: its star belongs in the picture on the way in.
-    log("with its star:", await page.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => /^With /.test(x.textContent.trim())); b?.click(); return b?.textContent.trim() ?? "not offered"; }));
+    // Framed with its star, the zoom ends on the two together; framed alone (the default), on the world. The system view
+    // pulls back only about a million km from a world, so the world alone has no star in sight until the zoom is that close:
+    // an edit takes the way in from the first film and the world from the second.
+    if (flag("--with-star")) await page.evaluate(() => [...document.querySelectorAll("button")].find((x) => /^With /.test(x.textContent.trim()))?.click());
     await page.waitForTimeout(20000);
   } else {
     // A system in it, for the zoom to come down to (GROW: the same seed grows the same system).
