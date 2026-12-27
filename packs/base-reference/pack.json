@@ -24361,8 +24361,7 @@
     {
      "id": "brandt-chapman2004",
      "text": "Brandt, J. C. and Chapman, R. D. 2004, Introduction to Comets, 2nd edition, Cambridge University Press: ion tails glow in CO+ near 426 nm and H2O+ near 615 nm",
-     "status": "unverified",
-     "doi": "10.1017/CBO9781139165327"
+     "status": "unverified"
     },
     {
      "id": "braude2020",
@@ -25522,7 +25521,7 @@
      "id": "schmitt1994",
      "text": "Schmitt, B., de Bergh, C., Lellouch, E., Maillard, J.-P., Barbe, A. and Doute, S. 1994, Icarus 111, 79: identification of three absorption bands in the 2-um spectrum of Io; optical constants of SO2 crystal at 125 K in SSHADE/GhoSST, doi 10.26302/SSHADE/EXPERIMENT_BS_20130124_002, whose real part is held at the visible value n = 1.50",
      "status": "unverified",
-     "doi": "10.1006/icar.1994.1134",
+     "doi": "10.1006/icar.1994.1135",
      "url": "https://sshade.eu/data/SPECTRUM_BS_20130124_002"
     },
     {
@@ -25583,7 +25582,7 @@
      "id": "sifner-klomfar1994",
      "text": "Sifner, O. and Klomfar, J. 1994, J. Phys. Chem. Ref. Data 23, 63: thermodynamic properties of xenon from the triple point to 800 K (critical point 289.734 K, 5.840 MPa; normal boiling point 165.03 K)",
      "status": "unverified",
-     "doi": "10.1063/1.555958"
+     "doi": "10.1063/1.555956"
     },
     {
      "id": "sii-aa2025",
@@ -25831,7 +25830,7 @@
      "id": "wu1998",
      "text": "Wu, C. Y. R. and Chen, F. Z. 1998, J. Quant. Spectrosc. Radiat. Transfer 60, 17: temperature-dependent photoabsorption cross sections of H2S, 160 to 260 nm",
      "status": "unverified",
-     "doi": "10.1016/S0022-4073(97)00151-6"
+     "doi": "10.1016/S0022-4073(97)00163-5"
     },
     {
      "id": "wu2024-ce5",

@@ -27,7 +27,7 @@ SOURCES = {
     "verner1996": ("Verner, D. A., Ferland, G. J., Korista, K. T. and Yakovlev, D. G. 1996, ApJ 465, 487: analytic fits for partial photoionisation cross-sections (table 1)", "10.1086/177435", None, "unverified"),
     "badnell2015": ("Badnell, N. R. et al. 2015: dielectronic and radiative recombination rate coefficients (table 6)", None, "https://arxiv.org/abs/1503.05905", "unverified"),
     "nist-asd-ion": NIST_ION,
-    "brandt-chapman2004": ("Brandt, J. C. and Chapman, R. D. 2004, Introduction to Comets, 2nd edition, Cambridge University Press: ion tails glow in CO+ near 426 nm and H2O+ near 615 nm", "10.1017/CBO9781139165327", None, "unverified"),
+    "brandt-chapman2004": ("Brandt, J. C. and Chapman, R. D. 2004, Introduction to Comets, 2nd edition, Cambridge University Press: ion tails glow in CO+ near 426 nm and H2O+ near 615 nm", None, None, "unverified"),
 }
 
 O3_NOTE = ("Collision strengths 0.24917, 0.75062 and 1.26198 from 3P0, 3P1 and 3P2 to 1D2, summed over the 3P term "

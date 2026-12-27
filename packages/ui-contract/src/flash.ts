@@ -93,8 +93,12 @@ export interface Stretch {
   strike: boolean;
 }
 
-/** How fast a channel creeps through a cloud, m/s (2 × 10⁵, van der Velde and Montanyà 2013, doi:10.1002/2013JD020257 (unverified)). */
-const CREEP_M_S = 2e5;
+/**
+ * How fast a channel creeps through a cloud, m/s: the negative leader's 10⁵. Positive leaders go at 2 × 10⁴, and the
+ * fastest negative ones, beside positive strikes to the ground, at up to 8 × 10⁵ (van der Velde and Montanyà 2013,
+ * doi:10.1002/2013JD020257).
+ */
+const CREEP_M_S = 1e5;
 /** How deep forks fork. */
 const DEEPEST = 5;
 

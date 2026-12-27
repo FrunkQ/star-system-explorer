@@ -239,7 +239,7 @@ export function deckPattern(n = DECK_N): Uint8Array {
   return out;
 }
 
-/** Ångström 1925 (doi:10.2307/519399 (unverified)): a wet surface's reflectance from its dry one, for a film of index n. */
+/** Ångström 1925 (Geografiska Annaler 7, 323, doi:10.1080/20014422.1925.11881121): a wet surface's reflectance from its dry one, for a film of index n. */
 export const wetAlbedo = (dry: number, n: number): number => dry / (n * n * (1 - dry) + dry);
 
 /** A liquid whose own index is not on the sheet makes no mirror and darkens nothing (fudge register, WX1-falling). */
