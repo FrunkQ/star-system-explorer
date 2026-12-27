@@ -79,6 +79,7 @@ try {
   await gm.locator("[data-go-beside]").click({ timeout: 60000 });
   await gm.waitForFunction(() => Number(document.querySelector("[data-godown-canvas]")?.getAttribute("data-afloat-pixels")) > 8000, undefined, { timeout: 90000 });
   assert.match(await gm.locator("[data-godown-depth]").innerText(), /above the ground/);
+  assert.ok(Number(await gm.locator("[data-godown-canvas]").getAttribute("data-afloat-lamps")) >= 2, "its running lights are in sight");
   await shot(gm, "4-venus");
   await gm.locator("[data-godown-ground]").click();
   await gm.locator("[data-godown]").waitFor({ state: "detached", timeout: 60000 });
