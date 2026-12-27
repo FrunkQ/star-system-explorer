@@ -78,6 +78,14 @@ mirrors the world. In space only: the landing film's hulls are matt until that t
   silver paint was flat (it was metal through and through, so the sun hardly lit it); the capsule's shine was a smooth smear; the
   world's edge in it was ragged. The rest was the stand-in world behind, which the app does not use.
 
+## Cost on the RTX 4070
+
+WebGPU, one craft alone, ms a frame, two rounds each, before the shapes (c1c4ad28) to after (53de6c89). At 1080p, whole or filling the
+view, all are 3.1 to 4.0 before and after, and the rounds differ by up to 0.8, so nothing shows. Filling 3840x2160: Saturn V 6.2 to
+3.9, Apollo 7.0 to 6.1, lunar module 11.1 to 5.0 (mostly its shaded side), Shuttle 5.2 to 4.6, ISS 5.1 to 5.1, Phoenix 7.3 to 7.0,
+LSAM 11.0 to 7.1, Unity 6.0 to 3.8, Sojourner 1 4.5 to 6.9 (its sails now fill most of the picture). The shapes changed, so the two do
+not cover the same pixels. Not yet timed with YD12a's hulls merged.
+
 ## Figures
 
 No mass, thrust or volume changed for a look. Volumes worked out from a shape follow it: Buran's is 738 m3, was 807, on its
