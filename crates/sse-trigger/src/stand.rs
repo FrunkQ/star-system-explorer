@@ -470,15 +470,15 @@ impl Berth {
         }
     }
     /// How long it still has to come at `at_s`.
-    pub fn left_s(&self, at_s: f64) -> f64 {
+    pub fn left_s(&self, at_s: i64) -> f64 {
         self.come
-            .map_or(0.0, |c| (c.from_s as f64 + c.over_s - at_s).max(0.0))
+            .map_or(0.0, |c| (c.over_s - (at_s - c.from_s) as f64).max(0.0))
     }
-    /// Where it is at `at_s`, on its way in or there.
-    fn on_the_way(&self, at_s: f64) -> Option<Come> {
+    /// Where it is `after_s` seconds after `at_s`, on its way in or there.
+    fn on_the_way(&self, at_s: i64, after_s: f64) -> Option<Come> {
         let c = self.come?;
         let (own, there) = (Axes::of(c.x, c.y)?, self.axes()?);
-        let t = (at_s - c.from_s as f64).clamp(0.0, c.over_s);
+        let t = ((at_s - c.from_s) as f64 + after_s).clamp(0.0, c.over_s);
         let lining = LINING_UP * c.over_s;
         let u = if lining > 0.0 {
             (t / lining).min(1.0)
@@ -531,10 +531,10 @@ impl Berth {
     }
     /// The berth as it stands at `at_s`: the craft where it has got to.
     pub fn at(&self, at_s: i64) -> Berth {
-        if self.left_s(at_s as f64) <= 0.0 {
+        if self.left_s(at_s) <= 0.0 {
             return self.made();
         }
-        let Some((p, c)) = self.on_the_way(at_s as f64).zip(self.come) else {
+        let Some((p, c)) = self.on_the_way(at_s, 0.0).zip(self.come) else {
             return self.made();
         };
         let axis = c.turn.and_then(|s| unit(s.axis)).unwrap_or([0.0, 0.0, 1.0]);
@@ -546,7 +546,7 @@ impl Berth {
         }
     }
     /// The rest of its way in from `at_s`, for a picture to go by; empty once there.
-    pub fn motion(&self, at_s: f64, rows: usize) -> Vec<Come> {
+    pub fn motion(&self, at_s: i64, rows: usize) -> Vec<Come> {
         let left = self.left_s(at_s);
         if left <= 0.0 {
             return vec![];
@@ -556,7 +556,7 @@ impl Berth {
                 let after_s = left * i as f64 / rows as f64;
                 Some(Come {
                     after_s,
-                    ..self.on_the_way(at_s + after_s)?
+                    ..self.on_the_way(at_s, after_s)?
                 })
             })
             .collect()
@@ -903,7 +903,7 @@ mod tests {
         assert!((gone(1199) - hz).abs() < 1e-4, "{}", gone(1199));
         assert!((gone(1400) - hz).abs() < 1e-9);
         // The rows a picture goes by say the same.
-        let rows = b.motion(700.0, 80);
+        let rows = b.motion(700, 80);
         assert_eq!((rows.len(), rows[80].turns), (81, 0.0));
         let at = b.at(700).at_m;
         near(about([0.0, 1.0, 0.0], rows[0].turns, rows[0].at_m), at);

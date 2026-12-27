@@ -60,28 +60,34 @@ impl Ramp {
             over_s: 0.0,
         }
     }
-    fn share(&self, t: f64) -> f64 {
-        let x = t - self.start_s as f64;
+    /// Seconds from `zero_s` to its start. Dates are only ever taken from
+    /// each other: at a universe's age a double can't tell one second from the next.
+    fn start(&self, zero_s: i64) -> f64 {
+        (self.start_s - zero_s) as f64
+    }
+    fn share(&self, zero_s: i64, x: f64) -> f64 {
+        let x = x - self.start(zero_s);
         if self.over_s <= 0.0 || x >= self.over_s {
             return if x < 0.0 { 0.0 } else { 1.0 };
         }
         (x / self.over_s).max(0.0)
     }
-    /// The value at `t`, seconds of the campaign.
-    pub fn at(&self, t: f64) -> f64 {
-        let k = self.share(t);
+    /// The value `x` seconds after `zero_s`.
+    fn at(&self, zero_s: i64, x: f64) -> f64 {
+        let k = self.share(zero_s, x);
         self.from + (self.to - self.from) * k * k * (3.0 - 2.0 * k)
     }
     /// How fast it changes, a second.
-    pub fn pace(&self, t: f64) -> f64 {
-        let k = self.share(t);
+    fn pace(&self, zero_s: i64, x: f64) -> f64 {
+        let k = self.share(zero_s, x);
         if self.over_s <= 0.0 {
             return 0.0;
         }
         (self.to - self.from) * 6.0 * k * (1.0 - k) / self.over_s
     }
-    pub fn end(&self) -> f64 {
-        self.start_s as f64 + self.over_s
+    /// Seconds from `zero_s` to its end.
+    fn end(&self, zero_s: i64) -> f64 {
+        self.start(zero_s) + self.over_s
     }
 }
 
@@ -391,17 +397,38 @@ impl Pair {
         );
         h
     }
-    pub fn hz(&self, t: f64) -> f64 {
-        let h = self.momentum.at(t);
+    /// Seconds from `from_s` to `t`: what everything below is worked out in.
+    fn x(&self, t: i64) -> f64 {
+        (t - self.from_s) as f64
+    }
+    fn line_x(&self, x: f64) -> f64 {
+        self.line.at(self.from_s, x)
+    }
+    /// How much line is out at `t`.
+    pub fn line_m(&self, t: i64) -> f64 {
+        self.line_x(self.x(t))
+    }
+    /// Turns a second at `t`.
+    pub fn hz(&self, t: i64) -> f64 {
+        self.hz_x(self.x(t))
+    }
+    fn hz_x(&self, x: f64) -> f64 {
+        let h = self.momentum.at(self.from_s, x);
         if h == 0.0 {
             return 0.0;
         }
-        let [n] = run(TURN_RATE, &[h, self.inertia(self.round_m(self.line.at(t)))]);
+        let [n] = run(TURN_RATE, &[h, self.inertia(self.round_m(self.line_x(x)))]);
         n
     }
     /// When nothing changes any more.
-    pub fn settled_s(&self) -> f64 {
-        self.line.end().max(self.momentum.end())
+    fn settled_x(&self) -> f64 {
+        self.line
+            .end(self.from_s)
+            .max(self.momentum.end(self.from_s))
+    }
+    /// How long after `t` things still change.
+    pub fn left_s(&self, t: i64) -> f64 {
+        (self.settled_x() - self.x(t)).max(0.0)
     }
 
     /// Turns made between `a` and `b`, by Simpson's rule between each change of pace.
@@ -409,7 +436,7 @@ impl Pair {
         let mut stops = vec![a, b];
         for r in [&self.line, &self.momentum] {
             stops.extend(
-                [r.start_s as f64, r.end()]
+                [r.start(self.from_s), r.end(self.from_s)]
                     .into_iter()
                     .filter(|x| *x > a && *x < b),
             );
@@ -422,36 +449,42 @@ impl Pair {
                 continue;
             }
             // Within one stretch the figures run on without a break, so its ends are read just inside it.
-            if p >= self.settled_s() {
-                sum += self.hz(q) * (q - p);
+            if p >= self.settled_x() {
+                sum += self.hz_x(q) * (q - p);
                 continue;
             }
             let h = (q - p) / STEPS as f64;
-            let mut s = self.hz(p) + self.hz(q);
+            let mut s = self.hz_x(p) + self.hz_x(q);
             for i in 1..STEPS {
-                s += self.hz(p + h * i as f64) * if i % 2 == 1 { 4.0 } else { 2.0 };
+                s += self.hz_x(p + h * i as f64) * if i % 2 == 1 { 4.0 } else { 2.0 };
             }
             sum += s * h / 3.0;
         }
         sum
     }
     /// Turns made by `t`, whole ones and all.
-    pub fn turns_at(&self, t: f64) -> f64 {
-        if t <= self.from_s as f64 {
+    pub fn turns_at(&self, t: i64) -> f64 {
+        self.turns_x(self.x(t))
+    }
+    fn turns_x(&self, x: f64) -> f64 {
+        if x <= 0.0 {
             return self.turns;
         }
-        self.turns + self.turned(self.from_s as f64, t)
+        self.turns + self.turned(0.0, x)
     }
 
     /// The carrier and the held craft at `t`.
-    pub fn stands(&self, t: f64) -> (Stands, Stands) {
-        let (l, turns) = (self.line.at(t), self.turns_at(t));
+    pub fn stands(&self, t: i64) -> (Stands, Stands) {
+        self.stands_x(self.x(t))
+    }
+    fn stands_x(&self, x: f64) -> (Stands, Stands) {
+        let (l, turns) = (self.line_x(x), self.turns_x(x));
         let (on, held) = self.hung(l);
         let axis = self.axis.unwrap_or([0.0, 0.0, 1.0]);
         let whole = turns - m::floor(turns);
         let round = Turn::about(axis, whole * 2.0 * PI);
         // How the line running out carries each along, from the places a moment's line apart.
-        let pace = self.line.pace(t);
+        let pace = self.line.pace(self.from_s, x);
         let carried = |of: &dyn Fn(&(Hung, Hung)) -> V3| {
             if pace == 0.0 {
                 return [0.0; 3];
@@ -463,7 +496,7 @@ impl Pair {
                 pace / (hi - lo),
             )
         };
-        let spin = scale(axis, 2.0 * PI * self.hz(t));
+        let spin = scale(axis, 2.0 * PI * self.hz_x(x));
         let put = |h: &Hung, dp: V3| {
             let at = round.of(h.middle_m);
             let (x, y) = (round.of(h.x), round.of(h.y));
@@ -480,29 +513,30 @@ impl Pair {
     }
 
     /// The motion from `t` until nothing changes, for a picture to follow between readings: `rows` rows, or one when nothing is changing.
-    pub fn motion(&self, t: f64, rows: usize) -> Vec<Moment> {
-        let end = self.settled_s();
-        let n = if end > t && rows > 1 { rows - 1 } else { 0 };
-        let mut turns = self.turns_at(t);
-        let mut last = t;
+    pub fn motion(&self, t: i64, rows: usize) -> Vec<Moment> {
+        let (from, left) = (self.x(t), self.left_s(t));
+        let n = if left > 0.0 && rows > 1 { rows - 1 } else { 0 };
+        let mut turns = self.turns_x(from);
+        let mut last = from;
         (0..=n)
             .map(|i| {
-                let at_s = if n == 0 {
-                    t
+                let after_s = if n == 0 {
+                    0.0
                 } else {
-                    t + (end - t) * i as f64 / n as f64
+                    left * i as f64 / n as f64
                 };
-                turns += self.turned(last, at_s);
-                last = at_s;
-                let line_m = self.line.at(at_s);
+                let x = from + after_s;
+                turns += self.turned(last, x);
+                last = x;
+                let line_m = self.line_x(x);
                 let (on, held) = self.hung(line_m);
                 Moment {
-                    after_s: at_s - t,
+                    after_s,
                     on,
                     held,
                     line_m,
                     turns,
-                    hz: self.hz(at_s),
+                    hz: self.hz_x(x),
                 }
             })
             .collect()
@@ -526,15 +560,22 @@ impl Pair {
             .unwrap_or(mass_m)
     }
 
-    pub fn figures(&self, t: f64) -> Figures {
-        let line_m = self.line.at(t);
+    pub fn figures(&self, t: i64) -> Figures {
+        self.figures_x(self.x(t))
+    }
+    /// The figures once nothing changes any more, or at `t` if that is later.
+    pub fn figures_in_the_end(&self, t: i64) -> Figures {
+        self.figures_x(self.settled_x().max(self.x(t)))
+    }
+    fn figures_x(&self, x: f64) -> Figures {
+        let line_m = self.line_x(x);
         let (_, _, _, apart) = self.hang(line_m);
         let (on_m, held_m) = lever(self.round_m(line_m), self.on.mass_kg, self.held.mass_kg);
-        let hz = self.hz(t);
+        let hz = self.hz_x(x);
         let [pull_n] = run(LINE_PULL, &[self.on.mass_kg, hz, on_m]);
         let [strength_n] = run(LINE_STRENGTH, &[self.made.strength_j_kg, self.made.kg_m]);
         let felt = |r: f64| crate::states::felt_gravity(hz * 60.0, r);
-        let (a, b) = self.stands(t);
+        let (a, b) = self.stands_x(x);
         let (on, held) = self.hung(line_m);
         Figures {
             line_m,
@@ -563,7 +604,7 @@ impl Pair {
     /// The same pair as it is at `t`, to be told something new from there.
     fn from(&self, t: i64) -> Pair {
         Pair {
-            turns: self.turns_at(t as f64),
+            turns: self.turns_at(t),
             from_s: t,
             ..self.clone()
         }
@@ -582,7 +623,7 @@ impl Pair {
             axis: Some(axis),
             ..self.clone()
         };
-        let apart = turning.round_m(self.line.at(t as f64));
+        let apart = turning.round_m(self.line_m(t));
         let [h] = run(
             JOIN_MOMENTUM,
             &[
@@ -605,7 +646,7 @@ impl Pair {
     pub fn let_out(&self, t: i64, to_m: f64, over_s: f64) -> Pair {
         Pair {
             line: Ramp {
-                from: self.line.at(t as f64),
+                from: self.line_m(t),
                 to: to_m,
                 start_s: t,
                 over_s,
@@ -615,11 +656,11 @@ impl Pair {
     }
     /// Told at `t` to be turning at `rpm` in `over_s` seconds, about `axis` when they have never turned.
     pub fn turn(&self, t: i64, rpm: f64, over_s: f64, axis: V3) -> Pair {
-        let end = t as f64 + over_s;
+        let x = self.x(t);
         Pair {
             momentum: Ramp {
-                from: self.momentum.at(t as f64),
-                to: self.momentum_for(rpm, self.line.at(end)),
+                from: self.momentum.at(self.from_s, x),
+                to: self.momentum_for(rpm, self.line_x(x + over_s)),
                 start_s: t,
                 over_s,
             },

@@ -575,7 +575,7 @@ pub(crate) fn line_of(st: &ChronicleState, held: &Address) -> Option<Pair> {
 /// has its line on the record before it is there.
 pub(crate) fn line_now(st: &ChronicleState, held: &Address, t: i64) -> Option<Pair> {
     let b = sse_trigger::mount::mount_of(st.facts.get(held)?)?.berth;
-    line_of(st, held).filter(|_| b.is_none_or(|b| b.left_s(t as f64) <= 0.0))
+    line_of(st, held).filter(|_| b.is_none_or(|b| b.left_s(t) <= 0.0))
 }
 
 /// Two craft as a pair at their berth, not turning. The masses on the record
@@ -606,7 +606,7 @@ pub(crate) fn turned_with(st: &ChronicleState, on: &Address, t: i64) -> Option<S
         .into_iter()
         .find_map(|(c, _)| {
             let p = line_now(st, &c, t)?;
-            let hz = p.hz(t as f64);
+            let hz = p.hz(t);
             p.axis.filter(|_| hz > 0.0).map(|axis| Spin { hz, axis })
         })
 }
@@ -656,13 +656,13 @@ pub(crate) fn joins(
 }
 
 /// How the two stand at `t`, the held one first, for a release.
-pub(crate) fn swung(p: &Pair, t: f64) -> [Swung; 2] {
+pub(crate) fn swung(p: &Pair, t: i64) -> [Swung; 2] {
     let (on, held) = p.stands(t);
     let hz = p.hz(t);
     let turn = p.axis.filter(|_| hz > 0.0).map(|k| (k, hz));
     let between = sub(held.middle_m, on.middle_m);
     let whole = p.on.mass_kg + p.held.mass_kg;
-    let docked = p.line.at(t) == 0.0;
+    let docked = p.line_m(t) == 0.0;
     let put = |s: &Stands, out: V3, other_kg: f64| Swung {
         at_m: s.middle_m,
         axes: Axes(s.axes),
@@ -715,7 +715,7 @@ pub(crate) fn line_told(
             "{on} is held by another craft; a line is let out from one that is free"
         ));
     }
-    let left_s = m.berth.map_or(0.0, |b| b.left_s(t as f64));
+    let left_s = m.berth.map_or(0.0, |b| b.left_s(t));
     if left_s > 0.0 {
         return Err(format!(
             "{held} is still coming in to {on}, {left_s:.0} s to go; let line out once it is there"
@@ -790,7 +790,7 @@ pub(crate) fn line_told(
         pair = pair.turn(t, rpm, ask.over_s, pole);
     }
     pair.check()?;
-    let end = pair.figures(pair.settled_s().max(t as f64));
+    let end = pair.figures_in_the_end(t);
     if end.pull_n > end.strength_n {
         notes.push(format!(
             "the line would part: it is pulled with {} N and holds {} N",
@@ -1390,14 +1390,14 @@ const LINE_ROWS: usize = 65;
 /// Two craft on a line as a picture needs them: what they turn about, how
 /// they hang and how far round they are from now until nothing changes, and
 /// the figures now.
-fn line_json(p: &Pair, at_s: f64) -> serde_json::Value {
+fn line_json(p: &Pair, at_s: i64) -> serde_json::Value {
     serde_json::json!({
         "centre_m": p.centre_m(),
         "axis": p.axis.unwrap_or([0.0, 0.0, 1.0]),
         "motion": p.motion(at_s, LINE_ROWS),
         "figures": p.figures(at_s),
         "made": p.made,
-        "to": { "line_m": p.line.to, "left_s": (p.settled_s() - at_s).max(0.0) },
+        "to": { "line_m": p.line.to, "left_s": p.left_s(at_s) },
     })
 }
 
@@ -1523,14 +1523,14 @@ pub(crate) fn ships_at(
             let row = then.as_ref().and_then(|st| st.facts.get(&c));
             if let Some(m) = row.and_then(sse_trigger::mount::mount_of) {
                 v["held"] = serde_json::json!({ "on": m.on, "port": m.port, "own_port": m.own_port, "berth": m.berth.map(|b| b.made()) });
-                let left_s = m.berth.map_or(0.0, |b| b.left_s(at_s as f64));
+                let left_s = m.berth.map_or(0.0, |b| b.left_s(at_s));
                 if let Some((b, way)) = m
                     .berth
                     .zip(m.berth.and_then(|b| b.come))
                     .filter(|_| left_s > 0.0)
                 {
                     v["held"]["come"] = serde_json::json!({
-                        "motion": b.motion(at_s as f64, LINE_ROWS),
+                        "motion": b.motion(at_s, LINE_ROWS),
                         "axis": way.turn.map_or([0.0, 0.0, 1.0], |t| t.axis),
                         "left_s": left_s,
                     });
@@ -1540,7 +1540,7 @@ pub(crate) fn ships_at(
                     }
                 }
                 if let Some(p) = then.as_ref().and_then(|st| line_now(st, &c, at_s)) {
-                    v["held"]["line"] = line_json(&p, at_s as f64);
+                    v["held"]["line"] = line_json(&p, at_s);
                 }
             } else if let Some(h) = then
                 .as_ref()

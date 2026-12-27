@@ -506,10 +506,7 @@ impl Kernel {
         .map_err(refused)?;
         Ok(Response::LineWorked {
             address: a.to_string(),
-            figures: serde_json::to_value(
-                told.pair.figures(told.pair.settled_s().max(at_s as f64)),
-            )
-            .expect("plain"),
+            figures: serde_json::to_value(told.pair.figures_in_the_end(at_s)).expect("plain"),
             notes: told.notes,
             event_id: id.hex(),
             state_hash: latest_hash(&u.chronicle),
@@ -534,7 +531,7 @@ impl Kernel {
         let from = from.map(|f| in_universe(&u.root, &f)).transpose()?;
         let at = UniverseTime::seconds(at_s);
         let swung = flights::line_now(&u.chronicle.state_at(at), &a, at_s)
-            .map(|p| flights::swung(&p, at_s as f64));
+            .map(|p| flights::swung(&p, at_s));
         let d = sse_trigger::mount::release(
             &mut u.chronicle,
             &u.root,

@@ -1128,7 +1128,7 @@ pub fn release(
         None => top.and_then(|h| stand::stood(&berths, &h)),
     };
     // Not at its port yet, there is nothing to push on.
-    let coming = m.berth.is_some_and(|b| b.left_s(at.s as f64) > 0.0);
+    let coming = m.berth.is_some_and(|b| b.left_s(at.s) > 0.0);
     let stood = stood.map(|s| stand::Stood {
         push_share: if coming { 0.0 } else { s.push_share },
         ..s
