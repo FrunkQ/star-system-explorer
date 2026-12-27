@@ -1638,6 +1638,10 @@ S2 to S7 in order for one world: a surface `fixture` (`Earth`, `Moon`, ...; no u
 | `quick` | true or false | optional |  |
 | `limit` | integer | optional |  |
 | `register` | true or false | optional |  |
+| `starlight` | number | optional | The climate (its zones, winds and warmth) as it is at another date of its star's life; the four are `read_living_cover`'s. The ground is today's, a dried sea's floor bare. Left out: as now. |
+| `sea_left` | number | optional |  |
+| `air_left` | number | optional |  |
+| `steam_pa` | number | optional |  |
 
 ## `systems`
 
