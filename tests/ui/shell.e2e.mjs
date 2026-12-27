@@ -178,12 +178,16 @@ try {
     await moved.first().waitFor();
     assert.ok((await moved.count()) > 0, "the climate flow's reference checks move");
     assert.ok(await adoptBtn.isDisabled(), "a moved check is never adopted unconfirmed");
+    // A tick leaves every row where it was in the card: rows that moved after a press made the next one miss.
+    const rowTops = () => page.evaluate(() => { const card = document.querySelector(".area-card section[aria-label='What you have changed']"); const top = card.getBoundingClientRect().top; return [...document.querySelectorAll(".area-card section[aria-label='Checks it moves'] .check")].map((x) => Math.round(x.getBoundingClientRect().top - top)); });
+    const rowsBefore = await rowTops();
     while ((await moved.count()) > 0) {
       const n = await moved.count();
       await moved.first().click();
       await page.waitForFunction((k) => document.querySelectorAll(".area-card section[aria-label='Checks it moves'] input[type=checkbox]:not(:checked)").length < k, n);
     }
     await adoptable(page);
+    assert.deepEqual(await rowTops(), rowsBefore, "ticking a check moves no row");
     await adoptBtn.click();
     await page.waitForFunction(() => document.querySelector("[data-stack-hash]")?.getAttribute("data-physics") === "campaign");
     await page.waitForFunction((b) => (document.querySelector("[data-kind='planet.surface_temperature'] .val")?.textContent ?? "").trim() !== b, chipBefore);

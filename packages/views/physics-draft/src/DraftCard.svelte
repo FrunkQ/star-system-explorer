@@ -80,6 +80,26 @@
     (draft?.items ?? []).flatMap((it) => ("departs" in it ? [{ flow: it.departs.flow, test: it.departs.test, kind: it.departs.kind, was: it.was, now: it.now, because: it.because }] : [])),
   );
   const moved = $derived(mine?.checks ?? []);
+  /**
+   * One row for each check, in one order whether it is confirmed or not, so a tick never moves the rows under the next
+   * press; it keeps its words too, for the same reason. Once the kernel has tried the draft with a confirmation in it, a
+   * check it still lists is open again.
+   */
+  const asked = new Map<string, CheckMove>();
+  const checks = $derived.by(() => {
+    const id = (c: { flow: string; test: string; kind: string }) => `${c.flow} ${c.test} ${c.kind}`;
+    const rows = new Map<string, { key: string; move?: CheckMove; done?: (typeof confirmed)[number] }>();
+    for (const c of moved) {
+      asked.set(id(c), c);
+      rows.set(id(c), { key: id(c), move: c });
+    }
+    for (const c of confirmed) {
+      if (fresh && rows.has(id(c))) continue;
+      const was = asked.get(id(c));
+      rows.set(id(c), { key: id(c), done: c, ...(was && was.now === c.now ? { move: was } : {}) });
+    }
+    return [...rows.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  });
   const values = $derived(
     draft?.items.length && tried
       ? tried.values.flatMap((f) => f.values.filter((v) => v.before !== undefined && v.after !== undefined && v.before !== v.after).map((v) => ({ ...v, flow: f.flow })))
@@ -117,8 +137,7 @@
   function confirm(c: CheckMove, on: boolean) {
     if (on) confirmDeparture(ws, c);
   }
-  function unconfirm(i: number) {
-    const c = confirmed[i]!;
+  function unconfirm(c: (typeof confirmed)[number]) {
     const items = draft!.items;
     setDraft(ws, items.filter((it) => !("departs" in it && it.departs.flow === c.flow && it.departs.test === c.test && it.departs.kind === c.kind)), draft!.said);
   }
@@ -149,11 +168,15 @@
         <h3>What you have changed</h3>
         {#if mine}
           <ol class="lines">
+            <!-- A confirmed check is not said again here: its own row below says it, and holds its tick. -->
             {#each mine.lines as l, i (i)}
-              <li>
-                <span>{l}</span>
-                {#if editable && mine.lines.length === draft.items.length}<button type="button" class="x" aria-label="Take out: {l}" onclick={() => dropItem(ws, i)}>×</button>{/if}
-              </li>
+              {@const item = draft.items[i]}
+              {#if !(item && "departs" in item)}
+                <li>
+                  <span>{l}</span>
+                  {#if editable}<button type="button" class="x" aria-label="Take out: {l}" disabled={mine.lines.length !== draft.items.length} onclick={() => dropItem(ws, i)}>×</button>{/if}
+                </li>
+              {/if}
             {/each}
           </ol>
         {:else if failed}
@@ -205,16 +228,18 @@
         {#if moved.length || confirmed.length}
           <section class="block" aria-label="Checks it moves">
             <h3>{moved.length === 1 && !confirmed.length ? "A check no longer holds" : "Checks it moves"}</h3>
-            {#each moved as c (c.flow + c.test + c.kind)}
-              <div class="check" data-check={c.kind}>
-                <p><span class="test">{c.test}</span>: {pretty(c.kind)} should be {num(c.expected)}{c.now !== undefined ? `; with this change it is ${num(c.now)}` : "; this change gives no value"} (within {num(c.tol)}).</p>
-                {#if editable && c.departs}<label><input type="checkbox" onchange={(e) => confirm(c, e.currentTarget.checked)} /> That is what I mean (recorded as a departure)</label>{/if}
-              </div>
-            {/each}
-            {#each confirmed as c, i (c.flow + c.test + c.kind)}
-              <div class="check done" data-check={c.kind}>
-                <p><span class="test">{c.test}</span>: {pretty(c.kind)} was {num(c.was)}, now {num(c.now)}.</p>
-                <label><input type="checkbox" checked disabled={!editable} onchange={() => unconfirm(i)} /> That is what I mean (recorded as a departure)</label>
+            {#each checks as { key: k, move: c, done } (k)}
+              <div class="check" class:done data-check={c?.kind ?? done?.kind}>
+                {#if c}
+                  <p><span class="test">{c.test}</span>: {pretty(c.kind)} should be {num(c.expected)}{c.now !== undefined ? `; with this change it is ${num(c.now)}` : "; this change gives no value"} (within {num(c.tol)}).</p>
+                {:else if done}
+                  <p><span class="test">{done.test}</span>: {pretty(done.kind)} was {num(done.was)}, now {num(done.now)}.</p>
+                {/if}
+                {#if done}
+                  <label><input type="checkbox" checked disabled={!editable} onchange={() => unconfirm(done)} /> That is what I mean (recorded as a departure)</label>
+                {:else if c && editable && c.departs}
+                  <label><input type="checkbox" onchange={(e) => confirm(c, e.currentTarget.checked)} /> That is what I mean (recorded as a departure)</label>
+                {/if}
               </div>
             {/each}
           </section>

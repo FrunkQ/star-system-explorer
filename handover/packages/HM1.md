@@ -57,6 +57,7 @@ Alex: no running lights on the Blip-A ("Rocky was blind"); "at least 3 developpe
 - A pack's set of designs that all have a `height_km` goes into orbit: no spot on the ground is asked for, `east_m` is metres ahead along the orbit, and each keeps its own name (`orbitSet`). The pack has two: the ships met, and the Hail Mary with her four beetles.
 - `scripts/build-postcard-set.mjs` followed screens that had changed. It runs again, and the base set's three cards are remade: their old pictures showed worlds as the app drew them in November.
 - `scripts/citations.py --check` looked for "from memory" and the like through a whole file again for every citation in it. It looks once, in 20 seconds beside a built kernel instead of over ten minutes, with the same results to the letter.
+- The Draft card's checks moved about for a quarter of a second after each tick, so a quick second press missed (it stopped the Firefox run of `shell.e2e.mjs`). Each check now keeps its row and its words, and a confirmed one is no longer said a second time in the list above. The test holds the rows still.
 
 **Found, and left.**
 
