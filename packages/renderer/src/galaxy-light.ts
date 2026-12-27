@@ -14,14 +14,15 @@
 //
 // Units: kpc for places and widths; luminance cd/m² in visible light, and in the other bands the band's power over the
 // same geometry (W/m²/sr), which the meter maps to grey.
-import type { GalaxyChart, GalaxyLight, GasGlow, LightPart } from "../../ui-contract/src/index.ts";
+import type { GalaxyChart, GalaxyLight, GalaxyLightPart, GasGlow, LightPart } from "../../ui-contract/src/index.ts";
 import { brightnessAt, carried, heightAt, ringsAt, scarsAt, type DiscScars } from "./galaxy-marks.ts";
 import type { Vec3 } from "./frames.ts";
 import type { DustGrain, GivesWay, LightCloud } from "./gpu-light-cloud.ts";
 import { aheadShare, keptShare, type SplitLook } from "./soft-volumes.ts";
 import { widths, type VolumeKind } from "./near-volumes.ts";
 import { STRANDS, STRAND_SIZE, strandTile, throughStrands } from "./galaxy-strands.ts";
-import { DISC, discAxes, discLights, dwarfLights, FLAT, keyedSpin, shareLights, strew } from "./strewn.ts";
+import { middleLight } from "./multi-exposure.ts";
+import { companionTurn, DISC, discAxes, dwarfAxes, dwarfLights, FLAT, keyedSpin, shareLights, spread, strew } from "./strewn.ts";
 import { constant, SHEET_BANDS, VIEW_BANDS, type ViewBand } from "../../ui-contract/src/index.ts";
 
 /** The view bands light is seen in (the sheet's view rows that some light row names; Mag is a field, not light). */
@@ -297,6 +298,12 @@ export interface GalaxyLightCloud {
   own: number;
   /** 1 for each emitter that is the disc's old stars: what its tails take. Those born since stay in the disc. */
   old: Uint8Array;
+  /** Whose light each emitter is: 0 old stars, 1 young ones, 2 lit gas. */
+  kind: Uint8Array;
+  /** 1 for each small thing of its own: a cluster or a knot, which moves and is never drawn out. */
+  small: Uint8Array;
+  /** The mean brightness of the brightest heavy companion's inner half, cd/m²; 0 with none. */
+  heavy_cd: number;
   /** The rest, which a composite exposes for longer (multi-exposure.ts): the companion galaxies, then the streams and
    * shells of what it tore apart, each a run of emitters. */
   apart: { kind: "companions" | "dwarfs" | "streams"; from: number; to: number }[];
@@ -316,6 +323,7 @@ export interface GalaxyLightCloud {
 interface Emit {
   /** The disc's old stars: what a passing galaxy pulls out. */
   old?: boolean;
+  kind?: 0 | 1 | 2;
   x: number;
   y: number;
   z: number;
@@ -401,11 +409,13 @@ function normalise(w: number[]): number[] {
  * The galaxy's emitters in a band, from the chart (arms, bar, marks) and its light node. Deterministic: the same chart
  * and node give the same emitters on every device. With `turned` (radians, the disc's pattern from where it is today) they
  * are laid in the disc's own turning frame, to be drawn turned by as much: its clouds then go round with its arms, and
- * the discs of two dates lie arm on arm.
+ * the discs of two dates lie arm on arm. `coarse`: a small galaxy's cells are this many times wider and its clusters and
+ * knots as many times fewer, squared.
  */
-export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: GalaxyBand = "visible", opts: { telescope?: boolean; turned?: number } = {}): GalaxyLightCloud {
+export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: GalaxyBand = "visible", opts: { telescope?: boolean; turned?: number; coarse?: number } = {}): GalaxyLightCloud {
   const S = GALAXY_SHAPES;
   const back = opts.turned ?? 0;
+  const coarse = opts.coarse ?? 1;
   const chart: GalaxyChart = back ? { ...given, arms: given.arms.map((arm) => arm.map(([r, phi]): [number, number] => [r, phi - back])), bar_angle_deg: given.bar_angle_deg == null ? given.bar_angle_deg : given.bar_angle_deg - (back * 180) / Math.PI } : given;
   const rd = Math.max(chart.disc_kpc, 0.1);
   const sc: DiscScars = scarsAt(chart.assembly?.marks ?? [], chart.at_gyr, rd);
@@ -439,6 +449,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
   let remains = 0;
   let satellites = 0;
   let glowed = 0;
+  let heavy_cd = 0;
   const children = light.children ?? [];
   // Each population's surface brightness at its rings' middles, so a ring's light falls across it as its neighbours
   // say (log-linear between middles) instead of lying flat in steps: it moves light inside a ring, never between rings.
@@ -461,7 +472,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
     };
   };
   const slope = { young: profile(true), old: profile(false) };
-  const dust = dustOf(chart, light, band, { telescope: !!opts.telescope, rd, seed, dense, brightness: (r, phi) => brightnessAt(sc, r, phi), height: (r, phi) => heightAt(sc, r, phi), bar, rings: sc.rings });
+  const dust = dustOf(chart, light, band, { telescope: !!opts.telescope, coarse, rd, seed, dense, brightness: (r, phi) => brightnessAt(sc, r, phi), height: (r, phi) => heightAt(sc, r, phi), bar, rings: sc.rings });
   // A ring's light comes from the kernel already dimmed by its dust spread evenly. The dark clouds now take light away
   // where they are, so each population is lifted, channel by channel, by what they take on average seen face on: the
   // ring's light as seen stays the kernel's, and the clouds only move it (dark in the lanes, brighter between).
@@ -544,7 +555,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
       if (!(total > 0)) continue;
       disc += total;
       const firstPop = out.length;
-      const cell = (young ? S.young_cell_rd : S.cell_rd) * rd;
+      const cell = (young ? S.young_cell_rd * coarse : S.cell_rd) * rd;
       const nr = Math.max(1, Math.round((r1 - r0) / cell));
       const cells: { x: number; y: number; r: number; phi: number; dr: number; dphi: number; arm: number; w: number }[] = [];
       for (let ir = 0; ir < nr; ir++) {
@@ -659,7 +670,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
         const rest = rgb.map((v, k) => (v - S.cluster_share * hot[k]!) / (1 - S.cluster_share)) as Emit["rgb"];
         for (const e of from) e.rgb = rest;
         const n = out.length;
-        scatter(from, S.cluster_share * total, S.clusters * (total / youngAll), S.cluster_rd, 0, ch.index, 51, hot, r0, r1);
+        scatter(from, S.cluster_share * total, (S.clusters / coarse ** 2) * (total / youngAll), S.cluster_rd, 0, ch.index, 51, hot, r0, r1);
         for (let i = n; i < out.length; i++) out[i]!.soft = (i - n) % S.family < S.veiled ? "veil" : "cluster";
       }
       // The ring's gas glow (the kernel's hydrogen lines from its young stars' ionising light, one line glow block)
@@ -673,11 +684,12 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
         const each = ((1 - S.glow_knots) * g.out) / ((1 - S.cluster_share) * total);
         for (const e of from) if (e.out > 0) out.push({ ...e, out: e.out * each, rgb: g.rgb, boost: line, soft: "gas" });
         const n = out.length;
-        scatter(from, S.glow_knots * g.out, S.knots * (total / youngAll), S.knot_rd, S.knot_in * half, ch.index, 61, g.rgb, r0, r1);
+        scatter(from, S.glow_knots * g.out, (S.knots / coarse ** 2) * (total / youngAll), S.knot_rd, S.knot_in * half, ch.index, 61, g.rgb, r0, r1);
         for (let i = n; i < out.length; i++) (out[i]!.boost = line), (out[i]!.soft = "knot");
       }
       lift(firstPop);
       if (!young) for (let i = firstPop; i < out.length; i++) out[i]!.old = true;
+      else for (let i = firstPop; i < out.length; i++) out[i]!.kind = out[i]!.soft === "gas" || out[i]!.soft === "knot" ? 2 : 1;
     }
   }
   const dwarfs: Emit[] = [];
@@ -713,18 +725,28 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
       const h = Math.max(0.02, ch.half_kpc);
       const own = seedOf(ch.address);
       if (ch.light.seen_w >= DISC.over_w) {
-        // A heavy one is a disc, turned its own way.
-        const [e, f, n] = discAxes(keyedSpin(own));
-        for (const l of discLights(own, h)) {
-          const s = l.size * h * (l.grain ? 1 : Math.cbrt(FLAT));
-          const at = (j: 0 | 1 | 2) => h * (l.at[0] * e[j] + l.at[1] * f[j] + l.at[2] * n[j]);
-          companions.push({ x: x + at(0), y: y + at(1), z: z + at(2), c: [s * s, s * s, s * s, 0, 0, 0], out: l.share * total, rgb });
+        // A heavy one is a disc, drawn as the galaxy is, turned its own way.
+        heavy_cd = Math.max(heavy_cd, middleLight(total, h, KPC_M));
+        const disc = companionDisc(own, h, band, false);
+        const mix = companionMix(ch.light, children, band);
+        const [e, f, n] = discAxes(keyedSpin(own), companionTurn(light.at_s));
+        const share = [1 - mix.young, mix.young, mix.glow];
+        const hue = [mix.old_rgb(rgb), mix.young_rgb, mix.glow_rgb];
+        for (let i = 0; i < disc.lum.length; i++) {
+          const k = disc.kind[i]!;
+          const o = disc.lum[i]! * share[k]! * total;
+          if (!(o > 0)) continue;
+          if (k === 2) satellites += o;
+          const at = (j: 0 | 1 | 2) => disc.at[3 * i]! * e[j] + disc.at[3 * i + 1]! * f[j] + disc.at[3 * i + 2]! * n[j];
+          companions.push({ x: x + at(0), y: y + at(1), z: z + at(2), c: turnedCov(disc.shape, 6 * i, e, f, n), out: o, rgb: [0, 1, 2].map((j) => hue[k]![j]! * disc.hue[3 * i + j]!) as Emit["rgb"], ...(k === 2 ? { boost: line } : {}) });
         }
         continue;
       }
+      const [e, f, n] = dwarfAxes(own);
       for (const l of dwarfLights(own)) {
         const s = l.size * h;
-        dwarfs.push({ x: x + l.at[0] * h, y: y + l.at[1] * h, z: z + l.at[2] * h, c: [s * s, s * s, l.grain ? s * s : (FLAT * s) ** 2, 0, 0, 0], out: l.share * total, rgb });
+        const at = (j: 0 | 1 | 2) => h * (l.at[0] * e[j] + l.at[1] * f[j] + l.at[2] * n[j]);
+        dwarfs.push({ x: x + at(0), y: y + at(1), z: z + at(2), c: spread(s * s, s * s, 0, (l.grain ? s * s : (FLAT * s) ** 2), e, f, n), out: l.share * total, rgb });
       }
     } else if (ch.part === "remains") {
       const { out: per, rgb } = partIn(ch.per_msun, band);
@@ -759,6 +781,8 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
   const lum = new Float64Array(n);
   const taken = new Float64Array(n);
   const old = Uint8Array.from(out, (e) => (e.old ? 1 : 0));
+  const kind = Uint8Array.from(out, (e) => e.kind ?? 0);
+  const small = Uint8Array.from(out, (e) => (e.soft && e.soft !== "gas" ? 1 : 0));
   let reach = 0;
   const tint = opts.telescope && band === "visible" ? telescopeColour : (c: Emit["rgb"]) => c;
   for (let i = 0; i < n; i++) {
@@ -790,7 +814,91 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
     glow: (["gas", "knot", "veil", "cluster"] as const).map((k) => ({ at, sigma, shape, value: rgb, wide: widths(shape, (i) => out[i]!.soft === k), look: GALAXY_CLOUDS[k], plain: k === "cluster", seed: seed ^ 71 })),
     dark: dark ? [{ at: dark.at, sigma: dark.sigma, shape: dark.shape, value: dark.depth, wide: widths(dark.shape, () => true), look: GALAXY_CLOUDS.dust, seed: seed ^ 72 }] : [],
   };
-  return { soft, at, sigma, rgb, shape, lum, taken, own, old, apart: [{ kind: "companions" as const, from: own, to: heavy }, { kind: "dwarfs" as const, from: heavy, to: middle }, { kind: "streams" as const, from: middle, to: n }].filter((g) => g.to > g.from), total, shares: { disc: of(disc), bulge: of(bulge), remains: of(remains), satellites: of(satellites), glow: of(glowed) }, band, dust: dark, reach_kpc: reach };
+  return { soft, at, sigma, rgb, shape, lum, taken, own, old, kind, small, heavy_cd, apart: [{ kind: "companions" as const, from: own, to: heavy }, { kind: "dwarfs" as const, from: heavy, to: middle }, { kind: "streams" as const, from: middle, to: n }].filter((g) => g.to > g.from), total, shares: { disc: of(disc), bulge: of(bulge), remains: of(remains), satellites: of(satellites), glow: of(glowed) }, band, dust: dark, reach_kpc: reach };
+}
+
+/** A shape (`xx yy zz xy xz yz`, from `o`) laid along three axes. */
+const turnedCov = (c: ArrayLike<number>, o: number, e: readonly number[], f: readonly number[], n: readonly number[]): Emit["c"] => spread(c[o]!, c[o + 1]!, c[o + 3]!, c[o + 2]!, e, f, n);
+
+/** What share of a companion's light its young stars give, the glow of the gas they light over all its starlight, and
+ * their colours: as much for its new stars as the galaxy's own give for its. */
+export function companionMix(light: LightPart, children: readonly GalaxyLightPart[], band: GalaxyBand): { young: number; glow: number; young_rgb: Emit["rgb"]; glow_rgb: Emit["rgb"]; old_rgb(all: Emit["rgb"]): Emit["rgb"] } {
+  let [made, lit, glowing] = [0, 0, 0];
+  const young_rgb: Emit["rgb"] = [0, 0, 0];
+  const glow_rgb: Emit["rgb"] = [0, 0, 0];
+  for (const ch of children) {
+    if (ch.part !== "ring") continue;
+    const y = partIn(ch.young, band);
+    const g = band === "visible" ? glowIn(ch.glow) : null;
+    made += ch.young.star_formation_kg_s ?? 0;
+    lit += y.out;
+    glowing += g?.out ?? 0;
+    for (let k = 0; k < 3; k++) (young_rgb[k]! += y.out * y.rgb[k]!), (glow_rgb[k]! += (g?.out ?? 0) * (g?.rgb[k] ?? 0));
+  }
+  const whole = partIn(light, band).out;
+  const makes = light.star_formation_kg_s ?? 0;
+  const per = made > 0 && makes > 0 && whole > 0 ? makes / made / whole : 0;
+  const young = Math.min(0.9, lit * per);
+  const mean = (c: Emit["rgb"], by: number) => (by > 0 ? (c.map((v) => v / by) as Emit["rgb"]) : ([1, 1, 1] as Emit["rgb"]));
+  const own = mean(young_rgb, lit);
+  return { young, glow: glowing * per, young_rgb: own, glow_rgb: mean(glow_rgb, glowing), old_rgb: (all) => all.map((v, k) => Math.max(0.05 * v, v - young * own[k]!) / (1 - young)) as Emit["rgb"] };
+}
+
+/** A heavy companion's disc in its own axes (it turns about +z), kpc. Each kind of light (`kind`, as the galaxy's own)
+ * sums to 1, and `hue` is each emitter's colour over its kind's. */
+export interface CompanionDisc {
+  at: Float32Array;
+  sigma: Float32Array;
+  shape: Float32Array;
+  lum: Float64Array;
+  hue: Float32Array;
+  kind: Uint8Array;
+  small: Uint8Array;
+  dust: GalaxyDust | null;
+}
+
+const discs = new Map<string, CompanionDisc>();
+/** How many companions' discs are kept once laid. */
+const DISCS_KEPT = 24;
+
+/**
+ * A companion heavy enough to be a disc (strewn.ts `DISC`), laid by the galaxy's own drawing: an exponential disc of its
+ * half-light radius with a small bulge, two arms, and, where its gas is told, dust. `area_kpc2`: its dust's V depth over
+ * its whole area.
+ */
+export function companionDisc(seed: number, half_kpc: number, band: GalaxyBand, telescope: boolean, dust?: { by: NonNullable<GalaxyLight["dust"]>; area_kpc2: number } | null): CompanionDisc {
+  const key = `${seed}|${half_kpc}|${band}|${telescope}|${dust ? `${dust.area_kpc2}|${JSON.stringify(dust.by)}` : ""}`;
+  const had = discs.get(key);
+  if (had) return had;
+  const rd = half_kpc / 1.678;
+  const bulge = DISC.bulge_share;
+  const inside = (r: number) => 1 - (1 + r) * Math.exp(-r);
+  const all = inside(DISC.rings * DISC.ring_rd);
+  const white = (w: number): LightPart => ({ seen_w: w / KM, linear_srgb: [1, 1, 1], bands: Object.fromEntries(GALAXY_BANDS.map((b) => [b, w])) as LightPart["bands"], star_formation_kg_s: 0, stars_msun: 0, gas_msun: 0 });
+  const children: GalaxyLightPart[] = Array.from({ length: DISC.rings }, (_, i) => {
+    const [a, b] = [i * DISC.ring_rd, (i + 1) * DISC.ring_rd];
+    const share = (inside(b) - inside(a)) / all;
+    // Gas lies twice as far out as the stars.
+    const gas = (inside(b / 2) - inside(a / 2)) / inside((DISC.rings * DISC.ring_rd) / 2);
+    const tau_v = dust ? (dust.area_kpc2 * gas) / (Math.PI * (b * b - a * a) * rd * rd) : 0;
+    return { part: "ring", index: i, inner_kpc: a * rd, outer_kpc: b * rd, tau_v, metal_ratio: 1, old: white((1 - bulge) * share), young: white(share), glow: { ionising_per_s: 0, power_w: 0, seen_w: share / KM, linear_srgb: [1, 1, 1], lines: [] } };
+  });
+  children.push({ part: "bulge", half_kpc: DISC.bulge_half * half_kpc, light: white(bulge) });
+  // It turns towards +φ, so its arms trail to -φ.
+  const wind = 1 / Math.tan((DISC.pitch_deg * Math.PI) / 180);
+  const from = 2 * Math.PI * keyed(seed, 0, 31);
+  const arms = [0, 1].map((k) => Array.from({ length: 60 }, (_, i): [number, number] => ((r) => [r * rd, from + k * Math.PI - wind * Math.log(r)])(0.5 * (DISC.arm_ends_rd / 0.5) ** (i / 59))));
+  const chart = { key: `companion/${seed}`, halo: "", disc_kpc: rd, arms, arm_contrast: DISC.arms, at_gyr: 0, assembly: null } as unknown as GalaxyChart;
+  const c = galaxyLightCloud(chart, { at_s: 0, children, ...(dust ? { dust: dust.by } : {}) } as unknown as GalaxyLight, band, { telescope, coarse: DISC.coarse });
+  const hue = new Float32Array(c.rgb.length);
+  for (let i = 0; i < c.lum.length; i++) {
+    const i0 = c.lum[i]! / (8 * Math.PI * Math.PI * (c.sigma[i]! * KPC_M) ** 2);
+    for (let k = 0; k < 3; k++) hue[3 * i + k] = i0 > 0 ? c.rgb[3 * i + k]! / i0 : 0;
+  }
+  const made = { at: c.at, sigma: c.sigma, shape: c.shape, lum: c.lum, hue, kind: c.kind, small: c.small, dust: c.dust };
+  if (discs.size >= DISCS_KEPT) discs.delete(discs.keys().next().value!);
+  discs.set(key, made);
+  return made;
 }
 
 /** How fast the crests open: d ln r / dφ, signed by the way they wind, averaged over the arms (0.2 with no arms). */
@@ -809,6 +917,7 @@ function pitchOf(chart: GalaxyChart): number {
 
 interface DustShape {
   telescope: boolean;
+  coarse: number;
   rd: number;
   seed: number;
   dense: [number, number][][];
@@ -894,7 +1003,7 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
     const across = S.lane_width_rd * rd;
     const lw = normalise(lane.map((p) => (0.3 + cloudy(p.x, p.y)) * q.brightness(p.r, p.phi)));
     lane.forEach((p, i) => clouds.push({ x: p.x, y: p.y, z: lifted(p.r, p.phi), c: alongCov(p.tx, p.ty, Math.max(p.step, across), across, standing(S.dust_kpc, keyed(seed + 83, clouds.length, 0))), area: whole * share * lw[i]! }));
-    const cell = S.dust_cell_rd * rd;
+    const cell = S.dust_cell_rd * q.coarse * rd;
     const nr = Math.max(1, Math.round((b - a) / cell));
     const cells: { x: number; y: number; r: number; phi: number; dr: number; dphi: number; w: number }[] = [];
     for (let ir = 0; ir < nr; ir++) {

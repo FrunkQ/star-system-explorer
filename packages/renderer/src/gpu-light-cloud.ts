@@ -135,8 +135,9 @@ export interface LightCloud {
    * again. The origin, the order and all else given with it stay in the cloud's own axes, turned with it. */
   turn?: number;
   /** Light and dark clouds on their way to being drawn elsewhere: the share of each that goes, for three causes (three
-   * numbers each emitter, 0..1, part of what `key` names), and how far along each cause is now. */
-  goes?: { light: Float32Array; dark?: Float32Array | null; now: readonly [number, number, number] } | null;
+   * numbers each emitter, 0..1, part of what `key` names), and how far along each cause is now. A share told below nought is
+   * of a second kind of light (a galaxy's young stars), each cause as far along with those as `young` says. */
+  goes?: { light: Float32Array; dark?: Float32Array | null; now: readonly [number, number, number]; young?: readonly [number, number, number] } | null;
   /** Display units per cloud unit (1 by default): a small glow built once at unit size follows a zooming view's scale. */
   size?: number;
   /** cd/m² to the scene's linear units (the view's meter: 0.18 / the metered luminance). */
@@ -194,11 +195,12 @@ interface Built {
   uSlabS: { value: number };
   uEye: { value: Vector3 };
   uGone: { value: Vector3 };
+  uGoneYoung: { value: Vector3 };
   uEase: { value: number };
   uEaseDark: { value: number };
   /** A live cloud's buffers, and the stamp they were last written at. */
   stamp: number;
-  rewrite: (() => void) | null;
+  rewrite: ((live: NonNullable<LightCloud["live"]>) => void) | null;
 }
 
 export interface LightClouds {
@@ -242,7 +244,7 @@ export function makeLightClouds(): LightClouds {
     return x;
   };
   const build = (c: LightCloud): Built => {
-    const rewrites: (() => void)[] = [];
+    const rewrites: ((live: NonNullable<LightCloud["live"]>) => void)[] = [];
     /**
      * Everything an emitter carries rides in ONE interleaved buffer: WebGPU allows 8 vertex buffers a pipeline, and one
      * buffer an attribute made 9 with the clouds that give way, so the pipeline failed and the galaxy was black on a
@@ -257,17 +259,17 @@ export function makeLightClouds(): LightClouds {
           if (parts.some((p) => p.name === name)) return;
           parts.push({ name, size, src, every, from });
         },
-        lay(geo: BufferGeometry, n: number) {
+        lay(geo: BufferGeometry, n: number, shown: (live: NonNullable<LightCloud["live"]>) => number) {
           const stride = parts.reduce((a, p) => a + p.size, 0);
           const all = new Float32Array(n * stride);
-          const pack = () => {
+          const pack = (n: number) => {
             let off = 0;
             for (const { size, src, every, from } of parts) {
               for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) all[i * stride + off + k] = src[i * every + from + k]!;
               off += size;
             }
           };
-          pack();
+          pack(n);
           const b = new InstancedInterleavedBuffer(all, stride);
           let off = 0;
           for (const p of parts) {
@@ -276,8 +278,12 @@ export function makeLightClouds(): LightClouds {
           }
           if (!c.live) return;
           b.setUsage(DynamicDrawUsage);
-          rewrites.push(() => {
-            pack();
+          // Only what shows is written and sent.
+          rewrites.push((live) => {
+            const m = Math.max(1, Math.min(n, shown(live)));
+            pack(m);
+            b.clearUpdateRanges();
+            b.addUpdateRange(0, m * stride);
             b.needsUpdate = true;
           });
         },
@@ -309,11 +315,13 @@ export function makeLightClouds(): LightClouds {
     const uSlabS = uniform(1);
     const uEye = uniform(new Vector3());
     const uGone = uniform(new Vector3());
+    const uGoneYoung = uniform(new Vector3());
     /** What is left of a cloud that is going (`goes`). */
     const stays = (rows: Packer, share: Float32Array | null | undefined, n: number): Node<"float"> => {
       if (!share || share.length !== 3 * n) return float(1);
       rows.add("cloudGoes", share, 3);
-      return max(float(1).sub(dot(attribute("cloudGoes", "vec3"), uGone)), float(0));
+      const s = attribute("cloudGoes", "vec3");
+      return max(float(1).sub(dot(max(s, vec3(0, 0, 0)), uGone)).sub(dot(max(s.negate(), vec3(0, 0, 0)), uGoneYoung)), float(0));
     };
     const uEase = uniform(1);
     const uEaseDark = uniform(1);
@@ -500,7 +508,7 @@ export function makeLightClouds(): LightClouds {
         m.scaleNode = c.slab ? select(fade.greaterThan(0), across, vec2(0, 0)) : across;
         m.colorNode = vec4(attribute("cloudRgb", "vec3").mul(bell()).mul(keep).mul(uScale), float(1));
       }
-      rows.lay(geo, n);
+      rows.lay(geo, n, (l) => l.count);
       glow = sprites(geo, m, n, dark ? Array.from({ length: DUST_LAYERS }, (_, k) => k) : [0]);
     }
     if (dark) {
@@ -532,7 +540,7 @@ export function makeLightClouds(): LightClouds {
       const grain = dark.grain ? threads(dark.grain, varying(at.z), varying(major)) : detailed(rows, dark.phase, at);
       const through = exp(attribute("cloudDepth", "vec3").mul(bell()).mul(keep).mul(grain).negate());
       m.colorNode = vec4(mix(vec3(1, 1, 1), through, uAlpha), float(1));
-      rows.lay(geo, nd);
+      rows.lay(geo, nd, (l) => l.dark);
       dust = sprites(geo, m, nd, Array.from({ length: DUST_LAYERS - 1 }, (_, k) => k + 0.5));
     }
     let stars: Points | null = null;
@@ -549,7 +557,7 @@ export function makeLightClouds(): LightClouds {
       stars = new Points(geo, m);
       stars.frustumCulled = false;
     }
-    return { key: c.key, glow, dust, stars, uScale, uPoint, uNear2, uMost, uLeast, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha, uSlabAt, uSlabTo, uSlabS, uEye, uGone, uEase, uEaseDark, stamp: c.live?.stamp ?? 0, rewrite: rewrites.length ? () => rewrites.forEach((f) => f()) : null };
+    return { key: c.key, glow, dust, stars, uScale, uPoint, uNear2, uMost, uLeast, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha, uSlabAt, uSlabTo, uSlabS, uEye, uGone, uGoneYoung, uEase, uEaseDark, stamp: c.live?.stamp ?? 0, rewrite: rewrites.length ? (live) => rewrites.forEach((f) => f(live)) : null };
   };
   const drop = (b: Built) => {
     for (const o of [b.glow[0], b.dust[0], b.stars]) {
@@ -582,17 +590,18 @@ export function makeLightClouds(): LightClouds {
         if (c.slab) (b.uSlabAt.value.set(...c.slab.at), b.uSlabTo.value.set(...c.slab.toward), (b.uSlabS.value = Math.max(1e-30, c.slab.sigma)));
         b.uEye.value.set(...c.origin);
         b.uGone.value.set(...(c.goes?.now ?? [0, 0, 0]));
+        b.uGoneYoung.value.set(...(c.goes?.young ?? [0, 0, 0]));
         b.uEase.value = c.gives?.ease ?? 1;
         b.uEaseDark.value = c.dust?.gives?.ease ?? 1;
         if (c.live) {
-          if (b.stamp !== c.live.stamp) (b.rewrite?.(), (b.stamp = c.live.stamp));
+          if (b.stamp !== c.live.stamp) (b.rewrite?.(c.live), (b.stamp = c.live.stamp));
           for (const s of b.glow) (s.count = Math.max(1, c.live.count)), (s.visible = c.live.count > 0);
           for (const s of b.dust) (s.count = Math.max(1, c.live.dark)), (s.visible = c.live.dark > 0);
         }
         for (const o of [...b.glow, ...b.dust, b.stars]) {
           if (!o) continue;
           // Layered clouds before anything else drawn see-through, one cloud after another as they are listed.
-          if (o.userData.layered) o.renderOrder = -1 + 0.2 * Math.min(turn, 4) + ((o.userData.layer as number) + 1) / 100;
+          if (o.userData.layered) o.renderOrder = -1 + 0.12 * Math.min(turn, 7) + ((o.userData.layer as number) + 1) / 100;
           const [x, y] = turnedBy(c.origin, c.turn ?? 0);
           o.position.set(-x, -y, -c.origin[2]);
           o.rotation.z = c.turn ?? 0;
