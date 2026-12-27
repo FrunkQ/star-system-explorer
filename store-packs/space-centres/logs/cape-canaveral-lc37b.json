@@ -6,6 +6,7 @@
  "pieces": [
   {
    "from_s": -1133654400,
+   "to_s": 803001600,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth",
@@ -15,7 +16,7 @@
    "mark": "recorded",
    "src": "gcat",
    "writer": "pack",
-   "why": "placed to about 20 m"
+   "why": "placed to about 20 m; its towers were brought down on 2025-06-12 (Spectrum News 13)"
   }
  ],
  "events": []

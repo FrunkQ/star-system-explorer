@@ -357,7 +357,7 @@
    "name": "Space Launch Complex 37B",
    "gcat": "cape-canaveral-lc37b",
    "from_s": -1133654400,
-   "to_s": null,
+   "to_s": 803001600,
    "site": "Cape Canaveral",
    "beside_m": 220
   },

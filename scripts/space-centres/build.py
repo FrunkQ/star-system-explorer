@@ -30,6 +30,7 @@ SOURCES = {
     "nasa-opf": "NASA Kennedy, Orbiter Processing Facility: https://science.ksc.nasa.gov/facilities/opf.html",
     "haer-opf3": "Historic American Engineering Record FL-8-11-O, Orbiter Processing Facility High Bay 3",
     "moonport": "Benson and Faherty, Moonport (NASA SP-4204, 1978), appendix B",
+    "news-37": "Spectrum News 13, Space Launch Complex 37 gets demolished (12 June 2025): https://mynews13.com/fl/orlando/space/2025/06/12/space-launch-complex-37-gets-demolished",
     "wiki-39": "Wikipedia, Kennedy Space Center Launch Complex 39 and the pages of its pads and buildings (coordinates)",
     "wiki-crawler": "Wikipedia, Crawlerway (lengths and width)",
     "nsf-39b": "NASASpaceFlight, 2017: https://www.nasaspaceflight.com/2017/05/pad-39b-foundations-hosting-big-rockets/ (building of pad 39B)",
@@ -67,6 +68,8 @@ def beside(a, east, north):
     return round(a[0] + north / k, 6), round(a[1] + east / k / math.cos(math.radians(a[0])), 6)
 
 
+# Pads taken down since, that the catalogue still counts as open: the day, and who says so. The ground was cleared to build on again.
+CLEARED = {"Cape Canaveral LC37B": ("2025-06-12", "news-37")}
 # The pads, set out by the launch pad's own builder (pad_recipes.mjs).
 PAD = json.loads((Path(__file__).resolve().parent / "pad-recipes.json").read_text(encoding="utf-8"))
 
@@ -263,7 +266,10 @@ def pads():
         t = Thing(tid, name, (p["lat"], p["lon"]), p["from"], about, src, KNOWN if p["from_known"] else GUESS, far + ("" if p["from_known"] else "; it stands from half a year before its first launch, which is our guess"))
         t.model = pad_model(kind, recipe)
         t.reach = t.model.reach
-        if p["until"]:
+        cleared = CLEARED.get(f"{p['site']} {p['names'][0]}")
+        if cleared:
+            t.until, t.why = cleared[0], f"{t.why}; its towers were brought down on {cleared[0]} ({SOURCES[cleared[1]].split(',')[0]})"
+        elif p["until"]:
             # Closed: what is left is the bare concrete, which nobody carried away.
             t.until = p["until"]
             old = Thing(f"{tid}-closed", f"{name} (closed)", (p["lat"], p["lon"]), p["until"], about, src, GUESS, f"{far}; that its concrete was left standing is our guess")
