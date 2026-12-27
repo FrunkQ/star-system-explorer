@@ -407,8 +407,10 @@ try {
         });
         // Settled means: within budget (and the badge names any reduction), or every reduction taken and the badge says it is
         // still over. The governor steps only after 10 frames over or 90 under, so a snapshot can fall between a change and
-        // its settling; poll until a snapshot is settled (up to 10 s). A loop that never settles fails.
-        const settled = (x) => (x.ms <= x.budget * 1.15 && (x.level === 0 || /Reduced:/.test(x.badge))) || (x.level === x.max && /Over budget at the plainest setting/.test(x.badge));
+        // its settling; poll until a snapshot is settled (up to 10 s). A loop that never settles fails. Just after a step the
+        // frame time is blank (0 here), not yet measured at the new level: that is not settled (26 Dec 2026, a phone still
+        // stepping down was read as held).
+        const settled = (x) => x.ms > 0 && ((x.ms <= x.budget * 1.15 && (x.level === 0 || /Reduced:/.test(x.badge))) || (x.level === x.max && /Over budget at the plainest setting/.test(x.badge)));
         let s = await snap();
         for (let i = 0; i < 20 && !settled(s); i++) {
           await ph.waitForTimeout(500);
@@ -419,6 +421,19 @@ try {
         console.log(`  Moto G4 emulation, 4x CPU, ${tier} (${s.used}): level ${s.level} of ${s.max}, smoothed frame ${s.ms} ms against ${s.budget} ms, ${s.frames} frames; badge "${s.badge}"`);
         assert.ok(s.frames > 20, "it kept drawing");
         assert.ok(settled(s), `the governor holds the budget, or takes every reduction and says it is still over: ${JSON.stringify(s)}`);
+        if (tier === "auto") {
+          // The card's own small globe is scrolled out of sight above: it waits, and draws once it comes near. Drawn unseen,
+          // its first frame's shaders held this page for 11 s, and the main globe stood still (26 Dec 2026).
+          await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+          const small = ph.locator("canvas[data-true-globe='drawn']");
+          await small.waitFor({ state: "attached", timeout: 30000 });
+          await ph.waitForTimeout(500);
+          const unseen = await small.evaluate((c) => ({ bottom: c.getBoundingClientRect().bottom, rest: c.dataset.rest ?? null }));
+          assert.ok(unseen.bottom < -100, `the card's globe is out of sight here: ${JSON.stringify(unseen)}`);
+          assert.equal(unseen.rest, null, "a globe out of sight is not drawn");
+          await small.evaluate((c) => c.scrollIntoView({ block: "center" }));
+          await ph.waitForFunction(() => !!document.querySelector("canvas[data-true-globe]")?.dataset.rest, null, { timeout: 30000 });
+        }
         await ctx.close();
       }
     }
