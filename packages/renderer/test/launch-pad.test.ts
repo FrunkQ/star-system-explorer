@@ -3,11 +3,12 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { PartsPalette } from "../../ui-contract/src/index.ts";
 import { builtModel } from "../src/ground-built.ts";
-import { launchPad, PAD_LOOKS } from "../src/launch-pad.ts";
+import { launchPad, PAD_LOOKS, STANDING_PADS, standingPad } from "../src/launch-pad.ts";
 import { LAUNCH } from "../src/launch-pieces.ts";
 import { placeBuild } from "../src/ship-build.ts";
 
-const palette = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8")).provides.other.palette as PartsPalette;
+const pack = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8")).provides.other as { palette: PartsPalette; designs: { id: string; class: string; made: { build: { parts: unknown } } }[] };
+const palette = pack.palette;
 const saturn = { length_m: 110.6, width_m: 10.06, hold_m: 3.7, widths_m: [[0, 10.06], [67, 6.6], [92, 3.9]] as [number, number][] };
 
 test("a pad of every look stands on one slab for a rocket of any size, with nothing left out", () => {
@@ -50,4 +51,12 @@ test("an arm ends at the skin of the stage it reaches, and swings from the tower
 
 test("the palette has a part for everything a pad is drawn from", () => {
   for (const roof of LAUNCH) assert.ok(palette.parts.some((p) => p.id === roof && p.shape.roof === roof), roof);
+});
+
+test("the parts pack holds a pad of each look as launchPad sets it out (node scripts/launch-pads.mjs, then build-base-parts.py)", () => {
+  for (const p of STANDING_PADS) {
+    const d = pack.designs.find((x) => x.id === p.id);
+    assert.equal(d?.class, "site", p.id);
+    assert.deepEqual(d!.made.build.parts, standingPad(p).parts, p.id);
+  }
 });

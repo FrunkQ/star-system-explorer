@@ -185,3 +185,23 @@ export function launchPad(ask: PadAsk): LaunchPad {
   if (!ask.bare) for (const [i, m3] of tanks.slice(0, 2).entries()) on(`tank-${i + 1}`, "room-tank", "slab", 0.72 * radius, (0.45 - 0.75 * i) * radius, 3.4 * Math.cbrt(m3 / (3.4 * Math.PI)), Math.cbrt(m3 / (3.4 * Math.PI)), PAINT.white);
   return { build: { format: "sse.build/1", name: ask.name ?? "Frontier launch pad", parts }, stand_m: 0.6 + table, clear_m: 0.6 + tall, radius_m: radius, flame: [], moves };
 }
+
+/** A pad standing ready in the parts pack, for whoever wants one by a base with no rocket picked yet. */
+export interface StandingPad {
+  id: string;
+  name: string;
+  about: string;
+  ask: PadAsk;
+}
+export const STANDING_PADS: readonly StandingPad[] = [
+  { id: "launch-pad-apollo", name: "Launch pad, Moon rocket", about: "A raised pad with a flame trench, a steel mount and a tall red tower, for a rocket the size of a Saturn V", ask: { look: "apollo", rocket: { length_m: 110.6, width_m: 10.06, hold_m: 3.7, widths_m: [[0, 10.06], [67, 6.6], [92, 3.9]] } } },
+  { id: "launch-pad-modern", name: "Launch pad, modern", about: "A low mount, a slim walled tower with one crew arm, and four lightning masts, for a rocket 70 m tall", ask: { look: "modern", rocket: { length_m: 70, width_m: 5 } } },
+  { id: "launch-pad-frontier", name: "Launch pad, frontier", about: "A steel ring on legs over a cone, a light mast and two tanks, for a rocket 30 m tall", ask: { look: "frontier", rocket: { length_m: 30, width_m: 3 } } },
+];
+/** It as the parts pack keeps it, to the millimetre. */
+export const standingPad = (p: StandingPad): { id: string; name: string; about: string; parts: BuiltPart[] } => ({
+  id: p.id,
+  name: p.name,
+  about: p.about,
+  parts: JSON.parse(JSON.stringify(launchPad(p.ask).build.parts, (_, v: unknown) => (typeof v === "number" ? Math.round(v * 1000) / 1000 : v))) as BuiltPart[],
+});

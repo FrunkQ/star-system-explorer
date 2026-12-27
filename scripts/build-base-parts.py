@@ -772,11 +772,11 @@ def generic_parts():
     out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "src": "geometry"}
     # What a rocket leaves from (LP2; Alex, 27 Dec 2026: "maybe even add a launch padmso we can see a takeoff vodeo"):
     # renderer launch-pieces.ts draws them, launch-pad.ts sets them out for a rocket. Each stretches to the rocket's size.
-    for lid, name, w, d, h, kind in (("mound", "raised pad with a flame trench", 99.0, 119.0, 14.6, "bay"), ("mount", "launch mount over a flame hole", 41.0, 49.0, 14.3, "bay"),
+    for lid, name, w, d, h, kind in (("mound", "raised pad with a flame trench", 99.0, 119.0, 14.6, "truss"), ("mount", "launch mount over a flame hole", 41.0, 49.0, 14.3, "truss"),
                                      ("clamp", "hold-down clamp", 2.4, 4.0, 3.7, "truss"), ("tower", "launch tower, open frame", 12.2, 12.2, 116.0, "truss"),
                                      ("clad", "launch tower, walled", 12.2, 12.2, 80.0, "truss"), ("crane", "hammerhead crane", 6.0, 24.0, 9.0, "truss"),
                                      ("arm", "launch tower arm", 10.0, 10.0, 2.6, "truss"), ("mast", "lightning mast", 6.0, 6.0, 60.0, "truss"),
-                                     ("ramp", "crawler ramp", 40.0, 292.0, 14.6, "bay"), ("ring", "launch ring on legs", 8.0, 8.0, 5.0, "truss")):
+                                     ("ramp", "crawler ramp", 40.0, 292.0, 14.6, "truss"), ("ring", "launch ring on legs", 8.0, 8.0, 5.0, "truss")):
         room(f"launch-{lid}", name, 1, 1, opening="blind", roof=f"launch-{lid}", height=h)
         out[-1]["kind"] = kind
         out[-1]["shape"] |= {"radius_m": w / 2, "span_m": d}
@@ -1181,7 +1181,7 @@ GROUPS = [
 def ground_designs():
     return [{"format": "sse.design/1", "id": d["id"], "name": d["name"], "class": "site", "about": d["about"],
              "made": {"build": {"format": "sse.build/1", "name": d["name"], **({"crew": d["crew"]} if "crew" in d else {}), "parts": d["parts"]}}}
-            for d in GROUND_DESIGNS]
+            for d in GROUND_DESIGNS + json.loads((ROOT / "scripts/launch-pads.json").read_text())]
 
 
 def lander_designs():
