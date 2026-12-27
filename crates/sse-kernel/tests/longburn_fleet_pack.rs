@@ -63,4 +63,19 @@ fn every_ship_is_summed() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:?}");
+    // Coasting on its tow line, the hauler's crew stand on something like Mars's pull.
+    let r = ask(
+        &mut k,
+        json!({"op": "ship_sums", "design": "sse.longburn-fleet.ice-hauler"}),
+    );
+    let states = r["sums"]["states"].as_array().unwrap();
+    let turning = states.iter().find(|s| s["id"] == "turning").unwrap();
+    let deck = turning["spin"]["decks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["part"] == "decks")
+        .unwrap();
+    let felt = deck["felt_g"].as_f64().unwrap();
+    assert!((0.3..0.45).contains(&felt), "{felt} g");
 }
