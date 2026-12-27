@@ -55,6 +55,16 @@ test("parts clip end to end on the axis and onto the hull, the stern at 0", asyn
   assert.ok(at.dish!.z > 1.99);
 });
 
+test("a part tried behind the stern leaves the build where it was", () => {
+  const { placed } = placeBuild(stack, PALETTE);
+  const more: BuildRecipe = { ...stack, parts: [...stack.parts, { key: "ghost", part: "tank-4m", on: "engine", place: "behind" }] };
+  const trying = placeBuild(more, PALETTE, 1).placed;
+  for (const q of placed) assert.equal(trying.find((t) => t.key === q.key)!.x0, q.x0, q.key);
+  assert.ok(trying.find((t) => t.key === "ghost")!.x0 < 0, "the tried part hangs behind the stern");
+  // Once it is on for good, the new stern is at 0.
+  assert.equal(Math.min(...placeBuild(more, PALETTE).placed.map((q) => q.x0)), 0);
+});
+
 test("a build draws in the 3D model like any ship", async () => {
   const l = (await lay(stack));
   assert.ok(l.pieces.length >= 4, "parts laid out as pieces");
