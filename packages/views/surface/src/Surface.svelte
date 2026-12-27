@@ -1015,14 +1015,21 @@
   let starFor = $state("");
   /** For a film (scripts/trailer/ground-ages.mjs, the event `sse-film-star`): how many of its cells' lives the star's surface has run, in place of its own clock. */
   let starFilmed = $state<number | null>(null);
+  /** And the event `sse-film-clock`: the second the waves, the cloud, the rain and the flames stand at, in place of the running clock. */
+  let clockFilmed = $state<number | null>(null);
   $effect(() => {
-    const to = (e: Event) => (starFilmed = Number((e as CustomEvent<number>).detail));
-    host?.addEventListener("sse-film-star", to);
-    return () => host?.removeEventListener("sse-film-star", to);
+    const star = (e: Event) => (starFilmed = Number((e as CustomEvent<number>).detail));
+    const clock = (e: Event) => (clockFilmed = Number((e as CustomEvent<number>).detail));
+    host?.addEventListener("sse-film-star", star);
+    host?.addEventListener("sse-film-clock", clock);
+    return () => {
+      host?.removeEventListener("sse-film-star", star);
+      host?.removeEventListener("sse-film-clock", clock);
+    };
   });
   const starLiveKey = $derived(!watching && scene && worldNow?.star && world && Math.asin(world.sun_radius) >= STAR_FACE_FROM / 2 ? starKey(system, worldNow.star, starGiven(scene, worldNow.star)) : "");
   /** GD1, for a film: the ground is laid for the date shown, baked, its star's own face read, and drawn since. */
-  const readyFor = $derived(laidFor === grows && !plantsBusy && !hazeBusy && (!then || kFor === dateKey) && starFor === starLiveKey ? (starFilmed === null ? dateKey : `${dateKey}|${starFilmed}`) : null);
+  const readyFor = $derived(laidFor === grows && !plantsBusy && !hazeBusy && (!then || kFor === dateKey) && starFor === starLiveKey ? [dateKey, starFilmed, clockFilmed].filter((x) => x !== null).join("|") : null);
   const pictureWhole = $derived(phase === "down" && groundStill && readyFor !== null && wholeAt === readyFor);
   const starName = $derived(scene?.subjects.find((x) => x.address === worldNow?.star)?.label ?? "Its star");
   const thenSays = $derived(then && subject ? dateWords(then, { world: subject.label, star: starName }, then_k, thenAir?.burning) : []);
@@ -2732,6 +2739,7 @@
   const stopped = () => !watching && ctx?.workspace.clock?.rate === 0;
   const flashTimeAt = (now: number) => (stopped() ? null : timesAt(now)[1]);
   function timesAt(now: number): [number, number] {
+    if (clockFilmed !== null) return [clockFilmed, clockFilmed];
     const clk = watching ? null : (ctx?.workspace.clock ?? null);
     const seaT = clk ? clockAt(clk, now) : now / 1000;
     const seaTime = seaT - Math.floor(seaT / SEA_WRAP_S) * SEA_WRAP_S;

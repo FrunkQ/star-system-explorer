@@ -301,7 +301,7 @@ export interface ViewSession {
   /** One system through the formation pipeline; writes nothing (GM only). */
   runFormation(req: FormationRequest): Promise<{ ok: true; result: FormationRan } | { ok: false; code: string; message: string }>;
   /** Age a system forward on a branch (T2); GM only. */
-  lookAhead(system: SystemSpec, target_myr: number): Promise<{ ok: true; result: LookedAhead } | { ok: false; code: string; message: string }>;
+  lookAhead(system: SystemSpec, target_myr: number, also_s?: readonly number[]): Promise<{ ok: true; result: LookedAhead } | { ok: false; code: string; message: string }>;
   /** Keep a look-ahead as history, optionally moving the system's "now"; GM only. */
   commitLookAhead(branch: string, move_now_myr?: number, write_back?: boolean): Promise<{ ok: true; event_id: string; state_hash: string; aged_event?: string; aged_at_myr?: number } | { ok: false; code: string; message: string }>;
   /** Write an imported save or a formation run into the open universe as history (GM only). */
@@ -1622,12 +1622,15 @@ export class Session implements ViewSession {
     return r.type === "formation_ran" ? { ok: true, result: r as unknown as FormationRan } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  /** Age a system forward on a branch of its own (T2). The main line does not move until the branch is committed. */
-  async lookAhead(system: SystemSpec, target_myr: number): Promise<{ ok: true; result: LookedAhead } | { ok: false; code: string; message: string }> {
+  /**
+   * Age a system forward on a branch of its own (T2). The main line does not move until the branch is committed.
+   * `also_s`: dates to have a step at besides the run's own, seconds after the star's birth (a film's pictures).
+   */
+  async lookAhead(system: SystemSpec, target_myr: number, also_s?: readonly number[]): Promise<{ ok: true; result: LookedAhead } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master looks ahead" };
     // A write (it opens a branch of the chronicle): logged, so a player's kernel opens the same look-ahead at the same
     // point and keeping it replays to the same state.
-    const w = await this.#write("look_ahead", { system: JSON.parse(JSON.stringify(system)) as Json, target_myr });
+    const w = await this.#write("look_ahead", { system: JSON.parse(JSON.stringify(system)) as Json, target_myr, ...(also_s?.length ? { settings: { ...((await this.settings(["time"])).time as Record<string, Json>), also_s: [...also_s] } } : {}) });
     if (!w.ok) return w;
     if (w.reply.type !== "looked_ahead") return { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
     const result = w.reply as unknown as LookedAhead;

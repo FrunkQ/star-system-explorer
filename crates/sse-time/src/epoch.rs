@@ -45,6 +45,11 @@ pub struct TimeSettings {
     pub outflow_steps: u32,
     #[serde(default)]
     pub outflow_s: [f64; 2],
+    /// Dates the asker wants a step at besides the run's own, seconds after
+    /// the star's birth: a film has one for every picture. They are read off
+    /// the same run, so asking for more of them changes nothing it says.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also_s: Vec<f64>,
     /// A pair closer than this many mutual Hill radii opens a detailed window.
     pub window_hill: f64,
     pub window_years: f64,
