@@ -234,12 +234,13 @@ export interface Plan {
   reductions: string[];
 }
 
-/** The steps that apply from `tier` downwards, in order, following any tier falls. */
-export function stepsFrom(doc: RecipeDoc, tier: Tier): DegradeStep[] {
+/** The steps that apply from `tier` downwards, in order, following any tier falls. `held`: the tier was chosen, not
+ * placed, so the picture may be drawn smaller but never falls to a tier that leaves things out. */
+export function stepsFrom(doc: RecipeDoc, tier: Tier, held = false): DegradeStep[] {
   const out: DegradeStep[] = [];
   let t = tier;
   for (const st of doc.degrade) {
-    if (st.tiers && !st.tiers.includes(t)) continue;
+    if ((st.tiers && !st.tiers.includes(t)) || (held && "tier" in st)) continue;
     out.push(st);
     if ("tier" in st) t = st.tier;
   }
@@ -247,10 +248,10 @@ export function stepsFrom(doc: RecipeDoc, tier: Tier): DegradeStep[] {
 }
 
 /** How many degrade levels a recipe has from a tier. */
-export const maxLevel = (doc: RecipeDoc, tier: Tier) => stepsFrom(doc, tier).length;
+export const maxLevel = (doc: RecipeDoc, tier: Tier, held = false) => stepsFrom(doc, tier, held).length;
 
 /** The concrete plan. Knob values are 0 to 1 (absent: the knob's default). Throws if the recipe does not declare the tier. */
-export function plan(doc: RecipeDoc, library: readonly PassSpec[], tier: Tier, level = 0, knobs: Record<string, number> = {}): Plan {
+export function plan(doc: RecipeDoc, library: readonly PassSpec[], tier: Tier, level = 0, knobs: Record<string, number> = {}, held = false): Plan {
   if (!doc.tiers.includes(tier)) throw new Error(`recipe ${doc.id} does not declare tier ${tier}`);
   const params = new Map<string, Record<string, Json>>();
   for (const use of doc.passes) {
@@ -270,7 +271,7 @@ export function plan(doc: RecipeDoc, library: readonly PassSpec[], tier: Tier, l
   let scale = 1;
   const dropped = new Set<string>();
   const reductions: string[] = [];
-  const steps = stepsFrom(doc, tier);
+  const steps = stepsFrom(doc, tier, held);
   const lv = Math.max(0, Math.min(level, steps.length));
   for (const st of steps.slice(0, lv)) {
     reductions.push(st.says);

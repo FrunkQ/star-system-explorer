@@ -15,6 +15,7 @@
 //! galaxy envelope (`Local::gas_pc3`), over the gas column that gives one
 //! magnitude, scaled by the gas's metallicity (dust follows metals).
 
+use crate::patch::KMS_PC_MYR;
 use crate::stars::{StarSystem, Stars};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -46,10 +47,8 @@ pub struct SkyParams {
     /// falls inside.
     pub radius_margin_mag: f64,
     /// Y4: how far other galaxies are looked for from our own halo's place
-    /// (GZ12: the universe's home halo), and the radius inside which a web
-    /// halo is taken to be part of our own (fudge F37).
+    /// (GZ12: the universe's home halo).
     pub galaxy_reach_mpc: f64,
-    pub home_exclusion_mpc: f64,
     /// F17: the kinds of cloud the dust sits in. The gas gives a sight
     /// line's mean extinction; the clouds decide how it falls, as a keyed
     /// whole number of clouds of each kind, so most short sight lines are
@@ -112,7 +111,6 @@ impl Default for SkyParams {
             top_lsun: 1.0e6,
             radius_margin_mag: 0.5,
             galaxy_reach_mpc: 12.0,
-            home_exclusion_mpc: 0.3,
             clouds: spitzer_clouds(),
             satellites: SatelliteParams::default(),
         }
@@ -280,12 +278,23 @@ impl Stars<'_> {
         self.sky_walk_part(radii_pc, observer, t_myr, None)
     }
 
-    /// The walk's centre: the observer in grid coordinates (pc) at `t_myr`.
-    /// The stars were laid in the grid as its frame began and have turned
-    /// with it since, so the grid is read where it is now: a frame's turning
-    /// is some 20 pc at the Sun's radius.
+    /// The walk's centre (grid pc) at `t_myr`: where the stars now round the
+    /// observer were laid as their frame began. They have gone round with the
+    /// disc since, at the galaxy's own speed there, while the grid turns at
+    /// one rate everywhere: a frame's turning is some 20 pc at the Sun's
+    /// radius, and the two part by several.
+    // plumbing: turns a place back by a speed over a radius times a time.
     pub fn walk_centre(&self, observer: [f64; 3], t_myr: f64) -> [f64; 3] {
-        self.to_grid(observer, t_myr)
+        let [x, y, z] = observer;
+        let (t0, since) = self.laid(t_myr);
+        let r = m::hypot(x, y);
+        let back = if r > 0.0 {
+            self.env.circular(r / 1000.0).0 * KMS_PC_MYR / r * since
+        } else {
+            0.0
+        };
+        let (c, s) = (m::cos(back), m::sin(back));
+        self.to_grid([x * c + y * s, y * c - x * s, z], t0)
     }
 
     /// Which octant round a walk's centre (grid pc) a cell's centre lies in:

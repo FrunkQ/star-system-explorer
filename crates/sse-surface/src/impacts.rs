@@ -647,6 +647,13 @@ impl CraterField {
         self.laws.saturation(&self.s, made, d_km)
     }
 
+    /// Craters at least `d_km` across dug on each km² each second now: the
+    /// history's own production over its last million years, before anything
+    /// wears them.
+    pub fn made_now_km2_s(&self, d_km: f64) -> f64 {
+        self.n_prod(d_km, self.epoch - 1.0, self.epoch) / crate::creep::MYR_S
+    }
+
     /// Kept by saturation at size d.
     fn n_kept(&self, d_km: f64) -> f64 {
         self.crowding(d_km).kept

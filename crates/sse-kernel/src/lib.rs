@@ -55,6 +55,7 @@ mod conventions;
 #[cfg(test)]
 mod conventions_tests;
 mod cosmos;
+mod dams;
 mod descent;
 mod dressing;
 #[cfg(test)]
@@ -93,6 +94,8 @@ mod fly_tests;
 #[cfg(test)]
 mod flying_tests;
 #[cfg(test)]
+mod for_all_mankind_tests;
+#[cfg(test)]
 mod form_tests;
 mod formation_record;
 #[cfg(test)]
@@ -112,6 +115,7 @@ mod galaxy_ink_tests;
 mod galaxy_light;
 #[cfg(test)]
 mod galaxy_light_tests;
+mod galaxy_spin;
 #[cfg(test)]
 mod galaxy_tails_tests;
 mod giant_colour;
@@ -167,6 +171,8 @@ mod names_tests;
 mod nav;
 #[cfg(test)]
 mod nav_ephemeris_tests;
+#[cfg(test)]
+mod nine_homes;
 #[cfg(test)]
 mod one_builder_tests;
 #[cfg(test)]
@@ -240,6 +246,9 @@ mod stability_tests;
 mod star_elements;
 #[cfg(test)]
 mod star_elements_tests;
+mod star_weather;
+#[cfg(test)]
+mod star_weather_tests;
 #[cfg(test)]
 mod starters_tests;
 #[cfg(test)]
@@ -1564,11 +1573,13 @@ pub(crate) fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::A
 /// The blocks the kernel adds to the library: the logic set (J2:
 /// `logic.*`, `world.*`, `chance.*`) and the code blocks of crates above
 /// the physics (CB2: the climate's stages, `sse.climate.*`; RB6: the
-/// ground's shapes, `sse_surface::profiles`).
+/// ground's shapes, `sse_surface::profiles`; RB6w: the weather's,
+/// `sse.weather.*`).
 pub(crate) fn kernel_blocks(r: &mut sse_flow::AtomRegistry) {
     sse_logic::register(r);
     sse_climate::stages::register(r);
     sse_surface::profiles::register(r);
+    sse_weather::stages::register(r);
 }
 
 /// The system a NAV op reads: a NAV `fixture`, an inline `nav` system, or a

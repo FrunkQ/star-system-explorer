@@ -72,7 +72,7 @@ test("a card's own level and the levels it can be zoomed into from", () => {
   assert.equal(cardRung({ scale: "world", instrument: "sse.workspace.gm.surface", selected: "u:sol/earth" }), "site");
   const from = zoomFroms(card());
   assert.ok(from.includes("system") && from.includes("galaxy") && from.includes("web"));
-  assert.ok(!from.includes("world") && !from.includes("stars"), "not its own level, nor a held one");
+  assert.ok(from.includes("stars") && !from.includes("world"), "not its own level");
 });
 
 test("the dials: one smooth zoom turns the HUD and words off with it", () => {

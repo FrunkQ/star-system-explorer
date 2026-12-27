@@ -2,14 +2,14 @@
 // recipe, draws it, measures every frame, lets the governor walk the degrade
 // order, and reports what it did so the view can show the quality badge.
 // Presentation only: nothing here reaches the kernel or the state hash.
-import { constant, cubeDirection, perf, type Globe, type Tier, type ZoneMap } from "../../ui-contract/src/index.ts";
+import { constant, cubeDirection, perf, pictureTime, type Globe, type Tier, type ZoneMap } from "../../ui-contract/src/index.ts";
 import { iceAges, iceAgeWords, layersFor, narrateFrame, pickAt, recolour, type LayerSpec, type TimeLapse } from "./timelapse.ts";
 import { narrateWeather, weatherAt, withWeather, type WeatherMap } from "./weather.ts";
 import { withFace } from "./globe-face.ts";
 import { withZones } from "./globe-zones.ts";
 import { flowFace, type AirFlow } from "./true-air.ts";
 import type { TrueTexture } from "./true-look.ts";
-import { badge, Governor, type Badge } from "./governor.ts";
+import { badge, FrameTimes, Governor, sureOf, type Badge } from "./governor.ts";
 import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, pickRecipe, plan, TIER_ORDER, withGrid, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
 import { drawCanvas } from "./canvas.ts";
 import { lightDir, narrate, prepare, relief as reliefOf, type Prepared } from "./surface.ts";
@@ -196,7 +196,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
   let gov: Governor | null = null;
   let govKey = "";
   let tierNote = "";
-  let lastFrameAt = -1;
+  const frameTimes = new FrameTimes();
   let frames = 0;
   let spinFrom: { t: number; lon: number } | null = null;
   const times: number[] = [];
@@ -232,8 +232,11 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
   const full = () => Math.round(o.size_px * ratio());
 
   let startTier: Tier = "canvas";
+  // The person's own Quality: slow frames are met with a smaller picture, never with a plainer tier (true-run.ts).
+  let chosen = false;
   async function chooseTier() {
     const want = o.tier;
+    chosen = false;
     // What the device can draw on: read once a page (probe-gpu.ts), never by building a renderer to find out.
     const caps = !gpuFailed && (want === "auto" || want === "gpu-basic" || want === "gpu-high" || want === "gpu-ultra") ? await deviceCaps().catch(() => null) : null;
     const gpuKind = caps?.backend ?? null;
@@ -249,6 +252,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
       const speed = caps && hasGpu ? await deviceSpeed({ ...caps, backend: gpuKind }) : null;
       const placed: Placement = place({ caps: { backend: gpuKind, compute: gpuKind === "webgpu" && !!caps?.compute }, probe: speed, pixels: full() * full(), recipe: doc, library: o.library, choice: quality(), heat_ceiling: heat.ceiling });
       startTier = placed.tier;
+      chosen = placed.by === "choice";
       tierNote = placed.note;
     } else if ((want === "gpu-basic" || want === "gpu-high" || want === "gpu-ultra") && !hasGpu) {
       startTier = "canvas";
@@ -268,15 +272,15 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
   function current(): { doc: RecipeDoc; stood_in?: string; plan: Plan; budget: number } | null {
     const r = recipe(startTier);
     if (!r) return null;
-    const key = `${r.doc.id}|${startTier}|${o.size_px}|${JSON.stringify(o.knobs)}|${o.budget_ms}`;
+    const key = `${r.doc.id}|${startTier}|${chosen}|${o.size_px}|${JSON.stringify(o.knobs)}|${o.budget_ms}`;
     const budget = o.budget_ms ?? r.doc.budget_ms?.[startTier] ?? DEFAULT_BUDGET_MS[startTier];
     if (!gov || govKey !== key) {
       const keep = gov && govKey.split("|")[0] === r.doc.id && govKey.split("|")[1] === startTier ? gov.level : 0;
-      gov = new Governor(maxLevel(r.doc, startTier), { budget_ms: budget }, Math.min(keep, maxLevel(r.doc, startTier)));
+      gov = new Governor(maxLevel(r.doc, startTier, chosen), { budget_ms: budget, sure: sureOf(startTier) }, Math.min(keep, maxLevel(r.doc, startTier, chosen)));
       govKey = key;
     }
     const level = o.governor ? gov.level : 0;
-    return { ...r, plan: withGrid(plan(r.doc, o.library, startTier, level, o.knobs), o.grid), budget };
+    return { ...r, plan: withGrid(plan(r.doc, o.library, startTier, level, o.knobs, chosen), o.grid), budget };
   }
 
   /** The surface to show now: the prepared tiles, recoloured by a time lapse, a face or the weather. */
@@ -362,9 +366,8 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     // it (VP4; estimated from the passes' declared costs until per-pass GPU timing lands).
     perf.record("render.globe", work, { detail: pl.tier });
     if (perf.enabled) for (const x of passShares(pl, o.library, full() * full(), speedNow())) perf.record("render.pass", work * x.share, { detail: `${x.pass} (${pl.tier}, estimated share)` });
-    // Continuous frames: the interval between them is the frame time; a lone frame: its own work.
-    const ms = lastFrameAt >= 0 && now - lastFrameAt < 250 ? Math.max(work, now - lastFrameAt) : work;
-    lastFrameAt = o.spin ? now : -1;
+    // Held, frames come at the pace of the steps (a film being captured), which says nothing of the frame itself.
+    const ms = frameTimes.took(now, work, !!o.spin && !pictureTime.held());
     times.push(ms);
     if (times.length > 240) times.shift();
     let moved = false;
@@ -372,7 +375,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
       const pixels = full() * full();
       const est = estimateMs(pl, o.library, pixels);
       const r = est > 0 && Number.isFinite(gov.ewma) ? gov.ewma / est : null;
-      const move = gov.sample(ms, (lv) => (r === null ? null : estimateMs(plan(cur.doc, o.library, startTier, lv, o.knobs), o.library, pixels) * r));
+      const move = gov.sample(ms, (lv) => (r === null ? null : estimateMs(plan(cur.doc, o.library, startTier, lv, o.knobs, chosen), o.library, pixels) * r));
       if (move) moved = true;
       // Three steps down inside a minute: a hot device. Lower the ceiling for the visit and place again.
       if (move === "down" && o.tier === "auto" && heat.down(now, startTier)) replace();

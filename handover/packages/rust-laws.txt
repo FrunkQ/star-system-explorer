@@ -1,6 +1,8 @@
 # Rust laws ledger (scripts/audit-rust-laws.py). It may only shrink.
 # path::function: physics maths in Rust that runs no block. Move the law into a block and run it
 # through sse_physics (or mark true plumbing `// plumbing: <why>`), then `audit-rust-laws.py --shrink`.
+# path plumbing N: how many `// plumbing:` marks the file holds. May only shrink; a new mark is written here by
+# hand with its reason: `path plumbing N grew YYYY-MM-DD: why`.
 crates/sse-activity/src/lib.rs::cycle_factor
 crates/sse-activity/src/lib.rs::direction
 crates/sse-activity/src/lib.rs::flare
@@ -62,15 +64,14 @@ crates/sse-climate/src/water.rs::fu_evaporation
 crates/sse-climate/src/water.rs::phi
 crates/sse-climate/src/wind.rs::expect
 crates/sse-codes/src/lib.rs::sig_figures
+crates/sse-cosmos/src/assembly.rs::count
 crates/sse-cosmos/src/assembly.rs::mass_today_for
-crates/sse-cosmos/src/assembly.rs::tree
 crates/sse-cosmos/src/cosmology.rs::atoms
 crates/sse-cosmos/src/cosmology.rs::collapse_redshift
 crates/sse-cosmos/src/cosmology.rs::comoving_mpc
 crates/sse-cosmos/src/cosmology.rs::dark_energy
 crates/sse-cosmos/src/cosmology.rs::e
 crates/sse-cosmos/src/cosmology.rs::erfc
-crates/sse-cosmos/src/cosmology.rs::growth
 crates/sse-cosmos/src/cosmology.rs::growth_exact
 crates/sse-cosmos/src/cosmology.rs::growth_stepped
 crates/sse-cosmos/src/cosmology.rs::growth_steps
@@ -126,10 +127,6 @@ crates/sse-cosmos/src/haloes.rs::bin_table
 crates/sse-cosmos/src/haloes.rs::cell_from
 crates/sse-cosmos/src/haloes.rs::correa
 crates/sse-cosmos/src/haloes.rs::dn_dlnm
-crates/sse-cosmos/src/haloes.rs::fmbk_rate
-crates/sse-cosmos/src/haloes.rs::link_neighbours
-crates/sse-cosmos/src/haloes.rs::mass_at
-crates/sse-cosmos/src/haloes.rs::place
 crates/sse-cosmos/src/haloes.rs::poisson
 crates/sse-cosmos/src/haloes.rs::st_bias
 crates/sse-cosmos/src/haloes.rs::st_f
@@ -145,9 +142,7 @@ crates/sse-cosmos/src/infall.rs::new#2
 crates/sse-cosmos/src/infall.rs::nfw_mu
 crates/sse-cosmos/src/infall.rs::slice
 crates/sse-cosmos/src/infall.rs::step_from
-crates/sse-cosmos/src/ledger.rs::at
 crates/sse-cosmos/src/ledger.rs::cell
-crates/sse-cosmos/src/ledger.rs::new
 crates/sse-cosmos/src/nucleus.rs::light
 crates/sse-cosmos/src/nucleus.rs::nucleus
 crates/sse-cosmos/src/nucleus.rs::seen_from
@@ -205,62 +200,15 @@ crates/sse-cosmos/src/web.rs::spacing
 crates/sse-cosmos/src/web.rs::sym3_eigenvalues
 crates/sse-cosmos/src/web.rs::threshold
 crates/sse-cosmos/src/web.rs::tweb_draws
-crates/sse-cosmos/src/web_light.rs::at
-crates/sse-cosmos/src/web_light.rs::half_mass_gyr
-crates/sse-cosmos/src/web_light.rs::new
 crates/sse-field/src/belts.rs::bands_of
 crates/sse-field/src/belts.rs::moon_grounds
 crates/sse-field/src/glow.rs::levels
 crates/sse-field/src/lib.rs::own_shields
 crates/sse-field/src/sol.rs::solar_system
-crates/sse-formation/src/accrete.rs::add_mass
-crates/sse-formation/src/accrete.rs::coalesce
-crates/sse-formation/src/accrete.rs::collect_dust_dole
-crates/sse-formation/src/accrete.rs::critical_mass
-crates/sse-formation/src/accrete.rs::duration_years
-crates/sse-formation/src/accrete.rs::dust_density
-crates/sse-formation/src/accrete.rs::from_history
-crates/sse-formation/src/accrete.rs::mass_density
-crates/sse-formation/src/accrete.rs::new
-crates/sse-formation/src/accrete.rs::run
-crates/sse-formation/src/disc.rs::claim_bands
-crates/sse-formation/src/disc.rs::cum
-crates/sse-formation/src/disc.rs::disc_draws
-crates/sse-formation/src/disc.rs::irradiation_temperature
-crates/sse-formation/src/disc.rs::line_at
-crates/sse-formation/src/disc.rs::mass_at
-crates/sse-formation/src/disc.rs::mdot_at
-crates/sse-formation/src/disc.rs::midplane_temperature
-crates/sse-formation/src/disc.rs::mix
-crates/sse-formation/src/disc.rs::new
-crates/sse-formation/src/disc.rs::sigma_at
-crates/sse-formation/src/disc.rs::viscous_time
-crates/sse-formation/src/early.rs::envelope_thickness
 crates/sse-formation/src/early.rs::xuv_fluence
-crates/sse-formation/src/growth.rs::core_gas_fraction
 crates/sse-formation/src/growth.rs::grow
-crates/sse-formation/src/growth.rs::isolation_mass
-crates/sse-formation/src/growth.rs::kh_time
-crates/sse-formation/src/growth.rs::omega
-crates/sse-formation/src/growth.rs::pebble_efficiency
-crates/sse-formation/src/growth.rs::scale_height
-crates/sse-formation/src/history.rs::state_at
-crates/sse-formation/src/inherit.rs::z_of_feh
-crates/sse-formation/src/leftovers.rs::diameter_km
 crates/sse-formation/src/leftovers.rs::leftovers
-crates/sse-formation/src/leftovers.rs::resolve
-crates/sse-formation/src/leftovers.rs::weight
-crates/sse-formation/src/leftovers.rs::weight_sum
-crates/sse-formation/src/leftovers.rs::zeta_tail
-crates/sse-formation/src/lifeline.rs::giant_luminosity
-crates/sse-formation/src/lifeline.rs::helium_star_luminosity
-crates/sse-formation/src/lifeline.rs::helium_star_mass
-crates/sse-formation/src/lifeline.rs::helium_star_radius
 crates/sse-formation/src/lifeline.rs::new
-crates/sse-formation/src/lifeline.rs::state_at
-crates/sse-formation/src/lifeline.rs::white_dwarf_radius_rsun
-crates/sse-formation/src/multiple.rs::node
-crates/sse-formation/src/pins.rs::score
 crates/sse-formation/src/pins.rs::solve
 crates/sse-formation/src/secular.rs::advance owed RB6 2026-12-15
 crates/sse-formation/src/secular.rs::build owed RB6 2026-12-15
@@ -280,21 +228,8 @@ crates/sse-formation/src/secular.rs::self_table owed RB6 2026-12-15
 crates/sse-formation/src/secular.rs::shares owed RB6 2026-12-15
 crates/sse-formation/src/secular.rs::tilt_reach owed RB6 2026-12-15
 crates/sse-formation/src/secular.rs::x_of_e owed RB6 2026-12-15
-crates/sse-formation/src/spectral.rs::locus_at
-crates/sse-formation/src/spectral.rs::log_g
-crates/sse-formation/src/spectral.rs::on_scale
-crates/sse-formation/src/spectral.rs::samples
-crates/sse-formation/src/stars.rs::critical_ratio
-crates/sse-formation/src/stars.rs::kroupa_quantile
-crates/sse-formation/src/violent.rs::angmom
-crates/sse-formation/src/violent.rs::collide
 crates/sse-formation/src/violent.rs::hill
-crates/sse-formation/src/violent.rs::next_pair
-crates/sse-formation/src/violent.rs::nice
-crates/sse-formation/src/violent.rs::rayleigh
-crates/sse-formation/src/violent.rs::scatter
 crates/sse-formation/src/violent.rs::stir
-crates/sse-formation/src/violent.rs::stir_pair
 crates/sse-formation/src/violent.rs::upheave
 crates/sse-formation/src/violent.rs::v_esc_earth
 crates/sse-formation/src/violent.rs::v_kep
@@ -738,7 +673,7 @@ crates/sse-surface/src/rivers.rs::style
 crates/sse-surface/src/rivers.rs::unit
 crates/sse-surface/src/site.rs::from_lat_lon
 crates/sse-surface/src/site.rs::offset
-crates/sse-surface/src/site.rs::site
+crates/sse-surface/src/site.rs::site_over
 crates/sse-surface/src/sketch.rs::at
 crates/sse-surface/src/sketch.rs::bands_at
 crates/sse-surface/src/sketch.rs::field
@@ -818,109 +753,80 @@ crates/sse-time/src/star.rs::clock_fraction
 crates/sse-time/src/star.rs::core_for
 crates/sse-time/src/star.rs::star_with
 crates/sse-trigger/src/lib.rs::watched
-crates/sse-weather/src/aerosols.rs::area_km2
-crates/sse-weather/src/aerosols.rs::atmosphere_factor
-crates/sse-weather/src/aerosols.rs::chain
-crates/sse-weather/src/aerosols.rs::imprint
-crates/sse-weather/src/aerosols.rs::load
-crates/sse-weather/src/aerosols.rs::mastin_height_km
-crates/sse-weather/src/aerosols.rs::n_strat
-crates/sse-weather/src/aerosols.rs::prepare
-crates/sse-weather/src/aerosols.rs::shape
-crates/sse-weather/src/aerosols.rs::veil_cooling_k
-crates/sse-weather/src/barriers.rs::hold_factor
-crates/sse-weather/src/barriers.rs::jet_cores
-crates/sse-weather/src/circulation.rs::base_of
-crates/sse-weather/src/circulation.rs::bump
-crates/sse-weather/src/circulation.rs::deck_place
-crates/sse-weather/src/colourants.rs::drawn_factor
-crates/sse-weather/src/colourants.rs::local
-crates/sse-weather/src/colourants.rs::made
-crates/sse-weather/src/colourants.rs::sun_with
-crates/sse-weather/src/eddies.rs::area_m2
-crates/sse-weather/src/eddies.rs::eddies_between
-crates/sse-weather/src/eddies.rs::fade_at
-crates/sse-weather/src/eddies.rs::lon_at
-crates/sse-weather/src/eddies.rs::lon_at#2
-crates/sse-weather/src/eddies.rs::mid_deg
-crates/sse-weather/src/eddies.rs::plumes_between
-crates/sse-weather/src/eddies.rs::strength_at
-crates/sse-weather/src/folds.rs::dir
-crates/sse-weather/src/folds.rs::lat_lon
-crates/sse-weather/src/folds.rs::place_back_by
-crates/sse-weather/src/folds.rs::time_acted
-crates/sse-weather/src/folds.rs::turn_about
-crates/sse-weather/src/folds.rs::turn_rate
-crates/sse-weather/src/formations.rs::dir
-crates/sse-weather/src/formations.rs::distance_km
-crates/sse-weather/src/formations.rs::imprint
-crates/sse-weather/src/formations.rs::lifted_saturates
-crates/sse-weather/src/formations.rs::report
-crates/sse-weather/src/formations.rs::spin
-crates/sse-weather/src/formations.rs::systems
-crates/sse-weather/src/formations.rs::track
-crates/sse-weather/src/formations.rs::upwelling
-crates/sse-weather/src/giants.rs::band_rho_km
-crates/sse-weather/src/giants.rs::band_wind
-crates/sse-weather/src/giants.rs::banded_wind
-crates/sse-weather/src/giants.rs::blend_jet
-crates/sse-weather/src/giants.rs::condensables
-crates/sse-weather/src/giants.rs::deformation_m
-crates/sse-weather/src/giants.rs::distance_km
-crates/sse-weather/src/giants.rs::drift_lon
-crates/sse-weather/src/giants.rs::family
-crates/sse-weather/src/giants.rs::first_saturation
-crates/sse-weather/src/giants.rs::giant_cell
-crates/sse-weather/src/giants.rs::half_km
-crates/sse-weather/src/giants.rs::held_colourants
-crates/sse-weather/src/giants.rs::held_shares
-crates/sse-weather/src/giants.rs::layout
-crates/sse-weather/src/giants.rs::poisson
-crates/sse-weather/src/giants.rs::polygon_edge_km
-crates/sse-weather/src/giants.rs::polygon_edge_slope_km
-crates/sse-weather/src/giants.rs::polygon_hold
-crates/sse-weather/src/giants.rs::set_heights
-crates/sse-weather/src/giants.rs::storm_r_at
-crates/sse-weather/src/giants.rs::storm_wind
-crates/sse-weather/src/giants.rs::storm_xy
-crates/sse-weather/src/giants.rs::t_at
-crates/sse-weather/src/giants.rs::table_decks
-crates/sse-weather/src/giants.rs::tau_550
-crates/sse-weather/src/giants.rs::top_bar
-crates/sse-weather/src/giants.rs::unit
-crates/sse-weather/src/giants.rs::zonal_vorticity
-crates/sse-weather/src/giants.rs::zone_weight
-crates/sse-weather/src/hooks.rs::column
-crates/sse-weather/src/hooks.rs::sound
-crates/sse-weather/src/hooks.rs::trigger_storm
-crates/sse-weather/src/mixing.rs::blocks_strain
-crates/sse-weather/src/mixing.rs::doublings
-crates/sse-weather/src/mixing.rs::edge_mixing
-crates/sse-weather/src/mixing.rs::mixed_rows
-crates/sse-weather/src/mixing.rs::mixing_profile
-crates/sse-weather/src/mixing.rs::read_ages
-crates/sse-weather/src/rules.rs::lat_lon
-crates/sse-weather/src/rules.rs::patch_dir
-crates/sse-weather/src/stirred.rs::advance
-crates/sse-weather/src/stirred.rs::eddy_sum
-crates/sse-weather/src/stirred.rs::frame
-crates/sse-weather/src/stirred.rs::lat_lon
-crates/sse-weather/src/stirred.rs::new
-crates/sse-weather/src/stirred.rs::norm
-crates/sse-weather/src/stirred.rs::read_place
-crates/sse-weather/src/stirred.rs::stirred_patch
-crates/sse-weather/src/stirred.rs::storm_of
-crates/sse-weather/src/stirred.rs::stretch_and_area
-crates/sse-weather/src/stirred.rs::tapered_storm_wind
-crates/sse-weather/src/stirred.rs::unit
-crates/sse-weather/src/stirred.rs::wind
-crates/sse-weather/src/synoptic.rs::eddy_scales
-crates/sse-weather/src/synoptic.rs::front_field
-crates/sse-weather/src/synoptic.rs::inv_phi
-crates/sse-weather/src/synoptic.rs::noise
-crates/sse-weather/src/synoptic.rs::octaves
-crates/sse-weather/src/synoptic.rs::phi
-crates/sse-weather/src/synoptic.rs::scatter
-crates/sse-weather/src/synoptic.rs::to_curve
-crates/sse-weather/src/zonal.rs::cell
-crates/sse-weather/src/zonal.rs::drawn
+crates/sse-atoms/src/hurley/mod.rs plumbing 1
+crates/sse-climate/src/airless.rs plumbing 2 grew 2026-12-27: the star's height over a place (spherical trigonometry), and the stepping of heat down through bare ground until a day repeats; its glow, inertia, yearly store and still balance are blocks
+crates/sse-climate/src/ocean.rs plumbing 1
+crates/sse-cosmos/src/accounts.rs plumbing 2 grew 2026-12-27: writes mass lines and trees as transfers; the laws are blocks
+crates/sse-cosmos/src/aftermath.rs plumbing 2
+crates/sse-cosmos/src/arms.rs plumbing 5
+crates/sse-cosmos/src/assembly.rs plumbing 4 grew 2026-12-27: solves for a date, tabulates bins, keyed draws and their running budget; the laws are blocks
+crates/sse-cosmos/src/cosmology.rs plumbing 2 grew 2026-12-27: a centred step; the growth table read backwards; the laws are blocks
+crates/sse-cosmos/src/envelope.rs plumbing 2
+crates/sse-cosmos/src/estimate.rs plumbing 11 grew 2026-12-27: averages worked galaxies onto a grid and reads it between its lines; the laws are blocks
+crates/sse-cosmos/src/feed.rs plumbing 1 grew 2026-12-27: one less a sum; the laws are blocks
+crates/sse-cosmos/src/haloes.rs plumbing 2 grew 2026-12-27: a sum; fills the record; the laws are blocks
+crates/sse-cosmos/src/infall.rs plumbing 8
+crates/sse-cosmos/src/ledger.rs plumbing 1 grew 2026-12-27: a subtraction that closes each halo; the laws are blocks
+crates/sse-cosmos/src/measured.rs plumbing 3 grew 2026-12-27: stencil weights, least squares, linear algebra; the laws are blocks
+crates/sse-cosmos/src/near.rs plumbing 3 grew 2026-12-27: solves the orbit law for its phase and date; pairs haloes off; the laws are blocks
+crates/sse-cosmos/src/pairs.rs plumbing 5
+crates/sse-cosmos/src/remains.rs plumbing 17
+crates/sse-cosmos/src/sky.rs plumbing 1 grew 2026-12-27: turns a place back by a speed over a radius times a time; the laws are blocks
+crates/sse-cosmos/src/star_tree.rs plumbing 2
+crates/sse-cosmos/src/stars.rs plumbing 5 grew 2026-12-27: how far and how long since the frame in force began; the laws are blocks
+crates/sse-cosmos/src/strands.rs plumbing 8
+crates/sse-cosmos/src/supply.rs plumbing 12 grew 2026-12-27: marches the feeding laws along the grid, and reads the grid both ways; the laws are blocks
+crates/sse-cosmos/src/tail_dwarfs.rs plumbing 8
+crates/sse-cosmos/src/tails.rs plumbing 15
+crates/sse-cosmos/src/turning.rs plumbing 4 grew 2026-12-27: adds up flows, writes transfers in date order, Pythagoras; the laws are blocks
+crates/sse-cosmos/src/web.rs plumbing 3 grew 2026-12-27: counts draws under a limit; picks and sums octaves; the laws are blocks
+crates/sse-cosmos/src/web_light.rs plumbing 1
+crates/sse-cosmos/src/web_route.rs plumbing 3
+crates/sse-formation/src/accrete.rs plumbing 1 grew 2026-12-27: the books of a merger (mass and angular momentum)
+crates/sse-formation/src/disc.rs plumbing 3 grew 2026-12-27: a change of units, a root search on the temperature block, the books in whole units of mass
+crates/sse-formation/src/history.rs plumbing 1 grew 2026-12-27: a straight line between two kept slices
+crates/sse-formation/src/leftovers.rs plumbing 4 grew 2026-12-27: adding up the size law's weights (the weight is a block), and one object's draws
+crates/sse-formation/src/lifeline.rs plumbing 1 grew 2026-12-27: a bisection on the luminosity block
+crates/sse-formation/src/pins.rs plumbing 1 grew 2026-12-27: how near a world is to a pin, no law of nature
+crates/sse-formation/src/spectral.rs plumbing 3 grew 2026-12-27: reading the class table, and an even grid of samples
+crates/sse-formation/src/violent.rs plumbing 8 grew 2026-12-27: the books of an impact and a near miss (momentum and energy kept), even draws turned into angles, a solver for a pair of orbits
+crates/sse-kernel/src/cosmos.rs plumbing 7 grew 2026-12-27: clock to whole seconds; the laws are blocks
+crates/sse-kernel/src/dams.rs plumbing 1 grew 2026-12-27: a direction as a latitude and longitude
+crates/sse-kernel/src/features.rs plumbing 3
+crates/sse-kernel/src/galaxy_light.rs plumbing 10
+crates/sse-kernel/src/galaxy_spin.rs plumbing 1 grew 2026-12-27: reads the kept books and runs their flow; the laws are blocks
+crates/sse-kernel/src/living.rs plumbing 1
+crates/sse-kernel/src/survey.rs plumbing 1
+crates/sse-nav/src/build.rs plumbing 1
+crates/sse-nav/src/descent.rs plumbing 1
+crates/sse-record/src/groundlay.rs plumbing 4 grew 2026-12-27: geometry of a dug or filled shape: a unit vector, a place as a direction, the cap round a line, the distance to it
+crates/sse-sky/src/glow.rs plumbing 1
+crates/sse-surface/src/atlas.rs plumbing 1 grew 2026-12-27: picks the swells a cell can hold and hands the land to the river valleys
+crates/sse-surface/src/caves.rs plumbing 1
+crates/sse-surface/src/climate.rs plumbing 1
+crates/sse-surface/src/climate_map.rs plumbing 4
+crates/sse-surface/src/core.rs plumbing 1
+crates/sse-surface/src/dam.rs plumbing 13 grew 2026-12-27: geometry on a flat sheet, and the lake filled cell by cell, lowest ground first; the dam's law is block sse.surface.dam_lake
+crates/sse-surface/src/ice_ground.rs plumbing 1
+crates/sse-surface/src/landforms.rs plumbing 3
+crates/sse-surface/src/rocks.rs plumbing 1
+crates/sse-surface/src/streaks.rs plumbing 1
+crates/sse-surface/src/valleys.rs plumbing 5 grew 2026-12-27: walks the channels and turns the cross-section between the numbers block sse.surface.river_valley gives
+crates/sse-surface/src/weathering.rs plumbing 1
+crates/sse-time/src/pair.rs plumbing 4
+crates/sse-weather/src/aloft.rs plumbing 4 grew 2026-12-26: a base afloat (PR 1367): steps up the air column, reads between its steps, halves a span, adds up a height; the laws are blocks
+crates/sse-weather/src/barriers.rs plumbing 1 grew 2026-12-27: RB6w, finds where a giant's zonal wind turns with latitude; the wind is its block
+crates/sse-weather/src/circulation.rs plumbing 2 grew 2026-12-27: RB6w, a walk up the air column to where a gas first saturates (the vapour pressure is a block); a smooth bump to blend by
+crates/sse-weather/src/colourants.rs plumbing 2 grew 2026-12-27: RB6w, a mean over the year's steps of the climate's own sunlight; a draw spread evenly in the logarithm
+crates/sse-weather/src/eddies.rs plumbing 7 grew 2026-12-27: RB6w, areas between latitudes, middles and draws of a size class, the fade in and out of a drawn thing, the draw of plumes; how many, how fast and how long are blocks
+crates/sse-weather/src/folds.rs plumbing 1 grew 2026-12-27: RB6w, geometry, a point turned about an axis
+crates/sse-weather/src/formations.rs plumbing 3 grew 2026-12-27: RB6w, a position stepped along the sphere at a given wind; the length and bearing of a wind's two parts
+crates/sse-weather/src/giants.rs plumbing 9 grew 2026-12-27: RB6w, a table read between its rows, a search and levels in pressure round laws that are blocks, a drift round a latitude circle, polygon sides, flat maps round a storm and ellipses
+crates/sse-weather/src/hooks.rs plumbing 1 grew 2026-12-27: RB6w, a storm the GM places, stepped along the steering wind
+crates/sse-weather/src/mixing.rs plumbing 2 grew 2026-12-27: RB6w, doublings the picture can show, from its pixels; one tridiagonal solve, its rates from blocks
+crates/sse-weather/src/place.rs plumbing 1
+crates/sse-weather/src/rules.rs plumbing 1 grew 2026-12-27: RB6w, geometry, a point of a flat picture put back on the sphere
+crates/sse-weather/src/sound_air.rs plumbing 2
+crates/sse-weather/src/stirred.rs plumbing 2 grew 2026-12-27: RB6w, the path solver's step control; the singular value and determinant of a 2 by 2 map
+crates/sse-weather/src/synoptic.rs plumbing 6 grew 2026-12-27: RB6w, noise summed and blended over slices, distance from a drawn curve, the normal curve and its inverse, and the older mark
+crates/sse-weather/src/zonal.rs plumbing 1 grew 2026-12-27: RB6w, a storm's track stepped along the climate's wind

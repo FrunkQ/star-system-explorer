@@ -57,6 +57,36 @@ export interface Falls {
   flashes_m2_s?: number;
 }
 
+/** One of the star's ejections on its way to the world (the kernel's `read_activity`, dated and aimed). */
+export interface StarStorm {
+  /** Days until it gets there; below 0 it has. */
+  in_days: number;
+  speed_m_s: number;
+  /** The light of its flare gets there this long before it, s. */
+  warning_s: number;
+  /** The energy of that flare, J. */
+  flare_j: number;
+}
+
+/** A world with no air worth the name: its bare ground's day, and what reaches it from space (the kernel's star_weather.rs). */
+export interface AirlessHere {
+  /** The ground's own temperature evenly through the local day, midnight first, and the sunlight on it. */
+  ground_k: number[];
+  sun_w_m2: number[];
+  /** The coolest and hottest the day's hottest hour gets through the year. */
+  hottest_through_year_k?: [number, number];
+  /** Cosmic rays on open ground, Sv a second. */
+  dose_sv_s?: number;
+  /** The planet whose radiation belts it moves in; their dose is not worked out, so none is given. */
+  belts_of?: string;
+  /** `kept_off_by`: whose magnetic field turns it aside ("its own", or a planet's name). */
+  wind?: { speed_m_s: number; density_kg_m3: number; kept_off_by?: string };
+  dust?: { kg_m2_s: number; speed_m_s: number };
+  craters?: { from_m: number; per_km2_s: number };
+  /** Soonest first, up to a year ahead. Absent until the star is read, or where it cannot be. */
+  storms?: StarStorm[];
+}
+
 /** The kernel's `place` answer. */
 export interface PlaceWeather {
   lat_deg: number;
@@ -89,6 +119,8 @@ export interface PlaceWeather {
   season?: number;
   sea?: { liquid?: string | null; wave_m: number; period_s: number; tides?: { by?: { range_m?: number; period_h?: number }[] } };
   outside?: OutsideHere;
+  /** Only where the world's own pressure leaves no air to have weather in. */
+  airless?: AirlessHere;
 }
 
 /** A storm or standing pattern of the world, as the `systems` read lists it. */
@@ -117,8 +149,10 @@ export function placeWeatherOf(x: unknown): PlaceWeather | null {
 /** What the players may see of it: what it is like there and outside; the forecast and the year when `all` is shown. */
 export function placeWeatherForPlayers(p: PlaceWeather, all: boolean): PlaceWeather {
   if (all) return p;
-  const { coming: _c, ahead_days: _a, year: _y, season: _s, ...rest } = p;
-  return rest;
+  const { coming: _c, ahead_days: _a, year: _y, season: _s, airless, ...rest } = p;
+  if (!airless) return rest;
+  const { storms: _t, hottest_through_year_k: _h, ...bare } = airless;
+  return { ...rest, airless: bare };
 }
 
 /** Latitude and longitude of a direction, degrees, east positive, -180 to 180. */
@@ -183,12 +217,14 @@ export interface WeatherLine {
 export type OutsideLevel = "safe" | "gear" | "suit" | "deadly";
 
 export interface WeatherWords {
+  /** What the section is called: weather, or star weather where there is no air to have any. */
+  title: string;
   now: WeatherLine[];
   sea: WeatherLine[];
   outside: { level: OutsideLevel; says: string; why: string; more?: string } | null;
   coming: (WeatherLine & { here: boolean })[] | null;
-  /** How far ahead the forecast looked, in words. */
-  ahead: string;
+  /** What the forecast says when nothing is on its way. */
+  calm: string;
   year: { id: string; label: string; says: string; now: boolean }[] | null;
 }
 
@@ -374,9 +410,75 @@ function yearLines(p: PlaceWeather): WeatherWords["year"] {
   });
 }
 
-/** The card's words for a place. */
-export function weatherWords(p: PlaceWeather): WeatherWords {
-  return { now: nowLines(p), sea: seaLines(p), outside: outsideWords(p.outside), coming: comingLines(p), ahead: waitWords(p.ahead_days ?? 0, p.solar_day_days), year: yearLines(p) };
+/** Near enough for a new crater to matter, km. */
+const IMPACT_NEAR_KM = 100;
+const YEAR_S = constant("yr_julian");
+const long = (s: number) => say(s, "time", undefined, { sig: 2, source: "typed" }).text;
+
+/** Speeds in space, where a metre a second is no use. */
+const fast = (v: number) => `${sayNumber(v / 1000, 2)} km/s`;
+
+/** The entry of an evenly told day at a local hour (0 to 24). */
+const atHour = (v: readonly number[], hour: number): number => v[Math.round((hour / 24) * v.length) % v.length]!;
+
+/** What it is like on bare ground: its heat and light at this hour (`hour` null: no hour is in view), and what falls on it. */
+function bareLines(p: PlaceWeather, a: AirlessHere, hour: number | null): WeatherLine[] {
+  const [low, high] = [Math.min(...a.ground_k), Math.max(...a.ground_k)];
+  const turns = !!p.solar_day_days;
+  const out: WeatherLine[] = [];
+  const why = "The ground itself: with no air there is nothing else to take the temperature of. Worked out from the sunlight on it, the heat it soaks up and what it glows back.";
+  if (hour !== null || !turns) out.push({ id: "ground", label: "Ground", says: `${warmth(atHour(a.ground_k, hour ?? 0))}${turns ? " at this hour" : ", always"}`, more: why });
+  if (turns) out.push({ id: "ground-day", label: "Its day", says: `${warmth(low)} at its coldest, ${warmth(high)} at its hottest, over ${long(p.solar_day_days! * DAY_S)}`, more: why });
+  const sun = hour !== null || !turns ? atHour(a.sun_w_m2, hour ?? 0) : Math.max(...a.sun_w_m2);
+  const bright = say(sun, "light", undefined, { reading: "si", sig: 2, source: "typed" }).text;
+  out.push({ id: "sunlight", label: "Sunlight", says: sun < 1 ? "none now" : hour === null && turns ? `${bright} on level ground at its brightest` : `${bright} on level ground` });
+  out.push({ id: "pressure", label: "Air", says: p.now.pressure_bar > 0 ? `an exosphere: ${say(p.now.pressure_bar * sheetUnitFactor("bar"), "pressure").text}` : "none" });
+  if (a.belts_of) out.push({ id: "dose", label: "Radiation", says: `inside ${a.belts_of}'s radiation belts`, more: "The dose they give on the ground is not worked out here yet." });
+  else if (num(a.dose_sv_s)) out.push({ id: "dose", label: "Radiation", says: `${sayNumber(a.dose_sv_s * DAY_S * 1000, 2)} mSv a day on open ground`, more: "Cosmic rays, all the time. The star's storms come on top; how much they add is not worked out yet." });
+  if (a.wind) {
+    const by = a.wind.kept_off_by;
+    out.push({ id: "star-wind", label: "Star's wind", says: `${fast(a.wind.speed_m_s)}, ${by ? `held off by ${by === "its own" ? "the world's own" : `${by}'s`} magnetic field` : "straight onto the ground"}` });
+  }
+  if (a.dust) out.push({ id: "dust", label: "Falling", says: `dust from space at ${fast(a.dust.speed_m_s)}, ${sayNumber(a.dust.kg_m2_s * YEAR_S * 1e9, 2)} g a year on each square kilometre` });
+  if (a.craters && a.craters.per_km2_s > 0) {
+    const every = 1 / (a.craters.per_km2_s * Math.PI * IMPACT_NEAR_KM ** 2);
+    out.push({ id: "impacts", label: "Impacts", says: `a new crater ${length(a.craters.from_m)} or more across within ${length(IMPACT_NEAR_KM * 1000)}, about every ${long(every)}`, more: "The rate its own impact history runs at now, the one its craters were drawn from." });
+  }
+  return out;
+}
+
+/** The star's storms on their way within the days looked ahead, and what each does to this ground. */
+function starStormLines(p: PlaceWeather, a: AirlessHere): { coming: WeatherWords["coming"]; calm: string } {
+  if (!a.storms) return { coming: null, calm: "" };
+  const ahead = p.ahead_days ?? 0;
+  const wait = (d: number) => waitWords(d, p.solar_day_days);
+  const by = a.wind?.kept_off_by;
+  const does = by
+    ? `${by === "its own" ? "The world's own" : `${by}'s`} magnetic field takes the brunt of it.`
+    : "Radiation warning: nothing shields this ground. It strikes the bare ground and knocks atoms loose into the exosphere.";
+  const coming = a.storms
+    .filter((s) => s.in_days <= ahead)
+    .map((s, i) => ({
+      id: `star-storm-${i}`,
+      here: s.in_days <= 0,
+      label: "Storm from the star",
+      says: `${s.in_days <= 0 ? "here now" : `arrives in ${wait(s.in_days)}`}, at ${fast(s.speed_m_s)}. ${does}`,
+      more: `Gas thrown out with a flare of ${sayNumber(s.flare_j, 2)} J, whose light gets here ${long(s.warning_s)} before it.`,
+    }));
+  const next = a.storms.find((s) => s.in_days > ahead);
+  return { coming, calm: `No storm from the star in the next ${wait(ahead)}${next ? `; the next arrives in ${wait(next.in_days)}` : " or the year after"}.` };
+}
+
+/** The card's words for a place. `hour`: the local hour in view, 0 to 24, where the screen has one (bare ground's heat follows it). */
+export function weatherWords(p: PlaceWeather, hour: number | null = null): WeatherWords {
+  const outside = outsideWords(p.outside);
+  const a = p.airless;
+  if (a?.ground_k?.length) {
+    const h = a.hottest_through_year_k;
+    const year = h && h[1] - h[0] >= 1 ? [{ id: "hottest", label: "Hottest hour", says: `${warmth(h[0])} to ${warmth(h[1])}`, now: false }] : null;
+    return { title: "Star weather", now: bareLines(p, a, hour), sea: [], outside, ...starStormLines(p, a), year };
+  }
+  return { title: "Weather", now: nowLines(p), sea: seaLines(p), outside, coming: comingLines(p), calm: `No storm in the next ${waitWords(p.ahead_days ?? 0, p.solar_day_days)}.`, year: yearLines(p) };
 }
 
 /** "12.3° N, 45.6° W". */

@@ -40,7 +40,7 @@ pub const REFS: [&str; 12] = [
     "Hirschmann, M. M. 2000, Geochemistry, Geophysics, Geosystems 1, 1042: mantle solidus, experimental constraints and the effects of peridotite composition (the dry solidus fit). doi:10.1029/2000GC000070",
     "Moore, W. B. and Webb, A. A. G. 2013, Nature 501, 501: heat-pipe Earth (volcanism carrying a lid world's heat). doi:10.1038/nature12473",
     "Alfè, D., Price, G. D. and Gillan, M. J. 2002, Physical Review B 65, 165118: iron under Earth's core conditions, liquid-state thermodynamics and the melting curve from first principles (the liquid's Grüneisen parameter about 1.5). doi:10.1103/PhysRevB.65.165118",
-    "Zeng, L. and Jacobsen, S. B. 2017, ApJ 837, 164: a simple analytical model for rocky planet interiors (core radius about the square root of the core mass fraction). doi:10.3847/1538-4357/aa6266",
+    "Zeng, L. and Jacobsen, S. B. 2017, ApJ 837, 164: a simple analytical model for rocky planet interiors (core radius about the square root of the core mass fraction). doi:10.3847/1538-4357/aa6218",
 ];
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

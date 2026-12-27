@@ -59,6 +59,73 @@ test("players get what it is like there and outside; the rest only when shown", 
   assert.ok(weatherWords(placeWeatherForPlayers(at(0), true)).coming!.length > 0);
 });
 
+/** The Moon at 5 N, 25 E as the kernel answers (star_weather_tests.rs holds its numbers), with two storms on their way. */
+const moon: PlaceWeather = {
+  lat_deg: 5,
+  lon_deg: 24.7,
+  outside: at(3).outside,
+  now: { ...at(0).now, temperature_k: 288, pressure_bar: 0, falling: "none" },
+  solar_day_days: 29.53,
+  coming: [],
+  ahead_days: 10,
+  year: at(0).year,
+  airless: {
+    ground_k: Array.from({ length: 48 }, (_, i) => (i === 24 ? 378 : i < 12 || i > 36 ? 116 : 300)),
+    sun_w_m2: Array.from({ length: 48 }, (_, i) => (i > 12 && i < 36 ? 1350 : 0)),
+    hottest_through_year_k: [376, 384],
+    dose_sv_s: 1.013e-8,
+    wind: { speed_m_s: 440_000, density_kg_m3: 1e-20 },
+    dust: { kg_m2_s: 6.15e-16, speed_m_s: 18_600 },
+    craters: { from_m: 10, per_km2_s: 2.7e-14 },
+    storms: [
+      { in_days: 2.5, speed_m_s: 9e5, warning_s: 160_000, flare_j: 3e25 },
+      { in_days: 40, speed_m_s: 6e5, warning_s: 250_000, flare_j: 2e24 },
+    ],
+  },
+};
+
+test("a world with no air has star weather: its ground's own heat and the star's storms, never rain, storms or seasons", () => {
+  const noon = weatherWords(moon, 12);
+  assert.equal(noon.title, "Star weather");
+  const says = (id: string, w = noon) => w.now.find((l) => l.id === id)?.says;
+  assert.match(says("ground")!, /^105 °C at this hour$/);
+  assert.match(says("ground", weatherWords(moon, 0))!, /^[−-]157 °C/);
+  assert.match(says("ground-day")!, /[−-]157 °C at its coldest, 105 °C at its hottest/);
+  assert.equal(says("sunlight", weatherWords(moon, 0)), "none now");
+  assert.equal(says("pressure"), "none");
+  assert.match(says("dose")!, /^0\.88 mSv a day/);
+  assert.match(says("star-wind")!, /straight onto the ground$/);
+  assert.match(says("impacts")!, /about every 37 yr/);
+  for (const id of ["temperature", "falling", "clouds", "wind"]) assert.equal(says(id), undefined, `${id} needs air`);
+  assert.deepEqual(noon.year!.map((y) => y.label), ["Hottest hour"]);
+  // One storm inside the ten days, with its warning; the later one is only dated once nothing is nearer.
+  assert.equal(noon.coming!.length, 1);
+  assert.match(noon.coming![0]!.says, /^arrives in 2\.5 d, at 900 km\/s\. Radiation warning: nothing shields this ground/);
+  const quiet = weatherWords({ ...moon, airless: { ...moon.airless!, storms: moon.airless!.storms!.slice(1) } }, 12);
+  assert.deepEqual(quiet.coming, []);
+  assert.equal(quiet.calm, "No storm from the star in the next 10 d; the next arrives in 1.5 local days.");
+  // A star that was not read is not a quiet star.
+  assert.equal(weatherWords({ ...moon, airless: { ...moon.airless!, storms: undefined } }).coming, null);
+  // No hour in view: the day's range, not one hour passed off as now.
+  assert.equal(says("ground", weatherWords(moon)), undefined);
+  assert.ok(says("ground-day", weatherWords(moon)));
+});
+
+test("a world in a planet's radiation belts, and one its field covers, say whose", () => {
+  const { dose_sv_s: _d, ...rest } = moon.airless!;
+  const w = weatherWords({ ...moon, airless: { ...rest, belts_of: "Jupiter", wind: { ...rest.wind!, kept_off_by: "Jupiter" } } }, 12);
+  assert.equal(w.now.find((l) => l.id === "dose")!.says, "inside Jupiter's radiation belts");
+  assert.match(w.now.find((l) => l.id === "star-wind")!.says, /held off by Jupiter's magnetic field$/);
+  assert.match(w.coming![0]!.says, /Jupiter's magnetic field takes the brunt/);
+});
+
+test("players on a world with no air get what it is like there, not what is on its way", () => {
+  const w = weatherWords(placeWeatherOf(JSON.parse(JSON.stringify(placeWeatherForPlayers(moon, false))))!, 12);
+  assert.equal(w.title, "Star weather");
+  assert.ok(w.now.length > 4);
+  assert.deepEqual([w.coming, w.year], [null, null]);
+});
+
 test("a press on the globe and the mark it leaves are one place, seen from anywhere", () => {
   for (const [lon, lat] of [[0, 20], [137, -65], [350, 90]] as const)
     for (const [x, y] of [[0, 0], [0.5, -0.3], [-0.7, 0.6]] as const) {

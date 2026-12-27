@@ -406,17 +406,17 @@
     "A1": {
      "value": 1.257,
      "grade": "measured",
-     "source": "Allen and Raabe 1985, the slip correction's constants (unverified)"
+     "source": "Davies 1945, the slip correction's constants: 1 + (l/a)(1.257 + 0.400 exp(-1.10 a/l))"
     },
     "A2": {
      "value": 0.4,
      "grade": "measured",
-     "source": "Allen and Raabe 1985 (unverified)"
+     "source": "Davies 1945"
     },
     "A3": {
      "value": 1.1,
      "grade": "measured",
-     "source": "Allen and Raabe 1985 (unverified)"
+     "source": "Davies 1945"
     },
     "T3": {
      "value": 300.0,
@@ -492,7 +492,7 @@
    ],
    "references": [
     "Stokes, G. G. 1851, On the effect of the internal friction of fluids on the motion of pendulums, Trans. Camb. Phil. Soc. 9, 8: the drag on a small sphere (unverified)",
-    "Allen, M. D. and Raabe, O. G. 1985, Slip correction measurements of spherical solid aerosol particles in an improved Millikan apparatus, Aerosol Sci. Technol. 4, 269 (unverified). doi:10.1080/02786828508959055",
+    "Davies, C. N. 1945, Definitive equations for the fluid resistance of spheres, Proc. Phys. Soc. 57, 259. doi:10.1088/0959-5309/57/4/301",
     "Ackerman, A. S. and Marley, M. S. 2001, Precipitating condensation clouds in substellar atmospheres, ApJ 556, 872: cloud as a balance of mixing and fall-out (unverified). doi:10.1086/321540"
    ],
    "shown": "v = 2 r² ρ_p g / (9 μ) × (1 + Kn (A₁ + A₂ e^(−A₃/Kn))), Kn = λ / r, λ = (μ / p) √(π R T / 2M); τ = Δz / v",
@@ -584,13 +584,13 @@
      }
     },
     "source": {
-     "text": "Stokes 1851; Allen and Raabe 1985",
-     "doi": "10.1080/02786828508959055",
+     "text": "Stokes 1851; Davies 1945",
+     "doi": "10.1088/0959-5309/57/4/301",
      "where": "the slip-corrected fall of a small sphere"
     },
     "explain": {
      "curious": "Cloud is not forever: its ice crystals slowly fall out and new ones form. Small crystals in thin air drift down for weeks to months, and that is how long the winds have to stir the cloud.",
-     "science": "Stokes drag on a sphere, corrected for slip when the gas's mean free path is not small beside the particle (Cunningham, with Allen and Raabe's constants). The deck lasts as long as its particles take to fall through it."
+     "science": "Stokes drag on a sphere, corrected for slip when the gas's mean free path is not small beside the particle (Cunningham, with Davies's constants). The deck lasts as long as its particles take to fall through it."
     },
     "examples": [
      {
@@ -3293,6 +3293,3189 @@
       "g": 9.8,
       "s": 4.405968361031019,
       "h": 0.007999999999999998
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.deformation_radius",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "buoyancy",
+     "letter": "N"
+    },
+    {
+     "port": "scale_height",
+     "letter": "H"
+    },
+    {
+     "port": "spin",
+     "letter": "O"
+    },
+    {
+     "port": "latitude",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "radius",
+     "letter": "L"
+    }
+   ],
+   "positive": [
+    {
+     "port": "spin",
+     "says": "spin"
+    },
+    {
+     "port": "latitude",
+     "says": "latitude"
+    }
+   ],
+   "references": [
+    "Eady, E. T. 1949, Tellus 1(3), 33: long waves and cyclone waves. doi:10.1111/j.2153-3490.1949.tb01265.x",
+    "Barbosa Aguiar, A. C., Read, P. L. et al. 2010, Icarus 206, 755: a laboratory model of Saturn's North Polar Hexagon. doi:10.1016/j.icarus.2009.10.022"
+   ],
+   "shown": "L_d = N H / f",
+   "equation": {
+    "name": "How wide a storm the spin allows",
+    "formula": "f = 2 * O * sin(p)\nL = N * H / f",
+    "inputs": {
+     "N": {
+      "kind": "climate.buoyancy_frequency",
+      "unit": "s-1",
+      "name": "how fast a nudged parcel of air bobs up and down"
+     },
+     "H": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "the height over which the air thins by e"
+     },
+     "O": {
+      "kind": "body.spin_rate",
+      "unit": "s-1",
+      "name": "how fast the world turns"
+     },
+     "p": {
+      "kind": "orbit.angle_radians",
+      "unit": "1",
+      "name": "the latitude, in radians"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "weather.deformation_radius",
+      "unit": "m",
+      "name": "the deformation radius"
+     }
+    },
+    "source": {
+     "text": "Eady, E. T. 1949, Tellus 1(3), 33: long waves and cyclone waves",
+     "doi": "10.1111/j.2153-3490.1949.tb01265.x",
+     "where": "the length N H / f that sets the size of its waves"
+    },
+    "explain": {
+     "curious": "On Earth a storm system is as wide as a country; at Jupiter's pole, about a thousand kilometres.",
+     "science": "Air pushed sideways by a pressure difference is turned by the spin. Past this width the turning wins and the flow curls into eddies."
+    },
+    "examples": [
+     {
+      "N": 0.01,
+      "H": 27000.0,
+      "O": 0.00017585,
+      "p": 1.5707963267948966,
+      "L": 767699.7441000853
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.eady_wave",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "factor",
+     "letter": "k"
+    },
+    {
+     "port": "buoyancy",
+     "letter": "N"
+    },
+    {
+     "port": "depth",
+     "letter": "h"
+    },
+    {
+     "port": "spin",
+     "letter": "O"
+    },
+    {
+     "port": "latitude",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "wavelength",
+     "letter": "L"
+    }
+   ],
+   "positive": [
+    {
+     "port": "spin",
+     "says": "spin"
+    },
+    {
+     "port": "latitude",
+     "says": "latitude"
+    }
+   ],
+   "references": [
+    "Eady, E. T. 1949, Tellus 1(3), 33: long waves and cyclone waves. doi:10.1111/j.2153-3490.1949.tb01265.x"
+   ],
+   "shown": "λ = 3.9 N H / f",
+   "equation": {
+    "name": "How far apart mid-latitude storms sit",
+    "formula": "f = 2 * O * sin(p)\nL = k * N * h / f",
+    "inputs": {
+     "k": {
+      "kind": "weather.share",
+      "unit": "1",
+      "name": "the fastest growing wave’s length, in deformation radii"
+     },
+     "N": {
+      "kind": "climate.buoyancy_frequency",
+      "unit": "s-1",
+      "name": "how fast a nudged parcel of air bobs up and down"
+     },
+     "h": {
+      "kind": "weather.height",
+      "unit": "m",
+      "name": "how deep the layer with the weather in it is"
+     },
+     "O": {
+      "kind": "body.spin_rate",
+      "unit": "s-1",
+      "name": "how fast the world turns"
+     },
+     "p": {
+      "kind": "orbit.angle_radians",
+      "unit": "1",
+      "name": "the latitude, in radians"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "weather.wavelength",
+      "unit": "m",
+      "name": "from one storm to the next"
+     }
+    },
+    "source": {
+     "text": "Eady, E. T. 1949, Tellus 1(3), 33: long waves and cyclone waves",
+     "doi": "10.1111/j.2153-3490.1949.tb01265.x",
+     "where": "the wavelength of the fastest growing wave"
+    },
+    "explain": {
+     "curious": "Look at a weather map: the lows march round the world about four thousand kilometres apart, and this is why.",
+     "science": "Where warm air lies beside cold on a spinning world, one wavelength grows fastest. It is about four deformation radii."
+    },
+    "examples": [
+     {
+      "k": 3.9,
+      "N": 0.0117,
+      "h": 9350.0,
+      "O": 7.292e-05,
+      "p": 0.7853981633974483,
+      "L": 4137141.9456777186
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.eddy_renewal",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wavelength",
+     "letter": "L"
+    },
+    {
+     "port": "radius",
+     "letter": "a"
+    },
+    {
+     "port": "wind",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "largest",
+     "letter": "D"
+    },
+    {
+     "port": "renewal",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_wind",
+     "letter": "u0",
+     "default": 0.1,
+     "range": [
+      0.001,
+      10
+     ],
+     "description": "the least wind it is counted by, m/s: a guard for still air"
+    }
+   ],
+   "references": [
+    "Tennekes, H. and Lumley, J. L. 1972, A First Course in Turbulence, MIT Press: an eddy lives about as long as it takes to turn over. doi:10.7551/mitpress/3014.001.0001"
+   ],
+   "shown": "D = min(λ/2, πa),  τ = D/u",
+   "equation": {
+    "name": "The largest eddy, and how long a day's clouds last",
+    "formula": "D = min(1 / 2 * L, pi * a)\nt = D / max(u, u0)",
+    "inputs": {
+     "L": {
+      "kind": "weather.wavelength",
+      "unit": "m",
+      "name": "from one storm to the next"
+     },
+     "a": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the world’s radius"
+     },
+     "u": {
+      "kind": "weather.eddy_speed",
+      "unit": "m s-1",
+      "name": "the wind round it"
+     },
+     "u0": {
+      "kind": "model.least_wind",
+      "unit": "m s-1",
+      "name": "the least wind it is counted by, m/s: a guard for still air"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "weather.eddy_width",
+      "unit": "m",
+      "name": "the largest eddy"
+     },
+     "t": {
+      "kind": "weather.renewal_time",
+      "unit": "s",
+      "name": "the time in which the pattern of cloud is made anew"
+     }
+    },
+    "source": {
+     "text": "Tennekes, H. and Lumley, J. L. 1972, A First Course in Turbulence, MIT Press: an eddy lives about as long as it takes to turn over",
+     "doi": "10.7551/mitpress/3014.001.0001",
+     "where": "the turnover time, size over speed"
+    },
+    "explain": {
+     "curious": "Tomorrow's clouds are not today's moved along: in a little over a day the whole pattern is redrawn.",
+     "science": "An eddy keeps its shape for about the time it takes to turn once: its width over its wind."
+    },
+    "examples": [
+     {
+      "L": 5000000.0,
+      "a": 2600000.0,
+      "u": 25.0,
+      "D": 2500000.0,
+      "t": 100000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.cyclone_rate",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "a"
+    },
+    {
+     "port": "latitude",
+     "letter": "p"
+    },
+    {
+     "port": "wavelength",
+     "letter": "L"
+    },
+    {
+     "port": "life",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "waves",
+     "letter": "n"
+    },
+    {
+     "port": "rate",
+     "letter": "r"
+    }
+   ],
+   "positive": [
+    {
+     "port": "wavelength",
+     "says": "wavelength"
+    },
+    {
+     "port": "life",
+     "says": "life"
+    }
+   ],
+   "references": [
+    "Eady, E. T. 1949, Tellus 1(3), 33: long waves and cyclone waves. doi:10.1111/j.2153-3490.1949.tb01265.x"
+   ],
+   "shown": "r = max(2πa cos φ / λ, 1) / life",
+   "equation": {
+    "name": "How many storms are born each day along a storm track",
+    "formula": "c = 2 * pi * a * cos(p)\nn = max(c / L, 1)\nr = n / t",
+    "inputs": {
+     "a": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the world’s radius"
+     },
+     "p": {
+      "kind": "orbit.angle_radians",
+      "unit": "1",
+      "name": "the latitude, in radians"
+     },
+     "L": {
+      "kind": "weather.wavelength",
+      "unit": "m",
+      "name": "from one storm to the next"
+     },
+     "t": {
+      "kind": "weather.time_days",
+      "unit": "1",
+      "name": "how long one lives, in days"
+     }
+    },
+    "outputs": {
+     "n": {
+      "kind": "weather.count",
+      "unit": "1",
+      "name": "storms round the latitude circle at once"
+     },
+     "r": {
+      "kind": "weather.per_day",
+      "unit": "1",
+      "name": "storms born a day"
+     }
+    },
+    "source": {
+     "text": "Eady, E. T. 1949, Tellus 1(3), 33: long waves and cyclone waves",
+     "doi": "10.1111/j.2153-3490.1949.tb01265.x",
+     "where": "waves of the fastest growing length round a latitude circle; that each lives a fixed time is a stand-in"
+    },
+    "explain": {
+     "curious": "Half a dozen storms circle Earth's southern ocean at any moment.",
+     "science": "The circle of latitude holds a whole train of waves. As each storm dies after its life another is born, which gives the rate."
+    },
+    "examples": [
+     {
+      "a": 2600000.0,
+      "p": 0.8,
+      "L": 4500000.0,
+      "t": 5.0,
+      "n": 2.5292438077593835,
+      "r": 0.5058487615518767
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.tropical_storm_rate",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "earth_count",
+     "letter": "n"
+    },
+    {
+     "port": "warm_share",
+     "letter": "w"
+    },
+    {
+     "port": "earth_share",
+     "letter": "w0"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rate",
+     "letter": "r"
+    }
+   ],
+   "params": [
+    {
+     "param": "year_days",
+     "letter": "y",
+     "default": 365.25,
+     "range": [
+      1,
+      1000000.0
+     ],
+     "description": "days in the year the count is given for"
+    }
+   ],
+   "positive": [
+    {
+     "port": "earth_share",
+     "says": "Earth's share"
+    }
+   ],
+   "references": [
+    "Emanuel, K. 2003, Annual Review of Earth and Planetary Sciences 31, 75: tropical cyclones. doi:10.1146/annurev.earth.31.100901.141259"
+   ],
+   "shown": "r = r_Earth · w / w_Earth",
+   "equation": {
+    "name": "How often hurricanes form",
+    "formula": "r = n / y * w / w0",
+    "inputs": {
+     "n": {
+      "kind": "weather.count",
+      "unit": "1",
+      "name": "how many a year Earth has in one hemisphere’s warm seas"
+     },
+     "w": {
+      "kind": "weather.share",
+      "unit": "1",
+      "name": "the share of the world that is sea warm enough today"
+     },
+     "w0": {
+      "kind": "weather.share",
+      "unit": "1",
+      "name": "the same share on Earth"
+     },
+     "y": {
+      "kind": "model.year_days",
+      "unit": "1",
+      "name": "days in the year the count is given for"
+     }
+    },
+    "outputs": {
+     "r": {
+      "kind": "weather.per_day",
+      "unit": "1",
+      "name": "storms born a day"
+     }
+    },
+    "source": {
+     "text": "Emanuel, K. 2003, Annual Review of Earth and Planetary Sciences 31, 75: tropical cyclones",
+     "doi": "10.1146/annurev.earth.31.100901.141259",
+     "where": "storms form over warm sea; that the count follows its area is a stand-in"
+    },
+    "explain": {
+     "curious": "Double the warm sea and, all else equal, you double the hurricanes.",
+     "science": "Hurricanes draw their heat from warm water, so the count is scaled by how much of the world is warm sea."
+    },
+    "examples": [
+     {
+      "n": 45.0,
+      "w": 0.06,
+      "w0": 0.08,
+      "r": 0.0924024640657084
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.eddy_spectrum_step",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "slope",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "step",
+     "letter": "A"
+    }
+   ],
+   "references": [
+    "Nastrom, G. D. and Gage, K. S. 1985, Journal of the Atmospheric Sciences 42, 950: a climatology of atmospheric wavenumber spectra observed by commercial aircraft. doi:10.1175/1520-0469(1985)042<0950:ACOAWS>2.0.CO;2"
+   ],
+   "shown": "A = 2^((1−p)/2)",
+   "equation": {
+    "name": "How much weaker each smaller swirl is",
+    "formula": "A = 2 ^ ((1 - p) / 2)",
+    "inputs": {
+     "p": {
+      "kind": "weather.steepness",
+      "unit": "1",
+      "name": "how steeply the energy falls with size, E ∝ k⁻ᵖ"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "weather.share",
+      "unit": "1",
+      "name": "the strength of swirls half the size, against these"
+     }
+    },
+    "source": {
+     "text": "Nastrom, G. D. and Gage, K. S. 1985, Journal of the Atmospheric Sciences 42, 950: a climatology of atmospheric wavenumber spectra observed by commercial aircraft",
+     "doi": "10.1175/1520-0469(1985)042<0950:ACOAWS>2.0.CO;2",
+     "where": "spectra of slope 3 and 5/3"
+    },
+    "explain": {
+     "curious": "Clouds look alike at every size because each swirl carries smaller swirls, all by one rule.",
+     "science": "Aircraft find that the energy in the wind falls as a power of wavenumber: about 3 for wide weather and 5/3 for narrow. Halving the size multiplies the strength by this."
+    },
+    "examples": [
+     {
+      "p": 3.0,
+      "A": 0.5
+     },
+     {
+      "p": 1.6666666666666667,
+      "A": 0.7937005259840997
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.tropopause_temperature",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "effective_temperature",
+     "letter": "Te"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "T = T_eff / 2^¼",
+   "equation": {
+    "name": "How cold the top of the weather is",
+    "formula": "T = Te * (1 / 2) ^ (1 / 4)",
+    "inputs": {
+     "Te": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "the temperature the world shines at, seen from space"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "the temperature above the weather"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "the skin temperature of a grey atmosphere"
+    },
+    "explain": {
+     "curious": "Airliners cruise at the edge of this layer, at more than fifty below.",
+     "science": "Thin air above the weather soaks up heat from below and gives it off both up and down, so it settles at the temperature seen from space over the fourth root of two."
+    },
+    "examples": [
+     {
+      "Te": 255.0,
+      "T": 214.4285858896972
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.lifted_temperature",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "start_temperature",
+     "letter": "T0"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "height",
+     "letter": "z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "positive": [
+    {
+     "port": "molar_mass",
+     "says": "molar mass"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "T = T₀ − g z / c_p",
+   "equation": {
+    "name": "How cold air gets when it is lifted",
+    "formula": "G = g / (7 / 2 * R / M)\nT = T0 - G * z",
+    "inputs": {
+     "T0": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "the temperature it starts at"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull of gravity"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "the air’s mean molar mass"
+     },
+     "z": {
+      "kind": "weather.height",
+      "unit": "m",
+      "name": "how far it is lifted"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "the temperature it reaches"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "the dry adiabatic lapse rate g / c_p, with c_p = 7/2 R for air of two-atom gases"
+    },
+    "explain": {
+     "curious": "Walk up a hill on Earth and the air cools by about a degree for every hundred metres.",
+     "science": "Rising air swells and pays for it with its own heat: gravity over the air's heat capacity, for each metre."
+    },
+    "examples": [
+     {
+      "T0": 288.0,
+      "g": 3.71,
+      "M": 0.03,
+      "z": 2000.0,
+      "T": 280.3506782192826
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.vapour_pressure_aloft",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "share",
+     "letter": "x"
+    },
+    {
+     "port": "ground_pressure",
+     "letter": "p"
+    },
+    {
+     "port": "height",
+     "letter": "z"
+    },
+    {
+     "port": "scale_height",
+     "letter": "H"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "vapour_pressure",
+     "letter": "e"
+    }
+   ],
+   "positive": [
+    {
+     "port": "scale_height",
+     "says": "scale height"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "e = x p₀ e^(−z/H)",
+   "equation": {
+    "name": "How much a vapour thins as air rises",
+    "formula": "e = x * p * exp(-z / H)",
+    "inputs": {
+     "x": {
+      "kind": "weather.share",
+      "unit": "1",
+      "name": "the vapour’s share of the air"
+     },
+     "p": {
+      "kind": "weather.vapour_pressure_pa",
+      "unit": "Pa",
+      "name": "the air pressure at the start"
+     },
+     "z": {
+      "kind": "weather.height",
+      "unit": "m",
+      "name": "how far up"
+     },
+     "H": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "the height over which the air thins by e"
+     }
+    },
+    "outputs": {
+     "e": {
+      "kind": "weather.vapour_pressure_pa",
+      "unit": "Pa",
+      "name": "the vapour’s own pressure there"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "hydrostatic balance in air of one temperature"
+    },
+    "explain": {
+     "curious": "Clouds form where this falls more slowly than the cold squeezes the vapour out.",
+     "science": "Pressure falls by e over each scale height, and a well-mixed vapour keeps its share of it."
+    },
+    "examples": [
+     {
+      "x": 0.01,
+      "p": 50000.0,
+      "z": 2000.0,
+      "H": 8400.0,
+      "e": 394.0638138726555
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.adiabat_temperature",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "one_bar_temperature",
+     "letter": "T1"
+    },
+    {
+     "port": "pressure",
+     "letter": "p"
+    },
+    {
+     "port": "steepness",
+     "letter": "k"
+    },
+    {
+     "port": "coldest",
+     "letter": "Ts"
+    },
+    {
+     "port": "least_pressure",
+     "letter": "p0"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "references": [
+    "Ackerman, A. S. and Marley, M. S. 2001, Precipitating condensation clouds in substellar atmospheres, ApJ 556, 872 (read 1 Dec 2026: eqs 5, 7, 13, 17, 18 and Table 1). doi:10.1086/321540"
+   ],
+   "shown": "T = max(T₁ p^κ, T_skin)",
+   "equation": {
+    "name": "How hot a giant is at a depth",
+    "formula": "T = max(T1 * max(p, p0) ^ k, Ts)",
+    "inputs": {
+     "T1": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "the temperature where the pressure is one bar"
+     },
+     "p": {
+      "kind": "weather.deck_pressure_bar",
+      "unit": "1",
+      "name": "the pressure, in bar"
+     },
+     "k": {
+      "kind": "weather.steepness",
+      "unit": "1",
+      "name": "the gas constant over the heat capacity, R/c_p"
+     },
+     "Ts": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "it never gets colder than this going up"
+     },
+     "p0": {
+      "kind": "weather.deck_pressure_bar",
+      "unit": "1",
+      "name": "above this pressure the air cools no further, in bar"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "the temperature there"
+     }
+    },
+    "source": {
+     "text": "Ackerman, A. S. and Marley, M. S. 2001, Precipitating condensation clouds in substellar atmospheres, ApJ 556, 872 (read 1 Dec 2026: eqs 5, 7, 13, 17, 18 and Table 1)",
+     "doi": "10.1086/321540",
+     "where": "the dry adiabat, joined to a layer of one temperature above"
+    },
+    "explain": {
+     "curious": "Sink into Jupiter and it warms like a bicycle pump: room temperature waits a few bars down.",
+     "science": "Churning gas follows the adiabat, temperature as pressure to the power R/c_p, up to where the air stops churning and holds one temperature."
+    },
+    "examples": [
+     {
+      "T1": 165.0,
+      "p": 5.0,
+      "k": 0.3,
+      "Ts": 105.0,
+      "p0": 0.0,
+      "T": 267.4083384543058
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.adiabat_top",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "coldest",
+     "letter": "Ts"
+    },
+    {
+     "port": "one_bar_temperature",
+     "letter": "T1"
+    },
+    {
+     "port": "steepness",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "pressure",
+     "letter": "p"
+    }
+   ],
+   "positive": [
+    {
+     "port": "one_bar_temperature",
+     "says": "temperature"
+    },
+    {
+     "port": "steepness",
+     "says": "steepness"
+    }
+   ],
+   "references": [
+    "Ackerman, A. S. and Marley, M. S. 2001, Precipitating condensation clouds in substellar atmospheres, ApJ 556, 872 (read 1 Dec 2026: eqs 5, 7, 13, 17, 18 and Table 1). doi:10.1086/321540"
+   ],
+   "shown": "p = (T_skin/T₁)^(1/κ)",
+   "equation": {
+    "name": "Where a giant's air stops cooling",
+    "formula": "p = (Ts / T1) ^ (1 / k)",
+    "inputs": {
+     "Ts": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "the temperature of the still air above"
+     },
+     "T1": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "the temperature where the pressure is one bar"
+     },
+     "k": {
+      "kind": "weather.steepness",
+      "unit": "1",
+      "name": "the gas constant over the heat capacity, R/c_p"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "weather.deck_pressure_bar",
+      "unit": "1",
+      "name": "the pressure there, in bar"
+     }
+    },
+    "source": {
+     "text": "Ackerman, A. S. and Marley, M. S. 2001, Precipitating condensation clouds in substellar atmospheres, ApJ 556, 872 (read 1 Dec 2026: eqs 5, 7, 13, 17, 18 and Table 1)",
+     "doi": "10.1086/321540",
+     "where": "where the dry adiabat meets the layer of one temperature"
+    },
+    "explain": {
+     "curious": "On all four giants of the Solar System this lies near a tenth of a bar.",
+     "science": "The adiabat, turned round: the pressure at which the churning air has cooled to the still layer's temperature."
+    },
+    "examples": [
+     {
+      "Ts": 105.0,
+      "T1": 165.0,
+      "k": 0.3,
+      "p": 0.2216585644216873
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.deck_top",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "base",
+     "letter": "pb"
+    },
+    {
+     "port": "thickness",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "top",
+     "letter": "pt"
+    }
+   ],
+   "references": [
+    "Ackerman, A. S. and Marley, M. S. 2001, Precipitating condensation clouds in substellar atmospheres, ApJ 556, 872 (read 1 Dec 2026: eqs 5, 7, 13, 17, 18 and Table 1). doi:10.1086/321540"
+   ],
+   "shown": "p_top = p_base e^(−h)",
+   "equation": {
+    "name": "How high a cloud deck reaches",
+    "formula": "pt = pb * exp(-h)",
+    "inputs": {
+     "pb": {
+      "kind": "weather.deck_pressure_bar",
+      "unit": "1",
+      "name": "the pressure at its base, in bar"
+     },
+     "h": {
+      "kind": "weather.deck_scale_heights",
+      "unit": "1",
+      "name": "how thick it is, in scale heights"
+     }
+    },
+    "outputs": {
+     "pt": {
+      "kind": "weather.deck_pressure_bar",
+      "unit": "1",
+      "name": "the pressure at its top, in bar"
+     }
+    },
+    "source": {
+     "text": "Ackerman, A. S. and Marley, M. S. 2001, Precipitating condensation clouds in substellar atmospheres, ApJ 556, 872 (read 1 Dec 2026: eqs 5, 7, 13, 17, 18 and Table 1)",
+     "doi": "10.1086/321540",
+     "where": "a cloud some scale heights thick"
+    },
+    "explain": {
+     "curious": "Jupiter's white ammonia clouds are only some tens of kilometres deep, on a world a hundred and forty thousand across.",
+     "science": "Going up one scale height divides the pressure by e."
+    },
+    "examples": [
+     {
+      "pb": 0.7,
+      "h": 1.0,
+      "pt": 0.2575156088200096
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.pressure_level_height",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "scale_height",
+     "letter": "H"
+    },
+    {
+     "port": "pressure",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "height",
+     "letter": "z"
+    }
+   ],
+   "positive": [
+    {
+     "port": "pressure",
+     "says": "pressure"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "z = H ln(1 bar / p)",
+   "equation": {
+    "name": "How high up a pressure is",
+    "formula": "z = -H * ln(p)",
+    "inputs": {
+     "H": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "the height over which the air thins by e"
+     },
+     "p": {
+      "kind": "weather.deck_pressure_bar",
+      "unit": "1",
+      "name": "the pressure, in bar"
+     }
+    },
+    "outputs": {
+     "z": {
+      "kind": "weather.height",
+      "unit": "m",
+      "name": "the height above the one bar level"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "hydrostatic balance in air of one temperature"
+    },
+    "explain": {
+     "curious": "A giant has no ground to measure from, so heights are counted from where the pressure is that of our own sea level.",
+     "science": "Hydrostatic balance again, solved for height."
+    },
+    "examples": [
+     {
+      "H": 27000.0,
+      "p": 0.5,
+      "z": 18714.97387511852
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.condensation_latent_heat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "fit_slope",
+     "letter": "B"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "positive": [
+    {
+     "port": "molar_mass",
+     "says": "molar mass"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "L = B ln 10 · R / M",
+   "equation": {
+    "name": "The heat given off when two gases make a cloud",
+    "formula": "L = B * ln(10) * R / M",
+    "inputs": {
+     "B": {
+      "kind": "weather.vapour_fit_slope",
+      "unit": "K",
+      "name": "how steeply the reaction depends on temperature: B in log₁₀K = A − B/T"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "the solid’s molar mass"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "weather.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat given off for each kilogram"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "van 't Hoff's and Clausius-Clapeyron's relation between a vapour curve's slope and the latent heat"
+    },
+    "explain": {
+     "curious": "Jupiter's middle cloud is a salt that snows out of two smelly gases.",
+     "science": "How fast an equilibrium shifts with temperature tells how much heat the change gives off."
+    },
+    "examples": [
+     {
+      "B": 4705.0,
+      "M": 0.05111,
+      "L": 1762396.4955632712
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.polygon_waves",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "a"
+    },
+    {
+     "port": "latitude",
+     "letter": "p"
+    },
+    {
+     "port": "wave_width",
+     "letter": "w"
+    },
+    {
+     "port": "deformation",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "waves",
+     "letter": "n"
+    }
+   ],
+   "positive": [
+    {
+     "port": "wave_width",
+     "says": "wave width"
+    },
+    {
+     "port": "deformation",
+     "says": "deformation radius"
+    }
+   ],
+   "references": [
+    "Barbosa Aguiar, A. C., Read, P. L. et al. 2010, Icarus 206, 755: a laboratory model of Saturn's North Polar Hexagon. doi:10.1016/j.icarus.2009.10.022"
+   ],
+   "shown": "n = 2πa cos φ / (w L_d)",
+   "equation": {
+    "name": "How many sides a polar jet wants",
+    "formula": "n = 2 * pi * a * cos(p) / (w * L)",
+    "inputs": {
+     "a": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "the world’s radius"
+     },
+     "p": {
+      "kind": "orbit.angle_radians",
+      "unit": "1",
+      "name": "the latitude, in radians"
+     },
+     "w": {
+      "kind": "weather.steepness",
+      "unit": "1",
+      "name": "the length of one wave, in deformation radii"
+     },
+     "L": {
+      "kind": "weather.deformation_radius",
+      "unit": "m",
+      "name": "the deformation radius at the jet"
+     }
+    },
+    "outputs": {
+     "n": {
+      "kind": "weather.count",
+      "unit": "1",
+      "name": "waves that fit round the jet’s circle"
+     }
+    },
+    "source": {
+     "text": "Barbosa Aguiar, A. C., Read, P. L. et al. 2010, Icarus 206, 755: a laboratory model of Saturn's North Polar Hexagon",
+     "doi": "10.1016/j.icarus.2009.10.022",
+     "where": "the wavenumber follows the deformation radius; the wave’s width is fitted to Saturn; the numbers are stand-ins (docs/fudges.md)"
+    },
+    "explain": {
+     "curious": "Saturn wears a hexagon round its north pole, each side wider than Earth.",
+     "science": "A narrow jet round a pole settles into a standing wave. The number of waves is how many of its favourite length fit round the circle."
+    },
+    "examples": [
+     {
+      "a": 58232000.0,
+      "p": 1.36,
+      "w": 6.0,
+      "L": 2100000.0,
+      "n": 6.075932939930754
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.eddy_life",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "turns",
+     "letter": "k"
+    },
+    {
+     "port": "width",
+     "letter": "D"
+    },
+    {
+     "port": "speed",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "life",
+     "letter": "t"
+    }
+   ],
+   "positive": [
+    {
+     "port": "speed",
+     "says": "speed"
+    }
+   ],
+   "references": [
+    "Tennekes, H. and Lumley, J. L. 1972, A First Course in Turbulence, MIT Press: an eddy lives about as long as it takes to turn over. doi:10.7551/mitpress/3014.001.0001"
+   ],
+   "shown": "t = k π D / u",
+   "equation": {
+    "name": "How long a swirl on a giant lives",
+    "formula": "t = k * pi * D / u",
+    "inputs": {
+     "k": {
+      "kind": "weather.count",
+      "unit": "1",
+      "name": "how many times it turns in its life"
+     },
+     "D": {
+      "kind": "weather.eddy_width",
+      "unit": "m",
+      "name": "how wide it is"
+     },
+     "u": {
+      "kind": "weather.eddy_speed",
+      "unit": "m s-1",
+      "name": "the wind round its edge"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "weather.renewal_time",
+      "unit": "s",
+      "name": "how long it lives"
+     }
+    },
+    "source": {
+     "text": "Tennekes, H. and Lumley, J. L. 1972, A First Course in Turbulence, MIT Press: an eddy lives about as long as it takes to turn over",
+     "doi": "10.7551/mitpress/3014.001.0001",
+     "where": "the turnover time; the number of turns is a stand-in"
+    },
+    "explain": {
+     "curious": "A swirl the size of France comes and goes on Jupiter in a matter of days.",
+     "science": "Once round the edge is π times the width; divide by the wind, and count how many turns it lasts."
+    },
+    "examples": [
+     {
+      "k": 2.0,
+      "D": 2000000.0,
+      "u": 30.0,
+      "t": 418879.02047863905
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.eddies_alive",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "share",
+     "letter": "s"
+    },
+    {
+     "port": "area",
+     "letter": "A"
+    },
+    {
+     "port": "width",
+     "letter": "D"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "count",
+     "letter": "N"
+    }
+   ],
+   "positive": [
+    {
+     "port": "width",
+     "says": "width"
+    }
+   ],
+   "references": [
+    "Tennekes, H. and Lumley, J. L. 1972, A First Course in Turbulence, MIT Press: an eddy lives about as long as it takes to turn over. doi:10.7551/mitpress/3014.001.0001"
+   ],
+   "shown": "N = s A / (π D² / 4)",
+   "equation": {
+    "name": "How many swirls crowd a band",
+    "formula": "N = s * A / (pi * (1 / 4) * D * D)",
+    "inputs": {
+     "s": {
+      "kind": "weather.eddy_share",
+      "unit": "1",
+      "name": "the share of the band these swirls cover"
+     },
+     "A": {
+      "kind": "weather.band_area",
+      "unit": "m2",
+      "name": "the band’s area"
+     },
+     "D": {
+      "kind": "weather.eddy_width",
+      "unit": "m",
+      "name": "how wide each is"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "weather.count",
+      "unit": "1",
+      "name": "how many there are at once"
+     }
+    },
+    "source": {
+     "text": "Tennekes, H. and Lumley, J. L. 1972, A First Course in Turbulence, MIT Press: an eddy lives about as long as it takes to turn over",
+     "doi": "10.7551/mitpress/3014.001.0001",
+     "where": "eddies of every size fill the flow; the share each size covers is a stand-in"
+    },
+    "explain": {
+     "curious": "Close up, Jupiter's stripes are made of thousands of swirls.",
+     "science": "The area they cover between them over the area of one."
+    },
+    "examples": [
+     {
+      "s": 0.25,
+      "A": 1000000000000000.0,
+      "D": 2000000.0,
+      "N": 79.57747154594767
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.eddy_strain",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "share",
+     "letter": "s"
+    },
+    {
+     "port": "speed",
+     "letter": "u"
+    },
+    {
+     "port": "width",
+     "letter": "D"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "strain",
+     "letter": "S"
+    }
+   ],
+   "positive": [
+    {
+     "port": "width",
+     "says": "width"
+    }
+   ],
+   "references": [
+    "Tennekes, H. and Lumley, J. L. 1972, A First Course in Turbulence, MIT Press: an eddy lives about as long as it takes to turn over. doi:10.7551/mitpress/3014.001.0001"
+   ],
+   "shown": "S = s u / (D/2)",
+   "equation": {
+    "name": "How hard swirls stretch the clouds",
+    "formula": "S = s * u / (1 / 2 * D)",
+    "inputs": {
+     "s": {
+      "kind": "weather.eddy_share",
+      "unit": "1",
+      "name": "the share of the area these swirls cover"
+     },
+     "u": {
+      "kind": "weather.eddy_speed",
+      "unit": "m s-1",
+      "name": "the wind round them"
+     },
+     "D": {
+      "kind": "weather.eddy_width",
+      "unit": "m",
+      "name": "how wide each is"
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "weather.strain_rate",
+      "unit": "s-1",
+      "name": "how fast they stretch what they carry"
+     }
+    },
+    "source": {
+     "text": "Tennekes, H. and Lumley, J. L. 1972, A First Course in Turbulence, MIT Press: an eddy lives about as long as it takes to turn over",
+     "doi": "10.7551/mitpress/3014.001.0001",
+     "where": "the strain rate of an eddy is its speed over its size"
+    },
+    "explain": {
+     "curious": "Drop milk in stirred coffee and it is drawn into threads. This is how fast.",
+     "science": "Wind over radius is how fast one swirl pulls neighbouring bits of cloud apart; the share says how much of the sky feels it."
+    },
+    "examples": [
+     {
+      "s": 0.25,
+      "u": 30.0,
+      "D": 2000000.0,
+      "S": 7.5e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.doubling_time",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "strain",
+     "letter": "S"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "time",
+     "letter": "t"
+    }
+   ],
+   "positive": [
+    {
+     "port": "strain",
+     "says": "strain"
+    }
+   ],
+   "references": [
+    "Tennekes, H. and Lumley, J. L. 1972, A First Course in Turbulence, MIT Press: an eddy lives about as long as it takes to turn over. doi:10.7551/mitpress/3014.001.0001"
+   ],
+   "shown": "t = ln 2 / S",
+   "equation": {
+    "name": "How long until a streak of cloud is twice as long",
+    "formula": "t = ln(2) / S",
+    "inputs": {
+     "S": {
+      "kind": "weather.strain_rate",
+      "unit": "s-1",
+      "name": "how fast the flow stretches what it carries"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "weather.renewal_time",
+      "unit": "s",
+      "name": "time to double"
+     }
+    },
+    "source": {
+     "text": "Tennekes, H. and Lumley, J. L. 1972, A First Course in Turbulence, MIT Press: an eddy lives about as long as it takes to turn over",
+     "doi": "10.7551/mitpress/3014.001.0001",
+     "where": "lengths in a stirred fluid grow exponentially"
+    },
+    "explain": {
+     "curious": "Doubling again and again, a cloud becomes a thread too fine to see within weeks.",
+     "science": "Steady stretching grows lengths exponentially, so they double in ln 2 over the rate."
+    },
+    "examples": [
+     {
+      "S": 5e-06,
+      "t": 138629.43611198905
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.share_left",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "age",
+     "letter": "t"
+    },
+    {
+     "port": "life",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "s"
+    }
+   ],
+   "positive": [
+    {
+     "port": "life",
+     "says": "life"
+    }
+   ],
+   "references": [
+    "Robock, A. 2000, Reviews of Geophysics 38, 191: volcanic eruptions and climate. doi:10.1029/1998RG000054"
+   ],
+   "shown": "s = e^(−t/τ)",
+   "equation": {
+    "name": "How much is left after a while",
+    "formula": "s = exp(-t / T)",
+    "inputs": {
+     "t": {
+      "kind": "weather.count",
+      "unit": "1",
+      "name": "how long ago, in any unit of time"
+     },
+     "T": {
+      "kind": "weather.count",
+      "unit": "1",
+      "name": "how long it lasts on average, in the same unit"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "weather.share",
+      "unit": "1",
+      "name": "the share still there"
+     }
+    },
+    "source": {
+     "text": "Robock, A. 2000, Reviews of Geophysics 38, 191: volcanic eruptions and climate",
+     "doi": "10.1029/1998RG000054",
+     "where": "a veil lost at a steady rate falls by e over each residence time"
+    },
+    "explain": {
+     "curious": "Volcanic haze, giant-planet cloud and a cup of tea's warmth all fade by this one rule.",
+     "science": "If the same fraction is lost every hour, what is left falls exponentially."
+    },
+    "examples": [
+     {
+      "t": 1.0,
+      "T": 2.0,
+      "s": 0.6065306597126334
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.colourant_supply",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "starlight",
+     "letter": "F"
+    },
+    {
+     "port": "reference_light",
+     "letter": "Fr"
+    },
+    {
+     "port": "light_power",
+     "letter": "a"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "reference_gravity",
+     "letter": "gr"
+    },
+    {
+     "port": "gravity_power",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "light_factor",
+     "letter": "l"
+    },
+    {
+     "port": "gravity_factor",
+     "letter": "k"
+    }
+   ],
+   "references": [
+    "Gao, P. et al. 2020, Nature Astronomy 4, 951: aerosol composition of hot giant exoplanets dominated by silicates and hydrocarbon hazes. doi:10.1038/s41550-020-1114-3"
+   ],
+   "shown": "(F/F_ref)^a,  (g_ref/g)^b",
+   "equation": {
+    "name": "How light and gravity set a giant's colour",
+    "formula": "l = if Fr > 0 then (max(F, 0) / Fr) ^ a else 1\nk = if g > 0 then (gr / g) ^ b else 1",
+    "inputs": {
+     "F": {
+      "kind": "planet.starlight",
+      "unit": "W m-2",
+      "name": "the light that reaches it"
+     },
+     "Fr": {
+      "kind": "planet.starlight",
+      "unit": "W m-2",
+      "name": "the light at the measured world"
+     },
+     "a": {
+      "kind": "weather.steepness",
+      "unit": "1",
+      "name": "how strongly the amount follows the light"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull of gravity"
+     },
+     "gr": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the same at the measured world"
+     },
+     "b": {
+      "kind": "weather.steepness",
+      "unit": "1",
+      "name": "how strongly the amount follows weaker gravity"
+     }
+    },
+    "outputs": {
+     "l": {
+      "kind": "weather.source_ratio",
+      "unit": "1",
+      "name": "times the measured amount, for the light"
+     },
+     "k": {
+      "kind": "weather.source_ratio",
+      "unit": "1",
+      "name": "times the measured amount, for how long specks stay up"
+     }
+    },
+    "source": {
+     "text": "Gao, P. et al. 2020, Nature Astronomy 4, 951: aerosol composition of hot giant exoplanets dominated by silicates and hydrocarbon hazes",
+     "doi": "10.1038/s41550-020-1114-3",
+     "where": "haze made by light and lost by falling: the scalings with light and gravity"
+    },
+    "explain": {
+     "curious": "Jupiter's tan and Saturn's gold are smog, cooked by sunlight.",
+     "science": "Specks are made where starlight breaks gas apart, and fall out sooner under stronger gravity. Each world's amount is scaled from one that was measured."
+    },
+    "examples": [
+     {
+      "F": 15.0,
+      "Fr": 50.3,
+      "a": 0.5,
+      "g": 10.4,
+      "gr": 24.8,
+      "b": 1.0,
+      "l": 0.5460867473089611,
+      "k": 2.3846153846153846
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.colourant_fill",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "share",
+     "letter": "x"
+    },
+    {
+     "port": "filling_share",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "filled",
+     "letter": "f"
+    }
+   ],
+   "positive": [
+    {
+     "port": "filling_share",
+     "says": "filling share"
+    }
+   ],
+   "references": [
+    "Gao, P. et al. 2020, Nature Astronomy 4, 951: aerosol composition of hot giant exoplanets dominated by silicates and hydrocarbon hazes. doi:10.1038/s41550-020-1114-3"
+   ],
+   "shown": "f = 1 − e^(−x/x_half)",
+   "equation": {
+    "name": "When there is enough gas to make all the colour",
+    "formula": "f = 1 - exp(-x / h)",
+    "inputs": {
+     "x": {
+      "kind": "weather.share",
+      "unit": "1",
+      "name": "the parent gas’s share of the air"
+     },
+     "h": {
+      "kind": "weather.share",
+      "unit": "1",
+      "name": "the share at which the light starts to run out"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "weather.share",
+      "unit": "1",
+      "name": "how much of the most it could make, it makes"
+     }
+    },
+    "source": {
+     "text": "Gao, P. et al. 2020, Nature Astronomy 4, 951: aerosol composition of hot giant exoplanets dominated by silicates and hydrocarbon hazes",
+     "doi": "10.1038/s41550-020-1114-3",
+     "where": "haze production limited first by the gas, then by the light"
+    },
+    "explain": {
+     "curious": "Past a point more gas makes no more colour, for every ray that could make it is already used.",
+     "science": "Light is soaked up exponentially with the gas in its way, so the product rises in step with the gas and then levels off."
+    },
+    "examples": [
+     {
+      "x": 0.0002,
+      "h": 0.0001,
+      "f": 0.8646647167633873
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.visibility",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "clear",
+     "letter": "V0"
+    },
+    {
+     "port": "haze",
+     "letter": "t"
+    },
+    {
+     "port": "rain",
+     "letter": "R"
+    },
+    {
+     "port": "fog",
+     "letter": "F"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "visibility",
+     "letter": "V"
+    }
+   ],
+   "params": [
+    {
+     "param": "haze_weight",
+     "letter": "a",
+     "default": 8.0,
+     "range": [
+      0,
+      100
+     ],
+     "description": "how strongly haze shortens the view (a stand-in)"
+    },
+    {
+     "param": "rain_scale",
+     "letter": "r",
+     "default": 3.0,
+     "range": [
+      0.1,
+      100
+     ],
+     "description": "rain that shortens the view as much again, mm a day (a stand-in)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "fog",
+     "says": "fog factor"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "V = V₀ / (1 + 8τ + R/3) / F",
+   "equation": {
+    "name": "How far one can see in haze, rain and fog",
+    "formula": "V = V0 / (1 + a * t + R / r) / F",
+    "inputs": {
+     "V0": {
+      "kind": "weather.visibility_km",
+      "unit": "1",
+      "name": "how far one sees in clean air"
+     },
+     "t": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "the optical depth of what is in the air"
+     },
+     "R": {
+      "kind": "weather.rain_mm_day",
+      "unit": "1",
+      "name": "rain, in millimetres a day"
+     },
+     "F": {
+      "kind": "weather.source_ratio",
+      "unit": "1",
+      "name": "how many times fog cuts it"
+     },
+     "a": {
+      "kind": "model.haze_weight",
+      "unit": "1",
+      "name": "how strongly haze shortens the view"
+     },
+     "r": {
+      "kind": "model.rain_scale",
+      "unit": "1",
+      "name": "rain that shortens the view as much again, mm a day"
+     }
+    },
+    "outputs": {
+     "V": {
+      "kind": "weather.visibility_km",
+      "unit": "1",
+      "name": "how far one can see"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "extinction by particles; the weights are stand-ins"
+    },
+    "explain": {
+     "curious": "In clean dry air mountains two hundred kilometres off are plain to see.",
+     "science": "The view ends where haze has washed out the contrast, so it shortens as the air holds more."
+    },
+    "examples": [
+     {
+      "V0": 60.0,
+      "t": 0.3,
+      "R": 5.0,
+      "F": 1.0,
+      "V": 11.842105263157896
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.visibility_in_cloud",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "clear",
+     "letter": "V0"
+    },
+    {
+     "port": "depth",
+     "letter": "t"
+    },
+    {
+     "port": "cover",
+     "letter": "c"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "visibility",
+     "letter": "V"
+    }
+   ],
+   "params": [
+    {
+     "param": "cloud_weight",
+     "letter": "a",
+     "default": 5.0,
+     "range": [
+      0,
+      100
+     ],
+     "description": "how strongly cloud shortens the view (a stand-in)"
+    },
+    {
+     "param": "least",
+     "letter": "v0",
+     "default": 0.05,
+     "range": [
+      0,
+      10
+     ],
+     "description": "the least view in the thickest cloud, km (a stand-in)"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "V = max(V₀/(1 + 5τC), V_min)",
+   "equation": {
+    "name": "How far one can see inside a cloud",
+    "formula": "V = max(V0 / (1 + t * c * a), v0)",
+    "inputs": {
+     "V0": {
+      "kind": "weather.visibility_km",
+      "unit": "1",
+      "name": "how far one sees in clean air"
+     },
+     "t": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "the cloud’s optical depth"
+     },
+     "c": {
+      "kind": "weather.share",
+      "unit": "1",
+      "name": "how much of the sky it covers"
+     },
+     "a": {
+      "kind": "model.cloud_weight",
+      "unit": "1",
+      "name": "how strongly cloud shortens the view"
+     },
+     "v0": {
+      "kind": "model.least",
+      "unit": "1",
+      "name": "the least view in the thickest cloud, km"
+     }
+    },
+    "outputs": {
+     "V": {
+      "kind": "weather.visibility_km",
+      "unit": "1",
+      "name": "how far one can see"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "extinction by particles; the weights are stand-ins"
+    },
+    "explain": {
+     "curious": "Inside a thundercloud a pilot may not see the wingtips.",
+     "science": "Droplets scatter light out of the line of sight, more of it the thicker the cloud."
+    },
+    "examples": [
+     {
+      "V0": 60.0,
+      "t": 20.0,
+      "c": 0.9,
+      "V": 0.6593406593406593
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.thunder_heard",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "flashes",
+     "letter": "f"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "per_hour",
+     "letter": "n"
+    }
+   ],
+   "params": [
+    {
+     "param": "heard_from",
+     "letter": "d",
+     "default": 15.0,
+     "range": [
+      1,
+      200
+     ],
+     "description": "how far thunder carries, km"
+    },
+    {
+     "param": "year_hours",
+     "letter": "h",
+     "default": 8766.0,
+     "range": [
+      1,
+      1000000.0
+     ],
+     "description": "hours in the year the flashes are counted over"
+    }
+   ],
+   "references": [
+    "Price, C. and Rind, D. 1992, Journal of Geophysical Research 97, 9919: a simple lightning parameterization for calculating global lightning distributions. doi:10.1029/92JD00719"
+   ],
+   "shown": "n = f π d²",
+   "equation": {
+    "name": "How often one hears thunder",
+    "formula": "n = f * pi * d * d / h",
+    "inputs": {
+     "f": {
+      "kind": "weather.flashes_per_area",
+      "unit": "1",
+      "name": "flashes a year over each square kilometre"
+     },
+     "d": {
+      "kind": "model.heard_from",
+      "unit": "1",
+      "name": "how far thunder carries, km"
+     },
+     "h": {
+      "kind": "model.year_hours",
+      "unit": "1",
+      "name": "hours in the year the flashes are counted over"
+     }
+    },
+    "outputs": {
+     "n": {
+      "kind": "weather.per_hour",
+      "unit": "1",
+      "name": "claps of thunder an hour"
+     }
+    },
+    "source": {
+     "text": "Price, C. and Rind, D. 1992, Journal of Geophysical Research 97, 9919: a simple lightning parameterization for calculating global lightning distributions",
+     "doi": "10.1029/92JD00719",
+     "where": "flashes over an area; how far thunder carries is a stand-in"
+    },
+    "explain": {
+     "curious": "Thunder is seldom heard from more than fifteen kilometres off, though the flash is seen from a hundred.",
+     "science": "Every flash within hearing distance counts: the flashes over a circle that wide."
+    },
+    "examples": [
+     {
+      "f": 20.0,
+      "n": 1.6127272349023578
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.storm_flash_rate",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "strength",
+     "letter": "a"
+    },
+    {
+     "port": "height",
+     "letter": "H"
+    },
+    {
+     "port": "power",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "flashes",
+     "letter": "n"
+    }
+   ],
+   "references": [
+    "Price, C. and Rind, D. 1992, Journal of Geophysical Research 97, 9919: a simple lightning parameterization for calculating global lightning distributions. doi:10.1029/92JD00719"
+   ],
+   "shown": "F = a H^b",
+   "equation": {
+    "name": "How often a thunderstorm flashes",
+    "formula": "n = a * H ^ b",
+    "inputs": {
+     "a": {
+      "kind": "weather.steepness",
+      "unit": "1",
+      "name": "flashes a minute from a storm one kilometre tall, from the fit"
+     },
+     "H": {
+      "kind": "weather.cloud_top_km",
+      "unit": "1",
+      "name": "how high the cloud tops reach, in kilometres"
+     },
+     "b": {
+      "kind": "weather.steepness",
+      "unit": "1",
+      "name": "the fit’s power"
+     }
+    },
+    "outputs": {
+     "n": {
+      "kind": "weather.flash_rate",
+      "unit": "1",
+      "name": "flashes a minute from one storm"
+     }
+    },
+    "source": {
+     "text": "Price, C. and Rind, D. 1992, Journal of Geophysical Research 97, 9919: a simple lightning parameterization for calculating global lightning distributions",
+     "doi": "10.1029/92JD00719",
+     "where": "F = 3.44e-5 H^4.9 over land and 6.4e-4 H^1.73 over sea"
+    },
+    "explain": {
+     "curious": "A storm a little taller sparks far more: over land twice the height is thirty times the lightning.",
+     "science": "Taller clouds have stronger updraughts, which rub more ice together. A fit to storms seen on Earth."
+    },
+    "examples": [
+     {
+      "a": 3.44e-05,
+      "H": 12.0,
+      "b": 4.9,
+      "n": 6.6764645627970145
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.eruption_column_height",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "strength",
+     "letter": "k"
+    },
+    {
+     "port": "magma_rate",
+     "letter": "V"
+    },
+    {
+     "port": "power",
+     "letter": "n"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "height",
+     "letter": "H"
+    }
+   ],
+   "references": [
+    "Mastin, L. G. et al. 2009, Journal of Volcanology and Geothermal Research 186, 10: source parameters for models of ash clouds; eruption column height against the rate of magma. doi:10.1016/j.jvolgeores.2009.01.008"
+   ],
+   "shown": "H = 2.00 V^0.241",
+   "equation": {
+    "name": "How high an eruption reaches on Earth",
+    "formula": "H = k * max(V, 0) ^ n",
+    "inputs": {
+     "k": {
+      "kind": "weather.steepness",
+      "unit": "1",
+      "name": "kilometres reached at one cubic metre a second, from the fit"
+     },
+     "V": {
+      "kind": "weather.magma_m3_s",
+      "unit": "1",
+      "name": "magma erupted, as solid rock, in cubic metres a second"
+     },
+     "n": {
+      "kind": "weather.steepness",
+      "unit": "1",
+      "name": "the fit’s power"
+     }
+    },
+    "outputs": {
+     "H": {
+      "kind": "weather.plume_height_km",
+      "unit": "1",
+      "name": "height above the vent, in kilometres"
+     }
+    },
+    "source": {
+     "text": "Mastin, L. G. et al. 2009, Journal of Volcanology and Geothermal Research 186, 10: source parameters for models of ash clouds; eruption column height against the rate of magma",
+     "doi": "10.1016/j.jvolgeores.2009.01.008",
+     "where": "the fit H = 2.00 V^0.241"
+    },
+    "explain": {
+     "curious": "To double its height a volcano must throw out nearly twenty times the magma.",
+     "science": "Hot ash and gas rise like a hot-air balloon until the air around is as light. A fit to eruptions with known heights."
+    },
+    "examples": [
+     {
+      "k": 2.0,
+      "V": 4000.0,
+      "n": 0.241,
+      "H": 14.761362774774469
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.isothermal_stability",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "heat_capacity",
+     "letter": "c"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "buoyancy",
+     "letter": "N"
+    }
+   ],
+   "positive": [
+    {
+     "port": "heat_capacity",
+     "says": "heat capacity"
+    },
+    {
+     "port": "temperature",
+     "says": "temperature"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "N = g / √(c_p T)",
+   "equation": {
+    "name": "How firmly still air resists being lifted",
+    "formula": "N = g / sqrt(c * T)",
+    "inputs": {
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull of gravity"
+     },
+     "c": {
+      "kind": "weather.air_specific_heat",
+      "unit": "J kg-1 K-1",
+      "name": "the air’s heat capacity"
+     },
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "its temperature"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "climate.buoyancy_frequency",
+      "unit": "s-1",
+      "name": "how fast a nudged parcel of air bobs up and down"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "the buoyancy frequency of air of one temperature"
+    },
+    "explain": {
+     "curious": "Push a parcel of stratosphere up and it bobs back within five minutes.",
+     "science": "Lifted air cools while the air about it does not, so it sinks back; this is how fast it bobs."
+    },
+    "examples": [
+     {
+      "g": 3.71,
+      "c": 1100.0,
+      "T": 214.0,
+      "N": 0.007646640634889963
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.plume_air_factor",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "earth_gravity",
+     "letter": "ge"
+    },
+    {
+     "port": "density",
+     "letter": "r"
+    },
+    {
+     "port": "earth_density",
+     "letter": "re"
+    },
+    {
+     "port": "buoyancy",
+     "letter": "N"
+    },
+    {
+     "port": "earth_buoyancy",
+     "letter": "Ne"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "factor",
+     "letter": "F"
+    }
+   ],
+   "positive": [
+    {
+     "port": "density",
+     "says": "density"
+    },
+    {
+     "port": "buoyancy",
+     "says": "buoyancy"
+    },
+    {
+     "port": "earth_gravity",
+     "says": "gravity"
+    }
+   ],
+   "references": [
+    "Morton, B. R., Taylor, G. I. and Turner, J. S. 1956, Proceedings of the Royal Society A 234, 1: turbulent gravitational convection from maintained and instantaneous sources. doi:10.1098/rspa.1956.0011"
+   ],
+   "shown": "(g/g⊕)^¼ (ρ⊕/ρ)^¼ (N⊕/N)^¾",
+   "equation": {
+    "name": "How much higher plumes rise in another world's air",
+    "formula": "F = (g / ge) ^ (1 / 4) * (re / r) ^ (1 / 4) * (Ne / N) ^ (3 / 4)",
+    "inputs": {
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the pull of gravity"
+     },
+     "ge": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the same on Earth"
+     },
+     "r": {
+      "kind": "atmosphere.density",
+      "unit": "kg m-3",
+      "name": "the air’s density at the ground"
+     },
+     "re": {
+      "kind": "atmosphere.density",
+      "unit": "kg m-3",
+      "name": "the same on Earth"
+     },
+     "N": {
+      "kind": "climate.buoyancy_frequency",
+      "unit": "s-1",
+      "name": "how firmly the air resists being lifted"
+     },
+     "Ne": {
+      "kind": "climate.buoyancy_frequency",
+      "unit": "s-1",
+      "name": "the same on Earth"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "weather.source_ratio",
+      "unit": "1",
+      "name": "times the height the same plume reaches on Earth"
+     }
+    },
+    "source": {
+     "text": "Morton, B. R., Taylor, G. I. and Turner, J. S. 1956, Proceedings of the Royal Society A 234, 1: turbulent gravitational convection from maintained and instantaneous sources",
+     "doi": "10.1098/rspa.1956.0011",
+     "where": "plume height as buoyancy flux to the 1/4 over N to the 3/4"
+    },
+    "explain": {
+     "curious": "The same bonfire's smoke would climb far higher in the thin, still air of Mars.",
+     "science": "A plume rises by the heat it carries and stops where it has mixed in enough air to lose its lift."
+    },
+    "examples": [
+     {
+      "g": 3.71,
+      "ge": 10.0,
+      "r": 0.02,
+      "re": 1.225,
+      "N": 0.009,
+      "Ne": 0.021,
+      "F": 4.121948768329384
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.buoyant_plume_height",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "reference_height",
+     "letter": "h0"
+    },
+    {
+     "port": "strength",
+     "letter": "q"
+    },
+    {
+     "port": "air_factor",
+     "letter": "F"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "height",
+     "letter": "h"
+    }
+   ],
+   "references": [
+    "Morton, B. R., Taylor, G. I. and Turner, J. S. 1956, Proceedings of the Royal Society A 234, 1: turbulent gravitational convection from maintained and instantaneous sources. doi:10.1098/rspa.1956.0011"
+   ],
+   "shown": "h = h₀ q^¼ F",
+   "equation": {
+    "name": "How high smoke or a fireball climbs",
+    "formula": "h = h0 * max(q, 0) ^ (1 / 4) * F",
+    "inputs": {
+     "h0": {
+      "kind": "weather.plume_height_km",
+      "unit": "1",
+      "name": "the height a reference source reaches on Earth, in kilometres"
+     },
+     "q": {
+      "kind": "weather.source_ratio",
+      "unit": "1",
+      "name": "this source’s heat over the reference’s"
+     },
+     "F": {
+      "kind": "weather.source_ratio",
+      "unit": "1",
+      "name": "times the height the same plume reaches on Earth"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "weather.plume_height_km",
+      "unit": "1",
+      "name": "how high it climbs, in kilometres"
+     }
+    },
+    "source": {
+     "text": "Morton, B. R., Taylor, G. I. and Turner, J. S. 1956, Proceedings of the Royal Society A 234, 1: turbulent gravitational convection from maintained and instantaneous sources",
+     "doi": "10.1098/rspa.1956.0011",
+     "where": "plume height as the heat to the 1/4; the reference heights are stand-ins"
+    },
+    "explain": {
+     "curious": "A fire sixteen times bigger sends its smoke only twice as high.",
+     "science": "Mixing in cool air robs a plume of its lift, so height grows only as the fourth root of the heat."
+    },
+    "examples": [
+     {
+      "h0": 3.0,
+      "q": 4.0,
+      "F": 1.0,
+      "h": 4.242640687119286
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.source_cloud_depth",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "reference_depth",
+     "letter": "d0"
+    },
+    {
+     "port": "strength",
+     "letter": "q"
+    },
+    {
+     "port": "most",
+     "letter": "dm"
+    },
+    {
+     "port": "time_since",
+     "letter": "t"
+    },
+    {
+     "port": "linger",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "depth",
+     "letter": "d"
+    }
+   ],
+   "positive": [
+    {
+     "port": "linger",
+     "says": "lingering time"
+    }
+   ],
+   "references": [
+    "Mastin, L. G. et al. 2009, Journal of Volcanology and Geothermal Research 186, 10: source parameters for models of ash clouds; eruption column height against the rate of magma. doi:10.1016/j.jvolgeores.2009.01.008"
+   ],
+   "shown": "τ = min(τ₀ √q, τ_max) e^(−t/T)",
+   "equation": {
+    "name": "How thick the ash or smoke at its source is",
+    "formula": "f = if t > 0 then exp(-t / T) else 1\nd = min(d0 * sqrt(q), dm) * f",
+    "inputs": {
+     "d0": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "the optical depth over a reference source"
+     },
+     "q": {
+      "kind": "weather.source_ratio",
+      "unit": "1",
+      "name": "this source’s strength over the reference’s"
+     },
+     "dm": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "the most it can be"
+     },
+     "t": {
+      "kind": "weather.time_days",
+      "unit": "1",
+      "name": "days since it stopped"
+     },
+     "T": {
+      "kind": "weather.time_days",
+      "unit": "1",
+      "name": "how long what is left hangs in the air, in days"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "the optical depth over the source"
+     }
+    },
+    "source": {
+     "text": "Mastin, L. G. et al. 2009, Journal of Volcanology and Geothermal Research 186, 10: source parameters for models of ash clouds; eruption column height against the rate of magma",
+     "doi": "10.1016/j.jvolgeores.2009.01.008",
+     "where": "not given there: the square root and the lingering time are stand-ins"
+    },
+    "explain": {
+     "curious": "Ash turned day to night in towns a hundred kilometres from Mount St Helens.",
+     "science": "A stronger source is wider as well as thicker, so depth is taken as the square root of its strength; once it stops, the ash settles out."
+    },
+    "examples": [
+     {
+      "d0": 5.0,
+      "q": 4.0,
+      "dm": 30.0,
+      "t": 1.0,
+      "T": 2.0,
+      "d": 6.065306597126334
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.impact_veil",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "reference_reach",
+     "letter": "r0"
+    },
+    {
+     "port": "strength",
+     "letter": "q"
+    },
+    {
+     "port": "reference_depth",
+     "letter": "d0"
+    },
+    {
+     "port": "time_since",
+     "letter": "t"
+    },
+    {
+     "port": "linger",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "reach",
+     "letter": "r"
+    },
+    {
+     "port": "depth",
+     "letter": "d"
+    }
+   ],
+   "positive": [
+    {
+     "port": "linger",
+     "says": "lingering time"
+    }
+   ],
+   "references": [
+    "Robock, A. 2000, Reviews of Geophysics 38, 191: volcanic eruptions and climate. doi:10.1029/1998RG000054"
+   ],
+   "shown": "r = r₀ q^⅓,  τ = τ₀ e^(−t/T)",
+   "equation": {
+    "name": "The dust an impact spreads",
+    "formula": "r = r0 * cbrt(q)\nd = d0 * exp(-t / T)",
+    "inputs": {
+     "r0": {
+      "kind": "weather.plume_height_km",
+      "unit": "1",
+      "name": "how far the dust of a reference impact spreads, in kilometres"
+     },
+     "q": {
+      "kind": "weather.source_ratio",
+      "unit": "1",
+      "name": "this impact’s energy over the reference’s"
+     },
+     "d0": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "the optical depth at first"
+     },
+     "t": {
+      "kind": "weather.time_days",
+      "unit": "1",
+      "name": "days since"
+     },
+     "T": {
+      "kind": "weather.time_days",
+      "unit": "1",
+      "name": "how long the dust hangs in the air, in days"
+     }
+    },
+    "outputs": {
+     "r": {
+      "kind": "weather.plume_height_km",
+      "unit": "1",
+      "name": "how far the dust spreads, in kilometres"
+     },
+     "d": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "its optical depth now"
+     }
+    },
+    "source": {
+     "text": "Robock, A. 2000, Reviews of Geophysics 38, 191: volcanic eruptions and climate",
+     "doi": "10.1029/1998RG000054",
+     "where": "removal at a steady rate, as there for volcanic veils; the reach is a stand-in"
+    },
+    "explain": {
+     "curious": "The dust of the impact that ended the dinosaurs fell all over the world.",
+     "science": "Blasts reach as the cube root of their energy; the dust then settles at a steady rate."
+    },
+    "examples": [
+     {
+      "r0": 500.0,
+      "q": 8.0,
+      "d0": 3.0,
+      "t": 10.0,
+      "T": 20.0,
+      "r": 1000.0,
+      "d": 1.8195919791379003
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.impact_winter",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "at_threshold",
+     "letter": "k0"
+    },
+    {
+     "port": "per_decade",
+     "letter": "k1"
+    },
+    {
+     "port": "strength",
+     "letter": "q"
+    },
+    {
+     "port": "most",
+     "letter": "km"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "cooling",
+     "letter": "D"
+    }
+   ],
+   "positive": [
+    {
+     "port": "strength",
+     "says": "energy ratio"
+    }
+   ],
+   "references": [
+    "Robock, A. 2000, Reviews of Geophysics 38, 191: volcanic eruptions and climate. doi:10.1029/1998RG000054"
+   ],
+   "shown": "ΔT = min(ΔT₀ + ΔT₁ log₁₀ q, ΔT_max)",
+   "equation": {
+    "name": "How cold an impact winter gets",
+    "formula": "D = min(k0 + k1 * log10(q), km)",
+    "inputs": {
+     "k0": {
+      "kind": "weather.cooling",
+      "unit": "K",
+      "name": "the cooling at the least energy that brings a winter"
+     },
+     "k1": {
+      "kind": "weather.cooling",
+      "unit": "K",
+      "name": "how much more for each tenfold energy"
+     },
+     "q": {
+      "kind": "weather.source_ratio",
+      "unit": "1",
+      "name": "this impact’s energy over that least energy"
+     },
+     "km": {
+      "kind": "weather.cooling",
+      "unit": "K",
+      "name": "the most it can cool"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "weather.cooling",
+      "unit": "K",
+      "name": "the deepest cooling"
+     }
+    },
+    "source": {
+     "text": "Robock, A. 2000, Reviews of Geophysics 38, 191: volcanic eruptions and climate",
+     "doi": "10.1029/1998RG000054",
+     "where": "veils cool the ground, as there for volcanoes; the numbers for impacts are stand-ins"
+    },
+    "explain": {
+     "curious": "It may have been years after the dinosaurs' impact before the ground was warm again.",
+     "science": "Soot and dust shut out sunlight. Ten times the energy adds a step of cold, until there is no more light to lose."
+    },
+    "examples": [
+     {
+      "k0": 5.0,
+      "k1": 5.0,
+      "q": 10.0,
+      "km": 25.0,
+      "D": 10.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.veil_load",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "time",
+     "letter": "t"
+    },
+    {
+     "port": "conversion",
+     "letter": "tc"
+    },
+    {
+     "port": "residence",
+     "letter": "td"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "load",
+     "letter": "y"
+    }
+   ],
+   "positive": [
+    {
+     "port": "conversion",
+     "says": "conversion time"
+    },
+    {
+     "port": "residence",
+     "says": "residence time"
+    }
+   ],
+   "references": [
+    "Robock, A. 2000, Reviews of Geophysics 38, 191: volcanic eruptions and climate. doi:10.1029/1998RG000054"
+   ],
+   "shown": "a/(a−b) (e^(−bt) − e^(−at))",
+   "equation": {
+    "name": "How a volcanic veil grows and fades",
+    "formula": "a = 1 / tc\nb = 1 / td\ny = if t <= 0 then 0 else a / (a - b) * (exp(-b * t) - exp(-a * t))",
+    "inputs": {
+     "t": {
+      "kind": "weather.time_years",
+      "unit": "1",
+      "name": "years since"
+     },
+     "tc": {
+      "kind": "weather.time_years",
+      "unit": "1",
+      "name": "how long the gas takes to turn to haze, in years"
+     },
+     "td": {
+      "kind": "weather.time_years",
+      "unit": "1",
+      "name": "how long the haze stays up, in years"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "weather.share",
+      "unit": "1",
+      "name": "the haze aloft, against all that could be made"
+     }
+    },
+    "source": {
+     "text": "Robock, A. 2000, Reviews of Geophysics 38, 191: volcanic eruptions and climate",
+     "doi": "10.1029/1998RG000054",
+     "where": "gas turns to haze over weeks and is lost over about a year"
+    },
+    "explain": {
+     "curious": "After Pinatubo, sunsets were red all round the world for two years.",
+     "science": "Gas turns to haze at one rate and the haze falls out at another. Solved together, the veil rises quickly and fades slowly."
+    },
+    "examples": [
+     {
+      "t": 0.5,
+      "tc": 0.1,
+      "td": 1.0,
+      "y": 0.6664363474594978
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.veil_response",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "time",
+     "letter": "t"
+    },
+    {
+     "port": "conversion",
+     "letter": "tc"
+    },
+    {
+     "port": "residence",
+     "letter": "td"
+    },
+    {
+     "port": "lag",
+     "letter": "tr"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "response",
+     "letter": "y"
+    }
+   ],
+   "positive": [
+    {
+     "port": "conversion",
+     "says": "conversion time"
+    },
+    {
+     "port": "residence",
+     "says": "residence time"
+    },
+    {
+     "port": "lag",
+     "says": "lag"
+    }
+   ],
+   "references": [
+    "Robock, A. 2000, Reviews of Geophysics 38, 191: volcanic eruptions and climate. doi:10.1029/1998RG000054"
+   ],
+   "shown": "the load, felt with lag τ_r",
+   "equation": {
+    "name": "How the ground cools under a veil, late",
+    "formula": "a = 1 / tc\nb = 1 / td\nc = 1 / tr\ny = if t <= 0 then 0 else c * a / (a - b) * ((exp(-b * t) - exp(-c * t)) / (c - b) - (exp(-a * t) - exp(-c * t)) / (c - a))",
+    "inputs": {
+     "t": {
+      "kind": "weather.time_years",
+      "unit": "1",
+      "name": "years since"
+     },
+     "tc": {
+      "kind": "weather.time_years",
+      "unit": "1",
+      "name": "how long the gas takes to turn to haze, in years"
+     },
+     "td": {
+      "kind": "weather.time_years",
+      "unit": "1",
+      "name": "how long the haze stays up, in years"
+     },
+     "tr": {
+      "kind": "weather.time_years",
+      "unit": "1",
+      "name": "how long the ground takes to answer, in years"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "weather.share",
+      "unit": "1",
+      "name": "the cooling felt, against that of a steady veil"
+     }
+    },
+    "source": {
+     "text": "Robock, A. 2000, Reviews of Geophysics 38, 191: volcanic eruptions and climate",
+     "doi": "10.1029/1998RG000054",
+     "where": "cooling peaks about a year after an eruption"
+    },
+    "explain": {
+     "curious": "The year without a summer came a full year after Tambora blew.",
+     "science": "The ground and sea take time to cool, so the chill follows the veil and outlasts its peak."
+    },
+    "examples": [
+     {
+      "t": 1.0,
+      "tc": 0.1,
+      "td": 1.0,
+      "tr": 0.5,
+      "y": 0.4791842722699408
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.smog_dome",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "reference_depth",
+     "letter": "d0"
+    },
+    {
+     "port": "millions",
+     "letter": "n"
+    },
+    {
+     "port": "technology",
+     "letter": "k"
+    },
+    {
+     "port": "inversion_boost",
+     "letter": "b"
+    },
+    {
+     "port": "sinking",
+     "letter": "i"
+    },
+    {
+     "port": "valley_boost",
+     "letter": "v"
+    },
+    {
+     "port": "reference_reach",
+     "letter": "r0"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "depth",
+     "letter": "d"
+    },
+    {
+     "port": "reach",
+     "letter": "r"
+    }
+   ],
+   "references": [
+    "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
+   ],
+   "shown": "τ = τ₀ √n · 4k(1−k)(1 + b i)(1 + v)",
+   "equation": {
+    "name": "How thick a city's smog is",
+    "formula": "d = d0 * sqrt(n) * 4 * k * (1 - k) * (1 + b * i) * (1 + v)\nr = r0 * sqrt(n)",
+    "inputs": {
+     "d0": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "the optical depth over a city of a million"
+     },
+     "n": {
+      "kind": "weather.millions",
+      "unit": "1",
+      "name": "people, in millions"
+     },
+     "k": {
+      "kind": "weather.share",
+      "unit": "1",
+      "name": "how far its industry has come, 0 to 1: smoke is worst midway"
+     },
+     "b": {
+      "kind": "weather.source_ratio",
+      "unit": "1",
+      "name": "how much sinking air traps"
+     },
+     "i": {
+      "kind": "weather.share",
+      "unit": "1",
+      "name": "how much the air sinks there"
+     },
+     "v": {
+      "kind": "weather.source_ratio",
+      "unit": "1",
+      "name": "how much a basin traps, nought on open ground"
+     },
+     "r0": {
+      "kind": "weather.plume_height_km",
+      "unit": "1",
+      "name": "how wide the dome over a city of a million is, in kilometres"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "the smog’s optical depth"
+     },
+     "r": {
+      "kind": "weather.plume_height_km",
+      "unit": "1",
+      "name": "how wide it spreads, in kilometres"
+     }
+    },
+    "source": {
+     "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
+     "doi": "10.1017/CBO9780511780783",
+     "where": "not given there: every number is a stand-in (docs/fudges.md)"
+    },
+    "explain": {
+     "curious": "London's Great Smog of 1952 was so thick that people could not see their own feet.",
+     "science": "More people make more smoke. Before industry there is little and after clean industry little again; sinking air and valley walls keep it in."
+    },
+    "examples": [
+     {
+      "d0": 0.5,
+      "n": 9.0,
+      "k": 0.5,
+      "b": 1.0,
+      "i": 0.5,
+      "v": 0.0,
+      "r0": 20.0,
+      "d": 2.25,
+      "r": 60.0
      }
     ]
    }

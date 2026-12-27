@@ -16,7 +16,7 @@ import type { Vec3 } from "./frames.ts";
 
 export const COMET_REFERENCES = [
   { text: "Haser, L. (1957). Distribution d'intensité dans la tête d'une comète. Bulletin de la Société Royale des Sciences de Liège 43, 740 (a steady outflow from the nucleus: the coma's column density falls as one over the distance from it).", url: "https://ui.adsabs.harvard.edu/abs/1957BSRSL..43..740H" },
-  { text: "Brandt, J. C. and Chapman, R. D. (2004). Introduction to Comets, 2nd ed. Cambridge University Press (ion tails point away from the Sun along the solar wind, glowing in CO+ near 426 nm and H2O+ near 615 nm; dust tails shine by reflected sunlight).", doi: "10.1017/CBO9781139165327" },
+  { text: "Brandt, J. C. and Chapman, R. D. (2004). Introduction to Comets, 2nd ed. Cambridge University Press (ion tails point away from the Sun along the solar wind, glowing in CO+ near 426 nm and H2O+ near 615 nm; dust tails shine by reflected sunlight)." },
 ];
 
 /** The kernel's activity for an icy body (sse-small `Activity`). */

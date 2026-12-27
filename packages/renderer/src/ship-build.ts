@@ -235,7 +235,9 @@ function facingAxes(f: readonly number[]): Axes {
   const l = Math.hypot(f[0]!, f[1]!, f[2]!) || 1;
   const x = [f[0]! / l, f[1]! / l, f[2]! / l];
   if (Math.abs(x[0]!) > 0.9) return x[0]! > 0 ? SQUARE : END_FOR_END;
-  const z = Math.abs(x[2]!) > 0.9 ? [-Math.sign(x[2]!), 0, 0] : [0, 0, 1];
+  // Up made square to a port that faces part way up (one of a hub's eight or twelve), or the part would be drawn sheared.
+  const up = Math.hypot(x[0]!, x[1]!);
+  const z = Math.abs(x[2]!) > 0.9 ? [-Math.sign(x[2]!), 0, 0] : [(-x[2]! * x[0]!) / up, (-x[2]! * x[1]!) / up, up];
   return [...x, ...cross(z, x), ...z] as Axes;
 }
 const isSquare = (m: Axes | undefined) => !m || m.every((v, i) => Math.abs(v - SQUARE[i]!) < 1e-12);
@@ -264,7 +266,7 @@ function backX(p: Part, m: Axes, roll_deg: number): number {
 /** Lay a recipe out: the root on the axis, each part where its place puts it on its carrier, the stern moved to 0. Parts
  * whose carrier is missing, or that come before it, are left out and named. A part on a turned carrier, at a port or
  * flipped is laid out by its frame (centre and axes); every other part keeps the line parallel to x it always had. */
-export function placeBuild(r: BuildRecipe, palette: PartsPalette): { placed: PlacedPart[]; notes: string[] } {
+export function placeBuild(r: BuildRecipe, palette: PartsPalette, tried = 0): { placed: PlacedPart[]; notes: string[] } {
   const notes: string[] = [];
   const placed: PlacedPart[] = [];
   const byKey = new Map<string, PlacedPart>();
@@ -385,7 +387,10 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette): { placed: Pla
     placed.push(at);
     byKey.set(b.key, at);
   }
-  const min = Math.min(0, ...placed.map((q) => q.x0));
+  // The stern is at 0. The last `tried` parts of the recipe are only being tried, so they never move it: the build and
+  // its connection points hold still under the hand.
+  const held = new Set(r.parts.slice(0, r.parts.length - tried).map((b) => b.key));
+  const min = Math.min(0, ...placed.filter((q) => held.has(q.key)).map((q) => q.x0));
   for (const q of placed) {
     q.x0 -= min;
     if (q.c) q.c = [q.c[0] - min, q.c[1], q.c[2]];
@@ -816,8 +821,8 @@ export function buildLayout(r: BuildRecipe, palette: PartsPalette, sums: ShipSum
 }
 
 /** The build's drawing alone, before (or without) its sums: a ghost tried at a point, a picture while the kernel answers. */
-export function buildShape(r: BuildRecipe, palette: PartsPalette): { pieces: Piece[]; placed: PlacedPart[]; notes: string[]; length_m: number; across_m: number } {
-  const { placed, notes } = placeBuild(r, palette);
+export function buildShape(r: BuildRecipe, palette: PartsPalette, tried = 0): { pieces: Piece[]; placed: PlacedPart[]; notes: string[]; length_m: number; across_m: number } {
+  const { placed, notes } = placeBuild(r, palette, tried);
   return { pieces: buildPieces(placed), placed, notes, ...buildSize(placed) };
 }
 

@@ -39,6 +39,7 @@ pub const WORLD_RESOLVED: &str = "world.resolved";
 pub const LIGHT_ASKED: &str = "light.asked";
 pub const MAKEUP_ASKED: &str = "makeup.asked";
 pub const SHIP_SUMMED: &str = "ship.summed";
+pub const GALAXY_DRAWN: &str = "galaxy.drawn";
 pub const PAGE_BUILT: &str = "page.built";
 pub const PICTURE_DRAWN: &str = "picture.drawn";
 /// A flow that declares no start point: it runs only when somebody asks.
@@ -65,8 +66,8 @@ impl StartPoint {
     }
 }
 
-/// Every start point, in the order things happen to a world.
-pub const TABLE: [StartPoint; 9] = [
+/// Every start point, in the order things happen to a world, then the galaxy's, then the screen's.
+pub const TABLE: [StartPoint; 10] = [
     row(
         SYSTEM_FORMED,
         "When a system is formed",
@@ -104,6 +105,13 @@ pub const TABLE: [StartPoint; 9] = [
         SHIP_SUMMED,
         "When a ship's sums are worked out",
         "each tank of a ship",
+        false,
+    )
+    .not_own(),
+    row(
+        GALAXY_DRAWN,
+        "When a galaxy's turning is read",
+        "each galaxy charted",
         false,
     )
     .not_own(),
@@ -154,7 +162,9 @@ const fn stage(id: &'static str, words: &'static str) -> Stage {
 }
 
 pub const FORMATION: &str = "sse.engine.formation";
+pub const GALAXY: &str = "sse.engine.galaxy";
 pub const SURFACE: &str = "sse.engine.surface";
+pub const WEATHER: &str = "sse.engine.weather";
 
 /// Every engine that declares itself, in id order. An engine adds its row
 /// here and its test in its own crate.
@@ -184,6 +194,25 @@ pub const ENGINES: &[Engine] = &[
         ],
     },
     Engine {
+        id: GALAXY,
+        words: "How a galaxy grows",
+        starts: &[GALAXY_DRAWN],
+        stages: &[
+            stage("supply", "What the web round it brings, and when"),
+            stage("tree", "Which smaller galaxies fall in, and when"),
+            stage(
+                "companions",
+                "Each one's orbit, what it loses and when it arrives",
+            ),
+            stage(
+                "growth",
+                "Gas cools, stars form and collisions stir the disc",
+            ),
+            stage("books", "Where all the matter and turning went"),
+            stage("sse.base.galaxy-turning", "How fast its halo turns"),
+        ],
+    },
+    Engine {
         id: SURFACE,
         words: "How a world's ground is made",
         starts: &[PICTURE_DRAWN],
@@ -200,6 +229,31 @@ pub const ENGINES: &[Engine] = &[
                 "The marks of how its crust moves: rifts, ridges, scarps",
             ),
             stage("cover", "What lies on top: sea, ice, sand, dust and life"),
+        ],
+    },
+    Engine {
+        id: WEATHER,
+        words: "A world's weather on a day",
+        starts: &[PICTURE_DRAWN],
+        stages: &[
+            stage(
+                "sse.base.world-climate",
+                "The climate and winds the weather sits in",
+            ),
+            stage("sse.weather.storms", "Every storm alive that day"),
+            stage(
+                "sse.weather.sky",
+                "Cloud, wind, rain and dust over each place",
+            ),
+            stage("sse.weather.giant_wind", "A giant's winds by latitude"),
+            stage(
+                "sse.weather.giant_carry",
+                "Where a giant's cloud was carried from",
+            ),
+            stage(
+                "sse.weather.giant_mixing",
+                "How a giant's old cloud is blended away",
+            ),
         ],
     },
 ];

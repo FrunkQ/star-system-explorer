@@ -16,7 +16,7 @@
   import { CompositeStack, InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { GALAXY_CONTROLS } from "./controls.ts";
   import { markStrengthAt, MOTION, TAILS, tailsShow, tornPaths, tornStars } from "../../../renderer/src/index.ts";
-  import { PRESENT_S, constant, type GalaxyMotion, type GalaxyTails, discNames, frameDate, partShows, pictureTime, type FrameMark, announcePlace, canNameGalaxy, cellHalo, galaxyLabel, nameGalaxy, type GalaxyNames, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { PRESENT_S, constant, type GalaxyMotion, type GalaxySpin, type GalaxyTails, spinWords, sayNumber, discNames, frameDate, partShows, pictureTime, type FrameMark, announcePlace, canNameGalaxy, cellHalo, galaxyLabel, nameGalaxy, type GalaxyNames, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
   // The one set of view controls (V9t): Chart is the face-on diagram below; 3D and True turn the disc (Galaxy3D).
@@ -149,6 +149,22 @@
       chart = { ...c, light: l };
     });
   });
+  // AM1: where its turning is, read once for each galaxy and its edits, behind the chart.
+  let spin = $state.raw<GalaxySpin | null>(null);
+  let spinFor = "";
+  $effect(() => {
+    const c = chart;
+    if (!c?.assembly || !ctx.session.galaxySpin) return;
+    const ed = preview;
+    const key = `${c.halo}|${JSON.stringify(ed ?? c.edits)}`;
+    if (spinFor === key) return;
+    spinFor = key;
+    spin = null;
+    void ctx.session.galaxySpin(c, ed ?? undefined).then((x) => {
+      if (spinFor === key) spin = x;
+    });
+  });
+  const turns = $derived(spin && chart ? spinWords(spin, Math.round(Number(PRESENT_S) * (chart.at_gyr / chart.now_gyr))) : null);
   // How its dwarfs and torn stars move: read once for each galaxy and its edits, behind its light, for True to play.
   let motionFor = "";
   $effect(() => {
@@ -195,7 +211,7 @@
     if (chart?.home) homeHalo = chart.home.halo;
   });
   const addressOf = (h: string) => (cellHalo(h) ? h : h === "home" ? homeHalo : null);
-  const galaxyName = (h: string) => given[addressOf(h) ?? ""] ?? NAMED_HALOES.find((n) => n.key === h)?.label ?? galaxyLabel(h);
+  const galaxyName = (h: string) => (addressOf(h) ? galaxyLabel(addressOf(h)!, given, homeHalo) : (NAMED_HALOES.find((n) => n.key === h)?.label ?? galaxyLabel(h)));
   const nameable = $derived(canNameGalaxy(ctx.session, ctx.workspace) ? addressOf(halo) : null);
   $effect(() => {
     const h = halo;
@@ -520,6 +536,10 @@
             {#if chart.now.z_gas > 0 && a.stellar_halo_z > 0}<div class="row"><span>Halo stars' metals, against the gas now</span><span class="v">{fewer(a.stellar_halo_z / chart.now.z_gas)}</span></div>{/if}
             <div class="row"><span>Thick disc (stars heated by the collisions)</span><span class="v">{sci(a.thick_disc_msun)} M☉</span></div>
             {#if a.biggest}<div class="row" data-biggest><span>Gave the most</span><span class="v" title={a.biggest}>{shortAddress(a.biggest)} · {(a.biggest_share * 100).toFixed(0)}% of the stars not born here</span></div>{/if}
+            {#if turns}
+              <div class="row" data-turning><span>Angular momentum (how much it turns)</span><span class="v" title="Added up from every galaxy and gas cloud that fell in: what their orbits lose, this galaxy's halo gains{turns.halo === null ? "" : `. The halo's spin is ${sayNumber(turns.halo, 2)}; simulated haloes are mostly 0.02 to 0.06 (Bullock et al. 2001)`}">{turns.where}</span></div>
+              {#if turns.leans}<div class="row" data-leans><span>Its disc turns</span><span class="v">{turns.leans}</span></div>{/if}
+            {/if}
             {#if lead}
               <!-- GH8: arms trail by the disc's own rotation; a leading arm is the mark of a backwards pass, and it fades. -->
               <p class="lead-arm" class:faded={!lead.live} data-leading-arm={lead.live ? "showing" : "wound back"}>

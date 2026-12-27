@@ -95,6 +95,7 @@ import type { LifeView } from "./life.ts";
 import type { Adopted, FormationRan, FormationRequest, ListedSystem, SystemResolved, V3Imported } from "./make.ts";
 import { shedAsks, shedShell, type LookedAhead, type SystemSpec } from "./fate.ts";
 import type { ShedShell } from "./scene.ts";
+import { SKY_BLUE, SKY_EYE } from "./sky-store.ts";
 
 export type IntentResult =
   /** For a stack change the kernel chronicles a `stack.adopt` event; `view` is the data view a scan_toggle left in force. */
@@ -402,6 +403,10 @@ export interface ViewSession {
   linksIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }>;
   /** The lights people placed under a place (kernel `lights_in`, track LT), on or off; the GM sees all. Read only. */
   lightsIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; lights: import("./placed-lights.ts").PlacedLight[] } | { ok: false; code: string; message: string }>;
+  /** What was dug out or filled in on a world by a date, in the order it is laid, as `audience` (absent: the GM) is told of it (kernel `groundworks_on`). Read only. */
+  groundworksOn?(ask: { world: string; at_s?: number; audience?: string }): Promise<{ ok: true; works: import("./groundworks.ts").Groundwork[] } | { ok: false; code: string; message: string }>;
+  /** Walls across a world's river valleys and the lakes they hold (kernel `read_dams`): of a `wall`, of the shortest one `through` a place, or the best places on the world. Read only. */
+  readDams?(ask: { system: string; body: string; at_s?: number; wall?: [number, number][]; crest_m?: number; through?: [number, number]; height_m?: number; freeboard_m?: number; most?: number }): Promise<{ ok: true; read: import("./groundworks.ts").DamsRead } | { ok: false; code: string; message: string }>;
   /** Set down, switch, move or take away a light (kernel `set_light`, a deed in the record). GM machine only. */
   setLight?(d: import("./placed-lights.ts").LightDraft): Promise<{ ok: true; light: string } | { ok: false; code: string; message: string }>;
   /** Link two places, or withdraw a link (kernel `set_link`, HW1): one dated record event. GM only. */
@@ -451,6 +456,8 @@ export interface ViewSession {
   /** GH6: the tails and bridges a charted galaxy's heavy companions pulled out (kernel `galaxy_tails`), read once to play
    * time. Null when the kernel cannot say. */
   galaxyTails?(chart: import("./galaxy.ts").GalaxyChart, over_msun: number, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyTails | null>;
+  /** AM1: a charted galaxy's books of turning (kernel `galaxy_spin`). Null when the kernel cannot say. */
+  galaxySpin?(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxySpin | null>;
   /** UR2: a charted galaxy's light as a scene node (kernel `scene_node`), at the chart's time and with its edits, for True;
    * a chart asked with `light: false` takes it here once True is shown. Null when the kernel cannot give it. */
   galaxyLight?(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"], background?: boolean): Promise<import("./galaxy.ts").GalaxyLight | null>;
@@ -599,6 +606,9 @@ export interface ViewSession {
    * world's ground (`#picture`), so a press made meanwhile waits for one read at most, never for a whole sky.
    */
   skyFromHere(ask: SkyAsk & { behind?: boolean; cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean; galaxy_light?: boolean; min_halo_msun?: number; galaxy_reach_mpc?: number; points?: boolean }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
+  /** GZ7: one part of the stars seen from any place in our galaxy (parsecs from its centre), in the drawing form, kept by
+   * the node store: the Grand Zoom's stars on the way in to a system. */
+  skyAt?(ask: { position_pc: readonly [number, number, number]; limit_mag: number; part: number }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
   /** Y3: the light of every star the sky draw leaves out, as a HEALPix map per band (kernel `sky_glow`); read only. */
   skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }>;
   weather(ask: WeatherAsk): Promise<{ ok: true; want: string; world: string; provenance: Json; data: Json } | { ok: false; code: string; message: string }>;
@@ -2077,6 +2087,10 @@ export class Session implements ViewSession {
     return r.type === "sky" ? { ok: true, sky: (r as unknown as { sky: Json }).sky } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  async skyAt(ask: { position_pc: readonly [number, number, number]; limit_mag: number; part: number }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }> {
+    return this.#node("sky_from_here", { ...ask, points: true, galaxies: false, band: SKY_EYE, bands: [SKY_BLUE, SKY_EYE] }, ["sky", "system"], (r) => (r.type === "sky" ? { ok: true as const, sky: (r as unknown as { sky: Json }).sky } : { ok: false as const, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
+  }
+
   async nearby(o: { light?: boolean } = {}): Promise<{ ok: true; nearby: import("./galaxies-nearby.ts").NearbyRead } | { ok: false; code: string; message: string }> {
     // Every galaxy's light and place at the campaign's date: it rests on the whole state, so it is filed by its hash.
     const lit = { stars: false, galaxies: true, limit_mag: 30, satellite_paths: true };
@@ -2246,6 +2260,12 @@ export class Session implements ViewSession {
     if (!this.#mayChart()) return null;
     const r = await this.#node("galaxy_tails", { address: chart.halo, over_msun, ...(edits ? { edits } : {}) }, ["sky", "system"], (r) => ({ ok: r.type === "galaxy_tails_read", tails: (r as unknown as { tails?: import("./galaxy.ts").GalaxyTails }).tails ?? null }), true);
     return r.tails;
+  }
+
+  async galaxySpin(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxySpin | null> {
+    if (!this.#mayChart()) return null;
+    const r = await this.#node("galaxy_spin", { address: chart.halo, ...(edits ? { edits } : {}) }, ["sky", "system"], (r) => ({ ok: r.type === "galaxy_spin_read", spin: (r as unknown as { spin?: import("./galaxy.ts").GalaxySpin }).spin ?? null }), true);
+    return r.spin;
   }
 
   async galaxyLight(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"], background = false): Promise<import("./galaxy.ts").GalaxyLight | null> {
@@ -2612,6 +2632,17 @@ export class Session implements ViewSession {
   async lightsIn(ask: { bounds?: string; audience?: string } = {}): Promise<{ ok: true; lights: import("./placed-lights.ts").PlacedLight[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "lights_in", ...ask });
     return r.type === "lights_listed" ? { ok: true, lights: (r as unknown as { lights: import("./placed-lights.ts").PlacedLight[] }).lights } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async groundworksOn(ask: { world: string; at_s?: number; audience?: string }): Promise<{ ok: true; works: import("./groundworks.ts").Groundwork[] } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "groundworks_on", ...ask });
+    return r.type === "groundworks_listed" ? { ok: true, works: (r as unknown as { groundworks: import("./groundworks.ts").Groundwork[] }).groundworks } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async readDams(ask: { system: string; body: string; at_s?: number; wall?: [number, number][]; crest_m?: number; through?: [number, number]; height_m?: number; freeboard_m?: number; most?: number }): Promise<{ ok: true; read: import("./groundworks.ts").DamsRead } | { ok: false; code: string; message: string }> {
+    // quick: the ground that is drawn, landed on and judged is the quick survey's; the full one has its rivers elsewhere.
+    const r = await this.#call({ op: "read_dams", quick: true, ...ask });
+    return r.type === "dams_read" ? { ok: true, read: (r as unknown as { dams: import("./groundworks.ts").DamsRead }).dams } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async setLight(d: import("./placed-lights.ts").LightDraft): Promise<{ ok: true; light: string } | { ok: false; code: string; message: string }> {

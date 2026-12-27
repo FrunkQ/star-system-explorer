@@ -1,0 +1,127 @@
+{
+ "construct": "fam-apollo-12-lander",
+ "name": "Apollo 12 lander",
+ "about": "The lander of Apollo 12.",
+ "gcat": "FAM-apollo-12-lander",
+ "pieces": [
+  {
+   "from_s": -955640280,
+   "state": {
+    "kind": "docked",
+    "to": "fam-apollo-12"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on the way out",
+   "to_s": -955316280
+  },
+  {
+   "from_s": -955316280,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 1.25,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -955316280
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -955309080
+  },
+  {
+   "from_s": -955309080,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -3.012,
+    "lon_deg": -23.422
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -955196160
+  },
+  {
+   "from_s": -955196160,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 1.25,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -955196160
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -955182360
+  },
+  {
+   "from_s": -955182360,
+   "state": {
+    "kind": "docked",
+    "to": "fam-apollo-12"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -955033320
+  },
+  {
+   "from_s": -955033320,
+   "state": {
+    "kind": "gone",
+    "how": "impacted"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "left behind in Moon orbit, to fall"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -955640280,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-apollo-12"
+  },
+  {
+   "at_s": -955309080,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -955196760,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -955182360,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-apollo-12"
+  }
+ ]
+}

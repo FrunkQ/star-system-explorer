@@ -43,7 +43,7 @@ test("the kernel's flow flattens Jupiter and Saturn by about their measured amou
 });
 
 // P10b: a moon locked to its world is stretched toward it. Galileo and Cassini measured Io 1829.4 by 1819.4 by 1815.7 km
-// (Thomas et al. 1998), Enceladus 256.6 by 251.4 by 248.3 (Thomas et al. 2016): the kernel's flow on the catalogued
+// (Archinal et al. 2011), Enceladus 256.6 by 251.4 by 248.3 (Thomas et al. 2016): the kernel's flow on the catalogued
 // Solar System's own facts, its locking from the surface chain. Jupiter, which turns freely, keeps its flattening.
 test("a locked moon is stretched toward its world by the kernel's tidal flow; a free spinner stays flattened", async () => {
   const k = nodeKernel();

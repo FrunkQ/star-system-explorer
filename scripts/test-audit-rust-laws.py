@@ -3,7 +3,8 @@
 
 Each case builds a small tree, so the check is seen to go red on a new law,
 green on a block run, a held law or a plumbing mark, green on a rename within
-a file, red on a grown ledger against the base, and green once shrunk.
+a file, red on a grown ledger against the base, and green once shrunk; and
+red on a plumbing mark the ledger does not count or gives no reason for.
 """
 import os
 import subprocess
@@ -36,6 +37,7 @@ HELD = "pub fn sat(l: &Law, t: f64) -> f64 {\n    l.run1(&[m::exp(t)])\n}\nfn pl
 PLUMB = "/// Great-circle distance.\n// plumbing: geometry on a sphere\npub fn arc(a: f64) -> f64 {\n    m::acos(a)\n}\n"
 INSIDE = LAW.replace("    611.0", "    // plumbing: reading a table\n    611.0")
 TWO = LAW + "\n" + LAW.replace("fn sat", "fn other")
+B1 = "crates/a/src/b.rs plumbing 1\n"
 IN_TEST = "#[cfg(test)]\nmod tests {\n    fn sat(t: f64) -> f64 { m::exp(t) }\n}\n"
 
 
@@ -47,7 +49,7 @@ def main():
             fails.append(f"{what}\n{out}")
 
     with tempfile.TemporaryDirectory() as root:
-        write(root, LEDGER, "")
+        write(root, LEDGER, B1)
         write(root, "crates/a/src/lib.rs", RUNS)
         write(root, "crates/a/src/b.rs", PLUMB)
         write(root, "crates/a/src/c.rs", IN_TEST)
@@ -70,7 +72,7 @@ def main():
         code, out = run(root, "--shrink")
         expect(code == 1 and "refused" in out, "--shrink never adds a law", out)
 
-        write(root, LEDGER, "crates/a/src/lib.rs::sat\n")
+        write(root, LEDGER, "crates/a/src/lib.rs::sat\n" + B1)
         code, out = run(root, "--check")
         expect(code == 0, "a ledgered law passes", out)
 
@@ -97,20 +99,57 @@ def main():
         # --base: no file's count may grow since the base.
         write(root, "crates/a/src/lib.rs", LAW)
         subprocess.run(["git", "init", "-q", root], check=True)
-        write(root, LEDGER, "")
+        write(root, LEDGER, B1)
         subprocess.run(["git", "-C", root, "add", "-A"], check=True)
         subprocess.run(
             ["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base"], check=True
         )
-        write(root, LEDGER, "crates/a/src/lib.rs::sat\n")
+        write(root, LEDGER, "crates/a/src/lib.rs::sat\n" + B1)
         code, out = run(root, "--check", "--base", "HEAD")
         expect(code == 1 and "LEDGER GREW" in out, "a grown ledger goes red against the base", out)
-        write(root, LEDGER, "crates/a/src/lib.rs::sat owed RB2 2026-12-15\n")
+        write(root, LEDGER, "crates/a/src/lib.rs::sat owed RB2 2026-12-15\n" + B1)
         code, out = run(root, "--check", "--base", "HEAD")
         expect(code == 0, "an owed line may be new against the base", out)
         write(root, LEDGER, "crates/a/src/lib.rs::sat owed later\n")
         code, out = run(root, "--check", "--base", "HEAD")
         expect(code == 2 and "bad ledger line" in out, "an owed line names a package and a date", out)
+
+        # Plumbing marks: one count a file, which grows only by hand and with a reason.
+        write(root, "crates/a/src/lib.rs", RUNS)
+        write(root, "crates/a/src/b.rs", PLUMB + "\n" + PLUMB.replace("fn arc", "fn arc2"))
+        write(root, LEDGER, B1)
+        code, out = run(root, "--check")
+        expect(code == 1 and "NEW PLUMBING crates/a/src/b.rs: 2" in out, "a new plumbing mark goes red", out)
+        code, out = run(root, "--shrink")
+        expect(code == 1 and "refused" in out, "--shrink never adds a plumbing mark", out)
+        write(root, LEDGER, B1.replace("1", "2"))
+        code, out = run(root, "--check")
+        expect(code == 0, "the counted marks pass", out)
+        code, out = run(root, "--check", "--base", "HEAD")
+        expect(code == 1 and "no new reason" in out, "a grown count with no reason goes red against the base", out)
+        write(root, LEDGER, B1.replace("1", "2 grew 2026-12-27: an arc the other way"))
+        code, out = run(root, "--check", "--base", "HEAD")
+        expect(code == 0, "a grown count with its reason passes", out)
+        subprocess.run(
+            ["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "two"], check=True
+        )
+        write(root, "crates/a/src/b.rs", "\n".join(PLUMB.replace("fn arc", f"fn arc{i}") for i in range(3)))
+        write(root, LEDGER, B1.replace("1", "3 grew 2026-12-27: an arc the other way"))
+        code, out = run(root, "--check", "--base", "HEAD")
+        expect(code == 1 and "no new reason" in out, "the base's reason does not cover a further mark", out)
+        write(root, "crates/a/src/b.rs", PLUMB)
+        code, out = run(root, "--check")
+        expect(code == 1 and "LEDGER STALE" in out, "a mark taken away asks for a shrink", out)
+        code, out = run(root, "--shrink")
+        with open(os.path.join(root, LEDGER), encoding="utf-8") as f:
+            text = f.read()
+        expect(code == 0 and text.endswith("\n" + B1), "--shrink lowers the count and drops the reason", out + text)
+        write(root, LEDGER, B1 + B1)
+        code, out = run(root, "--check")
+        expect(code == 2 and "two plumbing lines" in out, "one plumbing line a file", out)
+        write(root, LEDGER, B1.replace("1", "1 because"))
+        code, out = run(root, "--check")
+        expect(code == 2 and "bad ledger line" in out, "a plumbing line's reason carries a date", out)
 
     for f in fails:
         print("FAIL:", f, file=sys.stderr)

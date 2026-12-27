@@ -1,24 +1,25 @@
 <!--
   The mark on a journey's destination (GZM1): a circle of one size on the page with a line to its name, over the place
-  the destination is in the picture, so the eye knows what it is falling towards while it is still a speck. It fades as
-  the destination grows to the circle's own size and is gone once it is bigger (journey-play.ts `markShows`).
+  the destination is in the picture, so the eye knows what it is falling towards while it is still a speck. The
+  circle goes as the destination starts to fill it (journey-play.ts `markShows`); the line and the name stay. On the way in
+  it names the galaxy, then the star, then the world, each name staying until the next takes over (`markGoalAt`).
 -->
 <script lang="ts">
   import { MARK_PX } from "../../../ui-contract/src/index.ts";
-  let { x, y, shows, name, within = "", flip = false }: { /** Where, in the page pixels of what holds it. */ x: number; y: number; shows: number; name: string; /** What it lies in, a smaller line. */ within?: string; /** The label on the left, where the right has no room. */ flip?: boolean } = $props();
+  let { x, y, ring, label, name, within = "", flip = false }: { /** Where, in the page pixels of what holds it. */ x: number; y: number; /** How much of the circle shows, and of the name with its line (both stay when its place has outgrown the circle, until the next takes over). */ ring: number; label: number; name: string; /** What it lies in, a smaller line. */ within?: string; /** The label on the left, where the right has no room. */ flip?: boolean } = $props();
   const R = MARK_PX / 2;
   /** Where the line leaves the circle, and how far out and up the label stands. */
   const D = R * Math.SQRT1_2;
   const OUT = 30;
 </script>
 
-{#if shows > 0}
-  <div class="mark" class:flip style:transform="translate({x}px, {y}px)" style:opacity={shows} data-journey-mark={name} data-mark-x={Math.round(x)} data-mark-y={Math.round(y)}>
-    <svg width={2 * MARK_PX} height={2 * MARK_PX} viewBox="{-MARK_PX} {-MARK_PX} {2 * MARK_PX} {2 * MARK_PX}" aria-hidden="true">
-      <circle r={R} />
+{#if ring > 0 || label > 0}
+  <div class="mark" class:flip style:transform="translate({x}px, {y}px)" data-journey-mark={name} data-mark-x={Math.round(x)} data-mark-y={Math.round(y)}>
+    <svg width={2 * MARK_PX} height={2 * MARK_PX} viewBox="{-MARK_PX} {-MARK_PX} {2 * MARK_PX} {2 * MARK_PX}" style:opacity={label} aria-hidden="true">
+      <circle r={R} style:opacity={ring} />
       <line x1={flip ? -D : D} y1={-D} x2={flip ? -OUT : OUT} y2={-OUT} />
     </svg>
-    <p style:--out="{OUT + 4}px"><b>{name}</b>{#if within}<span>{within}</span>{/if}</p>
+    <p style:--out="{OUT + 4}px" style:opacity={label}><b>{name}</b>{#if within}<span>{within}</span>{/if}</p>
   </div>
 {/if}
 

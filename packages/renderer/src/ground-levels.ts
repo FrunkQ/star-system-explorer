@@ -30,7 +30,7 @@ export interface Floors {
   of: ReadonlyMap<string, number>;
 }
 
-/** A thing that stands level by itself: a row of panels. */
+/** A thing that stands level by itself: a row of panels, a dome, a tank. */
 export interface Apart {
   key: string;
 }

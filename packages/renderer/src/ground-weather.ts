@@ -4,7 +4,8 @@
 // run on. No drop is simulated: how fast, how thick, how slanted and how high it splashes is the kernel's, where each
 // streak is drawn is the shader's.
 import type { FlashAsk, PlaceWeather } from "../../ui-contract/src/index.ts";
-import { skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
+import { meanG, skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
+import { patchMean, type CloudPatch, type Shower } from "./ground-cloud-patch.ts";
 
 /** The cloud over the site as one deck: heights in the site's frame, metres. */
 export interface CloudDeck {
@@ -15,6 +16,9 @@ export interface CloudDeck {
   /** Its base above the site's ground, m. */
   lift_m: number;
   optical_depth: number;
+  /** FE3: the orbit view's own cloud round the site; `cover` is then the share overhead, and `around` its weather cell's. */
+  patch?: CloudPatch;
+  around?: number;
 }
 
 /** What falls, as the kernel's `falls` sends it (metres, seconds). */
@@ -33,15 +37,32 @@ const CLOUD_G = 0.85;
 const DEPTH_UNKNOWN = 10;
 /** A layer this deep hides the sun's disc: it is part of the deck drawn; a thinner one over it is left out (fudge register, WX1-deck). */
 const DECK_DEPTH = 2;
+/** FE3: cloud within this of the site, or twice its base's height, is the sky overhead; cloud within the second is seen from a high eye. */
+const OVERHEAD_M = 5000;
+const FAR_CLOUD_M = 1e6;
+/** Rain reaches a place that is more under cloud than under open sky (fudge register, WX1-falling). */
+const UNDER_CLOUD = 0.5;
 
+/** How fast a cloud's light falls with its depth, in the sum below (gpu-weather.ts does the same sum). */
+export const SOAK_PER_DEPTH = 0.75 * (1 - CLOUD_G);
 /** The share of the light on a cloud's top that comes out below it: the two-stream answer for a cloud that absorbs nothing. */
-export const cloudLetsThrough = (optical_depth: number): number => 1 / (1 + 0.75 * Math.max(0, optical_depth) * (1 - CLOUD_G));
+export const cloudLetsThrough = (optical_depth: number): number => 1 / (1 + SOAK_PER_DEPTH * Math.max(0, optical_depth));
 
 /** The light on the ground under the deck over the same with a clear sky, on average. */
 export const underDeck = (d: CloudDeck | null): number => (d ? 1 - d.cover * (1 - cloudLetsThrough(d.optical_depth)) : 1);
 
+/**
+ * The cloud over a site where it rains, for the orbit view's table (FE3): that pattern is drawn apart from the rain, so
+ * a wet place can stand in one of its gaps. Only where most of the cell is under cloud, and with that cloud's own share
+ * and depth: a dry place's trace of rain comes from little cloud and fills no gap.
+ */
+export function showerOver(p: PlaceWeather | null): Shower | null {
+  const w = groundWeather(p, 0);
+  return w?.falls && w.deck && w.deck.cover >= UNDER_CLOUD ? { cover: w.deck.cover, depth: w.deck.optical_depth } : null;
+}
+
 /** The site's weather for the picture; `site_z` is the ground's height at the site in the drawing's frame. Null: nothing to draw. */
-export function groundWeather(p: PlaceWeather | null, site_z: number): GroundWeather | null {
+export function groundWeather(p: PlaceWeather | null, site_z: number, patch: CloudPatch | null = null): GroundWeather | null {
   if (!p) return null;
   const n = p.now;
   // Cloud on cloud is one deck: the layers thick enough to hide the sun, from the lowest base to the highest top, with
@@ -64,7 +85,19 @@ export function groundWeather(p: PlaceWeather | null, site_z: number): GroundWea
   }
   // What falls comes out of a cloud: a day's trace of rain under a sky that is clear now is not falling now, and with no
   // cloud's base to start from it was drawn as rain all the way up.
-  const falls = deck && n.falls && n.falls.fall_m_s > 0 && n.falls.width_m > 0 ? n.falls : null;
+  let falls = deck && n.falls && n.falls.fall_m_s > 0 && n.falls.width_m > 0 ? n.falls : null;
+  if (patch) {
+    // A clear site under a sky with cloud elsewhere in it: that cloud at the world's usual heights.
+    if (!deck && patch.heights) {
+      const far = patchMean(patch, FAR_CLOUD_M);
+      if (far.cover > 0.01) deck = { cover: far.cover, base_m: site_z + patch.heights.base_m, top_m: site_z + patch.heights.top_m, lift_m: patch.heights.base_m, optical_depth: far.depth };
+    }
+    // The light and the camera's meter go by the cloud that stands over the site, not by its cell's share.
+    if (deck) deck = { ...deck, around: deck.cover, cover: patchMean(patch, Math.max(OVERHEAD_M, 2 * deck.lift_m)).cover, patch };
+    // So does the rain. The day's fall is the whole cell's and comes in part of the day: a dry place's little cloud
+    // seldom stands over the site, a wet one's nearly always does, and in a gap it is not raining now.
+    if (!deck || deck.cover < UNDER_CLOUD) falls = null;
+  }
   if (!deck) return null;
   // The bearing is where the wind comes from, clockwise from north.
   const to = ((n.wind_from_deg + 180) * Math.PI) / 180;
@@ -102,11 +135,96 @@ export function lightAt(ga: GroundAir, sun_z: number, z_m: number): [number, num
   return [T[0]! * level + E[0]!, T[1]! * level + E[1]!, T[2]! * level + E[2]!];
 }
 
-/** The light that reaches the deck's top over what the ground would have under an open sky, in green, `stars` on both. */
+/** Looks a table of the sky under a deck holds, from level to straight up. */
+export const UNDER_N = 64;
+
+/**
+ * The air between the ground and the deck (HZ2). A deck was drawn as if nothing lay in front of it and the ground were
+ * lit straight from its underside, so Venus's was plain white through forty kilometres of her air. Everything per unit
+ * light on level ground at the deck's top, red green blue.
+ */
+export interface UnderDeck {
+  /** Light coming down out of the deck's underside: what soaks through, and what the air under it sends up and gets back. */
+  base: [number, number, number];
+  /** Light on level ground below. */
+  ground: [number, number, number];
+  /** What the air at the eye glows with, for a look that meets the ground: times what that air hides. */
+  here: [number, number, number];
+  /** For looks up from the eye, the entry at sqrt(d.z) (0 to UNDER_N - 1): what the air lets through of the deck, and its own glow. */
+  through: Float32Array;
+  glow: Float32Array;
+}
+
+/**
+ * Two streams (Eddington) through that air in closed form, as air-luts.ts `deepLight` solves the open sky: the gas and
+ * haze of `ga` thin with one scale height, so one share of scattering holds all the way down. The deck above lets
+ * `cloudLetsThrough` in and sends the rest of what comes up back down; the ground sends nothing back, as there.
+ */
+export function airUnderDeck(ga: GroundAir, deck: CloudDeck, eye_z: number): UnderDeck {
+  const { beta, absorb, haze, scale_height } = ga.shape;
+  const H = scale_height * ga.radius_m;
+  const ground_z = Math.max(0, deck.base_m - deck.lift_m);
+  const base_z = Math.max(ground_z, deck.base_m);
+  const eye = Math.min(base_z, Math.max(ground_z, eye_z));
+  const gas = (lo: number, hi: number) => scale_height * (Math.exp(-lo / H) - Math.exp(-hi / H));
+  const soaks = cloudLetsThrough(deck.optical_depth);
+  // A level look leaves a curved air after sqrt(pi R H / 2), not never.
+  const level = (2 * H) / (Math.PI * ga.radius_m);
+  const out: UnderDeck = { base: [0, 0, 0], ground: [0, 0, 0], here: [0, 0, 0], through: new Float32Array(UNDER_N * 3), glow: new Float32Array(UNDER_N * 3) };
+  const steps = 24;
+  for (let c = 0; c < 3; c++) {
+    // The haze's forward share counted as not scattered at all, as in air-luts.ts.
+    const hz = haze && haze.tau > 0 ? haze.tau / scale_height : 0;
+    const g = haze?.phase ? meanG(haze.phase, c) : (haze?.g ?? 0);
+    const w = haze?.albedo[c] ?? 1;
+    const scat = beta[c]! + hz * w * (1 - g);
+    // Wavelength by wavelength where the gas absorbs in bands, for a deep air lets light through between them.
+    const bands = ga.shape.absorb_bands?.[c] ?? [absorb?.[c] ?? 0];
+    for (const band of bands) {
+      const n = 1 / bands.length;
+      const ext = beta[c]! + band + hz * (1 - w * g);
+      const all = ext * gas(ground_z, base_z);
+      const share = ext > 0 ? scat / ext : 1;
+      const k = Math.sqrt(3 * Math.max(0, 1 - share));
+      // The mean light J and its rise, at a depth t up from the ground, over e^(k all) so a deep air stays in range.
+      const at = (t: number): [number, number] => {
+        if (k < 1e-6) return [1 + 1.5 * t, 1.5];
+        const [p, m] = [Math.exp(k * (t - all)) / 2, Math.exp(-k * (t + all)) / 2];
+        return [p + m + (1.5 * (p - m)) / k, k * (p - m) + 1.5 * (p + m)];
+      };
+      const flow = (t: number, down: 1 | -1) => ((j) => Math.PI * j[0] + (down * 2 * Math.PI * j[1]) / 3)(at(t));
+      const J0 = soaks / (flow(all, 1) - (1 - soaks) * flow(all, -1));
+      out.base[c]! += n * J0 * flow(all, 1);
+      out.ground[c]! += n * J0 * flow(0, 1);
+      const from = ext * gas(ground_z, eye);
+      out.here[c]! += n * share * J0 * at(from)[0];
+      for (let i = 0; i < UNDER_N; i++) {
+        const mu = Math.hypot((i / (UNDER_N - 1)) ** 2, Math.sqrt(level));
+        let through = 1;
+        let glow = 0;
+        for (let s = 0; s < steps; s++) {
+          // Steps crowd toward the eye, where a deep air's light comes from.
+          const [a, b] = [(s / steps) ** 2, ((s + 1) / steps) ** 2].map((x) => x * (all - from)) as [number, number];
+          const past = Math.exp(-(b - a) / mu);
+          glow += through * (1 - past) * share * J0 * at(from + (a + b) / 2)[0];
+          through *= past;
+        }
+        out.through[i * 3 + c]! += n * through;
+        out.glow[i * 3 + c]! += n * glow;
+      }
+    }
+  }
+  return out;
+}
+
+/** The light on the ground under the deck over what the cloud alone would let onto it from its top, in green. */
+const airTakes = (ga: GroundAir, d: CloudDeck): number => airUnderDeck(ga, d, 0).ground[1] / cloudLetsThrough(d.optical_depth);
+
+/** The light that reaches the deck's top, less what the air under the deck takes of it, over what the ground would have under an open sky, in green, `stars` on both. */
 export function topOverClear(ga: GroundAir, w: GroundWeather | null, sun_z: number, eye_z: number, stars: number): number {
   if (!w?.deck) return 1;
   const clear = lightAt(ga, sun_z, Math.max(0, eye_z))[1] + stars;
-  return clear > 0 ? (lightAt(ga, sun_z, Math.max(0, eye_z, w.deck.top_m))[1] + stars) / clear : 1;
+  return clear > 0 ? ((lightAt(ga, sun_z, Math.max(0, eye_z, w.deck.top_m))[1] + stars) * airTakes(ga, w.deck)) / clear : 1;
 }
 
 /** Cloud is white: metered as grey it comes out grey, so it is given the stop a photographer gives snow (fudge register, WX1-deck). */
@@ -126,11 +244,14 @@ export function deckSeen(ga: GroundAir, w: GroundWeather | null, sun_z: number, 
   const share = 1 - deck.cover + deck.cover * soaks * topOverClear(ga, w, sun_z, eye_z, stars);
   const top = (day * (1 - soaks)) / Math.PI;
   const hides = (through: number, dz: number) => deck.cover * (1 - Math.exp((-deck.optical_depth * through) / Math.max(0.02, Math.abs(dz))));
+  const air = airUnderDeck(ga, deck, eye_z);
   return (d) => {
     const dz = d[2]!;
     if (dz < 0) return { hides: hides(risen, dz), L: top / WHITE_GIVEN };
     // Three times as bright overhead as at the horizon (Moon and Spencer 1942).
-    return { hides: hides(1 - risen, dz), L: (day * soaks * 9 * (2 * dz + 1)) / (21 * Math.PI * share * WHITE_GIVEN) };
+    const i = Math.round(Math.sqrt(Math.min(1, dz)) * (UNDER_N - 1)) * 3 + 1;
+    const seen = (air.base[1] * air.through[i]! * 9 * (2 * dz + 1)) / (21 * Math.PI) + air.glow[i]!;
+    return { hides: hides(1 - risen, dz), L: (day * seen) / (share * WHITE_GIVEN) };
   };
 }
 
@@ -239,7 +360,7 @@ export function deckPattern(n = DECK_N): Uint8Array {
   return out;
 }
 
-/** Ångström 1925 (doi:10.2307/519399 (unverified)): a wet surface's reflectance from its dry one, for a film of index n. */
+/** Ångström 1925 (Geografiska Annaler 7, 323, doi:10.1080/20014422.1925.11881121): a wet surface's reflectance from its dry one, for a film of index n. */
 export const wetAlbedo = (dry: number, n: number): number => dry / (n * n * (1 - dry) + dry);
 
 /** A liquid whose own index is not on the sheet makes no mirror and darkens nothing (fudge register, WX1-falling). */

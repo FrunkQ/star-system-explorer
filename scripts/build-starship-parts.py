@@ -301,6 +301,129 @@ def fittings():
         out.append(body(pid, name, "pod", length, radius, about, profile=profile, look="outline", lines=CREW, side_ports=0, fixed=True, mass=(mass, "ours")))
     return out
 
+# --- parts with flat sides, drawn from outlines: what a hauler, a warship and a garden ship need besides cans ---
+
+def circle(n, r, turn=0.0, cy=0.0, cz=0.0):
+    """An outline of n corners about a middle, in shares of the part's radius."""
+    return [[round(cy + r * math.cos(math.radians(turn) + 2 * math.pi * i / n), 5), round(cz + r * math.sin(math.radians(turn) + 2 * math.pi * i / n), 5)] for i in range(n)]
+
+
+def at_clock(deg, out, w, h):
+    """A small four-sided outline `out` from the middle at a clock angle: w across, h outwards."""
+    a = math.radians(deg)
+    s, c = math.sin(a), math.cos(a)
+    return [[round(out * s + u * c + v * s, 5), round(out * c - u * s + v * c, 5)] for u, v in ((w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2), (-w / 2, -h / 2))]
+
+
+def solid(*stations, tone=None):
+    return {**({"tone": tone} if tone else {}), "stations": [{"at": a, "corners": c} for a, c in stations]}
+
+
+def hoop(at0, at1, n, r, h, tone=None):
+    """A ring of n straight bars."""
+    out = []
+    for i in range(n):
+        a, b = math.pi * 2 * i / n, math.pi * 2 * (i + 1) / n
+        p = lambda q, k: [round(k * math.cos(q), 5), round(k * math.sin(q), 5)]
+        c = [p(a, r - h), p(a, r), p(b, r), p(b, r - h)]
+        out.append(solid((at0, c), (at1, c), tone=tone))
+    return out
+
+
+def shaped(pid, name, kind, length, radius, solids, about, mass=None, more=None, grows=("mass_t",), lines=(), end_points=True, mount=None, **rest):
+    figures = {**({"mass_t": fig(mass[0], "t", mass[1])} if mass else {}), **(more or {})}
+    points = ends(length, 4.0, list(lines)) if end_points else []
+    if mount is not None:
+        points = [{"id": "mount", "place": "hull", "size_m": 2.0, "lines": ["power"], "at": [length / 2, 0, mount * radius], "facing": [0, 0, -1 if mount < 0 else 1]}]
+    return {"id": pid, "name": name, "kind": kind, "figures": figures, "points": points,
+            "shape": {"hint": "box", "length_m": length, "radius_m": radius, "span_m": 2 * radius, "solids": solids, "shape_src": about},
+            "scale": {"law": "volume", "stretch": True, "widen": True, "with_volume": [k for k in grows if k in figures], "src": "grows with its room (ours)"},
+            **rest, "year": YEAR, "year_src": "ours: a future in which fusion ships are ordinary"}
+
+
+def hauling():
+    # Rough blocks: one outline, pushed about by a fixed list so that no face is quite square.
+    rough = [(0.0, 0.50, 0, .06, -.04), (0.13, 0.78, 9, .02, .05), (0.34, 0.97, 4, -.03, 0), (0.62, 0.93, 15, .03, -.03), (0.84, 0.80, 7, -.05, .04), (1.0, 0.46, 19, .04, .02)]
+    wobble = [1.0, 0.9, 1.02, 0.88, 0.97, 1.03, 0.91]
+    block = [(a, [[round(cy + (y - cy) * wobble[i], 5), round(cz + (z - cz) * wobble[i], 5)] for i, (y, z) in enumerate(circle(7, r, t, cy, cz))]) for a, r, t, cy, cz in rough]
+    # A net: twelve cables from a mouth ring, along the sides and closed behind; its hoops are a part of their own (a
+    # shape holds 32 bodies at most), as many as the load wants.
+    lines, tail = [], [(0.0, 0.30), (0.03, 0.62), (0.08, 0.97), (1.0, 0.97)]
+    for i in range(12):
+        lines.append(solid(*[(a, at_clock(30 * i + 15, r, 0.030, 0.030)) for a, r in tail]))
+    purse = hoop(0.0, 0.006, 12, 0.33, 0.06, "trim")
+    frame = [*hoop(0.0, 1.0, 12, 1.0, 0.09), *[solid((0.2, at_clock(60 * i, 0.55, 0.07, 0.80)), (0.8, at_clock(60 * i, 0.55, 0.07, 0.80)), tone="trim") for i in range(6)], solid((0.0, circle(12, 0.2)), (1.0, circle(12, 0.2)))]
+    claw = [solid((0.0, circle(8, 0.42)), (0.10, circle(8, 0.42)), tone="trim")]
+    for i in range(3):
+        c = 120 * i
+        claw.append(solid((0.08, at_clock(c, 0.30, 0.16, 0.16)), (0.45, at_clock(c, 0.84, 0.14, 0.14))))
+        claw.append(solid((0.42, at_clock(c, 0.84, 0.22, 0.22)), (0.49, at_clock(c, 0.84, 0.22, 0.22)), tone="trim"))
+        claw.append(solid((0.47, at_clock(c, 0.84, 0.12, 0.12)), (0.86, at_clock(c, 0.52, 0.12, 0.10))))
+        claw.append(solid((0.84, at_clock(c, 0.52, 0.26, 0.08)), (1.0, at_clock(c, 0.26, 0.10, 0.05)), tone="trim"))
+    return [
+        shaped("ice-block", "Cut ice block, wrapped", "pod", 32.0, 16.0, [solid(*block)], "ours: a block sawn from a ring or a small moon",
+               mass=(20.0, "ours: 5 kg of foil and strap for each square metre of a 32 m block; the ice itself goes in the ship's cargo")),
+        shaped("cargo-net", "Cargo net", "decoration", 130.0, 17.6, [*lines, *purse], "ours: twelve cables, closed behind",
+               mass=(90.0, "ours: holds 48,000 t at 0.36 g, about 170 MN, in cable worked at 1 GPa (a third of what good aramid fibre breaks at), 1,450 kg/m3, half as much again for the mesh between")),
+        shaped("net-hoop", "Net hoop", "decoration", 0.8, 17.6, hoop(0.0, 1.0, 12, 1.0, 0.035), "ours: a ring that keeps a net's cables apart", mass=(3.0, "ours: a light ring; the cables carry the pull")),
+        shaped("spreader-frame", "Spreader frame", "truss", 3.0, 17.8, frame, "ours: a ring and six beams that hold a net's cables apart", lines=FEED,
+               mass=(60.0, "ours: a stiff ring for a pull of about 170 MN; not worked out beam by beam")),
+        shaped("grab-claw", "Three-fingered claw", "decoration", 7.0, 3.2, claw, "ours: three elbowed arms on a turntable", lines=["power"], mass=(3.0, "ours")),
+    ]
+
+
+def housings():
+    """What stands round a drive: put it behind the same part as the drive."""
+    petals = [solid((0.0, at_clock(45 * i, 1.0, 0.34, 0.05)), (0.45, at_clock(45 * i, 1.03, 0.62, 0.06)), (1.0, at_clock(45 * i, 0.86, 0.68, 0.06))) for i in range(8)]
+    slabs = [solid((0.0, at_clock(90 * i + 45, 1.0, 0.50, 0.30)), (0.25, at_clock(90 * i + 45, 0.98, 0.86, 0.40)), (1.0, at_clock(90 * i + 45, 0.90, 0.92, 0.44))) for i in range(4)]
+    slabs += hoop(0.72, 0.9, 8, 1.06, 0.12, "trim")
+    rods = [solid((0.0, at_clock(60 * i, 1.06, 0.07, 0.07)), (1.0, at_clock(60 * i, 0.88, 0.07, 0.07)), tone="trim") for i in range(6)]
+    rods += [b for a in (0.05, 0.38, 0.72) for b in hoop(a, a + 0.035, 6, 1.12 - 0.16 * a, 0.08)]
+    w = "ours: plate and frame, no pressure to hold"
+    return [
+        shaped("drive-petals", "Drive petals", "shell", 6.0, 3.4, petals, "ours: eight thin petals that trim the plume", lines=FEED, mass=(6.0, w)),
+        shaped("drive-slabs", "Drive armour, four slabs", "shell", 6.0, 3.8, slabs, "ours: four thick blocks round a drive", lines=FEED, mass=(40.0, w)),
+        shaped("drive-cage", "Drive cage", "truss", 6.0, 3.6, rods, "ours: six rods and three hoops, easy to weld", lines=FEED, mass=(4.0, w)),
+    ]
+
+
+def gun_house(up):
+    f = 1 if up else -1
+    turn = lambda c: [[y, round(z * f, 5)] for y, z in (c if up else reversed(c))]
+    box = lambda y0, y1, z0, z1: turn([[y0, z0], [y1, z0], [y1, z1], [y0, z1]])
+    ring = solid((0.06, box(-0.72, 0.72, -1.0, -0.62)), (0.52, box(-0.72, 0.72, -1.0, -0.62)), tone="trim")
+    house = solid((0.0, box(-0.62, 0.62, -0.62, 0.20)), (0.12, box(-0.92, 0.92, -0.62, 0.62)), (0.40, box(-0.98, 0.98, -0.62, 0.62)), (0.58, box(-0.70, 0.70, -0.55, 0.05)))
+    barrels = [solid((0.50, box(y - 0.13, y + 0.13, -0.42, -0.12)), (0.97, box(y - 0.09, y + 0.09, -0.38, -0.16)), tone="trim") for y in (-0.42, 0.42)]
+    muzzles = [solid((0.95, box(y - 0.14, y + 0.14, -0.43, -0.11)), (1.0, box(y - 0.14, y + 0.14, -0.43, -0.11))) for y in (-0.42, 0.42)]
+    reach = {"kind": "projectile", "mass_kg": 2.0, "muzzle_m_s": 12000.0, "face_m2": 0.002}
+    p = shaped("gun-house" if up else "gun-house-under", "Gun house, twin railguns" + ("" if up else ", for the underside"), "weapon", 24.0, 5.0, [ring, house, *barrels, *muzzles], "ours: a wedge on a turning ring",
+               mass=(130.0, "ours: two railguns, the house and its ring"),
+               more={"round_kg": fig(2.0, "kg", "ours: the railgun's own round"), "muzzle_m_s": fig(12000.0, "m s-1", "ours: the railgun's own"), "face_m2": fig(0.002, "m2", "ours")}, mount=-1.0 if up else 1.0,
+               weapon=reach, rules=[{"kind": "clear_view", "v": 180, "why": "it turns, and needs open sky over its half", "src": "pack choice"}])
+    p["scale"] = {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}
+    return p
+
+
+def fronts():
+    hexes = [(0.0, 0.0)] + [(0.60 * math.cos(math.radians(60 * i + 30)), 0.60 * math.sin(math.radians(60 * i + 30))) for i in range(6)]
+    cell = [solid((0.0, circle(6, 1.0)), (0.88, circle(6, 1.0)), (1.0, circle(6, 0.93)))] + [solid((0.99, circle(8, 0.23, 0, y, z)), (1.012, circle(8, 0.23, 0, y, z)), tone="trim") for y, z in hexes]
+    reach = {"kind": "burst", "yield_j": 4.184e12, "xray_share": 0.75}
+    torp = shaped("torpedo-cell", "Torpedo cell, seven tubes", "weapon", 6.0, 1.5, cell, "ours: seven tubes in a six-sided block, firing ahead", mass=(18.0, "ours: tubes, frame and seven torpedoes"),
+                  more={"yield_j": fig(4.184e12, "J", "ours: a one-kiloton warhead"), "xray_share": fig(0.75, "", "ours")}, weapon=reach, lines=["power"], rules=[{"kind": "clear_view", "v": 60, "why": "it fires ahead", "src": "pack choice"}])
+    torp["scale"] = {"law": "fixed", "stretch": False, "widen": False, "src": "comes in one size (ours)"}
+    up = lambda w, z: [[-w, -0.6], [w, -0.6], [w * 0.72, round(0.7 * z - 0.18, 5)], [w * 0.3, z], [-w * 0.3, z], [-w * 0.72, round(0.7 * z - 0.18, 5)]]
+    glass = [solid((0.0, up(0.55, -0.35)), (0.30, up(0.95, 0.80)), (0.62, up(0.90, 0.72)), (1.0, up(0.40, -0.45)), tone="trim")]
+    glass += [solid((a, up(w * 1.04, z + 0.05)), (a + 0.035, up(w * 1.04, z + 0.05))) for a, w, z in ((0.29, 0.95, 0.80), (0.60, 0.91, 0.73))]
+    canopy = shaped("canopy", "Cockpit canopy", "decoration", 2.4, 0.6, glass, "ours: dark flat panes in two frames", mass=(0.12, "ours: thick glass and its frames"), mount=-0.6)
+    n, long, wide = 12, 60.0, 12.0
+    skin = [solid((0.0, circle(n, 0.86, 15)), (0.03, circle(n, 0.95, 15)), (0.97, circle(n, 0.95, 15)), (1.0, circle(n, 0.86, 15)))]
+    # Long panes on every other side, in four bays, for sunlight or lamps.
+    skin += [solid((round(0.05 + 0.23 * k, 4), at_clock(60 * i, 0.925, 0.14, 0.05)), (round(0.05 + 0.23 * k + 0.2, 4), at_clock(60 * i, 0.925, 0.14, 0.05)), tone="dark") for i in range(6) for k in range(4)]
+    skin += [solid((a, circle(n, 1.0, 15)), (a + 0.02, circle(n, 1.0, 15)), tone="trim") for a in (0.0, 0.265, 0.495, 0.725, 0.97)]
+    drum = shaped("garden-drum", "Garden drum", "habitat", long, wide, skin, "ours: a pressure drum with long windows for the fields inside", lines=CREW,
+                  more={"volume_m3": geo(room(long, wide * 0.95, None, n), "m3", "its outline with flat sides")}, grows=("volume_m3",))
+    return [torp, canopy, drum]
+
 
 # The light drop ship: base-parts' own Kittiwake drop ship drawn at the size of a small lander, with an engine that
 # throws its hydrogen about twice as fast, because a small hull holds little of it.
@@ -424,7 +547,7 @@ def dunlin():
 
 def build():
     parts = [*drives(), radiator("radiator-vane", "Radiator vane", 0.4, "ours: a blade that narrows to its tip"), radiator("radiator-sail", "Radiator sail", 0.08, "ours: a kite; carry its tip forward or aft to shape it"),
-             *power(), fuel_flask(), entry_shield(), *jump(), *rooms(), *cargo(), *weapons(), *fittings(), carried_dropship(), *light_drop_ship()]
+             *power(), fuel_flask(), entry_shield(), *jump(), *rooms(), *cargo(), *weapons(), *fittings(), *hauling(), *housings(), gun_house(True), gun_house(False), *fronts(), carried_dropship(), *light_drop_ship()]
     return {
         "format": "sse.pack/2", "id": "sse.starship-parts", "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1", "licence": "CC-BY-4.0",
         "provides": {"other": {

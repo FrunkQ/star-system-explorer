@@ -99,6 +99,31 @@ impl RiverNet {
         })
     }
 
+    /// Whether a channel runs in the cell.
+    pub(super) fn bed(&self, c: usize) -> bool {
+        self.bed[c]
+    }
+
+    /// The cell it drains to.
+    pub(super) fn receiver(&self, c: usize) -> usize {
+        self.receiver[c] as usize
+    }
+
+    /// Its mean flow, m³/s.
+    pub(super) fn flow_m3_s(&self, c: usize) -> f64 {
+        self.q_m3_s[c]
+    }
+
+    /// Whether any of its channels runs now.
+    pub(super) fn runs_now(&self) -> bool {
+        self.now.iter().any(|x| *x)
+    }
+
+    /// A channel no other channel runs into.
+    pub(super) fn is_head(&self, c: usize) -> bool {
+        self.main_donor[c] == NONE
+    }
+
     /// The last cell of the stem `c` runs down: the stem ends where its
     /// receiver is not a bed or takes a larger donor (a confluence).
     fn stem_end(&self, mut c: usize) -> usize {
@@ -283,7 +308,11 @@ pub fn at_site(world: &GroundWorld, lat_deg: f64, lon_deg: f64, radius_m: f64) -
     let rs = &world.gs.rivers;
     let r = a.radius_m;
     let site = dir(lat_deg, lon_deg);
-    let reach = (radius_m + 2.0 * rs.snap_m) / r;
+    // RV1: a river runs along its valley's floor, which wanders off the
+    // straight line between two cells.
+    let valleys = ps.valleys.as_deref();
+    let strays = valleys.map_or(0.0, |v| v.most_wander_m());
+    let reach = (radius_m + 2.0 * rs.snap_m + strays) / r;
     // Cells whose line to their receiver passes near the site. A line is
     // at most a few cells long, so a cell farther than a few spacings is
     // skipped before the arc test.
@@ -400,6 +429,10 @@ pub fn at_site(world: &GroundWorld, lat_deg: f64, lon_deg: f64, radius_m: f64) -
             let nrm = unit(cross(pa, pb));
             let snap = |t: f64, hs: &mut super::Heights| -> ([f64; 3], f64) {
                 let p = along(pa, pb, t);
+                if let Some(v) = valleys {
+                    let p = v.on_ground(p);
+                    return (p, hs.at(p));
+                }
                 // Taper to the cell points so reaches meet at confluences.
                 let taper = ((t.min(1.0 - t) * len) / (2.0 * rs.snap_m).max(1.0)).min(1.0);
                 let span = rs.snap_m * taper;
@@ -431,7 +464,7 @@ pub fn at_site(world: &GroundWorld, lat_deg: f64, lon_deg: f64, radius_m: f64) -
             let mut picked: Vec<i64> = vec![];
             for k in 0..=top {
                 let p = along(pa, pb, k as f64 / n as f64);
-                if angle(site, p) <= win + rs.snap_m / r {
+                if angle(site, p) <= win + (rs.snap_m + strays) / r {
                     picked.push(k);
                 }
             }

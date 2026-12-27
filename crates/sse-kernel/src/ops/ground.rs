@@ -73,6 +73,34 @@ impl Kernel {
         }
     }
 
+    /// What was dug out or filled in on a world by the date asked, ready to
+    /// lay over its heights; `dams` says whether the walls of dams are among
+    /// it.
+    fn works_laid_on(
+        &self,
+        w: &WorldAsk,
+        radius_m: f64,
+        dams: bool,
+    ) -> sse_record::groundlay::Groundworks {
+        let shapes = match (w, self.universe.as_ref()) {
+            (WorldAsk::System { body, at_s, .. }, Some(u)) => body
+                .parse()
+                .map(|world| {
+                    let at = UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
+                    sse_record::groundworks::groundworks_at(u.record.events(), at, &world, "gm")
+                })
+                .unwrap_or_default(),
+            _ => vec![],
+        };
+        sse_record::groundlay::Groundworks::new(
+            shapes
+                .into_iter()
+                .map(|g| g.shape)
+                .filter(|s| dams || !s.is_dam()),
+            radius_m,
+        )
+    }
+
     pub(crate) fn weather(
         &mut self,
         args::Weather {
@@ -100,11 +128,18 @@ impl Kernel {
     ) -> Result<Response, Response> {
         let mut epoch_myr = 0.0;
         let mut raisers = None;
+        let mut bare = None;
         let conditions = match (conditions, system, body) {
             (Some(c), _, _) => Some(c),
             (None, Some(system), Some(body)) => {
                 let (c, e, b, moons) = self.body_conditions(&system, &body, at_s)?;
                 epoch_myr = e;
+                if want == "place" {
+                    bare = serde_json::from_value(c.clone())
+                        .ok()
+                        .filter(crate::star_weather::bare)
+                        .map(|c: sse_climate::Conditions| (system, b.clone(), c));
+                }
                 raisers = Some((b, moons));
                 Some(c)
             }
@@ -116,7 +151,7 @@ impl Kernel {
             }
             (None, None, None) => None,
         };
-        weather::weather(weather::Ask {
+        let mut read = weather::weather(weather::Ask {
             want,
             world,
             conditions,
@@ -140,7 +175,11 @@ impl Kernel {
                 sea: sea.unwrap_or(false),
             }),
             atlas: self.observe.atlas.clone(),
-        })
+        })?;
+        if let (Some((system, b, c)), Response::WeatherRead { data, .. }) = (bare, &mut read) {
+            self.star_weather_into(&system, &b, &c, &mut data["airless"]);
+        }
+        Ok(read)
     }
 
     pub(crate) fn survey_surface(
@@ -299,6 +338,38 @@ impl Kernel {
         Ok(Response::FramesMade { frames: made })
     }
 
+    pub(crate) fn read_dams(
+        &mut self,
+        args::ReadDams {
+            system,
+            body,
+            fixture,
+            at_s,
+            quick,
+            wall,
+            crest_m,
+            through,
+            height_m,
+            freeboard_m,
+            most,
+        }: args::ReadDams,
+    ) -> Result<Response, Response> {
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let works = |radius_m: f64| self.works_laid_on(&w, radius_m, false);
+        let dams = dams::read(dams::Ask {
+            from: self.world_from(&w),
+            quick: quick.unwrap_or(false),
+            wall: wall.as_deref(),
+            crest_m,
+            through,
+            height_m: height_m.unwrap_or(dams::HEIGHT_M),
+            freeboard_m: freeboard_m.unwrap_or(sse_record::groundworks::FREEBOARD_M),
+            most: most.unwrap_or(6) as usize,
+            works: &works,
+        })?;
+        Ok(Response::DamsRead { dams })
+    }
+
     pub(crate) fn plan_descent(
         &mut self,
         args::PlanDescent {
@@ -316,6 +387,8 @@ impl Kernel {
         }: args::PlanDescent,
     ) -> Result<Response, Response> {
         let quick = quick.unwrap_or(false);
+        let w = self.world_ask(fixture, system, body, at_s)?;
+        let works = |radius_m: f64| self.works_laid_on(&w, radius_m, true);
         let ask = |from| descent::Ask {
             from,
             options: options.as_ref(),
@@ -325,8 +398,8 @@ impl Kernel {
             lon_deg,
             entry: entry.as_ref(),
             deck: deck.as_ref(),
+            works: &works,
         };
-        let w = self.world_ask(fixture, system, body, at_s)?;
         let descent = descent::plan_descent(ask(self.world_from(&w)))?;
         Ok(Response::DescentPlanned { descent })
     }

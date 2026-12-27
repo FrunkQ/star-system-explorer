@@ -1440,6 +1440,19 @@ GH6: the tails and bridges a galaxy's heavy companions pulled out of its disc an
 | `over_msun` | number | optional | Leave out discs that threw out no more stars than this, solar masses. |
 | `edits` | list of any JSON | optional | History edits to preview, as `galaxy_chart` takes them. |
 
+## `galaxy_spin`
+
+AM1 (angular momentum account design): a galaxy's books of turning, for all its time: how its angular momentum is shared between its dark halo, hot gas, cold gas, disc, bulge, torn-off remains, the gas it threw out and the companions still on their orbits, with how fast its halo turns and how wide a disc that turning would hold open. Every line has two ends, so the shares always add up to what fell in. `companions` lists the heavy ones, the turning each came in with and where it went. The figures only say what is there: no galaxy is drawn from them yet. Read only.
+
+- medium, reads; needs seat; settling
+- Answers: `galaxy_spin_read`
+- Edge: the galaxy's growth as its chart has it, kept once grown, then one short flow for each date told
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required | `home`, or a galaxy's halo address. |
+| `edits` | list of any JSON | optional | History edits to preview, as `galaxy_chart` takes them. |
+
 ## `scene_node`
 
 UR2 (one render engine design, section 6): one node of the one scene, for the picture. Today a galaxy (`home`, or a halo address from `halo_cell` or a named halo): its light in physical units as the sum of its parts, each part its own stars' history through the sky's simple stellar population, behind its own dust; at `detail` 1 the parts too (rings young and old, the bulge, the streams, shells and mixed remains of what it tore apart), with the check that the parts close on the galaxy's own history. `dust` says how much more or less of each screen channel and band a depth in V takes, so a picture can lay the rings' dust in front of their light; `dark` is its dark matter: the whole, the share in satellites and the smooth halo's profile. At `at_s` (default now), with `edits` previewed as the chart does. Read only.
@@ -1556,6 +1569,28 @@ GU3's ground character (Site level): survey a world as `survey_surface` does (a 
 | `packed` | true or false | optional |  |
 | `points` | list of list of number | optional |  |
 | `site` | GroundSite | optional |  |
+
+## `read_dams`
+
+DM1: walls across river valleys and the lakes they hold, on the ground as it stands (what was dug out or filled in by `at_s` included, other dams left out). The world as `read_ground_character` takes it. With `wall` (its line, `[lat_deg, lon_deg]` each, and `crest_m` on the world's datum): the lake it holds. With `through` (`[lat_deg, lon_deg]`): the shortest wall `height_m` high through there, and its lake. With neither: the places on the world whose river valleys hold a wall that high best, up to `most` (default 6), each with its lake. The water stands `freeboard_m` (default 3) under the wall's top, or at the lowest gap it can leave by. Read only.
+
+- heavy, reads; needs seat; settling
+- Answers: `dams_read`
+- Edge: a survey as survey_surface (cached for the same world), then a flood of at most 40,000 ground cells a lake, up to four times on coarser cells, and for a search 160 valleys' cross-sections (a second or two)
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `quick` | true or false | optional |  |
+| `wall` | list of list of number | optional |  |
+| `crest_m` | number (metres) | optional |  |
+| `through` | list of number | optional |  |
+| `height_m` | number (metres) | optional |  |
+| `freeboard_m` | number (metres) | optional |  |
+| `most` | integer | optional |  |
 
 ## `plan_descent`
 
@@ -1900,6 +1935,43 @@ Lights: the placed lights standing at `at_s` (absent: latest), on or off, hung u
 | `at_s` | date (universe seconds) | optional |  |
 | `audience` | text | optional |  |
 | `history` | true or false | optional |  |
+
+## `set_groundwork`
+
+Groundworks: dig out or fill in ground on `world`, one dated record event at `<world>/groundwork:<id>`. `shape` is a line of points `[lat_deg, lon_deg]` (one: a round spot), the half width that gets the whole change, the side it fades over, and either `by_m` (metres added, below 0 taken) or `to_m` (the level the ground is brought to, m on the world's datum: one, or one a point), with `only` to dig or to fill alone. The world's own ground is never changed: works are laid over it in the order made. `natural` (a name, or "") has players told it is a natural feature. `kind` says what it is in words ("mine pit", "spoil tip"). A shape with `freeboard_m` is a dam: a wall that holds a lake back (`read_dams`). A later call for the same id replaces it in its place in the order; `withdraw` takes it away.
+
+- trivial, writes (shared); touches system, record; needs gm; settling
+- Answers: `groundwork_set`
+- Edge: one record event
+
+| argument | type | | what |
+|---|---|---|---|
+| `world` | text | required |  |
+| `id` | text | required |  |
+| `shape` | any JSON | optional |  |
+| `name` | text | optional |  |
+| `made_by` | text | optional |  |
+| `kind` | text | optional |  |
+| `natural` | text | optional |  |
+| `writer` | text | optional |  |
+| `reason` | text | optional |  |
+| `source` | text | optional |  |
+| `withdraw` | true or false | optional |  |
+| `at_s` | date (universe seconds) | required |  |
+
+## `groundworks_on`
+
+Groundworks: what was dug out or filled in on `world` by `at_s` (absent: latest), in the order it is laid, as `audience` (absent: the GM) is told of it.
+
+- light, reads; needs seat; settling
+- Answers: `groundworks_listed`
+- Edge: every groundwork on the world, linear in the record's groundworks
+
+| argument | type | | what |
+|---|---|---|---|
+| `world` | text | required |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `audience` | text | optional |  |
 
 ## `set_tech`
 

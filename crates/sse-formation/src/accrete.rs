@@ -9,8 +9,10 @@
 //! ledger: every gram of every body is traced to the seed nucleus, the sweeps
 //! (where, how much dust and how much gas) and the bodies it merged from.
 
+use crate::laws::AccreteLaws;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use std::sync::Arc;
 
 pub const RULE_VERSION: &str = "accrete-frunkq-v1";
 /// The corrected rule: Dole 1970 and Fogg 1985 as published (the three
@@ -28,9 +30,6 @@ pub enum Rule {
     Dole1970,
 }
 
-/// Dole 1970's dust density at the centre for the Sun, and Fogg 1985's scaling with the star.
-pub const DOLE_A: f64 = 0.0015;
-pub const DOLE_K: f64 = 50.0;
 pub const SEED_ALGORITHM: &str = "system-lab-seed-v1";
 pub const SOURCE: &str = "System Lab 0.1.0-beta.1 (C:/Development/system-lab, src/engine/accrete/kernel.ts and AccreteAdapter.ts), adapting FrunkQ/star-system-generator@61da68ed (src/lib/vendor/accrete-js), from tmanderson/Accrete.js by Mitch Anderson (ISC)";
 pub const REF_DOLE: &str =
@@ -47,9 +46,6 @@ pub const KNOWN_DIFFERENCES: [&str; 4] = [
     "Nuclei are placed by the mean of two draws times the outer bound (a triangle peaking at 25 AU, clamped at 0.3 AU), not uniformly between the bounds, so the inner system is rarely seeded.",
 ];
 
-const ALPHA: f64 = 5.0;
-const N: f64 = 3.0;
-const Q: f64 = 0.077;
 pub const PROTOPLANET_MASS: f64 = 1e-15;
 pub const SOLAR_MASS_IN_EARTH: f64 = sse_core::sheet::GM_SUN / sse_core::sheet::GM_EARTH;
 pub const SOLAR_MASS_KG: f64 = sse_core::sheet::M_SUN;
@@ -72,9 +68,9 @@ pub struct Controls {
     /// Set by `run` from the request's rule; not part of the controls' data.
     #[serde(skip)]
     pub dole: bool,
-    /// sqrt(L) of the star, for the corrected rule's critical mass (Fogg 1985); set by `run`.
+    /// The star's light, Suns, for the corrected rule's critical mass (Fogg 1985); set by `run`.
     #[serde(skip)]
-    pub sqrt_l: f64,
+    pub light: f64,
 }
 
 impl Controls {
@@ -84,7 +80,7 @@ impl Controls {
         W: 0.2,
         B: 1.2e-5,
         dole: false,
-        sqrt_l: 1.0,
+        light: 1.0,
     };
     pub fn check(&self) -> Result<(), String> {
         let ok = (0.0005..=0.005).contains(&self.A)
@@ -241,6 +237,19 @@ impl Ledger {
     }
 }
 
+/// The controls of one run, with the recipe's laws held (`sse.accrete.*`).
+struct Rules {
+    controls: Controls,
+    laws: Arc<AccreteLaws>,
+}
+
+impl std::ops::Deref for Rules {
+    type Target = Controls;
+    fn deref(&self) -> &Controls {
+        &self.controls
+    }
+}
+
 #[derive(Clone, PartialEq, Debug)]
 struct Planet {
     id: String,
@@ -258,7 +267,7 @@ struct Planet {
 
 impl Planet {
     fn new(
-        c: &Controls,
+        c: &Rules,
         id: String,
         formed_from: Vec<String>,
         a: f64,
@@ -279,7 +288,7 @@ impl Planet {
             dole: c.dole,
             w: c.W,
         };
-        p.quad_mass = m::pow(p.normalized_mass(), 1.0 / 4.0);
+        p.quad_mass = c.laws.reach.one(&[mass]);
         p.gas_giant = mass >= p.critical_mass(c);
         p
     }
@@ -312,38 +321,29 @@ impl Planet {
             self.ra() + self.xa()
         }
     }
-    fn normalized_mass(&self) -> f64 {
-        self.mass / (1.0 + self.mass)
+    fn critical_mass(&self, c: &Rules) -> f64 {
+        // System Lab's rule takes every star's light as the Sun's.
+        let light = if c.dole { c.light } else { 1.0 };
+        c.laws.critical_mass.one(&[self.rp(), light, c.B])
     }
-    fn critical_mass(&self, c: &Controls) -> f64 {
-        if c.dole {
-            c.B * m::pow(self.rp() * c.sqrt_l, -3.0 / 4.0)
-        } else {
-            c.B * m::pow(self.rp(), -3.0 / 4.0)
-        }
+    fn mass_density(&self, c: &Rules, density: f64) -> f64 {
+        c.laws
+            .swept_mass
+            .one(&[self.a, self.e, self.quad_mass, density, c.W])
     }
-    fn mass_density(&self, c: &Controls, density: f64) -> f64 {
-        let w = c.W;
-        let first = (8.0 * m::PI * m::pow(self.a, N) * density * self.quad_mass) / (1.0 - w * w);
-        let second = self.e + self.quad_mass + w + w * self.e * self.quad_mass;
-        first * second
-    }
-    fn add_mass(&mut self, c: &Controls, mass: f64) {
+    fn add_mass(&mut self, c: &Rules, mass: f64) {
         self.delta_mass = mass;
         self.mass += mass;
-        self.quad_mass = m::pow(self.normalized_mass(), 1.0 / 4.0);
+        self.quad_mass = c.laws.reach.one(&[self.mass]);
         self.gas_giant = self.mass >= self.critical_mass(c);
     }
 }
 
-fn dust_density(c: &Controls, r: f64, mass: f64, critical: f64, include_gas: bool) -> f64 {
-    let coefficient = if include_gas { c.K } else { 1.0 };
-    let denominator = if include_gas {
-        1.0 + m::sqrt(critical / mass) * (c.K - 1.0)
-    } else {
-        1.0
-    };
-    (coefficient * (c.A * m::exp(-ALPHA * m::pow(r, 1.0 / N)))) / denominator
+/// What the body can take where it is, and the dust alone.
+fn dust_density(c: &Rules, r: f64, mass: f64, critical: f64, include_gas: bool) -> (f64, f64) {
+    let gas = if include_gas { 1.0 } else { 0.0 };
+    let [dust, taken] = c.laws.dust_density.get(&[r, c.A, c.K, mass, critical, gas]);
+    (taken, dust)
 }
 
 struct Cloud {
@@ -367,15 +367,17 @@ impl Cloud {
             .any(|b| b.dust && upper > b.upper_au - p.xa() && lower < b.lower_au + p.xp())
     }
     /// Returns (density, dust-only part of it).
-    fn sweep(&mut self, c: &Controls, p: &Planet) -> (f64, f64) {
+    fn sweep(&mut self, c: &Rules, p: &Planet) -> (f64, f64) {
         let mut density = 0.0;
         let mut dust_only = 0.0;
         let include_gas = p.gas_giant;
         let (lower, upper) = (p.lower(), p.upper());
+        let critical = p.critical_mass(c);
         let mut take = |gas: bool| {
             let g = gas && include_gas;
-            density += dust_density(c, p.a, p.mass, p.critical_mass(c), g);
-            dust_only += dust_density(c, p.a, p.mass, p.critical_mass(c), false);
+            let (taken, dust) = dust_density(c, p.a, p.mass, critical, g);
+            density += taken;
+            dust_only += dust;
             g
         };
         let mut out: Vec<DustBand> = Vec::new();
@@ -490,14 +492,16 @@ impl Request {
     /// scaling with the star (A times sqrt(M)).
     pub fn from_history(h: &crate::FormationHistory, master_seed: &str) -> Request {
         let star = &h.stars[0];
-        let metals = m::pow(10.0, h.inheritance.feh);
+        let [dust, gas_ratio] = AccreteLaws::held()
+            .cloud_of_star
+            .get(&[star.mass, h.inheritance.feh]);
         Request {
             master_seed: master_seed.into(),
             star_mass: star.mass,
             star_luminosity: star.life.l_zams.max(1e-4),
             controls: Controls {
-                A: DOLE_A * m::sqrt(star.mass) * metals,
-                K: DOLE_K / metals,
+                A: dust,
+                K: gas_ratio,
                 ..Controls::DEFAULT
             },
             rule: Rule::Dole1970,
@@ -520,12 +524,11 @@ pub struct Run {
 
 /// System Lab's run length: 90 percent of a 10 Gyr M^-2.5 lifetime, at most 100 Myr.
 pub fn duration_years(star_mass: f64) -> f64 {
-    let life = (10.0 / m::pow(star_mass, 2.5)) * 1e9;
-    (life * 0.9).min(100_000_000.0)
+    AccreteLaws::held().run_length.one(&[star_mass])
 }
 
 struct System {
-    c: Controls,
+    c: Rules,
     cloud: Cloud,
     planets: Vec<Planet>,
     collisions: u32,
@@ -539,8 +542,8 @@ impl System {
     fn collect_dust_dole(&mut self, mut p: Planet, iteration: u32) -> Planet {
         let seed = p.mass;
         let crit = p.critical_mass(&self.c);
-        let at = |c: &Controls, cloud: &Cloud, mass: f64| -> (f64, f64, f64, f64) {
-            let q = m::pow(mass / (1.0 + mass), 0.25);
+        let at = |c: &Rules, cloud: &Cloud, mass: f64| -> (f64, f64, f64, f64) {
+            let q = c.laws.reach.one(&[mass]);
             let inner = (p.rp() * (1.0 - q) / (1.0 + c.W)).max(0.0);
             let outer = p.ra() * (1.0 + q) / (1.0 - c.W);
             let width_all = outer - inner;
@@ -549,18 +552,15 @@ impl System {
                 if b.upper_au <= inner || b.lower_au >= outer || !b.dust {
                     continue;
                 }
-                let d = c.A * m::exp(-ALPHA * m::pow(p.a, 1.0 / N));
-                let rho = if mass < crit || !b.gas {
-                    d
-                } else {
-                    c.K * d / (1.0 + m::sqrt(crit / mass) * (c.K - 1.0))
-                };
+                let (rho, d) = dust_density(c, p.a, mass, crit, mass >= crit && b.gas);
                 let t1 = (outer - b.upper_au).max(0.0);
                 let t2 = (b.lower_au - inner).max(0.0);
-                let width = width_all - t1 - t2;
-                let vol = 4.0 * m::PI * p.a * p.a * q * (1.0 - p.e * (t1 - t2) / width_all) * width;
-                total += vol * rho;
-                dust += vol * d;
+                let [taken, of_dust] = c
+                    .laws
+                    .lane_mass
+                    .get(&[p.a, p.e, q, width_all, t1, t2, rho, d]);
+                total += taken;
+                dust += of_dust;
             }
             (total, dust, inner, outer)
         };
@@ -652,6 +652,7 @@ impl System {
         xp < ya && xa > yp
     }
 
+    // plumbing: the books of a merger (mass and angular momentum; the second body's as KNOWN_DIFFERENCES says)
     fn coalesce(&mut self, first: Planet, second: Planet, id: String, iteration: u32) -> Planet {
         let mass = first.mass + second.mass;
         let axis = mass / (first.mass / first.a + second.mass / second.a);
@@ -735,17 +736,20 @@ pub fn run(req: &Request) -> Result<Run, String> {
         return Err("star mass and luminosity must be positive".into());
     }
     // Fogg 1985: the cloud and the nuclei's range scale as M^(1/3); the cloud reaches 200 M^(1/3) AU.
-    let scale = if dole { m::cbrt(req.star_mass) } else { 1.0 };
-    let (inner_nucleus, outer_nucleus, cloud_au) = if dole {
-        (0.3 * scale, 50.0 * scale, 200.0 * scale)
+    let laws = AccreteLaws::held();
+    let [inner_nucleus, outer_nucleus, cloud_au] = if dole {
+        laws.cloud_size.get(&[req.star_mass])
     } else {
-        (0.3, 50.0, CLOUD_RADIUS_AU)
+        [0.3, 50.0, CLOUD_RADIUS_AU]
     };
     let mut sys = System {
-        c: Controls {
-            dole,
-            sqrt_l: m::sqrt(req.star_luminosity),
-            ..req.controls
+        c: Rules {
+            controls: Controls {
+                dole,
+                light: req.star_luminosity,
+                ..req.controls
+            },
+            laws,
         },
         cloud: Cloud {
             bands: vec![band(0.0, cloud_au, true, true)],
@@ -795,7 +799,7 @@ pub fn run(req: &Request) -> Result<Run, String> {
             )
         };
         let t = iterations as f64 * step;
-        let e = 1.0 - m::pow(er, Q);
+        let e = sys.c.laws.seed_eccentricity.one(&[er]);
         let nucleus = Planet::new(
             &sys.c,
             id.clone(),

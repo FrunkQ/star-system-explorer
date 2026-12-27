@@ -16,9 +16,9 @@
   and settles at the next rest; a level without one holds before its seam as before. Played for film (`film`, or
   `film=1` in the link) it never shows a coarse picture and holds until each level is proper.
 
-  Levels drawn so far: the cosmic web, the galaxies nearby and our galaxy (carried by its camera port, step E, closing in
-  on the star cell the system sits in). Local stars is held (no view yet) and passed over, saying why on the place
-  line. Below the galaxy either the journey hands over (`handover`): it fades away onto the chart room behind it, which
+  Levels drawn: the cosmic web, the galaxies nearby, our galaxy (carried by its camera port, step E, closing in on the
+  system's own place) and Local stars (GZ7), which is the same picture going on: the galaxy thins out as its real stars come
+  up in 3D and stream by, until one of them is the system's. Below them either the journey hands over (`handover`): it fades away onto the chart room behind it, which
   was opened on the destination at the start and has been reading it all along; or, with a `room` (GZ3, a postcard's
   way of arriving), it travels on down through the chart room's own screens: System 3D for the system and the world,
   then the card's own screen for its last level, each carried by its camera port, ending exactly on the card's camera.
@@ -37,12 +37,12 @@
   import { onDestroy, untrack } from "svelte";
   import Nearby from "../../../views/cluster-map/src/Nearby.svelte";
   import JourneyWeb from "./JourneyWeb.svelte";
-  import JourneyGalaxy from "./JourneyGalaxy.svelte";
+  import JourneyGalaxy, { FOV_DEG } from "./JourneyGalaxy.svelte";
   import JourneyMark from "./JourneyMark.svelte";
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { savePref } from "../prefs.ts";
-  import { SPACE_CSS } from "../../../renderer/src/index.ts";
-  import { REDUCED_FADE_S, ROOM_DIP_S, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, markOf, markShows, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { SPACE_CSS, type WayFrame, type WayPlace } from "../../../renderer/src/index.ts";
+  import { REDUCED_FADE_S, ROOM_DIP_S, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, slantSeam, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -52,7 +52,8 @@
     approach = ZOOM_IN_FROM,
     film = false,
     room = null,
-    end = undefined,
+    end: ends = undefined,
+    named = null,
     play = undefined,
     onready = undefined,
     goes = null,
@@ -69,31 +70,31 @@
     /** The chart room's own screens for the levels below the galaxy (GZ3): the journey travels on down through them. */
     room?: JourneyRoom | null;
     /** Where it ends: the card's camera as a width and a line of sight. */
-    end?: { width_m: number; eye_dir?: [number, number, number]; up?: [number, number, number] };
+    /** The systems it may point at by name as it passes them (the GM's side says which; a players' screen is given none). */
+    named?: (() => Promise<{ system: string; name: string }[]>) | null;
+    end?: { /** Left out: the level's own. */ width_m?: number; eye_dir?: [number, number, number]; up?: [number, number, number] };
     /** A players' screen (TL5): the GM's Play, by its number. The journey waits at its start until it comes, then goes as Zoom in would. */
     play?: number;
     /** A players' screen (TL5): how ready its levels are, said each time it changes (the GM's Switchboard light). */
     onready?: (state: "getting" | "ready" | "failed") => void;
     /** What it travels to: its name, what it lies in below the galaxy, and how big it is across, m (GZM1). Our galaxy
      * where left out, or where the journey ends there. */
-    goes?: { name: string; within?: string; size_m?: number | null } | null;
+    goes?: { name: string; within?: string; /** The star it goes to first, where the destination is a world. */ star?: string; size_m?: number | null } | null;
     /** Leave the journey; `finished` when it closes itself at its end (a card that rides then rides, TL3). */
     onclose: (finished?: boolean) => void;
   } = $props();
 
-  /** The levels this player can draw today (the galaxy only with a system to close in on). */
-  const UPPER: readonly LadderRung[] = $derived(system ? ["web", "cluster", "galaxy"] : ["web", "cluster"]);
+  /** The system's place in the galaxy, once the galaxy level has read it; null where it has none, and the zoom then stops
+   * at the whole galaxy. */
+  let place = $state.raw<WayPlace | null | undefined>(undefined);
+  const closeIn = $derived(!!place);
+  /** The levels this player can draw today (the galaxy and its stars only with a system to close in on). */
+  const UPPER: readonly LadderRung[] = $derived(!system ? ["web", "cluster"] : place === null ? ["web", "cluster", "galaxy"] : ["web", "cluster", "galaxy", "stars"]);
   const ROOM: readonly LadderRung[] = $derived(room && system ? roomRungsFor(to, room.rungs) : []);
   const DRAWS: readonly LadderRung[] = $derived([...UPPER, ...ROOM]);
   const roomEntry = (i: number) => !!plan && ROOM.includes(plan.path[i]!.rung);
   const lowest = $derived(DRAWS[DRAWS.length - 1]!);
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  /** Handing over below the galaxy, the journey closes in on the system's neighbourhood before it fades: a few
-   * kiloparsecs across, about as close as the galaxy's picture still says something (its face is drawn a few hundred
-   * parsecs a pixel). Local stars, the level that would carry on from here, has no view yet. */
-  const HANDOVER_END_M = 3e3 * constant("pc");
-  /** The galaxy level found the system's place in the disc (a star slot): only then does it close in. */
-  let closeIn = $state(false);
   // The player starts where the way in says, if it draws that level; else at the web.
   const from = $derived(approach.from && typeof approach.from === "string" && approach.from !== "here" && DRAWS.includes(approach.from) ? approach.from : "web");
   /** The widest picture the room's first screen can show (its port says, once prepared at the start). */
@@ -101,13 +102,27 @@
   /** Until the room's screen says, the widest a System 3D in True at Real scale shows of a planetary system (measured
    * on Sol, 18 Dec 2026: it holds still above about 600 AU across). */
   const ROOM_WIDEST_M = 1e3 * constant("au");
-  // What each view can draw truthfully (GZB1): the galaxy no closer than its face says something (a few kiloparsecs
-  // round the system's place; the whole galaxy where the system has no place in it), the room's first screen no wider
-  // than its camera reaches. The widths between are crossed in one cross-fade, never a picture blown up past itself.
-  const down = $derived(ROOM.length && system ? { galaxy: { floor_m: closeIn ? HANDOVER_END_M : RUNG_INFO.galaxy.stop_m / 2 }, [ROOM[0]!]: { widest_m: roomWidest ?? ROOM_WIDEST_M } } : undefined);
+  /** Where the stars hand over to the system's own screen: as wide as that can show, and wide enough to zoom on from there
+   * to where the journey ends. */
+  const edge_m = $derived(Math.max(roomWidest ?? ROOM_WIDEST_M, ROOM.length === 1 && ends?.width_m ? 2 * ends.width_m : 0));
+  /** How close the stars are flown to first. A system drawn at a readable scale shows all of itself at a width far under its
+   * real one: the real widths between are crossed in the one fade (GZB1), not zoomed through with the system standing still. */
+  const starsEnd_m = $derived(Math.max(edge_m, 2 * RUNG_INFO.system.stop_m));
+  const systemStop_m = $derived(Math.min(RUNG_INFO.system.stop_m, edge_m / 2));
+  const end = $derived(ends && { ...ends, width_m: ends.width_m ?? systemStop_m });
+  // What each view can draw truthfully (GZB1): the galaxy no closer than half its stop where the system has no place in it,
+  // the room's first screen no wider than its camera reaches. Among the stars there is no gap: they are drawn from the whole
+  // galaxy down to the room's widest, and the turn from the galaxy's axes to the system's own is spread over the way.
+  const slant = $derived.by(() => {
+    if (!place || ROOM[0] !== "system") return null;
+    const [above, below] = [Math.log10(RUNG_INFO.stars.stop_m / starsEnd_m), Math.log10(edge_m / systemStop_m)];
+    return slantSeam((place.to_galactic ?? SQUARE) as Turn3, above / (above + below));
+  });
+  const down = $derived(!ROOM.length || !system ? undefined : place === null ? { galaxy: { floor_m: RUNG_INFO.galaxy.stop_m / 2 }, [ROOM[0]!]: { widest_m: edge_m } } : { stars: { floor_m: starsEnd_m, ...slant?.upper }, [ROOM[0]!]: { widest_m: edge_m, ...(ROOM[0] === "system" ? { width_m: systemStop_m } : {}), ...slant?.lower } });
+  const SQUARE: Turn3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   /** The way along the web's strands to the galaxy, once the web is read (it is before the journey can leave its start). */
   let route = $state.raw<Vec3[] | null>(null);
-  const planned = $derived(journeyPlan({ to: DRAWS.includes(to) ? to : lowest, approach: { ...approach, from }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced, ...(route ? { route } : {}), ...(down ? { down } : {}), ...(ROOM.length && end ? { end } : handover && to === "galaxy" && closeIn ? { end: { width_m: HANDOVER_END_M } } : {}) }));
+  const planned = $derived(journeyPlan({ to: handover && to === "galaxy" ? lowest : DRAWS.includes(to) ? to : lowest, approach: { ...approach, from }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced, ...(route ? { route } : {}), ...(down ? { down } : {}), ...(ROOM.length && end ? { end } : handover && closeIn ? { end: { width_m: ROOM_WIDEST_M } } : {}) }));
   const plan = $derived(planned.ok ? planned.plan : null);
 
   let t = $state(0);
@@ -224,7 +239,8 @@
   /** The camera a room level opens at: the journey's own at that level's first moment. */
   const camAt = (i: number): JourneyCamera => {
     const e = plan!.path[i]!;
-    const f = journeyAt(plan!, i === 0 ? 0 : e.t_in, swingNow);
+    // A hair in: at the very start of its fade only the level above is drawn.
+    const f = journeyAt(plan!, i === 0 ? 0 : e.t_in + 1e-6, swingNow);
     return f.views.find((v) => v.entry === i) ?? { entry: i, rung: e.rung, width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 };
   };
   async function openRoom(i: number) {
@@ -248,8 +264,9 @@
   // The journey's camera on the room's screen, each frame it changes (not while it dips to another screen).
   const roomShows = $derived(!!frame && frame.views.some((v) => roomEntry(v.entry)));
   $effect(() => {
-    if (!room || !frame || dipping || !roomShows) return;
-    const c = roomCam(frame, roomEntry);
+    if (!room || !frame || !plan || dipping) return;
+    // It stands where it will first be seen from a while before it is: a screen shown on its last camera jumps.
+    const c = roomShows ? roomCam(frame, roomEntry) : roomFirst > 0 && proper(roomFirst) && frame.entry === roomFirst - 1 && frame.width_m < 10 * starsEnd_m ? camAt(roomFirst) : null;
     if (c && roomScreen === room.screenOf(c.rung)) untrack(() => room!.set(c));
   });
   const mayRead = (i: number) => opened.includes(i);
@@ -275,30 +292,45 @@
   // whole, and only its neighbours and the web behind them go.
   const galaxyAt = $derived(plan ? plan.path.findIndex((p) => p.rung === "galaxy") : -1);
   const arrives = $derived(clusterAt >= 0 && galaxyAt === clusterAt + 1 && proper(galaxyAt) ? (shown(clusterAt) ? arrival(camOf(clusterAt)!.width_m) : 0) : 0);
-  const layerShown = (i: number) => shown(i) || (webBehind && i === clusterAt - 1) || (arrives > 0 && i === galaxyAt);
+  // The galaxy and its stars are one picture, on the first of the two levels passed: whichever is in front carries it.
+  const starsAt = $derived(plan ? plan.path.findIndex((p) => p.rung === "stars") : -1);
+  const discAt = $derived(galaxyAt >= 0 ? galaxyAt : starsAt);
+  const isDisc = (i: number) => i >= 0 && (i === galaxyAt || i === starsAt);
+  /** The disc's answers: each level its own, or both together where the journey starts among the stars. */
+  const discSaid: { picture?: { ok: boolean; note: string }; stars?: { ok: boolean; note: string } } = {};
+  function discReady(which: "picture" | "stars", r: { ok: boolean; note: string }) {
+    discSaid[which] = r;
+    if (galaxyAt >= 0) return readyOf(which === "picture" ? galaxyAt : starsAt)(r);
+    const [a, b] = [discSaid.picture, discSaid.stars];
+    if (a && b) readyOf(starsAt)({ ok: a.ok && b.ok, note: [a.note, b.note].filter(Boolean).join("; ") });
+  }
+  const layerShown = (i: number) => shown(i) || (i === discAt && shown(starsAt)) || (webBehind && i === clusterAt - 1) || (arrives > 0 && i === galaxyAt);
   // The levels are light on black, so a seam is a sum of light (GZB1): each layer is added to the ones below it
   // (`plus-lighter`), the incoming one weighted by how far the seam has gone and the outgoing one by what is left, so
   // the picture's light never dips or doubles and no layer's black ground hides another. The web behind the galaxies
   // nearby goes when they go (at the galaxy's seam), never left lit after them.
-  const own = (i: number) => {
+  const one = (i: number) => {
     const c = camOf(i);
     if (!c) return 0;
     const v = frame?.views ?? [];
     return v.length === 2 && v[0]!.entry === i ? 1 - v[1]!.opacity : c.opacity;
   };
+  const own = (i: number) => (i === discAt && starsAt !== galaxyAt && starsAt > 0 && galaxyAt >= 0 ? Math.min(1, one(galaxyAt) + one(starsAt)) : one(i));
   const layerOpacity = (i: number) => {
     if (webBehind && i === clusterAt - 1) return camOf(clusterAt)?.opacity ?? 0;
     if (webBehind && i === clusterAt) return (1 - (camOf(clusterAt - 1)?.opacity ?? 0)) * (camOf(clusterAt)?.opacity ?? 0);
     if (arrives > 0 && i === galaxyAt) return Math.max(own(i), arrives);
     return own(i);
   };
+  /** Local stars has no layer of its own beside the galaxy's. */
+  const hosted = (i: number) => i === starsAt && i !== discAt;
   // A level part gone over the chart room: the room's names wait, or they would lie bunched up over the galaxy.
-  const through = $derived(roomShows && !!plan?.path.some((_, i) => !roomEntry(i) && layerShown(i) && layerOpacity(i) > 0));
+  const through = $derived(roomShows && !!plan?.path.some((_, i) => !roomEntry(i) && !hosted(i) && layerShown(i) && layerOpacity(i) > 0));
   // Our galaxy is the galaxy level's to draw as far as that level is on screen (handed over by address).
-  const homeHanded = $derived(galaxyAt >= 0 && shown(galaxyAt) ? 1 : arrives);
-  const layerZ = (i: number) => (webBehind && i === clusterAt - 1 ? 0 : layerOrder(i) + 1);
+  const homeHanded = $derived(galaxyAt >= 0 && (shown(galaxyAt) || shown(starsAt)) ? 1 : arrives);
+  const layerZ = (i: number) => (webBehind && i === clusterAt - 1 ? 0 : Math.max(layerOrder(i), i === discAt ? layerOrder(starsAt) : -1) + 1);
   /** The camera our galaxy is seen by: its own level's, or before that the galaxies nearby's, which it is among. */
-  const galaxyCam = (i: number): JourneyCamera | null => (camOf(i) ? camFor(i) : arrives > 0 ? { ...camOf(clusterAt)!, entry: i, rung: "galaxy" } : camFor(i));
+  const galaxyCam = (i: number): JourneyCamera | null => (camOf(i) ? camFor(i) : camOf(starsAt) ? camFor(starsAt) : arrives > 0 ? { ...camOf(clusterAt)!, entry: i, rung: "galaxy" } : camFor(i));
   const restsNow = $derived(!playing || !!frame?.done || (!!frame?.stop && released <= (plan?.stops.filter((s) => s.hold_s === null).indexOf(frame.stop!) ?? -1)));
   const picture = (i: number): "proper" | "coarse" | "hold" => {
     const p = levelShows(ready[i], how, showed[i] ?? null, restsNow);
@@ -341,7 +373,18 @@
   /** Our galaxy's stars, across, m: about 30 kpc (its disc's edge at about 15 kpc). */
   const GALAXY_M = 3e4 * constant("pc");
   const toGalaxy = $derived(!goes || (!handover && RUNGS.indexOf(to) <= RUNGS.indexOf("galaxy")));
-  const goal = $derived(toGalaxy ? { name: galaxy, within: "", size_m: GALAXY_M } : { name: goes!.name, within: [goes!.within, galaxy].filter(Boolean).join(", "), size_m: goes!.size_m || (handover || !plan ? 0 : widthAt(plan, plan.total_s) / 2) });
+  /** What the mark names on the way in, the widest first: our galaxy, then the system's star, then the world. */
+  const goals = $derived.by((): MarkGoal[] => {
+    if (toGalaxy || !plan) return [{ name: galaxy, within: "", size_m: GALAXY_M, until_m: 0 }];
+    const last = { name: goes!.name, within: [goes!.within, galaxy].filter(Boolean).join(", "), size_m: goes!.size_m || (handover ? 0 : widthAt(plan, plan.total_s) / 2), until_m: 0 };
+    const leaves = plan.seams.find((x) => x.from_entry === galaxyAt)?.width_m;
+    const worldly = !handover && plan.path.some((e) => rungRank(e.rung) > rungRank("system"));
+    return [
+      ...(galaxyAt >= 0 && leaves ? [{ name: galaxy, within: "", size_m: GALAXY_M, until_m: leaves }] : []),
+      ...(goes!.star && worldly ? [{ name: goes!.star, within: galaxy, size_m: 0, until_m: Math.max(systemStop_m, RUNG_INFO.system.stop_m) }] : []),
+      last,
+    ];
+  });
   /** What the start's caption says Zoom in will do. */
   const goesWords = $derived.by(() => {
     if (!plan) return "";
@@ -354,23 +397,60 @@
   let roomBox = $state.raw<ReturnType<NonNullable<JourneyRoom["box"]>>>(null);
   $effect(() => {
     void [roomScreen, box, boxH, clock, ready];
-    roomBox = roomShows ? (room?.box?.() ?? null) : null;
+    roomBox = roomFirst >= 0 && proper(roomFirst) ? (room?.box?.() ?? null) : null;
   });
-  const markAt = $derived.by(() => {
-    if (!frame || !marked || dipping) return null;
-    // How much of the picture is the room's: all of it below the galaxy, part of it across the seam.
-    const v = frame.views;
-    const roomy = v.reduce((a, c, k) => a + (roomEntry(c.entry) ? (v.length === 2 && k === 0 ? 1 - v[1]!.opacity : c.opacity) : 0), 0);
+  /**
+   * Where the picture is on the page: its middle, and how many pixels the journey's width covers. The square for the levels
+   * above; the room's own screen for the ones below; and among the stars it goes over from the one to the other, so the
+   * stars there and the same ones behind the system lie on the very same pixels where the two meet.
+   */
+  const laid = $derived.by(() => {
     const el = roomEl?.getBoundingClientRect();
     const sq = { x: box / 2, y: boxH / 2, px: side };
-    const rm = roomBox && el ? { x: roomBox.at[0] - el.left, y: roomBox.at[1] - el.top, px: roomBox.h } : sq;
-    const mix = (a: number, b: number) => a + (b - a) * roomy;
-    const px = mix(sq.px, rm.px);
+    if (!frame || !roomBox || !el) return sq;
+    const u = closeIn && starsAt >= 0 ? eased(Math.log10(RUNG_INFO.stars.stop_m / frame.width_m) / Math.log10(RUNG_INFO.stars.stop_m / (starsEnd_m * 3))) : frame.views.reduce((a, c, k, v) => a + (roomEntry(c.entry) ? (v.length === 2 && k === 0 ? 1 - v[1]!.opacity : c.opacity) : 0), 0);
+    const mix = (a: number, b: number) => a + (b - a) * u;
+    return { x: mix(sq.x, roomBox.at[0] - el.left), y: mix(sq.y, roomBox.at[1] - el.top), px: mix(sq.px, roomBox.h) };
+  });
+  const eased = (x: number) => {
+    const c = Math.max(0, Math.min(1, x));
+    return c * c * (3 - 2 * c);
+  };
+  /** The galaxy's picture fills the page's whole room, seen through the square until the camera is in among its stars. */
+  const WIDENS_M = [15e3 * constant("pc"), 1e3 * constant("pc")] as const;
+  /** With no stars to fly on among, by the galaxy's own floor: it never fades over the room as a hard square. */
+  const WIDENS_WHOLE_M = [RUNG_INFO.galaxy.stop_m, RUNG_INFO.galaxy.stop_m / 2] as const;
+  const open = $derived.by(() => {
+    if (!frame) return 0;
+    const [from, to] = starsAt < 0 ? WIDENS_WHOLE_M : WIDENS_M;
+    return eased(Math.log10(from / frame.width_m) / Math.log10(from / to));
+  });
+  const shutter = $derived(`inset(${((boxH - side) / 2) * (1 - open)}px ${((box - side) / 2) * (1 - open)}px)`);
+  /** The field of view that lays the journey's width over `laid.px` of the room's height. */
+  const discFov = $derived(((2 * Math.atan((Math.tan((FOV_DEG * Math.PI) / 360) * Math.max(1, boxH)) / Math.max(1, laid.px))) * 180) / Math.PI);
+  /** What the last picture among the stars said of its light. */
+  let way = $state.raw<WayFrame | null>(null);
+  /** The star flown to fills its circle by its glare long before by its size: from so many pixels of light, and to. */
+  const GLARE = [150, 600] as const;
+  const glare = $derived(way && layerShown(discAt) && !roomShows ? 1 - eased(Math.log(way.target / GLARE[0]) / Math.log(GLARE[1] / GLARE[0])) : 1);
+  /** Why the picture's exposure is what it is, among the gas and the stars: the camera's own meter says which (GZ7). */
+  const lightLine = $derived.by(() => {
+    if (!way || !frame || !layerShown(discAt) || (shown(galaxyAt) && galaxyAt > 0 && shown(galaxyAt - 1)) || roomShows) return null;
+    if (way.starlight <= 0.5) return "Telescope view: a long exposure, to show the faint gas and dust";
+    return `${goes?.star === "Sun" ? "The Sun" : goes?.star || "The star"} is bright now: a shorter exposure, so the gas and dust fade`;
+  });
+  const markAt = $derived.by(() => {
+    // On the system's own screen its names take over: the sun's is one of them, and the mark's words would lie on a planet's.
+    if (!frame || !marked || dipping || (roomShows && !through && !!goes && goes.within === undefined)) return null;
+    const { x: midX, y: midY, px } = laid;
+    const v = frame.views;
     // On the flight along the strands the galaxy is ahead, not in the middle: where it is, or the edge it lies beyond.
     const go = v.length === 1 ? webGoalAt(turned(v[0]!)!, WEB_CUBE_FOV) : null;
     const at = go?.at ?? frame.at;
-    const x = mix(sq.x, rm.x) + at[0] * px;
-    return { x, y: mix(sq.y, rm.y) - at[1] * px, within: go && go.to_go_mpc > 1 ? `${say(go.to_go_mpc * 1e6 * constant("pc"), "length", { class: "galaxy" }, { depth: "curious", sig: 2 }).text} to go` : goal.within, shows: markShows(goal.size_m, frame.width_m, px), flip: x > box * 0.62 };
+    const x = midX + at[0] * px;
+    const on = markGoalAt(goals, frame.width_m, px);
+    if (!on) return null;
+    return { x, y: midY - at[1] * px, name: on.goal.name, within: go && go.to_go_mpc > 1 ? `${say(go.to_go_mpc * 1e6 * constant("pc"), "length", { class: "galaxy" }, { depth: "curious", sig: 2 }).text} to go` : on.goal.within, ring: on.ring * glare, label: on.label, flip: x > box * 0.62 };
   });
 
   // A players' screen (TL5): its readiness goes to the GM's light, and the GM's Play starts it (once per Play).
@@ -426,7 +506,7 @@
 
 <svelte:window onkeydown={key} />
 
-<section class="journey" class:leaving class:roomy={roomShows} class:through={through} style:--handover-ms="{HANDOVER_MS}ms" style:--dip-s="{ROOM_DIP_S}s" data-journey-room={roomScreen ?? undefined} aria-label="Grand Zoom, from the cosmic web down" data-journey-player data-journey-handover={leaving ? "" : undefined} data-journey-t={sayNumber(t, 3, { decimals: 2 })} data-journey-turn={sayNumber(turn, 4, { decimals: 3 })} data-journey-rung={frame?.rung ?? ""} data-journey-waiting={waiting ?? ""} data-journey-opened={opened.join(" ")} data-journey-film={film ? "" : undefined} data-journey-early={how.early ? "" : undefined} data-journey-done={done ? "" : undefined}>
+<section class="journey" class:leaving class:roomy={roomShows} class:through={through} class:marks={marked} style:--handover-ms="{HANDOVER_MS}ms" style:--dip-s="{ROOM_DIP_S}s" data-journey-room={roomScreen ?? undefined} aria-label="Grand Zoom, from the cosmic web down" data-journey-player data-journey-handover={leaving ? "" : undefined} data-journey-t={sayNumber(t, 3, { decimals: 2 })} data-journey-turn={sayNumber(turn, 4, { decimals: 3 })} data-journey-rung={frame?.rung ?? ""} data-journey-waiting={waiting ?? ""} data-journey-opened={opened.join(" ")} data-journey-film={film ? "" : undefined} data-journey-early={how.early ? "" : undefined} data-journey-done={done ? "" : undefined}>
   <nav class="line" aria-label="Where the journey is">
     {#each steps as s (s.rung)}
       <button
@@ -446,7 +526,7 @@
     {#if !onready}
       <!-- Reduced motion never swings the camera, so it is not offered there. -->
       {#if !reduced}<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span data-journey-path={path} onclick={giveBack}><Segmented label="How the camera gets there" slide options={[{ value: "straight", label: "Straight", hint: "Straight in, the destination in the middle all the way" }, { value: "cinematic", label: "Cinematic", hint: "Round and over it, the destination drifting across the picture" }]} value={path} onchange={setPath} /></span>{/if}
-      <button type="button" class="quiet" class:on={marked} aria-pressed={marked} onclick={(e) => (setMarked(!marked), giveBack(e))} title="HUD: a circle and name on the destination until it is bigger than the circle, and the names of the galaxies passed on the way that have been given one" data-journey-mark-toggle>Mark destination</button>
+      <button type="button" class="quiet" class:on={marked} aria-pressed={marked} onclick={(e) => (setMarked(!marked), giveBack(e))} title="HUD: a circle on the destination until it starts to fill it, then a pointer, with its name, and pointers to other things passed, and the names of the galaxies passed on the way that have been given one" data-journey-mark-toggle>Mark destination</button>
     {/if}
     <button type="button" class="quiet" onclick={backUp} data-journey-back>Back up</button>
     <button type="button" class="go" class:waits={gettingReady} onclick={goOn} data-journey-go title={gettingReady ? (film ? "Filming waits until every level is ready" : "Go now, on plainer pictures where a level has one") : undefined}
@@ -461,15 +541,13 @@
     {:else if plan}
       <div class="square" style:width="{side}px" style:height="{side}px" style:background={roomShows ? "transparent" : SPACE_CSS}>
         {#each plan.path as e, i (i)}
-          {#if !roomEntry(i)}
+          {#if !roomEntry(i) && !isDisc(i)}
           {@const pic = layerShown(i) ? picture(i) : null}
           <div class="layer" class:hidden={!layerShown(i)} class:over-room={roomShows} style:--soft={roomShows ? `${Math.round(350 * (1 - layerOpacity(i))) / 10}%` : undefined} style:opacity={layerOpacity(i)} style:z-index={layerZ(i)} data-journey-layer={e.rung} data-ready={proper(i) ? "" : undefined} data-picture={pic ?? undefined}>
             {#if !mayRead(i)}
               <!-- Not read yet: its turn in the warm-up comes after the levels needed before it. -->
             {:else if e.rung === "web"}
               <JourneyWeb {session} cam={turned(webBehind ? (camOf(i + 1) ?? camFor(i)) : camFor(i))} matter={webLens === "matter" && atStop} onmatter={(is) => (matterIs = is)} onready={readyOf(i)} fly={!reduced && i === 0} onway={(r) => t === 0 && (route = r)} inner={webBehind ? { radius_mpc: NEARBY_MPC, alpha: camOf(i)?.opacity ?? 0 } : null} />
-            {:else if e.rung === "galaxy"}
-              <JourneyGalaxy {session} {system} onplace={(has) => (closeIn = has)} cam={galaxyCam(i) ?? { entry: i, rung: "galaxy", width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={readyOf(i)} />
             {:else if e.rung === "cluster"}
               {@const c = camFor(i)}
               <Nearby {session} handed={homeHanded} coarse oncoarse={coarseOf(i)} picture={pic === "coarse" ? "coarse" : "proper"} seen="free" scale="real" hud={false} names={marked} given={galaxyNames} look="true" onchart={() => {}} aim={c ? nearbyAim(c, 560) : nearbyAim({ width_m: e.stop_m, eye_dir: [0.85, 0, 0.52] }, 560)} onread={(ok) => readyOf(i)({ ok, note: ok ? "" : "the galaxies nearby could not be read" })} />
@@ -489,11 +567,22 @@
         {/if}
         {#if waiting !== null && t > 0}<p class="reading" data-journey-reading>{readingWords(waiting)}{waitLine ? ` ${waitLine}` : ""}</p>{/if}
         {#if width && (frame?.width_line || atStop || done)}
-          <p class="width" data-journey-width={width.exp}>{width.words} · {width.power}</p>
+          <p class="width" data-journey-width={width.exp}>{#if lightLine}<span data-journey-light={way!.starlight > 0.5 ? "stars" : "gas"}>{lightLine}</span>{/if}{width.words} · {width.power}</p>
         {/if}
       </div>
     {/if}
-    {#if markAt}<JourneyMark {...markAt} name={goal.name} />{/if}
+    {#if plan && discAt >= 0}
+      <!-- The galaxy and its stars: the whole room's picture, through the square at first (its layers blend with the square's). -->
+      {@const e = plan.path[discAt]!}
+      {@const pic = layerShown(discAt) ? picture(discAt) : null}
+      <div class="space" style:background={SPACE_CSS} class:hidden={!layerShown(discAt) || roomShows} style:clip-path={shutter}></div>
+      <div class="layer" class:hidden={!layerShown(discAt)} style:opacity={layerOpacity(discAt)} style:z-index={layerZ(discAt)} style:clip-path={shutter} data-journey-layer={shown(starsAt) && !shown(galaxyAt) ? "stars" : e.rung} data-ready={proper(discAt) ? "" : undefined} data-picture={pic ?? undefined}>
+        {#if mayRead(discAt)}
+          <JourneyGalaxy {session} {system} fov_deg={discFov} centre={[laid.x / Math.max(1, box), laid.y / Math.max(1, boxH)]} toward={mayRead(starsAt) ? (w) => towardAt(plan, w, swingNow) : null} onplace={(at) => (place = at)} onstars={(r) => discReady("stars", r)} onway={(f) => (way = f)} {named} names={marked && shown(starsAt) && !roomShows} cam={galaxyCam(discAt) ?? { entry: discAt, rung: e.rung, width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={(r) => discReady("picture", r)} />
+        {/if}
+      </div>
+    {/if}
+    {#if markAt}<JourneyMark {...markAt} />{/if}
     {#if failed}<p class="say" role="alert">{failed}<ReportThis error={failed} /></p>{/if}
   </div>
   <!-- GZ-F1b: the dip through the page's ground while the room changes screen. -->
@@ -617,6 +706,13 @@
     position: relative;
     overflow: hidden;
   }
+  .space {
+    position: absolute;
+    inset: 0;
+  }
+  .space.hidden {
+    visibility: hidden;
+  }
   .layer {
     position: absolute;
     inset: 0;
@@ -629,6 +725,10 @@
   .layer.over-room {
     mask-image: linear-gradient(to right, transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent), linear-gradient(to bottom, transparent, #000 var(--soft), #000 calc(100% - var(--soft)), transparent);
     mask-composite: intersect;
+  }
+  /* The marks on: the other worlds in the picture keep their names too (Alex, 26 Dec 2026), as a view's HUD shows them. */
+  :global(body:has(.journey.roomy.marks:not(.through)) [data-body] .name.hover:not(.crowded)) {
+    visibility: visible;
   }
   :global(body:has(.journey.through) [data-body] .name) {
     visibility: hidden;
@@ -652,6 +752,15 @@
     background: color-mix(in srgb, var(--sse-ground) 88%, transparent);
     border: 1px solid var(--sse-rule);
     z-index: 10;
+  }
+  .width span {
+    display: block;
+    width: fit-content;
+    margin: 0 0 4px -8px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    background: rgb(0 0 0 / 0.55);
+    font-size: 15px;
   }
   .width,
   .reading {

@@ -20,3 +20,4 @@ sse-atoms.workspace = true
 sse-physics.workspace = true
 
 [dev-dependencies]
+sse-reference.workspace = true

@@ -260,7 +260,7 @@ impl Bulk {
         let water = if b.water_fraction > 0.0 {
             b.water_fraction * mass
         } else {
-            surface_water / (1.0 - sse_formation::early::MANTLE_RETAINED)
+            surface_water / (1.0 - sse_formation::early::mantle_retained())
         };
         let solid = mass.min(mass - water).max(0.0);
         let metal = b.core_mass_fraction.clamp(0.0, 1.0) * solid;

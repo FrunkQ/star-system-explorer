@@ -1,6 +1,8 @@
 // What stands on the ground round a landing site (GC1): the campaign's landed constructs near it, each with what its
 // model is rebuilt from, so the game master's screen and every seat draw the same things. Reads only.
-import { buildOf, designById, designOf, designRefOf, DESIGN_FIELD, factOf, navShipOf, shipRecordOf, type BuiltFrom, type LandingBuilt, type NavShip, type PlayerSubject, type ShipChoice, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { buildOf, designById, designOf, designRefOf, DESIGN_FIELD, factOf, navShipOf, shipRecordOf, type BuiltFrom, type Json, type LandingBuilt, type NavShip, type PlayerSubject, type ShipChoice, type ViewSession } from "../../../ui-contract/src/index.ts";
+import type { BuildRecipe } from "../../../renderer/src/index.ts";
+import { packParts } from "./held-here.ts";
 
 /** How far off things are drawn, and the most of them: nearest first. */
 export const BUILT_REACH_M = 12000;
@@ -29,6 +31,19 @@ export async function builtFrom(session: ViewSession, subject: PlayerSubject | u
   const recipe = subject ? designOf(fact) : null;
   const sums = build ? null : await session.shipSums({ ship: r.ship }).catch(() => null);
   return plain<BuiltFrom>({ ship: r.ship, needs: sums?.ok ? sums.sums.needs : null, style: recipe?.style ?? "", seed: recipe?.seed ?? 1, ...(recipe?.overrides ? { overrides: recipe.overrides } : {}), ...(build ? { build } : {}), ...paint });
+}
+
+/** The craft in orbit of a world, in the kernel's order, each by the design it names or the build kept with it; `skip` is the party's ship. */
+export async function craftOverhead(session: ViewSession, a: { system: string; body: string; since_present_s: number; skip?: string }): Promise<{ design?: string; build?: unknown }[]> {
+  if (!session.shipsAt) return [];
+  const [ships, scene] = await Promise.all([session.shipsAt({ at_s: a.since_present_s, system: a.system }), session.scene(a.system).catch(() => null)]);
+  if (!ships.ok || !scene?.ok) return [];
+  return ships.ships.ships.flatMap((s) => {
+    const c = !s.ground && !s.aloft && s.with === a.body && s.construct !== a.skip ? scene.scene.subjects.find((x) => x.address === s.construct) : undefined;
+    const fact = c ? factOf(c, DESIGN_FIELD) : undefined;
+    const [design, build] = [designRefOf(fact), buildOf(fact)];
+    return design || build ? [{ ...(design ? { design } : {}), ...(build ? { build } : {}) }] : [];
+  });
 }
 
 /** Something afloat in a world's air, and what its model is rebuilt from (none: it has a level, and no picture). */
@@ -77,10 +92,14 @@ export async function builtRound(
     .sort((x, y) => x.d - y.d)
     .slice(0, BUILT_MOST);
   const subjects = scene?.ok ? scene.scene.subjects : [];
+  // What a pack's own design uses that the app's parts pack has not got goes with it.
+  const partsFor = near.length ? await packParts(session.stack().base) : null;
   const out = await Promise.all(
     near.map(async ({ s, g }): Promise<LandingBuilt | null> => {
       const c = subjects.find((x) => x.address === s.construct);
       const model = await builtFrom(session, c, c ? navShipOf(factOf(c, "construct.nav_ship"), a.choices) : null);
+      const own = model?.build ? (partsFor?.(model.build as unknown as BuildRecipe) ?? []) : [];
+      if (model && own.length) model.parts = plain<Json[]>(own);
       return model ? { id: s.construct, name: s.name, lat_deg: g.lat_deg, lon_deg: g.lon_deg, ...(g.wrecked !== undefined ? { wrecked: g.wrecked } : {}), model } : null;
     }),
   );
