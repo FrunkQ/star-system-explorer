@@ -50,17 +50,18 @@ Rust laws ledger: 923 to 866.
 
 ## Speed
 
-Timed in the browser engine (the wasm kernel as shipped, wasm-opt and all, in Node), before (main fa73d79e) and after in turn on one machine; every answer the same bits. Median milliseconds:
+Timed in the browser engine (the wasm kernel as shipped, wasm-opt and all, in Node), before (main fa73d79e) and after in turn on one machine, four rounds each; every answer the same bits. Middle times in milliseconds; the machine's own swing is about 15 per cent either way:
 
 | What it makes | Before | After, first version | After, as merged |
 |---|---|---|---|
-| Star systems with their discs (`formation`) | 565 | 1,775 | 505 |
-| Whole systems, all stages (`formation-pipeline`) | 610 | 1,755 | 548 |
-| Classic Accrete systems (`formation-accrete-dole`) | 458 | 1,590 | 408 |
-| Planet growth alone (`formation-growth`) | 16 | 73 | 24 |
-| The violent years (`formation-upheaval`) | 1,595 | 1,415 | 1,600 |
+| Star systems with their discs (`formation`) | 529 | 1,775 | 509 |
+| Whole systems, all stages (`formation-pipeline`) | 597 | 1,755 | 563 |
+| Classic Accrete systems (`formation-accrete-dole`) | 444 | 1,590 | 427 |
+| Planet growth alone (`formation-growth`) | 16 | 73 | 25 |
+| The violent years (`formation-upheaval`) | 1,535 | 1,415 | 1,497 |
+| Belts and leftovers (`formation-leftovers`) | 1,440 | 1,493 | 1,560 |
 
-Whole systems are about a tenth faster to make than before. Growth alone reads slower because its first run also looks the blocks up; it is 8 ms of a whole system's 550. Three causes, none of them a change to an answer:
+Making a system takes the same time as before, within the swing. Growth alone is 9 ms slower, inside a whole system's 560. Three causes of the first version's slowness, none of them a change to an answer:
 
 - **The formula runner** (`sse_formula::compiled`) carried an error text through every step. A step now hands on a plain number and marks a refusal, and the formula is walked once to word it. Letters and fixed numbers are read in place, and a step of fixed numbers (`2 / 7`) is worked out at load. About twice as fast for every formula block in the app.
 - **A loop that moves one input** repeated every step of the block. `sse_physics::Law::fixed` fixes the others and works out once what depends on them alone (`fixed_inputs_give_the_same_bits` holds every base formula to it).
