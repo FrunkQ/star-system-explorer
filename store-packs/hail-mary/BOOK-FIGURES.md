@@ -1,0 +1,39 @@
+# Every figure of the book's in this pack, and where it came from
+
+Nobody has opened the book for these. They were read on 25 and 27 Dec 2026 on the readers' wiki (projecthailmary.fandom.com, "wiki" below) and in published summaries. The last column is what to check on the page.
+
+## Worlds
+
+| Figure | In the pack | Where from | Check |
+|---|---|---|---|
+| Adrian is Tau Ceti e, 3.93 Earth masses | the same | wiki, Adrian; Feng et al. 2017, table 5 | |
+| Adrian's gravity | 1.4 g | wiki, Adrian | |
+| Adrian's distance and year | 0.538 au, 163 days, from the paper | the paper; the wiki has 0.552 au and 168 days | which one the book prints |
+| Adrian's air | 91 % carbon dioxide, 7 % methane, 1 % argon | wiki, Adrian | |
+| No nitrogen on Adrian, and it kills Taumoeba | the last 1 % is carbon monoxide, ours | wiki, Taumoeba | |
+| Breeding level: 0.02 atmospheres, 91.2 km up | the pressure is kept; the height cannot be, at 1.4 g | 91.2 km: wiki, Taumoeba. The pressure: a summary only | **the pressure** |
+| Erid: 8.47 Earth masses, 2.09 g, day 18,397 s, 0.224 au | mass, gravity and day kept; 0.219 au from its 42.3-day year | wiki, Erid | |
+| Erid: 210 °C and 29 atmospheres | the same | wiki, Erid; one page says 28 | **28 or 29** |
+| Erid's air is mostly ammonia | 85 % ammonia, 14 % nitrogen, 1 % water, ours | wiki, Erid, which gives no source for its own 99 % | **the shares** |
+| Threeworld: third planet, about the Moon's size, 0.2 g, 84 % carbon dioxide, 8 % nitrogen, 4 % sulphur dioxide | the same, with 4 % argon to fill the rest | wiki, Other Planets, citing page 393 | |
+| Erid has a planet between it and Threeworld | Planet Two, all ours | wiki, 40 Eridani | |
+
+## Ships
+
+| Figure | In the pack | Where from | Check |
+|---|---|---|---|
+| Hail Mary: 47 m, 100 t empty, 1.5 g, 1,009 spin drives, three crew | the same | wiki, Hail Mary; the 47 m from a summary | |
+| Hail Mary's fuel, 2,000 t | 41,487 t, what 1.5 g all the way with a stop needs | wiki, Hail Mary | |
+| She splits on her own cables and turns for weight, alone | the same | wiki, Hail Mary | the turn rate: 3.45 a minute is ours |
+| Blip-A: 139 m, 23 crew | the crew kept; about 300 m long, after the film | wiki, Blip-A | |
+| Blip-A's fuel, 31,000 t | 997,910 t, for our weight of the ship and 10.08 light years at 1.5 g with a stop | wiki, Blip-A | |
+| Blip-A has no lights | the same | Alex, 27 Dec 2026: Rocky is blind | |
+| The Blip-A comes to the Hail Mary | said in no figure | wiki, Blip-A | |
+| Beetles: four, 125 kg of Astrophage | the same | wiki, Steve Hatch, citing chapter 18; a second site says 120 kg | **120 or 125** |
+| Beetles: 500 g, 0.93 of light speed | the same | one web summary only | **both** |
+| Beetles: 12 years home, 20 months aboard | not used: at 0.93 of light speed it is about 13 years and nearly 5 aboard | wiki, Steve Hatch | **the 20 months** |
+| Beetle's length and empty weight | half a metre, 4.6 kg: ours | none found; "a suitcase" on one site | the size |
+
+## Not found anywhere we could read
+
+The tunnel between the ships. The sampler's chain, about 10 km long. Fuel shared before the ships part. The two ships ever turning together: the pack has it, and its postcard says it is not in the book as far as we know, and that the physics allows it.
