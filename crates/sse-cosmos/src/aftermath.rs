@@ -297,15 +297,7 @@ pub fn heavy(
         return Ok(unfed);
     }
     let (pull, members) = crate::feed::members(c, hs, gp, op, host, &unfed, &tree, gyr_of(now))?;
-    let arrivals = crate::feed::arrivals(c, &members);
-    let galaxy = crate::galaxy::evolve_feeding(c, gp, host, &[], Some((rp, &arrivals)), None);
-    let mut fed = crate::feed::Fed {
-        tree,
-        members,
-        arrivals,
-        galaxy,
-        host: std::sync::Arc::new(pull),
-    };
+    let mut fed = crate::feed::fed_by(c, hs, gp, rp, host, &[], tree, members, pull);
     crate::feed::with_remains(&mut fed, c, gp, op, with.rings, with.remains, hs.seed);
     Ok(fed.galaxy)
 }

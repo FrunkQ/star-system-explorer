@@ -820,12 +820,37 @@ pub fn evolve_fed(
         .map(|mg| mg.from.as_str())
         .collect();
     members.retain(|mb| !removed.contains(&mb.progenitor.address.as_str()));
+    let mut fed = fed_by(c, hs, gp, rp, host, edits, tree, members, pot);
+    if let Some(a) = fed.galaxy.assembled.as_mut() {
+        a.members = fed.members.len() as u32;
+        a.torn_apart = fed
+            .members
+            .iter()
+            .filter(|mb| mb.fate.disrupted_gyr.is_some())
+            .count() as u32;
+    }
+    Ok(fed)
+}
+
+/// The host grown with these members. It grows once to learn how much its hot
+/// gas turns through time, which hardly rests on its disc, then again with
+/// that gas landing where it must.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn fed_by(
+    c: &Cosmology,
+    hs: &Haloes,
+    gp: &GalaxyParams,
+    rp: &ResponseParams,
+    host: &Halo,
+    edits: &[crate::galaxy::Edit],
+    tree: Tree,
+    members: Vec<Member>,
+    pot: Host,
+) -> Fed {
     let arr = arrivals(c, &members);
     let grow = |turns: Option<&dyn Fn(f64) -> f64>| {
         crate::galaxy::evolve_feeding(c, gp, host, edits, Some((rp, &arr)), turns)
     };
-    // It grows once to learn how much its hot gas turns through time, which
-    // hardly rests on its disc, then again with that gas landing where it must.
     let mut fed = Fed {
         tree,
         members,
@@ -834,20 +859,11 @@ pub fn evolve_fed(
         host: Arc::new(pot),
     };
     let hot = crate::turning::of(c, gp, host, &fed, hs.seed).hot_turns();
-    let mut galaxy = grow(Some(&|t| {
+    fed.galaxy = grow(Some(&|t| {
         let k = hot.partition_point(|h| h.0 <= t);
         hot.get(k.max(1) - 1).map_or(0.0, |h| h.1)
     }));
-    if let Some(a) = galaxy.assembled.as_mut() {
-        a.members = fed.members.len() as u32;
-        a.torn_apart = fed
-            .members
-            .iter()
-            .filter(|mb| mb.fate.disrupted_gyr.is_some())
-            .count() as u32;
-    }
-    fed.galaxy = galaxy;
-    Ok(fed)
+    fed
 }
 
 /// GH4: give a fed galaxy its components, so its envelope holds the remains
