@@ -59,3 +59,8 @@ Two faults found on the way, both in `sky_from_here`:
 - `journey.e2e.mjs`: nothing but stars drawn over at least three factors of ten, with and without a star slot. It caught the flight going to the Sun's
   place for a slotted system.
 - Frame by frame in the cloud (software drawing), straight and cinematic: project files `sse4/handover-screens/GZ7-screens/`.
+
+**Level all the way down (27 Dec 2026).** The film's proof of the merged zoom showed the view rolled to one side just before
+it reached a world, and level again at the end. The line of sight took the shortest arc to the last view while the picture's
+up was blended apart from it, which rolls a level picture by up to 12 degrees on the way, and more near the pole.
+`aimAt` now goes round the pole and up or down apart, as a turntable does (`roundThePole` in `journey.ts`).

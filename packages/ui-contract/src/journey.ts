@@ -680,9 +680,43 @@ function aimAt(plan: JourneyPlan, entry: number, t: number, w: number): { dir: V
   // Eased by the width, not the clock, so the line of sight is tied to how far the zoom has gone.
   const span = lg(k1.w / k0.w);
   const u = Math.abs(span) > 1e-9 ? Math.max(0, Math.min(1, lg(w / k0.w) / span)) : (t - k0.t) / (k1.t - k0.t);
+  if (!k0.pole && !k1.pole) return { ...roundThePole(k0, k1, u), pole: POLE };
   const dir = slerp(k0.dir, k1.dir, u);
-  return { dir, up: squareUp(slerp(k0.up, k1.up, u), dir), pole: k0.pole || k1.pole ? slerp(k0.pole ?? POLE, k1.pole ?? POLE, u) : POLE };
+  return { dir, up: squareUp(slerp(k0.up, k1.up, u), dir), pole: slerp(k0.pole ?? POLE, k1.pole ?? POLE, u) };
 }
+
+/** From one view to another about the same pole as a turntable goes, round and up or down apart, so two level views stay
+ * level all the way between. The shortest arc from one to the other rolled the picture over and back, most of all where it
+ * passed near the pole (the last stretch down to a world, 27 Dec 2026). */
+function roundThePole(a: { dir: Vec3; up: Vec3 }, b: { dir: Vec3; up: Vec3 }, u: number): { dir: Vec3; up: Vec3 } {
+  const read = (k: { dir: Vec3; up: Vec3 }) => {
+    const d = norm(k.dir);
+    // From straight above or below, the bottom of the picture is the side it is seen from.
+    const s = Math.hypot(d[0], d[1]) > 1e-6 ? d : ([-k.up[0] * Math.sign(d[2]), -k.up[1] * Math.sign(d[2]), 0] as Vec3);
+    const yaw = Math.atan2(s[1], s[0]);
+    const pitch = Math.asin(Math.max(-1, Math.min(1, d[2])));
+    const [right, up] = level(yaw, pitch);
+    const v = squareUp(k.up, d);
+    return { yaw, pitch, roll: Math.atan2(-dot(v, right), dot(v, up)) };
+  };
+  const [p, q] = [read(a), read(b)];
+  const yaw = p.yaw + u * around(q.yaw - p.yaw);
+  const pitch = p.pitch + u * (q.pitch - p.pitch);
+  const roll = p.roll + u * around(q.roll - p.roll);
+  const [right, up] = level(yaw, pitch);
+  const [c, s] = [Math.cos(roll), Math.sin(roll)];
+  return {
+    dir: [Math.cos(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch)],
+    up: [up[0] * c - right[0] * s, up[1] * c - right[1] * s, up[2] * c - right[2] * s],
+  };
+}
+/** The right and the up of a level picture seen from (yaw, pitch). */
+const level = (yaw: number, pitch: number): [Vec3, Vec3] => [
+  [-Math.sin(yaw), Math.cos(yaw), 0],
+  [-Math.sin(pitch) * Math.cos(yaw), -Math.sin(pitch) * Math.sin(yaw), Math.cos(pitch)],
+];
+/** An angle the short way round, -π to π. */
+const around = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 const smooth = (x: number) => {
   const c = Math.max(0, Math.min(1, x));

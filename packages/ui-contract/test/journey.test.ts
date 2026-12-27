@@ -332,3 +332,21 @@ test("every rung the ladder names can be planned to", () => {
     assert.equal(p.ok, rungDrawn(r), r);
   }
 });
+
+test("a zoom between two level views stays level, wherever the last one stands (27 Dec 2026)", () => {
+  for (const az of [0, 60, 120, 179, 240, 300])
+    for (const el of [-40, 5, 60]) {
+      const [a, e] = [(az * Math.PI) / 180, (el * Math.PI) / 180];
+      const eye_dir: [number, number, number] = [Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)];
+      const r = journeyPlan({ to: "world", approach: { from: "system" }, drawn: () => true, end: { width_m: 5e7, eye_dir, up: [0, 0, 1] } });
+      if (!r.ok) throw new Error(r.why);
+      for (let i = 0; i <= 100; i++) {
+        const { eye_dir: d, up } = journeyAt(r.plan, (r.plan.total_s * i) / 100).views.at(-1)!;
+        // Level: the picture's right (up x toward the eye) lies in the plane.
+        assert.ok(Math.abs(up[0] * d[1] - up[1] * d[0]) < 1e-9, `level at ${i} of 100, from ${az}, ${el}`);
+        assert.ok(up[2] > 0, "and the right way up");
+      }
+      const last = journeyAt(r.plan, r.plan.total_s).views.at(-1)!;
+      assert.ok(eye_dir.every((x, k) => Math.abs(x - last.eye_dir[k]!) < 1e-9), "it ends where it was asked to");
+    }
+});
