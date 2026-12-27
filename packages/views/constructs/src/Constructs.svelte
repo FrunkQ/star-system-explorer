@@ -292,12 +292,16 @@
   });
   const navOf = (s: PlayerSubject) => built[s.address] ?? navShipOf(factOf(s, "construct.nav_ship"), shipRows);
   const isParty = (s: PlayerSubject) => ws.party?.ship === s.address;
+  /** Players travel in the party's ship, so they know there is one; what it holds stays the game master's to tell. */
+  async function tellOfParty(address: string) {
+    const k = await session.knownTo(address);
+    if (k.ok && tableOf(k.value)?.landmark === "gm_only") await setKnownOf(address)({ audience: "everyone", landmark: "heard_of", scope: "this" });
+  }
   function makeParty(s: PlayerSubject) {
     const nav = navOf(s);
     if (!nav || !ws.setParty) return;
     ws.setParty(isParty(s) ? null : { ship: s.address, name: nameOf(s), nav, at: parentOf(s.address) });
-    // Players travel in it, so they know of it.
-    if (isParty(s) && landmarkOf(s.address) === "gm_only") void setKnownOf(s.address)({ audience: "everyone", landmark: "known", scope: "this" });
+    if (isParty(s)) void tellOfParty(s.address);
     note = isParty(s) ? `${nameOf(s)} is the party's ship: Voyages starts where it is, and Land lands it.` : `The party has no ship.`;
   }
   const bodyAt = (a: string) => {
