@@ -1389,7 +1389,6 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("weather.vapour_pressure_pa", "the pressure one gas has by itself"),
     ("weather.visibility_km", "how far one can see, in kilometres"),
     ("weather.wavelength", "the length of a wave in the weather"),
-    // RB6w: the weather engine's once-per-world laws, held in force where the weather runs.
     ("weather.magma_m3_s", "magma erupted, as solid rock, in cubic metres a second"),
     ("weather.torn", "1 when a band's shear tears an eddy apart, 0 when it holds a steady shape"),
     ("weather.deck_pressure", "pressure inside a cloud deck (Pa)"),
