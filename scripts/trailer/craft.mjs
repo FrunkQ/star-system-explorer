@@ -22,7 +22,7 @@ const FLOWN = "store-packs/spaceflight-parts/builds";
 const packs = {
   parts: json("packs/base-parts/pack.json"),
   ships: json("packs/base-ships/pack.json"),
-  stack: readdirSync(join(root, "store-packs")).filter((p) => existsSync(join(root, "store-packs", p, "pack.json"))).map((p) => json(`store-packs/${p}/pack.json`)).filter((p) => p.provides?.other?.designs || p.provides?.other?.palette),
+  stack: [json("packs/base-parts/pack.json"), ...readdirSync(join(root, "store-packs")).filter((p) => existsSync(join(root, "store-packs", p, "pack.json"))).map((p) => json(`store-packs/${p}/pack.json`)).filter((p) => p.provides?.other?.designs || p.provides?.other?.palette)],
   held: ["craft-parts.json", "parts.json"].flatMap((f) => json(`${FLOWN}/${f}`).parts),
 };
 const dir = mkdtempSync(join(tmpdir(), "craft-"));
