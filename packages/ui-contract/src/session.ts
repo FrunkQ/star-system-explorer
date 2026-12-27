@@ -423,6 +423,9 @@ export interface ViewSession {
   /** V8 flight log: a construct's log as written, and with `where_at` and a system, where the craft was then (GM only). */
   flightLog(ask: { construct: string; at_s?: number; where_at?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; log: Json; entries: Json[]; at?: Json } | { ok: false; code: string; message: string }>;
   shipAtWorld(ask: import("./ship-at-world.ts").ShipAtWorldAsk): Promise<{ ok: true; report: import("./ship-at-world.ts").ShipAtWorldReport } | { ok: false; code: string; message: string }>;
+  /** AT1: `address` held by `on` at the place its berth says (renderer berth.ts), and let go again; both in the flight logs. GM only. */
+  attachCraft(ask: { address: string; on: string; place: "front" | "behind" | "inside" | "hull" | "outside"; port?: string; own_port?: string; berth: NonNullable<NonNullable<import("./ships.ts").ShipNow["held"]>["berth"]>; heading?: NonNullable<import("./ships.ts").ShipNow["heading"]>; system: string; at_s: number }): Promise<{ ok: true; notes: string[] } | { ok: false; code: string; message: string }>;
+  detachCraft(ask: { address: string; system: string; at_s: number }): Promise<{ ok: true; notes: string[] } | { ok: false; code: string; message: string }>;
   /** TV1: a planned flight-log piece (a voyage leg) solved into the pieces that place the ship at any second, to write with `logFlight`. Writes nothing. */
   solveFlight?(ask: { piece: Json; accel_g?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; pieces: Json[]; notes: string[] } | { ok: false; code: string; message: string }>;
   /** TV15: whether a ship can make some stops from where it is (kernel `can_fly`), with the way out where it cannot. Writes nothing. */
@@ -1946,6 +1949,21 @@ export class Session implements ViewSession {
     if (!w.ok) return w;
     const r = w.reply;
     return r.type === "flight_logged" ? { ok: true, event_id: String(r.event_id), seeded: (r.seeded as string[]) ?? [], notes: (r.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(r) };
+  }
+
+  async attachCraft(ask: Parameters<ViewSession["attachCraft"]>[0]): ReturnType<ViewSession["attachCraft"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "craft are joined on the game master's machine" };
+    // The game master's word that they are together: the record says so, however far apart their logs had them.
+    const w = await this.#write("mount_construct", { ...ask, authored: true, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "construct_mounted" ? { ok: true, notes: (w.reply.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async detachCraft(ask: Parameters<ViewSession["detachCraft"]>[0]): ReturnType<ViewSession["detachCraft"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "craft are let go on the game master's machine" };
+    const w = await this.#write("release_construct", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "construct_released" ? { ok: true, notes: (w.reply.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
   async flightLog(ask: { construct: string; at_s?: number; where_at?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; log: Json; entries: Json[]; at?: Json } | { ok: false; code: string; message: string }> {

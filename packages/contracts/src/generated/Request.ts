@@ -595,6 +595,16 @@ dry_run?: boolean, writer?: string, at_s: bigint, fixture?: string, nav?: unknow
  */
 count_from?: string, } | { "op": "orbit_stability", system: string, bodies?: unknown[], add?: unknown[], at_s?: bigint, } | { "op": "set_campaign_now", at_s: bigint, } | { "op": "campaign_now" } | { "op": "calendar" } | { "op": "set_calendars", calendars: unknown[], shown?: string, } | { "op": "intents" } | { "op": "set_seats", seats: unknown[], at_s: bigint, } | { "op": "send_intent", seat: string, intent: unknown, at_s: bigint, check_only?: boolean, for_seat?: unknown, } | { "op": "templates" } | { "op": "create", template?: string, design?: BuiltTo, under: string, key?: string, name?: string, at_s: bigint, } | { "op": "retire", address: string, reason?: string, at_s: bigint, } | { "op": "rehost", address: string, to: string, keep?: "tidy" | "motion", at_s: bigint, } | { "op": "preview_tree", system: string, at_s: bigint, edits: unknown[], } | { "op": "split_construct", address: string, key?: string, name?: string, parts?: Array<string>, mass_kg?: number, at_s: bigint, } | { "op": "join_constructs", address: string, with: string, how?: "dock" | "undock" | "merge", at_s: bigint, } | { "op": "mount_construct", address: string, on: string, place: "front" | "behind" | "inside" | "hull" | "outside", port?: string, own_port?: string, bay?: string, along_m?: number, clock_deg?: number, stand_off_m?: number, bond?: "fixed" | "latch" | "rest", lines?: Array<string>, push_m_s?: number, 
 /**
+ * Where it sits on the carrier, measured from the two builds: its
+ * middle from the carrier's middle (`at_m`) and its axes `x`, `y` in the carrier's
+ * frame, and the way `out`. It is drawn there, and leaves from there.
+ */
+berth?: { at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; out: [number, number, number] }, 
+/**
+ * The heading the compound's root takes if it holds none.
+ */
+heading?: { of: "orbit" | "star" | "sky"; x: [number, number, number]; y: [number, number, number] }, 
+/**
  * CM2: write it `authored` when the flight logs have the two craft
  * further apart than a capture allows (it is then made, with a note).
  */

@@ -14,11 +14,11 @@ use sse_chronicle::{Chronicle, Publisher, UniverseTime};
 use sse_core::time::Instant;
 use sse_core::Address;
 use sse_nav::flightlog::{
-    elements_from_state, push_direction, Course, Ephemeris, FlightLog, LogEvent, Mark,
-    MountSettings, Piece, State, What,
+    elements_from_state, heading_frame, push_direction, Course, Ephemeris, FlightLog, LogEvent,
+    Mark, MountSettings, Piece, State, What,
 };
 use sse_nav::flightplan::{solve_leg, Lenient};
-use sse_nav::kepler::{add, lambert, norm, sub, V3};
+use sse_nav::kepler::{add, cross, lambert, norm, scale, sub, V3};
 use sse_record::flights::{self, Entry, FlightDraft, FlightEntry};
 use std::collections::BTreeMap;
 
@@ -347,7 +347,10 @@ fn draft(construct: &Address, entry: Entry, body: String, also: Vec<Address>) ->
 /// carrier's log naming the released construct, and the released
 /// construct's first free piece, seeded from the compound root's state at
 /// that second, changed by the separation push (along the flight for the
-/// front, against it behind, outward for the rest). With no system the
+/// front, against it behind, outward for the rest). When its berth and the
+/// root's heading say how it `stood`, it starts from its own place on the
+/// compound, moving as that place moved, and is pushed the way its port
+/// faces. With no system the
 /// state is copied and the push noted; on a course a system is needed.
 /// Nothing is written when neither has a log. Returns the entry ids and notes.
 #[allow(clippy::too_many_arguments)]
@@ -358,6 +361,7 @@ pub(crate) fn on_release(
     carried: &Address,
     place: &str,
     push_m_s: Option<f64>,
+    stood: Option<&sse_trigger::stand::Stood>,
     at_s: i64,
     eph: Option<&dyn Ephemeris>,
 ) -> Result<(Vec<String>, Vec<String>), Response> {
@@ -381,9 +385,21 @@ pub(crate) fn on_release(
         }
     };
     let seeded = |r: V3, v: V3, mu: f64, around: &str| -> Option<State> {
-        let d = push_direction(place, r, v);
-        let v2 = [v[0] + d[0] * push, v[1] + d[1] * push, v[2] + d[2] * push];
-        elements_from_state(r, v2, mu, at_s).map(|elements| State::Orbit {
+        let at_body = eph
+            .and_then(|e| e.body(around, Instant::seconds(at_s)))
+            .map_or([0.0; 3], |(b, _, _)| b);
+        let from = stood.and_then(|s| Some((s, heading_frame(s.of.word(), r, v, at_body)?)));
+        let (r, v, d) = match from {
+            Some((s, (axes, turning))) => {
+                let world = |p: V3| {
+                    [0, 1, 2].map(|i| axes[0][i] * p[0] + axes[1][i] * p[1] + axes[2][i] * p[2])
+                };
+                let off = world(s.at_m);
+                (add(r, off), add(v, cross(turning, off)), world(s.out))
+            }
+            None => (r, v, push_direction(place, r, v)),
+        };
+        elements_from_state(r, add(v, scale(d, push)), mu, at_s).map(|elements| State::Orbit {
             around: around.to_string(),
             elements,
         })
@@ -1070,6 +1086,10 @@ pub(crate) fn ships_at(
     let logged = flights::logged(u.record.events(), &root);
     // A craft taken back (Undo) is nowhere, whatever its log says.
     let state = (!logged.is_empty()).then(|| u.chronicle.state_at(UniverseTime::seconds(i64::MAX)));
+    // What each holds to and is held by, as of the moment asked.
+    let then = state
+        .is_some()
+        .then(|| u.chronicle.state_at(UniverseTime::seconds(at_s)));
     for c in logged {
         let cs = c.to_string();
         if shown.is_some_and(|s| !s.contains(&cs))
@@ -1081,6 +1101,8 @@ pub(crate) fn ships_at(
         }
         let log = record_solved(u, &c, key, &eph);
         let mut at = log.at(at_s, &eph);
+        // What a held craft is carried round: its compound's root's own answer.
+        let mut round = None;
         if at.r_m.is_none() {
             // Docked or mounted: where its carrier is (CM2).
             let up = log
@@ -1091,6 +1113,7 @@ pub(crate) fn ships_at(
                 let there = l.at(at_s, &eph);
                 at.r_m = there.r_m;
                 at.v_m_s = there.v_m_s;
+                round = Some(there);
             }
         }
         if !flying(&at.kind) {
@@ -1109,6 +1132,20 @@ pub(crate) fn ships_at(
                 if let Some(n) = near_json(&at, at_s, &eph) {
                     v["near"] = n;
                 }
+            }
+            if let Some(there) = round.filter(|t| {
+                t.kind == "orbit" && !t.with.as_deref().is_some_and(|w| eph.stood_in(w))
+            }) {
+                if let Some(mut n) = near_json(&there, at_s, &eph) {
+                    n["with"] = there.with.clone().into();
+                    v["near"] = n;
+                }
+            }
+            let row = then.as_ref().and_then(|st| st.facts.get(&c));
+            if let Some(m) = row.and_then(sse_trigger::mount::mount_of) {
+                v["held"] = serde_json::json!({ "on": m.on, "port": m.port, "berth": m.berth });
+            } else if let Some(h) = row.and_then(sse_trigger::stand::Heading::read) {
+                v["heading"] = serde_json::to_value(h).expect("plain");
             }
             ships.push(v);
         } else {

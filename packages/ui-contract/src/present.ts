@@ -26,6 +26,7 @@ export const fromPresent = (s: number | bigint): bigint => PRESENT_S + (typeof s
 export const FLIGHT_OPS: ReadonlySet<string> = new Set([
   "plan_route", "log_flight", "flight_log", "solve_flight", "can_fly", "places_for", "commit_flight", "change_flight",
   "flight_now", "flight_figures", "ships_at", "flight_track", "ship_at_world", "jump_map", "window_view", "plan_voyage",
+  "mount_construct", "release_construct",
 ]);
 
 /**

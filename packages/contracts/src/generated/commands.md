@@ -2690,6 +2690,8 @@ CM1: capture. `address` is mounted on `on` at `at_s`, at one of the five places 
 | `bond` | Bond | optional |  |
 | `lines` | list of text | optional |  |
 | `push_m_s` | number (m/s) | optional |  |
+| `berth` | Berth | optional | Where it sits on the carrier, measured from the two builds: its middle from the carrier's middle (`at_m`) and its axes `x`, `y` in the carrier's frame, and the way `out`. It is drawn there, and leaves from there. |
+| `heading` | Heading | optional | The heading the compound's root takes if it holds none. |
 | `authored` | true or false | optional | CM2: write it `authored` when the flight logs have the two craft further apart than a capture allows (it is then made, with a note). |
 | `fixture` | text | optional | CM2: the system the flight logs are read in (a NAV `fixture`, an inline `nav` system or an adopted universe `system`), to check the capture's reach; without one it is not checked. |
 | `nav` | NavSystem | optional |  |

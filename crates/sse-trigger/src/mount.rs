@@ -18,6 +18,7 @@
 //! | `mount.station.along`, `.clock` (rad), `.stand_off` | where on the hull, or held clear outside |
 //! | `mount.bond` | `fixed`, `latch` or `rest` |
 //! | `mount.lines` | what may pass across: `propellant`, `power`, `air`, `people` |
+//! | `mount.berth` | where it sits on the carrier and which way round ([`crate::stand`]), when its builds were measured |
 //! | `mount.push` | the separation push a release gives, when the mount says |
 //!
 //! Two rules cover every case: **capture** (`construct.mount`) starts a
@@ -47,6 +48,7 @@
 //! says what was not checked (steer, never stop).
 
 use crate::split::{DOCKED, MASS, PART};
+use crate::stand::{self, Berth, Heading, Stood, BERTH, HEADING};
 use crate::templates::fields;
 use sse_chronicle::UniverseTime;
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, State};
@@ -71,8 +73,8 @@ pub const BOND: &str = "mount.bond";
 pub const LINES: &str = "mount.lines";
 pub const PUSH: &str = "mount.push";
 /// Every mount fact, so a release unsets exactly what a mount set.
-pub const ALL: [&str; 11] = [
-    ON, PLACE, PORT, OWN_PORT, BAY, ALONG, CLOCK, STAND_OFF, BOND, LINES, PUSH,
+pub const ALL: [&str; 12] = [
+    ON, PLACE, PORT, OWN_PORT, BAY, ALONG, CLOCK, STAND_OFF, BOND, LINES, PUSH, BERTH,
 ];
 pub const PORTS: &str = "port.";
 /// A port's position, its facing and the part it is on (`port.<id>.at` and so on).
@@ -191,6 +193,7 @@ pub struct Mount {
     pub bond: Bond,
     pub lines: Vec<String>,
     pub push_m_s: Option<f64>,
+    pub berth: Option<Berth>,
     /// Read from an RS4 dock (`docked.to`), not written as a mount.
     pub docked: bool,
 }
@@ -218,6 +221,9 @@ impl Mount {
             if let Some(x) = x {
                 v[k] = x.into();
             }
+        }
+        if let Some(b) = self.berth {
+            v["berth"] = serde_json::to_value(b).expect("plain");
         }
         if self.docked {
             v["docked"] = true.into();
@@ -276,6 +282,7 @@ pub fn mount_of(row: &BTreeMap<String, Value>) -> Option<Mount> {
                 .unwrap_or_else(|| place.usual_bond()),
             lines: words(row.get(LINES)),
             push_m_s: row.get(PUSH).and_then(num),
+            berth: Berth::read(row),
             docked: false,
         });
     }
@@ -291,6 +298,7 @@ pub fn mount_of(row: &BTreeMap<String, Value>) -> Option<Mount> {
         bond: Bond::Latch,
         lines: vec![],
         push_m_s: None,
+        berth: None,
         docked: true,
     })
 }
@@ -424,6 +432,11 @@ pub struct MountAsk<'a> {
     pub bond: Option<Bond>,
     pub lines: &'a [String],
     pub push_m_s: Option<f64>,
+    /// Where it sits on the carrier, measured from the two builds.
+    pub berth: Option<Berth>,
+    /// The heading the compound's root is to hold, when it holds none: what is
+    /// joined to it needs it steady.
+    pub heading: Option<Heading>,
     pub at: UniverseTime,
 }
 
@@ -435,6 +448,8 @@ pub struct Done {
     pub root: Address,
     /// What could not be checked, said plainly.
     pub notes: Vec<String>,
+    /// A release: how the craft stood, when its berth and the root's heading say.
+    pub stood: Option<Stood>,
 }
 
 fn live<'s>(st: &'s State, a: &Address) -> Result<&'s BTreeMap<String, Value>, String> {
@@ -628,6 +643,12 @@ pub fn mount(
     finite("clock_deg", ask.clock_deg, f64::MIN)?;
     finite("stand_off_m", ask.stand_off_m, 0.0)?;
     finite("push_m_s", ask.push_m_s, 0.0)?;
+    if let Some(b) = &ask.berth {
+        b.check()?;
+    }
+    if ask.heading.is_some_and(|h| h.axes().is_none()) {
+        return Err("heading: x and y are directions, not along one line".into());
+    }
     if !matches!(place, Place::Hull | Place::Outside)
         && (ask.along_m.is_some() || ask.clock_deg.is_some())
     {
@@ -658,8 +679,11 @@ pub fn mount(
     let mut notes = vec![];
     let others = carried_by(&st, h);
     // Ports: the carrier's must exist, be free, sit at this place and carry these lines.
+    // A berth measured from the builds stands for a port the carrier keeps no facts of (a craft built to a named design).
+    let measured =
+        |r: &BTreeMap<String, Value>, p: &str| ask.berth.is_some() && port(r, p).is_none();
     if let Some(p) = ask.port {
-        let Some(pf) = port(host, p) else {
+        let Some(pf) = port(host, p).or_else(|| measured(host, p).then(BTreeMap::new)) else {
             let have = port_ids(host);
             return Err(format!(
                 "{h} has no port {p:?}; ports: {}",
@@ -688,7 +712,7 @@ pub fn mount(
             }
         }
         if let Some(op) = ask.own_port {
-            let Some(of) = port(row, op) else {
+            let Some(of) = port(row, op).or_else(|| measured(row, op).then(BTreeMap::new)) else {
                 return Err(format!("{c} has no port {op:?}"));
             };
             if let (Some(a), Some(b)) = (pf.get("size").and_then(num), of.get("size").and_then(num))
@@ -701,7 +725,7 @@ pub fn mount(
             }
         }
     } else if let Some(op) = ask.own_port {
-        if port(row, op).is_none() {
+        if port(row, op).is_none() && !measured(row, op) {
             return Err(format!("{c} has no port {op:?}"));
         }
     }
@@ -824,6 +848,7 @@ pub fn mount(
         bond,
         lines,
         push_m_s: ask.push_m_s,
+        berth: ask.berth,
         docked: false,
     };
     let mut set_row: BTreeMap<String, Value> = BTreeMap::new();
@@ -849,6 +874,16 @@ pub fn mount(
             set_row.insert(k.into(), Value::Float(x));
         }
     }
+    if let Some(b) = &m.berth {
+        set_row.insert(BERTH.into(), b.value());
+    }
+    let mut set: BTreeMap<Address, BTreeMap<String, Value>> = [(c.clone(), set_row)].into();
+    if let Some(d) = &ask.heading {
+        let top = above.last().unwrap_or(h);
+        if st.facts.get(top).and_then(Heading::read).is_none() {
+            set.insert(top.clone(), [(HEADING.to_string(), d.value())].into());
+        }
+    }
     let mut data = BTreeMap::new();
     data.insert("place".to_string(), Value::Text(place.word().into()));
     data.insert("carrier".to_string(), Value::Text(m.on.clone()));
@@ -857,7 +892,7 @@ pub fn mount(
         vec![h.clone(), c.clone()],
         ask.at,
         Payload {
-            set: [(c.clone(), set_row)].into(),
+            set,
             unset: BTreeMap::new(),
             data: Some(Value::Map(data)),
         },
@@ -871,6 +906,7 @@ pub fn mount(
         root: compound(&after, h).root,
         mount: m,
         notes,
+        stood: None,
     })
 }
 
@@ -907,6 +943,33 @@ pub fn release(
     let h: Address =
         m.on.parse()
             .map_err(|_| format!("{carried} is carried by {:?}, not an address", m.on))?;
+    // It keeps the way it was turned: its heading is its berth's, on the heading its carriers hold.
+    let mut berths = vec![];
+    let mut at_row = Some(row);
+    let mut top = None;
+    while let Some(r) = at_row {
+        let Some(up) = mount_of(r) else {
+            top = Heading::read(r);
+            break;
+        };
+        berths.extend(up.berth);
+        if up.berth.is_none() || berths.len() > 32 {
+            break;
+        }
+        at_row = up.on.parse().ok().and_then(|a: Address| st.facts.get(&a));
+    }
+    let stood = top.and_then(|h| stand::stood(&berths, &h));
+    let kept = match &stood {
+        Some(s) => {
+            let h = Heading {
+                of: s.of,
+                x: s.axes.0[0],
+                y: s.axes.0[1],
+            };
+            [(carried.clone(), [(HEADING.to_string(), h.value())].into())].into()
+        }
+        None => BTreeMap::new(),
+    };
     let gone: Vec<String> = if m.docked {
         vec![DOCKED.to_string()]
     } else {
@@ -929,7 +992,7 @@ pub fn release(
         vec![h.clone(), carried.clone()],
         at,
         Payload {
-            set: BTreeMap::new(),
+            set: kept,
             unset: [(carried.clone(), gone)].into(),
             data: Some(Value::Map(data)),
         },
@@ -947,5 +1010,6 @@ pub fn release(
         root: compound(&after, &h).root,
         mount: m,
         notes,
+        stood,
     })
 }

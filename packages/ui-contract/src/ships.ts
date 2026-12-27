@@ -18,8 +18,13 @@ export interface ShipNow {
   r_m: V3;
   v_m_s?: V3;
   with?: string;
-  /** Something of the campaign's own in orbit: where it is about the world it circles, and how it moves about it (UR8). */
-  near?: { r_m: V3; v_m_s: V3 };
+  /** Something of the campaign's own in orbit: where it is about the world it circles, and how it moves about it (UR8). A held one goes
+   * round with its carrier, and `with` names that world, since its own "with" is the carrier. */
+  near?: { r_m: V3; v_m_s: V3; with?: string };
+  /** Held by another craft (AT1): which, and where on it, when that was measured (renderer space-stand.ts Berth). */
+  held?: { on: string; port?: string | null; berth: { at_m: V3; x: V3; y: V3; out: V3 } | null };
+  /** The way it is told to point (AT1; renderer space-stand.ts Heading). None: it hangs as its shape settles. */
+  heading?: { of: "orbit" | "star" | "sky"; x: V3; y: V3 };
   /** Round a moon this system's flight figures do not hold: drawn at its planet. */
   stood_in?: boolean;
   /** Past its end of mission (a `stop` of type `end_of_mission` in its log): drifting, drawn greyed. */
@@ -90,9 +95,12 @@ export interface Track {
 export function shipsFrom(r: Json): ShipsAt {
   const o = (r ?? {}) as Record<string, unknown>;
   const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+  const names = new Map(list<ShipNow>(o.ships).map((s) => [s.construct, s.name]));
+  // The kernel's words name a carrier by its address; here it is called what it is called.
+  const said = (s: ShipNow): ShipNow => (s.held && names.get(s.held.on) ? { ...s, words: s.words.replaceAll(s.held.on, names.get(s.held.on)!) } : s);
   return {
     at_s: Number(o.at_s ?? 0),
-    ships: list<ShipNow>(o.ships).filter((s) => Array.isArray(s.r_m) && s.r_m.length === 3 && s.r_m.every((x) => Number.isFinite(x))),
+    ships: list<ShipNow>(o.ships).filter((s) => Array.isArray(s.r_m) && s.r_m.length === 3 && s.r_m.every((x) => Number.isFinite(x))).map(said),
     elsewhere: list(o.elsewhere),
     gathered: list<ShipsGathered>(o.gathered),
     held_elsewhere: Number(o.held_elsewhere ?? 0),

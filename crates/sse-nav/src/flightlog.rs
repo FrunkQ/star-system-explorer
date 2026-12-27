@@ -843,6 +843,37 @@ pub fn push_direction(place: &str, r: V3, v: V3) -> V3 {
     }
 }
 
+/// The frame a heading is held in, at one moment: its three axes and how fast
+/// it turns (rad/s, a vector along its pole). `r` and `v` are about the body
+/// `at_body` from the star. `orbit`: out from the body, along the flight, the
+/// orbit's pole. `star`: to the star, then square to it with the third axis
+/// as near the system's pole as that allows. Anything else: the system's own
+/// axes, still against the stars. The slow turn of `star` is left out (once
+/// round a year). None when `r` and `v` make no plane.
+pub fn heading_frame(of: &str, r: V3, v: V3, at_body: V3) -> Option<([V3; 3], V3)> {
+    let unit = |x: V3| {
+        let n = norm(x);
+        (n > 0.0).then(|| scale(x, 1.0 / n))
+    };
+    match of {
+        "orbit" => {
+            let (x, h) = (unit(r)?, cross(r, v));
+            let z = unit(h)?;
+            Some(([x, cross(z, x), z], scale(h, 1.0 / dot(r, r))))
+        }
+        "star" => {
+            let x = unit(sub(scale(at_body, -1.0), r))?;
+            let pole = [0.0, 0.0, 1.0];
+            let y = unit(cross(pole, x)).unwrap_or([0.0, 1.0, 0.0]);
+            Some(([x, y, cross(x, y)], [0.0; 3]))
+        }
+        _ => Some((
+            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            [0.0; 3],
+        )),
+    }
+}
+
 /// Orbital elements from a position and velocity around a body of GM `mu`
 /// (the parent's frame), with `epoch_s` the moment of the state. None for an
 /// exactly parabolic or degenerate state. The inverse of

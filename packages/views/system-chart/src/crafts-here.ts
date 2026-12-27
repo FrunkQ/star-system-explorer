@@ -28,7 +28,11 @@ export class CraftModels {
 
   /** The craft in orbit at the date shown, their builds still to come. */
   static placed(now: ShipsAt | null): CraftHere[] {
-    return (now?.ships ?? []).flatMap((s) => (s.near && s.with && s.source === "record" ? [{ id: s.construct, name: s.name || s.construct, words: s.words, with: s.with, near: s.near, model: null }] : [])).slice(0, CRAFTS_MOST);
+    return (now?.ships ?? []).flatMap((s) => {
+      const world = s.near?.with ?? s.with;
+      if (!s.near || !world || s.source !== "record") return [];
+      return [{ id: s.construct, name: s.name || s.construct, words: s.words, with: world, near: s.near, sun: [-s.r_m[0], -s.r_m[1], -s.r_m[2]] as [number, number, number], heading: s.heading, held: s.held, model: null }];
+    }).slice(0, CRAFTS_MOST);
   }
 
   /** What each of these is built as and the state it stands in at `now_s` (seconds from the present); the chart's own

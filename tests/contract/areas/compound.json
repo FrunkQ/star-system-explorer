@@ -169,5 +169,68 @@
     "construct": "u:cm1/sys:0/ship:lrr",
     "where_at": 63115202000,
     "fixture": "sol"
+  },
+  {
+    "op": "mount_construct",
+    "address": "u:cm1/sys:0/ship:lrr",
+    "on": "u:cm1/sys:0/ship:csm",
+    "place": "outside",
+    "port": "lock-front",
+    "own_port": "top",
+    "authored": true,
+    "fixture": "sol",
+    "at_s": 63115203000,
+    "berth": {
+      "at_m": [
+        3.0,
+        0.0,
+        2.5
+      ],
+      "x": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "y": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "out": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "heading": {
+      "of": "orbit",
+      "x": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "y": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  },
+  {
+    "op": "ships_at",
+    "fixture": "sol",
+    "at_s": 63115203500
+  },
+  {
+    "op": "release_construct",
+    "address": "u:cm1/sys:0/ship:lrr",
+    "push_m_s": 0.2,
+    "fixture": "sol",
+    "at_s": 63115204000
+  },
+  {
+    "op": "ships_at",
+    "fixture": "sol",
+    "at_s": 63115204000
   }
 ]

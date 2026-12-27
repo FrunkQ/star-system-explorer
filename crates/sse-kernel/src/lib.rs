@@ -243,6 +243,8 @@ mod split_tests;
 mod stability;
 #[cfg(test)]
 mod stability_tests;
+#[cfg(test)]
+mod stand_tests;
 mod star_elements;
 #[cfg(test)]
 mod star_elements_tests;
