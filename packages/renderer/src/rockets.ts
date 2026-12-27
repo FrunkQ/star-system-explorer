@@ -5,6 +5,15 @@
 import type { Part, PartsPalette } from "../../ui-contract/src/index.ts";
 import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
 
+/** So many of one engine under a stage, and the bells' own size and ring where they are known, metres. */
+export interface BellSet {
+  engine: string;
+  count: number;
+  radius_m?: number;
+  length_m?: number;
+  ring_m?: number;
+}
+
 export interface RocketStage {
   /** GCAT's stage number: 0 for strap-ons, then 1, 2... in order; a letter for an interstage. */
   no?: number | string;
@@ -13,8 +22,9 @@ export interface RocketStage {
   /** The payload fairing, when the rocket had one. */
   fairing?: boolean;
   /** Hand-checked stacks only (the pack's hand list, e.g. the Shuttle): the engines this stage carries instead of its
-   * part's own (an empty list for none: GCAT books the Shuttle's main engines on the tank, but they sit on the orbiter). */
-  engines?: { engine: string; count: number }[];
+   * part's own (an empty list for none: GCAT books the Shuttle's main engines on the tank, but they sit on the orbiter).
+   * A set that says how big its bells are stands on the ring it says; the rest are fitted to the stage. */
+  engines?: BellSet[];
   /** Rides on the side of the stage below instead of on top of it (the orbiter on its tank), its middle this share up
    * it and at this clock. */
   ride?: { along?: number; clock_deg?: number };
@@ -90,9 +100,15 @@ export function rocketRecipe(rk: Rocket, palette: PartsPalette): { build: BuildR
   const straps = rk.stack.filter((s) => s.stage && s.no === 0);
   // Each engine's mass is inside its stage's dry mass (GCAT weighs a stage with its engines), so it is placed with
   // mass_in naming the stage and the sum counts it once.
-  const engines = (key: string, stage: Part, sym: string, given?: { engine: string; count: number }[]) => {
+  const engines = (key: string, stage: Part, sym: string, given?: BellSet[]) => {
     const own = (stage as Part & { engine?: string }).engine;
-    const sets = given ?? (own ? [{ engine: own, count: Math.round(figure(stage, "engine_count") ?? 0) }] : []);
+    const sets: BellSet[] = given ?? (own ? [{ engine: own, count: Math.round(figure(stage, "engine_count") ?? 0) }] : []);
+    let e = 0;
+    if (sets.some((x) => x.radius_m)) {
+      for (const x of sets)
+        for (let i = 0; i < (partOf(x.engine) ? x.count : 0); i++) parts.push({ key: `${key}-e${++e}`, part: x.engine, on: key, place: "behind", radius_m: x.radius_m!, length_m: x.length_m!, ...(x.ring_m ? { ring_m: x.ring_m, clock_deg: (i * 360) / x.count } : {}), sym: `${sym}-engines`, mass_in: key });
+      return;
+    }
     const n = sets.reduce((a, x) => a + (partOf(x.engine) ? x.count : 0), 0);
     if (!n) return;
     const ids = sets.flatMap((x) => (partOf(x.engine) ? Array<string>(x.count).fill(x.engine) : []));

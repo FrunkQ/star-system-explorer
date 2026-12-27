@@ -2337,6 +2337,61 @@
               "hi": 0.53
             }
           ]
+        },
+        {
+          "id": "crumple",
+          "name": "Crumpled film",
+          "why": "thin film crumpled over what it wraps: flat facets a hand or two across, creased where they meet",
+          "steps": [
+            { "op": "noise", "size_m": 0.45, "octaves": 2, "seed": 41 },
+            { "op": "bend", "by": 0, "amount_m": 0.5 },
+            { "op": "stripes", "period_m": 0.38, "out": "ramp" },
+            { "op": "repeat", "angle_deg": 64 },
+            { "op": "stripes", "period_m": 0.29, "out": "ramp" },
+            { "op": "repeat", "angle_deg": 49 },
+            { "op": "noise", "size_m": 0.3, "octaves": 1, "seed": 43 },
+            { "op": "bend", "by": 6, "amount_m": 0.3 },
+            { "op": "stripes", "period_m": 0.21, "out": "ramp" },
+            { "op": "mix", "a": 2, "b": 4, "amount": 0.45 },
+            { "op": "mix", "a": 9, "b": 8, "amount": 0.3 }
+          ]
+        },
+        {
+          "id": "stringers",
+          "name": "Stringers",
+          "why": "ribs along a rocket's skin, 18 cm apart, for relief and the shade between them",
+          "steps": [
+            { "op": "repeat", "angle_deg": 90 },
+            { "op": "stripes", "period_m": 0.18, "width": 0.55, "soft": 0.12 }
+          ]
+        },
+        {
+          "id": "ring-welds",
+          "name": "Ring welds",
+          "why": "a tank's welds: one round it every 2.6 m",
+          "steps": [{"op": "stripes", "period_m": 2.6, "width": 0.985, "soft": 0.004}]
+        },
+        {
+          "id": "film-strips",
+          "name": "Film strips",
+          "why": "bright film laid on in strips along the surface, each a little its own",
+          "steps": [
+            {
+              "op": "bricks",
+              "w_m": 1.1,
+              "h_m": 0.1,
+              "stagger": 0.5,
+              "mortar_m": 0.003,
+              "out": "shade",
+              "seed": 53
+            }
+          ]
+        },
+        {
+          "id": "slack-sheet",
+          "name": "Slack sheet",
+          "why": "thin sheet that has gone a little wavy between its fastenings",
+          "steps": [{"op": "noise", "size_m": 0.5, "octaves": 2, "gain": 0.35, "seed": 59}]
         }
       ],
       "built_materials": [
@@ -2870,6 +2925,169 @@
               ]
             }
           ]
+        },
+        {
+          "id": "paint-smooth",
+          "name": "Smooth paint",
+          "why": "paint on one smooth piece: no panels",
+          "colour": [0.78, 0.78, 0.75],
+          "roughness": 0.5
+        },
+        {
+          "id": "paint-tank",
+          "name": "Painted tank",
+          "why": "white paint on a rocket's welded tanks",
+          "base": "paint-smooth",
+          "layers": [{"texture": "ring-welds", "strength": 0.18, "drives": ["colour", "relief"], "relief_m": 0.004}]
+        },
+        {
+          "id": "skin-ribbed",
+          "name": "Ribbed skin",
+          "why": "painted skin with ribs along it, where a rocket has no tank to stiffen it",
+          "base": "paint-smooth",
+          "layers": [{"texture": "stringers", "strength": 0.35, "drives": ["colour", "relief"], "relief_m": 0.03}]
+        },
+        {
+          "id": "radiator-white",
+          "name": "White radiator",
+          "why": "white paint over a radiator's tubes, which run round it",
+          "base": "paint-smooth",
+          "colour": [0.84, 0.84, 0.82],
+          "roughness": 0.45,
+          "layers": [
+            {
+              "texture": "corrugation",
+              "scale": 1.2,
+              "strength": 0.16,
+              "drives": ["colour", "relief"],
+              "relief_m": 0.008
+            }
+          ]
+        },
+        {
+          "id": "paint-aluminium",
+          "name": "Aluminium paint",
+          "why": "silver paint: metal flakes in a clear binder",
+          "colour": [0.8, 0.8, 0.81],
+          "metallic": 0.8,
+          "roughness": 0.33,
+          "layers": [{"texture": "slack-sheet", "strength": 0.12, "drives": ["rough"]}]
+        },
+        {
+          "id": "film-silver",
+          "name": "Aluminised film",
+          "why": "bright aluminised plastic film laid on in strips, as on a capsule bound for the Moon",
+          "colour": [0.86, 0.86, 0.88],
+          "metallic": 1,
+          "roughness": 0.17,
+          "layers": [
+            { "texture": "film-strips", "strength": 0.16, "drives": ["colour"] },
+            { "texture": "slack-sheet", "strength": 0.5, "drives": ["relief", "rough"], "relief_m": 0.02 }
+          ]
+        },
+        {
+          "id": "film-gold",
+          "name": "Crumpled gold film",
+          "why": "aluminised amber film with its plastic side out, thin: gold",
+          "colour": [0.86, 0.56, 0.16],
+          "metallic": 0.95,
+          "roughness": 0.22,
+          "layers": [{"texture": "crumple", "strength": 1, "drives": ["relief"], "relief_m": 0.05}]
+        },
+        {
+          "id": "film-amber",
+          "name": "Crumpled amber film",
+          "why": "the same film in more layers: deep orange",
+          "base": "film-gold",
+          "colour": [0.66, 0.23, 0.045],
+          "roughness": 0.25
+        },
+        {
+          "id": "film-black",
+          "name": "Crumpled black film",
+          "why": "black-painted metal film, which sheds heat",
+          "colour": [0.05, 0.05, 0.055],
+          "metallic": 0.2,
+          "roughness": 0.48,
+          "layers": [{"texture": "crumple", "scale": 2.2, "strength": 1, "drives": ["relief"], "relief_m": 0.045}]
+        },
+        {
+          "id": "panel-black",
+          "name": "Thin black panels",
+          "why": "sheet a fraction of a millimetre thick, painted black, on a light frame",
+          "colour": [0.045, 0.045, 0.05],
+          "metallic": 0.2,
+          "roughness": 0.45,
+          "layers": [{"texture": "slack-sheet", "strength": 1, "drives": ["relief"], "relief_m": 0.035}]
+        },
+        {
+          "id": "panel-nickel",
+          "name": "Thin nickel panels",
+          "why": "bare nickel alloy sheet, baked to the colour of straw",
+          "colour": [0.5, 0.46, 0.37],
+          "metallic": 0.65,
+          "roughness": 0.42,
+          "layers": [{"texture": "slack-sheet", "strength": 1, "drives": ["relief"], "relief_m": 0.035}]
+        },
+        {
+          "id": "felt-white",
+          "name": "White felt blankets",
+          "why": "quilted white cloth and white tiles, close-laid, as on a winged craft's upper sides",
+          "colour": [0.76, 0.76, 0.73],
+          "roughness": 0.85,
+          "plating": {"panel_m": 0.8, "vary": 0.15, "seam_m": 0.01, "kind": "blanket"}
+        },
+        {
+          "id": "film-creased",
+          "name": "Creased bright film",
+          "why": "aluminised film that has creased all over in the sun, so it scatters light as well as mirroring it",
+          "colour": [0.8, 0.8, 0.8],
+          "metallic": 0.55,
+          "roughness": 0.34,
+          "layers": [{"texture": "crumple", "scale": 0.8, "strength": 0.5, "drives": ["relief"], "relief_m": 0.03}, {"texture": "film-strips", "scale": 3, "strength": 0.12, "drives": ["colour"]}]
+        },
+        {
+          "id": "foam-orange",
+          "name": "Sprayed foam",
+          "why": "insulating foam sprayed on a cold tank, gone orange in the sun",
+          "colour": [0.5, 0.17, 0.05],
+          "roughness": 0.95,
+          "layers": [{"texture": "slack-sheet", "scale": 0.7, "strength": 0.2, "drives": ["colour", "relief"], "relief_m": 0.02}]
+        },
+        {
+          "id": "shingles-black",
+          "name": "Black shingles",
+          "why": "thin ribbed shingles of nickel alloy, blackened, as on the first capsules",
+          "colour": [0.03, 0.031, 0.034],
+          "metallic": 0.45,
+          "roughness": 0.45,
+          "layers": [{"texture": "corrugation", "scale": 0.35, "strength": 0.3, "drives": ["colour", "relief"], "relief_m": 0.006}]
+        },
+        {
+          "id": "blanket-dark",
+          "name": "Dark quilted blanket",
+          "why": "layers of film under dark cloth, sewn in strips and a little slack",
+          "colour": [0.075, 0.078, 0.066],
+          "roughness": 0.82,
+          "layers": [{"texture": "film-strips", "scale": 1.6, "strength": 0.4, "drives": ["colour", "relief"], "relief_m": 0.006}, {"texture": "slack-sheet", "strength": 0.6, "drives": ["relief"], "relief_m": 0.03}]
+        },
+        {
+          "id": "shield-plates",
+          "name": "Bright shield plates",
+          "why": "thin bare aluminium held off a module's wall to break up what hits it",
+          "colour": [0.72, 0.72, 0.73],
+          "metallic": 0.75,
+          "roughness": 0.38,
+          "plating": {"panel_m": 0.9, "vary": 0.35, "seam_m": 0.02}
+        },
+        {
+          "id": "engine-batting",
+          "name": "Engine batting",
+          "why": "foil quilting over an engine's works",
+          "base": "film-silver",
+          "colour": [0.66, 0.65, 0.62],
+          "roughness": 0.38,
+          "layers": [{"texture": "crumple", "strength": 0.8, "drives": ["relief"], "relief_m": 0.05}]
         }
       ]
     }

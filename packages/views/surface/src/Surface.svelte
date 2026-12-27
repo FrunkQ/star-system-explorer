@@ -1234,7 +1234,7 @@
         const recipe = (m.build as unknown as BuildRecipe | undefined) ?? (m.ship && m.needs ? fromLayout(designShip(m.ship as unknown as DesignShip, needsFrom(m.needs as unknown as ShipNeeds, (m.overrides ?? {}) as DesignOverrides), id, style, m.seed ?? 1), m.ship as unknown as DesignShip, pk.palette).recipe : null);
         const albedo = Object.fromEntries(Object.entries(style.skin?.surfaces ?? {}).map(([k, v]) => [k, v.albedo]));
         const own = m.parts as unknown as PartsPalette["parts"] | undefined;
-        if (recipe) made = builtModel(recipe, own?.length ? { ...pk.palette, parts: [...pk.palette.parts, ...own] } : pk.palette, albedo);
+        if (recipe) made = builtModel(recipe, own?.length ? { ...pk.palette, parts: [...pk.palette.parts, ...own] } : pk.palette, albedo, 28, { ...(pk.library ? { forms: pk.library } : {}) });
       } catch {
         made = null;
       }

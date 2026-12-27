@@ -14,7 +14,7 @@ import type { Material as LookMaterial } from "./materials/material.ts";
 import type { ShipLayout } from "./ship-design.ts";
 import type { PlacedPart } from "./ship-build.ts";
 import type { ShipFrame, ShipPose } from "./ship-states.ts";
-import { dressFor, finishOf, type Coat, type Dress } from "./dress.ts";
+import { dressFor, finishOf, wornBy, type Coat, type Dress } from "./dress.ts";
 import { hotSide, scorchOn } from "./livery-marks.ts";
 import { lampGlares } from "./lamp-glare.ts";
 import { partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
@@ -592,7 +592,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
         }
         for (const q of s.placed)
           for (const p of partShapes(q, o.segments, { cut: s.cut === true }))
-            addMesh(q.key, p.geometry, finishMaterial(p.finish, s.paints?.[q.key]), worn?.coat(p.geometry, p.finish, s.paints?.[q.key]) ?? null, q === host && (p.finish === "hull" || p.finish === "tanks") ? letter : null);
+            addMesh(q.key, p.geometry, wornBy(maker, skin, p, s.paints?.[q.key]), (p.material ? null : worn?.coat(p.geometry, p.finish, s.paints?.[q.key])) ?? null, q === host && !p.material && (p.finish === "hull" || p.finish === "tanks") ? letter : null);
       } else {
         const keys = [...new Set(s.layout.pieces.map((p) => p.member ?? ""))];
         for (const key of keys) {

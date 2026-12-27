@@ -9,6 +9,7 @@
 // sized from its height alone. Where the lander is the party's own ship (LR6b), the caller passes the ship's model
 // (ship-mesh.ts `shipMesh`, from its design) and its style's albedos as `ship`: it stands on its tail, its drive
 // down, at its own length, its lamps on its sides near the ground.
+import type { SurfaceLook } from "./materials/gpu-material.ts";
 import { flashAt, hueOf } from "./ground-built.ts";
 import type { ShipLamp } from "./running-lights.ts";
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
@@ -87,7 +88,8 @@ export interface LanderFlight {
 
 /** How the surface paints: a lit surface of an albedo, an emitter of a radiance, and the diagram looks' ink. */
 export interface LanderPaint {
-  lit(albedo: Node<"vec3">): Node<"vec4">;
+  /** `look`: how it shines and which way it faces at the pixel, where it is more than plain paint. */
+  lit(albedo: Node<"vec3">, look?: SurfaceLook): Node<"vec4">;
   glow(radiance: Node<"vec3">): Node<"vec4">;
   ink: Node<"vec4">;
   /** What a clear pane sends back, its share as the opacity. */

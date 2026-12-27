@@ -31,6 +31,10 @@ import json
 import math
 import os
 import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import forms  # noqa: E402  (its folder is not on the path under -I)
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PARTS_PACK = os.path.join(ROOT, "store-packs/spaceflight-parts")
@@ -171,6 +175,8 @@ GENERIC = [
          why="a plain shape: struts round its outline at any length and width, like the N-1's open interstages and a hot-staging ring"),
 ]
 
+ORBITER = "checked by hand: the fuselage from its aft bulkhead to its nose; 37.24 m is the length with its engines"
+
 # Family parts: the custom shapes the hand builds need (capsules, modules, station cores), each made once.
 FAM_PARTS = [
     crew_part("cap-vostok", "Vostok descent sphere", 2.3, 1.15, SPHERE, 1960),
@@ -179,13 +185,18 @@ FAM_PARTS = [
     crew_part("cap-gemini", "Gemini re-entry module", 3.4, 1.15, [[0, 0.95], [0.04, 1], [0.6, 0.47], [0.65, 0.42], [1, 0.4]], 1964),
     part("svc-gemini", "Gemini adapter", "shell", "lathe", 2.3, 1.525, profile=[[0, 1], [1, 0.75]], year=1964),
     crew_part("cap-apollo", "Apollo command module", 3.2, 1.95, [[0, 0.95], [0.06, 1], [0.9, 0.17], [1, 0.15]], 1966),
-    part("svc-apollo", "Apollo service module", "shell", "lathe", 7.5, 1.95, profile=[[0, 0.95], [0.02, 1], [1, 1]], year=1966, why=EST + "; the drum alone: the SPS engine is its own part"),
+    part("svc-apollo", "Apollo service module", "shell", "lathe", 4.6, 1.95, profile=[[0, 0.95], [0.02, 1], [1, 1]], year=1966, why="4.6 m of the module's 7.5 m, read off NASA photograph AS15-88-11974; the rest is its engine's bell, a part of its own"),
+    part("apollo-high-gain", "Apollo high-gain antenna", "dish", "truss", 1.6, 0.8, year=1968, points=[pt("base", "behind", [0, 0, 0], [-1, 0, 0])], why=EST + "; four dishes on an arm"),
+    part("apollo-sla", "Apollo lunar module adapter", "shell", "lathe", 8.5, 3.3, profile=[[0, 1], [0.247, 0.8985], [1, 0.594]], year=1966, why="28 ft tall, 6.6 m across at its foot and the service module's 3.9 m at its top (NASA SP-4029)"),
+    part("apollo-escape-tower", "Apollo launch escape system", "shell", "lathe", 10.1, 0.66, profile=[[0, 1], [0.3, 0.5], [1, 0.2]], year=1966, points=[pt("base", "behind", [0, 0, 0], [-1, 0, 0])], why="about 10.1 m with its tower; its cover goes down over the command module"),
     crew_part("lm-ascent", "lunar module ascent stage", 2.8, 2.0, [[0, 0.75], [0.15, 1], [0.8, 1], [1, 0.5]], 1968, sides=8),
     # The descent stage stands on its axis, the descent engine's thrust line: the ascent stage on its front (upper)
     # face, four legs from its corners down past the engine bell (Alex 15 Dec: it was drawn lying on its side).
     part("lm-descent", "lunar module descent stage", "shell", "lathe", 1.7, 2.1, sides=8, year=1968,
-         points=body_points(1.7, 2.1) + [pt(f"leg{i + 1}", "port", [0.3, round(1.9 * math.cos(a), 3), round(1.9 * math.sin(a), 3)], [-1, 0, 0], lines=[])
-                                         for i, a in enumerate(math.radians(d) for d in (22.5, 112.5, 202.5, 292.5))]),
+         points=body_points(1.7, 2.1) + [pt("gear", "port", [0, 0, 0], [1, 0, 0], lines=[])]),
+    # Laid out in the frames of the stages they stand on: no body of their own to build on.
+    part("lm-gear", "lunar module landing gear", "legs", "lathe", 1.7, 2.1, year=1968, points=[pt("base", "behind", [0, 0, 0], [-1, 0, 0], lines=[])], why=EST + "; 9.4 m from pad to pad (NASA photograph AS11-40-5927)"),
+    part("lm-aerials", "lunar module radar and aerials", "dish", "truss", 2.8, 2.0, year=1968, points=[pt("base", "behind", [0, 0, 0], [-1, 0, 0])], why=EST),
     crew_part("soyuz-om", "Soyuz orbital module", 2.98, 1.13, [[0, 0.75], [0.12, 0.98], [0.5, 1], [0.88, 0.9], [0.95, 0.5], [1, 0.3]], 1966),
     crew_part("soyuz-dm", "Soyuz descent module", 2.24, 1.085, [[0, 1], [0.12, 0.98], [0.75, 0.6], [1, 0.4]], 1966),
     part("soyuz-sm", "Soyuz service module", "shell", "lathe", 2.26, 1.36, profile=[[0, 1], [0.6, 1], [0.7, 0.8], [1, 0.8]], year=1966),
@@ -197,6 +208,7 @@ FAM_PARTS = [
     crew_part("cap-dragon", "Dragon capsule", 2.9, 1.85, [[0, 1], [0.1, 0.98], [0.8, 0.55], [1, 0.4]], 2010),
     crew_part("cap-dragon2", "Crew Dragon capsule", 4.4, 2.0, [[0, 1], [0.08, 0.98], [0.6, 0.55], [0.85, 0.4], [1, 0.15]], 2019),
     part("trunk", "unpressurised trunk", "pod", "lathe", 2.8, 1.85, year=2010),
+    part("trunk-dragon2", "Crew Dragon trunk", "pod", "lathe", 3.7, 2.0, year=2019),
     crew_part("cap-starliner", "Starliner capsule", 3.0, 2.28, [[0, 1], [0.1, 0.98], [0.85, 0.45], [1, 0.35]], 2019),
     crew_part("cap-orion", "Orion capsule", 3.3, 2.5, [[0, 0.98], [0.07, 1], [0.9, 0.3], [1, 0.28]], 2014),
     part("esm-orion", "Orion service module", "shell", "lathe", 4.0, 2.05, profile=[[0, 0.95], [0.03, 1], [1, 1]], year=2014, why=EST + "; the drum alone: the main engine is its own part"),
@@ -220,7 +232,13 @@ FAM_PARTS = [
                                          for i, a in enumerate(math.radians(d) for d in (45, 135, 225, 315))]),
     part("docking-module", "Mir docking module", "node", "lathe", 4.7, 1.45, year=1995, crew=True),
     part("lifting-body", "small lifting body", "shell", "lathe", 3.86, 0.6, profile=[[0, 1], [0.7, 0.8], [1, 0.2]], year=1982),
-    crew_part("orbiter", "winged orbiter fuselage", 37.2, 2.745, [[0, 0.95], [0.08, 1], [0.8, 1], [0.92, 0.78], [1, 0.3]], 1981),
+    crew_part("orbiter", "winged orbiter fuselage", 34.0, 2.745, [[0, 0.95], [0.08, 1], [0.8, 1], [0.92, 0.78], [1, 0.3]], 1981, why=ORBITER),
+    crew_part("buran-fuselage", "Buran's fuselage", 34.0, 2.745, [[0, 0.95], [0.08, 1], [0.8, 1], [0.92, 0.78], [1, 0.3]], 1988, why=ORBITER),
+    # Voyager: a ten-sided bus with its arms, and the dish it sits behind (photo-voyager).
+    part("voyager-bus", "Voyager's bus and booms", "shell", "lathe", 0.47, 0.9, sides=10, year=1977),
+    part("voyager-dish", "Voyager's dish", "shell", "lathe", 0.75, 1.85, profile=[[0, 0.3], [0.2, 0.45], [1, 1]], year=1977),
+    # Hubble: a wide drum of instruments behind a long tube (13.2 m by 4.2 m).
+    part("hubble-body", "Hubble's body", "shell", "lathe", 13.2, 2.13, profile=[[0, 1], [0.28, 1], [0.29, 0.73], [1, 0.73]], year=1990),
     part("agena", "Agena target stage", "shell", "lathe", 6.3, 0.76, profile=[[0, 0.6], [0.1, 1], [0.9, 1], [1, 0.75]], year=1966),
 ]
 
@@ -301,13 +319,33 @@ def progress(name, panels_span=None):
     return b
 
 
-def capsule_and_trunk(name, cap, trunk_len, R, panels=None, cap_len=None):
+def capsule_and_trunk(name, cap, trunk_len, R, panels=None, cap_len=None, trunk="trunk"):
     b = B(name)
-    t = b.add("trunk", key="trunk", length_m=trunk_len, radius_m=R)
+    t = b.add(trunk, key="trunk", length_m=trunk_len, radius_m=R)
     b.add(cap, t, "front", key="capsule", **({"length_m": cap_len} if cap_len else {}))
     if panels:
         n, chord, span = panels
         b.panels(t, n, chord, span, sym="arrays")
+    return b
+
+
+def saturn_v_apollo():
+    """The whole stack, laid out as rockets.ts lays a rocket out (stages s1 up, engines in rings under each), Apollo on top."""
+    b = B("Saturn V with Apollo")
+    below = None
+    for i, st in enumerate(["lv-stage-saturn-s-ic", "lv-stage-s-ii-interstage", "lv-stage-saturn-s-ii", "lv-saturn-v-cone", "lv-stage-saturn-s-ivb"]):
+        key = b.add(st, below, "front", key=f"s{i + 1}")
+        n = 0
+        for e in forms.BELLS.get(st, []):
+            for k in range(e["count"]):
+                n += 1
+                b.add(e["engine"], key, "behind", key=f"{key}-e{n}", radius_m=e["radius_m"], length_m=e["length_m"], ring_m=e.get("ring_m"), clock_deg=k * 360 / e["count"] if e.get("ring_m") else None, sym=f"{key}-engines", mass_in=key)
+        below = key
+    a = b.add("apollo-sla", below, "front", key="adapter")
+    sm = b.add("svc-apollo", a, "front", key="sm")
+    b.add("sc-engine-sps", sm, "behind", key="engine")
+    cm = b.add("cap-apollo", sm, "front", key="cm")
+    b.add("apollo-escape-tower", cm, "front", key="tower")
     return b
 
 
@@ -318,7 +356,6 @@ def family_designs():
         D.append(design(id_, name, b, year=year, about=about, **kw))
 
     b = B("Vostok"); s = b.add("svc-vostok", key="svc"); b.add("cap-vostok", s, "front", key="sphere")
-    b.add("sf-antenna", "sphere", "port", point="top", length_m=1.2); b.add("sf-antenna", "sphere", "port", point="left", length_m=1.2)
     add("vostok", "Vostok", b, 1960, "The first crewed ship: a crew sphere on its instrument module. Every Vostok and its test flights.", structure_t=4.73, crew=1)
     for id_, nm, lock, t, about in [("voskhod", "Voskhod", False, 5.32, "Vostok's sphere with a backup retro pack on its nose, three seats inside."),
                                     ("voskhod-2", "Voskhod 2", True, 5.68, "Voskhod with the inflatable airlock on its side that Leonov left through for the first spacewalk.")]:
@@ -327,7 +364,7 @@ def family_designs():
         if lock:
             b.add("sf-cyl", c, "port", point="left", key="airlock", length_m=2.5, radius_m=0.6)
         add(id_, nm, b, 1964, about, structure_t=t, crew=3 if not lock else 2)
-    b = B("Mercury"); r = b.add("sf-cyl", key="retro", length_m=0.3, radius_m=0.4); b.add("cap-mercury", r, "front", key="capsule")
+    b = B("Mercury"); b.add("cap-mercury", key="capsule")
     add("mercury", "Mercury", b, 1961, "The one-person capsule, its retro pack strapped to the heat shield.", structure_t=1.35, crew=1)
     b = B("Gemini"); a = b.add("svc-gemini", key="adapter"); b.add("cap-gemini", a, "front", key="capsule")
     add("gemini", "Gemini", b, 1964, "The two-person capsule on its adapter.", structure_t=3.8, crew=2)
@@ -336,21 +373,20 @@ def family_designs():
     for id_, nm, hg, yr in [("apollo-csm", "Apollo command and service module", True, 1968), ("apollo-csm-block-1", "Apollo (block I and boilerplates)", False, 1964)]:
         b = B(nm); sm = b.add("svc-apollo", key="sm"); b.add("cap-apollo", sm, "front", key="cm")
         if hg:
-            bm = b.add("sf-boom", sm, "port", point="bottom", length_m=1.5); b.add("sf-dish", bm, "front", radius_m=0.8, length_m=0.3)
+            b.add("apollo-high-gain", sm, "behind", key="high-gain", ring_m=1.75, clock_deg=128)
         add(id_, nm, b, yr, "The cone of the command module on its service module." + (" The high-gain antenna stands off the service module." if hg else ""), structure_t=11.9, crew=3)
     b = B("Apollo command module"); b.add("cap-apollo", key="cm")
     add("apollo-cm", "Apollo command module", b, 1966, "The command module alone, as it was catalogued on the way to and from the Moon.", structure_t=5.8, crew=3)
     b = B("Lunar module"); d = b.add("lm-descent", key="descent")
-    for p_ in ["leg1", "leg2", "leg3", "leg4"]:
-        b.add("sf-leg", d, "port", point=p_, length_m=2.0, radius_m=0.08)
+    b.add("lm-gear", d, "port", point="gear", key="gear")
     # Standing as it landed, along its thrust axis: legs down (-x) from the corners, the ascent stage on the front face.
-    b.add("lm-ascent", d, "front", key="ascent")
+    a = b.add("lm-ascent", d, "front", key="ascent"); b.add("lm-aerials", a, "port", point="roof", key="aerials")
     add("apollo-lm", "Apollo lunar module", b, 1968, "The descent stage on its four legs and the crew's ascent stage on top.", structure_t=4.3, crew=2)
-    b = B("Lunar module ascent stage"); b.add("lm-ascent", key="ascent"); add("apollo-lm-ascent", "Apollo lunar module ascent stage", b, 1968, "The ascent stage alone, as it was left in orbit.", structure_t=2.2, crew=2)
+    b = B("Lunar module ascent stage"); a = b.add("lm-ascent", key="ascent"); b.add("lm-aerials", a, "port", point="roof", key="aerials"); add("apollo-lm-ascent", "Apollo lunar module ascent stage", b, 1968, "The ascent stage alone, as it was left in orbit.", structure_t=2.2, crew=2)
     b = B("Lunar module descent stage"); d = b.add("lm-descent", key="descent")
-    for p_ in ["leg1", "leg2", "leg3", "leg4"]:
-        b.add("sf-leg", d, "port", point=p_, length_m=2.0, radius_m=0.08)
+    b.add("lm-gear", d, "port", point="gear", key="gear")
     add("apollo-lm-descent", "Apollo lunar module descent stage", b, 1968, "The descent stage alone.", structure_t=2.0)
+    add("saturn-v-apollo", "Saturn V with Apollo", saturn_v_apollo(), 1967, "The Moon rocket as it stood on its pad: three stages, each on its interstage, the lunar module's adapter, Apollo and its escape tower, 110 m tall.", crew=3)
     # Soyuz generations: one design each (Alex: "every soyuz of a generation uses one model").
     for id_, nm, span, om, yr, about in [
         ("soyuz-7k-ok", "Soyuz (7K-OK)", 9.8, True, 1966, "The first Soyuz, its two arrays on the service module; also the first station ferries (7K-OKS) and Apollo-Soyuz's (7K-TM)."),
@@ -371,7 +407,7 @@ def family_designs():
     b = B("Shenzhou orbital module"); om_ = b.add("om-shenzhou", key="om"); b.panels(om_, 2, 1.0, 4.6, sym="om-arrays")
     add("shenzhou-om", "Shenzhou orbital module", b, 2001, "The orbital module left flying on its own after a crew came home.", structure_t=1.5)
     add("dragon", "Dragon", capsule_and_trunk("Dragon", "cap-dragon", 2.8, 1.85, (2, 2.0, 6.4)), 2010, "The first Dragon: capsule on a trunk, two array wings.", structure_t=4.2)
-    b = capsule_and_trunk("Dragon 2", "cap-dragon2", 3.7, 2.0)
+    b = capsule_and_trunk("Dragon 2", "cap-dragon2", 3.7, 2.0, trunk="trunk-dragon2")
     add("dragon-2", "Dragon 2", b, 2019, "Crew and cargo Dragon 2: the capsule on its trunk, the arrays on the trunk's skin.", structure_t=9.5, crew=4)
     b = capsule_and_trunk("Starliner", "cap-starliner", 2.5, 2.28)
     add("starliner", "Starliner", b, 2019, "The capsule on its service module, arrays on the service module's base.", structure_t=10.0, crew=4)
@@ -417,12 +453,16 @@ def family_designs():
     add("bor-4", "BOR-4", b, 1982, "A small lifting body flown to test the Buran's tiles.", structure_t=1.45)
     for id_, nm, main, yr, about in [("space-shuttle-orbiter", "Space Shuttle orbiter", True, 1981, "The orbiter: fuselage, delta wings, fin, three main engines and two manoeuvring engines."),
                                      ("buran-orbiter", "Buran", False, 1988, "The Soviet orbiter, flown once uncrewed: no main engines of its own (the Energiya's core carried them).")]:
-        b = B(nm); o = b.add("orbiter", key="ov")
+        b = B(nm); o = b.add("orbiter" if main else "buran-fuselage", key="ov")
         b.add("lv-orbiter-wing", o, "hull", along=0.3, clock_deg=90, sym="wings"); b.add("lv-orbiter-wing", o, "hull", along=0.3, clock_deg=270, sym="wings"); b.add("lv-orbiter-fin", o, "hull", along=0.12, clock_deg=0)
         if main:
             for i, cl in enumerate([0, 120, 240]):
-                b.add("lv-engine-ssme", o, "behind", ring_m=1.3, clock_deg=cl, radius_m=0.6, length_m=1.3, sym="ssme")
+                b.add("lv-engine-ssme", o, "behind", ring_m=1.5, clock_deg=cl, radius_m=1.15, length_m=3.2, sym="ssme")
         add(id_, nm, b, yr, about, structure_t=78.0, crew=7 if main else None)
+    b = B("Voyager"); v = b.add("voyager-bus", key="bus"); b.add("voyager-dish", v, "front", key="dish")
+    add("voyager", "Voyager", b, 1977, "The ten-sided bus behind its dish, cameras on one arm, three nuclear generators on another, the magnetometer's boom trailing (drawn at its first 13 m).", structure_t=0.722, cls="probe")
+    b = B("Hubble Space Telescope"); h = b.add("hubble-body", key="body"); b.panels(h, 2, 2.6, 7.1, along=0.42, sym="arrays")
+    add("hubble", "Hubble Space Telescope", b, 1990, "The telescope as it has flown since 2002: its door open, two stiff array wings, two dishes on masts.", structure_t=11.11, cls="probe")
     b = B("OV4"); b.add("sf-cyl", key="body", length_m=17.5, radius_m=1.5)
     add("ov4", "OV4-3 (MOL mock-up)", b, 1966, "The Manned Orbiting Laboratory's mock-up, a Titan II tank flown on the Gemini B test of November 1966 (about 9.7 t).", structure_t=9.68)
     return D
@@ -460,6 +500,7 @@ NAMED = [
 ]
 # Departed craft that are a family's (the lunar Apollos, the LMs left on or round the Moon, Zond's loops, Artemis).
 DEPARTED_NAMED = [
+    (r"^Voyager [12]$", "voyager"),
     (r"^Apollo (8|10|11|12|13|14|15|16|17)$", "apollo-csm"),
     (r"^Zond-[45678]$", "zond"),
     (r"^Artemis I+$", "orion"),
@@ -783,6 +824,7 @@ SC_ENGINES = [
 # ("hull", key) round that part. None: the craft had no main engine of its own, said in its about line.
 ENGINE_FIT = {
     "vostok": [("sc-engine-tdu-1", "stern", 1, 0, None, None)], "voskhod": [("sc-engine-tdu-1", "stern", 1, 0, None, None)], "voskhod-2": [("sc-engine-tdu-1", "stern", 1, 0, None, None)],
+    "voyager": None, "hubble": None,
     "mercury": None, "gemini": [("sf-engine", "stern", 1, 0, 0.4, 0.15)],
     "agena-target": [("lv-engine-bell-8096", "stern", 1, 0, 1.5, 0.5)],
     "apollo-csm": [("sc-engine-sps", "stern", 1, 0, None, None)], "apollo-csm-block-1": [("sc-engine-sps", "stern", 1, 0, None, None)],
@@ -804,10 +846,12 @@ ENGINE_FIT = {
     "kvant": None, "dos-station": [("sf-engine", "stern", 2, 0.6, None, None)], "almaz": [("sf-engine", "stern", 2, 0.6, None, None)],
     "tiangong-lab": [("sf-engine", "stern", 2, 0.6, None, None)], "skylab": None, "bigelow": None,
     "haven-demo": [("sf-engine", "stern", 1, 0, 0.2, 0.08)], "mengzhou-test": [("sf-engine", "stern", 1, 0, None, None)],
-    "lk": [("sc-engine-rd-858", "stern", 1, 0, None, None)], "bor-4": None, "apollo-cm": None,
+    "saturn-v-apollo": [], "lk": [("sc-engine-rd-858", "stern", 1, 0, None, None)], "bor-4": None, "apollo-cm": None,
     "space-shuttle-orbiter": [], "buran-orbiter": [("sf-engine", "stern", 2, 1.0, 0.8, 0.3)], "ov4": None,
 }
 NO_ENGINE = {
+    "voyager": " It has no main engine: small thrusters turn it and trim its course.",
+    "hubble": " It has no engine: the Shuttle put it up and lifted it again.",
     "mercury": " It had no main engine: its only rockets were the three solid retro-rockets in the retro pack.",
     "shenzhou-om": " The orbital module flew on alone with no main engine.",
     "tks-va": " The return capsule had no main engine, only small solid rockets for its landing.",
@@ -915,10 +959,12 @@ def main():
     dos["points"] = [x for x in dos["points"] if x["place"] != "port"] + DOS_NODE
     th = next(p for p in FAM_PARTS if p["id"] == "tianhe")
     th["points"] = [x for x in th["points"] if x["place"] != "port"] + [dict(x, at=[0.93 * 16.6, x["at"][1], x["at"][2]]) for x in TG_NODE]
+    asc = next(p for p in FAM_PARTS if p["id"] == "lm-ascent")
+    asc["points"].append(pt("roof", "port", [0, 0, 0], [1, 0, 0]))
     w(os.path.join(PARTS_PACK, "builds/craft-parts.json"), {
         "about": "The simple parts every historic craft is built from (bodies by shape, arrays, dishes, antennas, legs, wheels, booms, open trusswork) and the custom shapes the families need. Drawing sizes, marked estimated. Written by scripts/spaceflight/build_craft.py; do not edit by hand.",
-        "sources": ENGINE_SOURCES,
-        "parts": GENERIC + FAM_PARTS + SC_ENGINES})
+        "sources": {**ENGINE_SOURCES, **forms.SOURCES},
+        "parts": forms.dress(GENERIC + FAM_PARTS + SC_ENGINES)})
     w(os.path.join(PARTS_PACK, "builds/mir.json"), mir_assembly())
     w(os.path.join(PARTS_PACK, "builds/tiangong.json"), tiangong_assembly())
     w(os.path.join(PARTS_PACK, "builds/studies.json"), studies())
