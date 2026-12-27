@@ -48,6 +48,15 @@ Alex, 27 Dec: "the ship improver needs to go over the for all mankind pack with 
 - Sea Dragon's stages and engines have forms too (`forms_flown.py`), so it is dressed in the spaceflight pack as well.
 - Lettering and patches are lifted over any hoop they cross (`hoopsBetween`, `part-form.ts`): the ribs cut names in half.
 
+## Seen beside their world in the app
+
+- **No historic craft was drawn in orbit in True.** The orbit view read the packs' palettes and not the parts packs hold in files of
+  their own, so "See it in orbit" on an Apollo did nothing. `everyPart` (`assembly.ts`) is now the one list of parts a view draws from;
+  the ground view uses it too. A test checks every craft of the spaceflight pack finds all its parts.
+- `scripts/trailer/craft-in-place.mjs` photographs craft in the built app, over the app's own world, air and light. Use it for any
+  picture somebody is shown (Alex, 27 Dec: "not noticing an atmo haze on earth": the stand-in of `craft.mjs` has none).
+- The app gives up going beside a craft whose model takes over ten seconds to build, and says nothing.
+
 ## Bare stainless steel
 
 `steel-bare` in `packs/base-ships`: ring welds every 1.8 m, slack sheet between them, for Starship (its thread's packs) and any other

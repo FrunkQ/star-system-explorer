@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { assemblyAt, assemblySteps, heldBuilds, type Assembly } from "../src/assembly.ts";
+import { assemblyAt, assemblySteps, everyPart, heldBuilds, packDesigns, type Assembly } from "../src/assembly.ts";
 import { buildPieces, frameOf, placeBuild } from "../src/ship-build.ts";
 import { shipMesh } from "../src/ship-mesh.ts";
 import { bundlePack, type PartsPalette } from "../../ui-contract/src/index.ts";
@@ -76,6 +76,16 @@ test("a pack in the stack hands its parts and assemblies to the builder", () => 
   const got = heldBuilds([bundled.pack]);
   assert.equal(got.parts.length, HIST.length);
   assert.equal(got.assemblies[0]?.id, "iss");
+});
+
+test("every part a real craft names is found by a view that draws it, the parts its pack holds in files included", () => {
+  const root = "../../../store-packs/spaceflight-parts/";
+  const bundled = bundlePack(json(`${root}pack.json`), (p: string) => json(root + p) as never, () => ["parts", "rockets", "craft-parts", "studies", "iss", "mir", "tiangong"].map((f) => `builds/${f}.json`));
+  assert.deepEqual(bundled.problems, []);
+  const have = new Set(everyPart(BASE, [bundled.pack]).parts.map((p) => p.id));
+  const craft = packDesigns([bundled.pack]);
+  assert.ok(craft.length > 100, `${craft.length} craft`);
+  for (const d of craft) assert.deepEqual(d.build.parts.filter((q) => !have.has(q.part)).map((q) => q.part), [], d.id);
 });
 
 test("Tiangong's lab modules at the side ports keep their arrays' width: face on to the ship's axis, not a line", () => {

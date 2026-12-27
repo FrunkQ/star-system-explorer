@@ -1,7 +1,7 @@
 // The campaign's own craft in orbit, each with what it is built as, for the True picture to draw beside its world (UR8).
 // Where each is comes from the kernel (`ships_at` `near`); its build from the design kept with it or the one it names.
-import { buildOf, changeProgress, craftStateOf, designById, designRefOf, DESIGN_FIELD, factOf, STATE_FIELD, readPartsFile, readShipsFile, stackPalette, type Json, type PlayerSubject, type ShipsAt, type ShipState, type ViewSession } from "../../../ui-contract/src/index.ts";
-import { asDesigned, readLooks, spaceModel, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel } from "../../../renderer/src/index.ts";
+import { buildOf, changeProgress, craftStateOf, designById, designRefOf, DESIGN_FIELD, factOf, STATE_FIELD, readPartsFile, readShipsFile, type Json, type PlayerSubject, type ShipsAt, type ShipState, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { asDesigned, everyPart, readLooks, spaceModel, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel } from "../../../renderer/src/index.ts";
 import type { CraftHere } from "../../system-3d/src/index.ts";
 
 /** The most of them drawn: each is a build's worth of shapes to hold. */
@@ -64,7 +64,7 @@ export class CraftModels {
     const build = (own ?? (named?.design.made as { build?: Json } | undefined)?.build) as BuildRecipe | undefined;
     if (!w || !file || !build?.parts) return null;
     const st = session.stack();
-    const palette = stackPalette(file.palette, [...st.base, ...(st.campaign ? [st.campaign] : [])]);
+    const palette = everyPart(file.palette, [...st.base, ...(st.campaign ? [st.campaign] : [])]);
     const plain = JSON.parse(JSON.stringify(build)) as BuildRecipe;
     // A craft never put in a state is in its design's first; the point a spin turns about is the kernel's sum.
     const states = JSON.parse(JSON.stringify(named?.design.states ?? [])) as ShipState[];
