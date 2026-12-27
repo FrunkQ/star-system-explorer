@@ -46,6 +46,8 @@ export class Governor {
   ewma = Number.NaN;
   /** The longest frame seen, for the badge. */
   peak = 0;
+  /** The first frame since the average began again (null from the second on). */
+  #first: number | null = null;
   #over = 0;
   /** Of those, the frames over budget themselves, and how many of them came one straight after another. */
   #slow = 0;
@@ -87,7 +89,13 @@ export class Governor {
       return null;
     }
     const a = this.#o.alpha;
-    this.ewma = Number.isNaN(this.ewma) ? ms : this.ewma + a * (ms - this.ewma);
+    // The average starts from the lesser of the first two frames: one slow frame just after a step (a texture sent, a
+    // patch of ground baked) started it so high that the next step down followed whatever the frames after it took.
+    if (Number.isNaN(this.ewma)) ((this.ewma = ms), (this.#first = ms));
+    else {
+      this.ewma = this.#first !== null ? Math.min(this.#first, ms) : this.ewma + a * (ms - this.ewma);
+      this.#first = null;
+    }
     this.peak = Math.max(this.peak, ms);
     if (this.ewma > this.budget_ms) {
       const slow = ms > this.budget_ms;
