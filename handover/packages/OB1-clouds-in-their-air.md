@@ -1,6 +1,6 @@
 # OB1: a world from low orbit has its air at once, and its clouds stand at their own height
 
-**27 Dec 2026.** Renderer and views; no kernel change. For every world, with Earth beside a craft at 400 km as the test case.
+**27 Dec 2026.** Renderer and views; the one kernel change is the orbit fix below. For every world, with Earth beside a craft at 400 km as the test case.
 
 ## The air with the first ground
 
@@ -17,6 +17,18 @@ In the cloud, same craft and date: the blue rim at 2 s (was with the clouds), cl
 **Fix.** Decks are drawn after the air's shell and lay over themselves only the air above their own top: `AirShape.above` (the share of the gas above each height) and the kernel's `top_m` give the height (`heightInAir`), `AirShell.over` the light and the loss, `AirShell.starAt` the sunlight that arrives (the beam, and half of what the air above scatters; Coakley and Chylek 1975). The slope is the pattern's own, from the noise's gradients (`coverDetail` `slope`). A shell step counts its mean density, not its middle's: 6% of the air straight over a cloud had been left out in 8 steps, and 1.6% of the shell's in 16.
 
 Venus's air is counted from its decks up, so its shares are over that part. Where a haze hangs over the decks (Titan) the old order stays. No number of any world is in the shader.
+
+## On the RTX 4070
+
+Earth beside a craft at 400 km, by day and at dusk, before and after, no errors, about 17 ms a frame in all of them.
+
+- The blue rim is there by 3 s (was by 12 s). Dusk cloud edges are smooth (were lightly dotted).
+- Thick cloud at dusk averages 52, 56, 65 (was 58, 66, 80, sRGB): less blue, because less air lies in front of it.
+- The clouds come at 14 to 20 s with and without this change (before 14 and 18, after 20 and 14). They wait for one graphics pipeline that takes 1.5 to 8 s from run to run, started at about 11 s once the ground is read. Next package.
+
+## Also here: a planet's place set by hand
+
+Setting a measured planet's place on its orbit by hand moved it, then let it fall back once the read came (`editing.e2e.mjs`, seen for longer with this change's timing; older than it). The orbit given by hand now holds from the moment it is given (`orbit.by_hand`, `motion::hand_over`). Written by the thread "Plan voyages between placed systems". No golden moves.
 
 ## Checks
 
