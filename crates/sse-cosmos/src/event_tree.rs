@@ -164,10 +164,10 @@ fn round_share(r: f64, lo: [f64; 3], hi: [f64; 3]) -> f64 {
 impl Events<'_> {
     /// The disc's box at a date (pc): the rings' outer edge across, eight of
     /// the thickest vertical scale heights then above and below.
-    pub fn tree_box(&self, t_myr: f64) -> ([f64; 3], [f64; 3]) {
+    pub fn tree_box(&self, mid: f64) -> ([f64; 3], [f64; 3]) {
         let e = &self.env.params;
         let r = self.env.disc.rings.last().map_or(20.0, |g| g.outer_kpc) * 1000.0;
-        let [thin, thick] = self.env.heights_pc(t_myr / 1000.0);
+        let [thin, thick] = self.env.heights_pc(mid / 1000.0);
         let z = 8.0 * e.gas_height_pc.max(thin).max(thick);
         ([-r, -r, -z], [r, r, z])
     }
@@ -240,7 +240,7 @@ impl Events<'_> {
     /// round every ring by how much of it lies there: true however far in the
     /// disc's stars are gathered.
     // plumbing: a sum over radius.
-    fn ring_sum(&self, lo: [f64; 3], hi: [f64; 3], t_gyr: f64) -> [f64; 2] {
+    fn ring_sum(&self, lo: [f64; 3], hi: [f64; 3], t: f64) -> [f64; 2] {
         /// Looks between one ring's middle and the next.
         const LOOKS: usize = 4;
         let rings = &self.env.disc.rings;
@@ -255,7 +255,7 @@ impl Events<'_> {
                 let r = from + (k as f64 + 0.5) * wide;
                 let share = round_share(r * 1000.0, lo, hi);
                 if share > 0.0 {
-                    let s = self.env.surface(r, t_gyr);
+                    let s = self.env.surface(r, t);
                     let area = m::TAU * r * wide * 1.0e6 * share;
                     sum[0] += s.cc_rate * area;
                     sum[1] += s.ia_rate * area;

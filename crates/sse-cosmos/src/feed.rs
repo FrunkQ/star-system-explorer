@@ -225,7 +225,8 @@ impl Member {
     /// its follow, Gyr.
     pub fn stopped(&self) -> f64 {
         let f = &self.fate;
-        f.quench_gyr.unwrap_or(f.t_gyr).min(f.t_gyr)
+        let end = f.t_gyr;
+        f.quench_gyr.unwrap_or(end).min(end)
     }
 
     /// The stars that left at each slice of its track, by what the orbit
@@ -246,8 +247,8 @@ impl Member {
 }
 
 /// The galaxy's state at a time (the history point at or before it).
-pub fn state_at(g: &Galaxy, t_gyr: f64) -> &GalaxyState {
-    let k = g.history.partition_point(|s| s.t_gyr <= t_gyr);
+pub fn state_at(g: &Galaxy, t: f64) -> &GalaxyState {
+    let k = g.history.partition_point(|s| s.t_gyr <= t);
     &g.history[k.max(1) - 1]
 }
 
@@ -523,9 +524,8 @@ pub(crate) struct Pools<'a> {
 
 /// How far a disc's stars swing after a companion fell through it.
 fn splash(inner_share: f64, slowness: f64) -> f64 {
-    static LAW: std::sync::OnceLock<sse_physics::Law> = std::sync::OnceLock::new();
-    let law =
-        LAW.get_or_init(|| sse_physics::law("sse.galaxy.splash").unwrap_or_else(|e| panic!("{e}")));
+    // Looked up each time, so that an edit to the block reaches it.
+    let law = sse_physics::law("sse.galaxy.splash").unwrap_or_else(|e| panic!("{e}"));
     let mut out = [0.0];
     law.run_into(&[inner_share, slowness], &mut out)
         .unwrap_or_else(|e| panic!("{e}"));
@@ -770,7 +770,7 @@ pub struct Fed {
 pub struct Light {
     pub from: String,
     pub share: f64,
-    pub t_gyr: f64,
+    pub at: f64,
     pub msun: f64,
     pub motion: infall::Motion,
 }
@@ -791,7 +791,7 @@ pub(crate) fn light(
         Light {
             from: p.address.clone(),
             share: p.psi,
-            t_gyr: p.t_infall_gyr,
+            at: b.t_infall_gyr,
             msun: p.mass_at_infall_msun,
             motion: (b.pos_kpc, b.vel_kpc_gyr),
         }
@@ -892,7 +892,7 @@ pub(crate) fn fed_by(
 ) -> Fed {
     let mut arr = arrivals(c, &members);
     arr.extend(light.iter().map(|x| Arrival::Infall {
-        t_gyr: x.t_gyr,
+        t_gyr: x.at,
         from: x.from.clone(),
         share: x.share,
         gas: x.msun * c.p.omega_b / c.p.omega_m,

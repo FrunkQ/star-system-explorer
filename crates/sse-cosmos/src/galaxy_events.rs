@@ -222,15 +222,8 @@ pub fn events(
 /// sum of two exponentials, r e^(-r/rd)), azimuth uniform, height from a
 /// two-sided exponential of the kind's layer; a sphere of the same scale for a
 /// galaxy with no disc.
-fn place(
-    g: &Galaxy,
-    t_myr: f64,
-    b: &Blocks,
-    k: Kind,
-    d: &Draws,
-    q: &dyn Fn(u64) -> u64,
-) -> [f64; 3] {
-    let rd = crate::feed::state_at(g, t_myr / 1000.0).disc_kpc.max(0.1);
+fn place(g: &Galaxy, t: f64, b: &Blocks, k: Kind, d: &Draws, q: &dyn Fn(u64) -> u64) -> [f64; 3] {
+    let rd = crate::feed::state_at(g, t / 1000.0).disc_kpc.max(0.1);
     let u = |x: u64| (1.0 - d.unit(q(x))).max(1.0e-300);
     let r = -rd * (m::ln(u(1)) + m::ln(u(2)));
     let az = 2.0 * m::PI * d.unit(q(3));

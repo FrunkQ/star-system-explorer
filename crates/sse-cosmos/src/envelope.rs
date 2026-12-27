@@ -304,26 +304,26 @@ impl EnvelopeParams {
 }
 
 impl GalaxyEnvelope<'_> {
-    /// The disc's scale length at a date, kpc: what it was then, so nothing
+    /// The disc's scale length at `t` (billion years), kpc: what it was then, so nothing
     /// that comes later moves what went before.
-    pub fn disc_kpc(&self, t_gyr: f64) -> f64 {
-        let then = crate::feed::state_at(self.galaxy, t_gyr);
+    pub fn disc_kpc(&self, t: f64) -> f64 {
+        let then = crate::feed::state_at(self.galaxy, t);
         then.disc_kpc.max(0.1)
     }
 
-    /// The thin and thick discs' scale heights at a date, pc.
+    /// The thin and thick discs' scale heights at `t` (billion years), pc.
     // plumbing: reads the two.
-    pub fn heights_pc(&self, t_gyr: f64) -> [f64; 2] {
-        let (e, rd) = (&self.params, self.disc_kpc(t_gyr));
+    pub fn heights_pc(&self, t: f64) -> [f64; 2] {
+        let (e, rd) = (&self.params, self.disc_kpc(t));
         [e.thin_pc(rd), e.thick_pc(rd)]
     }
 
     /// Of the disc's old stars in a column, how many lie in each parsec at a
-    /// height.
+    /// place's height.
     // plumbing: two layers added by their shares.
-    fn layers(&self, z_pc: f64, t_gyr: f64) -> f64 {
-        let vz = |h: f64| m::exp(-z_pc.abs() / h) / (2.0 * h);
-        let ([thin, thick], share) = (self.heights_pc(t_gyr), self.params.thick_share);
+    fn layers(&self, p: &Place) -> f64 {
+        let vz = |h: f64| m::exp(-p.z_pc.abs() / h) / (2.0 * h);
+        let ([thin, thick], share) = (self.heights_pc(p.t_gyr), self.params.thick_share);
         (1.0 - share) * vz(thin) + share * vz(thick)
     }
 
@@ -437,7 +437,7 @@ impl GalaxyEnvelope<'_> {
     pub fn systems_pc3(&self, p: Place) -> f64 {
         let e = &self.params;
         let s = self.surface(p.r_kpc, p.t_gyr);
-        let stars = s.stars * self.layers(p.z_pc, p.t_gyr);
+        let stars = s.stars * self.layers(&p);
         stars / e.mean_star_msun
     }
 
@@ -493,7 +493,7 @@ impl GalaxyEnvelope<'_> {
         let arm = self.arm(&p);
         let tex = self.texture(&p);
         let vz = |h: f64| m::exp(-p.z_pc.abs() / h) / (2.0 * h);
-        let layers = self.layers(p.z_pc, p.t_gyr);
+        let layers = self.layers(&p);
         let gas = s.gas * vz(e.gas_height_pc) * arm * tex;
         let stars = s.stars * layers;
         let sfr = s.sfr * 1.0e9 * vz(e.gas_height_pc) * arm * tex;
@@ -504,8 +504,8 @@ impl GalaxyEnvelope<'_> {
         let rd = self.disc_kpc(p.t_gyr);
         let sigma = e.sigma_kms * m::exp(-(p.r_kpc - 3.15 * rd) / (2.0 * rd));
         let n = stars / e.mean_star_msun;
-        let v_pc_myr = m::sqrt(2.0) * sigma * 1.022_712;
-        let encounters = n * m::PI * e.encounter_pc * e.encounter_pc * v_pc_myr;
+        let meets = m::sqrt(2.0) * sigma * 1.022_712;
+        let encounters = n * m::PI * e.encounter_pc * e.encounter_pc * meets;
         // GH4: the remains here. Their stars barely turn with the disc, so
         // they meet a disc star at about the circular speed.
         let remains = self.remains_pc3(p);

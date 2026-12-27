@@ -211,33 +211,6 @@ impl Disc {
     }
 }
 
-impl RingParams {
-    /// How much more wind each place loses than the galaxy does, given how fast
-    /// stars form at each place and how far out it is (kpc), in a halo `reach`
-    /// kpc across. Winds answer to the speed needed to leave, as the galaxy's
-    /// own do (`slope`), and in a halo whose stars circle at one speed that
-    /// falls slowly outward: v_esc^2 = 2 v_c^2 (1 + ln(reach / r)). The whole
-    /// disc's wind is the galaxy's own, whatever its shape.
-    pub(crate) fn wind_shares(places: &[(f64, f64)], reach: f64, slope: f64) -> Vec<f64> {
-        let ease = |r: f64| m::pow(1.0 + m::ln((reach / r).max(1.0)), -0.5 * slope);
-        let made: f64 = places.iter().map(|(stars, _)| stars).sum();
-        let lost: f64 = places.iter().map(|&(stars, r)| stars * ease(r)).sum();
-        let mean = if made > 0.0 { lost / made } else { 1.0 };
-        places.iter().map(|&(_, r)| ease(r) / mean).collect()
-    }
-
-    /// Stars made a year on each square parsec holding `sigma` of gas (solar
-    /// masses).
-    pub(crate) fn stars_per_year(&self, sigma: f64) -> f64 {
-        let rate = self.ks_a * m::pow(sigma, self.ks_n) / 1.0e6;
-        if sigma < self.threshold {
-            rate * m::pow(sigma / self.threshold, self.threshold_slope)
-        } else {
-            rate
-        }
-    }
-}
-
 /// Share of a 1/t delay-time distribution on [lo, hi] falling in each step of length dt.
 fn dtd_weights(lo: f64, hi: f64, dt: f64, n: usize) -> Vec<f64> {
     let norm = m::ln(hi / lo);
@@ -300,6 +273,7 @@ pub fn evolve(
     let mut feh_hist = vec![vec![]; nr];
     let mut states: Vec<Vec<RingState>> = vec![Vec::with_capacity(n); nr];
     let mut stars_so_far = vec![0.0f64; nr];
+    let laws = crate::landing::Laws::held();
     for k in 0..n {
         let hist =
             &gal.history[(k * every / gp.history_every.max(1) as usize).min(gal.history.len() - 1)];
@@ -326,26 +300,19 @@ pub fn evolve(
             if msun <= 0.0 {
                 continue;
             }
-            let inside = |r: f64| 1.0 - (1.0 + r / wide) * m::exp(-r / wide);
-            let mut low = 0.0;
-            for (i, a) in adds.iter_mut().enumerate() {
-                let high = if i + 1 == nr {
-                    1.0
-                } else {
-                    inside(edges[i + 1])
-                };
-                *a += msun * (high - low);
-                low = high;
+            // Where all circle at one speed, turning goes as distance.
+            for (a, share) in adds.iter_mut().zip(laws.landed(&edges, 2.0 * wide)) {
+                *a += msun * share;
             }
         }
         for (g, add) in gas.iter_mut().zip(&adds) {
             *g += add;
         }
-        let places: Vec<(f64, f64)> = (0..nr)
-            .map(|i| (p.stars_per_year(gas[i] / area[i]) * area[i], mid[i]))
-            .collect();
+        let column: Vec<f64> = gas.iter().zip(&area).map(|(g, a)| g / a).collect();
+        let made = laws.stars_per_year(p, &column);
+        let places: Vec<(f64, f64)> = (0..nr).map(|i| (made[i] * area[i], mid[i])).collect();
         let reach = crate::galaxy::G_KPC * hist.halo / (hist.v_c * hist.v_c).max(1.0);
-        let share = RingParams::wind_shares(&places, reach, gp.eta_slope);
+        let share = laws.wind_shares(&places, reach, gp.eta_slope);
         for i in 0..nr {
             // Star formation this step.
             let rate = places[i].0;

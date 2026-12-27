@@ -12,9 +12,6 @@
    "about": "Cosmology and the cosmic web (G1; galaxy design sections 2 and 3): the universe's parameters, how the web's noise octaves are laid out, and what sets each epoch. A fictional universe pack may change any of them; everything downstream follows.",
    "figures": [
     {"id": "cosmology/haloes.assembly.shmf_n0", "name": "How often galaxies collide: how many fall into each one, great and small", "unit": "number per e-fold of mass", "usual": [0.05, 0.4]},
-    {"id": "cosmology/sky.satellites.orbits.speed_range.0", "name": "The slowest a falling galaxy comes in, against the speed of an orbit there", "unit": "times orbit speed", "usual": [0.6, 1.2]},
-    {"id": "cosmology/sky.satellites.orbits.speed_range.1", "name": "The fastest a falling galaxy comes in, against the speed of an orbit there", "unit": "times orbit speed", "usual": [1.2, 1.8]},
-    {"id": "cosmology/sky.satellites.orbits.radial_range.0", "name": "How head-on the gentlest falls are (1 is straight at the middle)", "unit": "share", "usual": [0.05, 0.95]},
     {"id": "cosmology/sky.satellites.orbits.drag", "name": "How strongly a falling galaxy is dragged in to the middle", "unit": "times the textbook drag", "usual": [0.8, 1.6]},
     {"id": "cosmology/sky.satellites.orbits.strip_alpha", "name": "How fast a big galaxy's pull tears a small one apart", "unit": "share per orbit time", "usual": [0.5, 1.5]},
     {"id": "cosmology/sky.satellites.responses.heat_k", "name": "How much a passing galaxy stirs up and thickens a disc", "unit": "share of disc stars moved, per equal mass", "usual": [0, 0.1]},
@@ -130,8 +127,11 @@
     "sky": {
      "satellites": {
       "orbits": {
-       "speed_range": [0.9, 1.4],
-       "radial_range": [0.3, 1.0],
+       "falls": [
+        {"under": 0.005, "headlong": 0.049, "speed_wings": 0.109, "speed_round": 0.077, "speed": 1.220},
+        {"under": 0.05, "headlong": 1.044, "speed_wings": 0.098, "speed_round": 0.073, "speed": 1.181},
+        {"under": 1.0e9, "headlong": 2.878, "speed_wings": 0.071, "speed_round": 0.091, "speed": 1.100}
+       ],
        "steps_near_peri": 25.0,
        "step_range_gyr": [0.0001, 0.01],
        "table_points": 96,

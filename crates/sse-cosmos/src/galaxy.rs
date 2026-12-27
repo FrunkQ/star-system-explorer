@@ -682,9 +682,12 @@ pub fn evolve_feeding(
     );
     let rotation = crate::structure::curve_table(&structure);
     let v_max = rotation.iter().map(|e| e.1).fold(0.0, f64::max);
-    // Efstathiou, Lake and Negroponte 1982: v_max / sqrt(G M_d / R_d) below about 1.1 is bar-unstable.
-    let enl = v_max / m::sqrt(G_KPC * disc_mass.max(1.0) / now_state.disc_kpc.max(1.0e-3));
-    let barred = enl < p.bar_threshold && now_state.stars > 1.0e9;
+    let firm = crate::landing::Laws::held().steadiness(
+        v_max,
+        disc_mass.max(1.0),
+        now_state.disc_kpc.max(1.0e-3),
+    );
+    let barred = firm < p.bar_threshold;
     let morphology = classify(&now_state, barred);
     Galaxy {
         halo: halo.address.clone(),
@@ -723,8 +726,14 @@ pub fn classify(s: &GalaxyState, barred: bool) -> Morphology {
     };
     let ssfr = if s.stars > 0.0 { s.sfr / s.stars } else { 0.0 };
     if s.stars < 1.0e9 {
+        // A small disc is irregular because its own pull is too weak to hold a
+        // pattern: one heavy enough for a bar is a small barred spiral.
         if ssfr > 1.0e-10 {
-            Morphology::Irregular
+            if barred {
+                Morphology::Barred
+            } else {
+                Morphology::Irregular
+            }
         } else {
             Morphology::Dwarf
         }

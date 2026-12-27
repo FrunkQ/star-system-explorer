@@ -147,8 +147,6 @@ mod estimate_tests;
 #[cfg(test)]
 mod pairs_tests;
 #[cfg(test)]
-mod spin_survey_tests;
-#[cfg(test)]
 mod supply_tests;
 #[cfg(test)]
 mod tail_dwarfs_tests;

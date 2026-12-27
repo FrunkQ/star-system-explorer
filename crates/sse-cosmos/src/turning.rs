@@ -412,7 +412,7 @@ fn keep(
             }
         }
     }
-    all.extend(fed.light.iter().map(|x| (x.t_gyr, 0, What::Swept(x))));
+    all.extend(fed.light.iter().map(|x| (x.at, 0, What::Swept(x))));
     for a in &fed.arrivals {
         let from = match a {
             Arrival::Halo { from, .. }

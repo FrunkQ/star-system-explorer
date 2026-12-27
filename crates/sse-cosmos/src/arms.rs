@@ -278,7 +278,8 @@ impl ArmHistory {
     /// arms, or only the disc's own, that is the disc's turning; while a
     /// pass's arms are the stronger, theirs.
     // plumbing: the sets' own rates, averaged by the squares of their contrasts.
-    pub fn turns(&self, now: f64) -> Vec<[f64; 3]> {
+    pub fn turns(&self, now: &crate::galaxy::GalaxyState) -> Vec<[f64; 3]> {
+        let now = now.t_gyr;
         let first = self.0[0].0;
         let mut dates: Vec<f64> = self.0.iter().map(|x| x.0).filter(|t| *t < now).collect();
         if !self.1.is_empty() {

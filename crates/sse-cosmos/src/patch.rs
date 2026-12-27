@@ -178,7 +178,8 @@ fn pop_density(model: &PatchModel, name: &str, r_kpc: f64, z_pc: f64) -> f64 {
 pub fn feh_ism(model: &PatchModel, r_kpc: f64, t_gyr: f64) -> f64 {
     let e = &model.enrichment;
     // Times tau, so that it is above nothing whichever way it bends.
-    let f = |t: f64| e.tau_gyr * (1.0 - m::exp(-(t - model.galaxy_start_gyr).max(0.0) / e.tau_gyr));
+    let tau = e.tau_gyr;
+    let f = |t: f64| tau * (1.0 - m::exp(-(t - model.galaxy_start_gyr).max(0.0) / tau));
     let now = f(model.now_gyr);
     let here = f(t_gyr);
     let base = e.feh_now_at_sun + e.gradient_dex_per_kpc * (r_kpc - model.sun_radius_kpc);
