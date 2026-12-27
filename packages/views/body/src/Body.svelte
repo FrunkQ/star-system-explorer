@@ -167,8 +167,10 @@
   const fate = $derived(subject ? scene.worlds_then?.[subject.address] : undefined);
   const then = $derived(faceUnder(fate));
   const thenKey = $derived(then?.key ?? "");
+  // The world alone, as words: another date brings another scene, which must not shut what is open on this one.
+  const worldKey = $derived(`${scene.system}|${subject?.address}`);
   $effect(() => {
-    const key = `${scene.system}|${subject?.address}`;
+    const key = worldKey;
     untrack(() => {
       climate = climates.get(`${key}|${thenKey}`) ?? null;
       climateOpen = false;
