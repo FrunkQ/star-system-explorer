@@ -56640,7 +56640,7 @@
                 }
               ],
               "explain": {
-                "curious": "Climb a giant's air and it cools until the air gets too thin to hold heat in; above that it stops cooling. That coldest point sets which gases can freeze into clouds at all: Saturn's is too warm for methane snow, Uranus's is not.",
+                "curious": "Climb a world's air and it cools until the air gets too thin to hold heat in; above that it stops cooling. That coldest point sets which gases can freeze into clouds at all: Saturn's is too warm for methane snow, Uranus's is not.",
                 "science": "A thin top layer of a grey atmosphere, heated from below by the outgoing radiation, settles at the skin temperature T_eff / 2^¼, with σ T_eff⁴ the heat sent out. The dry adiabat below cools until it meets it; above, the air is taken as isothermal."
               },
               "formula": "T = (F / (2 * sigma)) ^ (1/4)",
@@ -56656,11 +56656,11 @@
                   "unit": "W m-2 K-4"
                 }
               },
-              "name": "How cold the top of a giant's air gets",
+              "name": "How cold the top of the air gets",
               "outputs": {
                 "T": {
                   "kind": "atmosphere.skin_temperature",
-                  "name": "temperature of the thin air above the clouds",
+                  "name": "temperature of the thin air above the weather",
                   "unit": "K"
                 }
               },
@@ -59529,60 +59529,6 @@
               "Nastrom, G. D. and Gage, K. S. 1985, Journal of the Atmospheric Sciences 42, 950: a climatology of atmospheric wavenumber spectra observed by commercial aircraft. doi:10.1175/1520-0469(1985)042<0950:ACOAWS>2.0.CO;2"
             ],
             "shown": "A = 2^((1−p)/2)",
-            "version": "1.0.0"
-          },
-          {
-            "cost": "trivial",
-            "equation": {
-              "examples": [
-                {
-                  "T": 214.4285858896972,
-                  "Te": 255.0
-                }
-              ],
-              "explain": {
-                "curious": "Airliners cruise at the edge of this layer, at more than fifty below.",
-                "science": "Thin air above the weather soaks up heat from below and gives it off both up and down, so it settles at the temperature seen from space over the fourth root of two."
-              },
-              "formula": "T = Te * (1 / 2) ^ (1 / 4)",
-              "inputs": {
-                "Te": {
-                  "kind": "atmosphere.temperature",
-                  "name": "the temperature the world shines at, seen from space",
-                  "unit": "K"
-                }
-              },
-              "name": "How cold the top of the weather is",
-              "outputs": {
-                "T": {
-                  "kind": "atmosphere.temperature",
-                  "name": "the temperature above the weather",
-                  "unit": "K"
-                }
-              },
-              "source": {
-                "doi": "10.1017/CBO9780511780783",
-                "text": "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press",
-                "where": "the skin temperature of a grey atmosphere"
-              }
-            },
-            "id": "sse.weather.tropopause_temperature",
-            "inputs": [
-              {
-                "letter": "Te",
-                "port": "effective_temperature"
-              }
-            ],
-            "outputs": [
-              {
-                "letter": "T",
-                "port": "temperature"
-              }
-            ],
-            "references": [
-              "Pierrehumbert, R. T. 2010, Principles of Planetary Climate, Cambridge University Press. doi:10.1017/CBO9780511780783"
-            ],
-            "shown": "T = T_eff / 2^¼",
             "version": "1.0.0"
           },
           {
@@ -81099,7 +81045,7 @@
         "range": null
       },
       {
-        "description": "temperature of the thin air above a giant's clouds, where it stops cooling with height (K)",
+        "description": "temperature of the thin air above the weather, where it stops cooling with height (K)",
         "dim": [
           0,
           0,

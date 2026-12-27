@@ -5,7 +5,7 @@ crate (`crates/sse-weather`) held 106 laws in Rust that nobody could see or edit
 
 ## Done
 
-- **36 formula blocks** (`sse.weather.*`) for laws worked once for a world, a band, a storm or a source: deformation
+- **35 formula blocks** (`sse.weather.*`) for laws worked once for a world, a band, a storm or a source: deformation
   radius, the growing wave, storm rates, eddies' lives and strain, adiabats and deck heights, polygon waves, colourants,
   visibility, thunder and lightning, eruption and fire plumes, impact winters, veils and smog. The engine runs them, and
   an edit reaches the weather (`rb6w_tests.rs`).
@@ -34,13 +34,16 @@ before and after: all the same bits. New files only: a reach golden for each new
 
 ## Found, not changed
 
-- `sse.weather.tropopause_temperature` and `sse.weather.skin_temperature` are one law in two forms, and differ in the last
-  digits. Making them one moves goldens.
 - `sse-kernel/src/giant_colour.rs` works out the height of a pressure level itself; it could run
   `sse.weather.pressure_level_height`.
 - `aerosols::veil_cooling_k` is called only by tests, so an eruption's veil cools nothing in the app.
 - Weather is also worked out for a pressed place, the ground view and sound, which have no start point of their own; the
   row names `picture.drawn`, the one that fits.
+
+## After the merge: one law for the top of the air
+
+`sse.weather.tropopause_temperature` is gone; every world runs `sse.weather.skin_temperature` on the heat it sends out. The two
+can differ in the last digits, but no contract golden moves.
 
 ## Speed
 

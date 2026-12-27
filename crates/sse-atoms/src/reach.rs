@@ -120,7 +120,6 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.weather.storm_flash_rate", Reach::Follows(&[])),
     ("sse.weather.thunder_heard", Reach::Follows(&[])),
     ("sse.weather.tropical_storm_rate", Reach::Follows(&[])),
-    ("sse.weather.tropopause_temperature", Reach::Follows(&[])),
     ("sse.weather.vapour_pressure_aloft", Reach::Follows(&[])),
     ("sse.weather.veil_load", Reach::Follows(&[])),
     ("sse.weather.veil_response", Reach::Follows(&[])),
