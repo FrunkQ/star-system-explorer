@@ -1106,9 +1106,9 @@
       if (g === hgen && JSON.stringify(r) !== JSON.stringify(heldHere)) heldHere = r;
     });
   });
-  /** The same, all over this world, for its map. */
+  /** The same, all over this world, for its map. None until the world is read: a pick needs its size, and one made sooner did nothing. */
   const heldPlacesHere = $derived.by(() => {
-    if (watching || !ctx || !subject) return [];
+    if (watching || !ctx || !subject || !world) return [];
     void ctx.workspace.revision;
     return heldPlaces(ctx.session.stack().base, subject.address, (shownDay + 0.5) * DAY_S);
   });
