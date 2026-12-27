@@ -8,10 +8,11 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
+  import { trueRoughAirs } from "./true-store.ts";
   import { trueLook, starsBehind, skyDome, domeFor, longGain, createStage, type Stage, type StageCamera, type StageScene, type SmallFigure, type Vec3 } from "../../../renderer/src/index.ts";
   import { skyStore, type KeptSky, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { fromSystemScene, placedBodies } from "../../system-3d/src/bodies.ts";
-  import { onTrue, trueAirs, trueRough, trueRoughAirs, trueSurfaces } from "./true-store.ts";
+  import { onTrue, trueAirs, trueRough, trueSurfaces } from "./true-store.ts";
   import { cameraFrom, globeAxes } from "./true-globe-camera.ts";
 
   let {
@@ -53,10 +54,9 @@
   const look = $derived.by(() => {
     void version;
     const t = trueSurfaces.get(key);
-    // The full face once it has come; until then the quick coarse one with its gas (readRoughWorld).
+    // The full face once it has come; until then the quick coarse one (readRoughWorld), bare of air.
     if (t && typeof t !== "string") return { surface: t, air: trueAirs.get(key) ?? null };
-    const rough = trueRough.get(key) ?? null;
-    return { surface: rough, air: rough ? (trueRoughAirs.get(key) ?? null) : null };
+    return { surface: trueRough.get(key) ?? null, air: null };
   });
 
   // The world's axes and where its star is, in the system's frame (the scene's `orbit.axes`, else its tilt as the main
@@ -142,7 +142,8 @@
     const s = look.surface;
     if (!c || !s) return null;
     const [e0, e1, z] = axes;
-    const a = look.air;
+    // OB1: the quick first face wears its gas (readRoughWorld) until the full look's air takes its place.
+    const a = look.air ?? (look.surface && look.surface === trueRough.get(key) ? (trueRoughAirs.get(key) ?? null) : null);
     // The camera about the world's own axes, its turn counted from the star's side (true-globe-camera.ts); north up.
     const cam = cameraFrom(sunFrom, axes, lon, lat);
     const dist = reach / (Math.tan(FOV / 2) * FILL);

@@ -7,8 +7,9 @@
 -->
 <script lang="ts" module>
   import { composeFaces, coverOf, sameCover, withFiner, TILE_SAMPLES, type AirShape as AirKept, type FieldReadJson, type LiveStar, type TrueTexture as Kept } from "../../../renderer/src/index.ts";
+  import { roughAir } from "../../body/src/true-store.ts";
   // Every world's True look, read once for the page and shared with the body card's globe (body/src/true-store.ts).
-  import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readRoughWorld, readTrueWorld, trueRough, roughAir, onStirred, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
+  import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readRoughWorld, readTrueWorld, trueRough, onStirred, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
   /** read_field's Solar System fixture, read once for the page (Mag, V10e). */
   let solFields: Promise<FieldReadJson[]> | null = null;
 </script>
