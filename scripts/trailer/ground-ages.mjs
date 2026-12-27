@@ -1,10 +1,11 @@
 // Films a star's life from the ground of one of its worlds (GD1): one place that stays put, one picture for each of Look
 // ahead's own steps, in True with the interface hidden.
 // Usage (after scripts/build-shell.sh): node scripts/trailer/ground-ages.mjs --out <dir> [--starter varrow] [--world ixora]
-//   [--gyr 45] [--steps 0,20,40-60 (those steps; all of them when left out)] [--list (print the steps and stop)]
+//   [--gyr 45] [--steps 0,20,40-60,121*90 (those steps, 90 pictures of the last; all of them once when left out)]
+//   [--lives 0.02 (the star's surface boils on by this share of a cell's life from each picture to the next; held still when left out)] [--list (print the steps and stop)]
 //   [--at lat,lon,heading (stand here; found by "Stand on a shore" when left out, and printed)] [--time dawn|midday|dusk]
 //   [--pitch 4] [--eye 1.7 (how high the eye stands, m: from some way up the whole basin shows)] [--look true|as-is] [--width 1280] [--height 800] [--gpu]
-// Writes step-<n>.jpg and steps.json (each step's words, age and what is left there). A picture is taken once the page
+// Writes step-<n>.jpg (step-<n>-<k>.jpg for the pictures of a repeated step) and steps.json (each step's words, age and what is left there). A picture is taken once the page
 // marks it whole for that date ([data-then="<age>"][data-land-whole=whole]).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,7 +16,7 @@ const { values: v } = parseArgs({
   options: {
     out: { type: "string" }, starter: { type: "string", default: "varrow" }, world: { type: "string", default: "ixora" }, gyr: { type: "string", default: "45" },
     steps: { type: "string" }, list: { type: "boolean", default: false }, at: { type: "string" }, time: { type: "string", default: "dusk" }, pitch: { type: "string", default: "4" }, eye: { type: "string", default: "1.7" },
-    look: { type: "string", default: "true" }, width: { type: "string", default: "1280" }, height: { type: "string", default: "800" }, gpu: { type: "boolean", default: false },
+    look: { type: "string", default: "true" }, width: { type: "string", default: "1280" }, height: { type: "string", default: "800" }, gpu: { type: "boolean", default: false }, lives: { type: "string", default: "0" },
   },
 });
 if (!v.out) throw new Error("--out <dir> is needed");
@@ -77,14 +78,16 @@ try {
         [data-film] canvas, [data-film] .gone { visibility: visible !important }`;
       document.head.append(style);
     });
-    const wanted = !v.steps ? Array.from({ length: last + 1 }, (_, i) => i) : v.steps.split(",").flatMap((s) => { const [a, b = a] = s.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
+    const wanted = !v.steps ? Array.from({ length: last + 1 }, (_, i) => i) : v.steps.split(",").flatMap((s) => { const [span, times = "1"] = s.split("*"); const [a, b = a] = span.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i).flatMap((n) => Array(Number(times)).fill(n)); });
     const steps = [];
-    for (const i of wanted) {
+    const lives = Number(v.lives);
+    for (const [k, i] of wanted.entries()) {
       await slider.evaluate((e, n) => { e.value = String(n); e.dispatchEvent(new Event("input", { bubbles: true })); }, i);
+      if (lives > 0) await note.evaluate((e, to) => e.dispatchEvent(new CustomEvent("sse-film-star", { detail: to })), k * lives);
       const whole = await page.locator("[data-surface][data-land-whole=whole], [data-then-gone]").first().waitFor({ state: "attached", timeout: 120000 }).then(() => true, () => false);
-      writeFileSync(join(v.out, `step-${String(i).padStart(3, "0")}.jpg`), await page.screenshot({ type: "jpeg", quality: 92, timeout: 180000 }));
+      writeFileSync(join(v.out, `step-${String(i).padStart(3, "0")}${wanted.filter((n) => n === i).length > 1 ? `-${String(k - wanted.indexOf(i)).padStart(3, "0")}` : ""}.jpg`), await page.screenshot({ type: "jpeg", quality: 92, timeout: 180000 }));
       const marks = await note.evaluate((e) => ({ age_myr: Number(e.dataset.then), sea_left: Number(e.dataset.thenSea), ground_k: Number(e.dataset.thenK) }));
-      steps.push({ step: i, words: (await said.textContent()).replace(/\s+/g, " ").trim(), ...marks, whole });
+      steps.push({ step: i, ...(lives > 0 ? { star_lives: k * lives } : {}), words: (await said.textContent()).replace(/\s+/g, " ").trim(), ...marks, whole });
       say(i, whole ? "" : "NOT WHOLE", JSON.stringify(marks), steps.at(-1).words.slice(0, 90));
     }
     writeFileSync(join(v.out, `steps-${wanted[0]}.json`), JSON.stringify(steps, null, 1));
