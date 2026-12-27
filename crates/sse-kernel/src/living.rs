@@ -11,6 +11,7 @@ use crate::err;
 use crate::life::{whole, WorldLived};
 use crate::protocol::{Response, SurfaceTile};
 use crate::survey::{surveyed, From, Kept};
+use crate::world_date::WorldDate;
 use sse_climate::Conditions;
 use sse_core::math as m;
 use sse_core::Seed;
@@ -38,109 +39,11 @@ pub(crate) struct Ask<'a> {
     pub points: &'a [[f64; 2]],
     pub suppose: bool,
     /// Another date of its star's life; none for the world as it is.
-    pub date: Option<DateAsk>,
+    pub date: Option<WorldDate>,
 }
 
-/// The world at another date of its star's life, as far as its plants feel
-/// it. Every number comes from outside (the look ahead's star, orbits and
-/// the worlds' accounts), so nothing about the world's own past or future is kept here.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(crate) struct DateAsk {
-    /// The star's light on the world then over now.
-    pub starlight: f64,
-    /// The share of its sea still there.
-    pub sea_left: f64,
-    /// The share of its air still there, steam not counted.
-    pub air_left: f64,
-    /// The weight of the steam overhead, Pa.
-    pub steam_pa: f64,
-}
-
-impl DateAsk {
-    pub fn new(
-        starlight: Option<f64>,
-        sea_left: Option<f64>,
-        air_left: Option<f64>,
-        steam_pa: Option<f64>,
-    ) -> Result<Option<Self>, Response> {
-        if [starlight, sea_left, air_left, steam_pa]
-            .iter()
-            .all(Option::is_none)
-        {
-            return Ok(None);
-        }
-        let d = DateAsk {
-            starlight: starlight.unwrap_or(1.0),
-            sea_left: sea_left.unwrap_or(1.0),
-            air_left: air_left.unwrap_or(1.0),
-            steam_pa: steam_pa.unwrap_or(0.0),
-        };
-        let some = |x: f64| x >= 0.0 && x.is_finite();
-        let share = |x: f64| (0.0..=1.0).contains(&x);
-        if !(some(d.starlight) && some(d.steam_pa) && share(d.sea_left) && share(d.air_left)) {
-            return Err(err(
-                "bad_request",
-                "starlight: 0 or more times today's; sea_left and air_left: 0 to 1; steam_pa: 0 or more",
-            ));
-        }
-        Ok(Some(d))
-    }
-
-    /// The conditions at that date: the light scaled; the ground's mean
-    /// temperature moved as its bare temperature moves, under the greenhouse
-    /// of what air is left; steam's own heat over that; and no liquid once
-    /// the sea is gone.
-    fn conditions(&self, now: &Conditions) -> Conditions {
-        let mut c = now.clone();
-        c.flux_w_m2 *= self.starlight;
-        let bare = |flux| sse_physics::warmth::bare_k(flux, now.albedo);
-        let was = bare(now.flux_w_m2);
-        if was > 0.0 {
-            // Today's air holds its warmth in as a grey slab would
-            // ((1 + 3/4 tau)^(1/4) over the bare ground), and a slab with
-            // less air in it is that much clearer.
-            let holds = c.t_surface_k / was;
-            let h4 = holds * holds * holds * holds;
-            let thinned = if h4 > 1.0 && self.air_left < 1.0 {
-                m::sqrt(m::sqrt(1.0 + (h4 - 1.0) * self.air_left))
-            } else {
-                holds
-            };
-            c.t_surface_k = bare(c.flux_w_m2) * thinned;
-        }
-        c.pressure_bar *= self.air_left;
-        if self.steam_pa > 0.0 {
-            c.t_surface_k = c.t_surface_k.max(self.under_steam(&c));
-        }
-        if self.sea_left <= 0.0 {
-            c.liquid = None;
-            c.ocean_fraction = 0.0;
-        }
-        c
-    }
-
-    /// How hot steam makes the ground, K. Over a sea, no cooler than the sea
-    /// boils under that much steam. With the sea gone, the fit through steam
-    /// atmospheres (`sse.climate.steam_ground_temperature`), which starts at
-    /// 2.7 bar; below that the steam's share fades out with its weight.
-    fn under_steam(&self, c: &Conditions) -> f64 {
-        const FIT_FROM_PA: f64 = 2.7e5;
-        if self.sea_left > 0.0 {
-            return sse_physics::sheet_with("substances")
-                .boiling_k("h2o", self.steam_pa)
-                .map_or(0.0, |l| l.0);
-        }
-        let s_sun = sse_physics::constant_or_shipped("S_sun").unwrap_or(f64::INFINITY);
-        let light = (c.flux_w_m2 / s_sun).clamp(1.0, 30.0);
-        let hot = sse_physics::run(
-            "sse.climate.steam_ground_temperature",
-            &[self.steam_pa.max(FIT_FROM_PA), c.gravity_m_s2, light],
-        )
-        .map_or(0.0, |v| v[0]);
-        let share = (self.steam_pa / FIT_FROM_PA).min(1.0);
-        c.t_surface_k + (hot - c.t_surface_k) * share
-    }
-
+/// What a date does to whatever grows there.
+impl WorldDate {
     /// Why nothing grows then, if the date alone settles it.
     fn bars(&self, then: &Conditions, most_ground_k: f64) -> Option<&'static str> {
         if self.sea_left <= 0.0 {
@@ -162,34 +65,6 @@ impl DateAsk {
             && pa > 0.0
             && sse_physics::run("sse.life.fire_spread", &[o2 * pa / (pa + self.steam_pa)])
                 .is_ok_and(|s| s[0] > 0.0)
-    }
-
-    /// The date's air and warmth, for whoever draws it: all that lies on the
-    /// ground, the steam in it, and each gas's share of that.
-    fn said(&self, then: &Conditions) -> serde_json::Value {
-        let (dry, steam) = (then.pressure_bar, self.steam_pa / 1.0e5);
-        let all = dry + steam;
-        let mixed: f64 = then.gases.values().sum();
-        let mut gases = BTreeMap::new();
-        if all > 0.0 {
-            if mixed > 0.0 {
-                for (g, x) in &then.gases {
-                    gases.insert(g.as_str(), x / mixed * dry / all);
-                }
-            }
-            if steam > 0.0 {
-                *gases.entry("h2o").or_insert(0.0) += steam / all;
-            }
-        }
-        serde_json::json!({
-            "starlight": self.starlight,
-            "sea_left": self.sea_left,
-            "air_left": self.air_left,
-            "steam_pa": self.steam_pa,
-            "pressure_bar": all,
-            "gases": gases,
-            "t_surface_k": then.t_surface_k,
-        })
     }
 }
 

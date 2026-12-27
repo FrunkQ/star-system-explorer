@@ -75,7 +75,7 @@ test("in a look ahead the star is read as it is then, never from the kernel's pr
     readActivity: async (ask) => ((asked = { ...(ask.stars[0] as object), at_s: ask.at_s }), { ok: true, stars: [{ activity: {}, moment: {} } as never] }),
   };
   const subjects = [{ address: "sys/s", facts: [{ field: "teff_k", value: 5770 }, { field: "mass_sun", value: 1 }, { field: "radius_sun", value: 1 }] }] as never;
-  const then = { address: "sys/s", age_myr: 12_100, phase: "giant", mass_sun: 0.9, radius_sun: 150, teff_k: 3100 };
+  const then = { address: "sys/s", age_myr: 12_100, phase: "giant", mass_sun: 0.9, radius_sun: 150, teff_k: 3100, luminosity_sun: 1870 };
   const given = starGiven({ subjects, star_then: then }, "sys/s");
   const giant = await readLiveStar(reader, "sys", "sys/s", given, "system");
   assert.ok(typeof giant !== "string");
@@ -116,7 +116,7 @@ test("every age of a look ahead is read before it is shown, from the one in view
       return { ok: true, stars: ask.stars.map(() => ({ activity: {}, moment: {} }) as never) };
     },
   };
-  const ages = Array.from({ length: 20 }, (_, i) => ({ address: "ages/s", age_myr: 1000 + i, phase: i === 19 ? "black hole" : "giant", mass_sun: 1, radius_sun: 10 + i, teff_k: 4000 }));
+  const ages = Array.from({ length: 20 }, (_, i) => ({ address: "ages/s", age_myr: 1000 + i, phase: i === 19 ? "black hole" : "giant", mass_sun: 1, radius_sun: 10 + i, teff_k: 4000, luminosity_sun: 23 }));
   let told = 0;
   await readStarAges(reader, "ages", ages, 1010, () => told++, () => false);
   assert.deepEqual(asked.flatMap((a) => a.ages), [10, 11, 12, 13, 14, 15, 16, 17, 18, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map((i) => 1000 + i));
@@ -131,7 +131,7 @@ test("every age of a look ahead is read before it is shown, from the one in view
 
 test("a star that has become a black hole is not drawn as a glowing star", async () => {
   const reader: StarReader = { resolvedSystem: async () => ({ ok: true, result: { facts: {} } }), readActivity: async () => assert.fail("nothing to read") };
-  const given = starGiven({ subjects: [], star_then: { address: "sys/s", age_myr: 9.7, phase: "black hole", mass_sun: 5.5, radius_sun: 2.3e-5, teff_k: 3900 } }, "sys/s");
+  const given = starGiven({ subjects: [], star_then: { address: "sys/s", age_myr: 9.7, phase: "black hole", mass_sun: 5.5, radius_sun: 2.3e-5, teff_k: 3900, luminosity_sun: 0 } }, "sys/s");
   assert.equal(readingStar("sys/s", given), null);
   assert.match(String(await readLiveStar(reader, "sys", "sys/s", given)), /black hole/);
 });

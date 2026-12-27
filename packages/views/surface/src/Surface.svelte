@@ -103,7 +103,7 @@
   /** The ground's air at the date shown: its warmth, weight and optics as the kernel has them, and whether what the heat killed burns. */
   let thenRead = $state.raw<ThenAir | null>(null);
   const thenAir = $derived<ThenAir | null>(watching ? ((show?.then_air as ThenAir | null | undefined) ?? null) : thenRead);
-  const then_k = $derived(thenAir?.t_k ?? null);
+  const then_k = $derived(then?.t_surface_k || (thenAir?.t_k ?? null));
   /** Today's air as facts, which a date's air is worked out from. */
   let airToday: AirFacts | null = null;
   /** The date `thenRead` was read for (`dateKey`). */

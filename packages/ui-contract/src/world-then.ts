@@ -21,6 +21,10 @@ export interface WorldFate {
   sea_left?: number;
   air_left?: number;
   steam_pa?: number;
+  /** The star's light on it then over now, its mean temperature at the ground, and all the air on it, steam counted (TP11, kernel `world_date.rs`). */
+  starlight?: number;
+  t_surface_k?: number;
+  pressure_bar?: number;
   /** The world itself has gone from the system. */
   gone?: "swallowed" | "loosed";
 }
@@ -40,6 +44,9 @@ export interface WorldAtDate extends Required<UnderStar>, Pick<WorldFate, "seas_
   phase: string;
   /** The star's light on the world then over now. */
   starlight: number;
+  /** Its mean temperature at the ground, K, and all the air that lies on it, steam counted, bar. */
+  t_surface_k: number;
+  pressure_bar: number;
   /** The share of today's sea still there, 0 to 1. */
   sea_left: number;
   /** The share of today's air still there, 0 to 1, steam not counted. */
@@ -50,24 +57,27 @@ export interface WorldAtDate extends Required<UnderStar>, Pick<WorldFate, "seas_
 
 /**
  * The world `body` (going round the star as, or with, `orbiter`) at the date `scene` shows, or null when it shows today,
- * or when the star that ages is not the one that lights it (`star`).
+ * when the star that ages is not the one that lights it (`star`), or when the look ahead says nothing of this world.
  */
 export function worldAtDate(scene: Pick<SystemScene, "star_then" | "worlds_then" | "subjects">, body: string, orbiter: string, star: string | undefined, now: UnderStar): WorldAtDate | null {
   const s = scene.star_then;
   if (!s || (star && star !== s.address) || !now.orbit_m || !now.host_lsun) return null;
   const fate = { ...scene.worlds_then?.[orbiter], ...scene.worlds_then?.[body] };
+  // Swallowed or let go, it has no light to give the figures of: the view says so itself.
+  const { starlight = 0, t_surface_k = 0, pressure_bar = 0 } = fate;
+  if (!(starlight > 0) && !fate.gone) return null;
   const a_au = scene.subjects.find((x) => x.address === orbiter)?.orbit?.a_au;
   const orbit_m = a_au ? a_au * constant("au") : now.orbit_m;
-  // Its light from its size and temperature (Stefan and Boltzmann), over the Sun's.
-  const host_lsun = s.radius_sun ** 2 * (s.teff_k / constant("T_sun")) ** 4;
   return {
     age_myr: s.age_myr,
     phase: s.phase,
     star_k: s.teff_k,
     sun_radius: Math.min(0.999, (s.radius_sun * constant("R_sun")) / orbit_m),
-    host_lsun,
+    host_lsun: s.luminosity_sun,
     orbit_m,
-    starlight: (host_lsun / now.host_lsun) * (now.orbit_m / orbit_m) ** 2,
+    starlight,
+    t_surface_k,
+    pressure_bar,
     // A world with no accounts (an older look ahead) has its seas until the kernel dates their loss.
     sea_left: fate.sea_left ?? (fate.seas_lost_myr !== undefined ? 0 : 1),
     air_left: fate.air_left ?? 1,

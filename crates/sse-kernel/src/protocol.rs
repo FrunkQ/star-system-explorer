@@ -6830,6 +6830,11 @@ pub enum Response {
         horizon_myr: f64,
         events: Vec<FateEvent>,
         snapshots: Vec<FateSnapshot>,
+        /// TP11: every world of the system at each snapshot, its light, warmth
+        /// and air; absent when the universe holds no record of them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<FateClimate>>", optional)]
+        climates: Vec<FateClimate>,
         work_units: u32,
     },
     /// `import_v3`: `facts` maps address to field to `{value, evidence}`;
@@ -8467,6 +8472,7 @@ pub struct FateEvent {
 
 /// BV4: a look-ahead's star, planets and steps are the time crate's own
 /// shapes, one type from the ageing run to the screen.
+pub use crate::world_date::FateClimate;
 pub use sse_time::epoch::{PlanetNow as FatePlanet, Snapshot as FateSnapshot, StarNow as FateStar};
 
 /// A pack stack change recorded in the open universe.

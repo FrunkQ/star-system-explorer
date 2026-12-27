@@ -425,6 +425,12 @@ impl Kernel {
             })
             .collect();
         let snapshots = look.run.snapshots.clone();
+        // TP11: what those dates do to each world the universe has on record.
+        let set = sse_surface::settings();
+        let run = u.runs.get(&sp.system);
+        let climates = crate::adopt::worlds_at(&u.chronicle, &u.seed, &a, None, run, &set)
+            .map(|w| crate::world_date::through(&w, &set, sp, &snapshots))
+            .unwrap_or_default();
         let id = look.branch.hex();
         let label = u
             .chronicle
@@ -441,6 +447,7 @@ impl Kernel {
             horizon_myr: horizon,
             events,
             snapshots,
+            climates,
             work_units: u32::try_from(look.run.work).unwrap_or(u32::MAX),
         };
         u.branches.insert(id.clone(), look.branch);

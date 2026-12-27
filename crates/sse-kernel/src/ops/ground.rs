@@ -274,7 +274,7 @@ impl Kernel {
             packed: packed.unwrap_or(true),
             points: &points,
             suppose: suppose.unwrap_or(false),
-            date: living::DateAsk::new(starlight, sea_left, air_left, steam_pa)?,
+            date: crate::world_date::WorldDate::new(starlight, sea_left, air_left, steam_pa)?,
         })?;
         Ok(Response::LivingRead { living })
     }
