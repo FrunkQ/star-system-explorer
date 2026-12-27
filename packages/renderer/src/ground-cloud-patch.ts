@@ -4,7 +4,7 @@
 // (cloud-cover.ts, the same decks, seed and thresholds, as gpu-cloud-decks.ts draws them) is laid out once round the
 // site as a small table, share of cloud and optical depth, which the ground view's deck reads (gpu-weather.ts). Lumps
 // finer than the pattern's smallest octave (about 12 km on an Earth) stay the ground view's own. Presentation only.
-import { cloudBody, coverAbove, coverDetail, coverShare, type CloudDecks } from "./cloud-cover.ts";
+import { cloudBody, coverAbove, coverDetail, coverShare, coverThreshold, type CloudDecks } from "./cloud-cover.ts";
 import { NUM, type V3 } from "./ladder-noise.ts";
 import { CLOUD_G } from "./weather.ts";
 
@@ -17,10 +17,18 @@ const THICK = 2;
 /** The raining cloud laid over a site in a gap reaches this far, metres: smaller than the orbit view can show (fudge register, FE3-shower). */
 const SHOWER_M = 6000;
 
-/** The cloud it rains from over a site: the share of sky and the depth its own weather gives (ground-weather.ts `showerOver`). */
+/** The cloud it rains from over a site: the share of sky and the depth its own weather gives (ground-weather.ts `siteCloud`). */
 export interface Shower {
   cover: number;
   depth: number;
+}
+
+/** What the site's own weather says of the cloud there, which the orbit view's picture is too coarse to know: a cape in a cloudy sea is land. */
+export interface SiteCloud {
+  /** The site's share and depth for each deck, lowest first; null where the decks have no heights to tell them by. */
+  decks: Shower[] | null;
+  /** The cloud it rains from; null for none. */
+  rain: Shower | null;
 }
 
 export interface CloudPatch {
@@ -58,8 +66,11 @@ function deckAt(layer: Uint8Array, w: number, h: number, d: V3<number>): [number
 /** Optical depth from a slab's reflectance (weather.ts `slabReflectance` turned round). */
 const depthOf = (r: number) => (2 * r) / (Math.max(0.02, 1 - r) * (1 - CLOUD_G));
 
+/** A slab's reflectance from its optical depth: `depthOf` turned round. */
+const reflOf = (depth: number) => ((x) => x / (2 + x))(depth * (1 - CLOUD_G));
+
 /** One row of the table at a time, so the caller can let the page breathe between them. */
-export function* layPatch(decks: CloudDecks, site: { lat: number; lon: number }, radius_m: number, shower: Shower | null = null, n = PATCH_N, reach_m = PATCH_REACH_M): Generator<undefined, CloudPatch> {
+export function* layPatch(decks: CloudDecks, site: { lat: number; lon: number }, radius_m: number, own: SiteCloud | null = null, n = PATCH_N, reach_m = PATCH_REACH_M): Generator<undefined, CloudPatch> {
   const rad = Math.PI / 180;
   const [sa, ca, so, co] = [Math.sin(site.lat * rad), Math.cos(site.lat * rad), Math.sin(site.lon * rad), Math.cos(site.lon * rad)];
   const up: V3<number> = [ca * co, ca * so, sa];
@@ -69,8 +80,22 @@ export function* layPatch(decks: CloudDecks, site: { lat: number; lon: number },
   // coverAbove as the GPU reads it, from a table: this is asked several times a texel.
   const above = Float32Array.from({ length: 1025 }, (_, i) => coverAbove(i / 1024));
   const aboveAt = (x: number) => above[Math.round(Math.min(1, Math.max(0, x)) * 1024)]!;
+  // Each deck's cover and depth at the site is the site's own, giving way to the orbit picture's over the width of one of
+  // its texels, the least it can tell apart. The pattern is the same one, so where the two agree nothing moves
+  // (thresholds in the picture's own 255 steps).
+  const blur_m = (2 * Math.PI * radius_m) / decks.width;
+  const site_decks = own?.decks?.map((c) => [reflOf(c.depth), Math.round(coverThreshold(c.cover) * 255) / 255] as const);
+  const read = (k: number, d: V3<number>, r_m: number): [number, number] => {
+    const [refl, t] = deckAt(decks.layers[k]!, decks.width, decks.height, d);
+    const s = site_decks?.[k];
+    const w = s ? Math.exp(-((r_m / blur_m) ** 2)) : 0;
+    if (!s || w < 1e-3) return [refl, t];
+    // No cloud has no depth of its own to mix in.
+    const r = !(s[1] < 1) ? refl : t >= 1 || !(refl > 0) ? s[0] : refl + (s[0] - refl) * w;
+    return [r, t + (s[1] - t) * w];
+  };
   // Where the site has no cloud thick enough to hide the sun, its thin cloud is the deck (ground-weather.ts).
-  const here = decks.layers.map((l) => deckAt(l, decks.width, decks.height, up));
+  const here = decks.layers.map((_, k) => read(k, up, 0));
   const thin = !here.some(([r, t]) => depthOf(r) >= THICK && t < 1);
   const data = new Float32Array(n * n * 2);
   for (let j = 0; j < n; j++) {
@@ -85,8 +110,8 @@ export function* layPatch(decks: CloudDecks, site: { lat: number; lon: number },
       const texel_m = Math.max(1, (4 * rho * reach_m) / n);
       let clear = 1;
       let depth = 0;
-      decks.layers.forEach((layer, k) => {
-        const [refl, t] = deckAt(layer, decks.width, decks.height, d);
+      decks.layers.forEach((_, k) => {
+        const [refl, t] = read(k, d, r_m);
         if (t >= 1 || !(refl > 0) || (!thin && depthOf(refl) < THICK)) return;
         const off = decks.offsets[k]!;
         const q = d.map((x, ax) => x * decks.freq + off[ax]!) as V3<number>;
@@ -98,6 +123,7 @@ export function* layPatch(decks: CloudDecks, site: { lat: number; lon: number },
       });
       let share = 1 - clear;
       depth = share > 0 ? depth / share : 0;
+      const shower = own?.rain;
       if (shower) {
         const near = shower.cover * Math.exp(-((r_m / SHOWER_M) ** 2));
         if (near > share) [share, depth] = [near, Math.max(depth, shower.depth)];
@@ -113,8 +139,8 @@ export function* layPatch(decks: CloudDecks, site: { lat: number; lon: number },
 }
 
 /** The whole table, a few milliseconds of work at a time. */
-export async function readCloudPatch(decks: CloudDecks, site: { lat: number; lon: number }, radius_m: number, shower: Shower | null): Promise<CloudPatch> {
-  const rows = layPatch(decks, site, radius_m, shower);
+export async function readCloudPatch(decks: CloudDecks, site: { lat: number; lon: number }, radius_m: number, own: SiteCloud | null): Promise<CloudPatch> {
+  const rows = layPatch(decks, site, radius_m, own);
   for (;;) {
     const until = performance.now() + 6;
     while (performance.now() < until) {

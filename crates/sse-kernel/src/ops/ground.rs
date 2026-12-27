@@ -129,11 +129,17 @@ impl Kernel {
         let mut epoch_myr = 0.0;
         let mut raisers = None;
         let mut bare = None;
+        let mut map = None;
         let conditions = match (conditions, system, body) {
             (Some(c), _, _) => Some(c),
             (None, Some(system), Some(body)) => {
-                let (c, e, b, moons) = self.body_conditions(&system, &body, at_s)?;
+                let over = matches!(
+                    want.as_str(),
+                    "field" | "patch" | "place" | "report" | "column"
+                );
+                let (c, e, b, moons, m) = self.body_weather(&system, &body, at_s, over)?;
                 epoch_myr = e;
+                map = m;
                 if want == "place" {
                     bare = serde_json::from_value(c.clone())
                         .ok()
@@ -175,6 +181,7 @@ impl Kernel {
                 sea: sea.unwrap_or(false),
             }),
             atlas: self.observe.atlas.clone(),
+            map,
         })?;
         if let (Some((system, b, c)), Response::WeatherRead { data, .. }) = (bare, &mut read) {
             self.star_weather_into(&system, &b, &c, &mut data["airless"]);

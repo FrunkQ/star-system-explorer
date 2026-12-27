@@ -318,6 +318,114 @@ impl Stage for Land {
     };
 }
 
+/// A world's heights as the weather over it reads them: the map its climate's land and coasts are read from
+/// ([`Land`]), kept whole. A real world's is its measured one.
+pub enum BroadMap {
+    Measured {
+        heights: std::sync::Arc<crate::measured::Measured>,
+        seas: bool,
+    },
+    Grown(std::sync::Arc<GrownMap>),
+}
+
+/// Heights above the sea (or the datum of a world without one) on the Orbit-level plate grid, m.
+pub struct GrownMap {
+    grid: crate::plates::Grid,
+    elevation_m: Vec<f64>,
+    seas: bool,
+}
+
+impl BroadMap {
+    pub fn of(ask: &LandAsk<'_>) -> Result<Self, String> {
+        Ok(match measured_of(ask.measured)? {
+            Some(heights) => BroadMap::Measured {
+                heights,
+                seas: ask.oceans > 0.0,
+            },
+            None => BroadMap::Grown(sse_kept::get::<GrownLand>(ask)),
+        })
+    }
+
+    /// Height, m, and whether it is under the sea.
+    pub fn ground(&self, d: [f64; 3]) -> (f64, bool) {
+        let (h, seas) = match self {
+            // The level the climate's own land is read at.
+            BroadMap::Measured { heights, seas } => (heights.height(d, 1), *seas),
+            BroadMap::Grown(g) => (g.height(d), g.seas),
+        };
+        (h, seas && h <= 0.0)
+    }
+}
+
+impl GrownMap {
+    /// Smooth between the cells round a direction: each weighs less with distance and nothing past a cell and a half,
+    /// so a slope read across a cell's edge is the land's and not the edge's.
+    fn height(&self, d: [f64; 3]) -> f64 {
+        let reach = 1.5 * sse_core::math::PI / 2.0 / self.grid.n as f64;
+        let here = self.grid.cell_at(d);
+        let mut round = vec![here];
+        for a in self.grid.neighbours(here) {
+            for b in std::iter::once(a).chain(self.grid.neighbours(a)) {
+                if !round.contains(&b) {
+                    round.push(b);
+                }
+            }
+        }
+        let (mut sum, mut weight) = (0.0, 0.0);
+        for k in round {
+            let x = sse_core::sphere::angle(d, self.grid.dirs[k]) / reach;
+            let w = (1.0 - x * x).max(0.0) * (1.0 - x * x).max(0.0);
+            sum += w * self.elevation_m[k];
+            weight += w;
+        }
+        if weight > 0.0 {
+            sum / weight
+        } else {
+            self.elevation_m[here]
+        }
+    }
+}
+
+/// A grown world's heights for its weather (stage `weather.ground`).
+pub struct GrownLand;
+
+impl Stage for GrownLand {
+    const ID: &'static str = "weather.ground";
+    const VERSION: u32 = 1;
+    type Ask<'a> = LandAsk<'a>;
+    type Out = GrownMap;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |a| {
+        let (grid, elevation_m) = crate::climate::broad_heights(
+            a.settings,
+            a.envelope,
+            a.seed,
+            a.epoch_gyr,
+            a.oceans,
+            None,
+        );
+        GrownMap {
+            grid,
+            elevation_m,
+            seas: a.oceans > 0.0,
+        }
+    };
+}
+
+impl Weigh for GrownMap {
+    fn bytes(&self) -> usize {
+        // The heights, and the grid's directions, neighbours and edges.
+        self.elevation_m.len() * (8 + 24 + 32) + self.grid.n as usize * 8
+    }
+    fn fingerprint(&self) -> Key {
+        let mut h = sse_kept::Hashing::new("sse-surface.weather-ground");
+        h.bytes(&[self.seas as u8]);
+        for z in &self.elevation_m {
+            h.bytes(&z.to_le_bytes());
+        }
+        h.finish()
+    }
+}
+
 impl Weigh for Tile {
     /// The channels' own bytes (the tile is held as raw numbers; base64 and
     /// JSON are made only for the reply).
