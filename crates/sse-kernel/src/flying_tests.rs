@@ -798,6 +798,147 @@ fn a_craft_stranded_between_the_stars_drifts_off_any_system() {
     assert_eq!(r["type"], "error", "{r}");
 }
 
+/// A flight between the stars has a place and a speed all the way, and a
+/// cancel leaves the craft there at that speed: it never arrives.
+#[test]
+fn a_flight_between_the_stars_cancelled_part_way_drifts_at_the_speed_it_had() {
+    let mut k = open_with_tanks();
+    let (c, pc) = (sse_core::sheet::C, sse_core::sheet::PC);
+    // 1 g to 0.8 c, a coast of 1,000 days, 1 g down: each burn takes sinh w c/a at home and covers (cosh w - 1) c²/a.
+    let (g, beta) = (9.80665, 0.8);
+    let gamma = 1.0 / 0.6;
+    let burn_s = gamma * beta * c / g;
+    let coast_s = (1000 * D) as f64;
+    let d_pc = (2.0 * (gamma - 1.0) * c * c / g + beta * c * coast_s) / pc;
+    let a = T0 + 10 * D;
+    let b = a + (2.0 * burn_s + coast_s).round() as i64;
+    let leg = json!({ "from_s": a, "to_s": b, "mark": "planned",
+        "state": { "kind": "between_stars", "leg": { "from": "u:sol/sys:a", "to": "u:sol/sys:b", "means": "flight",
+            "from_pc": [1.0, 2.0, 3.0], "to_pc": [1.0, 2.0 + d_pc, 3.0], "distance_pc": d_pc, "peak_beta": beta, "coast": true } } });
+    let r = ask(
+        &mut k,
+        json!({"op": "commit_flight", "construct": SHIP, "legs": [leg], "at_s": 0}),
+    );
+    assert_eq!(r["type"], "flight_committed", "{r}");
+    let now = |k: &mut Kernel, t: i64| {
+        ask(k, json!({"op": "flight_now", "construct": SHIP, "at_s": t}))["now"].clone()
+    };
+    // Half way it is in the middle, at its peak speed; at the start it stands still.
+    let mid = (a + b) / 2;
+    let w = now(&mut k, mid);
+    let y = |w: &J| w["at_pc"][1].as_f64().unwrap() - 2.0;
+    let v = |w: &J| w["v_km_s"][1].as_f64().unwrap() * 1000.0;
+    assert!((y(&w) - 0.5 * d_pc).abs() < 1e-6, "{w}");
+    assert!((v(&w) / c - beta).abs() < 1e-9, "{w}");
+    assert_eq!(v(&now(&mut k, a)), 0.0);
+    // Under way its speed is how fast its place moves.
+    let t = a + (0.5 * burn_s) as i64;
+    let moved = (y(&now(&mut k, t + D)) - y(&now(&mut k, t - D))) * pc / (2 * D) as f64;
+    let said = v(&now(&mut k, t));
+    assert!((moved / said - 1.0).abs() < 1e-4, "{moved} against {said}");
+
+    let r = ask(
+        &mut k,
+        json!({"op": "change_flight", "construct": SHIP, "change": "cancel", "when_s": mid, "at_s": 0}),
+    );
+    assert!(
+        r["result"]["does"]
+            .as_str()
+            .unwrap()
+            .contains("80.0% of light speed"),
+        "{r}"
+    );
+    // Where it was, at the speed it had; long after the old arrival it is still going.
+    for t in [mid, b + 1000 * D] {
+        let w = now(&mut k, t);
+        assert_eq!(w["stage"], "adrift", "{w}");
+        assert!(w["arrive_s"].is_null(), "{w}");
+        let on = beta * c * (t - mid) as f64 / pc;
+        assert!((y(&w) - 0.5 * d_pc - on).abs() < 1e-6, "{w}");
+    }
+}
+
+/// A cancelled flight's drift is a place a new course can leave from: planned
+/// from where the craft is and how it moves, flown through the same door, it
+/// waits on its drift and reaches the world it was sent to.
+#[test]
+fn a_course_flown_from_a_drift_leaves_the_drift_and_arrives() {
+    let mut k = open();
+    let coast = leg(T0, T0 + 280 * D, "lambert");
+    let r = ask(
+        &mut k,
+        json!({"op": "commit_flight", "construct": SHIP, "legs": [coast], "at_s": 0, "fixture": "sol"}),
+    );
+    assert_eq!(r["type"], "flight_committed", "{r}");
+    let when = T0 + 100 * D;
+    let r = ask(
+        &mut k,
+        json!({"op": "change_flight", "construct": SHIP, "change": "cancel", "when_s": when, "at_s": 0, "fixture": "sol"}),
+    );
+    assert!(
+        r["result"]["does"]
+            .as_str()
+            .unwrap()
+            .contains("drifts on round the star"),
+        "{r}"
+    );
+    let now = |k: &mut Kernel, t: i64| {
+        ask(
+            k,
+            json!({"op": "flight_now", "construct": SHIP, "at_s": t, "fixture": "sol"}),
+        )["now"]
+            .clone()
+    };
+    let gap = |a: &J, b: &J| -> f64 {
+        let d = |i: usize| a["r_m"][i].as_f64().unwrap() - b["r_m"][i].as_f64().unwrap();
+        sse_nav::kepler::norm([d(0), d(1), d(2)])
+    };
+    // Ten days on it is asked to go to Mars after all.
+    let ask_s = when + 10 * D;
+    let here = now(&mut k, ask_s);
+    let from = json!({ "r_m": here["r_m"], "v_m_s": here["v_m_s"] });
+    let plan = ask(
+        &mut k,
+        json!({"op": "plan_route", "fixture": "sol", "depart_s": ask_s, "from": from, "to": "Mars",
+            "ship": { "exhaust_km_s": 100.0, "wet_t": 400.0, "dry_t": 100.0, "accel_g": 1.0 } }),
+    );
+    let c = plan["plan"]["candidates"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{plan}"))
+        .iter()
+        .find(|c| c["kind"] == "lambert" || c["kind"] == "hohmann")
+        .unwrap_or_else(|| panic!("{plan}"))
+        .clone();
+    let leave = c["depart_s"].as_f64().unwrap().round() as i64;
+    let to_s = c["arrive_s"].as_f64().unwrap().round() as i64;
+    let drifted = now(&mut k, leave);
+    let new = json!({ "from_s": ask_s, "to_s": to_s, "mark": "planned", "state": { "kind": "course", "course": { "kind": "planned",
+        "course": { "from": from, "to": "Mars", "course": "lambert", "means": "course",
+            "wait_days": (leave - ask_s) as f64 / 86400.0, "home_days": (to_s - ask_s) as f64 / 86400.0 } } } });
+    let r = ask(
+        &mut k,
+        json!({"op": "commit_flight", "construct": SHIP, "legs": [new], "at_s": 0, "fixture": "sol"}),
+    );
+    assert_eq!(r["type"], "flight_committed", "{r}");
+    assert_eq!(r["flight"]["notes"], json!([]), "{r}");
+    // It is still on its drift when the burn comes, and in orbit round Mars at the end.
+    let w = now(&mut k, leave);
+    assert!(gap(&w, &drifted) < 1000.0, "{w} against {drifted}");
+    let w = now(&mut k, to_s + D);
+    assert_eq!(w["with"], "Mars", "{w}");
+    // A steady burn from a drift says it is not worked out, and invents no path.
+    let mut hard = new.clone();
+    hard["state"]["course"]["course"]["course"] = json!("torch");
+    let r = ask(
+        &mut k,
+        json!({"op": "solve_flight", "piece": hard, "fixture": "sol", "accel_g": 0.1}),
+    );
+    assert!(
+        r["notes"][0].as_str().unwrap().contains("from a drift"),
+        "{r}"
+    );
+}
+
 #[test]
 fn cancelling_a_capture_on_a_path_that_meets_the_ground_is_deadly() {
     // Falling in to Mars on a hyperbola whose periapsis is under the ground.

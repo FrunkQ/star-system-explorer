@@ -392,6 +392,13 @@ pub struct Leg {
     /// In-system legs: speed over escape at the destination before the arrival burn, m/s.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arrive_v_inf_m_s: Option<f64>,
+    /// Flights between the stars: where the leg starts and ends, parsecs in
+    /// the galaxy frame of the star map, so the ship has a place all the way.
+    /// A jump has none: its rule gives it no place between its ends.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_pc: Option<[f64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_pc: Option<[f64; 3]>,
     /// The standing link this leg runs along (a gate pair, a charted lane), by id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<String>,
@@ -632,6 +639,8 @@ impl LegMaker for Interstellar<'_> {
                                 ship_days: days(f.ship_s),
                                 propellant_t: f.propellant_t,
                                 peak_beta: Some(f.peak_beta),
+                                from_pc: Some(a.xyz_pc),
+                                to_pc: Some(b.xyz_pc),
                                 coast: f.coast,
                                 jump_fuel_left_t: jf,
                                 propellant_left_t: pr - f.propellant_t,
@@ -687,6 +696,8 @@ impl Leg {
             course: None,
             wait_days: None,
             arrive_v_inf_m_s: None,
+            from_pc: None,
+            to_pc: None,
             link: None,
             words: String::new(),
             dose_msv: None,

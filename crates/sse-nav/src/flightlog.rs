@@ -462,10 +462,13 @@ pub struct At {
     /// leg says enough to work it out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub progress: Option<f64>,
-    /// Off any system (adrift between the stars): its place in the galaxy
+    /// Off any system (flying or adrift between the stars): its place in the galaxy
     /// frame at this second, parsecs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at_pc: Option<V3>,
+    /// Off any system: how it moves in that frame, km/s against the stars.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub v_km_s: Option<V3>,
 }
 
 /// Where bodies are: the star at the origin, each body on its orbit.
@@ -577,6 +580,7 @@ impl FlightLog {
                 mark: None,
                 progress: None,
                 at_pc: None,
+                v_km_s: None,
                 words: if before {
                     "before its log begins".into()
                 } else {
@@ -593,6 +597,7 @@ impl FlightLog {
             words,
             progress: None,
             at_pc: None,
+            v_km_s: None,
         };
         let t = Instant::seconds(t_s);
         match &p.state {
@@ -608,6 +613,7 @@ impl FlightLog {
                         words: format!("in orbit around {}", eph.name_of(around)),
                         progress: None,
                         at_pc: None,
+                        v_km_s: None,
                     }
                 }
                 None => blank(
@@ -642,6 +648,7 @@ impl FlightLog {
                                     words: format!("on its way to {to}, solved to arrive on time"),
                                     progress: None,
                                     at_pc: None,
+                                    v_km_s: None,
                                 }
                             }
                             None => blank(
@@ -678,6 +685,7 @@ impl FlightLog {
                         },
                         progress: None,
                         at_pc: None,
+                        v_km_s: None,
                     },
                     None => blank("course", None, "on a planned course".into()),
                 }
@@ -696,6 +704,7 @@ impl FlightLog {
                     },
                     progress: None,
                     at_pc: None,
+                    v_km_s: None,
                 }
             }
             State::Aloft { body, p_bar, .. } => {
@@ -713,6 +722,7 @@ impl FlightLog {
                     ),
                     progress: None,
                     at_pc: None,
+                    v_km_s: None,
                 }
             }
             State::Docked { to } => blank("docked", Some(to.clone()), format!("docked with {to}")),
@@ -732,7 +742,11 @@ impl FlightLog {
             } => crate::flightplan::at_solved(c, p, t_s, eph),
             State::BetweenStars { leg } => {
                 let mut a = blank("between_stars", None, "between stars".into());
-                a.progress = crate::flightplan::star_progress(leg, p, t_s);
+                a.progress = crate::flightplan::star_progress(leg, p, t_s).map(|x| x.0);
+                if let Some((at, v)) = crate::flightplan::star_place(leg, p, t_s) {
+                    a.at_pc = Some(at);
+                    a.v_km_s = Some(v);
+                }
                 a
             }
             State::Adrift {
@@ -751,6 +765,7 @@ impl FlightLog {
                 };
                 let mut a = blank("adrift", None, words);
                 a.at_pc = Some(adrift_at(at_pc, v_km_s, *epoch_s, t_s));
+                a.v_km_s = Some(*v_km_s);
                 a
             }
             State::Track { file } => blank("track", None, format!("on a recorded track ({file})")),

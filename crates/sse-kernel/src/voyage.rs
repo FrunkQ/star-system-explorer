@@ -425,6 +425,14 @@ mod tests {
         let leg = &v["voyage"]["voyage"]["legs"][0];
         assert_eq!(leg["means"], "flight", "{v}");
         assert!(leg["ship_days"].as_f64() < leg["home_days"].as_f64());
+        // It says where it starts and ends, as far apart as it is long.
+        let end = |e: &str, i: usize| leg[e][i].as_f64().unwrap();
+        let ends = ["from_pc", "to_pc"].map(|e| [0, 1, 2].map(|i| end(e, i)));
+        let d = sse_nav::voyage::dist(&ends[0], &ends[1]);
+        assert!(
+            (d - leg["distance_pc"].as_f64().unwrap()).abs() < 1e-9,
+            "{leg}"
+        );
         // A chemical ship refuses, in words.
         let req = serde_json::json!({
             "op": "plan_voyage", "from": from, "to": to, "ship": "chemical-transfer"

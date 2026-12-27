@@ -344,13 +344,13 @@ fn between_the_stars_the_share_flown_follows_the_relativistic_flight() {
     }))
     .unwrap();
     let leg = json!({ "means": "flight", "distance_pc": 1.2, "home_days": 1000.0, "peak_beta": 0.6, "coast": false });
-    assert_eq!(star_progress(&leg, &p, 0), Some(0.0));
-    assert!((star_progress(&leg, &p, 500 * D).unwrap() - 0.5).abs() < 1e-9);
-    assert_eq!(star_progress(&leg, &p, 1000 * D), Some(1.0));
-    let early = star_progress(&leg, &p, 100 * D).unwrap();
+    assert_eq!(star_progress(&leg, &p, 0), Some((0.0, 0.0)));
+    assert!((star_progress(&leg, &p, 500 * D).unwrap().0 - 0.5).abs() < 1e-9);
+    assert_eq!(star_progress(&leg, &p, 1000 * D), Some((1.0, 0.0)));
+    let early = star_progress(&leg, &p, 100 * D).unwrap().0;
     assert!(early < 0.1, "{early}: slow at first");
     let coasting = json!({ "means": "flight", "distance_pc": 2.0, "home_days": 1000.0, "peak_beta": 0.9, "coast": true });
-    let q = star_progress(&coasting, &p, 500 * D).unwrap();
+    let q = star_progress(&coasting, &p, 500 * D).unwrap().0;
     assert!((q - 0.5).abs() < 1e-9, "{q}");
     let jump = json!({ "means": "jump", "distance_pc": 2.0, "home_days": 7.0 });
     assert_eq!(star_progress(&jump, &p, 3 * D), None);

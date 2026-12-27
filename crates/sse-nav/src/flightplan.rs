@@ -68,6 +68,7 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
         },
         progress: None,
         at_pc: None,
+        v_km_s: None,
     };
     match c {
         Course::Coast {
@@ -269,6 +270,28 @@ fn coast(
     Some((el, sub(r1, start), sub(r2, end)))
 }
 
+/// Where a craft with no world beside it is and how it moves, m and m/s in
+/// the star's frame: what a leg leaves from when it leaves a drift.
+#[derive(serde::Deserialize)]
+struct Drift {
+    r_m: V3,
+    v_m_s: V3,
+}
+
+/// The plane of a coast from a drift: through the star and both ends, turned
+/// the prograde way (the way the planner's Lambert solver reads it). The
+/// drift's own plane, `r1` by `v1`, where the ends lie in line with the star.
+fn transfer_plane(r1: V3, r2: V3, v1: V3) -> V3 {
+    let n = cross(unit(r1), unit(r2));
+    if norm(n) < 1e-9 {
+        cross(r1, v1)
+    } else if n[2] < 0.0 {
+        scale(n, -1.0)
+    } else {
+        n
+    }
+}
+
 /// One world's end of a leg (TV2, design section 6): the parking orbit the
 /// planner prices escape and capture from (`parking_radii` body radii, as
 /// `courses::end_burn` reads it), the world's GM, and the radius of its
@@ -427,6 +450,11 @@ fn rv_at(eph: &dyn Ephemeris, name: &str, t: i64) -> V3 {
 /// the kept parking orbit round the world it reaches, open-ended (a later
 /// piece takes over). With no parking rule, or a world whose size is not
 /// known, that end is the world's centre, as before TV2.
+///
+/// A leg may leave from a drift instead of a world: `from` is then where the
+/// craft is and how it moves in the star's frame at the leg's start
+/// (`{r_m, v_m_s}`, the shape `plan_route` takes). It has no parking orbit,
+/// and any wait is spent drifting on round the star.
 pub fn solve_leg(
     leg: &serde_json::Value,
     p: &Piece,
@@ -434,9 +462,13 @@ pub fn solve_leg(
     parking_radii: Option<f64>,
     accel_m_s2: Option<f64>,
 ) -> Result<Vec<Piece>, String> {
-    let from = leg["from"]
-        .as_str()
-        .ok_or("the leg names no place it leaves")?;
+    let drift: Option<Drift> = serde_json::from_value(leg["from"].clone()).ok();
+    let from = match &drift {
+        Some(_) => "where it drifts",
+        None => leg["from"]
+            .as_str()
+            .ok_or("the leg names no place it leaves")?,
+    };
     let to = leg["to"]
         .as_str()
         .ok_or("the leg names no place it goes to")?;
@@ -444,17 +476,34 @@ pub fn solve_leg(
     let kind = leg["course"].as_str().unwrap_or("lambert");
     let depart = crate::flightlog::planned_departure(p, leg);
     let (t0, t1) = (Instant::seconds(depart), Instant::seconds(end));
-    let (r1, v1b, _) = eph
-        .body(from, t0)
-        .ok_or_else(|| format!("{from} is not in this system"))?;
+    let mu = eph.star_mu();
+    // The path a drifting craft waits on, round the star.
+    let mut adrift: Option<OrbitElements> = None;
+    let (r1, v1b) = match &drift {
+        Some(d) if depart > p.from_s => {
+            let el = elements_from_state(d.r_m, d.v_m_s, mu, p.from_s)
+                .ok_or("the drift it starts from gives no path to wait on")?;
+            adrift = Some(el);
+            el.state(mu, (depart - p.from_s) as f64)
+        }
+        Some(d) => (d.r_m, d.v_m_s),
+        None => {
+            let (r, v, _) = eph
+                .body(from, t0)
+                .ok_or_else(|| format!("{from} is not in this system"))?;
+            (r, v)
+        }
+    };
     let (r2, v2b, _) = eph
         .body(to, t1)
         .ok_or_else(|| format!("{to} is not in this system"))?;
-    let mu = eph.star_mu();
     let tof = (end - depart) as f64;
-    let ef = end_of(from, r1, eph, parking_radii);
+    let ef = match drift {
+        Some(_) => None,
+        None => end_of(from, r1, eph, parking_radii),
+    };
     let et = end_of(to, r2, eph, parking_radii);
-    if depart > p.from_s {
+    if depart > p.from_s && drift.is_none() {
         let pr = parking_radii.ok_or("the stack gives no parking rule (base-nav parking_radii)")?;
         if ef.is_none() {
             return Err(format!(
@@ -482,6 +531,12 @@ pub fn solve_leg(
     let mut flights: Vec<Piece> = vec![];
     if tof > 0.0 {
         match kind {
+            // Both take the craft as starting beside a world: a drift's own speed has no place in them.
+            "torch" | "spiral" if drift.is_some() => {
+                return Err(
+                    "a steady burn from a drift is not worked out yet; a coasting course is".into(),
+                );
+            }
             "torch" | "spiral" => {
                 // From parking orbit to parking orbit; the flight itself is TV1's closed form.
                 let a = match (&ef, &wait_el) {
@@ -542,7 +597,11 @@ pub fn solve_leg(
                     }
                 };
                 let (tof1, tof2) = ((t_pass - depart) as f64, (end - t_pass) as f64);
-                let (el1, _, _) = coast(r1, plane(r1, v1b), rv, tof1, mu, depart)
+                let first = match &drift {
+                    Some(_) => transfer_plane(r1, rv, v1b),
+                    None => plane(r1, v1b),
+                };
+                let (el1, _, _) = coast(r1, first, rv, tof1, mu, depart)
                     .ok_or_else(|| format!("no coast from {from} meets {vb} in time"))?;
                 let (el2, _, _) = coast(rv, plane(rv, vv), r2, tof2, mu, t_pass)
                     .ok_or_else(|| format!("no coast from {vb} meets {to} in time"))?;
@@ -718,7 +777,10 @@ pub fn solve_leg(
                 }
             }
             _ => {
-                let normal = cross(r1, v1b);
+                let normal = match &drift {
+                    Some(_) => transfer_plane(r1, r2, v1b),
+                    None => cross(r1, v1b),
+                };
                 let normal = if norm(normal) > 0.0 {
                     normal
                 } else {
@@ -820,7 +882,20 @@ pub fn solve_leg(
         }
     }
     let mut out = vec![];
-    if depart > p.from_s {
+    if let Some(elements) = adrift {
+        out.push(piece(
+            p.from_s,
+            Some(depart),
+            State::Orbit {
+                around: "star".into(),
+                elements,
+            },
+            Some(format!(
+                "drifting on for {} days until the burn",
+                m::round((depart - p.from_s) as f64 / DAY_S)
+            )),
+        ));
+    } else if depart > p.from_s {
         let (e, el) = (ef.as_ref().expect("checked"), wait_el.expect("checked"));
         out.push(piece(
             p.from_s,
@@ -888,7 +963,10 @@ pub fn solve_leg(
             .find(|q| matches!(q.state, State::Course { .. }));
         for (q, t, world, e) in [(first, depart, from, &ef), (last, end, to, &et)] {
             let Some(q) = q else { continue };
-            let (rb, _, _) = eph.body(world, Instant::seconds(t)).ok_or("no world")?;
+            let rb = match (&drift, t == depart) {
+                (Some(_), true) => r1,
+                _ => eph.body(world, Instant::seconds(t)).ok_or("no world")?.0,
+            };
             let want = e.as_ref().map_or(0.0, |e| e.r_park);
             let gap = (norm(sub(place(q, t)?, rb)) - want).abs();
             if gap.is_nan() || gap > ENDS_MEET_M {
@@ -899,11 +977,11 @@ pub fn solve_leg(
     Ok(out)
 }
 
-/// Between the stars: the share of the distance flown at `t_s`, from the
-/// relativistic closed form the voyage planner prices the leg with (steady
+/// Between the stars: the share of the distance flown at `t_s` and the speed
+/// then, m/s against the stars, from the relativistic closed form the voyage planner prices the leg with (steady
 /// proper acceleration to the peak speed, an optional coast, the same
 /// braking). A jump gives none: the pack's rule says it has no place.
-pub(crate) fn star_progress(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<f64> {
+pub(crate) fn star_progress(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<(f64, f64)> {
     if leg["means"].as_str() == Some("jump") {
         return None;
     }
@@ -932,15 +1010,27 @@ pub(crate) fn star_progress(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Opt
     }
     let ta = (c / a * sh).min(0.5 * span);
     let x = |t: f64| c * c / a * (m::sqrt(1.0 + (a * t / c) * (a * t / c)) - 1.0);
+    let v = |t: f64| a * t / m::sqrt(1.0 + (a * t / c) * (a * t / c));
     let whole = 2.0 * x(ta) + beta * c * (span - 2.0 * ta);
-    let at = if t <= ta {
-        x(t)
+    let (at, speed) = if t <= ta {
+        (x(t), v(t))
     } else if t <= span - ta {
-        x(ta) + beta * c * (t - ta)
+        (x(ta) + beta * c * (t - ta), beta * c)
     } else {
-        whole - x(span - t)
+        (whole - x(span - t), v(span - t))
     };
-    Some((at / whole).clamp(0.0, 1.0))
+    Some(((at / whole).clamp(0.0, 1.0), speed))
+}
+
+/// Where a leg between the stars puts the craft at `t_s` and how it moves,
+/// in the galaxy frame of the star map (parsecs, km/s): the share flown laid
+/// along the straight line between the leg's ends (`from_pc`, `to_pc`). None
+/// for a jump, and for a leg that does not say where its ends are.
+pub(crate) fn star_place(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<(V3, V3)> {
+    let (f, speed) = star_progress(leg, p, t_s)?;
+    let end = |k: &str| serde_json::from_value::<V3>(leg.get(k)?.clone()).ok();
+    let (a, b) = (end("from_pc")?, end("to_pc")?);
+    Some((lerp(a, b, f), scale(unit(sub(b, a)), speed / 1000.0)))
 }
 
 impl FlightLog {

@@ -1931,6 +1931,41 @@ pub(crate) fn cancel_outcome(
             "safe",
         ),
         State::Gone { .. } => (None, "nothing to cancel: it is gone".into(), "safe"),
+        State::Adrift { .. } => (
+            None,
+            "goes on drifting between the stars until a new course is flown".into(),
+            "high",
+        ),
+        // Between the stars under its own engines: they stop, and it keeps the place and the speed it had.
+        State::BetweenStars { leg } if log.at(t_s, eph).at_pc.is_some() => {
+            let at = log.at(t_s, eph);
+            let v = at.v_km_s.unwrap_or_default();
+            let c_km_s = sse_physics::in_force().constants().c / 1000.0;
+            let percent = 100.0 * sse_nav::kepler::norm(v) / c_km_s;
+            let name = |k: &str| leg[k].as_str().map(str::to_string);
+            let drift = Piece {
+                from_s: t_s,
+                to_s: None,
+                state: State::Adrift {
+                    at_pc: at.at_pc.expect("checked"),
+                    v_km_s: v,
+                    epoch_s: t_s,
+                    from: name("from"),
+                    to: name("to"),
+                },
+                mark: p.mark,
+                src: None,
+                why: Some("flight cancelled: drifting at the speed it had".into()),
+                writer: None,
+            };
+            (
+                Some(drift),
+                format!(
+                    "engines stop: drifts on between the stars at {percent:.1}% of light speed"
+                ),
+                "high",
+            )
+        }
         _ => {
             // On its way: the engine stops and the craft keeps the path it is on, round the world whose pull it is
             // in (a hyperbola's world) or round the star.
