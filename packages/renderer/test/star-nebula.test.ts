@@ -45,6 +45,15 @@ test("from a world it is the space view's shell about that world's own eye, its 
   assert.ok(Math.abs(from.cubes[0][2][0] - 0.6) < 1e-12 && Math.abs(from.cubes[0][2][2] - 0.8) < 1e-12, "the first faces the star");
 });
 
+test("a film's sky holds it four times as finely, with fainter wisps kept apart, and no brighter", () => {
+  const at = (fine: boolean) => shellOver(shell(2), 2 * AU, [0, 0, 1], 1e5, fine)!;
+  const [plain, film] = [at(false), at(true)];
+  assert.equal(film.dots, 4 * plain.dots);
+  assert.equal(film.gain, plain.gain);
+  assert.deepEqual(film.on_ground, plain.on_ground);
+  assert.notEqual(film.cloud.key, plain.cloud.key, "drawn again when the sky's own size changes");
+});
+
 test("too bright for the view, it is held down and says so", () => {
   const s = shell(2);
   const mean = shellLuminance(s);
