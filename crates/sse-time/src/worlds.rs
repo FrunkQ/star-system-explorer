@@ -11,7 +11,7 @@
 //!   than hydrogen climbs through the rest of the air
 //!   (`sse.atmosphere.diffusion_limited_escape`).
 //! - **rust**: the oxygen that hydrogen leaves behind goes into the hot rock.
-//! - **shed**: what is left of that light drives off the rest of the air, once
+//! - **escape**: what is left of that light drives off the rest of the air, once
 //!   it is hard enough to lift it (`sse.atmosphere.light_driven_loss`).
 //! - **strip**: the star's wind drags air off as it blows past
 //!   (`sse.atmosphere.wind_stripped`).
@@ -588,7 +588,7 @@ fn write(
         post("rust", &air, &rock, amounts(0, gone_o, 0))?;
         let off_dry = dry - whole(h.air);
         let by_light = whole(lit).clamp(0, off_dry);
-        post("shed", &air, &gas, amounts(0, 0, by_light))?;
+        post("escape", &air, &gas, amounts(0, 0, by_light))?;
         post(
             "strip",
             &air,
