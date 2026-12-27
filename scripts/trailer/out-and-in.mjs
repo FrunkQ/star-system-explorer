@@ -161,6 +161,8 @@ try {
         : "[data-nearby-name]{visibility:hidden!important}"}
       /* The player's own room fills the window too, so its ring lands where the picture puts the destination. */
       [data-journey-player] .room{position:fixed!important;inset:0!important}
+      /* From the galaxy on the picture is the whole room's, let in through the square at first: the film has it whole from the start. */
+      [data-journey-player] .layer{clip-path:none!important}
       .area-card,.camera-at{translate:-20000px 0!important}
       body:has([data-journey-room]) canvas{visibility:visible!important} body:has([data-journey-room]) [data-journey-player]{background:transparent!important}`,
   });
@@ -202,7 +204,9 @@ try {
   } else await press("[data-journey-go]");
   let still = 0;
   for (let step = 0; !web && step < 90 * fps; step++) {
-    await page.evaluate((ms) => globalThis.ssePictureTime.step(ms), 1000 / fps);
+    // The last millisecond on its own: a view in space draws one step behind the journey's marks.
+    await wind(1000 / fps - 1);
+    await wind(1);
     const s = await page
       .evaluate(() => {
         const p = document.querySelector("[data-journey-player]");

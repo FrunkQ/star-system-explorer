@@ -98,7 +98,7 @@ The cosmos chain is computed, not tabulated, so a changed Ωc really does follow
 
 ### 3.4 Dark energy and the voids
 
-What is true, and already built: `Cosmology` is flat with a cosmological constant. It sets how fast the universe expands and, through the growth factor, how fast matter can still gather. About 4 Gyr ago it began to win, and structure growth has been slowing since. In the far future it freezes the web and isolates each bound group (Nagamine and Loeb 2003, doi:10.1016/S1384-1076(03)00072-2; Busha et al. 2003, doi:10.1086/378043). That is G8's material.
+What is true, and already built: `Cosmology` is flat with a cosmological constant. It sets how fast the universe expands and, through the growth factor, how fast matter can still gather. About 4 Gyr ago it began to win, and structure growth has been slowing since. In the far future it freezes the web and isolates each bound group (Nagamine and Loeb 2003, doi:10.1016/S1384-1076(02)00234-8; Busha et al. 2003, doi:10.1086/378043). That is G8's material.
 
 What is true about voids: a void expands faster than the average, by roughly 10 to 15% for a deep one, because there is too little matter inside to slow it. Matter moves outward to the walls. Small voids merge into larger ones (Sheth and van de Weygaert 2004, doi:10.1111/j.1365-2966.2004.07661.x). The web's one Zel'dovich step already does this draining. Dark energy has the same density inside a void as anywhere else. Its part is that a void is the first place where it outweighs matter.
 

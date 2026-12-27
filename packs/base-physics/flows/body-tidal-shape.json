@@ -72,7 +72,7 @@
   ],
   "tests": [
     {
-      "name": "Io (Thomas et al. 1998, Galileo: 1829.4 by 1819.4 by 1815.7 km; C 0.37685, Anderson et al. 2001)",
+      "name": "Io (Archinal et al. 2011, the IAU's figure: 1829.4 by 1819.4 by 1815.7 km; C 0.37685, Anderson et al. 2001)",
       "inputs": {
         "mass": {
           "value": 8.9319e+22,
