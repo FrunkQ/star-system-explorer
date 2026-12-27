@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { strongest, type FacesHere } from "../../../ui-contract/src/index.ts";
+  import { sayNumber, strongest, type FacesHere } from "../../../ui-contract/src/index.ts";
   import { CALM, FACE_IRIS, FACE_LID, FacePlay, facePicture, poseOf, type FaceStyle, type PoseData } from "../../../renderer/src/index.ts";
 
   let { faces, feelings, drafted }: {
@@ -23,7 +23,7 @@
   const is = $derived(drafted ? strongest(drafted, faces) : was);
   const poses = $derived(new Map(Object.entries(faces.expressions).map(([k, v]) => [k, poseOf(v as PoseData)])));
   const label = (f: typeof was) => (f ? faces.expressions[f.face]!.label : "Calm");
-  const why = (f: typeof was) => (f ? `${f.feeling.replace(/^[a-z]+\./, "")} ${Number(f.level.toFixed(2))}, its strongest feeling` : "nothing is felt enough to show");
+  const why = (f: typeof was) => (f ? `${f.feeling.replace(/^[a-z]+\./, "")} ${sayNumber(f.level, 2)}, its strongest feeling` : "nothing is felt enough to show");
   const changed = $derived((was?.face ?? null) !== (is?.face ?? null));
 
   let canvas = $state<HTMLCanvasElement | null>(null);
@@ -47,7 +47,7 @@
 </script>
 
 <figure class="face" data-flow-face={is?.face ?? "calm"} data-face-changed={changed || undefined}>
-  <div class="hull"><canvas bind:this={canvas} width={W} height={H} aria-hidden="true"></canvas></div>
+  <div class="hull" style="background: {FACE_LID}"><canvas bind:this={canvas} width={W} height={H} aria-hidden="true"></canvas></div>
   <figcaption aria-live="polite">
     <b>{label(is)}</b>
     <span>{why(is)}</span>
@@ -66,7 +66,6 @@
     padding: 2px 10px;
     border: var(--sse-line) solid var(--sse-ink);
     border-radius: 48% 48% 14px 14px;
-    background: #c9c4b8;
   }
   canvas {
     display: block;
