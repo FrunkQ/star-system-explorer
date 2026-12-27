@@ -262,6 +262,7 @@ function place(ix: RollIndex, log: RollLog | undefined, t: number, opts: RollOpt
   const k = p.state.kind;
   if (k === "orbit" && p.state.around) return { key: p.state.around, label: labelOf(p.state.around), rank: rankOf(p.state.around), where: "in orbit", mark, ...(why ? { why } : {}) };
   if (k === "landed" && p.state.body) return { key: p.state.body, label: labelOf(p.state.body), rank: rankOf(p.state.body), where: "on the surface", mark, ...(why ? { why } : {}) };
+  if (k === "aloft" && p.state.body) return { key: p.state.body, label: labelOf(p.state.body), rank: rankOf(p.state.body), where: "afloat in its air", mark, ...(why ? { why } : {}) };
   if (k === "docked" && p.state.to && depth < 4) {
     const host = ix.logs.get(p.state.to);
     const at = place(ix, host, t, opts, depth + 1);

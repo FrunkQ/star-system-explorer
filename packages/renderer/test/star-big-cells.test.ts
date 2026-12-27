@@ -33,6 +33,34 @@ test("the large cells' contrast follows their flow: half a per cent on the Sun, 
   assert.equal(bigCellContrast(null), 0);
 });
 
+test("a swollen star is not lit from one side, and its edge fades over its own air", () => {
+  // Varrow at its largest (10.205 billion years): few large cells under a granulation nine cells across.
+  const r = 1.35e11;
+  const s = star(r, 2950, { pressure_scale_height_m: 3.9e9, granule_size_m: 3.1e10, granule_lifetime_s: 2.38e6, supergranule_size_m: 7.7e11, supergranule_lifetime_s: 5.95e8, speed_m_s: 6000, sound_speed_m_s: 4600, granules_across: 8.77, network_cells: 0.386 });
+  const n = 128;
+  for (const lives of [0.3, 40.6, 900.1, 5000.7]) {
+    const face = { width: n, data: new Uint8ClampedArray(n * n * 4) };
+    drawStarNow(face, null, s, { t: lives * 2.38e6, clock: 0, span: 0, calm: false, light: "visible", disc: 0.92, seen_px: 600, lat_deg: 10, lon_view_deg: 0, disc_deg: 20, reach_deg: 0 });
+    // Each quarter of the disc's inner part: linear enough in red to compare.
+    const q = [0, 0, 0, 0];
+    const k = [0, 0, 0, 0];
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const [dx, dy] = [x - 63.5, y - 63.5];
+        if (Math.hypot(dx, dy) > 45) continue;
+        const i = (dx > 0 ? 1 : 0) + (dy > 0 ? 2 : 0);
+        q[i]! += face.data[(y * n + x) * 4]!;
+        k[i]!++;
+      }
+    const m = q.map((v, i) => v / k[i]!);
+    assert.ok(Math.min(...m) > 0.75 * Math.max(...m), `quarters ${m.map(Math.round)} at ${lives} lives`);
+    // Along a row out through the limb the cover falls over several dots, not in one.
+    const row = Array.from({ length: 64 }, (_, i) => face.data[(64 * n + 64 + i) * 4 + 3]!);
+    assert.ok(row.filter((a) => a > 20 && a < 235).length >= 2, `edge ${row.slice(50)}`);
+    assert.ok(row[63]! < 40, "clear by the square's edge");
+  }
+});
+
 test("a red supergiant's large cells are few; the count is the kernel's, never fewer than tile a sphere", () => {
   const few = churningBigCells("u:test/star:a", rsgConvection.network_cells, 0, rsgConvection.supergranule_lifetime_s);
   assert.equal(few.n, BIG_CELLS_LEAST);

@@ -1,0 +1,66 @@
+{
+ "construct": "fam-phoenix",
+ "name": "Phoenix (once Polaris)",
+ "about": "Built from 1990 as the Polaris hotel, wrecked on its opening night of 17 July 1992, bought by Helios and turned into the ship Phoenix, and since 1995 a station in orbit round Mars. Drawn as it stood on the day you look.",
+ "gcat": "FAM-phoenix",
+ "pieces": [
+  {
+   "from_s": -302486400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6778137.0,
+     "e": 0.0,
+     "i_deg": 28.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -302486400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "the first pieces go up; the year is the show's",
+   "to_s": -165110400
+  },
+  {
+   "from_s": -165110400,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:mars",
+     "arrive_s": -153964800
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "for Mars; the season is the show's, the day is ours",
+   "to_s": -153964800
+  },
+  {
+   "from_s": -153964800,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 3896200.0,
+     "e": 0.0,
+     "i_deg": 25.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -153964800
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "in Mars orbit ever since"
+  }
+ ],
+ "events": []
+}

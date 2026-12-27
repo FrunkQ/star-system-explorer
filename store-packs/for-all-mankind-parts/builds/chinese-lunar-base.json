@@ -1,0 +1,181 @@
+{
+ "format": "sse.assembly/1",
+ "id": "chinese-lunar-base",
+ "name": "Chinese lunar base",
+ "about": "China's Moon base, opened in July 1987. The show says no more than that, so everything here is ours.",
+ "sources": {
+  "show": "For All Mankind (Apple TV+), its dates as listed by the For All Mankind Wiki, https://for-all-mankind.fandom.com/wiki/Timeline (read 26 Dec 2026)"
+ },
+ "elements": [
+  {
+   "key": "command",
+   "part": "room-command",
+   "placements": [
+    {
+     "from": "1987-07-01",
+     "style": "dome",
+     "cover_m": 1.0,
+     "paint": "#A8352A"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "lock",
+   "part": "room-airlock",
+   "placements": [
+    {
+     "from": "1987-07-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 180.0,
+     "out_m": 3.6,
+     "style": "dome",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "quarters",
+   "part": "room-quarters",
+   "placements": [
+    {
+     "from": "1987-07-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 270.0,
+     "out_m": 0.0,
+     "turn_deg": 90,
+     "style": "dome",
+     "cover_m": 1.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "lab",
+   "part": "room-lab",
+   "placements": [
+    {
+     "from": "1987-07-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 90.0,
+     "out_m": -0.0,
+     "turn_deg": 270,
+     "style": "dome",
+     "cover_m": 1.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "mess",
+   "part": "room-mess",
+   "placements": [
+    {
+     "from": "1987-07-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 0.0,
+     "out_m": 1.8,
+     "style": "dome",
+     "cover_m": 1.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "plant",
+   "part": "room-plant",
+   "placements": [
+    {
+     "from": "1987-07-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 39.805571092,
+     "out_m": 5.058449417,
+     "style": "dome",
+     "cover_m": 1.0,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "reactor",
+   "part": "room-reactor",
+   "placements": [
+    {
+     "from": "1987-07-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 51.709836808,
+     "out_m": 34.573386373,
+     "style": "dome",
+     "cover_m": 1.0,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "sun-1",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1987-07-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 258.690068,
+     "out_m": 22.134705
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "sun-2",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1987-07-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 261.027373,
+     "out_m": 29.223691
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  }
+ ]
+}

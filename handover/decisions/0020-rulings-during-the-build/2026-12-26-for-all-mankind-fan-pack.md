@@ -1,0 +1,3 @@
+| Date | Ruling | Where it applies |
+|---|---|---|
+| 26 Dec 2026 | A free, unofficial For All Mankind fan pack, in two parts: Alex, 16:02 UTC: "a fan pack for For All Mankind - all the ships, bases across teh solar system built when theya are built in the show", and 16:05 "build out of the packs we have now ... different launch schedule to the rela pack but will go on for 2-3 decades with a supplementary componenets pack and a whole new timeline riding earth and the old rockets parts packs". So a parts and craft pack and a timeline pack, both needing the real rockets' parts pack; the show's names on our own designs, as his 8 Dec ruling allows for fan content. | store-packs/for-all-mankind-parts, store-packs/for-all-mankind |

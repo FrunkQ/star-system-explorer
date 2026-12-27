@@ -4,7 +4,7 @@
 import { thermalColour } from "../../ui-contract/src/index.ts";
 import { coronaScaleHeight, drawStar, granulesShow, granulesShown, LUMP_MAX, type Convection, type StarDraw } from "./star.ts";
 import { spotsAt, turnAt, flarePlace, type LiveStar } from "./live-star.ts";
-import { bigCellContrast, cellsAcross, churningBigCells, churningGranules, granuleBlur, limbLumps, narrateLumps } from "./star-churn.ts";
+import { bigCellContrast, cellsAcross, churningBigCells, churningGranules, granuleBlur, limbLumps, LUMP_SCALE_HEIGHTS, narrateLumps } from "./star-churn.ts";
 import { addEjections, ejectionsAt, flareBoost, flareWhiteLight, narrateEvents, patchContrast, patchRadiusDeg, shownFlares, type EjectionNow, type ShownFlare } from "./star-events.ts";
 import { addProminences, narrateProminences, prominencesAt, type ProminenceNow } from "./star-prominences.ts";
 import { drawGlow, flareGlow, glareProfile, haloReachDeg, HALO_STRENGTH, narrateGlow } from "./star-glow.ts";
@@ -120,7 +120,7 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
   const bigN = Number(conv?.network_cells ?? 0);
   const bigDt = conv && light === "visible" ? bigCellContrast(conv) : 0;
   const bigCells = bigDt > 0 && bigN > 0 && granulesShow(cellsAcross(Math.max(4, bigN)), seenPx) ? { granules: churningBigCells(s.address, bigN, cellT, conv!.supergranule_lifetime_s), dt: bigDt * granulesShown(cellsAcross(Math.max(4, bigN)), seenPx) * averaged(conv!.supergranule_lifetime_s) } : null;
-  drawStar(face, { teff_k: teffNow, spots, lon_deg: lonView - turnAt(s, ask.t), lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells ? granulesShown(conv!.granules_across, seenPx) * averaged(conv!.granule_lifetime_s) : 1, bigCells, lumps }, disc);
+  drawStar(face, { teff_k: teffNow, spots, lon_deg: lonView - turnAt(s, ask.t), lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells ? granulesShown(conv!.granules_across, seenPx) * averaged(conv!.granule_lifetime_s) : 1, bigCells, lumps, haze: limbLumps(conv, s.radius) / LUMP_SCALE_HEIGHTS }, disc);
   const boost = flareBoost(s, shown) * pulse.light;
   const discDeg = Math.max(1e-4, ask.disc_deg ?? 0.25);
   const reachDeg = ask.reach_deg ?? haloReachDeg(discDeg);

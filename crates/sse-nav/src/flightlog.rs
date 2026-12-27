@@ -196,6 +196,13 @@ pub fn adrift_at(at_pc: &[f64; 3], v_km_s: &[f64; 3], epoch_s: i64, t_s: i64) ->
     ]
 }
 
+/// The longitude over which the wind has carried something afloat, -180 to
+/// 180, at `t_s`.
+pub fn drifted_lon(lon_deg: f64, drift_deg_day: f64, epoch_s: i64, t_s: i64) -> f64 {
+    let x = lon_deg + drift_deg_day * (t_s - epoch_s) as f64 / sse_core::sheet::DAY + 180.0;
+    x - 360.0 * sse_core::math::floor(x / 360.0) - 180.0
+}
+
 /// What a craft is doing over one piece of its log.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
@@ -222,6 +229,26 @@ pub enum State {
         /// piece's own start is when. Absent: it stands as it was landed.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         wrecked: Option<String>,
+    },
+    /// Held up in a world's air at a level (BM4, render design 21.11): a
+    /// balloon, an aerostat, a floating station. It keeps to its pressure
+    /// and goes round with the wind there, so where it is over is worked out
+    /// from where it was at `epoch_s`.
+    Aloft {
+        body: String,
+        lat_deg: f64,
+        lon_deg: f64,
+        epoch_s: i64,
+        p_bar: f64,
+        /// Above the ground, or above the 1 bar level where there is none.
+        z_m: f64,
+        /// How far round the wind carries it, degrees of longitude in
+        /// 86 400 s, east positive.
+        #[serde(default)]
+        drift_deg_day: f64,
+        /// Why it could not really float there: kept, and said.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        implausible: Option<String>,
     },
     Docked {
         to: String,
@@ -395,6 +422,7 @@ impl FlightLog {
             }
             match &mut p.state {
                 State::Orbit { elements, .. } => mv(&mut elements.epoch_s)?,
+                State::Aloft { epoch_s, .. } => mv(epoch_s)?,
                 State::Course { course } => match course {
                     Course::Lambert { arrive_s, .. } => mv(arrive_s)?,
                     Course::Coast { elements, .. } => mv(&mut elements.epoch_s)?,
@@ -666,6 +694,23 @@ impl FlightLog {
                         Some(_) => format!("wrecked on the ground on {body}"),
                         None => format!("on the ground on {body}"),
                     },
+                    progress: None,
+                    at_pc: None,
+                }
+            }
+            State::Aloft { body, p_bar, .. } => {
+                let r = eph.body(body, t);
+                At {
+                    kind: "aloft".into(),
+                    r_m: r.map(|x| x.0),
+                    v_m_s: r.map(|x| x.1),
+                    with: Some(body.clone()),
+                    mark: Some(p.mark),
+                    words: format!(
+                        "afloat in the air of {} at {} bar",
+                        eph.name_of(body),
+                        sse_core::math::round(p_bar * 100.0) / 100.0
+                    ),
                     progress: None,
                     at_pc: None,
                 }

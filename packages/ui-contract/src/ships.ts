@@ -13,7 +13,7 @@ export interface ShipNow {
   name: string;
   /** "record" for the campaign's own ships, else the source a pack's logs were held under ("sol-today"). */
   source: string;
-  /** The piece in force: orbit, course, landed, docked, mounted, between_stars, adrift (off any system at a star-map place, FL2), track. */
+  /** The piece in force: orbit, course, landed, aloft, docked, mounted, between_stars, adrift (off any system at a star-map place, FL2), track. */
   kind: string;
   r_m: V3;
   v_m_s?: V3;
@@ -27,6 +27,8 @@ export interface ShipNow {
   mark?: string | null;
   /** On a world's ground (the campaign's own ships): where, the place it stands at, and what wrecked it, if it lies there a wreck. */
   ground?: { lat_deg: number; lon_deg: number; place?: string; wrecked?: string };
+  /** Afloat in a world's air (BM4): over what, and at what level, the wind having carried it there by this date. */
+  aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string };
   words: string;
   progress?: number;
 }
