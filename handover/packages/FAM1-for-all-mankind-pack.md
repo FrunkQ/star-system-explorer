@@ -13,6 +13,8 @@
 
 - **Its ships have real shapes and surfaces** (parts pack 0.1.1, HC10): `scripts/for-all-mankind/forms_fam.py`, looks only.
 
+- **The wheels turn**: the Polaris hotel (3.5 rpm, 0.92 g), Phoenix (2.25 rpm, 0.38 g) and the space port (2.68 rpm, 0.38 g) stand in a "turning" state (YD19b). Phoenix's and the port's rates are ours. The sums give every crew room the wheel's radius, so the lounge at the hub reads too heavy.
+
 ## Traps
 
 - A log's burn needs `dv_m_s`, `wrecked` is text, and `craft-designs.json` names an assembly by its bare slug.
@@ -20,6 +22,8 @@
 
 ## Owed
 
+- USS Bradford's two crew wheels turn while its hull does not: needs a state that turns named parts (the attach thread builds it). Roots: `arm-1-1`, `arm-1-5`, `arm-2-3`, `arm-2-7`; the pods' floor is about 24 m out.
+- A grown craft (`sse.assembly/1`) carries no states, so the history pack's own pictures of Phoenix and the port do not turn.
 - Goldilocks is our own hand-made rock. Alex, 26 December: use the app's generated asteroids, mined out, and nothing goes on the store until then. Waits for the digging tools (DG1) and for parts that wear a generated figure (the base maker's thread).
 - True on a real graphics card.
 - A pack's base stands where its log says, on whatever ground the campaign draws there: at Happy Valley the same spot sloped 40, 29 and 2 degrees in three campaigns. It has a foundation, but the ground is not levelled round it as the base maker's is.

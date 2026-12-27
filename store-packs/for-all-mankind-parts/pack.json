@@ -23611,7 +23611,7 @@
      "id": "fan.for-all-mankind-parts.polaris-hotel",
      "name": "Polaris hotel",
      "class": "ship",
-     "about": "The hotel as it opened in 1992: one wheel, 137 m across, turning about three and a half times a minute for the weight of Mars or more, and solar panels 80 m long either side.",
+     "about": "The hotel as it opened in 1992: one wheel, 137 m across, turning about three and a half times a minute for nearly the weight of home, and solar panels 80 m long either side.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -23947,6 +23947,32 @@
        ]
       }
      },
+     "states": [
+      {
+       "id": "turning",
+       "name": "Turning for weight",
+       "spin": {
+        "rpm": 3.5,
+        "radius_m": 67.0
+       },
+       "to": [
+        {
+         "state": "still",
+         "s": 1800
+        }
+       ]
+      },
+      {
+       "id": "still",
+       "name": "Held still",
+       "to": [
+        {
+         "state": "turning",
+         "s": 1800
+        }
+       ]
+      }
+     ],
      "year": 1992,
      "fit_out": {
       "crew": 40
@@ -24439,6 +24465,32 @@
        ]
       }
      },
+     "states": [
+      {
+       "id": "turning",
+       "name": "Turning for weight",
+       "spin": {
+        "rpm": 2.25,
+        "radius_m": 67.0
+       },
+       "to": [
+        {
+         "state": "still",
+         "s": 1800
+        }
+       ]
+      },
+      {
+       "id": "still",
+       "name": "Held still",
+       "to": [
+        {
+         "state": "turning",
+         "s": 1800
+        }
+       ]
+      }
+     ],
      "year": 1994,
      "fit_out": {
       "crew": 24
@@ -25233,6 +25285,32 @@
        ]
       }
      },
+     "states": [
+      {
+       "id": "turning",
+       "name": "Turning for weight",
+       "spin": {
+        "rpm": 2.25,
+        "radius_m": 67.0
+       },
+       "to": [
+        {
+         "state": "still",
+         "s": 1800
+        }
+       ]
+      },
+      {
+       "id": "still",
+       "name": "Held still",
+       "to": [
+        {
+         "state": "turning",
+         "s": 1800
+        }
+       ]
+      }
+     ],
      "year": 2012,
      "fit_out": {
       "crew": 200
@@ -25671,6 +25749,32 @@
        ]
       }
      },
+     "states": [
+      {
+       "id": "turning",
+       "name": "Turning for weight",
+       "spin": {
+        "rpm": 2.68,
+        "radius_m": 46.7
+       },
+       "to": [
+        {
+         "state": "still",
+         "s": 1800
+        }
+       ]
+      },
+      {
+       "id": "still",
+       "name": "Held still",
+       "to": [
+        {
+         "state": "turning",
+         "s": 1800
+        }
+       ]
+      }
+     ],
      "year": 1999,
      "fit_out": {
       "crew": 80

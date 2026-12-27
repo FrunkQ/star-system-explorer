@@ -209,12 +209,15 @@ class Build:
         assert all(r.get("on") is None or r["on"] in keys for r in here), self.slug
         return here
 
-    def design(self, slug=None, name=None, about=None, day=None, year=None, crew=None):
+    def design(self, slug=None, name=None, about=None, day=None, year=None, crew=None, turns=None):
+        """`turns`: (turns a minute, metres from the axis to the wheel's floor) for one that turns as a whole for weight. It stands turning: a design's first state is the one it is in."""
         crew = self.crew if crew is None else crew
         name = name or self.name
         return {"format": "sse.design/1", "id": f"{NS}.{slug or self.slug}", "name": name, "class": self.cls, "about": about or self.about,
                 "made": {"build": {"format": "sse.build/1", "name": name, **({"fuels": self.fuels} if self.fuels else {}), **({"crew": crew} if crew else {}),
                                    **({"cargo_t": self.cargo_t} if self.cargo_t else {}), "parts": self.built(day)}},
+                **({"states": [{"id": "turning", "name": "Turning for weight", "spin": {"rpm": turns[0], "radius_m": turns[1]}, "to": [{"state": "still", "s": 1800}]},
+                               {"id": "still", "name": "Held still", "to": [{"state": "turning", "s": 1800}]}]} if turns else {}),
                 "year": year or self.year, **({"fit_out": {"crew": crew}} if crew else {})}
 
     def assembly(self):
@@ -914,10 +917,13 @@ def build():
         dress(s)
     designs = [s.design() for s in single]
     hotel, port, james, zvezda, bravo, china, happy, helios, *others, first_ship = grew
-    hotel_as = ("The hotel as it opened in 1992: one wheel, 137 m across, turning about three and a half times a minute for the weight of Mars or more, and solar panels 80 m long either side.")
+    hotel_as = ("The hotel as it opened in 1992: one wheel, 137 m across, turning about three and a half times a minute for nearly the weight of home, and solar panels 80 m long either side.")
+    # The floor is a little out from the middle of the wheel's tube. The hotel gives 0.92 of home's weight (the show: Earth's); the
+    # others give Mars's 0.38, which is ours: the show gives no figure we have found.
+    home, mars, port_mars = (3.5, 67.0), (2.25, 67.0), (2.68, 46.7)
     designs += [
-        hotel.design("polaris-hotel", "Polaris hotel", hotel_as, "1992-07-17", 1992, 40), hotel.design("phoenix-1994", "Phoenix, 1994", day="1994-10-15", year=1994), hotel.design("phoenix-2012", "Phoenix station, 2012", year=2012, crew=200),
-        port.design(), james.design("jamestown-1973", "Jamestown, 1973", day="1973-10-12", year=1973, crew=3), james.design("jamestown-1983", "Jamestown, 1983", day="1983-09-01", year=1983, crew=30), james.design("jamestown-1994", "Jamestown, 1994"),
+        hotel.design("polaris-hotel", "Polaris hotel", hotel_as, "1992-07-17", 1992, 40, turns=home), hotel.design("phoenix-1994", "Phoenix, 1994", day="1994-10-15", year=1994, turns=mars), hotel.design("phoenix-2012", "Phoenix station, 2012", year=2012, crew=200, turns=mars),
+        port.design(turns=port_mars), james.design("jamestown-1973", "Jamestown, 1973", day="1973-10-12", year=1973, crew=3), james.design("jamestown-1983", "Jamestown, 1983", day="1983-09-01", year=1983, crew=30), james.design("jamestown-1994", "Jamestown, 1994"),
         zvezda.design("zvezda-1974", "Zvezda, 1974", day="1974-08-15", year=1974, crew=3), zvezda.design("zvezda-1983", "Zvezda, 1983", day="1983-09-01"), bravo.design(), china.design(),
         happy.design("happy-valley-1995", "Happy Valley, 1995", day="1995-02-18", year=1995, crew=10), happy.design("happy-valley-2003", "Happy Valley, 2003", day="2003-10-07", year=2003, crew=300), happy.design("happy-valley-2012", "Happy Valley, 2012"),
         helios.design(), *(s.design() for s in others),
