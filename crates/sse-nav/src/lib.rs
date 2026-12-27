@@ -15,6 +15,7 @@
 
 pub mod base;
 pub mod build;
+pub mod burns;
 pub mod canfly;
 pub mod computer;
 pub mod courses;
@@ -36,6 +37,7 @@ pub mod power;
 pub mod refuel;
 pub mod scenario;
 pub mod sky;
+pub mod star_burns;
 pub mod states;
 pub mod station;
 pub mod sums;
@@ -950,6 +952,8 @@ fn order(mut c: Vec<Course>, p: Prefer) -> Vec<Course> {
 }
 
 #[cfg(test)]
+mod burns_tests;
+#[cfg(test)]
 mod descent_tests;
 #[cfg(test)]
 mod entry_tests;
@@ -967,6 +971,8 @@ mod part_tests;
 mod power_tests;
 #[cfg(test)]
 mod spiral_tests;
+#[cfg(test)]
+mod star_burns_tests;
 #[cfg(test)]
 mod tests;
 

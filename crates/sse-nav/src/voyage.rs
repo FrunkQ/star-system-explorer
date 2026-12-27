@@ -20,6 +20,7 @@
 
 use crate::ftl::{clear_days, Drive, FtlLeg};
 use crate::links::Links;
+use crate::star_burns::{carry_on, stop, StarDrift};
 use crate::{Ship, G0};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -356,6 +357,9 @@ pub struct Leg {
     pub from_pc: Option<[f64; 3]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to_pc: Option<[f64; 3]>,
+    /// A leg that starts from a drift between the stars (VS2): how it moved then, and the stop before it turned.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leaves: Option<crate::star_burns::Leaves>,
     /// A faster-than-light leg: what it keeps of the universe's rule.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ftl: Option<FtlLeg>,
@@ -486,6 +490,46 @@ pub fn plan_with_links(
     o: &Options,
     links: &Links,
 ) -> Result<Voyage, Vec<String>> {
+    chart(ship, jump, systems, from, None, goal, o, links)
+}
+
+/// [`plan_with_links`], for a ship that drifts between the stars (VS2). The
+/// voyage starts from the drift: a place with no star and no name, so its
+/// first leg's `from` is empty.
+pub fn plan_from_drift(
+    ship: &Ship,
+    jump: Option<&Drive>,
+    systems: &[VoyageSystem],
+    drift: StarDrift,
+    goal: &Goal,
+    o: &Options,
+    links: &Links,
+) -> Result<Voyage, Vec<String>> {
+    let mut systems = systems.to_vec();
+    systems.push(VoyageSystem {
+        id: String::new(),
+        name: "where it drifts".into(),
+        xyz_pc: drift.at_pc,
+        fuel: vec![],
+        surveyed: true,
+        fuel_odds: None,
+        odds_from: String::new(),
+        star: None,
+    });
+    chart(ship, jump, &systems, "", Some(drift), goal, o, links)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn chart(
+    ship: &Ship,
+    jump: Option<&Drive>,
+    systems: &[VoyageSystem],
+    from: &str,
+    drift: Option<StarDrift>,
+    goal: &Goal,
+    o: &Options,
+    links: &Links,
+) -> Result<Voyage, Vec<String>> {
     let name = if ship.name.is_empty() {
         "the ship".to_string()
     } else {
@@ -511,6 +555,7 @@ pub fn plan_with_links(
         name: name.clone(),
         set,
         links,
+        drift: drift.map(|d| (systems.len() - 1, d)),
     };
     search(ship, jump, systems, from, goal, o, &maker).map_err(|mut why| {
         if links.only {
@@ -553,12 +598,90 @@ struct Interstellar<'a> {
     name: String,
     set: &'a VoyageSettings,
     links: &'a Links,
+    /// The voyage starts from a drift between the stars: which place of `systems` stands for it, and the drift.
+    drift: Option<(usize, StarDrift)>,
 }
 
 impl LegMaker for Interstellar<'_> {
     fn legs(&self, from: usize, _t_s: f64, jf: f64, pr: f64) -> Vec<(usize, Leg)> {
+        match &self.drift {
+            Some((node, d)) if *node == from => self.legs_from_drift(from, d, jf, pr),
+            _ => self.legs_from(from, &self.systems[from], jf, pr),
+        }
+    }
+    fn refusals(&self, start: usize, target: Option<usize>, visited: &[usize]) -> Vec<String> {
+        let mut out = refusals(
+            self.ship,
+            self.jump,
+            self.systems,
+            start,
+            target,
+            visited,
+            &self.name,
+            self.flies,
+            self.set,
+            &self.grid,
+        );
+        if let Some((_, d)) = &self.drift {
+            if let Err(why) = stop(self.ship, self.ship.propellant(), d) {
+                out.insert(0, format!("{}: {why}", self.name));
+            }
+        }
+        out
+    }
+}
+
+impl Interstellar<'_> {
+    /// Legs from a drift (VS2): every leg it could make once stopped, the stop at the head of each; and, to a star
+    /// it already drifts towards, a flight that carries on.
+    fn legs_from_drift(&self, node: usize, d: &StarDrift, jf: f64, pr: f64) -> Vec<(usize, Leg)> {
+        let mut out = vec![];
+        if self.flies {
+            for (v, s) in self.systems.iter().enumerate() {
+                if v != node {
+                    if let Some(l) = carry_on(self.ship, pr, d, s, self.set) {
+                        out.push((
+                            v,
+                            Leg {
+                                jump_fuel_left_t: jf,
+                                ..l
+                            },
+                        ));
+                    }
+                }
+            }
+        }
+        let Ok(stopped) = stop(self.ship, pr, d) else {
+            return out;
+        };
+        let Some(s) = stopped else {
+            out.extend(self.legs_from(node, &self.systems[node], jf, pr));
+            return out;
+        };
+        let first = s.leaves.stops.as_ref().expect("a stop has its place");
+        let rest = VoyageSystem {
+            xyz_pc: first.at_pc,
+            ..self.systems[node].clone()
+        };
+        for (v, l) in self.legs_from(node, &rest, jf, s.left_t) {
+            out.push((
+                v,
+                Leg {
+                    distance_pc: l.distance_pc + first.distance_pc,
+                    home_days: l.home_days + first.home_days,
+                    ship_days: l.ship_days + first.ship_days,
+                    propellant_t: l.propellant_t + s.burned_t,
+                    from_pc: Some(d.at_pc),
+                    leaves: Some(s.leaves.clone()),
+                    ..l
+                },
+            ));
+        }
+        out
+    }
+
+    fn legs_from(&self, from: usize, a: &VoyageSystem, jf: f64, pr: f64) -> Vec<(usize, Leg)> {
         let (ship, jump, set, systems) = (self.ship, self.jump, self.set, self.systems);
-        let a = &systems[from];
         let mut out = vec![];
         for v in self.grid.near(&a.xyz_pc, self.reach) {
             if v == from {
@@ -622,20 +745,6 @@ impl LegMaker for Interstellar<'_> {
         out.extend(self.links.ruled_legs(systems, from, rating, jf, pr));
         self.links.mark(systems, from, out)
     }
-    fn refusals(&self, start: usize, target: Option<usize>, visited: &[usize]) -> Vec<String> {
-        refusals(
-            self.ship,
-            self.jump,
-            self.systems,
-            start,
-            target,
-            visited,
-            &self.name,
-            self.flies,
-            self.set,
-            &self.grid,
-        )
-    }
 }
 
 impl Leg {
@@ -665,6 +774,7 @@ impl Leg {
             arrive_v_inf_m_s: None,
             from_pc: None,
             to_pc: None,
+            leaves: None,
             ftl: None,
             link: None,
             words: String::new(),
@@ -1007,6 +1117,15 @@ fn leg_words(l: &Leg, from: &str, to: &str) -> String {
             )
         }
     };
+    if let Some(d) = &l.leaves {
+        s.push_str(&match &d.stops {
+            Some(x) => format!(
+                ", the first {} of it braking to a stop",
+                span_words(x.home_days)
+            ),
+            None => ", carrying on from the speed it has".into(),
+        });
+    }
     if l.means != "link" && l.link.is_some() {
         s.push_str(", along a charted lane");
     }
@@ -1243,7 +1362,7 @@ fn nm(s: &VoyageSystem) -> String {
 }
 
 /// The Δv to climb out of a system's well (0 when its star is not known).
-fn well(s: &VoyageSystem) -> f64 {
+pub(crate) fn well(s: &VoyageSystem) -> f64 {
     s.star.map(|w| w.escape_m_s()).unwrap_or(0.0)
 }
 

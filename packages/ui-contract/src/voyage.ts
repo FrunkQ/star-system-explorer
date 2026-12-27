@@ -28,6 +28,8 @@ export const MINIMISE_WORDS: readonly { id: Minimise; label: string }[] = [
 
 export interface VoyageAsk {
   from: string;
+  /** The ship drifts here between the stars and starts from there; `from` then only centres the search. */
+  drift?: { at_pc: [number, number, number]; v_km_s: [number, number, number] };
   to?: string;
   home?: string;
   ship: string | import("./route.ts").NavShip | Record<string, unknown>;
@@ -71,6 +73,11 @@ export interface VoyageLeg {
   jump_fuel_left_t: number;
   propellant_left_t: number;
   words: string;
+  /** Between the stars: where the leg starts and ends, parsecs in the star map's frame. */
+  from_pc?: [number, number, number];
+  to_pc?: [number, number, number];
+  /** A leg from a drift: how it moved, and where it comes to rest before it turns (absent when it carries on). */
+  leaves?: { v_km_s: [number, number, number]; accel_m_s2: number; stops?: { at_pc: [number, number, number]; home_days: number; ship_days: number; distance_pc: number } };
   /** What a faster-than-light leg keeps of the universe's rule (kernel `FtlLeg`). */
   ftl?: { rule: string; stopping: "never" | "drops_out"; times_light?: number; clear_days?: [number, number] };
 }

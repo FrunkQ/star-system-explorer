@@ -55,6 +55,8 @@
     void party?.nav;
     void party?.at;
     void party?.flight?.id;
+    // Called off part way, what its burns used is off the gauge.
+    void party?.flight?.ended;
     void gm;
     untrack(() => void readTanks());
   });
@@ -414,10 +416,6 @@
     const gauges = tanksShip ? fuelGauges(tanksShip, () => undefined) : [];
     const propNow = gauges.find((g) => g.tank === "propellant")?.now_t ?? (typeof sending === "object" && sending ? Number((sending as { propellant_t?: number }).propellant_t ?? 0) : 0);
     const left = Math.max(0, propNow - (cand?.propellant_t ?? 0));
-    if (adrift && (cand?.kind === "torch" || cand?.kind === "spiral")) {
-      committing = false;
-      return void (flyNote = "A steady burn from a drift is not worked out yet. Pick a coasting course.");
-    }
     const leg = legOfCourse(row, cand, leaves, to, nowS, left, tanksLeft({ propellant_left_t: left }, gaugeTanks));
     const r = await flyParty(ctx.session, { party: plain<PartyShip>(party), legs: [leg], where, at_s: nowS, stops: [to], course: row.family });
     committing = false;

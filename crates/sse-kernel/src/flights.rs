@@ -1269,7 +1269,7 @@ fn stage(p: &Piece, t_s: i64) -> &'static str {
             {
                 "before_capture"
             }
-            Course::Torch { burn_s, .. } => {
+            Course::Torch { burn_s, .. } | Course::TwoBurns { burn_s, .. } => {
                 let into = (t_s - p.from_s) as f64;
                 let left = p.to_s.map_or(f64::INFINITY, |e| (e - t_s) as f64);
                 if into < *burn_s || left < *burn_s {
@@ -2140,9 +2140,74 @@ pub(crate) struct Change<'a> {
     pub when_s: i64,
     pub to: Option<serde_json::Value>,
     pub dry_run: bool,
+    /// The ship as held when the flight began, for what a cancel leaves in its tanks.
+    pub ship: Option<sse_nav::Ship>,
     pub reg: &'a sse_record::Registry,
     pub writer: String,
     pub at_s: i64,
+}
+
+/// What is left in each tank of a flight called off at `when_s` (VS2): what it held, less the share of the leg's fuel
+/// its burns have used. Read before the plan is withdrawn, since the leg's own arrival says what all of it would have
+/// used. A tank the record never set is read as full, from `ship`; with no ship given it is left alone.
+fn burned_so_far(
+    record: &Chronicle,
+    c: &Address,
+    ids: &[String],
+    log: &FlightLog,
+    eph: &dyn Ephemeris,
+    ship: Option<&sse_nav::Ship>,
+    when_s: i64,
+) -> Vec<(String, f64)> {
+    let undo = kept_caused_by(record, c, ids);
+    // The leg under way: the first arrival the plan ahead would have made.
+    let Some(arrives) = undo.iter().map(|u| u.0).filter(|t| *t > when_s).min() else {
+        return vec![];
+    };
+    let number = |v: Option<&sse_core::cbor::Value>| match v {
+        Some(sse_core::cbor::Value::Float(x)) => Some(*x),
+        Some(sse_core::cbor::Value::Int(x)) => Some(*x as f64),
+        _ => None,
+    };
+    let now = record.state_at(UniverseTime::seconds(when_s));
+    let then = record.state_at(UniverseTime::seconds(arrives));
+    let mut out = vec![];
+    for kind in undo.iter().filter(|u| u.0 == arrives).flat_map(|u| &u.1) {
+        let full = ship.and_then(|s| match kind.as_str() {
+            "fuel.propellant" => Some(s.propellant() * 1000.0),
+            "fuel.jump" => s
+                .ftl
+                .as_ref()
+                .map(|j| j.fuel_t.unwrap_or(j.tank_t) * 1000.0),
+            _ => None,
+        });
+        let share = match (kind.as_str(), log.piece_at(when_s).map(|x| x.1)) {
+            ("fuel.propellant", _) => crate::flight_figures::propellant_share(
+                log,
+                eph,
+                when_s,
+                ship.map(|s| s.exhaust_km_s * 1000.0),
+            ),
+            ("fuel.jump", Some(p)) => match &p.state {
+                State::BetweenStars { leg } => {
+                    Some(sse_nav::flightplan::ftl_fuel_share(leg, p, when_s))
+                }
+                _ => None,
+            },
+            _ => None,
+        };
+        let (Some(had), Some(left), Some(share)) = (
+            number(now.get(c, kind)).or(full),
+            number(then.get(c, kind)),
+            share,
+        ) else {
+            continue;
+        };
+        if share > 0.0 && left < had {
+            out.push((kind.clone(), had - (had - left) * share));
+        }
+    }
+    out
 }
 
 /// `change_flight` (TV10, design section 10, "The changes a flight offers"):
@@ -2183,6 +2248,26 @@ pub(crate) fn change(
             if w.dry_run {
                 return Ok(serde_json::json!({ "change": "cancel", "dry_run": true, "withdrawn": old.len(), "written": [], "does": does, "risk": risk }));
             }
+            // What its burns have used stays used: kept before the plan goes, so the later levels are put right from it.
+            let tanks = burned_so_far(&u.record, &c, &old, &log, &eph, w.ship.as_ref(), w.when_s);
+            let publisher = Publisher::new(&w.writer, "change_flight", "1");
+            for (kind, left) in &tanks {
+                sse_record::set_kept(
+                    &mut u.record,
+                    w.reg,
+                    &sse_record::KeptSet {
+                        address: c.clone(),
+                        kind: kind.clone(),
+                        value: Some(sse_core::cbor::Value::Float(*left)),
+                        writer: w.writer.clone(),
+                        reason: Some("burned before the flight was cancelled".into()),
+                        causes: vec![],
+                    },
+                    UniverseTime::seconds(w.when_s),
+                    &publisher,
+                )
+                .map_err(record_err)?;
+            }
             withdraw_plan(&mut u.record, w.reg, &root, &c, &old, &w.writer, "flight cancelled", w.at_s)?;
             let mut written = vec![];
             if let Some(p) = piece {
@@ -2198,6 +2283,9 @@ pub(crate) fn change(
             }
             written.push(put(&mut u.record, &root, &cs, Put::Event(line("cancelled", does.clone())), &w.writer, None, w.at_s)?);
             let mut out = serde_json::json!({ "change": "cancel", "withdrawn": old.len(), "written": written, "does": does, "risk": risk });
+            if !tanks.is_empty() {
+                out["tanks"] = tanks.into_iter().collect::<BTreeMap<_, _>>().into_iter().map(|(k, v)| (k, serde_json::Value::from(v))).collect::<serde_json::Map<_, _>>().into();
+            }
             if let Some(end) = runs_on {
                 out["runs_on_to_s"] = end.into();
             }

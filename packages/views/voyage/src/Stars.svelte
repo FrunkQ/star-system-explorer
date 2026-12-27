@@ -47,6 +47,8 @@
     void party?.nav;
     void party?.at;
     void party?.flight?.id;
+    // Called off part way, what its burns used is off the gauge.
+    void party?.flight?.ended;
     void gm;
     untrack(() => void readTanks());
   });
@@ -77,14 +79,24 @@
     });
   });
   const adrift = $derived(there?.stage === "adrift");
-  /** The party's ship is the one asked about and it drifts: no course charted from a star is one it can fly. */
-  const stranded = $derived(flyingParty && adrift);
+  /** The party's ship is the one asked about and it drifts: its next course leaves from there, at the speed it has. */
+  const drift = $derived(flyingParty && adrift && there?.at_pc ? { at_pc: there.at_pc, v_km_s: there.v_km_s ?? ([0, 0, 0] as [number, number, number]) } : null);
   const beta = $derived(there?.v_km_s ? (Math.hypot(...there.v_km_s) * 1e3) / constant("c") : 0);
   let cancelled = $state<string | null>(null);
+  /** Where the flight under way set out from, and what had been visited then: what a cancel goes back to. */
+  let setOut: { from: string; visited: string[] } | null = null;
   async function cancelFlight() {
     if (!party || !ctx.workspace.setParty) return;
+    const flown = flight?.legs ?? [];
     const r = await cancelFlying(ctx.session, { party: $state.snapshot(party) as typeof party, where: null, now_s: nowS(), name });
     if (r.ok) ctx.workspace.setParty(r.party);
+    // The stars it never reached are not visited, and the last one it reached is where it set out from.
+    if (r.ok && setOut) {
+      const reached = flown.filter((l) => l.to_s <= nowS()).map((l) => l.to);
+      visited = [...setOut.visited, ...reached.filter((a) => !setOut!.visited.includes(a))];
+      from = reached[reached.length - 1] ?? setOut.from;
+      setOut = null;
+    }
     cancelled = r.ok ? r.words : `Not cancelled: ${r.message}`;
   }
   let minimise = $state<Minimise>((MINIMISE_WORDS.some((m) => m.id === first.minimise) ? first.minimise : "home_time") as Minimise);
@@ -128,7 +140,7 @@
 
   let gen = 0;
   $effect(() => {
-    const ask = { from, ship: sending, minimise, gambles, home, visited: [...visited], known_fuel: { ...knownFuel }, ...(mode === "to" && to ? { to } : {}) };
+    const ask = { from, ship: sending, minimise, gambles, home, visited: [...visited], known_fuel: { ...knownFuel }, ...(drift ? { drift } : {}), ...(mode === "to" && to ? { to } : {}) };
     if (!ask.from || (mode === "to" && !to)) return void (plan = null);
     const g = ++gen;
     busy = true;
@@ -160,9 +172,12 @@
   const posOf = (a: string) => stars.find((s) => s.address === a)?.xyz_pc;
   const legs = $derived(
     (v?.legs ?? []).flatMap((l) => {
-      const a = posOf(l.from);
+      // From a drift the leg starts where the ship is, and bends where it comes to rest and turns.
+      const a = l.from ? posOf(l.from) : l.from_pc;
       const b = posOf(l.to);
-      return a && b ? [{ l, a: frame.at(a), b: frame.at(b) }] : [];
+      if (!a || !b) return [];
+      const turn = l.leaves?.stops;
+      return turn ? [{ l, a: frame.at(a), b: frame.at(turn.at_pc) }, { l, a: frame.at(turn.at_pc), b: frame.at(b) }] : [{ l, a: frame.at(a), b: frame.at(b) }];
     }),
   );
   const trail = $derived(visited.map(posOf).filter((p): p is readonly number[] => !!p).map((p) => frame.at(p)));
@@ -171,7 +186,7 @@
 
   function pick(a: string) {
     picked = a;
-    if (mode === "to" && a !== from) to = a;
+    if (mode === "to" && (drift || a !== from)) to = a;
   }
   // Flying the party's ship (FL1): the voyage's legs go through the one commit door (`flyParty`, kernel
   // `commit_flight`), with what each leg leaves in the tanks. Nothing moves at the press: the clock carries the ship
@@ -200,6 +215,7 @@
   function nextStop() {
     if (!v) return;
     if (flyingParty) void flyParty($state.snapshot(v) as NonNullable<typeof v>);
+    if (flyingParty) setOut = { from, visited: [...visited] };
     const stops = v.legs.map((l) => l.to);
     visited = [...visited, ...stops.filter((s) => !visited.includes(s))];
     // A refuel stop the plan used is now known for certain.
@@ -217,7 +233,7 @@
     visited = [home];
     to = "";
   }
-  const name = (a: string) => systemShort(a);
+  const name = (a: string) => (a ? systemShort(a) : "Its drift");
 
   // Pack overlays in the galactic plane (overlay.ts): a stacked pack's grid, placed where the GM put it, under the HUD.
   const packs = $derived.by(() => {
@@ -268,7 +284,7 @@
     <svg class="map" viewBox="0 0 {W} {H}" role="img" aria-label="Star systems seen from above, with the voyage's legs">
       {#if overlays.length}<Overlays {overlays} at={frame.at} scale={frame.scale} />{/if}
       {#if trail.length > 1}<polyline class="trail" points={trail.map((p) => `${p.x},${p.y}`).join(" ")} />{/if}
-      {#each stranded ? [] : legs as g, i (i)}
+      {#each legs as g, i (i)}
         <line class="leg" class:jump={g.l.fictional} class:gamble={g.l.gamble} x1={g.a.x} y1={g.a.y} x2={g.b.x} y2={g.b.y} />
       {/each}
       {#each stars as s (s.address)}
@@ -302,14 +318,14 @@
       {/if}
       {#if cancelled}<p class="muted" data-change-note>{cancelled}</p>{/if}
       {#if arrived && arrived === from && fnow?.stage === "arrived"}<p data-arrived>{party?.name} is at {name(arrived)}.</p>{/if}
-      {#if stranded}<p class="muted" data-stranded>A new course from a drift between the stars is not worked out yet.</p>{/if}
+      {#if drift}<p class="muted" data-drift>This course leaves from where it drifts, at the speed it has.</p>{/if}
       {#if logged && arrived === from && !adrift}<p class="muted" data-logged>{logged}</p>{/if}
       {#if drawn && arrived === from && !adrift}<p class="muted" data-drawn>{drawn}</p>{/if}
-      {#if plan && !v && !stranded}
+      {#if plan && !v}
         <h3>No voyage</h3>
         {#each plan.refusals as r, i (i)}<p class="warn" data-refusal>{r}</p>{/each}
       {/if}
-      {#if v && !stranded}
+      {#if v}
         <h3>{name(v.from)} to {name(v.to)}</h3>
         <div class="stamps">
           {#if v.fictional}<span class="stamp" title="Faster than light follows the universe's rule, not physics">Fictional: pack rule</span>{/if}

@@ -251,22 +251,22 @@ export function partyFlying<P extends { at: string }>(party: P, f: Flight, now_s
 
 /** What `cancelFlying` needs of the session: the kernel's one door for changing a flight. */
 export interface ChangeDoor {
-  changeFlight?(ask: { construct: string; change: "cancel"; when_s: number; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }>;
+  changeFlight?(ask: { construct: string; change: "cancel"; when_s: number; ship?: unknown; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }>;
 }
 
 /**
  * Cancel the flight the party's ship is on (kernel `change_flight`), in a system or between the stars: the party as it
- * then is and what happened in words. Cancelled under way it is nowhere (`at` empty): it drifts from there. A leg that
+ * then is and what happened in words. The fuel its burns have used stays used (the kernel needs the ship for that). Cancelled under way it is nowhere (`at` empty): it drifts from there. A leg that
  * cannot be stopped (a jump, by the universe's rule) is flown to its end, and only the plan after it goes.
  */
-export async function cancelFlying<P extends { name: string; at: string; flight?: Flight }>(
+export async function cancelFlying<P extends { name: string; at: string; nav?: unknown; flight?: Flight }>(
   door: ChangeDoor,
   ask: { party: P; where: Record<string, unknown> | null; now_s: number; name: (a: string) => string },
 ): Promise<{ ok: true; party: P; words: string } | { ok: false; message: string }> {
   const { party, now_s } = ask;
   const f = party.flight;
   if (!door.changeFlight || !f) return { ok: false, message: "this table cannot change a flight" };
-  const r = await door.changeFlight({ construct: f.ship, change: "cancel", when_s: now_s, at_s: now_s, ...(ask.where ?? {}) });
+  const r = await door.changeFlight({ construct: f.ship, change: "cancel", when_s: now_s, at_s: now_s, ...(party.nav && typeof party.nav === "object" ? { ship: party.nav } : {}), ...(ask.where ?? {}) });
   if (!r.ok) return { ok: false, message: r.message };
   const { does, risk, runs_on_to_s } = r.result as { does?: string; risk?: string; runs_on_to_s?: number };
   const at = flightNow(f, now_s).at;

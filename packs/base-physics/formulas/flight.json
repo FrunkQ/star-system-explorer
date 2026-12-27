@@ -201,6 +201,100 @@
    }
   },
   {
+   "id": "sse.flight.burn_and_brake",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "d"
+    },
+    {
+     "port": "acceleration",
+     "letter": "a"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "crossing_time",
+     "letter": "t"
+    },
+    {
+     "port": "peak_speed",
+     "letter": "w"
+    }
+   ],
+   "checks": [
+    {
+     "port": "distance",
+     "min": 0,
+     "finite": true,
+     "says": "the distance must be zero or more, got {}"
+    },
+    {
+     "port": "acceleration",
+     "min": 0,
+     "finite": true,
+     "says": "the acceleration must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, section 2.4 (motion at constant acceleration: half the distance is covered speeding up, d / 2 = a (t / 2)² / 2). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+   ],
+   "shown": "t = 2 √(d / a), v = √(a d)",
+   "equation": {
+    "name": "Time to cross a distance, speeding up then braking",
+    "formula": "t = if a <= 0 then 0 else 2 * sqrt(d / a)\nw = if a <= 0 then 0 else sqrt(a * d)",
+    "inputs": {
+     "d": {
+      "kind": "flight.way",
+      "unit": "m",
+      "name": "distance to cross, from rest to rest"
+     },
+     "a": {
+      "kind": "flight.acceleration",
+      "unit": "m s-2",
+      "name": "acceleration at full thrust"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "flight.flight_time",
+      "unit": "s",
+      "name": "time to cross"
+     },
+     "w": {
+      "kind": "flight.speed_along",
+      "unit": "m s-1",
+      "name": "speed at the halfway point"
+     }
+    },
+    "source": {
+     "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+     "where": "section 2.4"
+    },
+    "explain": {
+     "curious": "The quickest way across a gap with a drive that never tires: push all the way to the middle, turn round, and brake the rest.",
+     "science": "Half the distance at constant acceleration from rest, and the mirror image to stop. No thrust gives no crossing, answered as 0 and said so by the reader."
+    },
+    "examples": [
+     {
+      "d": 400000000.0,
+      "a": 1.0,
+      "t": 40000.0,
+      "w": 20000.0
+     },
+     {
+      "d": 1000.0,
+      "a": 0.0,
+      "t": 0.0,
+      "w": 0.0
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.flight.burn_time",
    "version": "2.0.0",
    "cost": "trivial",
@@ -325,6 +419,376 @@
    },
    "constants": {
     "c": "constants/c"
+   }
+  },
+  {
+   "id": "sse.flight.fuelled_turnover",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "exhaust_speed",
+     "letter": "v"
+    },
+    {
+     "port": "start_mass",
+     "letter": "m0"
+    },
+    {
+     "port": "burnout_mass",
+     "letter": "m1"
+    },
+    {
+     "port": "start_proper_speed",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "turnover_proper_speed",
+     "letter": "w"
+    }
+   ],
+   "constants": {
+    "c": "constants/c"
+   },
+   "checks": [
+    {
+     "port": "exhaust_speed",
+     "min": 0,
+     "finite": true,
+     "says": "exhaust speed must be zero or more, got {}"
+    },
+    {
+     "port": "start_mass",
+     "min": 0,
+     "finite": true,
+     "says": "the mass now must be more than zero, got {}"
+    },
+    {
+     "port": "burnout_mass",
+     "min": 0,
+     "finite": true,
+     "says": "the mass at burnout must be more than zero, got {}"
+    },
+    {
+     "port": "start_proper_speed",
+     "min": 0,
+     "finite": true,
+     "says": "the speed must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Ackeret, J. 1946, Zur Theorie der Raketen, Helvetica Physica Acta 19, 103 (the relativistic rocket: the rapidity gained is (v_e / c) ln(m0 / m1)); restated in Haug, E. G. 2018, The ultimate limits of the relativistic rocket equation, arXiv:1807.10280, section 2. https://arxiv.org/abs/1807.10280",
+    "Misner, C. W., Thorne, K. S. and Wheeler, J. A. 1973 (Princeton 2017), Gravitation, section 6.2 (hyperbolic motion: at a steady felt acceleration a, sinh(a τ / c) = a t / c and cosh(a τ / c) = 1 + a x / c²). https://press.princeton.edu/books/hardcover/9780691177793/gravitation"
+   ],
+   "shown": "u = sinh((v_e / c) ln(m₀ / m₁) / 2 + asinh(u₀) / 2)",
+   "equation": {
+    "name": "The best cruising speed the fuel allows, with enough kept to stop",
+    "formula": "y = if m0 <= 0 or m1 <= 0 or m1 >= m0 then 0 else v / c * ln(m0 / m1)\nk = (expm1(y) + 1) * (u + sqrt(1 + u * u))\nx = expm1(ln(k) / 2)\nw = (x + x / (1 + x)) / 2",
+    "inputs": {
+     "v": {
+      "kind": "ship.exhaust_speed",
+      "unit": "m s-1",
+      "name": "exhaust speed"
+     },
+     "m0": {
+      "kind": "ship.start_mass",
+      "unit": "kg",
+      "name": "whole mass now"
+     },
+     "m1": {
+      "kind": "ship.burnout_mass",
+      "unit": "kg",
+      "name": "whole mass with the usable fuel gone"
+     },
+     "u": {
+      "kind": "flight.proper_speed",
+      "unit": "1",
+      "name": "way covered per second of the ship's own clock now, in light speeds"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m s-1",
+      "name": "speed of light"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "flight.proper_speed",
+      "unit": "1",
+      "name": "the same at the best cruise (below the speed now: there is not the fuel to stop)"
+     }
+    },
+    "source": {
+     "text": "Ackeret 1946, Zur Theorie der Raketen, Helvetica Physica Acta 19, 103; reviewed in Haug 2018, The ultimate limits of the relativistic rocket equation",
+     "url": "https://arxiv.org/abs/1807.10280",
+     "where": "section 2 (Ackeret's relativistic rocket equation)"
+    },
+    "explain": {
+     "curious": "Every bit of speed gained has to be paid for twice, once to get it and once to lose it at the other end. A ship already moving has had some of its speed for nothing, but must still pay to stop.",
+     "science": "The usable fuel gives a total change of rapidity (v_e / c) ln(m₀ / m₁). Speeding up from rapidity θ₀ to θ and braking to rest takes 2θ − θ₀, so θ is half their sum. An answer below the speed the ship has means the tanks cannot stop it."
+    },
+    "examples": [
+     {
+      "v": 30000000.0,
+      "m0": 5000.0,
+      "m1": 1000.0,
+      "u": 0.0,
+      "w": 0.08061466620822615,
+      "tolerance": 1e-09
+     },
+     {
+      "v": 30000000.0,
+      "m0": 5000.0,
+      "m1": 1000.0,
+      "u": 0.05,
+      "w": 0.10571311185417329,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.near_light_push",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "push",
+     "letter": "a"
+    },
+    {
+     "port": "start_proper_speed",
+     "letter": "u"
+    },
+    {
+     "port": "time",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "proper_speed",
+     "letter": "w"
+    },
+    {
+     "port": "way",
+     "letter": "d"
+    },
+    {
+     "port": "ship_time",
+     "letter": "y"
+    }
+   ],
+   "constants": {
+    "c": "constants/c"
+   },
+   "checks": [
+    {
+     "port": "push",
+     "finite": true,
+     "says": "the push must be a number, got {}"
+    },
+    {
+     "port": "start_proper_speed",
+     "finite": true,
+     "says": "the speed must be a number, got {}"
+    },
+    {
+     "port": "time",
+     "min": 0,
+     "finite": true,
+     "says": "the time must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Misner, C. W., Thorne, K. S. and Wheeler, J. A. 1973 (Princeton 2017), Gravitation, section 6.2 (hyperbolic motion: at a steady felt acceleration a, sinh(a τ / c) = a t / c and cosh(a τ / c) = 1 + a x / c²). https://press.princeton.edu/books/hardcover/9780691177793/gravitation"
+   ],
+   "shown": "u(t) = u₀ + a t / c, d = (c² / a)(√(1 + u²) − √(1 + u₀²)), τ = (c / a)(asinh u − asinh u₀)",
+   "equation": {
+    "name": "A steady push near light's speed",
+    "formula": "w = u + a * t / c\ng = sqrt(1 + u * u)\nh = sqrt(1 + w * w)\nd = c * t * (w + u) / (h + g)\nz = w * g - u * h\nq = z / sqrt(1 + z * z)\ns = q * q\nr = if s < 1 / (32 * 32) then q * (1 + s * (1 / 3 + s * (1 / 5 + s * (1 / 7 + s / 9)))) else ln(abs(z) + sqrt(1 + z * z)) * (if z < 0 then 0 - 1 else 1)\ny = if s < 1 / (32 * 32 * 32 * 32 * 32 * 32) then 2 * t / (g + h) else c / a * r",
+    "inputs": {
+     "a": {
+      "kind": "flight.push",
+      "unit": "m s-2",
+      "name": "steady push felt aboard, along the way (less than zero brakes)"
+     },
+     "u": {
+      "kind": "flight.proper_speed",
+      "unit": "1",
+      "name": "way covered per second of the ship's own clock when the push starts, in light speeds"
+     },
+     "t": {
+      "kind": "flight.time_since",
+      "unit": "s",
+      "name": "time at home since the push started"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m s-1",
+      "name": "speed of light"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "flight.proper_speed",
+      "unit": "1",
+      "name": "the same then"
+     },
+     "d": {
+      "kind": "flight.way",
+      "unit": "m",
+      "name": "distance moved, measured from home"
+     },
+     "y": {
+      "kind": "flight.ship_time",
+      "unit": "s",
+      "name": "time aboard since the push started"
+     }
+    },
+    "source": {
+     "text": "Misner, Thorne and Wheeler 1973, Gravitation",
+     "url": "https://press.princeton.edu/books/hardcover/9780691177793/gravitation",
+     "where": "section 6.2 (hyperbolic motion)"
+    },
+    "explain": {
+     "curious": "However long a ship pushes it never reaches light's speed, but the way it covers for each second of its own clock grows without end. That is why the crew of a fast ship crosses in years what takes decades at home.",
+     "science": "Hyperbolic motion. The proper speed u = γβ grows evenly with the time at home, u₀ + a t / c. The way is (c² / a)(γ − γ₀), written as c t (u + u₀) / (γ + γ₀) so it keeps every digit at low speeds and with no push. The time aboard is (c / a)(asinh u − asinh u₀), the two joined first as asinh(u γ₀ − u₀ γ); where the push has barely changed the speed, it is the time at home over the mean of γ. A braking push runs the same law backwards."
+    },
+    "examples": [
+     {
+      "a": 9.80665,
+      "u": 0.0,
+      "t": 31557600.0,
+      "w": 1.0322952755535963,
+      "d": 4007115677439648.0,
+      "y": 27636379.77429849,
+      "tolerance": 1e-09
+     },
+     {
+      "a": -9.80665,
+      "u": 0.75,
+      "t": 22927742.246332847,
+      "w": 0.0,
+      "d": 2291188068139522.0,
+      "y": 21189733.19286768,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.push_fuel",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "start_proper_speed",
+     "letter": "u"
+    },
+    {
+     "port": "proper_speed",
+     "letter": "w"
+    },
+    {
+     "port": "exhaust_speed",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "burned_share",
+     "letter": "f"
+    }
+   ],
+   "constants": {
+    "c": "constants/c"
+   },
+   "checks": [
+    {
+     "port": "start_proper_speed",
+     "finite": true,
+     "says": "the speed must be a number, got {}"
+    },
+    {
+     "port": "proper_speed",
+     "finite": true,
+     "says": "the speed must be a number, got {}"
+    },
+    {
+     "port": "exhaust_speed",
+     "min": 0,
+     "finite": true,
+     "says": "exhaust speed must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Ackeret, J. 1946, Zur Theorie der Raketen, Helvetica Physica Acta 19, 103 (the relativistic rocket: the rapidity gained is (v_e / c) ln(m0 / m1)); restated in Haug, E. G. 2018, The ultimate limits of the relativistic rocket equation, arXiv:1807.10280, section 2. https://arxiv.org/abs/1807.10280"
+   ],
+   "shown": "f = 1 − exp(−(c / v_e) |asinh u − asinh u₀|)",
+   "equation": {
+    "name": "The share of a ship burned to change its speed near light's",
+    "formula": "z = abs(w * sqrt(1 + u * u) - u * sqrt(1 + w * w))\nq = z / sqrt(1 + z * z)\ns = q * q\nr = if s < 1 / (32 * 32) then q * (1 + s * (1 / 3 + s * (1 / 5 + s * (1 / 7 + s / 9)))) else ln(z + sqrt(1 + z * z))\nf = if v <= 0 then (if z > 0 then 1 else 0) else 0 - expm1(0 - c / v * r)",
+    "inputs": {
+     "u": {
+      "kind": "flight.proper_speed",
+      "unit": "1",
+      "name": "way covered per second of the ship's own clock before the burn, in light speeds"
+     },
+     "w": {
+      "kind": "flight.proper_speed",
+      "unit": "1",
+      "name": "the same after it"
+     },
+     "v": {
+      "kind": "ship.exhaust_speed",
+      "unit": "m s-1",
+      "name": "exhaust speed"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m s-1",
+      "name": "speed of light"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "ship.burned_share",
+      "unit": "1",
+      "name": "share of the mass at lighting that is burned",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     }
+    },
+    "source": {
+     "text": "Ackeret 1946, Zur Theorie der Raketen, Helvetica Physica Acta 19, 103; reviewed in Haug 2018, The ultimate limits of the relativistic rocket equation",
+     "url": "https://arxiv.org/abs/1807.10280",
+     "where": "section 2 (Ackeret's relativistic rocket equation)"
+    },
+    "explain": {
+     "curious": "Speeding up and slowing down cost the same. The ship pays for every change of speed in mass thrown away, whichever way it points.",
+     "science": "The relativistic rocket: a change of rapidity Δθ takes a mass ratio exp(c Δθ / v_e). The rapidity is asinh of the proper speed, and the two are joined first as asinh(u γ₀ − u₀ γ) so that small burns keep their digits."
+    },
+    "examples": [
+     {
+      "u": 0.0,
+      "w": 0.1,
+      "v": 30000000.0,
+      "f": 0.6312550735412329,
+      "tolerance": 1e-09
+     },
+     {
+      "u": 0.75,
+      "w": 0.0,
+      "v": 290000000.0,
+      "f": 0.5115668910158657,
+      "tolerance": 1e-09
+     }
+    ]
    }
   },
   {
@@ -498,6 +962,353 @@
       "s": 99.57234562822663,
       "w": 144.9137674618944,
       "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.turnover_speed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "d"
+    },
+    {
+     "port": "acceleration",
+     "letter": "a"
+    },
+    {
+     "port": "start_proper_speed",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "turnover_proper_speed",
+     "letter": "w"
+    }
+   ],
+   "constants": {
+    "c": "constants/c"
+   },
+   "checks": [
+    {
+     "port": "distance",
+     "min": 0,
+     "finite": true,
+     "says": "the distance must be zero or more, got {}"
+    },
+    {
+     "port": "acceleration",
+     "min": 0,
+     "finite": true,
+     "says": "the acceleration must be zero or more, got {}"
+    },
+    {
+     "port": "start_proper_speed",
+     "min": 0,
+     "finite": true,
+     "says": "the speed must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Misner, C. W., Thorne, K. S. and Wheeler, J. A. 1973 (Princeton 2017), Gravitation, section 6.2 (hyperbolic motion: at a steady felt acceleration a, sinh(a τ / c) = a t / c and cosh(a τ / c) = 1 + a x / c²). https://press.princeton.edu/books/hardcover/9780691177793/gravitation"
+   ],
+   "shown": "γ = 1 + (a d / c² + γ₀ − 1) / 2, u = √(γ² − 1)",
+   "equation": {
+    "name": "The speed at which a ship must turn and brake",
+    "formula": "g = u * u / (sqrt(1 + u * u) + 1)\nx = (d * a / (c * c) + g) / 2\nw = sqrt(x * (x + 2))",
+    "inputs": {
+     "d": {
+      "kind": "flight.way",
+      "unit": "m",
+      "name": "distance still to go, ending at rest"
+     },
+     "a": {
+      "kind": "flight.acceleration",
+      "unit": "m s-2",
+      "name": "steady push felt aboard"
+     },
+     "u": {
+      "kind": "flight.proper_speed",
+      "unit": "1",
+      "name": "way covered per second of the ship's own clock now, in light speeds"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m s-1",
+      "name": "speed of light"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "flight.proper_speed",
+      "unit": "1",
+      "name": "the same at turnover (below the speed now: it can no longer stop in time)"
+     }
+    },
+    "source": {
+     "text": "Misner, Thorne and Wheeler 1973, Gravitation",
+     "url": "https://press.princeton.edu/books/hardcover/9780691177793/gravitation",
+     "where": "section 6.2 (hyperbolic motion)"
+    },
+    "explain": {
+     "curious": "Speed up for as long as you dare, then turn round and brake: leave the turn too late and the star goes past the window.",
+     "science": "Speeding up from γ₀ to γ takes (c² / a)(γ − γ₀) and braking from γ to rest takes (c² / a)(γ − 1); together they are the distance, which gives γ at the turn. From rest this is the midpoint turnover. An answer below the speed the ship already has means even braking at once overshoots."
+    },
+    "examples": [
+     {
+      "d": 3.973506798483936e+16,
+      "a": 9.80665,
+      "u": 0.0,
+      "w": 3.0058416543087594,
+      "tolerance": 1e-12
+     },
+     {
+      "d": 3.973506798483936e+16,
+      "a": 9.80665,
+      "u": 1.0,
+      "w": 3.223372660635271,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.two_burns",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "miss",
+     "letter": "s"
+    },
+    {
+     "port": "speed_change",
+     "letter": "w"
+    },
+    {
+     "port": "flight_time",
+     "letter": "T"
+    },
+    {
+     "port": "burn_time",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "first_push",
+     "letter": "p"
+    },
+    {
+     "port": "second_push",
+     "letter": "q"
+    }
+   ],
+   "checks": [
+    {
+     "port": "miss",
+     "finite": true,
+     "says": "the miss must be a number, got {}"
+    },
+    {
+     "port": "speed_change",
+     "finite": true,
+     "says": "the change of speed must be a number, got {}"
+    },
+    {
+     "port": "flight_time",
+     "min": 0,
+     "finite": true,
+     "says": "the flight must last zero or more, got {}"
+    },
+    {
+     "port": "burn_time",
+     "min": 0,
+     "finite": true,
+     "says": "the burn must last zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, section 2.4 (motion at constant acceleration: x = v₀t + at²/2 and v = v₀ + at, applied to each of the two burns and the coast between them, along each direction in turn). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+   ],
+   "shown": "p₁ = (s − w b / 2) / (b (T − b)), p₂ = w / b − p₁",
+   "equation": {
+    "name": "The two pushes that change a drift into a meeting",
+    "formula": "p = if b <= 0 or b >= T then 0 else (s - w * b / 2) / (b * (T - b))\nq = if b <= 0 or b >= T then 0 else w / b - p",
+    "inputs": {
+     "s": {
+      "kind": "flight.miss",
+      "unit": "m",
+      "name": "how far off the ship would be on that date if it only drifted, along one direction"
+     },
+     "w": {
+      "kind": "flight.speed_change",
+      "unit": "m s-1",
+      "name": "change of speed wanted by then, along that direction"
+     },
+     "T": {
+      "kind": "flight.flight_time",
+      "unit": "s",
+      "name": "time from the first burn's start to the second burn's end"
+     },
+     "b": {
+      "kind": "flight.burn_time",
+      "unit": "s",
+      "name": "length of each burn"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "flight.push",
+      "unit": "m s-2",
+      "name": "steady push of the first burn along that direction"
+     },
+     "q": {
+      "kind": "flight.push",
+      "unit": "m s-2",
+      "name": "steady push of the second burn along that direction"
+     }
+    },
+    "source": {
+     "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+     "where": "section 2.4"
+    },
+    "explain": {
+     "curious": "A ship already moving cannot just point at a world and go. One burn bends its drift onto the right line, and a second one, at the end, matches the world's speed. Between them it coasts.",
+     "science": "Two burns of equal length b at the two ends of a flight of T, each a steady push, must add up to the change of speed w and carry the ship s further than drifting would. The first push acts for the rest of the flight, so it moves the ship by p₁ b (T − b / 2); the second moves it by p₂ b² / 2; and (p₁ + p₂) b = w. Those two lines have one answer. Each direction in space is worked on its own, and the size of each push is the three together. The pull of the star is left out, as for every hard burn (fudge register F-VS2-two-burns)."
+    },
+    "examples": [
+     {
+      "s": 10000000000.0,
+      "w": -30000.0,
+      "T": 1000000.0,
+      "b": 200000.0,
+      "p": 0.08125,
+      "q": -0.23125,
+      "tolerance": 1e-12
+     },
+     {
+      "s": 4000000.0,
+      "w": 0.0,
+      "T": 4000.0,
+      "b": 2000.0,
+      "p": 1.0,
+      "q": -1.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.under_push",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "start_speed",
+     "letter": "v"
+    },
+    {
+     "port": "push",
+     "letter": "a"
+    },
+    {
+     "port": "time",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "way",
+     "letter": "d"
+    },
+    {
+     "port": "speed",
+     "letter": "w"
+    }
+   ],
+   "checks": [
+    {
+     "port": "start_speed",
+     "finite": true,
+     "says": "the speed must be a number, got {}"
+    },
+    {
+     "port": "push",
+     "finite": true,
+     "says": "the push must be a number, got {}"
+    },
+    {
+     "port": "time",
+     "min": 0,
+     "finite": true,
+     "says": "the time must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, section 2.4 (motion at constant acceleration: x − x₀ = v₀t + at²/2 and v = v₀ + at). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
+   ],
+   "shown": "d = v t + a t² / 2, w = v + a t",
+   "equation": {
+    "name": "Where a steady push takes a moving ship",
+    "formula": "d = v * t + a * t * t / 2\nw = v + a * t",
+    "inputs": {
+     "v": {
+      "kind": "flight.speed_along",
+      "unit": "m s-1",
+      "name": "speed along one direction when the push starts"
+     },
+     "a": {
+      "kind": "flight.push",
+      "unit": "m s-2",
+      "name": "steady push along that direction"
+     },
+     "t": {
+      "kind": "flight.time_since",
+      "unit": "s",
+      "name": "time since the push started"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "flight.way",
+      "unit": "m",
+      "name": "distance moved along that direction"
+     },
+     "w": {
+      "kind": "flight.speed_along",
+      "unit": "m s-1",
+      "name": "speed along that direction then"
+     }
+    },
+    "source": {
+     "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856",
+     "where": "section 2.4"
+    },
+    "explain": {
+     "curious": "Push steadily on something that is already moving and its speed changes evenly. A push against its motion slows it, stops it, and then sends it back the way it came.",
+     "science": "Constant acceleration, one direction at a time, far below light's speed. No push is a plain coast. The pull of the star is left out."
+    },
+    "examples": [
+     {
+      "v": 1000.0,
+      "a": -10.0,
+      "t": 100.0,
+      "d": 50000.0,
+      "w": 0.0
+     },
+     {
+      "v": 20.0,
+      "a": 0.0,
+      "t": 3.0,
+      "d": 60.0,
+      "w": 20.0
      }
     ]
    }

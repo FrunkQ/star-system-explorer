@@ -396,6 +396,9 @@ pub fn light_words(x: f64) -> String {
     }
 }
 
+/// Speeding up then braking across a distance.
+const CLEAR_BLOCK: &str = "sse.flight.burn_and_brake";
+
 /// Days under the ship's own thrust (accelerating, then braking: 2√(d/a)) from where it waits at a star to the
 /// nearest place the rule lets it start, or in from where the rule lets it end. The finder knows only the star, so
 /// a place set by a world (its own limit, its Lagrange points, its Hill sphere) adds nothing here.
@@ -432,7 +435,8 @@ pub fn clear_days(ship: &Ship, places: &[Place], star: Option<StarWell>) -> f64 
         return 0.0;
     }
     let a = ship.accel_g.min(ship.g_limit).max(1e-6) * G0;
-    2.0 * m::sqrt(d / a) / DAY
+    let [t, _] = crate::sums::run(CLEAR_BLOCK, &[d, a]);
+    t / DAY
 }
 
 /// What a faster-than-light leg keeps of its rule, written with the leg: what cancelling does, how fast the ship

@@ -313,6 +313,13 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.flight.braking_distance", Reach::Follows(&[])),
     ("sse.flight.braking_in_air", Reach::Follows(&[])),
     ("sse.flight.burn_time", Reach::Follows(&[])),
+    ("sse.flight.burn_and_brake", Reach::Follows(&[])),
+    ("sse.flight.two_burns", Reach::Follows(&[])),
+    ("sse.flight.under_push", Reach::Follows(&[])),
+    ("sse.flight.near_light_push", Reach::Follows(&[])),
+    ("sse.flight.turnover_speed", Reach::Follows(&[])),
+    ("sse.flight.fuelled_turnover", Reach::Follows(&[])),
+    ("sse.flight.push_fuel", Reach::Follows(&[])),
     ("sse.flight.slowed_by_air", Reach::Follows(&[])),
 ];
 

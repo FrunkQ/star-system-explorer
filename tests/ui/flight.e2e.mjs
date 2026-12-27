@@ -158,8 +158,20 @@ try {
   await ins.locator("[data-fly-this]").first().waitFor({ timeout: 60000 });
   console.log("from the drift:", await ins.locator("[data-course]").evaluateAll((r) => r.map((e) => `${e.dataset.course}:${e.dataset.offered}`).join(" ")));
   await shot(gm, "vs1-adrift-courses");
+  // VS2: a steady burn from the drift. It stops what it was doing, turns, and burns for Mars; the computer says so.
   await ins.locator('[data-fly-this="hard_burn"]').click();
-  assert.match(await ins.locator("[data-fly-note]").innerText(), /not worked out yet/);
+  await ins.locator("[data-flight]").waitFor({ timeout: 30000 });
+  assert.equal(await ins.locator("[data-fly-note]").count(), 0);
+  assert.match(await ins.locator("[data-flight-words]").innerText(), /^(Leaving its drift now for Mars|On its way to Mars)/);
+  await drive(gm, "desk", { desk: "run" });
+  await go(gm, "voyages");
+  await gm.locator('[data-clock-step="hour"]').click();
+  await gm.waitForFunction(() => document.querySelector(".insys")?.getAttribute("data-flight-stage") === "flying", null, { timeout: 30000 });
+  await shot(gm, "vs2-burning-from-drift");
+  // Broken off again, it drifts again, and a coasting course from there is flown the same way.
+  await ins.locator("[data-cancel]").click();
+  await gm.waitForFunction(() => document.querySelector(".insys")?.getAttribute("data-flight-stage") === "drifting", null, { timeout: 30000 });
+  await ins.locator("[data-fly-this]").first().waitFor({ timeout: 60000 });
   await course.click();
   await ins.locator("[data-flight]").waitFor({ timeout: 30000 });
   assert.equal(await ins.locator("[data-fly-note]").count(), 0);
@@ -211,6 +223,12 @@ try {
   await probe.waitFor({ timeout: 15000 });
   if ((await probe.getAttribute("aria-pressed")) !== "true") await probe.click();
   await desk.locator("[data-party-ship]").click();
+  const jumpClock = async (n, unit) => {
+    await gm.locator("[data-clock-jump]").click();
+    await gm.locator("[data-jump-n]").fill(String(n));
+    await gm.locator("[data-jump-unit]").selectOption(unit);
+    await gm.locator("[data-jump-go]").click();
+  };
   await go(gm, "voyages");
   await gm.locator("[data-scale-pick=stars]").click();
   const voy = gm.locator(".voy");
@@ -234,9 +252,19 @@ try {
   await gm.waitForFunction(() => document.querySelector("[data-ship-between]")?.getAttribute("data-ship-between") === "adrift", null, { timeout: 30000 });
   assert.match(await voy.locator("[data-change-note]").innerText(), /drifts on between the stars at [\d.]+% of light speed/);
   assert.match(await voy.locator("[data-ship-speed]").innerText(), /Farwell drifts between the stars at [\d.]+% of light/);
-  assert.equal(await voy.locator("[data-next]").count(), 0, "no course from a star it never reached is offered");
   assert.equal(await voy.locator("[data-logged]").count(), 0, "the old arrival is not still promised");
   await shot(gm, "vs1-adrift-between-stars");
+  // VS2: the computer charts from the drift itself: here it makes for the nearest star it has not been to.
+  await voy.locator("[data-drift]").waitFor({ timeout: 30000 });
+  await gm.waitForFunction(() => /braking to a stop|carrying on from the speed/.test(document.querySelector("[data-leg=flight]")?.textContent ?? ""), null, { timeout: 60000 });
+  console.log("from the drift between the stars:", await voy.locator("[data-leg]").first().innerText());
+  await shot(gm, "vs2-charted-from-drift-between-stars");
+  await voy.locator("[data-next]").click();
+  await voy.locator("[data-skip]").waitFor({ timeout: 30000 });
+  await jumpClock(30, "day");
+  await gm.waitForFunction(() => document.querySelector("[data-ship-between]")?.getAttribute("data-ship-between") === "between_stars", null, { timeout: 30000 });
+  assert.match(await voy.locator("[data-ship-speed]").innerText(), /Farwell is between the stars at [\d.]+% of light/);
+  await shot(gm, "vs2-flying-from-drift-between-stars");
 
   // Faster than light (YD16), by the rule each universe has: a drive with a speed is somewhere on every date, and
   // cancelled it drops out there; a jump cannot be stopped, and Cancel says so.
@@ -253,12 +281,6 @@ try {
     await desk.locator("[data-party-ship]").click();
     await go(gm, "voyages");
     await gm.locator("[data-scale-pick=stars]").click();
-  };
-  const jumpClock = async (n, unit) => {
-    await gm.locator("[data-clock-jump]").click();
-    await gm.locator("[data-jump-n]").fill(String(n));
-    await gm.locator("[data-jump-unit]").selectOption(unit);
-    await gm.locator("[data-jump-go]").click();
   };
   await crossWith("lane_runner", "Quickstep");
   await voy.locator("[data-leg=ftl]").first().waitFor({ timeout: 60000 });

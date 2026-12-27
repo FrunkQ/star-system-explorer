@@ -169,6 +169,20 @@ pub enum Course {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to: Option<String>,
     },
+    /// Two steady burns from a drift (VS2): the craft is at `from_m`, moving
+    /// at `v_m_s`, when the first starts. `first_m_s2` for `burn_s`, a coast,
+    /// and `second_m_s2` for `burn_s` up to the piece's end, where it meets
+    /// `to` at its speed. The star's pull is left out, as for a torch flight
+    /// (fudge register: "burns from a drift leave out the star's pull").
+    TwoBurns {
+        from_m: V3,
+        v_m_s: V3,
+        burn_s: f64,
+        first_m_s2: V3,
+        second_m_s2: V3,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<String>,
+    },
     /// A slow spiral under low thrust (TV1): from `from_m` to `to_m` round
     /// the star, the speed changing evenly between the two circular speeds
     /// (Edelbaum's constant-thrust spiral), turning `sweep_deg` in all.
@@ -748,7 +762,11 @@ impl FlightLog {
                 },
             ),
             State::Course {
-                course: c @ (Course::Coast { .. } | Course::Torch { .. } | Course::Spiral { .. }),
+                course:
+                    c @ (Course::Coast { .. }
+                    | Course::Torch { .. }
+                    | Course::TwoBurns { .. }
+                    | Course::Spiral { .. }),
             } => crate::flightplan::at_solved(c, p, t_s, eph),
             State::BetweenStars { leg } => {
                 let mut a = blank("between_stars", None, "between stars".into());

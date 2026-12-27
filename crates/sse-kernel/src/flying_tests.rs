@@ -1023,15 +1023,15 @@ fn a_course_flown_from_a_drift_leaves_the_drift_and_arrives() {
     assert!(gap(&w, &drifted) < 1000.0, "{w} against {drifted}");
     let w = now(&mut k, to_s + D);
     assert_eq!(w["with"], "Mars", "{w}");
-    // A steady burn from a drift says it is not worked out, and invents no path.
+    // A slow spiral needs a circle to start from: it says so, and invents no path.
     let mut hard = new.clone();
-    hard["state"]["course"]["course"]["course"] = json!("torch");
+    hard["state"]["course"]["course"]["course"] = json!("spiral");
     let r = ask(
         &mut k,
         json!({"op": "solve_flight", "piece": hard, "fixture": "sol", "accel_g": 0.1}),
     );
     assert!(
-        r["notes"][0].as_str().unwrap().contains("from a drift"),
+        r["notes"][0].as_str().unwrap().contains("a drift is not one"),
         "{r}"
     );
 }
@@ -1177,4 +1177,165 @@ fn places_for_lists_every_kind_with_a_verdict_and_a_reason() {
         json!({"op": "places_for", "ship": "fusion-torch", "from": "Earth", "body": "Vulcan", "fixture": "sol"}),
     );
     assert_eq!(r["type"], "error", "{r}");
+}
+
+/// VS2: a flight broken off part way keeps the fuel its burns have used: all of the burn out when it coasts, none of
+/// the braking; and from that drift a steady burn is committed and flown.
+#[test]
+fn a_broken_off_burn_keeps_what_it_used_and_a_new_one_leaves_from_the_drift() {
+    let mut k = open_with_tanks();
+    parked_at_earth(&mut k);
+    let r = ask(
+        &mut k,
+        json!({"op": "set_kept", "address": SHIP, "kind": "fuel.propellant", "value": 100.0, "at_s": T0}),
+    );
+    assert_eq!(r["type"], "kept_set", "{r}");
+    let (a, b) = (T0 + 10 * D, T0 + 33 * D);
+    let commit = |k: &mut Kernel, leg: J, g: f64| {
+        let r = ask(
+            k,
+            json!({"op": "commit_flight", "construct": SHIP, "accel_g": g, "at_s": 0, "fixture": "sol", "legs": [leg]}),
+        );
+        assert_eq!(r["type"], "flight_committed", "{r}");
+        assert_eq!(r["flight"]["notes"], json!([]), "{r}");
+        r["flight"].clone()
+    };
+    commit(&mut k, leg_with("Earth", "Mars", a, b, 60.0), 1.0);
+    // It leaves after twenty days' wait; at 1 g its burns are short, so half way it coasts.
+    let mid = a + 21 * D + D / 2;
+    let ship = json!({"name": "Beowulf", "dry_t": 0.05, "wet_t": 0.15, "propellant_t": 0.1, "accel_g": 1.0,
+        "exhaust_km_s": 1.0e5, "sustained": true});
+    let r = ask(
+        &mut k,
+        json!({"op": "change_flight", "construct": SHIP, "change": "cancel", "when_s": mid, "at_s": 0, "fixture": "sol", "ship": ship}),
+    );
+    assert_eq!(r["type"], "flight_changed", "{r}");
+    // Two equal burns, a fast exhaust: half the 40 kg is gone, a hair more since the ship was heavier.
+    let left = r["result"]["tanks"]["fuel.propellant"].as_f64().unwrap();
+    assert!((left - 80.0).abs() < 0.5 && left < 80.0, "{left}");
+    assert_eq!(fuel_at(&mut k, a + D), Some(100.0));
+    assert_eq!(fuel_at(&mut k, mid), Some(left));
+    assert_eq!(
+        fuel_at(&mut k, b + D),
+        Some(left),
+        "the braking never happened"
+    );
+
+    // From where it drifts, stop, turn and burn for Earth.
+    let now = |k: &mut Kernel, t: i64| {
+        ask(
+            k,
+            json!({"op": "flight_now", "construct": SHIP, "at_s": t, "fixture": "sol"}),
+        )["now"]
+            .clone()
+    };
+    let w = now(&mut k, mid);
+    let (go, back) = (mid + D / 4, mid + 5 * D);
+    let w1 = now(&mut k, go);
+    let leg = json!({ "from_s": go, "to_s": back, "mark": "planned", "tanks": { "fuel.propellant": 30.0 },
+        "state": { "kind": "course", "course": { "kind": "planned", "course": {
+            "from": {"r_m": w1["r_m"], "v_m_s": w1["v_m_s"]}, "to": "Earth", "course": "torch", "wait_days": 0.0,
+            "home_days": (back - go) as f64 / D as f64, "means": "course" } } } });
+    let f = commit(&mut k, leg, 1.0);
+    assert_eq!(
+        f["pieces"][0]["state"]["course"]["kind"], "two_burns",
+        "{f}"
+    );
+    let len = |v: &J| {
+        let x: Vec<f64> = v
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_f64().unwrap())
+            .collect();
+        sse_nav::kepler::norm([x[0], x[1], x[2]])
+    };
+    let v0 = len(&w["v_m_s"]);
+    assert!(v0 > 3.0e5, "{v0}");
+    let first = now(&mut k, go + 60);
+    assert_eq!(first["stage"], "burning", "{first}");
+    assert!(len(&first["v_m_s"]) < v0, "it brakes first");
+    let end = now(&mut k, back + D);
+    assert_eq!(end["at"], "Earth", "{end}");
+    assert_eq!(fuel_at(&mut k, back + D), Some(30.0));
+    // The HUD reads its burns from the same course.
+    let r = ask(
+        &mut k,
+        json!({"op": "flight_figures", "construct": SHIP, "at_s": go + 60, "fixture": "sol", "ship": ship}),
+    );
+    let next = r["figures"]["figures"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == "next_burn")
+        .unwrap();
+    assert_eq!(next["under_way"], true, "{next}");
+}
+
+/// VS2: between the stars, near light's speed: the burn out stays burned, and the voyage finder plans from the drift.
+#[test]
+fn a_ship_adrift_between_the_stars_plans_its_way_back() {
+    let mut k = open_with_tanks();
+    let r = ask(&mut k, json!({"op": "star_cell"}));
+    let stars = r["cell"]["systems"].as_array().unwrap().clone();
+    let xyz = |s: &J| [0, 1, 2].map(|i| s["xyz_pc"][i].as_f64().unwrap());
+    let far = |a: [f64; 3], b: [f64; 3]| sse_nav::kepler::norm(sse_nav::kepler::sub(a, b));
+    let (home, away) = (&stars[0], &stars[1..]);
+    let away = away
+        .iter()
+        .find(|s| far(xyz(home), xyz(s)) > 1.0)
+        .expect("a star more than a parsec off");
+    let (p, q) = (xyz(home), xyz(away));
+    let at = [0, 1, 2].map(|i| p[i] + (q[i] - p[i]) * 0.4);
+    let speed = 0.3 * 299_792.458;
+    let v = [0, 1, 2].map(|i| (q[i] - p[i]) / far(p, q) * speed);
+    let ship = json!({"name": "Beowulf", "dry_t": 100.0, "wet_t": 5000.0, "accel_g": 1.0, "g_limit": 2.0,
+        "exhaust_km_s": 2.9e5, "sustained": true});
+    let plan = |k: &mut Kernel, to: &J| {
+        let r = ask(
+            k,
+            json!({"op": "plan_voyage", "from": home["address"], "to": to["address"], "ship": ship,
+                "drift": {"at_pc": at, "v_km_s": v}}),
+        );
+        assert_eq!(r["type"], "voyage_planned", "{r}");
+        r["voyage"]["voyage"].clone()
+    };
+    let back = plan(&mut k, home);
+    let leg = &back["legs"][0];
+    assert_eq!(leg["from"], "", "{back}");
+    assert!(leg["leaves"]["stops"]["home_days"].as_f64().unwrap() > 100.0);
+    let on = plan(&mut k, away);
+    assert!(on["legs"][0]["leaves"]["stops"].is_null(), "{on}");
+
+    // Commit the way back with what it leaves in the tanks, and break it off again after the stop and the turn.
+    let days = leg["home_days"].as_f64().unwrap();
+    let (a, b) = (T0, T0 + (days * 86400.0).round() as i64);
+    let r = ask(
+        &mut k,
+        json!({"op": "set_kept", "address": SHIP, "kind": "fuel.propellant", "value": 4.9e6, "at_s": T0 - D}),
+    );
+    assert_eq!(r["type"], "kept_set", "{r}");
+    let left = leg["propellant_left_t"].as_f64().unwrap() * 1000.0;
+    let r = ask(
+        &mut k,
+        json!({"op": "commit_flight", "construct": SHIP, "at_s": 0, "legs": [{ "from_s": a, "to_s": b, "mark": "planned",
+            "tanks": { "fuel.propellant": left }, "state": { "kind": "between_stars", "leg": leg } }]}),
+    );
+    assert_eq!(r["type"], "flight_committed", "{r}");
+    let stop = leg["leaves"]["stops"]["home_days"].as_f64().unwrap();
+    let t = a + (stop * 86400.0).round() as i64;
+    let w = ask(
+        &mut k,
+        json!({"op": "flight_now", "construct": SHIP, "at_s": t}),
+    );
+    let still = w["now"]["v_km_s"].as_array().unwrap();
+    assert!(still.iter().all(|x| x.as_f64().unwrap().abs() < 1.0), "{w}");
+    let r = ask(
+        &mut k,
+        json!({"op": "change_flight", "construct": SHIP, "change": "cancel", "when_s": t, "at_s": 0, "ship": ship}),
+    );
+    // At rest after shedding 0.3 of light's speed: the rocket law by hand.
+    let want = 5.0e6 * (-(0.3f64.atanh()) * 299_792.458 / 2.9e5).exp() - 1.0e5;
+    let kept = r["result"]["tanks"]["fuel.propellant"].as_f64().unwrap();
+    assert!((kept / want - 1.0).abs() < 1e-3, "{kept} {want}");
 }

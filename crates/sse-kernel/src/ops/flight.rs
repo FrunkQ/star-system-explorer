@@ -321,6 +321,7 @@ impl Kernel {
             when_s,
             to,
             dry_run,
+            ship,
             writer,
             at_s,
             fixture,
@@ -328,6 +329,10 @@ impl Kernel {
             system,
         }: args::ChangeFlight,
     ) -> Result<Response, Response> {
+        let ship = match &ship {
+            Some(v) => Some(nav::ship(&nav::nav_settings(), v)?),
+            None => None,
+        };
         let (s, key) =
             self.flight_nav_or_none(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
         let reg = self.observe.record.clone();
@@ -342,6 +347,7 @@ impl Kernel {
                 when_s,
                 to,
                 dry_run: dry_run.unwrap_or(false),
+                ship,
                 reg: &reg,
                 writer: writer.unwrap_or_else(|| "gm".into()),
                 at_s,
@@ -578,6 +584,7 @@ impl Kernel {
                 links,
                 only_links,
                 audience,
+                drift,
                 ..
             } => {
                 let engines = self.observe.engines.clone();
@@ -607,6 +614,7 @@ impl Kernel {
                         &pins,
                         voyage::Ask {
                             from: &from,
+                            drift,
                             to: to.as_deref(),
                             home: home.as_deref(),
                             ship: &ship,

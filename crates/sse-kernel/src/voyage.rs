@@ -13,6 +13,8 @@ use std::collections::BTreeMap;
 
 pub(crate) struct Ask<'a> {
     pub from: &'a str,
+    /// The ship drifts between the stars and starts from there (VS2); `from` is then only where the search is centred.
+    pub drift: Option<sse_nav::star_burns::StarDrift>,
     pub to: Option<&'a str>,
     pub home: Option<&'a str>,
     pub ship: &'a crate::nav::ShipArg,
@@ -199,6 +201,7 @@ pub(crate) fn plan_voyage(
     };
     let minimise = minimise(a.minimise)?;
     let c0 = cell_of(a.from).ok_or_else(|| bad(format!("{}: not a star system", a.from)))?;
+    let c0 = a.drift.map_or(c0, |d| st.cell_at(d.at_pc, t_myr));
     let c1 = match a.to {
         Some(t) => cell_of(t).ok_or_else(|| bad(format!("{t}: not a star system")))?,
         None => c0,
@@ -276,9 +279,10 @@ pub(crate) fn plan_voyage(
         Some(h) => find(h)
             .map(|i| systems[i].xyz_pc)
             .ok_or_else(|| bad(format!("{h}: home is not in the cells searched")))?,
-        None => match find(a.from) {
-            Some(i) => systems[i].xyz_pc,
-            None => {
+        None => match (a.drift, find(a.from)) {
+            (Some(d), _) => d.at_pc,
+            (None, Some(i)) => systems[i].xyz_pc,
+            (None, None) => {
                 return Err(err(
                     "unknown_system",
                     format!("{}: no such system in its cell now", a.from),
@@ -298,8 +302,12 @@ pub(crate) fn plan_voyage(
         gambles: a.gambles,
         settings: s.voyage.clone(),
     };
-    let result =
-        voyage::plan_with_links(&ship, drive.as_ref(), &systems, a.from, &goal, &o, a.links);
+    let result = match a.drift {
+        Some(d) => voyage::plan_from_drift(&ship, drive.as_ref(), &systems, d, &goal, &o, a.links),
+        None => {
+            voyage::plan_with_links(&ship, drive.as_ref(), &systems, a.from, &goal, &o, a.links)
+        }
+    };
     let means = |ship: &sse_nav::Ship| {
         let mut m: Vec<serde_json::Value> = vec![];
         if let Some(j) = &drive {
@@ -325,6 +333,7 @@ pub(crate) fn plan_voyage(
                 .chain(v.legs.iter().map(|l| l.to.as_str()))
                 .filter_map(find)
                 .map(|i| systems[i].xyz_pc)
+                .chain(a.drift.map(|d| d.at_pc))
                 .collect(),
             Err(_) => vec![home],
         };
