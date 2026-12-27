@@ -101,6 +101,11 @@
     return { ...base, gain, ...(dome ? domeFor(dome, "lifted", gain) : {}) };
   });
 
+  // Drawn only once it is on the screen or about to be. A phone's card is one long scroll, and this globe's first frame
+  // builds its cloud and air shaders: scrolled out of sight above the main globe it held the page for 11 s on a slow
+  // phone, and that globe stood still meanwhile (26 Dec 2026).
+  const NEAR_PX = 100;
+
   let canvas = $state<HTMLCanvasElement | undefined>();
   let stage = $state.raw<Stage | null>(null);
   $effect(() => {
@@ -117,7 +122,14 @@
       ondrawn: () => (drawnOnce = true),
     });
     stage = st;
+    let near: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver === "function") {
+      st.hold(true);
+      near = new IntersectionObserver((seen) => st.hold(!seen.at(-1)!.isIntersecting), { rootMargin: `${NEAR_PX}px` });
+      near.observe(c);
+    }
     return () => {
+      near?.disconnect();
       st.dispose();
       stage = null;
     };

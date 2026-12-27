@@ -58,6 +58,38 @@ test("a wreck lies the same way every time, another lies another way, and a buil
   assert.ok(footprint(thing(m)) > 5);
 });
 
+test("a winged craft by itself lies on its belly, and on its launcher it points up", () => {
+  const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../store-packs/${p}`, import.meta.url), "utf8"));
+  const held = ["parts", "rockets", "craft-parts"].flatMap((f) => read(`spaceflight-parts/builds/${f}.json`).parts);
+  const all = { ...palette, parts: [...palette.parts, ...held] };
+  const of = (p: string, id: string) => builtModel(read(`${p}/pack.json`).provides.other.designs.find((x: { id: string }) => x.id === id).made.build, all, {})!;
+  const down = of("spaceflight-parts", "space-shuttle-orbiter");
+  const s = standBuilt(thing(down), () => 5);
+  assert.equal(s.axes[0][2], 0, "level");
+  assert.deepEqual(s.axes[2], [0, 0, 1], "its fin up");
+  assert.ok(Math.abs(builtPoint(s, [0, 0, down.bounds[0][2]])[2] - 5) < 1e-9, "its lowest point on the ground");
+  const up = standBuilt(thing(of("for-all-mankind-parts", "fan.for-all-mankind-parts.space-shuttle-stack")), () => 5);
+  assert.ok(up.axes[0][2] > 0.99, "upright on its pad");
+});
+
+test("a dome among a base's rooms stands on its own made ground on a slope, clear of the land and not left up with the rest", () => {
+  const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../store-packs/${p}`, import.meta.url), "utf8")).provides.other;
+  const [star, fam] = [read("starship-parts/pack.json"), read("for-all-mankind-parts/pack.json")];
+  const all = { ...palette, parts: [...palette.parts, ...(star.palette ?? star).parts, ...(fam.palette ?? fam).parts] };
+  const build = JSON.parse(readFileSync(new URL("../../../store-packs/for-all-mankind-parts/builds/isn-mars-base.json", import.meta.url), "utf8"));
+  const dome = build.elements.find((e: { part: string }) => e.part.endsWith("base-dome"));
+  const m = builtModel({ parts: build.elements }, all, {})!;
+  const { plan, feet } = m.floors!;
+  const on = plan.of.get(dome.key)!;
+  assert.ok(on !== undefined && [...plan.of].filter(([, f]) => f === on).length === 1, "a floor of its own");
+  const slope = (x: number) => 0.3 * x;
+  const t = thing(m, { at_m: [0, 0] });
+  const s = standBuilt(t, slope);
+  const under = feet.filter((f) => f.on === on).map((f) => slope(f.at[0]));
+  assert.ok(Math.abs(builtPoint(s, [m.bounds[0][0] + s.levels![on]!, 0, 0])[2] - Math.max(...under)) < 1e-6, "on the highest ground under it");
+  assert.ok(s.bank, "with ground made up under it");
+});
+
 test("on a slope the ground is made up to the floor: a bank at 45 degrees that ends in the land, never a sheer wall", () => {
   const m = model("landing-pad");
   const steep = (x: number) => 0.4 * x;

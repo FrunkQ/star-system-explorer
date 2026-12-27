@@ -35,6 +35,8 @@
   } = $props();
   const session = $derived(ctx.session);
   const ws = $derived(ctx.workspace);
+  // In orbit, True goes to see it beside its world (UR8).
+  const ontrue = $derived(ctx.goBeside && ctx.ships?.()?.now.ships.some((x) => x.construct === construct.address && (x.near || x.aloft)) ? () => ctx.goBeside!(construct.address) : undefined);
   // A ship built from parts (CM14a) is drawn from its build; on the Edit desk the pictures are the builder itself.
   const build = $derived(buildOf(factOf(construct, DESIGN_FIELD)) as BuildRecipe | null);
   let note = $state<string | null>(null);
@@ -92,9 +94,9 @@
     {#if id === "station" && station}
       <StationPicture {construct} {name} sums={(a) => session.stationSums(a)} words={station.words} tags={station.tags} locked={!editing} onchange={(r) => editing && station.ondesign(r)} />
     {:else if design}
-      {#key design}<ShipBuilder {ctx} saved={design.build} states={design.states} {standing} readonly />{/key}
+      {#key design}<ShipBuilder {ctx} saved={design.build} states={design.states} {standing} {ontrue} readonly />{/key}
     {:else if ship && pack}
-      <ShipBuilder {ctx} {ship} saved={build} readonly={!editing} {...editing ? { onkeep: keepBuild } : {}} />
+      <ShipBuilder {ctx} {ship} saved={build} {ontrue} readonly={!editing} {...editing ? { onkeep: keepBuild } : {}} />
     {/if}
   {/snippet}
 </Pictures>

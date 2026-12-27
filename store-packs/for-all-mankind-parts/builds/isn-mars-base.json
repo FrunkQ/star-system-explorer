@@ -1,0 +1,246 @@
+{
+ "format": "sse.assembly/1",
+ "id": "isn-mars-base",
+ "name": "ISN Mars base",
+ "about": "The base of the independent space nations, who broke with the M-6 in 2007 and set up near Happy Valley. The layout is ours.",
+ "sources": {
+  "show": "For All Mankind (Apple TV+), its dates as listed by the For All Mankind Wiki, https://for-all-mankind.fandom.com/wiki/Timeline (read 26 Dec 2026)"
+ },
+ "elements": [
+  {
+   "key": "command",
+   "part": "room-command",
+   "placements": [
+    {
+     "from": "2008-06-01",
+     "style": "printed",
+     "cover_m": 0.6,
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "lock",
+   "part": "room-airlock",
+   "placements": [
+    {
+     "from": "2008-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 180.0,
+     "out_m": 3.6,
+     "style": "printed",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "way",
+   "part": "room-passage-4",
+   "placements": [
+    {
+     "from": "2008-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 0.0,
+     "out_m": 5.4,
+     "style": "printed",
+     "cover_m": 0.6,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "quarters-1",
+   "part": "room-quarters",
+   "placements": [
+    {
+     "from": "2008-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 326.309932474,
+     "out_m": 2.179984592,
+     "turn_deg": 90,
+     "style": "printed",
+     "cover_m": 0.6,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "quarters-2",
+   "part": "room-quarters",
+   "placements": [
+    {
+     "from": "2008-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 33.690067526,
+     "out_m": 2.179984592,
+     "turn_deg": 270,
+     "style": "printed",
+     "cover_m": 0.6,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "mess",
+   "part": "room-mess",
+   "placements": [
+    {
+     "from": "2008-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 0.0,
+     "out_m": 16.2,
+     "style": "printed",
+     "cover_m": 0.6,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "greenhouse-1",
+   "part": "room-greenhouse",
+   "placements": [
+    {
+     "from": "2008-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 338.198590514,
+     "out_m": 18.279889959,
+     "style": "printed",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "greenhouse-2",
+   "part": "room-greenhouse",
+   "placements": [
+    {
+     "from": "2008-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 21.801409486,
+     "out_m": 18.279889959,
+     "style": "printed",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "lab",
+   "part": "room-lab",
+   "placements": [
+    {
+     "from": "2008-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 90.0,
+     "out_m": -0.0,
+     "turn_deg": 270,
+     "style": "printed",
+     "cover_m": 0.6,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "garage",
+   "part": "room-garage",
+   "placements": [
+    {
+     "from": "2008-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 270.0,
+     "out_m": 0.0,
+     "turn_deg": 90,
+     "style": "printed",
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "fusion",
+   "part": "room-fusion",
+   "placements": [
+    {
+     "from": "2008-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 66.801409486,
+     "out_m": 44.033566362,
+     "style": "printed",
+     "cover_m": 0.6,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "dome",
+   "part": "fan.for-all-mankind-parts.base-dome",
+   "placements": [
+    {
+     "from": "2008-06-01",
+     "on": "command",
+     "place": "hull",
+     "length_m": 12.0,
+     "radius_m": 12.0,
+     "along": 1.5,
+     "clock_deg": 0.0,
+     "out_m": 49.2,
+     "paint": "#A9C4B8"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  }
+ ]
+}

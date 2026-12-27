@@ -4,6 +4,7 @@
 // in the air round it, the tanks it fills, and arms at the foot where ships come in below it all. How big the envelope is,
 // what fills it and what the air is like there are the kernel's (`base_sums` with `aloft_bar`); this only hangs things on it.
 // The same seed gives the same station. Pure numbers.
+import { SIMPLE_LIGHTS } from "./running-lights.ts";
 import { constant, sayNumber, type BaseDesignRules, type BaseSums, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { arms, plantDeck, plantOf, racks, tanksOf } from "./base-farm.ts";
 import { programme, storeWords } from "./base-maker.ts";
@@ -94,7 +95,7 @@ export function makeFloating(o: OrbitOrder, rules: BaseDesignRules, palette: Par
   for (const j of jobs) count.set(j.id, (count.get(j.id) ?? 0) + 1);
   const why = [...aloftWords(s), `It runs on ${s.reactor === "fusion" ? "a fusion reactor" : "a reactor"} on top of the envelope, as far from anyone as it can be.`, ...storeWords(s, "racks")];
   if (berths > 1) why.push(`${sayNumber(berths)} ships can hang at its arms at once.`);
-  return { name: o.name, recipe: { format: "sse.build/1", name: o.name, crew: people, parts: out }, station: null, style, rooms: rules.rooms.map((r) => ({ id: r.id, name: r.name, count: count.get(r.id) ?? 0 })).filter((r) => r.count), why };
+  return { name: o.name, recipe: { format: "sse.build/1", name: o.name, crew: people, parts: out, running_lights: SIMPLE_LIGHTS }, station: null, style, rooms: rules.rooms.map((r) => ({ id: r.id, name: r.name, count: count.get(r.id) ?? 0 })).filter((r) => r.count), why };
 }
 
 /** What the air is like where it floats, what holds it up in it, and what that takes. */

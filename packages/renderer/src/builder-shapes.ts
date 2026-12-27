@@ -8,7 +8,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGe
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { roomPieces } from "./room-pieces.ts";
 import { solidPieces } from "./solid-pieces.ts";
-import { leanOf, roomAt, type PlacedPart } from "./ship-build.ts";
+import { isEnvelope, leanOf, roomAt, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, type Surface } from "./ship-mesh.ts";
 
 /** Which look a piece of a part takes: a surface of the style's skin, or one of the few the skin has no entry for yet. */
@@ -515,8 +515,10 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
 }
 
 /** The part a ship's name is lettered on: its biggest crew or tank part, one on the axis or the viewer's side first;
- * or the hull round it, when it is inside one. */
+ * or the hull round it, when it is inside one. What floats has it on the envelope that holds it up. */
 export function nameCarrier(placed: readonly PlacedPart[]): PlacedPart | null {
+  const held = placed.find(isEnvelope);
+  if (held) return held;
   let best: PlacedPart | null = null;
   let score = 0;
   for (const q of placed) {

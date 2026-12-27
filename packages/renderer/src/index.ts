@@ -179,6 +179,10 @@ export { LANDFORM_SHAPES, LandformStamps, landformProfile, unpackGroundTiles } f
 export type { GroundCharacterTile, Landform, PackedGroundTile } from "./ground-landforms.ts";
 export { RIVER_BANK_SLOPE, RIVER_FROTH_MAX, RiverCarves, riverFroth, riverMesh, riverWaterAt } from "./ground-rivers.ts";
 export type { River, RiverMesh, RiverVertex } from "./ground-rivers.ts";
+export { GroundWorks, rockMoved } from "./ground-works.ts";
+export { damModel, damStand, lakeAt, lakeMesh, type LakeHere } from "./ground-dam.ts";
+export { workedCells, workedMesh } from "./ground-worked.ts";
+export type { DrawnWork } from "./ground-works.ts";
 export { craterNear, craterOn, levellest, levelNear, type Bowl, settleSet, type SetReader } from "./settle-set.ts";
 export { fresnel, MAX_TRAINS, readSeaOptics, SEA_STEPS, seaBody, seaWords } from "./sea.ts";
 export type { SeaOptics, WaveTrain } from "./sea.ts";
@@ -194,7 +198,7 @@ export { cellsOf, coveredBy, fits, joinsOf, planOfBuild, quarter, buildOfPlan, r
 export { TOWN, isSized, loadsOf, makeBase, powerWords, shipsFuelled, storeWords, programme, groundReach, ROOMS_MOST, styleFor, whyWords, withPiece, withPower, type BaseOrder, type Drawn, type MadeBase, type SetDig, type SetPiece } from "./base-maker.ts";
 export { routeWays, type Blocked, type WayAsked } from "./base-ways.ts";
 export { CANS_MOST, makeOrbital, type MadeOrbital, type OrbitOrder } from "./base-orbit.ts";
-export { drawHung, standOff, type Hung } from "./afloat-picture.ts";
+export { drawGlares, drawHung, LOOK_DOWN, standOff, type Hung, type SeenLamp } from "./afloat-picture.ts";
 export { digReach, pitOf, tipOf, type Dig } from "./base-digs.ts";
 export { makeRock } from "./base-rock.ts";
 export { aloftWords, belowTheRoof, makeFloating } from "./base-float.ts";
@@ -253,6 +257,7 @@ export type { SmallFigure, SmallLobe, SmallMesh } from "./small-body.ts";
 // The stars over a landing site and the eye's adaptation (night-sky.ts).
 export { ADAPT_RANGE, adaptedExposure, NIGHT_SKY_LUX, homeShare, nightSkyAlong, nightSkyOnGround, siteSkyTurn, starsOnGround, starsOverSite } from "./night-sky.ts";
 export type { SiteSkyFrame, SiteSkyStar, SiteStar } from "./night-sky.ts";
+export { readCloudPatch, type CloudPatch } from "./ground-cloud-patch.ts";
 export { wetness, deckExposure, deckSeen, groundWeather, lightningAsk, topOverClear } from "./ground-weather.ts";
 export { CHANNEL_K } from "./gpu-flash.ts";
 export type { CloudDeck, GroundWeather } from "./ground-weather.ts";
@@ -294,3 +299,7 @@ export { bedAt, bedHeight, bedHere, type Bed, type Layers } from "./ground-beds.
 // GP5: a close pair of stars in True: shapes drawn out by the partner, the stream and the disc it feeds.
 export { boostAt, darkeningExponent, discRings, hotSpotGlow, DISC_RINGS, frameAxes, JET_SEGMENTS, jetBeams, jetKey, jetLights, pairFrame, rocheMesh, streamLine, visibleOver, windGlow, type DiscRead, type JetRead, type PairFlowRead, type PairFrame, type RocheShapeRead, type StreamRead, type ThickRead } from "./pair-look.ts";
 export { coastsOnMap, findShore, standOnShore, type FoundShore, type Shore } from "./find-shore.ts";
+export { carriedOn, drawnShare, firstLook, hangs, spaceLight, spaceModel, type SpaceLight, type SpaceModel } from "./space-built.ts";
+export type { GpuBuilt } from "./gpu-space-built.ts";
+export { linear255 } from "./srgb.ts";
+export { nameInk, nameLines, type NameInk } from "./name-paint.ts";

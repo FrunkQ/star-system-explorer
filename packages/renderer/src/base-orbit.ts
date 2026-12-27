@@ -3,6 +3,7 @@
 // hangs weightless round a string of nodes; a bigger one swings its cans round on spokes, at the radius the kernel says
 // its people can stand (`station_sums`, never worked out here); a town in orbit is one of the station builder's own
 // shapes (station-design.ts), which this only picks. The same seed gives the same colony. Pure numbers.
+import { SIMPLE_LIGHTS } from "./running-lights.ts";
 import { sayNumber, type BaseDesignRules, type BaseSums, type PartsPalette, type RoomStyle, type StationSums } from "../../ui-contract/src/index.ts";
 import { plantOf, tankFarm, tanksOf } from "./base-farm.ts";
 import { programme, storeWords, type BaseOrder } from "./base-maker.ts";
@@ -190,7 +191,7 @@ export function makeOrbital(o: OrbitOrder, rules: BaseDesignRules, palette: Part
   ];
   if (power.stores?.length) why.push(...storeWords({ stores: power.stores }, "racks"));
   if (berths > 1) why.push(`${sayNumber(berths)} ships can lie at its arms at once.`);
-  return { name: o.name, recipe: { format: "sse.build/1", name: o.name, crew: people, parts: out }, station: null, style, rooms: rules.rooms.map((r) => ({ id: r.id, name: r.name, count: count.get(r.id) ?? 0 })).filter((r) => r.count), why };
+  return { name: o.name, recipe: { format: "sse.build/1", name: o.name, crew: people, parts: out, running_lights: SIMPLE_LIGHTS }, station: null, style, rooms: rules.rooms.map((r) => ({ id: r.id, name: r.name, count: count.get(r.id) ?? 0 })).filter((r) => r.count), why };
 }
 
 /** The can at one end of an arm's row. */

@@ -1,0 +1,225 @@
+{
+ "format": "sse.assembly/1",
+ "id": "mars-space-elevator",
+ "name": "Mars space elevator works",
+ "about": "The foot of the elevator Kuragin won the contract for in 2008, still being built in 2012: its anchor, the first of the tower and the works round it. Where it stands is our guess.",
+ "sources": {
+  "show": "For All Mankind (Apple TV+), its dates as listed by the For All Mankind Wiki, https://for-all-mankind.fandom.com/wiki/Timeline (read 26 Dec 2026)"
+ },
+ "elements": [
+  {
+   "key": "slab",
+   "part": "slab",
+   "placements": [
+    {
+     "from": "2008-09-01",
+     "length_m": 2.0,
+     "radius_m": 60.0,
+     "paint": "#6B5A4C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "tank-1",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "2008-09-01",
+     "on": "slab",
+     "place": "front",
+     "length_m": 10.0,
+     "radius_m": 5.0,
+     "clock_deg": 45.0,
+     "sym": "tank",
+     "ring_m": 42.0,
+     "fuel": "water",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "tank-2",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "2008-09-01",
+     "on": "slab",
+     "place": "front",
+     "length_m": 10.0,
+     "radius_m": 5.0,
+     "clock_deg": 135.0,
+     "sym": "tank",
+     "ring_m": 42.0,
+     "fuel": "water",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "tank-3",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "2008-09-01",
+     "on": "slab",
+     "place": "front",
+     "length_m": 10.0,
+     "radius_m": 5.0,
+     "clock_deg": 225.0,
+     "sym": "tank",
+     "ring_m": 42.0,
+     "fuel": "water",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "tank-4",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "2008-09-01",
+     "on": "slab",
+     "place": "front",
+     "length_m": 10.0,
+     "radius_m": 5.0,
+     "clock_deg": 315.0,
+     "sym": "tank",
+     "ring_m": 42.0,
+     "fuel": "water",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "hall-1",
+   "part": "habitat-10m",
+   "placements": [
+    {
+     "from": "2008-09-01",
+     "on": "slab",
+     "place": "front",
+     "length_m": 12.0,
+     "radius_m": 6.0,
+     "clock_deg": 0.0,
+     "sym": "hall",
+     "ring_m": 30.0,
+     "paint": "#7E8A72"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "hall-2",
+   "part": "habitat-10m",
+   "placements": [
+    {
+     "from": "2008-09-01",
+     "on": "slab",
+     "place": "front",
+     "length_m": 12.0,
+     "radius_m": 6.0,
+     "clock_deg": 120.0,
+     "sym": "hall",
+     "ring_m": 30.0,
+     "paint": "#7E8A72"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "hall-3",
+   "part": "habitat-10m",
+   "placements": [
+    {
+     "from": "2008-09-01",
+     "on": "slab",
+     "place": "front",
+     "length_m": 12.0,
+     "radius_m": 6.0,
+     "clock_deg": 240.0,
+     "sym": "hall",
+     "ring_m": 30.0,
+     "paint": "#7E8A72"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "anchor",
+   "part": "fan.for-all-mankind-parts.elevator-anchor",
+   "placements": [
+    {
+     "from": "2010-06-01",
+     "on": "slab",
+     "place": "front",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "crane-1",
+   "part": "truss",
+   "placements": [
+    {
+     "from": "2010-06-01",
+     "on": "slab",
+     "place": "front",
+     "length_m": 70.0,
+     "radius_m": 1.2,
+     "clock_deg": 100.0,
+     "sym": "crane",
+     "ring_m": 20.0,
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "crane-2",
+   "part": "truss",
+   "placements": [
+    {
+     "from": "2010-06-01",
+     "on": "slab",
+     "place": "front",
+     "length_m": 70.0,
+     "radius_m": 1.2,
+     "clock_deg": 280.0,
+     "sym": "crane",
+     "ring_m": 20.0,
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  }
+ ]
+}

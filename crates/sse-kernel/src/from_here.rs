@@ -36,6 +36,9 @@ const BAR_PA: f64 = 1.0e5;
 const TOP_BAR: f64 = 1.0e-3;
 /// Layers a tenfold change of pressure is cut into.
 const PER_DECADE: f64 = 12.0;
+/// The share of light bare ground sends back under a thick air, where the column ends on it (fudge register,
+/// UR8-ground-under-air): dry basalt.
+const GROUND_SENDS_BACK: f64 = 0.1;
 /// A level named by what it is, not by who could stand in it: where the air
 /// passes 20 °C, the warmth of Earth's surface (FH design 6; comfort is a
 /// species' own data, never the norm).
@@ -167,9 +170,15 @@ pub(crate) fn read(
     sheet: &sse_reference::Reference,
     light_t_k: Option<f64>,
 ) -> Result<FromHere, String> {
-    if c.solid_surface {
-        return Err("the column is continued down for a world with no ground under its air (a giant) so far; a world with ground keeps its standing view".into());
-    }
+    // A world with ground (UR8: a base held up in Venus's clouds) is read down to that ground, by the air a floating
+    // thing meets there; one with next to no air keeps its standing view alone.
+    let over_ground = if c.solid_surface {
+        Some(sse_weather::aloft::Sky::of(block, c).ok_or(
+            "there is too little air over this world's ground to go down through: it keeps its standing view",
+        )?)
+    } else {
+        None
+    };
     // A stack without the data sheet reads the shipped one (as the dust does).
     static BASE: std::sync::OnceLock<sse_reference::Reference> = std::sync::OnceLock::new();
     let sheet = if sheet.constant("k_B").is_some() {
@@ -192,7 +201,18 @@ pub(crate) fn read(
     let systems = block.systems_at(c, &p, date, pins);
     let cell = block.cell_at(c, &p, date, &systems, None, lat, lon);
     let prof = Profile::of(&block.giants, c);
+    let t_at = |p_bar: f64| {
+        over_ground
+            .as_ref()
+            .map_or_else(|| prof.t_at(p_bar), |s| s.t_at(p_bar))
+    };
     let h_conv = c.scale_height_m();
+    // The pressure at a height the weather gives: over the 1 bar level of a giant, over the ground of any other.
+    let bar_at = |z_m: f64| {
+        over_ground
+            .as_ref()
+            .map_or_else(|| m::exp(-z_m / h_conv), |s| s.bar_at(z_m))
+    };
     let molecule = prep.shape.molecule_kg;
     let g = c.gravity_m_s2;
 
@@ -215,8 +235,8 @@ pub(crate) fn read(
             );
             continue;
         }
-        let base_bar = m::exp(-l.base_m / h_conv);
-        let top_bar = m::exp(-l.top_m / h_conv);
+        let base_bar = bar_at(l.base_m);
+        let top_bar = bar_at(l.top_m);
         let material = book.deck(sheet, &l.condensate, l.particle_radius_um, &mut said)?;
         laid.push(Laid {
             top_bar: top_bar.min(base_bar),
@@ -228,7 +248,11 @@ pub(crate) fn read(
         deck_names.push((l.condensate.clone(), false));
     }
     let top_deck = laid.iter().map(|d| d.top_bar).fold(f64::INFINITY, f64::min);
-    let trop = prof.top_bar();
+    let trop = if over_ground.is_some() {
+        c.pressure_bar * m::exp(-block.settings.climate.circulation.tropopause_scale_heights)
+    } else {
+        prof.top_bar()
+    };
     for a in cell.aerosols.iter().filter(|a| a.optical_depth > 0.0) {
         let (material, tau) = book.haze(sheet, a, &mut said)?;
         // The chromophore sits just over the top deck (Sromovsky et al.
@@ -251,11 +275,20 @@ pub(crate) fn read(
 
     // The pressures the column is cut at: even steps of log pressure, with
     // every deck's top and base among them.
-    let bottom = COLUMN_BOTTOM_BAR;
+    let bottom = if over_ground.is_some() {
+        c.pressure_bar
+    } else {
+        COLUMN_BOTTOM_BAR
+    };
     let mut cuts: Vec<f64> = vec![];
     let steps = m::round(m::log10(bottom / TOP_BAR) * PER_DECADE) as usize;
     for i in 0..=steps {
         cuts.push(TOP_BAR * m::pow(10.0, i as f64 / PER_DECADE));
+    }
+    if over_ground.is_some() {
+        // The steps are even from the top, so the ground is seldom one of them: it takes the place of the last.
+        cuts.retain(|x| *x < bottom * 0.98);
+        cuts.push(bottom);
     }
     for d in &laid {
         for x in [d.top_bar, d.base_bar] {
@@ -268,18 +301,18 @@ pub(crate) fn read(
     cuts.dedup_by(|a, b| (*a / *b - 1.0).abs() < 1e-6);
 
     // Hydrostatic heights through the real temperatures, from the 1 bar
-    // level: dz = −(k T / m g) d ln p.
+    // level, or from the ground where there is one: dz = −(k T / m g) d ln p.
     let height = |pa: f64, pb: f64| -> f64 {
-        let t = prof.t_at(m::sqrt(pa * pb));
+        let t = t_at(m::sqrt(pa * pb));
         k_b * t / (molecule * g) * m::ln(pb / pa)
     };
     let mut z = vec![0.0; cuts.len()];
     for i in 1..cuts.len() {
         z[i] = z[i - 1] - height(cuts[i - 1], cuts[i]);
     }
-    // Measured from the 1 bar level.
-    let j = cuts.iter().rposition(|&x| x <= 1.0).unwrap_or(0);
-    let z1 = z[j] - height(cuts[j], 1.0_f64.max(cuts[j]));
+    let from = if over_ground.is_some() { bottom } else { 1.0 };
+    let j = cuts.iter().rposition(|&x| x <= from).unwrap_or(0);
+    let z1 = z[j] - height(cuts[j], from.max(cuts[j]));
     for v in &mut z {
         *v -= z1;
     }
@@ -298,7 +331,7 @@ pub(crate) fn read(
     for w in cuts.windows(2) {
         let (pa, pb) = (w[0], w[1]);
         let pm = m::sqrt(pa * pb);
-        let t = prof.t_at(pm);
+        let t = t_at(pm);
         let n = pm * BAR_PA / (k_b * t);
         let z1 = -h_conv * m::ln(pb);
         let z2 = -h_conv * m::ln(pa);
@@ -430,7 +463,8 @@ pub(crate) fn read(
     }
 
     // Light down the column: the star overhead, and the glow alone.
-    let deep_t_k = prof.t_at(bottom);
+    let deep_t_k = t_at(bottom);
+    let ground = over_ground.is_some().then_some(GROUND_SENDS_BACK);
     let lit = descent::solve(
         &layers,
         &Lighting {
@@ -438,6 +472,7 @@ pub(crate) fn read(
             star: star.clone(),
             mu0: 1.0,
             deep_t_k,
+            ground,
         },
     )?;
     let dark = descent::solve(
@@ -447,6 +482,7 @@ pub(crate) fn read(
             star: vec![0.0; nw],
             mu0: 1.0,
             deep_t_k,
+            ground,
         },
     )?;
 
@@ -486,7 +522,7 @@ pub(crate) fn read(
     let mut glow_seen = vec![];
     for i in 0..cuts.len() {
         let pb = cuts[i];
-        let t = prof.t_at(pb);
+        let t = t_at(pb);
         let sub = |a: &[f64], b: &[f64]| -> Vec<f64> {
             a.iter().zip(b).map(|(x, y)| (x - y).max(0.0)).collect()
         };
@@ -602,12 +638,12 @@ pub(crate) fn read(
         );
     }
     let warm = sse_core::sheet::T0C + WARM_C;
-    if prof.t_at(TOP_BAR) < warm && prof.t_at(bottom) >= warm {
+    if t_at(TOP_BAR) < warm && t_at(bottom) >= warm {
         // Where the air passes it, by halving in log pressure.
         let (mut lo, mut hi) = (TOP_BAR, bottom);
         for _ in 0..60 {
             let mid = m::sqrt(lo * hi);
-            if prof.t_at(mid) < warm {
+            if t_at(mid) < warm {
                 lo = mid;
             } else {
                 hi = mid;
@@ -662,13 +698,29 @@ pub(crate) fn read(
             format!("Below here the air is hotter than these were measured at, and they are used as measured: {}", stretched_why.join("; ")),
         );
     }
-    let ends_why = format!(
+    if over_ground.is_some() {
+        note(&mut said, "The ground under the air is taken as dry basalt, sending back a tenth of the light that reaches it (fudge register)".into());
+    }
+    let ends_why = if over_ground.is_some() {
+        format!("The ground: the air's whole {bottom:.3} bar lies over it")
+    } else {
+        format!(
         "The column is worked out to {bottom:.0} bar: decks are searched for only above it, and the air is taken as an ideal gas on its dry adiabat; going deeper needs a real equation of state for dense hydrogen"
-    );
+    )
+    };
     push(
         &mut named,
-        "checked-ends",
-        "Checked physics ends".into(),
+        if over_ground.is_some() {
+            "ground"
+        } else {
+            "checked-ends"
+        },
+        if over_ground.is_some() {
+            "The ground"
+        } else {
+            "Checked physics ends"
+        }
+        .into(),
         bottom,
         ends_why.clone(),
     );

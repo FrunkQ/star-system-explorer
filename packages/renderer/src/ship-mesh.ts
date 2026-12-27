@@ -107,8 +107,9 @@ function flatSides(b: Builder, n: number, t0: number, t1: number, r0: number, r1
 function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: number): void {
   const n = o.foot.length;
   const at = (x: number, q: readonly number[]): [number, number, number] => [x, p.y + q[0]!, p.z + q[1]!];
-  let run = 0;
-  for (let i = 0; i < n; i++) {
+  // Walls that meet at less than this turn are one curve, so light runs over the corner; heaped soil has no true corner.
+  const crease = Math.cos(((p.tone === "soil" ? 80 : 26) * Math.PI) / 180);
+  const walls = o.foot.map((_, i) => {
     const [a, c] = [at(p.x0, o.foot[i]!), at(p.x0, o.foot[(i + 1) % n]!)];
     const [d, e] = [at(p.x1, o.head[i]!), at(p.x1, o.head[(i + 1) % n]!)];
     // Along the wall and up it; anticlockwise corners put along x up to the outside.
@@ -116,9 +117,23 @@ function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: 
     const up = [d[0] - a[0], (d[1] + e[1] - a[1] - c[1]) / 2, (d[2] + e[2] - a[2] - c[2]) / 2];
     const m = [along[1]! * up[2]! - along[2]! * up[1]!, along[2]! * up[0]! - along[0]! * up[2]!, along[0]! * up[1]! - along[1]! * up[0]!];
     const l = Math.hypot(m[0]!, m[1]!, m[2]!) || 1;
+    return m.map((v) => v / l);
+  });
+  /** The way out at the corner between two walls, for the first of them. */
+  const between = (m: readonly number[], w: readonly number[]) => {
+    if (m[0]! * w[0]! + m[1]! * w[1]! + m[2]! * w[2]! < crease) return m;
+    const s = m.map((v, k) => v + w[k]!);
+    const l = Math.hypot(s[0]!, s[1]!, s[2]!) || 1;
+    return s.map((v) => v / l);
+  };
+  let run = 0;
+  for (let i = 0; i < n; i++) {
+    const [a, c] = [at(p.x0, o.foot[i]!), at(p.x0, o.foot[(i + 1) % n]!)];
+    const [d, e] = [at(p.x1, o.head[i]!), at(p.x1, o.head[(i + 1) % n]!)];
+    const [m0, m1] = [between(walls[i]!, walls[(i + n - 1) % n]!), between(walls[i]!, walls[(i + 1) % n]!)];
     const wide = Math.hypot(c[1] - a[1], c[2] - a[2]);
-    const vert = (q: [number, number, number], u: number, v: number) => b.vert(q[0], q[1], q[2], m[0]! / l, m[1]! / l, m[2]! / l, u / panel, v / panel);
-    const v = [vert(a, 0, run), vert(c, 0, run + wide), vert(e, p.x1 - p.x0, run + wide), vert(d, p.x1 - p.x0, run)];
+    const vert = (q: [number, number, number], m: readonly number[], u: number, v: number) => b.vert(q[0], q[1], q[2], m[0]!, m[1]!, m[2]!, u / panel, v / panel);
+    const v = [vert(a, m0, 0, run), vert(c, m1, 0, run + wide), vert(e, m1, p.x1 - p.x0, run + wide), vert(d, m0, p.x1 - p.x0, run)];
     b.i.push(v[0]!, v[1]!, v[2]!, v[0]!, v[2]!, v[3]!);
     run += wide;
   }

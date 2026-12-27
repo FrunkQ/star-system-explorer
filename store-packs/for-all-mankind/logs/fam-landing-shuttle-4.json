@@ -1,0 +1,56 @@
+{
+ "construct": "fam-landing-shuttle-4",
+ "name": "Bradford landing shuttle 4",
+ "about": "One of the eight landing shuttles aboard USS Bradford.",
+ "gcat": "FAM-landing-shuttle-4",
+ "pieces": [
+  {
+   "from_s": 378691200,
+   "state": {
+    "kind": "docked",
+    "to": "fam-uss-bradford"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 400382400
+  },
+  {
+   "from_s": 400382400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.055,
+    "lon_deg": -72.28
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "the day and the ground are ours"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 378691200,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-uss-bradford"
+  },
+  {
+   "at_s": 400381200,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 400382400,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

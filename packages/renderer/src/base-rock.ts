@@ -2,6 +2,7 @@
 // plant"). A rock this size pulls on nothing, so nothing stands on it: belts go right round it, and the rooms and the tanks
 // are strapped to the belts. The plant is bolted to the flat at one end; ships and power keep to the other. What it is for
 // says how much is kept (the kernel's `base_sums`), and the rock is as big as all of that needs. Pure numbers.
+import { SIMPLE_LIGHTS } from "./running-lights.ts";
 import { say, sayNumber, type BaseDesignRules, type BaseSums, type PartsPalette, type StationSums } from "../../ui-contract/src/index.ts";
 import { storeWords } from "./base-maker.ts";
 import { plantOf, tanksOf, type Held } from "./base-farm.ts";
@@ -110,5 +111,5 @@ export function makeRock(o: OrbitOrder, rules: BaseDesignRules, palette: PartsPa
     ...(works.length ? ["Its plant is bolted to the flat at one end, where the rock is cut into; its power and its radiators are on a mast at the other."] : ["Its power and its radiators are on a mast at one end."]),
     ...storeWords(s),
   ];
-  return { name: o.name, recipe: { format: "sse.build/1", name: o.name, crew: people, parts: out }, station: null, style, rooms: [], why };
+  return { name: o.name, recipe: { format: "sse.build/1", name: o.name, crew: people, parts: out, running_lights: SIMPLE_LIGHTS }, station: null, style, rooms: [], why };
 }

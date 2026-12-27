@@ -25,6 +25,30 @@ const BALL: P2[] = Array.from({ length: 13 }, (_, i) => {
   return [Math.sin(a), Math.cos(a)];
 });
 
+/** How steeply a ball's wall leans in at one of its rings, so that light runs over the joins. */
+const ballSlope = (i: number) => Math.max(-50, Math.min(50, Math.tan(-Math.PI / 2 + (Math.PI * i) / 12)));
+
+/** Where a clear dome's ribs meet, from its foot up: node `i` round it on ring `k`, about its middle and above its foot. */
+export function domeNode(s: { radius_m: number; length_m: number }, i: number, k: number): [number, number, number] {
+  const [w, T] = [s.radius_m, s.length_m];
+  // Part of a ball, so that the air under it pulls every rib alike.
+  const R = (w * w + T * T) / (2 * T);
+  const up = Math.asin(w / R) * (T > w ? -1 : 1) + (T > w ? Math.PI : 0);
+  const a = up * (1 - k / RIBS.up);
+  const round = (2 * Math.PI * (i + (k % 2) / 2)) / RIBS.round;
+  return [T - R + R * Math.cos(a), R * Math.sin(a) * Math.cos(round), R * Math.sin(a) * Math.sin(round)];
+}
+/** Its panes, each the three nodes at its corners. */
+export function domePanes(s: { radius_m: number; length_m: number }): [number, number, number][][] {
+  const out: [number, number, number][][] = [];
+  for (let k = 0; k < RIBS.up; k++)
+    for (let i = 0; i < RIBS.round; i++) {
+      out.push([domeNode(s, i, k), domeNode(s, i + 1, k), domeNode(s, k % 2 ? i + 1 : i, k + 1)]);
+      if (k + 1 < RIBS.up) out.push([domeNode(s, i, k + 1), domeNode(s, k % 2 ? i : i + 1, k), domeNode(s, i + 1, k + 1)]);
+    }
+  return out;
+}
+
 /** How far out a small asteroid's face is at a share `t` of the way along it and a clock (0 up, 90 to +y), as a share of its
  * radius: a worn lump with a flat at each end. Drawn, and what is strapped round it is set out, from this one shape. */
 export function rockShare(t: number, clock_deg: number): number {
@@ -47,9 +71,12 @@ export function worksPieces(r: MassRoom): Piece[] {
   const put = (y: number, z: number): P2 => (q === 0 ? [y, z] : q === 1 ? [z, -y] : q === 2 ? [-y, -z] : [-z, y]);
   const lying = q % 2 === 0;
   /** An upright round thing, heights above the ground. */
-  const can = (y: number, z: number, x0: number, x1: number, r0: number, r1 = r0, tone?: RoomTone, sides = 16) => {
+  const can = (y: number, z: number, x0: number, x1: number, r0: number, r1 = r0, tone?: RoomTone, sides = 16, slopes?: P2) => {
     const [dy, dz] = put(y, z);
-    out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0, r1, y: r.y + dy, z: r.z + dz, sides, ...r.toned(tone) });
+    // Ten sides or more stand for a round wall: lit as one curve, not as flats.
+    const slope = (r0 - r1) / Math.max(x1 - x0, 1e-6);
+    const faces = sides < 10 ? { sides } : { band: { slope0: slopes?.[0] ?? slope, slope1: slopes?.[1] ?? slope, lid0: true, lid1: true, round: 40 } };
+    out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0, r1, y: r.y + dy, z: r.z + dz, ...faces, ...r.toned(tone) });
   };
   /** A box, its top moved by `slope`: a belt that climbs, or a leg that leans. */
   const box = (y0: number, y1: number, z0: number, z1: number, x0: number, x1: number, tone?: RoomTone, slope: P2 = [0, 0]) => {
@@ -87,7 +114,7 @@ export function worksPieces(r: MassRoom): Piece[] {
   if (s.roof === "ball") {
     // High pressure asks for a ball: the same wall holds most, evenly. On legs, with a stair and its valves on top.
     const mid = T - w;
-    for (let i = 0; i + 1 < BALL.length; i++) can(0, 0, mid + BALL[i]![0] * w, mid + BALL[i + 1]![0] * w, Math.max(0.02, BALL[i]![1] * w), Math.max(0.02, BALL[i + 1]![1] * w), undefined, 24);
+    for (let i = 0; i + 1 < BALL.length; i++) can(0, 0, mid + BALL[i]![0] * w, mid + BALL[i + 1]![0] * w, Math.max(0.02, BALL[i]![1] * w), Math.max(0.02, BALL[i + 1]![1] * w), undefined, 24, [ballSlope(i), ballSlope(i + 1)]);
     can(0, 0, mid - 0.05 * w, mid + 0.05 * w, 1.012 * w, 1.012 * w, "trim", 24);
     const legs = Math.max(6, Math.round(w * 1.3));
     for (let i = 0; i < legs; i++) {
@@ -260,14 +287,8 @@ export function worksPieces(r: MassRoom): Piece[] {
     return out;
   }
   if (s.roof === "dome") {
-    // A clear roof over everything: only its ribs are seen. Part of a ball, so that the air under it pulls every rib alike.
-    const R = (w * w + T * T) / (2 * T);
-    const at = (i: number, k: number): [number, number, number] => {
-      const up = Math.asin(w / R) * (T > w ? -1 : 1) + (T > w ? Math.PI : 0);
-      const a = up * (1 - k / RIBS.up);
-      const round = (2 * Math.PI * (i + (k % 2) / 2)) / RIBS.round;
-      return [T - R + R * Math.cos(a), R * Math.sin(a) * Math.cos(round), R * Math.sin(a) * Math.sin(round)];
-    };
+    // A clear roof over everything: these are its ribs, and its panes are drawn as glass (ground-built.ts, `domePanes`).
+    const at = (i: number, k: number) => domeNode(s, i, k);
     const thick = Math.max(0.12, 0.0035 * w);
     const beam = (p: readonly number[], q: readonly number[], t = thick) => {
       const [a, b] = p[0]! <= q[0]! ? [p, q] : [q, p];
@@ -286,15 +307,27 @@ export function worksPieces(r: MassRoom): Piece[] {
         beam(at(i, k), at(k % 2 ? i + 1 : i, k + 1));
         beam(at(i, k), at(k % 2 ? i : i - 1, k + 1));
       }
-    // The ring it stands in, with a way through on each side, and the vent at the crown.
+    // The ring it stands in, each length mitred to the next, with an airlock on each side: a lock house through the wall.
+    const wall = (p: readonly number[], q: readonly number[], in_m: number, out_m: number, x0: number, x1: number, tone?: RoomTone) => {
+      const far = (n: readonly number[], d: number): P2 => {
+        const l = Math.hypot(n[1]!, n[2]!);
+        return [(n[1]! * (l + d)) / l, (n[2]! * (l + d)) / l];
+      };
+      const quad = [far(p, out_m), far(q, out_m), far(q, -in_m), far(p, -in_m)];
+      const l = Math.hypot(q[1]! - p[1]!, q[2]! - p[2]!);
+      out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0: l / 2, r1: l / 2, y: r.y, z: r.z, sides: 4, prism: { foot: quad, head: quad }, ...r.toned(tone) });
+    };
     for (let i = 0; i < RIBS.round; i++) {
       const [p, q] = [at(i, 0), at(i + 1, 0)];
-      if (i % 5) for (const [x0, x1, t, tone] of [[0, 3, 3 * thick, undefined], [3, 3.5, 4 * thick, "trim"]] as const) {
-        const l = Math.hypot(q[1] - p[1], q[2] - p[2]);
-        const [u, v] = [((q[1] - p[1]) / l) * t, ((q[2] - p[2]) / l) * t];
-        const quad: P2[] = [[p[1] + v, p[2] - u], [q[1] + v, q[2] - u], [q[1] - v, q[2] + u], [p[1] - v, p[2] + u]];
-        out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0: l / 2, r1: l / 2, y: r.y, z: r.z, sides: 4, prism: { foot: quad, head: quad }, ...r.toned(tone) });
-      }
+      wall(p, q, 3 * thick, 3 * thick, 0, 3);
+      wall(p, q, 4 * thick, 4 * thick, 3, 3.5, "trim");
+      if (i % 5) continue;
+      const across = (share: number) => p.map((v, k) => v + (q[k]! - v) * share);
+      const half = Math.min(0.4, 4 / Math.hypot(q[1] - p[1], q[2] - p[2]));
+      const [a, b, c, d] = [0.5 - half, 0.5 + half, 0.5 - 0.7 * half, 0.5 + 0.7 * half].map(across) as [number[], number[], number[], number[]];
+      wall(a, b, 5, 5, 0, 4.6);
+      wall(a, b, 5.3, 5.3, 4.6, 5, "trim");
+      wall(c, d, 5.08, 5.08, 0, 3.8, "dark");
     }
     can(0, 0, T - 0.6, T + 0.8, 0.03 * w, 0.02 * w, "trim", 10);
     return out;

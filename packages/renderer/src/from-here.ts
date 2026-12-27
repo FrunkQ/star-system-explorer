@@ -407,10 +407,14 @@ export interface InsideView {
   exposure: "as-lit" | "long";
 }
 
-/** What "Long exposure" multiplies by: the station's own light brought to mid-grey, never darker than As lit. */
+/** How far a deck thins between its billows as seen from inside it (drawn detail, fudge register FH9). */
+const THINS = 0.45;
+
+/** What "Long exposure" multiplies by: the station's own light brought to mid-grey; where it is brighter than Earth's noon (the clouds of a world nearer its star), stopped down so the cloud keeps its shape. */
 export function longExposure(fh: FromHere, p_bar: number, mu0: number): number {
   const share = lightHere(fh, p_bar, mu0);
-  return Math.max(1, 0.5 / Math.max(share, 1e-12));
+  const s = Math.max(share, 1e-12);
+  return Math.max(0.5 / s, Math.min(1, 1 / s));
 }
 
 /** A screen value, 0 to 255, for linear light under an exposure: a gentle shoulder, so 1 stays near 0.8 and very bright
@@ -477,8 +481,8 @@ export function drawInside(fh: FromHere, table: SkyTable, view: InsideView, w: n
       if (near) {
         const d = fh.decks[di]!;
         if (near.inside) {
-          // Inside a deck: its mean cover all round (the billows about the eye are finer than the table).
-          c = d.cover;
+          // Inside a deck: its mean cover all round, thinner here and there where what lies beyond it shows through.
+          c = d.cover * (1 - THINS * billow(dx * 4 + dz * 3.1 + di * 31.7, dy * 4 - dz * 2.7 - di * 11.3));
         } else {
           // Billows the size of the deck's own thickness, where the line of sight meets its face.
           const reach = Math.abs(near.z - z0) / Math.max(Math.abs(dz), LEAST_SINE);

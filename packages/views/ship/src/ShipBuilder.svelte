@@ -32,6 +32,7 @@
     states: savedStates = [],
     standing = null,
     still = false,
+    ontrue,
   }: {
     ctx: ViewContext;
     /** The ship to open as parts when nothing is saved: a catalogue ship, or a construct's record. */
@@ -63,6 +64,8 @@
     standing?: { state: string; from?: string; k?: number } | null;
     /** A picture being taken (a postcard): the end of any change, not turning. */
     still?: boolean;
+    /** UR8: this one is in orbit now, and True goes there to see it beside its world. */
+    ontrue?: (() => void) | undefined;
   } = $props();
 
   type Pack = { rules: DesignRules; styles: Record<string, ShipStyle> };
@@ -1089,7 +1092,7 @@
         <div class="seg" role="group" aria-label="View style">
           <button type="button" aria-pressed={viewStyle === "3d" && seen === "edge"} onclick={() => (showStyle("3d"), seeFrom("edge"))} title="The model seen side on" data-view="chart">Chart</button>
           <button type="button" aria-pressed={viewStyle === "3d" && seen !== "edge"} onclick={() => (showStyle("3d"), seen === "edge" && seeFrom("tilted"))} data-view="3d">3D</button>
-          <button type="button" disabled title="True is held: the photoreal look comes with the renderer's True path">True</button>
+          <button type="button" disabled={!ontrue} onclick={() => ontrue?.()} title={ontrue ? "See it where it is, beside its world and lit by its star" : "True shows a craft where it is: put this one in orbit of a world to see it there"} data-view="true">True</button>
           <button type="button" aria-pressed={viewStyle === "wire"} onclick={pressWire} data-view="wire" data-wire={wireLook} title={WIRE_LOOK_SAYS[wireLook]}>{wireframeLabel(viewStyle === "wire", wireLook)}</button>
         </div>
       </div>

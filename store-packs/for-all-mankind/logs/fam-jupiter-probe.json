@@ -1,0 +1,86 @@
+{
+ "construct": "fam-jupiter-probe",
+ "name": "Kuragin Jupiter probe",
+ "about": "Kuragin's probe to the moons of Jupiter, from 2008. The days are ours.",
+ "gcat": "FAM-jupiter-probe",
+ "pieces": [
+  {
+   "from_s": 262915200,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "ascent",
+   "to_s": 262915800
+  },
+  {
+   "from_s": 262915800,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6678137.0,
+     "e": 0.0,
+     "i_deg": 51.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 262915800
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 262944000
+  },
+  {
+   "from_s": 262944000,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:jupiter",
+     "arrive_s": 333936000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 333936000
+  },
+  {
+   "from_s": 333936000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:jupiter",
+    "elements": {
+     "a_m": 1521492000.0,
+     "e": 0.295762,
+     "i_deg": 1.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 333936000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 262915200,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}
