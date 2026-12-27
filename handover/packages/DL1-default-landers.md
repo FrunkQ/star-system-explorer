@@ -37,6 +37,13 @@ ground-built, surface-map and the walks "land-on-a-world" and "jungle-drop" (scr
 `check.sh` stopped at the Rust laws ledger because this branch is behind main (sse-weather laws main has since removed);
 against its own base the ledger is unchanged. Run it whole again after joining main. True on the PC's card is owed.
 
+## What still asks for the plain landers by id (to clear up later)
+
+- `capsule`: `packages/ui-contract/src/base-site.ts` and `land-kinds.ts` and `packages/views/constructs/src/BaseMaker.svelte`
+  (whether a site can be landed on), `Surface.svelte` `landerKey` (when no design can be read), `crates/sse-nav/src/scenario.rs`.
+- Tests: `sse-nav` `descent_tests.rs` and `ride_tests.rs`, `sse-kernel` `tests.rs`, and recorded landings in the goldens.
+- The figures themselves: `packs/base-nav/pack.json`. Once those ask for `DEFAULT_LANDERS`, they and the stock shape can go.
+
 ## Not done
 
 - `docs/readme/06-ground.jpg` still shows the plain lander on Mars.
