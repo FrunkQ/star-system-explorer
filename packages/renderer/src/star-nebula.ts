@@ -126,6 +126,8 @@ export function shellCloud(s: ShedShell, at: Vec3, size: number, per_nit: number
 
 /** Dots along a side of the cube a world's far sky takes the shell in: a quarter of a degree each; the shell is soft. */
 export const SHELL_CUBE = 384;
+/** And for a picture that may take its time (a film): 226 MB of light while it lasts, so never for a live view. */
+export const SHELL_CUBE_FINE = 1536;
 
 type Axes = readonly [Vec3, Vec3, Vec3];
 /** The second cube's axes in the first's: turned so that corners stand where sides stood. */
@@ -134,6 +136,8 @@ const CORNERWISE: Axes = [[R2, -R2, 0], [R6, R6, -2 * R6], [R3, R3, R3]];
 
 /** The same shell from a world inside or beside it (GD2), for the far sky behind that world's air. */
 export interface ShellSky {
+  /** Dots along a side of each cube. */
+  dots: number;
   /** The one drawing of the shell (`shellCloud`), about an eye standing where the world is, its mean brightness 1. */
   cloud: LightCloud;
   /** What that brightness is, over the star's light at the top of the air. */
@@ -152,10 +156,11 @@ export interface ShellSky {
  * The shell as a world `orbit_m` from the star sees it, the star lying along `star` (a unit direction in the frame the
  * space view draws in) and giving `lux` there. Nothing is held back: the ground's own exposure opens and closes for it.
  */
-export function shellOver(s: ShedShell, orbit_m: number, star: Vec3, lux: number): ShellSky | null {
+export function shellOver(s: ShedShell, orbit_m: number, star: Vec3, lux: number, fine = false): ShellSky | null {
   const mean = shellLuminance(s);
   if (!(mean > 0 && orbit_m > 0 && lux > 0)) return null;
-  const cloud = shellCloud(s, star, s.radius_m / orbit_m, 1 / mean, (2 / SHELL_CUBE) ** 2, { brightest: Number.POSITIVE_INFINITY, faintest: 0 });
+  const dots = fine ? SHELL_CUBE_FINE : SHELL_CUBE;
+  const cloud = shellCloud(s, star, s.radius_m / orbit_m, 1 / mean, (2 / dots) ** 2, { brightest: Number.POSITIVE_INFINITY, faintest: 0 });
   if (!cloud) return null;
   // The light through a point at distance d from the middle of a glowing sphere of radius r falls as the mean of 1/s²
   // over the sphere, ln((r + d) / |r − d|) / (2 r d), its own depth being as near as any of it comes. A sky as bright
@@ -168,7 +173,7 @@ export function shellOver(s: ShedShell, orbit_m: number, star: Vec3, lux: number
   const x = unit(cross(side, star));
   const first: Axes = [x, cross(star, x), star];
   const second = CORNERWISE.map((v) => [0, 1, 2].map((k) => v[0] * first[0][k]! + v[1] * first[1][k]! + v[2] * first[2][k]!)) as unknown as Axes;
-  return { cubes: [first, second], cloud: { ...cloud, key: `${cloud.key}|sky` }, gain: mean / lux, on_ground: [k * rgb[0], k * rgb[1], k * rgb[2]] };
+  return { dots, cubes: [first, second], cloud: { ...cloud, key: `${cloud.key}|sky${dots}` }, gain: mean / lux, on_ground: [k * rgb[0], k * rgb[1], k * rgb[2]] };
 }
 
 /** The shell in words, for the view's note. */

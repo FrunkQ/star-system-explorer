@@ -456,7 +456,7 @@ fn since_birth(ageing: &Ageing, s: &Snapshot) -> f64 {
     s.at_s.saturating_sub(ageing.spec.birth_s) as f64
 }
 
-/// The steps a run gains: those its worlds' marks ask for, each between two
+/// The steps a run gains: those its worlds' marks and its asker want, each between two
 /// it has, with every orbit read evenly between them.
 fn add_steps(ageing: &Ageing, out: &mut AgeingRun, mut marks: Vec<f64>) {
     let since = |s: &Snapshot| since_birth(ageing, s);
@@ -604,7 +604,9 @@ fn write(
 /// books, each step's `worlds`, the steps and the events the losses add.
 pub fn account(ageing: &Ageing, out: &mut AgeingRun) -> Result<Books, String> {
     let mut books = Books::new();
+    let asked = || ageing.settings.also_s.clone();
     let Some(set) = &ageing.settings.worlds else {
+        add_steps(ageing, out, asked());
         return Ok(books);
     };
     let worlds: Vec<&WorldSpec> = ageing
@@ -614,6 +616,7 @@ pub fn account(ageing: &Ageing, out: &mut AgeingRun) -> Result<Books, String> {
         .filter(|w| w.water_kg + w.air_kg > 0.0 && w.gravity_m_s2 > 0.0 && w.radius_m > 0.0)
         .collect();
     if worlds.is_empty() || out.snapshots.len() < 2 {
+        add_steps(ageing, out, asked());
         return Ok(books);
     }
     let water = Water::read().ok_or("no sheet row for water")?;
@@ -655,6 +658,8 @@ pub fn account(ageing: &Ageing, out: &mut AgeingRun) -> Result<Books, String> {
     }
     let marks = courses.iter().flat_map(|c| c.2.marks.clone()).collect();
     add_steps(ageing, out, marks);
+    // After the run's own, which so stand as they would without them.
+    add_steps(ageing, out, asked());
     let ages: Vec<f64> = out.snapshots.iter().map(since).collect();
     for (w, t1, c) in &courses {
         let mine: Vec<f64> = ages.iter().copied().filter(|t| t <= t1).collect();

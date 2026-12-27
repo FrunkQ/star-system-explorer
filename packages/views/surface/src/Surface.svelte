@@ -1015,14 +1015,21 @@
   let starFor = $state("");
   /** For a film (scripts/trailer/ground-ages.mjs, the event `sse-film-star`): how many of its cells' lives the star's surface has run, in place of its own clock. */
   let starFilmed = $state<number | null>(null);
+  /** And the event `sse-film-clock`: the second the waves, the cloud, the rain and the flames stand at, in place of the running clock. */
+  let clockFilmed = $state<number | null>(null);
   $effect(() => {
-    const to = (e: Event) => (starFilmed = Number((e as CustomEvent<number>).detail));
-    host?.addEventListener("sse-film-star", to);
-    return () => host?.removeEventListener("sse-film-star", to);
+    const star = (e: Event) => (starFilmed = Number((e as CustomEvent<number>).detail));
+    const clock = (e: Event) => (clockFilmed = Number((e as CustomEvent<number>).detail));
+    host?.addEventListener("sse-film-star", star);
+    host?.addEventListener("sse-film-clock", clock);
+    return () => {
+      host?.removeEventListener("sse-film-star", star);
+      host?.removeEventListener("sse-film-clock", clock);
+    };
   });
   const starLiveKey = $derived(!watching && scene && worldNow?.star && world && Math.asin(world.sun_radius) >= STAR_FACE_FROM / 2 ? starKey(system, worldNow.star, starGiven(scene, worldNow.star)) : "");
   /** GD1, for a film: the ground is laid for the date shown, baked, its star's own face read, and drawn since. */
-  const readyFor = $derived(laidFor === grows && !plantsBusy && !hazeBusy && (!then || kFor === dateKey) && starFor === starLiveKey ? (starFilmed === null ? dateKey : `${dateKey}|${starFilmed}`) : null);
+  const readyFor = $derived(laidFor === grows && !plantsBusy && !hazeBusy && (!then || kFor === dateKey) && starFor === starLiveKey ? [dateKey, starFilmed, clockFilmed].filter((x) => x !== null).join("|") : null);
   const pictureWhole = $derived(phase === "down" && groundStill && readyFor !== null && wholeAt === readyFor);
   const starName = $derived(scene?.subjects.find((x) => x.address === worldNow?.star)?.label ?? "Its star");
   const thenSays = $derived(then && subject ? dateWords(then, { world: subject.label, star: starName }, then_k, thenAir?.burning) : []);
@@ -2455,7 +2462,7 @@
     const turn = siteSkyTurn({ tilt_deg: world.tilt_deg, orbit_phase_deg: orb?.orbit?.phase_deg ?? 0, sun_hour_deg: sunHour, lat_deg: site.lat, retrograde: (world.spin_s ?? 0) < 0 });
     const sun = sunDirection(site.lat, sunHour, sunDecl);
     const star = [0, 1, 2].map((c) => turn[0][c]! * sun[0] + turn[1][c]! * sun[1] + turn[2][c]! * sun[2]) as [number, number, number];
-    const sky = shellOver(shed, world.orbit_m, star, sunLux(world.host_lsun, world.orbit_m, world.star_k));
+    const sky = shellOver(shed, world.orbit_m, star, sunLux(world.host_lsun, world.orbit_m, world.star_k), starFilmed !== null);
     return sky ? { sky, turn } : null;
   });
   /** The night sky's light on level ground, the shell's in it. */
@@ -2732,6 +2739,7 @@
   const stopped = () => !watching && ctx?.workspace.clock?.rate === 0;
   const flashTimeAt = (now: number) => (stopped() ? null : timesAt(now)[1]);
   function timesAt(now: number): [number, number] {
+    if (clockFilmed !== null) return [clockFilmed, clockFilmed];
     const clk = watching ? null : (ctx?.workspace.clock ?? null);
     const seaT = clk ? clockAt(clk, now) : now / 1000;
     const seaTime = seaT - Math.floor(seaT / SEA_WRAP_S) * SEA_WRAP_S;
@@ -2993,7 +3001,7 @@
     if (starSeenH !== f.height) starSeenH = f.height;
     const t = starTime(f.now);
     const px = (2 * Math.asin(world.sun_radius) * f.height) / LAND_FOV;
-    const { face } = liveFace(`land:${starLive.address}`, starLive, { px, t, clock: starRate, ...(starFilmed === null ? { span: starRate / STAR_PICTURES_PER_S, calm } : { span: 0, calm: false }), disc: 0.96 });
+    const { face } = liveFace(`land:${starLive.address}`, starLive, { px, t, clock: starRate, ...(starFilmed === null ? { span: starRate / STAR_PICTURES_PER_S, calm } : { span: 0, calm: false, fine: true }), disc: 0.96 });
     return { key: `${face.key}:${face.version}`, width: face.width, data: face.data, disc: face.disc };
   }
   /** One frame of the ground on the stage's renderer; `rest` while it sharpens (True). */

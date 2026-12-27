@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import ReportThis from "./report/ReportThis.svelte";
-  import { happensTo, KIND_WORDS, fmtAge, lightDisagrees, pictureFrame, pictureNow, snapshotAge, specFromScene, starWords, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { constant, happensTo, KIND_WORDS, fmtAge, lightDisagrees, pictureFrame, pictureNow, snapshotAge, specFromScene, starWords, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -65,20 +65,33 @@
   // 2026, a phone: the branch still showed after Throw away).
   let turn = 0;
   /** Run the look-ahead to `target`; `showEnd` puts the scrubber on the target age rather than on now. */
-  export async function run(showEnd = false) {
+  export async function run(showEnd = false, also_s: readonly number[] = []) {
     if ("error" in prepared) return void (problem = prepared.error);
     const mine = ++turn;
     busy = true;
     problem = null;
     const old = ahead;
     if (old) await session.discardBranch(old.branch);
-    const r = await session.lookAhead(prepared.spec, target * 1000);
+    const r = await session.lookAhead(prepared.spec, target * 1000, also_s);
     if (mine !== turn) return void (r.ok && (await session.discardBranch(r.result.branch)));
     busy = false;
     if (!r.ok) return void ((problem = r.code === "bad_target" ? `Pick an age after now (${fmtAge(nowGyr * 1000)}).` : r.message), (ahead = null));
     ahead = r.result;
     at = showEnd ? Math.max(0, r.result.snapshots.length - 1) : 0;
   }
+  /** For a film (scripts/trailer/ground-ages.mjs, the event `sse-film-between`): the same run with so many more dates between each two of these steps. */
+  function between(e: Event) {
+    const steps = ahead?.snapshots ?? [];
+    const spans = (e as CustomEvent<readonly (readonly [number, number, number])[]>).detail;
+    const age = (i: number) => steps[i]!.age_myr * 1e6 * constant("yr_julian");
+    void run(false, spans.flatMap(([from, to, more]) => Array.from({ length: Math.max(0, Math.min(to, steps.length - 1) - from) }, (_, k) => from + k).flatMap((i) => Array.from({ length: more }, (_, n) => age(i) + ((age(i + 1) - age(i)) * (n + 1)) / (more + 1)))));
+  }
+  let panel = $state<HTMLElement | null>(null);
+  $effect(() => {
+    const on = panel;
+    on?.addEventListener("sse-film-between", between);
+    return () => on?.removeEventListener("sse-film-between", between);
+  });
   // Thrown away at once: the chart goes back to the main line on the press, and the kernel drops the branch when its
   // turn comes (behind a system's surfaces, it can take seconds).
   async function drop() {
@@ -148,7 +161,7 @@
 <span class="ahead" data-ahead={ahead ? "open" : undefined} data-ahead-at={snap?.age_myr}>
   <button type="button" class="linkbtn quiet" aria-expanded={open} aria-controls="{id}-panel" onclick={() => (open = !open)} title="Age this system forward on a branch; nothing changes until you keep it">Look ahead…</button>
   {#if open}
-    <div class="panel" id="{id}-panel" role="group" aria-label="Look ahead">
+    <div class="panel" id="{id}-panel" role="group" aria-label="Look ahead" bind:this={panel}>
       <div class="row">
         <label>Age the star to (Gyr)<input type="number" step="0.5" min={Math.ceil(nowGyr * 10) / 10} bind:value={target} aria-label="Target age in Gyr" /></label>
         <span class="presets">

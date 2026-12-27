@@ -2,6 +2,9 @@
 // ahead's own steps, in True with the interface hidden.
 // Usage (after scripts/build-shell.sh): node scripts/trailer/ground-ages.mjs --out <dir> [--starter varrow] [--world ixora]
 //   [--gyr 45] [--steps 0,20,40-60,121*90 (those steps, 90 pictures of the last; all of them once when left out)]
+//   [--seed lantern (a campaign of its own from this seed, as New campaign makes; the sample when left out)]
+//   [--between 2-12*20,70-121*3 (first give the look ahead so many more dates between each two of those steps, evenly; --steps then counts the longer list, printed with --list)]
+//   [--clock 0.016667 (the waves, the cloud and the flames move on by this many seconds from each picture to the next; they run on the computer's own clock when left out)]
 //   [--lives 0.02 (the star's surface boils on by this share of a cell's life from each picture to the next; held still when left out)] [--list (print the steps and stop)]
 //   [--at lat,lon,heading (stand here; found by "Stand on a shore" when left out, and printed)] [--time dawn|midday|dusk]
 //   [--pitch 4] [--eye 1.7 (how high the eye stands, m: from some way up the whole basin shows)] [--look true|as-is] [--width 1280] [--height 800] [--gpu]
@@ -10,6 +13,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { mintUniverse } from "../../packages/ui-contract/src/universe-id.ts";
 import { chromium, drive, serve, startAt } from "../../tests/ui/harness.mjs";
 
 const { values: v } = parseArgs({
@@ -17,6 +21,7 @@ const { values: v } = parseArgs({
     out: { type: "string" }, starter: { type: "string", default: "varrow" }, world: { type: "string", default: "ixora" }, gyr: { type: "string", default: "45" },
     steps: { type: "string" }, list: { type: "boolean", default: false }, at: { type: "string" }, time: { type: "string", default: "dusk" }, pitch: { type: "string", default: "4" }, eye: { type: "string", default: "1.7" },
     look: { type: "string", default: "true" }, width: { type: "string", default: "1280" }, height: { type: "string", default: "800" }, gpu: { type: "boolean", default: false }, lives: { type: "string", default: "0" },
+    seed: { type: "string" }, between: { type: "string" }, clock: { type: "string", default: "0" },
   },
 });
 if (!v.out) throw new Error("--out <dir> is needed");
@@ -30,6 +35,7 @@ const browser = await chromium.launch(v.gpu ? { channel: "chrome", args: ["--for
 try {
   const page = await (await browser.newContext({ viewport, reducedMotion: "reduce" })).newPage();
   page.on("pageerror", (e) => say("page error", e.message));
+  if (v.seed) await page.addInitScript((u) => localStorage.setItem("sse4.campaign.next-universe", u), JSON.stringify(mintUniverse(v.seed)));
   await startAt(page, server.base);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
   await drive(page, "starter", { id: v.starter });
@@ -43,7 +49,15 @@ try {
   await panel.getByRole("button", { name: "Look ahead" }).click();
   await page.waitForSelector(".ahead[data-ahead=open]", { timeout: 60000 });
   const age = panel.getByLabel("Age shown");
-  const last = Number(await age.getAttribute("max"));
+  let last = Number(await age.getAttribute("max"));
+  if (v.between) {
+    const spans = v.between.split(",").map((s) => s.split(/[-*]/).map(Number));
+    const steps = last + spans.reduce((n, [from, to, more]) => n + (Math.min(to, last) - from) * more, 0);
+    await panel.evaluate((e, detail) => e.dispatchEvent(new CustomEvent("sse-film-between", { detail })), spans);
+    await page.waitForFunction((was) => Number(document.querySelector('[aria-label="Age shown"]')?.max ?? was) > was, last, { timeout: 600000 });
+    last = Number(await age.getAttribute("max"));
+    if (last !== steps) say("asked for", steps, "steps and has", last, "(dates that fell together are one)");
+  }
   const words = async () => (await panel.locator(".scrub").innerText()).replace(/\s+/g, " ");
   if (v.list) {
     console.log(await panel.getByLabel("What happens").innerText());
@@ -81,13 +95,15 @@ try {
     const wanted = !v.steps ? Array.from({ length: last + 1 }, (_, i) => i) : v.steps.split(",").flatMap((s) => { const [span, times = "1"] = s.split("*"); const [a, b = a] = span.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i).flatMap((n) => Array(Number(times)).fill(n)); });
     const steps = [];
     const lives = Number(v.lives);
+    const clock = Number(v.clock);
     for (const [k, i] of wanted.entries()) {
       await slider.evaluate((e, n) => { e.value = String(n); e.dispatchEvent(new Event("input", { bubbles: true })); }, i);
       if (lives > 0) await note.evaluate((e, to) => e.dispatchEvent(new CustomEvent("sse-film-star", { detail: to })), k * lives);
+      if (clock > 0) await note.evaluate((e, to) => e.dispatchEvent(new CustomEvent("sse-film-clock", { detail: to })), k * clock);
       const whole = await page.locator("[data-surface][data-land-whole=whole], [data-then-gone]").first().waitFor({ state: "attached", timeout: 120000 }).then(() => true, () => false);
       writeFileSync(join(v.out, `step-${String(i).padStart(3, "0")}${wanted.filter((n) => n === i).length > 1 ? `-${String(k - wanted.indexOf(i)).padStart(3, "0")}` : ""}.jpg`), await page.screenshot({ type: "jpeg", quality: 92, timeout: 180000 }));
       const marks = await note.evaluate((e) => ({ age_myr: Number(e.dataset.then), sea_left: Number(e.dataset.thenSea), ground_k: Number(e.dataset.thenK) }));
-      steps.push({ step: i, ...(lives > 0 ? { star_lives: k * lives } : {}), words: (await said.textContent()).replace(/\s+/g, " ").trim(), ...marks, whole });
+      steps.push({ step: i, ...(lives > 0 ? { star_lives: k * lives } : {}), ...(clock > 0 ? { clock_s: k * clock } : {}), words: (await said.textContent()).replace(/\s+/g, " ").trim(), ...marks, whole });
       say(i, whole ? "" : "NOT WHOLE", JSON.stringify(marks), steps.at(-1).words.slice(0, 90));
     }
     writeFileSync(join(v.out, `steps-${wanted[0]}.json`), JSON.stringify(steps, null, 1));

@@ -123,6 +123,42 @@ fn worlds_change_nothing_else_about_a_run() {
     assert!(without.books.is_empty());
 }
 
+/// A film's dates are read off the same run: they come between its own steps,
+/// on the curve those steps are on, and move none of them.
+#[test]
+fn dates_asked_for_besides_the_runs_own_change_nothing_it_says() {
+    let yr = sse_physics::constant_or_shipped("yr_julian").unwrap();
+    for spec in [wet(OCEAN, AIR), scenario::solar_system()] {
+        let plain = aged(&spec, 12_000.0);
+        let mut set = scenario::settings();
+        let at = |i: usize| plain.snapshots[i].age_myr;
+        let n = plain.snapshots.len();
+        for i in n / 3..n / 3 + 8 {
+            for k in 1..4 {
+                let age = at(i) + (at(i + 1) - at(i)) * f64::from(k) / 4.0;
+                set.also_s.push(age * 1.0e6 * yr);
+            }
+        }
+        let film = Ageing::new(&set, &spec).unwrap().run(12_000.0).unwrap();
+        assert_eq!(film.snapshots.len(), n + 24);
+        assert_eq!(film.events, plain.events);
+        for s in &plain.snapshots {
+            assert!(film.snapshots.contains(s), "the step at {}", s.age_myr);
+        }
+        for w in film.snapshots.windows(3) {
+            for (a, b, c) in w[0]
+                .worlds
+                .iter()
+                .zip(&w[1].worlds)
+                .zip(&w[2].worlds)
+                .map(|((a, b), c)| (a.sea_left, b.sea_left, c.sea_left))
+            {
+                assert!(a >= b && b >= c, "the sea rose: {a} {b} {c}");
+            }
+        }
+    }
+}
+
 #[test]
 fn a_look_ahead_keeps_its_books_and_replays_to_the_same_head() {
     let set = scenario::settings();
