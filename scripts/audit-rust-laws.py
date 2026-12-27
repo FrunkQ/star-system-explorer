@@ -35,19 +35,32 @@ Ledger keys are `path::function` (a second function of the same name in a
 file is `name#2`). Renaming a law inside its file is allowed: per file, the
 count may not grow, and a new name is accepted only in place of one gone.
 
+Plumbing marks are counted too (Alex, 26 Dec 2026: "yes to all", question 4 of
+`sse4/audits/what-we-missed-2026-12-26.md`: they had gone from 5 to 130 in ten
+days and nothing counted them). The ledger holds one line per file:
+    path plumbing <count>
+Every `// plumbing: <why>` line outside tests counts, wherever it stands. The
+count may only shrink. A new mark that is true plumbing is written in the
+ledger by hand, with its date and reason, where a reviewer reads it:
+    path plumbing <count> grew 2026-12-27: <what the new function is>
+--shrink never writes such a line, and against the base a bigger count needs
+a reason the base does not already hold. A file moved or split says so there.
+
 Not scanned: test files and inline `#[cfg(test)]` modules (the same filter as
 `audit-block-copies.py`), and the crates that are the block machinery and the
 pinned maths themselves: sse-core, sse-formula, sse-flow, sse-logic.
 
 Usage:
-  scripts/audit-rust-laws.py                  print the total
+  scripts/audit-rust-laws.py                  print the totals
   scripts/audit-rust-laws.py --list           every law with its line
   scripts/audit-rust-laws.py --check [--base REF]
                                               the ledger must equal the scan;
                                               with --base no file's count may
-                                              grow since REF (a git ref)
+                                              grow since REF (a git ref); a
+                                              plumbing count may, with a reason
   scripts/audit-rust-laws.py --shrink         rewrite the ledger after
-                                              converting laws; refuses growth
+                                              converting laws or dropping marks;
+                                              refuses growth
   scripts/audit-rust-laws.py --write-ledger   write it from scratch (once)
   --ledger FILE   the ledger (default handover/packages/rust-laws.txt)
   --root DIR      scan DIR instead of the repo (tests)
@@ -69,6 +82,8 @@ HEADER = (
     "# Rust laws ledger (scripts/audit-rust-laws.py). It may only shrink.\n"
     "# path::function: physics maths in Rust that runs no block. Move the law into a block and run it\n"
     "# through sse_physics (or mark true plumbing `// plumbing: <why>`), then `audit-rust-laws.py --shrink`.\n"
+    "# path plumbing N: how many `// plumbing:` marks the file holds. May only shrink; a new mark is written here by\n"
+    "# hand with its reason: `path plumbing N grew YYYY-MM-DD: why`.\n"
 )
 
 _spec = importlib.util.spec_from_file_location(
@@ -98,6 +113,8 @@ STAGE_ID = re.compile(r'\bstage\(\s*"(sse\.[a-z0-9_.]+)"')
 # Filled by scan(): the registered code blocks, and marks naming none.
 CODE_IDS = set()
 BAD_MARKS = []
+# Filled by scan(): path -> how many plumbing marks it holds outside tests.
+MARKS = {}
 
 
 def code_ids(root):
@@ -177,6 +194,7 @@ def scan(root):
     CODE_IDS.clear()
     CODE_IDS.update(code_ids(root))
     BAD_MARKS.clear()
+    MARKS.clear()
     for path in sorted(glob.glob(os.path.join(root, "crates", "**", "*.rs"), recursive=True)):
         rel = os.path.relpath(path, root).replace(os.sep, "/")
         parts = rel.split("/")
@@ -184,6 +202,9 @@ def scan(root):
             continue
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
+        marks = sum(1 for _, x in lines_outside_tests(text) if PLUMBING.search(x))
+        if marks:
+            MARKS[rel] = marks
         seen = collections.Counter()
         for name, n in laws_in(text):
             seen[name] += 1
@@ -193,27 +214,56 @@ def scan(root):
 
 
 OWED = re.compile(r"^owed (RB\d+[a-z]?) (\d{4}-\d\d-\d\d)$")
+MARK_LINE = re.compile(r"^(\S+\.rs) plumbing ([1-9]\d*)(?: (grew \d{4}-\d\d-\d\d: \S.*))?$")
 
 
-def read_ledger(text, owed=None):
-    """The ledger's keys; `owed` (a dict) gets key -> "owed <package> <date>"."""
+def read_ledger(text, owed=None, marks=None):
+    """The ledger's keys; `owed` (a dict) gets key -> "owed <package> <date>",
+    `marks` (a dict) gets path -> (plumbing count, "grew ..." or None)."""
     out = set()
     for line in text.split("\n"):
         s = line.strip()
         if not s or s.startswith("#"):
             continue
+        mk = MARK_LINE.match(s)
+        if mk:
+            if marks is not None:
+                if mk.group(1) in marks:
+                    raise ValueError(f"two plumbing lines for {mk.group(1)}: keep one")
+                marks[mk.group(1)] = (int(mk.group(2)), mk.group(3))
+            continue
         key, _, rest = s.partition(" ")
         if "::" not in key or (rest and not OWED.match(rest)):
-            raise ValueError(f"bad ledger line: {line!r} (a key, or a key then `owed RBn YYYY-MM-DD`)")
+            raise ValueError(
+                f"bad ledger line: {line!r} (a key, a key then `owed RBn YYYY-MM-DD`, or "
+                "`path plumbing N`, with `grew YYYY-MM-DD: why` after it when it grew)")
         out.add(key)
         if rest and owed is not None:
             owed[key] = rest
     return out
 
 
-def ledger_text(keys, owed=None):
+def ledger_text(keys, owed=None, marks=None):
     owed = owed or {}
-    return HEADER + "".join(f"{k} {owed[k]}\n" if k in owed else f"{k}\n" for k in sorted(keys))
+    marks = marks or {}
+    return (
+        HEADER
+        + "".join(f"{k} {owed[k]}\n" if k in owed else f"{k}\n" for k in sorted(keys))
+        + "".join(f"{p} plumbing {n}{' ' + why if why else ''}\n" for p, (n, why) in sorted(marks.items()))
+    )
+
+
+def marks_grown(led):
+    """[(path, count now, count in the ledger)] of files with more marks than the ledger says."""
+    return [(p, n, led.get(p, (0, None))[0]) for p, n in sorted(MARKS.items()) if n > led.get(p, (0, None))[0]]
+
+
+def new_mark(p, n, was):
+    return (
+        f"NEW PLUMBING {p}: {n} `// plumbing:` marks, the ledger says {was}. If the new function is physics, make it a "
+        "block. If it is true plumbing, write the ledger's line by hand so a reviewer sees it: "
+        f"`{p} plumbing {n} grew YYYY-MM-DD: <what it is>`"
+    )
 
 
 def path_of(key):
@@ -268,7 +318,7 @@ def main(argv):
     now = set(found)
 
     if mode == "summary":
-        print(f"rust laws: {len(now)}")
+        print(f"rust laws: {len(now)}\nplumbing marks: {sum(MARKS.values())}")
         return 0
     if mode == "list":
         for k in sorted(found):
@@ -277,18 +327,25 @@ def main(argv):
         return 0
     if mode == "write-ledger":
         with open(ledger_path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(ledger_text(now))
+            f.write(ledger_text(now, marks={p: (n, None) for p, n in MARKS.items()}))
         print(f"ledger written: {len(now)} laws")
         return 0
     owed = {}
+    marks = {}
     try:
         with open(ledger_path, encoding="utf-8") as f:
-            led = read_ledger(f.read(), owed)
+            led = read_ledger(f.read(), owed, marks)
     except (OSError, ValueError) as e:
         print(f"cannot read the ledger: {e}", file=sys.stderr)
         return 2
     if mode == "shrink":
         g = grown(now, led)
+        more = marks_grown(marks)
+        for x in more:
+            print(new_mark(*x), file=sys.stderr)
+        if more and not g:
+            print("refused: --shrink never adds a plumbing mark.", file=sys.stderr)
+            return 1
         if g:
             for p, keys in g:
                 for k in keys:
@@ -299,8 +356,10 @@ def main(argv):
             )
             return 1
         with open(ledger_path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(ledger_text(now, owed))
-        print(f"ledger shrunk: {len(now)} laws")
+            # A file's reason stays while its count does; fewer marks need none.
+            kept = {p: marks[p] if marks[p][0] == n else (n, None) for p, n in MARKS.items()}
+            f.write(ledger_text(now, owed, kept))
+        print(f"ledger shrunk: {len(now)} laws, {sum(MARKS.values())} plumbing marks")
         return 0
 
     bad = [f"BAD MARK {x}" for x in BAD_MARKS]
@@ -313,6 +372,12 @@ def main(argv):
                 "a solver's stepping), mark it `// plumbing: <why>`; if it is the working of a registered code block, "
                 "mark it `// code block: <id>`."
             )
+    bad.extend(new_mark(*x) for x in marks_grown(marks))
+    if not bad and {p: n for p, (n, _) in marks.items()} != MARKS:
+        bad.append(
+            f"LEDGER STALE: the scan finds {sum(MARKS.values())} plumbing marks, the ledger lists "
+            f"{sum(n for n, _ in marks.values())}. Run `python3 scripts/audit-rust-laws.py --shrink` and commit the ledger."
+        )
     if not bad and now != led:
         bad.append(
             f"LEDGER STALE: the scan finds {len(now)} laws, the ledger lists {len(led)}. Run "
@@ -327,7 +392,8 @@ def main(argv):
                 text=True,
                 check=True,
             ).stdout
-            was = read_ledger(text)
+            was_marks = {}
+            was = read_ledger(text, marks=was_marks)
         except subprocess.CalledProcessError:
             was = None  # no ledger at the base yet: this change starts it
         except ValueError as e:
@@ -337,11 +403,19 @@ def main(argv):
             for p, keys in grown(led - set(owed), was):
                 for k in keys:
                     bad.append(f"LEDGER GREW {k}: {p} has more laws than at {base}. The ledger may only shrink.")
+            # A base with no plumbing lines is from before they were counted.
+            for p, (n, why) in sorted(marks.items()) if was_marks else ():
+                old, old_why = was_marks.get(p, (0, None))
+                if n > old and (why is None or why == old_why):
+                    bad.append(
+                        f"LEDGER GREW {p}: {n} plumbing marks, {old} at {base}, and the line gives no new reason. "
+                        f"Write `{p} plumbing {n} grew YYYY-MM-DD: <what it is>`."
+                    )
     for x in bad:
         print(x, file=sys.stderr)
     if bad:
         return 1
-    print(f"rust laws left: {len(now)}")
+    print(f"rust laws left: {len(now)}; plumbing marks: {sum(MARKS.values())}")
     return 0
 
 
