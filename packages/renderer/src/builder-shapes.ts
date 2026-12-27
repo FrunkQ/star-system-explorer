@@ -6,6 +6,7 @@
 // coordinates in metres, `metreUVs`), and nothing here works out a figure.
 import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGeometry, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { formOf, formPieces } from "./part-form.ts";
 import { roomPieces } from "./room-pieces.ts";
 import { solidPieces } from "./solid-pieces.ts";
 import { isEnvelope, leanOf, roomAt, type PlacedPart } from "./ship-build.ts";
@@ -17,6 +18,9 @@ export type Finish = Surface | "cells" | "window" | "dark" | "rock";
 export interface ShapePiece {
   geometry: BufferGeometry;
   finish: Finish;
+  /** What a form says this piece is made of: a library material, a colour over it. Without one it takes its finish. */
+  material?: string;
+  colour?: string;
 }
 
 const V2 = (r: number, x: number) => new Vector2(Math.max(r, 1e-4), x);
@@ -199,6 +203,9 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
   const L = s.length_m;
   const R = s.radius_m;
   const out: ShapePiece[] = [];
+  // A part with a form is drawn as it says; cut open, a cabin is still the plain can with its deck.
+  const form = cut && q.part.kind === "habitat" ? null : formOf(q.part);
+  if (form) return formPieces(form, s, seg).map(({ geometry, material, colour }) => ({ geometry, finish: "hull", ...(material ? { material } : {}), ...(colour ? { colour } : {}) }));
   const add = (geometry: BufferGeometry, finish: Finish) => out.push({ geometry: metreUVs(geometry), finish });
   const domed = (dome: number, finish: Finish) => {
     const d = Math.min(R * 0.9, L * 0.45, dome);
@@ -613,15 +620,28 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
   return out;
 }
 
+/** A shape turned over, z for -z: its corners, the way they face, and the order its faces go round in. */
+function mirrored(g: BufferGeometry): void {
+  g.scale(1, 1, -1);
+  for (const a of Object.values(g.attributes)) {
+    // Not indexed: three corners to a face, the last two changed over.
+    const v = a.array;
+    const k = a.itemSize;
+    for (let i = 0; i + 2 < a.count; i += 3) for (let j = 0; j < k; j++) [v[(i + 1) * k + j], v[(i + 2) * k + j]] = [v[(i + 2) * k + j]!, v[(i + 1) * k + j]!];
+  }
+}
+
 /** A placed part's shapes in the build's frame (x along the ship from the stern, z up): the part's own shape moved to
  * where it sits, flat parts turned to reach out along their clock, hull parts facing out. `cut` opens bays and habitats on
  * the viewer's side (the mock-up's Cutaway), so what they hold shows. */
 export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}): ShapePiece[] {
   const L = q.part.shape.length_m;
   // A flat-sided part's corners are the build's own (y across, z up), wherever it is clipped: it is not turned to its clock.
-  const flat = !q.part.shape.solids && (q.part.kind === "solar" || q.part.kind === "radiator" || q.part.kind === "dish" || q.part.kind === "wing" || (q.part.kind === "shell" && q.part.shape.hint === "panel"));
+  const form = formOf(q.part);
+  const formed = form !== null;
+  const flat = formed ? form.flat === true : !q.part.shape.solids && (q.part.kind === "solar" || q.part.kind === "radiator" || q.part.kind === "dish" || q.part.kind === "wing" || (q.part.kind === "shell" && q.part.shape.hint === "panel"));
   // A many-sided body (an octagonal probe bus) is drawn with that many sides round.
-  const pieces = local(q, (q.part.shape.hint !== "truss" && q.part.shape.sides) || seg, o.cut === true);
+  const pieces = local(q, (!formed && q.part.shape.hint !== "truss" && q.part.shape.sides) || seg, o.cut === true);
   // A turned part (at a port, flipped, on a turned carrier): its own axes, as columns, set on the shape about its centre.
   const m = q.m && !q.m.every((v, i) => v === [1, 0, 0, 0, 1, 0, 0, 0, 1][i]) ? q.m : null;
   const turn = m ? new Matrix4().set(m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1) : null;
@@ -630,7 +650,7 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
   const by = leanOf(q);
   const over = by ? new Matrix4().set(1, 0, 0, 0, (by.nose[0] - by.stern[0]) / L, 1, 0, (by.stern[0] + by.nose[0]) / 2, (by.nose[1] - by.stern[1]) / L, 0, 1, (by.stern[1] + by.nose[1]) / 2, 0, 0, 0, 1) : null;
   // Flat sides are lit flat: each face its own light, with an edge between.
-  if (q.part.shape.sides && q.part.shape.hint !== "truss")
+  if (!formed && q.part.shape.sides && q.part.shape.hint !== "truss")
     for (const p of pieces) {
       const g = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
       g.computeVertexNormals();
@@ -638,10 +658,17 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
       p.geometry = g;
     }
   for (const p of pieces) {
+    // A wing that lies flat across the ship's axis, its face along it (the four-wing X of ATV and Skylab's telescope).
+    if (q.part.shape.look === "flat") p.geometry.rotateY(Math.PI / 2);
     if (flat) {
+      // One that is not the same above and below keeps its top up on the far side too.
+      if (formed && ((q.roll_deg % 360) + 360) % 360 >= 180) mirrored(p.geometry);
       // Reach out along the clock: +y turned onto (sin c, cos c) in (y, z). On the axis a dish faces forward.
       if (q.part.kind === "dish" && q.built.place !== "hull" && q.built.place !== "port") p.geometry.rotateZ(-Math.PI / 2);
       else p.geometry.rotateX(((90 - q.roll_deg) * Math.PI) / 180);
+    } else if (formed && q.built.place === "hull") {
+      // A shaped part on a hull keeps its own top (+z) facing out wherever it is clocked, so an engine's mouth meets its fairing.
+      p.geometry.rotateX((-q.roll_deg * Math.PI) / 180);
     }
     if (over) p.geometry.applyMatrix4(over);
     if (turn) p.geometry.applyMatrix4(turn);

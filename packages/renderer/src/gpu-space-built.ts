@@ -9,17 +9,18 @@ import { BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, 
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { WebGPURenderer } from "three/webgpu";
 import { lights, positionWorld, uniform } from "three/tsl";
-import { partShapes, type Finish } from "./builder-shapes.ts";
+import { partShapes, type ShapePiece } from "./builder-shapes.ts";
 import { lampGlares, type LampGlares } from "./lamp-glare.ts";
-import { dressFor, finishOf, type Coat, type Dress } from "./dress.ts";
+import { dressFor, wornBy, type Coat, type Dress } from "./dress.ts";
 import { Library } from "./materials/library.ts";
 import { sidesFor } from "./ship-mesh.ts";
-import { materialMaker, type MaterialMaker } from "./materials/gpu-material.ts";
+import { materialMaker, type MaterialMaker, surround, type Surround } from "./materials/gpu-material.ts";
 import { filledBy, shadowFit, type Filled } from "./shadow-fit.ts";
 import { tentShadow } from "./shadow-soft.ts";
 import { burners, burning, litMost } from "./drive-light.ts";
 import { BURNS_NEAR, burnLamps, driveLight, type BurnLamps, type DriveLight } from "./gpu-drive-light.ts";
 import { heatSkin, type BuiltHeat } from "./gpu-space-heat.ts";
+import { formOf } from "./part-form.ts";
 import { drawnShares, type SpaceLight, type SpaceModel } from "./space-built.ts";
 import { lampCandela, lampRgb } from "./lights.ts";
 import { beatAt, type ShipLamp } from "./running-lights.ts";
@@ -64,6 +65,8 @@ const LINE_M = 0.2;
 
 /** Round pieces' sides: they are seen from close. */
 const SEGMENTS = 40;
+/** A part with a form of its own is looked at closer than its size says: its outline must read as round. */
+const FORM_SEGMENTS = 36;
 /** The shadow picture's side, texels. */
 const SHADOW_PX = 2048;
 
@@ -89,6 +92,7 @@ interface Held {
   maker: MaterialMaker;
   star: DirectionalLight;
   world: HemisphereLight;
+  round: Surround;
   per_m: { value: number };
   lamps: LampGlares;
   glow: HullLamp[];
@@ -120,7 +124,8 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
   function make(model: SpaceModel, key: string, star_k: number | null): Held {
     const g = new Group();
     const per_m = uniform(1);
-    const maker = materialMaker(new Library(...model.looks), { backend, white: STAR_LIGHT / Math.PI, per_m });
+    const round = surround();
+    const maker = materialMaker(new Library(...model.looks), { backend, white: STAR_LIGHT / Math.PI, per_m, surround: round });
     const star = new DirectionalLight(0xffffff, STAR_LIGHT);
     star.castShadow = true;
     star.shadow.mapSize.set(SHADOW_PX, SHADOW_PX);
@@ -146,20 +151,20 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     const own = lights([star, world, ...glow.map((x) => x.light), ...burns.lights]);
     const worn = dressFor(maker, { name: model.name, placed: model.placed, livery: model.livery });
     // One mesh to a material: a big works is hundreds of parts in a dozen paints.
-    const by = new Map<string, { f: Finish; paint: string | undefined; section?: number | undefined; coat: Coat | null; geoms: BufferGeometry[] }>();
+    const by = new Map<string, { of: Pick<ShapePiece, "finish" | "material" | "colour">; paint: string | undefined; section?: number | undefined; coat: Coat | null; geoms: BufferGeometry[] }>();
     const { moved, cables } = model.pose ?? { moved: new Map<string, Matrix4>(), cables: [] };
     for (const q of model.placed)
-      for (const p of partShapes(q, sidesFor(SEGMENTS, q.part.shape.radius_m))) {
+      for (const p of partShapes(q, formOf(q.part) ? FORM_SEGMENTS : sidesFor(SEGMENTS, q.part.shape.radius_m))) {
         const paint = p.finish === "hull" || p.finish === "tanks" || p.finish === "rock" ? model.paints[q.key] : undefined;
         const section = model.pose?.turnsWith.get(q.key);
         const plain = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
         for (const name of Object.keys(plain.attributes)) if (name !== "position" && name !== "normal" && name !== "uv") plain.deleteAttribute(name);
-        const coat = worn.coat(plain, p.finish, paint);
+        const coat = p.material ? null : worn.coat(plain, p.finish, paint);
         const stood = moved.get(q.key);
         if (stood) plain.applyMatrix4(stood);
         // A livery's colours are in the geometry, so all it covers is one mesh.
-        const k = `${coat ? `livery|${coat.cover}` : `${p.finish}|${paint ?? ""}`}${section === undefined ? "" : `|${section}`}`;
-        const had = by.get(k) ?? { f: p.finish, paint, section, coat, geoms: [] };
+        const k = `${coat ? `livery|${coat.cover}` : `${p.finish}|${p.material ?? ""}|${p.colour ?? ""}|${paint ?? ""}`}${section === undefined ? "" : `|${section}`}`;
+        const had = by.get(k) ?? { of: { finish: p.finish, ...(p.material ? { material: p.material } : {}), ...(p.colour ? { colour: p.colour } : {}) }, paint, section, coat, geoms: [] };
         by.set(k, had);
         had.geoms.push(plain);
         if (plain !== p.geometry) p.geometry.dispose();
@@ -171,8 +176,8 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       if (!(long > 0)) continue;
       const rod = new CylinderGeometry(c.radius_m, c.radius_m, long, 8, 1, true);
       rod.applyMatrix4(new Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), b.sub(a).divideScalar(long)), new Vector3(1, 1, 1)));
-      const had = by.get("spine|") ?? { f: "spine" as Finish, paint: undefined, coat: null, geoms: [] };
-      by.set("spine|", had);
+      const had = by.get("spine|||") ?? { of: { finish: "spine" as const }, paint: undefined, coat: null, geoms: [] };
+      by.set("spine|||", had);
       had.geoms.push(rod.toNonIndexed());
       rod.dispose();
     }
@@ -188,12 +193,12 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       }
       return x;
     };
-    for (const { f, paint, section, coat, geoms: gs } of by.values()) {
+    for (const { of, paint, section, coat, geoms: gs } of by.values()) {
       const one = mergeGeometries(gs, false);
       for (const x of gs) x.dispose();
       if (!one) continue;
       geoms.push(one);
-      const plain = finishOf(maker, model.skin, f, paint);
+      const plain = wornBy(maker, model.skin, of, paint);
       const m = heat?.material ?? (coat ? maker.make(coat.m, { side: "double", ...worn.painted(coat.cover) }) : maker.make(plain.m, { side: plain.side })).material;
       m.lightsNode = own;
       m.shadowSide = DoubleSide;
@@ -209,7 +214,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     const lineOf = () => {
       const rod = new CylinderGeometry(1, 1, 1, 8, 1, true);
       geoms.push(rod);
-      const m = heat?.material ?? maker.make(finishOf(maker, model.skin, "spine", undefined).m, { side: "double" }).material;
+      const m = heat?.material ?? maker.make(wornBy(maker, model.skin, { finish: "spine" }, undefined).m, { side: "double" }).material;
       m.lightsNode = own;
       const mesh = new Mesh(rod, m);
       mesh.frustumCulled = false;
@@ -217,7 +222,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       g.add(mesh);
       return mesh;
     };
-    return { key, group: g, maker, star, world, per_m, lamps, glow, drive, heat, burns, geoms, worn, filled: filledBy(model.boxes, model.radius_m), sections, line: null, lineOf };
+    return { key, group: g, maker, star, world, round, per_m, lamps, glow, drive, heat, burns, geoms, worn, filled: filledBy(model.boxes, model.radius_m), sections, line: null, lineOf };
   }
   const drop = (h: Held) => {
     h.maker.dispose();
@@ -300,6 +305,11 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         const top = Math.max(...w);
         h.world.intensity = STAR_LIGHT * top;
         if (top > 0) h.world.color.setRGB(w[0] / top, w[1] / top, w[2] / top);
+        // Its world as bright metal shows it: a disc as wide as it is from here, and as bright as lights the craft as it does.
+        const wide = world ? Math.min(1, world.radius / Math.max(1e-30, Math.hypot(...world.rel.map((v, i) => v - t.rel[i]!)))) : 0;
+        h.round.cos.value = wide > 0 ? Math.sqrt(1 - wide * wide) : 2;
+        h.round.down.value.set(...t.down).normalize();
+        h.round.light.value.setRGB(...(w.map((v) => (wide > 0 ? (STAR_LIGHT * v) / (Math.PI * wide * wide) : 0)) as V3));
         for (const g of h.glow) {
           g.place.value.set(...g.at);
           if (g.section !== undefined && round[g.section]) g.place.value.applyMatrix4(round[g.section]!);

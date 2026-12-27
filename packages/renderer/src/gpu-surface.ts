@@ -20,6 +20,7 @@ import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
 import type { AuroraSky } from "./aurora.ts";
 import type { SkyDome } from "./sky-dome.ts";
 import { fresnelNode } from "./sea-node.ts";
+import type { SurfaceLook } from "./materials/gpu-material.ts";
 import { createLander, type LanderPaint, type LanderPose } from "./surface-lander.ts";
 import { createBuilt, type BuiltOnGround } from "./ground-built.ts";
 import type { PlantsDrawn } from "./gpu-plants.ts";
@@ -887,11 +888,35 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uGroundAlb = uniform(new Vector3(0.18, 0.18, 0.18));
   const bounce = (p: Node<"vec3">, n: Node<"vec3">) => uGroundAlb.mul(sunLightOn(vec3(0, 0, 1), p)).mul(float(1).sub(n.z).mul(0.5));
   // The lander on the ground (LR6): lit as the ground is, by the sun through the air and by the sky; its lamps glow.
+  /** A surface that shines: paint's scattered light as below, and a mirror's share of the sun, the sky and the lit ground where
+   * the look bounces to them (Cook and Torrance's form with GGX and Schlick's Fresnel, as three.js's own lights have it). */
+  const shining = (alb: Node<"vec3">, s: SurfaceLook, n: Node<"vec3">, p: Node<"vec3">): Node<"vec3"> => {
+    const [metal, rough] = [s.metal as Node<"float">, clamp(s.rough as Node<"float">, 0.08, 1)];
+    const look = normalize(p);
+    const sun = sunLightOn(n).mul(shadow.sunVis(p, n)).mul(landVis);
+    const scattered = weather.wetted(alb).mul(float(1).sub(metal)).mul(sun.add(skyLightOn(n)).add(bounce(p, n)).add(lamps.lightOn(n, p))).div(Math.PI);
+    const f0 = mix(vec3(0.04), alb, metal);
+    const nv = clamp(dot(n, look).negate(), 0.02, 1);
+    const half = normalize(uSun.sub(look));
+    const nh = clamp(dot(n, half), 0, 1);
+    const a2 = pow(rough, 4);
+    const d = nh.mul(nh).mul(a2.sub(1)).add(1);
+    const nl = max(dot(n, uSun), 0.02);
+    const hides = float(0.5).div(max(mix(nl.mul(nv).mul(2), nl.add(nv), rough.mul(rough)), 1e-3));
+    const glint = sun.mul(a2.div(d.mul(d).mul(Math.PI))).mul(hides).mul(f0.add(vec3(1).sub(f0).mul(pow(float(1).sub(clamp(dot(half, look).negate(), 0, 1)), 5))));
+    const way = look.sub(n.mul(dot(n, look).mul(2)));
+    const soft = rough.mul(rough).add(0.03);
+    const sky = skyLightOn(vec3(0, 0, 1)).div(Math.PI);
+    const land = uGroundAlb.mul(sunLightOn(vec3(0, 0, 1)).add(skyLightOn(vec3(0, 0, 1)))).div(Math.PI);
+    const back = mix(land, sky, smoothstep(soft.negate(), soft, way.z)).mul(f0.add(vec3(1).sub(f0).mul(pow(float(1).sub(nv), 5)).mul(float(1).sub(rough))));
+    return scattered.add(glint).add(back).add(weather.sheen(n, p)) as Node<"vec3">;
+  };
   const hullPaint: LanderPaint = {
-    lit: (alb) =>
+    lit: (alb, look) =>
       Fn(() => {
-        const n = normalize(normalWorld);
+        const n = (look ? look.normal : normalize(normalWorld)) as Node<"vec3">;
         const p = positionWorld;
+        if (look) return vec4(weather.through(shining(alb, look, n, p), normalize(p), length(p)).mul(uExp), 1);
         const lit = weather.wetted(alb).mul(sunLightOn(n).mul(shadow.sunVis(p, n)).mul(landVis).add(skyLightOn(n)).add(bounce(p, n)).add(lamps.lightOn(n, p))).div(Math.PI).add(weather.sheen(n, p));
         return vec4(weather.through(lit, normalize(p), length(p)).mul(uExp), 1);
       })(),

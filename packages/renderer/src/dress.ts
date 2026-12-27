@@ -3,7 +3,7 @@
 // are painted alike.
 import { BufferAttribute, type BufferGeometry } from "three";
 import type { Cover, Livery } from "./belly-lander.ts";
-import type { Finish } from "./builder-shapes.ts";
+import type { Finish, ShapePiece } from "./builder-shapes.ts";
 import { hullIs, liveryPaint } from "./livery.ts";
 import { hotSide, scorchOn } from "./livery-marks.ts";
 import type { MaterialMaker, MaterialOptions } from "./materials/gpu-material.ts";
@@ -27,6 +27,13 @@ export interface Dress {
   /** How a coat's material is painted. `letter`: more paint on it (a ship's name). */
   painted(cover: Cover, letter?: MaterialOptions["paint"]): Pick<MaterialOptions, "paint" | "over">;
   dispose(): void;
+}
+
+/** What a piece wears when no livery covers it: what its form says it is made of, or its finish in the part's paint. */
+export function wornBy(maker: MaterialMaker, skin: SkinSpec, p: Pick<ShapePiece, "finish" | "material" | "colour">, paint: string | undefined): { m: Material; side: "front" | "double" } {
+  const own = p.material ? maker.library.material(p.material) : undefined;
+  if (own) return { m: p.colour ? { id: `${own.id}.${p.colour.slice(1).toLowerCase()}`, base: own.id, colour: hexToLinear(p.colour) } : own, side: "double" };
+  return finishOf(maker, skin, p.finish, p.colour ?? paint);
 }
 
 /** A piece's own finish: the skin's surface in its paint, or one of the few finishes the skin has no entry for. */

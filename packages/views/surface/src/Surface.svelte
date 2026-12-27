@@ -1318,7 +1318,7 @@
         const style = pk.styles[id]!;
         const recipe = (m.build as unknown as BuildRecipe | undefined) ?? (m.ship && m.needs ? fromLayout(designShip(m.ship as unknown as DesignShip, needsFrom(m.needs as unknown as ShipNeeds, (m.overrides ?? {}) as DesignOverrides), id, style, m.seed ?? 1), m.ship as unknown as DesignShip, palette).recipe : null);
         const albedo = Object.fromEntries(Object.entries(style.skin?.surfaces ?? {}).map(([k, v]) => [k, v.albedo]));
-        if (recipe) made = builtModel(recipe, palette, albedo);
+        if (recipe) made = builtModel(recipe, palette, albedo, 28, { ...(pk.library ? { forms: pk.library } : {}) });
       } catch {
         made = null;
       }

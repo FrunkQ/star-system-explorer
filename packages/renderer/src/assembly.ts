@@ -3,7 +3,7 @@
 // its latest placement put it. One mechanism for any construct that grew or was rearranged in orbit (the ISS, Mir,
 // Tiangong), read from pack data, never a special per station.
 import type { Livery } from "./belly-lander.ts";
-import { heldFiles, type Part, type ShipState } from "../../ui-contract/src/index.ts";
+import { heldFiles, stackPalette, type Part, type PartsPalette, type ShipState } from "../../ui-contract/src/index.ts";
 import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
 import type { Rocket } from "./rockets.ts";
 
@@ -98,6 +98,13 @@ export function heldBuilds(packs: readonly unknown[]): { parts: Part[]; assembli
     for (const f of list(b.rockets)) for (const r of (held(f) as { rockets?: Rocket[] } | null)?.rockets ?? []) if (r && typeof r.id === "string" && Array.isArray(r.stack)) rockets.push(r);
   }
   return { parts: [...parts.values()], assemblies, rockets, craft: [...craft.values()] };
+}
+
+/** Every part a build in this stack may name: the app's own, the packs' palettes, and the historic parts packs hold in
+ * files of their own. Any view that draws a build reads its parts from here, or a real craft has none there. */
+export function everyPart(base: PartsPalette, packs: readonly unknown[]): PartsPalette {
+  const all = stackPalette(base, packs);
+  return { ...all, parts: [...new Map([...heldBuilds(packs).parts, ...all.parts].map((p) => [p.id, p])).values()] };
 }
 
 /** A ship design a pack carries (`designs`, `sse.design/1`) that is built from parts: the historic craft of the
