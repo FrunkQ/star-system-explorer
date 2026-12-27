@@ -105,6 +105,10 @@ pub struct GalaxyParams {
     /// DM4: the dark matter profile and the rotation curve.
     #[serde(default)]
     pub structure: crate::structure::StructureParams,
+    /// How gas makes stars where it lies: the rings' own settings, put here
+    /// as the pack is read.
+    #[serde(skip)]
+    pub gas_law: crate::rings::RingParams,
 }
 
 fn exsitu_black_hole_default() -> f64 {
@@ -148,6 +152,7 @@ impl Default for GalaxyParams {
             bar_threshold: 1.1,
             history_every: 5,
             structure: Default::default(),
+            gas_law: Default::default(),
         }
     }
 }
@@ -353,7 +358,7 @@ pub fn mergers_with(halo: &Halo, edits: &[Edit]) -> Vec<(f64, f64)> {
 
 /// Evolve one galaxy in its halo with authored edits (call `check_edits` first).
 pub fn evolve_with(c: &Cosmology, p: &GalaxyParams, halo: &Halo, edits: &[Edit]) -> Galaxy {
-    evolve_feeding(c, p, halo, edits, None)
+    evolve_feeding(c, p, halo, edits, None, None)
 }
 
 /// As `evolve_with`; with a feed (GH3), the tree's arrivals replace G3's
@@ -364,6 +369,7 @@ pub fn evolve_feeding(
     halo: &Halo,
     edits: &[Edit],
     feed: Option<(&crate::feed::ResponseParams, &[crate::feed::Arrival])>,
+    turns: Option<&dyn Fn(f64) -> f64>,
 ) -> Galaxy {
     let table = time_table(c, p.z_start);
     let t0 = table[0].0;
@@ -374,6 +380,8 @@ pub fn evolve_feeding(
     let (mut gas, mut stars, mut bulge, mut metals, mut bh) =
         (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64, p.seed_black_hole);
     let (mut ejected, mut ejected_metals) = (0.0_f64, 0.0_f64);
+    let mut lie = crate::landing::Gas::new();
+    let (mut out_turn, mut disc_formed) = (0.0_f64, crate::landing::Left::default());
     let mut history = vec![];
     let mut arm_discs = vec![];
     let mut inflow_steps = vec![];
@@ -431,7 +439,8 @@ pub fn evolve_feeding(
         let a1 = a_of_t(&table, t + dt);
         let mh = halo.mass_at(z);
         let dmh = (halo.mass_at(1.0 / a1 - 1.0) - mh).max(0.0);
-        let (_, v_c) = p.virial(c, mh, a);
+        let (r_vir, v_c) = p.virial(c, mh, a);
+        let each = turns.map_or(m::sqrt(2.0) * halo.spin * r_vir * v_c, |f| f(t));
         let hot = 1.0 / (1.0 + m::pow(mh / p.hot_mass, p.hot_slope));
         let mut eps = hot;
         eps /= 1.0 + m::pow(v_c / p.prevent_v, -p.prevent_slope);
@@ -455,20 +464,34 @@ pub fn evolve_feeding(
         } else {
             0.0
         };
+        let back_turn = if ejected > 0.0 {
+            out_turn * back / ejected
+        } else {
+            0.0
+        };
+        out_turn -= back_turn;
         ejected -= back;
         ejected_metals -= back_metals;
         metals += back_metals;
         let brought = feeding.as_mut().map_or(0.0, |f| f.brought(t + dt));
         let inflow = (fb * loose * dmh + brought) * eps + back;
-        let t_dep = p.depletion_gyr
-            * m::pow(1.0 + z, -p.depletion_z_slope)
-            * m::pow((v_c / p.depletion_v).min(1.0), -p.depletion_v_slope);
         let eta = p.eta(v_c, z);
-        // Implicit step for the gas (stable at any dt): gas' = (gas + inflow) / (1 + dt (1 - R + eta) / t_dep).
-        let loss = (1.0 - p.return_fraction + eta) * dt / t_dep;
-        let new_gas = (gas + inflow) / (1.0 + loss);
-        let sfr_gyr = new_gas / t_dep; // solar masses per Gyr
-        let formed = sfr_gyr * dt;
+        lie.land(inflow - back, each);
+        if back > 0.0 {
+            lie.land(back, back_turn / back);
+        }
+        let whole = lie.turn() / lie.total().max(1.0e-30);
+        let made = lie.form(&p.gas_law, v_c, dt * 1.0e9, 1.0 - p.return_fraction + eta);
+        let formed = made.msun;
+        let sfr_gyr = formed / dt; // solar masses per Gyr
+        let over = if formed > 0.0 && whole > 0.0 {
+            made.turn / formed / whole
+        } else {
+            1.0
+        };
+        disc_formed.msun += formed;
+        disc_formed.turn += made.turn;
+        out_turn += eta * made.turn;
         let zg = if gas + inflow > 0.0 {
             metals / (gas + inflow)
         } else {
@@ -478,15 +501,15 @@ pub fn evolve_feeding(
             (metals + p.yield_z * formed - zg * (1.0 - p.return_fraction + eta) * formed).max(0.0);
         ejected += eta * formed;
         ejected_metals += zg * eta * formed;
-        gas = new_gas;
+        gas = lie.total();
         stars += (1.0 - p.return_fraction) * formed;
         if let Some(mv) = moves.as_mut() {
             use crate::turning::Way::*;
             mv.add(FallsBack, back);
             mv.add(Loose, loose * dmh);
             mv.add(Cools, inflow - back);
-            mv.add(Forms, (1.0 - p.return_fraction) * formed);
-            mv.add(Blown, eta * formed);
+            mv.from_disc(Forms, (1.0 - p.return_fraction) * formed, over);
+            mv.from_disc(Blown, eta * formed, over);
         }
         if !quiet(t) {
             bh += p.black_hole_steady * formed;
@@ -578,6 +601,7 @@ pub fn evolve_feeding(
             }
         }
         bulge = bulge.min(stars);
+        lie.now_holds(gas, each);
         let quenched = stars > 0.0 && sfr_gyr / 1.0e9 < p.quenched_ssfr * stars;
         inflow_steps.push(inflow + fed_inflow);
         returned_steps.push(back);
@@ -587,8 +611,12 @@ pub fn evolve_feeding(
         // event 8 Myr after a grid point showed in the state "before" it).
         let z1 = 1.0 / a1 - 1.0;
         let mh1 = halo.mass_at(z1);
-        let (r_vir1, v_c1) = p.virial(c, mh1, a1);
-        let disc = p.disc_factor * halo.spin / m::sqrt(2.0) * r_vir1;
+        let (_, v_c1) = p.virial(c, mh1, a1);
+        let disc = if disc_formed.msun > 0.0 {
+            disc_formed.turn / disc_formed.msun
+        } else {
+            each
+        } / (2.0 * v_c1);
         let st = GalaxyState {
             t_gyr: t + dt,
             z: z1,

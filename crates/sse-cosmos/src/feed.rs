@@ -821,21 +821,33 @@ pub fn evolve_fed(
         .collect();
     members.retain(|mb| !removed.contains(&mb.progenitor.address.as_str()));
     let arr = arrivals(c, &members);
-    let mut galaxy = crate::galaxy::evolve_feeding(c, gp, host, edits, Some((rp, &arr)));
+    let grow = |turns: Option<&dyn Fn(f64) -> f64>| {
+        crate::galaxy::evolve_feeding(c, gp, host, edits, Some((rp, &arr)), turns)
+    };
+    // It grows once to learn how much its hot gas turns through time, which
+    // hardly rests on its disc, then again with that gas landing where it must.
+    let mut fed = Fed {
+        tree,
+        members,
+        arrivals: arr.clone(),
+        galaxy: grow(None),
+        host: Arc::new(pot),
+    };
+    let hot = crate::turning::of(c, gp, host, &fed, hs.seed).hot_turns();
+    let mut galaxy = grow(Some(&|t| {
+        let k = hot.partition_point(|h| h.0 <= t);
+        hot.get(k.max(1) - 1).map_or(0.0, |h| h.1)
+    }));
     if let Some(a) = galaxy.assembled.as_mut() {
-        a.members = members.len() as u32;
-        a.torn_apart = members
+        a.members = fed.members.len() as u32;
+        a.torn_apart = fed
+            .members
             .iter()
             .filter(|mb| mb.fate.disrupted_gyr.is_some())
             .count() as u32;
     }
-    Ok(Fed {
-        tree,
-        members,
-        arrivals: arr,
-        galaxy,
-        host: Arc::new(pot),
-    })
+    fed.galaxy = galaxy;
+    Ok(fed)
 }
 
 /// GH4: give a fed galaxy its components, so its envelope holds the remains

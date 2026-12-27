@@ -168,8 +168,8 @@ fn a_gaia_sausage_like_meal_gives_a_thick_disc_and_two_families() {
         black_hole: 1.0e5,
         prograde: -0.3,
     };
-    let quiet = crate::galaxy::evolve_feeding(&w.c, &gp, &h, &[], Some((&rp, &[])));
-    let meal = crate::galaxy::evolve_feeding(&w.c, &gp, &h, &[], Some((&rp, &[merge])));
+    let quiet = crate::galaxy::evolve_feeding(&w.c, &gp, &h, &[], Some((&rp, &[])), None);
+    let meal = crate::galaxy::evolve_feeding(&w.c, &gp, &h, &[], Some((&rp, &[merge])), None);
     let (aq, am) = (
         quiet.assembled.clone().unwrap(),
         meal.assembled.clone().unwrap(),
@@ -286,7 +286,7 @@ fn a_small_backwards_pass_leaves_a_leading_arm() {
         },
     };
     let arm = |a: crate::feed::Arrival| {
-        let g = crate::galaxy::evolve_feeding(&w.c, &gp, &h, &[], Some((&rp, &[a])));
+        let g = crate::galaxy::evolve_feeding(&w.c, &gp, &h, &[], Some((&rp, &[a])), None);
         g.assembled
             .unwrap()
             .marks
@@ -330,13 +330,20 @@ fn only_a_heavy_companion_splashes_a_ring() {
                 slowness: 0.5,
             },
         };
-        crate::galaxy::evolve_feeding(&w.c, &GalaxyParams::default(), &h, &[], Some((&rp, &[a])))
-            .assembled
-            .unwrap()
-            .marks
-            .into_iter()
-            .find(|m| m.kind == "ring")
-            .map_or(0.0, |m| m.strength)
+        crate::galaxy::evolve_feeding(
+            &w.c,
+            &GalaxyParams::default(),
+            &h,
+            &[],
+            Some((&rp, &[a])),
+            None,
+        )
+        .assembled
+        .unwrap()
+        .marks
+        .into_iter()
+        .find(|m| m.kind == "ring")
+        .map_or(0.0, |m| m.strength)
     };
     assert!(ring(0.33) > 0.45, "{}", ring(0.33));
     assert!(ring(0.01) < 0.05, "{}", ring(0.01));

@@ -298,7 +298,7 @@ pub fn heavy(
     }
     let (pull, members) = crate::feed::members(c, hs, gp, op, host, &unfed, &tree, gyr_of(now))?;
     let arrivals = crate::feed::arrivals(c, &members);
-    let galaxy = crate::galaxy::evolve_feeding(c, gp, host, &[], Some((rp, &arrivals)));
+    let galaxy = crate::galaxy::evolve_feeding(c, gp, host, &[], Some((rp, &arrivals)), None);
     let mut fed = crate::feed::Fed {
         tree,
         members,

@@ -21,26 +21,8 @@ fn kept(w: &World, seed: &str, mass: f64, name: &str) -> (crate::feed::Fed, Turn
     let f = fed(w, seed, mass, name);
     let h = haloes(w, seed).median(mass, name);
     let gp = GalaxyParams::default();
-    let (t, b) = turning::books(
-        &w.c,
-        &gp,
-        &h,
-        &f,
-        &crate::rings::RingParams::default(),
-        Seed::from_text(seed),
-    )
-    .unwrap();
-    assert_eq!(
-        t,
-        turning::of(
-            &w.c,
-            &gp,
-            &h,
-            &f,
-            &crate::rings::RingParams::default(),
-            Seed::from_text(seed)
-        )
-    );
+    let (t, b) = turning::books(&w.c, &gp, &h, &f, Seed::from_text(seed)).unwrap();
+    assert_eq!(t, turning::of(&w.c, &gp, &h, &f, Seed::from_text(seed)));
     (f, t, b)
 }
 
@@ -142,25 +124,9 @@ fn am1_report() {
     let mut f = None;
     clock("grow", &mut || f = Some(fed(&w, "am1", 1.0e12, "s1")));
     let (f, gp, seed) = (f.unwrap(), GalaxyParams::default(), Seed::from_text("am1"));
-    clock("books", &mut || {
-        drop(turning::of(
-            &w.c,
-            &gp,
-            &h,
-            &f,
-            &crate::rings::RingParams::default(),
-            seed,
-        ))
-    });
+    clock("books", &mut || drop(turning::of(&w.c, &gp, &h, &f, seed)));
     clock("every line", &mut || {
-        drop(turning::books(
-            &w.c,
-            &gp,
-            &h,
-            &f,
-            &crate::rings::RingParams::default(),
-            seed,
-        ))
+        drop(turning::books(&w.c, &gp, &h, &f, seed))
     });
 }
 
@@ -297,134 +263,6 @@ fn am2_report() {
             let mut v: Vec<f64> = each.iter().map(|e| e[q]).collect();
             v.sort_by(f64::total_cmp);
             println!("  {n:18} {:.4} {:.4} {:.4}", v[3], v[10], v[16]);
-        }
-    }
-}
-
-/// AM2's second question, read by hand: gas lands where its own turning puts
-/// it and makes stars where it is dense. How then do stars and gas turn?
-#[test]
-#[ignore]
-fn am2_rings() {
-    use sse_core::math as m;
-    let w = world();
-    let gp = GalaxyParams::default();
-    let rp = crate::rings::RingParams::default();
-    for mass in [1.0e11, 2.0e11, 1.0e12, 3.0e12] {
-        for own in [false, true] {
-            let drift = rp.drift_kms;
-            let mut each: Vec<Vec<f64>> = vec![];
-            for i in 0..20 {
-                let (f, t, _) = kept(&w, "am1", mass, &format!("s{i}"));
-                let g = &f.galaxy;
-                let nr = 60;
-                let edge = |i: usize| 0.05 * m::pow(6000.0, i as f64 / nr as f64);
-                let mid: Vec<f64> = (0..nr).map(|i| m::sqrt(edge(i) * edge(i + 1))).collect();
-                let area: Vec<f64> = (0..nr)
-                    .map(|i| m::PI * (edge(i + 1) * edge(i + 1) - edge(i) * edge(i)) * 1.0e6)
-                    .collect();
-                let (mut gas, mut stars) = (vec![0.0f64; nr], vec![0.0f64; nr]);
-                let mut out_of = [0.0f64; 2];
-                let (every, dt) = (5, g.step_gyr * 5.0);
-                for k in 0..g.inflow.len() / every {
-                    let at = g.t_start_gyr + dt * (k as f64 + 0.5);
-                    let h = crate::feed::state_at(g, at);
-                    let r = t
-                        .rows
-                        .iter()
-                        .rev()
-                        .find(|r| r.t <= at)
-                        .unwrap_or(&t.rows[0]);
-                    let j = |p: usize| {
-                        turn_of(&r.pools[p]) * UNIT_TURN / (r.pools[p][0].max(1) as f64 * UNIT_MSUN)
-                    };
-                    let all: f64 = g.inflow[k * every..(k + 1) * every].iter().sum();
-                    let back: f64 = g.returned[k * every..(k + 1) * every].iter().sum();
-                    let eta = gp.eta(h.v_c, h.z);
-                    for (msun, j) in [
-                        (all - back, j(2)),
-                        (
-                            back,
-                            if own && out_of[0] > 0.0 {
-                                out_of[1] / out_of[0]
-                            } else {
-                                j(7)
-                            },
-                        ),
-                    ] {
-                        let rd = (j / (2.0 * h.v_c)).max(0.02);
-                        let inside = |x: f64| 1.0 - (1.0 + x / rd) * m::exp(-x / rd);
-                        for i in 0..nr {
-                            gas[i] += msun * (inside(edge(i + 1)) - inside(edge(i)));
-                        }
-                    }
-                    if own && out_of[0] > 0.0 {
-                        let left = (1.0 - back / out_of[0]).max(0.0);
-                        out_of = out_of.map(|x| x * left);
-                    }
-                    for i in 0..nr {
-                        let sigma = gas[i] / area[i];
-                        let mut rate = rp.ks_a * m::pow(sigma, rp.ks_n) * area[i] / 1.0e6;
-                        if sigma < rp.threshold {
-                            rate *= m::pow(sigma / rp.threshold, rp.threshold_slope);
-                        }
-                        let out = 1.0 - rp.return_fraction + eta;
-                        let sf = (rate * dt * 1.0e9).min(gas[i] / out * 0.9);
-                        gas[i] -= out * sf;
-                        out_of[0] += eta * sf;
-                        out_of[1] += eta * sf * mid[i] * h.v_c;
-                        stars[i] += (1.0 - rp.return_fraction) * sf;
-                    }
-                    for i in 0..nr {
-                        let share = (drift * 1.0227 * dt / (edge(i + 1) - edge(i))).min(0.5);
-                        let moved = gas[i] * share;
-                        gas[i] -= moved;
-                        if i > 0 {
-                            gas[i - 1] += moved;
-                        }
-                    }
-                }
-                let v = g.now.v_c;
-                let sum = |x: &[f64]| x.iter().sum::<f64>();
-                let turn = |x: &[f64]| x.iter().zip(&mid).map(|(a, r)| a * r * v).sum::<f64>();
-                let law = |a: f64, b: f64, msun: f64, turn: f64| {
-                    turn / msun / m::pow(10.0, a * (m::log10(msun) - 10.0) + b)
-                };
-                let (gs, ss, gt, st) = (sum(&gas), sum(&stars), turn(&gas), turn(&stars));
-                let mut acc = 0.0;
-                let half = (0..nr).find(|i| {
-                    acc += stars[*i];
-                    acc > 0.5 * ss
-                });
-                each.push(vec![
-                    law(0.53, 2.71, ss, st),
-                    law(1.02, 3.64, gs, gt),
-                    law(0.60, 2.77, gs + ss, gt + st),
-                    gs / ss,
-                    m::log10(ss),
-                    m::log10(g.now.stars),
-                    mid[half.unwrap_or(0)] / 1.68,
-                    g.now.disc_kpc,
-                ]);
-            }
-            println!("{mass:.0e} blown gas keeps its own turning: {own}");
-            for (q, n) in [
-                "stars / measured",
-                "gas / measured",
-                "both / measured",
-                "gas over stars",
-                "log stars",
-                "log stars, galaxy",
-                "scale length",
-                "today's",
-            ]
-            .iter()
-            .enumerate()
-            {
-                let mut v: Vec<f64> = each.iter().map(|e| e[q]).collect();
-                v.sort_by(f64::total_cmp);
-                println!("  {n:18} {:.4} {:.4} {:.4}", v[3], v[10], v[16]);
-            }
         }
     }
 }
