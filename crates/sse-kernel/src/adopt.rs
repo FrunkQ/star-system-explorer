@@ -1868,6 +1868,9 @@ pub(crate) struct Worlds {
     /// (the spec's age before the clock moved it): where its life line is
     /// anchored (TP11).
     pub measured_myr: Option<f64>,
+    /// The star's facts the ageing model wrote, with the star's age at the
+    /// date each is for, seconds ([`star_dates`]).
+    pub star_dates: BTreeMap<String, f64>,
     /// What the campaign's own chains set in `facts` (CT3).
     pub sets: Sets,
 }
@@ -1937,11 +1940,17 @@ fn worlds_with(
             (source, spec_from_facts(&facts, system))
         }
     };
+    let age_shift = crate::clock::age_shift_myr(&all, system);
+    let born_s = |sp: &SystemSpec| sse_core::time::Instant::at_age_myr(sp.birth_s, -age_shift).s;
+    let star_dates = spec
+        .as_ref()
+        .map(|sp| star_dates(ch, system, sp, born_s(sp), at_s))
+        .unwrap_or_default();
     let bodies = spec
         .as_ref()
         .map(|sp| {
             bodies_from_facts(
-                &facts,
+                &star_as_measured(&facts, sp, &star_dates),
                 &facts_left_by(ch, system, |e| e.body.evidence == Evidence::Catalogued),
                 &facts_left_by(ch, system, |e| e.body.publisher.pack == "sse.formation"),
                 sp,
@@ -1958,7 +1967,6 @@ fn worlds_with(
     let mut shift_gyr = date_shift_gyr;
     // One clock (top-level design 12.2): the system's own age shift makes it
     // older at every date; campaign time elapsed makes "now" later.
-    let age_shift = crate::clock::age_shift_myr(&all, system);
     let elapsed = crate::clock::elapsed_myr(ch);
     let measured_myr = spec.as_ref().map(|sp| sp.age_myr);
     shift_gyr += age_shift / 1000.0;
@@ -1986,7 +1994,7 @@ fn worlds_with(
     }
     let spec = spec.map(|mut sp| {
         sp.age_myr += age_shift + elapsed;
-        sp.birth_s = sse_core::time::Instant::at_age_myr(sp.birth_s, -age_shift).s;
+        sp.birth_s = born_s(&sp);
         if run.is_some() {
             if let Some(z) = all.get(system, "star.metallicity_z").and_then(as_f64) {
                 sp.z = z;
@@ -2002,6 +2010,7 @@ fn worlds_with(
         at_s,
         shift_gyr,
         measured_myr,
+        star_dates,
         sets: sets.clone(),
     })
 }
@@ -2050,12 +2059,119 @@ pub(crate) fn season_date(at_s: i64, spec: Option<&SystemSpec>) -> Option<i64> {
     spec.map(present_of)
 }
 
+/// A star's fact, with its part of the star's state on its life line.
+type LifeFact = (&'static str, fn(&sse_formation::StarState) -> f64);
+
+/// The star's facts that follow its life line.
+const LIFE_FACTS: [LifeFact; 3] = [
+    ("star.luminosity", |s| s.luminosity),
+    ("body.radius", |s| s.radius),
+    ("star.effective_temperature", |s| s.teff),
+];
+
+/// Which of the star's life facts the ageing model wrote (a kept look-ahead's
+/// steps, or its write-back) as of `at_s`, with the star's age at the date
+/// each is for, seconds. Such a value is the star's at its own date, not at the
+/// date the system was measured: carried on from the measured date, it would
+/// be aged twice. Every other value is one measured with the system.
+fn star_dates(
+    ch: &Chronicle,
+    system: &Address,
+    sp: &SystemSpec,
+    birth_s: i64,
+    at_s: i64,
+) -> BTreeMap<String, f64> {
+    let mut out = BTreeMap::new();
+    let Ok(star) = sp.star_address.parse::<Address>() else {
+        return out;
+    };
+    let ageing = |e: &Event| {
+        e.body.kind == TIME_AGED || e.body.kind == sse_chronicle::kinds::EVOLVE_TRANSITION
+    };
+    if !system.contains(&star) || !ch.events().iter().any(ageing) {
+        return out;
+    }
+    let at = UniverseTime::seconds(at_s);
+    let mut sel: Vec<&Event> = ch
+        .events()
+        .iter()
+        .filter(|e| e.body.activated_at <= at && e.body.payload.set.contains_key(&star))
+        .collect();
+    sel.sort_by_key(|e| e.order_key());
+    for e in sel {
+        for (k, _) in LIFE_FACTS {
+            if !e.body.payload.set[&star].contains_key(k) {
+                continue;
+            }
+            if ageing(e) {
+                let age_s = e.body.activated_at.s.saturating_sub(birth_s);
+                out.insert(k.to_string(), age_s as f64);
+            } else {
+                out.remove(k);
+            }
+        }
+    }
+    out
+}
+
+/// The facts with the star's values that the ageing model wrote taken back
+/// along its life line to the measured date, where the worlds' climates
+/// read them (they carry the star's light on from there themselves).
+fn star_as_measured<'a>(
+    facts: &'a Facts,
+    sp: &SystemSpec,
+    dates: &BTreeMap<String, f64>,
+) -> std::borrow::Cow<'a, Facts> {
+    if dates.is_empty() {
+        return std::borrow::Cow::Borrowed(facts);
+    }
+    let mut out = facts.clone();
+    let measured_s = present_of(sp).saturating_sub(sp.birth_s) as f64;
+    let line = |s: f64| s / crate::clock::MYR_S;
+    carry_star(
+        &mut out,
+        sp,
+        |k| dates.get(k).copied().map(line),
+        line(measured_s),
+    );
+    std::borrow::Cow::Owned(out)
+}
+
+/// Carry the star's life facts to its age `to`, each from the age `from`
+/// gives for it (None leaves it as it is), both as its life line counts them
+/// ([`sse_formation::LifeLine::state_at`]): the value times the line's own
+/// change between the two.
+fn carry_star(facts: &mut Facts, sp: &SystemSpec, from: impl Fn(&str) -> Option<f64>, to: f64) {
+    let fits = sse_formation::hurley::Fits::new(sp.z);
+    let (Ok(star), Ok(life)) = (
+        sp.star_address.parse::<Address>(),
+        sse_formation::lifeline::LifeLine::new(&fits, sp.star_mass),
+    ) else {
+        return;
+    };
+    let Some(row) = facts.get_mut(&star) else {
+        return;
+    };
+    let now = life.state_at(&fits, to);
+    for (k, of) in LIFE_FACTS {
+        let (Some(v), Some(then)) = (row.get(k).and_then(as_f64), from(k)) else {
+            continue;
+        };
+        let (was, is) = (of(&life.state_at(&fits, then)), of(&now));
+        if was > 0.0 && is > 0.0 {
+            row.insert(k.to_string(), f(v * is / was));
+        }
+    }
+}
+
 /// TP11 (time scales design section 6, march rule point 1): a system whose
 /// facts were measured (or resolved) at one date, read `shift_gyr` later or
 /// earlier. Its primary is a line anchored at the measured date: its light,
 /// radius and temperature are the measured values carried by its own life
 /// line's change since (the rule the surface's starlight already follows,
-/// `sse_surface::starlight`), so the measured date reads back to the bit.
+/// `sse_surface::starlight`), so the measured date reads back to the bit. A
+/// value the ageing model wrote for another date (`dates`) is carried from
+/// that date.
 /// Each world's mean temperature is its climate at that date
 /// (`sse_surface::t_surface_at`), which answers to the same light.
 fn aged_at(
@@ -2063,33 +2179,17 @@ fn aged_at(
     bodies: &[sse_surface::Body],
     sp: &SystemSpec,
     then_myr: f64,
+    dates: &BTreeMap<String, f64>,
     shift_gyr: f64,
     s: &sse_surface::SurfaceSettings,
 ) {
     let now_myr = (then_myr + shift_gyr * 1000.0).max(0.0);
-    let fits = sse_formation::hurley::Fits::new(sp.z);
-    if let (Ok(star), Ok(life)) = (
-        sp.star_address.parse::<Address>(),
-        sse_formation::lifeline::LifeLine::new(&fits, sp.star_mass),
-    ) {
-        let (a, b) = (
-            life.state_at(&fits, then_myr),
-            life.state_at(&fits, now_myr),
-        );
-        if let Some(row) = facts.get_mut(&star) {
-            for (k, was, is) in [
-                ("star.luminosity", a.luminosity, b.luminosity),
-                ("body.radius", a.radius, b.radius),
-                ("star.effective_temperature", a.teff, b.teff),
-            ] {
-                if let Some(v) = row.get(k).and_then(as_f64) {
-                    if was > 0.0 && is > 0.0 {
-                        row.insert(k.to_string(), f(v * is / was));
-                    }
-                }
-            }
-        }
-    }
+    carry_star(
+        facts,
+        sp,
+        |k| Some(dates.get(k).map_or(then_myr, |s| s / crate::clock::MYR_S)),
+        now_myr,
+    );
     for b in bodies {
         if let Some(row) = facts.get_mut(&b.address) {
             if row.contains_key("planet.surface_temperature") {
@@ -2840,7 +2940,15 @@ impl Worlds {
     fn aged_to_date(&mut self, s: &sse_surface::SurfaceSettings) {
         if self.shift_gyr != 0.0 && self.source != "formation" {
             if let (Some(sp), Some(then)) = (&self.spec, self.measured_myr) {
-                aged_at(&mut self.facts, &self.bodies, sp, then, self.shift_gyr, s);
+                aged_at(
+                    &mut self.facts,
+                    &self.bodies,
+                    sp,
+                    then,
+                    &self.star_dates,
+                    self.shift_gyr,
+                    s,
+                );
             }
         }
     }
