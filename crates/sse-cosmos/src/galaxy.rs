@@ -93,6 +93,11 @@ pub struct GalaxyParams {
     pub quenched_ssfr: f64,
     /// Bar instability below this Efstathiou-Lake-Negroponte value.
     pub bar_threshold: f64,
+    /// The same measure below which a disc cannot last: its middle becomes
+    /// bulge (Lacey et al. 2016, doi:10.1093/mnras/stw1888: 0.9; a disc with
+    /// nothing round it has 0.61). Between the two it keeps its bar, as the
+    /// Milky Way does at about 0.96.
+    pub settle_threshold: f64,
     /// Steps between stored history points.
     pub history_every: u32,
     /// DM4: the dark matter profile and the rotation curve.
@@ -138,6 +143,7 @@ impl Default for GalaxyParams {
             quench_black_hole: 3.0e7,
             quenched_ssfr: 1.0e-11,
             bar_threshold: 1.1,
+            settle_threshold: 0.9,
             history_every: 5,
             structure: Default::default(),
             gas_law: Default::default(),
@@ -518,7 +524,7 @@ pub fn evolve_feeding(
             let mu = |x: f64| m::ln(1.0 + x) - x / (1.0 + x);
             let halo = |r: f64| v_c * v_c * mu(c200 * r / r_vir) / mu(c200) * r_vir / r.max(1.0e-6);
             let held = |r: f64| halo(r) + G_KPC * bulge / r.max(1.0e-6);
-            lie.settle(v_c, p.bar_threshold, &held)
+            lie.settle(v_c, p.settle_threshold, &held)
         };
         bulge += settled.msun;
         if let Some(mv) = moves.as_mut() {

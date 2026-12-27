@@ -231,6 +231,7 @@
     },
     "galaxy": {
      "bar_threshold": 1.1,
+     "settle_threshold": 0.9,
      "black_hole_feed": 0.01,
      "black_hole_steady": 0.0005,
      "exsitu_black_hole": 0.001,

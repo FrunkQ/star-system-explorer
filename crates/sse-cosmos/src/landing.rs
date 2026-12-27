@@ -151,7 +151,7 @@ impl Gas {
     /// doi:10.1111/j.1365-2966.2005.09675.x). Steady is Efstathiou, Lake and
     /// Negroponte's: the top speed round the disc is `least` of
     /// sqrt(G M / R_d) or more. `held(r)` is the square of the speed (km/s)
-    /// that everything but the disc gives at r kpc. Says what left.
+    /// that everything but the disc's stars and gas gives at r kpc. Says what left.
     // plumbing: takes the slowest bins one by one.
     pub fn settle(&mut self, speed: f64, least: f64, held: &dyn Fn(f64) -> f64) -> Left {
         let mut gone = Left::default();
@@ -159,22 +159,28 @@ impl Gas {
         let mut turn: f64 = self.stars.iter().zip(&self.mid).map(|(a, j)| a * j).sum();
         // A disc's own pull peaks 2.2 scale lengths out, at 0.387 of G M / R_d
         // (Freeman 1970).
-        let steady = |msun: f64, turn: f64| {
+        let steady = |this: &Gas, msun: f64, turn: f64| {
             let kpc = turn / msun.max(1.0e-30) / (2.0 * speed.max(1.0));
             let own = crate::galaxy::G_KPC * msun / kpc.max(1.0e-9);
-            held(2.2 * kpc) + 0.387 * own >= least * least * own
+            let r = 2.2 * kpc;
+            let gas: f64 = (this.msun.iter().zip(&this.mid))
+                .filter(|(_, j)| **j <= r * speed)
+                .map(|(gas, _)| gas)
+                .sum();
+            held(r) + crate::galaxy::G_KPC * gas / r.max(1.0e-9) + 0.387 * own
+                >= least * least * own
         };
         for i in 0..BINS {
-            if steady(msun, turn) {
+            if steady(self, msun, turn) {
                 break;
             }
             let (had, j) = (self.stars[i], self.mid[i]);
             // All of this bin, or the share of it that is enough.
             let (mut lo, mut hi) = (0.0, 1.0);
-            if steady(msun - had, turn - had * j) {
+            if steady(self, msun - had, turn - had * j) {
                 for _ in 0..20 {
                     let mid = 0.5 * (lo + hi);
-                    if steady(msun - mid * had, turn - mid * had * j) {
+                    if steady(self, msun - mid * had, turn - mid * had * j) {
                         hi = mid;
                     } else {
                         lo = mid;

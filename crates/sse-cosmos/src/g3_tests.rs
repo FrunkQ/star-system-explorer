@@ -32,7 +32,7 @@ pub(crate) fn grid(c: &Cosmology, w: &Web, from: f64, to: f64, step: f64) -> Vec
     grid_seeded(c, w, from, to, step, "g3")
 }
 
-fn grid_seeded(
+pub(crate) fn grid_seeded(
     c: &Cosmology,
     w: &Web,
     from: f64,

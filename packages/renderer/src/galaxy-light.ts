@@ -188,15 +188,32 @@ export const seedOf = (key: string) => {
   return v >>> 0;
 };
 
-/** How near a point is to an arm crest, 0..1 (a Gaussian across the nearest crest point). */
-function armNear(x: number, y: number, half: number, dense: [number, number][][]): number {
+/** An arm's crest: its points, and its strength against the galaxy's strongest arm (1). */
+interface Crest {
+  at: [number, number][];
+  heft: number;
+}
+
+/** Each arm's strength against the strongest: its set's contrast shared between that set's arms. All 1 when they are
+ * alike, or when the kernel says nothing of them. */
+function heftsOf(chart: GalaxyChart): number[] {
+  const s = chart.arm_strengths;
+  if (!s || s.length !== chart.arms.length) return chart.arms.map(() => 1);
+  // Arms of one set carry the same contrast, and each its even part of it.
+  const each = s.map((v) => v / s.filter((o) => o === v).length);
+  const most = Math.max(...each);
+  return each.map((v) => (most > 0 ? v / most : 1));
+}
+
+/** How near a point is to an arm crest, 0..1 (a Gaussian across the nearest crest point), less for a weaker arm. */
+function armNear(x: number, y: number, half: number, dense: Crest[]): number {
   let best = 0;
   const lim = 9 * half * half;
-  for (const arm of dense) {
-    for (const [ax, ay] of arm) {
+  for (const { at, heft } of dense) {
+    for (const [ax, ay] of at) {
       const d2 = (ax - x) ** 2 + (ay - y) ** 2;
       if (d2 > lim) continue;
-      const v = Math.exp((-0.5 * d2) / (half * half));
+      const v = heft * Math.exp((-0.5 * d2) / (half * half));
       if (v > best) best = v;
     }
   }
@@ -204,8 +221,8 @@ function armNear(x: number, y: number, half: number, dense: [number, number][][]
 }
 
 /** Crest points filled in so no gap is wider than half the arm's width. */
-function denseArms(arms: readonly (readonly [number, number][])[], half: number): [number, number][][] {
-  return arms.map((arm) => {
+function denseArms(arms: readonly (readonly [number, number][])[], half: number, hefts: readonly number[]): Crest[] {
+  return arms.map((arm, i) => {
     const out: [number, number][] = [];
     for (let n = 0; n < arm.length; n++) {
       const [r, phi] = arm[n]!;
@@ -219,14 +236,15 @@ function denseArms(arms: readonly (readonly [number, number][])[], half: number)
       const steps = Math.floor(Math.hypot(x2 - x, y2 - y) / (half / 2));
       for (let s = 1; s < steps; s++) out.push([x + ((x2 - x) * s) / steps, y + ((y2 - y) * s) / steps]);
     }
-    return out;
+    return { at: out, heft: hefts[i]! };
   });
 }
 
-/** The crest points lying between two radii, each with the crest's direction there and the gap to the next point. */
-function crestIn(dense: [number, number][][], r0: number, r1: number): { x: number; y: number; r: number; phi: number; tx: number; ty: number; step: number }[] {
-  const out: { x: number; y: number; r: number; phi: number; tx: number; ty: number; step: number }[] = [];
-  for (const arm of dense) {
+/** The crest points lying between two radii, each with the crest's direction there, the gap to the next point and its
+ * arm's strength. */
+function crestIn(dense: Crest[], r0: number, r1: number): { x: number; y: number; r: number; phi: number; tx: number; ty: number; step: number; heft: number }[] {
+  const out: ReturnType<typeof crestIn> = [];
+  for (const { at: arm, heft } of dense) {
     for (let n = 0; n < arm.length; n++) {
       const [x, y] = arm[n]!;
       const r = Math.hypot(x, y);
@@ -236,7 +254,7 @@ function crestIn(dense: [number, number][][], r0: number, r1: number): { x: numb
       const dx = b[0] - a[0];
       const dy = b[1] - a[1];
       const len = Math.hypot(dx, dy) || 1;
-      out.push({ x, y, r, phi: Math.atan2(y, x), tx: dx / len, ty: dy / len, step: len / 2 });
+      out.push({ x, y, r, phi: Math.atan2(y, x), tx: dx / len, ty: dy / len, step: len / 2, heft });
     }
   }
   return out;
@@ -411,7 +429,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
   const sc: DiscScars = scarsAt(chart.assembly?.marks ?? [], chart.at_gyr, rd);
   const seed = seedOf(chart.key || chart.halo || "galaxy");
   const half = S.arm_halfwidth_rd * rd;
-  const dense = denseArms(chart.arms, half);
+  const dense = denseArms(chart.arms, half, heftsOf(chart));
   const c = chart.arm_contrast;
   // The kernel's own bar (GA1): a barred galaxy need have no arms to start from its ends.
   const bar = chart.bar_half_kpc ? { half: chart.bar_half_kpc, angle: ((chart.bar_angle_deg ?? 0) * Math.PI) / 180 } : null;
@@ -619,7 +637,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
       if (crest.length > 0 && c > 0) {
         const share = Math.min(0.8, (young ? S.young_arm : S.old_arm) * c) * (1 - laid);
         const across = half * (young ? S.young_arm_width : 1.6);
-        const cw = normalise(crest.map((p) => (young ? Math.pow(Math.max(0, 1 - S.clump_depth + S.clump_depth * 2 * cloud(p.x, p.y)), S.young_power) : 1) * brightnessAt(sc, p.r, p.phi) * ragged(p.x, p.y, p.r)));
+        const cw = normalise(crest.map((p) => p.heft * (young ? Math.pow(Math.max(0, 1 - S.clump_depth + S.clump_depth * 2 * cloud(p.x, p.y)), S.young_power) : 1) * brightnessAt(sc, p.r, p.phi) * ragged(p.x, p.y, p.r)));
         for (let i = 0; i < crest.length; i++) {
           const p = crest[i]!;
           out.push({ x: p.x, y: p.y, z: heightAt(sc, p.r, p.phi), c: alongCov(p.tx, p.ty, Math.max(p.step, across), across, tall()), out: share * cw[i]! * total, rgb });
@@ -797,12 +815,13 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
 function pitchOf(chart: GalaxyChart): number {
   let s = 0;
   let n = 0;
-  for (const arm of chart.arms) {
+  const hefts = heftsOf(chart);
+  for (const [i, arm] of chart.arms.entries()) {
     const a = arm[0];
     const b = arm[arm.length - 1];
     if (!a || !b || a[1] === b[1] || !(a[0] > 0 && b[0] > 0)) continue;
-    s += Math.log(b[0] / a[0]) / (b[1] - a[1]);
-    n++;
+    s += (hefts[i]! * Math.log(b[0] / a[0])) / (b[1] - a[1]);
+    n += hefts[i]!;
   }
   return n ? s / n : 0.2;
 }
@@ -811,7 +830,7 @@ interface DustShape {
   telescope: boolean;
   rd: number;
   seed: number;
-  dense: [number, number][][];
+  dense: Crest[];
   brightness: (r: number, phi: number) => number;
   height: (r: number, phi: number) => number;
   bar: { half: number; angle: number } | null;
@@ -833,12 +852,13 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
   const { rd, seed } = q;
   const clouds: { x: number; y: number; z: number; c: Emit["c"]; area: number }[] = [];
   // The lane: each crest point moved inward by `lane_rd`.
-  const lanes = q.dense.map((arm) =>
-    arm.map(([x, y]): [number, number] => {
+  const lanes = q.dense.map((arm): Crest => ({
+    heft: arm.heft,
+    at: arm.at.map(([x, y]): [number, number] => {
       const f = Math.max(0.2, 1 - (S.lane_rd * rd) / Math.max(1e-6, Math.hypot(x, y)));
       return [x * f, y * f];
     }),
-  );
+  }));
   const sizes = S.dust_clump_rd.map((f) => f * rd);
   const noise = (x: number, y: number) => 0.45 * cloudNoise(seed + 21, x, y, sizes[0]!) + 0.35 * cloudNoise(seed + 22, x, y, sizes[1]!) + 0.2 * cloudNoise(seed + 23, x, y, sizes[2]!);
   // The disc's turning draws clouds out along the arms: the noise is averaged a little way along the spiral's own
@@ -892,7 +912,7 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
     const lane = crestIn(lanes, a, b);
     const share = lane.length ? Math.min(0.8, S.lane_share * chart.arm_contrast) : 0;
     const across = S.lane_width_rd * rd;
-    const lw = normalise(lane.map((p) => (0.3 + cloudy(p.x, p.y)) * q.brightness(p.r, p.phi)));
+    const lw = normalise(lane.map((p) => p.heft * (0.3 + cloudy(p.x, p.y)) * q.brightness(p.r, p.phi)));
     lane.forEach((p, i) => clouds.push({ x: p.x, y: p.y, z: lifted(p.r, p.phi), c: alongCov(p.tx, p.ty, Math.max(p.step, across), across, standing(S.dust_kpc, keyed(seed + 83, clouds.length, 0))), area: whole * share * lw[i]! }));
     const cell = S.dust_cell_rd * rd;
     const nr = Math.max(1, Math.round((b - a) / cell));
