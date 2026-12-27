@@ -243,3 +243,66 @@ fn an_armoured_drop_ship_lands_on_its_engines_and_can_leave_again() {
         d.outcome
     );
 }
+
+/// A big ship that falls belly first and turns upright to land, tonnes aboard
+/// and engines given: about SpaceX's published third Starship.
+fn belly_ship(dry_t: f64, propellant_t: f64, steered: bool) -> crate::descent::Lander {
+    serde_json::from_value(serde_json::json!({
+        "name": "ship", "mass_kg": (dry_t + propellant_t) * 1000.0, "area_m2": 500.0, "cd": 1.5,
+        "nose_radius_m": 4.5, "lift_to_drag": 0.35, "steered": steered,
+        "flip": {"s": 6.0, "area_m2": 64.0, "cd": 1.0},
+        "heat_limit_w_cm2": 150.0, "g_limit": 6.0, "touchdown_m_s": 3.0,
+        // A light ship lands on two of its engines.
+        "engine": {"thrust_n": if dry_t > 200.0 { 7.87e6 } else { 5.25e6 }, "isp_s": 350.0, "propellant_kg": propellant_t * 1000.0}
+    }))
+    .unwrap()
+}
+
+#[test]
+fn a_ship_that_rolls_lands_on_mars_straight_from_earth() {
+    let s = settings();
+    let d = &s.descent;
+    let air = iso(0.017, 215.0, 0.044, 1.29, 3.73);
+    let w = world("Mars", 3389.5, 3.73, &air, d.sutton_graves["CO2"]);
+    let e = |speed_m_s: f64, flight_path_deg: f64| EntryState {
+        altitude_m: 125_000.0,
+        speed_m_s,
+        flight_path_deg,
+    };
+    // A hundred tonnes of cargo or twenty, on a slow course or a quick one.
+    for (dry, fuel, v, path) in [
+        (220.0, 60.0, 5800.0, -11.0),
+        (220.0, 60.0, 5800.0, -13.0),
+        (220.0, 60.0, 7000.0, -13.0),
+        (140.0, 40.0, 5800.0, -11.0),
+        (140.0, 40.0, 7000.0, -13.0),
+    ] {
+        let o = descend(&d.run, &w, &belly_ship(dry, fuel, true), &e(v, path)).outcome;
+        assert_eq!(o.result, "landed", "{dry} t at {v} m/s, {path}: {o:?}");
+        assert!(o.propellant_used_kg < 0.25 * dry * 1000.0, "{o:?}");
+        // The same ship held at one bank does not get down.
+        let o = descend(&d.run, &w, &belly_ship(dry, fuel, false), &e(v, path)).outcome;
+        assert_ne!(o.result, "landed", "{dry} t at {v} m/s, {path}: {o:?}");
+    }
+    // Too shallow, and no roll can hold it down: it leaves again.
+    let o = descend(&d.run, &w, &belly_ship(220.0, 60.0, true), &e(7000.0, -8.0)).outcome;
+    assert_eq!(o.result, "still-descending", "{o:?}");
+}
+
+#[test]
+fn a_tanker_comes_home_belly_first() {
+    let s = settings();
+    let d = &s.descent;
+    let air = iso(1.225, 250.0, 0.029, 1.4, 9.81);
+    let w = world("Earth", 6371.0, 9.81, &air, d.sutton_graves["N2-O2"]);
+    let e = EntryState {
+        altitude_m: 120_000.0,
+        speed_m_s: 7800.0,
+        flight_path_deg: -1.2,
+    };
+    let o = descend(&d.run, &w, &belly_ship(120.0, 30.0, true), &e).outcome;
+    assert_eq!(o.result, "landed", "{o:?}");
+    // Thick air does nearly all of it: a few tonnes stop what is left.
+    assert!(o.propellant_used_kg < 12_000.0, "{o:?}");
+    assert!(o.peak_g < 4.0, "{o:?}");
+}

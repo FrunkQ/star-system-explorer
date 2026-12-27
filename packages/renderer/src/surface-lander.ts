@@ -13,7 +13,7 @@ import { flashAt, hueOf } from "./ground-built.ts";
 import type { ShipLamp } from "./running-lights.ts";
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { Fn, abs, cameraPosition, dot, exp, float, mix, normalWorld, normalize, positionLocal, positionWorld, sin, step, fract, uniform, uv, vec3, vec4 } from "three/tsl";
+import { Fn, abs, attribute, cameraPosition, clamp, dot, exp, float, mix, normalWorld, normalize, positionLocal, positionWorld, sin, step, fract, uniform, uv, vec3, vec4 } from "three/tsl";
 import { LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO } from "../../ui-contract/src/index.ts";
 import type { ShipMesh, Surface } from "./ship-mesh.ts";
 import { STOCK_LEG } from "./lander-rest.ts";
@@ -30,6 +30,8 @@ export interface LanderShip {
   albedo: Partial<Record<Surface, readonly [number, number, number]>>;
   /** It comes down belly first and stands on its feet: drawn from this in place of `mesh`, its height feet to top, its nose east. */
   belly?: BellyShip;
+  /** It falls on its belly (its own down side) and turns onto its tail to land: that side is lit by the heat of it. */
+  falls_on_belly?: boolean;
   /** How it is painted (livery.ts `standardLivery` with its design's `look` over it; absent: plain), and the library its materials are read from. */
   livery?: Livery;
   library?: Library;
@@ -65,12 +67,17 @@ export interface LanderPose {
   flight?: LanderFlight;
 }
 
+/** Black heat tiles' albedo, linear RGB. */
+const BELLY_TILE = [0.035, 0.035, 0.04] as const;
+
 /** The craft on its way down. Radiances are linear RGB in the surface's units, as the lamps' are. */
 export interface LanderFlight {
   /** Which way its top points, unit, site frame (landing-film.ts `craftUp`); `ground_m` is then its base's height. */
   up: readonly [number, number, number];
   /** Its legs are out. */
   legs_out: boolean;
+  /** It lies across the wind on its own side (a craft with a `flip`): that side is hot, not its base. */
+  on_belly?: boolean;
   /** A belly lander's engines have swung down, and its feet with them. */
   engines_down?: boolean;
   /** The open parachute's radius, metres; 0: none. */
@@ -205,6 +212,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   const flames = new Group();
   group.add(flight, canopy, flames);
   const uFace = uniform(new Vector3(0, 0, 0));
+  /** 1 while it falls on its own side: the skin that faces the wind glows, in place of its base. */
+  const uBelly = uniform(0);
   const uSheath = uniform(new Vector3(0, 0, 0));
   const uFlame = uniform(new Vector3(0, 0, 0));
   const uFlicker = uniform(0);
@@ -443,6 +452,14 @@ export function createLander(paint: LanderPaint): LanderOnGround {
         g.setAttribute("tint", new BufferAttribute(new Float32Array(3 * n).map((_, i) => a[i % 3]!), 3));
         lit.colorNode = finish(ownPaint.albedo(COVER_OF[surface]));
       } else lit.colorNode = finish(vec3(a[0], a[1], a[2]));
+      // Its south side is its belly (its own down). It wears the dark tiles, and they glow where they face the wind square
+      // on: heating falls off round the side, and what the eye sees of a glow falls about as its fourth power.
+      if (sh.falls_on_belly) {
+        const down = attribute<"vec3">("normal", "vec3").y.negate();
+        const tiled = ownPaint ? (ownPaint.tiles(vec3(...BELLY_TILE), attribute<"vec2">("coord", "vec2")) as Node<"vec3">) : vec3(...BELLY_TILE);
+        const seams = ownPaint ? (ownPaint.hot() as Node<"float">) : float(1);
+        lit.colorNode = mix(lit.colorNode as Node<"vec4">, finish(tiled), step(float(0), down)).add(paint.glow(uFace.mul(uBelly).mul(seams).mul(clamp(down, 0, 1).pow(4))).mul(vec4(1, 1, 1, 0)));
+      }
       const m = new Mesh(g, lit);
       m.frustumCulled = false;
       own.add(m);
@@ -464,6 +481,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
 
   let pose: LanderPose | null = null;
   let look = "";
+  /** The glowing air, turned from under a craft's base to under its belly: its long way up the craft, its way out south. */
+  const ACROSS = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, 0, 1), new Vector3(1, 0, 0), new Vector3(0, 1, 0)));
   const tilt = new Quaternion();
   /** The lander's own frame in the site's metres (for its lamps' places). */
   const frame = new Matrix4();
@@ -504,11 +523,15 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       for (const l of legs) l.leg.visible = l.pad.visible = !fl || fl.legs_out;
       if (ownStates) (ownStates.entry.visible = !!fl && !fl.engines_down), (ownStates.landed.visible = !ownStates.entry.visible);
       flight.visible = !!fl;
-      flight.scale.set(base.long ?? base.r, base.r, base.r);
+      const across = !!fl?.on_belly && !ownStates;
+      if (across) flight.scale.set(0.5, base.r, base.r), flight.quaternion.copy(ACROSS);
+      else flight.scale.set(base.long ?? base.r, base.r, base.r), flight.quaternion.identity();
       // A belly lander's own tiles glow; the air stands off them as it does off any face.
-      face.visible = !ownStates;
+      face.visible = !ownStates && !across;
+      uBelly.value = across ? 1 : 0;
       flameTo(base.jets ?? [{ at: [0, 0, base.z], r: base.r }]);
-      flight.position.set(0, 0, base.z);
+      if (across) flight.position.set(0, -base.r, 0.5);
+      else flight.position.set(0, 0, base.z);
       uBase_m.value = base.r * s;
       canopy.visible = !!fl && fl.chute_m > 0;
       canopy.scale.setScalar(Math.max(1e-6, (fl?.chute_m ?? 0) / s));

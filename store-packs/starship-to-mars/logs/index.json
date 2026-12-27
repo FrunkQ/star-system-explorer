@@ -1,0 +1,1213 @@
+{
+ "about": "One row per flight log in this folder.",
+ "logs": [
+  {
+   "construct": "stm-flight-12",
+   "path": "stm-flight-12.json",
+   "name": "Starship flight 12",
+   "gcat": "STM-flight-12",
+   "from_s": 832761000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-flight-13",
+   "path": "stm-flight-13.json",
+   "name": "Starship flight 13",
+   "gcat": "STM-flight-13",
+   "from_s": 838205460,
+   "to_s": null
+  },
+  {
+   "construct": "stm-flight-14",
+   "path": "stm-flight-14.json",
+   "name": "Starship flight 14",
+   "gcat": "STM-flight-14",
+   "from_s": 843871680,
+   "to_s": null
+  },
+  {
+   "construct": "stm-flight-15",
+   "path": "stm-flight-15.json",
+   "name": "Starship flight 15",
+   "gcat": "STM-flight-15",
+   "from_s": 847882020,
+   "to_s": null
+  },
+  {
+   "construct": "stm-flight-16",
+   "path": "stm-flight-16.json",
+   "name": "Starship flight 16",
+   "gcat": "STM-flight-16",
+   "from_s": 851159580,
+   "to_s": null
+  },
+  {
+   "construct": "stm-transfer-target",
+   "path": "stm-transfer-target.json",
+   "name": "Propellant transfer demo: the ship that is filled",
+   "gcat": "STM-transfer-target",
+   "from_s": 858826800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-transfer-tanker",
+   "path": "stm-transfer-tanker.json",
+   "name": "Propellant transfer demo: the ship that fills it",
+   "gcat": "STM-transfer-tanker",
+   "from_s": 858999600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-lc-39a",
+   "path": "stm-booster-lc-39a.json",
+   "name": "Super Heavy at Kennedy Space Center, pad 39A",
+   "gcat": "STM-booster-lc-39a",
+   "from_s": 899337600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-slc-37a",
+   "path": "stm-booster-slc-37a.json",
+   "name": "Super Heavy at Cape Canaveral, pad 37A",
+   "gcat": "STM-booster-slc-37a",
+   "from_s": 899337600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-slc-37b",
+   "path": "stm-booster-slc-37b.json",
+   "name": "Super Heavy at Cape Canaveral, pad 37B",
+   "gcat": "STM-booster-slc-37b",
+   "from_s": 899337600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-starbase-1",
+   "path": "stm-booster-starbase-1.json",
+   "name": "Super Heavy at Starbase, Texas, pad 1",
+   "gcat": "STM-booster-starbase-1",
+   "from_s": 899337600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-starbase-2",
+   "path": "stm-booster-starbase-2.json",
+   "name": "Super Heavy at Starbase, Texas, pad 2",
+   "gcat": "STM-booster-starbase-2",
+   "from_s": 899337600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-1",
+   "path": "stm-tanker-1.json",
+   "name": "Tanker 1",
+   "gcat": "STM-tanker-1",
+   "from_s": 899337600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-2",
+   "path": "stm-tanker-2.json",
+   "name": "Tanker 2",
+   "gcat": "STM-tanker-2",
+   "from_s": 899337600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-3",
+   "path": "stm-tanker-3.json",
+   "name": "Tanker 3",
+   "gcat": "STM-tanker-3",
+   "from_s": 899337600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-4",
+   "path": "stm-tanker-4.json",
+   "name": "Tanker 4",
+   "gcat": "STM-tanker-4",
+   "from_s": 899337600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-5",
+   "path": "stm-tanker-5.json",
+   "name": "Tanker 5",
+   "gcat": "STM-tanker-5",
+   "from_s": 899337600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-6",
+   "path": "stm-tanker-6.json",
+   "name": "Tanker 6",
+   "gcat": "STM-tanker-6",
+   "from_s": 899337600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-lc-39a",
+   "path": "stm-rocket-lc-39a.json",
+   "name": "Starship on Kennedy Space Center, pad 39A",
+   "gcat": "STM-rocket-lc-39a",
+   "from_s": 899337601,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-slc-37a",
+   "path": "stm-rocket-slc-37a.json",
+   "name": "Starship on Cape Canaveral, pad 37A",
+   "gcat": "STM-rocket-slc-37a",
+   "from_s": 899337601,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-slc-37b",
+   "path": "stm-rocket-slc-37b.json",
+   "name": "Starship on Cape Canaveral, pad 37B",
+   "gcat": "STM-rocket-slc-37b",
+   "from_s": 899337601,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-starbase-1",
+   "path": "stm-rocket-starbase-1.json",
+   "name": "Starship on Starbase, Texas, pad 1",
+   "gcat": "STM-rocket-starbase-1",
+   "from_s": 899337601,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-starbase-2",
+   "path": "stm-rocket-starbase-2.json",
+   "name": "Starship on Starbase, Texas, pad 2",
+   "gcat": "STM-rocket-starbase-2",
+   "from_s": 899337601,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-1",
+   "path": "stm-depot-1.json",
+   "name": "Depot 1",
+   "gcat": "STM-depot-1",
+   "from_s": 902804400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-2",
+   "path": "stm-depot-2.json",
+   "name": "Depot 2",
+   "gcat": "STM-depot-2",
+   "from_s": 902977200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-3",
+   "path": "stm-depot-3.json",
+   "name": "Depot 3",
+   "gcat": "STM-depot-3",
+   "from_s": 903150000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2028-ship-1",
+   "path": "stm-2028-ship-1.json",
+   "name": "Mars ship 1",
+   "gcat": "STM-2028-ship-1",
+   "from_s": 912837600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2028-ship-2",
+   "path": "stm-2028-ship-2.json",
+   "name": "Mars ship 2",
+   "gcat": "STM-2028-ship-2",
+   "from_s": 912924000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2028-ship-3",
+   "path": "stm-2028-ship-3.json",
+   "name": "Mars ship 3",
+   "gcat": "STM-2028-ship-3",
+   "from_s": 913010400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2028-ship-4",
+   "path": "stm-2028-ship-4.json",
+   "name": "Mars ship 4",
+   "gcat": "STM-2028-ship-4",
+   "from_s": 913096800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2028-ship-5",
+   "path": "stm-2028-ship-5.json",
+   "name": "Mars ship 5",
+   "gcat": "STM-2028-ship-5",
+   "from_s": 913183200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-arcadia-base",
+   "path": "stm-arcadia-base.json",
+   "name": "Arcadia base",
+   "gcat": "STM-arcadia-base",
+   "from_s": 934761600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-louisiana-1",
+   "path": "stm-booster-louisiana-1.json",
+   "name": "Super Heavy at Starbase Louisiana, pad 1",
+   "gcat": "STM-booster-louisiana-1",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-louisiana-10",
+   "path": "stm-booster-louisiana-10.json",
+   "name": "Super Heavy at Starbase Louisiana, pad 10",
+   "gcat": "STM-booster-louisiana-10",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-louisiana-11",
+   "path": "stm-booster-louisiana-11.json",
+   "name": "Super Heavy at Starbase Louisiana, pad 11",
+   "gcat": "STM-booster-louisiana-11",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-louisiana-12",
+   "path": "stm-booster-louisiana-12.json",
+   "name": "Super Heavy at Starbase Louisiana, pad 12",
+   "gcat": "STM-booster-louisiana-12",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-louisiana-2",
+   "path": "stm-booster-louisiana-2.json",
+   "name": "Super Heavy at Starbase Louisiana, pad 2",
+   "gcat": "STM-booster-louisiana-2",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-louisiana-3",
+   "path": "stm-booster-louisiana-3.json",
+   "name": "Super Heavy at Starbase Louisiana, pad 3",
+   "gcat": "STM-booster-louisiana-3",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-louisiana-4",
+   "path": "stm-booster-louisiana-4.json",
+   "name": "Super Heavy at Starbase Louisiana, pad 4",
+   "gcat": "STM-booster-louisiana-4",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-louisiana-5",
+   "path": "stm-booster-louisiana-5.json",
+   "name": "Super Heavy at Starbase Louisiana, pad 5",
+   "gcat": "STM-booster-louisiana-5",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-louisiana-6",
+   "path": "stm-booster-louisiana-6.json",
+   "name": "Super Heavy at Starbase Louisiana, pad 6",
+   "gcat": "STM-booster-louisiana-6",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-louisiana-7",
+   "path": "stm-booster-louisiana-7.json",
+   "name": "Super Heavy at Starbase Louisiana, pad 7",
+   "gcat": "STM-booster-louisiana-7",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-louisiana-8",
+   "path": "stm-booster-louisiana-8.json",
+   "name": "Super Heavy at Starbase Louisiana, pad 8",
+   "gcat": "STM-booster-louisiana-8",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-louisiana-9",
+   "path": "stm-booster-louisiana-9.json",
+   "name": "Super Heavy at Starbase Louisiana, pad 9",
+   "gcat": "STM-booster-louisiana-9",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-10",
+   "path": "stm-tanker-10.json",
+   "name": "Tanker 10",
+   "gcat": "STM-tanker-10",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-11",
+   "path": "stm-tanker-11.json",
+   "name": "Tanker 11",
+   "gcat": "STM-tanker-11",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-12",
+   "path": "stm-tanker-12.json",
+   "name": "Tanker 12",
+   "gcat": "STM-tanker-12",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-13",
+   "path": "stm-tanker-13.json",
+   "name": "Tanker 13",
+   "gcat": "STM-tanker-13",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-14",
+   "path": "stm-tanker-14.json",
+   "name": "Tanker 14",
+   "gcat": "STM-tanker-14",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-15",
+   "path": "stm-tanker-15.json",
+   "name": "Tanker 15",
+   "gcat": "STM-tanker-15",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-16",
+   "path": "stm-tanker-16.json",
+   "name": "Tanker 16",
+   "gcat": "STM-tanker-16",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-17",
+   "path": "stm-tanker-17.json",
+   "name": "Tanker 17",
+   "gcat": "STM-tanker-17",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-18",
+   "path": "stm-tanker-18.json",
+   "name": "Tanker 18",
+   "gcat": "STM-tanker-18",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-7",
+   "path": "stm-tanker-7.json",
+   "name": "Tanker 7",
+   "gcat": "STM-tanker-7",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-8",
+   "path": "stm-tanker-8.json",
+   "name": "Tanker 8",
+   "gcat": "STM-tanker-8",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-9",
+   "path": "stm-tanker-9.json",
+   "name": "Tanker 9",
+   "gcat": "STM-tanker-9",
+   "from_s": 967766400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-louisiana-1",
+   "path": "stm-rocket-louisiana-1.json",
+   "name": "Starship on Starbase Louisiana, pad 1",
+   "gcat": "STM-rocket-louisiana-1",
+   "from_s": 967766401,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-louisiana-10",
+   "path": "stm-rocket-louisiana-10.json",
+   "name": "Starship on Starbase Louisiana, pad 10",
+   "gcat": "STM-rocket-louisiana-10",
+   "from_s": 967766401,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-louisiana-11",
+   "path": "stm-rocket-louisiana-11.json",
+   "name": "Starship on Starbase Louisiana, pad 11",
+   "gcat": "STM-rocket-louisiana-11",
+   "from_s": 967766401,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-louisiana-12",
+   "path": "stm-rocket-louisiana-12.json",
+   "name": "Starship on Starbase Louisiana, pad 12",
+   "gcat": "STM-rocket-louisiana-12",
+   "from_s": 967766401,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-louisiana-2",
+   "path": "stm-rocket-louisiana-2.json",
+   "name": "Starship on Starbase Louisiana, pad 2",
+   "gcat": "STM-rocket-louisiana-2",
+   "from_s": 967766401,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-louisiana-3",
+   "path": "stm-rocket-louisiana-3.json",
+   "name": "Starship on Starbase Louisiana, pad 3",
+   "gcat": "STM-rocket-louisiana-3",
+   "from_s": 967766401,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-louisiana-4",
+   "path": "stm-rocket-louisiana-4.json",
+   "name": "Starship on Starbase Louisiana, pad 4",
+   "gcat": "STM-rocket-louisiana-4",
+   "from_s": 967766401,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-louisiana-5",
+   "path": "stm-rocket-louisiana-5.json",
+   "name": "Starship on Starbase Louisiana, pad 5",
+   "gcat": "STM-rocket-louisiana-5",
+   "from_s": 967766401,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-louisiana-6",
+   "path": "stm-rocket-louisiana-6.json",
+   "name": "Starship on Starbase Louisiana, pad 6",
+   "gcat": "STM-rocket-louisiana-6",
+   "from_s": 967766401,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-louisiana-7",
+   "path": "stm-rocket-louisiana-7.json",
+   "name": "Starship on Starbase Louisiana, pad 7",
+   "gcat": "STM-rocket-louisiana-7",
+   "from_s": 967766401,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-louisiana-8",
+   "path": "stm-rocket-louisiana-8.json",
+   "name": "Starship on Starbase Louisiana, pad 8",
+   "gcat": "STM-rocket-louisiana-8",
+   "from_s": 967766401,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-louisiana-9",
+   "path": "stm-rocket-louisiana-9.json",
+   "name": "Starship on Starbase Louisiana, pad 9",
+   "gcat": "STM-rocket-louisiana-9",
+   "from_s": 967766401,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-4",
+   "path": "stm-depot-4.json",
+   "name": "Depot 4",
+   "gcat": "STM-depot-4",
+   "from_s": 970369200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-5",
+   "path": "stm-depot-5.json",
+   "name": "Depot 5",
+   "gcat": "STM-depot-5",
+   "from_s": 970542000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-6",
+   "path": "stm-depot-6.json",
+   "name": "Depot 6",
+   "gcat": "STM-depot-6",
+   "from_s": 970714800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-7",
+   "path": "stm-depot-7.json",
+   "name": "Depot 7",
+   "gcat": "STM-depot-7",
+   "from_s": 970887600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-8",
+   "path": "stm-depot-8.json",
+   "name": "Depot 8",
+   "gcat": "STM-depot-8",
+   "from_s": 971060400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-9",
+   "path": "stm-depot-9.json",
+   "name": "Depot 9",
+   "gcat": "STM-depot-9",
+   "from_s": 971233200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-10",
+   "path": "stm-depot-10.json",
+   "name": "Depot 10",
+   "gcat": "STM-depot-10",
+   "from_s": 971406000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-1",
+   "path": "stm-2031-ship-1.json",
+   "name": "Mars ship 6",
+   "gcat": "STM-2031-ship-1",
+   "from_s": 979149600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-2",
+   "path": "stm-2031-ship-2.json",
+   "name": "Mars ship 7",
+   "gcat": "STM-2031-ship-2",
+   "from_s": 979203600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-3",
+   "path": "stm-2031-ship-3.json",
+   "name": "Mars ship 8",
+   "gcat": "STM-2031-ship-3",
+   "from_s": 979257600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-4",
+   "path": "stm-2031-ship-4.json",
+   "name": "Mars ship 9",
+   "gcat": "STM-2031-ship-4",
+   "from_s": 979311600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-5",
+   "path": "stm-2031-ship-5.json",
+   "name": "Mars ship 10",
+   "gcat": "STM-2031-ship-5",
+   "from_s": 979365600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-6",
+   "path": "stm-2031-ship-6.json",
+   "name": "Mars ship 11",
+   "gcat": "STM-2031-ship-6",
+   "from_s": 979419600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-7",
+   "path": "stm-2031-ship-7.json",
+   "name": "Mars ship 12",
+   "gcat": "STM-2031-ship-7",
+   "from_s": 980078400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-8",
+   "path": "stm-2031-ship-8.json",
+   "name": "Mars ship 13",
+   "gcat": "STM-2031-ship-8",
+   "from_s": 980132400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-9",
+   "path": "stm-2031-ship-9.json",
+   "name": "Mars ship 14",
+   "gcat": "STM-2031-ship-9",
+   "from_s": 980186400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-10",
+   "path": "stm-2031-ship-10.json",
+   "name": "Mars ship 15",
+   "gcat": "STM-2031-ship-10",
+   "from_s": 980240400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-11",
+   "path": "stm-2031-ship-11.json",
+   "name": "Mars ship 16",
+   "gcat": "STM-2031-ship-11",
+   "from_s": 980294400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-12",
+   "path": "stm-2031-ship-12.json",
+   "name": "Mars ship 17",
+   "gcat": "STM-2031-ship-12",
+   "from_s": 980348400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-13",
+   "path": "stm-2031-ship-13.json",
+   "name": "Mars ship 18",
+   "gcat": "STM-2031-ship-13",
+   "from_s": 980402400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-14",
+   "path": "stm-2031-ship-14.json",
+   "name": "Mars ship 19",
+   "gcat": "STM-2031-ship-14",
+   "from_s": 980456400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-15",
+   "path": "stm-2031-ship-15.json",
+   "name": "Mars ship 20",
+   "gcat": "STM-2031-ship-15",
+   "from_s": 980510400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-16",
+   "path": "stm-2031-ship-16.json",
+   "name": "Mars ship 21",
+   "gcat": "STM-2031-ship-16",
+   "from_s": 980564400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-17",
+   "path": "stm-2031-ship-17.json",
+   "name": "Mars ship 22",
+   "gcat": "STM-2031-ship-17",
+   "from_s": 980618400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-18",
+   "path": "stm-2031-ship-18.json",
+   "name": "Mars ship 23",
+   "gcat": "STM-2031-ship-18",
+   "from_s": 980672400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-19",
+   "path": "stm-2031-ship-19.json",
+   "name": "Mars ship 24",
+   "gcat": "STM-2031-ship-19",
+   "from_s": 980726400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2031-ship-20",
+   "path": "stm-2031-ship-20.json",
+   "name": "Mars ship 25 (first crew)",
+   "gcat": "STM-2031-ship-20",
+   "from_s": 980780400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-lc-39a-b",
+   "path": "stm-booster-lc-39a-b.json",
+   "name": "Super Heavy at Kennedy Space Center, pad 39A (2033)",
+   "gcat": "STM-booster-lc-39a-b",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-slc-37a-b",
+   "path": "stm-booster-slc-37a-b.json",
+   "name": "Super Heavy at Cape Canaveral, pad 37A (2033)",
+   "gcat": "STM-booster-slc-37a-b",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-slc-37b-b",
+   "path": "stm-booster-slc-37b-b.json",
+   "name": "Super Heavy at Cape Canaveral, pad 37B (2033)",
+   "gcat": "STM-booster-slc-37b-b",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-starbase-1-b",
+   "path": "stm-booster-starbase-1-b.json",
+   "name": "Super Heavy at Starbase, Texas, pad 1 (2033)",
+   "gcat": "STM-booster-starbase-1-b",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-booster-starbase-2-b",
+   "path": "stm-booster-starbase-2-b.json",
+   "name": "Super Heavy at Starbase, Texas, pad 2 (2033)",
+   "gcat": "STM-booster-starbase-2-b",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-19",
+   "path": "stm-tanker-19.json",
+   "name": "Tanker 19",
+   "gcat": "STM-tanker-19",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-20",
+   "path": "stm-tanker-20.json",
+   "name": "Tanker 20",
+   "gcat": "STM-tanker-20",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-21",
+   "path": "stm-tanker-21.json",
+   "name": "Tanker 21",
+   "gcat": "STM-tanker-21",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-22",
+   "path": "stm-tanker-22.json",
+   "name": "Tanker 22",
+   "gcat": "STM-tanker-22",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-23",
+   "path": "stm-tanker-23.json",
+   "name": "Tanker 23",
+   "gcat": "STM-tanker-23",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-24",
+   "path": "stm-tanker-24.json",
+   "name": "Tanker 24",
+   "gcat": "STM-tanker-24",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-25",
+   "path": "stm-tanker-25.json",
+   "name": "Tanker 25",
+   "gcat": "STM-tanker-25",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-26",
+   "path": "stm-tanker-26.json",
+   "name": "Tanker 26",
+   "gcat": "STM-tanker-26",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-27",
+   "path": "stm-tanker-27.json",
+   "name": "Tanker 27",
+   "gcat": "STM-tanker-27",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-28",
+   "path": "stm-tanker-28.json",
+   "name": "Tanker 28",
+   "gcat": "STM-tanker-28",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-29",
+   "path": "stm-tanker-29.json",
+   "name": "Tanker 29",
+   "gcat": "STM-tanker-29",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-30",
+   "path": "stm-tanker-30.json",
+   "name": "Tanker 30",
+   "gcat": "STM-tanker-30",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-31",
+   "path": "stm-tanker-31.json",
+   "name": "Tanker 31",
+   "gcat": "STM-tanker-31",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-32",
+   "path": "stm-tanker-32.json",
+   "name": "Tanker 32",
+   "gcat": "STM-tanker-32",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-33",
+   "path": "stm-tanker-33.json",
+   "name": "Tanker 33",
+   "gcat": "STM-tanker-33",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-tanker-34",
+   "path": "stm-tanker-34.json",
+   "name": "Tanker 34",
+   "gcat": "STM-tanker-34",
+   "from_s": 1038787200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-lc-39a-b",
+   "path": "stm-rocket-lc-39a-b.json",
+   "name": "Starship on Kennedy Space Center, pad 39A (2033)",
+   "gcat": "STM-rocket-lc-39a-b",
+   "from_s": 1038787201,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-slc-37a-b",
+   "path": "stm-rocket-slc-37a-b.json",
+   "name": "Starship on Cape Canaveral, pad 37A (2033)",
+   "gcat": "STM-rocket-slc-37a-b",
+   "from_s": 1038787201,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-slc-37b-b",
+   "path": "stm-rocket-slc-37b-b.json",
+   "name": "Starship on Cape Canaveral, pad 37B (2033)",
+   "gcat": "STM-rocket-slc-37b-b",
+   "from_s": 1038787201,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-starbase-1-b",
+   "path": "stm-rocket-starbase-1-b.json",
+   "name": "Starship on Starbase, Texas, pad 1 (2033)",
+   "gcat": "STM-rocket-starbase-1-b",
+   "from_s": 1038787201,
+   "to_s": null
+  },
+  {
+   "construct": "stm-rocket-starbase-2-b",
+   "path": "stm-rocket-starbase-2-b.json",
+   "name": "Starship on Starbase, Texas, pad 2 (2033)",
+   "gcat": "STM-rocket-starbase-2-b",
+   "from_s": 1038787201,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-12",
+   "path": "stm-depot-12.json",
+   "name": "Depot 12",
+   "gcat": "STM-depot-12",
+   "from_s": 1041822000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-13",
+   "path": "stm-depot-13.json",
+   "name": "Depot 13",
+   "gcat": "STM-depot-13",
+   "from_s": 1041994800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-14",
+   "path": "stm-depot-14.json",
+   "name": "Depot 14",
+   "gcat": "STM-depot-14",
+   "from_s": 1042167600,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-11",
+   "path": "stm-depot-11.json",
+   "name": "Depot 11",
+   "gcat": "STM-depot-11",
+   "from_s": 1042254000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-15",
+   "path": "stm-depot-15.json",
+   "name": "Depot 15",
+   "gcat": "STM-depot-15",
+   "from_s": 1042340400,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-16",
+   "path": "stm-depot-16.json",
+   "name": "Depot 16",
+   "gcat": "STM-depot-16",
+   "from_s": 1042513200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-17",
+   "path": "stm-depot-17.json",
+   "name": "Depot 17",
+   "gcat": "STM-depot-17",
+   "from_s": 1042686000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-depot-18",
+   "path": "stm-depot-18.json",
+   "name": "Depot 18",
+   "gcat": "STM-depot-18",
+   "from_s": 1042858800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-crew-ship-1",
+   "path": "stm-2033-crew-ship-1.json",
+   "name": "Mars ship 26 (crew)",
+   "gcat": "STM-2033-crew-ship-1",
+   "from_s": 1049155200,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-crew-ship-2",
+   "path": "stm-2033-crew-ship-2.json",
+   "name": "Mars ship 27 (crew)",
+   "gcat": "STM-2033-crew-ship-2",
+   "from_s": 1049328000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-1",
+   "path": "stm-2033-ship-1.json",
+   "name": "Mars ship 28",
+   "gcat": "STM-2033-ship-1",
+   "from_s": 1050084000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-2",
+   "path": "stm-2033-ship-2.json",
+   "name": "Mars ship 29",
+   "gcat": "STM-2033-ship-2",
+   "from_s": 1050138000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-3",
+   "path": "stm-2033-ship-3.json",
+   "name": "Mars ship 30",
+   "gcat": "STM-2033-ship-3",
+   "from_s": 1050192000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-4",
+   "path": "stm-2033-ship-4.json",
+   "name": "Mars ship 31",
+   "gcat": "STM-2033-ship-4",
+   "from_s": 1050246000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-5",
+   "path": "stm-2033-ship-5.json",
+   "name": "Mars ship 32",
+   "gcat": "STM-2033-ship-5",
+   "from_s": 1050300000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-6",
+   "path": "stm-2033-ship-6.json",
+   "name": "Mars ship 33",
+   "gcat": "STM-2033-ship-6",
+   "from_s": 1050354000,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-7",
+   "path": "stm-2033-ship-7.json",
+   "name": "Mars ship 34",
+   "gcat": "STM-2033-ship-7",
+   "from_s": 1051012800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-8",
+   "path": "stm-2033-ship-8.json",
+   "name": "Mars ship 35",
+   "gcat": "STM-2033-ship-8",
+   "from_s": 1051066800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-9",
+   "path": "stm-2033-ship-9.json",
+   "name": "Mars ship 36",
+   "gcat": "STM-2033-ship-9",
+   "from_s": 1051120800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-10",
+   "path": "stm-2033-ship-10.json",
+   "name": "Mars ship 37",
+   "gcat": "STM-2033-ship-10",
+   "from_s": 1051174800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-11",
+   "path": "stm-2033-ship-11.json",
+   "name": "Mars ship 38",
+   "gcat": "STM-2033-ship-11",
+   "from_s": 1051228800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-12",
+   "path": "stm-2033-ship-12.json",
+   "name": "Mars ship 39",
+   "gcat": "STM-2033-ship-12",
+   "from_s": 1051282800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-13",
+   "path": "stm-2033-ship-13.json",
+   "name": "Mars ship 40",
+   "gcat": "STM-2033-ship-13",
+   "from_s": 1051336800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-14",
+   "path": "stm-2033-ship-14.json",
+   "name": "Mars ship 41",
+   "gcat": "STM-2033-ship-14",
+   "from_s": 1051390800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-15",
+   "path": "stm-2033-ship-15.json",
+   "name": "Mars ship 42",
+   "gcat": "STM-2033-ship-15",
+   "from_s": 1051444800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-16",
+   "path": "stm-2033-ship-16.json",
+   "name": "Mars ship 43",
+   "gcat": "STM-2033-ship-16",
+   "from_s": 1051498800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-17",
+   "path": "stm-2033-ship-17.json",
+   "name": "Mars ship 44",
+   "gcat": "STM-2033-ship-17",
+   "from_s": 1051552800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-18",
+   "path": "stm-2033-ship-18.json",
+   "name": "Mars ship 45",
+   "gcat": "STM-2033-ship-18",
+   "from_s": 1051606800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-19",
+   "path": "stm-2033-ship-19.json",
+   "name": "Mars ship 46",
+   "gcat": "STM-2033-ship-19",
+   "from_s": 1051660800,
+   "to_s": null
+  },
+  {
+   "construct": "stm-2033-ship-20",
+   "path": "stm-2033-ship-20.json",
+   "name": "Mars-only ship (our design)",
+   "gcat": "STM-2033-ship-20",
+   "from_s": 1051714800,
+   "to_s": null
+  }
+ ]
+}

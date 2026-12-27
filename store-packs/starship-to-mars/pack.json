@@ -1,0 +1,132 @@
+{
+ "format": "sse.pack/2",
+ "id": "fan.starship-to-mars",
+ "version": "0.1.0",
+ "kind": [
+  "universe"
+ ],
+ "requires": [
+  {
+   "id": "sse.base-sol",
+   "range": "^0.1"
+  },
+  {
+   "id": "fan.starship-to-mars-craft",
+   "range": "^0.1"
+  }
+ ],
+ "kernel_range": "^0.1",
+ "licence": "CC-BY-4.0",
+ "provides": {
+  "other": {
+   "about": {
+    "label": "Starship to Mars",
+    "title": "Starship to Mars",
+    "fictional": false,
+    "text": "An unofficial pack: SpaceX's published plan for Mars, flown as a dated schedule on the real Solar System. Tankers fill ships in orbit and come home to go again, a fleet leaves at each close pass, and a base on Mars makes the fuel for the way back. Every crossing is a course the app works out, and every landing is one it can fly.",
+    "note": "Written by scripts/starship-to-mars/build_timeline.py. Recorded was flown, planned was announced, estimated is our own guess."
+   },
+   "introduction": {
+    "what": "From the third Starship's first flight in May 2026 to a crew home from Mars in September 2033: 350 launches, 47 ships to Mars and one base.",
+    "how": [
+     "Roll call says who is in space on any day, and aboard what. Press a craft to go to it.",
+     "One ship with 100 t for Mars needs about 559 t of propellant in orbit: five or six tanker flights, not a full tank of 1,600 t.",
+     "December 2028: five ships leave for Mars after 30 tanker flights. They land in July 2029, 220 days later.",
+     "January 2031: twenty ships leave after 119 tanker flights from twelve pads in Louisiana, and the first people land in August.",
+     "January 2033: the first ship comes home on 771 t of propellant made from Mars's air and ice.",
+     "The Mars-only ship is our own idea: it would go home on 672 t, but could never land on Earth.",
+     "Only what is marked recorded has happened. SpaceX's own dates have slipped before, and these are later than some it has given."
+    ],
+    "opens": {
+     "screen": "rollcall"
+    }
+   },
+   "notice": {
+    "text": "Unofficial and free, made by fans of the idea. Not affiliated with, or endorsed by, SpaceX, NASA or anyone else named. The names belong to their owners. No SpaceX logos, photographs, video or drawings are used. Only the flights marked recorded have happened."
+   },
+   "credits": [
+    "The plan, its loads and its aims: SpaceX's Mars and Starship pages, https://www.spacex.com/humanspaceflight/mars and https://www.spacex.com/vehicles/starship (read 27 Dec 2026; facts only).",
+    "Flights 12 to 16: launch times as listed by Wikipedia, https://en.wikipedia.org/wiki/List_of_Starship_launches , SpacePolicyOnline and Space.com (read 27 Dec 2026).",
+    "Starbase Louisiana, its place and its pads: announced 25 August 2026. Where each pad stands is ours.",
+    "What a fuel works needs: Oleson, Kleinhenz and Johnson 2024, NASA, https://ntrs.nasa.gov/citations/20230017069 .",
+    "Courses, burns and landings: Star System Explorer's own."
+   ],
+   "dates": {
+    "count_from": "present",
+    "about": "Every date in this pack is whole seconds from J2000.0 (2000 January 1, 12:00); the universe's present is J2000.0."
+   },
+   "crews": "crews.json",
+   "calendar": {
+    "name": "Gregorian (UTC days, read on TT)",
+    "epoch_s": -43200,
+    "epoch_year": 2000,
+    "day_s": 86400,
+    "year_days": 365,
+    "leap": {
+     "every": 4,
+     "except_every": 100,
+     "but_every": 400
+    },
+    "months": [
+     {
+      "name": "January",
+      "days": 31
+     },
+     {
+      "name": "February",
+      "days": 28
+     },
+     {
+      "name": "March",
+      "days": 31
+     },
+     {
+      "name": "April",
+      "days": 30
+     },
+     {
+      "name": "May",
+      "days": 31
+     },
+     {
+      "name": "June",
+      "days": 30
+     },
+     {
+      "name": "July",
+      "days": 31
+     },
+     {
+      "name": "August",
+      "days": 31
+     },
+     {
+      "name": "September",
+      "days": 30
+     },
+     {
+      "name": "October",
+      "days": 31
+     },
+     {
+      "name": "November",
+      "days": 30
+     },
+     {
+      "name": "December",
+      "days": 31
+     }
+    ],
+    "leap_month": 1,
+    "format": "{mday} {month} {year}",
+    "about": "Days start at midnight UTC on J2000's day, counted in seconds from J2000.0 on TT; TT runs about a minute ahead of UTC since 1972 (64.2 s in 2000), so a time within that minute of midnight may read as the next day. Years before 2000 count back with the same leap rule (proleptic Gregorian)."
+   },
+   "files": {
+    "catalogue": "catalogue.json",
+    "logs": "logs/",
+    "crews": "crews.json",
+    "craft_designs": "craft-designs.json"
+   }
+  }
+ }
+}

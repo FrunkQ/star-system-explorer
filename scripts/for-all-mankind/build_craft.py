@@ -189,7 +189,7 @@ SIZES = {}
 
 def sizes():
     for p in json.loads((ROOT / "packs/base-parts/pack.json").read_text(encoding="utf-8"))["provides"]["other"]["palette"]["parts"]:
-        if p["id"].startswith("room-"):
+        if p["id"].startswith(("room-", "works-")) and "span_m" in p["shape"]:
             SIZES[p["id"]] = (round(2 * p["shape"]["radius_m"] / CELL), round(p["shape"]["span_m"] / CELL), p["shape"]["radius_m"])
 
 

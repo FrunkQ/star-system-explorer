@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| STM1-belly-ship | `LEVEL_TAU_S` (8 s) in `crates/sse-nav/src/descent.rs`; the belly's drag (1.5), lift share (0.35), nose size and the tail's drag (1.0) in `scripts/starship-to-mars/build_craft.py`; the 6 s turn; BOIL (0.1% of a depot a day) in `build_timeline.py` | A craft that steers by rolling flattens its path over a set time, and Starship's shape meets the air by figures we chose; a depot loses a set share a day | Nobody has published how Starship meets the air, how its guidance is tuned, or how well a depot keeps cold | Newtonian sums over the model's own plates by angle; boil-off from the depot's own skin, sunlight and cooler | stand-in |

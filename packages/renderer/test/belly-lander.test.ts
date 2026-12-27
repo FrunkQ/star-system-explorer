@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stencil } from "../src/livery.ts";
-import { Library, readLooks, bellyShip, craftLight, craftUp, filmView, onCraft, shipFooting, type BellyShip, type PosedShip } from "../src/index.ts";
+import { Library, readLooks, bellyShip, craftLight, craftUp, flipUp, flipTurn, filmView, onCraft, shipFooting, type BellyShip, type PosedShip } from "../src/index.ts";
 
 const pack = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8"));
 const design = pack.provides.other.designs.find((d: { id: string }) => d.id === "kittiwake");
@@ -76,4 +76,21 @@ test("its livery is drawn from the library's own materials, and its number reads
   const s = stencil("7");
   const row = (y: number) => [...s.data.slice(y * s.w, (y + 1) * s.w)].filter((x) => x).length;
   assert.ok(row(s.h - 12) > 2 * row(12), "a seven is wide at the top");
+});
+
+test("a craft with a flip falls on its belly and turns onto its tail as its engines light", () => {
+  const deg = (v: readonly number[], w: readonly number[]) => (Math.acos(v.reduce((a, x, i) => a + x * w[i]!, 0)) * 180) / Math.PI;
+  // Fast and level: its length across the wind, its nose raised to 90 less the lift's lean (atan 0.35 = 19 degrees).
+  const fast = flipUp([7000, 0, 0], [0, 0, 1], [1, 0, 0], 0.35, 0);
+  assert.ok(Math.abs(deg(fast, [1, 0, 0]) - 70.7) < 0.1, String(fast));
+  assert.ok(fast[2] > 0);
+  // Falling straight down: flat, nose the way it was going.
+  const flat = flipUp([0, 0, -90], [0, 0, 1], [1, 0, 0], 0.35, 0);
+  assert.ok(flat[0] > 0.999, String(flat));
+  // Half way through the turn it is half way round, and then upright.
+  assert.ok(Math.abs(deg(flipUp([0, 0, -90], [0, 0, 1], [1, 0, 0], 0.35, 0.5), [0, 0, 1]) - 45) < 0.1);
+  assert.ok(flipUp([0, 0, -90], [0, 0, 1], [1, 0, 0], 0.35, 1)[2] > 0.999);
+  assert.equal(flipTurn(100, null, 6), 0);
+  assert.equal(flipTurn(94, 100, 6), 0);
+  assert.equal(flipTurn(100, 100, 6), 1);
 });
