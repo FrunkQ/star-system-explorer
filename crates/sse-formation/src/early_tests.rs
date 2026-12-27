@@ -225,7 +225,9 @@ fn the_mantle_sets_what_the_magma_ocean_breathes_out() {
     assert!((sum - 1.0).abs() < 1e-12, "fractions sum to {sum}");
     let [h2, h2o, co, co2, ch4] = e.outgas;
     assert!(h2o > h2, "{:?}", e.outgas);
-    assert!(co + co2 > 0.05 && co > co2 && ch4 < 1e-3, "{:?}", e.outgas);
+    // Which of the two leads goes by how far the water rusts the mantle:
+    // `breath_and_mantle_agree_and_water_rusts_the_mantle` (Alex, 27 Dec 2026).
+    assert!(co + co2 > 0.05 && ch4 < 1e-3, "{:?}", e.outgas);
     let facts: Map<&str, f64> = e.facts.iter().map(|h| (h.kind.as_str(), h.value)).collect();
     assert_eq!(facts["interior.redox_iw"], e.redox_iw);
     assert_eq!(facts["early.outgas_h2o"], h2o);

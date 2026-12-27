@@ -12832,6 +12832,222 @@
             ],
             "shown": "Y = 0.24 + 2 Z",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 300.0,
+                  "Th": 433.0,
+                  "Tl": 273.15,
+                  "X": 0.045,
+                  "a": 2.4222801465862567e+20,
+                  "c0": -6.8346,
+                  "c1": 12817.0,
+                  "c2": -3766800.0,
+                  "c3": 299700000.0,
+                  "k": 1e-14,
+                  "n": 1e+21,
+                  "pu": 1000000.0,
+                  "w": 7e+22
+                }
+              ],
+              "explain": {
+                "curious": "A deep sea is a fizzy drink. It can hide thousands of times the carbon dioxide in our air.",
+                "science": "At low pressure the sea holds carbon dioxide in step with its pressure (Henry's law), less when warm. Past its own liquefying the gas presses no harder on the water, and the sea levels off at a few molecules in a hundred."
+              },
+              "formula": "t = clamp(T, Tl, Th)\nH = pu * exp(c0 + c1 / t + c2 / t ^ 2 + c3 / t ^ 3)\nb = k / X\nB = H + w * k - b * n\nr = sqrt(B * B + 4 * b * n * H)\na = if n <= 0 then 0 else if B >= 0 then 2 * n * H / (B + r) else (r - B) / (2 * b)",
+              "inputs": {
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "ground temperature",
+                  "unit": "K"
+                },
+                "Th": {
+                  "kind": "model.reference_temperature",
+                  "name": "warmest the fit is read",
+                  "unit": "K"
+                },
+                "Tl": {
+                  "kind": "model.reference_temperature",
+                  "name": "coldest the fit is read",
+                  "unit": "K"
+                },
+                "X": {
+                  "kind": "model.most_dissolved_share",
+                  "name": "the most of the sea's molecules that carbon dioxide can be, however hard it is pressed",
+                  "unit": "1"
+                },
+                "c0": {
+                  "kind": "model.henry_fit",
+                  "name": "Carroll's fit, first term",
+                  "unit": "1"
+                },
+                "c1": {
+                  "kind": "model.henry_fit_1",
+                  "name": "second term",
+                  "unit": "K"
+                },
+                "c2": {
+                  "kind": "model.henry_fit_2",
+                  "name": "third term",
+                  "unit": "K2"
+                },
+                "c3": {
+                  "kind": "model.henry_fit_3",
+                  "name": "fourth term",
+                  "unit": "K3"
+                },
+                "k": {
+                  "kind": "atmosphere.pressure_per_mole",
+                  "name": "the pressure a mole of it aloft adds",
+                  "unit": "Pa mol-1"
+                },
+                "n": {
+                  "kind": "atmosphere.gas_amount",
+                  "name": "all the carbon dioxide over the sea and in it",
+                  "unit": "mol"
+                },
+                "pu": {
+                  "kind": "model.reference_pressure",
+                  "name": "the pressure the fit is quoted in",
+                  "unit": "Pa"
+                },
+                "w": {
+                  "kind": "hydrosphere.water_amount",
+                  "name": "the sea's water",
+                  "unit": "mol"
+                }
+              },
+              "name": "How much carbon dioxide a sea drinks",
+              "outputs": {
+                "a": {
+                  "kind": "atmosphere.gas_amount",
+                  "name": "what stays in the air",
+                  "unit": "mol"
+                }
+              },
+              "source": {
+                "doi": "10.1063/1.555900",
+                "text": "Carroll, J. J., Slupsky, J. D. and Mather, A. E. 1991, J. Phys. Chem. Ref. Data 20, 1201",
+                "where": "Henry's constant of carbon dioxide in water from 273 to 433 K"
+              }
+            },
+            "id": "sse.atmosphere.sea_holds_carbon",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "n",
+                "port": "carbon_dioxide"
+              },
+              {
+                "letter": "w",
+                "port": "water"
+              },
+              {
+                "letter": "k",
+                "port": "weight_per_mole"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "a",
+                "port": "aloft"
+              }
+            ],
+            "params": [
+              {
+                "default": -6.8346,
+                "description": "Carroll's fit, first term",
+                "letter": "c0",
+                "param": "h0",
+                "range": [
+                  -20,
+                  20
+                ]
+              },
+              {
+                "default": 12817.0,
+                "description": "second term",
+                "letter": "c1",
+                "param": "h1",
+                "range": [
+                  0,
+                  100000.0
+                ]
+              },
+              {
+                "default": -3766800.0,
+                "description": "third term",
+                "letter": "c2",
+                "param": "h2",
+                "range": [
+                  -100000000.0,
+                  0
+                ]
+              },
+              {
+                "default": 299700000.0,
+                "description": "fourth term",
+                "letter": "c3",
+                "param": "h3",
+                "range": [
+                  0,
+                  10000000000.0
+                ]
+              },
+              {
+                "default": 1000000.0,
+                "description": "the pressure the fit is quoted in",
+                "letter": "pu",
+                "param": "fit_unit",
+                "range": [
+                  1,
+                  1000000000.0
+                ]
+              },
+              {
+                "default": 0.045,
+                "description": "the most of the sea's molecules that carbon dioxide can be, however hard it is pressed",
+                "letter": "X",
+                "param": "most_share",
+                "range": [
+                  0.001,
+                  1
+                ]
+              },
+              {
+                "default": 273.15,
+                "description": "coldest the fit is read",
+                "letter": "Tl",
+                "param": "coldest",
+                "range": [
+                  200,
+                  300
+                ]
+              },
+              {
+                "default": 433.0,
+                "description": "warmest the fit is read",
+                "letter": "Th",
+                "param": "warmest",
+                "range": [
+                  300,
+                  700
+                ]
+              }
+            ],
+            "references": [
+              "Carroll, J. J., Slupsky, J. D. and Mather, A. E. 1991, The solubility of carbon dioxide in water at low pressure, J. Phys. Chem. Ref. Data 20, 1201. doi:10.1063/1.555900",
+              "Duan, Z. and Sun, R. 2003, An improved model calculating CO2 solubility in pure water and aqueous NaCl solutions from 273 to 533 K and from 0 to 2000 bar, Chem. Geol. 193, 257: the levelling off under pressure. doi:10.1016/S0009-2541(02)00263-2",
+              "Kite, E. S. and Ford, E. B. 2018, Habitability of exoplanet waterworlds, ApJ 864, 75: a deep sea sets how much carbon dioxide stays aloft. https://arxiv.org/abs/1801.00748"
+            ],
+            "shown": "n = a + w / (H(T) / (k a) + 1 / X)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.atmosphere",
@@ -84484,6 +84700,20 @@
         "range": null
       },
       {
+        "description": "how much of one gas a world has, by molecules",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "atmosphere.gas_amount",
+        "range": null
+      },
+      {
         "description": "a giant's air enrichment in heavy elements over the protosolar mix, by number against hydrogen",
         "dim": [
           0,
@@ -84705,6 +84935,20 @@
           0
         ],
         "id": "atmosphere.photosphere_pressure",
+        "range": null
+      },
+      {
+        "description": "the pressure one more mole of a gas adds at the ground",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          -1,
+          0
+        ],
+        "id": "atmosphere.pressure_per_mole",
         "range": null
       },
       {
@@ -92181,6 +92425,20 @@
           0
         ],
         "id": "host.plasma_pressure_at_orbit",
+        "range": null
+      },
+      {
+        "description": "how much water a sea holds, by molecules",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "hydrosphere.water_amount",
         "range": null
       },
       {

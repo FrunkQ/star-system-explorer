@@ -42,7 +42,8 @@ pub struct Held {
     pub steam: f64,
     /// Every other gas.
     pub air: Mix,
-    /// What of them has frozen or rained out onto the ground.
+    /// What of them has frozen or rained out onto the ground, or is dissolved
+    /// in the sea.
     pub frost: Mix,
     /// Carbon dioxide locked in its rock as carbonate.
     pub rock: f64,

@@ -11,6 +11,7 @@ struct Laws {
     vapour: Law,
     ceiling: Law,
     churns: Law,
+    drinks: Law,
 }
 
 fn laws() -> Result<Arc<Laws>, String> {
@@ -20,6 +21,7 @@ fn laws() -> Result<Arc<Laws>, String> {
             vapour: sse_physics::law("sse.climate.vapour_column")?,
             ceiling: sse_physics::law("sse.climate.wet_air_ceiling")?,
             churns: sse_physics::law("sse.climate.churning_ceiling")?,
+            drinks: sse_physics::law("sse.atmosphere.sea_holds_carbon")?,
         }))
     });
     (*kept).clone()
@@ -57,8 +59,12 @@ const DEEP: f64 = 2.0;
 /// Where a world's water is.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Water {
-    /// On the ground, with its vapour over it.
+    /// On the ground, with its vapour over it, taking up what carbon dioxide
+    /// it can.
     Sea,
+    /// The same, when it holds its gas already: what is given is what is
+    /// aloft.
+    FullSea,
     /// All aloft, too little to run away: it warms as any gas does.
     Aloft,
     /// All aloft in more light than a wet sky can shed, W/m2, which sets how
@@ -71,7 +77,7 @@ pub enum Water {
 /// so far says how much is thawed and how much vapour the sea gives, and that
 /// air says how warm the ground is. It climbs to the first warmth that holds.
 pub fn warm(ground: &Ground, all: &Mix, water_kg: f64, water: Water) -> Result<Warm, String> {
-    let steam = water != Water::Sea;
+    let steam = !matches!(water, Water::Sea | Water::FullSea);
     let (g, laws) = (gases()?, laws()?);
     let mut now = Warm {
         t_k: ground.bare_k,
@@ -82,7 +88,19 @@ pub fn warm(ground: &Ground, all: &Mix, water_kg: f64, water: Water) -> Result<W
     let sea = water_kg / ground.area_m2;
     // A bare rock in the dark has nothing to warm.
     for _ in 0..ROUNDS {
+        let was = now.air;
         aloft(&g, ground, all, now.t_k, &mut now.air);
+        if water == Water::Sea && water_kg > 0.0 && all[CO2] > 0.0 {
+            // What a mole of it weighs on the ground goes by the air it is in.
+            let mean = was.iter().sum::<f64>() / g.moles(&was).max(f64::MIN_POSITIVE);
+            let stays = laws.drinks.run1(&[
+                now.t_k,
+                all[CO2] / g.molar_kg[CO2],
+                water_kg / g.water_kg_mol,
+                mean.max(g.molar_kg[H2]) * ground.gravity_m_s2 / ground.area_m2,
+            ])?;
+            now.air[CO2] = now.air[CO2].min(stays * g.molar_kg[CO2]);
+        }
         let dry: f64 = now.air.iter().sum::<f64>() / ground.area_m2;
         // The most vapour a sea lifts into this air, by weight.
         let most = if sea > 0.0 && !steam {
@@ -209,7 +227,7 @@ pub fn ground_k(
     // A sea deeper than any air holds as vapour.
     const DEEP_KG_M2: f64 = 1.0e6;
     let warm = if wet {
-        warm(&ground, &air, DEEP_KG_M2, Water::Sea)?
+        warm(&ground, &air, DEEP_KG_M2, Water::FullSea)?
     } else {
         let aloft = boils_in.map_or(Water::Aloft, Water::Boiled);
         warm(&ground, &air, steam * column, aloft)?
