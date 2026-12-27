@@ -23,9 +23,11 @@
 use crate::coorbital;
 use crate::disc::{Disc, MASS_UNIT};
 use crate::growth::{BandLeftover, Growth, GrowthEntry, GrowthLedger, MSUN_IN_EARTH};
+use crate::laws::UpheavalLaws;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use sse_core::{Address, Draws, Seed, Stream};
+use std::sync::Arc;
 
 pub const REF_OBERTAS17: &str = "Obertas, A., Van Laerhoven, C. and Tamayo, D. 2017, Icarus 293, 52: instability time of compact multi-planet systems of equal Earth-mass planets, log10(t/P1) = 0.951 Delta - 1.202 in mutual Hill radii (fit over 3 to 8; used here further out and for unequal masses). arXiv:1703.08426";
 pub const REF_GLADMAN93: &str = "Gladman, B. 1993, Icarus 106, 247: two planets more than 2 sqrt(3) mutual Hill radii apart never cross (Hill stability)";
@@ -52,7 +54,6 @@ pub const REF_BRYAN18: &str = "Bryan, M. L. et al. 2018, Nature Astronomy 2, 138
 const R_EARTH_AU: f64 = sse_core::sheet::R_EARTH_MEAN / sse_core::sheet::AU;
 const R_EARTH_M: f64 = sse_core::sheet::R_EARTH_MEAN;
 const M_EARTH_KG: f64 = sse_core::sheet::M_EARTH;
-const G: f64 = sse_core::sheet::G;
 /// Escape speed from the surface of Earth, km/s; orbital speed at 1 AU around the Sun, km/s.
 fn v_esc_earth() -> f64 {
     m::sqrt(2.0 * sse_core::sheet::GM_EARTH / R_EARTH_M) / 1e3
@@ -64,49 +65,12 @@ const W: usize = 3;
 /// Loss order for erosive impacts, outermost first (Co, Co2, water, carbon, rock, metal).
 const LAYERS: [usize; 6] = [5, 4, 3, 2, 1, 0];
 
-/// Fraction of resonant chains that break after the gas leaves (Izidoro et al.).
-pub const CHAIN_BREAK_FRACTION: f64 = 0.9;
-/// Outer-belt mass, Earth masses, at which the Nice trigger is likely (1 - 1/e).
-pub const NICE_BELT_EARTH: f64 = 10.0;
-/// Outward migration of the outer giant: angular momentum gained per unit belt mass
-/// per unit sqrt(a) (Malhotra 1995's Neptune: 0.1).
-pub const NICE_KAPPA: f64 = 0.1;
 /// Pairs with spacing below this, in mutual Hill radii, next to another such
 /// pair, follow the multi-planet instability time; others the two-planet rule.
 pub const DELTA_MULTI: f64 = 12.0;
-/// Scatter of the instability time, dex (Obertas et al. 2017 find about 0.4 to 0.5).
-pub const T_SCATTER_DEX: f64 = 0.45;
-/// Share of strong scatterings that eject the lighter body, times Theta^2/(1+Theta^2).
-pub const EJECT_SHARE: f64 = 0.5;
-/// Eccentricity left after a giant impact, as a Rayleigh width per v_esc/v_kep (calibrated on Kepler multis).
-pub const RESIDUAL_E: f64 = 0.25;
-/// Chance that an oblique (30 to 60 degree) merging impact with 5 to 50 percent
-/// impactor leaves a large moon (1: the window alone decides; Elser et al. 2011's rate follows).
-pub const MOON_CHANCE: f64 = 1.0;
-/// Belt stirring: share removed, and where the removed share goes.
-pub const STIR_DEPLETION: f64 = 0.99;
-pub const OORT_SHARE: f64 = 0.04;
-pub const SCATTERED_SHARE: f64 = 0.01;
-pub const TO_STAR_SHARE: f64 = 0.1;
-pub const IRREGULAR_CAPTURE: f64 = 1.0e-7;
-/// Share of the removed belt that hits an Earth at 1 AU (Gomes et al. 2005 scale).
-pub const HIT_EARTH: f64 = 1.0e-6;
-/// E-folding time of a bombardment spike, Myr (calibrated).
-pub const SPIKE_EFOLD_MYR: f64 = 50.0;
-/// Half-width of a planet's feeding zone, in its Hill radii: protoplanets
-/// clear zones about 10 Hill radii wide and settle that far apart (Kokubo
-/// and Ida 1998, 2000). The solids the disc left behind there are swept up
-/// (Safronov number below 1) or scattered (above 1); for Jupiter the edge
-/// falls near 3.4 AU, where the asteroid belt ends.
-pub const FEEDING_HILL: f64 = 5.0;
-/// Pericentres below this, AU, circularise by tides (Ford and Rasio 2006).
-pub const CIRC_Q_AU: f64 = 0.05;
 /// How far ahead the cascade looks, Myr after the gas leaves (later instabilities are F7's).
 pub const HORIZON_MYR: f64 = 10_000.0;
 pub const MAX_EVENTS: u64 = 200;
-/// Mutual inclinations of compact multi-planet systems: Rayleigh with a
-/// scale of about 1.5 degrees (Fabrycky et al. 2014, ApJ 790, 146).
-pub const INCLINATION_SCALE_DEG: f64 = 1.5;
 
 pub type WaterFrom = Vec<(String, u64)>;
 
@@ -277,8 +241,12 @@ impl World {
     /// Safronov number round a host of `host` solar masses: below 1 the world
     /// sweeps up what it meets, above 1 it throws it about (Ford and Rasio 2008).
     pub fn safronov(&self, host: f64) -> f64 {
-        (self.mass_earth() / (MSUN_IN_EARTH * host))
-            * (self.a_au / (self.radius_earth() * R_EARTH_AU))
+        UpheavalLaws::held().safronov_number.one(&[
+            self.mass_earth(),
+            MSUN_IN_EARTH * host,
+            self.a_au,
+            self.radius_earth() * R_EARTH_AU,
+        ])
     }
     /// Radius, Earth radii, for encounter physics: 11.2 for giants (as F6),
     /// Zeng 2016 rock with water, plus a Lopez and Fortney 2014 envelope.
@@ -301,6 +269,7 @@ impl World {
     fn energy(&self) -> f64 {
         -self.mass_earth() / (2.0 * self.a_au)
     }
+    // plumbing: Kepler's bookkeeping (units with G M = 1)
     fn angmom(&self) -> f64 {
         self.mass_earth() * m::sqrt(self.a_au * (1.0 - self.e * self.e))
     }
@@ -658,6 +627,27 @@ pub(crate) fn fnv(parts: &[&[u8]]) -> u64 {
     h
 }
 
+/// The spread of mutual inclinations young systems are drawn with, degrees.
+pub fn inclination_scale_deg() -> f64 {
+    sse_physics::setting("sse.upheaval.orbit_angles", "tilt_spread")
+        .expect("the orbit angles block")
+}
+
+/// The angle between two bodies' centres and their path as they touch: any
+/// point of the target's face alike, so sin 2 theta (`REF_SHOEMAKER`).
+// plumbing: an even draw turned into an angle over a disc
+fn impact_angle(u: f64) -> f64 {
+    0.5 * m::acos(1.0 - 2.0 * u)
+}
+
+/// A tilt drawn from every direction alike, degrees.
+// plumbing: an even draw turned into an angle over a sphere
+pub(crate) fn any_way_deg(u: f64) -> f64 {
+    m::acos(1.0 - 2.0 * u) * 180.0 / m::PI
+}
+
+/// An even draw turned into a Rayleigh spread.
+// plumbing: the inverse of the Rayleigh distribution
 pub(crate) fn rayleigh(u: f64, sigma: f64) -> f64 {
     sigma * m::sqrt(-2.0 * m::ln(1.0 - u))
 }
@@ -766,6 +756,7 @@ pub(crate) fn take_prop(solid: &mut [u64; 6], want: u64, allowed: &[usize]) -> [
 }
 
 struct Ctx<'a> {
+    laws: Arc<UpheavalLaws>,
     d: Draws,
     system: &'a Address,
     host: f64,
@@ -823,16 +814,23 @@ impl Ctx<'_> {
         (s.pair_reach(&ps), s.line_up_years(&ps), s.reach(&ps))
     }
 
+    /// Where the star's tides leave an orbit (`sse.upheaval.tidal_circle`):
+    /// the distance of the round orbit it ends on, if they catch it.
+    fn tidal(&self, a: f64, e: f64) -> Option<f64> {
+        let [caught, circle] = self.laws.tidal_circle.get(&[a, e]);
+        (caught > 0.0).then_some(circle)
+    }
+
     /// The first world secular change drives in to the star's tides: its
     /// pericentre at its largest eccentricity (`Secular::reach`) comes inside
-    /// `CIRC_Q_AU`, where tides circularise it (Ford and Rasio 2006), once its
+    /// the reach of `sse.upheaval.tidal_circle`, where tides circularise it (Ford and Rasio 2006), once its
     /// modes line up. Its pairs with its neighbours may stay apart while it
     /// does (sunlike 23 on the field draw: a 0.13 Earth-mass world at 0.44 au
     /// reaches e 0.93 with no neighbour crossed). Returns (time, world, e).
     fn next_plunge(&self, reach: &[f64], line_up: &[f64]) -> Option<(f64, usize, f64)> {
         let mut best: Option<(f64, usize, f64)> = None;
         for (i, w) in self.worlds.iter().enumerate() {
-            if w.a_au * (1.0 - w.e) < CIRC_Q_AU || w.a_au * (1.0 - reach[i]) >= CIRC_Q_AU {
+            if self.tidal(w.a_au, w.e).is_some() || self.tidal(w.a_au, reach[i]).is_none() {
                 continue;
             }
             let t = w.changed_myr + line_up[i] * 1e-6;
@@ -889,7 +887,7 @@ impl Ctx<'_> {
             return;
         }
         let (l0, e0) = (self.worlds[i].angmom(), self.worlds[i].energy());
-        let a2 = self.worlds[i].a_au * (1.0 - e * e);
+        let [_, a2] = self.laws.tidal_circle.get(&[self.worlds[i].a_au, e]);
         let cause = self.worlds[i].last_event;
         {
             let w = &mut self.worlds[i];
@@ -945,6 +943,7 @@ impl Ctx<'_> {
     /// Stir a neighbour pair to new eccentricities, spreading the orbits so that
     /// the pair's energy and angular momentum are both kept exactly (spreading
     /// at fixed energy raises angular momentum; higher eccentricity lowers it).
+    // plumbing: a solver: the pair of orbits that keeps both energy and angular momentum
     fn stir_pair(&mut self, i: usize, e1: f64, e2: f64) -> bool {
         let (m1, m2) = (self.worlds[i].mass_earth(), self.worlds[i + 1].mass_earth());
         let (a1, a2) = (self.worlds[i].a_au, self.worlds[i + 1].a_au);
@@ -1011,22 +1010,28 @@ impl Ctx<'_> {
                 &a.version.to_be_bytes(),
                 &b.version.to_be_bytes(),
             ]);
-            let p_yr = m::pow(a.a_au, 1.5) / m::sqrt(self.host);
             // Apart today but brought within Gladman's limit by secular
             // change: the pair crosses once its modes line up.
             let mut wait_myr = 0.0;
-            let log_orbits = if multi {
-                0.951 * dl.max(0.0) - 1.202 + T_SCATTER_DEX * self.d.normal(key >> 2)
-            } else if dl < 2.0 * m::sqrt(3.0) {
-                1.0 + 0.5 * self.d.unit(key)
-            } else if self.hill_at(i, reach) < 2.0 * m::sqrt(3.0) {
-                wait_myr = line_up[i].max(line_up[i + 1]) * 1e-6;
-                1.0 + 0.5 * self.d.unit(key)
+            let years = if multi {
+                self.laws
+                    .crossing_time
+                    .one(&[a.a_au, self.host, dl, self.d.normal(key >> 2)])
             } else {
-                continue;
+                let [years, safe] =
+                    self.laws
+                        .pair_crossing
+                        .get(&[a.a_au, self.host, self.d.unit(key)]);
+                if dl >= safe {
+                    if self.hill_at(i, reach) >= safe {
+                        continue;
+                    }
+                    wait_myr = line_up[i].max(line_up[i + 1]) * 1e-6;
+                }
+                years
             };
             let start = a.changed_myr.max(b.changed_myr) + wait_myr;
-            let t = start + p_yr * m::pow(10.0, log_orbits) * 1e-6;
+            let t = start + years * 1e-6;
             if best.is_none_or(|(bt, _)| t < bt) {
                 best = Some((t, i));
             }
@@ -1100,6 +1105,7 @@ impl Ctx<'_> {
         }
     }
 
+    // plumbing: the draws and the books (speeds at right angles, momentum and energy kept); every law is a block of sse.upheaval
     fn collide(&mut self, t: f64, i: usize, j: usize, cause: Option<usize>) {
         let (ib, is) = if self.worlds[i].mass_earth() >= self.worlds[j].mass_earth() {
             (i, j)
@@ -1120,8 +1126,8 @@ impl Ctx<'_> {
         let (r1, r2) = (big.radius_earth(), small.radius_earth());
         let mt = m1 + m2;
         let gamma = m2 / mt;
-        let gam = 1.0 - 2.0 * gamma;
-        let theta = 0.5 * m::acos(1.0 - 2.0 * u_angle);
+        let laws = self.laws.clone();
+        let theta = impact_angle(u_angle);
         let s = m::sin(theta);
         let vesc = v_esc_earth() * m::sqrt(mt / (r1 + r2));
         let abar = (m1 * big.a_au + m2 * small.a_au) / mt;
@@ -1130,8 +1136,7 @@ impl Ctx<'_> {
         let v_inf = m::hypot(u_v * vesc, e_rel * vk);
         let vimp = m::hypot(vesc, v_inf);
         let ratio = vimp / vesc;
-        let x = m::pow(1.0 - s, 2.5);
-        let vcr = 2.43 * gam * x - 0.0408 * gam + 1.86 * x + 1.08;
+        let [vcr, f] = laws.hit_and_run.get(&[gamma, s, ratio]);
         let angle_deg = theta * 180.0 / m::PI;
         let (bid, sid) = (big.id.clone(), small.id.clone());
         let e_before = big.energy() + small.energy();
@@ -1140,7 +1145,6 @@ impl Ctx<'_> {
 
         if ratio >= vcr && s > r1 / (r1 + r2) {
             // Hit and run: the runner loses mantle, both go on.
-            let f = (0.2 * (ratio - 1.0)).clamp(0.02, 0.5);
             let want = m::floor(sum6(&self.worlds[is].solid) as f64 * f) as u64;
             let mut sol = self.worlds[is].solid;
             let lost = strip(&mut sol, want, &LAYERS);
@@ -1173,7 +1177,7 @@ impl Ctx<'_> {
         // to heat but not gain it, which caps the eccentricity left over.
         let a_e = mt / (m1 / a_big + m2 / a_small);
         let lm = l_tot / mt;
-        let e_d = rayleigh(u_e, RESIDUAL_E * vesc / vk).min(0.9);
+        let e_d = rayleigh(u_e, laws.kicked_eccentricity.one(&[vesc, vk])).min(0.9);
         let (a_new, e_new, l_excess) = if lm * lm <= a_e {
             let e_max = m::sqrt(1.0 - lm * lm / a_e);
             let e = e_d.min(e_max);
@@ -1201,24 +1205,16 @@ impl Ctx<'_> {
 
         // Largest remnant by Leinhardt and Stewart 2012.
         let merge = ratio < vcr;
-        let mut keep_frac = 1.0;
-        if !merge {
-            let mt_kg = mt * M_EARTH_KG;
-            let mu_kg = mu * M_EARTH_KG;
-            let v = vimp * 1000.0;
-            let q_r = 0.5 * mu_kg * v * v / mt_kg;
-            let rc1 = m::cbrt(3.0 * mt_kg / (4.0 * m::PI * 1000.0));
-            let q_star = 1.9 * 0.8 * m::PI * 1000.0 * G * rc1 * rc1;
-            keep_frac = if q_r < 1.8 * q_star {
-                1.0 - q_r / (2.0 * q_star)
-            } else {
-                0.1 * m::pow(q_r / (1.8 * q_star), -1.5)
-            }
-            .clamp(0.0, 1.0);
-        }
+        let keep_frac = if merge {
+            1.0
+        } else {
+            laws.largest_remnant
+                .one(&[mt * M_EARTH_KG, mu * M_EARTH_KG, vimp * 1000.0])
+        };
         let total = sum6(&self.worlds[ib].solid);
         let a_here = self.worlds[ib].a_au;
-        let gas_loss = m::floor(self.worlds[ib].gas as f64 * (0.1 + 0.4 * u_gas)) as u64;
+        let gas_loss =
+            m::floor(self.worlds[ib].gas as f64 * laws.impact_air_loss.one(&[u_gas])) as u64;
         let (outcome, debris) = if keep_frac < 0.1 {
             // Both shattered into a belt.
             let w = self.worlds.remove(ib);
@@ -1240,14 +1236,10 @@ impl Ctx<'_> {
         };
         let mut outcome = outcome.to_string();
         // A large moon from an oblique merging impact (Canup 2004).
-        if merge
-            && (0.5..0.866).contains(&s)
-            && (0.05..0.5).contains(&gamma)
-            && !self.worlds[ib].is_giant()
-            && u_moon < MOON_CHANCE
-        {
+        let moon = laws.impact_moon.one(&[s, gamma, u_moon, u_moonf]);
+        if merge && moon > 0.0 && !self.worlds[ib].is_giant() {
             let mass = sum6(&self.worlds[ib].solid);
-            let want = m::floor(mass as f64 * (0.005 + 0.015 * u_moonf)) as u64;
+            let want = m::floor(mass as f64 * moon) as u64;
             let mut sol = self.worlds[ib].solid;
             let taken = take_prop(&mut sol, want, &[1, 2, 3]);
             // The moon leaves the world's orbital books under debris (it is its own object now).
@@ -1278,13 +1270,15 @@ impl Ctx<'_> {
         self.sort();
     }
 
+    // plumbing: the books of a near miss (energy and angular momentum kept); every law is a block of sse.upheaval
     fn scatter(&mut self, t: f64, i: usize, j: usize, theta: f64, cause: Option<usize>) {
         let (ib, is) = if self.worlds[i].mass_earth() >= self.worlds[j].mass_earth() {
             (i, j)
         } else {
             (j, i)
         };
-        let p_eject = EJECT_SHARE * theta * theta / (1.0 + theta * theta);
+        let laws = self.laws.clone();
+        let [_, p_eject] = laws.encounter_odds.get(&[theta]);
         let eject = self.ev(10) < p_eject;
         let (mb, ms) = (self.worlds[ib].mass_earth(), self.worlds[is].mass_earth());
         let (eb, es) = (self.worlds[ib].energy(), self.worlds[is].energy());
@@ -1292,21 +1286,21 @@ impl Ctx<'_> {
         let ab = self.worlds[ib].a_au;
         if !eject {
             for tr in 0..8u64 {
-                let out = self.ev(20 + 5 * tr) < 0.6;
-                let a_s = if out {
-                    ab * (1.3 + 2.7 * self.ev(21 + 5 * tr))
-                } else {
-                    ab * (0.25 + 0.55 * self.ev(21 + 5 * tr))
-                };
+                let [out, far, touch] = laws.scattered_orbit.get(&[
+                    self.ev(20 + 5 * tr),
+                    self.ev(21 + 5 * tr),
+                    self.ev(22 + 5 * tr),
+                ]);
+                let a_s = ab * far;
                 let eb2 = eb + es + ms / (2.0 * a_s);
                 if eb2 >= 0.0 {
                     continue;
                 }
                 let ab2 = -mb / (2.0 * eb2);
-                let e_s = if out {
-                    1.0 - ab2 * (0.9 + 0.7 * self.ev(22 + 5 * tr)) / a_s
+                let e_s = if out > 0.0 {
+                    1.0 - ab2 * touch / a_s
                 } else {
-                    ab2 * (0.6 + 0.5 * self.ev(22 + 5 * tr)) / a_s - 1.0
+                    ab2 * touch / a_s - 1.0
                 };
                 if !(0.0..0.95).contains(&e_s) {
                     continue;
@@ -1351,11 +1345,11 @@ impl Ctx<'_> {
         }
         // Ejection of the lighter body.
         let a_s = self.worlds[is].a_au;
-        let v_inf = self.v_kep(a_s) * (0.1 + 0.25 * self.ev(11));
+        let [v_inf, left_e] = laws.ejection.get(&[self.v_kep(a_s), self.ev(11)]);
         let e_rogue = 0.5 * ms * (v_inf / self.v_unit) * (v_inf / self.v_unit);
         let eb2 = eb + es - e_rogue;
         let ab2 = -mb / (2.0 * eb2);
-        let e_b = rayleigh(self.ev(12), 0.3).min(0.9);
+        let e_b = rayleigh(self.ev(12), left_e).min(0.9);
         let l_b = mb * m::sqrt(ab2 * (1.0 - e_b * e_b));
         let bid = self.worlds[ib].id.clone();
         {
@@ -1398,7 +1392,11 @@ impl Ctx<'_> {
 
     /// A giant stirs a belt: the bombardment spike, reservoirs and captures.
     fn stir(&mut self, bi: usize, by: &str, t: f64, cause: Option<usize>) {
-        let removed = share(&self.belts[bi].solid, STIR_DEPLETION);
+        let laws = self.laws.clone();
+        // Of a belt of one: the share thrown out, then what becomes of that.
+        let [gone, to_oort, to_scattered, to_star, to_giant, fade_myr] =
+            laws.stirred_belt.get(&[1.0]);
+        let removed = share(&self.belts[bi].solid, gone);
         let total = sum6(&removed);
         self.belts[bi].stirred = true;
         if total == 0 {
@@ -1423,18 +1421,21 @@ impl Ctx<'_> {
             (s, wf)
         };
         // Hits on every world inside or near the belt (Opik-style focused cross-sections).
-        let earth_focus =
-            1.0 + (v_esc_earth() / (0.3 * v_kep_1au())) * (v_esc_earth() / (0.3 * v_kep_1au()));
+        let (v_esc_earth, v_kep_1au) = (v_esc_earth(), v_kep_1au());
         let mut hits = vec![];
         for (wi, w) in self.worlds.iter().enumerate() {
             if w.a_au > belt_a * 1.3 {
                 continue;
             }
             let r = w.radius_earth();
-            let vrel = 0.3 * self.v_kep(w.a_au);
-            let vesc = v_esc_earth() * m::sqrt(w.mass_earth() / r);
-            let focus = 1.0 + (vesc / vrel) * (vesc / vrel);
-            let h = (HIT_EARTH * r * r * focus / earth_focus / w.a_au).min(0.05);
+            let h = laws.belt_hits.one(&[
+                r,
+                w.a_au,
+                v_esc_earth * m::sqrt(w.mass_earth() / r),
+                self.v_kep(w.a_au),
+                v_esc_earth,
+                v_kep_1au,
+            ]);
             hits.push((wi, h));
         }
         let mut delivered = vec![];
@@ -1445,9 +1446,9 @@ impl Ctx<'_> {
             }
             delivered.push((wi, s, wf));
         }
-        let oort = take(OORT_SHARE, &mut left, &mut water);
-        let scat = take(SCATTERED_SHARE, &mut left, &mut water);
-        let star = take(TO_STAR_SHARE, &mut left, &mut water);
+        let oort = take(to_oort, &mut left, &mut water);
+        let scat = take(to_scattered, &mut left, &mut water);
+        let star = take(to_star, &mut left, &mut water);
         let giants: Vec<String> = self
             .worlds
             .iter()
@@ -1479,7 +1480,7 @@ impl Ctx<'_> {
             caps.push((
                 gid.clone(),
                 "irregular-moons",
-                take(IRREGULAR_CAPTURE, &mut left, &mut water),
+                take(to_giant, &mut left, &mut water),
             ));
         }
         // The rest is thrown out of the system as small bodies.
@@ -1546,7 +1547,7 @@ impl Ctx<'_> {
                 world: id,
                 earth: earth(sum6(&s)),
                 water_earth,
-                efold_myr: SPIKE_EFOLD_MYR,
+                efold_myr: fade_myr,
             });
         }
     }
@@ -1577,8 +1578,8 @@ impl Ctx<'_> {
                     &[1.0, 0.0, w.mass_earth(), MSUN_IN_EARTH * self.host],
                 )
                 .expect("hill radius block")[0];
-                let k = FEEDING_HILL * hill;
-                (w.a_au * (1.0 - k).max(0.0), w.a_au * (1.0 + k))
+                let [inner, outer] = self.laws.feeding_zone.get(&[w.a_au, hill]);
+                (inner, outer)
             })
             .collect();
         for i in 1..n {
@@ -1788,17 +1789,18 @@ impl Ctx<'_> {
         let (u1, u2, u3) = (self.ev(30), self.ev(31), self.ev(32));
         let before: f64 = self.worlds[g1].energy() + self.worlds[g2].energy();
         let lbefore: f64 = self.worlds[g1].angmom() + self.worlds[g2].angmom();
+        let from = self.worlds[g2].a_au;
+        let [inward, e1, push] = self.laws.giants_move.get(&[u1, u2, belt_m, from]);
+        let [_, e2, _] = self.laws.giants_move.get(&[u1, u3, belt_m, from]);
         {
             let w = &mut self.worlds[g1];
-            w.a_au *= 1.0 - (0.02 + 0.03 * u1);
-            w.e = 0.03 + 0.07 * u2;
+            w.a_au *= inward;
+            w.e = e1;
         }
-        let from = self.worlds[g2].a_au;
         {
             let w = &mut self.worlds[g2];
             let mw = w.mass_earth();
-            let e2 = 0.03 + 0.07 * u3;
-            let l = w.angmom() + NICE_KAPPA * belt_m * m::sqrt(from);
+            let l = w.angmom() + push;
             w.e = e2;
             w.a_au = ((l / mw) * (l / mw) / (1.0 - e2 * e2)).min(belt_a * 1.3);
         }
@@ -1827,6 +1829,7 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
         system.clone(),
         Stream::new("formation.upheaval.v1").expect("valid"),
     );
+    let laws = UpheavalLaws::held();
     let host = disc.params.host_mass;
     let t0 = g.end_myr;
     let worlds: Vec<World> = g
@@ -1858,11 +1861,7 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
                     d.unit(fnv(&[b"angles", b.id.as_bytes(), s]))
                         .clamp(1e-12, 1.0 - 1e-12)
                 };
-                [
-                    2.0 * m::PI * u(b"varpi"),
-                    2.0 * m::PI * u(b"node"),
-                    INCLINATION_SCALE_DEG * m::PI / 180.0 * m::sqrt(-2.0 * m::ln(u(b"i"))),
-                ]
+                laws.orbit_angles.get(&[u(b"varpi"), u(b"node"), u(b"i")])
             },
             version: 0,
             changed_myr: t0,
@@ -1900,13 +1899,13 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
         angmom_start: worlds.iter().map(|w| w.angmom()).sum(),
         ..Dynamics::default()
     };
-    let r_star_au = 0.004_65 * m::pow(host, 0.8);
     let mut c = Ctx {
+        laws: laws.clone(),
         d,
         system,
         host,
         v_unit: v_kep_1au() * m::sqrt(host),
-        engulf_au: (2.0 * r_star_au).max(0.005),
+        engulf_au: laws.star_reach.one(&[host]),
         worlds,
         belts,
         rogues: vec![],
@@ -1925,8 +1924,9 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
         .map(|i| c.hill(i))
         .fold(f64::INFINITY, f64::min);
     let chained = c.worlds.iter().any(|w| w.resonance.is_some());
-    let chain_break = if chained && c.d.unit(fnv(&[b"chain"])) < CHAIN_BREAK_FRACTION {
-        Some(t0 + m::pow(10.0, 2.0 * c.d.unit(fnv(&[b"chain-t"]))))
+    let [breaks, break_date] = laws.chain_break.get(&[c.d.unit(fnv(&[b"chain-t"]))]);
+    let chain_break = if chained && c.d.unit(fnv(&[b"chain"])) < breaks {
+        Some(t0 + break_date)
     } else {
         None
     };
@@ -1939,11 +1939,11 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
             .map(|b| earth(sum6(&b.solid)))
             .fold(0.0, f64::max)
     });
-    let nice = if giants.len() >= 2
-        && outer_belt > 0.0
-        && c.d.unit(fnv(&[b"nice"])) < 1.0 - m::exp(-outer_belt / NICE_BELT_EARTH)
-    {
-        Some(t0 + m::pow(10.0, 1.0 + 1.7 * c.d.unit(fnv(&[b"nice-t"]))))
+    let [crosses, cross_date] = laws
+        .giants_cross
+        .get(&[outer_belt, c.d.unit(fnv(&[b"nice-t"]))]);
+    let nice = if giants.len() >= 2 && outer_belt > 0.0 && c.d.unit(fnv(&[b"nice"])) < crosses {
+        Some(t0 + cross_date)
     } else {
         None
     };
@@ -2014,8 +2014,10 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
                             continue;
                         }
                         let sig = |w: &World| {
-                            RESIDUAL_E * v_esc_earth() * m::sqrt(w.mass_earth() / w.radius_earth())
-                                / (v_kep_1au() * m::sqrt(host / w.a_au))
+                            laws.kicked_eccentricity.one(&[
+                                v_esc_earth() * m::sqrt(w.mass_earth() / w.radius_earth()),
+                                v_kep_1au() * m::sqrt(host / w.a_au),
+                            ])
                         };
                         let key = fnv(&[b"stir", c.worlds[i].id.as_bytes()]);
                         let e1 = c.worlds[i]
@@ -2054,7 +2056,7 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
                     c.theta(b)
                 }
             };
-            if c.ev(9) < 1.0 / (1.0 + th * th) {
+            if c.ev(9) < laws.encounter_odds.get(&[th])[0] {
                 c.collide(t, i, i + 1, cause);
             } else {
                 c.scatter(t, i, i + 1, th, cause);
@@ -2073,9 +2075,9 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
     };
     for wi in 0..c.worlds.len() {
         let w = &c.worlds[wi];
-        if w.e > 0.05 && w.a_au * (1.0 - w.e) < CIRC_Q_AU {
+        let caught = c.tidal(w.a_au, w.e).filter(|_| w.e > 0.05);
+        if let Some(a2) = caught {
             let e0 = w.energy();
-            let a2 = w.a_au * (1.0 - w.e * w.e);
             let cause = w.last_event;
             let id = w.id.clone();
             let w = &mut c.worlds[wi];
@@ -2098,17 +2100,16 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
         let (u1, u2) = (c.d.unit(key(b"w")), c.d.unit(key(b"o")));
         let r = w.radius_earth() * R_EARTH_M;
         let mass = w.mass_earth() * M_EARTH_KG;
-        let p_crit_h = 2.0 * m::PI / m::sqrt(G * mass / (r * r * r)) / 3600.0;
-        let (frac, obl) = if w.is_giant() {
-            (
-                0.1 + 0.25 * u1,
-                if w.scattered { 30.0 * u2 } else { 5.0 * u2 },
-            )
-        } else if w.impacts > 0 {
-            (0.3 + 0.7 * u1, m::acos(1.0 - 2.0 * u2) * 180.0 / m::PI)
-        } else {
-            (0.05 + 0.35 * u1, 10.0 * u2)
-        };
+        let p_crit_h = laws.breakup_turn.one(&[mass, r]) / 3600.0;
+        let yes = |x: bool| if x { 1.0 } else { 0.0 };
+        let [frac, obl] = laws.birth_spin.get(&[
+            yes(w.is_giant()),
+            yes(w.impacts > 0),
+            yes(w.scattered),
+            u1,
+            u2,
+            any_way_deg(u2),
+        ]);
         w.spin_hours = p_crit_h / frac;
         w.obliquity_deg = obl;
     }

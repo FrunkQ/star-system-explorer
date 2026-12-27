@@ -1,0 +1,2996 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.upheaval",
+ "about": "What happens when the gas is gone and planets' orbits cross: collisions, near misses, belts ploughed up, spins and tilts. Every law formation's violent stage runs (package RB6).",
+ "atoms": [
+  {
+   "id": "sse.upheaval.safronov_number",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "host",
+     "letter": "Ms"
+    },
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "safronov",
+     "letter": "H"
+    }
+   ],
+   "positive": [
+    {
+     "port": "host",
+     "says": "host mass"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Safronov number Theta = (M_p/M_star)(a/R_p); Ford, E. B. and Rasio, F. A. 2008, ApJ 686, 621: collisions dominate for Theta < 1, scattering and ejection for Theta > 1. https://ui.adsabs.harvard.edu/abs/2008ApJ...686..621F"
+   ],
+   "shown": "Θ = (M_p/M★)(a/R_p)",
+   "equation": {
+    "name": "Whether a planet sweeps up what it meets or throws it away",
+    "formula": "H = m / Ms * (a / R)",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the planet’s mass, in Earths"
+     },
+     "Ms": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the mass it goes round, in Earths"
+     },
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out it is, in astronomical units"
+     },
+     "R": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the planet’s radius, in astronomical units"
+     }
+    },
+    "outputs": {
+     "H": {
+      "kind": "impact.safronov_number",
+      "unit": "1",
+      "name": "above one it throws bodies about, below one it sweeps them up"
+     }
+    },
+    "source": {
+     "text": "Safronov number Theta = (M_p/M_star)(a/R_p); Ford, E. B. and Rasio, F. A. 2008, ApJ 686, 621: collisions dominate for Theta < 1, scattering and ejection for Theta > 1",
+     "url": "https://ui.adsabs.harvard.edu/abs/2008ApJ...686..621F",
+     "where": "the Safronov number"
+    },
+    "explain": {
+     "curious": "Jupiter flings comets out of the Solar System; Earth, for the most part, just gets hit by them.",
+     "science": "Half the square of the escape speed over the orbital speed: how hard a planet can bend a passing orbit."
+    },
+    "examples": [
+     {
+      "m": 317.8,
+      "Ms": 300000.0,
+      "a": 5.2,
+      "R": 0.00048,
+      "H": 11.476111111111113
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.encounter_odds",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "safronov",
+     "letter": "H"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "hit_chance",
+     "letter": "c"
+    },
+    {
+     "port": "eject_chance",
+     "letter": "e"
+    }
+   ],
+   "params": [
+    {
+     "param": "eject_share",
+     "letter": "k",
+     "default": 0.5,
+     "range": [
+      0,
+      1
+     ],
+     "description": "share of the strongest scatterings that throw the lighter one out (see the fudge register)"
+    }
+   ],
+   "references": [
+    "Safronov number Theta = (M_p/M_star)(a/R_p); Ford, E. B. and Rasio, F. A. 2008, ApJ 686, 621: collisions dominate for Theta < 1, scattering and ejection for Theta > 1. https://ui.adsabs.harvard.edu/abs/2008ApJ...686..621F"
+   ],
+   "shown": "P_hit = 1/(1+Θ²),  P_eject = ½ Θ²/(1+Θ²)",
+   "equation": {
+    "name": "What happens when two planets' orbits cross",
+    "formula": "c = 1 / (1 + H * H)\ne = k * H * H / (1 + H * H)",
+    "inputs": {
+     "H": {
+      "kind": "impact.safronov_number",
+      "unit": "1",
+      "name": "above one it throws bodies about, below one it sweeps them up"
+     },
+     "k": {
+      "kind": "model.eject_share",
+      "unit": "1",
+      "name": "share of the strongest scatterings that throw the lighter one out"
+     }
+    },
+    "outputs": {
+     "c": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the chance they collide rather than scatter"
+     },
+     "e": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "when they scatter, the chance the lighter one is thrown out for good"
+     }
+    },
+    "source": {
+     "text": "Safronov number Theta = (M_p/M_star)(a/R_p); Ford, E. B. and Rasio, F. A. 2008, ApJ 686, 621: collisions dominate for Theta < 1, scattering and ejection for Theta > 1",
+     "url": "https://ui.adsabs.harvard.edu/abs/2008ApJ...686..621F",
+     "where": "collisions win below one, scattering above; the smooth join is a choice"
+    },
+    "explain": {
+     "curious": "Worlds without a star, rogue planets, are thrown out in encounters like these.",
+     "science": "Focused cross-sections make collisions win at small Safronov number and scattering at large; the two forms join smoothly at one."
+    },
+    "examples": [
+     {
+      "H": 2.0,
+      "c": 0.2,
+      "e": 0.4
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.crossing_time",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "spacing",
+     "letter": "D"
+    },
+    {
+     "port": "spread_draw",
+     "letter": "n"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "time",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "slope",
+     "letter": "k1",
+     "default": 0.951,
+     "range": [
+      0,
+      5
+     ],
+     "description": "powers of ten in time for each Hill radius of spacing"
+    },
+    {
+     "param": "offset",
+     "letter": "k0",
+     "default": 1.202,
+     "range": [
+      -5,
+      5
+     ],
+     "description": "powers of ten taken off"
+    },
+    {
+     "param": "spread",
+     "letter": "s",
+     "default": 0.45,
+     "range": [
+      0,
+      3
+     ],
+     "description": "how widely systems scatter about the law, powers of ten (0.4 to 0.5)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "host_mass",
+     "says": "host mass"
+    }
+   ],
+   "references": [
+    "Obertas, A., Van Laerhoven, C. and Tamayo, D. 2017, Icarus 293, 52: instability time of compact multi-planet systems of equal Earth-mass planets, log10(t/P1) = 0.951 Delta - 1.202 in mutual Hill radii (fit over 3 to 8; used here further out and for unequal masses). https://arxiv.org/abs/1703.08426"
+   ],
+   "shown": "log₁₀(t/P) = 0.951 Δ − 1.202",
+   "equation": {
+    "name": "How long a crowded row of planets stays calm",
+    "formula": "P = a ^ (3 / 2) / sqrt(M)\nl = k1 * max(D, 0) - k0 + s * n\nt = P * 10 ^ l",
+    "inputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out the inner planet is, in astronomical units"
+     },
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "D": {
+      "kind": "orbit.hill_spacing",
+      "unit": "1",
+      "name": "the gap between neighbours, in their shared Hill radii"
+     },
+     "n": {
+      "kind": "impact.normal_draw",
+      "unit": "1",
+      "name": "where this system falls in the spread of outcomes, in spreads from the middle"
+     },
+     "k1": {
+      "kind": "model.slope",
+      "unit": "1",
+      "name": "powers of ten in time for each Hill radius of spacing"
+     },
+     "k0": {
+      "kind": "model.offset",
+      "unit": "1",
+      "name": "powers of ten taken off"
+     },
+     "s": {
+      "kind": "model.spread",
+      "unit": "1",
+      "name": "how widely systems scatter about the law, powers of ten"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "growth.step_years",
+      "unit": "1",
+      "name": "until two orbits cross, in years"
+     }
+    },
+    "source": {
+     "text": "Obertas, A., Van Laerhoven, C. and Tamayo, D. 2017, Icarus 293, 52: instability time of compact multi-planet systems of equal Earth-mass planets, log10(t/P1) = 0.951 Delta - 1.202 in mutual Hill radii (fit over 3 to 8; used here further out and for unequal masses)",
+     "url": "https://arxiv.org/abs/1703.08426",
+     "where": "the fit log10(t/P1) = 0.951 Delta - 1.202"
+    },
+    "explain": {
+     "curious": "A little more elbow room buys a planetary system billions more years of peace.",
+     "science": "Neighbours' small pulls add up at random until two orbits cross; the time grows by powers of ten with their spacing."
+    },
+    "examples": [
+     {
+      "a": 0.1,
+      "M": 1.0,
+      "D": 8.0,
+      "n": 0.0,
+      "t": 80537.84411990661
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.pair_crossing",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "draw",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "time",
+     "letter": "t"
+    },
+    {
+     "port": "safe_spacing",
+     "letter": "D"
+    }
+   ],
+   "params": [
+    {
+     "param": "spread",
+     "letter": "w",
+     "default": 0.5,
+     "range": [
+      0,
+      3
+     ],
+     "description": "how widely the first meeting's date is spread, powers of ten (a choice)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "host_mass",
+     "says": "host mass"
+    }
+   ],
+   "references": [
+    "Gladman, B. 1993, Icarus 106, 247: two planets more than 2 sqrt(3) mutual Hill radii apart never cross (Hill stability). https://ui.adsabs.harvard.edu/abs/1993Icar..106..247G"
+   ],
+   "shown": "Δ < 2√3 : t = 10 to 30 orbits",
+   "equation": {
+    "name": "When two planets alone are too close to last",
+    "formula": "P = a ^ (3 / 2) / sqrt(M)\nt = P * 10 ^ (1 + w * u)\nD = 2 * sqrt(3)",
+    "inputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out the inner planet is, in astronomical units"
+     },
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "u": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "w": {
+      "kind": "model.spread",
+      "unit": "1",
+      "name": "how widely the first meeting's date is spread, powers of ten"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "growth.step_years",
+      "unit": "1",
+      "name": "until they meet, in years"
+     },
+     "D": {
+      "kind": "orbit.hill_spacing",
+      "unit": "1",
+      "name": "two planets farther apart than this never cross, in Hill radii"
+     }
+    },
+    "source": {
+     "text": "Gladman, B. 1993, Icarus 106, 247: two planets more than 2 sqrt(3) mutual Hill radii apart never cross (Hill stability)",
+     "url": "https://ui.adsabs.harvard.edu/abs/1993Icar..106..247G",
+     "where": "the Hill stability limit 2 sqrt(3); the ten or so orbits are a choice"
+    },
+    "explain": {
+     "curious": "Two planets either meet almost at once or never.",
+     "science": "Energy and angular momentum together can wall two orbits apart for ever once they are 2√3 Hill radii apart; closer, they meet within a few conjunctions."
+    },
+    "examples": [
+     {
+      "a": 1.0,
+      "M": 1.0,
+      "u": 0.5,
+      "t": 17.78279410038923,
+      "D": 3.4641016151377544
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.hit_and_run",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "small_share",
+     "letter": "f"
+    },
+    {
+     "port": "angle_sine",
+     "letter": "s"
+    },
+    {
+     "port": "speed",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sticking_speed",
+     "letter": "v"
+    },
+    {
+     "port": "loss",
+     "letter": "l"
+    }
+   ],
+   "params": [
+    {
+     "param": "fit_c1",
+     "letter": "c1",
+     "default": 2.43,
+     "range": [
+      0,
+      10
+     ],
+     "description": "a coefficient of the published fit, c1"
+    },
+    {
+     "param": "fit_c2",
+     "letter": "c2",
+     "default": 0.0408,
+     "range": [
+      0,
+      1
+     ],
+     "description": "a coefficient of the published fit, c2"
+    },
+    {
+     "param": "fit_c3",
+     "letter": "c3",
+     "default": 1.86,
+     "range": [
+      0,
+      10
+     ],
+     "description": "a coefficient of the published fit, c3"
+    },
+    {
+     "param": "fit_c4",
+     "letter": "c4",
+     "default": 1.08,
+     "range": [
+      0,
+      10
+     ],
+     "description": "a coefficient of the published fit, c4"
+    },
+    {
+     "param": "fit_power",
+     "letter": "p",
+     "default": 2.5,
+     "range": [
+      0,
+      10
+     ],
+     "description": "the published fit's power"
+    },
+    {
+     "param": "loss_per_speed",
+     "letter": "kl",
+     "default": 0.2,
+     "range": [
+      0,
+      2
+     ],
+     "description": "share of its solids the runner loses for each escape speed above one (first order)"
+    },
+    {
+     "param": "least_loss",
+     "letter": "l0",
+     "default": 0.02,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the least share the runner loses"
+    },
+    {
+     "param": "most_loss",
+     "letter": "l1",
+     "default": 0.5,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the most share the runner loses"
+    }
+   ],
+   "references": [
+    "Genda, H., Kokubo, E. and Ida, S. 2012, ApJ 744, 137: merging criterion v_cr/v_esc = 2.43 G (1-sin t)^2.5 - 0.0408 G + 1.86 (1-sin t)^2.5 + 1.08, G = (M1-M2)/(M1+M2). https://ui.adsabs.harvard.edu/abs/2012ApJ...744..137G",
+    "Asphaug, E. 2010, Chemie der Erde 70, 199: grazing impacts above the critical impact parameter are hit-and-run; the runner loses mantle. https://ui.adsabs.harvard.edu/abs/2010ChEG...70..199A"
+   ],
+   "shown": "v_cr/v_esc = 2.43 Γ(1−sin θ)^2.5 − 0.0408 Γ + 1.86 (1−sin θ)^2.5 + 1.08",
+   "equation": {
+    "name": "Whether a grazing planet sticks or skips off",
+    "formula": "g = 1 - 2 * f\nx = (1 - s) ^ p\nv = c1 * g * x - c2 * g + c3 * x + c4\nl = clamp(kl * (w - 1), l0, l1)",
+    "inputs": {
+     "f": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the lighter body’s share of the two"
+     },
+     "s": {
+      "kind": "impact.angle_sine",
+      "unit": "1",
+      "name": "the sine of the impact angle, nought for head on"
+     },
+     "w": {
+      "kind": "impact.speed_ratio",
+      "unit": "1",
+      "name": "impact speed over escape speed"
+     },
+     "c1": {
+      "kind": "model.sticking_c1",
+      "unit": "1",
+      "name": "a coefficient of the published fit, c1"
+     },
+     "c2": {
+      "kind": "model.sticking_c2",
+      "unit": "1",
+      "name": "a coefficient of the published fit, c2"
+     },
+     "c3": {
+      "kind": "model.sticking_c3",
+      "unit": "1",
+      "name": "a coefficient of the published fit, c3"
+     },
+     "c4": {
+      "kind": "model.sticking_c4",
+      "unit": "1",
+      "name": "a coefficient of the published fit, c4"
+     },
+     "p": {
+      "kind": "model.sticking_power",
+      "unit": "1",
+      "name": "the published fit's power"
+     },
+     "kl": {
+      "kind": "model.loss_per_speed",
+      "unit": "1",
+      "name": "share of its solids the runner loses for each escape speed above one"
+     },
+     "l0": {
+      "kind": "model.least_loss",
+      "unit": "1",
+      "name": "the least share the runner loses"
+     },
+     "l1": {
+      "kind": "model.most_loss",
+      "unit": "1",
+      "name": "the most share the runner loses"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "impact.speed_ratio",
+      "unit": "1",
+      "name": "slower than this they merge, over the escape speed"
+     },
+     "l": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the share of its solids the lighter one loses if it skips off"
+     }
+    },
+    "source": {
+     "text": "Genda, H., Kokubo, E. and Ida, S. 2012, ApJ 744, 137: merging criterion v_cr/v_esc = 2.43 G (1-sin t)^2.5 - 0.0408 G + 1.86 (1-sin t)^2.5 + 1.08, G = (M1-M2)/(M1+M2)",
+     "url": "https://ui.adsabs.harvard.edu/abs/2012ApJ...744..137G",
+     "where": "the merging criterion"
+    },
+    "explain": {
+     "curious": "Mercury may be the battered survivor of a hit it ran away from.",
+     "science": "A fit to thousands of simulated impacts: head-on and slow ones merge, fast and grazing ones part again, the lighter body scraped of its mantle."
+    },
+    "examples": [
+     {
+      "f": 0.3,
+      "s": 0.7,
+      "w": 1.5,
+      "v": 1.203283525456917,
+      "l": 0.1
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.largest_remnant",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "total_mass",
+     "letter": "m"
+    },
+    {
+     "port": "reduced_mass",
+     "letter": "mu"
+    },
+    {
+     "port": "speed",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "kept",
+     "letter": "k"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "params": [
+    {
+     "param": "strength",
+     "letter": "cs",
+     "default": 1.9,
+     "range": [
+      0.1,
+      20
+     ],
+     "description": "how hard fluid planets are to take apart, c*"
+    },
+    {
+     "param": "scale_density",
+     "letter": "r1",
+     "default": 1000.0,
+     "range": [
+      100,
+      10000.0
+     ],
+     "description": "the density the size R_C1 is counted at, kg/m3"
+    },
+    {
+     "param": "shatter_ratio",
+     "letter": "k1",
+     "default": 1.8,
+     "range": [
+      1,
+      2
+     ],
+     "description": "energy, over that which leaves half, beyond which little is left"
+    },
+    {
+     "param": "shatter_share",
+     "letter": "k0",
+     "default": 0.1,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the share left there"
+    },
+    {
+     "param": "shatter_power",
+     "letter": "p",
+     "default": -1.5,
+     "range": [
+      -5,
+      0
+     ],
+     "description": "how fast the share falls beyond"
+    }
+   ],
+   "positive": [
+    {
+     "port": "total_mass",
+     "says": "total mass"
+    }
+   ],
+   "references": [
+    "Leinhardt, Z. M. and Stewart, S. T. 2012, ApJ 745, 79: largest remnant M_lr/M_tot = 1 - Q_R/(2 Q*_RD), super-catastrophic 0.1 (Q_R/1.8 Q*_RD)^-1.5; Q*_RD = c* (4/5) pi rho1 G R_C1^2, c* = 1.9. https://ui.adsabs.harvard.edu/abs/2012ApJ...745...79L"
+   ],
+   "shown": "M_lr/M = 1 − Q_R/(2 Q*),  Q* = c* (4/5) π ρ₁ G R_C1²",
+   "equation": {
+    "name": "How much is left after planets collide",
+    "formula": "q = 1 / 2 * mu * v * v / m\nR = cbrt(3 * m / (4 * pi * r1))\nQ = cs * (4 / 5) * pi * r1 * G * R * R\nl = if q < k1 * Q then 1 - q / (2 * Q) else k0 * (q / (k1 * Q)) ^ p\nk = clamp(l, 0, 1)",
+    "inputs": {
+     "m": {
+      "kind": "impact.mass",
+      "unit": "kg",
+      "name": "the mass of the two together"
+     },
+     "mu": {
+      "kind": "impact.mass",
+      "unit": "kg",
+      "name": "their two masses multiplied, over their sum"
+     },
+     "v": {
+      "kind": "impact.speed_si",
+      "unit": "m s-1",
+      "name": "how fast they meet"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "cs": {
+      "kind": "model.strength",
+      "unit": "1",
+      "name": "how hard fluid planets are to take apart, c*"
+     },
+     "r1": {
+      "kind": "model.impact_scale_density",
+      "unit": "kg m-3",
+      "name": "the density the size R_C1 is counted at, kg/m3"
+     },
+     "k1": {
+      "kind": "model.shatter_ratio",
+      "unit": "1",
+      "name": "energy, over that which leaves half, beyond which little is left"
+     },
+     "k0": {
+      "kind": "model.shatter_share",
+      "unit": "1",
+      "name": "the share left there"
+     },
+     "p": {
+      "kind": "model.shatter_power",
+      "unit": "1",
+      "name": "how fast the share falls beyond"
+     }
+    },
+    "outputs": {
+     "k": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the share of the two that stays in one piece"
+     }
+    },
+    "source": {
+     "text": "Leinhardt, Z. M. and Stewart, S. T. 2012, ApJ 745, 79: largest remnant M_lr/M_tot = 1 - Q_R/(2 Q*_RD), super-catastrophic 0.1 (Q_R/1.8 Q*_RD)^-1.5; Q*_RD = c* (4/5) pi rho1 G R_C1^2, c* = 1.9",
+     "url": "https://ui.adsabs.harvard.edu/abs/2012ApJ...745...79L",
+     "where": "the universal law for the largest remnant, and beyond it the super-catastrophic law"
+    },
+    "explain": {
+     "curious": "It takes a truly enormous blow to destroy a planet: its own weight pulls the pieces back.",
+     "science": "The share left falls in a straight line with impact energy over the energy that would disperse half, then as a power once the blow is overwhelming."
+    },
+    "examples": [
+     {
+      "m": 6e+24,
+      "mu": 1e+24,
+      "v": 20000.0,
+      "k": 0.588464026019583
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.impact_air_loss",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "draw",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "loss",
+     "letter": "l"
+    }
+   ],
+   "params": [
+    {
+     "param": "least",
+     "letter": "a",
+     "default": 0.1,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the least share lost (a choice)"
+    },
+    {
+     "param": "range",
+     "letter": "b",
+     "default": 0.4,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how much more the hardest impacts take (a choice)"
+    }
+   ],
+   "references": [
+    "Leinhardt, Z. M. and Stewart, S. T. 2012, ApJ 745, 79: largest remnant M_lr/M_tot = 1 - Q_R/(2 Q*_RD), super-catastrophic 0.1 (Q_R/1.8 Q*_RD)^-1.5; Q*_RD = c* (4/5) pi rho1 G R_C1^2, c* = 1.9. https://ui.adsabs.harvard.edu/abs/2012ApJ...745...79L"
+   ],
+   "shown": "10% to 50%",
+   "equation": {
+    "name": "How much air a merging impact blows off",
+    "formula": "l = a + b * u",
+    "inputs": {
+     "u": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "a": {
+      "kind": "model.least",
+      "unit": "1",
+      "name": "the least share lost"
+     },
+     "b": {
+      "kind": "model.range",
+      "unit": "1",
+      "name": "how much more the hardest impacts take"
+     }
+    },
+    "outputs": {
+     "l": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the share of its gas the merged world loses"
+     }
+    },
+    "source": {
+     "text": "Leinhardt, Z. M. and Stewart, S. T. 2012, ApJ 745, 79: largest remnant M_lr/M_tot = 1 - Q_R/(2 Q*_RD), super-catastrophic 0.1 (Q_R/1.8 Q*_RD)^-1.5; Q*_RD = c* (4/5) pi rho1 G R_C1^2, c* = 1.9",
+     "url": "https://ui.adsabs.harvard.edu/abs/2012ApJ...745...79L",
+     "where": "not given there: the range is a choice"
+    },
+    "explain": {
+     "curious": "A world can lose its whole sky in an afternoon.",
+     "science": "The shock of a giant impact throws off part of the air; how much varies with angle and speed, and is drawn here."
+    },
+    "examples": [
+     {
+      "u": 0.5,
+      "l": 0.30000000000000004
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.impact_moon",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "angle_sine",
+     "letter": "s"
+    },
+    {
+     "port": "small_share",
+     "letter": "f"
+    },
+    {
+     "port": "chance_draw",
+     "letter": "u"
+    },
+    {
+     "port": "size_draw",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "moon_share",
+     "letter": "z"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_sine",
+     "letter": "s0",
+     "default": 0.5,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the least slanted impact that leaves a moon: the sine of 30 degrees"
+    },
+    {
+     "param": "most_sine",
+     "letter": "s1",
+     "default": 0.866,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the most slanted: the sine of 60 degrees"
+    },
+    {
+     "param": "least_share",
+     "letter": "f0",
+     "default": 0.05,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the lightest impactor that leaves a moon, share of the two"
+    },
+    {
+     "param": "most_share",
+     "letter": "f1",
+     "default": 0.5,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the heaviest"
+    },
+    {
+     "param": "chance",
+     "letter": "p",
+     "default": 1.0,
+     "range": [
+      0,
+      1
+     ],
+     "description": "chance of a moon when the impact fits"
+    },
+    {
+     "param": "least_moon",
+     "letter": "m0",
+     "default": 0.005,
+     "range": [
+      0,
+      0.5
+     ],
+     "description": "the lightest moon, share of the solids"
+    },
+    {
+     "param": "moon_range",
+     "letter": "m1",
+     "default": 0.015,
+     "range": [
+      0,
+      0.5
+     ],
+     "description": "how much more the heaviest has"
+    }
+   ],
+   "references": [
+    "Canup, R. M. 2004, Icarus 168, 433; Elser, S. et al. 2011, Icarus 214, 357: moon-forming impacts are oblique (30 to 60 degrees), impactor 5 to 50 percent of the total; a few to tens of percent of rocky planets get one. https://ui.adsabs.harvard.edu/abs/2004Icar..168..433C"
+   ],
+   "shown": "0.5 ≤ sin θ < 0.866,  0.05 ≤ γ < 0.5",
+   "equation": {
+    "name": "When a giant impact leaves a large moon",
+    "formula": "q = m0 + m1 * w\nz = if s >= s0 and s < s1 and f >= f0 and f < f1 and u < p then q else 0",
+    "inputs": {
+     "s": {
+      "kind": "impact.angle_sine",
+      "unit": "1",
+      "name": "the sine of the impact angle, nought for head on"
+     },
+     "f": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the lighter body’s share of the two"
+     },
+     "u": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "w": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "another, for the moon’s size"
+     },
+     "s0": {
+      "kind": "model.least_sine",
+      "unit": "1",
+      "name": "the least slanted impact that leaves a moon: the sine of 30 degrees"
+     },
+     "s1": {
+      "kind": "model.most_sine",
+      "unit": "1",
+      "name": "the most slanted: the sine of 60 degrees"
+     },
+     "f0": {
+      "kind": "model.least_share",
+      "unit": "1",
+      "name": "the lightest impactor that leaves a moon, share of the two"
+     },
+     "f1": {
+      "kind": "model.most_share",
+      "unit": "1",
+      "name": "the heaviest"
+     },
+     "p": {
+      "kind": "model.chance",
+      "unit": "1",
+      "name": "chance of a moon when the impact fits"
+     },
+     "m0": {
+      "kind": "model.least_moon",
+      "unit": "1",
+      "name": "the lightest moon, share of the solids"
+     },
+     "m1": {
+      "kind": "model.moon_range",
+      "unit": "1",
+      "name": "how much more the heaviest has"
+     }
+    },
+    "outputs": {
+     "z": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the moon’s share of the solids, nought for no moon"
+     }
+    },
+    "source": {
+     "text": "Canup, R. M. 2004, Icarus 168, 433; Elser, S. et al. 2011, Icarus 214, 357: moon-forming impacts are oblique (30 to 60 degrees), impactor 5 to 50 percent of the total; a few to tens of percent of rocky planets get one",
+     "url": "https://ui.adsabs.harvard.edu/abs/2004Icar..168..433C",
+     "where": "the range of angles and masses that leave a moon-forming disc"
+    },
+    "explain": {
+     "curious": "Our own Moon is thought to be the splash from a glancing blow by a world the size of Mars.",
+     "science": "A slanted merging impact throws mantle rock into orbit with enough spin to stay there and gather into a moon."
+    },
+    "examples": [
+     {
+      "s": 0.7,
+      "f": 0.12,
+      "u": 0.5,
+      "w": 0.5,
+      "z": 0.0125
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.kicked_eccentricity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "escape_speed",
+     "letter": "v"
+    },
+    {
+     "port": "orbital_speed",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "eccentricity",
+     "letter": "s"
+    }
+   ],
+   "params": [
+    {
+     "param": "kick",
+     "letter": "k",
+     "default": 0.25,
+     "range": [
+      0,
+      5
+     ],
+     "description": "the spread left, for each escape speed over orbital speed (matched to Kepler's planets, see the fudge register)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "orbital_speed",
+     "says": "orbital speed"
+    }
+   ],
+   "references": [
+    "Chatterjee, S. et al. 2008, ApJ 686, 580; Juric, M. and Tremaine, S. 2008, ApJ 686, 603: survivors of giant scattering have eccentricities near a Rayleigh distribution of width about 0.3. https://ui.adsabs.harvard.edu/abs/2008ApJ...686..580C"
+   ],
+   "shown": "σ_e = 0.25 v_esc/v_K",
+   "equation": {
+    "name": "How stretched an orbit is after a giant impact",
+    "formula": "s = k * v / w",
+    "inputs": {
+     "v": {
+      "kind": "impact.speed_kms",
+      "unit": "1",
+      "name": "the bodies’ escape speed, in kilometres a second"
+     },
+     "w": {
+      "kind": "impact.speed_kms",
+      "unit": "1",
+      "name": "their speed round the star, in kilometres a second"
+     },
+     "k": {
+      "kind": "model.kick",
+      "unit": "1",
+      "name": "the spread left, for each escape speed over orbital speed"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "orbit.eccentricity_plain",
+      "unit": "1",
+      "name": "the spread of eccentricities it leaves"
+     }
+    },
+    "source": {
+     "text": "Chatterjee, S. et al. 2008, ApJ 686, 580; Juric, M. and Tremaine, S. 2008, ApJ 686, 603: survivors of giant scattering have eccentricities near a Rayleigh distribution of width about 0.3",
+     "url": "https://ui.adsabs.harvard.edu/abs/2008ApJ...686..580C",
+     "where": "eccentricities follow a Rayleigh spread; its scale here is matched to observed systems"
+    },
+    "explain": {
+     "curious": "The more violent a system's youth, the more lopsided its orbits.",
+     "science": "Planets can only kick each other as hard as their escape speed, so the stretch left scales with it over the orbital speed."
+    },
+    "examples": [
+     {
+      "v": 11.2,
+      "w": 29.8,
+      "s": 0.09395973154362415
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.scattered_orbit",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "side_draw",
+     "letter": "c"
+    },
+    {
+     "port": "distance_draw",
+     "letter": "u"
+    },
+    {
+     "port": "touch_draw",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "outward",
+     "letter": "o"
+    },
+    {
+     "port": "distance_ratio",
+     "letter": "r"
+    },
+    {
+     "port": "touch_ratio",
+     "letter": "q"
+    }
+   ],
+   "params": [
+    {
+     "param": "outward_chance",
+     "letter": "po",
+     "default": 0.6,
+     "range": [
+      0,
+      1
+     ],
+     "description": "chance of being thrown outward"
+    },
+    {
+     "param": "out_least",
+     "letter": "k0",
+     "default": 1.3,
+     "range": [
+      1,
+      10
+     ],
+     "description": "the least far out, over the heavier one's distance"
+    },
+    {
+     "param": "out_range",
+     "letter": "k1",
+     "default": 2.7,
+     "range": [
+      0,
+      50
+     ],
+     "description": "how much farther the farthest go"
+    },
+    {
+     "param": "in_least",
+     "letter": "i0",
+     "default": 0.25,
+     "range": [
+      0.01,
+      1
+     ],
+     "description": "the closest in, over the heavier one's distance"
+    },
+    {
+     "param": "in_range",
+     "letter": "i1",
+     "default": 0.55,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how much farther the farthest of those are"
+    },
+    {
+     "param": "out_touch_least",
+     "letter": "q0",
+     "default": 0.9,
+     "range": [
+      0.1,
+      2
+     ],
+     "description": "for one thrown out, the least closest approach to the star, over the heavier one's distance"
+    },
+    {
+     "param": "out_touch_range",
+     "letter": "q1",
+     "default": 0.7,
+     "range": [
+      0,
+      2
+     ],
+     "description": "how much more it can be"
+    },
+    {
+     "param": "in_touch_least",
+     "letter": "n0",
+     "default": 0.6,
+     "range": [
+      0.1,
+      2
+     ],
+     "description": "for one thrown in, the least farthest reach, over the heavier one's distance"
+    },
+    {
+     "param": "in_touch_range",
+     "letter": "n1",
+     "default": 0.5,
+     "range": [
+      0,
+      2
+     ],
+     "description": "how much more it can be"
+    }
+   ],
+   "references": [
+    "Chatterjee, S. et al. 2008, ApJ 686, 580; Juric, M. and Tremaine, S. 2008, ApJ 686, 603: survivors of giant scattering have eccentricities near a Rayleigh distribution of width about 0.3. https://ui.adsabs.harvard.edu/abs/2008ApJ...686..580C"
+   ],
+   "shown": "a′/a = 1.3 to 4 outward, 0.25 to 0.8 inward",
+   "equation": {
+    "name": "Where a near miss throws the lighter planet",
+    "formula": "o = if c < po then 1 else 0\nr = if c < po then k0 + k1 * u else i0 + i1 * u\nq = if c < po then q0 + q1 * w else n0 + n1 * w",
+    "inputs": {
+     "c": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1, for the side"
+     },
+     "u": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "another, for how far"
+     },
+     "w": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "another, for how near the orbits still come"
+     },
+     "po": {
+      "kind": "model.outward_chance",
+      "unit": "1",
+      "name": "chance of being thrown outward"
+     },
+     "k0": {
+      "kind": "model.out_least",
+      "unit": "1",
+      "name": "the least far out, over the heavier one's distance"
+     },
+     "k1": {
+      "kind": "model.out_range",
+      "unit": "1",
+      "name": "how much farther the farthest go"
+     },
+     "i0": {
+      "kind": "model.in_least",
+      "unit": "1",
+      "name": "the closest in, over the heavier one's distance"
+     },
+     "i1": {
+      "kind": "model.in_range",
+      "unit": "1",
+      "name": "how much farther the farthest of those are"
+     },
+     "q0": {
+      "kind": "model.out_touch_least",
+      "unit": "1",
+      "name": "for one thrown out, the least closest approach to the star, over the heavier one's distance"
+     },
+     "q1": {
+      "kind": "model.out_touch_range",
+      "unit": "1",
+      "name": "how much more it can be"
+     },
+     "n0": {
+      "kind": "model.in_touch_least",
+      "unit": "1",
+      "name": "for one thrown in, the least farthest reach, over the heavier one's distance"
+     },
+     "n1": {
+      "kind": "model.in_touch_range",
+      "unit": "1",
+      "name": "how much more it can be"
+     }
+    },
+    "outputs": {
+     "o": {
+      "kind": "impact.yes_no",
+      "unit": "1",
+      "name": "one if it is thrown outward"
+     },
+     "r": {
+      "kind": "impact.distance_ratio",
+      "unit": "1",
+      "name": "its new distance over the heavier planet’s old one"
+     },
+     "q": {
+      "kind": "impact.distance_ratio",
+      "unit": "1",
+      "name": "where its orbit still touches, over the heavier planet’s new distance"
+     }
+    },
+    "source": {
+     "text": "Chatterjee, S. et al. 2008, ApJ 686, 580; Juric, M. and Tremaine, S. 2008, ApJ 686, 603: survivors of giant scattering have eccentricities near a Rayleigh distribution of width about 0.3",
+     "url": "https://ui.adsabs.harvard.edu/abs/2008ApJ...686..580C",
+     "where": "the ranges are choices that span its outcomes"
+    },
+    "explain": {
+     "curious": "Some hot Jupiters may have been thrown inward like this.",
+     "science": "After a close encounter the lighter orbit still passes near the place it happened; energy and angular momentum fix the rest."
+    },
+    "examples": [
+     {
+      "c": 0.3,
+      "u": 0.5,
+      "w": 0.5,
+      "o": 1.0,
+      "r": 2.6500000000000004,
+      "q": 1.25
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.ejection",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "orbital_speed",
+     "letter": "w"
+    },
+    {
+     "port": "draw",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "speed",
+     "letter": "v"
+    },
+    {
+     "port": "left_eccentricity",
+     "letter": "s"
+    }
+   ],
+   "params": [
+    {
+     "param": "least",
+     "letter": "a",
+     "default": 0.1,
+     "range": [
+      0,
+      2
+     ],
+     "description": "the slowest leave at this share of the orbital speed (a choice)"
+    },
+    {
+     "param": "range",
+     "letter": "b",
+     "default": 0.25,
+     "range": [
+      0,
+      2
+     ],
+     "description": "how much more the fastest have (a choice)"
+    },
+    {
+     "param": "left_spread",
+     "letter": "se",
+     "default": 0.3,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the spread of eccentricities left behind"
+    }
+   ],
+   "references": [
+    "Chatterjee, S. et al. 2008, ApJ 686, 580; Juric, M. and Tremaine, S. 2008, ApJ 686, 603: survivors of giant scattering have eccentricities near a Rayleigh distribution of width about 0.3. https://ui.adsabs.harvard.edu/abs/2008ApJ...686..580C"
+   ],
+   "shown": "v∞ = 0.1 to 0.35 v_K",
+   "equation": {
+    "name": "How fast a planet is thrown out of its system",
+    "formula": "v = w * (a + b * u)\ns = se",
+    "inputs": {
+     "w": {
+      "kind": "impact.speed_kms",
+      "unit": "1",
+      "name": "its speed round the star before, in kilometres a second"
+     },
+     "u": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "a": {
+      "kind": "model.ejection_least",
+      "unit": "1",
+      "name": "the slowest leave at this share of the orbital speed"
+     },
+     "b": {
+      "kind": "model.ejection_range",
+      "unit": "1",
+      "name": "how much more the fastest have"
+     },
+     "se": {
+      "kind": "model.left_spread",
+      "unit": "1",
+      "name": "the spread of eccentricities left behind"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "impact.speed_kms",
+      "unit": "1",
+      "name": "its speed once it is free, in kilometres a second"
+     },
+     "s": {
+      "kind": "orbit.eccentricity_plain",
+      "unit": "1",
+      "name": "the spread of eccentricities the planet that threw it is left with"
+     }
+    },
+    "source": {
+     "text": "Chatterjee, S. et al. 2008, ApJ 686, 580; Juric, M. and Tremaine, S. 2008, ApJ 686, 603: survivors of giant scattering have eccentricities near a Rayleigh distribution of width about 0.3",
+     "url": "https://ui.adsabs.harvard.edu/abs/2008ApJ...686..580C",
+     "where": "survivors have eccentricities near a Rayleigh spread of 0.3; the speeds are a choice"
+    },
+    "explain": {
+     "curious": "There may be more planets drifting between the stars than there are stars.",
+     "science": "A thrown planet barely escapes: it leaves with a fraction of its old orbital speed, and its thrower takes up the recoil."
+    },
+    "examples": [
+     {
+      "w": 13.0,
+      "u": 0.5,
+      "v": 2.9250000000000003,
+      "s": 0.3
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.belt_hits",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "escape_speed",
+     "letter": "v"
+    },
+    {
+     "port": "orbital_speed",
+     "letter": "w"
+    },
+    {
+     "port": "earth_escape",
+     "letter": "ve"
+    },
+    {
+     "port": "earth_orbital",
+     "letter": "we"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "h"
+    }
+   ],
+   "params": [
+    {
+     "param": "earth_share",
+     "letter": "p",
+     "default": 1e-06,
+     "range": [
+      0,
+      0.1
+     ],
+     "description": "the share that hits an Earth at 1 au"
+    },
+    {
+     "param": "meeting_speed",
+     "letter": "k",
+     "default": 0.3,
+     "range": [
+      0.01,
+      3
+     ],
+     "description": "how fast belt bodies meet a world, over its orbital speed (a choice)"
+    },
+    {
+     "param": "most",
+     "letter": "m",
+     "default": 0.05,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the most any one world can take"
+    }
+   ],
+   "positive": [
+    {
+     "port": "distance",
+     "says": "distance"
+    },
+    {
+     "port": "orbital_speed",
+     "says": "orbital speed"
+    }
+   ],
+   "references": [
+    "Gomes et al. 2005: the Moon received about 6e18 kg from the stirred belt; Earth about 20 times more (about 1e-6 of the belt). https://ui.adsabs.harvard.edu/abs/2005Natur.435..466G"
+   ],
+   "shown": "h = 10⁻⁶ R² (1 + v_esc²/v²) / a",
+   "equation": {
+    "name": "How many of a stirred belt's bodies hit a world",
+    "formula": "x = v / (k * w)\ny = ve / (k * we)\nh = min(p * R * R * (1 + x * x) / (1 + y * y) / a, m)",
+    "inputs": {
+     "R": {
+      "kind": "body.radius_earths",
+      "unit": "1",
+      "name": "the world’s radius, in Earths"
+     },
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out it is, in astronomical units"
+     },
+     "v": {
+      "kind": "impact.speed_kms",
+      "unit": "1",
+      "name": "its escape speed, in kilometres a second"
+     },
+     "w": {
+      "kind": "impact.speed_kms",
+      "unit": "1",
+      "name": "its speed round the star, in kilometres a second"
+     },
+     "ve": {
+      "kind": "impact.speed_kms",
+      "unit": "1",
+      "name": "Earth’s escape speed"
+     },
+     "we": {
+      "kind": "impact.speed_kms",
+      "unit": "1",
+      "name": "Earth’s speed round the Sun"
+     },
+     "p": {
+      "kind": "model.earth_share",
+      "unit": "1",
+      "name": "the share that hits an Earth at 1 au"
+     },
+     "k": {
+      "kind": "model.meeting_speed",
+      "unit": "1",
+      "name": "how fast belt bodies meet a world, over its orbital speed"
+     },
+     "m": {
+      "kind": "model.most",
+      "unit": "1",
+      "name": "the most any one world can take"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the share of the scattered belt that hits it"
+     }
+    },
+    "source": {
+     "text": "Gomes et al. 2005: the Moon received about 6e18 kg from the stirred belt; Earth about 20 times more (about 1e-6 of the belt)",
+     "url": "https://ui.adsabs.harvard.edu/abs/2005Natur.435..466G",
+     "where": "Earth's share of the late bombardment; the scaling is Opik's focused target"
+    },
+    "explain": {
+     "curious": "The Moon's great dark seas fill holes dug when the outer planets stirred up a belt.",
+     "science": "A world's target area grows with its size and with how strongly its gravity draws bodies in."
+    },
+    "examples": [
+     {
+      "R": 1.0,
+      "a": 1.0,
+      "v": 11.2,
+      "w": 29.8,
+      "ve": 11.2,
+      "we": 29.8,
+      "h": 1e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.stirred_belt",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "belt",
+     "letter": "m"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "removed",
+     "letter": "x"
+    },
+    {
+     "port": "oort",
+     "letter": "o"
+    },
+    {
+     "port": "scattered",
+     "letter": "d"
+    },
+    {
+     "port": "star",
+     "letter": "s"
+    },
+    {
+     "port": "captured",
+     "letter": "c"
+    },
+    {
+     "port": "fade_time",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "removed_share",
+     "letter": "kx",
+     "default": 0.99,
+     "range": [
+      0,
+      1
+     ],
+     "description": "share of the belt thrown out"
+    },
+    {
+     "param": "oort_share",
+     "letter": "ko",
+     "default": 0.04,
+     "range": [
+      0,
+      1
+     ],
+     "description": "share of that which ends in the comet cloud"
+    },
+    {
+     "param": "scattered_share",
+     "letter": "kd",
+     "default": 0.01,
+     "range": [
+      0,
+      1
+     ],
+     "description": "share of that which ends in the scattered disc"
+    },
+    {
+     "param": "star_share",
+     "letter": "ks",
+     "default": 0.1,
+     "range": [
+      0,
+      1
+     ],
+     "description": "share of that which falls into the star"
+    },
+    {
+     "param": "captured_share",
+     "letter": "kc",
+     "default": 1e-07,
+     "range": [
+      0,
+      0.01
+     ],
+     "description": "share of that which each giant catches as irregular moons"
+    },
+    {
+     "param": "fade",
+     "letter": "tau",
+     "default": 50.0,
+     "range": [
+      1,
+      1000
+     ],
+     "description": "e-folding time of the bombardment, millions of years (see the fudge register)"
+    }
+   ],
+   "references": [
+    "Tsiganis, K. et al. 2005, Nature 435, 459; Gomes, R. et al. 2005, Nature 435, 466; Nesvorny, D. 2018, ARA&A 56, 137: giants crossing a resonance stir the outer belt, removing about 99 percent of it, between a few and about 500 Myr after the gas. https://ui.adsabs.harvard.edu/abs/2005Natur.435..459T",
+    "Vokrouhlicky, D., Nesvorny, D. and Dones, L. 2019, AJ 157, 181: a few percent of scattered planetesimals end in the Oort cloud. https://ui.adsabs.harvard.edu/abs/2019AJ....157..181V",
+    "Nesvorny, D., Vokrouhlicky, D. and Morbidelli, A. 2007, AJ 133, 1962: irregular moons captured in encounters during the instability. https://ui.adsabs.harvard.edu/abs/2007AJ....133.1962N"
+   ],
+   "shown": "99% removed; 4% of it to the Oort cloud",
+   "equation": {
+    "name": "Where a belt goes when a giant ploughs through it",
+    "formula": "x = m * kx\no = ko\nd = kd\ns = ks\nc = kc\nt = tau",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the belt’s mass, in Earths"
+     },
+     "kx": {
+      "kind": "model.removed_share",
+      "unit": "1",
+      "name": "share of the belt thrown out"
+     },
+     "ko": {
+      "kind": "model.oort_share",
+      "unit": "1",
+      "name": "share of that which ends in the comet cloud"
+     },
+     "kd": {
+      "kind": "model.scattered_share",
+      "unit": "1",
+      "name": "share of that which ends in the scattered disc"
+     },
+     "ks": {
+      "kind": "model.star_share",
+      "unit": "1",
+      "name": "share of that which falls into the star"
+     },
+     "kc": {
+      "kind": "model.captured_share",
+      "unit": "1",
+      "name": "share of that which each giant catches as irregular moons"
+     },
+     "tau": {
+      "kind": "model.fade",
+      "unit": "1",
+      "name": "e-folding time of the bombardment, millions of years"
+     }
+    },
+    "outputs": {
+     "x": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "how much is thrown out of the belt, in Earths"
+     },
+     "o": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the share of that which ends in the comet cloud"
+     },
+     "d": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the share which ends in the scattered disc"
+     },
+     "s": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the share which falls into the star"
+     },
+     "c": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the share each giant catches as irregular moons"
+     },
+     "t": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "how long the bombardment takes to fade, in millions of years"
+     }
+    },
+    "source": {
+     "text": "Tsiganis, K. et al. 2005, Nature 435, 459; Gomes, R. et al. 2005, Nature 435, 466; Nesvorny, D. 2018, ARA&A 56, 137: giants crossing a resonance stir the outer belt, removing about 99 percent of it, between a few and about 500 Myr after the gas",
+     "url": "https://ui.adsabs.harvard.edu/abs/2005Natur.435..459T",
+     "where": "about 99 percent of the belt goes"
+    },
+    "explain": {
+     "curious": "Our Kuiper belt is the last hundredth of what was once there.",
+     "science": "A migrating giant puts almost every belt body on a planet-crossing orbit; most leave for good, a few find a haven."
+    },
+    "examples": [
+     {
+      "m": 35.0,
+      "x": 34.65,
+      "o": 0.04,
+      "d": 0.01,
+      "s": 0.1,
+      "c": 1e-07,
+      "t": 50.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.chain_break",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "draw",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "chance",
+     "letter": "p"
+    },
+    {
+     "port": "date",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "broken_share",
+     "letter": "k",
+     "default": 0.9,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the share of chains that break"
+    },
+    {
+     "param": "date_range",
+     "letter": "w",
+     "default": 2.0,
+     "range": [
+      0,
+      5
+     ],
+     "description": "the latest date, a power of ten in millions of years"
+    }
+   ],
+   "references": [
+    "Izidoro, A. et al. 2017, MNRAS 470, 1750; 2021, A&A 650, A152: about 90 to 95 percent of resonant chains break after the gas leaves, mostly within 100 Myr. https://ui.adsabs.harvard.edu/abs/2017MNRAS.470.1750I"
+   ],
+   "shown": "90% break, within 100 Myr",
+   "equation": {
+    "name": "When a locked chain of planets breaks",
+    "formula": "p = k\nt = 10 ^ (w * u)",
+    "inputs": {
+     "u": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "k": {
+      "kind": "model.broken_share",
+      "unit": "1",
+      "name": "the share of chains that break"
+     },
+     "w": {
+      "kind": "model.date_range",
+      "unit": "1",
+      "name": "the latest date, a power of ten in millions of years"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the chance the chain breaks at all"
+     },
+     "t": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "when, in millions of years after the gas goes"
+     }
+    },
+    "source": {
+     "text": "Izidoro, A. et al. 2017, MNRAS 470, 1750; 2021, A&A 650, A152: about 90 to 95 percent of resonant chains break after the gas leaves, mostly within 100 Myr",
+     "url": "https://ui.adsabs.harvard.edu/abs/2017MNRAS.470.1750I",
+     "where": "about 90 to 95 percent of chains break"
+    },
+    "explain": {
+     "curious": "TRAPPIST-1's seven worlds still keep the rhythm most systems lose.",
+     "science": "Gas parks planets in step with each other; once it goes, small pulls grow until most chains fall apart."
+    },
+    "examples": [
+     {
+      "u": 0.5,
+      "p": 0.9,
+      "t": 10.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.giants_cross",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "belt",
+     "letter": "m"
+    },
+    {
+     "port": "draw",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "chance",
+     "letter": "p"
+    },
+    {
+     "port": "date",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "belt_scale",
+     "letter": "m0",
+     "default": 10.0,
+     "range": [
+      0.1,
+      100
+     ],
+     "description": "the belt mass that makes it likely, in Earths"
+    },
+    {
+     "param": "date_range",
+     "letter": "w",
+     "default": 1.7,
+     "range": [
+      0,
+      5
+     ],
+     "description": "how widely the dates spread, powers of ten"
+    }
+   ],
+   "references": [
+    "Tsiganis, K. et al. 2005, Nature 435, 459; Gomes, R. et al. 2005, Nature 435, 466; Nesvorny, D. 2018, ARA&A 56, 137: giants crossing a resonance stir the outer belt, removing about 99 percent of it, between a few and about 500 Myr after the gas. https://ui.adsabs.harvard.edu/abs/2005Natur.435..459T"
+   ],
+   "shown": "P = 1 − e^(−M_belt/10 M⊕)",
+   "equation": {
+    "name": "Whether giant planets fall out of step late",
+    "formula": "p = 1 - exp(-m / m0)\nt = 10 ^ (1 + w * u)",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the belt outside the giants, in Earths"
+     },
+     "u": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "m0": {
+      "kind": "model.belt_scale",
+      "unit": "1",
+      "name": "the belt mass that makes it likely, in Earths"
+     },
+     "w": {
+      "kind": "model.date_range",
+      "unit": "1",
+      "name": "how widely the dates spread, powers of ten"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the chance the giants are driven through a resonance"
+     },
+     "t": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "when, in millions of years after the gas goes"
+     }
+    },
+    "source": {
+     "text": "Tsiganis, K. et al. 2005, Nature 435, 459; Gomes, R. et al. 2005, Nature 435, 466; Nesvorny, D. 2018, ARA&A 56, 137: giants crossing a resonance stir the outer belt, removing about 99 percent of it, between a few and about 500 Myr after the gas",
+     "url": "https://ui.adsabs.harvard.edu/abs/2005Natur.435..459T",
+     "where": "the giants cross a resonance between a few and about 500 Myr after the gas"
+    },
+    "explain": {
+     "curious": "Jupiter and Saturn may once have fallen into step and thrown the outer Solar System into chaos.",
+     "science": "Trading energy with a heavy outer belt slowly pulls the giants apart until two of them cross a resonance."
+    },
+    "examples": [
+     {
+      "m": 35.0,
+      "u": 0.5,
+      "p": 0.9698026165776815,
+      "t": 70.79457843841381
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.giants_move",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "inner_draw",
+     "letter": "u"
+    },
+    {
+     "port": "stretch_draw",
+     "letter": "w"
+    },
+    {
+     "port": "belt",
+     "letter": "m"
+    },
+    {
+     "port": "distance",
+     "letter": "x"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "inward_ratio",
+     "letter": "r"
+    },
+    {
+     "port": "eccentricity",
+     "letter": "e"
+    },
+    {
+     "port": "swing",
+     "letter": "l"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_shift",
+     "letter": "a",
+     "default": 0.02,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the least the inner giant moves in, share of its distance"
+    },
+    {
+     "param": "shift_range",
+     "letter": "b",
+     "default": 0.03,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how much more it can move"
+    },
+    {
+     "param": "least_stretch",
+     "letter": "e0",
+     "default": 0.03,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the least eccentricity left"
+    },
+    {
+     "param": "stretch_range",
+     "letter": "e1",
+     "default": 0.07,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how much more it can be"
+    },
+    {
+     "param": "belt_push",
+     "letter": "k",
+     "default": 0.1,
+     "range": [
+      0,
+      5
+     ],
+     "description": "angular momentum gained for each belt mass and root distance"
+    }
+   ],
+   "references": [
+    "Malhotra, R. 1995, AJ 110, 420: an outer giant migrates outward by scattering belt planetesimals (about 17 Earth masses moved 20 to 30 AU through a 35 Earth-mass belt). https://ui.adsabs.harvard.edu/abs/1995AJ....110..420M"
+   ],
+   "shown": "ΔL = 0.1 M_belt √a",
+   "equation": {
+    "name": "How giant planets shift when they cross a resonance",
+    "formula": "r = 1 - (a + b * u)\ne = e0 + e1 * w\nl = k * m * sqrt(x)",
+    "inputs": {
+     "u": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "w": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "another, for the stretch"
+     },
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the belt’s mass, in Earths"
+     },
+     "x": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out the outer giant is, in astronomical units"
+     },
+     "a": {
+      "kind": "model.least_shift",
+      "unit": "1",
+      "name": "the least the inner giant moves in, share of its distance"
+     },
+     "b": {
+      "kind": "model.shift_range",
+      "unit": "1",
+      "name": "how much more it can move"
+     },
+     "e0": {
+      "kind": "model.least_stretch",
+      "unit": "1",
+      "name": "the least eccentricity left"
+     },
+     "e1": {
+      "kind": "model.stretch_range",
+      "unit": "1",
+      "name": "how much more it can be"
+     },
+     "k": {
+      "kind": "model.belt_push",
+      "unit": "1",
+      "name": "angular momentum gained for each belt mass and root distance"
+     }
+    },
+    "outputs": {
+     "r": {
+      "kind": "impact.distance_ratio",
+      "unit": "1",
+      "name": "the inner giant’s new distance over its old"
+     },
+     "e": {
+      "kind": "orbit.eccentricity_plain",
+      "unit": "1",
+      "name": "the stretch a giant’s orbit is left with"
+     },
+     "l": {
+      "kind": "orbit.swing_earths",
+      "unit": "1",
+      "name": "the angular momentum the outer giant gains from the belt, in Earth masses times root au"
+     }
+    },
+    "source": {
+     "text": "Malhotra, R. 1995, AJ 110, 420: an outer giant migrates outward by scattering belt planetesimals (about 17 Earth masses moved 20 to 30 AU through a 35 Earth-mass belt)",
+     "url": "https://ui.adsabs.harvard.edu/abs/1995AJ....110..420M",
+     "where": "Neptune's outward migration"
+    },
+    "explain": {
+     "curious": "Neptune ploughed outward for billions of kilometres, sweeping Pluto along.",
+     "science": "Each belt body thrown inward pushes the outer giant a little outward; the inner giant pays with a small step in."
+    },
+    "examples": [
+     {
+      "u": 0.5,
+      "w": 0.5,
+      "m": 35.0,
+      "x": 20.0,
+      "r": 0.965,
+      "e": 0.065,
+      "l": 15.652475842498529
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.star_reach",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "host_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "distance",
+     "letter": "r"
+    }
+   ],
+   "params": [
+    {
+     "param": "sun_radius",
+     "letter": "k",
+     "default": 0.00465,
+     "range": [
+      0.0001,
+      0.1
+     ],
+     "description": "the Sun's radius, in astronomical units"
+    },
+    {
+     "param": "mass_power",
+     "letter": "p",
+     "default": 0.8,
+     "range": [
+      0,
+      3
+     ],
+     "description": "how a young star's size grows with its mass"
+    },
+    {
+     "param": "least",
+     "letter": "r0",
+     "default": 0.005,
+     "range": [
+      0,
+      1
+     ],
+     "description": "never closer than this, in astronomical units"
+    }
+   ],
+   "positive": [
+    {
+     "port": "host_mass",
+     "says": "host mass"
+    }
+   ],
+   "references": [
+    "Demircan, O. and Kahraman, G. 1991, Ap&SS 181, 313: star radii against mass (the power used here, 0.8, is the usual rounding). https://ui.adsabs.harvard.edu/abs/1991Ap%26SS.181..313D"
+   ],
+   "shown": "R★ = 0.00465 au (M/M☉)^0.8",
+   "equation": {
+    "name": "How close a planet can come before its star swallows it",
+    "formula": "R = k * M ^ p\nr = max(2 * R, r0)",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "k": {
+      "kind": "model.star_radius_au",
+      "unit": "1",
+      "name": "the Sun's radius, in astronomical units"
+     },
+     "p": {
+      "kind": "model.star_radius_power",
+      "unit": "1",
+      "name": "how a young star's size grows with its mass"
+     },
+     "r0": {
+      "kind": "model.least",
+      "unit": "1",
+      "name": "never closer than this, in astronomical units"
+     }
+    },
+    "outputs": {
+     "r": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "closer than this the star has it, in astronomical units"
+     }
+    },
+    "source": {
+     "text": "Demircan, O. and Kahraman, G. 1991, Ap&SS 181, 313: star radii against mass (the power used here, 0.8, is the usual rounding)",
+     "url": "https://ui.adsabs.harvard.edu/abs/1991Ap%26SS.181..313D",
+     "where": "the main-sequence mass and radius relation, rounded"
+    },
+    "explain": {
+     "curious": "Some stars carry the ash of planets they have eaten.",
+     "science": "Two star radii stands for the distance at which gas drag and tides finish the job."
+    },
+    "examples": [
+     {
+      "M": 1.0,
+      "r": 0.0093
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.tidal_circle",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "eccentricity",
+     "letter": "e"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "caught",
+     "letter": "x"
+    },
+    {
+     "port": "circle",
+     "letter": "c"
+    }
+   ],
+   "params": [
+    {
+     "param": "reach",
+     "letter": "q0",
+     "default": 0.05,
+     "range": [
+      0,
+      1
+     ],
+     "description": "closest approach below which tides win, in astronomical units"
+    }
+   ],
+   "references": [
+    "Ford, E. B. and Rasio, F. A. 2006, ApJ 638, L45: planets scattered onto orbits with pericentre below about 0.05 AU circularise by tides at about twice the pericentre. https://ui.adsabs.harvard.edu/abs/2006ApJ...638L..45F"
+   ],
+   "shown": "q < 0.05 au : a′ = a (1 − e²)",
+   "equation": {
+    "name": "Where a planet on a plunging orbit ends up",
+    "formula": "q = a * (1 - e)\nx = if q < q0 then 1 else 0\nc = a * (1 - e * e)",
+    "inputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "its mean distance, in astronomical units"
+     },
+     "e": {
+      "kind": "orbit.eccentricity_plain",
+      "unit": "1",
+      "name": "how stretched its orbit is"
+     },
+     "q0": {
+      "kind": "model.reach",
+      "unit": "1",
+      "name": "closest approach below which tides win, in astronomical units"
+     }
+    },
+    "outputs": {
+     "x": {
+      "kind": "impact.yes_no",
+      "unit": "1",
+      "name": "one if the star’s tides round its orbit off"
+     },
+     "c": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the distance of the round orbit it ends on, in astronomical units"
+     }
+    },
+    "source": {
+     "text": "Ford, E. B. and Rasio, F. A. 2006, ApJ 638, L45: planets scattered onto orbits with pericentre below about 0.05 AU circularise by tides at about twice the pericentre",
+     "url": "https://ui.adsabs.harvard.edu/abs/2006ApJ...638L..45F",
+     "where": "pericentres below about 0.05 au are rounded off, at about twice the pericentre"
+    },
+    "explain": {
+     "curious": "This may be how some giant planets came to circle their stars in days.",
+     "science": "Each close pass raises tides that drain the orbit's energy but not its angular momentum, so it shrinks to a circle."
+    },
+    "examples": [
+     {
+      "a": 5.0,
+      "e": 0.995,
+      "x": 1.0,
+      "c": 0.04987499999999978
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.feeding_zone",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "hill_share",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "inner",
+     "letter": "i"
+    },
+    {
+     "port": "outer",
+     "letter": "o"
+    }
+   ],
+   "params": [
+    {
+     "param": "half_width",
+     "letter": "b",
+     "default": 5.0,
+     "range": [
+      0,
+      30
+     ],
+     "description": "the lane's half width, in Hill radii"
+    }
+   ],
+   "references": [
+    "Kokubo, E. and Ida, S. 1998, Icarus 131, 171; 2000, Icarus 143, 15: oligarchic protoplanets clear feeding zones and stay about 10 Hill radii apart. https://ui.adsabs.harvard.edu/abs/1998Icar..131..171K"
+   ],
+   "shown": "a (1 ± 5 r_H)",
+   "equation": {
+    "name": "How wide a lane a planet keeps clear",
+    "formula": "k = b * h\ni = a * max(1 - k, 0)\no = a * (1 + k)",
+    "inputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out it is, in astronomical units"
+     },
+     "h": {
+      "kind": "orbit.hill_share",
+      "unit": "1",
+      "name": "its Hill radius over its distance"
+     },
+     "b": {
+      "kind": "model.half_width",
+      "unit": "1",
+      "name": "the lane's half width, in Hill radii"
+     }
+    },
+    "outputs": {
+     "i": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the lane’s inner edge, in astronomical units"
+     },
+     "o": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the lane’s outer edge, in astronomical units"
+     }
+    },
+    "source": {
+     "text": "Kokubo, E. and Ida, S. 1998, Icarus 131, 171; 2000, Icarus 143, 15: oligarchic protoplanets clear feeding zones and stay about 10 Hill radii apart",
+     "url": "https://ui.adsabs.harvard.edu/abs/1998Icar..131..171K",
+     "where": "protoplanets stay about 10 Hill radii apart"
+    },
+    "explain": {
+     "curious": "The gap between Mars and Jupiter is partly Jupiter's doing.",
+     "science": "Bodies within a few Hill radii are pulled in or thrown out within a few passes."
+    },
+    "examples": [
+     {
+      "a": 5.2,
+      "h": 0.0683,
+      "i": 3.4242,
+      "o": 6.9758
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.orbit_angles",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "direction_draw",
+     "letter": "u"
+    },
+    {
+     "port": "node_draw",
+     "letter": "v"
+    },
+    {
+     "port": "tilt_draw",
+     "letter": "x"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "pericentre",
+     "letter": "w"
+    },
+    {
+     "port": "node",
+     "letter": "n"
+    },
+    {
+     "port": "inclination",
+     "letter": "i"
+    }
+   ],
+   "params": [
+    {
+     "param": "tilt_spread",
+     "letter": "k",
+     "default": 1.5,
+     "range": [
+      0,
+      90
+     ],
+     "description": "the spread of tilts, in degrees"
+    }
+   ],
+   "positive": [
+    {
+     "port": "tilt_draw",
+     "says": "tilt draw"
+    }
+   ],
+   "references": [
+    "Fabrycky, D. C. et al. 2014, ApJ 790, 146: compact systems of planets are flat to about 1 to 2 degrees. https://ui.adsabs.harvard.edu/abs/2014ApJ...790..146F"
+   ],
+   "shown": "i ~ Rayleigh(1.5°)",
+   "equation": {
+    "name": "How newborn planets' orbits lie",
+    "formula": "w = 2 * pi * u\nn = 2 * pi * v\ni = k * pi / (6 * 30) * sqrt(-2 * ln(x))",
+    "inputs": {
+     "u": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "v": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "another, for where it crosses the plane"
+     },
+     "x": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "another, for the tilt"
+     },
+     "k": {
+      "kind": "model.tilt_spread",
+      "unit": "1",
+      "name": "the spread of tilts, in degrees"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "orbit.angle_radians",
+      "unit": "1",
+      "name": "the direction of its closest approach"
+     },
+     "n": {
+      "kind": "orbit.angle_radians",
+      "unit": "1",
+      "name": "where it crosses the system’s plane"
+     },
+     "i": {
+      "kind": "orbit.angle_radians",
+      "unit": "1",
+      "name": "its tilt to the system’s plane"
+     }
+    },
+    "source": {
+     "text": "Fabrycky, D. C. et al. 2014, ApJ 790, 146: compact systems of planets are flat to about 1 to 2 degrees",
+     "url": "https://ui.adsabs.harvard.edu/abs/2014ApJ...790..146F",
+     "where": "mutual inclinations of compact systems"
+    },
+    "explain": {
+     "curious": "Planetary systems are flatter than a pizza.",
+     "science": "Directions are even all round; tilts follow the spread two small random parts give together."
+    },
+    "examples": [
+     {
+      "u": 0.25,
+      "v": 0.5,
+      "x": 0.5,
+      "w": 1.5707963267948966,
+      "n": 3.141592653589793,
+      "i": 0.0308245223083134
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.birth_spin",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "giant",
+     "letter": "g"
+    },
+    {
+     "port": "struck",
+     "letter": "h"
+    },
+    {
+     "port": "scattered",
+     "letter": "s"
+    },
+    {
+     "port": "spin_draw",
+     "letter": "u"
+    },
+    {
+     "port": "tilt_draw",
+     "letter": "v"
+    },
+    {
+     "port": "any_way",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "spin",
+     "letter": "f"
+    },
+    {
+     "port": "tilt",
+     "letter": "o"
+    }
+   ],
+   "params": [
+    {
+     "param": "giant_least",
+     "letter": "g0",
+     "default": 0.1,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the slowest giants, share of breakup"
+    },
+    {
+     "param": "giant_range",
+     "letter": "g1",
+     "default": 0.25,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how much faster the fastest are"
+    },
+    {
+     "param": "struck_least",
+     "letter": "h0",
+     "default": 0.3,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the slowest struck worlds, share of breakup"
+    },
+    {
+     "param": "struck_range",
+     "letter": "h1",
+     "default": 0.7,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how much faster the fastest are"
+    },
+    {
+     "param": "calm_least",
+     "letter": "c0",
+     "default": 0.05,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the slowest quiet worlds, share of breakup"
+    },
+    {
+     "param": "calm_range",
+     "letter": "c1",
+     "default": 0.35,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how much faster the fastest are"
+    },
+    {
+     "param": "scattered_tilt",
+     "letter": "ts",
+     "default": 30.0,
+     "range": [
+      0,
+      180
+     ],
+     "description": "the most a scattered giant leans, degrees"
+    },
+    {
+     "param": "giant_tilt",
+     "letter": "tg",
+     "default": 5.0,
+     "range": [
+      0,
+      180
+     ],
+     "description": "the most a quiet giant leans, degrees"
+    },
+    {
+     "param": "calm_tilt",
+     "letter": "tc",
+     "default": 10.0,
+     "range": [
+      0,
+      180
+     ],
+     "description": "the most a quiet rocky world leans, degrees"
+    }
+   ],
+   "references": [
+    "Kokubo, E. and Genda, H. 2010, ApJ 714, L21: after giant impacts, spins are near the critical rate and obliquities isotropic. https://ui.adsabs.harvard.edu/abs/2010ApJ...714L..21K",
+    "Bryan, M. L. et al. 2018, Nature Astronomy 2, 138: planetary-mass companions spin at about 0.1 to 0.3 of breakup. https://ui.adsabs.harvard.edu/abs/2018NatAs...2..138B"
+   ],
+   "shown": "giants 0.1 to 0.35, struck worlds 0.3 to 1 of breakup",
+   "equation": {
+    "name": "How a newborn planet spins and leans",
+    "formula": "f = if g > 0 then g0 + g1 * u else if h > 0 then h0 + h1 * u else c0 + c1 * u\no = if g > 0 then (if s > 0 then ts * v else tg * v) else if h > 0 then r else tc * v",
+    "inputs": {
+     "g": {
+      "kind": "impact.yes_no",
+      "unit": "1",
+      "name": "one for a giant planet"
+     },
+     "h": {
+      "kind": "impact.yes_no",
+      "unit": "1",
+      "name": "one if a giant impact made it"
+     },
+     "s": {
+      "kind": "impact.yes_no",
+      "unit": "1",
+      "name": "one if a near miss moved it"
+     },
+     "u": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "v": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "another, for the lean"
+     },
+     "r": {
+      "kind": "body.tilt_degrees",
+      "unit": "1",
+      "name": "a lean drawn from every direction alike, in degrees"
+     },
+     "g0": {
+      "kind": "model.giant_least",
+      "unit": "1",
+      "name": "the slowest giants, share of breakup"
+     },
+     "g1": {
+      "kind": "model.giant_range",
+      "unit": "1",
+      "name": "how much faster the fastest are"
+     },
+     "h0": {
+      "kind": "model.struck_least",
+      "unit": "1",
+      "name": "the slowest struck worlds, share of breakup"
+     },
+     "h1": {
+      "kind": "model.struck_range",
+      "unit": "1",
+      "name": "how much faster the fastest are"
+     },
+     "c0": {
+      "kind": "model.calm_least",
+      "unit": "1",
+      "name": "the slowest quiet worlds, share of breakup"
+     },
+     "c1": {
+      "kind": "model.calm_range",
+      "unit": "1",
+      "name": "how much faster the fastest are"
+     },
+     "ts": {
+      "kind": "model.scattered_tilt",
+      "unit": "1",
+      "name": "the most a scattered giant leans, degrees"
+     },
+     "tg": {
+      "kind": "model.giant_tilt",
+      "unit": "1",
+      "name": "the most a quiet giant leans, degrees"
+     },
+     "tc": {
+      "kind": "model.calm_tilt",
+      "unit": "1",
+      "name": "the most a quiet rocky world leans, degrees"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "its spin over the fastest it could hold together at"
+     },
+     "o": {
+      "kind": "body.tilt_degrees",
+      "unit": "1",
+      "name": "its lean, in degrees"
+     }
+    },
+    "source": {
+     "text": "Kokubo, E. and Genda, H. 2010, ApJ 714, L21: after giant impacts, spins are near the critical rate and obliquities isotropic",
+     "url": "https://ui.adsabs.harvard.edu/abs/2010ApJ...714L..21K",
+     "where": "spins near critical, leans every way alike"
+    },
+    "explain": {
+     "curious": "Uranus lies on its side, and a giant impact is the usual suspect.",
+     "science": "The last big blow sets a rocky world's spin and lean; giants keep a tenth to a third of breakup from the gas they drank."
+    },
+    "examples": [
+     {
+      "g": 0.0,
+      "h": 1.0,
+      "s": 0.0,
+      "u": 0.5,
+      "v": 0.5,
+      "r": 60.0,
+      "f": 0.6499999999999999,
+      "o": 60.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.upheaval.breakup_turn",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "turn",
+     "letter": "P"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Kokubo, E. and Genda, H. 2010, ApJ 714, L21: after giant impacts, spins are near the critical rate and obliquities isotropic. https://ui.adsabs.harvard.edu/abs/2010ApJ...714L..21K"
+   ],
+   "shown": "P = 2π √(R³/GM)",
+   "equation": {
+    "name": "The fastest a world can turn and hold together",
+    "formula": "P = 2 * pi / sqrt(G * m / (R * R * R))",
+    "inputs": {
+     "m": {
+      "kind": "impact.mass",
+      "unit": "kg",
+      "name": "the world’s mass"
+     },
+     "R": {
+      "kind": "body.size",
+      "unit": "m",
+      "name": "the world’s radius"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "body.turn_time",
+      "unit": "s",
+      "name": "the shortest day it could have"
+     }
+    },
+    "source": {
+     "text": "Kokubo, E. and Genda, H. 2010, ApJ 714, L21: after giant impacts, spins are near the critical rate and obliquities isotropic",
+     "url": "https://ui.adsabs.harvard.edu/abs/2010ApJ...714L..21K",
+     "where": "the critical spin"
+    },
+    "explain": {
+     "curious": "Turn Earth once in 84 minutes and its equator would float away.",
+     "science": "At this rate the ground at the equator is in orbit."
+    },
+    "examples": [
+     {
+      "m": 5e+24,
+      "R": 6000000.0,
+      "P": 5054.973461967999
+     }
+    ]
+   }
+  }
+ ]
+}

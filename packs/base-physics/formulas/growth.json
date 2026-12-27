@@ -1,0 +1,1830 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.growth",
+ "about": "How planets grow in a disc: seeds, pebbles, gas, gaps and drift. Every law formation's growth stage runs (package RB6).",
+ "atoms": [
+  {
+   "id": "sse.growth.pebble_isolation_mass",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "thickness",
+     "letter": "h"
+    },
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "viscosity",
+     "letter": "al"
+    },
+    {
+     "port": "pebble_size",
+     "letter": "St"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mass",
+     "letter": "Mi"
+    }
+   ],
+   "params": [
+    {
+     "param": "scale_mass",
+     "letter": "Mr",
+     "default": 25.0,
+     "range": [
+      1,
+      200
+     ],
+     "description": "the mass in a disc 0.05 thick, in Earths"
+    },
+    {
+     "param": "scale_thickness",
+     "letter": "h0",
+     "default": 0.05,
+     "range": [
+      0.005,
+      0.5
+     ],
+     "description": "the thickness the fit is given at"
+    },
+    {
+     "param": "scale_viscosity",
+     "letter": "alr",
+     "default": 0.001,
+     "range": [
+      1e-06,
+      0.1
+     ],
+     "description": "the viscosity the fit is given at"
+    },
+    {
+     "param": "viscous_part",
+     "letter": "c4",
+     "default": 0.34,
+     "range": [
+      0,
+      5
+     ],
+     "description": "how much of the fit follows the viscosity"
+    },
+    {
+     "param": "steady_part",
+     "letter": "c0",
+     "default": 0.66,
+     "range": [
+      0,
+      5
+     ],
+     "description": "how much of the fit does not"
+    },
+    {
+     "param": "diffusion",
+     "letter": "lam",
+     "default": 0.00476,
+     "range": [
+      1e-05,
+      1
+     ],
+     "description": "how strongly stirring leaks pebbles past the dam"
+    }
+   ],
+   "references": [
+    "Bitsch, B. et al. 2018, A&A 612, A30: pebble isolation mass 25 Earth masses (h/0.05)^3 (0.34 (log 0.001 / log alpha)^4 + 0.66) (eqs. 10-11) plus the diffusion term alpha/(2 St)/lambda (eq. 26); the (M/M_sun) scaling is an extrapolation. https://arxiv.org/abs/1801.02341"
+   ],
+   "shown": "M_iso = (25 + α / (2 St λ)) (h/0.05)³ (0.34 (log α₃/log α)⁴ + 0.66) M",
+   "equation": {
+    "name": "How heavy a planet must be to dam the stream of pebbles",
+    "formula": "la = log10(alr) / log10(al)\nv = c4 * la * la * la * la + c0\nf = (h / h0) ^ 3 * v\nd = al / (2 * St) / lam\nMi = (Mr + d) * f * M",
+    "inputs": {
+     "h": {
+      "kind": "disc.thickness",
+      "unit": "1",
+      "name": "half thickness of the disc over its distance out"
+     },
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "al": {
+      "kind": "disc.viscosity",
+      "unit": "1",
+      "name": "how strongly the gas rubs, Shakura and Sunyaev’s alpha"
+     },
+     "St": {
+      "kind": "growth.stokes_number",
+      "unit": "1",
+      "name": "how freely pebbles drift through the gas, their Stokes number"
+     },
+     "Mr": {
+      "kind": "model.scale_mass",
+      "unit": "1",
+      "name": "the mass in a disc 0.05 thick, in Earths"
+     },
+     "h0": {
+      "kind": "model.scale_thickness",
+      "unit": "1",
+      "name": "the thickness the fit is given at"
+     },
+     "alr": {
+      "kind": "model.scale_viscosity",
+      "unit": "1",
+      "name": "the viscosity the fit is given at"
+     },
+     "c4": {
+      "kind": "model.viscous_part",
+      "unit": "1",
+      "name": "how much of the fit follows the viscosity"
+     },
+     "c0": {
+      "kind": "model.steady_part",
+      "unit": "1",
+      "name": "how much of the fit does not"
+     },
+     "lam": {
+      "kind": "model.diffusion",
+      "unit": "1",
+      "name": "how strongly stirring leaks pebbles past the dam"
+     }
+    },
+    "outputs": {
+     "Mi": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the mass that holds the pebbles back, in Earths"
+     }
+    },
+    "source": {
+     "text": "Bitsch, B. et al. 2018, A&A 612, A30: pebble isolation mass 25 Earth masses (h/0.05)^3 (0.34 (log 0.001 / log alpha)^4 + 0.66) (eqs. 10-11) plus the diffusion term alpha/(2 St)/lambda (eq. 26); the (M/M_sun) scaling is an extrapolation",
+     "url": "https://arxiv.org/abs/1801.02341",
+     "where": "eqs. 10, 11 and 26"
+    },
+    "explain": {
+     "curious": "A planet heavy enough makes a ripple in the gas that catches pebbles, and so starves itself and everything closer in.",
+     "science": "The planet's pull raises a pressure bump outside its orbit where drifting pebbles stop; stirring leaks some past, so it must be heavier. The host-mass factor is an extrapolation of a fit made for the Sun."
+    },
+    "examples": [
+     {
+      "h": 0.04,
+      "M": 1.0,
+      "al": 0.01,
+      "St": 0.1,
+      "Mi": 43.286722689075624
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.growth.pebble_capture",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "thickness",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "e"
+    },
+    {
+     "port": "pebble_size",
+     "letter": "s"
+    }
+   ],
+   "constants": {
+    "GMs": "sheet/GM_sun",
+    "GMe": "sheet/GM_earth"
+   },
+   "params": [
+    {
+     "param": "drift",
+     "letter": "St",
+     "default": 0.1,
+     "range": [
+      0.0001,
+      10
+     ],
+     "description": "how freely the pebbles drift through the gas, their Stokes number"
+    },
+    {
+     "param": "scale_drift",
+     "letter": "S0",
+     "default": 0.1,
+     "range": [
+      0.0001,
+      10
+     ],
+     "description": "the Stokes number the rate is given at"
+    }
+   ],
+   "positive": [
+    {
+     "port": "host_mass",
+     "says": "host mass"
+    },
+    {
+     "port": "thickness",
+     "says": "thickness"
+    }
+   ],
+   "references": [
+    "Lambrechts, M. and Johansen, A. 2014, A&A 572, A107: pebble flux and accretion, 2D Hill rate 2 (St/0.1)^(2/3) Omega R_H^2 Sigma_p. doi:10.1051/0004-6361/201424343"
+   ],
+   "shown": "ε = (St/0.1)^(2/3) (q/3)^(2/3) / (2π St h²)",
+   "equation": {
+    "name": "How much of the passing pebble stream a young planet catches",
+    "formula": "q = m / (GMs / GMe) / M\nn = h * h\ne = min((St / S0) ^ (2 / 3) * (q / 3) ^ (2 / 3) / (2 * pi * St * n), 1)\ns = St",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the planet’s mass, in Earths"
+     },
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "h": {
+      "kind": "disc.thickness",
+      "unit": "1",
+      "name": "half thickness of the disc over its distance out"
+     },
+     "GMs": {
+      "kind": "constant.GM_sun",
+      "unit": "m3 s-2",
+      "name": "the Sun's mass times G"
+     },
+     "GMe": {
+      "kind": "constant.GM_earth",
+      "unit": "m3 s-2",
+      "name": "Earth's mass times G"
+     },
+     "St": {
+      "kind": "model.drift",
+      "unit": "1",
+      "name": "how freely the pebbles drift through the gas, their Stokes number"
+     },
+     "S0": {
+      "kind": "model.scale_drift",
+      "unit": "1",
+      "name": "the Stokes number the rate is given at"
+     }
+    },
+    "outputs": {
+     "e": {
+      "kind": "growth.pebble_share",
+      "unit": "1",
+      "name": "the share of the stream it catches"
+     },
+     "s": {
+      "kind": "growth.stokes_number",
+      "unit": "1",
+      "name": "how freely pebbles drift through the gas, their Stokes number"
+     }
+    },
+    "source": {
+     "text": "Lambrechts, M. and Johansen, A. 2014, A&A 572, A107: pebble flux and accretion, 2D Hill rate 2 (St/0.1)^(2/3) Omega R_H^2 Sigma_p",
+     "doi": "10.1051/0004-6361/201424343",
+     "where": "the 2D Hill rate over the drifting flux"
+    },
+    "explain": {
+     "curious": "Pebbles a few centimetres across are the fastest food: a planet can sweep them up from the whole disc as they drift by.",
+     "science": "The rate a planet sweeps pebbles from its Hill sphere, over the rate they drift past; the pressure slope is taken as h²."
+    },
+    "examples": [
+     {
+      "m": 1.0,
+      "M": 1.0,
+      "h": 0.04,
+      "e": 0.09954895603213512,
+      "s": 0.1
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.growth.pebble_flux",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "solid_share",
+     "letter": "Z"
+    },
+    {
+     "port": "accretion_rate",
+     "letter": "Md"
+    },
+    {
+     "port": "years",
+     "letter": "dt"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    }
+   ],
+   "params": [
+    {
+     "param": "pebbles_per_gas",
+     "letter": "k",
+     "default": 1.0,
+     "range": [
+      0,
+      100
+     ],
+     "description": "the pebble stream over the gas stream, for each unit of solid share (see the fudge register)"
+    }
+   ],
+   "references": [
+    "Lambrechts, M. and Johansen, A. 2014, A&A 572, A107: pebble flux and accretion, 2D Hill rate 2 (St/0.1)^(2/3) Omega R_H^2 Sigma_p. doi:10.1051/0004-6361/201424343"
+   ],
+   "shown": "M = k Z Ṁ Δt",
+   "equation": {
+    "name": "How much rock and ice drifts inward through a young disc",
+    "formula": "m = k * Z * Md * dt",
+    "inputs": {
+     "Z": {
+      "kind": "disc.solid_share",
+      "unit": "1",
+      "name": "everything that can freeze out, share of the gas by mass"
+     },
+     "Md": {
+      "kind": "disc.accretion_rate",
+      "unit": "1",
+      "name": "gas flowing onto the star, in solar masses a year"
+     },
+     "dt": {
+      "kind": "growth.step_years",
+      "unit": "1",
+      "name": "how long, in years"
+     },
+     "k": {
+      "kind": "model.pebbles_per_gas",
+      "unit": "1",
+      "name": "the pebble stream over the gas stream, for each unit of solid share"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the pebbles that drift by, in solar masses"
+     }
+    },
+    "source": {
+     "text": "Lambrechts, M. and Johansen, A. 2014, A&A 572, A107: pebble flux and accretion, 2D Hill rate 2 (St/0.1)^(2/3) Omega R_H^2 Sigma_p",
+     "doi": "10.1051/0004-6361/201424343",
+     "where": "the pebble flux; the scaling with the gas stream is a choice"
+    },
+    "explain": {
+     "curious": "The disc's own dust, grown to pebbles, feels a headwind in the gas and spirals in.",
+     "science": "Pebbles follow the gas stream in proportion to how much of the gas can freeze out."
+    },
+    "examples": [
+     {
+      "Z": 0.0138,
+      "Md": 1e-08,
+      "dt": 10000.0,
+      "m": 1.38e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.growth.core_envelope",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "core_mass",
+     "letter": "m"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "gas_share",
+     "letter": "f"
+    },
+    {
+     "port": "gas",
+     "letter": "g"
+    }
+   ],
+   "params": [
+    {
+     "param": "share_at_scale",
+     "letter": "c",
+     "default": 0.02,
+     "range": [
+      1e-05,
+      1
+     ],
+     "description": "gas over core for a core of the scale mass after a million years (see the fudge register)"
+    },
+    {
+     "param": "age_power",
+     "letter": "p",
+     "default": 0.4,
+     "range": [
+      0,
+      2
+     ],
+     "description": "how the share grows with time"
+    },
+    {
+     "param": "scale_mass",
+     "letter": "m0",
+     "default": 5.0,
+     "range": [
+      0.1,
+      50
+     ],
+     "description": "the core mass the share is given at, in Earths"
+    },
+    {
+     "param": "mass_power",
+     "letter": "n",
+     "default": 1.7,
+     "range": [
+      0,
+      5
+     ],
+     "description": "how the share grows with the core's mass"
+    }
+   ],
+   "references": [
+    "Lee, E. J. and Chiang, E. 2015, ApJ 811, 41: gas captured by cores in the disc, GCR rising as t^0.4 M^1.7. doi:10.1088/0004-637X/811/1/41"
+   ],
+   "shown": "M_gas / M_core = 0.02 (t/Myr)^0.4 (M/5 M⊕)^1.7",
+   "equation": {
+    "name": "How much gas a growing core holds while pebbles still fall",
+    "formula": "f = c * max(t, 0) ^ p * (m / m0) ^ n\ng = min(f * m, m)",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the mass of its rock and ice, in Earths"
+     },
+     "t": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "how long it has been growing, in millions of years"
+     },
+     "c": {
+      "kind": "model.share_at_scale",
+      "unit": "1",
+      "name": "gas over core for a core of the scale mass after a million years"
+     },
+     "p": {
+      "kind": "model.age_power",
+      "unit": "1",
+      "name": "how the share grows with time"
+     },
+     "m0": {
+      "kind": "model.envelope_scale_mass",
+      "unit": "1",
+      "name": "the core mass the share is given at, in Earths"
+     },
+     "n": {
+      "kind": "model.mass_power",
+      "unit": "1",
+      "name": "how the share grows with the core's mass"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "growth.gas_share",
+      "unit": "1",
+      "name": "its gas over its core"
+     },
+     "g": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the gas it holds, no more than its core, in Earths"
+     }
+    },
+    "source": {
+     "text": "Lee, E. J. and Chiang, E. 2015, ApJ 811, 41: gas captured by cores in the disc, GCR rising as t^0.4 M^1.7",
+     "doi": "10.1088/0004-637X/811/1/41",
+     "where": "the dusty envelope’s scaling"
+    },
+    "explain": {
+     "curious": "Even a world like a big Earth can hold a deep hydrogen sky if it is born before the gas goes.",
+     "science": "An envelope can only take in gas as fast as it cools and shrinks; that gives a share growing slowly with time and steeply with core mass."
+    },
+    "examples": [
+     {
+      "m": 5.0,
+      "t": 2.0,
+      "f": 0.026390158215457885,
+      "g": 0.1319507910772894
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.growth.contraction_time",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "time",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "time_at_earth_mass",
+     "letter": "k",
+     "default": 100000000000.0,
+     "range": [
+      10000000.0,
+      10000000000000.0
+     ],
+     "description": "the time for one Earth mass, years (tuned, above the published 1e8 to 1e10; see the fudge register)"
+    },
+    {
+     "param": "least_mass",
+     "letter": "m0",
+     "default": 0.001,
+     "range": [
+      1e-09,
+      0.1
+     ],
+     "description": "the least mass the law is asked for, in Earths (a guard)"
+    }
+   ],
+   "references": [
+    "Ikoma, M., Nakazawa, K. and Emori, H. 2000, ApJ 537, 1013; Ida, S. and Lin, D. N. C. 2004, ApJ 604, 388: Kelvin-Helmholtz runaway, tau = 10^k1 yr (M/M_earth)^-3 with k1 8 to 10; SSE4 uses 1e11 (KH_COEFF_YR, tuned, outside the published range). doi:10.1086/381724"
+   ],
+   "shown": "τ = k (M/M⊕)⁻³",
+   "equation": {
+    "name": "How long a planet's gas takes to shrink and make room for more",
+    "formula": "t = k * max(m, m0) ^ (-3)",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the planet’s mass, in Earths"
+     },
+     "k": {
+      "kind": "model.time_at_earth_mass",
+      "unit": "1",
+      "name": "the time for one Earth mass, years"
+     },
+     "m0": {
+      "kind": "model.least_mass",
+      "unit": "1",
+      "name": "the least mass the law is asked for, in Earths"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "growth.step_years",
+      "unit": "1",
+      "name": "the time its gas takes to shrink, in years"
+     }
+    },
+    "source": {
+     "text": "Ikoma, M., Nakazawa, K. and Emori, H. 2000, ApJ 537, 1013; Ida, S. and Lin, D. N. C. 2004, ApJ 604, 388: Kelvin-Helmholtz runaway, tau = 10^k1 yr (M/M_earth)^-3 with k1 8 to 10; SSE4 uses 1e11 (KH_COEFF_YR, tuned, outside the published range)",
+     "doi": "10.1086/381724",
+     "where": "the contraction time’s inverse cube of the mass"
+    },
+    "explain": {
+     "curious": "Once a planet passes some ten Earths, gas pours in faster and faster: that is how giants are made.",
+     "science": "The envelope radiates its heat and shrinks on the Kelvin-Helmholtz time, which falls as the cube of the mass, so growth runs away."
+    },
+    "examples": [
+     {
+      "m": 15.0,
+      "t": 29629629.62962963
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.growth.gas_gap",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "thickness",
+     "letter": "h"
+    },
+    {
+     "port": "viscosity",
+     "letter": "al"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mass_ratio",
+     "letter": "q"
+    },
+    {
+     "port": "depth",
+     "letter": "d"
+    },
+    {
+     "port": "open",
+     "letter": "o"
+    }
+   ],
+   "constants": {
+    "GMs": "sheet/GM_sun",
+    "GMe": "sheet/GM_earth"
+   },
+   "params": [
+    {
+     "param": "gap_depth_factor",
+     "letter": "c",
+     "default": 0.04,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how the gap deepens with K"
+    },
+    {
+     "param": "open_at",
+     "letter": "Ko",
+     "default": 25.0,
+     "range": [
+      1,
+      1000
+     ],
+     "description": "K past which a gap counts as open: the gas is halved (a convention)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "host_mass",
+     "says": "host mass"
+    },
+    {
+     "port": "thickness",
+     "says": "thickness"
+    },
+    {
+     "port": "viscosity",
+     "says": "viscosity"
+    }
+   ],
+   "references": [
+    "Kanagawa, K. D., Tanaka, H. and Szuszkiewicz, E. 2018, ApJ 861, 140: migration in a gap is type I divided by 1 + 0.04 K, K = q^2 h^-5 / alpha. doi:10.3847/1538-4357/aac8d9"
+   ],
+   "shown": "K = q² h⁻⁵ / α,  Σ_gap = Σ / (1 + 0.04 K)",
+   "equation": {
+    "name": "Whether a planet is heavy enough to clear a gap in the disc",
+    "formula": "q = m / (GMs / GMe) / M\nK = q * q / (h * h * h * h * h) / al\nd = 1 + c * K\no = if K > Ko then 1 else 0",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the planet’s mass, in Earths"
+     },
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "h": {
+      "kind": "disc.thickness",
+      "unit": "1",
+      "name": "half thickness of the disc over its distance out"
+     },
+     "al": {
+      "kind": "disc.viscosity",
+      "unit": "1",
+      "name": "how strongly the gas rubs, Shakura and Sunyaev’s alpha"
+     },
+     "GMs": {
+      "kind": "constant.GM_sun",
+      "unit": "m3 s-2",
+      "name": "the Sun's mass times G"
+     },
+     "GMe": {
+      "kind": "constant.GM_earth",
+      "unit": "m3 s-2",
+      "name": "Earth's mass times G"
+     },
+     "c": {
+      "kind": "model.gap_depth_factor",
+      "unit": "1",
+      "name": "how the gap deepens with K"
+     },
+     "Ko": {
+      "kind": "model.open_at",
+      "unit": "1",
+      "name": "K past which a gap counts as open: the gas is halved"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "growth.mass_ratio",
+      "unit": "1",
+      "name": "the planet’s mass over its star’s"
+     },
+     "d": {
+      "kind": "growth.gap_depth",
+      "unit": "1",
+      "name": "how many times thinner the gas is in the gap"
+     },
+     "o": {
+      "kind": "growth.gap_open",
+      "unit": "1",
+      "name": "1 when the gap counts as open, else 0"
+     }
+    },
+    "source": {
+     "text": "Kanagawa, K. D., Tanaka, H. and Szuszkiewicz, E. 2018, ApJ 861, 140: migration in a gap is type I divided by 1 + 0.04 K, K = q^2 h^-5 / alpha",
+     "doi": "10.3847/1538-4357/aac8d9",
+     "where": "the gap’s depth"
+    },
+    "explain": {
+     "curious": "Telescopes see dark rings in young discs; some are the tracks of giants being born.",
+     "science": "The planet's pull pushes gas away faster than rubbing refills it when K = q² h⁻⁵/α is large."
+    },
+    "examples": [
+     {
+      "m": 100.0,
+      "M": 1.0,
+      "h": 0.05,
+      "al": 0.01,
+      "q": 0.0003003489348850793,
+      "d": 2.1546813783885,
+      "o": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.growth.gas_supply",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass_ratio",
+     "letter": "q"
+    },
+    {
+     "port": "thickness",
+     "letter": "h"
+    },
+    {
+     "port": "depth",
+     "letter": "d"
+    },
+    {
+     "port": "gas_column",
+     "letter": "S"
+    },
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "orbital_rate",
+     "letter": "w"
+    },
+    {
+     "port": "accretion_rate",
+     "letter": "Md"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "supply",
+     "letter": "g"
+    }
+   ],
+   "constants": {
+    "GMs": "sheet/GM_sun",
+    "GMe": "sheet/GM_earth",
+    "au": "sheet/au",
+    "yr": "sheet/yr_julian",
+    "Ms": "sheet/M_sun"
+   },
+   "params": [
+    {
+     "param": "gap_feed",
+     "letter": "k",
+     "default": 0.29,
+     "range": [
+      0.001,
+      10
+     ],
+     "description": "how fast gas crosses the gap onto the planet"
+    },
+    {
+     "param": "flow_share",
+     "letter": "f",
+     "default": 0.8,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the most of the disc's own stream a giant takes (Lubow and D'Angelo 2006)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "thickness",
+     "says": "thickness"
+    }
+   ],
+   "references": [
+    "Tanigawa, T. and Tanaka, H. 2016, ApJ 823, 48: gas accretion through a gap, 0.29 h^-2 q^(4/3) Sigma_gap r^2 Omega. doi:10.3847/0004-637X/823/1/48",
+    "Lubow, S. H. and D'Angelo, G. 2006, ApJ 641, 526: a gap-opening giant takes up to about 80 percent of the disc's accretion flow. doi:10.1086/500356"
+   ],
+   "shown": "Ṁ ≤ 0.29 h⁻² q^(4/3) Σ_gap r² Ω  and  Ṁ ≤ 0.8 Ṁ_disc",
+   "equation": {
+    "name": "How much gas can reach a growing giant each year",
+    "formula": "E = GMs / GMe\nr = k / (h * h) * q ^ (4 / 3) * (S / d) * (a * au) * (a * au) * w\ng = min(f * Md * E, r * yr / (Ms / E))",
+    "inputs": {
+     "q": {
+      "kind": "growth.mass_ratio",
+      "unit": "1",
+      "name": "the planet’s mass over its star’s"
+     },
+     "h": {
+      "kind": "disc.thickness",
+      "unit": "1",
+      "name": "half thickness of the disc over its distance out"
+     },
+     "d": {
+      "kind": "growth.gap_depth",
+      "unit": "1",
+      "name": "how many times thinner the gas is in the gap"
+     },
+     "S": {
+      "kind": "disc.gas_column",
+      "unit": "kg m-2",
+      "name": "gas over each square metre of the disc"
+     },
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out, in astronomical units"
+     },
+     "w": {
+      "kind": "disc.orbital_rate",
+      "unit": "s-1",
+      "name": "how fast it goes round, radians a second"
+     },
+     "Md": {
+      "kind": "disc.accretion_rate",
+      "unit": "1",
+      "name": "gas flowing onto the star, in solar masses a year"
+     },
+     "GMs": {
+      "kind": "constant.GM_sun",
+      "unit": "m3 s-2",
+      "name": "the Sun's mass times G"
+     },
+     "GMe": {
+      "kind": "constant.GM_earth",
+      "unit": "m3 s-2",
+      "name": "Earth's mass times G"
+     },
+     "au": {
+      "kind": "constant.au",
+      "unit": "m",
+      "name": "astronomical unit"
+     },
+     "yr": {
+      "kind": "constant.yr_julian",
+      "unit": "s",
+      "name": "a Julian year"
+     },
+     "Ms": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "k": {
+      "kind": "model.gap_feed",
+      "unit": "1",
+      "name": "how fast gas crosses the gap onto the planet"
+     },
+     "f": {
+      "kind": "model.flow_share",
+      "unit": "1",
+      "name": "the most of the disc's own stream a giant takes"
+     }
+    },
+    "outputs": {
+     "g": {
+      "kind": "growth.gas_supply",
+      "unit": "1",
+      "name": "the most gas it can take, in Earths a year"
+     }
+    },
+    "source": {
+     "text": "Tanigawa, T. and Tanaka, H. 2016, ApJ 823, 48: gas accretion through a gap, 0.29 h^-2 q^(4/3) Sigma_gap r^2 Omega",
+     "doi": "10.3847/0004-637X/823/1/48",
+     "where": "the accretion rate through a gap"
+    },
+    "explain": {
+     "curious": "A giant's own gap slows its growth, which is why Jupiter stopped where it did.",
+     "science": "Gas reaches the planet through its gap at the rate Tanigawa and Tanaka fit, and never faster than the disc brings it."
+    },
+    "examples": [
+     {
+      "q": 0.0003,
+      "h": 0.05,
+      "d": 2.0,
+      "S": 1000.0,
+      "a": 5.0,
+      "w": 1.8e-08,
+      "Md": 1e-08,
+      "g": 0.00266356862662456
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.growth.migration",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "mass_ratio",
+     "letter": "q"
+    },
+    {
+     "port": "thickness",
+     "letter": "h"
+    },
+    {
+     "port": "gas_column",
+     "letter": "S"
+    },
+    {
+     "port": "orbital_rate",
+     "letter": "w"
+    },
+    {
+     "port": "depth",
+     "letter": "d"
+    },
+    {
+     "port": "open",
+     "letter": "o"
+    },
+    {
+     "port": "years",
+     "letter": "dt"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "distance_after",
+     "letter": "A"
+    }
+   ],
+   "constants": {
+    "au": "sheet/au",
+    "Ms": "sheet/M_sun",
+    "yr": "sheet/yr_julian"
+   },
+   "params": [
+    {
+     "param": "slowing",
+     "letter": "cI",
+     "default": 0.5,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how much of the full drag is kept (Ida and Lin 2008's C_I; see the fudge register)"
+    },
+    {
+     "param": "torque",
+     "letter": "k",
+     "default": 3.8,
+     "range": [
+      0,
+      20
+     ],
+     "description": "the full drag's strength, 2.7 + 1.1 for gas thinning as 1/r"
+    },
+    {
+     "param": "gap_slowing",
+     "letter": "c2",
+     "default": 0.02,
+     "range": [
+      0,
+      1
+     ],
+     "description": "extra slowing of planets with an open gap (tuned on how many giants sit past 1 au; see the fudge register)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "host_mass",
+     "says": "host mass"
+    },
+    {
+     "port": "thickness",
+     "says": "thickness"
+    }
+   ],
+   "references": [
+    "Tanaka, H., Takeuchi, T. and Ward, W. R. 2002, ApJ 565, 1257: type I migration rate (2.7 + 1.1 beta) q (Sigma r^2 / M) h^-2 Omega, reduced by C_I = 0.5 (TYPE_I_REDUCTION; Ida and Lin 2008, ApJ 673, 487, explore a range of C_I). https://ui.adsabs.harvard.edu/abs/2002ApJ...565.1257T",
+    "Kanagawa, K. D., Tanaka, H. and Szuszkiewicz, E. 2018, ApJ 861, 140: migration in a gap is type I divided by 1 + 0.04 K, K = q^2 h^-5 / alpha. doi:10.3847/1538-4357/aac8d9"
+   ],
+   "shown": "ȧ/a = −C_I (2.7 + 1.1β) q (Σr²/M) h⁻² Ω / (1 + 0.04 K)",
+   "equation": {
+    "name": "How far the disc drags a young planet inward",
+    "formula": "D = S * (a * au) * (a * au) / (M * Ms)\nr = cI * k * q * D / (h * h) * w / d * (if o > 0 then c2 else 1)\nA = a * exp(-r * dt * yr)",
+    "inputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out, in astronomical units"
+     },
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "q": {
+      "kind": "growth.mass_ratio",
+      "unit": "1",
+      "name": "the planet’s mass over its star’s"
+     },
+     "h": {
+      "kind": "disc.thickness",
+      "unit": "1",
+      "name": "half thickness of the disc over its distance out"
+     },
+     "S": {
+      "kind": "disc.gas_column",
+      "unit": "kg m-2",
+      "name": "gas over each square metre of the disc"
+     },
+     "w": {
+      "kind": "disc.orbital_rate",
+      "unit": "s-1",
+      "name": "how fast it goes round, radians a second"
+     },
+     "d": {
+      "kind": "growth.gap_depth",
+      "unit": "1",
+      "name": "how many times thinner the gas is in the gap"
+     },
+     "o": {
+      "kind": "growth.gap_open",
+      "unit": "1",
+      "name": "1 when the gap counts as open, else 0"
+     },
+     "dt": {
+      "kind": "growth.step_years",
+      "unit": "1",
+      "name": "how long, in years"
+     },
+     "au": {
+      "kind": "constant.au",
+      "unit": "m",
+      "name": "astronomical unit"
+     },
+     "Ms": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "yr": {
+      "kind": "constant.yr_julian",
+      "unit": "s",
+      "name": "a Julian year"
+     },
+     "cI": {
+      "kind": "model.slowing",
+      "unit": "1",
+      "name": "how much of the full drag is kept"
+     },
+     "k": {
+      "kind": "model.torque",
+      "unit": "1",
+      "name": "the full drag's strength, 2.7 + 1.1 for gas thinning as 1/r"
+     },
+     "c2": {
+      "kind": "model.gap_slowing",
+      "unit": "1",
+      "name": "extra slowing of planets with an open gap"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out it is afterwards, in astronomical units"
+     }
+    },
+    "source": {
+     "text": "Tanaka, H., Takeuchi, T. and Ward, W. R. 2002, ApJ 565, 1257: type I migration rate (2.7 + 1.1 beta) q (Sigma r^2 / M) h^-2 Omega, reduced by C_I = 0.5 (TYPE_I_REDUCTION; Ida and Lin 2008, ApJ 673, 487, explore a range of C_I)",
+     "url": "https://ui.adsabs.harvard.edu/abs/2002ApJ...565.1257T",
+     "where": "eq. 70, the type I rate"
+    },
+    "explain": {
+     "curious": "Planets do not stay where they are born: the disc can carry them to their star's doorstep.",
+     "science": "The planet raises spiral waves in the gas that pull back on it; a gap leaves less gas to pull, so the drag falls by the gap's depth."
+    },
+    "examples": [
+     {
+      "a": 5.0,
+      "M": 1.0,
+      "q": 3e-05,
+      "h": 0.05,
+      "S": 1000.0,
+      "w": 1.8e-08,
+      "d": 1.1,
+      "o": 0.0,
+      "dt": 10000.0,
+      "A": 4.837070536030725
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.growth.ice_line_trap",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "open",
+     "letter": "o"
+    },
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "moved_to",
+     "letter": "b"
+    },
+    {
+     "port": "ice_line",
+     "letter": "l"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "distance_after",
+     "letter": "A"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_held",
+     "letter": "lo",
+     "default": 3.0,
+     "range": [
+      0,
+      100
+     ],
+     "description": "the lightest planet the trap holds, in Earths (see the fudge register)"
+    },
+    {
+     "param": "most_held",
+     "letter": "hi",
+     "default": 15.0,
+     "range": [
+      0,
+      1000
+     ],
+     "description": "the heaviest planet the trap holds, in Earths (see the fudge register)"
+    }
+   ],
+   "references": [
+    "Hasegawa, Y. and Pudritz, R. E. 2011, MNRAS 417, 1236: planet traps at the ice line, heat transition and dead-zone edge. doi:10.1111/j.1365-2966.2011.19338.x"
+   ],
+   "shown": "3 to 15 M⊕: a ≥ r_ice",
+   "equation": {
+    "name": "How the ice line holds a middling planet back",
+    "formula": "A = if o <= 0 and m >= lo and m <= hi and a >= l then max(b, l) else b",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the planet’s mass, in Earths"
+     },
+     "o": {
+      "kind": "growth.gap_open",
+      "unit": "1",
+      "name": "1 when the gap counts as open, else 0"
+     },
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out, in astronomical units"
+     },
+     "b": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "where the drag alone would take it, in astronomical units"
+     },
+     "l": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "where water freezes, in astronomical units"
+     },
+     "lo": {
+      "kind": "model.least_held",
+      "unit": "1",
+      "name": "the lightest planet the trap holds, in Earths"
+     },
+     "hi": {
+      "kind": "model.most_held",
+      "unit": "1",
+      "name": "the heaviest planet the trap holds, in Earths"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out it is afterwards, in astronomical units"
+     }
+    },
+    "source": {
+     "text": "Hasegawa, Y. and Pudritz, R. E. 2011, MNRAS 417, 1236: planet traps at the ice line, heat transition and dead-zone edge",
+     "doi": "10.1111/j.1365-2966.2011.19338.x",
+     "where": "the planet trap at the ice line; the mass range is a choice"
+    },
+    "explain": {
+     "curious": "Water ice changes how heat leaves the disc, and that can stop a planet in its tracks.",
+     "science": "Where the opacity jumps, the gas sharing the planet's orbit pushes it outward and balances the inward drag, for planets of a few Earths with no gap."
+    },
+    "examples": [
+     {
+      "m": 5.0,
+      "o": 0.0,
+      "a": 3.1,
+      "b": 2.5,
+      "l": 3.0,
+      "A": 3.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.growth.planet_belt",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "cavity",
+     "letter": "rc"
+    },
+    {
+     "port": "cut",
+     "letter": "rt"
+    },
+    {
+     "port": "radius",
+     "letter": "Rc"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "inner",
+     "letter": "ri"
+    },
+    {
+     "port": "outer",
+     "letter": "ro"
+    }
+   ],
+   "params": [
+    {
+     "param": "edge_at_sun",
+     "letter": "k",
+     "default": 0.08,
+     "range": [
+      0.005,
+      1
+     ],
+     "description": "the inner edge round the Sun, au: about an 8-day orbit"
+    },
+    {
+     "param": "cavity_margin",
+     "letter": "c",
+     "default": 1.05,
+     "range": [
+      1,
+      3
+     ],
+     "description": "how far outside a cavity's rim planets stay"
+    },
+    {
+     "param": "outer_reach",
+     "letter": "o",
+     "default": 1.5,
+     "range": [
+      0.1,
+      10
+     ],
+     "description": "how far out seeds form, over the disc's radius"
+    }
+   ],
+   "references": [
+    "Lee, E. J. and Chiang, E. 2017, ApJ 842, 40: magnetospheric truncation of the disc explains the fall-off of Kepler planets inside about 10-day orbits. https://ui.adsabs.harvard.edu/abs/2017ApJ...842...40L"
+   ],
+   "shown": "r_in = 0.08 au M^(1/3)",
+   "equation": {
+    "name": "Where in a disc planets can start",
+    "formula": "ri = max(k * M ^ (1 / 3), rc * c)\nro = min(rt, Rc * o)",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "rc": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the hole two stars clear in the middle, in astronomical units"
+     },
+     "rt": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "where a companion star cuts the disc, in astronomical units"
+     },
+     "Rc": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the disc’s characteristic radius, in astronomical units"
+     },
+     "k": {
+      "kind": "model.edge_at_sun",
+      "unit": "1",
+      "name": "the inner edge round the Sun, au: about an 8-day orbit"
+     },
+     "c": {
+      "kind": "model.cavity_margin",
+      "unit": "1",
+      "name": "how far outside a cavity's rim planets stay"
+     },
+     "o": {
+      "kind": "model.outer_reach",
+      "unit": "1",
+      "name": "how far out seeds form, over the disc's radius"
+     }
+    },
+    "outputs": {
+     "ri": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the closest in a planet can park, in astronomical units"
+     },
+     "ro": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the farthest out one starts, in astronomical units"
+     }
+    },
+    "source": {
+     "text": "Lee, E. J. and Chiang, E. 2017, ApJ 842, 40: magnetospheric truncation of the disc explains the fall-off of Kepler planets inside about 10-day orbits",
+     "url": "https://ui.adsabs.harvard.edu/abs/2017ApJ...842...40L",
+     "where": "the disc cut where it turns with the star"
+    },
+    "explain": {
+     "curious": "The young star's magnetic field holds the gas off, and many planets park at that edge.",
+     "science": "The star's field cuts the disc where an orbit takes as long as the star's day, about eight days; the distance goes as the cube root of the mass."
+    },
+    "examples": [
+     {
+      "M": 1.0,
+      "rc": 0.0,
+      "rt": 100.0,
+      "Rc": 30.0,
+      "ri": 0.08,
+      "ro": 45.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.growth.planet_seed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "at_ice_line",
+     "letter": "on"
+    },
+    {
+     "port": "time_draw",
+     "letter": "u"
+    },
+    {
+     "port": "eccentricity_draw",
+     "letter": "v"
+    },
+    {
+     "port": "spacing_draw",
+     "letter": "w"
+    },
+    {
+     "port": "beat_draw",
+     "letter": "x"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "t_form",
+     "letter": "t"
+    },
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "eccentricity",
+     "letter": "e"
+    },
+    {
+     "port": "next_ratio",
+     "letter": "g"
+    },
+    {
+     "port": "beat_p",
+     "letter": "p"
+    },
+    {
+     "port": "beat_q",
+     "letter": "q"
+    }
+   ],
+   "params": [
+    {
+     "param": "ice_line_start",
+     "letter": "t0",
+     "default": 0.1,
+     "range": [
+      0,
+      10
+     ],
+     "description": "the earliest seed at the ice line, millions of years"
+    },
+    {
+     "param": "ice_line_span",
+     "letter": "dt0",
+     "default": 0.2,
+     "range": [
+      0,
+      10
+     ],
+     "description": "how long seeding goes on there, millions of years"
+    },
+    {
+     "param": "start",
+     "letter": "t1",
+     "default": 0.2,
+     "range": [
+      0,
+      10
+     ],
+     "description": "the earliest seed elsewhere, millions of years"
+    },
+    {
+     "param": "span",
+     "letter": "dt1",
+     "default": 1.0,
+     "range": [
+      0,
+      10
+     ],
+     "description": "how long seeding goes on elsewhere, millions of years"
+    },
+    {
+     "param": "seed_mass",
+     "letter": "k",
+     "default": 0.01,
+     "range": [
+      1e-05,
+      1
+     ],
+     "description": "a seed's mass at 1 au, in Earths"
+    },
+    {
+     "param": "least_seed",
+     "letter": "lo",
+     "default": 0.002,
+     "range": [
+      1e-06,
+      1
+     ],
+     "description": "the lightest seed, in Earths"
+    },
+    {
+     "param": "most_seed",
+     "letter": "hi",
+     "default": 0.05,
+     "range": [
+      1e-05,
+      5
+     ],
+     "description": "the heaviest seed, in Earths"
+    },
+    {
+     "param": "ice_line_boost",
+     "letter": "b",
+     "default": 3.0,
+     "range": [
+      1,
+      100
+     ],
+     "description": "how much heavier the first seed at the ice line is"
+    },
+    {
+     "param": "least_eccentricity",
+     "letter": "e0",
+     "default": 0.002,
+     "range": [
+      0,
+      0.5
+     ],
+     "description": "the roundest seed orbit"
+    },
+    {
+     "param": "eccentricity_span",
+     "letter": "de",
+     "default": 0.008,
+     "range": [
+      0,
+      0.5
+     ],
+     "description": "how much rounder or longer seed orbits differ"
+    },
+    {
+     "param": "least_spacing",
+     "letter": "g0",
+     "default": 1.35,
+     "range": [
+      1.01,
+      5
+     ],
+     "description": "the least step out to the next seed, a ratio"
+    },
+    {
+     "param": "spacing_span",
+     "letter": "dg",
+     "default": 0.35,
+     "range": [
+      0,
+      5
+     ],
+     "description": "how much the step differs, a ratio"
+    },
+    {
+     "param": "two_to_one",
+     "letter": "p1",
+     "default": 0.25,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the share of pairs that lock two orbits to one"
+    },
+    {
+     "param": "two_to_one_or_three_to_two",
+     "letter": "p2",
+     "default": 0.75,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the share that lock two to one or three to two; the rest lock four to three"
+    }
+   ],
+   "references": [
+    "Drazkowska, J. and Alibert, Y. 2017, A&A 608, A92: planetesimals form first at the water ice line. doi:10.1051/0004-6361/201731491"
+   ],
+   "shown": "M_seed = 0.01 M⊕ √(r/au), thrice at the ice line",
+   "equation": {
+    "name": "When and how heavy a planet's seed forms",
+    "formula": "t = if on > 0 then t0 + dt0 * u else t1 + dt1 * u\nm = clamp(k * sqrt(a), lo, hi) * (if on > 0 then b else 1)\ne = e0 + de * v\ng = g0 + dg * w\np = if x < p1 then 2 else if x < p2 then 3 else 4\nq = if x < p1 then 1 else if x < p2 then 2 else 3",
+    "inputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out, in astronomical units"
+     },
+     "on": {
+      "kind": "growth.at_ice_line",
+      "unit": "1",
+      "name": "1 when it forms at the ice line, else 0"
+     },
+     "u": {
+      "kind": "growth.seed_draw",
+      "unit": "1",
+      "name": "this seed’s place among starting times, 0 to 1"
+     },
+     "v": {
+      "kind": "growth.seed_draw",
+      "unit": "1",
+      "name": "its place among orbit shapes, 0 to 1"
+     },
+     "w": {
+      "kind": "growth.seed_draw",
+      "unit": "1",
+      "name": "its place among gaps to the next seed, 0 to 1"
+     },
+     "x": {
+      "kind": "growth.seed_draw",
+      "unit": "1",
+      "name": "its place among the beats it can lock into, 0 to 1"
+     },
+     "t0": {
+      "kind": "model.ice_line_start",
+      "unit": "1",
+      "name": "the earliest seed at the ice line, millions of years"
+     },
+     "dt0": {
+      "kind": "model.ice_line_span",
+      "unit": "1",
+      "name": "how long seeding goes on there, millions of years"
+     },
+     "t1": {
+      "kind": "model.start",
+      "unit": "1",
+      "name": "the earliest seed elsewhere, millions of years"
+     },
+     "dt1": {
+      "kind": "model.span",
+      "unit": "1",
+      "name": "how long seeding goes on elsewhere, millions of years"
+     },
+     "k": {
+      "kind": "model.seed_mass",
+      "unit": "1",
+      "name": "a seed's mass at 1 au, in Earths"
+     },
+     "lo": {
+      "kind": "model.least_seed",
+      "unit": "1",
+      "name": "the lightest seed, in Earths"
+     },
+     "hi": {
+      "kind": "model.most_seed",
+      "unit": "1",
+      "name": "the heaviest seed, in Earths"
+     },
+     "b": {
+      "kind": "model.ice_line_boost",
+      "unit": "1",
+      "name": "how much heavier the first seed at the ice line is"
+     },
+     "e0": {
+      "kind": "model.least_eccentricity",
+      "unit": "1",
+      "name": "the roundest seed orbit"
+     },
+     "de": {
+      "kind": "model.eccentricity_span",
+      "unit": "1",
+      "name": "how much rounder or longer seed orbits differ"
+     },
+     "g0": {
+      "kind": "model.least_spacing",
+      "unit": "1",
+      "name": "the least step out to the next seed, a ratio"
+     },
+     "dg": {
+      "kind": "model.spacing_span",
+      "unit": "1",
+      "name": "how much the step differs, a ratio"
+     },
+     "p1": {
+      "kind": "model.two_to_one",
+      "unit": "1",
+      "name": "the share of pairs that lock two orbits to one"
+     },
+     "p2": {
+      "kind": "model.two_to_one_or_three_to_two",
+      "unit": "1",
+      "name": "the share that lock two to one or three to two"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "when it forms, in millions of years"
+     },
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its mass, in Earths"
+     },
+     "e": {
+      "kind": "orbit.eccentricity",
+      "unit": "1",
+      "name": "how far its orbit is from a circle"
+     },
+     "g": {
+      "kind": "growth.seed_spacing",
+      "unit": "1",
+      "name": "how much farther out the next seed forms"
+     },
+     "p": {
+      "kind": "orbit.resonance_p",
+      "unit": "1",
+      "name": "orbits its inner neighbour makes"
+     },
+     "q": {
+      "kind": "orbit.resonance_q",
+      "unit": "1",
+      "name": "orbits it makes in that time"
+     }
+    },
+    "source": {
+     "text": "Drazkowska, J. and Alibert, Y. 2017, A&A 608, A92: planetesimals form first at the water ice line",
+     "doi": "10.1051/0004-6361/201731491",
+     "where": "planetesimals first at the ice line; the numbers are choices"
+    },
+    "explain": {
+     "curious": "Planets start as swarms of flying mountains, first where frost makes dust sticky.",
+     "science": "Seeds form along a ladder of rings, first and heaviest at the ice line. Times, spacing and which beat a pair locks into are drawn; the numbers are model choices."
+    },
+    "examples": [
+     {
+      "a": 3.0,
+      "on": 1.0,
+      "u": 0.5,
+      "v": 0.5,
+      "w": 0.5,
+      "x": 0.5,
+      "t": 0.2,
+      "m": 0.05196152422706632,
+      "e": 0.006,
+      "g": 1.5250000000000001,
+      "p": 3.0,
+      "q": 2.0
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -121,7 +121,8 @@ impl WorldSpec {
     }
     /// The starlight, over Earth's today, past which its sea boils.
     pub fn runaway_flux(&self) -> Result<f64, String> {
-        Ok(run("sse.climate.runaway_flux", &[self.mass()])?[0])
+        let m_earth = sse_physics::constant_or_shipped("M_earth").ok_or("no sheet row M_earth")?;
+        Ok(run("sse.early.runaway_limit", &[self.mass() / m_earth])?[0])
     }
 }
 

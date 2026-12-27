@@ -8,7 +8,8 @@
 //! units, so the books close exactly. Each body's ledger lists every claim:
 //! when, from which band, how much of each element group.
 
-use crate::disc::{Disc, GROUPS, MASS_UNIT};
+use crate::disc::{Disc, Group, GROUPS, MASS_UNIT};
+use crate::laws::GrowthLaws;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use sse_core::{Address, Draws, Seed, Stream};
@@ -27,30 +28,8 @@ pub const REF_HP11: &str = "Hasegawa, Y. and Pudritz, R. E. 2011, MNRAS 417, 123
 pub const REF_LC17: &str = "Lee, E. J. and Chiang, E. 2017, ApJ 842, 40: magnetospheric truncation of the disc explains the fall-off of Kepler planets inside about 10-day orbits";
 pub const REF_GLADMAN93: &str = "Gladman, B. 1993, Icarus 106, 247: two orbits closer than 2 sqrt(3) mutual Hill radii cannot stay apart";
 
-const G: f64 = sse_core::sheet::G;
-const K_B: f64 = sse_core::sheet::K_B;
-const M_H: f64 = sse_core::sheet::atomic_weight::H * 1e-3 / sse_core::sheet::N_A;
-const MU: f64 = 2.34;
-const AU_M: f64 = sse_core::sheet::AU;
-const MSUN_KG: f64 = sse_core::sheet::M_SUN;
-const YR_S: f64 = sse_core::sheet::YR_JULIAN;
 pub const MSUN_IN_EARTH: f64 = sse_core::sheet::GM_SUN / sse_core::sheet::GM_EARTH;
 
-/// Pebble flux as a fraction of the gas accretion flow, per unit of solid mass
-/// fraction (Lambrechts and Johansen 2014 find pebble fluxes of about 100 Earth
-/// masses a Myr when the gas flows at about 1e-8 solar masses a year).
-pub const PEBBLE_FLUX_PER_Z: f64 = 1.0;
-/// Stokes number of drifting pebbles.
-pub const STOKES: f64 = 0.1;
-/// Type I reduction (Ida and Lin 2008's C_I).
-pub const TYPE_I_REDUCTION: f64 = 0.5;
-/// Extra slowing of gap-opening giants, calibrated on the observed piling of
-/// giants beyond 1 AU and the rarity of hot Jupiters (about 1 percent, Wright et al. 2012).
-pub const TYPE_II_REDUCTION: f64 = 0.02;
-/// Masses held by the water-line trap, Earth masses (from a few Earth masses until the core opens a gap).
-pub const TRAP_MASS: (f64, f64) = (3.0, 15.0);
-/// Share of the disc flow a gap-opening giant can take.
-pub const GIANT_FLOW_SHARE: f64 = 0.8;
 /// Steps in log time from the first planetesimals to the disc's end.
 pub const STEPS: usize = 80;
 pub const T_START_MYR: f64 = 0.05;
@@ -302,58 +281,20 @@ impl Growth {
 struct Embryo {
     body: GrownBody,
     t_form: f64,
+    /// What it starts with, Earth masses.
+    seed_mass: f64,
     formed: bool,
     ratio: (u32, u32),
     gap_mass_checked: bool,
     parked: bool,
 }
 
-fn scale_height(disc: &Disc, r: f64, t: f64) -> f64 {
-    let temp = disc.temperature_at(r, t);
-    let cs = m::sqrt(K_B * temp / (MU * M_H));
-    let vk = m::sqrt(G * disc.params.host_mass * MSUN_KG / (r * AU_M));
-    cs / vk
-}
-
-fn omega(disc: &Disc, r: f64) -> f64 {
-    let rm = r * AU_M;
-    m::sqrt(G * disc.params.host_mass * MSUN_KG / (rm * rm * rm))
-}
-
-/// Pebble isolation mass, Earth masses (Bitsch et al. 2018 eq. 26: eqs. 10-11's
-/// 25 f_fit plus the turbulent-diffusion term Pi_crit / lambda, Pi_crit =
-/// alpha / (2 St), lambda = 0.00476 / f_fit; the pressure-gradient factor is
-/// near 1 for these discs). The paper fits a solar-mass star; the host-mass
-/// factor is an extrapolation (docs/fudges.md).
+/// Pebble isolation mass, Earth masses (block `sse.growth.pebble_isolation_mass`)
+/// for pebbles that drift as the capture block's do.
 pub fn isolation_mass(h: f64, host_mass: f64, alpha: f64) -> f64 {
-    let la = m::log10(0.001) / m::log10(alpha);
-    let visc = 0.34 * la * la * la * la + 0.66;
-    let f_fit = m::pow(h / 0.05, 3.0) * visc;
-    let diffusion = alpha / (2.0 * STOKES) / 0.00476;
-    (25.0 + diffusion) * f_fit * host_mass
-}
-
-/// Share of the passing pebble flux a body of `mass_earth` takes (2D Hill
-/// regime, Lambrechts and Johansen 2014): (St/0.1)^(2/3) (q/3)^(2/3) / (2 pi St eta), eta = h^2.
-pub fn pebble_efficiency(mass_earth: f64, host_mass: f64, h: f64) -> f64 {
-    let q = mass_earth / MSUN_IN_EARTH / host_mass;
-    let eta = h * h;
-    (m::pow(STOKES / 0.1, 2.0 / 3.0) * m::pow(q / 3.0, 2.0 / 3.0) / (2.0 * m::PI * STOKES * eta))
-        .min(1.0)
-}
-
-/// Lee and Chiang 2015's dusty-envelope gas-to-core ratio for a 5 Earth-mass core after 1 Myr.
-pub const LC_COEFF: f64 = 0.02;
-/// Gas captured by a core still in the pebble flow, as a fraction of its mass (Lee and Chiang 2015, scaled).
-pub fn core_gas_fraction(core_earth: f64, age_myr: f64) -> f64 {
-    LC_COEFF * m::pow(age_myr.max(0.0), 0.4) * m::pow(core_earth / 5.0, 1.7)
-}
-
-/// Kelvin-Helmholtz coefficient, years (Ida and Lin 2004's 10^k1 with k1 between 8 and 10; dusty envelopes sit high).
-pub const KH_COEFF_YR: f64 = 1.0e11;
-/// Kelvin-Helmholtz contraction time, years.
-pub fn kh_time(mass_earth: f64) -> f64 {
-    KH_COEFF_YR * m::pow(mass_earth.max(1e-3), -3.0)
+    let laws = GrowthLaws::held();
+    let [_, stokes] = laws.pebble_capture.get(&[0.0, host_mass, h]);
+    laws.isolation_mass.one(&[h, host_mass, alpha, stokes])
 }
 
 fn band_index(disc: &Disc, r: f64) -> usize {
@@ -391,12 +332,15 @@ fn add(a: &mut [u64; 6], b: &[u64; 6]) {
 }
 
 /// Run the modern growth block on a system's disc. `host_mass` is the disc's host.
+/// Every law is a block (`GrowthLaws`); what stays here is the stepping, the
+/// books in whole units of mass, and who meets whom.
 pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
     let d = Draws::new(
         *seed,
         system.clone(),
         Stream::new("formation.growth.v1").expect("valid"),
     );
+    let laws = GrowthLaws::held();
     let host = disc.params.host_mass;
     let mut bands = disc.bands.clone();
     let solid_initial = {
@@ -424,14 +368,14 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
     // Inner edge: the magnetospheric cavity at the young star's corotation radius
     // (about 8-day orbits, Lee and Chiang 2017's explanation of Kepler's 10-day
     // break), or a circumbinary cavity.
-    let inner_edge = (0.08 * m::pow(host, 1.0 / 3.0)).max(disc.params.inner_edge * 1.05);
-    let outer = disc
-        .params
-        .truncation
-        .unwrap_or(f64::MAX)
-        .min(disc.params.rc0 * 1.5);
+    let [inner_edge, outer] = laws.planet_belt.get(&[
+        host,
+        disc.params.inner_edge,
+        disc.params.truncation.unwrap_or(f64::MAX),
+        disc.params.rc0,
+    ]);
     let t_end = disc.t_disperse.max(T_START_MYR * 1.5);
-    let water_line = disc.line_at(135.0, 0.2);
+    let water_line = disc.line_at(Group::Water.condenses_below(), 0.2);
 
     // Embryos: a geometric ladder of planetesimal belts, spacing drawn, with the
     // first and largest ring at the water line (Drazkowska and Alibert 2017).
@@ -442,22 +386,15 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
         let u = d.unit(10 * k);
         let at_line = (r / water_line).max(water_line / r) < 1.2;
         let rr = if at_line { water_line } else { r };
-        let t_form = if at_line {
-            0.1 + 0.2 * u
-        } else {
-            0.2 + 1.0 * u
-        };
+        let [t_form, seed_mass, e, step, p, q] = laws.planet_seed.get(&[
+            rr,
+            f64::from(u8::from(rr == water_line)),
+            u,
+            d.unit(10 * k + 2),
+            d.unit(10 * k + 3),
+            d.unit(10 * k + 1),
+        ]);
         let id = format!("embryo-{k:02}");
-        let ratio = {
-            let x = d.unit(10 * k + 1);
-            if x < 0.25 {
-                (2, 1)
-            } else if x < 0.75 {
-                (3, 2)
-            } else {
-                (4, 3)
-            }
-        };
         embryos.push(Embryo {
             body: GrownBody {
                 id: id.clone(),
@@ -465,7 +402,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                 born_au: rr,
                 born_band: String::new(),
                 a_au: rr,
-                e: 0.002 + 0.008 * d.unit(10 * k + 2),
+                e,
                 solid: [0; 6],
                 gas: 0,
                 ledger: GrowthLedger {
@@ -477,12 +414,13 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                 resonance: None,
             },
             t_form,
+            seed_mass,
             formed: false,
-            ratio,
+            ratio: (p as u32, q as u32),
             gap_mass_checked: false,
             parked: false,
         });
-        r = rr * (1.35 + 0.35 * d.unit(10 * k + 3));
+        r = rr * step;
         k += 1;
     }
     // Solid mass fraction of the disc's material (sets the pebble flux).
@@ -493,13 +431,14 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
         let t = T_START_MYR * m::pow(t_end / T_START_MYR, step as f64 / STEPS as f64);
         let dt_yr = (t - t_prev) * 1.0e6;
         let tm = 0.5 * (t + t_prev);
+        let now = disc.moment(tm);
         // 1. Embryos that form now claim their seed mass from the local band.
         for e in embryos.iter_mut() {
             if e.formed || e.t_form > t {
                 continue;
             }
             let rr = e.body.a_au;
-            let temp = disc.temperature_at(rr, tm);
+            let temp = now.temperature(rr);
             let allowed = GROUPS.map(|g| temp < g.condenses_below());
             let bi = band_index(disc, rr);
             // Vapour in this band condenses once the disc here has cooled enough.
@@ -511,9 +450,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                     budget.solid_condensed[g] += v;
                 }
             }
-            let m0 =
-                (0.01 * m::sqrt(rr)).clamp(0.002, 0.05) * if rr == water_line { 3.0 } else { 1.0 };
-            let want = m::round(m0 / MSUN_IN_EARTH / MASS_UNIT) as u64;
+            let want = m::round(e.seed_mass / MSUN_IN_EARTH / MASS_UNIT) as u64;
             let got = take_fraction(&mut bands[bi].solid, want, &allowed);
             if got.iter().sum::<u64>() < want / 2 {
                 continue; // too hot or too poor here yet
@@ -536,7 +473,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
             });
         }
         // 2. The pebble stream: drawn from the outermost bands first, drifting inward.
-        let want = m::round(PEBBLE_FLUX_PER_Z * z * disc.mdot_at(tm) * dt_yr / MASS_UNIT) as u64;
+        let want = m::round(laws.pebble_flux.one(&[z, now.mdot, dt_yr]) / MASS_UNIT) as u64;
         let mut stream: Vec<(usize, [u64; 6])> = vec![];
         let mut need = want;
         for bi in (0..bands.len()).rev() {
@@ -553,7 +490,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
         embryos.sort_by(|x, y| y.body.a_au.partial_cmp(&x.body.a_au).expect("finite"));
         for e in embryos.iter_mut().filter(|e| e.formed) {
             let rr = e.body.a_au;
-            let temp = disc.temperature_at(rr, tm);
+            let temp = now.temperature(rr);
             // Ices sublimate as the stream passes inside their lines.
             for (_, c) in stream.iter_mut() {
                 for (g, grp) in GROUPS.iter().enumerate() {
@@ -563,7 +500,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                     }
                 }
             }
-            let h = scale_height(disc, rr, tm);
+            let (h, _) = now.thickness(rr);
             if e.body.isolated {
                 // Pebbles pile up in the pressure bump outside: a ring.
                 let mut held = [0u64; 6];
@@ -586,7 +523,7 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                 }
                 break;
             }
-            let eff = pebble_efficiency(e.body.solid_earth(), host, h);
+            let [eff, stokes] = laws.pebble_capture.get(&[e.body.solid_earth(), host, h]);
             for (bi, c) in stream.iter_mut() {
                 let taken: [u64; 6] = std::array::from_fn(|g| m::floor(c[g] as f64 * eff) as u64);
                 if taken.iter().sum::<u64>() == 0 {
@@ -603,7 +540,8 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                     gas: 0,
                 }));
             }
-            if e.body.mass_earth() >= isolation_mass(h, host, disc.params.alpha) {
+            let isolation = [h, host, disc.params.alpha, stokes];
+            if e.body.mass_earth() >= laws.isolation_mass.one(&isolation) {
                 e.body.isolated = true;
                 events.push(GrowthEvent::PebbleIsolation {
                     t_myr: t,
@@ -619,29 +557,21 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
         for e in embryos.iter_mut().filter(|e| e.formed) {
             let core = e.body.solid_earth();
             let env = e.body.gas_earth();
-            let crossed = core_gas_fraction(core, t - e.t_form) >= 1.0;
+            let [gas_share, held_gas] = laws.core_envelope.get(&[core, t - e.t_form]);
+            let crossed = gas_share >= 1.0;
             let target = if e.body.isolated || crossed {
                 let total = core + env;
-                let dm = total / kh_time(total) * dt_yr;
+                let dm = total / laws.contraction_time.one(&[total]) * dt_yr;
                 // Supply: a share of the disc's flow, and what reaches the planet
                 // through its gap (Tanigawa and Tanaka 2016).
                 let rr = e.body.a_au;
-                let h = scale_height(disc, rr, tm);
-                let q = total / MSUN_IN_EARTH / host;
-                let kk = q * q / (h * h * h * h * h) / disc.params.alpha;
-                let sigma_gap = disc.sigma_at(rr, tm) * 10.0 / (1.0 + 0.04 * kk);
-                let gap_rate = 0.29 / (h * h)
-                    * m::pow(q, 4.0 / 3.0)
-                    * sigma_gap
-                    * (rr * AU_M)
-                    * (rr * AU_M)
-                    * omega(disc, rr);
-                let cap = (GIANT_FLOW_SHARE * disc.mdot_at(tm) * MSUN_IN_EARTH)
-                    .min(gap_rate * YR_S / (MSUN_KG / MSUN_IN_EARTH))
-                    * dt_yr;
+                let (h, om) = now.thickness(rr);
+                let [q, depth, _] = laws.gap.get(&[total, host, h, disc.params.alpha]);
+                let sigma = now.sigma(rr) * 10.0; // kg/m^2
+                let cap = laws.gas_supply.one(&[q, h, depth, sigma, rr, om, now.mdot]) * dt_yr;
                 env + dm.min(cap)
             } else {
-                (core_gas_fraction(core, t - e.t_form) * core).min(core)
+                held_gas
             };
             if target > env {
                 let bi = band_index(disc, e.body.a_au);
@@ -668,19 +598,16 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
             }
         }
         // 4. Migration (type I, or type II once a gap opens), then resonances and merges.
-        let water_now = disc.line_at(135.0, tm);
+        let water_now = now.line(Group::Water.condenses_below());
         for e in embryos.iter_mut().filter(|e| e.formed) {
             let rr = e.body.a_au;
-            let h = scale_height(disc, rr, tm);
-            let q = e.body.mass_earth() / MSUN_IN_EARTH / host;
-            let om = omega(disc, rr);
-            let sigma = disc.sigma_at(rr, tm) * 10.0; // kg/m^2
-            let disc_local = sigma * (rr * AU_M) * (rr * AU_M) / (host * MSUN_KG);
-            // Kanagawa et al. 2018: one torque for both regimes, type I divided by
-            // the gap depth 1 + 0.04 K, K = q^2 h^-5 / alpha; a gap is open past K = 25.
-            let kk = q * q / (h * h * h * h * h) / disc.params.alpha;
-            let gap = kk > 25.0;
-            if gap && !e.gap_mass_checked {
+            let mt = e.body.mass_earth();
+            let (h, om) = now.thickness(rr);
+            let sigma = now.sigma(rr) * 10.0; // kg/m^2
+                                              // Kanagawa et al. 2018: one torque for both regimes, type I divided by
+                                              // the gap depth 1 + 0.04 K, K = q^2 h^-5 / alpha; a gap is open past K = 25.
+            let [q, depth, open] = laws.gap.get(&[mt, host, h, disc.params.alpha]);
+            if open > 0.0 && !e.gap_mass_checked {
                 e.gap_mass_checked = true;
                 e.body.opened_gap = true;
                 events.push(GrowthEvent::GapOpens {
@@ -688,16 +615,13 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
                     id: e.body.id.clone(),
                 });
             }
-            let rate = TYPE_I_REDUCTION * 3.8 * q * disc_local / (h * h) * om / (1.0 + 0.04 * kk)
-                * if gap { TYPE_II_REDUCTION } else { 1.0 };
-            let mut na = rr * m::exp(-rate * dt_yr * YR_S);
+            let na = laws
+                .migration
+                .one(&[rr, host, q, h, sigma, om, depth, open, dt_yr]);
             // Planet trap at the water line (Hasegawa and Pudritz 2011): the
             // opacity jump turns the corotation torque outward for cores from a
             // few Earth masses until they open a gap, which then ride the line inward.
-            let mt = e.body.mass_earth();
-            if !gap && (TRAP_MASS.0..=TRAP_MASS.1).contains(&mt) && rr >= water_now {
-                na = na.max(water_now);
-            }
+            let na = laws.ice_line_trap.one(&[mt, open, rr, na, water_now]);
             e.body.a_au = na.max(inner_edge);
             if na < inner_edge && rr > inner_edge && !e.parked {
                 e.parked = true;
@@ -720,7 +644,9 @@ pub fn grow(seed: &Seed, system: &Address, disc: &Disc) -> Growth {
             let mo = embryos[i].body.mass_earth() / MSUN_IN_EARTH / host;
             let rh = 0.5 * (ai + ao) * m::pow((mi + mo) / 3.0, 1.0 / 3.0);
             let (p, qq) = embryos[i].ratio;
-            let res_a = ai * m::pow(p as f64 / qq as f64, 2.0 / 3.0);
+            let res_a = laws
+                .resonant_distance
+                .one(&[ai, f64::from(p), f64::from(qq)]);
             if ao < res_a && res_a - ai >= 2.0 * m::sqrt(3.0) * rh {
                 // Convergent migration captures the outer body in resonance.
                 if embryos[i].body.resonance.is_none() {

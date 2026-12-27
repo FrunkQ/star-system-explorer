@@ -1,0 +1,700 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.early",
+ "about": "A new world's first hundred million years: its core, its gas, its ocean of lava and the first air it breathes out (package RB6).",
+ "atoms": [
+  {
+   "id": "sse.early.envelope_thickness",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "core_mass",
+     "letter": "m"
+    },
+    {
+     "port": "gas_share",
+     "letter": "f"
+    },
+    {
+     "port": "starlight",
+     "letter": "F"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "thickness",
+     "letter": "R"
+    }
+   ],
+   "params": [
+    {
+     "param": "scale",
+     "letter": "k",
+     "default": 2.06,
+     "range": [
+      0.1,
+      20
+     ],
+     "description": "the depth at the scale values, Earth radii"
+    },
+    {
+     "param": "core_power",
+     "letter": "pm",
+     "default": -0.21,
+     "range": [
+      -2,
+      2
+     ],
+     "description": "how the depth follows the core's mass"
+    },
+    {
+     "param": "scale_share",
+     "letter": "f0",
+     "default": 0.05,
+     "range": [
+      0.001,
+      1
+     ],
+     "description": "the gas share the law is scaled at"
+    },
+    {
+     "param": "gas_power",
+     "letter": "pf",
+     "default": 0.59,
+     "range": [
+      0,
+      3
+     ],
+     "description": "how it follows the gas share"
+    },
+    {
+     "param": "light_power",
+     "letter": "ps",
+     "default": 0.044,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how it follows the starlight"
+    },
+    {
+     "param": "scale_age",
+     "letter": "t0",
+     "default": 5.0,
+     "range": [
+      0.1,
+      20
+     ],
+     "description": "the age it is scaled at, Gyr"
+    },
+    {
+     "param": "age_power",
+     "letter": "pt",
+     "default": -0.18,
+     "range": [
+      -2,
+      0
+     ],
+     "description": "how it shrinks with age"
+    }
+   ],
+   "positive": [
+    {
+     "port": "core_mass",
+     "says": "core mass"
+    },
+    {
+     "port": "gas_share",
+     "says": "gas share"
+    },
+    {
+     "port": "starlight",
+     "says": "starlight"
+    },
+    {
+     "port": "age",
+     "says": "age"
+    }
+   ],
+   "references": [
+    "Lopez, E. D. and Fortney, J. J. 2014, ApJ 792, 1, eq. 3: radius of a hydrogen envelope. https://ui.adsabs.harvard.edu/abs/2014ApJ...792....1L"
+   ],
+   "shown": "R_env = 2.06 M^−0.21 (f/5%)^0.59 F^0.044 (t/5 Gyr)^−0.18",
+   "equation": {
+    "name": "How deep a small planet's hydrogen sky is",
+    "formula": "R = k * m ^ pm * (f / f0) ^ pf * F ^ ps * (t / t0) ^ pt",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the mass under the gas, in Earths"
+     },
+     "f": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the gas’s share of the whole"
+     },
+     "F": {
+      "kind": "planet.insolation_earths",
+      "unit": "1",
+      "name": "starlight on it, against Earth’s today"
+     },
+     "t": {
+      "kind": "body.age_gyr",
+      "unit": "1",
+      "name": "its age, in thousands of millions of years"
+     },
+     "k": {
+      "kind": "model.envelope_depth",
+      "unit": "1",
+      "name": "the depth at the scale values, Earth radii"
+     },
+     "pm": {
+      "kind": "model.core_power",
+      "unit": "1",
+      "name": "how the depth follows the core's mass"
+     },
+     "f0": {
+      "kind": "model.envelope_scale_share",
+      "unit": "1",
+      "name": "the gas share the law is scaled at"
+     },
+     "pf": {
+      "kind": "model.gas_power",
+      "unit": "1",
+      "name": "how it follows the gas share"
+     },
+     "ps": {
+      "kind": "model.light_power",
+      "unit": "1",
+      "name": "how it follows the starlight"
+     },
+     "t0": {
+      "kind": "model.scale_age",
+      "unit": "1",
+      "name": "the age it is scaled at, Gyr"
+     },
+     "pt": {
+      "kind": "model.envelope_age_power",
+      "unit": "1",
+      "name": "how it shrinks with age"
+     }
+    },
+    "outputs": {
+     "R": {
+      "kind": "body.radius_earths",
+      "unit": "1",
+      "name": "how deep the gas is, in Earth radii"
+     }
+    },
+    "source": {
+     "text": "Lopez, E. D. and Fortney, J. J. 2014, ApJ 792, 1, eq. 3: radius of a hydrogen envelope",
+     "url": "https://ui.adsabs.harvard.edu/abs/2014ApJ...792....1L",
+     "where": "the fit to the envelope’s depth, for dusty envelopes"
+    },
+    "explain": {
+     "curious": "One part gas in a hundred can nearly double a planet's width.",
+     "science": "Fits to models of rocky cores under cooling hydrogen: depth follows how much gas there is and hardly anything else."
+    },
+    "examples": [
+     {
+      "m": 5.0,
+      "f": 0.02,
+      "F": 10.0,
+      "t": 5.0,
+      "R": 0.9468886575969268
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.early.core_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "metal",
+     "letter": "m"
+    },
+    {
+     "port": "rock_and_metal",
+     "letter": "s"
+    },
+    {
+     "port": "water",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "core_share",
+     "letter": "c"
+    }
+   ],
+   "params": [
+    {
+     "param": "most_rusted",
+     "letter": "ow",
+     "default": 0.5,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the most of its iron that water can rust into the mantle (a sketch)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "rock_and_metal",
+     "says": "rock and metal"
+    }
+   ],
+   "references": [
+    "Elkins-Tanton, L. T. 2008, EPSL 271, 181: magma ocean outgassing; most water and CO2 go to the early atmosphere, a fraction stays in the mantle. https://ui.adsabs.harvard.edu/abs/2008E%26PSL.271..181E"
+   ],
+   "shown": "CMF = metal/(metal + rock) × (1 − oxidised)",
+   "equation": {
+    "name": "How much of a world's rock and iron sinks to its core",
+    "formula": "o = min(w / (w + s), ow)\nc = m / s * (1 - o)",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its iron and nickel, in Earths"
+     },
+     "s": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its rock and metal together, in Earths"
+     },
+     "w": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its water, in Earths"
+     },
+     "ow": {
+      "kind": "model.most_rusted",
+      "unit": "1",
+      "name": "the most of its iron that water can rust into the mantle"
+     }
+    },
+    "outputs": {
+     "c": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the core’s share of the rock and metal"
+     }
+    },
+    "source": {
+     "text": "Elkins-Tanton, L. T. 2008, EPSL 271, 181: magma ocean outgassing; most water and CO2 go to the early atmosphere, a fraction stays in the mantle",
+     "url": "https://ui.adsabs.harvard.edu/abs/2008E%26PSL.271..181E",
+     "where": "not given there: a first-order sketch of iron rusting into the mantle"
+    },
+    "explain": {
+     "curious": "A wet world rusts from the inside, and is left with a smaller heart.",
+     "science": "Water carries oxygen that turns iron to oxide, which stays in the mantle."
+    },
+    "examples": [
+     {
+      "m": 0.32,
+      "s": 1.0,
+      "w": 0.001,
+      "c": 0.3196803196803197
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.early.runaway_limit",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "starlight",
+     "letter": "S"
+    }
+   ],
+   "params": [
+    {
+     "param": "small_mass",
+     "letter": "ml",
+     "default": 0.1,
+     "range": [
+      0.01,
+      0.9
+     ],
+     "description": "the lightest world of the table, in Earths"
+    },
+    {
+     "param": "large_mass",
+     "letter": "mh",
+     "default": 5.0,
+     "range": [
+      1.1,
+      20
+     ],
+     "description": "the heaviest, in Earths"
+    },
+    {
+     "param": "small_limit",
+     "letter": "Sl",
+     "default": 0.99,
+     "range": [
+      0.1,
+      5
+     ],
+     "description": "the limit for the lightest"
+    },
+    {
+     "param": "earth_limit",
+     "letter": "Sm",
+     "default": 1.107,
+     "range": [
+      0.1,
+      5
+     ],
+     "description": "the limit for one Earth mass"
+    },
+    {
+     "param": "large_limit",
+     "letter": "Sh",
+     "default": 1.188,
+     "range": [
+      0.1,
+      5
+     ],
+     "description": "the limit for the heaviest"
+    }
+   ],
+   "references": [
+    "Kopparapu, R. K. et al. 2014, ApJL 787, L29, table 1: runaway greenhouse for a Sun-like star at 0.99, 1.107 and 1.188 times Earth's insolation for 0.1, 1 and 5 Earth masses. https://arxiv.org/abs/1404.5292"
+   ],
+   "shown": "S = 0.99, 1.107, 1.188 at 0.1, 1, 5 M⊕",
+   "equation": {
+    "name": "How much sunlight boils a world's oceans away",
+    "formula": "x = log10(clamp(m, ml, mh))\nS = if x < 0 then Sm + (Sm - Sl) * x else Sm + (Sh - Sm) * x / log10(mh)",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its mass, in Earths"
+     },
+     "ml": {
+      "kind": "model.small_mass",
+      "unit": "1",
+      "name": "the lightest world of the table, in Earths"
+     },
+     "mh": {
+      "kind": "model.large_mass",
+      "unit": "1",
+      "name": "the heaviest, in Earths"
+     },
+     "Sl": {
+      "kind": "model.small_limit",
+      "unit": "1",
+      "name": "the limit for the lightest"
+     },
+     "Sm": {
+      "kind": "model.earth_limit",
+      "unit": "1",
+      "name": "the limit for one Earth mass"
+     },
+     "Sh": {
+      "kind": "model.large_limit",
+      "unit": "1",
+      "name": "the limit for the heaviest"
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "planet.insolation_earths",
+      "unit": "1",
+      "name": "the most starlight it can take, against Earth’s today"
+     }
+    },
+    "source": {
+     "text": "Kopparapu, R. K. et al. 2014, ApJL 787, L29, table 1: runaway greenhouse for a Sun-like star at 0.99, 1.107 and 1.188 times Earth's insolation for 0.1, 1 and 5 Earth masses",
+     "url": "https://arxiv.org/abs/1404.5292",
+     "where": "table 1, a Sun-like star"
+    },
+    "explain": {
+     "curious": "Venus crossed this line; Earth will in about a thousand million years.",
+     "science": "Steam blocks heat from leaving; past this much light the air can shed no more and the oceans boil. Straight between the table's masses in log mass."
+    },
+    "examples": [
+     {
+      "m": 2.0,
+      "S": 1.1418848012039449
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.early.magma_ocean",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "starlight",
+     "letter": "F"
+    },
+    {
+     "port": "limit",
+     "letter": "S"
+    },
+    {
+     "port": "keeps_gas",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "dries_out",
+     "letter": "d"
+    },
+    {
+     "port": "time",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_mass",
+     "letter": "m0",
+     "default": 0.1,
+     "range": [
+      0,
+      1
+     ],
+     "description": "lighter worlds keep no global magma ocean, in Earths"
+    },
+    {
+     "param": "slow_time",
+     "letter": "t2",
+     "default": 100.0,
+     "range": [
+      1,
+      1000
+     ],
+     "description": "how long it lasts inside the limit, millions of years"
+    },
+    {
+     "param": "fast_time",
+     "letter": "t1",
+     "default": 4.0,
+     "range": [
+      0.1,
+      100
+     ],
+     "description": "how long it lasts outside, millions of years"
+    }
+   ],
+   "references": [
+    "Hamano, K., Abe, Y. and Genda, H. 2013, Nature 497, 607: magma oceans solidify in a few Myr beyond the runaway limit, about 100 Myr inside it, losing their water. https://ui.adsabs.harvard.edu/abs/2013Natur.497..607H"
+   ],
+   "shown": "4 Myr outside the runaway limit, 100 Myr inside",
+   "equation": {
+    "name": "How long a new world stays molten, and whether it dries out",
+    "formula": "d = if m >= m0 and F > S and g <= 0 then 1 else 0\nt = if m < m0 then 0 else if d > 0 then t2 else t1",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its mass, in Earths"
+     },
+     "F": {
+      "kind": "planet.insolation_earths",
+      "unit": "1",
+      "name": "starlight on it, against Earth’s today"
+     },
+     "S": {
+      "kind": "planet.insolation_earths",
+      "unit": "1",
+      "name": "the most starlight it can take"
+     },
+     "g": {
+      "kind": "impact.yes_no",
+      "unit": "1",
+      "name": "one if a hydrogen sky shields it"
+     },
+     "m0": {
+      "kind": "model.magma_ocean_least_mass",
+      "unit": "1",
+      "name": "lighter worlds keep no global magma ocean, in Earths"
+     },
+     "t2": {
+      "kind": "model.slow_time",
+      "unit": "1",
+      "name": "how long it lasts inside the limit, millions of years"
+     },
+     "t1": {
+      "kind": "model.fast_time",
+      "unit": "1",
+      "name": "how long it lasts outside, millions of years"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "impact.yes_no",
+      "unit": "1",
+      "name": "one if it loses its water"
+     },
+     "t": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "how long it stays molten, in millions of years"
+     }
+    },
+    "source": {
+     "text": "Hamano, K., Abe, Y. and Genda, H. 2013, Nature 497, 607: magma oceans solidify in a few Myr beyond the runaway limit, about 100 Myr inside it, losing their water",
+     "url": "https://ui.adsabs.harvard.edu/abs/2013Natur.497..607H",
+     "where": "type I and type II planets"
+    },
+    "explain": {
+     "curious": "Earth was an ocean of lava with a sky of steam.",
+     "science": "Outside the limit steam rains out and the melt freezes fast; inside, steam holds the heat in until sunlight has split it and the hydrogen is gone."
+    },
+    "examples": [
+     {
+      "m": 1.0,
+      "F": 0.7,
+      "S": 1.107,
+      "g": 0.0,
+      "d": 0.0,
+      "t": 4.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.early.carbon_dioxide",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "carbon",
+     "letter": "c"
+    },
+    {
+     "port": "co2",
+     "letter": "d"
+    },
+    {
+     "port": "co",
+     "letter": "o"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "released",
+     "letter": "m"
+    }
+   ],
+   "constants": {
+    "Me": "sheet/M_earth"
+   },
+   "params": [
+    {
+     "param": "core_share",
+     "letter": "fc",
+     "default": 0.9,
+     "range": [
+      0,
+      1
+     ],
+     "description": "carbon that follows the iron into the core"
+    },
+    {
+     "param": "kept_share",
+     "letter": "fm",
+     "default": 0.3,
+     "range": [
+      0,
+      1
+     ],
+     "description": "carbon that freezes into the mantle"
+    }
+   ],
+   "references": [
+    "Elkins-Tanton, L. T. 2008, EPSL 271, 181: magma ocean outgassing; most water and CO2 go to the early atmosphere, a fraction stays in the mantle. https://ui.adsabs.harvard.edu/abs/2008E%26PSL.271..181E",
+    "Dasgupta, R. 2013, Rev. Mineral. Geochem. 75, 183: most of Earth's carbon may be in its core. https://ui.adsabs.harvard.edu/abs/2013RvMG...75..183D"
+   ],
+   "shown": "M_CO₂ = (44/12) M_C (1 − 0.9)(1 − 0.3)",
+   "equation": {
+    "name": "How much carbon dioxide a new world breathes out",
+    "formula": "k = c + d * (3 / 11) + o * (3 / 7)\nm = k * Me * (1 - fc) * (1 - fm) * (11 / 3)",
+    "inputs": {
+     "c": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its solid carbon, in Earths"
+     },
+     "d": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its frozen carbon dioxide, in Earths"
+     },
+     "o": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its frozen carbon monoxide, in Earths"
+     },
+     "Me": {
+      "kind": "constant.M_earth",
+      "unit": "kg",
+      "name": "Earth's mass"
+     },
+     "fc": {
+      "kind": "model.carbon_core_share",
+      "unit": "1",
+      "name": "carbon that follows the iron into the core"
+     },
+     "fm": {
+      "kind": "model.carbon_kept_share",
+      "unit": "1",
+      "name": "carbon that freezes into the mantle"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "impact.mass",
+      "unit": "kg",
+      "name": "the carbon dioxide it gives off"
+     }
+    },
+    "source": {
+     "text": "Elkins-Tanton, L. T. 2008, EPSL 271, 181: magma ocean outgassing; most water and CO2 go to the early atmosphere, a fraction stays in the mantle",
+     "url": "https://ui.adsabs.harvard.edu/abs/2008E%26PSL.271..181E",
+     "where": "a few to tens of percent stays in the mantle"
+    },
+    "explain": {
+     "curious": "Earth's first sky was mostly carbon dioxide, as Venus's still is.",
+     "science": "As the magma ocean freezes, what the crystals cannot hold bubbles out; most carbon has already gone down with the iron."
+    },
+    "examples": [
+     {
+      "c": 0.0001,
+      "d": 0.0,
+      "o": 0.0,
+      "m": 1.5328564193997868e+20
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -81,7 +81,7 @@ pub const MEAN_STAR_MASS: f64 = 0.6;
 /// Measured metal mass fraction from [Fe/H], scaled from the Sun's
 /// (`hurley::Z_SUN`). Formation and `describe_star` both use it.
 pub fn z_of_feh(feh: f64) -> f64 {
-    crate::hurley::Z_SUN * m::pow(10.0, feh)
+    crate::laws::StarLaws::held().metal_share.one(&[feh])
 }
 
 impl Inheritance {

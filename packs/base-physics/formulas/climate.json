@@ -2540,131 +2540,6 @@
    }
   },
   {
-   "id": "sse.climate.runaway_flux",
-   "version": "1.0.0",
-   "cost": "trivial",
-   "inputs": [
-    {
-     "port": "mass",
-     "letter": "M"
-    }
-   ],
-   "outputs": [
-    {
-     "port": "flux",
-     "letter": "S"
-    }
-   ],
-   "constants": {
-    "ME": "sheet/M_earth"
-   },
-   "params": [
-    {
-     "param": "light_world",
-     "letter": "s0",
-     "default": 0.99,
-     "range": [
-      0.3,
-      3.0
-     ],
-     "description": "for a tenth of Earth's mass"
-    },
-    {
-     "param": "earth_mass",
-     "letter": "s1",
-     "default": 1.107,
-     "range": [
-      0.3,
-      3.0
-     ],
-     "description": "for Earth's mass"
-    },
-    {
-     "param": "heavy_world",
-     "letter": "s5",
-     "default": 1.188,
-     "range": [
-      0.3,
-      3.0
-     ],
-     "description": "for five times Earth's mass"
-    }
-   ],
-   "positive": [
-    {
-     "port": "mass",
-     "says": "mass"
-    }
-   ],
-   "references": [
-    "Kopparapu, R. K. et al. 2014, ApJL 787, L29, table 1: the runaway greenhouse of a Sun-like star's worlds at 0.1, 1 and 5 Earth masses. https://arxiv.org/abs/1404.5292"
-   ],
-   "shown": "S = 0.99, 1.107, 1.188 at 0.1, 1, 5 M⊕; straight between them in log M",
-   "equation": {
-    "name": "How much starlight boils a world's seas",
-    "formula": "l = log10(clamp(M / ME, 1 / 10, 5))\nS = if l < 0 then s1 + (s1 - s0) * l else s1 + (s5 - s1) * l / log10(5)",
-    "inputs": {
-     "M": {
-      "kind": "body.mass",
-      "unit": "kg",
-      "name": "mass"
-     },
-     "ME": {
-      "kind": "constant.M_earth",
-      "unit": "kg",
-      "name": "mass of the Earth"
-     },
-     "s0": {
-      "kind": "model.runaway_flux_light",
-      "unit": "1",
-      "name": "at a tenth of Earth's mass"
-     },
-     "s1": {
-      "kind": "model.runaway_flux_earth",
-      "unit": "1",
-      "name": "at Earth's mass"
-     },
-     "s5": {
-      "kind": "model.runaway_flux_heavy",
-      "unit": "1",
-      "name": "at five Earth masses"
-     }
-    },
-    "outputs": {
-     "S": {
-      "kind": "planet.runaway_flux",
-      "unit": "1",
-      "name": "starlight, over Earth's today, past which its seas boil"
-     }
-    },
-    "source": {
-     "text": "Kopparapu, R. K. et al. 2014, ApJL 787, L29",
-     "url": "https://arxiv.org/abs/1404.5292",
-     "where": "table 1"
-    },
-    "explain": {
-     "curious": "Earth's seas would boil under about a tenth more sunlight than they get. A heavier world holds out a little longer.",
-     "science": "The runaway greenhouse limit of a one-dimensional radiative-convective model, for a Sun-like star; held flat outside 0.1 to 5 Earth masses. A slowly turning world keeps cloud under its star and holds out longer, which is not counted."
-    },
-    "examples": [
-     {
-      "M": 6e+24,
-      "s0": 0.99,
-      "s1": 1.107,
-      "s5": 1.188,
-      "S": 1.1072337288919816
-     },
-     {
-      "M": 6e+23,
-      "s0": 0.99,
-      "s1": 1.107,
-      "s5": 1.188,
-      "S": 0.9902359781444825
-     }
-    ]
-   }
-  },
-  {
    "id": "sse.climate.sea_boil_rate",
    "version": "1.0.0",
    "cost": "trivial",
@@ -2726,7 +2601,7 @@
     "formula": "r = F * (S / S0 - 1) / L",
     "inputs": {
      "S": {
-      "kind": "planet.insolation_over_earth",
+      "kind": "planet.insolation_earths",
       "unit": "1",
       "name": "starlight on the world, over Earth's today"
      },
@@ -2741,7 +2616,7 @@
       "name": "most heat a wet air can shed"
      },
      "S0": {
-      "kind": "planet.runaway_flux",
+      "kind": "planet.insolation_earths",
       "unit": "1",
       "name": "starlight that matches it, over Earth's"
      }
@@ -2927,7 +2802,7 @@
       "name": "surface gravity"
      },
      "S": {
-      "kind": "planet.insolation_over_earth",
+      "kind": "planet.insolation_earths",
       "unit": "1",
       "name": "starlight on the world, over Earth's today"
      },

@@ -12,7 +12,7 @@ date's star over a world whose sea was there or not. This gives every world its 
   `sse.activity.xuv_share`, `sse.atmosphere.energy_limited_loss`, `sse.atmosphere.wind_stripped`. How the sum is kept is in
   `packs/base-time/pack.json` `time.worlds`; a stack without it keeps no accounts.
 - **One system** (Alex, 21:10: "DO NOT LET US HAVE repetition. Build one system to support all"). The light at which a sea starts to boil
-  was kept in three places and is one block by the world's mass, `sse.climate.runaway_flux` (Kopparapu 2014), read by
+  was kept in three places and is one block by the world's mass, `sse.early.runaway_limit` (Kopparapu 2014), read by
   formation, the clock and the boil itself. A star's hard light goes by its age, its surface gravity (a swollen giant gives
   off little) or its own heat where that is more (a new white dwarf is all hard light: `sse.light.share_below`). It lifts
   the steam's hydrogen first, and what is left over sheds dry air too (`sse.atmosphere.light_driven_loss`, transfer `shed`).
