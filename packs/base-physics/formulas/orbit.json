@@ -1807,6 +1807,86 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.orbit.resonant_distance",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "inner_distance",
+     "letter": "a"
+    },
+    {
+     "port": "beat_p",
+     "letter": "p"
+    },
+    {
+     "port": "beat_q",
+     "letter": "q"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "distance",
+     "letter": "A"
+    }
+   ],
+   "positive": [
+    {
+     "port": "beat_q",
+     "says": "beat"
+    }
+   ],
+   "references": [
+    "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+   ],
+   "shown": "a₂ = a₁ (p/q)^(2/3)",
+   "equation": {
+    "name": "Where a planet beats in time with its inner neighbour",
+    "formula": "A = a * (p / q) ^ (2 / 3)",
+    "inputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out the inner planet is, in astronomical units"
+     },
+     "p": {
+      "kind": "orbit.resonance_p",
+      "unit": "1",
+      "name": "orbits its inner neighbour makes"
+     },
+     "q": {
+      "kind": "orbit.resonance_q",
+      "unit": "1",
+      "name": "orbits it makes in that time"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "where the outer planet beats with it, in astronomical units"
+     }
+    },
+    "source": {
+     "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press",
+     "doi": "10.1017/CBO9781139174817",
+     "where": "Kepler’s third law"
+    },
+    "explain": {
+     "curious": "Io, Europa and Ganymede keep a one, two, four beat.",
+     "science": "Kepler's third law: periods go as the distance to the power 3/2, so a period ratio p : q fixes the ratio of distances."
+    },
+    "examples": [
+     {
+      "a": 1.0,
+      "p": 2.0,
+      "q": 1.0,
+      "A": 1.5874010519681994
+     }
+    ]
+   }
   }
  ]
 }

@@ -14,9 +14,10 @@
 
 use crate::disc::{Disc, MASS_UNIT};
 use crate::growth::MSUN_IN_EARTH;
+use crate::laws::LeftoverLaws;
 use crate::violent::{
-    add, earth, rayleigh, sum6, take_prop, take_water, world_water, Upheaval, WaterFrom, World,
-    WorldEntry,
+    add, any_way_deg, earth, rayleigh, sum6, take_prop, take_water, world_water, Upheaval,
+    WaterFrom, World, WorldEntry,
 };
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -31,17 +32,10 @@ pub const REF_TROJAN_RATIO: &str =
 pub const REF_JEWITT07: &str = "Jewitt, D. and Haghighipour, N. 2007, ARA&A 45, 261: irregular moons orbit at 0.1 to 0.5 Hill radii, eccentric, many retrograde";
 pub const REF_BELTS: &str = "Asteroid belt (Bottke et al. 2002): mean e about 0.15, i about 10 degrees; cold Kuiper belt e about 0.05 (Petit et al. 2011)";
 
-/// Size law: N(>D) = (D/D1)^-SLOPE, so the k-th largest has D1 k^(-1/SLOPE)
-/// and mass m1 k^(-3/SLOPE); the masses sum to m1 zeta(3/SLOPE).
-pub const SLOPE: f64 = 2.5;
-/// zeta(1.2).
+/// Size law (`sse.leftovers.rank_weight`): N(>D) = (D/D1)^-q, so the k-th
+/// largest has D1 k^(-1/q) and mass m1 k^(-3/q); the masses sum to m1
+/// zeta(3/q). This is zeta(1.2), the sum for the shipped q of 2.5.
 pub const ZETA_1_2: f64 = 5.591_582_441_177_751;
-/// Regular satellites' share of a giant (Canup and Ward 2006).
-pub const SATELLITE_SHARE: f64 = 1.0e-4;
-/// Chance a giant keeps a massive ring, and its share of the satellite disc
-/// (Saturn's rings are about 1e-4 of Titan).
-pub const RING_CHANCE: f64 = 0.25;
-pub const RING_SHARE: f64 = 1.0e-4;
 /// Share of Trojans in the leading (L4) swarm.
 pub const L4_SHARE: f64 = 0.6;
 /// Largest small body, km: Pluto and Eris class (the primordial outer disc held
@@ -53,8 +47,6 @@ pub const RING_CAP_KM: f64 = 0.01;
 const R_EARTH_KM: f64 = sse_core::sheet::R_EARTH_MEAN / 1e3;
 const AU_KM: f64 = sse_core::sheet::AU / 1e3;
 const MSUN_KG: f64 = sse_core::sheet::M_SUN;
-/// Densities by element group, kg/m^3 (metal, rock, carbon, water, CO2, CO).
-const DENSITY: [f64; 6] = [7_800.0, 3_000.0, 2_000.0, 1_000.0, 1_500.0, 900.0];
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(tag = "law", rename_all = "kebab-case")]
@@ -233,67 +225,94 @@ pub struct Leftovers {
     pub budget: LeftoverBudget,
 }
 
-fn density(solid: &[u64; 6]) -> f64 {
+/// Density of a body of these solids, kg/m^3; rubble's for one of nothing.
+fn density(laws: &LeftoverLaws, solid: &[u64; 6]) -> f64 {
     let t = sum6(solid);
     if t == 0 {
         return 2_000.0;
     }
-    let inv: f64 = (0..6)
-        .map(|g| solid[g] as f64 / t as f64 / DENSITY[g])
-        .sum();
-    1.0 / inv
+    laws.body_density.one(&solid.map(|x| x as f64 / t as f64))
 }
 
-fn diameter_km(mass_kg: f64, rho: f64) -> f64 {
-    m::cbrt(6.0 * mass_kg / (m::PI * rho)) / 1000.0
+fn diameter_km(laws: &LeftoverLaws, mass_kg: f64, rho: f64) -> f64 {
+    laws.diameter.one(&[mass_kg, rho]) / 1000.0
+}
+
+/// How steeply small bodies outnumber large ones, the size law's setting.
+fn size_slope() -> f64 {
+    sse_physics::setting("sse.leftovers.rank_weight", "size_slope").expect("the size law block")
 }
 
 /// Weight of the k-th object: the top `n` share the cap size, then the size law.
-fn weight(k: u64, n: f64) -> f64 {
-    let x = k as f64 / n;
-    if x <= 1.0 {
-        1.0
-    } else {
-        m::pow(x, -3.0 / SLOPE)
-    }
+fn weight(laws: &LeftoverLaws, k: u64, n: f64) -> f64 {
+    laws.rank_weight.one(&[k as f64 / n])
 }
 
-/// Sum of k^-1.2 over k > `top`: exact below 1,000, Euler-Maclaurin above
-/// (error far below 1e-12 of the sum there).
-fn zeta_tail(top: u64) -> f64 {
-    let s = 3.0 / SLOPE;
-    if top <= 1000 {
-        let mut head = 0.0;
-        for k in 1..=top {
-            head += m::pow(k as f64, -s);
-        }
-        return ZETA_1_2 - head;
-    }
+/// Sum of k^-s over k > `top`, by Euler and Maclaurin (error far below 1e-12
+/// of the sum for `top` of 1,000 and more).
+// plumbing: summing the size law's weights, an infinite series
+fn far_tail(top: u64, s: f64) -> f64 {
     let k = top as f64;
     m::pow(k, 1.0 - s) / (s - 1.0) - 0.5 * m::pow(k, -s) - s / 12.0 * m::pow(k, -s - 1.0)
 }
 
-/// Sum of all weights for `n` top objects: floor(n) ones plus n^1.2 times the zeta tail.
-fn weight_sum(n: f64) -> f64 {
+/// Sum of k^-s for k from 1 to `top`.
+// plumbing: summing the size law's weights, an infinite series
+fn head(top: u64, s: f64) -> f64 {
+    (1..=top).fold(0.0, |sum, k| sum + m::pow(k as f64, -s))
+}
+
+/// The whole sum: the shipped slope's is kept, an edited one's is worked out.
+fn zeta(s: f64) -> f64 {
+    if s == 1.2 {
+        ZETA_1_2
+    } else {
+        head(1000, s) + far_tail(1000, s)
+    }
+}
+
+/// Sum of k^-s over k > `top`: exact below 1,000.
+fn zeta_tail(top: u64, s: f64) -> f64 {
+    if top <= 1000 {
+        zeta(s) - head(top, s)
+    } else {
+        far_tail(top, s)
+    }
+}
+
+/// Sum of all weights for `n` top objects: floor(n) ones plus n^s times the zeta tail.
+// plumbing: summing the size law's weights, an infinite series
+fn weight_sum(n: f64, s: f64) -> f64 {
     let top = m::floor(n) as u64;
-    top as f64 + m::pow(n, 3.0 / SLOPE) * zeta_tail(top)
+    top as f64 + m::pow(n, s) * zeta_tail(top, s)
+}
+
+/// The weights of the `top` largest bodies added up with the tail beyond,
+/// and the whole sum the fit uses.
+#[cfg(test)]
+pub(crate) fn weights_to(top: u64) -> (f64, f64) {
+    let (laws, s) = (LeftoverLaws::held(), 3.0 / size_slope());
+    let near = (1..=top).fold(0.0, |sum, k| sum + weight(&laws, k, 1.0));
+    (near + far_tail(top, s), zeta(s))
 }
 
 /// Fit the number of cap-size objects so the largest is no bigger than the cap.
-fn fit_top(total_kg: f64, cap_kg: f64) -> (f64, f64) {
-    if total_kg / ZETA_1_2 <= cap_kg {
-        return (1.0, ZETA_1_2);
+fn fit_top(total_kg: f64, cap_kg: f64, slope: f64) -> (f64, f64) {
+    let s = 3.0 / slope;
+    let all = zeta(s);
+    if total_kg / all <= cap_kg {
+        return (1.0, all);
     }
     let (mut lo, mut hi) = (1.0, total_kg / cap_kg);
     for _ in 0..60 {
         let mid = 0.5 * (lo + hi);
-        if total_kg / weight_sum(mid) > cap_kg {
+        if total_kg / weight_sum(mid, s) > cap_kg {
             lo = mid;
         } else {
             hi = mid;
         }
     }
-    (hi, weight_sum(hi))
+    (hi, weight_sum(hi, s))
 }
 
 fn kg(units: u64) -> f64 {
@@ -306,18 +325,20 @@ impl Cloud {
     }
     /// Mass of the k-th largest object (k from 1), kg.
     pub fn object_mass_kg(&self, k: u64) -> f64 {
-        kg(sum6(&self.solid)) * weight(k, self.n_top) / self.norm
+        kg(sum6(&self.solid)) * weight(&LeftoverLaws::held(), k, self.n_top) / self.norm
     }
     /// The exact integer split of the cloud into its `n` largest objects and the rest.
     pub fn split(&self, n: u64) -> (Vec<u64>, u64) {
         let total = sum6(&self.solid);
+        let laws = LeftoverLaws::held();
         let parts: Vec<u64> = (1..=n)
-            .map(|k| m::floor(total as f64 * weight(k, self.n_top) / self.norm) as u64)
+            .map(|k| m::floor(total as f64 * weight(&laws, k, self.n_top) / self.norm) as u64)
             .collect();
         let used: u64 = parts.iter().sum();
         (parts, total - used.min(total))
     }
     /// Resolve the k-th largest object (k from 1). A pure function of the seed, the cloud and k.
+    // plumbing: the draws of one object's orbit; its size and weight are blocks
     pub fn resolve(&self, seed: &Seed, k: u64) -> SmallBody {
         assert!(k >= 1, "objects are ranked from 1");
         let address = self.address.child("obj", k).expect("valid");
@@ -339,14 +360,15 @@ impl Cloud {
         .min(0.99);
         let i_deg = match &self.i {
             Tilt::Rayleigh { sigma_deg } => rayleigh(d.unit(2), *sigma_deg).min(180.0),
-            Tilt::Isotropic => m::acos(1.0 - 2.0 * d.unit(2)) * 180.0 / m::PI,
+            Tilt::Isotropic => any_way_deg(d.unit(2)),
         };
         let mass_kg = self.object_mass_kg(k);
+        let laws = LeftoverLaws::held();
         SmallBody {
             address,
             kind: self.kind.clone(),
             rank: k,
-            diameter_km: diameter_km(mass_kg, density(&self.solid)),
+            diameter_km: diameter_km(&laws, mass_kg, density(&laws, &self.solid)),
             mass_kg,
             a_au: a,
             e,
@@ -372,6 +394,8 @@ pub fn leftovers(seed: &Seed, system: &Address, disc: &Disc, u: &Upheaval) -> Le
         system.clone(),
         Stream::new("formation.leftovers.v1").expect("valid"),
     );
+    let laws = LeftoverLaws::held();
+    let slope = size_slope();
     let host = disc.params.host_mass;
     let mut budget = LeftoverBudget::default();
     for w in &u.worlds {
@@ -404,19 +428,21 @@ pub fn leftovers(seed: &Seed, system: &Address, disc: &Disc, u: &Upheaval) -> Le
             return;
         }
         c.address = system.child("cloud", clouds.len() as u64).expect("valid");
-        let rho = density(&c.solid);
+        let rho = density(&laws, &c.solid);
         let cap_km = if c.kind == "ring" {
             RING_CAP_KM
         } else {
             SIZE_CAP_KM
         };
         let cap_kg = m::PI / 6.0 * rho * m::pow(cap_km * 1000.0, 3.0);
-        let (n_top, norm) = fit_top(kg(sum6(&c.solid)), cap_kg);
+        let (n_top, norm) = fit_top(kg(sum6(&c.solid)), cap_kg, slope);
         c.n_top = n_top;
         c.norm = norm;
         let m1 = c.object_mass_kg(1);
-        c.largest_km = diameter_km(m1, rho);
-        c.over_1km = n_top * m::pow(c.largest_km.max(1.0), SLOPE);
+        c.largest_km = diameter_km(&laws, m1, rho);
+        c.over_1km = laws
+            .count_above
+            .one(&[n_top, c.largest_km.max(1.0), 1.0, slope]);
         clouds.push(c);
     };
     let blank = |kind: &str, source: &str, solid: [u64; 6], water_from: WaterFrom| Cloud {
@@ -485,9 +511,7 @@ pub fn leftovers(seed: &Seed, system: &Address, disc: &Disc, u: &Upheaval) -> Le
         let mut c = blank(&r.kind, &r.from_belt, r.solid, r.water_from.clone());
         match r.kind.as_str() {
             "oort" => {
-                let s = m::cbrt(host);
-                c.a_min_au = 3_000.0 * s;
-                c.a_max_au = 100_000.0 * s;
+                [c.a_min_au, c.a_max_au] = laws.comet_cloud.get(&[host]);
                 c.a_log = true;
                 c.e = Spread::Thermal;
                 c.i = Tilt::Isotropic;
@@ -513,14 +537,13 @@ pub fn leftovers(seed: &Seed, system: &Address, disc: &Disc, u: &Upheaval) -> Le
                 c.i = Tilt::Rayleigh { sigma_deg: 12.0 };
             }
             _ => {
-                // Irregular moons: 0.1 to 0.5 Hill radii of their giant, eccentric, half retrograde.
+                // Irregular moons: eccentric, half retrograde.
                 let rh = worlds
                     .iter()
                     .find(|w| Some(&w.id) == r.of.as_ref())
                     .map_or(0.3, hill);
                 c.around = r.of.clone();
-                c.a_min_au = 0.1 * rh;
-                c.a_max_au = 0.5 * rh;
+                [c.a_min_au, c.a_max_au] = laws.irregular_moons.get(&[rh]);
                 c.e = Spread::Uniform { lo: 0.1, hi: 0.6 };
                 c.i = Tilt::Isotropic;
             }
@@ -539,7 +562,7 @@ pub fn leftovers(seed: &Seed, system: &Address, disc: &Disc, u: &Upheaval) -> Le
         let id = worlds[wi].id.clone();
         let key = |s: &[u8]| crate::violent::fnv(&[b"moons", id.as_bytes(), s]);
         let total = sum6(&worlds[wi].solid) + worlds[wi].gas;
-        let want = m::floor(total as f64 * SATELLITE_SHARE) as u64;
+        let want = m::floor(laws.satellite_disc.one(&[total as f64])) as u64;
         let mut sol = worlds[wi].solid;
         let taken = take_prop(&mut sol, want, &[0, 1, 2, 3, 4, 5]);
         if sum6(&taken) == 0 {
@@ -564,10 +587,11 @@ pub fn leftovers(seed: &Seed, system: &Address, disc: &Disc, u: &Upheaval) -> Le
         let body = system.child("body", wi as u64).expect("valid");
         let rp_au = r_au(&worlds[wi]);
         // A massive ring from a moon stripped as it spiralled in (Canup 2010).
-        if d.unit(key(b"ring")) < RING_CHANCE {
-            let want =
-                m::floor(sum6(&pool) as f64 * RING_SHARE * (0.5 + 1.5 * d.unit(key(b"ring-m"))))
-                    as u64;
+        let [ringed, rings] = laws
+            .great_rings
+            .get(&[sum6(&pool) as f64, d.unit(key(b"ring-m"))]);
+        if d.unit(key(b"ring")) < ringed {
+            let want = m::floor(rings) as u64;
             let ring = take_prop(&mut pool, want, &[1, 2, 3]);
             if sum6(&ring) > 0 {
                 let rw = take_water(&mut water, ring[3]);
@@ -606,7 +630,7 @@ pub fn leftovers(seed: &Seed, system: &Address, disc: &Disc, u: &Upheaval) -> Le
                 i_deg: 0.5 * d.unit(key(&[b'i', j as u8])),
                 solid: part,
                 water_from: pw,
-                diameter_km: diameter_km(mk, density(&part)),
+                diameter_km: diameter_km(&laws, mk, density(&laws, &part)),
             });
             a_rp *= 1.5 + 0.5 * d.unit(key(&[b'r', j as u8]));
         }
@@ -634,7 +658,7 @@ pub fn leftovers(seed: &Seed, system: &Address, disc: &Disc, u: &Upheaval) -> Le
             i_deg: 0.0,
             solid: im.solid,
             water_from: im.water_from.clone(),
-            diameter_km: diameter_km(mk, density(&im.solid)),
+            diameter_km: diameter_km(&laws, mk, density(&laws, &im.solid)),
         });
     }
 
