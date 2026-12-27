@@ -75,6 +75,14 @@ renderer; the kernel's rock draw reads its sample as the renderer's now does (a 
   the sun low, one ring found the rim that shades the whole place and lay black in false sunlight. The near ground's own
   march now doubles, so its levels look at the same places. Stones, plants, ships and buildings read the land's shadow
   too; before, they stood sunlit in it.
+- Shadow edges (NG1b): the ground's corners carry the horizon and its pixels ask whether the sun clears it; a share worked
+  out at the corners gave the edge a tooth at every triangle. The sweep's table is 256 samples a side and a moved sun's
+  sweep is spread over frames. Far patches: the reflectance's numbers of each corner's mix of structures are carried across
+  the faces, and the pixels use them where the structures are too small to see; the nearest sample's drew hard-edged
+  patches on crater walls under a low sun.
+- Airless ground up close: its pits were one size and about half as deep as wide or more, so a tenth of the picture was
+  black under a sun 29 degrees up (Moon, 26.3 N 3 E, eye at 1.7 m: a sieve). They are now small craters in three sizes, a
+  fifth as deep as wide when new and worn from there, over clods; its slopes are about 14 degrees at the picture's texel.
 
 ## Left
 
