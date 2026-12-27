@@ -71,3 +71,7 @@ the system's own axes, its side is now the good view of the system and the world
 view to it is one turn (`RungAim.slant`, `turnBetween`, in place of `slantSeam`). In 40 made-up systems the fastest turn fell
 from a middle of 33 degrees a second (and single jumps of far more, where the line of sight passed near its up) to 15, with 19
 the most. The stars and the system's sky now also stay together through their whole fade; they were up to 8 degrees apart.
+
+**The last picture is the card's own (same day).** A journey aimed at its world's middle and then handed over to the kept view,
+which may look elsewhere (a world framed with its star) and through another lens, so the last picture jumped. On the last
+screen the pose now goes over to the card's look and lens on the way (`endingOn` in `journey-play.ts`).
