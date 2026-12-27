@@ -146,6 +146,33 @@ impl Kernel {
         Ok(Response::GalaxyTailsRead { tails })
     }
 
+    pub(crate) fn galaxy_spin(
+        &mut self,
+        args::GalaxySpin { address, edits }: args::GalaxySpin,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let edits: Option<Vec<sse_cosmos::galaxy::Edit>> = edits
+            .map(|es| {
+                es.into_iter()
+                    .map(serde_json::from_value)
+                    .collect::<Result<_, _>>()
+            })
+            .transpose()
+            .map_err(|e| err("bad_edit", format!("history edit: {e}")))?;
+        let (cell, halo) = galaxy_at(&address)?;
+        let home = u.home();
+        let at = cosmos::GalaxyAt {
+            seed: &u.seed,
+            root: &u.root,
+            cell,
+            halo: halo.as_deref(),
+            mass_msun: None,
+            home: &home,
+        };
+        let spin = cosmos::galaxy_spin(&at, edits.as_deref())?;
+        Ok(Response::GalaxySpinRead { spin })
+    }
+
     pub(crate) fn scene_node(
         &mut self,
         args::SceneNode {

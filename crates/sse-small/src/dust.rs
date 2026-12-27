@@ -158,7 +158,7 @@ pub const REFS: [&str; 8] = [
     "Burns, J. A., Lamy, P. L. and Soter, S. 1979, Icarus 40, 1: radiation forces on small particles",
     "Wyatt, S. P. and Whipple, F. L. 1950, ApJ 111, 134: the Poynting-Robertson effect on meteor orbits",
     "Wyatt, M. C. 2005, A&A 433, 1007: the insignificance of P-R drag in detectable extrasolar planetesimal belts",
-    "Wyatt, M. C. et al. 2007, ApJ 663, 365: transience of hot dust around Sun-like stars (the cascade's mass loss)",
+    "Wyatt, M. C. et al. 2007, ApJ 663, 365: steady state evolution of debris disks around A stars (the cascade's mass loss)",
     "Levison, H. F. and Duncan, M. J. 1997, Icarus 127, 13: from the Kuiper belt to Jupiter-family comets",
     "Love, S. G. and Brownlee, D. E. 1993, Science 262, 550: the terrestrial accretion of cosmic dust peaks near 200 µm",
     "Carrillo-Sánchez, J. D. et al. 2016, GRL 43, 11979: Jupiter-family comets give (80 ± 17)% of Earth's 43 ± 14 t/day",
