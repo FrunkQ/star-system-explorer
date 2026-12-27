@@ -32,6 +32,14 @@ Limits met: a shape holds 32 bodies, tones are `dark` and `trim` only, and a fla
 
 Round 2 critics (two new): silhouettes Margaret 9, 9; Mortgage 8, 8; Kingbird 6, 7; Evidence 7, 6; Orchard 7, 7; Bright Idea 6, 5. No copy found; Bright Idea read as a 1950s jet with drop tanks. Done after them: Bright Idea lost its wings and carries its bottles on its radiators; the drive is an open bell; the net closes on a collar with gaps between the blocks; Orchard's windows are narrower.
 
+## Second batch (27 Dec 2026)
+
+Two more ships for each power: Long Division (heavy cruiser) and Short Notice (troop carrier) for Mars; Letter of the Law (patrol destroyer) and Duchess of Elsewhere (passenger liner) for Earth; Finders Keepers (salvage tug) and Previous Owner (freighter patched into a gunship) for the Belt. No new parts.
+
+Two new blind critics: silhouettes Finders Keepers 9, 9; Duchess 9, 8; Short Notice 8, 7; Letter 7, 7; Previous Owner 6, 7; Long Division 6, 6. No close likeness named; one noted a general kinship between Long Division's spinal gun and railgun ships in The Expanse. Both sorted the ships into the right three groups unprompted. Done after them: Long Division's bow is split into two prongs with the gun open between them; the gunship's gun has a thicker cradle framed to both holds; the liner's blank back plate is a tapered bowl and its bells are bigger; the carrier's bare tanks have armour cheeks. No critic has seen these changes.
+
+Left from them: radiators are still blank slabs on every ship; the destroyer's command tower blocks its upper guns astern; the carrier's pods overlap, so they must leave row by row from the front.
+
 ## Left
 
 Gun houses stand in line at one height, so the rear ones fire past those ahead; the battleship is plain from the side; radiators are blank slabs. No critic has seen the fixes after round 2. Pictures are from the Shipyard's own scene in a throwaway page, without a graphics card; a shader failed to compile there on some first draws and drew parts black, gone on the next draw. Not seen in the real Shipyard or on the PC.

@@ -17,13 +17,19 @@ fn ask(k: &mut Kernel, v: J) -> J {
 }
 
 /// Least and most push with full tanks, in g, by job.
-const PUSH: [(&str, f64, f64); 6] = [
+const PUSH: [(&str, f64, f64); 12] = [
     ("torpedo-frigate", 3.0, 12.0),
     ("ice-hauler", 0.05, 0.6),
     ("battleship", 1.0, 6.0),
     ("generation-ship", 0.01, 0.35),
     ("racing-pinnace", 5.0, 15.0),
     ("rock-hopper", 0.5, 4.0),
+    ("heavy-cruiser", 2.0, 8.0),
+    ("troop-carrier", 2.0, 8.0),
+    ("patrol-destroyer", 3.0, 9.0),
+    ("passenger-liner", 0.3, 1.2),
+    ("salvage-tug", 0.5, 5.0),
+    ("patched-gunship", 1.0, 6.0),
 ];
 
 #[test]

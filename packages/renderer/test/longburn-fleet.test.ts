@@ -14,6 +14,7 @@ const PALETTE: PartsPalette = { ...base, parts: [...base.parts, ...other("store-
 /** Least and most overall length in metres, by job. */
 const LONG: Record<string, [number, number]> = {
   "torpedo-frigate": [40, 60], "ice-hauler": [250, 350], battleship: [280, 400], "generation-ship": [800, 1300], "racing-pinnace": [14, 25], "rock-hopper": [20, 35],
+  "heavy-cruiser": [140, 220], "troop-carrier": [90, 140], "patrol-destroyer": [80, 130], "passenger-liner": [220, 340], "salvage-tug": [55, 100], "patched-gunship": [70, 120],
 };
 
 test("every ship of the fleet lays out whole, at its job's size", () => {
