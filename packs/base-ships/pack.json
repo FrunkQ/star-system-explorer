@@ -2386,6 +2386,7 @@
             300,
             600
           ],
+          "plating": { "panel_m": 0.9, "vary": 0.7, "kind": "blanket" },
           "layers": [
             {
               "texture": "ridged-foil",
@@ -2409,6 +2410,7 @@
           ],
           "metallic": 1,
           "roughness": 0.3,
+          "plating": { "panel_m": 0.9, "vary": 0.7, "kind": "blanket" },
           "layers": [
             {
               "texture": "ridged-foil",
