@@ -2,6 +2,7 @@
 // and sse-kernel living tests); these hold that the drawing keeps the share it is given, and finds the same plant twice.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { LivingLook, LivingTile, PlantKind, SurfaceTile } from "../../ui-contract/src/index.ts";
 import { CROWN_SHADE, plantsOver, standRgb, withLiving } from "../src/living-look.ts";
 import { groundColours } from "../src/surface-patch.ts";
@@ -211,6 +212,51 @@ test("far pictures hold the shape: only for tall plants that are not trees, each
   // Bytes: across, up, leaf, there. The foot is at the bottom row.
   const foot = Array.from({ length: PICTURE_W }, (_, i) => p.data[(PICTURE_LAYERS * PICTURE_W * PICTURE_H + PICTURE_W + i) * 4 + 3]!).filter(Boolean).length;
   assert.ok(foot > 0 && foot < PICTURE_W / 3, `${foot}`);
+});
+
+test("a wood drawn at Full keeps its trees and bushes however slow the frames", async () => {
+  const { vec4, vec3 } = await import("three/tsl");
+  const { createPlantsGpu } = await import("../src/gpu-plants.ts");
+  const { GROUND_MARCH, clipmapTier } = await import("../src/ground-clipmap.ts");
+  const { TrueRun } = await import("../src/true-run.ts");
+  const { LIBRARY } = await import("../src/passes.ts");
+  const recipe = JSON.parse(readFileSync(new URL("../src/recipes/land-true.json", import.meta.url), "utf8"));
+  const light = { lit: () => vec3(0, 0, 0), seen: () => vec4(0, 0, 0, 1), ink: vec3(0, 0, 0) } as unknown as Parameters<typeof createPlantsGpu>[0];
+  const drawnAt = async (quality: "full" | "light") => {
+    const run = new TrueRun({
+      recipe,
+      library: LIBRARY,
+      pixels: 1600 * 900,
+      backend: "webgl2",
+      source: "render.land",
+      device: { caps: async () => ({ backend: "webgl2", compute: false }) as never, speed: async () => null, quality: () => quality, heatCeiling: () => null, heatDown: () => null, onChange: () => () => {} },
+    });
+    await run.place();
+    for (let i = 0; i < 100; i++) run.frame(900, i * 900);
+    const gpu = createPlantsGpu(light, GROUND_MARCH[clipmapTier(run.settings().tier)].plants);
+    const map = {
+      s: { living: look, spacing_m: SPACING, seed: 7, radius_m: 6.4e6 },
+      face: 2,
+      plants: new Uint8Array(4),
+      levels: [{ filled: true, version: 1 }],
+      levelAtNode: () => 0,
+      growthAt: everywhere({ closure: 0.9 }),
+      nodeOfLocal: (x: number, y: number) => [x / SPACING, y / SPACING],
+      localOfNode: (i: number, j: number) => [i * SPACING, j * SPACING],
+      heightAt: () => 0,
+      heightAtNode: () => 0,
+      cleared: () => false,
+    } as unknown as Parameters<typeof gpu.place>[0];
+    let got = gpu.place(map, [0, 0, 2], [0.3, 0, 0.95], true, 0.005);
+    for (let i = 0; i < 100 && got.busy; i++) got = gpu.place(map, [0, 0, 2], [0.3, 0, 0.95], true, 0.005);
+    gpu.dispose();
+    return got;
+  };
+  const full = await drawnAt("full");
+  assert.ok(full.shapes > 20 && full.cards > 200 && full.low > 20, JSON.stringify(full));
+  // Light is unchanged: no plant of its own on phones and the basic tier (Alex's yes, VG5).
+  const plain = await drawnAt("light");
+  assert.deepEqual([plain.shapes, plain.cards, plain.low], [0, 0, 0]);
 });
 
 test("a plant drawn close up stands where it grows, wherever the eye is and whoever holds the shadow casters", async () => {
