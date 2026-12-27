@@ -3407,7 +3407,7 @@ impl Kernel {
         let Some(run) = u.runs.get(system) else {
             return Ok(WorldGiven::new());
         };
-        let m = sse_flow::Val::from_serde(&run.history.manifest).map_err(|e| err("internal", e))?;
+        let m = sse_flow::Val::held(run.history.manifest.clone());
         Ok(BTreeMap::from([(
             sse_formation::stages::MANIFEST_KIND.to_string(),
             m,

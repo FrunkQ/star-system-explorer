@@ -1,7 +1,8 @@
 //! Code blocks by the dozen: an engine's stages, each behind a block's face
 //! (`BlockClass::Code`; CB2 for the climate, RB6 for formation). A stage
 //! runs the very function the engine calls, its records carried through a
-//! flow by [`Val::from_serde`], so a chain of them gives the engine's
+//! flow whole ([`Val::held`], read by [`open`]) or field by field where
+//! others may read them ([`Val::from_serde`], [`read`]), so a chain of them gives the engine's
 //! answer bit for bit and the engine itself, calling the functions directly,
 //! loses no speed.
 
@@ -132,6 +133,12 @@ pub fn read<T: serde::de::DeserializeOwned>(v: &[Val], i: usize, what: &str) -> 
         .ok_or_else(|| format!("no {what}"))?
         .to_serde()
         .map_err(|e| format!("{what}: {e}"))
+}
+/// Input `i` as the engine's own record, handed on whole ([`Val::held`]).
+pub fn open<'a, T: std::any::Any>(v: &'a [Val], i: usize, what: &str) -> Result<&'a T, String> {
+    v.get(i)
+        .and_then(Val::as_held)
+        .ok_or_else(|| format!("{what} is not this engine's own record"))
 }
 /// Input `i` as a number.
 pub fn read_number(v: &[Val], i: usize, what: &str) -> Result<f64, String> {

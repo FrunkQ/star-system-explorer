@@ -77,9 +77,44 @@ pub enum Val {
     Text(String),
     List(Vec<Val>),
     Record(BTreeMap<String, Val>),
+    /// An engine's own record, handed whole from one code block to the next.
+    Held(Held),
 }
 
+/// An engine's record as it is in memory (RB6c). It travels as a record, but
+/// only the blocks of its own engine can open it: carrying each record type
+/// field by field ([`Val::from_serde`]) costs the browser kernel its reader
+/// and writer (0.8 MiB for formation's). An engine gives a block that reads
+/// numbers off it for everyone else.
+#[derive(Clone)]
+pub struct Held(std::sync::Arc<dyn std::any::Any + Send + Sync>);
+
+impl PartialEq for Held {
+    /// The same record, not one like it.
+    fn eq(&self, o: &Held) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &o.0)
+    }
+}
+impl fmt::Debug for Held {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(HELD_SAYS)
+    }
+}
+/// What a held record is written as, where a value is shown.
+const HELD_SAYS: &str = "(the engine's own record)";
+
 impl Val {
+    /// An engine's record, to be handed on whole.
+    pub fn held<T: std::any::Any + Send + Sync>(t: T) -> Val {
+        Val::Held(Held(std::sync::Arc::new(t)))
+    }
+    /// The engine's record inside, when it is a `T`.
+    pub fn as_held<T: std::any::Any>(&self) -> Option<&T> {
+        match self {
+            Val::Held(h) => h.0.downcast_ref(),
+            _ => None,
+        }
+    }
     pub fn num(&self) -> Option<f64> {
         match self {
             Val::Number(x) => Some(*x),
@@ -112,7 +147,7 @@ impl Val {
             | (Val::Choice(_), Shape::Choice)
             | (Val::Ref(_), Shape::Ref)
             | (Val::Text(_), Shape::Text)
-            | (Val::Record(_), Shape::Record) => true,
+            | (Val::Record(_) | Val::Held(_), Shape::Record) => true,
             (Val::List(v), Shape::List(s)) => v.iter().all(|x| x.fits(s)),
             _ => false,
         }
@@ -167,6 +202,7 @@ impl Val {
                 }
                 Val::Number(x) => serde_json::Number::from_f64(*x).map_or(J::Null, J::Number),
                 Val::Choice(s) | Val::Ref(s) | Val::Text(s) => J::String(s.clone()),
+                Val::Held(_) => J::String(HELD_SAYS.into()),
                 Val::List(a) => J::Array(a.iter().map(go).collect()),
                 Val::Record(o) => J::Object(o.iter().map(|(k, v)| (k.clone(), go(v))).collect()),
             }
@@ -246,6 +282,7 @@ impl Serialize for Val {
             Val::Choice(t) | Val::Ref(t) | Val::Text(t) => s.serialize_str(t),
             Val::List(v) => v.serialize(s),
             Val::Record(m) => m.serialize(s),
+            Val::Held(_) => s.serialize_str(HELD_SAYS),
         }
     }
 }
