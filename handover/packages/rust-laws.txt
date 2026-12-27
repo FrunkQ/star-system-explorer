@@ -869,6 +869,7 @@ crates/sse-weather/src/synoptic.rs::to_curve
 crates/sse-weather/src/zonal.rs::cell
 crates/sse-weather/src/zonal.rs::drawn
 crates/sse-atoms/src/hurley/mod.rs plumbing 1
+crates/sse-climate/src/airless.rs plumbing 2 grew 2026-12-27: the star's height over a place (spherical trigonometry), and the stepping of heat down through bare ground until a day repeats; its glow, inertia, yearly store and still balance are blocks
 crates/sse-climate/src/ocean.rs plumbing 1
 crates/sse-cosmos/src/aftermath.rs plumbing 2
 crates/sse-cosmos/src/arms.rs plumbing 5

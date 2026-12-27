@@ -321,6 +321,17 @@ pub(crate) fn weather(a: Ask) -> Out {
             ) {
                 out["outside"] = v;
             }
+            // No air, no weather: the bare ground's day instead.
+            if crate::star_weather::bare(&c) {
+                out["airless"] = crate::star_weather::ground(
+                    &block.settings.climate,
+                    &c,
+                    a.lat,
+                    a.lon,
+                    sse_weather::rules::year_phase(&c, date),
+                )
+                .map_err(|e| err("no_ground_day", e))?;
+            }
             out
         }
         "glint" => {
