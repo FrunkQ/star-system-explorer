@@ -510,7 +510,8 @@ impl Kernel {
         }
         let num = |f: &str| k[f].as_f64().unwrap_or(0.0);
         let long = sse_nav::sums::burn_time(num("dv_m_s"), ve, kg, ship.accel_g * g0 * kg);
-        if (at_s as f64 - num("at_s")).abs() <= long / 2.0 {
+        let off_s = k["at_s"].as_i64().map_or(i64::MAX, |b| (at_s - b).abs());
+        if off_s as f64 <= long / 2.0 {
             s["burn"] = serde_json::json!({ "throttle": 1.0, "along": k["along"] });
         }
     }
