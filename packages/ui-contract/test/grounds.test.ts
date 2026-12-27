@@ -25,7 +25,7 @@ import {
   pickGround,
 } from "../src/grounds.ts";
 import { envelope, fixDate } from "../src/postcard.ts";
-import { makeCard, type Whereabouts } from "../src/bookmark.ts";
+import { cardsFrom, makeCard, withGmOnly, type Whereabouts } from "../src/bookmark.ts";
 import { poseOfGlobe } from "../src/pose.ts";
 import { waitingLineFits } from "../src/seat.ts";
 import { playbookFrom, showOf, PLAYBOOK_SCHEMA } from "../src/playbook.ts";
@@ -352,4 +352,24 @@ test("a bookmark sent by a preset carries its camera", () => {
   assert.equal((sh.pose as { about: string }).about, "u:sol/mars");
   const c: HoldCard = "plain";
   assert.equal(holdKind(c), "plain");
+});
+
+test("a postcard hidden from the store never turns up by itself, and the game master can still show it", () => {
+  const a = makeCard([], at, "Mars");
+  const b = { ...makeCard([a], at, "What is in the hills"), gm_only: true as const };
+  const campaign = campaignGrounds([a, b], () => PIC);
+  const outside = (c: typeof a) => ({
+    ...envelope(fixDate(c, 4.6e9), { how: "here" }, { id: c.id, name: c.name }),
+    stamp: PIC,
+  });
+  const src = { campaign, sets: [{ id: "pack", cards: [outside(a), outside(b)] }] };
+  const names = (g: Parameters<typeof groundCandidates>[0]) =>
+    groundCandidates(g, src).map((c) => c.name);
+  for (const set of ["campaign", "base", "pack"])
+    assert.deepEqual(names({ set }), ["Mars"], set);
+  assert.deepEqual(names({ bookmark: b.id }), ["What is in the hills"]);
+  // Kept in the save, and taken off again.
+  assert.deepEqual(cardsFrom(JSON.parse(JSON.stringify([a, b]))).map((c) => c.gm_only), [undefined, true]);
+  assert.equal(withGmOnly([a, b], b.id, false)[1]!.gm_only, undefined);
+  assert.equal(withGmOnly([a, b], a.id, true)[0]!.gm_only, true);
 });

@@ -16,8 +16,8 @@ nothing is stored, so when the field changes this follows it.
 - **The target** brightens as the inverse square from a speck to a sun, on a soft spot of fixed size in pixels. Its glare is
   drawn as the finish's own ladder of widths (`finish-glare.ts`), not left to the finish, whose small copies of the picture
   made so small a light swell and shrink by a sixth as it crossed their pixels: the Sun pulsed. Now steady to about 2%.
-- **The place** is the system's own star (`star_slot`), not its star cell. `sky_from_here` does not know a slotted system by its
-  own address, so System True still shows it the Sun's sky, laid square; the flight goes to its real place, laid square too. A system with no slot uses the Sun's place, where its sky is
+- **The place** is the system's own star (`star_slot`), not its star cell. The flight goes there, turned by the
+  system's own frame, and the system's sky is seen from there (below). A system with no slot uses the Sun's place, where its sky is
   already seen from (it used to stop at the whole galaxy).
 - **No turn at the system.** A system lies at a slant in its galaxy. The turn between the two frames is spread over the zoom
   (`slantSeam` in `journey.ts`), and a cinematic path swings about a pole both share at the seam.
@@ -43,13 +43,35 @@ nothing is stored, so when the field changes this follows it.
 
 The exposure's floor, the clips and the soft spot are drawing choices: fudge row GZ7-local-stars.
 
-## Seen on the way, not changed
-`sky_from_here` gives `dir` along the galactocentric axes, while the kernel's text says x runs toward the galaxy's centre;
-`local_stars` does run toward the centre. This draws each as it is. Putting it right moves the core golden, so it goes to the
-coordinator, with the slotted system's sky above.
+## The sky behind a system (second pull request)
+Two faults found on the way, both in `sky_from_here`:
+- **`dir` ran along the galaxy's own axes**, though the kernel's text, `l_deg` and `b_deg`, the glow map and a system's frame all
+  have x toward the galaxy's centre. Stars, galaxies and nebulae stood about 87 degrees round from the Milky Way's glow. Now every
+  `dir` agrees with its own l and b (`sky::along`). What needs the galaxy's axes turns them back by where the observer stands
+  (`ui-contract/src/sky-axes.ts`): the nearby galaxies, which share the satellites' paths and the web, and the way's stars.
+- **A system put at a star was not known by its own address**, so it got the Sun's sky, laid square. It now sees from its star,
+  turned by its own frame. The Solar System before it is put anywhere sees from the Sun's place. Its frame is the measured one
+  (`frame::of`), as fudge F38 already said; `resolved_system`, the Window and the place chain had been giving it a drawn one.
+  Moving a system to another star forgets the skies kept in the page.
 
 ## Checks
 - `way-stars.test.ts` (new), `journey.test.ts` (the slant seam on both paths, seven rungs), `journey-path.test.ts` (the names).
 - `journey.e2e.mjs`: nothing but stars drawn over at least three factors of ten, with and without a star slot. It caught the flight going to the Sun's
   place for a slotted system.
 - Frame by frame in the cloud (software drawing), straight and cinematic: project files `sse4/handover-screens/GZ7-screens/`.
+
+**Level all the way down (27 Dec 2026).** The film's proof of the merged zoom showed the view rolled to one side just before
+it reached a world, and level again at the end. The line of sight took the shortest arc to the last view while the picture's
+up was blended apart from it, which rolls a level picture by up to 12 degrees on the way, and more near the pole.
+`aimAt` now goes round the pole and up or down apart, as a turntable does (`roundThePole` in `journey.ts`).
+
+**One even turn (same day).** The proof also showed the camera swing 44 degrees in the last third of a second: every level
+was seen from the same side, and the turn to the view the zoom ends on came after the last of them. Where that view is along
+the system's own axes, its side is now the good view of the system and the world too, and the turn from the galaxy's good
+view to it is one turn (`RungAim.slant`, `turnBetween`, in place of `slantSeam`). In 40 made-up systems the fastest turn fell
+from a middle of 33 degrees a second (and single jumps of far more, where the line of sight passed near its up) to 15, with 19
+the most. The stars and the system's sky now also stay together through their whole fade; they were up to 8 degrees apart.
+
+**The last picture is the card's own (same day).** A journey aimed at its world's middle and then handed over to the kept view,
+which may look elsewhere (a world framed with its star) and through another lens, so the last picture jumped. On the last
+screen the pose now goes over to the card's look and lens on the way (`endingOn` in `journey-play.ts`).

@@ -987,6 +987,8 @@ fn ground_json(p: &Piece) -> Option<serde_json::Value> {
         lon_deg,
         place,
         wrecked,
+        faces_deg,
+        buried,
         ..
     } = &p.state
     else {
@@ -998,6 +1000,12 @@ fn ground_json(p: &Piece) -> Option<serde_json::Value> {
     }
     if let Some(x) = wrecked {
         g["wrecked"] = x.as_str().into();
+    }
+    if let Some(x) = faces_deg {
+        g["faces_deg"] = (*x).into();
+    }
+    if let Some(x) = buried {
+        g["buried"] = (*x).into();
     }
     Some(g)
 }

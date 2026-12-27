@@ -61,6 +61,28 @@ fn the_best_places_hold_a_lake_and_the_same_wall_holds_the_same_one() {
     }
 }
 
+/// A search kept near some places finds the ones there and no others.
+#[test]
+fn a_search_keeps_near_the_places_named() {
+    let mut k = crate::Kernel::new();
+    let q = |near: Option<serde_json::Value>| {
+        let mut q =
+            json!({"op":"read_dams","fixture":"Earth","quick":true,"height_m":40.0,"most":4});
+        if let Some(n) = near {
+            q["near"] = n;
+            q["within_m"] = json!(5000.0);
+        }
+        q
+    };
+    let all = ask(&mut k, q(None));
+    let last = all["dams"].as_array().unwrap().last().unwrap().clone();
+    let there = ask(&mut k, q(Some(json!([last["foot"]]))));
+    assert_eq!(there["dams"][0]["foot"], last["foot"], "{there}");
+    let pole = ask(&mut k, q(Some(json!([[90.0, 0.0]]))));
+    assert_eq!(pole["dams"], json!([]));
+    assert!(pole["why"].as_str().unwrap().contains("near there"));
+}
+
 /// A world with no river valleys says so; a plain has no wall to offer.
 #[test]
 fn where_no_wall_fits_it_says_why() {

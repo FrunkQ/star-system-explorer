@@ -243,6 +243,15 @@ pub enum State {
         /// piece's own start is when. Absent: it stands as it was landed.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         wrecked: Option<String>,
+        /// Which way it is turned there, degrees clockwise from north (FL1):
+        /// what its design calls north, or a wreck's nose, points that way.
+        /// Absent: north, and a wreck as it fell.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        faces_deg: Option<f64>,
+        /// How much of what lies there a wreck is in the ground, 0 to 1 of
+        /// its height. Absent: a little.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        buried: Option<f64>,
     },
     /// Held up in a world's air at a level (BM4, render design 21.11): a
     /// balloon, an aerostat, a floating station. It keeps to its pressure

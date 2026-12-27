@@ -19,6 +19,8 @@ export interface GroundCandidate {
   picture: string;
   caption?: string;
   here?: { scope: string; about: string };
+  /** Hidden from players until the game master picks it: never one of the postcards in turn. */
+  gm_only?: true;
 }
 
 /** A set of postcards from a pack (`sse.postcards/1`, PC6): its id and its postcards. */
@@ -42,6 +44,7 @@ export function campaignGrounds(
       name: b.name,
       picture,
       here: { scope: b.scope, about: b.pose?.about ?? b.selected ?? b.scope },
+      ...(b.gm_only ? { gm_only: true } : {}),
     });
   }
   return out;
@@ -55,6 +58,7 @@ export function outsideGround(p: Postcard): GroundCandidate | null {
     name: p.name,
     picture: p.stamp,
     ...(p.caption ? { caption: p.caption } : {}),
+    ...(p.bookmark.gm_only ? { gm_only: true } : {}),
     ...(p.world.how === "here"
       ? {
           here: {
@@ -77,21 +81,22 @@ export function groundCandidates(
   src: { campaign: readonly GroundCandidate[]; sets: readonly GroundSet[] },
 ): GroundCandidate[] {
   if (g === "none") return [];
-  const ofSet = (s: GroundSet) =>
-    s.cards.map(outsideGround).filter((c): c is GroundCandidate => !!c);
+  const told = (c: GroundCandidate | null): c is GroundCandidate =>
+    !!c && !c.gm_only;
+  const ofSet = (s: GroundSet) => s.cards.map(outsideGround).filter(told);
   if ("bookmark" in g) return src.campaign.filter((c) => c.id === g.bookmark);
   if ("postcard" in g) {
     const r = checkPostcard(g.postcard);
     const c = r.ok ? outsideGround(r.postcard) : null;
     return c ? [c] : [];
   }
-  if (g.set === "campaign") return [...src.campaign];
+  if (g.set === "campaign") return src.campaign.filter(told);
   if (g.set === "base") {
     for (let i = src.sets.length - 1; i >= 0; i--) {
       const c = ofSet(src.sets[i]!);
       if (c.length) return c;
     }
-    return [...src.campaign];
+    return src.campaign.filter(told);
   }
   const s = src.sets.find((x) => x.id === g.set);
   return s ? ofSet(s) : [];
