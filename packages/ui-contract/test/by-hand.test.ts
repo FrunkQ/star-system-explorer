@@ -224,6 +224,14 @@ test("through the kernel: a system placed on the map, its star alone placed besi
     assert.deepEqual([...(await stands()).keys()].sort(), ["Halden base", "Halden pad"]);
     await undoEdit(s, ws);
     assert.equal((await stands()).size, 0, "one Undo takes both back");
+    // A thing only the game master knows of: its place and itself are hidden from the table, and nothing else is.
+    const quiet = await putConstructs(s, ws, { name: "Orme", set: [{ from: design("landing-pad"), name: "Orme pad", at: spot }, { from: design("ground-base"), name: "Orme find", at: { ...w, ground: spotBeside({ lat_deg: 4, lon_deg: 20 }, radius_m, 70, 45) }, gm_only: true }], since_present_s: when, players_know: true });
+    assert.ok(quiet.ok, JSON.stringify(quiet));
+    const rung = async (a: string) => {
+      const r = await s.knownTo(a);
+      return r.ok ? tableOf(r.value)?.rung : r.message;
+    };
+    for (const [pad, find] of [quiet.made, quiet.places]) assert.deepEqual([await rung(pad!), await rung(find!)], ["long-range", "gm-only"]);
     // Put down as only the game master's: nothing a player is told names it, its place or what stands by it, and one
     // press on the first shows them all.
     const world_known = await s.send({ kind: "set_known", address: world.address, audience: "everyone", landmark: "known", scope: "this", ...knownAt(ws) });
@@ -241,14 +249,6 @@ test("through the kernel: a system placed on the map, its star alone placed besi
     assert.equal(shown.status, "applied", JSON.stringify(shown));
     // The stock data views tell players nothing of a place as such, so what is told is what stands there.
     assert.equal(await told(), 2, "one press shows the base and its pad");
-    // A thing only the game master knows of: its place and itself are hidden from the table, and nothing else is.
-    const quiet = await putConstructs(s, ws, { name: "Orme", set: [{ from: design("landing-pad"), name: "Orme pad", at: spot }, { from: design("ground-base"), name: "Orme find", at: { ...w, ground: spotBeside({ lat_deg: 4, lon_deg: 20 }, radius_m, 70, 45) }, gm_only: true }], since_present_s: when, players_know: true });
-    assert.ok(quiet.ok, JSON.stringify(quiet));
-    const rung = async (a: string) => {
-      const r = await s.knownTo(a);
-      return r.ok ? tableOf(r.value)?.rung : r.message;
-    };
-    for (const [pad, find] of [quiet.made, quiet.places]) assert.deepEqual([await rung(pad!), await rung(find!)], ["long-range", "gm-only"]);
   } finally {
     await k.close();
   }
