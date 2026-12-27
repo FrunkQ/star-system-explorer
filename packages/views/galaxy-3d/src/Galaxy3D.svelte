@@ -10,7 +10,7 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, TELESCOPE, basis, besideHeavy, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heavyLight, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heavyLight, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wayLeast, wayMeter, wayPointers, targetLight, type WayFrame, type WayNamed, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
   import { adaptedKey, constant, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
@@ -31,6 +31,9 @@
     place = null,
     near_kpc = null,
     journey = false,
+    stars = null,
+    fov_deg = 45,
+    centre = undefined,
     exposure = 1,
     telescope = true,
     multi = false,
@@ -39,6 +42,8 @@
     moment = null,
     hidden = [],
     onmetered,
+    onway,
+    named = [],
   }: {
     chart: GalaxyChart;
     /** "3d": the chart's diagram turned in 3D; "true": the galaxy in light. */
@@ -68,6 +73,13 @@
     /** Carried by a journey (the grand zoom): the picture alone, filling its box, with no zoom buttons or notes (the
      * journey's place line and width line say where it is). */
     journey?: boolean;
+    /** GZ7: the real stars about `place`, each at its own place in 3D (way-stars.ts), under the galaxy's own meter. As the
+     * camera comes in among them the exposure goes over to theirs, and the galaxy's glow sinks to the dark sky it is. */
+    stars?: WayStars | null;
+    /** The field of view across the height, degrees. */
+    fov_deg?: number;
+    /** Where the line of sight meets the picture, shares of its width and height from the top left; left out, the middle. */
+    centre?: readonly [number, number] | undefined;
     /** True: the camera's brightness over auto's own (ui-contract camera.ts `exposureScale`), in the shared finish. */
     exposure?: number;
     /** True: a space telescope's filters in place of the eye's (galaxy-light.ts TELESCOPE): the hydrogen line brought up
@@ -86,6 +98,10 @@
     moment?: number | null;
     /** True: what the camera's meter reads of the galaxy's light, as the view turns; null off True. */
     onmetered?: (read: CameraMetered | null) => void;
+    /** Told, each picture of a journey in among the stars, what sets its exposure and where the named stars are. */
+    onway?: (f: WayFrame) => void;
+    /** The stars it may point at, by name. */
+    named?: readonly WayNamed[];
   } = $props();
   const sunOn = $derived(sunPath ?? hud);
   const edgeOn = $derived(edges ?? hud);
@@ -155,6 +171,10 @@
   let dist = $state(0);
   // Where the camera's centre has slid across the disc (kpc): only a pose looking at `place` slides it.
   let pan = $state<[number, number]>([0, 0]);
+  // A journey to a place off the disc's plane stands where its pose says, its head turned to the place (`held`), and may
+  // come in at a slant (`roll`).
+  let held = $state.raw<OrbitCam["held"]>(null);
+  let roll = $state(0);
   $effect(() => {
     if (dist === 0) dist = outer * 2;
   });
@@ -164,7 +184,7 @@
   $effect(() => {
     void framing;
     const s = untrack(() => seen);
-    if (s !== "free") ((pitch = SEEN_ELEVATION[s]), (yaw = -0.5), (dist = outer * 2), (pan = [0, 0]));
+    if (s !== "free") ((pitch = SEEN_ELEVATION[s]), (yaw = -0.5), (dist = outer * 2), (pan = [0, 0]), (held = null), (roll = 0));
   });
   const MIN = $derived(near_kpc ?? outer * 0.12);
   // A journey carries the camera from the galaxies nearby, where our galaxy is a few hundred kiloparsecs across the
@@ -172,14 +192,14 @@
   // (GZB1). Hand zooming keeps its own limit.
   const MAX = $derived(outer * (journey ? 2000 : multi ? 24 : 8));
   const zoomBy = (f: number) => (dist = zoomCam({ yaw, pitch, dist, pan }, f, { near: MIN, far: MAX }).dist);
-  const eye = $derived<Vec3>(orbitCamEye({ yaw, pitch, dist, pan }));
-  const FOV = (45 * Math.PI) / 180;
+  const eye = $derived<Vec3>(orbitCamEye({ yaw, pitch, dist, pan, held }));
+  const FOV = $derived((fov_deg * Math.PI) / 180);
   const rel = (p: readonly [number, number, number]): Vec3 => [Math.fround(p[0] - eye[0]), Math.fround(p[1] - eye[1]), Math.fround(p[2] - eye[2])];
 
   /** The names where they fall in the picture, following the disc's bend; one behind the camera or off the box is left out. */
   const labels = $derived.by(() => {
     if (!names || w === 0 || h === 0) return [];
-    const { f, u } = basis(eye, [pan[0], pan[1], 0]);
+    const { f, u } = camAxes(cam());
     return discNames(chart.sun_radius_kpc).flatMap((n) => {
       const p = projectPoint({ forward: f, up: u, fovY: FOV }, w, h, rel([n.kpc, 0, heightAt(scars, n.kpc, 0)]));
       return p && p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h ? [{ ...n, x: p.x, y: p.y }] : [];
@@ -233,9 +253,9 @@
         scrolls: "[data-picture-notes]",
         toPose: (c) => poseOfOrbit(c, camFrame()),
         fromPose: (p, now) => {
-          const c = orbitOfPose(p, camFrame(), limits, { placeOf: (a) => (place && a === place.address ? place.kpc : null), slide: true });
+          const c = orbitOfPose(p, camFrame(), limits, { placeOf: (a) => (place && a === place.address ? place.kpc : null), slide: true, hold: journey });
           // A pose looking at the centre is an orbit about it: the slide goes back to the centre.
-          return typeof c === "string" ? c : { ...now, ...c, pan: c.pan ?? [0, 0] };
+          return typeof c === "string" ? c : { ...now, ...c, pan: c.pan ?? [0, 0], held: c.held ?? null, roll: c.roll ?? 0 };
         },
       },
       onstatus: (s) => {
@@ -266,11 +286,11 @@
   // Anything the picture is built from changed: the stage draws again. The camera moved (a framing, the zoom
   // buttons, the hand, the port): it draws and tells the port's listeners.
   $effect(() => {
-    void [stage, moving, moment, w, h, isTrue, cloud, sunOn, edgeOn, chart, shownBand, wire, exposure, hidden];
+    void [stage, moving, moment, w, h, isTrue, cloud, stars, FOV, centre, sunOn, edgeOn, chart, shownBand, wire, exposure, hidden];
     untrack(() => stage?.invalidate());
   });
   $effect(() => {
-    void [stage, eye];
+    void [stage, eye, roll, held];
     untrack(() => stage?.moved());
   });
 
@@ -281,8 +301,8 @@
     const faint = token("--sse-ink-faint", "--sse-ink-muted");
     const accent = token("--sse-accent");
     const ground = token("--sse-ground", "--sse-ground-raised");
-    const { f, u } = basis(eye, [pan[0], pan[1], 0]);
-    const camera: StageCamera = { forward: f, up: u, fovY: FOV };
+    const { f, u } = camAxes(cam());
+    const camera: StageCamera = { forward: f, up: u, fovY: FOV, ...(place && journey ? { near: Math.min(1e-3, toPlace() / 100) } : {}), ...(centre ? { centre } : {}) };
     const sun = sunOn && chart.sun_radius_kpc > 0 ? [{ points: circle(chart.sun_radius_kpc), colour: accent }] : [];
     if (isTrue && cloud) {
       const rings = [...sun, ...(edgeOn ? [{ points: circle(chart.rings.at(-1)?.outer_kpc ?? outer), colour: faint }] : [])];
@@ -338,8 +358,10 @@
 
   // The camera as the one controller and the port see it (renderer stage/control.ts, stage/port.ts).
   const limits = $derived({ pitch: 1.5, near: MIN, far: MAX });
-  const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [pan[0], pan[1]] });
-  const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist), (pan = [o.pan[0], o.pan[1]]));
+  const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [pan[0], pan[1]], held, roll });
+  const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist), (pan = [o.pan[0], o.pan[1]]), (held = o.held ?? null), (roll = o.roll ?? 0));
+  /** How far the eye is from the place a journey comes in to, kpc. */
+  const toPlace = () => (place ? Math.hypot(eye[0] - place.kpc[0], eye[1] - place.kpc[1], eye[2] - place.kpc[2]) : Infinity);
   /** A kiloparsec in metres (IAU 2015 B2: the parsec from the astronomical unit). */
   const KPC_M = 1e3 * constant("pc");
   const camFrame = () => ({ about: chart.halo, m_per_unit: KPC_M, fovY: FOV, frame: "still" as const });
@@ -536,7 +558,12 @@
     const nearOf = (x: typeof c) => x.near?.cloud(its.eye, { forward: its.fw, half: Math.atan(Math.tan(FOV / 2) * Math.hypot(1, w / Math.max(1, h))) }) ?? null;
     const near = nearOf(c);
     const metered = cloudMeter({ ...c.c, lum: c.c.taken, gives: c.gives, dust: c.dust }, KPC_M, { eye: composed ? framed(its.fw) : broughtIn(its.eye), forward: its.fw, up: its.u, fovY: FOV, aspect: w / Math.max(1, h) }, composed ? null : near);
-    const read = eased(metered);
+    // On a journey in among its stars, theirs too: the last of the way in it is the star flown to that shortens the exposure.
+    const among: Vec3 | null = stars && place ? [eye[0] - place.kpc[0], eye[1] - place.kpc[1], eye[2] - place.kpc[2]] : null;
+    const among_pc: Vec3 | null = among && [among[0] * 1e3, among[1] * 1e3, among[2] * 1e3];
+    const wayView = { forward: fw, up: u, fovY: FOV, aspect: w / Math.max(1, h) };
+    const starlight = among_pc ? wayMeter(stars!, among_pc, wayView, metered) : { stars: 0, target: 0 };
+    const read = eased(metered + starlight.stars + starlight.target);
     if (read > 0 && (!(toldLa > 0) || Math.abs(Math.log2(read / toldLa)) > 0.1)) {
       toldLa = read;
       La = read;
@@ -548,13 +575,21 @@
     const key = read > 0 ? (shownBand === "visible" ? Math.max(AUTO_DIM_FLOOR, adaptedKey(read) / adaptedKey(HUMAN_EYE.day_cd)) : AUTO_DIM_FLOOR) : 1;
     // A telescope's exposure is as long as its picture needs, not what a dark-adapted eye makes of it: as the disc comes
     // to fill the frame (no black sky left to keep black) its grey goes back to middle grey.
-    const across = Math.hypot(eye[0] - pan[0], eye[1] - pan[1], eye[2]) * Math.tan(FOV / 2);
+    const across = (place && journey ? toPlace() : Math.hypot(eye[0] - pan[0], eye[1] - pan[1], eye[2])) * Math.tan(FOV / 2);
     const fills = telescope && shownBand === "visible" ? Math.min(1, ((2.5 * chart.disc_kpc) / Math.max(across, 1e-6)) ** 2) : 0;
     const hosts = read > 0 ? (0.18 * (1 + 0.4 * fills) * key ** (1 - fills)) / read : 1;
     // Each faint kind at its own, longer exposure, and the galaxy's emitters without them.
     const played = moving && moment !== null ? movedTo(moment) : null;
     // The meter reads the galaxy, not one as heavy beside it, which is shown at the same exposure and must not burn out.
-    const scale = hosts * besideEased(besideHeavy(played ? moving!.of.heavy_cd : heavyRest, hosts, across / (HEAVY_RD * chart.disc_kpc)));
+    const metered_scale = hosts * besideEased(besideHeavy(played ? moving!.of.heavy_cd : heavyRest, hosts, across / (HEAVY_RD * chart.disc_kpc)));
+    const pixel_sr = (FOV / Math.max(1, fr.height)) ** 2;
+    // Once the star flown to sets it, no shorter than the stars behind it are given on the system's own screen, which the
+    // journey hands over to (`wayExposure`).
+    const scale = Math.max(metered_scale, among_pc ? wayExposure(stars!, among_pc, pixel_sr) * Math.min(1, starlight.target / Math.max(1e-30, metered)) ** 2 : 0);
+    if (among_pc && onway) {
+      const pointers = named.length ? wayPointers(stars!, named, among_pc, wayView, Math.max(pixel_sr / scale, wayLeast(toPlace() * 1e3)), centre) : [];
+      untrack(() => onway({ starlight: starlight.target / Math.max(1e-30, metered + starlight.stars + starlight.target), target: targetLight(stars!, among_pc, scale, pixel_sr), pointers }));
+    }
     const lifted: (((typeof apart)[number] | NonNullable<typeof played>[number]) & { times: number })[] = (composed ? (played ?? apart) : []).map((g) => ({ ...g, times: longerFor(g.kind, g.cd, scale) })).filter((g) => g.times > 0);
     const more = lifted.map((g) => ({ id: g.kind, what: g.what, times: g.times, cd: g.cd }));
     untrack(() => {
@@ -569,7 +604,6 @@
       const goes = played ? goesOf(x, own) : null;
       return apart.length || played ? { key: `${x.key}:own${goes ? `:goes:${moving!.key}` : ""}`, goes, at: at.subarray(0, 3 * own), sigma: sigma.subarray(0, own), rgb: rgb.subarray(0, 3 * own), shape: shape.subarray(0, 6 * own) } : { key: x.key, at, sigma, rgb, shape };
     };
-    const pixel_sr = (FOV / Math.max(1, fr.height)) ** 2;
     const s = c.near?.stats();
     if (host && s) host.dataset["nearClouds"] = `${s.glow + s.dark} drawn, ${s.held} held, ${Math.round(s.bytes / 1024)} KiB`;
     // A galaxy the host is pulling apart is as bright as the host, so it is shown with it.
@@ -581,7 +615,7 @@
     }), ...pulled]), ...(played && !composed ? played.map((g) => ({ ...g, times: 1 })) : lifted.filter((g) => !hidden.includes(g.kind))).map((g) => ({
       key: g.key, at: g.at, sigma: g.sigma, rgb: g.rgb, origin: [eye[0], eye[1], eye[2]] as Vec3, scale: scale * g.times, pixel_sr,
       ...("live" in g ? { live: g.live } : { shape: g.shape }),
-    }))];
+    })), ...(among ? wayClouds(stars!, among, scale, pixel_sr) : [])];
   }
   // Off True (or in a band the camera does not see) the meter has nothing to read.
   $effect(() => {

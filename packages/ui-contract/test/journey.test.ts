@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PLACE_SCALES, parsePlaceHash, placeHash, type Place } from "../src/place.ts";
 import { RUNGS, RUNG_INFO, ZOOM_IN_FROM, approachFrom, checkApproach, fullApproach, oneSmoothZoom, rungDrawn, rungOfPlace, sharedRung, splitApproach, withApproach, SITE_SCREEN, type Approach, type LadderRung } from "../src/approach.ts";
-import { GAP_SEEN_DECADES, PACE_S_PER_DECADE, REDUCED_HOLD_S, SHORT_RUNG_S, journeyAt, journeyEnd, journeyHold, journeyPlan, poseWidthM, stopBefore, widthAt, type JourneyAsk, type JourneyPlan } from "../src/journey.ts";
+import { GAP_SEEN_DECADES, PACE_S_PER_DECADE, REDUCED_HOLD_S, SHORT_RUNG_S, journeyAt, journeyEnd, journeyHold, journeyPlan, poseWidthM, stopBefore, slantSeam, takenUp, broughtDown, widthAt, type JourneyAsk, type JourneyPlan, type Turn3 } from "../src/journey.ts";
 import type { Pose, Vec3 } from "../src/pose.ts";
 
 const plan = (ask: JourneyAsk): JourneyPlan => {
@@ -12,17 +12,18 @@ const plan = (ask: JourneyAsk): JourneyPlan => {
   if (!r.ok) throw new Error(r.why);
   return r.plan;
 };
+/** Where a view is not to be had for Local stars (a system with no place in the galaxy). */
+const noStars = (r: LadderRung) => r !== "stars";
 const rungs = (p: JourneyPlan) => p.path.map((e) => e.rung);
 const angle = (a: Vec3, b: Vec3) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])));
 const close = (a: number, b: number, rel = 1e-6) => assert.ok(Math.abs(a - b) <= rel * Math.max(Math.abs(a), Math.abs(b)), `${a} is not ${b}`);
 const tarnSite: Place = { scale: "world", system: "", world: "u:k/sys:1/body:3", screen: SITE_SCREEN, site: { lat_deg: 10, lon_deg: 20 } };
 const pose: Pose = { about: "u:k/sys:1/body:3", eye_dir: [0, 0.6, 0.8], eye_m: 1800, up: [0, -0.8, 0.6], fov_deg: 60, exposure: { mode: "long", ev: 0 }, keep: [0, 0, 1, 1] };
 
-test("seven rungs, Local stars declared and held, the place line itself unchanged", () => {
+test("seven rungs, every one drawn, the place line itself unchanged", () => {
   assert.deepEqual([...RUNGS], ["web", "cluster", "galaxy", "stars", "system", "world", "site"]);
   assert.deepEqual([...PLACE_SCALES], ["web", "cluster", "galaxy", "system", "world"]);
-  assert.deepEqual(RUNGS.filter((r) => !rungDrawn(r)), ["stars"]);
-  assert.match(RUNG_INFO.stars.held!, /conserved budget chain/);
+  assert.deepEqual(RUNGS.filter((r) => !rungDrawn(r)), []);
   for (let i = 1; i < RUNGS.length; i++) assert.ok(RUNG_INFO[RUNGS[i]!].stop_m < RUNG_INFO[RUNGS[i - 1]!].stop_m, "each rung narrower than the one above");
 });
 
@@ -40,7 +41,7 @@ test("a place's rung, and the rung two places share", () => {
 });
 
 test("a way in: defaults, the checks, and reading one back", () => {
-  assert.equal(fullApproach(null, "system").from, "galaxy", "the rung above, passing over the held Local stars");
+  assert.equal(fullApproach(null, "system").from, "stars", "the rung above");
   assert.equal(fullApproach(undefined, "world").from, "system");
   assert.equal(fullApproach({}, "site").pace, "short");
   assert.equal(checkApproach(ZOOM_IN_FROM), null);
@@ -69,14 +70,14 @@ test("the link form rides after the place and comes back the same", () => {
   assert.deepEqual(splitApproach(`${galaxy}?from=moon`), { hash: galaxy, approach: null }, "a bad way in is dropped");
 });
 
-test("the grand zoom: web to a site, stately, about 45 s, passing over Local stars", () => {
+test("the grand zoom: web to a site, stately, about 45 s, through every rung", () => {
   const p = plan({ to: "site", approach: { from: "web", pace: "stately" } });
-  assert.deepEqual(rungs(p), ["web", "cluster", "galaxy", "system", "world", "site"]);
-  assert.ok(p.notes.some((n) => n.code === "held" && /Local stars/.test(n.words)));
+  assert.deepEqual(rungs(p), [...RUNGS]);
+  assert.deepEqual(p.notes, []);
   const decades = Math.log10(RUNG_INFO.web.stop_m / RUNG_INFO.site.stop_m);
   close(p.total_s, PACE_S_PER_DECADE.stately * (decades + 0.6));
   assert.ok(p.total_s > 40 && p.total_s < 50, `${p.total_s} s`);
-  assert.equal(p.seams.length, 5);
+  assert.equal(p.seams.length, 6);
   assert.deepEqual(p.stops, []);
   // Width falls all the way, never jumps, and each seam is crossed once, in order.
   let prev = widthAt(p, 0);
@@ -88,7 +89,7 @@ test("the grand zoom: web to a site, stately, about 45 s, passing over Local sta
     prev = w;
   }
   close(widthAt(p, p.total_s), RUNG_INFO.site.stop_m);
-  assert.deepEqual(p.seams.map((s) => [rungs(p)[s.from_entry], rungs(p)[s.to_entry]]), [["web", "cluster"], ["cluster", "galaxy"], ["galaxy", "system"], ["system", "world"], ["world", "site"]]);
+  assert.deepEqual(p.seams.map((s) => [rungs(p)[s.from_entry], rungs(p)[s.to_entry]]), [["web", "cluster"], ["cluster", "galaxy"], ["galaxy", "stars"], ["stars", "system"], ["system", "world"], ["world", "site"]]);
   for (let i = 1; i < p.seams.length; i++) assert.ok(p.seams[i]!.t > p.seams[i - 1]!.t);
 });
 
@@ -98,21 +99,21 @@ test("paces: brisk, stately and slow are rates; a length is exact; the short for
   assert.ok(len("brisk") > 20 && len("brisk") < 30 && len("slow") > 80 && len("slow") < 100, "about 25, 45 and 90 s (question 8)");
   close(len({ total_s: 60 }), 60);
   close(plan({ to: "world" }).total_s, SHORT_RUNG_S, 1e-9);
-  close(plan({ to: "world", approach: { from: "galaxy" } }).total_s, 2 * SHORT_RUNG_S, 1e-9);
+  close(plan({ to: "world", approach: { from: "galaxy" } }).total_s, 3 * SHORT_RUNG_S, 1e-9);
 });
 
 test("the seam: two views, the outgoing one fading over the incoming one, never at the first or last frame", () => {
-  const p = plan({ to: "world", approach: { from: "galaxy", pace: "stately" } });
+  const p = plan({ to: "world", approach: { from: "stars", pace: "stately" } });
   const s = p.seams[0]!;
   assert.equal(journeyAt(p, 0).views.length, 1);
   assert.equal(journeyAt(p, p.total_s).views.length, 1);
   const mid = journeyAt(p, s.t);
-  assert.deepEqual(mid.views.map((v) => v.rung), ["system", "galaxy"], "incoming under, outgoing over");
+  assert.deepEqual(mid.views.map((v) => v.rung), ["system", "stars"], "incoming under, outgoing over");
   assert.equal(mid.views[0]!.opacity, 1);
   close(mid.views[1]!.opacity, 0.5, 1e-9);
   assert.equal(mid.views[0]!.width_m, mid.views[1]!.width_m, "both zoom onto the same picture width");
   assert.ok(journeyAt(p, s.fade[0] + 0.01).views[1]!.opacity > 0.99);
-  assert.equal(journeyAt(p, s.t - 0.01).rung, "galaxy");
+  assert.equal(journeyAt(p, s.t - 0.01).rung, "stars");
   assert.equal(journeyAt(p, s.t + 0.01).rung, "system");
   assert.ok(journeyAt(p, s.t + 0.01).moving, "the zoom never stops at a seam");
   assert.ok(p.path[1]!.t_in < s.t && p.path[0]!.t_out > s.t, "each view is drawn through the whole fade");
@@ -123,7 +124,7 @@ test("a gap (GZB1): widths no view draws are crossed in one quick fade, each vie
   const AU_M = 1.496e11;
   const hi = 3e3 * PC_M;
   const lo = 600 * AU_M;
-  const ask = { to: "system", approach: { from: "galaxy", pace: "stately", stops: "none" } } as const;
+  const ask: JourneyAsk = { to: "system", approach: { from: "galaxy", pace: "stately", stops: "none" }, drawn: noStars };
   const plain = plan(ask);
   const p = plan({ ...ask, down: { galaxy: { floor_m: hi }, system: { widest_m: lo } } });
   const s = p.seams[0]!;
@@ -160,7 +161,7 @@ test("directions: each rung opens, views and leaves as aimed, with no jump, and 
     system: { target: "u:k/sys:1", arrive: ax(1, 1, 0.2), good: ax(0, 0, 1), leave: ax(1, 0, 0.3) },
     world: { target: "u:k/sys:1/body:3", arrive: ax(0.2, 1, 0.1) },
   };
-  const p = plan({ to: "world", approach: { from: "galaxy", pace: "stately" }, down, end: journeyEnd(pose) });
+  const p = plan({ to: "world", approach: { from: "galaxy", pace: "stately" }, down, end: journeyEnd(pose), drawn: noStars });
   // At each seam the outgoing view is on its leave and the incoming one on its arrive.
   const s1 = journeyAt(p, p.seams[0]!.t);
   assert.ok(angle(s1.views[1]!.eye_dir, down.galaxy.leave) < 1e-6);
@@ -199,7 +200,7 @@ test("directions: each rung opens, views and leaves as aimed, with no jump, and 
 
 test("stops: each rung on the way down but the last, held for Go on or by themselves", () => {
   const p = plan({ to: "site", approach: { ...ZOOM_IN_FROM, from: "web" } });
-  assert.deepEqual(p.stops.map((s) => s.rung), ["web", "cluster", "galaxy", "system", "world"]);
+  assert.deepEqual(p.stops.map((s) => s.rung), ["web", "cluster", "galaxy", "stars", "system", "world"]);
   assert.ok(p.stops.every((s) => s.hold_s === null));
   const at = journeyAt(p, p.stops[2]!.t);
   assert.equal(at.stop?.rung, "galaxy");
@@ -212,13 +213,13 @@ test("stops: each rung on the way down but the last, held for Go on or by themse
   // The player may go no further than the next stop not yet pressed past.
   assert.equal(journeyHold(p, 30, 0), 0, "held at the start");
   assert.equal(journeyHold(p, 30, 2), p.stops[2]!.t);
-  assert.equal(journeyHold(p, 999, 5), p.total_s);
+  assert.equal(journeyHold(p, 999, 6), p.total_s);
   assert.deepEqual(stopBefore(p, p.stops[3]!.t), { t: p.stops[2]!.t, released: 2 });
   assert.deepEqual(stopBefore(p, 0), { t: 0, released: 0 });
   // Going on by itself lengthens the journey by the waits; named stops only stop there.
   const timed = plan({ to: "site", approach: { ...ZOOM_IN_FROM, from: "web", go_on: { after_s: 3 } } });
-  close(timed.total_s, p.total_s + 5 * 3);
-  assert.deepEqual(plan({ to: "site", approach: { from: "web", stops: ["galaxy", "stars", "site"] } }).stops.map((s) => s.rung), ["galaxy"]);
+  close(timed.total_s, p.total_s + 6 * 3);
+  assert.deepEqual(plan({ to: "site", approach: { from: "web", stops: ["galaxy", "stars", "site"] } }).stops.map((s) => s.rung), ["galaxy", "stars"]);
   // One smooth zoom has no stops and no HUD.
   const smooth = plan({ to: "site", approach: oneSmoothZoom({ ...ZOOM_IN_FROM, from: "web" }) });
   assert.equal(smooth.stops.length, 0);
@@ -231,7 +232,7 @@ test("from here: rise to the rung both places share, turn there, come down to th
   const up = { world: { target: "u:k/sys:1/body:3" }, system: { target: "u:k/sys:1" } };
   const down = { galaxy: { target: "halo:home" }, system: { target: "u:k/sys:@seed" }, world: { target: "u:k/sys:@seed/body:1" } };
   const p = plan({ to: "world", here: "world", shared: "galaxy", approach: { from: "here", pace: "brisk" }, up, down, start_m: 5e7 });
-  assert.deepEqual(p.path.map((e) => [e.rung, e.side, e.target]), [["world", "up", up.world.target], ["system", "up", up.system.target], ["galaxy", "turn", "halo:home"], ["system", "down", down.system.target], ["world", "down", down.world.target]]);
+  assert.deepEqual(p.path.map((e) => [e.rung, e.side, e.target]), [["world", "up", up.world.target], ["system", "up", up.system.target], ["stars", "up", undefined], ["galaxy", "turn", "halo:home"], ["stars", "down", undefined], ["system", "down", down.system.target], ["world", "down", down.world.target]]);
   close(widthAt(p, 0), 5e7);
   // Out to the galaxy's width, at rest there, and back in.
   const turn = p.legs.findIndex((l, i) => i > 0 && l.kind === "move" && p.legs[i - 1]!.kind === "move");
@@ -239,12 +240,34 @@ test("from here: rise to the rung both places share, turn there, come down to th
   close(widthAt(p, p.legs[turn]!.t0), RUNG_INFO.galaxy.stop_m);
   assert.equal(p.stops.length, 0, "the turn is a rest, not a stop, unless stops say so");
   const each = plan({ to: "world", here: "world", shared: "galaxy", approach: { from: "here", stops: "each" } });
-  assert.deepEqual(each.stops.map((s) => s.rung), ["galaxy", "system"], "never on the way up");
+  assert.deepEqual(each.stops.map((s) => s.rung), ["galaxy", "stars", "system"], "never on the way up");
   // Down from here inside one system: no rising, no stop at the start.
   const inside = plan({ to: "site", here: "system", approach: { from: "here", stops: "each" } });
   assert.deepEqual(rungs(inside), ["system", "world", "site"]);
   assert.deepEqual(inside.stops.map((s) => s.rung), ["world"]);
   assert.equal(journeyPlan({ to: "world", approach: { from: "here" } }).ok, false);
+});
+
+test("a seam between axes at a slant (GZ7): what is in the picture does not turn as one level hands to the next", () => {
+  // A system lying at a slant in its galaxy: its directions, taken to the galaxy's, are turned 60 degrees about a tilted axis.
+  const [x, y, z] = [2 / 7, 3 / 7, 6 / 7];
+  const [c, s] = [0.5, Math.sqrt(3) / 2];
+  const m: Turn3 = [
+    [c + x * x * (1 - c), x * y * (1 - c) - z * s, x * z * (1 - c) + y * s],
+    [y * x * (1 - c) + z * s, c + y * y * (1 - c), y * z * (1 - c) - x * s],
+    [z * x * (1 - c) - y * s, z * y * (1 - c) + x * s, c + z * z * (1 - c)],
+  ];
+  const v: Vec3 = [0.6, 0, 0.8];
+  assert.ok(angle(broughtDown(m, takenUp(m, v)), v) < 1e-7, "up and down again");
+  const aims = slantSeam(m, 0.6);
+  for (const path of ["straight", "cinematic"] as const) {
+    const p = plan({ to: "system", approach: { from: "galaxy", pace: "stately", path, stops: "none" }, down: { stars: aims.upper, system: aims.lower } });
+    const at = journeyAt(p, p.seams[1]!.t);
+    const [system, stars] = [at.views[0]!, at.views[1]!];
+    assert.deepEqual([system.rung, stars.rung], ["system", "stars"]);
+    assert.ok(angle(takenUp(m, system.eye_dir), stars.eye_dir) < 1e-6, `${path}: one line of sight, off by ${angle(takenUp(m, system.eye_dir), stars.eye_dir)}`);
+    assert.ok(angle(takenUp(m, system.up), stars.up) < 1e-6, `${path}: one up`);
+  }
 });
 
 test("a role travels only from as high as it knows", () => {
@@ -259,23 +282,22 @@ test("a role travels only from as high as it knows", () => {
 });
 
 test("held rungs: never arrived at, passed over, and a journey asked to start there starts above", () => {
-  const to = journeyPlan({ to: "stars" });
+  const to = journeyPlan({ to: "stars", drawn: noStars });
   assert.equal(to.ok, false);
-  assert.match((to as { why: string }).why, /held/);
-  const from = plan({ to: "system", approach: { from: "stars" } });
+  assert.match((to as { why: string }).why, /Local stars/);
+  const from = plan({ to: "system", approach: { from: "stars" }, drawn: noStars });
   assert.equal(from.from, "galaxy");
   assert.ok(from.notes.some((n) => n.code === "held"));
-  // When Local stars has a view (GZ7, after the star field settles), it is simply one more rung.
-  const drawn = plan({ to: "system", approach: { from: "galaxy" }, drawn: () => true });
-  assert.deepEqual(rungs(drawn), ["galaxy", "stars", "system"]);
-  assert.equal(drawn.notes.length, 0);
+  const over = plan({ to: "system", approach: { from: "galaxy" }, drawn: noStars });
+  assert.deepEqual(rungs(over), ["galaxy", "system"]);
+  assert.ok(over.notes.some((n) => n.code === "held" && /Local stars/.test(n.words)));
 });
 
 test("reduced motion: nothing zooms; rungs are held about two seconds and change by the plain fade", () => {
   const p = plan({ to: "site", approach: { from: "web", pace: "stately" }, reduced_motion: true, end: journeyEnd(pose) });
   assert.ok(p.legs.every((l) => l.kind === "rest"));
-  assert.equal(p.seams.length, 5);
-  assert.ok(Math.abs(p.total_s - (5 * REDUCED_HOLD_S + 5 * 0.15)) < 1e-9);
+  assert.equal(p.seams.length, 6);
+  assert.ok(Math.abs(p.total_s - (6 * REDUCED_HOLD_S + 6 * 0.15)) < 1e-9);
   const f = journeyAt(p, (p.seams[0]!.fade[0] + p.seams[0]!.fade[1]) / 2);
   assert.deepEqual(f.views.map((v) => v.width_m), [RUNG_INFO.cluster.stop_m, RUNG_INFO.web.stop_m], "each view keeps its own width");
   close(journeyAt(p, p.total_s).width_m, poseWidthM(pose));
@@ -304,7 +326,7 @@ test("ends with the landing only at a site", () => {
   assert.equal(w.notes[0]!.code, "landing");
 });
 
-test("every rung the ladder names can be planned to, except the held one", () => {
+test("every rung the ladder names can be planned to", () => {
   for (const r of RUNGS as readonly LadderRung[]) {
     const p = journeyPlan({ to: r, approach: r === "web" ? { from: "here" } : {}, here: "web" });
     assert.equal(p.ok, rungDrawn(r), r);
