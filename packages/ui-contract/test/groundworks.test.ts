@@ -94,7 +94,7 @@ test("a pit's benches are one work: one mark on the map, said once, and undone w
 
   const sent: string[] = [];
   const session = { send: async (i: { kind: string; op?: string; ask?: { id: string; withdraw?: boolean } }) => (sent.push(i.ask ? `${i.ask.id} ${i.ask.withdraw ? "gone" : "made"}` : i.kind), { status: "applied", event_id: `e${sent.length}` }) } as unknown as ViewSession;
-  const ws = { undo: [] as AppliedEdit[], redo: [] as AppliedEdit[], now_yr: 1, noteApplied: (e: AppliedEdit, as = "edit") => void (as === "undo" ? ws.redo : ws.undo).push(e) };
+  const ws = { undo: [] as AppliedEdit[], redo: [] as AppliedEdit[], noteApplied: (e: AppliedEdit, as = "edit") => void (as === "undo" ? ws.redo : ws.undo).push(e) };
   ws.noteApplied({ address: "w/body:1/site:@1", field: "presence", before: { value: null, display: "" }, after: { value: ["w/body:1/site:@1"], display: "" }, event_id: "e" });
   for (const g of pit) await commitGroundwork(session, ws, null, { world: g.world, id: g.id, shape: g.shape }, 5000, true);
   await commitGroundwork(session, ws, null, { world: other.world, id: other.id, shape: other.shape }, 5000);
