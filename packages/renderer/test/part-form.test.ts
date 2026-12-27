@@ -19,6 +19,8 @@ const LIB = new Library(readLooks(json("packs/base-ships/pack.json").provides.ot
 const BUILDS = "store-packs/spaceflight-parts/builds";
 const PARTS = ["parts", "craft-parts", "rockets"].flatMap((f) => json(`${BUILDS}/${f}.json`).parts as Part[]);
 const FORMED = PARTS.filter((p) => formOf(p));
+/** The For All Mankind ships' parts: its own, and its dressed copies of the parts packs' (FAM1). */
+const FAN = (json("store-packs/for-all-mankind-parts/pack.json").provides.other.palette.parts as Part[]).filter((p) => formOf(p));
 const PALETTE = { parts: PARTS } as PartsPalette;
 /** Seen close, on a desktop: what one part of a real craft may cost. */
 const MOST_TRIANGLES = 9000;
@@ -36,7 +38,8 @@ test("the shared format cases for forms", () => {
 
 test("every shipped form is well made, in the library's surfaces, within its budget and about its part's size", () => {
   assert.ok(FORMED.length >= 100, `${FORMED.length} parts have a form`);
-  for (const p of FORMED) {
+  assert.ok(FAN.length >= 150, `${FAN.length} For All Mankind parts have a form`);
+  for (const p of [...FORMED, ...FAN]) {
     const f = formOf(p)!;
     assert.deepEqual(checkForm(f), [], p.id);
     const pieces = formPieces(f, p.shape, 36);

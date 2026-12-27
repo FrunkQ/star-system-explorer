@@ -35,7 +35,25 @@ a formed cabin. Added beside it: a hull's own `outline`, `letters`, `patches`, a
 - A shaped part clipped to a hull now turns with its clock, its own top (+z) facing out (`builder-shapes.ts`). Before, Dragon 2's engine mouths floated beside it.
 - For the climb (launch pad thread): `saturn-v-apollo` carries Apollo as `cargo_t` 47.6 (Apollo 11: 28.8 command and service module, 15.1 lander, 1.8 adapter, 2.0 instrument unit; its parts carry no mass), and `lets_go` on the interstage ring (26 s after the second stage lights) and the escape tower (32 s).
 
+## The For All Mankind ships
+
+Alex, 27 Dec: "the ship improver needs to go over the for all mankind pack with similar detail".
+
+- `scripts/for-all-mankind/forms_fam.py` gives 161 of the parts pack's 165 parts a form; `dress()` in its `build_craft.py` copies a
+  borrowed part under an id of the pack's own to do it. Not dressed: the bases' rooms (they share the app's room kit), the dome, the
+  elevator's anchor and the hand-made rock (it goes when Goldilocks is a generated asteroid). The pack is 785 KB, was 300 KB.
+- Checked against main part by part: every one of the show's ships, stations and bases has the masses, thrusts, sizes and places it
+  had. The five real rockets it borrows (both Saturn Vs, the Saturn IB, the Shuttle, Energia with Buran) changed with this package's
+  sourced sizes.
+- Sea Dragon's stages and engines have forms too (`forms_flown.py`), so it is dressed in the spaceflight pack as well.
+- Lettering and patches are lifted over any hoop they cross (`hoopsBetween`, `part-form.ts`): the ribs cut names in half.
+
 ## Checks
+
+- Two fresh critics on twelve of the For All Mankind ships: "obviously computer made", awe 3 and 3, interest 5 and 5. Named by both
+  and fixed: Sojourner's sails were blank sheets (seams and tapes), Mars-94's and Kosmos 1's tanks hung on nothing (frames and
+  straps), a bare disc for a nose shield, names behind equipment or under a band. Both put the world behind first: it is the
+  stand-in the picture tool draws, not the app's.
 
 - `packages/renderer/test/part-form.test.ts`: the shared cases; every shipped form well made, in surfaces the library has, within
   9,000 triangles and about its part's length; stretching keeps metres; wing faces; the ground view's meshes; letters.
@@ -47,11 +65,12 @@ a formed cabin. Added beside it: a hull's own `outline`, `letters`, `patches`, a
 
 ## Figures
 
-No mass, thrust or volume changed for a look. Parts whose drawn cabin and stated volume disagree are listed by
+No mass, thrust or volume changed for a look. Volumes worked out from a shape follow it: Buran's is 738 m3, was 807, on its
+sourced length. Parts whose drawn cabin and stated volume disagree are listed by
 `python3 -I scripts/spaceflight/forms.py --volumes`. Two want a look: the lunar module's ascent stage says 31.0 m3 and holds 7.5
 (its figure came from a plain drum round it), and the Progress's cargo part says 6.6 and holds 13.9.
 
 ## Owed
 
 Frost on cold tanks at the pad (with the launch pad thread), leg splay on the LK, the remaining launchers' stages, probe bodies
-beyond Voyager and Hubble.
+beyond Voyager and Hubble. The For All Mankind bases' rooms.

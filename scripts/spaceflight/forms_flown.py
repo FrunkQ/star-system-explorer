@@ -356,7 +356,7 @@ def sea_first():
                         # Tow points and the ballast's lashings round the stern, by which it is stood up in the water.
                         hull([(0, [0.9, 0.6], {"square": 0.8}), (3.2, [0.6, 0.4], {"square": 0.8})], at=[2.6, 0, R + 0.3], material="paint-aluminium", array=[around(8, about=[1, 0, 0])])],
                 [{"kind": "rib", "on": 0, "from": 3, "to": 79, "high_m": 0.12, "wide_m": 0.45, "n": 16}, band(0, 0, 8, material="paint-smooth", colour="#7c4a3c"), band(0, 8, 8.7, material="paint-smooth", colour=BLACK), band(0, 40, 48, [0, 90], material="paint-smooth", colour=BLACK), band(0, 40, 48, [180, 270], material="paint-smooth", colour=BLACK),
-                 letters(0, 61, 292, "UNITED STATES", 2.6, 0), letters(0, 61, 68, "UNITED STATES", 2.6, 180)], "estimated: the 1963 study's outline and shipyard build; colours ours")
+                 letters(0, 63.5, 292, "UNITED STATES", 2.6, 0), letters(0, 63.5, 68, "UNITED STATES", 2.6, 180)], "estimated: the 1963 study's outline and shipyard build; colours ours")
 
 
 def sea_second():

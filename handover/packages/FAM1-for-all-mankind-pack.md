@@ -11,6 +11,8 @@
 - **A winged craft by itself lies on its belly on the ground**; on a rocket it stands (`ground-built.ts`).
 - **Domes, tanks and masts among a base's rooms** each stand on their own made ground on a slope, as the rooms do since BM1's stepped floors (`looseFeet`, `ground-built.ts`; a chunk of their own in `ground-levels.ts`).
 
+- **Its ships have real shapes and surfaces** (parts pack 0.1.1, HC10): `scripts/for-all-mankind/forms_fam.py`, looks only.
+
 ## Traps
 
 - A log's burn needs `dv_m_s`, `wrecked` is text, and `craft-designs.json` names an assembly by its bare slug.

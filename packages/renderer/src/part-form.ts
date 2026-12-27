@@ -561,9 +561,15 @@ function onSkin(skin: Skin, d: FormDetail, seg: number, b: FormBody, out: Soups,
     const [x, c] = [d.at[0] + dx, d.at[1] + dc];
     const f = skin.frame(x, c);
     const thin = Math.max(0.004, OFF_SKIN * skin.wide);
-    const turn = (d.kind === "letters" ? (d.run_deg ?? 0) : 0) * RAD;
-    const [across, up] = d.kind === "letters" ? [d.text.length * d.high_m, d.high_m] : [0, 0];
-    const reach = d.kind === "letters" ? (Math.abs(Math.cos(turn)) * (d.stacked ? up : across) + Math.abs(Math.sin(turn)) * (d.stacked ? across : up)) / 2 : 0;
+    // How far along the hull its lettering or its patches reach, for the hoops they are painted over.
+    let reach = 0;
+    if (d.kind === "letters" || d.kind === "patches") {
+      const turn = (d.run_deg ?? 0) * RAD;
+      const long = d.kind === "letters" ? d.text.length * d.high_m : 0;
+      const [wide, high] =
+        d.kind === "letters" ? (d.stacked ? [d.high_m, long] : [long, d.high_m]) : [0, 1].map((k) => 2 * Math.max(0, ...d.list.map(({ box: q }) => Math.max(Math.abs(q[k]!), Math.abs(q[k]! + q[k + 2]!)))));
+      reach = (Math.abs(Math.cos(turn)) * wide! + Math.abs(Math.sin(turn)) * high!) / 2;
+    }
     const lift = thin + (reach ? hoopsBetween(all, x - reach, x + reach) : 0);
     // A place on the skin, a metre count along and round from the middle, a little off it.
     const lay = (a: number, r: number, off = lift): [Vector3, Vector3] => {
