@@ -27,6 +27,8 @@ lights?", "should be possible with existing ship system".
   its cables, a fold is folded. One that spins turns about the kernel's own centre of mass with its line at the pole of its orbit, at its
   own rate while the clock runs, and holds while it is stopped. Part way through a timed change it is drawn in the state it is leaving.
   Asked for by Alex for the film, 27 Dec: the Hail Mary and the Blip-A on a long tether, turning together.
+- While a craft is in the picture each pixel's edges are looked at four times (`finish.ts` `samples`). True had no edge smoothing at all
+  while anything moved, only at rest, so rods thinner than a pixel broke into dashes ("the ship looks weirdly low res here", Alex, 27 Dec).
 - Two constructs put round one world by hand get their own berths, 3 km apart.
 
 The rest of UR8 as designed (craft as nodes of the one tree, drawn from every level) is still to do: `design/SSE4-one-render-engine-design.md`, 21.11.

@@ -44,6 +44,9 @@ export interface FinishFrame {
   rungs?: number;
   /** The largest size of a glare rung's picture against the view (the tier's knob: a quarter on Light, half on High; default 1). */
   glare_scale?: number;
+  /** Looks taken at each pixel's edges (default 1). Worlds are smooth and are averaged at rest; a craft's rods and masts
+   * are thinner than a pixel and turn, so without more they break into dashes that crawl. */
+  samples?: number;
   /** Fraction of the view's pixels the scene is drawn at (default 1); below 1 it is enlarged by Catmull-Rom. */
   render_scale?: number;
   /**
@@ -205,6 +208,11 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       renderer.getDrawingBufferSize(size);
       const w = Math.max(1, Math.round(size.x * scale));
       const h = Math.max(1, Math.round(size.y * scale));
+      const samples = (f.samples ?? 1) > 1 ? f.samples! : 0;
+      if (sceneRT.samples !== samples) {
+        sceneRT.dispose();
+        sceneRT.samples = samples;
+      }
       if (sceneRT.width !== w || sceneRT.height !== h) {
         sceneRT.setSize(w, h);
         for (const a of acc) a.setSize(w, h);
