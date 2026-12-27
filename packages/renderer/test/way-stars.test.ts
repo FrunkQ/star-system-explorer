@@ -2,7 +2,7 @@
 // lists' axes agree, the target brightens as it nears without beating, and the exposure ends as System True's does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TARGET_CLIP, WAY_STARS, wayClouds, wayExposure, wayLeast, wayMeter, wayPlace, wayPointers, wayStars, type SeenFromPlace, type WayReader } from "../src/way-stars.ts";
+import { TARGET_CLIP, WAY_STARS, wayClouds, wayExposure, wayLeast, wayGasScale, wayMeter, wayPlace, wayPointers, wayStars, type SeenFromPlace, type WayReader } from "../src/way-stars.ts";
 import { glareLadder, glareTotal } from "../src/finish-glare.ts";
 import { luxOfStar } from "../src/lights.ts";
 import { LONG_STARS } from "../src/stars-behind.ts";
@@ -145,4 +145,9 @@ test("the place: the system's own, or the star it was put at, else the Sun's, as
   assert.deepEqual(none.to_galaxy.map((r) => r.map((x) => x + 0)), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
   assert.equal(await wayPlace(reader(null, false), "t:none"), null);
   assert.ok(asked.every((a) => a.limit_mag! < -2), "brighter than any star");
+});
+
+test("the galaxy's gas never fades to black on the way in: it stays about as bright as the band on the system's own screen", () => {
+  for (const cd of [1e-6, 1e-4]) assert.ok(Math.abs(cd * wayGasScale(cd) - 0.008) < 1e-9, "the middling part of the frame a fifth of the band's brightest");
+  assert.equal(wayGasScale(0), 0);
 });

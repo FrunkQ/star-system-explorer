@@ -13,6 +13,7 @@
 //! with the star's pull checked against the thrust and flagged when it is
 //! not small. Moons and planets' pulls along the way come later.
 
+pub mod ascent;
 pub mod base;
 pub mod build;
 pub mod burns;
@@ -28,12 +29,15 @@ pub mod flightplan;
 pub mod ftl;
 pub mod hazards;
 pub mod insystem;
+pub mod jets;
 pub mod kepler;
 pub mod links;
 pub mod mix;
+pub mod pair;
 pub mod part;
 pub mod places;
 pub mod power;
+pub mod push;
 pub mod refuel;
 pub mod scenario;
 pub mod sky;
@@ -83,6 +87,8 @@ pub struct NavSettings {
     pub difficulty: DifficultySettings,
     pub drift: DriftSettings,
     pub descent: descent::DescentPack,
+    /// A rocket's climb to orbit (LP1).
+    pub ascent: ascent::AscentPack,
     /// A ship at a world: aerocapture, entry, landing and take-off.
     pub entry: entry::EntrySettings,
     /// Ship templates by id.
@@ -952,6 +958,8 @@ fn order(mut c: Vec<Course>, p: Prefer) -> Vec<Course> {
 }
 
 #[cfg(test)]
+mod ascent_tests;
+#[cfg(test)]
 mod burns_tests;
 #[cfg(test)]
 mod descent_tests;
@@ -969,6 +977,8 @@ mod mission_tests;
 mod part_tests;
 #[cfg(test)]
 mod power_tests;
+#[cfg(test)]
+mod ride_tests;
 #[cfg(test)]
 mod spiral_tests;
 #[cfg(test)]

@@ -100,7 +100,7 @@ test("what floats there is drawn over the air behind it, lit from the sun's side
   const look = (sun: [number, number, number], far: number) => {
     const out = new Uint8ClampedArray(w * h * 4).fill(255);
     for (let i = 0; i < w * h; i++) out.set([10, 10, 10], 4 * i);
-    const took = drawHung(fh, 1, 0.7, { yaw: 0, pitch: 0, fov: 1, sun, sun_radius: 0.001, exposure: "as-lit" }, [{ model: sheet as never, at: [0, far, -20] }], w, h, out);
+    const { pixels: took } = drawHung(fh, 1, 0.7, { yaw: 0, pitch: 0, fov: 1, sun, sun_radius: 0.001, exposure: "as-lit" }, [{ model: sheet as never, at: [0, far, -20] }], w, h, out);
     return { took, mid: out[4 * (20 * w + 30)]!, corner: out[0]! };
   };
   const front = look([0, -0.7, 0.7], 60);

@@ -39,29 +39,40 @@ fn level(v: Option<&Value>) -> Option<f64> {
     }
 }
 
+/// What a transfer moves and what is said beside it.
+pub struct Pumped<'a> {
+    pub t: f64,
+    pub tank: Option<&'a str>,
+    /// What each side holds where its record keeps no level yet, tonnes.
+    pub held_t: [Option<f64>; 2],
+    /// The game master's word that a hose was run between them.
+    pub authored: bool,
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn transfer_propellant(
     u: &mut Universe,
     reg: &sse_record::Registry,
     a: &Address,
     b: &Address,
-    t: f64,
-    tank: Option<&str>,
+    ask: &Pumped,
     writer: Option<String>,
     reason: Option<String>,
     at_s: i64,
 ) -> Result<Response, Response> {
-    let kind = tank_kind(tank)?;
+    let kind = tank_kind(ask.tank)?;
+    let t = ask.t;
     if !(t.is_finite() && t > 0.0) {
         return Err(err("bad_value", "move a positive, finite number of tonnes"));
     }
     let at = UniverseTime::seconds(at_s);
     let st = u.chronicle.state_at(at);
-    let crossed =
-        budget::line_path(&st, a, b, budget::PROPELLANT).map_err(|e| err("transfer_refused", e))?;
+    let line = (!ask.authored).then_some(budget::PROPELLANT);
+    let crossed = budget::path(&st, a, b, line).map_err(|e| err("transfer_refused", e))?;
     let rec = u.record.state_at(at);
-    let held = |x: &Address, side: &str| {
-        level_t(rec.get(x, kind)).ok_or_else(|| {
+    let told = |v: Option<f64>| v.filter(|x| x.is_finite() && *x >= 0.0);
+    let held = |x: &Address, said: Option<f64>, side: &str| {
+        level_t(rec.get(x, kind)).or(told(said)).ok_or_else(|| {
             err(
                 "transfer_refused",
                 format!(
@@ -70,8 +81,8 @@ pub fn transfer_propellant(
             )
         })
     };
-    let ha = held(a, "draw")?;
-    let hb = held(b, "fill")?;
+    let ha = held(a, ask.held_t[0], "draw")?;
+    let hb = held(b, ask.held_t[1], "fill")?;
     if t > ha {
         return Err(err(
             "not_enough",
@@ -92,8 +103,17 @@ pub fn transfer_propellant(
         .and_then(|_| reg.check(kind, to(ha - t).as_ref(), &writer))
         .map_err(record_err)?;
     let publisher = Publisher::new("gm", "transfer_propellant", "1");
-    let event = budget::move_mass(&mut u.chronicle, a, b, t * 1000.0, kind, at, &publisher)
-        .map_err(|e| err("transfer_refused", e))?;
+    let event = budget::move_mass(
+        &mut u.chronicle,
+        a,
+        b,
+        t * 1000.0,
+        kind,
+        ask.authored,
+        at,
+        &publisher,
+    )
+    .map_err(|e| err("transfer_refused", e))?;
     let mut ids = vec![];
     for (x, v) in [(a, ha - t), (b, hb + t)] {
         let id = sse_record::set_kept(

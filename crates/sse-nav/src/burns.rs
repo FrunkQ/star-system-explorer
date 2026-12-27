@@ -102,7 +102,7 @@ impl TwoBurns {
     pub fn push_at(&self, t: f64) -> V3 {
         if t < self.burn_s {
             self.first
-        } else if t > self.span_s - self.burn_s {
+        } else if t >= self.span_s - self.burn_s {
             self.second
         } else {
             [0.0; 3]

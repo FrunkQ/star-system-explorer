@@ -312,6 +312,11 @@ pub const DECLARED: &[(&str, Reach)] = &[
     // Staging (CM5 part 2): a closed form.
     ("sse.ship.stage_dv", Reach::Follows(&[])),
     ("sse.ship.blended_exhaust", Reach::Follows(&[])),
+    // A world's sea and air under a dying star (GD2): closed forms, the
+    // escape reading G.
+    ("sse.atmosphere.energy_limited_loss", Reach::Follows(&["G"])),
+    ("sse.atmosphere.light_driven_loss", Reach::Follows(&[])),
+    ("sse.atmosphere.wind_stripped", Reach::Follows(&[])),
     // Flight (TV7): closed forms.
     ("sse.flight.braking_distance", Reach::Follows(&[])),
     ("sse.flight.braking_in_air", Reach::Follows(&[])),
@@ -323,7 +328,21 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.flight.turnover_speed", Reach::Follows(&[])),
     ("sse.flight.fuelled_turnover", Reach::Follows(&[])),
     ("sse.flight.push_fuel", Reach::Follows(&[])),
+    ("sse.flight.air_spring", Reach::Follows(&[])),
+    ("sse.flight.shaking_followed", Reach::Follows(&[])),
+    ("sse.flight.hull_load", Reach::Follows(&[])),
+    ("sse.flight.rough_ride", Reach::Follows(&[])),
     ("sse.flight.slowed_by_air", Reach::Follows(&[])),
+    // The climb to orbit (track LP): closed forms, run step by step.
+    ("sse.launch.thrust_in_air", Reach::Follows(&["atm"])),
+    ("sse.launch.sound_speed", Reach::Follows(&["R_gas"])),
+    ("sse.launch.air_push", Reach::Follows(&[])),
+    ("sse.launch.nose_shape", Reach::Follows(&[])),
+    ("sse.launch.rocket_drag", Reach::Follows(&[])),
+    ("sse.launch.climb_rates", Reach::Follows(&[])),
+    ("sse.launch.steer_to_orbit", Reach::Follows(&[])),
+    ("sse.launch.orbit_reached", Reach::Follows(&[])),
+    ("sse.launch.jet_width", Reach::Follows(&[])),
 ];
 
 /// The cosmos chain's stages (DM1, galaxy histories design section 3.3).

@@ -4,6 +4,209 @@
  "about": "Ship flight (TV7, ship flight design section 8): the closed forms the flight computer and the Flight HUD state while a ship flies, as named Equations. How far a ship needs to stop at full thrust, and how long a burn of a given size takes at steady thrust. The change of speed a burn gives is the staging block (sse.ship.stage_dv).",
  "atoms": [
   {
+   "id": "sse.flight.air_spring",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "closing_speed",
+     "letter": "v"
+    },
+    {
+     "port": "air_density_here",
+     "letter": "r"
+    },
+    {
+     "port": "face_area",
+     "letter": "S"
+    },
+    {
+     "port": "craft_length",
+     "letter": "L"
+    },
+    {
+     "port": "start_mass",
+     "letter": "m"
+    },
+    {
+     "port": "righting_slope",
+     "letter": "k"
+    },
+    {
+     "port": "steering",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "swing_rate",
+     "letter": "o"
+    },
+    {
+     "port": "air_share",
+     "letter": "h"
+    },
+    {
+     "port": "swing_time",
+     "letter": "T"
+    }
+   ],
+   "checks": [
+    {
+     "port": "closing_speed",
+     "min": 0,
+     "finite": true,
+     "says": "speed through the air must be zero or more, got {}"
+    },
+    {
+     "port": "air_density_here",
+     "min": 0,
+     "finite": true,
+     "says": "density of the air here must be zero or more, got {}"
+    },
+    {
+     "port": "face_area",
+     "min": 0,
+     "finite": true,
+     "says": "area the craft turns to the wind must be zero or more, got {}"
+    },
+    {
+     "port": "righting_slope",
+     "min": 0,
+     "finite": true,
+     "says": "how hard the air swings it back must be zero or more, got {}"
+    },
+    {
+     "port": "steering",
+     "min": 0,
+     "finite": true,
+     "says": "how quickly its own steering turns it back must be zero or more, got {}"
+    }
+   ],
+   "positive": [
+    {
+     "port": "craft_length",
+     "says": "how long the craft is"
+    },
+    {
+     "port": "start_mass",
+     "says": "mass of the craft"
+    }
+   ],
+   "references": [
+    "Etkin, B. 1981, Turbulent wind and its effect on flight, Journal of Aircraft 18, 327: a craft as a rigid body on the air's spring, shaken by gusts. doi:10.2514/3.57498"
+   ],
+   "shown": "ω² = w² + 6 ρ v² S k / (m L)",
+   "equation": {
+    "name": "How the air swings a craft straight",
+    "formula": "A = 6 * r * v * v * S * k / (m * L)\nW = w * w + A\no = sqrt(W)\nh = if W <= 0 then 0 else A / W\nT = if W <= 0 then 0 else 2 * pi / o",
+    "inputs": {
+     "v": {
+      "kind": "flight.closing_speed",
+      "unit": "m s-1",
+      "name": "speed through the air"
+     },
+     "r": {
+      "kind": "air.density",
+      "unit": "kg m-3",
+      "name": "density of the air here"
+     },
+     "S": {
+      "kind": "flight.face_area",
+      "unit": "m2",
+      "name": "area the craft turns to the wind"
+     },
+     "L": {
+      "kind": "flight.craft_length",
+      "unit": "m",
+      "name": "how long the craft is"
+     },
+     "m": {
+      "kind": "ship.start_mass",
+      "unit": "kg",
+      "name": "mass of the craft"
+     },
+     "k": {
+      "kind": "flight.righting_slope",
+      "unit": "1",
+      "name": "how hard the air swings it back, for each radian"
+     },
+     "w": {
+      "kind": "flight.steering_rate",
+      "unit": "s-1",
+      "name": "how quickly its own steering turns it back"
+     }
+    },
+    "outputs": {
+     "o": {
+      "kind": "flight.swing_rate",
+      "unit": "s-1",
+      "name": "how quickly it swings"
+     },
+     "h": {
+      "kind": "flight.air_share",
+      "unit": "1",
+      "name": "share of its swing that is the air's doing"
+     },
+     "T": {
+      "kind": "flight.swing_time",
+      "unit": "s",
+      "name": "time of one swing there and back"
+     }
+    },
+    "source": {
+     "text": "Etkin 1981, Journal of Aircraft 18, 327",
+     "doi": "10.2514/3.57498",
+     "where": "rigid-body turning motion, for a uniform bar"
+    },
+    "explain": {
+     "curious": "A craft in moving air is like a weathervane. Tip it, and the wind swings it back, past straight and back again. Thicker air and more speed make it swing faster; a heavy, long craft swings slowly.",
+     "science": "The turning push for a tilt θ is q S L k θ, with q = ρ v²/2. A uniform bar has inertia m L²/12, so the air alone swings it at ω² = 12 q S k / (m L). The craft's own steering adds w². The part the air does, A/ω², is how far a steady tilt of the wind turns it. The slope k is the craft's own and is given, not worked out from its shape."
+    },
+    "examples": [
+     {
+      "v": 300.0,
+      "r": 0.6,
+      "S": 300.0,
+      "L": 19.5,
+      "m": 111000.0,
+      "k": 0.2,
+      "w": 1.0,
+      "o": 3.1593178031481703,
+      "h": 0.8998125390543636,
+      "T": 1.9887791284936802,
+      "tolerance": 1e-12
+     },
+     {
+      "v": 5000.0,
+      "r": 0.0005,
+      "S": 300.0,
+      "L": 19.5,
+      "m": 111000.0,
+      "k": 0.2,
+      "w": 1.0,
+      "o": 1.7547085453151698,
+      "h": 0.675219446320054,
+      "T": 3.5807572282900346,
+      "tolerance": 1e-12
+     },
+     {
+      "v": 300.0,
+      "r": 0.0,
+      "S": 300.0,
+      "L": 19.5,
+      "m": 111000.0,
+      "k": 0.2,
+      "w": 0.0,
+      "o": 0.0,
+      "h": 0.0,
+      "T": 0.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.flight.braking_distance",
    "version": "1.0.0",
    "cost": "trivial",
@@ -550,6 +753,151 @@
    }
   },
   {
+   "id": "sse.flight.hull_load",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "acceleration",
+     "letter": "A"
+    },
+    {
+     "port": "jolt",
+     "letter": "J"
+    },
+    {
+     "port": "acceleration_limit",
+     "letter": "X"
+    },
+    {
+     "port": "heating",
+     "letter": "H"
+    },
+    {
+     "port": "heating_limit",
+     "letter": "Q"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "hull_load",
+     "letter": "U"
+    },
+    {
+     "port": "hull_jolt",
+     "letter": "Y"
+    }
+   ],
+   "checks": [
+    {
+     "port": "acceleration",
+     "min": 0,
+     "finite": true,
+     "says": "steady push on the craft must be zero or more, got {}"
+    },
+    {
+     "port": "jolt",
+     "min": 0,
+     "finite": true,
+     "says": "how hard it is usually jolted must be zero or more, got {}"
+    },
+    {
+     "port": "heating",
+     "min": 0,
+     "finite": true,
+     "says": "heat reaching its skin must be zero or more, got {}"
+    }
+   ],
+   "positive": [
+    {
+     "port": "acceleration_limit",
+     "says": "hardest push it is built to bear"
+    },
+    {
+     "port": "heating_limit",
+     "says": "most heat its skin is built to bear"
+    }
+   ],
+   "references": [
+    "NASA-STD-5001B, Structural Design and Test Factors of Safety for Spaceflight Hardware: a structure is judged against the most it is designed to carry. https://standards.nasa.gov/standard/nasa/nasa-std-5001"
+   ],
+   "shown": "U = max(a/a_max, H/H_max), Y = j/a_max",
+   "equation": {
+    "name": "How near a hull is to its limits",
+    "formula": "p = A / X\nh = H / Q\nU = if p > h then p else h\nY = J / X",
+    "inputs": {
+     "A": {
+      "kind": "flight.acceleration",
+      "unit": "m s-2",
+      "name": "steady push on the craft"
+     },
+     "J": {
+      "kind": "flight.jolt",
+      "unit": "m s-2",
+      "name": "how hard it is usually jolted"
+     },
+     "X": {
+      "kind": "flight.acceleration_limit",
+      "unit": "m s-2",
+      "name": "hardest push it is built to bear"
+     },
+     "H": {
+      "kind": "flight.heating",
+      "unit": "W m-2",
+      "name": "heat reaching its skin"
+     },
+     "Q": {
+      "kind": "flight.heating_limit",
+      "unit": "W m-2",
+      "name": "most heat its skin is built to bear"
+     }
+    },
+    "outputs": {
+     "U": {
+      "kind": "flight.hull_load",
+      "unit": "1",
+      "name": "share of what it can bear that it bears now"
+     },
+     "Y": {
+      "kind": "flight.hull_load",
+      "unit": "1",
+      "name": "what a usual jolt adds to that, either way"
+     }
+    },
+    "source": {
+     "text": "NASA-STD-5001B, Structural Design and Test Factors of Safety for Spaceflight Hardware",
+     "url": "https://standards.nasa.gov/standard/nasa/nasa-std-5001",
+     "where": "the idea of a rating; the share itself is a definition"
+    },
+    "explain": {
+     "curious": "Any push on a ship, from engines, air or a hard turn, squeezes its frame. This says how much of what it can take is being used. As that climbs and falls, the joints rub and the metal creaks.",
+     "science": "The steady push over the hardest push the craft is built for, or the heat on its skin over the most that is built for, whichever is nearer its limit. The jolt is the unsteady part of the push over the same limit. It does not ask what makes the push, so it serves an engine burn or a turn as well as a landing. Past 1 the craft is beyond its rating."
+    },
+    "examples": [
+     {
+      "A": 30.0,
+      "J": 2.0,
+      "X": 60.0,
+      "H": 100000.0,
+      "Q": 1000000.0,
+      "U": 0.5,
+      "Y": 0.03333333333333333,
+      "tolerance": 1e-12
+     },
+     {
+      "A": 1.0,
+      "J": 0.0,
+      "X": 60.0,
+      "H": 500000.0,
+      "Q": 1000000.0,
+      "U": 0.5,
+      "Y": 0.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.flight.near_light_push",
    "version": "1.0.0",
    "cost": "trivial",
@@ -787,6 +1135,403 @@
       "v": 290000000.0,
       "f": 0.5115668910158657,
       "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.rough_ride",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "closing_speed",
+     "letter": "v"
+    },
+    {
+     "port": "air_density_here",
+     "letter": "r"
+    },
+    {
+     "port": "face_area",
+     "letter": "S"
+    },
+    {
+     "port": "start_mass",
+     "letter": "m"
+    },
+    {
+     "port": "gust",
+     "letter": "g"
+    },
+    {
+     "port": "lift_slope",
+     "letter": "a"
+    },
+    {
+     "port": "wake_shake",
+     "letter": "c"
+    },
+    {
+     "port": "righting_slope",
+     "letter": "k"
+    },
+    {
+     "port": "air_share",
+     "letter": "h"
+    },
+    {
+     "port": "gusts_followed",
+     "letter": "B"
+    },
+    {
+     "port": "wake_followed",
+     "letter": "W"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rock",
+     "letter": "R"
+    },
+    {
+     "port": "jolt",
+     "letter": "J"
+    }
+   ],
+   "checks": [
+    {
+     "port": "closing_speed",
+     "min": 0,
+     "finite": true,
+     "says": "speed through the air must be zero or more, got {}"
+    },
+    {
+     "port": "air_density_here",
+     "min": 0,
+     "finite": true,
+     "says": "density of the air here must be zero or more, got {}"
+    },
+    {
+     "port": "face_area",
+     "min": 0,
+     "finite": true,
+     "says": "area the craft turns to the wind must be zero or more, got {}"
+    },
+    {
+     "port": "gust",
+     "min": 0,
+     "finite": true,
+     "says": "speed of the gusts across its path must be zero or more, got {}"
+    },
+    {
+     "port": "lift_slope",
+     "min": 0,
+     "finite": true,
+     "says": "sideways push of a gust must be zero or more, got {}"
+    },
+    {
+     "port": "wake_shake",
+     "min": 0,
+     "finite": true,
+     "says": "share of the air's push that its own wake shakes it with must be zero or more, got {}"
+    },
+    {
+     "port": "air_share",
+     "min": 0,
+     "finite": true,
+     "says": "share of its swing that is the air's doing must be zero or more, got {}"
+    },
+    {
+     "port": "gusts_followed",
+     "min": 0,
+     "finite": true,
+     "says": "share of the gusts it follows must be zero or more, got {}"
+    },
+    {
+     "port": "wake_followed",
+     "min": 0,
+     "finite": true,
+     "says": "share of its wake's shaking it follows must be zero or more, got {}"
+    }
+   ],
+   "positive": [
+    {
+     "port": "start_mass",
+     "says": "mass of the craft"
+    },
+    {
+     "port": "righting_slope",
+     "says": "how hard the air swings it back"
+    }
+   ],
+   "references": [
+    "Etkin, B. 1981, Turbulent wind and its effect on flight, Journal of Aircraft 18, 327: a craft as a rigid body on the air's spring, shaken by gusts. doi:10.2514/3.57498"
+   ],
+   "shown": "R = h √((B g/√(v²+g²))² + (W c/k)²), J = (ρ v² S / 2m) √((a g/√(v²+g²))² + c²)",
+   "equation": {
+    "name": "How rough air rocks and jolts a craft",
+    "formula": "s = v * v + g * g\nt = if s <= 0 then 0 else g / sqrt(s)\nx = t * B\ny = c / k * W\nR = h * sqrt(x * x + y * y)\nj = a * t\nJ = r * v * v / 2 * S / m * sqrt(j * j + c * c)",
+    "inputs": {
+     "v": {
+      "kind": "flight.closing_speed",
+      "unit": "m s-1",
+      "name": "speed through the air"
+     },
+     "r": {
+      "kind": "air.density",
+      "unit": "kg m-3",
+      "name": "density of the air here"
+     },
+     "S": {
+      "kind": "flight.face_area",
+      "unit": "m2",
+      "name": "area the craft turns to the wind"
+     },
+     "m": {
+      "kind": "ship.start_mass",
+      "unit": "kg",
+      "name": "mass of the craft"
+     },
+     "g": {
+      "kind": "flight.gust",
+      "unit": "m s-1",
+      "name": "speed of the gusts across its path"
+     },
+     "a": {
+      "kind": "flight.lift_slope",
+      "unit": "1",
+      "name": "sideways push of a gust, for each radian"
+     },
+     "c": {
+      "kind": "flight.wake_shake",
+      "unit": "1",
+      "name": "share of the air's push that its own wake shakes it with"
+     },
+     "k": {
+      "kind": "flight.righting_slope",
+      "unit": "1",
+      "name": "how hard the air swings it back, for each radian"
+     },
+     "h": {
+      "kind": "flight.air_share",
+      "unit": "1",
+      "name": "share of its swing that is the air's doing"
+     },
+     "B": {
+      "kind": "flight.shaking_followed",
+      "unit": "1",
+      "name": "share of the gusts it follows"
+     },
+     "W": {
+      "kind": "flight.shaking_followed",
+      "unit": "1",
+      "name": "share of its wake's shaking it follows"
+     }
+    },
+    "outputs": {
+     "R": {
+      "kind": "flight.rock",
+      "unit": "1",
+      "name": "how far it usually rocks either way, in radians"
+     },
+     "J": {
+      "kind": "flight.jolt",
+      "unit": "m s-2",
+      "name": "how hard it is usually jolted"
+     }
+    },
+    "source": {
+     "text": "Etkin 1981, Journal of Aircraft 18, 327",
+     "doi": "10.2514/3.57498",
+     "where": "gusts as a change in the direction of the wind it meets"
+    },
+    "explain": {
+     "curious": "A gust from the side changes where the wind seems to come from, so the craft swings to face it and is shoved across. The air it leaves churned up behind it shakes it as well. A heavy craft is jolted less than a light one of the same size.",
+     "science": "A gust g across the path tilts the wind by g over the whole speed; the craft turns by the share h that the air decides, times the part B of the gusts it can follow. Its wake pushes unevenly by a share c of q S, which tilts it by c/k. The two have nothing to do with each other, so they add as squares. The jolt is the same two pushes on its mass, felt whole. Both are root mean squares: about one moment in three goes further. The slopes and the wake's share stand for a blunt craft."
+    },
+    "examples": [
+     {
+      "v": 300.0,
+      "r": 0.6,
+      "S": 300.0,
+      "m": 111000.0,
+      "g": 6.4,
+      "a": 1.5,
+      "c": 0.01,
+      "k": 0.2,
+      "h": 0.9,
+      "B": 0.9,
+      "W": 0.4,
+      "R": 0.024949199714014762,
+      "J": 2.4459928559403172,
+      "tolerance": 1e-12
+     },
+     {
+      "v": 300.0,
+      "r": 0.6,
+      "S": 300.0,
+      "m": 111000.0,
+      "g": 0.0,
+      "a": 1.5,
+      "c": 0.01,
+      "k": 0.2,
+      "h": 0.9,
+      "B": 0.9,
+      "W": 0.4,
+      "R": 0.018000000000000002,
+      "J": 0.7297297297297297,
+      "tolerance": 1e-12
+     },
+     {
+      "v": 300.0,
+      "r": 0.0,
+      "S": 300.0,
+      "m": 111000.0,
+      "g": 6.4,
+      "a": 1.5,
+      "c": 0.01,
+      "k": 0.2,
+      "h": 0.0,
+      "B": 0.9,
+      "W": 0.4,
+      "R": 0.0,
+      "J": 0.0,
+      "tolerance": 1e-12
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.flight.shaking_followed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "closing_speed",
+     "letter": "v"
+    },
+    {
+     "port": "eddy",
+     "letter": "E"
+    },
+    {
+     "port": "swing_rate",
+     "letter": "o"
+    },
+    {
+     "port": "damping",
+     "letter": "z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "shaking_followed",
+     "letter": "F"
+    }
+   ],
+   "checks": [
+    {
+     "port": "closing_speed",
+     "min": 0,
+     "finite": true,
+     "says": "speed through the air must be zero or more, got {}"
+    },
+    {
+     "port": "swing_rate",
+     "min": 0,
+     "finite": true,
+     "says": "how quickly it swings must be zero or more, got {}"
+    }
+   ],
+   "positive": [
+    {
+     "port": "eddy",
+     "says": "length over which the shaking changes"
+    },
+    {
+     "port": "damping",
+     "says": "how quickly a swing dies away"
+    }
+   ],
+   "references": [
+    "Dryden, H. L. 1943, A review of the statistical theory of turbulence, Quarterly of Applied Mathematics 1, 7: gusts whose likeness to themselves dies away with distance. doi:10.1090/qam/8209",
+    "Etkin, B. 1981, Turbulent wind and its effect on flight, Journal of Aircraft 18, 327: a craft as a rigid body on the air's spring, shaken by gusts. doi:10.2514/3.57498"
+   ],
+   "shown": "F² = ω²(1 + b/2zω) / (ω² + 2zωb + b²), b = v/E",
+   "equation": {
+    "name": "How much of a shaking a craft follows",
+    "formula": "b = v / E\ns = o * o\nd = 2 * z * o\nF = if s <= 0 then 0 else sqrt(s * (1 + b / d) / (s + d * b + b * b))",
+    "inputs": {
+     "v": {
+      "kind": "flight.closing_speed",
+      "unit": "m s-1",
+      "name": "speed through the air"
+     },
+     "E": {
+      "kind": "flight.eddy_size",
+      "unit": "m",
+      "name": "length over which the shaking changes"
+     },
+     "o": {
+      "kind": "flight.swing_rate",
+      "unit": "s-1",
+      "name": "how quickly it swings"
+     },
+     "z": {
+      "kind": "flight.damping_share",
+      "unit": "1",
+      "name": "how quickly a swing dies away: 1 is with no swing back"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "flight.shaking_followed",
+      "unit": "1",
+      "name": "share of the shaking it follows"
+     }
+    },
+    "source": {
+     "text": "Etkin 1981, Journal of Aircraft 18, 327",
+     "doi": "10.2514/3.57498",
+     "where": "response of a rigid craft to turbulence; the closed form is worked out here"
+    },
+    "explain": {
+     "curious": "Shake something slowly and it moves along with you. Shake it very fast and it hardly moves at all. A craft racing through small swirls of air shudders but keeps its line; a slow one is rolled by every swirl. In between, a craft that swings at the swirls' own pace moves more than they do.",
+     "science": "The shaking's likeness to itself dies away as exp(−t v/E), the time to cross one swirl. Put through a spring of rate ω and damping z, the root mean square of the answer over that of the shaking is F, from integrating the response over all frequencies. F goes to 1 for slow changes and falls as √(v/E) for fast ones with little damping."
+    },
+    "examples": [
+     {
+      "v": 300.0,
+      "E": 533.0,
+      "o": 3.0,
+      "z": 0.3,
+      "F": 1.069435116388898,
+      "tolerance": 1e-12
+     },
+     {
+      "v": 5000.0,
+      "E": 20.0,
+      "o": 2.0,
+      "z": 0.3,
+      "F": 0.11546637662333772,
+      "tolerance": 1e-12
+     },
+     {
+      "v": 0.0,
+      "E": 533.0,
+      "o": 1.0,
+      "z": 0.3,
+      "F": 1.0,
+      "tolerance": 1e-12
+     },
+     {
+      "v": 10.0,
+      "E": 533.0,
+      "o": 0.0,
+      "z": 0.3,
+      "F": 0.0,
+      "tolerance": 1e-12
      }
     ]
    }

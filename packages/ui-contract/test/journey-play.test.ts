@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { journeyAt, journeyPlan, type JourneyPlan } from "../src/journey.ts";
-import { ARRIVES_M, arrival, endingOn, homeInCube, journeyPose, journeyStep, journeySteps, nearbyAim, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
+import { ARRIVES_M, aloneFrom, arrival, endingOn, homeInCube, journeyPose, journeyStep, journeySteps, nearbyAim, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
 import { checkPose } from "../src/pose.ts";
 import { projectNearby } from "../src/galaxies-nearby.ts";
 import { constant } from "../src/sheet.ts";
@@ -249,6 +249,8 @@ test("the last picture of a zoom is the card's own: its lens and where it looks 
   const dir = (p: Pose): Vec3 => (p.look && "dir" in p.look ? p.look.dir : [-p.eye_dir[0], -p.eye_dir[1], -p.eye_dir[2]]);
   assert.ok(dir(last).every((x, k) => Math.abs(x - dir(card)[k]!) < 1e-9), "looking where the card looks");
   // It starts at the world's middle, moves evenly, and stays level.
+  // Wider than that another level is still fading over it: it looks at the middle, as that one does.
+  assert.deepEqual(dir(at(3000 * end)), dir(at(100 * end)));
   let before = dir(at(100 * end));
   assert.ok(before.every((x, k) => Math.abs(x + card.eye_dir[k]!) < 1e-9));
   for (let i = 1; i <= 60; i++) {
@@ -260,4 +262,16 @@ test("the last picture of a zoom is the card's own: its lens and where it looks 
     before = d;
   }
   assert.deepEqual(endingOn(last, { ...card, about: "other" }, end, end), last, "another frame's card is left alone");
+});
+
+test("a level is on its own from where the one above has wholly faded", () => {
+  const r = journeyPlan({ to: "world", approach: { from: "galaxy" }, drawn: () => true });
+  if (!r.ok) throw new Error(r.why);
+  const p = r.plan;
+  const last = p.path.length - 1;
+  const seam = p.seams.find((s) => s.to_entry === last)!;
+  assert.equal(journeyAt(p, seam.fade[1] - 1e-3).views.length, 2);
+  assert.equal(journeyAt(p, seam.fade[1] + 1e-3).views.length, 1);
+  assert.ok(Math.abs(aloneFrom(p, last) / journeyAt(p, seam.fade[1]).width_m - 1) < 1e-9);
+  assert.equal(aloneFrom(p, 0), journeyAt(p, 0).width_m);
 });

@@ -136,7 +136,25 @@ fn daylight_fades_going_down_and_the_glow_grows() {
 }
 
 #[test]
-fn a_world_with_ground_is_not_read_as_a_giant() {
+fn venus_is_read_down_to_its_ground() {
+    let d = read(
+        serde_json::json!({"op":"weather","want":"from_here","world":"Venus","lat":5.0,"lon":0.0,"day":0.0}),
+    );
+    let levels = d["levels"].as_array().unwrap();
+    let foot = levels.last().unwrap();
+    // About a tenth of the daylight over the clouds gets down to the ground, and it is orange there: the thick air
+    // under the clouds scatters the blue back (Venera 13 and 14 saw it so).
+    let (over, under) = (f(&levels[0]["eye_lux"]), f(&foot["eye_lux"]));
+    assert!((0.02..0.2).contains(&(under / over)), "{under} of {over}");
+    let sky = foot["sky_rgb"].as_array().unwrap();
+    assert!(
+        f(&sky[0]) > 1.5 * f(&sky[1]) && f(&sky[1]) > 1.5 * f(&sky[2]),
+        "{sky:?}"
+    );
+}
+
+#[test]
+fn a_world_with_next_to_no_air_keeps_its_standing_view() {
     let mut k = kernel();
     let r: Value = serde_json::from_str(&k.handle_json(
         &serde_json::json!({"op":"weather","want":"from_here","world":"Mars","lat":0.0,"lon":0.0,"day":0.0}).to_string(),

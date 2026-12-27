@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AdditiveBlending, BoxGeometry, LineSegments, Mesh, MeshLambertMaterial, Points, SphereGeometry, Sprite } from "three";
-import { wireEdges, wireLines, wireMesh, wireSvg, wireGround, VECTOR_GROUND, WIRE_KEEP } from "../src/wire-look.ts";
+import { cellsOf, wireEdges, wireQuadEdges, wireLines, wireMesh, wireSvg, wireGround, VECTOR_GROUND, WIRE_KEEP } from "../src/wire-look.ts";
 
 const parts = (g: { children: unknown[] }) => ({
   fills: g.children.filter((c) => c instanceof Mesh) as Mesh[],
@@ -19,6 +19,15 @@ test("a cube's edges are its twelve, never the faces' diagonals, and are built o
   const e = wireEdges(cube);
   assert.equal(e.getAttribute("position").count / 2, 12);
   assert.equal(wireEdges(cube), e, "cached per shape");
+});
+
+test("a grid knows how far apart its lines lie at each corner, fine where it is fine and coarse where it is coarse", () => {
+  // Three columns, the second four times as wide as the first.
+  const xs = [0, 1, 5];
+  const positions = [0, 1].flatMap((y) => xs.flatMap((x) => [x, y, 0]));
+  const index = [0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4];
+  const c = cellsOf(positions, wireQuadEdges(positions, index));
+  assert.deepEqual([...c].map((v) => Math.round(v * 100) / 100), [1, 2, 2.5, 1, 2, 2.5]);
 });
 
 test("a sphere keeps its rows and columns but drops the quads' diagonals", () => {

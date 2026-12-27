@@ -110,3 +110,19 @@ export function standOnTrack(worn: readonly WornStrip[], at: readonly [number, n
   }
   return null;
 }
+
+/** Kept from the deck's edge and from the craft's side where one stands on the deck beside it, metres. */
+const EDGE_M = 1.5;
+const BESIDE_M = 4;
+
+/**
+ * Where to stand on a deck beside a craft lying along it (nose to +x), from the craft's middle, metres: near the edge,
+ * three quarters on from the nose, on the side `toward` lies. Null where the deck leaves no room: a raised deck's edge
+ * hides a low craft from the ground beside it, and a craft too wide to stand beside is tall enough to be seen from there.
+ */
+export function standOnDeck(deck_m: number, half_wide_m: number, toward: number): [number, number] | null {
+  const r = deck_m - EDGE_M;
+  const y = r * Math.sin(Math.PI / 3);
+  if (!(y - half_wide_m >= BESIDE_M)) return null;
+  return [r * 0.5, toward < 0 ? -y : y];
+}

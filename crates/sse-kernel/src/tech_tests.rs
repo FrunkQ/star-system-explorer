@@ -515,3 +515,52 @@ fn real_craft_close_their_books() {
         );
     }
 }
+
+/// A pack's own advance needs no more than its own row: the built-in ladder
+/// has the family and the figure, and stays beside it.
+#[test]
+fn a_pack_adds_an_advance_to_the_built_in_ladder() {
+    let mut k = Kernel::new();
+    let r = ask(
+        &mut k,
+        serde_json::json!({"op": "load_stack", "packs": [{"format": "sse.pack/2", "kind": ["physics"], "requires": [],
+            "id": "t.line", "version": "1.0.0", "licence": "Apache-2.0",
+            "provides": {"other": {"tech": {"advances": [{"id": "t.line.strong", "name": "Strong line", "level": 6,
+                "family": "material", "part": "structure", "sets": {"strength_for_weight": 5.0e7}, "mark": "fiction",
+                "src": "pack choice", "note": "ours"}]}}}}]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    let r = ask(
+        &mut k,
+        serde_json::json!({"op": "settings_in_force", "keys": ["tech", "nobody_has_this"], "every": true}),
+    );
+    let ids: Vec<_> = r["settings"]["tech"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|t| t["advances"].as_array().unwrap())
+        .filter_map(|a| a["id"].as_str())
+        .collect();
+    assert!(
+        ids.contains(&"aramid") && ids.contains(&"t.line.strong"),
+        "{ids:?}"
+    );
+    assert!(r["settings"].get("nobody_has_this").is_none());
+}
+
+/// A setting that brings its own ladder is read by that alone.
+#[test]
+fn a_setting_with_its_own_ladder_keeps_it_alone() {
+    let mut own = base_tech();
+    own["id"] = "t.setting".into();
+    let tech = &mut own["provides"]["other"]["tech"];
+    let first = tech["advances"][0].clone();
+    tech["advances"] = serde_json::json!([first]);
+    let mut k = Kernel::new();
+    let r = ask(
+        &mut k,
+        serde_json::json!({"op": "load_stack", "packs": [own]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    assert_eq!(k.observe.tech.advances.len(), 1);
+}

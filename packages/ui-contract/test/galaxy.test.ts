@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fallWords, fedWords, spinWords, type GalaxySpin, leadingArmWords, cellName, placeholderGalaxyName, type GalaxyMark } from "../src/galaxy.ts";
+import { discEdge, discFrame, fallWords, fedWords, spinWords, type GalaxySpin, leadingArmWords, cellName, placeholderGalaxyName, type GalaxyMark } from "../src/galaxy.ts";
 
 test("GH8: the leading arm in words, the latest made by the chart's time", () => {
   const fade = (m: { strength: number; began_gyr: number; fades_gyr: number | null }, t: number) => (t < m.began_gyr ? 0 : m.fades_gyr ? m.strength * Math.exp(-(t - m.began_gyr) / m.fades_gyr) : m.strength);
@@ -58,4 +58,13 @@ test("a galaxy's turning is told by where it sits and how the disc leans", () =>
   assert.equal(now.leans, "with its halo, 90° apart");
   assert.equal(spinWords(spin, 7)!.leans, "against its halo, 0° from straight against");
   assert.equal(spinWords({ ...spin, history: [] }, 7), null);
+});
+
+test("a picture of a galaxy goes out to the edge of its stars, not of its thinnest gas", () => {
+  const rings = [5e9, 2e9, 1e8, 6e6, 1e5].map((stars, i) => ({ stars, outer_kpc: 4 * (i + 1) }));
+  assert.equal(discEdge(rings), 12);
+  assert.equal(discEdge(rings.slice(0, 2)), 8, "nothing to leave out");
+  assert.equal(discEdge([{ stars: 0, outer_kpc: 3 }]), 3);
+  assert.equal(discEdge([]), undefined);
+  assert.equal(discFrame(232, 232, { rings } as never).k, 100 / 12);
 });

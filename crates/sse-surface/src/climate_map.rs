@@ -107,19 +107,20 @@ impl ClimateMap {
     }
 }
 
-/// [`climate_map`] on a real world's measured ground (L7): land, sea and heights from the measured map at each cell
-/// of the wear grid (its datum is sea level), so the zones and extremes stand where the real land is, not on the
-/// generated plate run that the rest of wear still works on. `sea` as for [`climate_map`]: on a dry world all is land.
-// plumbing: reads the measured heights and the climate's own water_at per cell; no law of its own.
-pub fn climate_map_measured(
+/// [`climate_map`] on finished ground: land, sea and heights from `height_at` (m above sea level) at each cell of the
+/// wear grid. A real world's measured map (L7), so the zones and extremes stand where the real land is, not on the
+/// generated plate run that the rest of wear still works on; or any world's atlas at another date (TP11), whose dry sea
+/// floors are land. `sea` as for [`climate_map`]: on a dry world all is land.
+// plumbing: reads the ground's heights and the climate's own water_at per cell; no law of its own.
+pub fn climate_map_over(
     cs: &sse_climate::ClimateSettings,
     climate: &WorldClimate,
     g: &Grid,
     radius_m: f64,
     sea: bool,
-    mw: &crate::measured::Measured,
+    mut height_at: impl FnMut([f64; 3]) -> f64,
 ) -> ClimateMap {
-    let height: Vec<f64> = g.dirs.iter().map(|&d| mw.height(d, 1)).collect();
+    let height: Vec<f64> = g.dirs.iter().map(|&d| height_at(d)).collect();
     let land: Vec<bool> = height.iter().map(|&h| !sea || h >= 0.0).collect();
     let water: Vec<WaterSupply> = (0..g.len())
         .map(|c| {

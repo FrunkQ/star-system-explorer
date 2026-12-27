@@ -60,11 +60,11 @@ fn the_far_label_is_the_full_one() {
                 assert!((a.strength - b.strength).abs() < 0.05, "{a:?} {b:?}");
             }
             // The same torn companions, the same way about and as thick.
-            // How thick they lie turns on the host's own stars, a little fewer
-            // when only the heavy members feed it.
+            // How thick they lie turns on the host's own stars and width, a little
+            // off when the light members bring only gas and turning.
             for (a, b) in far.torn.iter().zip(&full.torn) {
                 assert_eq!((&a.from, a.kind), (&b.from, b.kind), "{mass:e} {name}");
-                assert!((a.share / b.share - 1.0).abs() < 0.2, "{a:?} {b:?}");
+                assert!((a.share / b.share - 1.0).abs() < 0.1, "{a:?} {b:?}");
                 assert!(a.blobs.len() < 320, "{}", a.blobs.len());
             }
             torn += far.torn.len();
