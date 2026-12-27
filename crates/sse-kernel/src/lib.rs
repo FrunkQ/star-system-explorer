@@ -12,6 +12,9 @@ mod adopt_bary_tests;
 mod adopt_v3_record_tests;
 #[cfg(test)]
 mod aged_pairs_tests;
+mod ascent;
+#[cfg(test)]
+mod ascent_tests;
 mod atmos;
 #[cfg(test)]
 mod atmos_tests;

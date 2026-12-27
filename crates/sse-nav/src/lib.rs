@@ -13,6 +13,7 @@
 //! with the star's pull checked against the thrust and flagged when it is
 //! not small. Moons and planets' pulls along the way come later.
 
+pub mod ascent;
 pub mod base;
 pub mod build;
 pub mod canfly;
@@ -81,6 +82,8 @@ pub struct NavSettings {
     pub difficulty: DifficultySettings,
     pub drift: DriftSettings,
     pub descent: descent::DescentPack,
+    /// A rocket's climb to orbit (LP1).
+    pub ascent: ascent::AscentPack,
     /// A ship at a world: aerocapture, entry, landing and take-off.
     pub entry: entry::EntrySettings,
     /// Ship templates by id.
@@ -948,6 +951,8 @@ fn order(mut c: Vec<Course>, p: Prefer) -> Vec<Course> {
     c
 }
 
+#[cfg(test)]
+mod ascent_tests;
 #[cfg(test)]
 mod descent_tests;
 #[cfg(test)]
