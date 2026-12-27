@@ -51,7 +51,7 @@ fn local(ax: &[[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
 }
 
 /// A system's star slot from the record, pinned.
-fn slot_star(state: &State, system: &Address) -> Option<(Address, StarSystem)> {
+pub(crate) fn slot_star(state: &State, system: &Address) -> Option<(Address, StarSystem)> {
     let (star, _) = slot::slot_of(state, system)?;
     let pin = slot::pinned(state, &star)?;
     Some((star, pin))

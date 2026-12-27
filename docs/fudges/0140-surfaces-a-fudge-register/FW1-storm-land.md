@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| FW1-storm-land: block `sse.surface.dam_overflow` | How much land sends its rain to a lake within a storm goes by Hack's law, measured on Earth's basins, capped by what drains there or what the storm covers; the ground is taken as already soaked, and the storm rains evenly all over it | A storm's own rain field and the time each valley above takes to run down are not worked out for one lake | The valleys above the lake, each with its own rain and its own time to run down, and what soaks in | Open |

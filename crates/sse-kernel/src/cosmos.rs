@@ -2748,6 +2748,8 @@ mod tests {
         }
         // A survivor's path ends where the sky puts it: its direction times
         // its distance from the observer.
+        let obs = [0, 1, 2].map(|i| r["sky"]["observer"]["xyz_pc"][i].as_f64().unwrap());
+        let ax = crate::sky::axes(obs);
         let mut checked = 0;
         for g in r["sky"]["galaxies"].as_array().unwrap() {
             if g["satellite"] != true {
@@ -2757,7 +2759,12 @@ mod tests {
             let last = p["path"].as_array().unwrap().last().unwrap();
             let d = g["distance_kpc"].as_f64().unwrap();
             for i in 0..3 {
-                let want = g["dir"][i].as_f64().unwrap() * d;
+                // The paths are along the galaxy's own axes, the sky's
+                // directions along the observer's: x toward the centre.
+                let want: f64 = (0..3)
+                    .map(|k| ax[k][i] * g["dir"][k].as_f64().unwrap())
+                    .sum::<f64>()
+                    * d;
                 let got = last[i + 1].as_f64().unwrap();
                 assert!((want - got).abs() < 1.0e-6 * d.max(1.0), "{want} {got}");
             }

@@ -24887,6 +24887,563 @@
             "equation": {
               "examples": [
                 {
+                  "A": 3420856029.3404117,
+                  "F": 2.0,
+                  "L": 400.0,
+                  "M": 600000000000.0,
+                  "S": 3000000.0,
+                  "T": 36000.0,
+                  "X": 2394.599220538288,
+                  "g": 9.7,
+                  "h": 2.3189029760964126,
+                  "p": 7e-7,
+                  "t": 19143.517634168245,
+                  "u": 2.8
+                },
+                {
+                  "A": 1000000000.0,
+                  "F": 2.0,
+                  "L": 400.0,
+                  "M": 1000000000.0,
+                  "S": 3000000.0,
+                  "T": 36000.0,
+                  "X": 0.0,
+                  "g": 9.7,
+                  "h": 0.0,
+                  "p": 1e-9,
+                  "t": 354188.17404192704,
+                  "u": 2.8
+                }
+              ],
+              "explain": {
+                "curious": "A flood takes hours to gather. Each hour the rain falls, water from further up the valleys arrives, so a storm that lasts twice as long sends down more than three times as much.",
+                "science": "The ground is taken as already soaked, so all the rain runs off; the river's own mean flow goes by the dam's outlets, and only the storm's water is counted here. A rise runs down a valley at 5/3 of its water's speed, and by Hack's law the land within that reach goes as its length to the 5/3. Over a broad crest the flow is critical, √g (⅔ h)^{3/2} for each metre, with no loss at the edge."
+              },
+              "formula": "A = min(a * (5 / 3 * u * T / l) ^ n, M)\nI = p * A\nt = if I <= 0 then T else T * ((n + 1) * S * F / (I * T)) ^ (1 / (n + 1))\nX = if t < T then I else 0 * I\nh = 3 / 2 * cbrt((X / L) * (X / L) / g)",
+              "inputs": {
+                "F": {
+                  "kind": "surface.dam_freeboard",
+                  "name": "how far the lake stands under the wall's top before the storm",
+                  "unit": "m"
+                },
+                "L": {
+                  "kind": "surface.dam_length",
+                  "name": "how long the wall's top is",
+                  "unit": "m"
+                },
+                "M": {
+                  "kind": "surface.storm_catchment",
+                  "name": "the most land it can come from: what drains to the dam, or what the storm covers",
+                  "unit": "m2"
+                },
+                "S": {
+                  "kind": "surface.lake_area",
+                  "name": "the lake's area",
+                  "unit": "m2"
+                },
+                "T": {
+                  "kind": "surface.storm_lasts",
+                  "name": "how long the storm rains",
+                  "unit": "s"
+                },
+                "a": {
+                  "kind": "model.basin_area",
+                  "name": "the land that drains down a valley of the length beside it",
+                  "unit": "m2"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "the world's gravity at the ground",
+                  "unit": "m s-2"
+                },
+                "l": {
+                  "kind": "model.basin_length",
+                  "name": "that valley's length",
+                  "unit": "m"
+                },
+                "n": {
+                  "kind": "model.basin_shape",
+                  "name": "how a basin's land grows with its length",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "surface.storm_rain",
+                  "name": "how fast the storm's rain falls",
+                  "unit": "m s-1"
+                },
+                "u": {
+                  "kind": "surface.flood_speed",
+                  "name": "how fast the storm's water runs down the valleys",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "A storm over the top of a dam",
+              "outputs": {
+                "A": {
+                  "kind": "surface.storm_land",
+                  "name": "the land whose rain reaches the lake before the storm is over",
+                  "unit": "m2"
+                },
+                "X": {
+                  "kind": "surface.dam_overflow",
+                  "name": "the most that goes over the wall (0 where the lake never gets to its top)",
+                  "unit": "m3 s-1"
+                },
+                "h": {
+                  "kind": "surface.dam_overflow_depth",
+                  "name": "how deep the lake then stands over the wall's top",
+                  "unit": "m"
+                },
+                "t": {
+                  "kind": "surface.dam_overflow_delay",
+                  "name": "how long after the rain starts the lake is up to the top",
+                  "unit": "s"
+                }
+              },
+              "source": {
+                "text": "Hulsing, H. 1967, USGS Techniques of Water-Resources Investigations 3-A5; Hack, J. T. 1957, USGS Professional Paper 294-B",
+                "url": "https://pubs.usgs.gov/twri/twri3-a5/",
+                "where": "flow over a broad crest: critical depth on the crest, two thirds of the head; and how much land drains down a valley of a length"
+              }
+            },
+            "id": "sse.surface.dam_overflow",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "rain"
+              },
+              {
+                "letter": "u",
+                "port": "speed"
+              },
+              {
+                "letter": "T",
+                "port": "lasts"
+              },
+              {
+                "letter": "M",
+                "port": "most_land"
+              },
+              {
+                "letter": "S",
+                "port": "lake"
+              },
+              {
+                "letter": "F",
+                "port": "freeboard"
+              },
+              {
+                "letter": "L",
+                "port": "length"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "A",
+                "port": "land"
+              },
+              {
+                "letter": "X",
+                "port": "over"
+              },
+              {
+                "letter": "h",
+                "port": "depth"
+              },
+              {
+                "letter": "t",
+                "port": "delay"
+              }
+            ],
+            "params": [
+              {
+                "default": 1000000.0,
+                "description": "the land that drains down a valley of the length beside it, m² (Hack 1957)",
+                "letter": "a",
+                "param": "basin_area",
+                "range": [
+                  1,
+                  1000000000000.0
+                ]
+              },
+              {
+                "default": 1273.0,
+                "description": "that valley's length, m (Hack 1957)",
+                "letter": "l",
+                "param": "basin_length",
+                "range": [
+                  1,
+                  1000000.0
+                ]
+              },
+              {
+                "default": 1.6666666666666667,
+                "description": "how a basin's land grows with its length (Hack 1957: length goes as area to the 0.6)",
+                "letter": "n",
+                "param": "basin_shape",
+                "range": [
+                  1,
+                  3
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "length",
+                "says": "length"
+              },
+              {
+                "port": "gravity",
+                "says": "gravity"
+              },
+              {
+                "port": "lasts",
+                "says": "storm"
+              },
+              {
+                "port": "lake",
+                "says": "lake area"
+              },
+              {
+                "port": "freeboard",
+                "says": "freeboard"
+              }
+            ],
+            "references": [
+              "Hulsing, H. 1967, Measurement of peak discharge at dams by indirect method, USGS Techniques of Water-Resources Investigations 3-A5. https://pubs.usgs.gov/twri/twri3-a5/",
+              "Hack, J. T. 1957, Studies of longitudinal stream profiles in Virginia and Maryland, USGS Professional Paper 294-B. https://pubs.usgs.gov/pp/0294b/"
+            ],
+            "shown": "A = a (5/3 u T / l)ⁿ,  X = p A = L √g (⅔ h)^{3/2},  t = T ((n+1) S F / (X T))^{1/(n+1)}",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 37878.78787878788,
+                  "B": 90571.77314447907,
+                  "D": 57.0,
+                  "V": 50000000.0,
+                  "W": 13000.0,
+                  "g": 9.7,
+                  "x": 3300.0
+                },
+                {
+                  "A": 250.0,
+                  "B": 1539.600717839002,
+                  "D": 20.0,
+                  "V": 1000000.0,
+                  "W": 1000.0,
+                  "g": 1.35,
+                  "x": 10000.0
+                }
+              ],
+              "explain": {
+                "curious": "Near the dam the flood is as big as the gap lets through. Further down it is only as big as the lake was: the same water, drawn out along the valley.",
+                "science": "Ritter's flow at a wall that vanishes at once, over a dry bed, with the gap's mean depth. Down the valley a wave of volume V whose flow goes as its section to the 5/3 has the profile A ∝ s^{3/2} behind its front, so its front fills 5/2 V/x. The smaller of the two rules."
+              },
+              "formula": "B = 8 / 27 * W * sqrt(g * D)\nA = 5 / 2 * V / x",
+              "inputs": {
+                "D": {
+                  "kind": "surface.dam_depth",
+                  "name": "how deep the lake stands against the wall's foot",
+                  "unit": "m"
+                },
+                "V": {
+                  "kind": "surface.lake_volume",
+                  "name": "how much the lake holds",
+                  "unit": "m3"
+                },
+                "W": {
+                  "kind": "surface.dam_wet_face",
+                  "name": "how much of the wall the lake stands against, seen from the front",
+                  "unit": "m2"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "the world's gravity at the ground",
+                  "unit": "m s-2"
+                },
+                "x": {
+                  "kind": "surface.flood_distance",
+                  "name": "how far down the valley",
+                  "unit": "m"
+                }
+              },
+              "name": "A dam that gives way all at once",
+              "outputs": {
+                "A": {
+                  "kind": "surface.flood_wave_section",
+                  "name": "the most of the valley's cross-section the wave can still fill that far down",
+                  "unit": "m2"
+                },
+                "B": {
+                  "kind": "surface.dam_break_flow",
+                  "name": "the most that pours through the gap",
+                  "unit": "m3 s-1"
+                }
+              },
+              "source": {
+                "text": "Hunt, B. 1982, J. Hydraul. Div. ASCE 108(HY1), 115; Ritter, A. 1892, Z. Ver. Dtsch. Ing. 36, 947",
+                "url": "https://doi.org/10.1029/2003WR002662",
+                "where": "the flow at the gap of a sudden break, and the kinematic wave of a fixed volume further down; Hunt's holds once the wave has gone several lake lengths, as Chanson 2004 (the link) sets out"
+              }
+            },
+            "id": "sse.surface.dam_break",
+            "inputs": [
+              {
+                "letter": "D",
+                "port": "depth"
+              },
+              {
+                "letter": "W",
+                "port": "face"
+              },
+              {
+                "letter": "V",
+                "port": "volume"
+              },
+              {
+                "letter": "x",
+                "port": "distance"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "B",
+                "port": "flow"
+              },
+              {
+                "letter": "A",
+                "port": "wave"
+              }
+            ],
+            "params": [],
+            "positive": [
+              {
+                "port": "distance",
+                "says": "distance"
+              },
+              {
+                "port": "gravity",
+                "says": "gravity"
+              }
+            ],
+            "references": [
+              "Ritter, A. 1892, Die Fortpflanzung der Wasserwellen, Z. Ver. Dtsch. Ing. 36, 947 (the sudden dam break in a channel)",
+              "Hunt, B. 1982, Asymptotic solution for dam-break problem, J. Hydraul. Div. ASCE 108(HY1), 115-126; its reach as set out by Chanson, H. 2004, Water Resour. Res. 40, W03S99. doi:10.1029/2003WR002662"
+            ],
+            "shown": "B = 8/27 W √(g D),  A = 5/2 V / x",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "C": 1.0,
+                  "S": 0.012,
+                  "g": 9.7,
+                  "h": 3.0,
+                  "q": 8.572607830265824,
+                  "v": 2.8575359434219414
+                },
+                {
+                  "C": 0.0,
+                  "S": 0.012,
+                  "g": 9.7,
+                  "h": 3.0,
+                  "q": 19.356875919693714,
+                  "v": 6.4522919732312385
+                },
+                {
+                  "C": 1.0,
+                  "S": 0.012,
+                  "g": 9.7,
+                  "h": 0.0,
+                  "q": 0.0,
+                  "v": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Trees hold a flood back. Through a wood the water runs at much the same speed however deep it gets, so the same flood stands deeper there than over open ground.",
+                "science": "The slope's pull is shared between the ground (Manning-Strickler, with gravity in it) and the trunks (quadratic drag on their width to the flow). At 3 m deep on a slope of 0.012 it matches a Manning n near 0.08, a heavy stand of timber."
+              },
+              "formula": "a = 4 * B * C / (pi * d)\nu = c * c * g * h * S * cbrt(h / k)\nv = if h <= 0 or S <= 0 then 0 else 1 / sqrt(1 / u + n * a / (2 * g * S))\nq = v * h",
+              "inputs": {
+                "B": {
+                  "kind": "model.trunk_ground_share",
+                  "name": "trunks' cross-section in a closed wood, m² for each m² of ground",
+                  "unit": "1"
+                },
+                "C": {
+                  "kind": "surface.woods_closed",
+                  "name": "how much of the sky the standing trees close",
+                  "unit": "1"
+                },
+                "S": {
+                  "kind": "surface.flood_fall",
+                  "name": "how far it falls for each metre along",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "model.flood_resistance",
+                  "name": "speed over shear speed at a depth of one roughness",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "model.trunk_width",
+                  "name": "a trunk's width",
+                  "unit": "m"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "the world's gravity at the ground",
+                  "unit": "m s-2"
+                },
+                "h": {
+                  "kind": "surface.flood_depth",
+                  "name": "how deep the flood is here",
+                  "unit": "m"
+                },
+                "k": {
+                  "kind": "model.flood_roughness",
+                  "name": "the height of what roughens the ground",
+                  "unit": "m"
+                },
+                "n": {
+                  "kind": "model.trunk_drag",
+                  "name": "the drag of a round trunk",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast a flood runs over the land",
+              "outputs": {
+                "q": {
+                  "kind": "surface.flood_flow_per_width",
+                  "name": "what each metre of its width carries",
+                  "unit": "m2 s-1"
+                },
+                "v": {
+                  "kind": "surface.flood_speed",
+                  "name": "how fast it runs",
+                  "unit": "m s-1"
+                }
+              },
+              "source": {
+                "text": "Parker, G. 1991, J. Hydraul. Eng. 117, 150; Nepf, H. M. 2012, Annu. Rev. Fluid Mech. 44, 123",
+                "url": "https://doi.org/10.1146/annurev-fluid-120710-101048",
+                "where": "Manning-Strickler resistance of the ground, and the drag of standing stems, added as they share the fall"
+              }
+            },
+            "id": "sse.surface.flood_speed",
+            "inputs": [
+              {
+                "letter": "h",
+                "port": "depth"
+              },
+              {
+                "letter": "S",
+                "port": "fall"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "C",
+                "port": "woods"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "v",
+                "port": "speed"
+              },
+              {
+                "letter": "q",
+                "port": "flow"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.5,
+                "description": "the height of what roughens the ground, m (fudge FW1-flood-ground)",
+                "letter": "k",
+                "param": "roughness",
+                "range": [
+                  0.0001,
+                  100
+                ]
+              },
+              {
+                "default": 8.1,
+                "description": "speed over shear speed at a depth of one roughness (Parker 1991)",
+                "letter": "c",
+                "param": "resistance",
+                "range": [
+                  1,
+                  30
+                ]
+              },
+              {
+                "default": 1.2,
+                "description": "the drag of a round trunk",
+                "letter": "n",
+                "param": "drag",
+                "range": [
+                  0,
+                  5
+                ]
+              },
+              {
+                "default": 0.003,
+                "description": "trunks' cross-section in a closed wood, m² for each m² of ground (fudge FW1-flood-ground)",
+                "letter": "B",
+                "param": "basal",
+                "range": [
+                  0,
+                  0.1
+                ]
+              },
+              {
+                "default": 0.2,
+                "description": "a trunk's width, m (fudge FW1-flood-ground)",
+                "letter": "d",
+                "param": "trunk",
+                "range": [
+                  0.001,
+                  10
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "gravity",
+                "says": "gravity"
+              }
+            ],
+            "references": [
+              "Parker, G. 1991, Selective sorting and abrasion of river gravel II, J. Hydraul. Eng. 117, 150: Manning-Strickler resistance, U/u* = 8.1 (h/k)^(1/6)",
+              "Nepf, H. M. 2012, Flow and transport in regions with aquatic vegetation, Annu. Rev. Fluid Mech. 44, 123. doi:10.1146/annurev-fluid-120710-101048"
+            ],
+            "shown": "1/v² = 1/(c² g h S (h/k)^{1/3}) + n a/(2 g S),  a = 4 B C/(π d),  q = v h",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
                   "L": 40000.0,
                   "Q": 400.0,
                   "V": 1000000000000.0,
@@ -98863,6 +99420,20 @@
         "range": null
       },
       {
+        "description": "the most that pours through a dam that gives way",
+        "dim": [
+          3,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_break_flow",
+        "range": null
+      },
+      {
         "description": "how deep a lake stands against its dam's foot",
         "dim": [
           1,
@@ -98905,6 +99476,76 @@
         "range": null
       },
       {
+        "description": "how far a lake stands under its dam's top",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_freeboard",
+        "range": null
+      },
+      {
+        "description": "how long a dam's top is",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_length",
+        "range": null
+      },
+      {
+        "description": "what goes over a dam's top",
+        "dim": [
+          3,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_overflow",
+        "range": null
+      },
+      {
+        "description": "how long a lake takes to rise to its dam's top",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_overflow_delay",
+        "range": null
+      },
+      {
+        "description": "how deep a lake stands over its dam's top",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_overflow_depth",
+        "range": null
+      },
+      {
         "description": "the push on each metre of a dam's length",
         "dim": [
           0,
@@ -98916,6 +99557,20 @@
           0
         ],
         "id": "surface.dam_push",
+        "range": null
+      },
+      {
+        "description": "how much of a dam its lake stands against, seen from the front",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dam_wet_face",
         "range": null
       },
       {
@@ -99042,6 +99697,90 @@
           0
         ],
         "id": "surface.fallout_flux",
+        "range": null
+      },
+      {
+        "description": "how deep a flood is at a point",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.flood_depth",
+        "range": null
+      },
+      {
+        "description": "how far down a valley from a dam",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.flood_distance",
+        "range": null
+      },
+      {
+        "description": "how far a flood falls for each metre along",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.flood_fall",
+        "range": null
+      },
+      {
+        "description": "what each metre of a flood's width carries",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.flood_flow_per_width",
+        "range": null
+      },
+      {
+        "description": "how fast a flood runs",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.flood_speed",
+        "range": null
+      },
+      {
+        "description": "the most of a valley's cross-section a dam's flood can fill that far down",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.flood_wave_section",
         "range": null
       },
       {
@@ -99350,6 +100089,20 @@
           0
         ],
         "id": "surface.lag_share",
+        "range": null
+      },
+      {
+        "description": "a lake's area",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.lake_area",
         "range": null
       },
       {
@@ -100067,6 +100820,62 @@
         "range": null
       },
       {
+        "description": "the land above a dam that a storm rains on",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.storm_catchment",
+        "range": null
+      },
+      {
+        "description": "the land whose rain reaches a dam before its storm is over",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.storm_land",
+        "range": null
+      },
+      {
+        "description": "how long a storm rains",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.storm_lasts",
+        "range": null
+      },
+      {
+        "description": "how fast a storm's rain falls",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.storm_rain",
+        "range": null
+      },
+      {
         "description": "distance the air crosses",
         "dim": [
           1,
@@ -100610,6 +101419,20 @@
           0
         ],
         "id": "surface.wind_speed",
+        "range": null
+      },
+      {
+        "description": "how much of the sky standing trees close",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.woods_closed",
         "range": null
       },
       {
