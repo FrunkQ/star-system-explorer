@@ -33,3 +33,9 @@ feature eSILY availabkle".
 Two craft can turn like two wheels on one axle: berth the second one off along the line the first turns about, and it comes straight in,
 in step, each turning about its own middle. What joins them carries nothing, and line let out along the axle changes neither turn. The pair
 sums used to take the whole way between them as going round (`sse-nav/src/pair.rs` `round_m`).
+
+## Which way round it is held
+
+The card has a "Turned" choice: as it comes, a quarter, half or three quarters round. Beside a carrier that turns about the way its door faces, the choice starts at the one that brings the held craft's middle nearest that line (`steadiestWay` in `packages/renderer/src/berth.ts`). Tried in the app with the Hail Mary fan pack: her side door is found where her crew section has swung it, Blip-A is offered half round, and the two turn side by side 3.45 times a minute with 0.036 g aboard Blip-A and 0.86 g aboard her (picture 5). That 0.036 g is what is left because the measured middle is the middle of the build, not of its weight.
+
+Apollo and its lunar module (spaceflight parts pack) join nose to nose and are drawn so (picture 4), with the `everyPart` change from HC10, which comes in with that package and is not copied here. They have no doors in the pack yet, so a side is offered first and "Nose" has to be chosen on both.

@@ -165,8 +165,8 @@ export interface Berthed {
   gap_m: number;
 }
 
-/** `held` at its place `by`, on `carrier`'s place `at`; `turn_deg` turns it about the way that place faces. */
-export function berthOf(carrier: SpaceModel, at: DockPlace, held: SpaceModel, by: DockPlace, turn_deg = 0): Berthed {
+/** The held one laid with its place on the carrier's, face to face: the carrier's way out there with the two across it, and how a way and a point of the held build come over. */
+function laid(at: DockPlace, by: DockPlace, turn_deg: number): { out: V3; F: Triad; turned: (p: Readonly<V3>) => V3; put: (p: Readonly<V3>) => V3 } {
   const out = unit(at.facing);
   const F = facingFrame(out);
   const G = facingFrame([-by.facing[0], -by.facing[1], -by.facing[2]]);
@@ -178,6 +178,31 @@ export function berthOf(carrier: SpaceModel, at: DockPlace, held: SpaceModel, by
     const q = turned([p[0] - by.at[0], p[1] - by.at[1], p[2] - by.at[2]]);
     return [q[0] + at.at[0], q[1] + at.at[1], q[2] + at.at[2]];
   };
+  return { out, F, turned, put };
+}
+
+/** The ways round a craft is offered to be held, degrees about the way its berth faces. */
+export const WAYS_ROUND = [0, 90, 180, 270] as const;
+
+/**
+ * Which way round to hold one on a carrier that turns about `axis` (in its own build): where the place faces along that
+ * line, the way that brings the held one's middle nearest it, so the two turn like wheels on one axle. Otherwise as it comes.
+ */
+export function steadiestWay(carrier: SpaceModel, at: DockPlace, held: SpaceModel, by: DockPlace, axis: Readonly<V3>): number {
+  if (Math.abs(dot(unit(at.facing), unit(axis))) < 0.9) return 0;
+  const off = WAYS_ROUND.map((w) => {
+    const { F, put } = laid(at, by, w);
+    const p = put(held.centre_m).map((x, i) => x - carrier.centre_m[i]!) as V3;
+    return Math.hypot(dot(p, F[1]), dot(p, F[2]));
+  });
+  const least = Math.min(...off);
+  // Turned only where that is a real help, not for a difference nobody would see.
+  return off[0]! - least > 0.01 * (carrier.radius_m + held.radius_m) ? WAYS_ROUND[off.indexOf(least)]! : 0;
+}
+
+/** `held` at its place `by`, on `carrier`'s place `at`; `turn_deg` turns it about the way that place faces. */
+export function berthOf(carrier: SpaceModel, at: DockPlace, held: SpaceModel, by: DockPlace, turn_deg = 0): Berthed {
+  const { out, F, turned, put } = laid(at, by, turn_deg);
   const cell = Math.max(0.05, Math.min(carrier.radius_m, held.radius_m) / (CELLS / 2));
   const hull = heights(skinOf(carrier), (p) => p, F, cell, 1);
   let off = -Infinity;

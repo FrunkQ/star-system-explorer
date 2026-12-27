@@ -15,7 +15,7 @@
   import LineRow from "./LineRow.svelte";
   import PumpRow from "./PumpRow.svelte";
   import { sayNumber, sayText, type ShipNow, type StateWay, type ViewSession } from "../../../ui-contract/src/index.ts";
-  import { berthOf, dockPlaces, hangingHeading, headingId, HEADINGS, spotsAlong, usualPlace, type DockPlace, type SpaceModel } from "../../../renderer/src/index.ts";
+  import { berthOf, dockPlaces, hangingHeading, headingId, HEADINGS, spotsAlong, steadiestWay, usualPlace, WAYS_ROUND, type DockPlace, type SpaceModel } from "../../../renderer/src/index.ts";
   import { comes, endsOf, secondsNow, spinHeading, turnsAlone, usualLine } from "./join.ts";
 
   let {
@@ -71,6 +71,7 @@
     const [a, b] = [ship.construct, to];
     built = null;
     unbuilt = null;
+    round = null;
     if (!b) return;
     let on = true;
     void builds([a, b]).then((all) => {
@@ -90,7 +91,15 @@
   const by = $derived(built?.owns.find((p) => p.id === byId));
   const ons = $derived(built && by ? [...built.ons, ...spotsAlong(built.on, built.own, by)] : (built?.ons ?? []));
   const at = $derived(ons.find((p) => p.id === onId));
-  const fit = $derived(built && at && by ? berthOf(built.on, at, built.own, by) : null);
+  const ROUND: Record<number, string> = { 0: "As it comes", 90: "A quarter round", 180: "Half round", 270: "Three quarters round" };
+  /** Which way round it is held, once chosen: until then, beside a carrier that turns, the way that puts both on one axle. */
+  let round = $state<number | null>(null);
+  const axle = $derived.by(() => {
+    const s = ships.find((x) => x.construct === to);
+    return built && s && turnsAlone(s, built.on, ships) ? (s.heading?.turn?.axis ?? built.on.pose?.spin?.axis) : undefined;
+  });
+  const wayRound = $derived(round ?? (built && at && by && axle ? steadiestWay(built.on, at, built.own, by, axle as [number, number, number]) : 0));
+  const fit = $derived(built && at && by ? berthOf(built.on, at, built.own, by, wayRound) : null);
 
   let busy = $state(false);
   let note = $state<string | null>(null);
@@ -207,6 +216,8 @@
             <select bind:value={onId} data-attach-at>{#each ons as p (p.id)}<option value={p.id} disabled={taken(to, p.id)}>{p.label}{taken(to, p.id) ? " (in use)" : ""}</option>{/each}</select></label></p>
           <p><label><span class="lbl">By this one's</span>
             <select bind:value={byId} data-attach-by>{#each built.owns as p (p.id)}<option value={p.id}>{p.label}</option>{/each}</select></label>
+            <label><span class="lbl">Turned</span>
+              <select value={wayRound} onchange={(e) => (round = Number(e.currentTarget.value))} data-attach-round>{#each WAYS_ROUND as w (w)}<option value={w}>{ROUND[w]}</option>{/each}</select></label>
             <label><span class="lbl">over</span> <input type="number" min="0" step="any" value={comeMin} oninput={(e) => (come_min = Math.max(0, e.currentTarget.valueAsNumber || 0))} data-attach-min /> min</label>
             <button type="button" disabled={busy || !fit} onclick={attach} data-attach>Attach</button></p>
           {#if comeMin > 0 && far_m > 0}<p class="muted" data-attach-way>It has {sayText(far_m, "length", { class: "ship" })} to come, at {sayText(far_m / (comeMin * 60), "speed", { class: "ship" })} on the whole.</p>{/if}
