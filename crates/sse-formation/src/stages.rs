@@ -14,6 +14,7 @@ use crate::early::{Protoplanet, WorldStart};
 use crate::growth::Growth;
 use crate::history::{self, FormationHistory, HistoryEvent, Manifest};
 use crate::inherit::Inheritance;
+use crate::laws::row;
 use crate::leftovers::Leftovers;
 use crate::pipeline::{self, Block, Made, SystemRun, WorldHeat};
 use crate::secular::{self, Planet, Secular};
@@ -60,11 +61,6 @@ const LP17: Cite = (
     "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72.",
     Some("10.1051/0004-6361/201630022"),
 );
-
-/// A row of the data sheet in force, in SI.
-fn row(id: &str) -> f64 {
-    sse_physics::constant_or_base(id).unwrap_or_else(|| panic!("sheet row {id}"))
-}
 
 fn put<T: serde::Serialize>(t: &T) -> Result<Val, String> {
     Val::from_serde(t)

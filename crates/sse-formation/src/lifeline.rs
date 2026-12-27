@@ -6,7 +6,7 @@
 //! Remnants: published initial-final mass relation and cooling laws.
 
 use crate::hurley::Fits;
-use crate::laws::StarLaws;
+use crate::laws::{row, StarLaws};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 
@@ -142,7 +142,12 @@ impl LifeLine {
         }
         let (l_zams, r_zams) = (fits.l_zams(mass), fits.r_zams(mass));
         let laws = StarLaws::held();
-        let t_zams = laws.contraction_time.one(&[mass, r_zams, l_zams]);
+        let t_zams = laws.contraction_time.one(&[laws.settling_time.one(&[
+            mass * row("M_sun"),
+            0.0,
+            r_zams * row("R_sun"),
+            l_zams * row("L_sun"),
+        ])]);
         let t_ms = fits.t_ms(mass);
         let [t_tms, t_bgb, t_end, giant] =
             laws.life_dates.get(&[mass, t_zams, t_ms, fits.t_bgb(mass)]);
@@ -298,7 +303,7 @@ impl LifeLine {
                 // Mestel cooling with the core's own ions (blocks
                 // `sse.remnant.core_ion_mass` and `sse.remnant.mestel_cooling`):
                 // helium, carbon-oxygen or oxygen-neon by the core mass.
-                // Radius from the Nauenberg-type law, floored at a neutron star.
+                // Radius from the mass-radius law, floored at a neutron star.
                 let age = (t - self.t_end).max(0.0);
                 let mr = self.remnant_mass;
                 let l = white_dwarf_luminosity(mr, age);
@@ -314,8 +319,9 @@ impl LifeLine {
             }
             Phase::BlackHole => {
                 let mr = self.remnant_mass;
-                // Schwarzschild radius 2GM/c^2 = 4.24e-6 R_sun per solar mass.
-                (1.0e-10, 4.24e-6 * mr, Level::Sketch, mr)
+                // Its horizon, twice the gravitational radius (no spin).
+                let r = 2.0 * laws.gravitational_radius.one(&[mr * row("M_sun")]) / row("R_sun");
+                (1.0e-10, r, Level::Sketch, mr)
             }
         };
         StarState {
@@ -393,7 +399,7 @@ pub fn white_dwarf_luminosity(mr: f64, age_myr: f64) -> f64 {
 }
 
 /// A white dwarf's radius (solar radii) from its mass (solar): the
-/// Nauenberg-type law, floored at a neutron star's (block
+/// mass-radius law, floored at a neutron star's (block
 /// `sse.remnant.white_dwarf_radius`).
 pub fn white_dwarf_radius_rsun(mr: f64) -> f64 {
     StarLaws::held().white_dwarf_radius.one(&[mr])

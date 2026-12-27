@@ -258,14 +258,12 @@ pub struct PnInput {
     pub axis: Option<[f64; 3]>,
 }
 
-/// White dwarf radius from its mass (Nauenberg 1972, zero-temperature
-/// electron-degenerate star): R = 0.0112 R☉ √((M/M_Ch)^(-2/3) − (M/M_Ch)^(2/3)),
-/// M_Ch = 1.44 M☉.
+/// A white dwarf's radius, metres, from its mass, as its star's life has it
+/// (`sse.remnant.white_dwarf_radius`).
 pub fn white_dwarf_radius_m(mass_msun: f64) -> f64 {
-    let x = m::cbrt(mass_msun / 1.44);
-    let x2 = x * x;
-    let inner = 1.0 / x2 - x2;
-    0.0112 * 6.957e8 * m::sqrt(inner.max(0.0))
+    let r = sse_physics::run("sse.remnant.white_dwarf_radius", &[mass_msun])
+        .expect("white dwarf radius block")[0];
+    r * sse_physics::constant_or_base("R_sun").expect("sheet row")
 }
 
 /// A star's death on its life line, as the time track records it.
