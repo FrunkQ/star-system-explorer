@@ -92,8 +92,9 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
                 "coasting".to_string()
             } else if to.as_deref() == Some(around.as_str()) {
                 "falling in".to_string()
-            } else if dot(r, v) < 0.0 {
-                // Falling towards a world it is not going to: a slingshot pass (TV16).
+            } else if dot(r, v) < -dot(v, v) {
+                // Falling towards a world it is not going to: a slingshot pass (TV16). Its closest approach is more than
+                // the clock's own second away, so a ship leaving from there (r·v = 0 but for rounding) is not falling.
                 format!("falling past {} for a slingshot", eph.name_of(around))
             } else {
                 format!("climbing out of {}'s pull", eph.name_of(around))

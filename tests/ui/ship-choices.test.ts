@@ -26,4 +26,5 @@ test("no packs leaves the stock list; a pack ship with a stock id replaces it", 
   assert.equal(rows.length, STOCK_SHIPS.length);
   assert.equal(rows.find((r) => r.id === "fusion-torch")!.name, "Our torch");
   assert.equal(packDriveWords({ name: "x", accel_g: 0.5, sustained: false, exhaust_km_s: 4, wet_t: 2, dry_t: 1 }), "0.5 g");
+  assert.equal(packDriveWords({ name: "x", accel_g: 1.3746353516259773, sustained: true, exhaust_km_s: 4, wet_t: 2, dry_t: 1 }), "1.37 g sustained");
 });

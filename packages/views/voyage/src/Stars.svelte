@@ -33,6 +33,8 @@
   const gm = $derived(ctx.session.seat.authority === "gm");
   // The party's ship flies with what is in its tanks now (fuel gauges): read on the GM's seat, full on a player's.
   let tanksShip = $state.raw<FuelShip | null>(null);
+  /** The ship whose tanks have been read: until then nothing is charted for it, as its levels are not known. */
+  let tanksOf = $state<string | null>(null);
   let tanksGen = 0;
   async function readTanks() {
     const p = party;
@@ -40,7 +42,7 @@
     if (!p || !gm || !ctx.session.record) return void (tanksShip = null);
     // At the campaign's now: a committed flight keeps each arrival's tank levels dated at that arrival.
     const now = await partyShipNow(ctx.session, p, campaignSecond(ctx.workspace));
-    if (g === tanksGen) tanksShip = now;
+    if (g === tanksGen) [tanksShip, tanksOf] = [now, p.ship];
   }
   $effect(() => {
     void party?.ship;
@@ -52,6 +54,7 @@
     void gm;
     untrack(() => void readTanks());
   });
+  const tanksRead = $derived(!flyingParty || !gm || !ctx.session.record || tanksOf === party?.ship);
   const sending = $derived(flyingParty && party ? ((tanksShip as unknown as NavShip | null) ?? party.nav) : shipInfo ? shipToSend(shipInfo) : ship);
   // The campaign's now on the flight ops' axis: the one "now" every flight screen uses (`flightClock`).
   const nowS = () => flightClock(ctx.workspace) ?? 0;
@@ -144,7 +147,7 @@
   let gen = 0;
   $effect(() => {
     const ask = { from, ship: sending, minimise, gambles, home, visited: [...visited], known_fuel: { ...knownFuel }, ...(drift ? { drift } : {}), ...(mode === "to" && to ? { to } : {}) };
-    if (!ask.from || (mode === "to" && !to)) return void (plan = null);
+    if (!ask.from || !tanksRead || (mode === "to" && !to)) return void (plan = null);
     const g = ++gen;
     busy = true;
     ctx.session.planVoyage(ask).then((r) => {

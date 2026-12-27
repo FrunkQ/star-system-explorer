@@ -41,6 +41,8 @@
   // at the levels kept on its record (full when never set). The GM's seat reads them; a player's seat plans on full tanks.
   const gm = $derived(ctx.session.seat.authority === "gm");
   let tanksShip = $state.raw<FuelShip | null>(null);
+  /** The ship whose tanks have been read: until then nothing is charted for it, as its levels are not known. */
+  let tanksOf = $state<string | null>(null);
   let tanksGen = 0;
   async function readTanks() {
     const p = party;
@@ -48,7 +50,7 @@
     if (!p || !gm || !ctx.session.record) return void (tanksShip = null);
     // At the campaign's now: a committed flight keeps each arrival's tank levels dated at that arrival.
     const now = await partyShipNow(ctx.session, p, campaignSecond(ctx.workspace));
-    if (g === tanksGen) tanksShip = now;
+    if (g === tanksGen) [tanksShip, tanksOf] = [now, p.ship];
   }
   $effect(() => {
     void party?.ship;
@@ -64,6 +66,7 @@
   const gaugeTanks = $derived<FuelTank[]>(tanksShip ? fuelGauges(tanksShip, () => undefined).map((g) => g.tank) : []);
   const sending = $derived(shipInfo?.id === PARTY && party ? ((tanksShip as unknown as NavShip | null) ?? party.nav) : shipInfo ? shipToSend(shipInfo) : ship);
   const flyingParty = $derived(shipInfo?.id === PARTY && !!party);
+  const tanksRead = $derived(!flyingParty || !gm || !ctx.session.record || tanksOf === party?.ship);
   let minimise = $state<Minimise>((MINIMISE_WORDS.some((m) => m.id === first.minimise) ? first.minimise : "home_time") as Minimise);
   let mode = $state<"explore" | "to">("to");
   const fromScene = $derived(navFromScene(scene));
@@ -148,7 +151,7 @@
     const depart = lf !== null ? { depart_s: lf } : clocked ? { depart_s: now } : {};
     const ask = { ...w, from, ship: sending, minimise, visited: [...visited], ...depart, ...(mode === "to" && to ? { to } : {}) };
     // The itinerary finder leaves from a place; a drifting ship is charted by the flight computer.
-    if (!w || !from || adrift || (mode === "to" && (!to || to === from))) return void (plan = null);
+    if (!w || !from || !tanksRead || adrift || (mode === "to" && (!to || to === from))) return void (plan = null);
     const g = ++gen;
     busy = true;
     ctx.session.planVoyage(ask).then((r) => {
@@ -373,7 +376,7 @@
     });
   });
   const leaves = $derived<RouteAsk["from"] | null>(adrift ? driftNow : from);
-  const computerAsk = $derived.by((): RouteAsk | null => (computerOn && leaves ? ({ ...where, ship: sending as RouteAsk["ship"], from: leaves, to, ...departAsk } as RouteAsk) : null));
+  const computerAsk = $derived.by((): RouteAsk | null => (computerOn && leaves && tanksRead ? ({ ...where, ship: sending as RouteAsk["ship"], from: leaves, to, ...departAsk } as RouteAsk) : null));
   // Things this seat knows of at the destination (stations and ships the scene shows round it).
   const known = $derived(
     scene.subjects
@@ -541,7 +544,7 @@
   </div>
 
   <div class="head">
-    <h2>Voyages in {plan?.system ?? "this system"}</h2>
+    <h2>Voyages in {scene.title || "this system"}</h2>
     {#if shipInfo}<span class="muted">{shipInfo.name}: {shipInfo.drive}</span>{/if}
     <p class="lede">Transfers wait for their windows; the computer refuels where the ship can use what it finds: a giant to skim, ice to crack or a port that stocks its fuel. Pick a world or a belt to go there.</p>
   </div>

@@ -572,3 +572,34 @@ fn a_craft_is_ended_from_its_end_of_mission_stop() {
     assert!(!log.ended_by(99));
     assert!(log.ended_by(100));
 }
+
+/// The second a ship leaves its parking orbit it is at that hyperbola's
+/// closest approach, so r·v there is rounding of either sign: it climbs
+/// out, on every date, and never reads as falling past for a slingshot.
+#[test]
+fn a_ship_leaving_is_never_said_to_fall_past_its_own_world() {
+    let sys = sol();
+    let s = crate::scenario::settings();
+    let first = window(&sys);
+    for k in 0..40 {
+        let (leave, arrive) = (first + k * 5_003, first + 250 * D);
+        let l = planned("Earth", "Mars", "lambert", leave, arrive, 0.0);
+        let pieces = solve_leg(
+            &leg_of(&l.pieces[1]),
+            &l.pieces[1],
+            &sys,
+            Some(s.parking_radii),
+            None,
+        )
+        .unwrap();
+        let log = FlightLog {
+            pieces,
+            events: vec![],
+            ..l
+        };
+        for t in [leave, leave + 1, leave + 60] {
+            let words = log.at(t, &sys).words;
+            assert!(words.contains("climbing out of Earth's pull"), "{words}");
+        }
+    }
+}
