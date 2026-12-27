@@ -8,8 +8,8 @@
 
 use crate::decl::ExplainText;
 use crate::{
-    Atom, AtomDecl, AtomError, AtomRegistry, BlockClass, Call, CostClass, Out, Port, Reference,
-    Shape, Val,
+    Atom, AtomDecl, AtomError, AtomRegistry, BlockClass, Call, CostClass, Out, Param, Port,
+    Reference, Shape, Val,
 };
 use sse_core::{Dimension, QuantityKind};
 use std::collections::BTreeMap;
@@ -47,6 +47,11 @@ impl Atom for Stage {
 }
 
 impl Stage {
+    /// The stage with settings of its own.
+    pub fn with_params(mut self, params: Vec<Param>) -> Stage {
+        self.decl.params = params;
+        self
+    }
     fn ran(&self, v: &[Val], p: &[f64]) -> Result<Vec<Val>, AtomError> {
         (self.run)(v, p).map_err(|e| AtomError(format!("{}: {e}", self.decl.id)))
     }
@@ -125,6 +130,17 @@ pub fn numbers(name: &str, kind: &str) -> Port {
 /// A port that carries lines of text.
 pub fn texts(name: &str, kind: &str) -> Port {
     port(name, kind, Shape::List(Box::new(Shape::Text)))
+}
+
+/// A plain-number setting, its default and its range.
+pub fn param(name: &str, default: f64, range: (f64, f64), says: &str) -> Param {
+    Param {
+        name: name.into(),
+        dim: Dimension::NONE,
+        default,
+        range: Some(range),
+        description: says.into(),
+    }
 }
 
 /// Input `i` as the engine's own record; `what` names it in a refusal.

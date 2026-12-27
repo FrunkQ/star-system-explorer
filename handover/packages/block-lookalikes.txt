@@ -47,7 +47,6 @@ crates/sse-nav/src/mix.rs::efficiency sse.mix.efficiency picks the stated figure
 crates/sse-nav/src/places.rs::period sse.tides.period runs sse.orbit.period; the block is the time between tides
 crates/sse-nav/src/power.rs::jet_w sse.outflow.jet runs sse.ship.jet_power; the block is a star's jet
 crates/sse-nav/src/sums.rs::* * every function here runs the ship block of its name
-crates/sse-nebula/src/lib.rs::white_dwarf_radius_m sse.remnant.white_dwarf_radius a second published fit (Nauenberg 1972) of the same thing, 3 percent smaller; which one stays is a choice, reported with RB6a
 crates/sse-physics/src/warmth.rs::optical_depth sse.gas.optical_depth runs sse.climate.infrared_optical_depth
 crates/sse-place/src/model.rs::luminosity_w sse.star.luminosity runs the main sequence flow
 crates/sse-place/src/model.rs::optical_depth sse.gas.optical_depth runs sse.climate.infrared_optical_depth through sse_physics::warmth
