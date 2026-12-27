@@ -380,8 +380,17 @@ export function viewReach(ga: Pick<GroundAir, "radius_m">, z0: number): number {
   return Math.max(20e3, Math.sqrt(2 * ga.radius_m * (Math.max(0, z0) + 10e3)));
 }
 
-/** The view tables for an eye at height z0 with the sun at zenith cosine sun_z (a few milliseconds). */
+/** The view tables for an eye at height z0 with the sun at zenith cosine sun_z, all at once (tens of milliseconds). */
 export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables {
+  const rows = viewTableRows(ga, z0, sun_z);
+  for (;;) {
+    const r = rows.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** `viewTables` a row at a time, so a moving view can spread them over frames. */
+export function* viewTableRows(ga: GroundAir, z0: number, sun_z: number): Generator<void, ViewTables, void> {
   const R = ga.radius_m;
   const H = ga.shape.scale_height * R;
   const beta = ga.shape.beta.map((b) => b / R);
@@ -469,6 +478,7 @@ export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables
       }
       put(i, VT_SL + 1, j, 1 / (rate * H), true);
     }
+    yield;
   }
   for (const k of ["gas", "grain", "multi"] as const) {
     const t = vt[k];
