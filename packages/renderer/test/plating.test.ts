@@ -2,7 +2,9 @@
 // metal, a real craft has no fittings, and what cannot be seen from far off averages out instead of glittering.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LatheGeometry, Vector2 } from "three";
 import { asDesigned, lookOf } from "../src/assembly.ts";
+import { metreUVs } from "../src/builder-shapes.ts";
 import { hullIs } from "../src/livery.ts";
 import { platingAt, USUAL_WEAR, type Plating } from "../src/materials/plating.ts";
 import { NUM_T } from "../src/materials/texture-recipe.ts";
@@ -58,4 +60,22 @@ test("a real craft is drawn as new, with nothing it never had; a design's own se
   // A craft that comes down through air is the more used, unless it says.
   assert.ok(hullIs("a", { soot_m: 2 }).wear! > hullIs("a").wear!);
   assert.equal(hullIs("a", { soot_m: 2, wear: 0.1 }).wear, 0.1);
+});
+
+test("a tank's flat end is plated across in metres, not in gores crowding to its middle", () => {
+  const [R, L, seg] = [4, 10, 24];
+  const g = metreUVs(new LatheGeometry([new Vector2(0, 0), new Vector2(R, 0), new Vector2(R, L), new Vector2(0, L)], seg));
+  const [pos, uv, index] = [g.getAttribute("position"), g.getAttribute("uv"), g.index!];
+  let ends = 0;
+  for (let f = 0; f < index.count; f += 3) {
+    const at = [0, 1, 2].map((k) => index.getX(f + k));
+    if (new Set(at.map((i) => pos.getY(i))).size > 1) continue;
+    ends++;
+    for (const [a, b] of [[0, 1], [1, 2], [2, 0]] as const) {
+      const [i, j] = [at[a]!, at[b]!];
+      const real = Math.hypot(pos.getX(i) - pos.getX(j), pos.getZ(i) - pos.getZ(j));
+      assert.ok(Math.abs(Math.hypot(uv.getX(i) - uv.getX(j), uv.getY(i) - uv.getY(j)) - real) < 1e-4);
+    }
+  }
+  assert.ok(ends >= 2 * seg);
 });

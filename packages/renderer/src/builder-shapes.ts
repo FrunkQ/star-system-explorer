@@ -63,7 +63,7 @@ function turned(g: BufferGeometry): ((i: number, uv: BufferAttribute) => [number
  * Texture coordinates in metres on a part's own shape (its axis along x, before it is moved into place), so the
  * material library's textures keep their real size on every part whatever it is stretched to (YD9). A turned piece runs
  * along its outline and round its widest, so plates on a dome or a ball narrow to its pole as real gores do; a can runs
- * along its axis and round it; its flat ends, and every flat piece, take the plane their face lies in.
+ * along its axis and round it; the flat ends of both, and every flat piece, take the plane their face lies in.
  */
 export function metreUVs(g: BufferGeometry): BufferGeometry {
   if (g.userData.metres) return g;
@@ -85,8 +85,43 @@ export function metreUVs(g: BufferGeometry): BufferGeometry {
     out.set(at, 2 * i);
   }
   g.setAttribute("uv", new BufferAttribute(out, 2));
+  if (g instanceof LatheGeometry) flatEnds(g);
   g.userData.metres = true;
   return g;
+}
+
+/** A ring of a turned piece that rises less than this for its run is its end: plated across, where gores would crowd to a point. */
+const END_SLOPE = 0.35;
+
+function flatEnds(g: LatheGeometry): void {
+  const { points, segments, phiStart, phiLength } = g.parameters;
+  const flat = points.map((p, j) => {
+    const q = points[j + 1];
+    return q !== undefined && Math.abs(q.y - p.y) < END_SLOPE * Math.abs(q.x - p.x);
+  });
+  if (!flat.includes(true)) return;
+  const index = Array.from(g.index!.array);
+  const [pos, nrm, uv] = (["position", "normal", "uv"] as const).map((k) => Array.from(g.getAttribute(k).array)) as [number[], number[], number[]];
+  // The corners an end shares with the side are doubled, one for each way of plating.
+  const own = new Map<number, number>();
+  for (let f = 0; f < index.length; f += 3) {
+    const ring = Math.min(...[0, 1, 2].map((k) => index[f + k]! % points.length));
+    if (!flat[ring]) continue;
+    for (let k = f; k < f + 3; k++) {
+      const i = index[k]!;
+      let to = own.get(i);
+      if (to === undefined) {
+        own.set(i, (to = pos.length / 3));
+        for (const list of [pos, nrm]) list.push(list[3 * i]!, list[3 * i + 1]!, list[3 * i + 2]!);
+        const phi = phiStart + (Math.floor(i / points.length) / segments) * phiLength;
+        const out = points[i % points.length]!.x;
+        uv.push(out * Math.cos(phi), out * Math.sin(phi));
+      }
+      index[k] = to;
+    }
+  }
+  g.setIndex(index);
+  for (const [k, list, n] of [["position", pos, 3], ["normal", nrm, 3], ["uv", uv, 2]] as const) g.setAttribute(k, new BufferAttribute(new Float32Array(list), n));
 }
 
 /** Each part's own stretch of the plating: two of one kind on a ship are not panelled alike. */
