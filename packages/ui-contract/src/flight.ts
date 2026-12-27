@@ -10,6 +10,7 @@ import { constant } from "./sheet.ts";
 import { sincePresent } from "./present.ts";
 import { FUEL_FIELDS, KG_PER_T, type FuelTank } from "./manifest.ts";
 import { spanWords } from "./span.ts";
+import { riskWord } from "./flight-computer.ts";
 
 const DAY_S = constant("day");
 
@@ -246,4 +247,28 @@ export async function flyParty(
 /** The party as it is once a flight is committed: on that flight, where the flight has it now. */
 export function partyFlying<P extends { at: string }>(party: P, f: Flight, now_s: number): P & { flight: Flight; voyage: { from: string; to: string; days: number } } {
   return { ...party, at: flightNow(f, now_s).at, voyage: { from: f.from, to: f.stops[f.stops.length - 1]!, days: (f.arrive_s - f.depart_s) / DAY_S }, flight: f };
+}
+
+/** What `cancelFlying` needs of the session: the kernel's one door for changing a flight. */
+export interface ChangeDoor {
+  changeFlight?(ask: { construct: string; change: "cancel"; when_s: number; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }>;
+}
+
+/**
+ * Cancel the flight the party's ship is on (kernel `change_flight`), in a system or between the stars: the party as it
+ * then is and what happened in words. Cancelled under way it is nowhere (`at` empty): it drifts from there.
+ */
+export async function cancelFlying<P extends { name: string; at: string; flight?: Flight }>(
+  door: ChangeDoor,
+  ask: { party: P; where: Record<string, unknown> | null; now_s: number; name: (a: string) => string },
+): Promise<{ ok: true; party: P; words: string } | { ok: false; message: string }> {
+  const { party, now_s } = ask;
+  const f = party.flight;
+  if (!door.changeFlight || !f) return { ok: false, message: "this table cannot change a flight" };
+  const r = await door.changeFlight({ construct: f.ship, change: "cancel", when_s: now_s, at_s: now_s, ...(ask.where ?? {}) });
+  if (!r.ok) return { ok: false, message: r.message };
+  const { does, risk } = r.result as { does?: string; risk?: string };
+  const at = flightNow(f, now_s).at;
+  const words = `Flight cancelled: ${does ?? (at ? `${party.name} stays at ${ask.name(at)}.` : `${party.name} drifts on.`)}${risk && risk !== "safe" ? ` (${riskWord(risk)})` : ""}`;
+  return { ok: true, party: { ...party, at, flight: { ...f, ended: { at_s: now_s, how: "cancelled", words, at } } }, words };
 }

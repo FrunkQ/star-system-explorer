@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { constant, campaignSecond, flightClock, tonnesWords, flightNow, nextStopLeg, flyParty, partyFlying, tanksLeft, voyageLegs, voyageEnd_s, spanWords, daySpanWords, stageWords, tanksWords, type Flight, type PartyShip } from "../../../ui-contract/src/index.ts";
+  import { constant, campaignSecond, flightClock, tonnesWords, flightNow, nextStopLeg, flyParty, partyFlying, cancelFlying, tanksLeft, voyageLegs, voyageEnd_s, spanWords, daySpanWords, stageWords, tanksWords, type Flight, type PartyShip } from "../../../ui-contract/src/index.ts";
   import { IN_SYSTEM_SHIPS, labelLanes, placeHash, voyageStart, withPartyChoice, partyShipNow, fuelGauges, type FuelShip, type FuelTank, type NavShip, shipChoices, shipToSend, MINIMISE_WORDS, navFromScene, orbitAxis, viewOptions, DEFAULT_VIEW, VOYAGE_CONTROLS, powerWords, nowhereWords, type Json, type Minimise, type ShipAtWorldAsk, type SystemScene, type SystemVoyagePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { legOfCourse, poisFromPlaces, type PointOfInterest, mayFly, moveState, riskWord, type Course, type CourseRow, type FlightAim, type FlightDials, type FlightNowRead, type PlaceRow, type RouteAsk, type RoutePlan } from "../../../ui-contract/src/index.ts";
   import AtWorld from "./AtWorld.svelte";
@@ -304,14 +304,11 @@
     return { ok: true, ...res };
   }
   async function cancelFlight() {
-    const f = flight ? plain<Flight>(flight) : null;
-    if (!f || !fnow || !party || !ctx.workspace.setParty) return;
-    const r = await change(f, "cancel");
+    if (!flight || !party || !ctx.workspace.setParty) return;
+    const r = await cancelFlying(ctx.session, { party: plain<PartyShip>(party), where, now_s: nowS, name: nameOf });
     if (!r.ok) return void (changeNote = `Not cancelled: ${r.message}`);
-    const at = fnow.stage === "flying" ? "" : fnow.at;
-    const words = `Flight cancelled: ${r.does ?? (at ? `${party.name} stays at ${nameOf(at)}.` : `${party.name} drifts on.`)}${r.risk && r.risk !== "safe" ? ` (${riskWord(r.risk)})` : ""}`;
-    ctx.workspace.setParty({ ...plain<PartyShip>(party), at, flight: { ...f, ended: { at_s: nowS, how: "cancelled", words, at } } } as typeof party);
-    changeNote = words;
+    ctx.workspace.setParty(r.party as typeof party);
+    changeNote = r.words;
   }
   /** GM only: the flight undone, as if it had not left; the kernel restores the fuel and the log keeps a line saying the GM did it. */
   async function putBack() {
@@ -417,6 +414,10 @@
     const gauges = tanksShip ? fuelGauges(tanksShip, () => undefined) : [];
     const propNow = gauges.find((g) => g.tank === "propellant")?.now_t ?? (typeof sending === "object" && sending ? Number((sending as { propellant_t?: number }).propellant_t ?? 0) : 0);
     const left = Math.max(0, propNow - (cand?.propellant_t ?? 0));
+    if (adrift && (cand?.kind === "torch" || cand?.kind === "spiral")) {
+      committing = false;
+      return void (flyNote = "A steady burn from a drift is not worked out yet. Pick a coasting course.");
+    }
     const leg = legOfCourse(row, cand, leaves, to, nowS, left, tanksLeft({ propellant_left_t: left }, gaugeTanks));
     const r = await flyParty(ctx.session, { party: plain<PartyShip>(party), legs: [leg], where, at_s: nowS, stops: [to], course: row.family });
     committing = false;

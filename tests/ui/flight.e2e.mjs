@@ -8,7 +8,7 @@
 import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { cameraBox, go, pinClock, orbitsInALine, view } from "./nav.mjs";
+import { cameraBox, go, more, pinClock, orbitsInALine, view } from "./nav.mjs";
 import { chromium, cli, collectErrors, drive, startAt, serve } from "./harness.mjs";
 
 const { screens } = cli();
@@ -152,17 +152,19 @@ try {
   assert.match(await ins.locator("[data-change-note]").innerText(), /round the star.* \(High risk\)/);
   assert.equal(await stageNow(), "drifting");
   await shot(gm, "tv10-cancelled");
-  // VP1: adrift, the computer charts from the drift itself, and a coasting course from there is flown like any other.
+  // VS1: adrift, the computer charts from the drift itself, and a coasting course from there is flown like any other.
   await ins.locator("[data-adrift]").waitFor({ timeout: 15000 });
   const course = ins.locator('[data-fly-this^="cheapest"]').first();
   await ins.locator("[data-fly-this]").first().waitFor({ timeout: 60000 });
   console.log("from the drift:", await ins.locator("[data-course]").evaluateAll((r) => r.map((e) => `${e.dataset.course}:${e.dataset.offered}`).join(" ")));
-  await shot(gm, "vp1-adrift-courses");
+  await shot(gm, "vs1-adrift-courses");
+  await ins.locator('[data-fly-this="hard_burn"]').click();
+  assert.match(await ins.locator("[data-fly-note]").innerText(), /not worked out yet/);
   await course.click();
   await ins.locator("[data-flight]").waitFor({ timeout: 30000 });
   assert.equal(await ins.locator("[data-fly-note]").count(), 0);
   assert.match(await ins.locator("[data-flight-words]").innerText(), /^(Drifting until its burn: leaves for Mars|Leaving its drift now for Mars|On its way to Mars)/);
-  await shot(gm, "vp1-flown-from-drift");
+  await shot(gm, "vs1-flown-from-drift");
   await drive(gm, "desk", { desk: "build" });
 
   // And a flight flown to the end: Skip to arrival is a jump of the campaign's clock; fuel comes off at the arrival.
@@ -184,6 +186,56 @@ try {
   await ins.locator("[data-drawn]").waitFor({ timeout: 30000 });
   assert.match(await ins.locator("[data-drawn]").innerText(), /^Tanks now: /);
   await shot(gm, "tv10-arrived");
+
+  // Between the stars (VS1): an antimatter ship under its own engines has a place on the star map and a speed on every
+  // date; cancelled part way it drifts on from there. The ship is a small pack's, since no shipped template flies there.
+  const starship = {
+    format: "sse.pack/2", id: "test.starship", version: "1.0.0", kind: ["universe"], kernel_range: "^0.1", requires: [{ id: "sse.base-manifest", range: "^0.1" }], licence: "CC0-1.0",
+    provides: { other: { templates: { templates: [{ id: "star_probe", kind: "ship", label: "Star probe", facts: { "construct.nav_ship": "test.probe" }, tags: ["construct", "ship"], explain: "a ship that crosses between stars" }] },
+      nav_ships: { ships: { "test.probe": { name: "Star probe", accel_g: 1, sustained: true, exhaust_km_s: 100000, wet_t: 1000, dry_t: 100, reserve: 0.05, fuels: ["antimatter"], refuel: ["docking"] } } } } },
+  };
+  await more(gm, "Campaign…");
+  const pd = gm.getByRole("dialog", { name: "Campaign" });
+  await pd.getByLabel("File", { exact: true }).setInputFiles({ name: "starship.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(starship)) });
+  await pd.getByRole("button", { name: "Add it to this campaign" }).click({ timeout: 30000 });
+  await pd.getByText(/^Added\./).waitFor({ timeout: 30000 });
+  await pd.getByRole("button", { name: "Close" }).first().click().catch(() => {});
+  await go(gm, "constructs");
+  await desk.locator("[data-add-here]").click();
+  await desk.locator("[data-under]").selectOption(earth);
+  await desk.locator("[data-template='star_probe']").click();
+  await desk.locator("[data-name]").fill("Farwell");
+  await desk.locator("[data-add]").click();
+  const probe = desk.locator("[data-construct]", { hasText: "Farwell" });
+  await probe.waitFor({ timeout: 15000 });
+  if ((await probe.getAttribute("aria-pressed")) !== "true") await probe.click();
+  await desk.locator("[data-party-ship]").click();
+  await go(gm, "voyages");
+  await gm.locator("[data-scale-pick=stars]").click();
+  const voy = gm.locator(".voy");
+  await voy.locator("[data-leg=flight]").first().waitFor({ timeout: 60000 });
+  await voy.locator("[data-next]").click();
+  await voy.locator("[data-skip]").waitFor({ timeout: 30000 });
+  await drive(gm, "desk", { desk: "run" });
+  await go(gm, "voyages");
+  await gm.locator("[data-clock-jump]").click();
+  await gm.locator("[data-jump-n]").fill("1");
+  await gm.locator("[data-jump-unit]").selectOption("year");
+  await gm.locator("[data-jump-go]").click();
+  const craft = voy.locator("[data-ship-between]");
+  await craft.waitFor({ timeout: 30000 });
+  assert.equal(await craft.getAttribute("data-ship-between"), "between_stars");
+  // At its leaving second it stands still; a year on it is well up to speed.
+  await gm.waitForFunction(() => /% of light/.test(document.querySelector("[data-ship-speed]")?.textContent ?? ""), null, { timeout: 30000 });
+  assert.match(await voy.locator("[data-ship-speed]").innerText(), /Farwell is between the stars at [\d.]+% of light/);
+  await shot(gm, "vs1-between-stars");
+  await voy.locator("[data-cancel]").click();
+  await gm.waitForFunction(() => document.querySelector("[data-ship-between]")?.getAttribute("data-ship-between") === "adrift", null, { timeout: 30000 });
+  assert.match(await voy.locator("[data-change-note]").innerText(), /drifts on between the stars at [\d.]+% of light speed/);
+  assert.match(await voy.locator("[data-ship-speed]").innerText(), /Farwell drifts between the stars at [\d.]+% of light/);
+  assert.equal(await voy.locator("[data-next]").count(), 0, "no course from a star it never reached is offered");
+  assert.equal(await voy.locator("[data-logged]").count(), 0, "the old arrival is not still promised");
+  await shot(gm, "vs1-adrift-between-stars");
 
   assert.deepEqual(errors, []);
   await browser.close();

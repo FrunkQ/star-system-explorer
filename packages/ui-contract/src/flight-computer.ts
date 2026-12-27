@@ -42,6 +42,9 @@ export interface FlightNowRead {
   next_mark?: { kind: string; at_s: number; words?: string };
   r_m?: [number, number, number];
   v_m_s?: [number, number, number];
+  /** Between the stars: its place on the star map (parsecs) and how it moves there (km/s). */
+  at_pc?: [number, number, number];
+  v_km_s?: [number, number, number];
   cancel?: { does: string; risk: "safe" | "some" | "high" | "deadly" };
 }
 

@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { Overlays } from "../../../chart-grammar/src/index.ts";
-  import { MINIMISE_WORDS, VOYAGE_CONTROLS, DEFAULT_VIEW, overlaysFor, overlaySpecsOf, viewOptions, VOYAGE_SHIPS, shipChoices, shipToSend, agesWords, systemShort, voyageFrame, daySpanWords, powerWords, nowhereWords, withPartyChoice, partyShipNow, systemOfPlace, tanksWords, fuelGauges, PARTY_CHOICE, campaignSecond, flightClock, flightNow, stageWords, flyParty as flyThrough, partyFlying, voyageLegs, type Flight, type FuelShip, type NavShip, type Json, type Minimise, type StarCell, type SystemScene, type ViewContext, type VoyagePlan } from "../../../ui-contract/src/index.ts";
+  import { MINIMISE_WORDS, VOYAGE_CONTROLS, DEFAULT_VIEW, overlaysFor, overlaySpecsOf, viewOptions, VOYAGE_SHIPS, shipChoices, shipToSend, agesWords, systemShort, voyageFrame, daySpanWords, powerWords, nowhereWords, withPartyChoice, partyShipNow, systemOfPlace, tanksWords, fuelGauges, PARTY_CHOICE, campaignSecond, flightClock, flightNow, stageWords, flyParty as flyThrough, partyFlying, cancelFlying, riskWord, speedWords, constant, voyageLegs, type Flight, type FlightNowRead, type FuelShip, type NavShip, type Json, type Minimise, type StarCell, type SystemScene, type ViewContext, type VoyagePlan } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   // The party's ship (landing run-through): picked first when the campaign has one; it flies from the system it is in.
@@ -61,6 +61,31 @@
   function skip() {
     if (!flight || !ctx.workspace.stepCampaign) return;
     ctx.workspace.stepCampaign(BigInt(Math.max(0, Math.ceil(flight.arrive_s - nowS()))));
+  }
+  // Where it is out there now and how fast it goes, from its log (`flight_now`): in flight or adrift between the stars.
+  // A jump has no place between its ends, so nothing is drawn for one.
+  let there = $state.raw<FlightNowRead | null>(null);
+  let outGen = 0;
+  $effect(() => {
+    const [f, t] = [flight, nowS()];
+    const g = ++outGen;
+    if (!f || !gm || !ctx.session.flightNow) return void (there = null);
+    void ctx.session.flightNow({ construct: f.ship, at_s: t }).then((r) => {
+      if (g !== outGen) return;
+      const n = r.ok ? (r.now as unknown as FlightNowRead) : null;
+      there = n?.at_pc ? n : null;
+    });
+  });
+  const adrift = $derived(there?.stage === "adrift");
+  /** The party's ship is the one asked about and it drifts: no course charted from a star is one it can fly. */
+  const stranded = $derived(flyingParty && adrift);
+  const beta = $derived(there?.v_km_s ? (Math.hypot(...there.v_km_s) * 1e3) / constant("c") : 0);
+  let cancelled = $state<string | null>(null);
+  async function cancelFlight() {
+    if (!party || !ctx.workspace.setParty) return;
+    const r = await cancelFlying(ctx.session, { party: $state.snapshot(party) as typeof party, where: null, now_s: nowS(), name });
+    if (r.ok) ctx.workspace.setParty(r.party);
+    cancelled = r.ok ? r.words : `Not cancelled: ${r.message}`;
   }
   let minimise = $state<Minimise>((MINIMISE_WORDS.some((m) => m.id === first.minimise) ? first.minimise : "home_time") as Minimise);
   let gambles = $state(first.gambles);
@@ -167,6 +192,7 @@
     if (!r.ok) return void (logged = `Not flown: ${r.message}`);
     ctx.workspace.setParty(partyFlying($state.snapshot(p) as typeof p, r.flight, now) as typeof p);
     arrived = voyage.to;
+    cancelled = null;
     logged = `${r.entries} entr${r.entries === 1 ? "y" : "ies"} written to ${p.name}'s flight log: it arrives in ${daySpanWords(voyage.home_days)}.`;
     const last = r.flight.legs[r.flight.legs.length - 1];
     drawn = last?.tanks ? (tanksWords(Object.entries(last.tanks).map(([kind, value]) => ({ kind, value }))) ?? "").replace(/^Tanks now/, "Tanks on arrival") || null : null;
@@ -242,7 +268,7 @@
     <svg class="map" viewBox="0 0 {W} {H}" role="img" aria-label="Star systems seen from above, with the voyage's legs">
       {#if overlays.length}<Overlays {overlays} at={frame.at} scale={frame.scale} />{/if}
       {#if trail.length > 1}<polyline class="trail" points={trail.map((p) => `${p.x},${p.y}`).join(" ")} />{/if}
-      {#each legs as g, i (i)}
+      {#each stranded ? [] : legs as g, i (i)}
         <line class="leg" class:jump={g.l.means === "jump"} class:gamble={g.l.gamble} x1={g.a.x} y1={g.a.y} x2={g.b.x} y2={g.b.y} />
       {/each}
       {#each stars as s (s.address)}
@@ -253,6 +279,12 @@
           <circle class="hit" role="button" tabindex="-1" aria-label={name(s.address)} data-star={s.address} cx={p.x} cy={p.y} r="8" onclick={() => pick(s.address)} onkeydown={(e) => e.key === "Enter" && pick(s.address)} />
         </g>
       {/each}
+      {#if there?.at_pc}
+        {@const p = frame.at(there.at_pc)}
+        <g class="ship" data-ship-between={there.stage} data-at-pc={there.at_pc.join(" ")}>
+          <circle cx={p.x} cy={p.y} r="5" /><text x={p.x + 8} y={p.y - 6}>{party?.name}</text>
+        </g>
+      {/if}
       <g class="scale">
         <line x1="14" y1={H - 14} x2={14 + frame.scale} y2={H - 14} />
         <text x="14" y={H - 20}>1 pc</text>
@@ -263,14 +295,20 @@
       {#if failed}<p class="warn" data-failed>{failed}</p>{/if}
       {#if busy && !plan}<p class="muted">Charting…</p>{/if}
       {#if arrived && arrived === from && flight && underWay}<p data-under-way>{stageWords(flight, fnow!, nowS(), name)}</p>{#if ctx.workspace.stepCampaign}<button type="button" class="go" data-skip onclick={skip}>Skip to arrival at {name(arrived)}</button>{/if}{/if}
-      {#if arrived && arrived === from && !underWay}<p data-arrived>{party?.name} is at {name(arrived)}.</p>{/if}
-      {#if logged && arrived === from}<p class="muted" data-logged>{logged}</p>{/if}
-      {#if drawn && arrived === from}<p class="muted" data-drawn>{drawn}</p>{/if}
-      {#if plan && !v}
+      {#if there}<p data-ship-speed>{party?.name} {adrift ? "drifts" : "is"} between the stars at {speedWords(beta)}.</p>{/if}
+      {#if there?.cancel && !adrift}
+        <p data-cancel-row><button type="button" class="quiet-btn" data-cancel onclick={cancelFlight}>Cancel flight</button> <span class="muted">Cancel now: {there.cancel.does} ({riskWord(there.cancel.risk)}).</span></p>
+      {/if}
+      {#if cancelled}<p class="muted" data-change-note>{cancelled}</p>{/if}
+      {#if arrived && arrived === from && fnow?.stage === "arrived"}<p data-arrived>{party?.name} is at {name(arrived)}.</p>{/if}
+      {#if stranded}<p class="muted" data-stranded>A new course from a drift between the stars is not worked out yet.</p>{/if}
+      {#if logged && arrived === from && !adrift}<p class="muted" data-logged>{logged}</p>{/if}
+      {#if drawn && arrived === from && !adrift}<p class="muted" data-drawn>{drawn}</p>{/if}
+      {#if plan && !v && !stranded}
         <h3>No voyage</h3>
         {#each plan.refusals as r, i (i)}<p class="warn" data-refusal>{r}</p>{/each}
       {/if}
-      {#if v}
+      {#if v && !stranded}
         <h3>{name(v.from)} to {name(v.to)}</h3>
         <div class="stamps">
           {#if v.fictional}<span class="stamp" title="Jumps follow the pack's rule, not physics">Fictional: pack rule</span>{/if}
@@ -457,6 +495,15 @@
     from {
       opacity: 0;
     }
+  }
+  .ship circle {
+    fill: none;
+    stroke: var(--sse-accent);
+    stroke-width: 1.5;
+  }
+  .ship text {
+    fill: var(--sse-ink);
+    font-size: 11px;
   }
   .star .dot {
     fill: var(--sse-ink-muted);

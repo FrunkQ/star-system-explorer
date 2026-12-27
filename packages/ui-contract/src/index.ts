@@ -189,7 +189,7 @@ export { flightLines, LOG_RANK, shipLog, writerWords } from "./constructs.ts";
 export type { ConstructTemplate, Created, KeptChange, ShipLogEntry, RecordRead } from "./constructs.ts";
 export { navShipOf, partyLander, voyageStart, tanksWords, systemOfPlace, withPartyChoice, partyShipNow, PARTY_CHOICE } from "./party.ts";
 export type { PartyShip } from "./party.ts";
-export { campaignSecond, flightClock, flightOf, tanksLeft, voyageLegs, voyageEnd_s, flightNow, nextStopLeg, stageWords, placeAt, flyParty, partyFlying, type FlightDoor, type ChartedLeg } from "./flight.ts";
+export { campaignSecond, flightClock, flightOf, tanksLeft, voyageLegs, voyageEnd_s, flightNow, nextStopLeg, stageWords, placeAt, flyParty, partyFlying, cancelFlying, type FlightDoor, type ChartedLeg } from "./flight.ts";
 export { spanWords, daySpanWords, whenWords } from "./span.ts";
 export type { Flight, FlightLeg, FlightEnd, FlightNow, Stage } from "./flight.ts";
 export { placesInOrder, verdictWord, moveState, type SiteSpots, legOfCourse, stripGeometry, pathGeometry, hardestWords, riskWord, mayFly } from "./flight-computer.ts";
