@@ -3158,6 +3158,921 @@
     },
     {
      "format": "sse.design/1",
+     "id": "starship-v3",
+     "name": "Starship V3",
+     "class": "ship",
+     "about": "The third Starship as it flew in 2026: 52 m of bare steel, tiled black on its belly, with a slot under its nose that satellites leave by. It comes in belly first and its tower catches it by two fittings under its forward flaps; Ship 42 was the first caught, on 14 November 2026.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Starship V3",
+       "fuels": [
+        "methane-oxygen"
+       ],
+       "cargo_t": 100.0,
+       "parts": [
+        {
+         "key": "ship",
+         "part": "starship-v3-hull"
+        },
+        {
+         "key": "ship-sea-1",
+         "part": "raptor-3-sea",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 1.05,
+         "clock_deg": 0.0,
+         "sym": "ship-sea",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-sea-2",
+         "part": "raptor-3-sea",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 1.05,
+         "clock_deg": 120.0,
+         "sym": "ship-sea",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-sea-3",
+         "part": "raptor-3-sea",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 1.05,
+         "clock_deg": 240.0,
+         "sym": "ship-sea",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-vacuum-1",
+         "part": "raptor-3-vacuum",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 3.05,
+         "clock_deg": 60.0,
+         "sym": "ship-vacuum",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-vacuum-2",
+         "part": "raptor-3-vacuum",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 3.05,
+         "clock_deg": 180.0,
+         "sym": "ship-vacuum",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-vacuum-3",
+         "part": "raptor-3-vacuum",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 3.05,
+         "clock_deg": 300.0,
+         "sym": "ship-vacuum",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-tiles",
+         "part": "starship-v3-tiles",
+         "on": "ship",
+         "place": "bay",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-flaps",
+         "part": "starship-v3-flaps",
+         "on": "ship",
+         "place": "bay",
+         "mass_in": "ship"
+        }
+       ]
+      }
+     },
+     "year": 2026
+    },
+    {
+     "format": "sse.design/1",
+     "id": "super-heavy-v3",
+     "name": "Super Heavy V3",
+     "class": "ship",
+     "about": "Starship's booster as it flew in 2026: 33 engines, three fixed grid fins, and a hot-staging ring that stays on. It flies back within minutes and its tower catches it by its fins; Booster 23 was the first of this version caught, on 21 December 2026.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Super Heavy V3",
+       "fuels": [
+        "methane-oxygen"
+       ],
+       "parts": [
+        {
+         "key": "booster",
+         "part": "super-heavy-v3-hull"
+        },
+        {
+         "key": "booster-inner-1",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 0.85,
+         "clock_deg": 0.0,
+         "sym": "booster-inner",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-inner-2",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 0.85,
+         "clock_deg": 120.0,
+         "sym": "booster-inner",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-inner-3",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 0.85,
+         "clock_deg": 240.0,
+         "sym": "booster-inner",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-1",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 0.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-2",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 36.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-3",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 72.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-4",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 108.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-5",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 144.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-6",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 180.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-7",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 216.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-8",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 252.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-9",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 288.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-10",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 324.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-1",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 0.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-2",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 18.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-3",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 36.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-4",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 54.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-5",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 72.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-6",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 90.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-7",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 108.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-8",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 126.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-9",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 144.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-10",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 162.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-11",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 180.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-12",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 198.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-13",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 216.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-14",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 234.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-15",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 252.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-16",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 270.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-17",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 288.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-18",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 306.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-19",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 324.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-20",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 342.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "ring",
+         "part": "super-heavy-v3-ring",
+         "on": "booster",
+         "place": "front",
+         "mass_in": "booster"
+        },
+        {
+         "key": "fins",
+         "part": "super-heavy-v3-fins",
+         "on": "booster",
+         "place": "front",
+         "sink_m": 7.301,
+         "mass_in": "booster"
+        }
+       ]
+      }
+     },
+     "year": 2026
+    },
+    {
+     "format": "sse.design/1",
+     "id": "starship-v3-stack",
+     "name": "Starship V3 on Super Heavy",
+     "class": "ship",
+     "about": "The whole rocket, 124 m tall, as it stood on Pad 2 at Starbase. Flight 16, on 21 and 22 December 2026, was the first to bring both its stages home.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Starship V3 on Super Heavy",
+       "fuels": [
+        "methane-oxygen"
+       ],
+       "parts": [
+        {
+         "key": "booster",
+         "part": "super-heavy-v3-hull"
+        },
+        {
+         "key": "booster-inner-1",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 0.85,
+         "clock_deg": 0.0,
+         "sym": "booster-inner",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-inner-2",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 0.85,
+         "clock_deg": 120.0,
+         "sym": "booster-inner",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-inner-3",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 0.85,
+         "clock_deg": 240.0,
+         "sym": "booster-inner",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-1",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 0.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-2",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 36.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-3",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 72.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-4",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 108.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-5",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 144.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-6",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 180.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-7",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 216.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-8",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 252.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-9",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 288.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-middle-10",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 2.35,
+         "clock_deg": 324.0,
+         "sym": "booster-middle",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-1",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 0.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-2",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 18.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-3",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 36.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-4",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 54.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-5",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 72.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-6",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 90.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-7",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 108.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-8",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 126.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-9",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 144.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-10",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 162.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-11",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 180.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-12",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 198.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-13",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 216.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-14",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 234.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-15",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 252.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-16",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 270.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-17",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 288.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-18",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 306.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-19",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 324.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "booster-outer-20",
+         "part": "raptor-3-sea",
+         "on": "booster",
+         "place": "behind",
+         "ring_m": 3.8,
+         "clock_deg": 342.0,
+         "sym": "booster-outer",
+         "mass_in": "booster"
+        },
+        {
+         "key": "ring",
+         "part": "super-heavy-v3-ring",
+         "on": "booster",
+         "place": "front",
+         "mass_in": "booster"
+        },
+        {
+         "key": "fins",
+         "part": "super-heavy-v3-fins",
+         "on": "booster",
+         "place": "front",
+         "sink_m": 7.301,
+         "mass_in": "booster"
+        },
+        {
+         "key": "ship",
+         "part": "starship-v3-hull",
+         "on": "ring",
+         "place": "front",
+         "sink_m": -1.5
+        },
+        {
+         "key": "ship-sea-1",
+         "part": "raptor-3-sea",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 1.05,
+         "clock_deg": 0.0,
+         "sym": "ship-sea",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-sea-2",
+         "part": "raptor-3-sea",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 1.05,
+         "clock_deg": 120.0,
+         "sym": "ship-sea",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-sea-3",
+         "part": "raptor-3-sea",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 1.05,
+         "clock_deg": 240.0,
+         "sym": "ship-sea",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-vacuum-1",
+         "part": "raptor-3-vacuum",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 3.05,
+         "clock_deg": 60.0,
+         "sym": "ship-vacuum",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-vacuum-2",
+         "part": "raptor-3-vacuum",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 3.05,
+         "clock_deg": 180.0,
+         "sym": "ship-vacuum",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-vacuum-3",
+         "part": "raptor-3-vacuum",
+         "on": "ship",
+         "place": "behind",
+         "ring_m": 3.05,
+         "clock_deg": 300.0,
+         "sym": "ship-vacuum",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-tiles",
+         "part": "starship-v3-tiles",
+         "on": "ship",
+         "place": "bay",
+         "mass_in": "ship"
+        },
+        {
+         "key": "ship-flaps",
+         "part": "starship-v3-flaps",
+         "on": "ship",
+         "place": "bay",
+         "mass_in": "ship"
+        }
+       ]
+      }
+     },
+     "year": 2026
+    },
+    {
+     "format": "sse.design/1",
      "id": "craft-d00002",
      "name": "AMS Luna-1",
      "class": "probe",
