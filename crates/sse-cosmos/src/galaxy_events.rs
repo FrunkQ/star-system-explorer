@@ -236,7 +236,7 @@ fn place(g: &Galaxy, b: &Blocks, k: Kind, d: &Draws, q: &dyn Fn(u64) -> u64) -> 
     }
     let h_pc = match k {
         Kind::CoreCollapse | Kind::GammaRayBurst => b.envelope.gas_height_pc,
-        _ => b.envelope.thin_height_pc,
+        _ => b.envelope.thin_pc(rd),
     };
     let v = d.unit(q(4));
     let z = if v < 0.5 {

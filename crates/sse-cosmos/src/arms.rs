@@ -293,8 +293,8 @@ impl GalaxyEnvelope<'_> {
             s
         };
         let (s_thin, s_thick) = (
-            speed(self.params.thin_height_pc),
-            speed(self.params.thick_height_pc),
+            speed(self.params.thin_pc(g.disc_kpc)),
+            speed(self.params.thick_pc(g.disc_kpc)),
         );
         let [q] = run(
             &l.stability,

@@ -52,6 +52,8 @@ pub enum Way {
     Cools,
     /// Gas turns to disc stars.
     Forms,
+    /// The middle of a disc too heavy to be steady becomes bulge.
+    Settles,
     /// Winds throw gas out.
     Blown,
     /// A merger scatters disc stars into the bulge.
@@ -65,12 +67,13 @@ pub enum Way {
 }
 
 /// The ways that run all the time, bundled between dates.
-const STEADY: [Way; 5] = [
+const STEADY: [Way; 6] = [
     Way::FallsBack,
     Way::Loose,
     Way::Cools,
     Way::Forms,
     Way::Blown,
+    Way::Settles,
 ];
 
 /// What moved between a galaxy's pools, in date order, solar masses.
@@ -81,9 +84,9 @@ pub struct Moves {
     list: Vec<(f64, Way, f64, f64)>,
     /// The dates of the galaxy's own history points.
     dates: Vec<f64>,
-    steady: [f64; 5],
+    steady: [f64; 6],
     /// The same, each times how much that gas turned over the whole gas's.
-    over: [f64; 5],
+    over: [f64; 6],
 }
 
 impl Moves {
@@ -570,6 +573,7 @@ fn keep(
                     Way::Cools => ("cool", HOT, GAS, n(1, msun)),
                     Way::Forms => ("form", GAS, DISC, n(2, msun)),
                     Way::Blown => ("wind", GAS, OUT, n(3, msun)),
+                    Way::Settles => ("stir", DISC, BULGE, n(4, msun)),
                     Way::Stirred => ("stir", DISC, BULGE, n(4, msun)),
                     Way::Bursts => ("form", GAS, BULGE, n(5, msun)),
                     Way::Spent => ("shed", GAS, HOT, n(7, msun)),

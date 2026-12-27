@@ -36,10 +36,13 @@ use sse_core::{Address, Seed};
 /// Pack settings (`provides.other.cosmology.envelope`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct EnvelopeParams {
-    /// Scale heights, pc: gas and young stars, thin disc, thick disc.
+    /// Scale heights, pc: gas and young stars, thin disc, thick disc. The
+    /// stars' two are the Milky Way's, whose disc is `heights_disc_kpc` wide,
+    /// and every other disc's go with its own width (`thin_pc`).
     pub gas_height_pc: f64,
     pub thin_height_pc: f64,
     pub thick_height_pc: f64,
+    pub heights_disc_kpc: f64,
     /// Share of a ring's stars in the thick disc.
     pub thick_share: f64,
     /// Mean stellar mass, solar masses (turns mass density into systems).
@@ -110,6 +113,7 @@ impl Default for EnvelopeParams {
             gas_height_pc: 100.0,
             thin_height_pc: 300.0,
             thick_height_pc: 900.0,
+            heights_disc_kpc: 2.6,
             thick_share: 0.12,
             mean_star_msun: 0.5,
             arm_scale: 1.0,
@@ -262,7 +266,29 @@ fn mix(a: &RingState, b: &RingState, w: f64) -> RingState {
     }
 }
 
+impl EnvelopeParams {
+    /// How thick a disc of this scale length lies, pc: discs seen edge on are
+    /// as thick, for their width, whatever their size (Kregel, van der Kruit
+    /// and de Grijs 2002, doi:10.1046/j.1365-8711.2002.05556.x: width over
+    /// height 7.3, scatter 2.2; the Milky Way's here is 8.7).
+    // plumbing: a proportion.
+    pub fn thin_pc(&self, disc_kpc: f64) -> f64 {
+        self.thin_height_pc * disc_kpc.max(0.1) / self.heights_disc_kpc
+    }
+    // plumbing: the same proportion.
+    pub fn thick_pc(&self, disc_kpc: f64) -> f64 {
+        self.thick_height_pc * disc_kpc.max(0.1) / self.heights_disc_kpc
+    }
+}
+
 impl GalaxyEnvelope<'_> {
+    /// The thin and thick discs' scale heights now, pc.
+    // plumbing: reads the two.
+    pub fn heights_pc(&self) -> [f64; 2] {
+        let (e, rd) = (&self.params, self.galaxy.now.disc_kpc);
+        [e.thin_pc(rd), e.thick_pc(rd)]
+    }
+
     fn area_pc2(&self, i: usize) -> f64 {
         let r = &self.disc.rings[i];
         m::PI * (r.outer_kpc * r.outer_kpc - r.inner_kpc * r.inner_kpc) * 1.0e6
@@ -374,8 +400,8 @@ impl GalaxyEnvelope<'_> {
         let s = self.surface(p.r_kpc, p.t_gyr);
         let vz = |h: f64| m::exp(-p.z_pc.abs() / h) / (2.0 * h);
         let stars = s.stars
-            * ((1.0 - e.thick_share) * vz(e.thin_height_pc)
-                + e.thick_share * vz(e.thick_height_pc));
+            * ((1.0 - e.thick_share) * vz(self.heights_pc()[0])
+                + e.thick_share * vz(self.heights_pc()[1]));
         stars / e.mean_star_msun
     }
 
@@ -433,14 +459,14 @@ impl GalaxyEnvelope<'_> {
         let vz = |h: f64| m::exp(-p.z_pc.abs() / h) / (2.0 * h);
         let gas = s.gas * vz(e.gas_height_pc) * arm * tex;
         let stars = s.stars
-            * ((1.0 - e.thick_share) * vz(e.thin_height_pc)
-                + e.thick_share * vz(e.thick_height_pc));
+            * ((1.0 - e.thick_share) * vz(self.heights_pc()[0])
+                + e.thick_share * vz(self.heights_pc()[1]));
         let sfr = s.sfr * 1.0e9 * vz(e.gas_height_pc) * arm * tex;
         let cc = s.cc_rate * 1.0e9 * vz(e.gas_height_pc) * arm * tex;
         let ia = s.ia_rate
             * 1.0e9
-            * ((1.0 - e.thick_share) * vz(e.thin_height_pc)
-                + e.thick_share * vz(e.thick_height_pc));
+            * ((1.0 - e.thick_share) * vz(self.heights_pc()[0])
+                + e.thick_share * vz(self.heights_pc()[1]));
         let d = e.sterilising_pc;
         let sterilising = (cc + ia) * 4.0 / 3.0 * m::PI * d * d * d;
         let rd = self.galaxy.now.disc_kpc.max(0.1);

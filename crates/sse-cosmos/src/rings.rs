@@ -428,7 +428,7 @@ pub fn evolve(
         }
         // Inward drift: a share v dt / width of each ring's gas moves one ring in.
         let reach = p.drift_kms * 1.0227 * dt; // kpc per step (1 km/s = 1.0227 kpc/Gyr)
-        for i in 0..nr {
+        for i in 1..nr {
             let share = (reach / (edges[i + 1] - edges[i])).min(0.5);
             let moved = gas[i] * share;
             let mu: [f64; 6] = core::array::from_fn(|g| units[i][g] * share);
@@ -436,11 +436,9 @@ pub fn evolve(
             for g in 0..6 {
                 units[i][g] -= mu[g];
             }
-            if i > 0 {
-                gas[i - 1] += moved;
-                for g in 0..6 {
-                    units[i - 1][g] += mu[g];
-                }
+            gas[i - 1] += moved;
+            for g in 0..6 {
+                units[i - 1][g] += mu[g];
             }
         }
     }

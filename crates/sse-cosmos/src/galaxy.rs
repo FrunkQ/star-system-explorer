@@ -376,7 +376,6 @@ pub fn evolve_feeding(
         (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64, p.seed_black_hole);
     let (mut ejected, mut ejected_metals) = (0.0_f64, 0.0_f64);
     let mut lie = crate::landing::Gas::new();
-    let mut disc_formed = crate::landing::Left::default();
     // The hot gas of a galaxy grown on its own, and all that ever came in.
     let mut warm = crate::landing::Left::default();
     let mut warm_seen = crate::landing::Left::default();
@@ -501,8 +500,6 @@ pub fn evolve_feeding(
                 1.0
             }
         };
-        disc_formed.msun += formed;
-        disc_formed.turn += made.turn;
         let zg = if gas + inflow > 0.0 {
             metals / (gas + inflow)
         } else {
@@ -515,6 +512,15 @@ pub fn evolve_feeding(
         ejected_metals += zg * blown.msun;
         gas = lie.total();
         stars += (1.0 - p.return_fraction) * formed;
+        let lies = lie.stars_kpc(v_c).unwrap_or(0.0) * 2.0 * v_c;
+        let settled = {
+            let c200 = crate::infall::concentration_dm14(mh, z.max(0.0), c.h);
+            let mu = |x: f64| m::ln(1.0 + x) - x / (1.0 + x);
+            let halo = |r: f64| v_c * v_c * mu(c200 * r / r_vir) / mu(c200) * r_vir / r.max(1.0e-6);
+            let held = |r: f64| halo(r) + G_KPC * bulge / r.max(1.0e-6);
+            lie.settle(v_c, p.bar_threshold, &held)
+        };
+        bulge += settled.msun;
         if let Some(mv) = moves.as_mut() {
             use crate::turning::Way::*;
             mv.add(FallsBack, back);
@@ -522,6 +528,10 @@ pub fn evolve_feeding(
             mv.add(Cools, inflow - back);
             mv.from_disc(Forms, (1.0 - p.return_fraction) * formed, over(made));
             mv.from_disc(Blown, blown.msun, over(blown));
+            if settled.msun > 0.0 {
+                let over = settled.turn / settled.msun / lies.max(1.0e-30);
+                mv.from_disc(Settles, settled.msun, over);
+            }
         }
         if !quiet(t) {
             bh += p.black_hole_steady * formed;
@@ -614,6 +624,7 @@ pub fn evolve_feeding(
         }
         bulge = bulge.min(stars);
         lie.now_holds(gas, ejected, each);
+        lie.now_has_stars(stars - bulge);
         let quenched = stars > 0.0 && sfr_gyr / 1.0e9 < p.quenched_ssfr * stars;
         inflow_steps.push(inflow + fed_inflow);
         returned_steps.push(back);
@@ -626,11 +637,7 @@ pub fn evolve_feeding(
         let z1 = 1.0 / a1 - 1.0;
         let mh1 = halo.mass_at(z1);
         let (_, v_c1) = p.virial(c, mh1, a1);
-        let disc = if disc_formed.msun > 0.0 {
-            disc_formed.turn / disc_formed.msun
-        } else {
-            each
-        } / (2.0 * v_c1);
+        let disc = lie.stars_kpc(v_c1).unwrap_or(each / (2.0 * v_c1));
         let st = GalaxyState {
             t_gyr: t + dt,
             z: z1,

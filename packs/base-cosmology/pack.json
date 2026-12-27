@@ -306,6 +306,7 @@
      },
      "texture_cell_pc": 50.0,
      "texture_sigma_dex": 0.2,
+     "heights_disc_kpc": 2.6,
      "thick_height_pc": 900.0,
      "thick_share": 0.12,
      "thin_height_pc": 300.0

@@ -141,7 +141,8 @@ impl Events<'_> {
     pub fn tree_box(&self) -> ([f64; 3], [f64; 3]) {
         let e = &self.env.params;
         let r = self.env.disc.rings.last().map_or(20.0, |g| g.outer_kpc) * 1000.0;
-        let z = 8.0 * e.gas_height_pc.max(e.thin_height_pc).max(e.thick_height_pc);
+        let [thin, thick] = self.env.heights_pc();
+        let z = 8.0 * e.gas_height_pc.max(thin).max(thick);
         ([-r, -r, -z], [r, r, z])
     }
 
@@ -198,8 +199,8 @@ impl Events<'_> {
         // Per year per pc^2 summed over the lattice, times the cell area and 1e6 yr per Myr.
         let area = dx * dy * 1.0e6;
         let vc = laplace_share(e.gas_height_pc, lo[2], hi[2]);
-        let vi = (1.0 - e.thick_share) * laplace_share(e.thin_height_pc, lo[2], hi[2])
-            + e.thick_share * laplace_share(e.thick_height_pc, lo[2], hi[2]);
+        let vi = (1.0 - e.thick_share) * laplace_share(self.env.heights_pc()[0], lo[2], hi[2])
+            + e.thick_share * laplace_share(self.env.heights_pc()[1], lo[2], hi[2]);
         let (cc, ia) = (cc * area * vc, ia * area * vi);
         [cc, ia, self.params.nsm_per_ia * ia]
     }
@@ -397,13 +398,14 @@ impl Events<'_> {
                 let z = match kind {
                     Kind::CoreCollapse => laplace_draw(e.gas_height_pc, lo[2], hi[2], v(0)),
                     _ => {
-                        let thin =
-                            (1.0 - e.thick_share) * laplace_share(e.thin_height_pc, lo[2], hi[2]);
-                        let thick = e.thick_share * laplace_share(e.thick_height_pc, lo[2], hi[2]);
+                        let thin = (1.0 - e.thick_share)
+                            * laplace_share(self.env.heights_pc()[0], lo[2], hi[2]);
+                        let thick =
+                            e.thick_share * laplace_share(self.env.heights_pc()[1], lo[2], hi[2]);
                         let h = if v(1) * (thin + thick) < thin {
-                            e.thin_height_pc
+                            self.env.heights_pc()[0]
                         } else {
-                            e.thick_height_pc
+                            self.env.heights_pc()[1]
                         };
                         laplace_draw(h, lo[2], hi[2], v(0))
                     }

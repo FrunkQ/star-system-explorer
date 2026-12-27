@@ -29,6 +29,8 @@ pub(crate) struct Gas {
     msun: [f64; BINS],
     /// What winds threw out of each bin, not yet back.
     out: [f64; BINS],
+    /// The disc's stars, by the turning they were born with.
+    stars: [f64; BINS],
     edges: [f64; BINS + 1],
     mid: [f64; BINS],
     /// Share of each bin's gas made into stars a year, when last looked.
@@ -45,6 +47,7 @@ impl Gas {
         Gas {
             msun: [0.0; BINS],
             out: [0.0; BINS],
+            stars: [0.0; BINS],
             edges: core::array::from_fn(|i| at(i as f64)),
             mid: core::array::from_fn(|i| at(i as f64 + 0.5)),
             rate: [0.0; BINS],
@@ -124,6 +127,7 @@ impl Gas {
             let left = self.msun[i] / (1.0 + self.rate[i] * years * out);
             let stars = left * self.rate[i] * years;
             self.msun[i] = left;
+            self.stars[i] += (1.0 - p.return_fraction) * stars;
             self.out[i] += stars * self.wind[i];
             for (x, msun) in [(&mut made, stars), (&mut blown, stars * self.wind[i])] {
                 x.msun += msun;
@@ -131,6 +135,68 @@ impl Gas {
             }
         }
         [made, blown]
+    }
+
+    /// How wide the disc's stars lie: their scale length, kpc.
+    // plumbing: their mean turning over twice the speed.
+    pub fn stars_kpc(&self, speed: f64) -> Option<f64> {
+        let msun: f64 = self.stars.iter().sum();
+        let turn: f64 = self.stars.iter().zip(&self.mid).map(|(a, j)| a * j).sum();
+        (msun > 0.0).then(|| turn / msun / (2.0 * speed.max(1.0)))
+    }
+
+    /// The disc's stars settle: where they are too heavy for what holds them
+    /// to stay steady, a bar forms and their middle, the stars that turn
+    /// least, becomes bulge until the rest is steady (Croton et al. 2006,
+    /// doi:10.1111/j.1365-2966.2005.09675.x). Steady is Efstathiou, Lake and
+    /// Negroponte's: the top speed round the disc is `least` of
+    /// sqrt(G M / R_d) or more. `held(r)` is the square of the speed (km/s)
+    /// that everything but the disc gives at r kpc. Says what left.
+    // plumbing: takes the slowest bins one by one.
+    pub fn settle(&mut self, speed: f64, least: f64, held: &dyn Fn(f64) -> f64) -> Left {
+        let mut gone = Left::default();
+        let mut msun: f64 = self.stars.iter().sum();
+        let mut turn: f64 = self.stars.iter().zip(&self.mid).map(|(a, j)| a * j).sum();
+        // A disc's own pull peaks 2.2 scale lengths out, at 0.387 of G M / R_d
+        // (Freeman 1970).
+        let steady = |msun: f64, turn: f64| {
+            let kpc = turn / msun.max(1.0e-30) / (2.0 * speed.max(1.0));
+            let own = crate::galaxy::G_KPC * msun / kpc.max(1.0e-9);
+            held(2.2 * kpc) + 0.387 * own >= least * least * own
+        };
+        for i in 0..BINS {
+            if steady(msun, turn) {
+                break;
+            }
+            let (had, j) = (self.stars[i], self.mid[i]);
+            // All of this bin, or the share of it that is enough.
+            let (mut lo, mut hi) = (0.0, 1.0);
+            if steady(msun - had, turn - had * j) {
+                for _ in 0..20 {
+                    let mid = 0.5 * (lo + hi);
+                    if steady(msun - mid * had, turn - mid * had * j) {
+                        hi = mid;
+                    } else {
+                        lo = mid;
+                    }
+                }
+            }
+            let took = hi * had;
+            self.stars[i] -= took;
+            (msun, turn) = (msun - took, turn - took * j);
+            gone.msun += took;
+            gone.turn += took * j;
+        }
+        gone
+    }
+
+    /// Something else changed how many stars the disc has: an even share goes.
+    // plumbing: scales the bins.
+    pub fn now_has_stars(&mut self, msun: f64) {
+        let had: f64 = self.stars.iter().sum();
+        if had > 0.0 {
+            self.stars = self.stars.map(|x| x * msun.max(0.0) / had);
+        }
     }
 
     /// Something else changed how much gas there is in the disc or thrown out

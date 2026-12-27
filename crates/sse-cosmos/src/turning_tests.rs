@@ -226,9 +226,9 @@ fn am2_report() {
                 j / msun / sse_core::math::pow(10.0, want)
             };
             each.push(vec![
-                law(0.53, 2.71, &[4]),
+                law(0.53, 2.71, &[4, 5]),
                 law(1.02, 3.64, &[3]),
-                law(0.60, 2.77, &[3, 4]),
+                law(0.60, 2.77, &[3, 4, 5]),
                 r.pools[3][0] as f64 / r.pools[4][0] as f64,
                 sse_core::math::log10(n.stars),
                 disc / seen,
@@ -239,6 +239,8 @@ fn am2_report() {
                 disc / (edge * v),
                 turn_of(&r.pools[4]) / r.disc_gross,
                 r.pools[2][0] as f64 / r.pools[1][0] as f64,
+                n.bulge / n.stars,
+                n.disc_kpc,
             ]);
         }
         println!("{mass:.0e}");
@@ -256,6 +258,8 @@ fn am2_report() {
             "disc j/RV",
             "one way",
             "hot/halo",
+            "bulge share",
+            "disc kpc",
         ]
         .iter()
         .enumerate()

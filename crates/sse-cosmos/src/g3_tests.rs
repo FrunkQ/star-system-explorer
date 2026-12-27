@@ -262,7 +262,10 @@ pub(crate) fn milky_way_like(c: &Cosmology, w: &Web) -> (Galaxy, crate::rings::D
     // A seed whose galaxy has met nothing its own size since its youth, as
     // ours has not; "g3"'s lost its disc to a near equal 7.5 Gyr ago.
     let g = grid_seeded(c, w, 12.0, 12.0, 1.0, "b").remove(0).1;
-    assert!(g.now.bulge < 0.2 * g.now.stars, "a disc galaxy");
+    // The Milky Way's own bulge and bar hold 0.30 +- 0.06 of its stars (Bland-Hawthorn
+    // and Gerhard 2016), so a disc galaxy may have one; twice that is no disc.
+    let share = g.now.bulge / g.now.stars;
+    assert!(share < 0.45, "a disc galaxy, not {share:.2} bulge");
     let d = crate::rings::evolve(
         &g,
         &GalaxyParams::default(),
