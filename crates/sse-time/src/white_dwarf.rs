@@ -287,6 +287,8 @@ pub struct WhiteDwarfRow {
     /// Pressure (Pa) and density (kg/m3) where the light leaves.
     pub photosphere_pa: f64,
     pub photosphere_kg_m3: f64,
+    /// The share of its hydrogen that is in molecules there.
+    pub hydrogen_paired: f64,
     /// Rubble arriving now, kg/s.
     pub rubble_kg_s: f64,
     /// The class read off these facts, and why.
@@ -436,30 +438,98 @@ pub struct Surface {
     pub traces: Vec<Trace>,
     pub pressure_pa: f64,
     pub density_kg_m3: f64,
+    pub pairs: Pairs,
     /// The class read off these facts: a label, never fed back.
     pub class: sse_formation::spectral::StarClass,
+}
+
+/// Hydrogen's atoms and the molecules they make where the light leaves, each
+/// by its share of the gas's particles.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Pairs {
+    pub molecules: f64,
+    pub atoms: f64,
+    /// Particles for each atom there was: a pair is one where there were two.
+    pub particles_left: f64,
+}
+
+impl Pairs {
+    /// The share of the hydrogen that is in molecules.
+    pub fn share(&self) -> f64 {
+        let bound = 2.0 * self.molecules;
+        if bound > 0.0 {
+            bound / (bound + self.atoms)
+        } else {
+            0.0
+        }
+    }
+}
+
+/// How much hydrogen has paired up in a gas at `t` (K) with `n` particles in
+/// each cubic metre, `x` of whose atoms are hydrogen. Any gas: nothing here
+/// is about white dwarfs.
+// plumbing: reads hydrogen's row of the sheet and runs the two blocks on it
+pub fn hydrogen_pairs(t: f64, n: f64, x: f64) -> Result<Pairs, String> {
+    let row = sse_physics::row("substances", "h2").ok_or("no hydrogen on the sheet")?;
+    let breaks = &row["chemical"]["dissociation"];
+    let num = |v: &serde_json::Value| v.as_f64().ok_or("how hydrogen breaks is not on the sheet");
+    let list = |k: &str| -> Result<Vec<f64>, String> {
+        let l = breaks["partition"][k].as_array();
+        let l = l.ok_or("hydrogen's partition function is not on the sheet")?;
+        Ok(l.iter().map(num).collect::<Result<_, _>>()?)
+    };
+    let mut states: Vec<Row> = list("at_k")?.into_iter().zip(list("v")?).collect();
+    states.reverse();
+    let ev = sse_physics::constant_or_shipped("e").ok_or("no elementary charge on the sheet")?;
+    let atom = rb::particle_mass(rb::gas_weight("h").ok_or("no hydrogen atom")?);
+    let balance = block(
+        "sse.gas.dissociation_constant",
+        &[
+            num(&breaks["energy"]["v"])? * ev,
+            0.5 * atom,
+            num(&breaks["parts_weight"]["v"])?,
+            lerp(&states, t),
+            t,
+        ],
+    )?[0];
+    let r = block("sse.gas.paired_atoms", &[x, n, balance])?;
+    Ok(Pairs {
+        molecules: r[0],
+        atoms: r[1],
+        particles_left: r[2],
+    })
+}
+
+/// The share of its atoms each element is.
+fn atoms_of(gases: &BTreeMap<&'static str, f64>, traces: &[Trace]) -> BTreeMap<String, f64> {
+    let debris = rb::debris_elements();
+    let weight = |el: &str| {
+        rb::gas_weight(el)
+            .or_else(|| debris.iter().find(|x| x.0 == el).map(|x| x.2))
+            .unwrap_or(rb::CARBON_WEIGHT)
+    };
+    let mut atoms: BTreeMap<String, f64> = BTreeMap::new();
+    let traces = traces.iter().map(|t| (t.element.as_str(), t.mass_fraction));
+    for (el, x) in gases.iter().map(|(g, x)| (*g, *x)).chain(traces) {
+        *atoms.entry(el.to_string()).or_default() += x / weight(el);
+    }
+    let all: f64 = atoms.values().sum();
+    atoms.values_mut().for_each(|x| *x /= all);
+    atoms
 }
 
 impl Surface {
     /// The share of its particles each gas is, by the data sheet's names.
     pub fn makeup(&self) -> BTreeMap<String, f64> {
-        let debris = rb::debris_elements();
-        let weight = |el: &str| {
-            rb::gas_weight(el)
-                .or_else(|| debris.iter().find(|x| x.0 == el).map(|x| x.2))
-                .unwrap_or(rb::CARBON_WEIGHT)
-        };
-        let mut atoms: BTreeMap<String, f64> = BTreeMap::new();
-        for (el, x) in self.gases.iter().map(|(g, x)| (*g, *x)).chain(
-            self.traces
-                .iter()
-                .map(|t| (t.element.as_str(), t.mass_fraction)),
-        ) {
-            *atoms.entry(el.to_string()).or_default() += x / weight(el);
+        let mut parts = atoms_of(&self.gases, &self.traces);
+        if self.pairs.molecules > 0.0 {
+            parts
+                .values_mut()
+                .for_each(|x| *x /= self.pairs.particles_left);
+            parts.insert("h".into(), self.pairs.atoms);
+            parts.insert("h2".into(), self.pairs.molecules);
         }
-        let all: f64 = atoms.values().sum();
-        atoms.values_mut().for_each(|x| *x /= all);
-        atoms
+        parts
     }
 }
 
@@ -582,6 +652,13 @@ fn surface(
     } else {
         helium_photosphere(g, t, particle, &traces, s)?
     };
+    // What the hydrogen there has paired up into: the same pressure is then
+    // held by fewer, heavier particles, so the gas is denser.
+    let k_b =
+        sse_physics::constant_or_shipped("k_B").ok_or("no Boltzmann constant on the sheet")?;
+    let hydrogen_atoms = atoms_of(&gases, &traces).get("h").copied().unwrap_or(0.0);
+    let pairs = hydrogen_pairs(t, pressure_pa / (k_b * t), hydrogen_atoms)?;
+    let density_kg_m3 = density_kg_m3 / pairs.particles_left;
     let class = white_dwarf_class(
         t,
         &WhiteDwarfSurface {
@@ -596,6 +673,7 @@ fn surface(
         traces,
         pressure_pa,
         density_kg_m3,
+        pairs,
         class,
     })
 }
@@ -741,6 +819,7 @@ pub fn read(
             traces: x.traces,
             photosphere_pa: x.pressure_pa,
             photosphere_kg_m3: x.density_kg_m3,
+            hydrogen_paired: x.pairs.share(),
             rubble_kg_s: rubble,
             class: x.class.code,
             class_why: x.class.why,
@@ -768,6 +847,8 @@ pub fn read(
             "sse.gas.helium_minus_cross_section",
             "sse.air.rayleigh_cross_section",
             "sse.remnant.scattering_opacity",
+            "sse.gas.dissociation_constant",
+            "sse.gas.paired_atoms",
         ],
     })
 }
@@ -778,6 +859,7 @@ fn notes() -> Vec<String> {
         "the rubble is taken as CI chondrite; each element sinks in its own time, oxygen's read between carbon's and sodium's".into(),
         "the mixing, hydrogen opacity and retention tables are a published-table fallback for model atmosphere and envelope grids (fudge register F-WD1 and F-WD2)".into(),
         "a helium surface's density follows from the free electrons its traces give (Saha) and what they and the helium hold back at the wavelength that carries most heat; it is an ideal gas's, held at the densest that published models reach, and leaves out helium's own bound states, which matter above about 12000 K".into(),
+        "hydrogen's atoms pair into molecules where the gas is cool and crowded, by the balance of breaking and joining in an ideal gas; very dense helium shifts it, which is left out (fudge F-ND5m)".into(),
         "cooling is Mestel's law with the core's own ions (helium, carbon-oxygen or oxygen-neon); no crystallisation, phase separation or Debye cooling yet (F-S37)".into(),
         "the mixed mass and sinking times are Koester 2009's own tables, for a star of ordinary surface gravity (log g 8) between 6000 and 25000 K; a cooler or hotter one keeps the nearest row".into(),
     ]

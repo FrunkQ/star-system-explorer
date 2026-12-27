@@ -74,6 +74,8 @@ SOURCES = {
     "allard2023": ("Allard, N. F., Myneni, K., Blakely, J. N. and Guillon, G. 2023, A&A 674, A171: temperature and density dependence of line profiles of sodium perturbed by helium; half-widths of the D1 and D2 lines, eqs. 11 and 12", "10.1051/0004-6361/202346215", None, "verified"),
     "allard2024": ("Allard, N. F., Kielkopf, J. F., Myneni, K. and Blakely, J. N. 2024, A&A 683, A188: new theoretical study of potassium perturbed by He and a comparison to laboratory spectra; half-widths of the D1 and D2 lines, eqs. 2 and 3", "10.1051/0004-6361/202348711", None, "verified"),
     "abel2012": ("Abel, M., Frommhold, L., Li, X. and Hunt, K. L. C. 2012, J. Chem. Phys. 136, 044319: infrared absorption by collisional H2-He complexes at temperatures up to 9000 K and frequencies from 0 to 20 000 cm-1; computed, read from the HITRAN collision-induced absorption file H2-He_2011.cia (Richard, C. et al. 2012, J. Quant. Spectrosc. Radiat. Transf. 113, 1276), every 10 nm from 500 to 1000 nm at 17 of its 334 temperatures (handover/packages/ND2-data/h2-he-hitran2011.csv)", "10.1063/1.3676405", "https://hitran.org/data/CIA/main/H2-He_2011.cia", "verified"),
+    "barklem2016": ("Barklem, P. S. and Collet, R. 2016, A&A 588, A96: partition functions and equilibrium constants for diatomic molecules and atoms of astrophysical interest; hydrogen's dissociation energy (table 2), its partition function (table 6) and equilibrium constant (table 7) as printed at 100, 5000 and 10000 K", "10.1051/0004-6361/201526961", None, "verified"),
+    "huber1979": ("Huber, K. P. and Herzberg, G. 1979, Molecular Spectra and Molecular Structure IV. Constants of Diatomic Molecules, Van Nostrand Reinhold: hydrogen's vibration and rotation constants in its ground state", "10.1007/978-1-4757-0961-2", None, "unverified"),
     "nist-cccbdb": ("NIST Computational Chemistry Comparison and Benchmark Database, Release 22 (May 2022), list of experimental static dipole polarizabilities (in cubic angstroms; most from Olney, Cann, Cooper and Brion 1997, Chem. Phys. 223, 59)", None, "https://cccbdb.nist.gov/pollistx.asp", "verified"),
     "fray2009": ("Fray, N. and Schmitt, B. 2009, Planet. Space Sci. 57, 2053: sublimation of ices of astrophysical interest, a bibliographic review (recommended fits ln P[bar] = A0 + sum A_i / T^i; water by Feistel and Wagner 2007). Coefficients read from Lisse et al. 2021's reproduction of the table (SOM Table 2); which fit covers which range checked against each ice's triple point", "10.1016/j.pss.2009.09.011", None, "verified"),
     "lisse2021": ("Lisse, C. M. et al. 2021, Icarus 356, 114072: on the origin and thermal stability of Arrokoth's and Pluto's ices; Supplementary Online Material Table 2 reproduces Fray and Schmitt 2009's sublimation fits", None, "https://ntrs.nasa.gov/api/citations/20210019502/downloads/Supplementary%20Online%20Material%2020210019502.pdf", "verified"),
@@ -564,6 +566,34 @@ def pair_table(id_, partner, csv_name, src, note):
             "at_k": [float(h[1:]) for h in rows[0][1:]], "src": src, "note": note}
 
 
+H2_K = [100.0, 200.0, 300.0, 500.0, 1000.0, 1500.0, 2000.0, 2500.0, 3000.0, 3500.0, 4000.0, 4500.0, 5000.0, 6000.0, 7000.0, 8000.0, 10000.0]
+
+
+def diatomic_partition(temps, d0, we, wexe, weye, be, ae, de, spin_even, spin_odd):
+    """How many states a two-atom molecule has open at each temperature: its rotation and vibration levels summed up to
+    where it breaks (constants in cm-1), the nuclei's own spin weight divided out."""
+    c2 = 1.438776877
+    out = []
+    for t in temps:
+        total, ground = 0.0, None
+        for v in range(40):
+            x = v + 0.5
+            g = we * x - wexe * x * x + weye * x ** 3
+            ground = g if ground is None else ground
+            b, last = be - ae * x, -1.0
+            for j in range(100):
+                jj = j * (j + 1)
+                e = g - ground + b * jj - de * jj * jj
+                if e <= last or e > d0:
+                    break
+                last = e
+                total += (2 * j + 1) * (spin_odd if j % 2 else spin_even) * math.exp(-c2 * e / t)
+            if we - 2 * wexe * (x + 0.5) + weye * (3 * x * x + 3 * x + 1.25) <= 0:
+                break
+        out.append(float(f"{total:.5g}"))
+    return out
+
+
 def widened_by(gas, half_width_1e20, t_exponent, src, valid_k):
     """A line's widening by one gas from its published half-width at half depth, w = a 1e-20 n T^x cm-1 (n per cm3),
     as damping per neighbour at 1000 K: 4 pi c w, in m3 s-1."""
@@ -701,7 +731,15 @@ SUBSTANCES = [
               optical={**gas_optics(1.32e-4, [1.0, 0.0, 0.0], "kaye-laby", "unverified", *KING_ONE),
                        "absorption": [pair_table("h2.he-pair", "he", "h2-he-hitran2011.csv", "abel2012",
                                                  "Hydrogen molecules take light while helium atoms bump into them, red light far more than blue. It grows with both densities, so it counts in the crowded air of cool stars and hardly at all in thin air. Between two temperatures below about 1500 K the straight line used can be well off where the light taken is least; from 2000 K it is within about 6% on average. Hydrogen with hydrogen is not here: HITRAN's table of it stops at 1000 nm, redder than the eye sees.")]},
-              chemical={"states": {"gas": gibbs(0.0, 0.0, "convention"), "dissolved": gibbs(17.72, -4.18, T)}}),
+              chemical={"states": {"gas": gibbs(0.0, 0.0, "convention"), "dissolved": gibbs(17.72, -4.18, T)},
+                        "dissociation": {
+                            "into": ["h", "h"],
+                            "energy": val(4.478007, "eV", "barklem2016"),
+                            "parts_weight": val(4.0, "1", "barklem2016", note="two hydrogen atoms, each with two ways for its electron to spin"),
+                            "partition": {"at_k": H2_K, "v": diatomic_partition(H2_K, 36118.0, 4401.213, 121.336, 0.8129, 60.853, 3.062, 0.0471, 0.25, 0.75),
+                                          "src": "huber1979", "check": "computed", "also": ["barklem2016"],
+                                          "note": "hydrogen's levels summed here from its constants, spins of the nuclei divided out; within 0.5% of Barklem and Collet's printed values at 100, 5000 and 10000 K"},
+                        }}),
     substance("he", {"he": 1}, "helium", optical=gas_optics(3.5e-5, [1.0, 0.0, 0.0], "kaye-laby", "unverified", king_src="atom-isotropic")),
     # Fusion fuels (hull tanks, ship ranges). Formulas name the isotope, so the molar mass is the isotope's own.
     substance("d2", {"h2": 2}, "deuterium", "heavy hydrogen",

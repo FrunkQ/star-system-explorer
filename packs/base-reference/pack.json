@@ -15612,6 +15612,69 @@
          "at_k": 298.15
         }
        }
+      },
+      "dissociation": {
+       "into": [
+        "h",
+        "h"
+       ],
+       "energy": {
+        "v": 4.478007,
+        "unit": "eV",
+        "src": "barklem2016"
+       },
+       "parts_weight": {
+        "v": 4.0,
+        "unit": "1",
+        "src": "barklem2016",
+        "note": "two hydrogen atoms, each with two ways for its electron to spin"
+       },
+       "partition": {
+        "at_k": [
+         100.0,
+         200.0,
+         300.0,
+         500.0,
+         1000.0,
+         1500.0,
+         2000.0,
+         2500.0,
+         3000.0,
+         3500.0,
+         4000.0,
+         4500.0,
+         5000.0,
+         6000.0,
+         7000.0,
+         8000.0,
+         10000.0
+        ],
+        "v": [
+         0.66712,
+         1.3408,
+         1.9423,
+         3.1297,
+         6.1598,
+         9.41,
+         13.084,
+         17.333,
+         22.274,
+         28.015,
+         34.659,
+         42.297,
+         51.0,
+         71.746,
+         96.946,
+         126.31,
+         195.37
+        ],
+        "src": "huber1979",
+        "check": "computed",
+        "also": [
+         "barklem2016"
+        ],
+        "note": "hydrogen's levels summed here from its constants, spins of the nuclei divided out; within 0.5% of Barklem and Collet's printed values at 100, 5000 and 10000 K"
+       }
       }
      },
      "thermal": {
@@ -25393,6 +25456,12 @@
      "url": "https://arxiv.org/abs/1503.05905"
     },
     {
+     "id": "barklem2016",
+     "text": "Barklem, P. S. and Collet, R. 2016, A&A 588, A96: partition functions and equilibrium constants for diatomic molecules and atoms of astrophysical interest; hydrogen's dissociation energy (table 2), its partition function (table 6) and equilibrium constant (table 7) as printed at 100, 5000 and 10000 K",
+     "status": "verified",
+     "doi": "10.1051/0004-6361/201526961"
+    },
+    {
      "id": "beuthe2015",
      "text": "Beuthe, M. 2015, Icarus 248, 109: tides on Europa, the membrane paradigm (elastic ice's shear modulus and Poisson's ratio, Table 3)",
      "status": "unverified",
@@ -25805,6 +25874,12 @@
      "text": "Hirth, G. and Kohlstedt, D. 2003, in Inside the Subduction Factory, AGU Geophysical Monograph 138, 83: rheology of the upper mantle and the mantle wedge (creep laws, water weakening)",
      "status": "unverified",
      "doi": "10.1029/138GM06"
+    },
+    {
+     "id": "huber1979",
+     "text": "Huber, K. P. and Herzberg, G. 1979, Molecular Spectra and Molecular Structure IV. Constants of Diatomic Molecules, Van Nostrand Reinhold: hydrogen's vibration and rotation constants in its ground state",
+     "status": "unverified",
+     "doi": "10.1007/978-1-4757-0961-2"
     },
     {
      "id": "huber2009-water",

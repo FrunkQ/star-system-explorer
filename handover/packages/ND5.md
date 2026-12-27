@@ -73,8 +73,34 @@ Mean colour of the gallery's giant with no methane, linear red, green, blue, bef
 
 Jupiter from inside its air: red from below falls 0.9%; the faint red glow of the hot depths falls to about a third.
 
-**It changes no white dwarf yet.** Their recorded air counts atoms of hydrogen, and this needs molecules (H₂). How much
-hydrogen pairs up at a given heat and density is a step nobody has built; Orac or a later package can add it.
+It reached no white dwarf at first: their air counted atoms of hydrogen, and this needs molecules. That is the next part.
+
+## Hydrogen pairs up (third change)
+
+Looked for first: the app had one ionisation balance (`sse.gas.ionised_share`, this package) and reaction energies held
+at their 298 K enthalpy (`sse.chem.*`, for life in water). At 5000 K the second is about ten times out, so it could not be used.
+Two general formula blocks:
+
+- `sse.gas.dissociation_constant`: the density at which a two-part molecule breaks as often as it forms. At 5000 K it gives
+  10^6.5979 Pa for hydrogen, as Barklem and Collet 2016 print it.
+- `sse.gas.paired_atoms`: the shares of molecules and single atoms, for any share of the gas that can pair.
+
+The data sheet's `h2` row carries `chemical.dissociation` (energy, partition function). A white dwarf's air now lists `h2`
+beside `h`, its gas is denser by the pairing, and the class read gives `hydrogen_paired`. Hydrogen an author writes down stays as written.
+
+At log g 8, share of hydrogen in molecules, where the light leaves:
+
+| K | hydrogen on top | helium with hydrogen mixed in (2.7% of the atoms), and its density |
+|---|---|---|
+| 6000 | 79% | 22%, 14 kg/m3 |
+| 5000 | 95% | 75%, 81 kg/m3 |
+| 4500 | 98% | 91%, 268 kg/m3 |
+| 4000 | 99% | 98%, 1013 kg/m3 |
+
+**No star changes colour as shipped, and with a gas step hydrogen in helium changes it only a little:** in
+helium of 300 kg/m3 made up for the test, one molecule in a thousand particles moves blue against red by 0.2% at 6000 K, one
+in ten by 21%, and by 4% at 4000 K. Most of what the pair takes is in the infrared, past the table; the light it pushes back out bluer needs a
+whole model atmosphere, not one layer over a black body. Fudge F-ND5m has what else is left out.
 
 ## One job, one Accept, one Undo (ND5)
 
@@ -99,7 +125,7 @@ to a few billion years as the supply runs down. The design said "its belt fell i
 
 ## Goldens moved
 
-- `tests/golden/areas/remnants.jsonl`: the blocks listed and the notes; its stars all show hydrogen, so no figure moved.
+- `tests/golden/areas/remnants.jsonl`: the blocks listed, the notes, `hydrogen_paired`, and the density of cool hydrogen, by its pairing.
 - `tests/golden/time.json`: the manifest hash only. `tests/golden/reach/G/`: a file for each new block.
 - `tests/golden/areas/from-here.jsonl`: Jupiter from inside, by hydrogen with helium (above).
 - The core `contract.jsonl` did not move.

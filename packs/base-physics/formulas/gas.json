@@ -1328,6 +1328,233 @@
    }
   },
   {
+   "id": "sse.gas.dissociation_constant",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "dissociation_energy",
+     "letter": "D"
+    },
+    {
+     "port": "reduced_mass",
+     "letter": "mu"
+    },
+    {
+     "port": "parts_weight",
+     "letter": "Qp"
+    },
+    {
+     "port": "molecule_partition",
+     "letter": "Qm"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "constant",
+     "letter": "K"
+    }
+   ],
+   "constants": {
+    "h": "sheet/h",
+    "k_B": "constants/k_B"
+   },
+   "positive": [
+    {
+     "port": "reduced_mass",
+     "says": "reduced mass of the two parts"
+    },
+    {
+     "port": "molecule_partition",
+     "says": "open states of the molecule"
+    },
+    {
+     "port": "temperature",
+     "says": "temperature"
+    }
+   ],
+   "references": [
+    "Barklem, P. S. and Collet, R. 2016, Partition functions and equilibrium constants for diatomic molecules and atoms of astrophysical interest, A&A 588, A96. https://doi.org/10.1051/0004-6361/201526961"
+   ],
+   "shown": "K = n_A n_B / n_AB = (2π μ k_B T / h²)^(3/2) (Q_A Q_B / Q_AB) e^(−D/k_B T)",
+   "equation": {
+    "name": "How readily a molecule breaks in two at this heat",
+    "formula": "L = h / sqrt(2 * pi * mu * k_B * T)\nK = Qp / Qm * exp(-D / (k_B * T)) / L^3",
+    "inputs": {
+     "D": {
+      "kind": "gas.dissociation_energy",
+      "unit": "J",
+      "name": "energy to break the molecule in two"
+     },
+     "mu": {
+      "kind": "gas.reduced_mass",
+      "unit": "kg",
+      "name": "reduced mass of its two parts (half an atom's, where they are alike)"
+     },
+     "Qp": {
+      "kind": "gas.parts_weight",
+      "unit": "1",
+      "name": "open states of the two parts, multiplied together"
+     },
+     "Qm": {
+      "kind": "gas.molecule_partition",
+      "unit": "1",
+      "name": "open states of the molecule: how many ways it can turn, shake and spin at this heat"
+     },
+     "T": {
+      "kind": "star.effective_temperature",
+      "unit": "K",
+      "name": "temperature"
+     },
+     "h": {
+      "kind": "constant.h",
+      "unit": "J s",
+      "name": "Planck constant"
+     },
+     "k_B": {
+      "kind": "constant.k_B",
+      "unit": "J/K",
+      "name": "Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "K": {
+      "kind": "gas.dissociation_constant",
+      "unit": "m-3",
+      "name": "density at which breaking and joining balance"
+     }
+    },
+    "source": {
+     "text": "Barklem and Collet 2016, A&A 588, A96",
+     "doi": "10.1051/0004-6361/201526961",
+     "where": "the equilibrium constant of a diatomic molecule"
+    },
+    "explain": {
+     "curious": "Heat shakes molecules apart and crowding brings the pieces back together. This is the density at which the two are even: hotter gas needs far more crowding before it pairs up.",
+     "science": "The law of mass action for AB to A + B from the partition functions, as a number density. Ideal gas: very dense gas, where neighbours press on the molecule, shifts it."
+    },
+    "examples": [
+     {
+      "D": 7.174558182288437e-19,
+      "mu": 8.367664e-28,
+      "Qp": 4.0,
+      "Qm": 50.7619,
+      "T": 5000.0,
+      "K": 5.73954833816879e+25,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.gas.paired_atoms",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "atom_share",
+     "letter": "x"
+    },
+    {
+     "port": "particle_density",
+     "letter": "n"
+    },
+    {
+     "port": "dissociation_constant",
+     "letter": "K"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "molecules",
+     "letter": "y"
+    },
+    {
+     "port": "atoms",
+     "letter": "a"
+    },
+    {
+     "port": "particles_left",
+     "letter": "p"
+    }
+   ],
+   "references": [
+    "Barklem, P. S. and Collet, R. 2016, Partition functions and equilibrium constants for diatomic molecules and atoms of astrophysical interest, A&A 588, A96. https://doi.org/10.1051/0004-6361/201526961"
+   ],
+   "shown": "n_A² / n_AA = K, with x of all the atoms being A and n particles in each cubic metre",
+   "equation": {
+    "name": "How many of a gas's atoms have paired up",
+    "formula": "b = 4 * n * x + K\nq = b * b - 4 * (4 * n + K) * n * x * x\nm = if b > 0 then 2 * n * x * x / (b + sqrt(max(q, 0))) else 0\np = 1 - m\ny = m / p\na = max(x - 2 * m, 0) / p",
+    "inputs": {
+     "x": {
+      "kind": "gas.atom_share",
+      "unit": "1",
+      "name": "share of all the gas's atoms that can pair up with their own kind"
+     },
+     "n": {
+      "kind": "gas.partner_density",
+      "unit": "m-3",
+      "name": "particles in each cubic metre"
+     },
+     "K": {
+      "kind": "gas.dissociation_constant",
+      "unit": "m-3",
+      "name": "density at which breaking and joining balance"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "gas.molecule_share",
+      "unit": "1",
+      "name": "share of the particles that are pairs"
+     },
+     "a": {
+      "kind": "gas.free_atom_share",
+      "unit": "1",
+      "name": "share of the particles that are still single atoms of that kind"
+     },
+     "p": {
+      "kind": "gas.particles_left",
+      "unit": "1",
+      "name": "particles left for each atom there was"
+     }
+    },
+    "source": {
+     "text": "Barklem and Collet 2016, A&A 588, A96",
+     "doi": "10.1051/0004-6361/201526961",
+     "where": "the equilibrium constant, solved for one kind of atom pairing with itself"
+    },
+    "explain": {
+     "curious": "Every pair uses up two atoms and leaves one particle, so a gas that pairs up has fewer, heavier particles. A pinch of hydrogen in helium pairs far less than pure hydrogen does.",
+     "science": "Mass action at fixed pressure: with m pairs for each atom there was, K m (1 - m) = n (x - 2m)², solved for m. Other atoms are bystanders."
+    },
+    "examples": [
+     {
+      "x": 1.0,
+      "n": 1e+26,
+      "K": 1e+26,
+      "y": 0.38196601125010515,
+      "a": 0.6180339887498949,
+      "p": 0.7236067977499789,
+      "tolerance": 1e-09
+     },
+     {
+      "x": 0.0001,
+      "n": 1e+28,
+      "K": 1e+24,
+      "y": 2.5000833363427065e-05,
+      "a": 5.000083335648222e-05,
+      "p": 0.9999749997916626,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.gas.helium_minus_cross_section",
    "version": "1.0.0",
    "cost": "trivial",

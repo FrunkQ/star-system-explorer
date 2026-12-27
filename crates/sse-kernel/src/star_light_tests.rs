@@ -134,6 +134,22 @@ fn a_gas_step_gives_it_the_colour_its_own_air_leaves() {
     assert!(why.contains("mostly he") && why.contains(FLOW), "{why}");
 }
 
+/// A cool white dwarf's hydrogen is mostly molecules, with nothing said about
+/// it; a hot one's is not; and hydrogen somebody wrote down stays as written.
+#[test]
+fn a_cool_white_dwarfs_hydrogen_pairs_up() {
+    let share = |teff: f64, more: &[(&str, &str, J)]| {
+        let (_, s) = dwarf(&[light(), time()], teff, more);
+        ["h", "h2"].map(|g| s[&format!("atmosphere.composition.{g}")].as_f64())
+    };
+    let [h, h2] = share(4_500.0, &[]).map(Option::unwrap);
+    assert!(h2 > 5.0 * h && (h + h2 - 1.0).abs() < 1e-3, "{h} {h2}");
+    let [h, h2] = share(12_000.0, &[]).map(Option::unwrap);
+    assert!(h2 < 0.05 * h, "{h} {h2}");
+    let said = share(4_500.0, &[(SUN, "atmosphere.composition.h", json!(0.9))]);
+    assert_eq!(said, [Some(0.9), None]);
+}
+
 /// A star with no air known has none made up for it.
 #[test]
 fn an_ordinary_star_is_left_as_it_is() {

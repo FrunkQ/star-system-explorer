@@ -312,6 +312,30 @@ fn a_cool_helium_surface_is_as_dense_as_published_models() {
     assert!((p / ideal - 1.0).abs() < 1e-9);
 }
 
+/// Barklem and Collet 2016 print hydrogen's equilibrium constant at 5000 K as
+/// 10^6.5979 Pa (table 7) and 10^9.0232 Pa at 10000 K: held to them through
+/// the sheet's row. The rest follows: cool and crowded gas pairs up, hot or
+/// thin gas does not, and a pinch in helium pairs less than pure hydrogen.
+#[test]
+fn hydrogen_pairs_up_where_it_is_cool_and_crowded() {
+    let kb = 1.380649e-23;
+    for (t, log_pa) in [(5000.0, 6.5979), (10000.0, 9.0232)] {
+        let n = 1e27;
+        let p = hydrogen_pairs(t, n, 1.0).unwrap();
+        let held = p.atoms * p.atoms / p.molecules * n * kb * t;
+        assert!((m::log10(held) - log_pa).abs() < 0.005, "{t}: {held:e}");
+        assert!((p.atoms + p.molecules - 1.0).abs() < 1e-12);
+        assert!((p.particles_left * (1.0 + p.molecules) - 1.0).abs() < 1e-12);
+    }
+    let of = |t: f64, n: f64, x: f64| hydrogen_pairs(t, n, x).unwrap().share();
+    assert!(of(3000.0, 1e26, 1.0) > 0.9 && of(8000.0, 1e26, 1.0) < 0.1);
+    assert!(of(4000.0, 1e27, 1.0) > 2.0 * of(4000.0, 1e23, 1.0));
+    assert!(of(5000.0, 1e27, 1e-4) < 0.1 * of(5000.0, 1e27, 1.0));
+    assert_eq!(of(4000.0, 1e27, 0.0), 0.0);
+    // So cold that nothing breaks: every atom is paired.
+    assert!((of(30.0, 1e10, 1.0) - 1.0).abs() < 1e-9);
+}
+
 #[test]
 fn it_refuses_what_is_not_a_white_dwarf() {
     let s = settings();

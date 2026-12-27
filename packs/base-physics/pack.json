@@ -33812,6 +33812,233 @@
             "version": "1.0.0"
           },
           {
+            "constants": {
+              "h": "sheet/h",
+              "k_B": "constants/k_B"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 7.174558182288437e-19,
+                  "K": 5.73954833816879e+25,
+                  "Qm": 50.7619,
+                  "Qp": 4.0,
+                  "T": 5000.0,
+                  "mu": 8.367664e-28,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Heat shakes molecules apart and crowding brings the pieces back together. This is the density at which the two are even: hotter gas needs far more crowding before it pairs up.",
+                "science": "The law of mass action for AB to A + B from the partition functions, as a number density. Ideal gas: very dense gas, where neighbours press on the molecule, shifts it."
+              },
+              "formula": "L = h / sqrt(2 * pi * mu * k_B * T)\nK = Qp / Qm * exp(-D / (k_B * T)) / L^3",
+              "inputs": {
+                "D": {
+                  "kind": "gas.dissociation_energy",
+                  "name": "energy to break the molecule in two",
+                  "unit": "J"
+                },
+                "Qm": {
+                  "kind": "gas.molecule_partition",
+                  "name": "open states of the molecule: how many ways it can turn, shake and spin at this heat",
+                  "unit": "1"
+                },
+                "Qp": {
+                  "kind": "gas.parts_weight",
+                  "name": "open states of the two parts, multiplied together",
+                  "unit": "1"
+                },
+                "T": {
+                  "kind": "star.effective_temperature",
+                  "name": "temperature",
+                  "unit": "K"
+                },
+                "h": {
+                  "kind": "constant.h",
+                  "name": "Planck constant",
+                  "unit": "J s"
+                },
+                "k_B": {
+                  "kind": "constant.k_B",
+                  "name": "Boltzmann constant",
+                  "unit": "J/K"
+                },
+                "mu": {
+                  "kind": "gas.reduced_mass",
+                  "name": "reduced mass of its two parts (half an atom's, where they are alike)",
+                  "unit": "kg"
+                }
+              },
+              "name": "How readily a molecule breaks in two at this heat",
+              "outputs": {
+                "K": {
+                  "kind": "gas.dissociation_constant",
+                  "name": "density at which breaking and joining balance",
+                  "unit": "m-3"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/201526961",
+                "text": "Barklem and Collet 2016, A&A 588, A96",
+                "where": "the equilibrium constant of a diatomic molecule"
+              }
+            },
+            "id": "sse.gas.dissociation_constant",
+            "inputs": [
+              {
+                "letter": "D",
+                "port": "dissociation_energy"
+              },
+              {
+                "letter": "mu",
+                "port": "reduced_mass"
+              },
+              {
+                "letter": "Qp",
+                "port": "parts_weight"
+              },
+              {
+                "letter": "Qm",
+                "port": "molecule_partition"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "K",
+                "port": "constant"
+              }
+            ],
+            "positive": [
+              {
+                "port": "reduced_mass",
+                "says": "reduced mass of the two parts"
+              },
+              {
+                "port": "molecule_partition",
+                "says": "open states of the molecule"
+              },
+              {
+                "port": "temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "Barklem, P. S. and Collet, R. 2016, Partition functions and equilibrium constants for diatomic molecules and atoms of astrophysical interest, A&A 588, A96. https://doi.org/10.1051/0004-6361/201526961"
+            ],
+            "shown": "K = n_A n_B / n_AB = (2π μ k_B T / h²)^(3/2) (Q_A Q_B / Q_AB) e^(−D/k_B T)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "K": 1e+26,
+                  "a": 0.6180339887498949,
+                  "n": 1e+26,
+                  "p": 0.7236067977499789,
+                  "tolerance": 1e-9,
+                  "x": 1.0,
+                  "y": 0.38196601125010515
+                },
+                {
+                  "K": 1e+24,
+                  "a": 0.00005000083335648222,
+                  "n": 1e+28,
+                  "p": 0.9999749997916626,
+                  "tolerance": 1e-6,
+                  "x": 0.0001,
+                  "y": 0.000025000833363427065
+                }
+              ],
+              "explain": {
+                "curious": "Every pair uses up two atoms and leaves one particle, so a gas that pairs up has fewer, heavier particles. A pinch of hydrogen in helium pairs far less than pure hydrogen does.",
+                "science": "Mass action at fixed pressure: with m pairs for each atom there was, K m (1 - m) = n (x - 2m)², solved for m. Other atoms are bystanders."
+              },
+              "formula": "b = 4 * n * x + K\nq = b * b - 4 * (4 * n + K) * n * x * x\nm = if b > 0 then 2 * n * x * x / (b + sqrt(max(q, 0))) else 0\np = 1 - m\ny = m / p\na = max(x - 2 * m, 0) / p",
+              "inputs": {
+                "K": {
+                  "kind": "gas.dissociation_constant",
+                  "name": "density at which breaking and joining balance",
+                  "unit": "m-3"
+                },
+                "n": {
+                  "kind": "gas.partner_density",
+                  "name": "particles in each cubic metre",
+                  "unit": "m-3"
+                },
+                "x": {
+                  "kind": "gas.atom_share",
+                  "name": "share of all the gas's atoms that can pair up with their own kind",
+                  "unit": "1"
+                }
+              },
+              "name": "How many of a gas's atoms have paired up",
+              "outputs": {
+                "a": {
+                  "kind": "gas.free_atom_share",
+                  "name": "share of the particles that are still single atoms of that kind",
+                  "unit": "1"
+                },
+                "p": {
+                  "kind": "gas.particles_left",
+                  "name": "particles left for each atom there was",
+                  "unit": "1"
+                },
+                "y": {
+                  "kind": "gas.molecule_share",
+                  "name": "share of the particles that are pairs",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1051/0004-6361/201526961",
+                "text": "Barklem and Collet 2016, A&A 588, A96",
+                "where": "the equilibrium constant, solved for one kind of atom pairing with itself"
+              }
+            },
+            "id": "sse.gas.paired_atoms",
+            "inputs": [
+              {
+                "letter": "x",
+                "port": "atom_share"
+              },
+              {
+                "letter": "n",
+                "port": "particle_density"
+              },
+              {
+                "letter": "K",
+                "port": "dissociation_constant"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "y",
+                "port": "molecules"
+              },
+              {
+                "letter": "a",
+                "port": "atoms"
+              },
+              {
+                "letter": "p",
+                "port": "particles_left"
+              }
+            ],
+            "references": [
+              "Barklem, P. S. and Collet, R. 2016, Partition functions and equilibrium constants for diatomic molecules and atoms of astrophysical interest, A&A 588, A96. https://doi.org/10.1051/0004-6361/201526961"
+            ],
+            "shown": "n_A² / n_AA = K, with x of all the atoms being A and n particles in each cubic metre",
+            "version": "1.0.0"
+          },
+          {
             "cost": "trivial",
             "equation": {
               "examples": [
@@ -83239,6 +83466,20 @@
         "range": null
       },
       {
+        "description": "share of a gas's atoms that are of one kind",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.atom_share",
+        "range": null
+      },
+      {
         "description": "how the band strength follows temperature (0: not at all)",
         "dim": [
           0,
@@ -83309,6 +83550,34 @@
         "range": null
       },
       {
+        "description": "density at which a molecule's breaking and joining balance",
+        "dim": [
+          -3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.dissociation_constant",
+        "range": null
+      },
+      {
+        "description": "energy to break a molecule in two",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.dissociation_energy",
+        "range": null
+      },
+      {
         "description": "spread of the line in frequency from the atoms' thermal motion (one standard deviation)",
         "dim": [
           0,
@@ -83362,6 +83631,20 @@
           0
         ],
         "id": "gas.electrons_per_atom",
+        "range": null
+      },
+      {
+        "description": "share of a gas's particles that are single atoms of one kind",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.free_atom_share",
         "range": null
       },
       {
@@ -83533,6 +83816,34 @@
         "range": null
       },
       {
+        "description": "open states of a molecule at a temperature (its partition function)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.molecule_partition",
+        "range": null
+      },
+      {
+        "description": "share of a gas's particles that are one molecule",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.molecule_share",
+        "range": null
+      },
+      {
         "description": "natural damping rate of the line (from the levels' lifetimes)",
         "dim": [
           0,
@@ -83603,6 +83914,20 @@
         "range": null
       },
       {
+        "description": "particles left for each atom there was, once some have paired",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.particles_left",
+        "range": null
+      },
+      {
         "description": "number of partner particles per cubic metre",
         "dim": [
           -3,
@@ -83614,6 +83939,20 @@
           0
         ],
         "id": "gas.partner_density",
+        "range": null
+      },
+      {
+        "description": "open states of a molecule's two parts, multiplied together",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.parts_weight",
         "range": null
       },
       {
@@ -83698,6 +84037,20 @@
           0
         ],
         "id": "gas.rayleigh_cross_section",
+        "range": null
+      },
+      {
+        "description": "reduced mass of a molecule's two parts",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.reduced_mass",
         "range": null
       },
       {

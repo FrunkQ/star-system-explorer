@@ -91,10 +91,16 @@ pub(crate) fn makeup_given(row: &Row) -> Val {
 
 /// Write what a surface's light leaves through, beside what is known already.
 fn write_air(row: &mut Row, x: &Surface) {
+    // Somebody who says how much of it is hydrogen has said it whole: no
+    // molecules are made of it behind their back.
+    let hydrogen_said = row.contains_key(&format!("{SHARE}h"));
     let mut put = |k: String, v: f64| {
         row.entry(k).or_insert(f(v));
     };
     for (gas, share) in x.makeup() {
+        if gas == "h2" && hydrogen_said {
+            continue;
+        }
         put(format!("{SHARE}{gas}"), share);
     }
     put(PRESSURE.into(), x.pressure_pa);
