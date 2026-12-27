@@ -100,11 +100,11 @@
     },
     {
       "id": "ship",
-      "caption": "The Kittiwake is an armoured drop ship that lands on its own engines.",
+      "caption": "The Kittiwake is an armoured drop ship that lands on its own engines. It is already chosen, because this world has air.",
       "target": {
         "css": "[data-lander]"
       },
-      "turn": "Your turn: choose the Kittiwake.",
+      "turn": "Your turn: open the list to see what else can land.",
       "done": {
         "pressed": true
       }

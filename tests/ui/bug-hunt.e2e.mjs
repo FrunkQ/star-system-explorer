@@ -44,7 +44,7 @@ try {
   assert.match(found, /holds a dam 60 m high/);
   // A storm that brings heavy rain, not one that only passes by: over 20 mm a day where it is worst.
   assert.ok(Number(/with ([\d.]+) mm of rain a day/.exec(found)?.[1]) > 20, found);
-  // The set's drop ship, waiting in orbit, flies the drop in place of the stock capsule.
+  // The set's drop ship, waiting in orbit, flies the drop in place of the app's own craft.
   const lander = page.locator(`${surface} [data-lander]`);
   const flies = (id) => page.waitForFunction((v) => document.querySelector("[data-surface] [data-lander]")?.value === v, id, { timeout: 30000 }).catch(async () => assert.fail(`the lander is ${await lander.inputValue()}, not ${id}`));
   await flies("design:sse.starship-parts.dunlin");
@@ -77,9 +77,9 @@ try {
   // The two ships put in orbit are on the system chart, going round Samsa VI.
   await page.locator("[data-take-off]").click();
   // A lander chosen by hand stays.
-  await lander.selectOption("capsule");
+  await lander.selectOption("design:turnstone");
   await page.locator("[data-time='dusk']").click();
-  assert.equal(await lander.inputValue(), "capsule");
+  assert.equal(await lander.inputValue(), "design:turnstone");
   await go(page, "system");
   await shot(page, "4-in-orbit");
   // Back at the world with nothing looked for, the drop ship in orbit is the one offered.

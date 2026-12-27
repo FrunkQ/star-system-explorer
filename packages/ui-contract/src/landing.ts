@@ -114,28 +114,19 @@ export interface DescentPlan {
   at_s?: number;
 }
 
-/** The stock landers (base-nav pack `descent.landers`), by id; the kernel's plan names each in full. */
-export const STOCK_LANDERS = ["capsule", "mars-lander", "titan-probe", "moon-lander"] as const;
-export type StockLander = (typeof STOCK_LANDERS)[number];
-export const LANDER_WORDS: Record<StockLander, string> = { capsule: "Crew capsule", "mars-lander": "Heavy Mars lander", "titan-probe": "Titan probe", "moon-lander": "Airless lander" };
+/** The app's own designs (base-parts) a landing starts with when nobody has picked a craft: an open one where there is no air, and one that flies on its belly where there is. */
+export const DEFAULT_LANDERS = { airless: "turnstone", air: "kittiwake" } as const;
 
-/**
- * The stock lander a world's air suggests: none, an airless lander; thin (under a tenth of a bar), the Mars lander's
- * chute and engines; thick and cold enough for a long fall (over a bar at under 150 K), the Titan probe; else the
- * capsule. Only a first suggestion: the GM can pick any.
- */
-export function suggestLander(pressure_bar: number, t_surface_k: number): StockLander {
-  if (!(pressure_bar > 1e-4)) return "moon-lander";
-  if (pressure_bar < 0.1) return "mars-lander";
-  if (pressure_bar > 1 && t_surface_k < 150) return "titan-probe";
-  return "capsule";
+/** The design a world's air suggests: air under a ten-thousandth of a bar neither slows a craft nor heats it. Only a first suggestion: the GM can pick any. */
+export function suggestLander(pressure_bar: number): string {
+  return pressure_bar > 1e-4 ? DEFAULT_LANDERS.air : DEFAULT_LANDERS.airless;
 }
 
 /** A value written the same way whatever order its keys came in. */
 const written = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
 
 /**
- * The craft waiting overhead that can fly the drop, suggested before any stock lander: the first in orbit here that
+ * The craft waiting overhead that can fly the drop, suggested before the app's own: the first in orbit here that
  * names a design with `lander` figures or is built as one, else the first such design in the set the place was found
  * for. Null where neither has one. Only a suggestion, as `suggestLander` is.
  */
@@ -271,8 +262,10 @@ export interface LandingShow {
   /** The world's name as the table knows it. */
   label: string;
   site: { lat_deg: number; lon_deg: number; label: string };
-  /** A stock lander's id, or a lander object such as `{ ship }` (party.ts `partyLander`). */
+  /** A kernel template's id, or a lander object such as `{ ship }` (party.ts `partyLander`). */
   lander: string | Record<string, unknown>;
+  /** The design it is flown as, by id, so the landing's link names it. */
+  design?: string;
   /** choose (a site picked, not yet landing), flying (the descent playing) or down (on the ground). */
   phase: "choose" | "flying" | "down";
   /** How long the flown descent takes to play, and how far into it the GM is (0..1). */
@@ -405,14 +398,14 @@ export function landingTimeOf(hour_deg: number): LandingTime | null {
 
 /**
  * The site part of the Land screen's own link (LR5b): where the GM is landing, at which quick hour, in which lander
- * ("party" for the party's ship, else the stock lander's id), so the address bar, a bookmark or a kept beat brings the
+ * ("party" for the party's ship, else its design's id), so the address bar, a bookmark or a kept beat brings the
  * whole landing back. Null when the landing is not one.
  */
 export function landingLinkSite(show: unknown): Place["site"] | null {
   const s = landingShowOf(show);
   if (!s) return null;
   const time = landingTimeOf(s.hour_deg);
-  const lander = typeof s.lander === "string" ? s.lander : "ship" in s.lander ? "party" : null;
+  const lander = typeof s.lander === "object" && "ship" in s.lander ? "party" : typeof s.design === "string" ? s.design : null;
   const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
   return { lat_deg: r4(s.site.lat_deg), lon_deg: r4(s.site.lon_deg), ...(time ? { time } : {}), ...(lander ? { lander } : {}) };
 }

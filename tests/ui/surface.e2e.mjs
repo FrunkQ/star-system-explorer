@@ -2,7 +2,7 @@
 // [chromium firefox webkit] [--screens <dir>]. Add the sample Sol, pick Earth, open Land: the world's map shows
 // its landmarks; pressing one plans a descent with its verdict and dangers; Land plays the flown descent with the
 // kernel's log beside it; Skip puts the camera on the ground; walking moves it; Chart, True and Wireframe all draw
-// (Chart draws the ground as a shaded diagram); Take off returns to choosing. The Moon with a capsule is offered, failing, not refused.
+// (Chart draws the ground as a shaded diagram); Take off returns to choosing. The Moon is offered a craft that lands there on its engines.
 // The Ground level in the one frame (UF4): the map and the ground fill the picture, the site's card is the info panel, the
 // words and scale bar are the frame's, and the HUD's elements are ticked one by one from the HUD chip.
 import "./chart-first.mjs";

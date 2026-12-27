@@ -229,11 +229,15 @@ try {
   // LR5: a whole landing comes back from its link (a bookmark or a Playbook preset): site, hour and lander.
   const land = (await gm.evaluate(() => location.hash)).split("?")[0];
   assert.match(land, /~surface$/, `on the Land screen: ${land}`);
-  await gm.evaluate((h) => (location.hash = h), `${land}?site=-14.5,175.4&time=dusk&lander=capsule`);
+  await gm.evaluate((h) => (location.hash = h), `${land}?site=-14.5,175.4&time=dusk&lander=turnstone`);
   await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site") === "-14.50,175.40", null, { timeout: 30000 });
   await gm.waitForSelector("[data-times] [data-local-time]", { timeout: 30000 });
   await gm.waitForFunction(() => /^1[78]:/.test(document.querySelector("[data-times] [data-local-time]")?.textContent ?? ""), null, { timeout: 15000 });
-  assert.equal(await gm.locator("[data-lander]").inputValue(), "capsule");
+  assert.equal(await gm.locator("[data-lander]").inputValue(), "design:turnstone");
+  // A link made when the plain landers were offered still opens, on the craft suggested here.
+  await gm.evaluate((h) => (location.hash = h), `${land}?site=-14.5,174.4&time=dusk&lander=capsule`);
+  await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site") === "-14.50,174.40", null, { timeout: 30000 });
+  await gm.waitForFunction(() => document.querySelector("[data-lander]")?.value === "design:kittiwake", null, { timeout: 30000 });
 
   assert.deepEqual(errors, []);
   await browser.close();

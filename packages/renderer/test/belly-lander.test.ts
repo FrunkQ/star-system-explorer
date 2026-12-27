@@ -3,8 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { DEFAULT_LANDERS } from "../../ui-contract/src/index.ts";
 import { stencil } from "../src/livery.ts";
-import { Library, readLooks, bellyShip, craftLight, craftUp, filmView, onCraft, shipFooting, type BellyShip, type PosedShip } from "../src/index.ts";
+import { Library, readLooks, bellyShip, craftLight, craftUp, filmView, onCraft, shipFooting, touchdown, touchdownWords, type BellyShip, type PosedShip } from "../src/index.ts";
 
 const pack = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8"));
 const design = pack.provides.other.designs.find((d: { id: string }) => d.id === "kittiwake");
@@ -76,4 +77,26 @@ test("its livery is drawn from the library's own materials, and its number reads
   const s = stencil("7");
   const row = (y: number) => [...s.data.slice(y * s.w, (y + 1) * s.w)].filter((x) => x).length;
   assert.ok(row(s.h - 12) > 2 * row(12), "a seven is wide at the top");
+});
+
+test("the craft suggested on each kind of world is one of the app's own and can be flown down", () => {
+  for (const id of Object.values(DEFAULT_LANDERS)) {
+    const d = pack.provides.other.designs.find((x: { id: string }) => x.id === id);
+    assert.ok(d?.lander?.engine && d.lander.belly_down, id);
+    assert.ok(bellyShip(d.made.build, d.states, pack.provides.other.palette), `${id} is drawn from its own parts`);
+  }
+});
+
+test("the open lander stands on four feet, its engines clear of the ground and its middle between them", () => {
+  const d = pack.provides.other.designs.find((x: { id: string }) => x.id === "turnstone");
+  const open = bellyShip(d.made.build, d.states, pack.provides.other.palette) as BellyShip;
+  assert.equal(open.feet.length, 4);
+  assert.equal(open.jets.length, 4);
+  const floor = open.landed.bounds[0][2];
+  for (const f of open.feet) assert.ok(Math.abs(f[2] - floor) < 1e-6);
+  for (const j of open.jets) assert.ok(j.at[2] - floor > 0.5, `a nozzle ${(j.at[2] - floor).toFixed(2)} m up`);
+  assert.equal(open.landed.faces.tiles.length, 0, "nothing to shield it from: it meets no air");
+  const f = shipFooting({ surfaces: {}, bounds: [[0, 0, 0], [1, 1, 1]] } as never, open);
+  const slope = touchdown(f, 5.35, 0, [0, 0], (x) => 0.35 * x, { tilt_share: 0.4, reach_heights: 8 });
+  assert.match(touchdownWords(slope), /on its feet/);
 });

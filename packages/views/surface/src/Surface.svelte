@@ -28,7 +28,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
+  import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, landerOverhead, suggestLander, DEFAULT_LANDERS, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
   import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, showerOver, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
@@ -280,7 +280,7 @@
         ...(star_l > 0 ? { host_lsun: star_l / constant("L_sun") } : {}),
         ...(orbitA > 0 ? { orbit_m: orbitA } : {}),
       };
-      landerPick = untrack(() => partyHere) ? "party" : suggestLander(worldNow.pressure_bar, worldNow.t_k);
+      landerPick = untrack(() => partyHere) ? "party" : `design:${suggestLander(worldNow.pressure_bar)}`;
       landerChosen = false;
       setFound = [];
       // The aurora over the site (VP-AU7): the same plan as the Body globe's, from read_field and this air.
@@ -311,7 +311,8 @@
       const near = landmarks.find((l) => Math.abs(l.lat_deg - asked.lat_deg) < 0.05 && Math.abs(l.lon_deg - asked.lon_deg) < 0.05);
       site = { lat: asked.lat_deg, lon: asked.lon_deg, label: asked.next ?? (near ? (near.name ?? near.original_name) : "") };
       // The link's hour and lander, when it carries them (a bookmark or a Playbook preset of a whole landing, LR5).
-      if (asked.lander === "party" ? partyHere : (STOCK_LANDERS as readonly string[]).includes(asked.lander ?? "")) (landerPick = asked.lander!), (landerChosen = true);
+      // A craft this campaign does not have gives way to the suggestion once the designs are read.
+      if (asked.lander === "party" ? partyHere : asked.lander) (landerPick = asked.lander === "party" ? "party" : `design:${asked.lander}`), (landerChosen = true);
       askedTime = asked.time ?? null;
       ctx!.workspace.landing_site = null;
       if (asked.arrive) void land(asked.arrive);
@@ -360,16 +361,19 @@
     if (scout && phase !== "down" && site) return { lat: site.lat, lon: site.lon, height_m: hover ?? eyeM };
     return null;
   });
-  // The lander picked on the card: a stock one, or "party" for the party's ship. A seat flies the GM's.
-  let landerPick = $state<string>("capsule");
+  // The lander picked on the card: a design ("design:" and its id), or "party" for the party's ship. A seat flies the GM's.
+  let landerPick = $state<string>(`design:${DEFAULT_LANDERS.air}`);
   // Designs that can be flown down (a design with `lander` figures): the campaign's packs' first, then the app's own.
   let flown = $state.raw<ShipDesign[]>([]);
+  /** The designs have been asked for and answered, with some or with none. */
+  let flownRead = $state(false);
   $effect(() => {
     if (watching || !ctx) return;
     const base = ctx.session.stack().base;
     void readPartsFile().then((f) => {
       const all = [...packDesigns(base).map((x) => x.design), ...(f?.designs ?? [])].filter((d) => d.lander && "build" in d.made);
       flown = all.filter((d, i) => all.findIndex((x) => x.id === d.id) === i);
+      flownRead = true;
     });
   });
   // A drop ship waiting in orbit flies the drop, or the one in the set the place was found for, until the GM picks a
@@ -398,7 +402,15 @@
     if (d) landerPick = `design:${d.id}`;
   });
   const flownPick = $derived(flown.find((d) => `design:${d.id}` === landerPick) ?? null);
-  const landerKey = $derived(watching ? JSON.stringify(show?.lander ?? "capsule") : landerPick === "party" && partyHere ? JSON.stringify(partyLander(partyHere)) : flownPick ? JSON.stringify(flownPick.lander) : JSON.stringify(landerPick.startsWith("design:") ? "capsule" : landerPick === "party" ? "capsule" : landerPick));
+  // A link's craft that is not among the designs (one of a pack not loaded, or a craft no longer offered).
+  $effect(() => {
+    if (!flownRead || !world || flownPick || !landerPick.startsWith("design:")) return;
+    landerChosen = false;
+    landerPick = `design:${suggestLander(world.pressure_bar)}`;
+  });
+  /** A design is picked and its figures are still on their way: nothing is planned or drawn as another craft meanwhile. */
+  const landerDue = $derived(!watching && landerPick.startsWith("design:") && !flownRead);
+  const landerKey = $derived(watching ? JSON.stringify(show?.lander ?? "capsule") : landerPick === "party" && partyHere ? JSON.stringify(partyLander(partyHere)) : flownPick ? JSON.stringify(flownPick.lander) : JSON.stringify("capsule"));
   let plan = $state<DescentPlan | null>(null);
   let planning = $state(false);
   let planFailed = $state<string | null>(null);
@@ -407,6 +419,7 @@
     const s = site;
     const l = JSON.parse(landerKey) as string | Record<string, unknown>;
     const deck = JSON.parse(deckText) as LandingDeck | null;
+    const due = landerDue;
     void subjectKey;
     const sub = untrack(() => subject);
     const sys = system;
@@ -415,6 +428,7 @@
     planFailed = null;
     if (!s || !sub || !reads || scout) return;
     planning = true;
+    if (due) return;
     void reads.planDescent({ system: sys, body: sub.address, lat_deg: s.lat, lon_deg: s.lon, lander: l, ...(deck ? { deck } : {}) }).then((r) => {
       if (g !== pgen) return;
       planning = false;
@@ -1178,7 +1192,7 @@
   // The party's ship's own model on the ground (LR6b): the GM reads its numbers (the kernel's ship record, as Ships
   // and stations does), the kernel's ship_sums needs of it (SS1) and the build kept with the construct (CM14b: a ship is its parts),
   // and sends them with the landing; every screen builds it from the parts pack (a ship with no kept build opens as
-  // parts, as the ship builder opens it) and stands it on its tail where it came down. A stock lander keeps the stock shape.
+  // parts, as the ship builder opens it) and stands it on its tail where it came down. A design is built the same way.
   let ownModel = $state<{ ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json; parts?: Json } | null>(null);
   let mgen = 0;
   $effect(() => {
@@ -1269,6 +1283,7 @@
   type ShipsPack = { rules: DesignRules; styles: Record<string, ShipStyle>; palette: PartsPalette; library: Library };
   const SHIPS_PACK = "packs/base-ships.json";
   let shipsPack = $state.raw<ShipsPack | null>(null);
+  let shipsPackLost = $state(false);
   /** The palette with the parts a build brought from the campaign's packs laid over it. */
   const withParts = (pk: ShipsPack | null, parts: unknown): ShipsPack | null => (pk && parts ? { ...pk, palette: stackPalette(pk.palette, [{ provides: { other: { palette: { parts } } } }]) } : pk);
   $effect(() => {
@@ -1277,14 +1292,16 @@
     const read = (path: string) => fetch(new URL(path, document.baseURI)).then((r) => r.json());
     void Promise.all([read(SHIPS_PACK), readPartsFile()])
       .then(([p, q]: [{ provides: { other: { ship_design: DesignRules; ship_styles: Record<string, ShipStyle> } } }, PartsFile | null]) => q && (shipsPack = { rules: p.provides.other.ship_design, styles: p.provides.other.ship_styles, palette: q.palette, library: new Library(readLooks(p.provides.other as Record<string, unknown>)) }))
-      .catch(() => undefined);
+      .catch(() => (shipsPackLost = true));
   });
+  /** The picked design's own shape is still being read: nothing stands in for it meanwhile, unless its materials cannot be had. */
+  const shapeDue = $derived(!!flownPick && !shipsPackLost && (!ownModel || !shipsPack));
   /** It comes down belly first and stands on its feet (the lander's own word for it). */
   const bellyDown = $derived(plan?.lander["belly_down"] === true);
-  /** What its engines throw out: hydrogen alone leaves no soot to glow. */
+  /** What its engines throw out: hydrogen, alone or burnt with oxygen, leaves no soot to glow. */
   const exhaust = $derived.by<Exhaust>(() => {
     const fuels = (JSON.parse(modelText) as { build?: { fuels?: string[] } } | null)?.build?.fuels ?? [];
-    return fuels.length && fuels.every((x) => x === "hydrogen") ? "hydrogen" : "sooty";
+    return fuels.includes("hydrogen") && fuels.every((x) => x === "hydrogen" || x === "oxygen") ? "hydrogen" : "sooty";
   });
   /** Several surfaces' triangles as one list. */
   function joined(list: ({ positions: Float32Array; normals: Float32Array; indices: Uint32Array } | undefined)[]): PaintedPlate {
@@ -1419,10 +1436,10 @@
   /** The ship's own length, stern to bow, when it is drawn; else the stock shape's height from the lander's mass. */
   const shipLength = $derived(landerShip?.belly ? landerShip.belly.landed.bounds[1][2] - landerShip.belly.landed.bounds[0][2] : landerShip ? landerShip.mesh.bounds[1][0] - landerShip.mesh.bounds[0][0] : 0);
   /**
-   * Down: a few of its own heights west of the lander, facing it, so the ship that came down is in frame (LR6); or
+   * Down: a few of its own heights west of the lander, or off its bow when it lies along the ground, facing it, so the ship that came down is in frame (LR6); or
    * where the GM is standing.
    */
-  const landerH = $derived(plan ? (shipLength > 0 ? shipLength : landerHeightOf(plan.lander.mass_kg)) : 0);
+  const landerH = $derived(plan && !shapeDue ? (shipLength > 0 ? shipLength : landerHeightOf(plan.lander.mass_kg)) : 0);
   /** How large it is to a camera: its height, or most of its length where it lies along the ground. */
   const landerSize = $derived(landerShip?.belly ? Math.max(landerH, 0.6 * (landerShip.belly.landed.bounds[1][0] - landerShip.belly.landed.bounds[0][0])) : landerH);
   /** Which way what was come here to see lies from a point of the drawn ground (from east, anticlockwise), if anything was. */
@@ -1432,11 +1449,15 @@
     const east = (((site.see.lon - site.lon + 540) % 360) - 180) * m * Math.cos((site.lat * Math.PI) / 180);
     return Math.atan2((site.see.lat - site.lat) * m - at[1]!, east - at[0]!);
   }
+  /** How far round from its nose one stands to see a craft that lies along the ground. */
+  const OFF_BOW = (40 * Math.PI) / 180;
   /** Where to stand to see the lander: this far back, on the track that leaves its pad where one does (the one open line to it where a wood grows close), or once it is down on the pad beside it, where there is room. */
   function standBack(back: number, down = false): [x: number, y: number, ahead: number] {
     const at = touchdownNow()?.rest.at_m ?? [0, 0];
-    const far = standOnTrack(wornHere, [at[0], at[1]], back) ?? [at[0] - back, at[1]];
     const belly = down ? landerShip?.belly?.landed.bounds : undefined;
+    // A craft that lies along the ground, nose east, is seen from off its bow; end on it hides its own length.
+    const open: [number, number] = belly ? [at[0] + back * Math.cos(OFF_BOW), at[1] - back * Math.sin(OFF_BOW)] : [at[0] - back, at[1]];
+    const far = standOnTrack(wornHere, [at[0], at[1]], back) ?? open;
     if (!belly || !deckHere || Math.hypot(deckHere.at_m[0] - at[0], deckHere.at_m[1] - at[1]) > 1) return [far[0], far[1], 0];
     const by = standOnDeck(deckHere.deck.radius_m, Math.max(-belly[0][1], belly[1][1]), far[1] - at[1]);
     // So close to it, one looks between its middle and its nose to have both ends in view.
@@ -2777,6 +2798,7 @@
       label: subject.label,
       site: { lat_deg: site.lat, lon_deg: site.lon, label: site.label },
       lander: JSON.parse(landerKey) as string | Record<string, unknown>,
+      ...(flownPick ? { design: flownPick.id } : {}),
       phase: p,
       flight_s: flightS,
       ...(p === "flying" ? { fly_u: Math.round(flyU * 1000) / 1000, film: { camera: filmPick, pace: pacePick } } : {}),
@@ -3659,12 +3681,11 @@
       <h4>{site.label || "This spot"} <span class="quiet">{fmtLat(site.lat)}, {fmtLon(site.lon)}</span></h4>
       {#if choosing}
         {#if watching}
-          <p class="quiet" data-lander-shown>Lander: {typeof show?.lander === "string" ? (LANDER_WORDS[show.lander as keyof typeof LANDER_WORDS] ?? show.lander) : typeof show?.lander.name === "string" ? show.lander.name : "the party's ship"}</p>
+          <p class="quiet" data-lander-shown>Lander: {typeof show?.lander === "object" && typeof show.lander.name === "string" ? show.lander.name : "the party's ship"}</p>
         {:else}
         <label class="lander">Lander
           <select bind:value={landerPick} onchange={() => (landerChosen = true)} data-lander>
             {#if partyHere}<option value="party">{partyHere.name} (the party's ship)</option>{/if}
-            {#each STOCK_LANDERS as id (id)}<option value={id}>{LANDER_WORDS[id]}</option>{/each}
             {#each flown as d (d.id)}<option value="design:{d.id}">{d.name ?? d.id}</option>{/each}
           </select>
         </label>
