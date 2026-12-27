@@ -61,6 +61,59 @@ test("Ultra chosen on a WebGPU device draws Land at Ultra, not High", async () =
   assert.equal(r.settings().tier, "gpu-ultra");
 });
 
+const LAND: RecipeDoc = JSON.parse(readFileSync(new URL("../src/recipes/land-true.json", import.meta.url), "utf8"));
+
+test("Full chosen on Land keeps its plants however slow the frames: only the drawn size goes", async () => {
+  const { GROUND_MARCH, clipmapTier } = await import("../src/ground-clipmap.ts");
+  for (const [choice, backend, tier] of [["full", "webgl2", "gpu-high"], ["ultra", "webgpu", "gpu-ultra"]] as const) {
+    const d = stub(4, choice);
+    d.caps = async () => ({ ...caps, backend, compute: backend === "webgpu" });
+    const r = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, backend, source: "render.land", device: d });
+    await r.place();
+    for (let i = 0; i < 200; i++) r.frame(900, i * 900);
+    const s = r.settings();
+    assert.equal(s.tier, tier);
+    assert.equal(s.render_scale, 0.5);
+    const plants = GROUND_MARCH[clipmapTier(s.tier)].plants;
+    assert.ok(plants.cards > 0 && plants.shapes > 0 && plants.bush_m > 0);
+    assert.equal(r.status().level, r.status().max, "and it knows it is at its floor");
+    assert.equal(r.status().lowered, null, "nothing chosen was taken away");
+    assert.equal(r.status().badge.reduced, true, "the smaller drawing is still said");
+  }
+});
+
+test("Auto lowered to Light on Land says what is no longer drawn, for slow frames and after the heat watch", async () => {
+  const d = stub(0.5);
+  const r = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, backend: "webgl2", source: "render.land", device: d });
+  await r.place();
+  assert.equal(r.settings().tier, "gpu-high");
+  assert.equal(r.status().lowered, null);
+  let t = 0;
+  while (r.settings().tier === "gpu-high" && t < 60_000) r.frame(40, (t += 40));
+  assert.match(r.status().lowered ?? "", /Dropped to Light: plants and loose rocks are not drawn one by one/);
+  // The third step inside a minute lowers the visit: Light is now where it is placed, and it still says so.
+  await new Promise((res) => setTimeout(res, 0));
+  await r.place();
+  assert.equal(d.heatCeiling(), "gpu-basic");
+  assert.match(r.status().lowered ?? "", /plants and loose rocks/);
+  // A device whose own speed earns Light had nothing taken away.
+  const slow = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, backend: "webgl2", source: "render.land", device: stub(4) });
+  await slow.place();
+  assert.equal(slow.settings().tier, "gpu-basic");
+  assert.equal(slow.status().lowered, null);
+});
+
+test("hitches on a quick device (ground baked, a base set down) never cost Land its tier", async () => {
+  const d = stub(0.5);
+  const r = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, backend: "webgl2", source: "render.land", device: d });
+  await r.place();
+  let t = 0;
+  for (let i = 0; i < 1200; i++) r.frame(i % 60 === 30 ? 240 : 12, (t += 12));
+  assert.equal(r.settings().tier, "gpu-high");
+  assert.equal(r.status().level, 0);
+  assert.equal(d.heatCeiling(), null);
+});
+
 test("placed by speed: a quick WebGL2 device at High, a slow one at Light", async () => {
   const fast = new TrueRun({ recipe: SYSTEM_TRUE, library: LIBRARY, pixels: PIXELS, backend: "webgl2", source: "render.system", device: stub(0.5) });
   await fast.place();

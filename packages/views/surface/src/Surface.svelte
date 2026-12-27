@@ -1690,6 +1690,9 @@
         const q = look === "true" ? st.quality : null;
         const said = q ? `${q.tier}|${q.level}|${q.rest}|${q.rest_frames}` : "";
         if (said !== quality) quality = said;
+        if ((q?.lowered ?? null) !== lowered) lowered = q?.lowered ?? null;
+        const how = q ? [q.note, ...q.badge.detail].join(" ") : "";
+        if (how !== drawnHow) drawnHow = how;
       },
     });
     groundStage = s;
@@ -1715,6 +1718,12 @@
 
   /** The quality controller's place for True (tier|level|rest|frames), on the canvas for tests and measuring. */
   let quality = $state("");
+  /** What Auto has stopped drawing here to keep the picture moving, in the controller's words; null when nothing. */
+  let lowered = $state<string | null>(null);
+  /** Why it is drawn at this quality, and what was reduced, for the note. */
+  let drawnHow = $state("");
+  /** The tier that draws no single plant (ground-plants.ts PLANT_REACH). */
+  const plantless = $derived(planted && quality.startsWith("gpu-basic"));
   /**
    * The meshes and the baked ground (GU2). True and Wireframe draw the baked ground round the eye over the far
    * ground, with the sea as its own surface over it; the 3D diagram draws the kernel's ground alone (near and far),
@@ -2991,7 +3000,7 @@
     {#if world && !world.air}No air: the sky is black and nothing dims the far ground.{:else}Sky from the kernel's air optics, its light scattered many times{hazeNow ? ", with today's dust and haze over the site from the weather, each colour scattered and absorbed by the grains" : ""}.{/if}
     {#if look === "true" && auroraSays}<span data-aurora-sky>{auroraSays}</span>{/if}
     {#if seaNow}{seaNow.line ?? ""}{seaNow.line ? "." : ""} {seaOptics ? `${seaWords(seaOptics.optics, seaOptics.missing)} ` : ""}{seaOptics?.optics.trains ? `The sea is drawn as the kernel's own ${seaOptics.optics.trains.length} wave trains for this liquid` : "The sea is drawn as a few wave trains of that height and period round the wind"}{seaOptics?.optics.whitecap_fraction ? `, white with froth over ${Math.round(seaOptics.optics.whitecap_fraction * 100)}% of it` : ""}; the tide stands {Math.abs(seaNow.tide_m).toFixed(2)} m {seaNow.tide_m >= 0 ? "above" : "below"} mean sea level.{/if}
-    {#if watching}The sun stands where the game master's clock puts it, local time {localTime}.{:else if clock}The sun stands where {subject?.label}'s spin and its place on its orbit put it at the time in view: local time {localTime}{clock.solar_day_s === Infinity ? " (it keeps one face to its star)" : ""}, declination {sunDecl.toFixed(1)}°{shift ? `, moved ${shift > 0 ? "+" : ""}${shift} local h by hand` : ""}.{:else}The world's spin is not on record, so the hour is chosen by hand and the sun stands as at an equinox.{/if} Drawn on {reason}.
+    {#if watching}The sun stands where the game master's clock puts it, local time {localTime}.{:else if clock}The sun stands where {subject?.label}'s spin and its place on its orbit put it at the time in view: local time {localTime}{clock.solar_day_s === Infinity ? " (it keeps one face to its star)" : ""}, declination {sunDecl.toFixed(1)}°{shift ? `, moved ${shift > 0 ? "+" : ""}${shift} local h by hand` : ""}.{:else}The world's spin is not on record, so the hour is chosen by hand and the sun stands as at an equinox.{/if} Drawn on {reason}.{#if drawnHow}{" "}<span data-drawn-how>{drawnHow}{#if plantless && !lowered}{" "}At Light no plant is drawn on its own, only their colour on the ground.{/if}</span>{/if}
   </p>
 {/snippet}
 
@@ -3047,6 +3056,9 @@
       {#if then?.gone && subject}
         <!-- GD1: a look ahead took the world itself. -->
         <p class="gone" role="status" data-then-gone={then.gone}>{then.gone === "swallowed" ? `${starName} has swallowed ${subject.label}. There is no ground left to stand on.` : `${subject.label} has left ${starName} for the dark between the stars.`}</p>
+      {/if}
+      {#if lowered && hud && using === "gpu"}
+        <p class="lowered" role="status" data-quality-lowered>{lowered} To keep them, set Quality in Performance to Full.</p>
       {/if}
       {#if hud}
         <!-- The one HUD's elements on the ground (19.3, 21.5), each by its own tick: the compass and ranges are the grid
@@ -3359,6 +3371,20 @@
     font-size: 0.85em;
     color: var(--sse-ink);
     background: color-mix(in srgb, var(--sse-ground) 70%, transparent);
+    padding: 4px 8px;
+    pointer-events: none;
+  }
+  .lowered {
+    position: absolute;
+    left: 50%;
+    top: 8px;
+    translate: -50% 0;
+    width: max-content;
+    max-width: min(34rem, 45%);
+    margin: 0;
+    font-size: 0.85em;
+    color: var(--sse-ink);
+    background: color-mix(in srgb, var(--sse-ground) 75%, transparent);
     padding: 4px 8px;
     pointer-events: none;
   }

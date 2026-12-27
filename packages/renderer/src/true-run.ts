@@ -8,9 +8,9 @@
 import type { Tier } from "../../ui-contract/src/index.ts";
 import { perf } from "../../ui-contract/src/index.ts";
 import { displayRefresh, judgedBudget, type DisplayRefresh } from "./display-refresh.ts";
-import { badge, Governor, type Badge } from "./governor.ts";
-import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, plan, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
-import { place, type Capabilities, type Placement, type ProbeResult, type QualityChoice } from "./probe.ts";
+import { badge, Governor, sureOf, type Badge } from "./governor.ts";
+import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, plan, TIER_ORDER, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
+import { place, tierWords, type Capabilities, type Placement, type ProbeResult, type QualityChoice } from "./probe.ts";
 import { REST_FRAMES, RestClock, type RestState } from "./still.ts";
 import * as dev from "./device.ts";
 
@@ -28,6 +28,9 @@ export interface TrueStatus {
   level: number;
   max: number;
   badge: Badge;
+  /** What the person should be told when Auto draws a plainer tier than this device was placed at, for its frames or its
+   * heat: what that leaves out. Null when nothing was lowered, and always null for a tier they chose. */
+  lowered: string | null;
   /** Why this tier: the placement's own words. */
   note: string;
   ewma_ms: number;
@@ -87,12 +90,16 @@ export class TrueRun {
   #disposed = false;
   /** The heat watch has just lowered the ceiling: the next placement starts no larger than what is drawn now. */
   #lowered = false;
+  /** The tier was chosen (the person's Quality, or a forced tier): slow frames are met with a smaller picture, never with
+   * a tier that leaves things out (27 Dec 2026: a German forest with Quality at Full had no trees). */
+  #held = false;
   readonly rest = new RestClock({ frames: 0 });
 
   constructor(o: TrueRunOptions) {
     this.#o = o;
     this.#dev = o.device ?? DEVICE;
     this.#tier = o.tier ?? (o.recipe.tiers.includes("gpu-basic") ? "gpu-basic" : o.recipe.tiers[0]!);
+    this.#held = !!o.tier;
     this.#gov = this.#newGovernor();
     this.#plan = plan(o.recipe, o.library, this.#tier, 0);
     this.#unsub = this.#dev.onChange(() => void this.place());
@@ -108,7 +115,7 @@ export class TrueRun {
   }
 
   #newGovernor(level = 0) {
-    return new Governor(maxLevel(this.#o.recipe, this.#tier), { budget_ms: this.#judged(this.#tier) }, level);
+    return new Governor(maxLevel(this.#o.recipe, this.#tier, this.#held), { budget_ms: this.#judged(this.#tier), sure: sureOf(this.#tier) }, level);
   }
 
   /** Place the view by the device (again). Resolves when placed; the probe may place it once more later. */
@@ -126,8 +133,9 @@ export class TrueRun {
     if (this.#disposed) return;
     if (!o.recipe.tiers.includes(tier)) tier = o.recipe.tiers.find((t) => t !== "still") ?? tier;
     const changed = tier !== this.#tier;
+    this.#held = !!o.tier || this.#placed?.by === "choice";
     this.#tier = tier;
-    if (changed || this.#gov.max !== maxLevel(o.recipe, tier)) this.#gov = this.#newGovernor(changed && this.#lowered ? this.#noLarger(this.#plan.render_scale) : 0);
+    if (changed || this.#gov.max !== maxLevel(o.recipe, tier, this.#held)) this.#gov = this.#newGovernor(changed && this.#lowered ? this.#noLarger(this.#plan.render_scale) : 0);
     this.#lowered = false;
     this.#replan();
     this.rest.aim(REST_FRAMES[tier], 0);
@@ -137,13 +145,18 @@ export class TrueRun {
   /** The richest level of this tier drawn no larger than this. A lower tier entered at its top drew the whole view again,
    * at a slower tier's budget: the step meant to spare the device gave it twice the pixels (UR3e, on Alex's PC). */
   #noLarger(scale: number): number {
-    const max = maxLevel(this.#o.recipe, this.#tier);
-    for (let l = 0; l < max; l++) if (plan(this.#o.recipe, this.#o.library, this.#tier, l).render_scale <= scale) return l;
+    const max = maxLevel(this.#o.recipe, this.#tier, this.#held);
+    for (let l = 0; l < max; l++) if (this.#at(l).render_scale <= scale) return l;
     return max;
   }
 
+  /** What a level of this placement draws. */
+  #at(level: number): Plan {
+    return plan(this.#o.recipe, this.#o.library, this.#tier, level, {}, this.#held);
+  }
+
   #replan() {
-    this.#plan = plan(this.#o.recipe, this.#o.library, this.#tier, this.#gov.level);
+    this.#plan = this.#at(this.#gov.level);
   }
 
   /** The view resized or changed recipe: the governor starts again from the top of the new placement. */
@@ -198,7 +211,7 @@ export class TrueRun {
     this.#gov.budget_ms = this.#judged(this.#tier);
     const est = estimateMs(this.#plan, this.#o.library, this.#o.pixels, {}, dev.speedNow()?.factors ?? null);
     const ratio = est > 0 && Number.isFinite(this.#gov.ewma) ? this.#gov.ewma / est : null;
-    const move = this.#gov.sample(ms, (lv) => (ratio === null ? null : estimateMs(plan(this.#o.recipe, this.#o.library, this.#tier, lv), this.#o.library, this.#o.pixels) * ratio));
+    const move = this.#gov.sample(ms, (lv) => (ratio === null ? null : estimateMs(this.#at(lv), this.#o.library, this.#o.pixels) * ratio));
     if (!move) return false;
     this.#replan();
     if (move === "down" && !this.#o.tier && this.#dev.heatDown(now, this.#tier)) {
@@ -209,6 +222,17 @@ export class TrueRun {
     return true;
   }
 
+  #loweredSays(): string | null {
+    const placed = this.#placed;
+    if (this.#held || !placed) return null;
+    const { recipe } = this.#o;
+    const rank = (t: Tier) => TIER_ORDER.indexOf(t);
+    const best = TIER_ORDER.find((t) => t !== "still" && rank(t) >= rank(placed.earned) && recipe.tiers.includes(t));
+    const now = this.#plan.tier;
+    if (!best || rank(now) <= rank(best)) return null;
+    return recipe.degrade.find((d) => "tier" in d && d.tier === now)?.says ?? `Dropped to ${tierWords(now)}.`;
+  }
+
   status(): TrueStatus {
     const p = this.#plan;
     const budget = this.#judged(this.#tier);
@@ -217,6 +241,7 @@ export class TrueRun {
       level: p.level,
       max: this.#gov.max,
       badge: badge({ reductions: p.reductions, ewma_ms: this.#gov.ewma, budget_ms: budget, lift: this.#o.recipe.lift, at_floor: p.level >= this.#gov.max }),
+      lowered: this.#loweredSays(),
       note: this.#o.tier ? `Drawn at ${this.#o.tier} as set, not by this device's own choice.` : (this.#placed?.note ?? "Placing…"),
       ewma_ms: this.#gov.ewma,
       budget_ms: budget,

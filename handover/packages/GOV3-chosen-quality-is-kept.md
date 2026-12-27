@@ -1,0 +1,49 @@
+# GOV3: a quality you chose is kept, a hitch is not a slow device (27 Dec 2026)
+
+Alex, 27 Dec 2026: "on all the base shots on earth etc... no vegetation - we dont have on earth?", with a picture from his
+own PC: a base in Germany, where forest closes the sky, on bare green ground. Light draws no single plant
+(`PLANT_REACH.basic`, agreed for phones), and the ground had dropped to Light. Three causes, all in the choosing of the tier:
+
+1. **A chosen quality was only a starting place.** Set to Full, slow frames still walked the recipe's steps, one of which is
+   "drop to Light". Now a tier the person chose, or a view forces, is held (`stepsFrom(..., held)` in `recipe.ts`): the
+   steps that change tier are skipped and only the drawn size and the glare give way. The Body globe's own governor
+   follows the same rule. Auto is unchanged.
+2. **Loading was read as a slow device, then as a hot one.** Measured on Alex's PC (main, Auto, Germany, 27 Dec): both the
+   AMD 890M and the RTX 4070 were placed at Ultra; while the ground was read the page stalled for up to 5 s at a time with
+   runs of 0.1 to 0.5 s frames between, the governor took five steps in seconds, and the heat watch (three steps in a
+   minute) held the visit at Light after 13.5 s and 9.3 s, the last step for one frame of about 100 ms. Both then ran at
+   60 a second. Now a single hitch takes no step anywhere (two slow frames together, or half of them, or a quarter over a
+   longer spell); and where the device was measured quick (placed at Full or Ultra, `sureOf`) the slow frames must
+   keep coming, 24 of them and a full second, before a step. So the heat watch hears only of real slowness. Light and
+   unmeasured devices still give way after two long frames, so a press on a slow GPU waits no longer than before. The
+   stage also takes GOV2's `FrameTimes`, so a lone gap over 250 ms is a pause there as it is on the globe.
+3. **Nothing said so.** `TrueStatus.lowered` says what Auto has stopped drawing, in the recipe step's own words, also after
+   the heat watch has made Light the place it starts from. The ground shows it as a line on the picture (with the HUD), and
+   its note says why the picture is drawn as it is.
+
+## Checks
+
+- `true-run.test.ts`: Full and Ultra keep their tier and plants at 900 ms a frame; Auto lowered says what is gone, for
+  frames and for heat, and a device placed at Light by its own speed does not; hitches never cost a quick device its tier.
+- `ground-plants.test.ts`: a wood at Full after a hundred slow frames draws trees, far cards and bushes; Light draws none.
+- `governor.test.ts`: single hitches of 60, 120 and 240 ms take no step; frames slow half the time, or one in four, do.
+- `governor.test.ts` also plays the bursts measured on the PC: no step when measured quick; down within two seconds when
+  every frame, or every other, stays slow.
+- Each was seen red with the change taken out. No limit, budget or press time was changed, nor what Light draws.
+
+## The rain disagreement (looked into, not changed)
+
+Living cover and the weather card read the same band rain. Living cover then takes off what the place loses by lying inland
+(`layers.wetness(d) / band_wetness(lat)`, `living.rs`); the weather card (`sse-weather/src/place.rs`) does not. Year means:
+
+| Place | Card, mm a day | Water the ground gives up, mm a day | Moisture (given up / could be) |
+|---|---|---|---|
+| Kansas 38, -98 | 1.62 | 0.13 | 0.05 |
+| Iowa 42, -93 | 1.22 | 0.15 | 0.06 |
+| Ohio 40, -83 | 1.42 | 0.13 | 0.05 |
+| Germany 51.07, 9.99 | 3.95 | 1.81 | 0.87 |
+| Sahara 23, 10 | 0.15 | 0.03 | 0.01 |
+
+So there is one rain climate, and the card leaves out how far inland the place is; the inland drying itself is far too
+strong over North America. Making the card agree today would only show the wrong, near rainless figure in both places. It
+belongs with the inland rain fix in the core lane: mend that first, then have the card read the same place share.
