@@ -65,6 +65,13 @@ ground was laid again only for a thousandth of the sea, metres of depth, so a be
 centimetres. The stars and a dying star's cloud stopped at the level line while the land's far edge stands below it, a dark
 strip: all the sky now ends where the star's disc does (`overLand`).
 
+**The giant's edge, 27 Dec.** The ground's sky cut a swollen star to a circle, though its own cells lift and drop its edge
+(`star.ts` `lumps`): where it dropped, a flat sliver stood in the sky. The face now brings its own edge and the glow round it,
+the same picture as from space (`starFaceTexels`, `round`; `star-face-edge.test.ts`). The sea is laid to a millionth.
+
+**Filming a sea that leaves.** Ixora's sea starts to fall at 4,615.7227 million years and is off a beach 14,000 years later,
+just before step 1. `--between "0-1*150^0.0002,1-2*100"` gives that slide about 70 pictures; `^0.5` gave it none.
+
 **What the next package needs.** One kernel answer to "this world at this date" (Alex, 21:26: "yes to all", question 5): the
 accounts' sea, air, gases and warmth, which today only `read_living_cover` gives, read by the card, the globe, the climate
 and the ground alike.

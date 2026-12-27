@@ -3098,8 +3098,8 @@
     if (starSeenH !== f.height) starSeenH = f.height;
     const t = starTime(f.now);
     const px = (2 * Math.asin(world.sun_radius) * f.height) / LAND_FOV;
-    const { face } = liveFace(`land:${starLive.address}`, starLive, { px, t, clock: starRate, ...(starFilmed === null ? { span: starRate / STAR_PICTURES_PER_S, calm } : { span: 0, calm: false, fine: true }), disc: 0.96 });
-    return { key: `${face.key}:${face.version}`, width: face.width, data: face.data, disc: face.disc };
+    const { face } = liveFace(`land:${starLive.address}`, starLive, { px, t, clock: starRate, ...(starFilmed === null ? { span: starRate / STAR_PICTURES_PER_S, calm } : { span: 0, calm: false, fine: true }) });
+    return { key: `${face.key}:${face.version}`, width: face.width, data: face.data, disc: face.disc, round: face.round };
   }
   /** One frame of the ground on the stage's renderer; `rest` while it sharpens (True). */
   function drawGround(f: StageFrame, rest: RestStep | null): boolean | "part" | "held" {
