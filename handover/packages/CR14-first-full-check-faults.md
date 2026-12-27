@@ -24,7 +24,8 @@ Tully-Fisher slope in `structure.rs`, which is Lelli et al. 2019's (3.85 ± 0.09
 
 ## The second list (the rest of the check, 1,372 more papers)
 
-Project file `sse4/citations/faults-27-dec-2.md`. No number moves. Each replacement was read, at least in abstract.
+Project file `sse4/citations/faults-27-dec-2.md`. No number moves. Each replacement was read, at least in abstract, except the IAU report,
+whose Io figures were read in NASA's planetary constants file (NAIF), which takes them from it.
 
 - **Title, year or name put right**: Smak 1970, Lainey, Duriez and Vienne 2006 (not 2007), Fink (not Finke) in Aston 1951,
   Adams 2003 in base-tech.
@@ -40,6 +41,14 @@ Project file `sse4/citations/faults-27-dec-2.md`. No number moves. Each replacem
 - **The list itself**: eight rows had taken the DOI of the paper cited beside them. Six of those had been called confirmed
   though the paper itself was never opened (Goncharov 1999, Kargel 1991, Kane 1999, Mauk 1996, Morris 1976, Trotta 1996);
   they are unchecked again.
+- **Two numbers whose paper said something else, but which another paper holds**, so neither moves: the solar wind's push at
+  Earth's distance, 1.6 nPa (Schwenn 2006 has 2.1 to 2.3; McComas et al. 2013 give long averages from 1.4 to 2.4), and the
+  sterilising distance, 10 pc (Gehrels et al. 2003 have about 8; it is Ellis and Schramm 1995's critical distance, and Thomas and
+  Yelland 2023 argue for 20). The older 8 pc in base-cosmos is still a second value for the same thing (fudge register).
 
-Left alone and reported, because the paper's figure would move an answer: the solar wind's push at Earth's distance (1.6 nPa
-here, 2.1 to 2.3 in Schwenn 2006) and the sterilising distance (10 pc here, about 8 in Gehrels et al. 2003).
+**Faults left from November.** Fifteen rows still said "wrong citation" or "says something else". Fourteen had been put right in the
+code since, so their rows now say so (van de Hulst's book, not read itself, counts as not found); the ore share's fudge row still gave Kesler and Wilkinson's copper as "above 3.3 km" and
+now says it is for all depths. Greeley 1971 and Loeb and Rasio 1994 are no longer cited. Still open: Gustin, Wyatt and the Tully-Fisher slope with the galaxy thread. Rhines 1975 keeps its old mark, which a page test uses as its
+example; the code's own words are right.
+
+Rider: `scripts/feedback/tars.mjs` now prints GitHub's own reason when sign-in fails.
