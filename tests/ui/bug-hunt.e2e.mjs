@@ -60,11 +60,23 @@ try {
   await flies("design:kittiwake");
   await page.locator("[data-land]").click();
   await page.waitForSelector(`${surface}[data-phase='flying'], ${surface}[data-phase='down']`, { timeout: 60000 });
-  if ((await page.locator(surface).getAttribute("data-phase")) === "flying") await page.locator("[data-skip]").click();
+  if ((await page.locator(surface).getAttribute("data-phase")) === "flying") {
+    // The storm's rough air rocks it on the way down: the kernel's ride reaches the picture.
+    await page.waitForFunction(() => JSON.parse(document.querySelector("[data-surface]")?.getAttribute("data-film-now") ?? "{}").rock_deg > 0.05, undefined, { timeout: 60000 });
+    await page.locator("[data-skip]").click();
+  }
   await page.waitForSelector(`${surface}[data-phase='down']`, { timeout: 60000 });
   await page.waitForSelector(`${surface}[data-built]:not([data-built='0'])`, { timeout: 60000 });
   await shot(page, "3-landed");
   console.log(`built in sight: ${await page.locator(surface).getAttribute("data-built")}`);
+  // A drop ship made of a pack's own parts lands as itself: down on its belly, a few metres high, not a stack on its tail.
+  await page.locator("[data-take-off]").click();
+  await lander.selectOption("design:sse.starship-parts.dunlin");
+  await page.locator("[data-land]").click();
+  await page.locator("[data-skip]").click({ timeout: 60000 });
+  await page.waitForSelector(`${surface}[data-phase='down'][data-lander-ship]`, { timeout: 60000 });
+  assert.equal(await page.locator(surface).getAttribute("data-lander-ship"), "5");
+  await shot(page, "3b-landed-dunlin");
   // The two ships put in orbit are on the system chart, going round Samsa VI.
   await page.locator("[data-take-off]").click();
   // A lander chosen by hand stays.

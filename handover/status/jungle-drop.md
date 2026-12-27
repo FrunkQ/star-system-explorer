@@ -24,3 +24,5 @@ Owner thread: "Build the jungle drop" (opened 25 Dec 2026). Plan: project files
 | JD2 dense jungle, mud, lamps, the flame's light | done; the same look owed | `packages/JD2-JD3-jungle-and-modular-base.md` |
 | JD3 modular rooms and base | done; the same look owed | same |
 | JD4 armoured drop ship on nuclear engines, belly first, can leave again | done; the same look owed | `packages/JD4-the-drop-ship.md` |
+| Rough air rocks the ship; the hull's load is a block | done; a True look and Alex's ears owed | same |
+| Engine sound: roar, crackle, hum through the hull | not started; written up | `design/SSE4-engine-sound.md` |

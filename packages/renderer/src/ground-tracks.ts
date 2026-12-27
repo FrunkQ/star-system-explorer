@@ -110,3 +110,25 @@ export function standOnTrack(worn: readonly WornStrip[], at: readonly [number, n
   }
   return null;
 }
+
+/**
+ * How far back along a line to stand so that a craft on a raised deck is seen over the deck's edge, metres. From
+ * `back` it goes on back until four fifths of the craft's height shows, or to `most` times as far, and then the best
+ * of those. `eye_z` is an eye's height standing that far back; `foot_z` the craft's foot, `high_m` its height, and
+ * `rim_m` how far the deck reaches from it (0: it stands on the ground, and nothing is in the way).
+ */
+export function standToSee(back: number, eye_z: (back: number) => number, foot_z: number, high_m: number, rim_m: number, most = 2.5): number {
+  if (!(rim_m > 0) || !(high_m > 0)) return back;
+  let best = back;
+  let most_seen = -Infinity;
+  for (let k = 1; k <= most + 1e-9; k += 0.125) {
+    const d = back * k;
+    if (d <= rim_m) continue;
+    const under = foot_z - eye_z(d);
+    // The line of sight that grazes the edge meets the craft this far up it.
+    const seen = under <= 0 ? 1 : 1 - (under * (d / (d - rim_m)) - under) / high_m;
+    if (seen >= 0.8) return d;
+    if (seen > most_seen + 1e-6) [most_seen, best] = [seen, d];
+  }
+  return best;
+}

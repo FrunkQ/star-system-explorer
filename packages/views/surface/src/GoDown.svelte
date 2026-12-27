@@ -10,7 +10,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { builtModel, createStage, drawHung, standOff, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
-  import { pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { pictureNow, readPartsFile, say, sayNumber, shipChoices, stackPalette, type PartsPalette, type ViewSession } from "../../../ui-contract/src/index.ts";
   import { afloatIn, type Afloat } from "./built-here.ts";
 
   // `depth`: the one HUD's Depth element (design 21.5, UF4), the station's pressure, temperature and height from the one
@@ -61,7 +61,7 @@
     let on = true;
     void Promise.all([afloatIn(untrack(() => session), { system: sys, body: b, since_present_s: at, choices }), readPartsFile()]).then(([list, file]) => {
       if (!on) return;
-      palette = file?.palette ?? null;
+      palette = file ? stackPalette(file.palette, st.base) : null;
       afloat = list;
     });
     return () => (on = false);
