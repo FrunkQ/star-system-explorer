@@ -96,7 +96,7 @@ function fire(b: Burner, mapped: boolean, coloured_k: number | null): Fire {
   const [R, rt, L] = [b.r_m, b.throat_m, b.bell_m];
   // Both faces of the wall, a hair off the hull's own so neither flickers through the other.
   const wall = (k: number) =>
-    b.flat ? b.flat.rings.map(([ahead, r]) => new Vector2(r * k, -ahead)) : Array.from({ length: RINGS + 1 }, (_, i) => new Vector2((rt + (R - rt) * (1 - i / RINGS) ** 1.6) * k, -(i / RINGS) * L));
+    b.rings ? b.rings.map(([ahead, r]) => new Vector2(r * k, -ahead)) : Array.from({ length: RINGS + 1 }, (_, i) => new Vector2((rt + (R - rt) * (1 - i / RINGS) ** 1.6) * k, -(i / RINGS) * L));
   const sides = b.flat?.sides ?? SIDES;
   // How far a flat side's middle is from the axis, as a share of its corners' distance.
   const within = b.flat ? Math.cos(Math.PI / sides) : 1;
@@ -217,7 +217,7 @@ export function driveLight(burners: readonly Burner[], star_k: number | null = n
         const cd = towards(l, [0, 0, 1], v);
         f.dot.visible = far && luminance(cd) > 0;
         f.bell.visible = !far && !!b.jet.wall_k;
-        f.throatMesh.visible = !far && !!b.jet.throat;
+        f.throatMesh.visible = !far && !!(b.jet.throat || b.jet.wall_k);
         f.faceMesh.visible = !far && !!b.jet.beam;
         f.plume.visible = !far && !!l.plume;
         f.bellGain.value = mapped ? 1 : unit;

@@ -783,6 +783,22 @@ export function copiesOf(b: FormBody): Matrix4[] {
   return all;
 }
 
+/**
+ * The bell of an engine drawn from a form: its hull that is open astern and narrows from there. Its lip's middle, from the
+ * part's own middle, and its rings from the lip in, each this far ahead of it and this wide, metres. Null: none that
+ * stands singly along the part.
+ */
+export function bellIn(f: PartForm, size: { length_m: number; radius_m: number }): { lip: V3; rings: [ahead_m: number, r_m: number][] } | null {
+  const [long, wide] = [size.length_m / f.size.length_m, size.radius_m / f.size.radius_m];
+  for (const b of f.bodies) {
+    const [s, r] = [b.stations ?? [], (b.stations ?? []).flatMap((x) => (typeof x.r === "number" ? [x.r] : []))];
+    if (b.family !== "hull" || b.ends?.[0] !== "open" || b.aim || b.mirror || b.array || s.length < 2 || r.length < s.length || r.some((x, i) => i > 0 && x >= r[i - 1]!)) continue;
+    const at = b.at ?? [0, 0, 0];
+    return { lip: [(at[0] + s[0]!.x) * long - size.length_m / 2, at[1] * wide, at[2] * wide], rings: s.map((x, i) => [(x.x - s[0]!.x) * long, r[i]! * wide]) };
+  }
+  return null;
+}
+
 /** A form as triangles for a part this long and wide, `seg` sides to a round body; about the part's own middle. */
 export function formPieces(f: PartForm, size: { length_m: number; radius_m: number }, seg: number): FormPiece[] {
   const fit = new Matrix4()
