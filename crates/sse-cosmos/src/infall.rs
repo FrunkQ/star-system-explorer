@@ -606,6 +606,65 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
+/// Jiang et al. 2015, table 2, 10¹² M☉ hosts: B of the radial share's spread,
+/// and the speed's γ, σ and μ, by the body's mass over the host's.
+fn jiang(ratio: f64) -> [f64; 4] {
+    if ratio < 0.005 {
+        [0.049, 0.109, 0.077, 1.220]
+    } else if ratio < 0.05 {
+        [1.044, 0.098, 0.073, 1.181]
+    } else {
+        [2.878, 0.071, 0.091, 1.100]
+    }
+}
+
+fn where_share(below: impl Fn(f64) -> f64, lo: f64, hi: f64, u: f64) -> f64 {
+    let (a, b) = (below(lo), below(hi));
+    let (mut lo, mut hi) = (lo, hi);
+    for _ in 0..40 {
+        let mid = 0.5 * (lo + hi);
+        if below(mid) < a + u * (b - a) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    0.5 * (lo + hi)
+}
+
+/// Radial share of the speed: P(x) ∝ exp(B x) - 1 (their eq. 12).
+fn headlong(b: f64, u: f64) -> f64 {
+    where_share(|x| (m::exp(b * x) - 1.0) / b - x, 0.0, 1.0, u)
+}
+
+/// Speed over the host's: a Voigt profile, as the usual mix of its two parts
+/// (Ida, Ando and Toraya 2000).
+fn fastness(ga: f64, si: f64, mu: f64, u: f64) -> f64 {
+    let (fl, fg) = (2.0 * ga, 2.354_82 * si);
+    let p5 = |x: f64| x * x * x * x * x;
+    let f = m::pow(
+        p5(fg)
+            + 2.69269 * fg * fg * fg * fg * fl
+            + 2.42843 * fg * fg * fg * fl * fl
+            + 4.47163 * fg * fg * fl * fl * fl
+            + 0.07842 * fg * fl * fl * fl * fl
+            + p5(fl),
+        0.2,
+    );
+    let q = fl / f;
+    let eta = 1.36603 * q - 0.47719 * q * q + 0.11116 * q * q * q;
+    let (s, g) = (f / 2.354_82, 0.5 * f);
+    where_share(
+        |x| {
+            let y = x - mu;
+            eta * (m::atan2(y, g) / m::PI) + (1.0 - eta) * 0.5 * m::erf(y / s / m::sqrt(2.0))
+        },
+        0.5,
+        2.0,
+        u,
+    )
+}
+
 /// Place a body at infall: on the host's r200 at that time, in the
 /// direction (`u_cos`, `u_phi`), moving inward at `u_speed` of the host's
 /// virial speed with `u_radial` choosing the radial share and `u_turn` the
@@ -631,8 +690,9 @@ pub fn infall(
     let phi = 2.0 * m::PI * u[1];
     let n = [sin_t * m::cos(phi), sin_t * m::sin(phi), cos_t];
     let pos = [n[0] * r200, n[1] * r200, n[2] * r200];
-    let v = v200 * kms() * (op.speed_range[0] + (op.speed_range[1] - op.speed_range[0]) * u[2]);
-    let rad = op.radial_range[0] + (op.radial_range[1] - op.radial_range[0]) * u[3];
+    let [b, ga, si, mu] = jiang(mass_msun / host_mass_at_infall.max(1.0));
+    let v = v200 * kms() * fastness(ga, si, mu, u[2]);
+    let rad = headlong(b, u[3]);
     let side = m::sqrt((1.0 - rad * rad).max(0.0));
     // Two directions at right angles to n.
     let e1 = if n[2].abs() < 0.9 {

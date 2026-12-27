@@ -377,6 +377,9 @@ pub fn evolve_feeding(
     let (mut ejected, mut ejected_metals) = (0.0_f64, 0.0_f64);
     let mut lie = crate::landing::Gas::new();
     let mut disc_formed = crate::landing::Left::default();
+    // The hot gas of a galaxy grown on its own, and all that ever came in.
+    let mut warm = crate::landing::Left::default();
+    let mut warm_seen = crate::landing::Left::default();
     let mut history = vec![];
     let mut arm_discs = vec![];
     let mut inflow_steps = vec![];
@@ -437,9 +440,22 @@ pub fn evolve_feeding(
         let mh = halo.mass_at(z);
         let dmh = (halo.mass_at(1.0 / a1 - 1.0) - mh).max(0.0);
         let (r_vir, v_c) = p.virial(c, mh, a);
-        // Grown on its own: a halo of one spin holds turning as its mass to the
-        // 5/3, so what falls in last turns 5/3 of what the whole does.
-        let each = turns.map_or(5.0 / 3.0 * m::sqrt(2.0) * halo.spin * r_vir * v_c, |f| f(t));
+        // How much what cools now turns. Fed by its tree, its books say; grown
+        // on its own, its halo keeps one spin, so its gas brings in what that
+        // takes, mixes with the hot gas there, and cools from the mixture.
+        let each = match turns {
+            Some(f) => f(t),
+            None => {
+                let whole = m::sqrt(2.0) * halo.spin * r_vir * v_c * fb * loose * mh;
+                warm.turn += (whole - warm_seen.turn).max(0.0);
+                warm.msun += (fb * loose * mh - warm_seen.msun).max(0.0);
+                warm_seen = crate::landing::Left {
+                    msun: fb * loose * mh,
+                    turn: whole,
+                };
+                warm.turn / warm.msun.max(1.0e-30)
+            }
+        };
         let hot = 1.0 / (1.0 + m::pow(mh / p.hot_mass, p.hot_slope));
         let mut eps = hot;
         eps /= 1.0 + m::pow(v_c / p.prevent_v, -p.prevent_slope);
@@ -468,6 +484,9 @@ pub fn evolve_feeding(
         metals += back_metals;
         let brought = feeding.as_mut().map_or(0.0, |f| f.brought(t + dt));
         let inflow = (fb * loose * dmh + brought) * eps + back;
+        let cooled = (fb * loose * dmh * eps).min(warm.msun);
+        warm.turn -= cooled * each;
+        warm.msun -= cooled;
         let eta = p.eta(v_c, z);
         lie.land(inflow - back, each);
         lie.fall_back(back);

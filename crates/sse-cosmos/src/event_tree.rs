@@ -155,17 +155,18 @@ impl Events<'_> {
     fn box_rates(&self, lo: [f64; 3], hi: [f64; 3], t: f64) -> [f64; 3] {
         let e = &self.env.params;
         let ext = (hi[0] - lo[0]).max(hi[1] - lo[1]);
-        // A big box is sampled eight to a side, a smaller one a quarter of a
-        // kiloparsec apart.
         let big = ext > self.params.tree_arm_pc;
         // The texture's lattice is `texture_cell_pc` across: a box more than four
         // cells wide samples it too thinly to weigh it, so only smaller ones do (a
         // leaf's own places always feel it).
         let fine = ext <= 4.0 * e.texture_cell_pc;
-        // Eight a side for a big box, one per quarter kiloparsec (at most four) for a small one.
+        // A big box is looked at closely enough to see the disc fall away (half
+        // its scale length, eight a side at least); a small one every quarter
+        // kiloparsec (at most four).
+        let half_disc = 500.0 * self.env.galaxy.now.disc_kpc.max(0.1);
         let n = |k: usize| {
             if big {
-                8
+                (m::ceil((hi[k] - lo[k]) / half_disc) as usize).clamp(8, 128)
             } else {
                 (m::ceil((hi[k] - lo[k]) / 250.0) as usize).clamp(1, 4)
             }
