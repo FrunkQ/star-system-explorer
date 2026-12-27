@@ -36,6 +36,9 @@ pub struct Supply {
     /// Redshift at which the web stopped feeding it (below 0: still to come).
     /// None: it never does, or there is no tide to say.
     pub fed_until_z: Option<f64>,
+    /// When a bigger halo caught it: the gas round it is that one's from then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub caught_z: Option<f64>,
     /// ln M(z) / M(today) on the grid.
     line: Vec<f64>,
 }
@@ -125,6 +128,7 @@ impl Supply {
         let mut s = Supply {
             tide: None,
             fed_until_z: None,
+            caught_z: None,
             line,
         };
         s.forward(|u| average_growth(&grows, u, al, be)[1]);
@@ -274,6 +278,7 @@ impl Supply {
         Supply {
             tide: Some(tide),
             fed_until_z: stall.map(|u| m::exp(u) - 1.0),
+            caught_z: None,
             line,
         }
     }
@@ -283,9 +288,14 @@ impl Supply {
     // plumbing: levels the grid off from a date.
     pub fn end(&mut self, z: f64) {
         let last = m::ln(self.share_at(z));
-        for y in &mut self.line {
-            *y = y.min(last) - last.min(0.0);
+        // The node just after that date keeps its height, so the line still
+        // reads true right up to it; `share_at` levels it there.
+        let edge = m::ln((1.0 + z).max(1.0e-12)) - STEP;
+        for (k, y) in self.line.iter_mut().enumerate() {
+            let past = U0 + STEP * k as f64 <= edge;
+            *y = if past { last } else { *y } - last.min(0.0);
         }
+        self.caught_z = Some(z);
     }
 
     /// Its mass at redshift z over its mass today.
@@ -294,7 +304,12 @@ impl Supply {
         let u = m::ln((1.0 + z).max(1.0e-12));
         let y = ((u - U0) / STEP).max(0.0);
         let k = (y as usize).min(NODES - 2);
-        m::exp(self.line[k] + (self.line[k + 1] - self.line[k]) * (y - k as f64))
+        let y = self.line[k] + (self.line[k + 1] - self.line[k]) * (y - k as f64);
+        m::exp(if self.caught_z.is_some() {
+            y.min(self.line[0])
+        } else {
+            y
+        })
     }
 
     /// The redshift at which it held a share of today's mass (the line never

@@ -402,6 +402,8 @@ pub fn evolve_feeding(
         by_member: Default::default(),
         next_infall: 0,
     });
+    // AM1: what moved where, for the galaxy's own books (`turning`).
+    let mut moves = feed.is_some().then(crate::turning::Moves::default);
     let loose = feed.map_or(1.0, |(_, arrivals)| crate::feed::loose_share(arrivals));
     let mut next_merger = 0;
     let mut bursts: Vec<(f64, f64)> = edits
@@ -440,8 +442,14 @@ pub fn evolve_feeding(
             / (1.0 + m::pow(mh / p.quench_halo, p.quench_halo_slope) * bh / p.quench_black_hole);
         eps *= radio;
         let t_ret = p.return_gamma_gyr * 1.0e10 / mh.max(1.0);
-        // Returning gas must cool through the hot halo too.
-        let back = ejected * (dt / t_ret).min(1.0) * hot * radio;
+        // Returning gas must cool through the hot halo too, and none comes
+        // back to a galaxy a bigger one caught: that gas is the other's now.
+        let own = if halo.supply.caught_z.is_some_and(|c| z < c) {
+            0.0
+        } else {
+            1.0
+        };
+        let back = ejected * (dt / t_ret).min(1.0) * hot * radio * own;
         let back_metals = if ejected > 0.0 {
             ejected_metals * back / ejected
         } else {
@@ -472,6 +480,14 @@ pub fn evolve_feeding(
         ejected_metals += zg * eta * formed;
         gas = new_gas;
         stars += (1.0 - p.return_fraction) * formed;
+        if let Some(mv) = moves.as_mut() {
+            use crate::turning::Way::*;
+            mv.add(FallsBack, back);
+            mv.add(Loose, loose * dmh);
+            mv.add(Cools, inflow - back);
+            mv.add(Forms, (1.0 - p.return_fraction) * formed);
+            mv.add(Blown, eta * formed);
+        }
         if !quiet(t) {
             bh += p.black_hole_steady * formed;
         }
@@ -493,6 +509,7 @@ pub fn evolve_feeding(
                 ejected_metals: &mut ejected_metals,
                 inflow: &mut fed_inflow,
                 agn: &mut agn,
+                moves: moves.as_mut().expect("a fed galaxy keeps its moves"),
             };
             // What arrives at the very date it is read at has arrived: the last
             // step's end is that date, but for rounding.
@@ -524,6 +541,11 @@ pub fn evolve_feeding(
             let born = (1.0 - p.return_fraction) * burst;
             stars += born;
             bulge += born;
+            if let Some(mv) = moves.as_mut() {
+                use crate::turning::Way::*;
+                mv.at(tm, &[(Stirred, moved), (Inked, accreted), (Bursts, born)]);
+                mv.at(tm, &[(Spent, burst - born)]);
+            }
             let feed = p.black_hole_feed * burst;
             if !quiet(tm) {
                 bh += feed;
@@ -543,7 +565,12 @@ pub fn evolve_feeding(
                 metals -= metals * burst / gas;
             }
             gas -= burst;
-            stars += (1.0 - p.return_fraction) * burst;
+            let born = (1.0 - p.return_fraction) * burst;
+            stars += born;
+            if let Some(mv) = moves.as_mut() {
+                use crate::turning::Way::*;
+                mv.at(tb, &[(Forms, born), (Spent, burst - born)]);
+            }
             let feed = p.black_hole_feed * burst;
             if !quiet(tb) {
                 bh += feed;
@@ -578,6 +605,9 @@ pub fn evolve_feeding(
         };
         if k % p.history_every == 0 || k + 1 == n {
             history.push(st.clone());
+            if let Some(mv) = moves.as_mut() {
+                mv.date(t + dt);
+            }
         }
         if f64::from(k + 1) * dt >= crate::arms::STEP * arm_discs.len() as f64 {
             let heated = feeding.as_ref().map(|f| f.out.thick_disc_msun);
@@ -619,7 +649,10 @@ pub fn evolve_feeding(
             halo,
             arm_discs,
         ))),
-        assembled: feeding.map(crate::feed::Feeding::finish),
+        assembled: feeding.map(|f| crate::feed::Assembled {
+            moves: moves.unwrap_or_default(),
+            ..f.finish()
+        }),
         ejected_now: ejected,
     }
 }

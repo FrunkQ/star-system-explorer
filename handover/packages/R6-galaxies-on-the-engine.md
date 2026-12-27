@@ -105,7 +105,7 @@ build.
 - **Home skies hold too many bright stars, before and after this.** Over twelve universes the middle count at V < 3 is 243
   (235 on main), against the real 171; both spread from about 65 to 350. Homes come out lighter than the Milky Way and form
   more stars for what they weigh. `the_sky_from_the_suns_place_counts_like_the_real_one` moved from universe `g3`, whose new
-  home is 5.3e11 M☉ and gives 313, to `gz12c`, at 1.2e12 M☉. The limit did not move. The fixed Milky Way
+  home is 5.3e11 M☉ and gives 313, to `gz12c`, at 1.2e12 M☉ (and back to `g3` once the Milky Way was fixed). The limit did not move. The fixed Milky Way
   (below) cures the spread, not the excess.
 - No great galaxy is quite without gas now: the last small one it swallowed left some (8e5 M☉ at the least, of 189 looked
   at). `the_rings_hold_what_the_galaxy_has` empties one with a pack, to keep its absolute limit.
@@ -191,6 +191,53 @@ the web gives it. The two older stand-ins (`Reservoirs`, `MedianGalaxies`), each
 **Left, on purpose.** The web's cube still shows a sunk galaxy at future dates. "Ink a merger" as a claim on the tree would
 change a galaxy before the date of the edit, which edits promise not to do; it goes with the Milky Way's history (GH7).
 Shortcuts are in the fudge register (`GW3-pairs-on-their-own`).
+
+## AM1: a galaxy's own books, mass and turning together (same core move, for the fault it found)
+`turning.rs`. Every galaxy's matter and angular momentum are on the engine's books: `halo`, `hot`, `gas`, `disc`, `bulge`,
+`remains`, `out`, and each companion's orbit and own spin. Matter comes in from the web and only changes hands; each line
+takes its share of its giver's turning along, and what an orbit loses to drag goes to what dragged on it, dark halo and hot
+gas by their masses. Mass moves are the galaxy's own history's (`Moves`); no path is followed again.
+
+| 20 galaxies each, untuned (middle, and two thirds of them) | 2e11 | 1e12 | 3e12 M☉ |
+|---|---|---|---|
+| Dark halo's spin (simulated: 0.035 to 0.045, Bullock et al. 2001) | 0.040 (0.018 to 0.090) | 0.040 (0.019 to 0.087) | 0.039 (0.019 to 0.084) |
+| Disc its turning would hold, over the one drawn | 2.1 (1.1 to 4.0) | 1.4 (1.0 to 2.2) | 1.0 (0.5 to 1.6) |
+
+- **The summed spin was twice too high (AM0); kept on the books it is right.** The orbit is about the middle the two share,
+  and what is still in orbit, in gas and in torn-off stars is not the halo's.
+- The spread is still wide, 0.8 against 0.5 in ln: the orbits' flat ranges, as AM0 said.
+- **Discs would come out too wide** in small galaxies. AM2 has to explain that before it draws from it: loose gas brings no
+  turning yet, and wind and cooling carry only an even share.
+- Closed to the unit in matter and all three axes at every date asked, for three sizes. Red with drag's credit taken out.
+- Cost: 7,000 to 8,000 lines a galaxy, under 4 ms beside 174 ms to grow it (native). Lines are only written out for tests.
+- Laws are blocks: `sse.galaxy.pair_turning`, `halo_spin`, `disc_size_from_turning`. The last two run as the flow
+  `sse.base.galaxy-turning`, which starts at the new start point `galaxy.drawn`.
+- Op `galaxy_spin`; the galaxy card says where the turning is and how the disc lies to its halo.
+- The gas a burst's stars give back at once (43% of a burst) was in no pool of the history. The books put it in the hot gas.
+
+**The fault it found, fixed.** A companion's own galaxy went on being fed after a bigger halo had caught it, by a halo that was
+no longer its own. In galaxies of 3e12 M☉ the stars and gas from companions came to a middle 27% (up to 46%) more than those
+ever held; at 1e12, 5%. A caught galaxy now lives on what it has: no new gas, and none it threw out comes back
+(`Supply::end`, `caught_z`). Now nothing is beyond, exactly, and the test holds it there.
+
+**What the move turned up, also fixed.**
+- **A far galaxy's companion could read as all tail.** One still circling when its follow ended today was taken as gone at that
+  date, so its own disc counted as thrown out: 2 far galaxies in 35 said `tails` that the whole history calls `quiet`.
+  Both are now in `tails_stay_when_a_galaxy_is_opened`.
+- **A read of the stars near a place looked a few parsecs to one side.** Stars go round at their galaxy's own speed, the grid
+  they are laid in at one fixed rate, set for the old reference galaxy. `walk_centre` now starts where the stars now here were
+  laid, for every sky, and `local_stars` walks as much farther as old stars stray (`strayed_pc`). A 10 pc read held 89% of
+  what a 20 pc one finds there; its test asked for 90% and now asks for 97%, and gets it.
+
+| Nine to twelve homes (after AM1, before the walk above) | Before | After | Real |
+|---|---|---|---|
+| Stars at V < 3, middle | 244 | 228 | 171 |
+| Homes whose dust lane is deeper in V than in Ks | 4 of 9 | 7 of 9 | yes |
+
+Both checks were held at one home, whose count swings by a third with where its arms fall. They now hold the mean of nine
+(`nine_homes.rs`) at the same limits. The lane had passed by luck: over the nine it was 0.84 mag in V against 0.92 in Ks, the
+wrong way round, and is now 0.89 against 0.82. The line of sight through the centre still crosses about 190 mag of V, too
+much: the home has too much gas, the same fault as its bright stars. AM2 and the rings fix.
 
 ## Found on the way, owed
 - The infall orbits' flat ranges: Jiang's spreads go in with AM2, or sooner.

@@ -369,6 +369,14 @@ over_msun?: number,
 /**
  * History edits to preview, as `galaxy_chart` takes them.
  */
+edits?: unknown[], } | { "op": "galaxy_spin", 
+/**
+ * `home`, or a galaxy's halo address.
+ */
+address: string, 
+/**
+ * History edits to preview, as `galaxy_chart` takes them.
+ */
 edits?: unknown[], } | { "op": "scene_node", 
 /**
  * The node's address: `home`, or a galaxy's halo address.

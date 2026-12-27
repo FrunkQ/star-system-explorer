@@ -96,6 +96,10 @@ try {
     // GH3's read-out: what other galaxies brought, and every mark they left.
     await gal.locator("[data-assembly] [data-exsitu]").waitFor({ timeout: 30000 });
     assert.match(await gal.locator("[data-assembly] [data-exsitu]").innerText(), /M☉/, "stars not born here");
+    // AM1: where its turning is, and how its disc lies to its halo.
+    await gal.locator("[data-assembly] [data-turning]").waitFor({ timeout: 30000 });
+    assert.match(await gal.locator("[data-turning] .v").innerText(), /^\d+% in its dark halo and hot gas, .*% in its stars and cold gas/, "the angular momentum row");
+    assert.match(await gal.locator("[data-leans] .v").innerText(), /^(with|against) its halo, \d+°/, "how the disc lies");
     assert.ok((await gal.locator("[data-assembly] [data-mark]").count()) > 0, "the marks listed");
     if (screens) {
       await gal.locator("[data-mark-list] summary").click();

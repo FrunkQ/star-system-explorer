@@ -661,7 +661,10 @@ impl Sheet {
     // plumbing: a flat patch's own mean and covariance.
     pub fn blobs(&self, s: &Satellite, t: f64) -> Vec<Blob> {
         let tick = ((t - self.from) * GYR / self.tick_s).clamp(0.0, self.ticks as f64);
-        let other = s.fate.motion_at(t).filter(|_| t < s.fate.ended().0);
+        // One still whole when its follow ends is still there at that date.
+        let (end, how) = s.fate.ended();
+        let still = t < end || how == SURVIVES;
+        let other = s.fate.motion_at(t).filter(|_| still);
         let there = other.map(|o| o.0);
         let (centre, other) = match there {
             Some(x) if self.arriving => (x, Some([0.0; 3])),

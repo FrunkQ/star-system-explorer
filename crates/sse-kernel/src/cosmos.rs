@@ -335,6 +335,12 @@ pub(crate) fn fed_galaxy(
         &cp.sky.satellites.remains,
         hs.seed,
     );
+    // AM1: where its matter and turning went, read off what just grew.
+    let books = sse_cosmos::turning::of(c, &cp.galaxy, h, &fed, hs.seed);
+    if let Some(a) = fed.galaxy.assembled.as_mut() {
+        a.moves = Default::default();
+        a.turning = Some(std::sync::Arc::new(books));
+    }
     let g = std::rc::Rc::new(fed.galaxy);
     FED.with(|f| {
         let mut f = f.borrow_mut();
@@ -903,6 +909,22 @@ pub(crate) fn galaxy_tails(
         let mut m = crate::galaxy_light::tails(&g, &tp, over, &seconds);
         m["address"] = serde_json::json!(h.address);
         Ok(m)
+    })
+}
+
+/// AM1: a galaxy's books of turning, for all its time.
+pub(crate) fn galaxy_spin(
+    a: &GalaxyAt,
+    edits: Option<&[sse_cosmos::galaxy::Edit]>,
+) -> Result<serde_json::Value, Response> {
+    at_galaxy(a, |c, cp, hs, h, _| {
+        let edits = edits.unwrap_or_else(|| a.home.inks(&h.address));
+        sse_cosmos::galaxy::check_edits(&h, edits).map_err(|e| err("bad_edit", e))?;
+        let g = fed_galaxy(c, cp, hs, &h, edits)?;
+        // plumbing: the galaxy's clock to whole seconds, now mapped onto the present.
+        let second = present_s() as f64 / now_gyr()?;
+        let seconds = |t: f64| (t * second).round() as i64;
+        crate::galaxy_spin::told(&g, c, &cp.galaxy, &seconds)
     })
 }
 
@@ -2229,28 +2251,42 @@ mod tests {
             .map_or(0.0, |c| c["n"].as_f64().unwrap())
     }
 
+    /// How many stars show from the Sun's place. One home's count swings by a
+    /// third with where the arms and clusters fall (V < 3 from 197 to 299), so
+    /// it is the mean over nine universes' homes that is held to the real sky:
+    /// within a factor of 1.5 either way. They come out high, as home makes
+    /// stars faster than the Milky Way does (the package log).
     #[test]
     fn the_sky_from_the_suns_place_counts_like_the_real_one() {
+        let count = |seed: &str| {
+            let r = ask(
+                &mut open_in(seed),
+                r#"{"op":"sky_from_here","limit_mag":5,"bands":["V"],"galaxies":false}"#,
+            );
+            assert_eq!(r["type"], "sky", "{r}");
+            REAL_SKY.map(|(mag, _)| n_brighter(&r["sky"], mag))
+        };
+        let all = crate::nine_homes::read(count);
+        for (i, (mag, real)) in REAL_SKY.into_iter().enumerate() {
+            let n = all.iter().map(|c| c[i]).sum::<f64>() / all.len() as f64;
+            assert!(
+                n > real / 1.5 && n < real * 1.5,
+                "V < {mag}: {n} against {real} ({all:?})"
+            );
+        }
+    }
+
+    #[test]
+    fn the_sky_from_the_suns_place_is_made_of_its_stars() {
         // On the universe's own home: its place is looked for by the Sun's
         // surroundings (GZ12b), so the counts hold away from the reference galaxy.
-        // Over twelve universes the count at V < 3 runs from 203 to 273: home
-        // makes stars faster than the Milky Way does (the package log).
-        let mut k = open_in("gz12c");
+        let mut k = open();
         let r = ask(
             &mut k,
             r#"{"op":"sky_from_here","limit_mag":5,"bands":["B","V"],"galaxies":false}"#,
         );
         assert_eq!(r["type"], "sky", "{r}");
         let sky = &r["sky"];
-        // A fill sky is statistical, and this galaxy is only like the Milky
-        // Way: within a factor of 1.5 either way of the real counts.
-        for (mag, real) in REAL_SKY {
-            let n = n_brighter(sky, mag);
-            assert!(
-                n > real / 1.5 && n < real * 1.5,
-                "V < {mag}: {n} against {real}"
-            );
-        }
         let stars = sky["stars"].as_array().unwrap();
         assert!(!stars.is_empty());
         // Brightest first, each at or above the limit.

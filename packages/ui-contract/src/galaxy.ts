@@ -366,6 +366,27 @@ export interface GalaxyTails {
   meetings: { with: string; fate: "survives" | "torn apart" | "merged"; ends_s: number; stars_msun: number; passes: [number, number, number][]; discs: TailDisc[] }[];
 }
 
+/** AM1: a galaxy's books of turning, for all its time (kernel `galaxy_spin`). Sizes are of each part's angular momentum,
+ * solar masses x kpc x km/s; axes are the way it points, in the halo's frame, absent where nothing turns. */
+export interface GalaxySpin {
+  address: string;
+  /** Dates in order, the last one now. */
+  history: {
+    at_s: number;
+    /** The halo's turning over about what would hold it up by turning alone. */
+    halo_spin?: number;
+    /** The disc size the stars' turning would hold open; no disc is drawn from it yet. */
+    disc_kpc?: number;
+    /** Share of the disc turning against the rest of it. */
+    against?: number;
+    halo_axis: [number, number, number] | null;
+    disc_axis: [number, number, number] | null;
+    turning: Record<"halo" | "hot" | "gas" | "disc" | "bulge" | "remains" | "out" | "orbits", number>;
+  }[];
+  /** The heavy ones, 3% of the host or more: mass over the host's, turning brought in, and what of it reached the middle. */
+  companions: { from: string; fell_s: number; share: number; brought: number; arrived: number; axis: [number, number, number] | null }[];
+}
+
 /** GE7: what a far galaxy's last collisions left on it (kernel `galaxy_aftermath`), without its whole history. */
 export interface GalaxyAftermath {
   address: string;
@@ -776,6 +797,21 @@ export function fallWords(falls: { t_s: number; merged_s: number }, into: string
   const gyr = (t: number) => `${sayNumber(Math.abs(t - now_gyr), 3, { decimals: 1 })} Gyr`;
   const joins = merged <= now_gyr ? "now part of it" : `one with it in about ${gyr(merged)}`;
   return t <= now_gyr ? `fell into ${into} ${gyr(t)} ago, ${joins}` : `falls into ${into} in about ${gyr(t)}, ${joins}`;
+}
+
+/** Where a galaxy's turning is at a time, in words: `where` it sits, and how the disc `leans` against its dark halo. */
+export function spinWords(spin: GalaxySpin, at_s: number): { where: string; leans: string; halo: number | null } | null {
+  const r = spin.history.filter((h) => h.at_s <= at_s).at(-1) ?? spin.history[0];
+  if (!r) return null;
+  const t = r.turning;
+  const all = Object.values(t).reduce((n, x) => n + x, 0);
+  if (!(all > 0)) return null;
+  const part = (x: number) => (x / all < 0.001 ? "under 0.1%" : `${sayNumber((100 * x) / all, 2, { decimals: x / all < 0.01 ? 1 : 0 })}%`);
+  const where = `${part(t.halo + t.hot)} in its dark halo and hot gas, ${part(t.disc + t.gas + t.bulge)} in its stars and cold gas${t.orbits / all >= 0.01 ? `, ${part(t.orbits)} in galaxies still circling it` : ""}`;
+  const [a, b] = [r.halo_axis, r.disc_axis];
+  const angle = a && b ? Math.round((180 / Math.PI) * Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])))) : null;
+  const leans = angle === null ? "" : angle > 90 ? `against its halo, ${180 - angle}° from straight against` : `with its halo, ${angle}° apart`;
+  return { where, leans, halo: r.halo_spin ?? null };
 }
 
 /** Which two axes a map shows, and the one it looks along. */

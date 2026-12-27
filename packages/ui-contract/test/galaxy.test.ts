@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fallWords, fedWords, leadingArmWords, cellName, placeholderGalaxyName, type GalaxyMark } from "../src/galaxy.ts";
+import { fallWords, fedWords, spinWords, type GalaxySpin, leadingArmWords, cellName, placeholderGalaxyName, type GalaxyMark } from "../src/galaxy.ts";
 
 test("GH8: the leading arm in words, the latest made by the chart's time", () => {
   const fade = (m: { strength: number; began_gyr: number; fades_gyr: number | null }, t: number) => (t < m.began_gyr ? 0 : m.fades_gyr ? m.strength * Math.exp(-(t - m.began_gyr) / m.fades_gyr) : m.strength);
@@ -47,4 +47,15 @@ test("what becomes of a galaxy its neighbour catches", () => {
   assert.equal(fallWords({ t_s: s(17.7), merged_s: s(19) }, "Vela", 13.8), "falls into Vela in about 3.9 Gyr, one with it in about 5.2 Gyr");
   assert.equal(fallWords({ t_s: s(9.8), merged_s: s(14.8) }, "Vela", 13.8), "fell into Vela 4.0 Gyr ago, one with it in about 1.0 Gyr");
   assert.equal(fallWords({ t_s: s(3.8), merged_s: s(6) }, "Vela", 13.8), "fell into Vela 10.0 Gyr ago, now part of it");
+});
+
+test("a galaxy's turning is told by where it sits and how the disc leans", () => {
+  const turning = { halo: 900, hot: 80, gas: 2, disc: 3, bulge: 0, remains: 0, out: 0, orbits: 15 };
+  const row = { at_s: 10, halo_spin: 0.04, halo_axis: [0, 0, 1], disc_axis: [1, 0, 0], turning } as GalaxySpin["history"][number];
+  const spin: GalaxySpin = { address: "x", history: [{ ...row, at_s: 5, disc_axis: [0, 0, -1] }, row], companions: [] };
+  const now = spinWords(spin, 10)!;
+  assert.equal(now.where, "98% in its dark halo and hot gas, 0.5% in its stars and cold gas, 2% in galaxies still circling it");
+  assert.equal(now.leans, "with its halo, 90° apart");
+  assert.equal(spinWords(spin, 7)!.leans, "against its halo, 0° from straight against");
+  assert.equal(spinWords({ ...spin, history: [] }, 7), null);
 });

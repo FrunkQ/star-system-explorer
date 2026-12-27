@@ -17,5 +17,7 @@
  {"op": "galaxy_aftermath", "address": "u:h2/cell:30.32.30/halo:0"},
  {"op": "galaxy_tails", "address": "u:h2/cell:1.-1.-1/halo:0", "over_msun": 1e9},
  {"op": "galaxy_tails", "address": "u:h2/cell:1.-1.-1/halo:0", "over_msun": 1e13},
- {"op": "galaxy_tails", "address": "sys:sol"}
+ {"op": "galaxy_tails", "address": "sys:sol"},
+ {"op": "galaxy_spin", "address": "u:h2/cell:33.30.30/halo:2"},
+ {"op": "galaxy_spin", "address": "sys:sol"}
 ]

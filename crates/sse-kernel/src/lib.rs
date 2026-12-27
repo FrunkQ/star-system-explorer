@@ -112,6 +112,7 @@ mod galaxy_ink_tests;
 mod galaxy_light;
 #[cfg(test)]
 mod galaxy_light_tests;
+mod galaxy_spin;
 #[cfg(test)]
 mod galaxy_tails_tests;
 mod giant_colour;
@@ -167,6 +168,8 @@ mod names_tests;
 mod nav;
 #[cfg(test)]
 mod nav_ephemeris_tests;
+#[cfg(test)]
+mod nine_homes;
 #[cfg(test)]
 mod one_builder_tests;
 #[cfg(test)]

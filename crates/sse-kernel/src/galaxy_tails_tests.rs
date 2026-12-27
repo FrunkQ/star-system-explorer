@@ -77,14 +77,21 @@ fn tails_stay_when_a_galaxy_is_opened() {
         serde_json::from_str(include_str!("../../../packs/base-physics/pack.json")).unwrap();
     send(&mut k, json!({"op":"load_stack","packs":[pack]}));
     send(&mut k, json!({"op":"open_universe","id":"h2","seed":"h2"}));
-    for at in ["31.32.14/halo:5", "30.33.14/halo:2", "29.31.13/halo:0"] {
+    // The last two have a small galaxy still circling, once told as all tail.
+    for (at, is) in [
+        ("31.30.29/halo:3", "tails"),
+        ("30.32.31/halo:3", "tails"),
+        ("29.31.13/halo:0", "tails"),
+        ("31.32.14/halo:5", "quiet"),
+        ("30.33.28/halo:4", "quiet"),
+    ] {
         let at = format!("u:h2/cell:{at}");
         let mut label = || {
             let r = send(&mut k, json!({"op":"galaxy_aftermath","address":at}));
             r["aftermath"]["label"].clone()
         };
         let far = label();
-        assert_eq!(far, "tails", "{at}");
+        assert_eq!(far, is, "{at}");
         send(
             &mut k,
             json!({"op":"galaxy_tails","address":at,"over_msun":1e9}),
@@ -94,7 +101,7 @@ fn tails_stay_when_a_galaxy_is_opened() {
     }
 }
 
-/// The same galaxy has a dwarf still whole in a tail.
+/// A galaxy with a dwarf still whole in a tail.
 #[test]
 fn a_tail_tells_its_dwarf() {
     let mut k = Kernel::new();
@@ -104,7 +111,7 @@ fn a_tail_tells_its_dwarf() {
     send(&mut k, json!({"op":"open_universe","id":"h2","seed":"h2"}));
     let r = send(
         &mut k,
-        json!({"op":"galaxy_tails","address":"u:h2/cell:30.32.30/halo:0","over_msun":1e8}),
+        json!({"op":"galaxy_tails","address":"u:h2/cell:31.31.33/halo:1","over_msun":1e8}),
     );
     let all = r["tails"]["meetings"].as_array().unwrap().iter();
     let discs = all.flat_map(|m| m["discs"].as_array().unwrap());

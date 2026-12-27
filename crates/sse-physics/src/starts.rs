@@ -39,6 +39,7 @@ pub const WORLD_RESOLVED: &str = "world.resolved";
 pub const LIGHT_ASKED: &str = "light.asked";
 pub const MAKEUP_ASKED: &str = "makeup.asked";
 pub const SHIP_SUMMED: &str = "ship.summed";
+pub const GALAXY_DRAWN: &str = "galaxy.drawn";
 pub const PAGE_BUILT: &str = "page.built";
 pub const PICTURE_DRAWN: &str = "picture.drawn";
 /// A flow that declares no start point: it runs only when somebody asks.
@@ -65,8 +66,8 @@ impl StartPoint {
     }
 }
 
-/// Every start point, in the order things happen to a world.
-pub const TABLE: [StartPoint; 9] = [
+/// Every start point, in the order things happen to a world, then the galaxy's, then the screen's.
+pub const TABLE: [StartPoint; 10] = [
     row(
         SYSTEM_FORMED,
         "When a system is formed",
@@ -104,6 +105,13 @@ pub const TABLE: [StartPoint; 9] = [
         SHIP_SUMMED,
         "When a ship's sums are worked out",
         "each tank of a ship",
+        false,
+    )
+    .not_own(),
+    row(
+        GALAXY_DRAWN,
+        "When a galaxy's turning is read",
+        "each galaxy charted",
         false,
     )
     .not_own(),

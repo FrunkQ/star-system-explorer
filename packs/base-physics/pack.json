@@ -690,6 +690,175 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "galaxy.turning",
+        "id": "sse.base.galaxy-turning",
+        "inputs": [
+          {
+            "kind": "galaxy.halo_turning",
+            "name": "halo_turning"
+          },
+          {
+            "kind": "web.halo_mass",
+            "name": "halo_mass"
+          },
+          {
+            "kind": "galaxy.halo_edge",
+            "name": "halo_edge"
+          },
+          {
+            "kind": "galaxy.circular_speed",
+            "name": "circular_speed"
+          },
+          {
+            "kind": "galaxy.disc_turning",
+            "name": "disc_turning"
+          },
+          {
+            "kind": "galaxy.disc_star_mass",
+            "name": "disc_star_mass"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.galaxy.halo_spin",
+            "id": "spin"
+          },
+          {
+            "atom": "sse.galaxy.disc_size_from_turning",
+            "id": "disc"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "spin.galaxy.halo_spin",
+            "kind": "galaxy.halo_spin"
+          },
+          {
+            "from": "disc.galaxy.disc_scale_length",
+            "kind": "galaxy.disc_scale_length"
+          }
+        ],
+        "starts": [
+          "galaxy.drawn"
+        ],
+        "tests": [
+          {
+            "expect": {
+              "galaxy.disc_scale_length": {
+                "tol": 10000000000000.0,
+                "unit": "km",
+                "value": 8.064e+16
+              },
+              "galaxy.halo_spin": {
+                "tol": 0.0001,
+                "unit": "one",
+                "value": 0.034995
+              }
+            },
+            "inputs": {
+              "circular_speed": {
+                "unit": "km_s",
+                "value": 145.0
+              },
+              "disc_star_mass": {
+                "unit": "kg",
+                "value": 9.94204935e+40
+              },
+              "disc_turning": {
+                "unit": "kg_m2_s",
+                "value": 2.325e+66
+              },
+              "halo_edge": {
+                "unit": "km",
+                "value": 6.356495817872216e+18
+              },
+              "halo_mass": {
+                "unit": "kg",
+                "value": 1.98840987e+42
+              },
+              "halo_turning": {
+                "unit": "kg_m2_s",
+                "value": 9.07e+67
+              }
+            },
+            "name": "a galaxy like the Milky Way: a halo turning at the middle spin of simulated ones holds its disc open to about 2.6 kpc"
+          },
+          {
+            "expect": {
+              "galaxy.disc_scale_length": {
+                "tol": 10000000000000.0,
+                "unit": "km",
+                "value": 1.6128e+17
+              },
+              "galaxy.halo_spin": {
+                "tol": 0.0001,
+                "unit": "one",
+                "value": 0.069989
+              }
+            },
+            "inputs": {
+              "circular_speed": {
+                "unit": "km_s",
+                "value": 145.0
+              },
+              "disc_star_mass": {
+                "unit": "kg",
+                "value": 9.94204935e+40
+              },
+              "disc_turning": {
+                "unit": "kg_m2_s",
+                "value": 4.65e+66
+              },
+              "halo_edge": {
+                "unit": "km",
+                "value": 6.356495817872216e+18
+              },
+              "halo_mass": {
+                "unit": "kg",
+                "value": 1.98840987e+42
+              },
+              "halo_turning": {
+                "unit": "kg_m2_s",
+                "value": 1.814e+68
+              }
+            },
+            "name": "twice the turning, twice the spin and twice the disc"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.halo_turning",
+            "to": "spin.galaxy.halo_turning"
+          },
+          {
+            "from": "in.halo_mass",
+            "to": "spin.web.halo_mass"
+          },
+          {
+            "from": "in.halo_edge",
+            "to": "spin.galaxy.halo_edge"
+          },
+          {
+            "from": "in.circular_speed",
+            "to": "spin.galaxy.circular_speed"
+          },
+          {
+            "from": "in.disc_turning",
+            "to": "disc.galaxy.disc_turning"
+          },
+          {
+            "from": "in.disc_star_mass",
+            "to": "disc.galaxy.disc_star_mass"
+          },
+          {
+            "from": "in.circular_speed",
+            "to": "disc.galaxy.circular_speed"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "moon.tides",
         "id": "sse.base.moon-tides",
         "inputs": [
@@ -56772,7 +56941,7 @@
         "format": "sse.formulas/1"
       },
       {
-        "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+        "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), and what its turning is and does (AM1). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
         "atoms": [
           {
             "cost": "trivial",
@@ -59260,6 +59429,273 @@
               "Mancillas, B. et al. 2019, A&A 632, A122: probing the merger history of red early-type galaxies with their faint stellar substructures; streams and shells stay visible for 0.7 to 4 Gyr. doi:10.1051/0004-6361/201936320"
             ],
             "shown": "N = k s t v × 4πσ² / V, σ = w / 2.563, V = (4π/3) f ((b + w/2)³ − (a − w/2)³), f = w/(a + b) at most 1; share = e^−(N/10)²",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 8.947844415000001e+67,
+                  "M": 1.7895688830000002e+42,
+                  "h": 5e+26,
+                  "m": 1.98840987e+41,
+                  "tolerance": 1e-9
+                },
+                {
+                  "L": -2.4855123375000004e+68,
+                  "M": 9.94204935e+41,
+                  "h": -5e+26,
+                  "m": 9.94204935e+41,
+                  "tolerance": 1e-9
+                },
+                {
+                  "L": 3.0,
+                  "M": 3.0,
+                  "h": 4.0,
+                  "m": 1.0,
+                  "tolerance": 1e-9
+                }
+              ],
+              "explain": {
+                "curious": "Two galaxies never circle a fixed point in one of them: they swing round the balance point between them, and the big one swings too. For a small companion that hardly matters. For one as heavy as its host it halves the turning.",
+                "science": "The angular momentum about the pair's own centre of mass is the reduced mass times r × v of one about the other."
+              },
+              "formula": "L = m * M / (m + M) * h",
+              "inputs": {
+                "M": {
+                  "kind": "web.halo_mass",
+                  "name": "mass of the galaxy it circles",
+                  "unit": "kg"
+                },
+                "h": {
+                  "kind": "galaxy.orbit_sweep",
+                  "name": "distance between them times their speed sideways past each other",
+                  "unit": "m2 s-1"
+                },
+                "m": {
+                  "kind": "web.small_halo_mass",
+                  "name": "mass of the companion",
+                  "unit": "kg"
+                }
+              },
+              "name": "How much turning two galaxies circling each other hold",
+              "outputs": {
+                "L": {
+                  "kind": "galaxy.orbit_turning",
+                  "name": "angular momentum of the pair about the middle they share",
+                  "unit": "kg m2 s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9781139174817",
+                "text": "Murray and Dermott 1999, Solar System Dynamics",
+                "where": "chapter 2, both bodies' orbits about their common centre"
+              }
+            },
+            "id": "sse.galaxy.pair_turning",
+            "inputs": [
+              {
+                "letter": "m",
+                "port": "web.small_halo_mass"
+              },
+              {
+                "letter": "M",
+                "port": "web.halo_mass"
+              },
+              {
+                "letter": "h",
+                "port": "galaxy.orbit_sweep"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "L",
+                "port": "galaxy.orbit_turning"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press: chapter 2, the two-body problem and the orbits of both bodies about their common centre. doi:10.1017/CBO9781139174817"
+            ],
+            "shown": "L = m M / (m + M) × (r × v)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "L": 7e+67,
+                  "M": 1.98840987e+42,
+                  "R": 6.2e+21,
+                  "s": 0.02768964834147563,
+                  "tolerance": 1e-9,
+                  "v": 145000.0
+                },
+                {
+                  "L": 1e+68,
+                  "M": 3.97681974e+42,
+                  "R": 7.8e+21,
+                  "s": 0.012664323290082718,
+                  "tolerance": 1e-9,
+                  "v": 180000.0
+                }
+              ],
+              "explain": {
+                "curious": "A halo of dark matter hardly turns at all: its particles rush about every way, and only a slight lean one way over the other is left when they are added up. That small lean is what makes galaxies flat, because gas keeps it as it sinks.",
+                "science": "J inside radius R over √2 M V R, with V the circular speed at R. Simulated haloes have a middle value near 0.035 and a spread of about 0.5 in its logarithm."
+              },
+              "formula": "s = L / (sqrt(2) * M * v * R)",
+              "inputs": {
+                "L": {
+                  "kind": "galaxy.halo_turning",
+                  "name": "angular momentum of the halo's matter",
+                  "unit": "kg m2 s-1"
+                },
+                "M": {
+                  "kind": "web.halo_mass",
+                  "name": "mass of that matter",
+                  "unit": "kg"
+                },
+                "R": {
+                  "kind": "galaxy.halo_edge",
+                  "name": "distance from the halo's middle to its edge",
+                  "unit": "m"
+                },
+                "v": {
+                  "kind": "galaxy.circular_speed",
+                  "name": "speed of a circular orbit at the edge",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How fast a halo of dark matter turns, for its size",
+              "outputs": {
+                "s": {
+                  "kind": "galaxy.halo_spin",
+                  "name": "the halo's turning over about what it would need to hold itself up by turning",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1086/321477",
+                "text": "Bullock et al. 2001, ApJ 555, 240",
+                "where": "equation 5, the spin parameter λ′"
+              }
+            },
+            "id": "sse.galaxy.halo_spin",
+            "inputs": [
+              {
+                "letter": "L",
+                "port": "galaxy.halo_turning"
+              },
+              {
+                "letter": "M",
+                "port": "web.halo_mass"
+              },
+              {
+                "letter": "R",
+                "port": "galaxy.halo_edge"
+              },
+              {
+                "letter": "v",
+                "port": "galaxy.circular_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "galaxy.halo_spin"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Bullock, J. S. et al. 2001, ApJ 555, 240: a universal angular momentum profile for galactic halos; the spin parameter λ′ = J/(√2 M V R), middle value 0.035, spread 0.5 in ln λ′. doi:10.1086/321477"
+            ],
+            "shown": "λ′ = J / (√2 M V R)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "K": 2e+67,
+                  "M": 9.94204935e+40,
+                  "h": 4.571949288759611e+20,
+                  "tolerance": 1e-9,
+                  "v": 220000.0
+                },
+                {
+                  "K": 1e+66,
+                  "M": 9.94204935e+39,
+                  "h": 5.0291442176355716e+20,
+                  "tolerance": 1e-9,
+                  "v": 100000.0
+                }
+              ],
+              "explain": {
+                "curious": "A disc of stars is held open by its turning, as a spun pizza is. Give the same stars more turning and they must circle further out. Take some away and the whole disc draws in.",
+                "science": "An exponential disc of scale length R_d in a flat rotation curve holds J = 2 M V R_d. It leaves out how the curve dips inwards and how the disc's own pull lifts it."
+              },
+              "formula": "h = K / (2 * M * v)",
+              "inputs": {
+                "K": {
+                  "kind": "galaxy.disc_turning",
+                  "name": "angular momentum of the disc's stars, each counted forward",
+                  "unit": "kg m2 s-1"
+                },
+                "M": {
+                  "kind": "galaxy.disc_star_mass",
+                  "name": "mass of the disc's stars",
+                  "unit": "kg"
+                },
+                "v": {
+                  "kind": "galaxy.circular_speed",
+                  "name": "speed of a circular orbit in the disc",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How wide a disc its turning holds open",
+              "outputs": {
+                "h": {
+                  "kind": "galaxy.disc_scale_length",
+                  "name": "distance over which the disc's stars thin out by a factor e",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1046/j.1365-8711.1998.01227.x",
+                "text": "Mo, Mao and White 1998, MNRAS 295, 319",
+                "where": "section 2.2: a thin exponential disc where every orbit has one speed holds 2 M V R_d"
+              }
+            },
+            "id": "sse.galaxy.disc_size_from_turning",
+            "inputs": [
+              {
+                "letter": "K",
+                "port": "galaxy.disc_turning"
+              },
+              {
+                "letter": "M",
+                "port": "galaxy.disc_star_mass"
+              },
+              {
+                "letter": "v",
+                "port": "galaxy.circular_speed"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "h",
+                "port": "galaxy.disc_scale_length"
+              }
+            ],
+            "params": [],
+            "references": [
+              "Mo, H. J., Mao, S. and White, S. D. M. 1998, MNRAS 295, 319: the formation of galactic discs; an exponential disc in a flat rotation curve holds J = 2 M V R_d. doi:10.1046/j.1365-8711.1998.01227.x"
+            ],
+            "shown": "R_d = J_d / (2 M_d V)",
             "version": "1.0.0"
           }
         ],
@@ -69525,6 +69961,20 @@
         "range": null
       },
       {
+        "description": "mass of the stars in a galaxy's disc",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.disc_star_mass",
+        "range": null
+      },
+      {
         "description": "mass of stars and gas on each square metre of a galaxy's disc",
         "dim": [
           -2,
@@ -69536,6 +69986,20 @@
           0
         ],
         "id": "galaxy.disc_surface_density",
+        "range": null
+      },
+      {
+        "description": "angular momentum of a galaxy disc's stars, each counted forward",
+        "dim": [
+          2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.disc_turning",
         "range": null
       },
       {
@@ -69651,6 +70115,20 @@
         "range": null
       },
       {
+        "description": "distance from a dark halo's middle to its edge",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.halo_edge",
+        "range": null
+      },
+      {
         "description": "distance from a dark halo's middle over its scale radius",
         "dim": [
           0,
@@ -69662,6 +70140,34 @@
           0
         ],
         "id": "galaxy.halo_radius_scaled",
+        "range": null
+      },
+      {
+        "description": "how fast a dark halo turns, over about what would hold it up by turning alone",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.halo_spin",
+        "range": null
+      },
+      {
+        "description": "angular momentum of a dark halo's matter",
+        "dim": [
+          2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.halo_turning",
         "range": null
       },
       {
@@ -69788,6 +70294,34 @@
           0
         ],
         "id": "galaxy.orbit_speed",
+        "range": null
+      },
+      {
+        "description": "distance between two galaxies times their speed sideways past each other",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.orbit_sweep",
+        "range": null
+      },
+      {
+        "description": "angular momentum of two galaxies about the middle they share",
+        "dim": [
+          2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "galaxy.orbit_turning",
         "range": null
       },
       {
@@ -84186,6 +84720,21 @@
         "offset": 0.0,
         "scale": 1.0,
         "symbol": "m³"
+      },
+      {
+        "dim": [
+          2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "kg_m2_s",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "kg m²/s"
       }
     ]
   },

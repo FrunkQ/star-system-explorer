@@ -28,10 +28,10 @@ use sse_light::table::Eye;
 
 /// A solar mass (kg) from the sheet in force; a kiloparsec (m) and a year (s)
 /// are units.
-fn msun() -> f64 {
+pub(crate) fn msun() -> f64 {
     sse_physics::constant_or_base("M_sun").unwrap_or(f64::NAN)
 }
-const KPC_M: f64 = 1.0e3 * sse_core::sheet::PC;
+pub(crate) const KPC_M: f64 = 1.0e3 * sse_core::sheet::PC;
 const YR_S: f64 = sse_core::quantity::consts::JULIAN_YEAR;
 /// R_V of the dust (diffuse dust of our galaxy, CCM 1989).
 const R_V: f64 = 3.1;

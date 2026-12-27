@@ -896,6 +896,13 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("galaxy.halo_radius_scaled", "distance from a dark halo's middle over its scale radius"),
     ("galaxy.halo_cut_scaled", "where a stripped dark halo is cut off, over its scale radius"),
     ("galaxy.halo_density_left", "a stripped dark halo's density at a place over what it was before anything was lost"),
+    ("galaxy.orbit_sweep", "distance between two galaxies times their speed sideways past each other"),
+    ("galaxy.orbit_turning", "angular momentum of two galaxies about the middle they share"),
+    ("galaxy.halo_turning", "angular momentum of a dark halo's matter"),
+    ("galaxy.halo_edge", "distance from a dark halo's middle to its edge"),
+    ("galaxy.halo_spin", "how fast a dark halo turns, over about what would hold it up by turning alone"),
+    ("galaxy.disc_turning", "angular momentum of a galaxy disc's stars, each counted forward"),
+    ("galaxy.disc_star_mass", "mass of the stars in a galaxy's disc"),
     ("galaxy.jolt_over_binding", "energy a sudden pull gives a satellite galaxy over the energy that holds it together"),
     ("galaxy.jolt_kept_share", "share of a satellite galaxy still bound after a sudden pull"),
     ("web.linear_growth", "how much the universe's small ripples have grown since the start: 1 is today"),
@@ -1699,15 +1706,19 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in
-/// cubic metres for the tank wall flow (CM14c part 3).
+/// cubic metres for the tank wall flow (CM14c part 3), and angular momentum for a galaxy's turning (AM1).
 pub fn units() -> Vec<sse_core::quantity::Unit> {
-    vec![sse_core::quantity::Unit {
-        id: "m3".into(),
-        symbol: "m³".into(),
-        dim: Dimension([3, 0, 0, 0, 0, 0, 0]),
+    let unit = |id: &str, symbol: &str, dim| sse_core::quantity::Unit {
+        id: id.into(),
+        symbol: symbol.into(),
+        dim: Dimension(dim),
         scale: 1.0,
         offset: 0.0,
-    }]
+    };
+    vec![
+        unit("m3", "m³", [3, 0, 0, 0, 0, 0, 0]),
+        unit("kg_m2_s", "kg m²/s", [2, 1, -1, 0, 0, 0, 0]),
+    ]
 }
 
 /// Quantity kinds for the base-physics pack, from the atoms' port kinds.

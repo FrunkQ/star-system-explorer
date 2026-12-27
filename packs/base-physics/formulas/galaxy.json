@@ -1,7 +1,7 @@
 {
  "format": "sse.formulas/1",
  "family": "sse.galaxy",
- "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+ "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), and what its turning is and does (AM1). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
  "atoms": [
   {
    "id": "sse.galaxy.dust_depth",
@@ -2486,6 +2486,273 @@
       "n": 10.0,
       "N": 0.159544439955826,
       "K": 0.9997454881104393,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.pair_turning",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "web.small_halo_mass",
+     "letter": "m"
+    },
+    {
+     "port": "web.halo_mass",
+     "letter": "M"
+    },
+    {
+     "port": "galaxy.orbit_sweep",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.orbit_turning",
+     "letter": "L"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press: chapter 2, the two-body problem and the orbits of both bodies about their common centre. doi:10.1017/CBO9781139174817"
+   ],
+   "shown": "L = m M / (m + M) × (r × v)",
+   "equation": {
+    "name": "How much turning two galaxies circling each other hold",
+    "formula": "L = m * M / (m + M) * h",
+    "inputs": {
+     "m": {
+      "kind": "web.small_halo_mass",
+      "unit": "kg",
+      "name": "mass of the companion"
+     },
+     "M": {
+      "kind": "web.halo_mass",
+      "unit": "kg",
+      "name": "mass of the galaxy it circles"
+     },
+     "h": {
+      "kind": "galaxy.orbit_sweep",
+      "unit": "m2 s-1",
+      "name": "distance between them times their speed sideways past each other"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "galaxy.orbit_turning",
+      "unit": "kg m2 s-1",
+      "name": "angular momentum of the pair about the middle they share"
+     }
+    },
+    "source": {
+     "text": "Murray and Dermott 1999, Solar System Dynamics",
+     "doi": "10.1017/CBO9781139174817",
+     "where": "chapter 2, both bodies' orbits about their common centre"
+    },
+    "explain": {
+     "curious": "Two galaxies never circle a fixed point in one of them: they swing round the balance point between them, and the big one swings too. For a small companion that hardly matters. For one as heavy as its host it halves the turning.",
+     "science": "The angular momentum about the pair's own centre of mass is the reduced mass times r × v of one about the other."
+    },
+    "examples": [
+     {
+      "m": 1.98840987e+41,
+      "M": 1.7895688830000002e+42,
+      "h": 5e+26,
+      "L": 8.947844415000001e+67,
+      "tolerance": 1e-09
+     },
+     {
+      "m": 9.94204935e+41,
+      "M": 9.94204935e+41,
+      "h": -5e+26,
+      "L": -2.4855123375000004e+68,
+      "tolerance": 1e-09
+     },
+     {
+      "m": 1.0,
+      "M": 3.0,
+      "h": 4.0,
+      "L": 3.0,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.halo_spin",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.halo_turning",
+     "letter": "L"
+    },
+    {
+     "port": "web.halo_mass",
+     "letter": "M"
+    },
+    {
+     "port": "galaxy.halo_edge",
+     "letter": "R"
+    },
+    {
+     "port": "galaxy.circular_speed",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.halo_spin",
+     "letter": "s"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Bullock, J. S. et al. 2001, ApJ 555, 240: a universal angular momentum profile for galactic halos; the spin parameter λ′ = J/(√2 M V R), middle value 0.035, spread 0.5 in ln λ′. doi:10.1086/321477"
+   ],
+   "shown": "λ′ = J / (√2 M V R)",
+   "equation": {
+    "name": "How fast a halo of dark matter turns, for its size",
+    "formula": "s = L / (sqrt(2) * M * v * R)",
+    "inputs": {
+     "L": {
+      "kind": "galaxy.halo_turning",
+      "unit": "kg m2 s-1",
+      "name": "angular momentum of the halo's matter"
+     },
+     "M": {
+      "kind": "web.halo_mass",
+      "unit": "kg",
+      "name": "mass of that matter"
+     },
+     "R": {
+      "kind": "galaxy.halo_edge",
+      "unit": "m",
+      "name": "distance from the halo's middle to its edge"
+     },
+     "v": {
+      "kind": "galaxy.circular_speed",
+      "unit": "m s-1",
+      "name": "speed of a circular orbit at the edge"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "galaxy.halo_spin",
+      "unit": "1",
+      "name": "the halo's turning over about what it would need to hold itself up by turning"
+     }
+    },
+    "source": {
+     "text": "Bullock et al. 2001, ApJ 555, 240",
+     "doi": "10.1086/321477",
+     "where": "equation 5, the spin parameter λ′"
+    },
+    "explain": {
+     "curious": "A halo of dark matter hardly turns at all: its particles rush about every way, and only a slight lean one way over the other is left when they are added up. That small lean is what makes galaxies flat, because gas keeps it as it sinks.",
+     "science": "J inside radius R over √2 M V R, with V the circular speed at R. Simulated haloes have a middle value near 0.035 and a spread of about 0.5 in its logarithm."
+    },
+    "examples": [
+     {
+      "L": 7e+67,
+      "M": 1.98840987e+42,
+      "R": 6.2e+21,
+      "v": 145000.0,
+      "s": 0.02768964834147563,
+      "tolerance": 1e-09
+     },
+     {
+      "L": 1e+68,
+      "M": 3.97681974e+42,
+      "R": 7.8e+21,
+      "v": 180000.0,
+      "s": 0.012664323290082718,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.galaxy.disc_size_from_turning",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "galaxy.disc_turning",
+     "letter": "K"
+    },
+    {
+     "port": "galaxy.disc_star_mass",
+     "letter": "M"
+    },
+    {
+     "port": "galaxy.circular_speed",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "galaxy.disc_scale_length",
+     "letter": "h"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Mo, H. J., Mao, S. and White, S. D. M. 1998, MNRAS 295, 319: the formation of galactic discs; an exponential disc in a flat rotation curve holds J = 2 M V R_d. doi:10.1046/j.1365-8711.1998.01227.x"
+   ],
+   "shown": "R_d = J_d / (2 M_d V)",
+   "equation": {
+    "name": "How wide a disc its turning holds open",
+    "formula": "h = K / (2 * M * v)",
+    "inputs": {
+     "K": {
+      "kind": "galaxy.disc_turning",
+      "unit": "kg m2 s-1",
+      "name": "angular momentum of the disc's stars, each counted forward"
+     },
+     "M": {
+      "kind": "galaxy.disc_star_mass",
+      "unit": "kg",
+      "name": "mass of the disc's stars"
+     },
+     "v": {
+      "kind": "galaxy.circular_speed",
+      "unit": "m s-1",
+      "name": "speed of a circular orbit in the disc"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "galaxy.disc_scale_length",
+      "unit": "m",
+      "name": "distance over which the disc's stars thin out by a factor e"
+     }
+    },
+    "source": {
+     "text": "Mo, Mao and White 1998, MNRAS 295, 319",
+     "doi": "10.1046/j.1365-8711.1998.01227.x",
+     "where": "section 2.2: a thin exponential disc where every orbit has one speed holds 2 M V R_d"
+    },
+    "explain": {
+     "curious": "A disc of stars is held open by its turning, as a spun pizza is. Give the same stars more turning and they must circle further out. Take some away and the whole disc draws in.",
+     "science": "An exponential disc of scale length R_d in a flat rotation curve holds J = 2 M V R_d. It leaves out how the curve dips inwards and how the disc's own pull lifts it."
+    },
+    "examples": [
+     {
+      "K": 2e+67,
+      "M": 9.94204935e+40,
+      "v": 220000.0,
+      "h": 4.571949288759611e+20,
+      "tolerance": 1e-09
+     },
+     {
+      "K": 1e+66,
+      "M": 9.94204935e+39,
+      "v": 100000.0,
+      "h": 5.0291442176355716e+20,
       "tolerance": 1e-09
      }
     ]

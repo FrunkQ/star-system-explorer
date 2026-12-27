@@ -43,6 +43,7 @@ pub mod structure;
 pub mod supply;
 pub mod tail_dwarfs;
 pub mod tails;
+pub mod turning;
 pub mod web;
 pub mod web_light;
 pub mod web_route;
@@ -154,6 +155,8 @@ mod tail_dwarfs_tests;
 mod tails_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod turning_tests;
 
 #[cfg(test)]
 pub(crate) mod golden {
