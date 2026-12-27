@@ -48,7 +48,7 @@
   import { hudOn } from "../../../ui-contract/src/index.ts";
   import { findLand, LAND_GROUPS, readLand, landShare, type Land, type LandKind } from "../../../ui-contract/src/index.ts";
   import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
-  import { spotBeside, commitGroundwork, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
+  import { spotBeside, commitGroundwork, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
   import { damModel, damStand, tilesNear, GroundWorks, lakeAt, lakeMesh, floodMesh, type FloodHere, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
@@ -353,6 +353,7 @@
   let setFound = $state.raw<DesignGroup["things"]>([]);
   let overhead = $state.raw<{ design?: string; build?: unknown }[]>([]);
   let ogen = 0;
+  const readOverhead = newestOnly();
   $effect(() => {
     void subjectKey;
     if (watching || !ctx) return;
@@ -362,9 +363,9 @@
     overhead = [];
     if (!b) return;
     const since_present_s = sincePresent(untrack(() => ctx!.workspace.time?.view_s) ?? PRESENT_S);
-    void craftOverhead(ctx.session, { system: untrack(() => system), body: b.address, since_present_s, ...(partyHere ? { skip: partyHere.ship } : {}) }).then((r) => {
-      if (g === ogen) overhead = r;
-    });
+    const session = ctx.session;
+    const a = { system: untrack(() => system), body: b.address, since_present_s, ...(partyHere ? { skip: partyHere.ship } : {}) };
+    readOverhead(() => craftOverhead(session, a).then((r) => void (g === ogen && (overhead = r))));
   });
   $effect(() => {
     if (watching || !world || partyHere || landerChosen) return;
@@ -947,6 +948,7 @@
   /** The world and the setting its ground was last read with. */
   let plantsRead = "";
   const plantsKey = $derived(watching ? (show?.plants ?? "|") : `${plantsSet.growth}|${plantsSet.shapes}`);
+  const readPlants = newestOnly();
   // The record is what counts, so an Undo, or a change made on another screen, shows here as a press does.
   $effect(() => {
     if (watching || !ctx) return;
@@ -954,13 +956,14 @@
     const sub = subject;
     const sys = system;
     if (!tiles || !sub) return;
-    void ctx.session.resolvedSystem(sys).then((rs) => {
+    const session = ctx.session;
+    readPlants(() => session.resolvedSystem(sys).then((rs) => {
       if (!rs.ok || subject?.address !== sub.address) return;
       const f = (rs.result.facts as Record<string, Record<string, Json>>)[sub.address] ?? {};
       const said = (k: string) => (typeof f[k] === "string" ? (f[k] as string) : "");
       const next = { growth: said(PLANT_FACTS.growth), shapes: said(PLANT_FACTS.shapes) };
       if (next.growth !== plantsSet.growth || next.shapes !== plantsSet.shapes) plantsSet = next;
-    });
+    }));
   });
   // The ground is laid again with what grows on it now: the globe's tiles, and round the site where anybody stands.
   $effect(() => {
@@ -1094,6 +1097,7 @@
   // changes; a seat draws the ones the GM's screen sent.
   let foundHere = $state.raw<LandingBuilt[]>([]);
   let bgen = 0;
+  const readRound = newestOnly();
   $effect(() => {
     const s = site;
     const sub = subjectKey;
@@ -1107,11 +1111,14 @@
     const st = session.stack();
     const since_present_s = sincePresent(untrack(() => ctx!.workspace.time?.view_s) ?? PRESENT_S);
     const choices = shipChoices([], [...st.base, ...(st.campaign ? [st.campaign] : [])] as unknown as Parameters<typeof shipChoices>[1]);
-    void builtRound(session, { system: untrack(() => system), body: b.address, radius_m: w.radius_m, site: s, since_present_s, choices, ...(partyHere ? { skip: partyHere.ship } : {}) }).then((r) => {
-      if (g === bgen) foundHere = r;
+    const a = { system: untrack(() => system), body: b.address, radius_m: w.radius_m, site: s, since_present_s, choices, ...(partyHere ? { skip: partyHere.ship } : {}) };
+    readRound(async () => {
+      // A place made with one of them is on the map at once.
+      const placed = session.resolvedSystem(a.system).then((r) => g === bgen && r.ok && (places = poisFromRecord(r.result.facts as Record<string, Record<string, Json>>, b.address)));
+      const found = await builtRound(session, a);
+      if (g === bgen) foundHere = found;
+      await placed;
     });
-    // A place made with one of them is on the map at once.
-    void session.resolvedSystem(untrack(() => system)).then((r) => g === bgen && r.ok && (places = poisFromRecord(r.result.facts as Record<string, Record<string, Json>>, b.address)));
   });
   /** The date shown, on the flight logs' axis, read again after every write: what floats in a giant's air by then. */
   const goneDownAt = $derived.by(() => {
@@ -1901,7 +1908,10 @@
     const was_m = bareHeight(spot.x, spot.y);
     if (!Number.isFinite(was_m)) return spotSays([], [], { now_m: groundAt(spot.x, spot.y).z, was_m: 0, sea: hasSea });
     const laid = new GroundWorks(works.map((k) => k.shape), world.radius_m);
-    return spotSays(works, laid.at(d, was_m), { now_m: laid.over(d, was_m), was_m, sea: hasSea });
+    const now_m = laid.over(d, was_m);
+    const lakes = damsHere.flatMap((k) => (k.lake && fromWall(k, spot!.x, spot!.y) > k.half_m ? [{ work: works.findIndex((g) => g.id === k.id), level_m: lakeAt(k.lake, spot!.x, spot!.y, now_m) || -Infinity }] : []));
+    const lake = lakes.sort((p, q) => q.level_m - p.level_m).find((l) => l.work >= 0 && l.level_m > now_m);
+    return spotSays(works, laid.at(d, was_m), { now_m, was_m, sea: hasSea, ...(lake ? { lake } : {}) });
   });
   const spotWork = $derived(mayShape && spotNow?.work !== undefined ? (works[spotNow.work] ?? null) : null);
   const spotAt = $derived(spot && spotNow ? inPicture(spot.x, spot.y) : null);

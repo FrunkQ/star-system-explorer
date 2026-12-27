@@ -7,7 +7,7 @@
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
-import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, settled, shooter } from "./harness.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
@@ -135,7 +135,9 @@ try {
     };
     await landAt(place.foot);
     await gm.locator("[data-drone]").check();
-    await gm.waitForTimeout(2500);
+    // Ground just landed on is still being read and drawn, and on a slow machine that holds the page for seconds: what is
+    // timed below is the dam and the keeping of it, not the end of the landing.
+    await settled(gm);
     await gm.locator("[data-shape-ground]").click();
     await gm.locator("[data-ground-tool='dam']").click();
     await press(0.5, 0.7);
@@ -144,6 +146,7 @@ try {
     await gm.waitForFunction(() => /^A wall .* holds back a lake/.test(document.querySelector("[data-ground-says]")?.textContent ?? ""), null, { timeout: 90000 }).catch(async () => assert.fail(`the dam tool says: ${await gm.locator("[data-ground-says]").innerText()}`));
     console.log(`  press to dam: ${Date.now() - t2} ms: ${await gm.locator("[data-ground-says]").innerText()}`);
     assert.match(await gm.locator("[data-ground-says]").innerText(), /^A wall (5[89]|6[0-2])(\.\d)? m high/, "its height is counted from the river");
+    await settled(gm);
     await gm.locator("[data-ground-name]").fill("Low Dam");
     const before = await writes();
     await gm.locator("[data-ground-keep]").click();
@@ -152,7 +155,7 @@ try {
     await gm.locator("[data-ground-tools-close]").click();
     await shot(gm, "dm1-dam");
 
-    // Come down on the wall: the walk stands on its walkway, well over the valley's own ground, and a press there says so.
+    // Come down on the wall: the walk stands on its walkway, well over the valley's own ground.
     const wall = (await gm.evaluate(() => window.__works())).groundworks.find((g) => g.shape.freeboard_m !== undefined);
     assert.ok(wall, "the wall is kept as a dam");
     const line = wall.shape.line;
@@ -167,7 +170,7 @@ try {
     });
     await landAt(sites.reduce((best, x) => (x.off < best.off ? x : best)).at);
     await gm.locator("[data-drone]").uncheck();
-    await gm.waitForTimeout(2500);
+    await settled(gm);
     // The height is told from the site's own ground, which moves a few metres when the fine ground arrives.
     const height = (text) => Number(/(\d+) m above the site/.exec(text)?.[1]);
     let stands = "";
@@ -179,10 +182,19 @@ try {
     await shot(gm, "dm1-walkway");
     const over = height(stands);
     assert.ok(over >= 30 && over <= 62, `the walk stands on the walkway: ${stands.slice(0, 200)}`);
-    // 3.5 m ahead: on the way still, and clear of the walk's own buttons.
-    await press(0.2, 0.92);
+
+    // The lander itself comes down on the wall, which is flat and wide enough for it, so it stays where it was aimed. (Beside the
+    // wall it looks for fit ground, and the walk that starts by it may stand anywhere near.) The walk is then 12 m short of
+    // the wall, on the lake: straight ahead is the wall's face, 3 m of it over the water, and a press there says a dam.
+    await landAt(line[line.length >> 1]);
+    await gm.locator("[data-drone]").uncheck();
+    await settled(gm);
+    await press(0.4, 0.5);
     await gm.waitForFunction(() => /^Artificial: a dam/.test(document.querySelector("[data-spot-title]")?.textContent ?? ""), null, { timeout: 10000 }).catch(async () => assert.fail(`a press on the wall says: ${await gm.locator("[data-ground-spot]").innerText()}`));
     await shot(gm, "dm1-dam-says");
+    // Lower in the picture, clear of that label, is the lake the walk stands on, not the bed 50 m under it.
+    await press(0.85, 0.8);
+    await gm.waitForFunction(() => /^Artificial: a lake, \d+ m deep here$/.test(document.querySelector("[data-spot-title]")?.textContent ?? ""), null, { timeout: 10000 }).catch(async () => assert.fail(`a press on the lake says: ${await gm.locator("[data-ground-spot]").innerText()}`));
 
     assert.deepEqual(errors, [], `${name}: no page errors`);
     console.log(`${name}: ok`);

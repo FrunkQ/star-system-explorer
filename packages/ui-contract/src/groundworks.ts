@@ -330,11 +330,20 @@ export interface SpotSays {
 
 /**
  * What is said of a spot of ground. `did` is what each work did there, in the order made. Players see only what the
- * record told them: ground passed off as natural is an ordinary natural feature, by its name if it has one.
+ * record told them: ground passed off as natural is an ordinary natural feature, by its name if it has one. Over the
+ * spot may stand the lake a dam holds (`lake`: which work's, and its surface): the press met that, not the bed under it.
  */
-export function spotSays(works: readonly Groundwork[], did: readonly { work: number; by_m: number }[], spot: { now_m: number; was_m: number; material?: string; sea?: boolean }): SpotSays {
+export function spotSays(works: readonly Groundwork[], did: readonly { work: number; by_m: number }[], spot: { now_m: number; was_m: number; material?: string; sea?: boolean; lake?: { work: number; level_m: number } }): SpotSays {
   const up = (z: number) => `${metres(z)} m ${z < 0 ? "below" : "above"} ${spot.sea ? "sea level" : "this world's zero height"}`;
   const height = `${up(spot.now_m)}${spot.material ? `, ${spot.material}` : ""}.`;
+  const held = spot.lake && works[spot.lake.work];
+  if (spot.lake && held && spot.lake.level_m > spot.now_m) {
+    const deep = `a lake, ${metres(spot.lake.level_m - spot.now_m)} m deep here`;
+    const surface = `Its surface is ${up(spot.lake.level_m)}.`;
+    if (!held.artificial) return { title: deep.replace(/^a/, "A"), lines: [surface] };
+    const told = held.natural === undefined ? [] : [held.natural ? `Players are told it is a natural feature, ${held.natural}.` : "Players are told it is natural."];
+    return { title: `Artificial: ${deep}`, lines: [`Held back by ${held.name || "a dam"}.`, ...told, surface], work: spot.lake.work };
+  }
   // Less than a hand's depth is the fade at a work's edge, not something anyone would see.
   const here = did.filter((d) => Math.abs(d.by_m) >= 0.05 && works[d.work]);
   if (!here.length) return { title: "Natural ground", lines: [height] };

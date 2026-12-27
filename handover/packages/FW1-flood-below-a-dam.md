@@ -48,3 +48,12 @@ turns. Anyone who opens the pack's file can still read it.
   it on (`dressed`), the postcard's camera (`photograph-build.ts`) did not. Now it does. A texture made in the Shipyard also
   threw the paint away; mended.
 - Not done: a design standing on the ground that is not the lander is still drawn without its paint (`ground-built.ts`).
+
+## Two checks that came and went (27 Dec 2026)
+
+- The dam's press (`groundworks.e2e.mjs`) stood by the lander, which looks for fit ground beside a wall, so it could go over the edge
+  or onto the lake. The lander now comes down on the wall. The Keep is pressed once the page has settled.
+- A press on a dam's lake said "Natural ground" and the bed's height. It says the lake, its depth and whose dam.
+- Putting the colony down writes some 25 to 50 times, and the ground view read everything round the site again for each, all in the
+  kernel's one queue: the pad could take over a minute to show. `newestOnly` (ui-contract `newest.ts`) runs one read at a time
+  and keeps only the newest ask.
