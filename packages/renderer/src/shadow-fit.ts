@@ -18,7 +18,8 @@ export function filledBy(boxes: readonly Box3[], radius_m: number): Filled {
   const seen = new Set<string>();
   const at: number[] = [];
   for (const b of boxes) {
-    const [a, z] = [b.min, b.max].map((p) => p.clone().divideScalar(cell).floor().toArray()) as [V3, V3];
+    const inCell = (p: Vector3): V3 => p.clone().divideScalar(cell).floor().toArray();
+    const [a, z] = [inCell(b.min), inCell(b.max)];
     for (let i = a[0]; i <= z[0]; i++)
       for (let j = a[1]; j <= z[1]; j++)
         for (let k = a[2]; k <= z[2]; k++) {

@@ -215,14 +215,15 @@ export function platingAt<S>(o: TOps<S>, p: Plating, x: S, y: S, px: S, hull: Hu
     height = o.add(height, o.mul(inLid, k(0.008)));
     // Paint worn off outward from the seams and round a hatch, in ragged runs that come and go; on a battered hull the
     // runs join up, and knocks out on the panels show metal too.
-    const rag = light ? noise(0.09, 149) : o.add(o.mul(noise(0.11, 149), k(0.6)), o.mul(brush, k(0.4)));
+    const chips = noise(0.09, 149);
+    const rag = light ? chips : o.add(o.mul(chips, k(0.6)), o.mul(noise(0.035, 151), k(0.4)));
     const reach = o.mul(k(0.03 + 0.03 * P), o.add(k(0.35), hull.wear));
     const near = o.max(not(sat(o.div(o.sub(edge, k(gap)), reach))), o.mul(hatch, not(sat(o.div(o.abs(door), k(0.05))))));
     const give = o.add(o.mul(near, k(0.42)), o.add(o.mul(runs, k(0.4)), o.mul(rag, k(0.5))));
     const holds = o.sub(k(1.17), o.mul(hull.wear, k(0.32)));
     const worn = o.mul(soft(holds, o.add(holds, k(0.05)), give), o.step(k(0.001), near));
-    const dents = o.sub(k(0.86), o.mul(hull.wear, k(0.14)));
-    const knock = light ? zero : soft(dents, o.add(dents, k(0.02)), o.add(o.add(o.mul(dimple, k(0.35)), o.mul(rag, k(0.4))), o.mul(runs, k(0.25))));
+    const dents = o.sub(k(0.955), o.mul(hull.wear, k(0.175)));
+    const knock = light ? zero : soft(dents, o.add(dents, k(0.02)), o.add(o.add(o.mul(chips, k(0.35)), o.mul(rag, k(0.4))), o.mul(runs, k(0.25))));
     bare = o.mul(o.mul(o.max(worn, knock), o.step(k(0.02), hull.wear)), o.mul(clear(0.05), not(line)));
   } else if (p.kind === "blanket") {
     // A blanket is quilted, puffed up between its stitches, with a stitched hem and snaps that hold it down.

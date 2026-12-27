@@ -30,8 +30,9 @@ texture maybe". Built on PR 1397; merges after it.
 
 On the RTX 4070 (WebGPU, one ship alone, middling ms a frame, before to after): a whole ship at 1080p 0.9 to 1.1 became 1.1 to 1.8;
 a hull filling 1080p 1.8 to 2.4 became 2.4 to 3.7; a hull filling 4K 7 to 8.7 became 8.7 to 13.9. Part of it is the livery that space
-never drew. Two savings came after those figures: five noise lookups a pixel for eight, sharing their hashes, and `solid()` in
-`gpu-material.ts`, since three worked a hull's whole paint out again at every pixel of its shadow map. No texture is added by
+never drew. Two savings then took 4 to 8% off (the worst 4K close-up 13.7 to 12.5): six noise lookups a pixel for eight, sharing their
+hashes, and `solid()` in `gpu-material.ts`, since three worked a hull's whole paint out again at every pixel of its shadow map.
+The quilting and the finer shadow of round 1 are not timed yet. No texture is added by
 plating; a livery's number uses one.
 
 ## Critics

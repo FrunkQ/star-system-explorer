@@ -28,7 +28,7 @@ const packs = {
 const dir = mkdtempSync(join(tmpdir(), "craft-"));
 await build({ root: join(root, "scripts/trailer/craft"), base: "./", logLevel: "error", build: { outDir: dir, emptyOutDir: true, chunkSizeWarningLimit: 8000 } });
 const server = await serve(dir);
-const browser = await chromium.launch(gpu ? { channel: "chrome", headless: false, args: ["--force_high_performance_gpu", "--enable-unsafe-webgpu", "--disable-frame-rate-limit", "--disable-gpu-vsync"] } : {});
+const browser = await chromium.launch(gpu ? { channel: "chrome", headless: false, args: ["--force_high_performance_gpu", "--use-webgpu-power-preference=default-high-performance", "--enable-unsafe-webgpu", "--disable-frame-rate-limit", "--disable-gpu-vsync"] } : {});
 try {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on("pageerror", (e) => console.log(`page: ${e.message}`));
