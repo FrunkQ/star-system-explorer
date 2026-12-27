@@ -96,3 +96,8 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   just after the date the zoom asks at. `kernelAsk` now sends dates as bigints and gives them back exact when asked.
 - **Hidden on the way.** The names were asked for once, when the stars were ready. They are asked for again at every change
   to the campaign, and a failed answer names nothing.
+- **Large soft discs in among the stars.** An on and off test on the PC put the blue ones down to the young star clusters.
+  They were 12 pc wide and up to 70, where real ones have half their light within about 3 pc (Brown and Gnedin 2021), so
+  they stood as discs and used up the near clouds' budget. They are now as wide as measured, and the budget goes to the
+  gas. The pale ones were clusters still in their dust, which now break up into nebulae sooner (0.004 of their distance).
+  Before and after, drawn in software: `star-clusters-before-after.png` in the package's screens.
