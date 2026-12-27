@@ -44,6 +44,10 @@ try {
   assert.match(found, /river runs through/);
   // A storm that brings heavy rain, not one that only passes by: over 20 mm a day where it is worst.
   assert.ok(Number(/with ([\d.]+) mm of rain a day/.exec(found)?.[1]) > 20, found);
+  // The set's drop ship, waiting in orbit, flies the drop in place of the stock capsule.
+  const lander = page.locator(`${surface} [data-lander]`);
+  const flies = (id) => page.waitForFunction((v) => document.querySelector("[data-surface] [data-lander]")?.value === v, id, { timeout: 30000 }).catch(async () => assert.fail(`the lander is ${await lander.inputValue()}, not ${id}`));
+  await flies("design:kittiwake");
   await page.locator("[data-before-storm]").click();
   await page.locator("[data-put-at-site]").click();
   const form = page.locator("[data-add-construct]");
@@ -53,6 +57,7 @@ try {
   await form.locator("[data-construct-add]").click();
   await form.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(`the sites did not go down: ${await form.innerText()}`));
   await page.waitForSelector(`${surface}[data-deck]:not([data-deck=''])`, { timeout: 60000 });
+  await flies("design:kittiwake");
   await page.locator("[data-land]").click();
   await page.waitForSelector(`${surface}[data-phase='flying'], ${surface}[data-phase='down']`, { timeout: 60000 });
   if ((await page.locator(surface).getAttribute("data-phase")) === "flying") await page.locator("[data-skip]").click();
@@ -62,8 +67,17 @@ try {
   console.log(`built in sight: ${await page.locator(surface).getAttribute("data-built")}`);
   // The two ships put in orbit are on the system chart, going round Samsa VI.
   await page.locator("[data-take-off]").click();
+  // A lander chosen by hand stays.
+  await lander.selectOption("capsule");
+  await page.locator("[data-time='dusk']").click();
+  assert.equal(await lander.inputValue(), "capsule");
   await go(page, "system");
   await shot(page, "4-in-orbit");
+  // Back at the world with nothing looked for, the drop ship in orbit is the one offered.
+  await go(page, "surface");
+  await page.locator(`${surface} [data-site-map]`).waitFor({ timeout: 60000 });
+  await page.locator(`${surface} [data-site-map]`).click();
+  await flies("design:kittiwake");
   // The pack's postcards are on the wall, each with its picture, and the ship's is drawn live where it is opened.
   await go(page, "postcards");
   const cards = page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-tile]');

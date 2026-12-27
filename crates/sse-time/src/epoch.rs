@@ -559,16 +559,13 @@ impl<'a> Ageing<'a> {
                     );
                 }
             }
-            let m_earth =
-                sse_physics::constant_or_shipped("M_earth").ok_or("no sheet row M_earth")?;
             for lp in live
                 .iter_mut()
                 .filter(|x| x.here() && x.spec.oceans && !x.boiled)
             {
                 let flux = |t: f64, a: f64| self.star.state_at(t).star.luminosity / (a * a);
-                let runaway =
-                    sse_physics::run("sse.climate.runaway_flux", &[lp.spec.mass_me * m_earth])
-                        .map_err(|e| format!("sse.climate.runaway_flux: {e}"))?[0];
+                let runaway = sse_physics::run("sse.early.runaway_limit", &[lp.spec.mass_me])
+                    .map_err(|e| format!("sse.early.runaway_limit: {e}"))?[0];
                 if flux(tb, lp.p.a) >= runaway {
                     // Date the crossing by fixed bisection (orbit taken at the step's end).
                     let (mut lo, mut hi) = (ta, tb);
@@ -611,7 +608,7 @@ impl<'a> Ageing<'a> {
                         self.spec.name, l.remnant_mass, m0 - l.remnant_mass, m0, m0 / l.remnant_mass, r_max, sn.teff, sn.colour)),
                     Phase::WolfRayet => ("stripped", format!(
                         "{} has grown brighter than any cool supergiant can be ({:.0} times the Sun, the Humphreys-Davidson limit); eruptions and winds strip its hydrogen envelope and it burns on as a small, hot Wolf-Rayet star (Humphreys and Davidson 1979)",
-                        self.spec.name, sse_formation::lifeline::L_HD)),
+                        self.spec.name, sse_formation::lifeline::brightest_cool_star())),
                     _ => ("phase", format!("{} is now a {}", self.spec.name, sn.phase)),
                 };
                 let at = match ph {

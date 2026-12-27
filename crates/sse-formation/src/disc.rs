@@ -11,6 +11,7 @@
 //! Units: AU, solar masses, Myr, kelvin. Budgets are integers of `MASS_UNIT`
 //! solar masses so they close exactly (H6 no double counting).
 
+use crate::laws::DiscLaws;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use sse_core::{Address, Draws, Seed, Stream};
@@ -30,16 +31,9 @@ pub const REF_AL94: &str = "Artymowicz, P. and Lubow, S. H. 1994, ApJ 421, 651: 
 /// One budget unit: 1e-12 solar masses (about 2e18 kg; a u64 holds 1.8e7 solar masses).
 pub const MASS_UNIT: f64 = 1.0e-12;
 
-const G: f64 = sse_core::sheet::G;
-const SIGMA_SB: f64 = sse_core::sheet::SIGMA_SB;
-const K_B: f64 = sse_core::sheet::K_B;
-const M_H: f64 = sse_core::sheet::atomic_weight::H * 1e-3 / sse_core::sheet::N_A;
 const AU_M: f64 = sse_core::sheet::AU;
 const MSUN_KG: f64 = sse_core::sheet::M_SUN;
-const YR_S: f64 = sse_core::sheet::YR_JULIAN;
 const MYR_S: f64 = 1e6 * sse_core::sheet::YR_JULIAN;
-/// Mean molecular weight of disc gas.
-const MU: f64 = 2.34;
 
 /// Condensation lines, hottest first: (key, name, temperature K, the group that freezes out there).
 pub const LINES: [(&str, &str, f64, Group); 5] = [
@@ -87,31 +81,18 @@ impl Group {
     }
 }
 
-/// Mass fraction of each group in the disc gas for the Sun's composition
-/// (protosolar Z = 0.0142 as in Asplund et al. 2009; Lodders 2003 gives Z0 = 0.0149; split by carrier as in Oberg et al.
-/// 2011): metal 0.0018, rock 0.0035, carbon 0.0010, water 0.0045, CO2 0.0008,
-/// CO 0.0022. The remainder of Z (nitrogen, noble gases, sulphur in gas) is not
-/// tracked as solids.
-pub const SOLAR_MIX: [f64; 6] = [0.0018, 0.0035, 0.0010, 0.0045, 0.0008, 0.0022];
-
-/// The system's mix: metals scale with [Fe/H]; oxygen-carriers (rock, water)
-/// with [alpha/Fe] too; carbon carriers with C/O against the solar 0.55, and
-/// water loses the oxygen that extra carbon locks into CO (Oberg 2011 figure 2,
-/// first order).
+/// The system's mix, `GROUPS` order (block `sse.disc.solids_mix`): the Sun's
+/// (protosolar Z = 0.0142 as in Asplund et al. 2009, split by carrier as in
+/// Oberg et al. 2011) scaled by the metals, the alpha elements and C/O. The rest
+/// of Z (nitrogen, noble gases, sulphur in gas) is not tracked as solids.
 pub fn mix(feh: f64, alpha_fe: f64, c_o: f64) -> [f64; 6] {
-    let z = m::pow(10.0, feh);
-    let a = m::pow(10.0, alpha_fe);
-    let c = c_o / 0.55;
-    let water_left = (1.0 - 0.6 * (c_o - 0.55)).clamp(0.0, 1.5);
-    let s = SOLAR_MIX;
-    [
-        s[0] * z,
-        s[1] * z * a,
-        s[2] * z * c,
-        s[3] * z * a * water_left,
-        s[4] * z * c,
-        s[5] * z * c,
-    ]
+    DiscLaws::held().solids_mix.get(&[feh, alpha_fe, c_o])
+}
+
+/// The Sun's share of dust that blocks heat (metal and rock), from the same block.
+fn solar_dust() -> f64 {
+    let of = |name| sse_physics::setting("sse.disc.solids_mix", name).expect("the solids mix");
+    of("solar_metal") + of("solar_rock")
 }
 
 /// Disc parameters drawn or fixed at birth.
@@ -185,45 +166,165 @@ pub struct Disc {
     pub ledger: Ledger,
 }
 
-/// Passive irradiated temperature of a flared disc's interior (CG97).
+/// Passive irradiated temperature of a flared disc's interior (CG97, block
+/// `sse.disc.irradiation_temperature`).
 pub fn irradiation_temperature(p: &DiscParams, r_au: f64) -> f64 {
-    150.0
-        * m::pow(r_au, -3.0 / 7.0)
-        * m::pow(p.host_luminosity, 2.0 / 7.0)
-        * m::pow(p.host_mass, -1.0 / 7.0)
+    DiscLaws::held()
+        .starlight
+        .one(&[r_au, p.host_luminosity, p.host_mass])
 }
 
-/// Midplane temperature from starlight and accretion heating.
-pub fn midplane_temperature(p: &DiscParams, sigma_gcm2: f64, mdot_msun_yr: f64, r_au: f64) -> f64 {
-    let t_irr = irradiation_temperature(p, r_au);
-    let r = r_au * AU_M;
-    let mdot = mdot_msun_yr * MSUN_KG / YR_S;
-    let teff4 = 3.0 * G * p.host_mass * MSUN_KG * mdot / (8.0 * m::PI * SIGMA_SB * r * r * r);
-    let dust = p.mix[0] + p.mix[1];
-    let kappa = p.kappa * dust / (SOLAR_MIX[0] + SOLAR_MIX[1]);
-    let tau = 0.5 * kappa * sigma_gcm2;
-    let tacc4 = 0.75 * tau * teff4;
-    m::pow(t_irr * t_irr * t_irr * t_irr + tacc4, 0.25)
+/// A disc at one moment, with its laws held: what is the same at every radius
+/// is worked out once.
+pub(crate) struct Moment<'a> {
+    p: &'a DiscParams,
+    laws: std::sync::Arc<DiscLaws>,
+    mass: f64,
+    rc: f64,
+    pub(crate) mdot: f64,
+    solar_dust: f64,
+}
+
+/// How near the line search closes in before halving, in log radius: far
+/// wider than the temperature's rounding (about 1e-15).
+const CLOSE: f64 = 1.0e-11;
+
+/// A surface density in solar masses per square astronomical unit, in g/cm^2.
+// plumbing: a change of units
+fn grams_per_cm2(s: f64) -> f64 {
+    s * MSUN_KG * 1000.0 / (AU_M * AU_M * 1.0e4)
+}
+
+impl Moment<'_> {
+    /// Gas surface density, g/cm^2 (zero inside a circumbinary cavity).
+    pub(crate) fn sigma(&self, r: f64) -> f64 {
+        let s = self
+            .laws
+            .surface_density
+            .one(&[self.mass, self.rc, r, self.p.inner_edge]);
+        grams_per_cm2(s)
+    }
+    /// Midplane temperature from starlight and accretion heating, K.
+    pub(crate) fn temperature(&self, r: f64) -> f64 {
+        let p = self.p;
+        let t_irr = self
+            .laws
+            .starlight
+            .one(&[r, p.host_luminosity, p.host_mass]);
+        self.laws.midplane.one(&[
+            r,
+            t_irr,
+            p.host_mass,
+            self.mdot,
+            self.sigma(r),
+            p.kappa,
+            p.mix[0] + p.mix[1],
+            self.solar_dust,
+        ])
+    }
+    /// Half thickness over radius, and the orbital rate (1/s), at `r`.
+    pub(crate) fn thickness(&self, r: f64) -> (f64, f64) {
+        let [_, h, w] = self
+            .laws
+            .local_gas
+            .get(&[self.temperature(r), self.p.host_mass, r]);
+        (h, w)
+    }
+    /// Radius where the midplane temperature falls to `temp`, AU: bisection in
+    /// log radius over 0.005 to 10,000 AU, until the halves meet. In a disc
+    /// with no cavity the temperature only falls outwards, so a few straight
+    /// line steps in the logarithms first close in on the radius, and a middle
+    /// outside what they showed needs no asking: the same halves, so the same
+    /// radius to the last bit.
+    // plumbing: a root search; the temperature is the block's
+    pub(crate) fn line(&self, temp: f64) -> f64 {
+        let (mut lo, mut hi) = (m::ln(0.005), m::ln(10_000.0));
+        // Only the radius changes from step to step (`temperature`'s three
+        // blocks, everything else fixed).
+        let (p, laws) = (self.p, &self.laws);
+        let density =
+            laws.surface_density
+                .fixed(&[Some(self.mass), Some(self.rc), None, Some(p.inner_edge)]);
+        let starlight = laws
+            .starlight
+            .fixed(&[None, Some(p.host_luminosity), Some(p.host_mass)]);
+        let midplane = laws.midplane.fixed(&[
+            None,
+            None,
+            Some(p.host_mass),
+            Some(self.mdot),
+            None,
+            Some(p.kappa),
+            Some(p.mix[0] + p.mix[1]),
+            Some(self.solar_dust),
+        ]);
+        let warmth = |x: f64| {
+            let r = m::exp(x);
+            let s = grams_per_cm2(density.one(&[r]));
+            midplane.one(&[r, starlight.one(&[r]), s])
+        };
+        let (at_lo, at_hi) = (warmth(lo), warmth(hi));
+        if at_lo < temp {
+            return m::exp(lo);
+        }
+        if at_hi > temp {
+            return m::exp(hi);
+        }
+        // Known warmer than `temp` up to here, and no warmer from here on.
+        let (mut warm, mut cool) = (lo, hi);
+        if p.inner_edge == 0.0 {
+            let height = |t: f64| m::ln(t / temp);
+            let (mut a, mut b) = ((lo, height(at_lo)), (hi, height(at_hi)));
+            let mut ask = |x: f64| {
+                let t = warmth(x);
+                if t > temp {
+                    warm = warm.max(x);
+                } else {
+                    cool = cool.min(x);
+                }
+                (x, height(t))
+            };
+            for _ in 0..8 {
+                let x = b.0 - b.1 * (b.0 - a.0) / (b.1 - a.1);
+                if !(x > lo && x < hi) || (x - b.0).abs() < CLOSE {
+                    break;
+                }
+                a = b;
+                b = ask(x);
+            }
+            ask(b.0 - CLOSE);
+            ask(b.0 + CLOSE);
+        }
+        for _ in 0..80 {
+            let mid = 0.5 * (lo + hi);
+            if mid == lo || mid == hi {
+                break;
+            }
+            if mid <= warm || (mid < cool && warmth(mid) > temp) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        m::exp(0.5 * (lo + hi))
+    }
 }
 
 impl Disc {
     /// Viscous time at rc0 (Myr): rc0^2 / (3 nu), nu = alpha c_s^2 / Omega with
     /// the irradiation temperature there.
     pub fn viscous_time(p: &DiscParams) -> f64 {
+        let laws = DiscLaws::held();
         let t = irradiation_temperature(p, p.rc0);
-        let cs2 = K_B * t / (MU * M_H);
-        let r = p.rc0 * AU_M;
-        let omega = m::sqrt(G * p.host_mass * MSUN_KG / (r * r * r));
-        let nu = p.alpha * cs2 / omega;
-        r * r / (3.0 * nu) / MYR_S
+        let [cs2, _, omega] = laws.local_gas.get(&[t, p.host_mass, p.rc0]);
+        laws.viscous_time.one(&[p.alpha, cs2, omega, p.rc0 * AU_M]) / MYR_S
     }
 
     pub fn new(p: DiscParams) -> Self {
         let t_visc = Self::viscous_time(&p);
-        let mdot0 = p.mass0 / (2.0 * t_visc * 1.0e6);
-        // Clears when accretion falls to the photoevaporation rate: Mdot0 T^-3/2 = Mdot_pe.
-        let tt = m::pow((mdot0 / p.mdot_pe).max(1.0), 2.0 / 3.0);
-        let t_disperse = ((tt - 1.0) * t_visc).max(0.1);
+        let t_disperse = DiscLaws::held()
+            .clearing_time
+            .one(&[p.mass0, t_visc, p.mdot_pe]);
         let mut d = Disc {
             params: p,
             t_visc,
@@ -240,68 +341,52 @@ impl Disc {
         d
     }
 
-    fn tt(&self, t: f64) -> f64 {
-        1.0 + t / self.t_visc
+    /// The disc at `t` Myr, its laws held.
+    pub(crate) fn moment(&self, t: f64) -> Moment<'_> {
+        let laws = DiscLaws::held();
+        let p = &self.params;
+        let [mass, rc, mdot] =
+            laws.spreading
+                .get(&[p.mass0, p.rc0, self.t_visc, self.t_disperse, t]);
+        Moment {
+            p,
+            laws,
+            mass,
+            rc,
+            mdot,
+            solar_dust: solar_dust(),
+        }
     }
     pub fn mass_at(&self, t: f64) -> f64 {
-        if t >= self.t_disperse {
-            0.0
-        } else {
-            self.params.mass0 / m::sqrt(self.tt(t))
-        }
+        self.moment(t).mass
     }
     pub fn rc_at(&self, t: f64) -> f64 {
-        self.params.rc0 * self.tt(t.min(self.t_disperse))
+        self.moment(t).rc
     }
     pub fn mdot_at(&self, t: f64) -> f64 {
-        if t >= self.t_disperse {
-            return 0.0;
-        }
-        let tt = self.tt(t);
-        self.params.mass0 / (2.0 * self.t_visc * 1.0e6) / (tt * m::sqrt(tt))
+        self.moment(t).mdot
     }
     /// Gas surface density, g/cm^2 (zero inside a circumbinary cavity).
     pub fn sigma_at(&self, r: f64, t: f64) -> f64 {
-        if r < self.params.inner_edge {
-            return 0.0;
-        }
-        let (mm, rc) = (self.mass_at(t), self.rc_at(t));
-        let s = mm / (2.0 * m::PI * rc * r) * m::exp(-r / rc);
-        s * MSUN_KG * 1000.0 / (AU_M * AU_M * 1.0e4)
+        self.moment(t).sigma(r)
     }
     pub fn temperature_at(&self, r: f64, t: f64) -> f64 {
-        midplane_temperature(&self.params, self.sigma_at(r, t), self.mdot_at(t), r)
+        self.moment(t).temperature(r)
     }
-    /// Radius where the midplane temperature falls to `temp`, AU: bisection in
-    /// log radius over 0.005 to 10,000 AU, fixed 80 steps.
+    /// Radius where the midplane temperature falls to `temp`, AU.
     pub fn line_at(&self, temp: f64, t: f64) -> f64 {
-        let (mut lo, mut hi) = (m::ln(0.005), m::ln(10_000.0));
-        let f = |x: f64| self.temperature_at(m::exp(x), t) - temp;
-        if f(lo) < 0.0 {
-            return m::exp(lo);
-        }
-        if f(hi) > 0.0 {
-            return m::exp(hi);
-        }
-        for _ in 0..80 {
-            let mid = 0.5 * (lo + hi);
-            if f(mid) > 0.0 {
-                lo = mid;
-            } else {
-                hi = mid;
-            }
-        }
-        m::exp(0.5 * (lo + hi))
+        self.moment(t).line(temp)
     }
 
     pub fn slice(&self, t: f64) -> DiscSlice {
         let tq = t.min(self.t_disperse * (1.0 - 1e-12));
+        let (now, then) = (self.moment(t), self.moment(tq));
         DiscSlice {
             t_myr: t,
-            mass: self.mass_at(t),
-            mdot: self.mdot_at(t),
-            rc: self.rc_at(t),
-            lines: LINES.map(|(_, _, temp, _)| self.line_at(temp, tq)),
+            mass: now.mass,
+            mdot: now.mdot,
+            rc: now.rc,
+            lines: LINES.map(|(_, _, temp, _)| then.line(temp)),
         }
     }
 
@@ -309,36 +394,32 @@ impl Disc {
     /// renormalised for a circumbinary cavity. Solids were claimed by the same
     /// profile, so it also places a band's solids by radius.
     pub fn cum(&self, r: f64) -> f64 {
-        let rc = self.params.rc0;
-        let a = m::exp(-self.params.inner_edge / rc);
-        if r <= self.params.inner_edge {
-            return 0.0;
-        }
-        if r / rc > 700.0 {
-            return 1.0;
-        }
-        (a - m::exp(-r / rc)) / a
+        let p = &self.params;
+        let [inside, _] = DiscLaws::held().share_inside.get(&[r, p.rc0, p.inner_edge]);
+        inside
     }
 
     /// The radius inside which a share `c` (0 to 1) of the t = 0 gas lies: `cum`'s inverse.
-    // plumbing: the exact algebraic inverse of `cum` (the disc profile), so the two never drift apart; it moves with `cum`
     pub fn radius_at_share(&self, c: f64) -> f64 {
-        let rc = self.params.rc0;
-        let a = m::exp(-self.params.inner_edge / rc);
-        -rc * m::ln((a * (1.0 - c.clamp(0.0, 1.0 - 1e-12))).max(1e-300))
+        let p = &self.params;
+        DiscLaws::held()
+            .radius_of_share
+            .one(&[c.clamp(0.0, 1.0 - 1e-12), p.rc0, p.inner_edge])
     }
 
     /// Claim the budgets into bands at t = 0, exactly: each band takes the floor
     /// of its share, the outermost band takes what is left.
+    // plumbing: books in whole units of mass; the lines, shares and warmth are the disc's blocks
     fn claim_bands(&mut self) {
         let p = &self.params;
         // The disc's own gas mass is its budget (it never held more than mass0).
         let gas_total = m::round(p.mass0 / MASS_UNIT) as u64;
         let groups: [u64; 6] =
             std::array::from_fn(|g| m::round(p.mass0 * p.mix[g] / MASS_UNIT) as u64);
+        let birth = self.moment(0.0);
         let lines0: Vec<f64> = LINES
             .iter()
-            .map(|(_, _, temp, _)| self.line_at(*temp, 0.0))
+            .map(|(_, _, temp, _)| birth.line(*temp))
             .collect();
         let mut edges = vec![p.inner_edge];
         edges.extend(lines0.iter().map(|x| x.max(p.inner_edge)));
@@ -372,7 +453,7 @@ impl Disc {
             } else {
                 2.0 * inner
             };
-            let temperature = self.temperature_at(mid, 0.0);
+            let temperature = birth.temperature(mid);
             let (mut solid, mut vapour) = ([0u64; 6], [0u64; 6]);
             for (g, grp) in GROUPS.iter().enumerate() {
                 let x = take(groups[g], g_left[g]);
@@ -426,10 +507,8 @@ pub fn disc_draws(seed: &Seed, system: &Address) -> DiscDraws {
     let z = |i: u64| sse_resolve::dist::std_normal_quantile(d.unit(i).clamp(1e-12, 1.0 - 1e-12));
     // Young (class 0/I) discs: about 3 percent of the star, 0.4 dex scatter,
     // capped near gravitational instability (0.15).
-    DiscDraws {
-        frac: (0.03 * m::pow(10.0, 0.4 * z(0))).min(0.15),
-        rc0: 30.0 * m::pow(10.0, 0.3 * z(1)),
-    }
+    let [frac, rc0, _, _] = DiscLaws::held().young_disc.get(&[z(0), z(1)]);
+    DiscDraws { frac, rc0 }
 }
 
 /// Where a disc sits: round one star (no cavity), or round a pair (a cavity
@@ -451,20 +530,18 @@ pub fn params_for(
     mix: [f64; 6],
     fuv_g0: f64,
 ) -> DiscParams {
-    // Photoevaporation: X-ray about 1e-9 for a solar-mass star (Owen 2012), plus
-    // external FUV, about 1e-9 at 1000 G0 for a typical disc (sketch, after
-    // Haworth et al. 2018's FRIED grid), growing with disc size.
-    let mdot_int = 1.0e-9 * host_mass;
-    let mdot_ext = 1.0e-9 * (fuv_g0 / 1000.0) * (shape.rc0 / 30.0);
+    let laws = DiscLaws::held();
+    // Every disc rubs and blocks heat alike: the young disc's own settings.
+    let [_, _, alpha, kappa] = laws.young_disc.get(&[0.0, 0.0]);
     DiscParams {
         mass0: shape.mass0,
         rc0: shape.rc0,
-        alpha: 0.01,
+        alpha,
         host_mass,
         host_luminosity,
-        kappa: 3.0,
+        kappa,
         mix,
-        mdot_pe: mdot_int + mdot_ext,
+        mdot_pe: laws.boil_off.one(&[host_mass, fuv_g0, shape.rc0]),
         inner_edge: shape.inner_edge,
         truncation: shape.truncation,
         circumbinary: shape.circumbinary,

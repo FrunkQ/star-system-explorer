@@ -70,6 +70,47 @@ fn compiled_matches_the_walk() {
     assert!(runs > 5000, "only {runs} cases ran");
 }
 
+/// RB6: a block with some inputs fixed gives the bits it gives when handed
+/// every input each time, and hands back exactly the runs it would refuse.
+#[test]
+fn fixed_inputs_give_the_same_bits() {
+    use sse_flow::Atom;
+    let (mut answered, mut refused) = (0, 0);
+    for a in formulas::loaded() {
+        let d = a.decl();
+        let settings: Vec<f64> = d.params.iter().map(|p| p.default).collect();
+        let n = d.inputs.len();
+        for case in 0..12_usize {
+            let x: Vec<f64> = (0..n)
+                .map(|k| ((case * (k + 3) * 7919) % 101) as f64 / 25.0 - 0.6)
+                .collect();
+            // Each input free alone, then every other one, then none fixed.
+            for free in 0..n + 2 {
+                let fixed: Vec<Option<f64>> = (0..n)
+                    .map(|k| match free.checked_sub(n) {
+                        None => k != free,
+                        Some(0) => k % 2 == 0,
+                        Some(_) => false,
+                    })
+                    .zip(&x)
+                    .map(|(held, v)| held.then_some(*v))
+                    .collect();
+                let Some(f) = a.fixed(&fixed, &settings) else {
+                    continue;
+                };
+                let mut out = vec![0.0; d.outputs.len()];
+                let got = f(&x, &mut out).map(|()| out.iter().map(|v| v.to_bits()).collect());
+                let want: Option<Vec<u64>> =
+                    (a.eval(&x, &settings).ok()).map(|v| v.iter().map(|v| v.to_bits()).collect());
+                assert_eq!(got, want, "{} at {x:?}, {free} free", d.id);
+                answered += usize::from(got.is_some());
+                refused += usize::from(got.is_none());
+            }
+        }
+    }
+    assert!(answered > 5000 && refused > 500, "{answered}, {refused}");
+}
+
 /// RB8: a formula asked at many places at once gives each place the bits it
 /// gives when asked there alone, and the first refusal in the same words.
 #[test]

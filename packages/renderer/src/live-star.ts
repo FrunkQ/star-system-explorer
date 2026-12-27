@@ -5,7 +5,7 @@
 // Nothing here is invented: spin, spot coverage, cycle phase, X-ray power and the flare list (times, rise, decay,
 // peak power, energy, drawn from the light track's flare-frequency law) all come from `read_activity` (O10). This
 // file only places them on the disc at a time and draws them with star.ts.
-import { BLACK_HOLE, constant, type Json, type StarThen, type SystemScene } from "../../ui-contract/src/index.ts";
+import { BLACK_HOLE, constant, readPlaceWeather, type Json, type PlaceWeatherReads, type StarStorm, type StarThen, type SystemScene } from "../../ui-contract/src/index.ts";
 import type { Prominence } from "./star-prominences.ts";
 import { spotsFromRegions, type Regions } from "./star-regions.ts";
 import { pulseFrom, type Pulse } from "./star-pulse.ts";
@@ -222,6 +222,45 @@ export async function readLiveStar(session: StarReader, system: string, address:
   if (typeof s === "string") return s;
   const got = await askStars(session, [s], s.star.age_s);
   return typeof got === "string" ? got : got[0]!;
+}
+
+/**
+ * The star's ejections on their way to a world `day` days past the present, up to a year ahead, soonest first (the
+ * star weather of a world with no air, place-weather.ts): the flares its own picture shows, and the kernel's own say
+ * on which of their ejections meet the world. A moon's are its planet's. Null where there is no star to read.
+ */
+export async function starStorms(session: StarReader, system: string, world: string, day: number): Promise<StarStorm[] | null> {
+  const rs = await session.resolvedSystem(system);
+  if (!rs.ok) return null;
+  const facts = rs.result.facts as Facts;
+  const hostOf = (a: string) => facts[a]?.["orbit.host"];
+  // Up from the world to the one that circles the star itself.
+  let round = world;
+  let star = hostOf(round);
+  for (let i = 0; i < 4 && typeof star === "string" && !(Number(facts[star]?.["star.effective_temperature"]) > 0); i++) [round, star] = [star, hostOf(star)];
+  if (typeof star !== "string") return null;
+  const s = askOf(facts, system, star, {}, targetsFromFacts(facts, star).filter((t) => t.address === round));
+  if (typeof s === "string") return null;
+  const day_s = constant("day");
+  const now = s.star.age_s + day * day_s;
+  // One thrown off up to a fortnight ago may still be on its way.
+  const r = await session.readActivity({ stars: [s.ask], at_s: now, window: { from_s: now - 14 * day_s, to_s: now + constant("yr_julian"), min_energy_j: 1e24 } });
+  if (!r.ok) return null;
+  type Thrown = Flare & { ejection?: { hits?: { target: string; arrives_s: number; warning_s: number }[] } };
+  const flares = (r.stars[0] as unknown as { flares?: { flares?: Thrown[] } }).flares?.flares ?? [];
+  return flares
+    .flatMap((f) => (f.ejection?.hits ?? []).map((h) => ({ in_days: (h.arrives_s - now) / day_s, speed_m_s: f.ejection!.speed_m_s, warning_s: h.warning_s, flare_j: f.energy_j })))
+    // The day it strikes counts as here.
+    .filter((x) => x.in_days > -1)
+    .sort((a, b) => a.in_days - b.in_days);
+}
+
+/** `readPlaceWeather`, and where the world has no air the star's storms on their way to it. */
+export async function readPlaceAndStar(session: StarReader & PlaceWeatherReads, at: Parameters<typeof readPlaceWeather>[1]): ReturnType<typeof readPlaceWeather> {
+  const r = await readPlaceWeather(session, at);
+  if (!r.ok || !r.weather.airless) return r;
+  const storms = await starStorms(session, at.system, at.body, at.day).catch(() => null);
+  return storms ? { ok: true, weather: { ...r.weather, airless: { ...r.weather.airless, storms } } } : r;
 }
 
 /** Stars read this session, by `starKey`: every age of a look ahead (a few hundred) and the systems beside it. */

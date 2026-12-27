@@ -30,13 +30,13 @@
   import { PEN_WORDS, penOf, type Pen } from "../../../chart-grammar/src/pencil.ts";
   import { BODY_CONTROLS, bodyControlsFor, GLOBE_LAT, starLightOf } from "./controls.ts";
   import { untrack } from "svelte";
-  import { loadAurora, type AuroraPlan, applyEdits, editableSettings, facingStorm, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, stillSide, TRUE_RELIEF, readFrames, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
+  import { loadAurora, type AuroraPlan, applyEdits, editableSettings, facingStorm, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, readPlaceAndStar, stillSide, TRUE_RELIEF, readFrames, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
   import { airOver, dayWeather, wearing, type DayWeather } from "./day-weather.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import BodyCard from "../../body-card/src/BodyCard.svelte";
   import { InfoPanel, onPhone, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
-  import { groundUnder, latLonOf, latLonWords, placeOnGlobe, readPlaceWeather, stormAt, stormCard, viewToWorld, type PlaceWeather, type StormMark } from "../../../ui-contract/src/index.ts";
+  import { groundUnder, latLonOf, latLonWords, placeOnGlobe, stormAt, stormCard, viewToWorld, type PlaceWeather, type StormMark } from "../../../ui-contract/src/index.ts";
   import StarDisc from "./StarDisc.svelte";
   import SpaceBehind from "./SpaceBehind.svelte";
   import ClimateWhy from "./ClimateWhy.svelte";
@@ -236,7 +236,7 @@
     if (!of || !sub) return void ((spotRead = null), (spotBusy = false));
     spotBusy = true;
     void (async () => {
-      const r = await readPlaceWeather(ctx.session, { system: sys, body: sub.address, lat: of.lat, lon: of.lon, day: await campaignDay(), ground });
+      const r = await readPlaceAndStar(ctx.session, { system: sys, body: sub.address, lat: of.lat, lon: of.lon, day: await campaignDay(), ground });
       if (g !== spotGen) return;
       spotBusy = false;
       if (r.ok) spotRead = { of, weather: r.weather };

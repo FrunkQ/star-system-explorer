@@ -31,7 +31,7 @@ fn num(v: Option<&Value>) -> Option<f64> {
 
 /// The star's wind at `d` metres, from the stellar wind block's settings
 /// in force.
-fn wind_at(d: f64) -> Option<sse_field::Wind> {
+pub(crate) fn wind_at(d: f64) -> Option<sse_field::Wind> {
     let out = sse_physics::run("sse.light.stellar_wind", &[d]).ok()?;
     Some(sse_field::Wind {
         density_kg_m3: out[0],

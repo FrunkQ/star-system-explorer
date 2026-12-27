@@ -4,9 +4,9 @@
 //! Chaotic outcomes are keyed draws from calibrated distributions (design
 //! principle 3), labelled `drawn` with their spread.
 
+use crate::laws::StarLaws;
 use crate::lifeline::{LifeLine, MASS_RANGE};
 use serde::{Deserialize, Serialize};
-use sse_core::math as m;
 use sse_core::{Address, Draws, Seed, Stream};
 
 pub const REF_KROUPA: &str =
@@ -16,21 +16,12 @@ pub const REF_EGGLETON: &str = "Eggleton, P. P. 1983, ApJ 268, 368: Roche-lobe r
 pub const REF_MARDLING: &str =
     "Mardling, R. A. and Aarseth, S. J. 2001, MNRAS 321, 398 (Tidal interactions in star cluster simulations): stability criterion for hierarchical triples, used here as an order of magnitude";
 
-/// Kroupa 2001 mass draw on [0.1, 100] solar masses through its exact inverse
-/// cumulative distribution (two power-law pieces, continuous at 0.5).
+/// Kroupa 2001 mass draw over the stars' mass range (block
+/// `sse.star.birth_mass`, the exact inverse of the running total).
 pub fn kroupa_quantile(u: f64) -> f64 {
-    let (lo, br, hi) = (MASS_RANGE.0, 0.5, MASS_RANGE.1);
-    // Piece 1: m^-1.3 on [lo, br]; piece 2: 0.5 m^-2.3 on [br, hi].
-    let n1 = (m::pow(lo, -0.3) - m::pow(br, -0.3)) / 0.3;
-    let n2 = 0.5 * (m::pow(br, -1.3) - m::pow(hi, -1.3)) / 1.3;
-    let p1 = n1 / (n1 + n2);
-    if u < p1 {
-        let target = u * (n1 + n2) * 0.3;
-        m::pow(m::pow(lo, -0.3) - target, -1.0 / 0.3)
-    } else {
-        let target = (u - p1) * (n1 + n2) * 1.3 / 0.5;
-        m::pow(m::pow(br, -1.3) - target, -1.0 / 1.3)
-    }
+    StarLaws::held()
+        .birth_mass
+        .one(&[u, MASS_RANGE.0, MASS_RANGE.1])
 }
 
 /// Share of primaries of this mass with at least one companion, from the
@@ -202,8 +193,7 @@ pub fn form_stars(
 /// outer mass ratio `q_out` = m_outer / m_inner pair, outer eccentricity
 /// `e_out` and mutual inclination `incl_rad`.
 pub fn critical_ratio(q_out: f64, e_out: f64, incl_rad: f64) -> f64 {
-    let e = e_out.clamp(0.0, 0.999);
-    2.8 * m::pow((1.0 + q_out) * (1.0 + e) / m::sqrt(1.0 - e), 0.4) * (1.0 - 0.3 * incl_rad / m::PI)
+    StarLaws::held().triple_limit.one(&[q_out, e_out, incl_rad])
 }
 
 /// Stability of one outer orbit around the stars inside it.
@@ -254,6 +244,7 @@ pub fn stability(stars: &[Star]) -> Vec<Option<Stability>> {
 mod stability_tests {
     use super::*;
     use crate::hurley::Fits;
+    use sse_core::math as m;
 
     fn star(i: u64, mass: f64, orbit: Option<(f64, f64, f64)>) -> Star {
         let fits = Fits::new(0.0142);

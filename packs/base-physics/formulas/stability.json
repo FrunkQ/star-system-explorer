@@ -1859,6 +1859,142 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.stability.triple_limit",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass_ratio",
+     "letter": "q"
+    },
+    {
+     "port": "eccentricity",
+     "letter": "ee"
+    },
+    {
+     "port": "inclination",
+     "letter": "i"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ratio",
+     "letter": "x"
+    }
+   ],
+   "params": [
+    {
+     "param": "scale",
+     "letter": "c",
+     "default": 2.8,
+     "range": [
+      0.1,
+      20
+     ],
+     "description": "the ratio for a tiny third star on a round, level orbit"
+    },
+    {
+     "param": "power",
+     "letter": "p",
+     "default": 0.4,
+     "range": [
+      0,
+      2
+     ],
+     "description": "how it grows with mass and eccentricity"
+    },
+    {
+     "param": "tilt",
+     "letter": "k",
+     "default": 0.3,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how much a tilted orbit is steadier"
+    },
+    {
+     "param": "most_eccentricity",
+     "letter": "em",
+     "default": 0.999,
+     "range": [
+      0.5,
+      0.999999
+     ],
+     "description": "the longest orbit the law is asked for (a guard)"
+    }
+   ],
+   "references": [
+    "Mardling, R. A. and Aarseth, S. J. 2001, MNRAS 321, 398 (Tidal interactions in star cluster simulations): stability criterion for hierarchical triples, used here as an order of magnitude. https://ui.adsabs.harvard.edu/abs/2001MNRAS.321..398M"
+   ],
+   "shown": "a_out/a_in > 2.8 ((1 + q)(1 + e)/√(1 − e))^(2/5) (1 − 0.3 i/π)",
+   "equation": {
+    "name": "How far out a third star must stay",
+    "formula": "e = clamp(ee, 0, em)\nx = c * ((1 + q) * (1 + e) / sqrt(1 - e)) ^ p * (1 - k * i / pi)",
+    "inputs": {
+     "q": {
+      "kind": "star.outer_mass_ratio",
+      "unit": "1",
+      "name": "the outer star’s mass over the inner pair’s"
+     },
+     "ee": {
+      "kind": "orbit.eccentricity",
+      "unit": "1",
+      "name": "how far the outer orbit is from a circle"
+     },
+     "i": {
+      "kind": "orbit.inclination",
+      "unit": "1",
+      "name": "how far the outer orbit is tilted to the inner"
+     },
+     "c": {
+      "kind": "model.triple_scale",
+      "unit": "1",
+      "name": "the ratio for a tiny third star on a round, level orbit"
+     },
+     "p": {
+      "kind": "model.triple_power",
+      "unit": "1",
+      "name": "how it grows with mass and eccentricity"
+     },
+     "k": {
+      "kind": "model.triple_tilt",
+      "unit": "1",
+      "name": "how much a tilted orbit is steadier"
+     },
+     "em": {
+      "kind": "model.triple_most_eccentricity",
+      "unit": "1",
+      "name": "the longest orbit the law is asked for"
+     }
+    },
+    "outputs": {
+     "x": {
+      "kind": "orbit.distance_ratio",
+      "unit": "1",
+      "name": "the least outer orbit that lasts, over the inner orbit"
+     }
+    },
+    "source": {
+     "text": "Mardling, R. A. and Aarseth, S. J. 2001, MNRAS 321, 398 (Tidal interactions in star cluster simulations): stability criterion for hierarchical triples, used here as an order of magnitude",
+     "url": "https://ui.adsabs.harvard.edu/abs/2001MNRAS.321..398M",
+     "where": "eq. 90"
+    },
+    "explain": {
+     "curious": "Alpha Centauri's third star keeps well away from the other two; if it came close, one of the three would be thrown out.",
+     "science": "The outer orbit's closest pass must stay clear of the inner pair, or the three trade energy until one leaves."
+    },
+    "examples": [
+     {
+      "q": 0.5,
+      "ee": 0.2,
+      "i": 0.0,
+      "x": 3.703812866131226
+     }
+    ]
+   }
   }
  ]
 }
