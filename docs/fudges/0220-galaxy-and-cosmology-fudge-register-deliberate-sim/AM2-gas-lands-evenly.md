@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `landing.rs`, `rings.rs`; block `sse.galaxy.landed_share` (AM2) | Each step's gas lies down as an exponential disc of its own turning, in a disc whose orbits all have one speed. Stars stay where they were born, but for a drift by age when asked where one came from. Winds' gas falls back where it left | The mass and the turning are both kept exactly. The inner dip of the rotation curve is left out | Gas that lands by the turning spread through the hot gas; the real curve | approximation |

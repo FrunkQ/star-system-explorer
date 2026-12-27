@@ -1,21 +1,22 @@
 //! GW2: the quick estimate of a galaxy nobody has opened (design
 //! SSE4-galaxies-fed-by-the-web, section 7).
 //!
-//! What a galaxy holds follows from its halo's mass and from how early that
-//! mass came together. So the full working is run once on a grid of the two,
-//! and any galaxy's stars, gas, metals and black hole are read off it at any
+//! What a galaxy holds follows from its halo's mass, from how early that mass
+//! came together, and from how fast it turns: gas that turns fast settles wide
+//! and thin and makes its stars slowly. So the full working is run once on a
+//! grid of the three, and any galaxy's stars, gas, metals and black hole are read off it at any
 //! date. One table, read by the web's light, the matter ledger and the home
 //! search alike.
 //!
 //! The grid's haloes grow as the web feeds them (`supply`), each starved at
-//! its own date. Each is worked `PASTS` times over with a different drawn list
-//! of great collisions, and the mean kept, so the estimate holds what
-//! collisions do on average; which ones a galaxy really had is the full
-//! working's. What that costs is measured in `estimate_tests.rs`, and is the
+//! its own date, turning slowly and turning fast. Each is worked `PASTS` times
+//! over with a different drawn list of great collisions, and the mean kept, so
+//! the estimate holds what collisions do on average; which ones a galaxy
+//! really had is the full working's. What that costs is measured in `estimate_tests.rs`, and is the
 //! "about" to show beside an estimate.
 
 use crate::galaxy::{evolve, GalaxyParams, GalaxyState};
-use crate::haloes::Haloes;
+use crate::haloes::{Halo, Haloes};
 use crate::supply::Supply;
 use sse_core::math as m;
 
@@ -26,12 +27,21 @@ const STEP: f64 = 0.25;
 const STARVED_Z: [f64; 7] = [0.0, 0.3, 0.7, 1.3, 2.2, 3.5, 6.0];
 
 /// Drawn pasts behind each template.
-const PASTS: u32 = 2;
+const PASTS: u32 = 4;
 
-/// One template halo's galaxy through time, as shares of its halo then.
+/// The two spins each halo is worked at: this many spreads of the halo's own
+/// law either side of its middle. Four haloes in five lie between.
+const SPREADS: f64 = 1.28;
+
+/// One template halo turning slowly and turning fast.
 struct Template {
     /// The universe's size when it had half its mass (1: today).
     half_a: f64,
+    by_spin: [Grown; 2],
+}
+
+/// A template halo's galaxy through time, as shares of its halo then.
+struct Grown {
     line: Vec<Shares>,
     /// Gas its winds threw out and not yet back, today.
     thrown_out: f64,
@@ -53,30 +63,49 @@ pub struct Shares {
 }
 
 impl Template {
-    /// The mean galaxy of a halo of `mass` starved at the grid's `i`th date.
-    // plumbing: the full working, run and averaged.
+    /// The mean galaxies of a halo of `mass` starved at the grid's `i`th date.
+    // plumbing: the full working, run at each spin.
     fn new(hs: &Haloes, gp: &GalaxyParams, mass: f64, i: usize, row: u32) -> Self {
         let supply = Supply::starved_at(hs.cosmo, hs.web, mass, STARVED_Z[i]);
-        let (mut half_a, mut line, mut thrown_out) = (0.0, vec![], 0.0);
+        let mut pasts = vec![];
         for p in 0..PASTS {
             let key = format!("estimate-{row}-{i}-{p}");
             let addr = hs.universe.child_key("halo", &key).expect("valid key");
-            let h = hs.fed_at(mass, supply.clone(), &addr);
-            half_a = 1.0 / (1.0 + h.z_half);
+            pasts.push(hs.fed_at(mass, supply.clone(), &addr));
+        }
+        Template {
+            half_a: 1.0 / (1.0 + pasts[0].z_half),
+            by_spin: spins(hs).map(|spin| Grown::new(hs, gp, &pasts, spin)),
+        }
+    }
+}
+
+/// The slow spin and the fast one.
+// plumbing: two places on the pack's spread.
+fn spins(hs: &Haloes) -> [f64; 2] {
+    let p = &hs.params;
+    [-SPREADS, SPREADS].map(|x| p.spin_median * m::exp(p.spin_sigma_ln * x))
+}
+
+impl Grown {
+    /// The mean galaxy of a halo with each of these pasts, turning so fast.
+    // plumbing: the full working, run and averaged.
+    fn new(hs: &Haloes, gp: &GalaxyParams, pasts: &[Halo], spin: f64) -> Self {
+        let each = 1.0 / pasts.len() as f64;
+        let (mut line, mut thrown_out) = (vec![], 0.0);
+        for h in pasts {
+            let mut h = h.clone();
+            h.spin = spin;
             let g = evolve(hs.cosmo, gp, &h);
-            thrown_out += g.ejected_now / g.now.halo.max(1.0) / f64::from(PASTS);
+            thrown_out += g.ejected_now / g.now.halo.max(1.0) * each;
             if line.is_empty() {
                 line = vec![Shares::default(); g.history.len()];
             }
             for (sum, s) in line.iter_mut().zip(&g.history) {
-                *sum = sum.plus(&Shares::of(s), 1.0 / f64::from(PASTS));
+                *sum = sum.plus(&Shares::of(s), each);
             }
         }
-        Template {
-            half_a,
-            line,
-            thrown_out,
-        }
+        Grown { line, thrown_out }
     }
 }
 
@@ -120,9 +149,11 @@ impl Shares {
     }
 }
 
-/// The grid: mass today by when half of it was in place.
+/// The grid: mass today by when half of it was in place, by spin.
 pub struct Estimates {
     lm0: f64,
+    /// The slow spin and the fast one, as logs.
+    ln_spin: [f64; 2],
     rows: Vec<Vec<Template>>,
 }
 
@@ -139,17 +170,25 @@ impl Estimates {
                 (0..STARVED_Z.len()).map(fed).collect()
             })
             .collect();
-        Estimates { lm0, rows }
+        Estimates {
+            lm0,
+            ln_spin: spins(hs).map(m::ln),
+            rows,
+        }
     }
 
-    /// A halo's galaxy at a date, by its mass today and when half of it was
-    /// in place, both dates told as the universe's size (1: today), as shares
-    /// of its mass then. Nothing before the first date.
+    /// A halo's galaxy at a date (told as the universe's size, 1: today), by
+    /// its mass today, when half of that was in place (told alike) and how fast
+    /// it turns, as shares of its mass then. Nothing before the first date.
     // plumbing: reads the grid, straight between its lines.
-    pub fn at(&self, mass: f64, half_a: f64, at: f64) -> Shares {
+    pub fn at(&self, mass: f64, half_a: f64, spin: f64, at: f64) -> Shares {
         let read = |r: &[Template]| {
             let (a, b, f) = between(r, half_a);
-            along(&a.line, at).between(&along(&b.line, at), f)
+            let of = |t: &Template| {
+                let [slow, fast] = &t.by_spin;
+                along(&slow.line, at).between(&along(&fast.line, at), self.fast(spin))
+            };
+            of(a).between(&of(b), f)
         };
         let (a, b, f) = self.rows_at(mass);
         read(a).between(&read(b), f)
@@ -158,13 +197,25 @@ impl Estimates {
     /// The gas its winds threw out and that is not yet back today, as a share
     /// of its mass.
     // plumbing: the same read, of one number.
-    pub fn thrown_out(&self, mass: f64, half_a: f64) -> f64 {
+    pub fn thrown_out(&self, mass: f64, half_a: f64, spin: f64) -> f64 {
+        let mid = |a: f64, b: f64, f: f64| a + (b - a) * f;
         let read = |r: &[Template]| {
             let (a, b, f) = between(r, half_a);
-            a.thrown_out + (b.thrown_out - a.thrown_out) * f
+            let of = |t: &Template| {
+                let [slow, fast] = &t.by_spin;
+                mid(slow.thrown_out, fast.thrown_out, self.fast(spin))
+            };
+            mid(of(a), of(b), f)
         };
         let (a, b, f) = self.rows_at(mass);
-        read(a) + (read(b) - read(a)) * f
+        mid(read(a), read(b), f)
+    }
+
+    /// How far a spin lies from the slow one to the fast.
+    // plumbing: a place between two logs.
+    fn fast(&self, spin: f64) -> f64 {
+        let [a, b] = self.ln_spin;
+        ((m::ln(spin.max(1.0e-6)) - a) / (b - a)).clamp(0.0, 1.0)
     }
 
     // plumbing: the rows either side of a mass, and how far between.
