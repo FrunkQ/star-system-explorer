@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| GD2-kept-accounts. `crates/sse-time/src/branch.rs`, `crates/sse-resolve/src/books.rs` `Page` | A look ahead that is kept writes its worlds' accounts into the history, but the world's own page there still shows the sea and air it was made with; and a second look ahead started from a kept one opens its accounts afresh | A world's facts have their own rules for who may change them, and reading them from accounts is the step after | Facts of sea and air read from the accounts at the date asked, and an account carried on from where the last page left it | stand-in until worlds keep their own books (R5) |

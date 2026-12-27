@@ -15,6 +15,12 @@ use std::collections::BTreeMap;
 const R_EARTH_M: f64 = sse_core::sheet::R_EARTH_MEAN;
 const M_EARTH_KG: f64 = sse_core::sheet::M_EARTH;
 
+/// A world's own heat `later_s` after today (before it when negative), W/m²
+/// over its sphere (`giant_field::own_heat_w_m2`); 0 for a world with none.
+pub fn own_heat_after(b: &Body, later_s: f64) -> f64 {
+    crate::giant_field::own_heat_w_m2(b, b.age_gyr + later_s / crate::GYR_S)
+}
+
 /// Climate conditions for a body: the facts it has, the inputs given (spin,
 /// tilt and so on) and, for anything still missing, the climate pack's
 /// defaults, listed in the second value.
@@ -161,7 +167,7 @@ pub fn conditions(
         });
     let wet = liquid.is_some();
     // GH1: a giant's own heat, measured or from its cooling.
-    let own_heat = crate::giant_field::own_heat_w_m2(b, b.age_gyr);
+    let own_heat = own_heat_after(b, 0.0);
     if x.internal_flux_w_m2.is_none() && own_heat > 0.0 {
         assumed.push(match b.own_heat_w_m2 {
             Some(_) => format!("own heat {own_heat:.3} W/m² (measured)"),

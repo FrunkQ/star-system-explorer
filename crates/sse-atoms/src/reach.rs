@@ -312,6 +312,11 @@ pub const DECLARED: &[(&str, Reach)] = &[
     // Staging (CM5 part 2): a closed form.
     ("sse.ship.stage_dv", Reach::Follows(&[])),
     ("sse.ship.blended_exhaust", Reach::Follows(&[])),
+    // A world's sea and air under a dying star (GD2): closed forms, the
+    // escape reading G.
+    ("sse.atmosphere.energy_limited_loss", Reach::Follows(&["G"])),
+    ("sse.atmosphere.light_driven_loss", Reach::Follows(&[])),
+    ("sse.atmosphere.wind_stripped", Reach::Follows(&[])),
     // Flight (TV7): closed forms.
     ("sse.flight.braking_distance", Reach::Follows(&[])),
     ("sse.flight.braking_in_air", Reach::Follows(&[])),

@@ -1,0 +1,1 @@
+G follows {"block":"sse.atmosphere.energy_limited_loss","reads":["G"],"uses_it":true}

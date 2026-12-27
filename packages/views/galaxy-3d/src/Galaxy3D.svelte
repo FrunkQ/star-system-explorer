@@ -10,9 +10,9 @@
 <script lang="ts">
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { untrack } from "svelte";
-  import { AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wayLeast, wayMeter, wayPointers, targetLight, type WayFrame, type WayNamed, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
+  import { AUTO_DIM_FLOOR, TELESCOPE, besideHeavy, camAxes, cloudMeter, columnLight, createStage, dustOrder, faintLight, galaxyLightCloud, GALAXY_CLOUDS, galaxyLightWords, heightAt, makeDissolve, nearVolumes, lightFacePicture, longerFor, longTimeWords, orbitCamEye, orbitOfPose, poseOfOrbit, projectPoint, scarsAt, zoomCam, movingGalaxy, takenFrom, turnedAt, turnedBy, wayClouds, wayExposure, wayGasScale, wayLeast, wayMeter, wayPointers, targetLight, type WayFrame, type WayNamed, wholeDwarfs, type GalaxyBand, type LightCloud, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3, type WayStars } from "../../../renderer/src/index.ts";
   import { GALAXY_TRUE } from "../../../renderer/src/recipes.ts";
-  import { adaptedKey, constant, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
+  import { adaptedKey, constant, discEdge, discNames, HUMAN_EYE, SUBJECT, longerWords, meteredAt, pictureFrame, pictureNow, sayNumber, SEEN_ELEVATION, type CameraMetered, type FaintExposure, type GalaxyChart, type GalaxyMotion, type GalaxyTails, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
     chart,
@@ -109,7 +109,7 @@
   const isTrue = $derived(look === "true");
   // Mag has no galaxy-wide field drawing yet: True draws Visible and says so.
   const shownBand = $derived<GalaxyBand>(band === "infrared" || band === "ultraviolet" || band === "xray" || band === "radio" ? band : "visible");
-  const outer = $derived((chart.rings.at(-1)?.outer_kpc ?? 10) * 1.15);
+  const outer = $derived((discEdge(chart.rings) ?? 10) * 1.15);
   const scars = $derived(scarsAt(chart.assembly?.marks ?? [], chart.at_gyr, chart.disc_kpc));
 
   // The galaxy's light as emitters, made once per chart, time and band, never per frame (galaxy-light.ts).
@@ -148,7 +148,7 @@
   const DISC_SPOKES = 36;
   let discVersion = 0;
   const disc = $derived.by(() => {
-    const R = chart.rings.at(-1)?.outer_kpc ?? outer;
+    const R = discEdge(chart.rings) ?? outer;
     const at = (r: number, a: number): [number, number, number] => [r * Math.cos(a), r * Math.sin(a), heightAt(scars, r, a)];
     const positions = new Float32Array((1 + DISC_RINGS * DISC_SPOKES) * 3);
     positions.set(at(0, 0), 0);
@@ -305,7 +305,7 @@
     const camera: StageCamera = { forward: f, up: u, fovY: FOV, ...(place && journey ? { near: Math.min(1e-3, toPlace() / 100) } : {}), ...(centre ? { centre } : {}) };
     const sun = sunOn && chart.sun_radius_kpc > 0 ? [{ points: circle(chart.sun_radius_kpc), colour: accent }] : [];
     if (isTrue && cloud) {
-      const rings = [...sun, ...(edgeOn ? [{ points: circle(chart.rings.at(-1)?.outer_kpc ?? outer), colour: faint }] : [])];
+      const rings = [...sun, ...(edgeOn ? [{ points: circle(discEdge(chart.rings) ?? outer), colour: faint }] : [])];
       return { scene: { look: "true", items: [], rings, lightClouds: lights(f, u, fr), finish: finishOf(fr), space: true, ground }, camera };
     }
     if (wire) {
@@ -314,7 +314,7 @@
       return { scene: { look: "lines", items: [], rings: [...sun], wire: { look: wire, line: ink, shapes: [{ key: "galaxy-disc", version: `${heights.version}|${d.version}`, at: rel([0, 0, 0]), positions: d.positions, index: d.index, lines: d.lines, colour: ink }] }, ground }, camera };
     }
     // 3D: the chart's diagram turned, on the theme's ground.
-    const edges = chart.rings.filter((_, i) => i % 4 === 3).map((g) => ({ points: circle(g.outer_kpc), colour: faint }));
+    const edges = chart.rings.filter((g, i) => i % 4 === 3 && g.outer_kpc < outer).map((g) => ({ points: circle(g.outer_kpc), colour: faint }));
     return { scene: { look: "shaded", items: [], rings: [...armLines().map((points) => ({ points, colour: ink })), ...(edgeOn ? edges : []), ...sun], ground }, camera };
   }
 
@@ -589,6 +589,9 @@
     // Once the star flown to sets it, no shorter than the stars behind it are given on the system's own screen, which the
     // journey hands over to (`wayExposure`).
     const scale = Math.max(metered_scale, among_pc ? wayExposure(stars!, among_pc, pixel_sr) * Math.min(1, starlight.target / Math.max(1e-30, metered)) ** 2 : 0);
+    // The gas and the smooth starlight fade as the star flown to shortens the exposure, but not to nothing: the system's own
+    // screen gives the galaxy's band an exposure of its own, and black between the two read as the sky switched off.
+    const smooth = among_pc ? Math.max(scale, wayGasScale(metered)) : scale;
     if (among_pc && onway) {
       const pointers = named.length ? wayPointers(stars!, named, among_pc, wayView, Math.max(pixel_sr / scale, wayLeast(toPlace() * 1e3)), centre) : [];
       untrack(() => onway({ starlight: starlight.target / Math.max(1e-30, metered + starlight.stars + starlight.target), target: targetLight(stars!, among_pc, scale, pixel_sr), pointers }));
@@ -613,12 +616,12 @@
     const p = played ? moving!.of.pulled : null;
     const middle = p?.centre ?? [0, 0, 0];
     const from: Vec3 = [eye[0] - middle[0], eye[1] - middle[1], eye[2] - middle[2]];
-    const pulled = p?.count ? [{ key: `${moving!.key}:pulled`, at: p.at, sigma: p.sigma, rgb: p.rgb, shape: p.shape, dust: p.dust, order: { toward: [-fw[0], -fw[1], -fw[2]] as Vec3, half: HALF_KPC }, live: { stamp: p.stamp, count: p.count, dark: p.dark }, origin: from, scale, pixel_sr }] : [];
+    const pulled = p?.count ? [{ key: `${moving!.key}:pulled`, at: p.at, sigma: p.sigma, rgb: p.rgb, shape: p.shape, dust: p.dust, order: { toward: [-fw[0], -fw[1], -fw[2]] as Vec3, half: HALF_KPC }, live: { stamp: p.stamp, count: p.count, dark: p.dark }, origin: from, scale: smooth, pixel_sr }] : [];
     // The further of the two first, so the dust of the nearer one darkens it and not the other way about.
     const behind = Math.hypot(...from) > Math.hypot(...eye);
     return [...(composed && hidden.includes(SUBJECT) ? [] : [...(behind ? pulled : []), ...drawn.flatMap(({ of: x, share }) => {
       const close = x === c ? near : nearOf(x);
-      return [{ ...itsOf(x), gives: x.gives, dust: x.dust, order: dustOrder(its.eye, its.fw, chart.disc_kpc), origin: its.eye, turn, scale: scale * (played ? moving!.of.host : 1), pixel_sr, alpha: share } as LightCloud, ...(close ? [{ ...close, turn, scale, pixel_sr, alpha: share }] : [])];
+      return [{ ...itsOf(x), gives: x.gives, dust: x.dust, order: dustOrder(its.eye, its.fw, chart.disc_kpc), origin: its.eye, turn, scale: smooth * (played ? moving!.of.host : 1), pixel_sr, alpha: share } as LightCloud, ...(close ? [{ ...close, turn, scale: smooth, pixel_sr, alpha: share }] : [])];
     }), ...(behind ? [] : pulled)]), ...(played && !composed ? played.map((g) => ({ ...g, times: 1 })) : lifted.filter((g) => !hidden.includes(g.kind))).map((g) => ({
       key: g.key, at: g.at, sigma: g.sigma, rgb: g.rgb, origin: [eye[0], eye[1], eye[2]] as Vec3, scale: scale * g.times, pixel_sr,
       shape: g.shape, ...("live" in g ? { live: g.live } : {}),

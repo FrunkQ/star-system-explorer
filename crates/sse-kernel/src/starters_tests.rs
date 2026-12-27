@@ -247,4 +247,34 @@ fn varrow_is_the_star_its_mass_and_age_make() {
     let age = lost["age_myr"].as_f64().unwrap();
     assert!(age > 4550.0, "oceans lost at {age} Myr: {lost}");
     assert!(of("engulfed").is_none(), "{events:?}");
+    // GD2: then the sea, its steam and the air go, in that order, and the last of the air goes in the giant's wind.
+    let when = |kind: &str| {
+        of(kind).unwrap_or_else(|| panic!("no {kind}"))["age_myr"]
+            .as_f64()
+            .unwrap()
+    };
+    let (dry, clear, bare) = (when("seas_dry"), when("steam_lost"), when("air_lost"));
+    assert!(
+        age < dry && dry < clear && clear < bare,
+        "{age} {dry} {clear} {bare}"
+    );
+    let held: Vec<(f64, serde_json::Value)> = r["snapshots"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| {
+            let w = s["worlds"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|w| w["address"] == ixora);
+            (s["age_myr"].as_f64().unwrap(), w.unwrap().clone())
+        })
+        .collect();
+    assert_eq!(held[0].1["sea_left"], 1.0);
+    let end = &held[held.len() - 1].1;
+    assert_eq!(
+        (&end["sea_left"], &end["air_left"], &end["steam_pa"]),
+        (&0.0.into(), &0.0.into(), &0.0.into())
+    );
 }

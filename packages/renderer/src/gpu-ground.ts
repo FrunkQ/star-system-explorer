@@ -456,20 +456,32 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     const y = t0.y.add(J.z.mul(d.x)).add(J.w.mul(d.y)).add(t2.w.mul(ii).add(t3.x.mul(ij).mul(2)).add(t3.y.mul(jj)).mul(0.5));
     return vec2(x, y);
   };
-  /** Ground height relative to the eye at a local point, read from level k (the linear part of its expansion inverted): the nearest node's, or `between` the four round it. The march toward the sun needs the second: by the nearest, every other node's sample fell half a cell off, and where the sun grazed the ground that drew a grid of black dots. */
-  const groundAtLevel = (k: N, qx: N, qy: N, between = false): N => {
+  /** A local point as a node offset from level k's centre (the linear part of its expansion inverted). */
+  const offsetIn = (k: N, qx: N, qy: N): N => {
     const t0 = P(k, 0);
-    const t3 = P(k, 3);
     const Ji = P(k, 6);
     const rx = qx.sub(t0.x);
     const ry = qy.sub(t0.y);
-    const di = Ji.x.mul(rx).add(Ji.y.mul(ry));
-    const dj = Ji.z.mul(rx).add(Ji.w.mul(ry));
-    const [i, j] = [di.add(between ? half : half + 0.5), dj.add(between ? half : half + 0.5)];
-    const node = (x: number, y: number): N => hAt(k, int(wrap(floor(i).add(t3.z).add(x))), int(wrap(floor(j).add(t3.w).add(y))));
-    const h = between ? mix(mix(node(0, 0), node(1, 0), fract(i)), mix(node(0, 1), node(1, 1), fract(i)), fract(j)) : node(0, 0);
-    // Past the level's own square there is no node to read (its texture wraps to the far side's): nothing stands there.
-    return select(max(abs(di), abs(dj)).lessThan(half), h.add(t0.z).sub(drop(vec2(qx, qy))), float(-1e6));
+    return vec2(Ji.x.mul(rx).add(Ji.y.mul(ry)), Ji.z.mul(rx).add(Ji.w.mul(ry)));
+  };
+  /**
+   * Ground height relative to the eye at a local point, read from level k: the nearest node's, or `between` the four
+   * round it. The march toward the sun needs the second: the nearest lies up to half a cell off, so a gentle rise read
+   * as a steep one, and where the sun grazed the ground single corners went dark, a grid of black dots.
+   *
+   * A level's square follows the
+   * eye in whole steps and its spacing is not quite even, so a point `levelFor` puts just inside can lie just past its
+   * edge: that one is read a level coarser, and past the coarsest the edge's own ground stands. Read as it lay, the
+   * texture's wrap gave the ground of the square's far side: straight dark bars across flat ground under a low sun.
+   */
+  const groundAtLevel = (asked: N, qx: N, qy: N, between = false): N => {
+    const at = offsetIn(asked, qx, qy);
+    const k = select(max(abs(at.x), abs(at.y)).greaterThan(half - 0.5), int(max(float(asked).sub(1), float(0))), asked).toVar();
+    const d: N = clamp(offsetIn(k, qx, qy), float(-half), float(half)).add(between ? half : half + 0.5);
+    const t3 = P(k, 3);
+    const node = (x: number, y: number): N => hAt(k, int(wrap(floor(d.x).add(t3.z).add(x))), int(wrap(floor(d.y).add(t3.w).add(y))));
+    const h = between ? mix(mix(node(0, 0), node(1, 0), fract(d.x)), mix(node(0, 1), node(1, 1), fract(d.x)), fract(d.y)) : node(0, 0);
+    return h.add(P(k, 0).z).sub(drop(vec2(qx, qy)));
   };
   /** The finest level (≤ k) whose square holds a point at distance r from the eye. */
   const levelFor = (k: N, r: N, s0: N): N => clamp(floor(log2(float(half).mul(s0).div(max(r, 1e-3)))), float(0), k);
