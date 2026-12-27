@@ -39,6 +39,16 @@ test("a landing goes without what stands there unknown, and a place that is a se
   assert.deepEqual(got(send({ scope: WRECK })), { off: true });
 });
 
+test("a role that has found a world but not the system it is in is shown the world, and the system is not named", () => {
+  // Fog of war: `scout` starts knowing nothing, and is then told of one world.
+  const fog = (known: string[]): Look => (who, scope) => (who === "gm" ? look("gm", scope) : scene(who, scope, Object.fromEntries(known.filter((a) => a.startsWith(scope)).map((a) => [a, []]))));
+  const s = send({ selected: null });
+  assert.deepEqual(forAudience(s, "scout", fog([])), { off: true });
+  const out = forAudience(s, "scout", fog([TARN]))!;
+  assert.ok("scope" in out && out.scope === SYS, JSON.stringify(out));
+  assert.ok(!JSON.stringify(out).includes(SECRET), "its name stays back");
+});
+
 test("nothing goes while what a role knows is still being asked, and what nobody lists is no secret", () => {
   assert.equal(forAudience(send({ selected: WRECK }), "everyone", () => null), null);
   assert.equal(maySee(look, "everyone", SYS, "u:k/galaxy:9"), true);

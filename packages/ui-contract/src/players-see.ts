@@ -36,15 +36,20 @@ export function forAudience(s: Shown, audience: string, look: Look): Shown | nul
     if (r === null) asking = true;
     return r !== false;
   };
-  // A place that is itself a secret shows nothing at all, and does not say why.
+  // A place they know nothing in shows nothing at all, and does not say why. One they have found something in, but not
+  // the place itself (fog of war: a world, not yet its star), is shown without its name.
   const placeOk = ok(s.scope);
   const landing = s.landing as unknown as LandingShow | undefined;
   const built = landing?.built?.filter((b) => ok(b.id));
   const worldOk = [s.selected, s.world, landing?.body].map(ok).every(Boolean);
   const cameraOk = ok(s.pose?.about);
   if (asking) return null;
-  if (!placeOk) return { off: true };
+  if (!placeOk && !look(audience, s.scope)?.subjects.length) return { off: true };
   let out: ShownPlace = s;
+  if (!placeOk) {
+    const { title: _title, photo: _photo, ...rest } = s;
+    out = s = rest;
+  }
   if (!worldOk || !cameraOk) {
     // The words, the camera and whatever was said of the thing go with it; the place round it stays.
     const { title: _title, pose: _pose, world: _world, site: _site, air: _air, ship: _ship, landing: _landing, screen: _screen, photo: _photo, ...rest } = s;
