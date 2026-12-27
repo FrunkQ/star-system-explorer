@@ -158,7 +158,7 @@ export { importedSystems, sceneFromImport, reportSummary, leftOutLines, sceneFro
 export type { V3Imported, ImportReport, ImportDifference, ImportLeftOut, ImportedSystem, FormationRan, FormationRequest, FormationWorld, Adopted, SystemResolved, ListedSystem, LeftoverCloud } from "./make.ts";
 export { specFromScene, sceneAt, happensTo, standsFor, snapshotAt, snapshotAge, lightDisagrees, beltsMoved, deathOf, shedAsks, shedShell, LEAVING_SEEN_TO, fateEvents, subjectNames, fmtAge, fmtAgeAmong, starWords, BLACK_HOLE, KIND_WORDS, PHASE_WORDS, Z_SUN } from "./fate.ts";
 export type { SystemSpec, LookedAhead, FateEvent, FateSnapshot } from "./fate.ts";
-export { worldAtDate, growsKey, growsUnder, dateWords } from "./world-then.ts";
+export { worldAtDate, faceUnder, growsKey, growsUnder, dateWords } from "./world-then.ts";
 export type { WorldAtDate, WorldFate, UnderStar } from "./world-then.ts";
 export { checkWorldStack, formatKm, kindPhrase, regionCounts, cutRadius } from "./world.ts";
 export type { WorldStack, WorldShell, WorldRegion, WorldFeature, LadderLine, WorldStackRead } from "./world.ts";

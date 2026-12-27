@@ -103,7 +103,6 @@
   /** The ground's air at the date shown: its warmth, weight and optics as the kernel has them, and whether what the heat killed burns. */
   let thenRead = $state.raw<ThenAir | null>(null);
   const thenAir = $derived<ThenAir | null>(watching ? ((show?.then_air as ThenAir | null | undefined) ?? null) : thenRead);
-  const then_k = $derived(then?.t_surface_k || (thenAir?.t_k ?? null));
   /** Today's air as facts, which a date's air is worked out from. */
   let airToday: AirFacts | null = null;
   /** The date `thenRead` was read for (`dateKey`). */
@@ -112,6 +111,7 @@
   let worldNow = $state<World | null>(null);
   /** GD1: the date a look ahead shows, as this world has it: its star, how far off, its sea and air left. Null: today. */
   const then = $derived<WorldAtDate | null>(watching ? (show?.then ?? null) : worldNow && scene && subject ? worldAtDate(scene, subject.address, worldNow.orbiter ?? subject.address, worldNow.star, worldNow) : null);
+  const then_k = $derived(then?.t_surface_k || (thenAir?.t_k ?? null));
   /** The world as it is drawn: under its star and in the air of the date shown. Its ground and day are today's. */
   const world = $derived<World | null>(worldNow && then ? { ...worldNow, star_k: then.star_k, sun_radius: then.sun_radius, host_lsun: then.host_lsun, orbit_m: then.orbit_m, ...(thenAir ? { t_k: thenAir.t_k, pressure_bar: thenAir.pressure_bar, air: thenAir.air } : {}) } : worldNow);
   /** No sea is left by the date shown: no water anywhere, no rain, nothing growing. */

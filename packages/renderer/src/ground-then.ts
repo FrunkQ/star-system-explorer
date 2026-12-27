@@ -52,15 +52,36 @@ export function seaStandsAt(map: readonly SurfaceTile[], share: number): number 
  * lying snow. Today's level (0) hands the tiles back as they are.
  */
 export function withSeaAt(tiles: readonly SurfaceTile[], sea_m: number): SurfaceTile[] {
-  if (sea_m >= 0) return tiles as SurfaceTile[];
-  return tiles.map(({ snow: _s, ...t }) => ({
-    ...t,
-    cover: Uint8Array.from(t.cover, (c, k) => {
-      if (!isSea(c) && c !== COVER_ICE) return c;
-      return t.elevation_dm[k]! / 10 < sea_m ? (c === COVER_ICE ? COVER_WATER : c) : 0;
-    }),
-  }));
+  return sea_m >= 0 ? (tiles as SurfaceTile[]) : bared(tiles, (c, e_m) => (isSea(c) || c === COVER_ICE ? (e_m < sea_m ? (c === COVER_ICE ? COVER_WATER : c) : 0) : c));
 }
+
+/** The ground with no ice, frost or lying snow left on it. */
+export const thawed = (tiles: readonly SurfaceTile[]): SurfaceTile[] => bared(tiles, (c) => (c === COVER_ICE ? 0 : c));
+
+/**
+ * The ground under another cover, its lying snow gone. The kernel's albedo is that of what lay on a place, so ground
+ * newly bare takes what this world's own open ground of that rock sends back (of any rock where none of it is open).
+ */
+function bared(tiles: readonly SurfaceTile[], coverAt: (cover: number, elevation_m: number) => number): SurfaceTile[] {
+  const open = new Map<number, [number, number]>();
+  const add = (m: number, a: number) => {
+    const [sum, n] = open.get(m) ?? [0, 0];
+    open.set(m, [sum + a, n + 1]);
+  };
+  for (const t of tiles)
+    for (let k = 0; k < t.cover.length; k++)
+      if (t.cover[k] === 0 && !(t.snow?.[k]! > 0)) (add(t.material[k]!, t.albedo[k]!), add(ANY_ROCK, t.albedo[k]!));
+  const sends = (m: number) => {
+    const o = open.get(m) ?? open.get(ANY_ROCK);
+    return o ? Math.round(o[0] / o[1]) : null;
+  };
+  return tiles.map(({ snow, ...t }) => {
+    const cover = Uint8Array.from(t.cover, (c, k) => coverAt(c, t.elevation_dm[k]! / 10));
+    const albedo = Array.from(t.albedo, (a, k) => (cover[k] === 0 && (t.cover[k] !== 0 || snow?.[k]! > 0) ? (sends(t.material[k]!) ?? a) : a));
+    return { ...t, cover, albedo: Uint16Array.from(albedo) };
+  });
+}
+const ANY_ROCK = -1;
 
 // ------------------------------------------------------------------------------------------------ the air
 

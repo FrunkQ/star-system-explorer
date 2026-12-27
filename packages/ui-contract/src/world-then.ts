@@ -112,6 +112,22 @@ export function growsKey(w: Pick<WorldAtDate, "starlight" | "sea_left" | "air_le
   return step === 0 && sea === 1 && air === 1 && steam === 0 ? "" : `${step}/${sea}/${air}/${steam}`;
 }
 
+/** With no sea nothing grows, and only its warmth and air tell one light from another: steps this wide show from space. */
+const BARE_LIGHT_STEP = 1.2;
+
+/**
+ * The date a world's whole face is drawn for from space (`worlds_then`), and that date as text: the same text needs no
+ * new face. Null when the world is as it is today, or has gone.
+ */
+export function faceUnder(w: WorldFate | undefined): { key: string; under: DateUnder } | null {
+  if (!w || w.gone || !(w.starlight! > 0)) return null;
+  const [sea_left, air_left, steam_pa] = [seen(w.sea_left ?? 1), seen(w.air_left ?? 1), seenPa(w.steam_pa ?? 0)];
+  const by = sea_left > 0 ? LIGHT_STEP : BARE_LIGHT_STEP;
+  const step = Math.round(Math.log(w.starlight!) / Math.log(by));
+  if (step === 0 && sea_left === 1 && air_left === 1 && steam_pa === 0) return null;
+  return { key: `${step}/${sea_left}/${air_left}/${steam_pa}`, under: { starlight: by ** step, sea_left, air_left, steam_pa } };
+}
+
 /** The date a `growsKey` stands for, as `read_living_cover` takes it. */
 export function growsUnder(key: string): DateUnder | null {
   if (!key) return null;
