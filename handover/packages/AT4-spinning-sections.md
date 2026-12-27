@@ -41,3 +41,7 @@ The card has a "Turned" choice: as it comes, a quarter, half or three quarters r
 What is felt aboard each of a pair is told in its crew room farthest from the line they turn about (`rooms_m` on each end, measured from the build by `lineEnd`), or at its middle of weight when it has no rooms. The pull on the line and the turn itself still go by the middles of weight.
 
 Apollo and its lunar module (spaceflight parts pack) join nose to nose and are drawn so (picture 4), with the `everyPart` change from HC10, which comes in with that package and is not copied here. They have no doors in the pack yet, so a side is offered first and "Nose" has to be chosen on both.
+
+## Dates near the age of a universe (27 Dec 2026, while joining the ship work)
+
+A craft coming in and a pair on a line were worked out from the date as a double, which steps 64 s at a time at a universe's age, so they moved in jumps there. Both now count seconds from their own start (`crates/sse-nav/src/pair.rs`, `crates/sse-trigger/src/stand.rs`), with a test at that age. Two lines of `tests/golden/areas/compound.jsonl` moved on purpose: a craft on its way in, by less than a hundredth of a millimetre, the rounding the old way made even at the campaign's young date there.

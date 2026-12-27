@@ -330,6 +330,8 @@
        "join_constructs",
      "mount_construct",
      "release_construct",
+     "line_construct",
+     "point_construct",
        "transfer_propellant",
        "staging_dv",
        "intent_decide",
