@@ -874,7 +874,7 @@ export function companionDisc(seed: number, half_kpc: number, band: GalaxyBand, 
   const bulge = DISC.bulge_share;
   const inside = (r: number) => 1 - (1 + r) * Math.exp(-r);
   const all = inside(DISC.rings * DISC.ring_rd);
-  const white = (w: number): LightPart => ({ seen_w: w / KM, linear_srgb: [1, 1, 1], bands: { visible: w, infrared: w, ultraviolet: w, xray: w, radio: w }, star_formation_kg_s: 0, stars_msun: 0, gas_msun: 0 });
+  const white = (w: number): LightPart => ({ seen_w: w / KM, linear_srgb: [1, 1, 1], bands: Object.fromEntries(GALAXY_BANDS.map((b) => [b, w])) as LightPart["bands"], star_formation_kg_s: 0, stars_msun: 0, gas_msun: 0 });
   const children: GalaxyLightPart[] = Array.from({ length: DISC.rings }, (_, i) => {
     const [a, b] = [i * DISC.ring_rd, (i + 1) * DISC.ring_rd];
     const share = (inside(b) - inside(a)) / all;
