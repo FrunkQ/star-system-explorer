@@ -9,7 +9,7 @@ import type { Tier } from "../../ui-contract/src/index.ts";
 import { perf } from "../../ui-contract/src/index.ts";
 import { displayRefresh, judgedBudget, type DisplayRefresh } from "./display-refresh.ts";
 import { badge, Governor, sureOf, type Badge } from "./governor.ts";
-import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, plan, TIER_ORDER, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
+import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, plan, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
 import { place, tierWords, type Capabilities, type Placement, type ProbeResult, type QualityChoice } from "./probe.ts";
 import { REST_FRAMES, RestClock, type RestState } from "./still.ts";
 import * as dev from "./device.ts";
@@ -28,8 +28,8 @@ export interface TrueStatus {
   level: number;
   max: number;
   badge: Badge;
-  /** What the person should be told when Auto draws a plainer tier than this device was placed at, for its frames or its
-   * heat: what that leaves out. Null when nothing was lowered, and always null for a tier they chose. */
+  /** What the person should be told when Auto has dropped to Light on a device placed above it, for its frames or its heat:
+   * what that leaves out. Null otherwise (the badge and note say the lesser steps), and always null for a tier they chose. */
   lowered: string | null;
   /** Why this tier: the placement's own words. */
   note: string;
@@ -47,6 +47,8 @@ export interface TrueDevice {
   quality(): QualityChoice;
   heatCeiling(): Tier | null;
   heatDown(now: number, tier: Tier): Tier | null;
+  /** The device has drawn easily since its last step: it is not hot. */
+  heatCool?(): void;
   onChange(fn: () => void): () => void;
   /** The screen's refresh (display-refresh.ts); absent or null: judge by the tier's budget alone. */
   refresh?(): DisplayRefresh | null;
@@ -58,6 +60,7 @@ export const DEVICE: TrueDevice = {
   quality: dev.quality,
   heatCeiling: () => dev.heat.ceiling,
   heatDown: (now, tier) => dev.heat.down(now, tier),
+  heatCool: () => dev.heat.cool(),
   onChange: dev.onPlacementChange,
   refresh: displayRefresh,
 };
@@ -79,6 +82,12 @@ export interface TrueRunOptions {
   device?: TrueDevice;
 }
 
+/** A frame under this share of the budget is easy for the device; this many between two steps say it is not hot. On
+ * Alex's PC frames fell back to 5 to 8 ms after each slow spell of loading, yet three spells in a minute were taken for
+ * heat and capped the visit (27 Dec 2026). */
+const EASY = 0.6;
+const EASY_FRAMES = 10;
+
 export class TrueRun {
   #o: TrueRunOptions;
   #dev: TrueDevice;
@@ -93,6 +102,8 @@ export class TrueRun {
   /** The tier was chosen (the person's Quality, or a forced tier): slow frames are met with a smaller picture, never with
    * a tier that leaves things out (27 Dec 2026: a German forest with Quality at Full had no trees). */
   #held = false;
+  /** Frames well under budget since the last step. */
+  #easy = 0;
   readonly rest = new RestClock({ frames: 0 });
 
   constructor(o: TrueRunOptions) {
@@ -212,7 +223,10 @@ export class TrueRun {
     const est = estimateMs(this.#plan, this.#o.library, this.#o.pixels, {}, dev.speedNow()?.factors ?? null);
     const ratio = est > 0 && Number.isFinite(this.#gov.ewma) ? this.#gov.ewma / est : null;
     const move = this.#gov.sample(ms, (lv) => (ratio === null ? null : estimateMs(this.#at(lv), this.#o.library, this.#o.pixels) * ratio));
+    if (ms < EASY * this.#gov.budget_ms) this.#easy++;
     if (!move) return false;
+    if (this.#easy >= EASY_FRAMES) this.#dev.heatCool?.();
+    this.#easy = 0;
     this.#replan();
     if (move === "down" && !this.#o.tier && this.#dev.heatDown(now, this.#tier)) {
       this.#lowered = true;
@@ -226,10 +240,8 @@ export class TrueRun {
     const placed = this.#placed;
     if (this.#held || !placed) return null;
     const { recipe } = this.#o;
-    const rank = (t: Tier) => TIER_ORDER.indexOf(t);
-    const best = TIER_ORDER.find((t) => t !== "still" && rank(t) >= rank(placed.earned) && recipe.tiers.includes(t));
     const now = this.#plan.tier;
-    if (!best || rank(now) <= rank(best)) return null;
+    if (now !== "gpu-basic" || !sureOf(placed.earned) || !recipe.tiers.some(sureOf)) return null;
     return recipe.degrade.find((d) => "tier" in d && d.tier === now)?.says ?? `Dropped to ${tierWords(now)}.`;
   }
 

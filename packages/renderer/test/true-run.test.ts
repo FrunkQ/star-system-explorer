@@ -25,6 +25,7 @@ function stub(f: number, q: QualityChoice = "auto") {
     quality: () => d.q,
     heatCeiling: () => heat.ceiling,
     heatDown: (now: number, t: Tier) => heat.down(now, t),
+    heatCool: () => heat.cool(),
     onChange: (fn) => (listeners.add(fn), () => listeners.delete(fn)),
     fire: () => listeners.forEach((l) => l()),
   };
@@ -111,6 +112,28 @@ test("hitches on a quick device (ground baked, a base set down) never cost Land 
   for (let i = 0; i < 1200; i++) r.frame(i % 60 === 30 ? 240 : 12, (t += 12));
   assert.equal(r.settings().tier, "gpu-high");
   assert.equal(r.status().level, 0);
+  assert.equal(d.heatCeiling(), null);
+});
+
+test("slow spells of loading with easy frames between are not heat, and a step from Ultra to Full says nothing on the picture", async () => {
+  const d = { ...stub(0.05), caps: async () => ({ backend: "webgpu", compute: true }) as Capabilities };
+  const r = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, backend: "webgpu", source: "render.land", device: d });
+  await r.place();
+  assert.equal(r.settings().tier, "gpu-ultra");
+  let t = 0;
+  const run = (ms: number, n: number) => {
+    for (let i = 0; i < n; i++) r.frame(ms, (t += ms));
+  };
+  // The shape of the AMD 890M's landing: 24 frames of 100 to 250 ms, easy frames, a slow second, easy again, the base.
+  run(180, 24);
+  assert.equal(r.settings().tier, "gpu-high");
+  assert.equal(r.status().lowered, null);
+  for (let spell = 0; spell < 3; spell++) {
+    run(8, 20);
+    run(25, 45);
+  }
+  await new Promise((ok) => setTimeout(ok, 0));
+  assert.ok(r.status().level > 1, "the spells did take steps");
   assert.equal(d.heatCeiling(), null);
 });
 

@@ -17,9 +17,13 @@ own PC: a base in Germany, where forest closes the sky, on bare green ground. Li
    keep coming, 24 of them and a full second, before a step. So the heat watch hears only of real slowness. Light and
    unmeasured devices still give way after two long frames, so a press on a slow GPU waits no longer than before. The
    stage also takes GOV2's `FrameTimes`, so a lone gap over 250 ms is a pause there as it is on the globe.
+   A first run of this on the PC (AMD, Auto, 27 Dec) kept its trees to the end, but still took three steps in slow spells
+   of loading over a second long, and the heat watch capped the visit at High. Frames were back to 5 to 8 ms between the
+   spells, which a hot device's are not, so ten easy frames since the last step now clear the heat watch's count.
 3. **Nothing said so.** `TrueStatus.lowered` says what Auto has stopped drawing, in the recipe step's own words, also after
-   the heat watch has made Light the place it starts from. The ground shows it as a line on the picture (with the HUD), and
-   its note says why the picture is drawn as it is.
+   the heat watch has made Light the place it starts from. Only the drop to Light says so on the picture (a line in
+   the HUD): it is the one that takes things away. The ground's
+   note says why the picture is drawn as it is.
 
 ## Checks
 
