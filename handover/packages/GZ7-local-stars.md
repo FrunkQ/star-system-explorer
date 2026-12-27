@@ -75,3 +75,14 @@ the most. The stars and the system's sky now also stay together through their wh
 **The last picture is the card's own (same day).** A journey aimed at its world's middle and then handed over to the kept view,
 which may look elsewhere (a world framed with its star) and through another lens, so the last picture jumped. On the last
 screen the pose now goes over to the card's look and lens on the way (`endingOn` in `journey-play.ts`).
+
+## What the film's trial take showed (third pull request)
+
+- **Gas that went out in one picture** (18.03 s). `near-volumes.ts` left a cloud out as soon as its middle passed behind the
+  eye, though it still covered half the picture. A cloud beside the eye now hands its light over to the fog as its middle
+  draws level, and the fog counts only what lies ahead. The new test fails on the old rule.
+- **Nebulae like little balls.** Regions of a degree or less were drawn as round spots or round shells. What a young
+  cluster lights is drawn as a cloud longer one way, thick to one side and open on the other (`swept` in `sky-dome.ts`,
+  decoration from the region's seed), within the kernel's radius and with its light kept whole.
+  Before and after: project files `sse4/handover-screens/GZ7-screens/nebulae-round-and-swept.png` (round left, swept right;
+  a long exposure above, the plain camera on an even band below).
