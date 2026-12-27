@@ -1,8 +1,8 @@
 // Industry beside a base (BM2; Alex 26 Dec 2026: "gas lots of high pressure tanks, liquid - lots of tall tanks. solid -
 // stirage and holes", "a load of processing facilities - related to those big tanks"). Each is a part the renderer
 // draws by the name on its shape's roof, standing on the ground on its own feet: pressure spheres, silos, distillation
-// columns, compressors, a vent stack, pipe racks, a well head, a crusher with its belt, and a furnace hall. Sizes are for
-// the picture (fudge register, BM2-works); what a store holds is the kernel's figure. Pure numbers.
+// columns, compressors, a vent stack, pipe racks, a well head, a crusher with its belt, and a furnace hall; and a space
+// centre's assembly hall, hangar and control centre (LS1). Sizes are for the picture (fudge register, BM2-works); what a store holds is the kernel's figure. Pure numbers.
 import type { RoomTone } from "../../ui-contract/src/index.ts";
 import { plainRock } from "./mined-rock.ts";
 import { sharesOf, type MassRoom } from "./room-masses.ts";
@@ -11,7 +11,7 @@ import type { Piece } from "./ship-design.ts";
 type P2 = [number, number];
 
 /** The parts this file draws, by their shape's `roof`. */
-export const WORKS = ["ball", "silo", "columns", "compressors", "flare", "rack", "wellhead", "crusher", "furnace", "tower", "terrace", "dome", "rock", "hoop", "lift"] as const;
+export const WORKS = ["ball", "silo", "columns", "compressors", "flare", "rack", "wellhead", "crusher", "furnace", "tower", "terrace", "dome", "rock", "hoop", "lift", "assembly", "hangar", "hall", "control"] as const;
 export const isWorks = (roof: string | undefined): boolean => (WORKS as readonly string[]).includes(roof ?? "");
 
 /** Metres from one floor of a tower to the next, at the least, and the most bands of windows drawn up one. */
@@ -265,6 +265,95 @@ export function worksPieces(r: MassRoom): Piece[] {
       from = top;
     }
     if (tower) (can(oy, oz, T, T + 2.2, 0.2 * w, 0.2 * w, "trim", 8), can(oy, oz, T + 2.2, T + 2.2 + 0.12 * T, 0.18, 0.08, "trim", 6), can(oy, oz, T + 2.2 + 0.12 * T, T + 2.7 + 0.12 * T, 0.3, 0.3, "light", 6));
+    return out;
+  }
+  if (s.roof === "assembly") {
+    // Where rockets are stood up (LS1): one great box, two doors a side nearly to its roof, each wide at the foot for what
+    // carries the rocket and narrow above for the rocket itself.
+    box(-w, w, -h, h, 0, 0.985 * T);
+    box(-w - 0.4, w + 0.4, -h - 0.4, h + 0.4, 0.985 * T, T, "trim");
+    // Its cladding hangs on frames: a rib every bay up all four walls, and a belt where the doors' lower leaves end.
+    const [foot, head] = [0.26 * T, 0.88 * T];
+    const [wide, slim] = [0.36 * h, 0.175 * h];
+    const ends = Math.max(4, Math.round((2 * w) / 13));
+    const rib = Math.max(0.25, 0.006 * w);
+    for (let i = 0; i <= ends; i++) for (const e of [-1, 1]) box(-w + (i / ends) * 2 * w - rib, -w + (i / ends) * 2 * w + rib, e * h - rib, e * h + rib, 0, 0.985 * T, "light");
+    for (const e of [-1, 1]) {
+      const face = (z0: number, z1: number, x0: number, x1: number, deep: number, tone?: RoomTone) => box(e > 0 ? w : -w - deep, e > 0 ? w + deep : -w, z0, z1, x0, x1, tone);
+      for (const z of [-1, -0.94, -0.06, 0.06, 0.94, 1]) face(z * h - rib, z * h + rib, 0, 0.985 * T, 2 * rib, "light");
+      for (const m of [-0.5 * h, 0.5 * h]) {
+        face(m - wide - 2 * rib, m + wide + 2 * rib, 0, foot + 2 * rib, rib, "trim");
+        face(m - slim - 2 * rib, m + slim + 2 * rib, foot, head + 2 * rib, rib, "trim");
+        // The lower leaves slide aside, the upper ones lift: seven of them, one over the other.
+        for (let k = 0; k < 4; k++) face(m - wide + (k * wide) / 2 + rib, m - wide + ((k + 1) * wide) / 2 - rib, 0.3, foot, 2 * rib, k % 2 ? "light" : undefined);
+        for (let k = 0; k < 7; k++) face(m - slim, m + slim, foot + (k / 7) * (head - foot) + rib, foot + ((k + 1) / 7) * (head - foot), 2 * rib, k % 2 ? "light" : undefined);
+        // A door for people, at a person's size.
+        face(m + wide + 5, m + wide + 6.2, 0, 2.3, 2 * rib + 0.05, "dark");
+      }
+    }
+    // On its roof: the cranes' housings and the vents that change its air.
+    for (const y of [-0.5, 0.5]) box(y * w - 0.12 * w, y * w + 0.12 * w, -0.7 * h, 0.7 * h, T, 1.03 * T, "light");
+    for (const y of [-0.12, 0.12]) for (const z of [-0.6, -0.2, 0.2, 0.6]) can(y * w, z * h, T, 1.018 * T, 0.03 * w, 0.03 * w, "trim", 10);
+    return out;
+  }
+  if (s.roof === "hangar") {
+    // A long shed with one door the width of its end, that opens in leaves (LS1).
+    const eave = 0.8 * T;
+    box(-w, w, -h, h, 0, eave);
+    box(-w - 0.3, w + 0.3, -h - 0.3, h + 0.3, eave, T, "light");
+    out.at(-1)!.prism!.head = out.at(-1)!.prism!.foot.map(([a, b]) => (lying ? [0.3 * a, b] : [a, 0.3 * b]));
+    const n = Math.max(3, Math.round((2 * h) / 9));
+    for (let i = 0; i <= n; i++) for (const e of [-1, 1]) box(e * w - 0.2, e * w + 0.2, -h + (i / n) * 2 * h - 0.2, -h + (i / n) * 2 * h + 0.2, 0, eave, "light");
+    for (const e of [-1, 1]) for (let i = 0; i < n; i++) box(e > 0 ? w : -w - 0.08, e > 0 ? w + 0.08 : -w, -h + ((i + 0.2) / n) * 2 * h, -h + ((i + 0.8) / n) * 2 * h, 0.82 * eave, 0.93 * eave, "dark");
+    box(-0.84 * w, 0.84 * w, -h - 0.25, -h, 0, 0.9 * eave, "trim");
+    for (let k = 0; k < 6; k++) box((-0.8 + (k * 1.6) / 6) * w + 0.12, (-0.8 + ((k + 1) * 1.6) / 6) * w - 0.12, -h - 0.4 - (k % 2) * 0.25, -h - 0.25, 0.1, 0.87 * eave, k % 2 ? "light" : undefined);
+    box(0.9 * w - 0.6, 0.9 * w + 0.6, -h - 0.12, -h, 0, 2.3, "dark");
+    // A lean-to of offices down one side.
+    box(w, 1.22 * w, -0.8 * h, 0.8 * h, 0, Math.min(7.5, 0.4 * T));
+    for (const x of [1.4, 4.9]) if (x + 1.4 < Math.min(7.5, 0.4 * T)) box(1.22 * w, 1.22 * w + 0.06, -0.76 * h, 0.76 * h, x, x + 1.3, "dark");
+    return out;
+  }
+  if (s.roof === "hall") {
+    // A plain works under a flat roof (LS1): frames up its walls, a strip of windows, and a door for lorries at each end.
+    box(-w, w, -h, h, 0, 0.97 * T);
+    box(-w - 0.3, w + 0.3, -h - 0.3, h + 0.3, 0.97 * T, T, "trim");
+    const [n, m] = [Math.max(3, Math.round((2 * h) / 10)), Math.max(2, Math.round((2 * w) / 10))];
+    for (const e of [-1, 1]) {
+      for (let i = 0; i <= n; i++) box(e * w - 0.25, e * w + 0.25, -h + (i / n) * 2 * h - 0.25, -h + (i / n) * 2 * h + 0.25, 0, 0.97 * T, "light");
+      for (let i = 1; i < m; i++) box(-w + (i / m) * 2 * w - 0.25, -w + (i / m) * 2 * w + 0.25, e * h - 0.25, e * h + 0.25, 0, 0.97 * T, "light");
+      box(e > 0 ? w : -w - 0.1, e > 0 ? w + 0.1 : -w, -0.97 * h, 0.97 * h, 0.72 * T, 0.8 * T, "dark");
+      const gate = Math.min(0.55 * T, 9);
+      box(-0.3 * w, 0.3 * w, e > 0 ? h : -h - 0.35, e > 0 ? h + 0.35 : -h, 0, gate, "trim");
+      box(0.6 * w, 0.6 * w + 1.2, e > 0 ? h : -h - 0.12, e > 0 ? h + 0.12 : -h, 0, 2.3, "dark");
+    }
+    for (const z of [-0.6, 0, 0.6]) box(-0.25 * w, 0.25 * w, z * h - 0.1 * h, z * h + 0.1 * h, T, T + Math.min(3, 0.08 * T), "light");
+    return out;
+  }
+  if (s.roof === "control") {
+    // Where a launch is run from (LS1): offices below, and over them the firing rooms behind one tall wall of glass that looks
+    // at the pads, sloped and finned against the sun and the blast.
+    const [deck, brow] = [0.5 * T, 0.86 * T];
+    box(-0.86 * w, 0.8 * w, -0.97 * h, 0.97 * h, 0, deck);
+    const floors = Math.max(1, Math.round(deck / 4));
+    for (let k = 0; k < floors; k++) box(-0.86 * w - 0.06, 0.8 * w + 0.06, -0.93 * h, 0.93 * h, ((k + 0.42) * deck) / floors, ((k + 0.76) * deck) / floors, "dark");
+    box(-0.96 * w, 0.92 * w, -h, h, deck, deck + 0.8, "light");
+    box(-0.96 * w, 0.62 * w, -h, h, deck + 0.8, brow);
+    // The glass leans out as it climbs, one length to a firing room.
+    const rooms = Math.max(2, Math.round((2 * h) / 28));
+    for (let i = 0; i < rooms; i++) {
+      const [a, b] = [-h + ((i + 0.05) / rooms) * 2 * h, -h + ((i + 0.95) / rooms) * 2 * h];
+      box(0.55 * w, 0.76 * w, a, b, deck + 0.8, brow, "glass", [0.14 * w, 0]);
+      const fins = Math.max(4, Math.round((b - a) / 3));
+      for (let k = 0; k <= fins; k++) box(0.76 * w, 0.76 * w + 0.7, a + (k / fins) * (b - a) - 0.15, a + (k / fins) * (b - a) + 0.15, deck + 0.8, brow, "light", [0.14 * w, 0]);
+      const wall = i ? [-h + (i / rooms - 0.05 / rooms) * 2 * h, -h + (i / rooms + 0.05 / rooms) * 2 * h] : [-h, -h + (0.05 / rooms) * 2 * h];
+      box(0.5 * w, 0.92 * w, wall[0]!, wall[1]!, deck + 0.8, brow);
+    }
+    box(0.5 * w, 0.92 * w, h - (0.05 / rooms) * 2 * h, h, deck + 0.8, brow);
+    box(-w, w, -1.01 * h, 1.01 * h, brow, brow + 0.05 * T, "light");
+    box(-0.6 * w, 0.1 * w, -0.8 * h, 0.8 * h, brow + 0.05 * T, T);
+    can(-0.3 * w, 0.6 * h, T, T + 0.35 * T, 0.18, 0.08, "trim", 6);
+    can(-0.3 * w, -0.3 * h, T, T + 0.06 * T, 0.5, 0.5, "trim", 8);
+    box(-0.86 * w - 0.12, -0.86 * w, -1.5, 1.5, 0, 2.6, "dark");
     return out;
   }
   if (s.roof === "rock") {

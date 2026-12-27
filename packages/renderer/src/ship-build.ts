@@ -123,6 +123,8 @@ export interface BuildRecipe {
 export interface BuiltWay {
   kind: "path" | "track" | "road";
   points: [number, number][];
+  /** Half its width, m, where it is not its kind's own (ground-tracks.ts): a crawlerway's lane, a runway. */
+  half_m?: number;
 }
 
 /** A part placed: its resized palette part, where its stern sits on the axis, and its centre line off the axis. */

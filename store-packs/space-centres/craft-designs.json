@@ -1,0 +1,16 @@
+{
+ "about": "Which model each building is drawn as.",
+ "by_jcat": {
+  "ksc-vab": "assembly:ksc-vab",
+  "ksc-lcc": "assembly:ksc-lcc",
+  "ksc-opf": "assembly:ksc-opf",
+  "ksc-opf-3": "assembly:ksc-opf-3",
+  "ksc-pad-a": "assembly:ksc-pad-a",
+  "ksc-pad-a-lox": "assembly:ksc-pad-a-lox",
+  "ksc-pad-a-lh2": "assembly:ksc-pad-a-lh2",
+  "ksc-pad-b": "assembly:ksc-pad-b",
+  "ksc-pad-b-lox": "assembly:ksc-pad-b-lox",
+  "ksc-pad-b-lh2": "assembly:ksc-pad-b-lh2",
+  "ksc-pad-b-lh2-new": "assembly:ksc-pad-b-lh2-new"
+ }
+}

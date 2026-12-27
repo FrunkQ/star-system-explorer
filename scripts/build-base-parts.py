@@ -743,6 +743,15 @@ def generic_parts():
     out[-1]["kind"] = "bay"
     out[-1]["figures"]["volume_m3"]["why"] = "the cap of a ball it closes in"
     out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    # A space centre's own buildings (LS1; Alex, 27 Dec 2026: "actually model the space centres for all the packs"): where a
+    # rocket is stood up, where one lies, and where it is launched from. They come in any size; each stands with its doors or
+    # its windows to the side (the first two) or along its span (the shed).
+    for wid, name, across, along, height, kind, fills in (("assembly", "rocket assembly hall", 22, 19, 80.0, "bay", 1), ("hangar", "hangar", 13, 17, 26.0, "bay", 0.93),
+                                                          ("hall", "works hall, flat roof", 8, 13, 24.0, "bay", 0.98), ("control", "launch control centre", 15, 32, 24.0, "habitat", 0.8)):
+        room(f"works-{wid}", name, across, along, opening="blind", roof=wid, height=height, fills=fills)
+        out[-1]["kind"] = kind
+        out[-1]["figures"]["volume_m3"]["why"] = "the block of space it stands in, less what its roof and steps leave out"
+        out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
     # A works wrapped round a small asteroid (Alex, 26 Dec 2026: "can you try wrapping a base on a small asteroid?"): the rock
     # itself, and the belts that hold everything on it.
     room("works-rock", "small asteroid", 20, 48, round_ends=2, opening="blind", roof="rock", height=172.8)

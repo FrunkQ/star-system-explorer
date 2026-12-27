@@ -1,0 +1,22 @@
+{
+ "construct": "ksc-pad-a",
+ "name": "Launch Pad 39A",
+ "about": "Pad 39A's raised deck, 12 m above the marsh so a flame trench can run through it.",
+ "gcat": "ksc-pad-a",
+ "pieces": [
+  {
+   "from_s": -1080864000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.608333,
+    "lon_deg": -80.604444
+   },
+   "mark": "recorded",
+   "src": "nasa-39a",
+   "writer": "pack",
+   "why": "the day is ours"
+  }
+ ],
+ "events": []
+}

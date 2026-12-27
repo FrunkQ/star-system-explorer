@@ -1,0 +1,21 @@
+{
+ "construct": "ksc-pad-b",
+ "name": "Launch Pad 39B",
+ "about": "Pad 39B's raised deck, 12 m above the marsh so a flame trench can run through it.",
+ "gcat": "ksc-pad-b",
+ "pieces": [
+  {
+   "from_s": -1033603200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.627222,
+    "lon_deg": -80.620833
+   },
+   "mark": "recorded",
+   "src": "nsf-39b",
+   "writer": "pack"
+  }
+ ],
+ "events": []
+}

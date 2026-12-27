@@ -44,10 +44,10 @@ export function wornGround(ends: readonly TrackEnd[]): WornStrip[] {
   // The shortest tree (Prim): the nearest thing not yet joined, joined to the one it is nearest.
   const forked = new Set<readonly [number, number]>();
   // What the laid ways already reach is joined.
-  const laid = ends.flatMap((e) => (e.ways ?? []).map((w) => ({ kind: w.kind, points: w.points.map(([x, y]): [number, number] => [x + e.at_m[0], y + e.at_m[1]]) })));
+  const laid = ends.flatMap((e) => (e.ways ?? []).map((w) => ({ kind: w.kind, half_m: w.half_m ?? WAY_HALF_M[w.kind], points: w.points.map(([x, y]): [number, number] => [x + e.at_m[0], y + e.at_m[1]]) })));
   const served = (e: TrackEnd) => (e.ways?.length ?? 0) > 0 || laid.some((w) => w.points.some((p) => Math.hypot(p[0] - e.at_m[0], p[1] - e.at_m[1]) < e.radius_m + ON_WAY_M));
   const joined = new Set<number>(places.flatMap((e, i) => (served(e) ? [i] : [])));
-  for (const w of laid) for (let i = 1; i < w.points.length; i++) out.push({ ax: w.points[i - 1]![0], ay: w.points[i - 1]![1], bx: w.points[i]![0], by: w.points[i]![1], r: WAY_HALF_M[w.kind], ruts: w.kind === "track" });
+  for (const w of laid) for (let i = 1; i < w.points.length; i++) out.push({ ax: w.points[i - 1]![0], ay: w.points[i - 1]![1], bx: w.points[i]![0], by: w.points[i]![1], r: w.half_m, ruts: w.kind === "track" });
   if (!joined.size && places.length) joined.add(0);
   for (;;) {
     let best: [number, number, number] | null = null;

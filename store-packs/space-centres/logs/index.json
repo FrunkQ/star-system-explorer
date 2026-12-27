@@ -1,0 +1,93 @@
+{
+ "about": "One row per building, each from the day it was finished.",
+ "logs": [
+  {
+   "construct": "ksc-lcc",
+   "path": "ksc-lcc.json",
+   "name": "Launch Control Center",
+   "gcat": "ksc-lcc",
+   "from_s": -1083456000,
+   "to_s": null
+  },
+  {
+   "construct": "ksc-pad-a",
+   "path": "ksc-pad-a.json",
+   "name": "Launch Pad 39A",
+   "gcat": "ksc-pad-a",
+   "from_s": -1080864000,
+   "to_s": null
+  },
+  {
+   "construct": "ksc-pad-a-lh2",
+   "path": "ksc-pad-a-lh2.json",
+   "name": "39A liquid hydrogen",
+   "gcat": "ksc-pad-a-lh2",
+   "from_s": -1080864000,
+   "to_s": null
+  },
+  {
+   "construct": "ksc-pad-a-lox",
+   "path": "ksc-pad-a-lox.json",
+   "name": "39A liquid oxygen",
+   "gcat": "ksc-pad-a-lox",
+   "from_s": -1080864000,
+   "to_s": null
+  },
+  {
+   "construct": "ksc-vab",
+   "path": "ksc-vab.json",
+   "name": "Vehicle Assembly Building",
+   "gcat": "ksc-vab",
+   "from_s": -1072915200,
+   "to_s": null
+  },
+  {
+   "construct": "ksc-pad-b",
+   "path": "ksc-pad-b.json",
+   "name": "Launch Pad 39B",
+   "gcat": "ksc-pad-b",
+   "from_s": -1033603200,
+   "to_s": null
+  },
+  {
+   "construct": "ksc-pad-b-lh2",
+   "path": "ksc-pad-b-lh2.json",
+   "name": "39B liquid hydrogen",
+   "gcat": "ksc-pad-b-lh2",
+   "from_s": -1033603200,
+   "to_s": null
+  },
+  {
+   "construct": "ksc-pad-b-lox",
+   "path": "ksc-pad-b-lox.json",
+   "name": "39B liquid oxygen",
+   "gcat": "ksc-pad-b-lox",
+   "from_s": -1033603200,
+   "to_s": null
+  },
+  {
+   "construct": "ksc-opf",
+   "path": "ksc-opf.json",
+   "name": "Orbiter Processing Facility",
+   "gcat": "ksc-opf",
+   "from_s": -712713600,
+   "to_s": null
+  },
+  {
+   "construct": "ksc-opf-3",
+   "path": "ksc-opf-3.json",
+   "name": "Orbiter Processing Facility, bay 3",
+   "gcat": "ksc-opf-3",
+   "from_s": -397180800,
+   "to_s": null
+  },
+  {
+   "construct": "ksc-pad-b-lh2-new",
+   "path": "ksc-pad-b-lh2-new.json",
+   "name": "39B liquid hydrogen, second ball",
+   "gcat": "ksc-pad-b-lh2-new",
+   "from_s": 707356800,
+   "to_s": null
+  }
+ ]
+}
