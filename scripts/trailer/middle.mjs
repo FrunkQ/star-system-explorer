@@ -58,6 +58,23 @@ async function rig(page, dir) {
     async hold(s) {
       for (let i = 0; i < Math.round(s * fps); i++) await shoot();
     },
+    /** One picture, once what is drawn has both changed since the last one and stopped changing. Gives the tries it took over. */
+    async moved(wait_ms, most = 20) {
+      const look = () => page.screenshot({ type: "jpeg", quality: 60, scale: "css", animations: "allow", timeout: 120000 });
+      let seen = await look();
+      for (let k = 0; ; k++) {
+        const same = this.last?.equals(seen) ?? false;
+        await page.evaluate(() => globalThis.ssePictureTime?.step(0));
+        await page.waitForTimeout(wait_ms);
+        const next = await look();
+        if ((!same && next.equals(seen)) || k >= most) {
+          this.last = next;
+          await shoot();
+          return k;
+        }
+        seen = next;
+      }
+    },
     /** The panel `to` sits in rolls until all of it shows (or its top, where it is taller than the panel). */
     async scroll(to, s = 0.6) {
       const k = Math.max(1, Math.round(s * fps));
@@ -379,12 +396,15 @@ const SHOTS = {
       });
       await still(page);
     });
-    // A minute of campaign time a second: one whole second for each picture at 60 a second.
+    // A minute of campaign time a second: one whole second for each picture at 60 a second. The ships' places are asked
+    // of the kernel for each second, and the answer can be late, so a picture that has not moved on is taken again.
+    let again = 0;
     for (let i = 1; i <= Math.round(7 * fps); i++) {
       await drive(page, "plan_ahead", { seconds: 2 + Math.round((i * 60) / fps) });
-      await page.waitForTimeout(v.gpu ? 40 : 400);
-      await cam.hold(1 / fps);
+      const k = await cam.moved(1000 / 20);
+      again += k;
     }
+    console.log("undock: pictures taken again", again);
     return cam;
   },
 };
