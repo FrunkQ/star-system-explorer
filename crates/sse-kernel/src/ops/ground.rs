@@ -100,11 +100,18 @@ impl Kernel {
     ) -> Result<Response, Response> {
         let mut epoch_myr = 0.0;
         let mut raisers = None;
+        let mut bare = None;
         let conditions = match (conditions, system, body) {
             (Some(c), _, _) => Some(c),
             (None, Some(system), Some(body)) => {
                 let (c, e, b, moons) = self.body_conditions(&system, &body, at_s)?;
                 epoch_myr = e;
+                if want == "place" {
+                    bare = serde_json::from_value(c.clone())
+                        .ok()
+                        .filter(crate::star_weather::bare)
+                        .map(|c: sse_climate::Conditions| (system, b.clone(), c));
+                }
                 raisers = Some((b, moons));
                 Some(c)
             }
@@ -116,7 +123,7 @@ impl Kernel {
             }
             (None, None, None) => None,
         };
-        weather::weather(weather::Ask {
+        let mut read = weather::weather(weather::Ask {
             want,
             world,
             conditions,
@@ -140,7 +147,11 @@ impl Kernel {
                 sea: sea.unwrap_or(false),
             }),
             atlas: self.observe.atlas.clone(),
-        })
+        })?;
+        if let (Some((system, b, c)), Response::WeatherRead { data, .. }) = (bare, &mut read) {
+            self.star_weather_into(&system, &b, &c, &mut data["airless"]);
+        }
+        Ok(read)
     }
 
     pub(crate) fn survey_surface(

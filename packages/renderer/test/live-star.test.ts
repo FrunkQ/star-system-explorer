@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { carriedStar, drawLiveStar, flareProfile, flaresAt, keptStar, LOOK_AHEAD_MOMENT_S, partnerOf, readingStar, readLiveStar, readStarAges, starGiven, starKey, spotsOf, turnAt, type LiveStar, type StarReader } from "../src/live-star.ts";
+import { carriedStar, drawLiveStar, flareProfile, flaresAt, keptStar, LOOK_AHEAD_MOMENT_S, partnerOf, readingStar, readLiveStar, readStarAges, starGiven, starKey, starStorms, spotsOf, turnAt, type LiveStar, type StarReader } from "../src/live-star.ts";
 
 const DAY = 86400;
 const sun = (over: Partial<LiveStar> = {}): LiveStar => ({
@@ -162,4 +162,29 @@ test("a picture every span of star time shows a flare that peaked between pictur
   const spots = spotsOf(s);
   assert.equal(flaresAt(s, spots, 1e9 + 2000).length, 0, "long gone at that instant");
   assert.equal(flaresAt(s, spots, 1e9 + 2000, 2160)[0]!.strength, 1, "but it peaked within the last picture's span");
+});
+
+test("the star's storms on their way to a moon are the ones that meet its planet, soonest first, from today", async () => {
+  const facts = {
+    "sys/star": { "star.effective_temperature": 5772, "star.luminosity": 3.8e26, "body.mass": 1.989e30, "body.radius": 6.957e8, "system.age": 1e17 },
+    "sys/a": { "orbit.host": "sys/star", "orbit.semi_major_axis": 1.496e11, "orbit.period": 3.156e7, "body.radius": 6.4e6, "body.mass": 6e24 },
+    "sys/a/m": { "orbit.host": "sys/a", "orbit.semi_major_axis": 3.8e8, "orbit.period": 2.36e6, "body.radius": 1.7e6, "body.mass": 7e22 },
+    "sys/b": { "orbit.host": "sys/star", "orbit.semi_major_axis": 2.3e11, "orbit.period": 5.9e7, "body.radius": 3.4e6, "body.mass": 6e23 },
+  };
+  let asked: { at_s: number; stars: { targets?: { address?: string; id?: string }[] }[] } | null = null;
+  const reader: StarReader = {
+    resolvedSystem: async () => ({ ok: true, result: { facts: facts as never } }),
+    readActivity: async (ask) => {
+      asked = ask as never;
+      const now = (ask as { at_s: number }).at_s;
+      const thrown = (days: number) => ({ at_s: now, energy_j: 1e25, ejection: { speed_m_s: 8e5, hits: [{ target: "sys/a", arrives_s: now + days * DAY, warning_s: 1.8e5 }] } });
+      return { ok: true, stars: [{ flares: { flares: [thrown(30), { at_s: now, energy_j: 1e25 }, thrown(2), thrown(-5)] } } as never] };
+    },
+  };
+  const storms = (await starStorms(reader, "sys", "sys/a/m", 100))!;
+  assert.deepEqual(storms.map((s) => Math.round(s.in_days)), [2, 30], "over ones and flares with no ejection are left out");
+  assert.deepEqual([storms[0]!.speed_m_s, storms[0]!.flare_j], [8e5, 1e25]);
+  assert.equal(asked!.stars[0]!.targets!.length, 1, "only the planet it circles is aimed at");
+  assert.match(JSON.stringify(asked!.stars[0]!.targets), /sys\/a"/);
+  assert.equal(await starStorms(reader, "sys", "sys/none", 0), null);
 });
