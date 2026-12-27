@@ -110,7 +110,7 @@ test("Orac: lenses and atom issues use SSE's own checks; unknown nodes, kinds an
     ] }),
     fence({ note: "n", make: [
       { kind: "lens", title: "Survey", doc: goodLens },
-      { kind: "atom_issue", title: "Tidal heating", doc: { title: "Tidal heating", issue: "Heat from tides in eccentric moons.", spec: "P = 21/2 k2/Q ...", test: "Io: about 1e14 W", references: [{ text: "Segatz et al. 1988", doi: "10.1016/0019-1035(88)90054-1" }] } },
+      { kind: "atom_issue", title: "Tidal heating", doc: { title: "Tidal heating", issue: "Heat from tides in eccentric moons.", spec: "P = 21/2 k2/Q ...", test: "Io: about 1e14 W", references: [{ text: "Segatz et al. 1988", doi: "10.1016/0019-1035(88)90001-2" }] } },
     ] }),
   ];
   const p = await mockProvider({ replies });
@@ -125,7 +125,7 @@ test("Orac: lenses and atom issues use SSE's own checks; unknown nodes, kinds an
     assert.equal(saved[0]!.id, "mine.survey");
     assert.equal(opened[0]!.title, "Atom: Tidal heating");
     assert.match(opened[0]!.what, /## Issue\nHeat from tides[\s\S]*## Spec\nP = 21\/2/);
-    assert.match(opened[0]!.expected, /## Test\nIo: about 1e14 W[\s\S]*https:\/\/doi\.org\/10\.1016\/0019-1035\(88\)90054-1/);
+    assert.match(opened[0]!.expected, /## Test\nIo: about 1e14 W[\s\S]*https:\/\/doi\.org\/10\.1016\/0019-1035\(88\)90001-2/);
     assert.match(opened[0]!.note, /Drafted by Orac/);
   } finally {
     await p.close();

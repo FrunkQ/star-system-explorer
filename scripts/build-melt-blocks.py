@@ -90,7 +90,7 @@ HENNING = "Henning, W. G., O'Connell, R. J. and Sasselov, D. D. 2009, ApJ 707, 1
 LAINEY09 = "Lainey, V. et al. 2009, Nature 459, 957: strong tidal dissipation in Io and Jupiter from astrometric observations. doi:10.1038/nature08108"
 MURRAY = "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
 
-RUBIE15 = "Rubie, D. C. et al. 2015, Icarus 248, 89: accretion and differentiation of the terrestrial planets (metal-silicate equilibration at 70 to 73 per cent of the core-mantle boundary's pressure). doi:10.1016/j.icarus.2014.10.015"
+RUBIE15 = "Rubie, D. C. et al. 2015, Icarus 248, 89: accretion and differentiation of the terrestrial planets (metal-silicate equilibration at 60 to 70 per cent of the core-mantle boundary's pressure on average, 72 in the best fit). doi:10.1016/j.icarus.2014.10.015"
 ZHOU24 = "Zhou, Y., Driscoll, P. E., Zhang, M., Reinhardt, C. and Meier, T. 2024, JGR Planets 129, e2023JE008163: a scaling relation for core heating by giant impacts (the canonical Moon-forming impact leaves the core about 500 K hotter than the mantle). doi:10.1029/2023JE008163"
 KONG26 = "Kong, Z. et al. 2026, Astronomy and Astrophysics: coupling dynamical accretion and chemical differentiation for Earth and Mars (impacts bringing 10 per cent or more of the mass melt a global magma ocean). doi:10.1051/0004-6361/202659434"
 ITO89 = "Ito, E. and Takahashi, E. 1989, JGR 94, 10637: postspinel transformations in the system Mg2SiO4-Fe2SiO4 (bridgmanite from about 24 GPa). doi:10.1029/JB094iB08p10637"
@@ -613,7 +613,7 @@ blocks.append(block(
     "Without a giant impact the metal last equilibrated at f P_cmb on the silicate liquidus (Rubie et al. 2015) and warmed on its own adiabat sinking to the core. With one (largest merger share γ ≥ 0.1, Kong et al. 2026) the mantle was wholly molten and the core sits at the liquidus at its top plus the impact's excess (Zhou et al. 2024). Replaces a typed 400 K superheat for every world (HF7.2).",
     [ex({"P": 1.42e11, "g": 0.11, "T0": 1940.0, "P0": 2.9e10, "c": 1.9, "a": 1.25e-5, "rho": 1.1e4, "cp": 840.0}, {"T": cs_e}),
      ex({"P": 1.9e10, "g": 0.0, "T0": 1940.0, "P0": 2.9e10, "c": 1.9, "a": 1.25e-5, "rho": 7.0e3, "cp": 840.0}, {"T": cs_m})],
-    params=[("equilibration_share", "f", 0.7, [0.3, 1.0], "share of the core-mantle boundary's pressure where metal last met molten rock (Rubie et al. 2015: 0.70 to 0.73)"),
+    params=[("equilibration_share", "f", 0.7, [0.3, 1.0], "share of the core-mantle boundary's pressure where metal last met molten rock (Rubie et al. 2015: 0.6 to 0.7 on average, 0.72 in the best fit)"),
             ("giant_impact_share_min", "gmin", 0.1, [0.01, 0.5], "merger share from which an impact melts the whole mantle (Kong et al. 2026)"),
             ("impact_superheat", "dT", 500.0, [0.0, 3000.0], "core's excess over the mantle liquidus after a giant impact, K (Zhou et al. 2024)")],
     positive=["P0", "c", "rho", "cp"]))

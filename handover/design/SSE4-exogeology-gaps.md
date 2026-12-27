@@ -273,7 +273,7 @@ Lava-world shore with rock-vapour air and night frost (uses M1); locked hemisphe
 | Umurhan et al. 2017, Icarus 287, 301 (journal details from the listing, not printed in the preprint). arXiv:1606.05734 | N2 glacial flow | **read** |
 | Yamashita et al. 2010, Icarus 207, 972 (ADS 2010Icar..207..972Y) | solid N2 rheology | found |
 | Moores et al. 2017, Nature 541, 188. doi:10.1038/nature20779 | Pluto penitentes | **read** |
-| Howard et al. 2017, Icarus 287, 287 | Pluto pits and mantles | found |
+| Howard et al. 2017, Icarus 293, 218 | Pluto pits and mantles | found |
 | Moore et al. 2017, Icarus 287, 320 | sublimation on Pluto | found |
 | Telfer et al. 2018, Science 360, 992 | Pluto dunes | found |
 | Singer et al. 2022, Nature Communications 13, 1542. arXiv:2207.06557 | Pluto cryovolcanism | found |
@@ -292,7 +292,7 @@ Lava-world shore with rock-vapour air and night frost (uses M1); locked hemisphe
 | Hobley et al. 2018, Nature Geoscience 11, 901. doi:10.1038/s41561-018-0235-0 | Europa penitentes (predicted) | **read** |
 | Pappalardo et al. 1997, JGR 102, 13369. doi:10.1029/97JE00802 | Miranda tilt blocks | found |
 | Spencer and Denk 2010, Science 327, 432. doi:10.1126/science.1177132 | Iapetus dichotomy | found |
-| Dombard et al. 2012, JGR 117, E03002 | Iapetus ridge from a subsatellite | found (arXiv:1105.1685) |
+| Dombard et al. 2012, JGR 117, E03002 | Iapetus ridge from a subsatellite | found (doi:10.1029/2011JE004010) |
 | Laskar et al. 2002, Nature 419, 375. doi:10.1038/nature01066 | Mars polar layered deposits | found |
 | Kieffer et al. 2006, Nature 442, 793. doi:10.1038/nature04945 | Mars CO2 jets, spiders | found |
 | Thomas et al. 2000, Nature 404, 161 | Mars Swiss-cheese terrain | found (from memory, check) |
