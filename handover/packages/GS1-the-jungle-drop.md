@@ -29,6 +29,7 @@ the walk "Drop into the jungle" (`jungle-drop.walk.json`). Its pieces are ordina
   as its stopping distance is short. Lift had nothing to do with it. When that happens it now comes in just steep enough
   for the path's low point to be the ground (`plan_from_orbit`), and says so. Airless worlds too, for craft with engines.
   Only descents that ended "still descending" change, so no golden file moves. An entry given by the asker is flown as given.
+  The ship card's "Entry and landing" check (`entry.rs`) comes in the same way.
 
 ## Found by looking and mended
 

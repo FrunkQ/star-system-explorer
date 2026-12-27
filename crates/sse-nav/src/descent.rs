@@ -502,7 +502,18 @@ pub fn plan_from_orbit(
     v: &Lander,
     entry: EntryState,
 ) -> (EntryState, Descent) {
-    let first = plan_down(s, w, v, &entry);
+    from_orbit(w, v, entry, |e| plan_down(s, w, v, e))
+}
+
+/// [`plan_from_orbit`]'s way in, for a descent flown by `flown`: the usual
+/// entry, or the steeper one where that never comes down.
+pub(crate) fn from_orbit(
+    w: &World,
+    v: &Lander,
+    entry: EntryState,
+    flown: impl Fn(&EntryState) -> Descent,
+) -> (EntryState, Descent) {
+    let first = flown(&entry);
     let airless = (w.air)(w.ground_m).0 <= 0.0;
     if first.outcome.result != "still-descending" || (airless && v.engine.is_none()) {
         return (entry, first);
@@ -515,7 +526,7 @@ pub fn plan_from_orbit(
         flight_path_deg: -m::atan2(e, m::sqrt(1.0 - e * e)).to_degrees(),
         ..entry.clone()
     };
-    let mut down = plan_down(s, w, v, &steep);
+    let mut down = flown(&steep);
     if down.outcome.result == "still-descending" {
         return (entry, first);
     }
