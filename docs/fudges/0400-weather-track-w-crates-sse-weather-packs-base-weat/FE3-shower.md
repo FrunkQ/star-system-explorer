@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `renderer/src/ground-cloud-patch.ts` `SHOWER_M` (FE3, the landing view in True) | Where it rains at a landing site, at least half its weather cell is under cloud, and the orbit view's cloud pattern has a gap there, a cloud 6 km in radius, soft at its edge, stands over the site with the cell's own cover and depth (`showerOver`). The size and the half are chosen, not measured. | The kernel says it rains at the site but not where in the cell the raining cloud is; the pattern is drawn apart from the rain, so a place in heavy rain could stand under a clear sky. | The cell's raining clouds placed by its own convection, and drawn from orbit and from the ground alike. | open |

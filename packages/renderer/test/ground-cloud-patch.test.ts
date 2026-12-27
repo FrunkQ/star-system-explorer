@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { coverAbove, coverDetail, coverFrequency, coverOffsets, coverShare, coverThreshold, type CloudDecks } from "../src/cloud-cover.ts";
-import { layPatch, patchMean, patchUv, PATCH_REACH_M, type CloudPatch } from "../src/ground-cloud-patch.ts";
-import { groundWeather } from "../src/ground-weather.ts";
+import { layPatch, patchMean, patchUv, PATCH_REACH_M, type CloudPatch, type Shower } from "../src/ground-cloud-patch.ts";
+import { groundWeather, showerOver } from "../src/ground-weather.ts";
 import { NUM, type V3 } from "../src/ladder-noise.ts";
 import { CLOUD_G, slabReflectance } from "../src/weather.ts";
 import type { PlaceWeather } from "../../ui-contract/src/index.ts";
@@ -16,8 +16,8 @@ function decks(cover: number, tau: number): CloudDecks {
   for (let i = 0; i < 32; i++) layer.set([...Array<number>(3).fill(Math.round(slabReflectance(tau, CLOUD_G) * 255)), Math.round(coverThreshold(cover) * 255)], i * 4);
   return { width: 8, height: 4, layers: [layer], freq, offsets: coverOffsets("sys|world"), heights: [{ base_m: 1500, top_m: 5000 }] } as unknown as CloudDecks;
 }
-function lay(d: CloudDecks, lat: number, lon: number, n = 64): CloudPatch {
-  const rows = layPatch(d, { lat, lon }, R, n);
+function lay(d: CloudDecks, lat: number, lon: number, shower: Shower | null = null, n = 64): CloudPatch {
+  const rows = layPatch(d, { lat, lon }, R, shower, n);
   for (;;) {
     const r = rows.next();
     if (r.done) return r.value;
@@ -73,12 +73,12 @@ const raining = (mm_day: number, cover: number) =>
     falls: { kind: "rain", of: "water", rate_mm_h: mm_day / 4.8, width_m: 0.0007, largest_m: 0.006, fall_m_s: 3, count_m3: 103, extinction_m: 6.3e-5, splash: 2, splash_height_m: 0.01, density_kg_m3: 1000, viscosity_pa_s: 0.001, flashes_m2_s: 0 },
   });
 
-test("rain follows its cloud: a dry place is mostly dry with open sky, a wet one mostly under rain, and no cloud is added for it", () => {
+test("rain follows its cloud: a dry place is mostly dry with open sky, a wet one is under rain even in the pattern's gaps", () => {
   const share = (mm_day: number, cover: number) => {
     const d = decks(cover, 6);
     let [wet, sky] = [0, 0];
     for (let k = 0; k < 40; k++) {
-      const p = lay(d, 60 * Math.sin(k * 1.7), k * 97, 48);
+      const p = lay(d, 60 * Math.sin(k * 1.7), k * 97, showerOver(raining(mm_day, cover)), 48);
       const w = groundWeather(raining(mm_day, cover), 0, p)!;
       // Where it rains the site is under cloud, and never the other way about.
       assert.equal(!!w.falls, w.deck!.cover >= 0.5, `site ${k}: rain ${!!w.falls} under ${w.deck!.cover}`);
@@ -89,8 +89,18 @@ test("rain follows its cloud: a dry place is mostly dry with open sky, a wet one
   };
   const [dry, soaked] = [share(0.59, 0.29), share(9, 0.95)];
   assert.ok(dry.wet > 0.05 && dry.wet < 0.5 && Math.abs(dry.sky - 0.29) < 0.15, JSON.stringify(dry));
-  assert.ok(soaked.wet > 0.7, JSON.stringify(soaked));
-  assert.equal(share(12, 1).wet.toFixed(3), "1.000", "a full deck leaves no site dry");
+  assert.ok(soaked.wet > 0.999 && soaked.sky > 0.85, JSON.stringify(soaked));
+});
+
+test("a wet place in a gap has the cloud it rains from, with that cloud's own share and depth, and it is small", () => {
+  const bare = decks(0, 20);
+  const wet = showerOver(raining(16.6, 0.88));
+  assert.deepEqual(wet, { cover: 0.88, depth: 6 });
+  const over = patchMean(lay(bare, 10, 20, wet, 256), 1000);
+  assert.ok(Math.abs(over.cover - 0.88) < 0.05 && Math.abs(over.depth - 6) < 0.1, JSON.stringify(over));
+  assert.ok(near(lay(bare, 10, 20, wet), 60000, 0).share < 1e-9);
+  assert.equal(showerOver(raining(0.59, 0.29)), null, "a trace from little cloud fills no gap");
+  assert.equal(showerOver(here({ cloud_cover: 1, clouds: raining(1, 1).now.clouds })), null, "no rain, no cloud added");
 });
 
 test("a site under a gap has open sky over it; a clear site sees the cloud away from it", () => {

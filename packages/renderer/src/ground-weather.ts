@@ -5,7 +5,7 @@
 // streak is drawn is the shader's.
 import type { FlashAsk, PlaceWeather } from "../../ui-contract/src/index.ts";
 import { meanG, skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
-import { patchMean, type CloudPatch } from "./ground-cloud-patch.ts";
+import { patchMean, type CloudPatch, type Shower } from "./ground-cloud-patch.ts";
 
 /** The cloud over the site as one deck: heights in the site's frame, metres. */
 export interface CloudDeck {
@@ -40,7 +40,7 @@ const DECK_DEPTH = 2;
 /** FE3: cloud within this of the site, or twice its base's height, is the sky overhead; cloud within the second is seen from a high eye. */
 const OVERHEAD_M = 5000;
 const FAR_CLOUD_M = 1e6;
-/** Rain reaches a site that stands under cloud more than under open sky (fudge register, WX1-falling). */
+/** Rain reaches a place that is more under cloud than under open sky (fudge register, WX1-falling). */
 const UNDER_CLOUD = 0.5;
 
 /** How fast a cloud's light falls with its depth, in the sum below (gpu-weather.ts does the same sum). */
@@ -50,6 +50,16 @@ export const cloudLetsThrough = (optical_depth: number): number => 1 / (1 + SOAK
 
 /** The light on the ground under the deck over the same with a clear sky, on average. */
 export const underDeck = (d: CloudDeck | null): number => (d ? 1 - d.cover * (1 - cloudLetsThrough(d.optical_depth)) : 1);
+
+/**
+ * The cloud over a site where it rains, for the orbit view's table (FE3): that pattern is drawn apart from the rain, so
+ * a wet place can stand in one of its gaps. Only where most of the cell is under cloud, and with that cloud's own share
+ * and depth: a dry place's trace of rain comes from little cloud and fills no gap.
+ */
+export function showerOver(p: PlaceWeather | null): Shower | null {
+  const w = groundWeather(p, 0);
+  return w?.falls && w.deck && w.deck.cover >= UNDER_CLOUD ? { cover: w.deck.cover, depth: w.deck.optical_depth } : null;
+}
 
 /** The site's weather for the picture; `site_z` is the ground's height at the site in the drawing's frame. Null: nothing to draw. */
 export function groundWeather(p: PlaceWeather | null, site_z: number, patch: CloudPatch | null = null): GroundWeather | null {
