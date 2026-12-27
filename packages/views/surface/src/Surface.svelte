@@ -979,9 +979,16 @@
   let starLive = $state.raw<LiveStar | null>(null);
   /** The star whose face has been answered for ("" when its disc is too small to show one). */
   let starFor = $state("");
+  /** For a film (scripts/trailer/ground-ages.mjs, the event `sse-film-star`): how many of its cells' lives the star's surface has run, in place of its own clock. */
+  let starFilmed = $state<number | null>(null);
+  $effect(() => {
+    const to = (e: Event) => (starFilmed = Number((e as CustomEvent<number>).detail));
+    host?.addEventListener("sse-film-star", to);
+    return () => host?.removeEventListener("sse-film-star", to);
+  });
   const starLiveKey = $derived(!watching && scene && worldNow?.star && world && Math.asin(world.sun_radius) >= STAR_FACE_FROM / 2 ? starKey(system, worldNow.star, starGiven(scene, worldNow.star)) : "");
   /** GD1, for a film: the ground is laid for the date shown, baked, its star's own face read, and drawn since. */
-  const readyFor = $derived(laidFor === grows && !plantsBusy && !hazeBusy && (!then || kFor === dateKey) && starFor === starLiveKey ? dateKey : null);
+  const readyFor = $derived(laidFor === grows && !plantsBusy && !hazeBusy && (!then || kFor === dateKey) && starFor === starLiveKey ? (starFilmed === null ? dateKey : `${dateKey}|${starFilmed}`) : null);
   const pictureWhole = $derived(phase === "down" && groundStill && readyFor !== null && wholeAt === readyFor);
   const starName = $derived(scene?.subjects.find((x) => x.address === worldNow?.star)?.label ?? "Its star");
   const thenSays = $derived(then && subject ? dateWords(then, { world: subject.label, star: starName }, then_k, thenAir?.burning) : []);
@@ -2572,6 +2579,7 @@
   /** Where the star's own time stands, kept between pictures of it so no change of pace makes it jump. */
   let starAt = { now: 0, s: 0 };
   function starTime(now: number): number {
+    if (starFilmed !== null) return starLive!.age_s + starFilmed * Number((starLive!.activity.convection as { granule_lifetime_s?: number } | null | undefined)?.granule_lifetime_s ?? 0);
     const dt = now - starAt.now;
     if (dt < 0 || dt >= 1000 / STAR_PICTURES_PER_S - 1) starAt = { now, s: starAt.s + (Math.max(0, Math.min(dt, 1000)) / 1000) * starRate };
     return starLive!.age_s + starAt.s;
@@ -2588,7 +2596,7 @@
     if (starSeenH !== f.height) starSeenH = f.height;
     const t = starTime(f.now);
     const px = (2 * Math.asin(world.sun_radius) * f.height) / LAND_FOV;
-    const { face } = liveFace(`land:${starLive.address}`, starLive, { px, t, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, disc: 0.96 });
+    const { face } = liveFace(`land:${starLive.address}`, starLive, { px, t, clock: starRate, ...(starFilmed === null ? { span: starRate / STAR_PICTURES_PER_S, calm } : { span: 0, calm: false }), disc: 0.96 });
     return { key: `${face.key}:${face.version}`, width: face.width, data: face.data, disc: face.disc };
   }
   /** One frame of the ground on the stage's renderer; `rest` while it sharpens (True). */
