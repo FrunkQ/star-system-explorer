@@ -211,6 +211,11 @@ pub fn column(
     }
 }
 
+/// Claps of thunder heard an hour under a sky.
+pub(crate) fn thunder_per_hour(cell: &Cell) -> f64 {
+    sse_physics::run("sse.weather.thunder_heard", &[cell.lightning_km2_yr]).map_or(0.0, |v| v[0])
+}
+
 /// Sound cues at a place on a date.
 pub fn sound(
     b: &RuleBlock,
@@ -250,8 +255,7 @@ pub fn sound(
         gustiness: cell.layers[0].turbulence,
         precip_kind: cell.precip_kind.clone(),
         precip_mm_day: cell.precip_mm_day,
-        thunder_per_hour: sse_physics::run("sse.weather.thunder_heard", &[cell.lightning_km2_yr])
-            .map_or(0.0, |v| v[0]),
+        thunder_per_hour: thunder_per_hour(cell),
         pressure_bar: c.pressure_bar,
         main_gas,
         silent,

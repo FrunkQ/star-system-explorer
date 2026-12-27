@@ -223,12 +223,12 @@ pub fn stages() -> Vec<Stage> {
                 number("wind", "weather.wind_speed_10m", speed),
                 number("falling", "weather.rain_mm_day", Dimension::NONE),
                 number("warmer", "weather.warmer_than_usual", Dimension::TEMPERATURE),
-                number("lightning", "weather.flashes_per_area", Dimension::NONE),
+                number("thunder", "weather.per_hour", Dimension::NONE),
             ],
             vec![],
             &[TOMPKINS],
             "Reads a finished sky as a few plain numbers, so any flow can go on from them.",
-            "The cloud is the share of the sky hidden by all the layers together, each layer lying over the others by chance. The rest are the sky's own numbers. It reads the sky and works nothing out again.",
+            "The cloud is the share of the sky hidden by all the layers together, each layer lying over the others by chance. The thunder is how many claps an hour are heard there (`sse.weather.thunder_heard`). The rest are the sky's own numbers. It reads the sky and works nothing out again.",
             |_, v, _| Ok(sky_numbers(&read::<Cell>(v, 0, "sky")?)),
         ),
         stage(
@@ -320,7 +320,7 @@ pub fn sky_numbers(cell: &Cell) -> Vec<Val> {
         Val::Number(cell.wind10_m_s),
         Val::Number(cell.precip_mm_day),
         Val::Number(cell.temp_offset_k),
-        Val::Number(cell.lightning_km2_yr),
+        Val::Number(crate::hooks::thunder_per_hour(cell)),
     ]
 }
 
