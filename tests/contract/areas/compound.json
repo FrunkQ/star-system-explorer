@@ -232,5 +232,12 @@
     "op": "ships_at",
     "fixture": "sol",
     "at_s": 63115204000
-  }
+  },
+  {"op": "mount_construct", "address": "u:cm1/sys:0/ship:lrr", "on": "u:cm1/sys:0/ship:csm", "place": "outside", "port": "lock-front", "own_port": "top", "authored": true, "fixture": "sol", "at_s": 63115205000, "berth": {"at_m": [3.0, 0.0, 2.5], "x": [1.0, 0.0, 0.0], "y": [0.0, -1.0, 0.0], "out": [0.0, 0.0, 1.0]}},
+  {"op": "line_construct", "address": "u:cm1/sys:0/ship:lrr", "let_out_m": 100.0, "over_s": 600.0, "ends": {"on": {"mass_kg": 28770.0, "mass_at_m": [-0.5, 0.0, 0.2], "door_m": [3.0, 0.0, 1.5], "gyration_m": 3.0}, "held": {"mass_kg": 9000.0, "mass_at_m": [0.0, 0.2, 0.0], "door_m": [0.0, 0.0, 1.0], "gyration_m": 1.5}}, "made": {"name": "Aramid fibre", "strength_j_kg": 2083000.0, "kg_m": 1.0}, "fixture": "sol", "at_s": 63115205100},
+  {"op": "line_construct", "address": "u:cm1/sys:0/ship:lrr", "rpm": 1.0, "over_s": 600.0, "fixture": "sol", "at_s": 63115205800},
+  {"op": "ships_at", "fixture": "sol", "at_s": 63115206000},
+  {"op": "ships_at", "fixture": "sol", "at_s": 63115206130},
+  {"op": "release_construct", "address": "u:cm1/sys:0/ship:lrr", "push_m_s": 0.0, "fixture": "sol", "at_s": 63115206500},
+  {"op": "ships_at", "fixture": "sol", "at_s": 63115206600}
 ]

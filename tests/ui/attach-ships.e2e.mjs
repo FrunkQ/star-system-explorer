@@ -1,7 +1,7 @@
 // Ships attached to one another and let go (AT1), against the built shell (scripts/build-shell.sh first).
 // Usage: node tests/ui/attach-ships.e2e.mjs [--screens <dir>]
 // A drop ship and its carrier are put in orbit of Jupiter. From its card the drop ship is attached at the carrier's
-// airlock by its back, reads as held, and is let go; Explore offers no press; a heading is told and kept. In True (a real
+// airlock by its back, reads as held, is let out on a line and turned with it (AT2), and is let go; Explore offers no press; a heading is told and kept. In True (a real
 // GPU) the two are seen joined, then parting.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
@@ -80,9 +80,35 @@ try {
     await shot(page, "3-joined-true");
   }
 
+  // AT2: the line let out and the two turning on it, told as already done so the figures can be read at once.
+  const line = row.locator("[data-line-now]");
+  await row.locator("[data-line-out]").fill("100");
+  await row.locator("[data-line-out-min]").fill("0");
+  await row.locator("[data-line-go]").click();
+  await line.waitFor({ timeout: 60000 }).catch(async () => assert.fail(await row.innerText()));
+  assert.equal(Number(await line.getAttribute("data-line-now")), 100);
+  await row.locator("[data-line-turns]").fill("1.5");
+  await row.locator("[data-line-turns-min]").fill("0");
+  await row.locator("[data-line-turn]").click();
+  await page.waitForFunction(() => Math.abs(Number(document.querySelector("[data-ship-card] [data-line-now]")?.dataset.lineRpm) - 1.5) < 1e-6, null, { timeout: 30000 }).catch(async () => assert.fail(await row.innerText()));
+  assert.match(await line.innerText(), /100 m of line out, turning 1\.5 times a minute\. .+ is felt aboard Drop One and .+ aboard Long Haul\. The line carries .+ of what it can hold/);
+  await shot(page, "5-turning");
+  step("a hundred metres of line out, turning together");
+  if (TRUE) {
+    await page.waitForTimeout(6000);
+    await shot(page, "6-turning-true");
+  }
+  // Letting out more slows them: nothing pushes them round but what they have.
+  await row.locator("[data-line-out]").fill("200");
+  await row.locator("[data-line-go]").click();
+  await page.waitForFunction(() => Number(document.querySelector("[data-ship-card] [data-line-now]")?.dataset.lineNow) === 200, null, { timeout: 30000 });
+  assert.ok(Number(await line.getAttribute("data-line-rpm")) < 0.75, `slower on a longer line: ${await line.innerText()}`);
+  step("more line, a slower turn");
+
   await row.locator("[data-detach]").click();
   await row.locator("[data-attach-to]").waitFor({ timeout: 30000 }).catch(async () => assert.fail(await row.innerText()));
   assert.equal(await row.locator("[data-heading]").inputValue(), "own", "it keeps the way it was turned");
+  assert.match(await row.locator("[data-heading] option:checked").innerText(), /^Turning/, "and turning");
   await shot(page, "4-let-go");
   step("let go, still turned as it was");
 

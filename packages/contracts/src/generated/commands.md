@@ -2690,6 +2690,8 @@ CM1: capture. `address` is mounted on `on` at `at_s`, at one of the five places 
 | `bond` | Bond | optional |  |
 | `lines` | list of text | optional |  |
 | `push_m_s` | number (m/s) | optional |  |
+| `berth` | Berth | optional | Where it sits on the carrier, measured from the two builds: its middle from the carrier's middle (`at_m`) and its axes `x`, `y` in the carrier's frame, and the way `out`. It is drawn there, and leaves from there. |
+| `heading` | Heading | optional | The heading the compound's root takes if it holds none. |
 | `authored` | true or false | optional | CM2: write it `authored` when the flight logs have the two craft further apart than a capture allows (it is then made, with a note). |
 | `fixture` | text | optional | CM2: the system the flight logs are read in (a NAV `fixture`, an inline `nav` system or an adopted universe `system`), to check the capture's reach; without one it is not checked. |
 | `nav` | NavSystem | optional |  |
@@ -2710,6 +2712,27 @@ CM1: release. `address` leaves what carries it at `at_s` (`from`, when named, mu
 | `from` | text | optional |  |
 | `push_m_s` | number (m/s) | optional |  |
 | `fixture` | text | optional | CM2: the system the released construct's first flight-log piece is worked out in (as for `mount_construct`); without one the carrier's orbit is copied and the push only noted. |
+| `nav` | NavSystem | optional |  |
+| `system` | address | optional |  |
+| `at_s` | date (universe seconds) | required |  |
+
+## `line_construct`
+
+AT2: a word to the line between `address` and what carries it: `let_out_m` of line out, or turning together at `rpm`, `over_s` seconds after `at_s`. The two turn about the centre of mass they share, about the pole of their orbit, and line let out while they turn slows them (`sse.ship.pair_inertia` and its neighbours). `ends` gives both craft as their builds have them, and is needed the first time; masses kept on the record win over it. `made` is the line itself.
+
+- trivial, writes (shared); touches system, flights, record; needs gm; settling
+- Answers: `line_worked`
+- Edge: one universe event
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required |  |
+| `let_out_m` | number (metres) | optional |  |
+| `rpm` | number | optional |  |
+| `over_s` | number (seconds) | optional |  |
+| `ends` | Ends | optional |  |
+| `made` | Made | optional |  |
+| `fixture` | text | optional |  |
 | `nav` | NavSystem | optional |  |
 | `system` | address | optional |  |
 | `at_s` | date (universe seconds) | required |  |

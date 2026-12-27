@@ -22,6 +22,8 @@ async function readWear(): Promise<Wear | null> {
 /** Builds as models, kept while they are drawn: the same words are the same build. */
 export class CraftModels {
   #held = new Map<string, Promise<SpaceModel | null>>();
+  /** What each model was built from, for the sums of its mass. */
+  #from = new WeakMap<SpaceModel, BuildRecipe>();
   #wear: Promise<Wear | null> | null = null;
   /** When the next change of state under way among those last read ends, seconds from the present: they are read again then. */
   due_s = Infinity;
@@ -71,6 +73,15 @@ export class CraftModels {
     const now = states.find((s) => s.id === state) ?? states[0];
     const sums = now?.spin ? await session.shipSums({ build: plain, states }).catch(() => null) : null;
     const about = sums?.ok ? sums.sums.states?.find((s) => s.id === now!.id)?.spin?.about : null;
-    return spaceModel(plain, palette, w.skin, [w.looks], now ? { state: now, about } : null);
+    const m = spaceModel(plain, palette, w.skin, [w.looks], now ? { state: now, about } : null);
+    if (m) this.#from.set(m, plain);
+    return m;
+  }
+
+  /** The build as it stands: a part its state has let go is not in it. */
+  recipeOf(m: SpaceModel): BuildRecipe | null {
+    const r = this.#from.get(m);
+    const here = new Set(m.placed.map((q) => q.key));
+    return r ? { ...r, parts: r.parts.filter((p) => here.has(p.key)) } : null;
   }
 }

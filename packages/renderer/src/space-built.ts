@@ -183,16 +183,17 @@ export function drawnShare(rel: Readonly<V3>, radius: number, near: number, worl
 
 /**
  * The shares for several at once. Two whose balls meet (one held by the other, or just let go) are drawn at one share, so
- * each hides just what it should of the other; the rest go behind one another in the order the eye meets them.
+ * each hides just what it should of the other, and so are two on one line (`tie` alike); the rest go behind one another in the order the eye meets them.
  */
-export function drawnShares(things: readonly { rel: Readonly<V3>; radius: number }[], near: number, world?: { rel: Readonly<V3>; radius: number } | null): (number | null)[] {
+export function drawnShares(things: readonly { rel: Readonly<V3>; radius: number; tie?: string | undefined }[], near: number, world?: { rel: Readonly<V3>; radius: number } | null): (number | null)[] {
   const out = things.map((t) => drawnShare(t.rel, t.radius, near, world));
   const group = things.map((_, i) => i);
   const top = (i: number): number => (group[i] === i ? i : top(group[i]!));
   for (let i = 0; i < things.length; i++)
     for (let j = 0; j < i; j++) {
       const [a, b] = [things[i]!, things[j]!];
-      if (out[i] !== null && out[j] !== null && Math.hypot(a.rel[0] - b.rel[0], a.rel[1] - b.rel[1], a.rel[2] - b.rel[2]) < a.radius + b.radius) group[top(i)] = top(j);
+      const tied = a.tie !== undefined && a.tie === b.tie;
+      if (out[i] !== null && out[j] !== null && (tied || Math.hypot(a.rel[0] - b.rel[0], a.rel[1] - b.rel[1], a.rel[2] - b.rel[2]) < a.radius + b.radius)) group[top(i)] = top(j);
     }
   const sets = new Map<number, number[]>();
   things.forEach((_, i) => out[i] !== null && sets.set(top(i), [...(sets.get(top(i)) ?? []), i]));

@@ -39,7 +39,14 @@ export interface GpuBuilt {
   down: V3;
   /** The moment its lamps are drawn at, seconds; null: all lit, steadily. */
   t_s: number | null;
+  /** On one line with another (AT2): alike for both, so they are drawn at one scale. */
+  tie?: string | undefined;
+  /** The line it hangs on, from its own door to the other's, metres from its middle in its own build's frame. */
+  line?: { from: V3; to: V3 } | undefined;
 }
+
+/** How thick a line is drawn, metres: a real one is a few centimetres, and would not be seen. */
+const LINE_M = 0.2;
 
 /** Round pieces' sides: they are seen from close. */
 const SEGMENTS = 24;
@@ -70,6 +77,9 @@ interface Held {
   lamps: LampGlares;
   glow: HullLamp[];
   geoms: BufferGeometry[];
+  /** The line it hangs on, put between the doors each frame. */
+  line: Mesh | null;
+  lineOf: () => Mesh;
 }
 
 export interface SpaceBuilt {
@@ -160,7 +170,19 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     }
     const lamps = lampGlares();
     lamps.set(model.lamps);
-    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, geoms };
+    // Made when it is first on one, in the bare metal the cables of a ship are.
+    const lineOf = () => {
+      const rod = new CylinderGeometry(1, 1, 1, 8, 1, true);
+      geoms.push(rod);
+      const m = maker.make(look("spine", undefined), { side: "double" }).material;
+      m.lightsNode = own;
+      const mesh = new Mesh(rod, m);
+      mesh.frustumCulled = false;
+      mesh.matrixAutoUpdate = false;
+      g.add(mesh);
+      return mesh;
+    };
+    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, geoms, line: null, lineOf };
   }
   const drop = (h: Held) => {
     h.maker.dispose();
@@ -177,7 +199,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       const ids = new Set(things.map((t) => t.id));
       for (const [id, h] of held) if (!ids.has(id)) (drop(h), held.delete(id));
       let drawn = 0;
-      const shares = drawnShares(things.map((t) => ({ rel: t.rel, radius: t.model.radius_m * t.per_m })), near, world);
+      const shares = drawnShares(things.map((t) => ({ rel: t.rel, radius: t.model.radius_m * t.per_m, tie: t.tie })), near, world);
       for (const [i, t] of things.entries()) {
         const r = t.model.radius_m * t.per_m;
         const d = Math.hypot(...t.rel);
@@ -200,6 +222,17 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         h.group.matrix.copy(stand);
         h.group.matrixWorldNeedsUpdate = true;
         h.per_m.value = per;
+        if (t.line) {
+          h.line ??= h.lineOf();
+          const [a, b] = [from.set(...t.line.from), s.set(...t.line.to)];
+          const long = a.distanceTo(b);
+          h.line.visible = long > 0.01;
+          if (h.line.visible) {
+            const mid = a.clone().add(b).multiplyScalar(0.5).add(size.set(...t.model.centre_m));
+            h.line.matrix.compose(mid, turn.setFromUnitVectors(size.set(0, 1, 0), b.sub(a).divideScalar(long)), size.set(LINE_M / 2, long, LINE_M / 2));
+            h.line.matrixWorldNeedsUpdate = true;
+          }
+        } else if (h.line) h.line.visible = false;
         // Its star, near enough that the shadow picture just holds the ball round it.
         const R = r * k;
         s.set(...t.sun).normalize();

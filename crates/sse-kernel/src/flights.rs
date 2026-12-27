@@ -1397,7 +1397,7 @@ pub(crate) fn ships_at(
             }
             let row = then.as_ref().and_then(|st| st.facts.get(&c));
             if let Some(m) = row.and_then(sse_trigger::mount::mount_of) {
-                v["held"] = serde_json::json!({ "on": m.on, "port": m.port, "berth": m.berth });
+                v["held"] = serde_json::json!({ "on": m.on, "port": m.port, "own_port": m.own_port, "berth": m.berth });
                 if let Some(p) = then.as_ref().and_then(|st| line_of(st, &c)) {
                     v["held"]["line"] = line_json(&p, at_s as f64);
                 }

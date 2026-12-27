@@ -425,6 +425,8 @@ export interface ViewSession {
   shipAtWorld(ask: import("./ship-at-world.ts").ShipAtWorldAsk): Promise<{ ok: true; report: import("./ship-at-world.ts").ShipAtWorldReport } | { ok: false; code: string; message: string }>;
   /** AT1: `address` held by `on` at the place its berth says (renderer berth.ts), and let go again; both in the flight logs. GM only. */
   attachCraft(ask: { address: string; on: string; place: "front" | "behind" | "inside" | "hull" | "outside"; port?: string; own_port?: string; berth: NonNullable<NonNullable<import("./ships.ts").ShipNow["held"]>["berth"]>; heading?: NonNullable<import("./ships.ts").ShipNow["heading"]>; system: string; at_s: number }): Promise<{ ok: true; notes: string[] } | { ok: false; code: string; message: string }>;
+  /** AT2: a word to the line between a held craft and its carrier (kernel `line_construct`): so much out, or turning so fast, `over_s` seconds on. */
+  lineCraft(ask: { address: string; let_out_m?: number; rpm?: number; over_s: number; ends?: Record<"on" | "held", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number }>; made?: { name: string; strength_j_kg: number; kg_m: number }; system: string; at_s: number }): Promise<{ ok: true; figures: import("./ships.ts").PairFigures; notes: string[] } | { ok: false; code: string; message: string }>;
   detachCraft(ask: { address: string; system: string; at_s: number }): Promise<{ ok: true; notes: string[] } | { ok: false; code: string; message: string }>;
   /** TV1: a planned flight-log piece (a voyage leg) solved into the pieces that place the ship at any second, to write with `logFlight`. Writes nothing. */
   solveFlight?(ask: { piece: Json; accel_g?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; pieces: Json[]; notes: string[] } | { ok: false; code: string; message: string }>;
@@ -1957,6 +1959,13 @@ export class Session implements ViewSession {
     const w = await this.#write("mount_construct", { ...ask, authored: true, at_s: Math.round(ask.at_s) });
     if (!w.ok) return w;
     return w.reply.type === "construct_mounted" ? { ok: true, notes: (w.reply.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async lineCraft(ask: Parameters<ViewSession["lineCraft"]>[0]): ReturnType<ViewSession["lineCraft"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "lines are let out on the game master's machine" };
+    const w = await this.#write("line_construct", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "line_worked" ? { ok: true, figures: w.reply.figures as unknown as import("./ships.ts").PairFigures, notes: (w.reply.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
   async detachCraft(ask: Parameters<ViewSession["detachCraft"]>[0]): ReturnType<ViewSession["detachCraft"]> {

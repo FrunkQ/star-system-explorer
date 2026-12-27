@@ -7,6 +7,40 @@ import type { Json } from "./json.ts";
 
 export type V3 = [number, number, number];
 
+/** One of two craft on a line as it hangs, from the point they turn about, before the turn is put on. */
+export interface HungNow {
+  middle_m: V3;
+  x: V3;
+  y: V3;
+  door_m: V3;
+}
+/** The figures of two craft on a line (AT2, sse-nav `pair` Figures). */
+export interface PairFigures {
+  line_m: number;
+  /** Between their centres of mass. */
+  apart_m: number;
+  rpm: number;
+  /** Each one's distance from the point they turn about, what is felt there, and its speed if it were let go. */
+  on_m: number;
+  held_m: number;
+  on_m_s2: number;
+  held_m_s2: number;
+  on_m_s: number;
+  held_m_s: number;
+  pull_n: number;
+  strength_n: number;
+}
+/** The line between a held craft and its carrier: how they hang and turn from the date shown on, and the figures then. */
+export interface PairLine {
+  centre_m: V3;
+  axis: V3;
+  motion: { after_s: number; on: HungNow; held: HungNow; line_m: number; turns: number; hz: number }[];
+  figures: PairFigures;
+  made: { name: string; strength_j_kg: number; kg_m: number };
+  /** What it was last told, and how long that has left to run. */
+  to: { line_m: number; left_s: number };
+}
+
 /** One ship placed in the system, as `ships_at` gives it. */
 export interface ShipNow {
   construct: string;
@@ -22,9 +56,9 @@ export interface ShipNow {
    * round with its carrier, and `with` names that world, since its own "with" is the carrier. */
   near?: { r_m: V3; v_m_s: V3; with?: string };
   /** Held by another craft (AT1): which, and where on it, when that was measured (renderer space-stand.ts Berth). */
-  held?: { on: string; port?: string | null; berth: { at_m: V3; x: V3; y: V3; out: V3 } | null };
+  held?: { on: string; port?: string | null; own_port?: string | null; berth: { at_m: V3; x: V3; y: V3; out: V3 } | null; line?: PairLine };
   /** The way it is told to point (AT1; renderer space-stand.ts Heading). None: it hangs as its shape settles. */
-  heading?: { of: "orbit" | "star" | "sky"; x: V3; y: V3 };
+  heading?: { of: "orbit" | "star" | "sky"; x: V3; y: V3; turn?: { hz: number; axis: V3 } };
   /** Round a moon this system's flight figures do not hold: drawn at its planet. */
   stood_in?: boolean;
   /** Past its end of mission (a `stop` of type `end_of_mission` in its log): drifting, drawn greyed. */

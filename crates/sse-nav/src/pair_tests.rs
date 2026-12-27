@@ -152,7 +152,9 @@ fn the_pull_is_the_same_from_either_end_and_is_the_weight_felt() {
     assert!((f.pull_n - 1.0e5 * f.held_m_s2).abs() < 1e-6 * f.pull_n);
     assert!((f.on_m * 3.0 - f.held_m).abs() < 1e-9 * f.held_m);
     // By hand: 2 rpm is 0.20944 rad/s.
-    assert!((f.held_m_s2 - 0.209_439_510_239_319_55_f64.powi(2) * f.held_m).abs() < 1e-9);
+    assert!(
+        (f.held_m_s2 - 0.209_439_510_239_319_55 * 0.209_439_510_239_319_55 * f.held_m).abs() < 1e-9
+    );
     assert!((f.strength_n - 2.083e7).abs() < 1.0);
 }
 

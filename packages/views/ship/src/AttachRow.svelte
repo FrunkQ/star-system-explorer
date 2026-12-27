@@ -11,6 +11,7 @@
 </script>
 
 <script lang="ts">
+  import LineRow from "./LineRow.svelte";
   import { sayText, secondsToYears, sincePresent, type Json, type ShipNow, type StateWay, type ViewSession } from "../../../ui-contract/src/index.ts";
   import { berthOf, dockPlaces, hangingHeading, headingId, HEADINGS, usualPlace, type DockPlace, type SpaceModel } from "../../../renderer/src/index.ts";
 
@@ -126,13 +127,14 @@
     {#if ship.held}
       {@const on = ship.held.on}
       <p><span class="lbl">Attached to</span> <b>{named(on)}</b>{#if writes} <button type="button" disabled={busy} onclick={() => detach(ship.construct)} data-detach={ship.construct}>Detach</button>{/if}</p>
+      <LineRow {session} {system} held={ship} on={ships.find((s) => s.construct === on)} {builds} recipeOf={(m) => models.recipeOf(m)} {writes} />
     {:else}
       {#if writes}
         <p><label><span class="lbl">Points</span>
           <select disabled={busy} value={heading} onchange={(e) => point(e.currentTarget.value)} data-heading>
             <option value="hangs">Hanging, long side to the world</option>
             {#each HEADINGS as h (h.id)}<option value={h.id}>{h.label}</option>{/each}
-            {#if heading === "own"}<option value="own">As it was let go</option>{/if}
+            {#if heading === "own"}<option value="own">{ship.heading?.turn ? "Turning, as it was let go" : "As it was let go"}</option>{/if}
           </select></label></p>
       {/if}
       {#if writes && near.length}
@@ -153,6 +155,7 @@
     {/if}
     {#each carries as c (c.construct)}
       <p><span class="lbl">Holds</span> <b>{c.name || c.construct}</b>{#if writes} <button type="button" disabled={busy} onclick={() => detach(c.construct)} data-detach={c.construct}>Detach</button>{/if}</p>
+      {#if !ship.held}<LineRow {session} {system} held={c} on={ship} {builds} recipeOf={(m) => models.recipeOf(m)} {writes} />{/if}
     {/each}
     {#if note}<p class="muted" aria-live="polite" data-attach-note>{note}</p>{/if}
   </section>
