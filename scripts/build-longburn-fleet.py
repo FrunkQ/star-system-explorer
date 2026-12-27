@@ -69,6 +69,7 @@ def frigate():
     s = Ship("torpedo-frigate", "Kingbird", "A torpedo frigate. Three weapon keels stand off a slim core like the fins of a dart, so every tube has open sky and a hit on one keel leaves two. "
              "Eighteen crew, and nobody has their own cabin.", 18, 60.0, fuels=(WATER,), shield=15.0)
     s.put("drive", "torch-drive", L=5.0, R=2.5, paint=SOOT)
+    s.put("cowl", "hull-section-fluted", L=1.8, R=2.7, ends=[0.75, 1], paint=SEA)
     s.put("reactor", "reactor-shielded", L=4.0, R=2.4, paint=SLATE)
     s.vanes("reactor", 3, 3.6, 7.0, start=60, part="radiator-vane")
     s.put("tank", "tank-4m", L=9.0, R=2.7, fuel=WATER, paint=CHALK)
@@ -89,23 +90,36 @@ def frigate():
 
 
 def hauler():
-    s = Ship("ice-hauler", "Patient Margaret", "An ice hauler that pulls instead of pushes. The drives ride out on a yoke at the front and the ice trails behind in netted balls, so nothing heavy ever has to be "
-             "stiff. Thirty-two crew, eleven months a trip, one good coffee machine.", 32, 52000.0, fuels=(WATER,))
+    s = Ship("ice-hauler", "Patient Margaret", "An ice hauler that pulls instead of pushes. The drives ride out on a yoke at the front and the ice trails behind in one great net, so nothing heavy ever has to be "
+             "stiff. Thirty-two crew, eleven months a trip, one good coffee machine.", 32, 48000.0, fuels=(WATER,))
+    # The load is cut blocks in one net. Ice is weak pulled and strong squeezed, so nothing is hooked into it: twelve
+    # cables from a spreader behind the drives run down its sides and close behind it, and it sits in them as in a bag.
     s.put("tail", "machine-shop", L=6.0, R=3.0, paint=BRICK)
-    for i in range(5):
-        s.put(f"link-{i + 1}", "truss", L=8.0, R=2.2, paint=STEEL)
-        # Four balls are the load; the fifth, nearest the crew, is what the drives throw.
-        if i < 4:
-            s.put(f"ice-{i + 1}", "envelope", L=30.0, R=15.0, paint=ICE)
-        else:
-            s.put("ice-5", "tank-round", L=30.0, R=15.0, fuel=WATER, paint=ICE)
+    s.put("purse", "frame-six", L=1.2, R=9.4, paint=SAFFRON)
+    blocks = ((13.0, 19.0, 0.5, 0.6), (18.0, 14.0, 0.62, 0.42), (15.0, 17.0, 0.45, 0.58), (17.0, 15.0, 0.6, 0.5))
+    long = 0.0
+    for i, (aft, fore, stern, nose) in enumerate(blocks):
+        s.put(f"ice-{i + 1}", "hull-section-six", L=aft, R=16.0, ends=[stern, 1], turn_deg=17.0 * i, paint=ICE)
+        s.put(f"hoop-{i + 1}", "frame-six", L=1.2, R=17.6, paint=SAFFRON)
+        s.put(f"ice-{i + 1}-fore", "hull-section-six", L=fore, R=16.0, ends=[1, nose], turn_deg=17.0 * i, paint=ICE)
+        long += aft + fore + 1.2
+    s.put("link", "truss", L=6.0, R=2.2, paint=STEEL)
+    s.put("ball", "tank-round", L=30.0, R=15.0, fuel=WATER, paint=CHALK)  # what the drives throw
     s.put("neck", "truss", L=34.0, R=2.6, paint=STEEL)
+    for i in range(12):
+        c = 30.0 * i + 15.0
+        s.put(f"net-aft-{i + 1}", "nozzle-spike", "front", "purse", L=13.0, R=0.3, ring_m=17.4, lean_m=8.4, clock_deg=c, paint=STEEL, sym="net-aft")
+        s.put(f"net-{i + 1}", "nozzle-spike", "front", f"net-aft-{i + 1}", L=long - 13.0 + 6.0 + 30.0 + 34.0, R=0.3, paint=STEEL, sym="net")
     s.around("flask", "tank-10m", "neck", 4, start=45, along=0.5, L=30.0, R=6.4, fuel=DEUT, paint=COPPER)
+    s.put("spreader", "frame-six", L=2.4, R=17.8, paint=SAFFRON)
+    s.put("spreader-hub", "hull-section-six", L=3.0, R=17.8, ends=[1, 0.3], paint=BRICK)
     s.put("yoke", "side-hub", L=9.0, R=5.0, paint=BRICK)
     for i, c in enumerate((90.0, 270.0)):
-        s.put(f"arm-{i + 1}", "truss", "port", "yoke", point=f"port{2 + 2 * i}", L=36.0, R=1.8, paint=STEEL, sym="arm")
-        s.put(f"drive-{i + 1}", "torch-drive", "hull", "yoke", clock_deg=c, along=0.3, out_m=34.0, L=9.0, R=2.8, paint=SOOT, sym="drive")
+        s.put(f"arm-{i + 1}", "truss", "port", "yoke", point=f"port{2 + 2 * i}", L=66.0, R=1.8, paint=STEEL, sym="arm")
+        s.put(f"drive-{i + 1}", "torch-drive", "hull", "yoke", clock_deg=c, along=0.3, out_m=62.0, L=9.0, R=2.8, paint=SOOT, sym="drive")
         s.put(f"plant-{i + 1}", "reactor-bare", "front", f"drive-{i + 1}", L=8.0, R=3.6, paint=SLATE, sym="plant")
+        for j in range(4):
+            s.put(f"rod-{i + 1}-{j + 1}", "nozzle-spike", "behind", f"drive-{i + 1}", L=8.0, R=0.22, ring_m=2.6, clock_deg=45.0 + 90 * j, lean_m=-1.6, paint=STEEL, sym="rod")
         s.vanes(f"plant-{i + 1}", 2, 7.0, 12.0, start=0, part="radiator-panel", key=f"vane-{i + 1}")
     s.put("hold", "cargo-hold-round", L=12.0, R=6.0, paint=BRICK)
     s.put("decks", "crew-deck", L=18.0, R=5.4, paint=CHALK)
@@ -119,7 +133,8 @@ def hauler():
 def battleship():
     s = Ship("battleship", "Weight of Evidence", "A battleship built as three hulls side by side, joined by a citadel. The outer two carry the guns, the drives and most of the armour; the middle one carries the people, "
              "who are grateful. Four hundred and twenty crew.", 420, 6000.0, fuels=(WATER,), shield=60.0)
-    s.put("drive", "torch-drive", L=16.0, R=5.5, paint=SOOT)
+    s.put("casing", "hull-section-flat", L=13.0, R=9.0, ends=[1, 0.95], paint=BRASS)
+    s.put("drive", "torch-drive", "behind", "casing", L=16.0, R=5.5, paint=SOOT)
     s.put("reactor", "reactor-shielded", L=20.0, R=9.0, paint=SLATE)
     s.vanes("reactor", 2, 18.0, 46.0, start=0, part="radiator-vane")
     s.put("tank-d", "tank-10m", L=42.0, R=12.0, fuel=DEUT, paint=SLATE)
@@ -130,6 +145,8 @@ def battleship():
         side = f"side-{i + 1}"
         s.put(side, "armoured-hull", "hull", "hangar", clock_deg=c, along=0.6, out_m=7.0, L=270.0, R=13.0, ends=[1, 0.8], paint=PLUM, sym="side")
         s.put(f"wing-drive-{i + 1}", "torch-drive", "behind", side, L=14.0, R=5.0, paint=SOOT, sym="wing-drive")
+        for j in range(4):
+            s.put(f"guard-{i + 1}-{j + 1}", "armoured-hull", "behind", side, L=13.0, R=3.2, ends=[0.6, 1], ring_m=8.6, clock_deg=45.0 + 90 * j, paint=BRASS, sym="guard")
         for j, a in enumerate((0.2, 0.42, 0.64)):
             for up, k in ((0.0, "top"), (180.0, "keel")):
                 house = f"house-{i + 1}-{j + 1}-{k}"
@@ -214,11 +231,11 @@ def hopper():
 
 # Bands (from, to, colour), metres from the stern; then a hull number (digits, along, up, how high, colour).
 LIVERY = {
-    "torpedo-frigate": ([(24.6, 24.9, AMBER), (25.4, 25.7, AMBER), (36.4, 36.7, AMBER)], ("18", 27.4, -1.2, 1.5, SEA)),
+    "torpedo-frigate": ([(24.6, 24.9, AMBER), (25.4, 25.7, AMBER), (36.4, 36.7, AMBER)], ("18", 40.6, -0.2, 1.5, CHALK)),
     "racing-pinnace": ([(4.6, 4.8, AMBER), (11.4, 11.6, AMBER)], ("7", 12.6, 0.2, 0.9, CHALK)),
     "battleship": ([(70.0, 78.0, BRASS), (150.0, 154.0, HAZARD), (214.0, 226.0, BRASS)], ("04", 186.0, 0.0, 11.0, BRASS)),
     "generation-ship": ([], None),
-    "ice-hauler": ([(1.0, 2.4, HAZARD), *[(14.0 + 38 * i + a, 14.0 + 38 * i + a + 1.4, SOOT) for i in range(5) for a in (6.0, 14.3, 22.6)]], ("32", 262.0, 1.0, 4.0, SOOT)),
+    "ice-hauler": ([(1.0, 2.4, HAZARD)], ("32", 246.0, 1.0, 4.0, SOOT)),
     "rock-hopper": ([(16.6, 17.2, HAZARD)], None),
 }
 

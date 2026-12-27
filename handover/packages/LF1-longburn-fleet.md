@@ -17,6 +17,11 @@ Two new blind critics a round (`handover/fresh-eyes.md`), three angles of each s
 
 Likeness: neither critic found a copy. Round 2 critics have not run on the changed ships.
 
+## After Alex's look (27 Dec 2026, "I like the looks")
+
+- The hauler: Alex asked where the ice was, then "more a giant net?" and "how WOULD it work?". Four cut blocks (48,000 t) now sit in one net of twelve cables hung from a spreader; ice is weak in pull and strong in squeeze, so nothing is hooked into it. The drives stand further out so that the load is past the 50 m their own rule asks. The cable strength is a hand sum, not a kernel check.
+- Drive housings by power: a fluted cowl (Mars, on Kingbird), brass blocks (Earth, on Weight of Evidence), open rods (the Belt, both ships). Bright Idea keeps the bare drive and Slow Orchard its thrust frame.
+
 ## Left
 
-All three powers still share one drive shape (both critics). Pictures are from the Shipyard's own scene in a throwaway page, without a graphics card; a shader failed to compile there on some first draws and drew parts black, gone on the next draw. Not seen in the real Shipyard or on the PC.
+Pictures are from the Shipyard's own scene in a throwaway page, without a graphics card; a shader failed to compile there on some first draws and drew parts black, gone on the next draw. Not seen in the real Shipyard or on the PC.
