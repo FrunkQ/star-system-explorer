@@ -1,12 +1,16 @@
 {
  "format": "sse.pack/2",
  "id": "fan.another-bug-hunt",
- "version": "0.1.0",
+ "version": "0.2.1",
  "kind": [
   "universe"
  ],
  "kernel_range": "^0.1",
  "requires": [
+  {
+   "id": "sse.starship-parts",
+   "range": "^0.1"
+  },
   {
    "id": "fan.mothership-ships",
    "range": "^0.1"
@@ -1111,7 +1115,7 @@
        "height_km": 400
       },
       {
-       "design": "kittiwake",
+       "design": "sse.starship-parts.dunlin",
        "name": "drop ship",
        "east_m": 0,
        "north_m": 0,

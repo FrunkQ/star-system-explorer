@@ -34,7 +34,7 @@
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead } from "./built-here.ts";
   import { heldPlaces, heldRound, packParts } from "./held-here.ts";
-  import { Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, footprint, flashAt, standBuilt, standOnTrack, standToSee, wornGround, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
+  import { Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, footprint, flashAt, standBuilt, standOnTrack, standOnDeck, wornGround, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
   import { epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, roughAir, type RoughAir, type RideSample, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
@@ -1332,22 +1332,24 @@
     const east = (((site.see.lon - site.lon + 540) % 360) - 180) * m * Math.cos((site.lat * Math.PI) / 180);
     return Math.atan2((site.see.lat - site.lat) * m - at[1]!, east - at[0]!);
   }
-  /** A spot this far back from the lander, on the track that leaves its pad where one does (the one open line to it where a wood grows close), or farther where the pad's edge would hide it. */
-  function standBack(back: number): [number, number] {
-    const rest = touchdownNow()?.rest;
-    const at: [number, number] = rest ? [rest.at_m[0], rest.at_m[1]] : [0, 0];
-    const spot = (d: number): [number, number] => standOnTrack(wornHere, at, d) ?? [at[0] - d, at[1]];
-    const pad = deckHere && Math.hypot(deckHere.at_m[0] - at[0], deckHere.at_m[1] - at[1]) < deckHere.deck.radius_m ? deckHere.deck.radius_m : 0;
-    return spot(rest && pad ? standToSee(back, (d) => groundAt(...spot(d)).z + eyeM, rest.base_m, landerH, pad) : back);
+  /** Where to stand to see the lander: this far back, on the track that leaves its pad where one does (the one open line to it where a wood grows close), or once it is down on the pad beside it, where there is room. */
+  function standBack(back: number, down = false): [x: number, y: number, ahead: number] {
+    const at = touchdownNow()?.rest.at_m ?? [0, 0];
+    const far = standOnTrack(wornHere, [at[0], at[1]], back) ?? [at[0] - back, at[1]];
+    const belly = down ? landerShip?.belly?.landed.bounds : undefined;
+    if (!belly || !deckHere || Math.hypot(deckHere.at_m[0] - at[0], deckHere.at_m[1] - at[1]) > 1) return [far[0], far[1], 0];
+    const by = standOnDeck(deckHere.deck.radius_m, Math.max(-belly[0][1], belly[1][1]), far[1] - at[1]);
+    // So close to it, one looks between its middle and its nose to have both ends in view.
+    return by ? [at[0] + by[0], at[1] + by[1], by[0] / 2] : [far[0], far[1], 0];
   }
   function toGround(pose?: LandingShow["pose"]) {
     const back = Math.max(12, 3 * landerSize);
     // Where the lander set down (LR7): the aim, or the nearest fit ground when the aimed spot was too steep for it.
     downAt = performance.now();
     const at = touchdownNow()?.rest.at_m ?? [0, 0];
-    const [x, y] = standBack(back);
+    const [x, y, ahead] = standBack(back, true);
     const see = pose ? null : towardsSeen(at);
-    walk = pose ? { x: pose.x_m, y: pose.y_m, yaw: pose.yaw, pitch: pose.pitch } : see !== null ? { x: at[0] + back * Math.cos(see), y: at[1] + back * Math.sin(see), yaw: see, pitch: -0.03 } : { x, y, yaw: Math.atan2(at[1] - y, at[0] - x), pitch: Math.atan2(landerH * 0.4 - eyeM, back) };
+    walk = pose ? { x: pose.x_m, y: pose.y_m, yaw: pose.yaw, pitch: pose.pitch } : see !== null ? { x: at[0] + back * Math.cos(see), y: at[1] + back * Math.sin(see), yaw: see, pitch: -0.03 } : { x, y, yaw: Math.atan2(at[1] - y, at[0] + ahead - x), pitch: Math.atan2(landerH * 0.4 - eyeM, back) };
     walkFrom = pose ? null : [walk.x, walk.y];
     phase = "down";
   }

@@ -365,3 +365,24 @@ export const wetAlbedo = (dry: number, n: number): number => dry / (n * n * (1 -
 
 /** A liquid whose own index is not on the sheet makes no mirror and darkens nothing (fudge register, WX1-falling). */
 export const FILM_INDEX_UNKNOWN = 1;
+
+/**
+ * The stretch of a look from the eye that lies between two heights above round ground, m along it: where it enters and
+ * how long it is inside (0 where it never is), out to `dist`. `up` is the look's rise (1 straight up, -1 straight down).
+ * Cloud goes round its world, so seen from above it ends at its own horizon. gpu-weather.ts does the same sums.
+ */
+export function shellPath(eye_z: number, up: number, lo: number, hi: number, radius_m: number, dist = Infinity): { from: number; len: number } {
+  const cross = (h: number) => {
+    const b = (radius_m + eye_z) * up;
+    const c = (eye_z - h) * (2 * radius_m + eye_z + h);
+    const disc = b * b - c;
+    const root = Math.sqrt(Math.max(0, disc));
+    const q = b > 0 ? -(b + root) : root - b + 1e-3;
+    return { near: Math.min(q, c / q), far: Math.max(q, c / q), meets: disc > 0 };
+  };
+  const top = cross(hi);
+  const low = cross(lo);
+  const from = eye_z < lo ? low.far : Math.max(top.near, 0);
+  const to = eye_z >= lo && low.meets && low.near > 0 ? low.near : top.far;
+  return { from, len: top.meets ? Math.max(Math.min(to, dist) - from, 0) : 0 };
+}

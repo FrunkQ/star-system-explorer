@@ -31,6 +31,11 @@ lines and interference; every Wireframe look must work.
   ship (`ship_model.parts`). Without them the 17 m Dunlin came down as one plate standing on its tail (27 Dec).
 - A tree whose crown holds the eye is not drawn (`crownHoldsEye`), or a camera that sinks with a craft into a jungle
   sees one leaf.
+- Cloud goes round its world (`shellPath`): drawn as a level sheet it stood up past the planet's edge as a grey wall.
+- Aboard, the ship's own bow wave and flames are the window's to draw, and the green screen draws none of the ship.
+- A grid's lines fade before they fill in (`WIRE_COVERS`), and the two filled Wireframe looks fill the near ground, or
+  the far ground's sunken edges show through it as solid slabs.
+- Once down on a pad the eye stands on the pad (`standOnDeck`): a low craft is hidden from the ground below it.
 - Film at Quality Full: Light draws no plants. `scripts/trailer/landing-film.mjs` says the quality of every picture.
 
 ## Not done

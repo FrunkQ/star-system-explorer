@@ -55,6 +55,10 @@ export interface GroundLight {
   seen(c: N, p: N): N;
   /** The ink of the diagram looks (vec3). */
   ink: N;
+  /** How strongly its lines show (0 to 1): a place from the eye, its normal, and how far apart they lie there, m. */
+  wireShows(p: N, n: N, cell_m: N): N;
+  /** What fills its faces in the two filled Wireframe looks (vec4), so near ground hides what is behind and under it. */
+  faces: Record<"flat" | "flat-lit", () => N>;
   /**
    * The share of the sun's disc not hidden by casters at camera-relative `p` (rocks, the lander, built things, cave
    * roofs; the one lighting system's shadow map, LT2), 0 to 1. It multiplies the direct sun after the land's own horizon
@@ -454,11 +458,13 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const vDelta = varyingProperty("vec2", "vGroundDelta");
   const vShade = varyingProperty("vec2", "vGroundShade");
 
-  const makeMaterial = (kind: "true" | "wire"): MeshBasicNodeMaterial => {
+  const makeMaterial = (kind: "true" | "wire" | "flat" | "flat-lit"): MeshBasicNodeMaterial => {
     const uK = uniform(0).onObjectUpdate(({ object }) => (object?.userData as { level?: number } | undefined)?.level ?? 0);
-    const m = new MeshBasicNodeMaterial({ wireframe: kind === "wire" });
+    const m = new MeshBasicNodeMaterial(kind === "wire" ? { wireframe: true, transparent: true, depthWrite: false } : {});
     // Drawn over the far ground where the two overlap (as the surface view's finer rings are).
     ((m.polygonOffset = true), (m.polygonOffsetFactor = -4), (m.polygonOffsetUnits = -8));
+    // Filled faces lie a hair behind their own lines instead.
+    if (kind === "flat" || kind === "flat-lit") ((m.polygonOffsetFactor = 4), (m.polygonOffsetUnits = 16));
     m.positionNode = Fn(() => {
       const k = int(uK);
       const g = attribute("grid", "vec2");
@@ -595,7 +601,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
           });
         });
       });
-      if (kind === "wire") return vec4(light.ink, 1);
+      if (kind === "wire") return vec4(light.ink, light.wireShows(positionWorld, normalize(vNormal), P(int(uK), 7).w));
+      if (kind === "flat" || kind === "flat-lit") return light.faces[kind]();
       const lk = texture(look, vUv);
       const nMesh = normalize(vNormal);
       // The mesh sits at the origin with the eye there, so the world position is the camera-relative point.
@@ -714,8 +721,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     })();
     return m;
   };
-  const mats = { true: makeMaterial("true"), wire: makeMaterial("wire") };
+  const mats = { true: makeMaterial("true"), wire: makeMaterial("wire"), flat: makeMaterial("flat"), "flat-lit": makeMaterial("flat-lit") };
   const meshes: Mesh[] = [];
+  /** The same squares again for the filled Wireframe looks: their faces, under their lines. */
+  const filled: Mesh[] = [];
   for (let k = 0; k < levels; k++) {
     const mesh = new Mesh(geom, mats.true);
     mesh.frustumCulled = false;
@@ -724,6 +733,12 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     mesh.renderOrder = 10 + k;
     meshes.push(mesh);
     group.add(mesh);
+    const face = new Mesh(geom, mats.flat);
+    face.frustumCulled = false;
+    face.userData.level = k;
+    face.visible = false;
+    filled.push(face);
+    group.add(face);
   }
 
   const uploaded = new Int32Array(levels).fill(-1);
@@ -818,7 +833,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         const on = k <= finest;
         meshes[k]!.visible = on && f.look !== "3d";
         meshes[k]!.material = f.look === "wireframe" ? mats.wire : mats.true;
-        if (f.look === "wireframe" && mats.wire.blending !== (f.wire === "vector" ? AdditiveBlending : NormalBlending)) ((mats.wire.blending = f.wire === "vector" ? AdditiveBlending : NormalBlending), (mats.wire.transparent = f.wire === "vector"), (mats.wire.needsUpdate = true));
+        const face = f.look === "wireframe" && (f.wire === "flat" || f.wire === "flat-lit") ? f.wire : null;
+        filled[k]!.visible = on && face !== null;
+        if (face) filled[k]!.material = mats[face];
+        if (f.look === "wireframe" && mats.wire.blending !== (f.wire === "vector" ? AdditiveBlending : NormalBlending)) ((mats.wire.blending = f.wire === "vector" ? AdditiveBlending : NormalBlending), (mats.wire.needsUpdate = true));
         if (!on) {
           places.push(null);
           continue;
@@ -916,6 +934,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       params.dispose();
       mats.true.dispose();
       mats.wire.dispose();
+      mats.flat.dispose();
+      mats["flat-lit"].dispose();
     },
   };
 }

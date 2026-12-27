@@ -47,7 +47,7 @@ try {
   // The set's drop ship, waiting in orbit, flies the drop in place of the stock capsule.
   const lander = page.locator(`${surface} [data-lander]`);
   const flies = (id) => page.waitForFunction((v) => document.querySelector("[data-surface] [data-lander]")?.value === v, id, { timeout: 30000 }).catch(async () => assert.fail(`the lander is ${await lander.inputValue()}, not ${id}`));
-  await flies("design:kittiwake");
+  await flies("design:sse.starship-parts.dunlin");
   await page.locator("[data-before-storm]").click();
   await page.locator("[data-put-at-site]").click();
   const form = page.locator("[data-add-construct]");
@@ -57,7 +57,7 @@ try {
   await form.locator("[data-construct-add]").click();
   await form.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(`the sites did not go down: ${await form.innerText()}`));
   await page.waitForSelector(`${surface}[data-deck]:not([data-deck=''])`, { timeout: 60000 });
-  await flies("design:kittiwake");
+  await flies("design:sse.starship-parts.dunlin");
   await page.locator("[data-land]").click();
   await page.waitForSelector(`${surface}[data-phase='flying'], ${surface}[data-phase='down']`, { timeout: 60000 });
   if ((await page.locator(surface).getAttribute("data-phase")) === "flying") {
@@ -70,13 +70,8 @@ try {
   await shot(page, "3-landed");
   console.log(`built in sight: ${await page.locator(surface).getAttribute("data-built")}`);
   // A drop ship made of a pack's own parts lands as itself: down on its belly, a few metres high, not a stack on its tail.
-  await page.locator("[data-take-off]").click();
-  await lander.selectOption("design:sse.starship-parts.dunlin");
-  await page.locator("[data-land]").click();
-  await page.locator("[data-skip]").click({ timeout: 60000 });
-  await page.waitForSelector(`${surface}[data-phase='down'][data-lander-ship]`, { timeout: 60000 });
+  await page.waitForSelector(`${surface}[data-lander-ship]`, { timeout: 60000 });
   assert.equal(await page.locator(surface).getAttribute("data-lander-ship"), "5");
-  await shot(page, "3b-landed-dunlin");
   // The two ships put in orbit are on the system chart, going round Samsa VI.
   await page.locator("[data-take-off]").click();
   // A lander chosen by hand stays.
@@ -89,7 +84,7 @@ try {
   await go(page, "surface");
   await page.locator(`${surface} [data-site-map]`).waitFor({ timeout: 60000 });
   await page.locator(`${surface} [data-site-map]`).click();
-  await flies("design:kittiwake");
+  await flies("design:sse.starship-parts.dunlin");
   // The pack's postcards are on the wall, each with its picture, and the ship's is drawn live where it is opened.
   await go(page, "postcards");
   const cards = page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-tile]');

@@ -15,7 +15,7 @@ import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, Gro
 import { startFinish, type Finish } from "./finish.ts";
 import { LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
-import { flatLitFill, FLAT_LIT_AMBIENT, wireColour, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
+import { flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
 import type { AuroraSky } from "./aurora.ts";
 import type { SkyDome } from "./sky-dome.ts";
@@ -691,6 +691,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uWireInk = uniform(new Vector3(0.13, 0.13, 0.13));
   const uWireGround = uniform(new Vector3(1, 1, 1));
   const uWireFill = uniform(new Vector3(0.6, 0.6, 0.6));
+  const uPixel = uniform(1e-3); // one pixel's angle, radians
+  const wireShows = (p: Node<"vec3">, n: Node<"vec3">, cell_m: Node<"float">) => {
+    const far = max(length(p), float(1e-3));
+    const across = cell_m.div(far.mul(uPixel));
+    const along = across.mul(max(abs(dot(p, n)).div(far), float(1e-3)));
+    return pow(min(float(WIRE_COVERS).div(float(1).div(across).add(float(1).div(along))), float(1)), float(1.5));
+  };
   const flatShade = Fn(() => {
     const nw = normalize(cross(dFdx(positionWorld), dFdy(positionWorld)));
     const up = select(nw.z.lessThan(0), nw.negate(), nw);
@@ -711,8 +718,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       };
       // Wireframe's lines (the grid's rows, wireQuadEdges) and fills, the sea's tide on them as on the ground.
       const line = (add: boolean) => {
-        const m = new LineBasicNodeMaterial(add ? { transparent: true, blending: AdditiveBlending, depthWrite: false } : {});
-        m.colorNode = vec4(vec3(uWireInk), add ? 0.85 : 1);
+        const m = new LineBasicNodeMaterial({ transparent: true, depthWrite: false, ...(add ? { blending: AdditiveBlending } : {}) });
+        m.colorNode = vec4(vec3(uWireInk), wireShows(positionWorld, normalWorld, attribute("cell", "float") as Node<"float">).mul(add ? 0.85 : 1));
         m.positionNode = positionLocal.add(vec3(0, 0, attribute("wet", "float").mul(uTide)));
         return m;
       };
@@ -771,6 +778,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     wet: weather.wet,
     // The near ground's Wireframe lines are drawn only in Wireframe: in the look's ink (wire-look.ts).
     ink: vec3(uWireInk),
+    wireShows,
+    faces: { flat: () => vec4(vec3(uWireGround), 1), "flat-lit": () => vec4(vec3(uWireFill).mul(flatShade()), 1) },
   };
 
   const meshes = new Map<string, Mesh>();
@@ -826,8 +835,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       meshes.set(s.key, m);
       site.add(m);
       const eg = new BufferGeometry();
-      for (const name of ["position", "wet"]) eg.setAttribute(name, g.getAttribute(name));
-      eg.setIndex(new BufferAttribute(wireQuadEdges(s.positions, s.indices), 1));
+      for (const name of ["position", "normal", "wet"]) eg.setAttribute(name, g.getAttribute(name));
+      const rows = wireQuadEdges(s.positions, s.indices);
+      eg.setIndex(new BufferAttribute(rows, 1));
+      eg.setAttribute("cell", new BufferAttribute(cellsOf(s.positions, rows), 1));
       eg.boundingSphere = g.boundingSphere;
       const ls = new LineSegments(eg, matsFor(s.layer).line);
       ls.frustumCulled = false;
@@ -1093,6 +1104,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
           eye: f.eye,
           ...(over ? { over: along(asked.eye, over.angle * asked.radius_m) } : {}),
           gravity_m_s2: f.weather?.gravity_m_s2 ?? 1,
+          radius_m: asked.radius_m,
           time_s: f.weather?.time_s ?? 0,
           pixel: pxAngle / rs,
           exposure: f.exposure,
@@ -1106,6 +1118,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         uInk.value,
       );
       // Drawn smaller than the view (the tier's render scale), each pixel spans more sky: a star's light spreads over it.
+      uPixel.value = pxAngle / rs;
       uStarScale.value = (rs * rs) / (pxAngle * pxAngle);
       stars.position.set(0, 0, 0);
       renderer.setClearColor(isTrue ? 0x000000 : bg, 1);
@@ -1124,7 +1137,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         }
 
       }
-      lander.place(asked.eye, f.look, f.lamp_time_s ?? null);
+      lander.place(asked.eye, f.look, f.lamp_time_s ?? null, !!f.window);
       builtHere.place(asked.eye, f.look, f.lamp_time_s ?? null);
       if (ground && groundMap) {
         groundLast = ground.place(groundMap, { look: f.look, ...(f.wire ? { wire: f.wire } : {}), eye: asked.eye, sun: asked.sun, sun_radius: f.sun_radius, radius_m: f.radius_m });
