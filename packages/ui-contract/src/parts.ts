@@ -235,6 +235,8 @@ export interface Part {
   looks?: Record<string, Record<string, unknown>>;
   check?: "unverified";
   size_src?: string;
+  /** Its bell is kept cool by its own fuel or a lining, so it does not glow (TV12). */
+  cooled?: boolean;
   energy_from?: string;
   /** A stage's engine, by part id. */
   engine?: string;

@@ -10,7 +10,6 @@
 
 use crate::flightlog::{Course, Ephemeris, FlightLog, Piece, State};
 use crate::kepler::{norm, scale, sub, V3};
-use sse_core::math as m;
 use sse_core::time::Instant;
 
 /// A steady push on the craft.
@@ -18,7 +17,6 @@ use sse_core::time::Instant;
 pub struct Push {
     /// The way it is pushed: its nose, in the star's frame, one long.
     pub along: V3,
-    pub accel_m_s2: f64,
 }
 
 /// A burn the log keeps as an instant.
@@ -46,7 +44,6 @@ pub fn push_at(p: &Piece, t_s: i64, eph: &dyn Ephemeris) -> Option<Push> {
         Course::Torch {
             from_m,
             to_m,
-            accel_m_s2,
             burn_s,
             ..
         } => {
@@ -59,30 +56,27 @@ pub fn push_at(p: &Piece, t_s: i64, eph: &dyn Ephemeris) -> Option<Push> {
             } else {
                 return None;
             };
-            Some(Push {
-                along,
-                accel_m_s2: *accel_m_s2,
-            })
+            Some(Push { along })
         }
         Course::Spiral { from_m, to_m, .. } => {
             // Outward it is pushed the way it flies, though it slows; inward against it.
-            let (r0, r1) = (m::hypot(from_m[0], from_m[1]), m::hypot(to_m[0], to_m[1]));
+            let (r0, r1) = (norm(*from_m), norm(*to_m));
             let v = crate::flightplan::at_solved(course, p, t_s, eph).v_m_s?;
-            let mu = eph.star_mu();
-            let span = p.to_s.map(|e| (e - p.from_s) as f64).filter(|s| *s > 0.0)?;
             let way = if r1 >= r0 { 1.0 } else { -1.0 };
             Some(Push {
                 along: scale(one_long(v)?, way),
-                accel_m_s2: (m::sqrt(mu / r1) - m::sqrt(mu / r0)).abs() / span,
             })
         }
         Course::Lambert { .. } | Course::Planned { .. } | Course::Coast { .. } => None,
     }
 }
 
-/// Which body a craft on a course is drawn beside: the one whose sphere of
-/// influence it is in (Laplace, r (μ / μ★)^(2/5)), among those its log flies
-/// between; `star` where it is in none.
+/// How far a world's own gravity reaches.
+const REACH: &str = "sse.orbit.hill_radius";
+
+/// Which body a craft on a course is drawn beside: the one whose own gravity
+/// it is within reach of, among those its log flies between; `star` where it
+/// is in none's.
 pub fn beside(log: &FlightLog, i: usize, r_m: V3, t_s: i64, eph: &dyn Ephemeris) -> String {
     let t = Instant::seconds(t_s);
     let name = |p: Option<&Piece>| -> Option<String> {
@@ -109,7 +103,9 @@ pub fn beside(log: &FlightLog, i: usize, r_m: V3, t_s: i64, eph: &dyn Ephemeris)
         .find(|w| {
             eph.body(w, t).is_some_and(|(rb, _, mu)| {
                 let d = norm(rb);
-                d > 0.0 && norm(sub(r_m, rb)) < d * m::pow(mu / eph.star_mu(), 0.4)
+                // The block takes masses, and reads only how they compare.
+                let [reach] = crate::sums::run(REACH, &[d, 0.0, mu, eph.star_mu()]);
+                norm(sub(r_m, rb)) < reach
             })
         })
         .unwrap_or_else(|| "star".into())
@@ -157,6 +153,7 @@ impl FlightLog {
 mod tests {
     use super::*;
     use crate::flightlog::Mark;
+    use sse_core::math as m;
 
     struct Bare;
     impl Ephemeris for Bare {
@@ -201,7 +198,6 @@ mod tests {
         assert_eq!(way(299), Some(1.0));
         assert_eq!(way(500), None);
         assert_eq!(way(701), Some(-1.0));
-        assert_eq!(push_at(&p, 10, &Bare).unwrap().accel_m_s2, 1.0);
         // Burning all the way, it turns over in the middle.
         let p = torch(500.0);
         assert_eq!(m::round(push_at(&p, 499, &Bare).unwrap().along[1]), 1.0);

@@ -27,6 +27,7 @@ pub mod flightplan;
 pub mod ftl;
 pub mod hazards;
 pub mod insystem;
+pub mod jets;
 pub mod kepler;
 pub mod links;
 pub mod mix;

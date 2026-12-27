@@ -118,10 +118,7 @@ fn a_chemical_ship_burns_for_as_long_as_its_thrust_takes_and_no_longer() {
     let lit = |k: &mut Kernel, t: i64| !at(k, t)["burn"].is_null();
     assert!(lit(&mut k, go) && lit(&mut k, go + 60) && lit(&mut k, go - 60));
     // About 3.6 km/s at 0.3 g, lightening as it goes: some fifteen minutes in all, by the burn-time block.
-    let long = (0..240)
-        .filter(|i| lit(&mut k, go - 3600 + i * 30))
-        .count() as i64
-        * 30;
+    let long = (0..240).filter(|i| lit(&mut k, go - 3600 + i * 30)).count() as i64 * 30;
     assert!((600..1500).contains(&long), "{long} s");
     assert!(!lit(&mut k, go + 3600) && !lit(&mut k, go + 100 * D));
     let s = at(&mut k, go + 60);

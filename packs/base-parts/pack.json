@@ -1413,6 +1413,7 @@
       "carries": [
        "water"
       ],
+      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -1498,6 +1499,7 @@
       },
       "maker": "AJGC",
       "mix": "aerozine-nto",
+      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -1591,6 +1593,7 @@
       },
       "maker": "AJGC",
       "mix": "mmh-nto",
+      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -1683,6 +1686,7 @@
       },
       "maker": "RDYNE",
       "mix": "kerosene-oxygen",
+      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -1775,6 +1779,7 @@
       },
       "maker": "RDYNE",
       "mix": "hydrogen-oxygen",
+      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -1867,6 +1872,7 @@
       },
       "maker": "AJGC",
       "mix": "aerozine-nto",
+      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -1959,6 +1965,7 @@
       },
       "maker": "AJGC",
       "mix": "aerozine-nto",
+      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -2136,6 +2143,7 @@
       },
       "maker": "SPXTX",
       "mix": "kerosene-oxygen",
+      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -2478,6 +2486,7 @@
       },
       "maker": "PWFL",
       "mix": "hydrogen-oxygen",
+      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -2562,6 +2571,7 @@
       },
       "maker": "THKU",
       "mix": "solid-pban",
+      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -2655,6 +2665,7 @@
       },
       "maker": "RDYNE",
       "mix": "hydrogen-oxygen",
+      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -2733,6 +2744,7 @@
       },
       "maker": "THKE",
       "mix": "solid-htpb",
+      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -2818,6 +2830,7 @@
       },
       "maker": "UTC",
       "mix": "solid-htpb",
+      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -20387,6 +20400,228 @@
      "thickness_m": 0.003,
      "src": "authored",
      "why": "a ship the size of this one, pushing as hard, under 3 mm of aluminium (the sheet gives pure aluminium every heat it takes to burn through; the tank wall alloy has only its strength and density)"
+    },
+    "jets": {
+     "about": "What each mix's exhaust is made of, for the light an engine gives in space (TV12): its mean particle mass (u), heat capacity ratio, burning temperature, how brightly its clear gas glows, and the grains in it. One with no burning temperature is heated, by as much as its speed says. An engine burning a mix no row names shows its hot bell alone.",
+     "exhausts": [
+      {
+       "mixes": [
+        "kerosene-oxygen"
+       ],
+       "u": 23.0,
+       "heat_ratio": 1.2,
+       "burns_k": 3600.0,
+       "gas_share": 0.01,
+       "grains": {
+        "of": "graphite",
+        "share": 0.0017,
+        "radius_m": 9.2e-08,
+        "blocks": 1.2,
+        "albedo": 0.2,
+        "emissivity": 0.5,
+        "heat": 1900.0
+       },
+       "src": "ESA SP-557 (2004), Atlas III booster plume: soot share and grain size; the rest round figures of the class from memory, unverified"
+      },
+      {
+       "mixes": [
+        "methane-oxygen"
+       ],
+       "u": 21.5,
+       "heat_ratio": 1.2,
+       "burns_k": 3550.0,
+       "gas_share": 0.005,
+       "src": "burns with next to no soot: round figures of the class from memory, unverified"
+      },
+      {
+       "mixes": [
+        "ethanol-oxygen"
+       ],
+       "u": 24.0,
+       "heat_ratio": 1.2,
+       "burns_k": 2950.0,
+       "gas_share": 0.005,
+       "src": "watered alcohol, clear: round figures of the class from memory, unverified"
+      },
+      {
+       "mixes": [
+        "hydrogen-oxygen"
+       ],
+       "u": 13.0,
+       "heat_ratio": 1.22,
+       "burns_k": 3300.0,
+       "gas_share": 0.002,
+       "src": "steam and spare hydrogen, clear: round figures of the class from memory, unverified"
+      },
+      {
+       "mixes": [
+        "hydrazine-nto",
+        "aerozine-nto",
+        "mmh-nto"
+       ],
+       "u": 21.0,
+       "heat_ratio": 1.23,
+       "burns_k": 3200.0,
+       "gas_share": 0.002,
+       "src": "no soot, clear: round figures of the class from memory, unverified"
+      },
+      {
+       "mixes": [
+        "solid-htpb",
+        "solid-pban"
+       ],
+       "u": 29.0,
+       "heat_ratio": 1.18,
+       "burns_k": 3400.0,
+       "gas_share": 0.01,
+       "grains": {
+        "of": "alumina",
+        "share": 0.3,
+        "radius_m": 4.5e-06,
+        "blocks": 2.0,
+        "albedo": 0.6,
+        "emissivity": 0.3,
+        "heat": 1800.0,
+        "molten": true
+       },
+       "src": "NASA SP and TM studies of alumina grains, 8 to 11 micrometres across: round figures of the class from memory, unverified"
+      },
+      {
+       "mixes": [
+        "hydrogen"
+       ],
+       "u": 2.016,
+       "heat_ratio": 1.3,
+       "gas_share": 0.8,
+       "src": "heated by a reactor or an arc: clear gas, with the hot core seen through it by its own glow (0.8 assumed)"
+      },
+      {
+       "mixes": [
+        "xenon"
+       ],
+       "lines": [
+        [
+         484.4,
+         0.2
+        ],
+        [
+         460.3,
+         0.1
+        ],
+        [
+         418.0,
+         0.08
+        ],
+        [
+         433.1,
+         0.08
+        ],
+        [
+         446.2,
+         0.08
+        ],
+        [
+         467.1,
+         0.08
+        ],
+        [
+         487.6,
+         0.06
+        ],
+        [
+         529.2,
+         0.13
+        ],
+        [
+         541.9,
+         0.13
+        ],
+        [
+         597.7,
+         0.06
+        ]
+       ],
+       "src": "the strongest lines of the singly charged gas by eye, with round shares: round figures of the class from memory, unverified"
+      },
+      {
+       "mixes": [
+        "krypton"
+       ],
+       "lines": [
+        [
+         435.5,
+         0.3
+        ],
+        [
+         473.9,
+         0.3
+        ],
+        [
+         461.9,
+         0.25
+        ],
+        [
+         557.0,
+         0.15
+        ]
+       ],
+       "src": "the strongest lines of the singly charged gas by eye, with round shares: round figures of the class from memory, unverified"
+      },
+      {
+       "mixes": [
+        "argon"
+       ],
+       "lines": [
+        [
+         488.0,
+         0.3
+        ],
+        [
+         434.8,
+         0.25
+        ],
+        [
+         476.5,
+         0.2
+        ],
+        [
+         514.5,
+         0.15
+        ],
+        [
+         454.5,
+         0.1
+        ]
+       ],
+       "src": "the strongest lines of the singly charged gas by eye, with round shares: round figures of the class from memory, unverified"
+      },
+      {
+       "mixes": [
+        "iodine"
+       ],
+       "lines": [
+        [
+         516.1,
+         0.3
+        ],
+        [
+         533.8,
+         0.25
+        ],
+        [
+         546.5,
+         0.25
+        ],
+        [
+         576.0,
+         0.2
+        ]
+       ],
+       "src": "the strongest lines of the singly charged gas by eye, with round shares: round figures of the class from memory, unverified"
+      }
+     ],
+     "gas_to_k": 12000.0,
+     "beam_half_deg": 1.0
     },
     "credits": [
      "GCAT: General Catalog of Artificial Space Objects, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0 (stage and engine figures, launch dates), via the Sol today pack (store-packs/sol-today/parts.json, catalogue.json).",

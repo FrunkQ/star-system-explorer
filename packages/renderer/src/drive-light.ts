@@ -8,12 +8,13 @@
 // - gas lit in its own lines (an ion drive's xenon);
 // - for a drive that throws light itself, that light: seen from inside its beam, and otherwise only the little its
 //   mirror scatters. A beam in empty space cannot be seen from the side, so nothing is drawn there.
-import { constant, type DriveJet } from "../../ui-contract/src/index.ts";
+import { constant, planck, type DriveJet } from "../../ui-contract/src/index.ts";
 import { KM_LM_PER_W, lampRgb, luminousEfficacy, type Rgb } from "./lights.ts";
 import { cieXyz, linesRgb } from "./line-colour.ts";
 import { frameOf, type PlacedPart } from "./ship-build.ts";
 import type { ShipPose } from "./ship-states.ts";
 import { turnedBy } from "./space-stand.ts";
+import { THERMAL_DECADES, THERMAL_IR_M } from "./true-look.ts";
 import { Matrix4, Vector3 } from "three";
 
 type V3 = [number, number, number];
@@ -87,6 +88,39 @@ export function lineLight(w: number, at: readonly (readonly [number, number])[])
   return luminance(c) > 0 ? scale(c, lm / luminance(c)) : [0, 0, 0];
 }
 
+
+/** What takes an engine's light in: how a hot face's and a set of lines' light come out in its own measure. */
+export interface Seeing {
+  /** The light of a face at `t_k` giving off `share` of a black body's, for each m² and steradian. */
+  heat(t_k: number, share: number): Rgb;
+  /** `w` watts in these lines, all ways together. */
+  lines(w: number, at: readonly (readonly [number, number])[]): Rgb;
+  /** Whether a gas plume is drawn. */
+  gas: boolean;
+}
+const grey = (x: number): Rgb => [x, x, x];
+/** The eye: candela and lumens. */
+export const BY_EYE: Seeing = { heat: heatLight, lines: lineLight, gas: true };
+/** All of it, as what it falls on takes it in: watts. */
+export const AS_HEAT: Seeing = {
+  heat: (t, share) => grey((share * constant("sigma_SB") * t ** 4) / Math.PI),
+  lines: (w, at) => grey(w * at.reduce((s, [, p]) => s + p, 0)),
+  gas: true,
+};
+/**
+ * True's infrared, in its star's own brightness: heat at 10 µm, and a drive of light at its own wavelength, through a
+ * filter a tenth of that wide. A gas plume's bands are not worked out, so none is drawn (fudge register, F-TV12-infrared).
+ */
+export const inInfrared = (star_k: number): Seeing => ({
+  heat: (t, share) => grey((share * planck(THERMAL_IR_M, t)) / planck(THERMAL_IR_M, star_k)),
+  lines: (w, at) => grey(at.reduce((s, [nm, p]) => (nm < IR_FROM_NM ? s : s + (w * p) / (planck(nm * 1e-9, star_k) * nm * 1e-9 * FILTER)), 0)),
+  gas: false,
+});
+const IR_FROM_NM = 3000;
+const FILTER = 0.1;
+/** A brightness in its star's as the picture's grey (true-look.ts `thermalGrey`). */
+export const starGrey = (x: number): number => Math.max(0, Math.min(1, 1 + Math.log10(Math.max(x, 1e-30)) / THERMAL_DECADES));
+
 /**
  * How hot the bell is at a radius, from its mean: less heat reaches it as the gas thins toward the exit (Bartz 1957:
  * the heat goes as the bore's area to the power −0.9), and each ring sheds its own by glowing. Never past what a bell
@@ -110,8 +144,28 @@ export interface Plume {
   /** How its light goes with its thinning: 1, as its grains; 2, where two particles must meet. */
   meets: 1 | 2;
 }
-/** How fast the plume widens: the tangent of the angle most of it keeps within (fudge register, TV12-spread). */
+/** How fast the plume widens: the tangent of the angle most of it keeps within (fudge register, F-TV12-plume-shape). */
 export const PLUME_SPREAD = 0.36;
+
+/** A jet held in by air, in place of a vacuum's free spread: its radius at up to {@link JET_AT} distances behind the nozzle, metres, the nearest first, and how far its glow lasts in it. */
+export interface JetInAir {
+  wide: readonly (readonly [number, number])[];
+  fade_m: number;
+}
+export const JET_AT = 6;
+/** The jet's widths as the drawing holds them, in its exit's radii: always {@link JET_AT} of them, the last leg carried straight on. Null: a vacuum. */
+export function jetWidths(air: JetInAir | null | undefined, r_m: number): [number, number][] | null {
+  const at = (air?.wide ?? []).filter(([z, r]) => z >= 0 && r > 0).slice(0, JET_AT).map(([z, r]): [number, number] => [z / r_m, r / r_m]);
+  if (!at.length) return null;
+  if (at[0]![0] > 0) at.unshift([0, 1]);
+  at.length = Math.min(at.length, JET_AT);
+  while (at.length < JET_AT) {
+    const [b, a] = [at[at.length - 1]!, at[at.length - 2] ?? at[at.length - 1]!];
+    const long = Math.max(b[0] - a[0], 1);
+    at.push([b[0] + long, b[1] + Math.max(0, ((b[1] - a[1]) / long) * long)]);
+  }
+  return at;
+}
 
 /** Everything that shines on one burning engine at `throttle`, in light a camera of the eye's band sees. */
 export interface BurnLight {
@@ -133,37 +187,37 @@ export interface BurnLight {
 
 const dark = (): Rgb => [0, 0, 0];
 
-export function burnLight(b: Burner, throttle: number): BurnLight {
+export function burnLight(b: Burner, throttle: number, by: Seeing = BY_EYE): BurnLight {
   const { jet, r_m: R, throat_m: rt } = b;
   const on = Math.max(0, Math.min(1, throttle));
   // The heat on the wall goes with the thrust, and what it glows at with its fourth root.
   const wall = on > 0 && jet.wall_k ? jet.wall_k * on ** 0.25 : 0;
-  const bell: [Rgb, Rgb] = wall ? [heatLight(bellHeat(wall, rt, rt, R)), heatLight(bellHeat(wall, R, rt, R))] : [dark(), dark()];
-  const throat = on > 0 && jet.throat ? heatLight(jet.throat.k, jet.throat.share) : dark();
+  const bell: [Rgb, Rgb] = wall ? [by.heat(bellHeat(wall, rt, rt, R), 1), by.heat(bellHeat(wall, R, rt, R), 1)] : [dark(), dark()];
+  const throat = on > 0 && jet.throat ? by.heat(jet.throat.k, jet.throat.share) : dark();
   let aft = scale(throat, Math.PI * rt * rt);
   let side = dark();
   if (wall) {
     const n = 12;
     for (let i = 0; i < n; i++) {
       const r = rt + ((i + 0.5) / n) * (R - rt);
-      const L = heatLight(bellHeat(wall, r, rt, R));
+      const L = by.heat(bellHeat(wall, r, rt, R), 1);
       aft = plus(aft, scale(L, (2 * Math.PI * r * (R - rt)) / n));
       side = plus(side, scale(L, (2 * r * b.bell_m) / n));
     }
   }
   let plume: Plume | null = null;
   let round = dark();
-  if (on > 0 && jet.grains) {
+  if (on > 0 && jet.grains && by.gas) {
     const g = jet.grains;
     const tau = g.tau * on;
     // Where the grains hide one another only the near ones are seen.
     const seen = tau > 0 ? (1 - Math.exp(-tau)) / tau : 1;
-    const glow = scale(heatLight(g.k), ((1 - g.albedo) * tau * seen) / (2 * R));
+    const glow = scale(by.heat(g.k, 1), ((1 - g.albedo) * tau * seen) / (2 * R));
     plume = { glow, fade_m: g.fade_m, scatter: (g.albedo * tau * seen) / (2 * R), meets: 1 };
     round = scale(glow, Math.PI * R * R * g.fade_m);
   }
-  if (on > 0 && jet.lines) {
-    const lm = lineLight(jet.lines.w * on, jet.lines.at);
+  if (on > 0 && jet.lines && by.gas) {
+    const lm = by.lines(jet.lines.w * on, jet.lines.at);
     round = scale(lm, 1 / (4 * Math.PI));
     // Spread through a plume that gives light by meetings: its volume so weighted is a cone's first few radii.
     plume = { glow: scale(round, PLUME_SPREAD / (0.5 * Math.PI * R ** 3)), fade_m: Infinity, scatter: 0, meets: 2 };
@@ -173,7 +227,7 @@ export function burnLight(b: Burner, throttle: number): BurnLight {
   let beam_rad = 0;
   if (on > 0 && jet.beam) {
     const { w, um, half_deg, stray } = jet.beam;
-    const lm = lineLight(w * on, [[um * 1000, 1]]);
+    const lm = by.lines(w * on, [[um * 1000, 1]]);
     const area = Math.PI * R * R;
     beam_rad = (half_deg * Math.PI) / 180;
     face = scale(lm, stray / (Math.PI * area));
@@ -238,13 +292,13 @@ interface Burning {
   burn?: number | undefined;
   model: { placed: readonly PlacedPart[]; jets?: readonly DriveJet[]; pose: ShipPose | null; centre_m: V3; radius_m: number };
 }
-const lampsHeld = new WeakMap<object, { throttle: number; lamp: BurnLamp | null }>();
-/** The ships among these that burn, as lamps. */
-export function burning(things: readonly Burning[]): LitBy[] {
+const lampsHeld = { eye: new WeakMap<object, { throttle: number; lamp: BurnLamp | null }>(), heat: new WeakMap<object, { throttle: number; lamp: BurnLamp | null }>() };
+/** The ships among these that burn, as lamps: for the eye, or for the heat they give. */
+export function burning(things: readonly Burning[], as: "eye" | "heat" = "eye"): LitBy[] {
   return things.flatMap((t) => {
     if (!(t.burn! > 0) || !t.model.jets?.length) return [];
-    let h = lampsHeld.get(t.model);
-    if (h?.throttle !== t.burn) lampsHeld.set(t.model, (h = { throttle: t.burn!, lamp: burnLamp(burners(t.model.placed, t.model.jets, t.model.pose).map((b) => ({ b, l: burnLight(b, t.burn!) }))) }));
+    let h = lampsHeld[as].get(t.model);
+    if (h?.throttle !== t.burn) lampsHeld[as].set(t.model, (h = { throttle: t.burn!, lamp: burnLamp(burners(t.model.placed, t.model.jets, t.model.pose).map((b) => ({ b, l: burnLight(b, t.burn!, as === "heat" ? AS_HEAT : BY_EYE) }))) }));
     if (!h?.lamp) return [];
     const p = turnedBy(t.axes as [V3, V3, V3], [0, 1, 2].map((i) => h.lamp!.at[i]! - t.model.centre_m[i]!) as V3);
     return [{ lamp: h.lamp, at: [0, 1, 2].map((i) => t.rel[i]! + p[i]! * t.per_m) as V3, out: turnedBy(t.axes as [V3, V3, V3], h.lamp.out) }];

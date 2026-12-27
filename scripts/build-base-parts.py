@@ -38,6 +38,8 @@ import re
 import sys
 from pathlib import Path
 
+from base_parts_jets import COOLED, JETS
+
 ROOT = Path(__file__).resolve().parent.parent
 SOL = ROOT / "store-packs/sol-today"
 OUT = ROOT / "packs/base-parts/pack.json"
@@ -372,6 +374,7 @@ def real_parts():
             "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "real hardware comes in the size it flew"},
             "maker": e["maker"],
             **mix_of(e),
+            **({"cooled": True} if slug(e["id"]) in {slug(x) for x in COOLED} else {}),
             "energy_from": e["energy_from"],
             "to_read": to_read,
             "credit": GCAT,
@@ -1360,7 +1363,7 @@ def build():
         "provides": {
             "other": {
                 "about": "The parts palette (compound ships, CM13): every part in the one part format (packages/ui-contract/src/parts.ts). Real stages, engines, power sources, arrays, dishes and a bay with the figures they flew with and the year they first flew; generic primitives with geometry only. Physics names only (ruling 14A.5). Built by scripts/build-base-parts.py; do not edit by hand.",
-                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "room_styles": ROOM_STYLES, "weapon_target": WEAPON_TARGET, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
+                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "room_styles": ROOM_STYLES, "weapon_target": WEAPON_TARGET, "jets": JETS, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
                 "sensors": {"about": "Sensor kinds (SN1): one sse-sense instrument each; a part names its kind. A setting's pack adds its own (suites of several instruments, a range band) to the same list.", "kinds": kinds},
                 "sources": SOURCES,
                 "examples": EXAMPLES,

@@ -160,6 +160,12 @@ pub(crate) fn answer(
         out["sensors"] = J::Array(list);
         out["bands"] = json!(bands);
     }
+    if let Some(r) = &recipe {
+        let jets = build::jets(r, parts);
+        if !jets.is_empty() {
+            out["jets"] = json!(jets);
+        }
+    }
     if let Some(t) = totals {
         out["totals"] = serde_json::to_value(t).expect("totals");
     }

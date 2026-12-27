@@ -109,6 +109,8 @@ pub struct ShipParts {
     /// kind replacing an earlier one of the same id. JSON in sse-sense's
     /// shape: `{id, label, instrument | instruments, range_band?, range_m?}`.
     pub sensor_kinds: BTreeMap<String, Value>,
+    /// TV12: what each mix's exhaust is made of, for the light of its engines.
+    pub jets: crate::jets::JetRules,
     /// YD0: the pack each part in force comes from (part id to pack id), so
     /// a kept build can pin its parts packs.
     pub from_pack: BTreeMap<String, String>,
@@ -136,6 +138,9 @@ impl ShipParts {
                 }
                 if let Ok(e) = serde_json::from_value::<Vec<Era>>(p["eras"].clone()) {
                     out.palette.eras = e;
+                }
+                if let Ok(j) = serde_json::from_value::<crate::jets::JetRules>(p["jets"].clone()) {
+                    out.jets = j.over(std::mem::take(&mut out.jets));
                 }
             }
             // Parts a pack holds as files (`builds.parts`, Sol today's).
@@ -199,6 +204,27 @@ impl ShipParts {
         }
         out
     }
+}
+
+/// The light of each engine of a build that has figures to go by (TV12).
+pub fn jets(r: &Recipe, parts: &ShipParts) -> Vec<crate::jets::Jet> {
+    r.parts
+        .iter()
+        .filter_map(|b| {
+            let p = parts
+                .palette
+                .parts
+                .get(&b.part)
+                .filter(|p| p.kind == "engine")?;
+            let p = as_built(p, b);
+            let fig = |k: &str| p.figures.get(k).map(|x| x.v);
+            let (thrust, km_s) = match &b.drive {
+                Some(d) => (d.thrust_n, d.exhaust_km_s),
+                None => (fig("thrust_n")?, fig("exhaust_km_s")?),
+            };
+            crate::jets::shine(&b.key, &p, thrust, km_s * 1000.0, &parts.jets)
+        })
+        .collect()
 }
 
 /// The ship parts in force (the settings door, SD2): base-parts' palette

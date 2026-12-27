@@ -1,9 +1,9 @@
 // Engines burning in space, drawn (TV12): drive-light.ts says what shines and how brightly; this puts it on a ship's
 // bells, behind them, and on the hulls near them. gpu-space-built.ts holds one of these for each ship it draws.
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, Matrix4, Mesh, PlaneGeometry, PointLight, Quaternion, Vector2, Vector3, type PerspectiveCamera } from "three";
+import { AdditiveBlending, NormalBlending, BackSide, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, Matrix4, Mesh, PlaneGeometry, PointLight, Quaternion, Vector2, Vector3, type PerspectiveCamera } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { acos, attribute, dot, exp, float, Fn, frontFacing, length, Loop, max, min, normalize, positionLocal, positionWorld, select, uniform, uv, vec3, vec4 } from "three/tsl";
-import { bellHeat, burnLight, heatLight, luminance, PLUME_SPREAD, towards, type BurnLamp, type BurnLight, type Burner } from "./drive-light.ts";
+import { bellHeat, burnLight, BY_EYE, inInfrared, luminance, JET_AT, jetWidths, PLUME_SPREAD, starGrey, towards, type JetInAir, type BurnLamp, type BurnLight, type Burner } from "./drive-light.ts";
 import { hgPhase, type Rgb } from "./lights.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 
@@ -18,7 +18,7 @@ const PLUME_LONG = 60;
 const PLUME_EDGE = 1.875;
 /** Samples each way from where the sight passes nearest the exit. */
 const STEPS = 24;
-/** Grains a wavelength or so across throw light mostly onward (Henyey-Greenstein's g; fudge register, TV12-grains). */
+/** Grains a wavelength or so across throw light mostly onward (Henyey-Greenstein's g; fudge register, F-TV12-grain-light). */
 const GRAIN_G = 0.6;
 /** Under this many pixels across, an engine is drawn as the point it is. */
 const POINT_PX = 3;
@@ -27,8 +27,9 @@ const DOT_PX = 3;
 /** What the picture's light can hold (half floats stop at 65,504). */
 const MOST = 6e4;
 
-const glowing = (colorNode: Node, side: typeof BackSide | typeof DoubleSide = DoubleSide) => {
-  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side });
+/** Light adds to what is behind it; a mapped grey stands in its place. */
+const glowing = (colorNode: Node, side: typeof BackSide | typeof DoubleSide = DoubleSide, mapped = false) => {
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: mapped ? NormalBlending : AdditiveBlending, side });
   m.colorNode = colorNode as never;
   return m;
 };
@@ -54,6 +55,9 @@ interface Fire {
   meets: { value: number };
   thrown: { value: number };
   eye: { value: Vector3 };
+  /** The jet's widths in air, where `held` is 1. */
+  widths: { value: Vector2 }[];
+  held: { value: number };
   dot: Mesh;
   dotRgb: { value: Vector3 };
   light: BurnLight;
@@ -73,6 +77,8 @@ export interface BurnFrame {
   star: number;
   sun: V3;
   px_per_rad: number;
+  /** In air: each engine's jet, by its part's key. */
+  air?: ReadonlyMap<string, JetInAir> | undefined;
 }
 
 export interface DriveLight {
@@ -82,7 +88,7 @@ export interface DriveLight {
   dispose(): void;
 }
 
-function fire(b: Burner): Fire {
+function fire(b: Burner, mapped: boolean): Fire {
   const group = new Group();
   const [R, rt, L] = [b.r_m, b.throat_m, b.bell_m];
   // Both faces of the wall, a hair off the hull's own so neither flickers through the other.
@@ -90,14 +96,27 @@ function fire(b: Burner): Fire {
   const bellGeom = new LatheGeometry([...wall(1.02), ...wall(0.975).reverse()], SIDES).rotateX(Math.PI / 2);
   bellGeom.setAttribute("heat", new BufferAttribute(new Float32Array(bellGeom.attributes.position!.count * 3), 3));
   const bellGain = uniform(0);
-  const bell = new Mesh(bellGeom, glowing(vec4(min(attribute<"vec3">("heat", "vec3").mul(bellGain), float(MOST)), 1)));
+  const bell = new Mesh(bellGeom, glowing(vec4(min(attribute<"vec3">("heat", "vec3").mul(bellGain), float(MOST)), 1), DoubleSide, mapped));
   const throat = uniform(new Vector3());
-  const throatMesh = new Mesh(new CircleGeometry(rt * 0.97, SIDES).translate(0, 0, -L * 0.98), glowing(vec4(throat, 1)));
+  const throatMesh = new Mesh(new CircleGeometry(rt * 0.97, SIDES).translate(0, 0, -L * 0.98), glowing(vec4(throat, 1), DoubleSide, mapped));
   const face = uniform(new Vector3());
-  const faceMesh = new Mesh(new CircleGeometry(R * 0.97, SIDES), glowing(vec4(face, 1)));
+  const faceMesh = new Mesh(new CircleGeometry(R * 0.97, SIDES), glowing(vec4(face, 1), DoubleSide, mapped));
 
   // The plume, in its exit's radii: light along the sight, summed close together near the exit and further apart away from it.
   const [glow, fade, meets, thrown, eye] = [uniform(new Vector3()), uniform(1), uniform(1), uniform(0), uniform(new Vector3())];
+  const widths = Array.from({ length: JET_AT }, (_, i) => uniform(new Vector2(i, 1)));
+  const gripped = uniform(0);
+  /** How wide it is `z` behind the exit: spreading freely, or as the air lets it. */
+  const across = (z: Node<"float">) => {
+    const inAir = float(widths[0]!.y).toVar();
+    for (let i = 1; i < JET_AT; i++) {
+      const [a, b] = [widths[i - 1]!, widths[i]!];
+      const t = z.sub(a.x).div(max(b.x.sub(a.x), 1e-4)).max(0);
+      // Past the last of them it goes on as it was.
+      inAir.addAssign(b.y.sub(a.y).mul(i === JET_AT - 1 ? t : t.min(1)));
+    }
+    return select(gripped.greaterThan(0.5), inAir, z.mul(PLUME_SPREAD).add(1));
+  };
   const long = PLUME_LONG;
   const cone = new CylinderGeometry(PLUME_EDGE * (1 + PLUME_SPREAD * long), PLUME_EDGE, long, SIDES).translate(0, long / 2, 0).rotateX(Math.PI / 2);
   const lit = Fn(() => {
@@ -114,12 +133,12 @@ function fire(b: Burner): Fire {
       const p = eye.add(d.mul(t));
       // Before the exit there is no plume, and its falling-off would climb without end.
       const back = max(p.z, 0);
-      const wide = back.mul(PLUME_SPREAD).add(1);
+      const wide = across(back).toVar();
       const off = dot(p.xy, p.xy).div(wide.mul(wide).mul(PLUME_EDGE * PLUME_EDGE));
-      const across = max(float(1).sub(off), 0);
+      const inside = max(float(1).sub(off), 0);
       const thin = float(1).div(wide.mul(wide));
       const end = max(float(1).sub(p.z.div(long)), 0);
-      const here = across.mul(across).mul(end).mul(h.mul(g).mul(du)).mul(p.z.greaterThan(0).and(t.greaterThan(0)).select(1, 0));
+      const here = inside.mul(inside).mul(end).mul(h.mul(g).mul(du)).mul(p.z.greaterThan(0).and(t.greaterThan(0)).select(1, 0));
       sum.addAssign(glow.mul(thin.pow(meets)).mul(exp(back.div(fade).negate())).add(thrown.mul(thin)).mul(here));
     });
     return vec4(min(sum, float(MOST)), 1);
@@ -132,12 +151,16 @@ function fire(b: Burner): Fire {
   const spot = new Mesh(new PlaneGeometry(1, 1), glowing(vec4(dotRgb.mul(max(float(1).sub(round.mul(round)), 0)), 1)));
   group.add(bell, throatMesh, faceMesh, plume, spot);
   for (const m of group.children) (m.frustumCulled = false), (m.renderOrder = 1040);
-  return { b, group, bell, bellGain, throat, face, faceMesh, throatMesh, plume, glow, fade, meets, thrown, eye, dot: spot, dotRgb, light: burnLight(b, 0) };
+  return { b, group, bell, bellGain, throat, face, faceMesh, throatMesh, plume, glow, fade, meets, thrown, eye, widths, held: gripped, dot: spot, dotRgb, light: burnLight(b, 0) };
 }
 
-export function driveLight(burners: readonly Burner[]): DriveLight {
+/** `star_k`: in True's infrared, on its star's grey; none, as the eye sees it. */
+export function driveLight(burners: readonly Burner[], star_k: number | null = null): DriveLight {
+  const by = star_k === null ? BY_EYE : inInfrared(star_k);
+  const mapped = star_k !== null;
+  const shown = (c: Readonly<Rgb>, k: number): V3 => (mapped ? [starGrey(c[0]), starGrey(c[1]), starGrey(c[2])] : held(c, k));
   const group = new Group();
-  const fires = burners.map(fire);
+  const fires = burners.map((b) => fire(b, mapped));
   for (const f of fires) group.add(f.group);
   group.visible = false;
   let at = 0;
@@ -145,12 +168,12 @@ export function driveLight(burners: readonly Burner[]): DriveLight {
     if (throttle === at) return;
     at = throttle;
     for (const f of fires) {
-      f.light = burnLight(f.b, throttle);
+      f.light = burnLight(f.b, throttle, by);
       // The heat of the wall, ring by ring.
       const heat = f.bell.geometry.attributes.heat as BufferAttribute;
       const pos = f.bell.geometry.attributes.position!;
       const wall = (f.b.jet.wall_k ?? 0) * throttle ** 0.25;
-      for (let i = 0; i < pos.count; i++) heat.setXYZ(i, ...(wall > 0 ? heatLight(bellHeat(wall, Math.hypot(pos.getX(i), pos.getY(i)), f.b.throat_m, f.b.r_m)) : ([0, 0, 0] as Rgb)));
+      for (let i = 0; i < pos.count; i++) heat.setXYZ(i, ...(wall > 0 ? shown(by.heat(bellHeat(wall, Math.hypot(pos.getX(i), pos.getY(i)), f.b.throat_m, f.b.r_m), 1), 1) : ([0, 0, 0] as Rgb)));
       heat.needsUpdate = true;
     }
   };
@@ -182,16 +205,21 @@ export function driveLight(burners: readonly Burner[]): DriveLight {
         f.throatMesh.visible = !far && !!b.jet.throat;
         f.faceMesh.visible = !far && !!b.jet.beam;
         f.plume.visible = !far && !!l.plume;
-        f.bellGain.value = unit;
-        f.throat.value.set(...held(l.throat, unit));
+        f.bellGain.value = mapped ? 1 : unit;
+        f.throat.value.set(...shown(l.throat, unit));
         if (l.beam_rad > 0) {
           const c = Math.max(-1, Math.min(1, v[2]));
           const k = c > 0 ? Math.exp(-((Math.acos(c) / l.beam_rad) ** 2)) : 0;
-          f.face.value.set(...held([l.face[0] + l.beam[0] * k, l.face[1] + l.beam[1] * k, l.face[2] + l.beam[2] * k], c > 0 ? unit : 0));
+          f.face.value.set(...shown([l.face[0] + l.beam[0] * k, l.face[1] + l.beam[1] * k, l.face[2] + l.beam[2] * k], unit));
+          f.faceMesh.visible &&= c > 0;
         }
         if (l.plume) {
           f.glow.value.set(...held(l.plume.glow, unit * b.r_m));
-          f.fade.value = Math.min(1e6, l.plume.fade_m / b.r_m);
+          const air = o.air?.get(b.jet.key);
+          const wide = jetWidths(air, b.r_m);
+          f.held.value = wide ? 1 : 0;
+          wide?.forEach(([z, r], i) => f.widths[i]!.value.set(z, r));
+          f.fade.value = Math.min(1e6, (wide && air ? air.fade_m : l.plume.fade_m) / b.r_m);
           f.meets.value = l.plume.meets;
           // The star's light thrown on toward the eye, by the angle it turns through.
           to.set(...o.sun).normalize();
@@ -207,7 +235,8 @@ export function driveLight(burners: readonly Burner[]): DriveLight {
           f.dot.scale.setScalar(w);
           f.dot.position.set(...(v.map((x) => x * b.r_m * 0.5) as V3));
           const solid = (Math.PI / 8) * rad * rad;
-          f.dotRgb.value.set(...held(cd, unit / (o.away_m * o.away_m * solid)));
+          const thin = 1 / (o.away_m * o.away_m * solid);
+          f.dotRgb.value.set(...shown([cd[0] * thin, cd[1] * thin, cd[2] * thin], unit));
         }
       }
     },

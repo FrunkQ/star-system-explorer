@@ -1086,8 +1086,7 @@ fn flying_json(
     if let Some(b) = push::push_at(p, at_s, eph) {
         v["burn"] = serde_json::json!({ "throttle": 1.0, "along": b.along });
     } else if let Some(k) = log.kick_near(at_s, KICK_LOOK_S, eph) {
-        v["kick"] =
-            serde_json::json!({ "at_s": k.at_s, "dv_m_s": k.dv_m_s, "along": k.along });
+        v["kick"] = serde_json::json!({ "at_s": k.at_s, "dv_m_s": k.dv_m_s, "along": k.along });
     }
 }
 
