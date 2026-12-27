@@ -63,7 +63,7 @@ Saved answers: no line of `tests/golden/contract.jsonl` moves. `areas/ground.jso
 
 ## What is left
 
-One surface law stays in Rust, `survey.rs::day_hours`, the second row of the table above. `rocks.rs` waits for PR 1378.
+One surface law stays in Rust, `survey.rs::day_hours`, the second row of the table above.
 
 For the second PR, not the first (coordinator, 27 Dec 2026): bases, the "Outside" verdict and `ground.rs::airless_swing` read
 the mean of day and night on airless worlds (about 15 °C on the Moon), while PR 1384 adds `sse_climate::airless::ground_day`
@@ -82,12 +82,12 @@ formation work's faster runner:
 
 | World | Map tiles | Landmarks | Ground close up |
 |---|---|---|---|
-| Mars | 3.90, 4.01 | 1.57, 1.45 | 1.79, 1.84 |
-| Io | 1.24, 1.26 | 0.31, 0.34 | 0.47, 0.54 |
-| Titan | 1.37, 1.33 | 0.32, 0.33 | 0.44, 0.48 |
-| Venus | 2.00, 2.00 | 0.29, 0.29 | 0.66, 0.65 |
+| Mars | 4.94, 5.01 | 1.91, 1.87 | 2.16, 2.20 |
+| Io | 1.51, 1.62 | 0.40, 0.41 | 0.59, 0.52 |
+| Titan | 1.73, 1.76 | 0.38, 0.39 | 0.51, 0.47 |
+| Venus | 2.32, 2.42 | 0.35, 0.34 | 0.79, 0.70 |
 
-About 1% more in all. Before that runner it was 15%, and 55% for Mars close up: the search for each crater's date asks how
+About 1% more in all (27 Dec 2026, against main at 23ca491b; the kernel is 23.15 MiB, 0.04 of it this work). Before that runner it was 15%, and 55% for Mars close up: the search for each crater's date asks how
 many craters the Moon's clock gives some 50 times a crater with only the date changing. `Law::fixed` works the rest out once
 (`laws.rs`: `Fixed`), which is the thing to reach for in any loop like it.
 
