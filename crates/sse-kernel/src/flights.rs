@@ -1027,6 +1027,19 @@ fn aloft_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
     Some(a)
 }
 
+/// Where something in orbit is about the world it circles, and how it moves
+/// about it (UR8): what a picture of the two together is placed by, whatever
+/// scale the rest of the system is drawn to.
+fn near_json(
+    at: &sse_nav::flightlog::At,
+    at_s: i64,
+    eph: &dyn Ephemeris,
+) -> Option<serde_json::Value> {
+    let (r, v) = (at.r_m?, at.v_m_s?);
+    let (rb, vb, _) = eph.body(at.with.as_deref()?, Instant::seconds(at_s))?;
+    Some(serde_json::json!({ "r_m": sub(r, rb), "v_m_s": sub(v, vb) }))
+}
+
 /// Whether a read says the craft is somewhere in its log's span (not before it, gone or unlogged).
 fn flying(kind: &str) -> bool {
     !matches!(kind, "before" | "gone" | "unlogged")
@@ -1091,6 +1104,11 @@ pub(crate) fn ships_at(
             }
             if let Some(a) = log.piece_at(at_s).and_then(|(_, p)| aloft_json(p, at_s)) {
                 v["aloft"] = a;
+            }
+            if at.kind == "orbit" && !stood {
+                if let Some(n) = near_json(&at, at_s, &eph) {
+                    v["near"] = n;
+                }
             }
             ships.push(v);
         } else {
