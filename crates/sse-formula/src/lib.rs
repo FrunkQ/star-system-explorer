@@ -1077,17 +1077,18 @@ impl Parsed {
     /// Run on single numbers (SI), the outputs in order: the physics atoms'
     /// path, with no record of which inputs were read.
     pub fn run_numbers(&self, x: &[f64]) -> Result<Vec<f64>, String> {
-        if let Some(c) = &self.compiled {
-            return c.run(x).map(|(outs, _)| outs);
+        if let Some((outs, _)) = self.compiled.as_ref().and_then(|c| c.run(x)) {
+            return Ok(outs);
         }
         self.walk_numbers(x)
     }
 
     /// [`Parsed::run_numbers`] into `outs` (one place per output): no
-    /// allocation when the formula is compiled; the walk otherwise.
+    /// allocation when the formula is compiled; the walk otherwise, and to
+    /// word a refusal.
     pub fn run_numbers_into(&self, x: &[f64], outs: &mut [f64]) -> Result<(), String> {
-        if let Some(c) = &self.compiled {
-            return c.run_into(x, outs);
+        if (self.compiled.as_ref()).is_some_and(|c| c.run_into(x, outs).is_some()) {
+            return Ok(());
         }
         let v = self.walk_numbers(x)?;
         outs.copy_from_slice(&v);
@@ -1102,8 +1103,7 @@ impl Parsed {
     }
 
     fn run_one(&self, x: &[f64], used: &mut BTreeSet<usize>) -> Result<Vec<f64>, String> {
-        if let Some(c) = &self.compiled {
-            let (outs, bits) = c.run(x)?;
+        if let Some((outs, bits)) = self.compiled.as_ref().and_then(|c| c.run(x)) {
             used.extend((0..self.inputs.len()).filter(|i| bits & (1u64 << i) != 0));
             return Ok(outs);
         }
