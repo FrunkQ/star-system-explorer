@@ -156,6 +156,18 @@ try {
     const wc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const wp = await wc.newPage();
     collectErrors(wp, errors);
+    // Every place Look ahead has stood in its row since it was first drawn. What lands late beside it ("As measured", the
+    // catalogue's note) once slid it 42 px along the row, now and then between a tap's touch and its click, and the tap
+    // did nothing (27 Dec 2026, CI).
+    await wp.addInitScript(() => {
+      const at = (window.lookAheadStood = new Set());
+      const look = () => {
+        const b = document.querySelector(".ahead > button");
+        if (b) at.add(Math.round(b.getBoundingClientRect().x));
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
     await wp.goto(base + "?walk=age-the-sun");
     await wp.waitForSelector('.ahead > button[data-walk-target]', { timeout: 120000 });
     const tapCentre = async (sel) => {
@@ -179,6 +191,9 @@ try {
     await wp.waitForSelector('.guide-walk[data-walk-step="run"]', { timeout: 5000 });
     const after = Number(await box.inputValue());
     assert.ok(after > before + 10, `+20 Gyr tapped during the demonstration sets the age (${before} → ${after})`);
+    await wp.waitForSelector(".motion-say", { timeout: 60000 });
+    const stood = await wp.evaluate(() => [...window.lookAheadStood]);
+    assert.equal(stood.length, 1, `Look ahead stays where it was first drawn, not moved along its row (stood at ${stood.join(", ")} px)`);
     await shot(wp, "phone-walk-tap-in-demo");
     await wc.close();
   }

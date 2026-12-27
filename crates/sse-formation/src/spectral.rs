@@ -230,11 +230,13 @@ const BH_SUPERMASSIVE: f64 = 1.0e5;
 /// log g (cgs) from a mass and radius in SI: log10(G M / R^2) with g in
 /// cm s^-2, G in force.
 pub fn log_g(mass_kg: f64, radius_m: f64) -> f64 {
-    let g = sse_core::constants::g() * mass_kg / (radius_m * radius_m);
+    let g = sse_physics::run("sse.planet.surface_gravity", &[mass_kg, radius_m])
+        .unwrap_or_else(|e| panic!("surface gravity: {e}"))[0];
     m::log10(g * 100.0)
 }
 
 /// Linear in log T between the anchor temperatures, clamped at the ends.
+// plumbing: reading the class table, straight in log temperature
 fn locus_at(row: &[f64; 10], teff: f64) -> f64 {
     let x = m::log10(teff);
     if teff >= LOCUS_T[0] {
@@ -266,6 +268,7 @@ fn luminosity_class(teff: f64, lg: f64) -> (&'static str, f64) {
 }
 
 /// The letter and subclass whose temperature is nearest (in log T) on a scale.
+// plumbing: the nearest row of the class table in log temperature
 fn on_scale(scale: &[(&'static str, [f64; 10])], teff: f64) -> (&'static str, u8) {
     let mut best = (scale[0].0, 0u8, f64::INFINITY);
     let x = m::log10(teff);
@@ -571,6 +574,7 @@ pub struct Sample {
 /// Sweep the life line (initial masses 0.013 to 100 solar, ages 10 kyr to
 /// 13.8 Gyr, solar [Fe/H]) and keep, for every family and kind reached, the
 /// middle one of the stars that land there (ordered by mass, then age).
+// plumbing: an even grid in logs over masses and ages
 pub fn samples() -> Vec<Sample> {
     let mut hits: std::collections::BTreeMap<(usize, String), Vec<Sample>> = Default::default();
     for i in 0..=48 {

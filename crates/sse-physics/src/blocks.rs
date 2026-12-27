@@ -115,6 +115,9 @@ impl Atom for InForce {
     fn eval_into(&self, inputs: &[f64], params: &[f64], out: &mut [f64]) -> Result<(), AtomError> {
         self.inner.eval_into(inputs, self.settings(params), out)
     }
+    fn fixed(&self, inputs: &[Option<f64>], params: &[f64]) -> Option<sse_flow::FixedAtom> {
+        self.inner.fixed(inputs, self.settings(params))
+    }
     fn eval_many(
         &self,
         inputs: &[&[f64]],
@@ -174,6 +177,9 @@ impl Atom for Shared {
     }
     fn eval_into(&self, inputs: &[f64], params: &[f64], out: &mut [f64]) -> Result<(), AtomError> {
         self.0.eval_into(inputs, params, out)
+    }
+    fn fixed(&self, inputs: &[Option<f64>], params: &[f64]) -> Option<sse_flow::FixedAtom> {
+        self.0.fixed(inputs, params)
     }
     fn eval_many(
         &self,

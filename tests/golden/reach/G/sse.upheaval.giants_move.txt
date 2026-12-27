@@ -1,0 +1,1 @@
+G follows {"block":"sse.upheaval.giants_move","reads":[],"uses_it":false}
