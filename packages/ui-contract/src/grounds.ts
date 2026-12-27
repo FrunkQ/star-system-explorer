@@ -18,7 +18,8 @@ export interface GroundCandidate {
   name: string;
   picture: string;
   caption?: string;
-  here?: { scope: string; about: string };
+  /** `ground`: the world it was taken standing on, whose placed things may all be in the picture. */
+  here?: { scope: string; about: string; ground?: string };
 }
 
 /** A set of postcards from a pack (`sse.postcards/1`, PC6): its id and its postcards. */
@@ -41,7 +42,7 @@ export function campaignGrounds(
       id: b.id,
       name: b.name,
       picture,
-      here: { scope: b.scope, about: b.pose?.about ?? b.selected ?? b.scope },
+      here: { scope: b.scope, about: b.pose?.about ?? b.selected ?? b.scope, ...(b.site ? { ground: b.world ?? b.selected ?? b.scope } : {}) },
     });
   }
   return out;
@@ -105,12 +106,12 @@ export function groundCandidates(
 export function pickGround(
   list: readonly GroundCandidate[],
   turn: number,
-  knows: (scope: string, about: string) => boolean | null,
+  knows: (scope: string, about: string, ground?: string) => boolean | null,
 ): HeldGround | null {
   const n = list.length;
   for (let i = 0; i < n; i++) {
     const c = list[(((turn + i) % n) + n) % n]!;
-    if (c.here && knows(c.here.scope, c.here.about) !== true) continue;
+    if (c.here && knows(c.here.scope, c.here.about, c.here.ground) !== true) continue;
     return {
       id: c.id,
       name: c.name,

@@ -1,0 +1,44 @@
+# Placed things start as the game master's own secret
+
+From the test of SSE4 as GM and player, 27 Dec 2026: a wreck the GM had just hidden was on the players' list in the
+first minute. Alex chose, on a card the same day, "Only I know, until I reveal it", which reverses question 6 of the
+secrets design (section 9). `PLACED_IS_KNOWN` in `ui-contract/src/by-hand.ts` is the one place to turn it back.
+
+## How a thing starts hidden
+
+- `create`, `make_thing` and `adopt_dressing` take `known`: `"gm_only"`, or the address of another thing. It is written
+  in the thing's own first event, so no player's screen is sent it even for a moment. Left out, all is as before:
+  generated worlds and stars are untouched.
+- `"gm_only"` writes `observe.view.players`: what every audience of players sees until told more, seats added later
+  included. An address writes `observe.with`: as known as that thing until it has a grant of its own. A place goes with
+  the construct it was made for, and the rest of a base with its first piece, so one press shows or hides them all.
+- Order at each level: the audience's own grant, a tag grant, the players' start, then the thing it goes with, else its
+  parent. "This and what is in it" reaches things that carry a start of their own.
+- Making a hidden ship the party's ship reveals it to the table.
+
+## What reaches a player
+
+- `share.svelte.ts` checks every send for each role before it leaves (`ui-contract/src/players-see.ts` `forAudience`):
+  selection, world, camera, landing and what stands round it. What the role does not know is left out; a place that is
+  itself a secret shows a blank screen. While the kernel is being asked, a screen keeps what it had.
+- `ships_at` for players no longer names a hidden carrier or place a known ship is at. A data view chosen by a screen
+  no longer lifts a GM-only thing.
+- A postcard taken on the ground goes behind a held screen only for a role that knows everything placed on that world.
+- An ordinary player's screen still replays the campaign's record ("hidden, not secret", as the design says): its kernel
+  tells it nothing, but the name is in the record it holds. Only a sealed seat never receives it.
+- Not changed: worlds and systems placed by hand, and links and lights, which already start GM only.
+
+## The rest
+
+- The Switchboard says "Sent", and why, when players get little: they do not know what was picked, they know no orbits,
+  no world is picked, or the photograph is kept from them.
+- Choosing a desk, Escape and the browser's Back put the Switchboard away, to the view it was opened over.
+- F on Play hides the frame's foot (words, chips, shutter) and the ground's walk and film bars.
+- The landing map marks what is on the world's record with squares, open where players know of nothing there.
+- A postcard on the ground is kept by its site; the Land screen keeps no camera.
+
+## Checks
+
+`start_hidden_tests.rs`; `players-see.test.ts`; `by-hand.test.ts`; `tests/ui/placed-secret.test.ts` (a sealed screen's
+wire, an ordinary screen's reads); `tests/ui/placed-secret.e2e.mjs` (the GM window's wire, the player's page, and each
+fault above).

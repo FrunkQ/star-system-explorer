@@ -19,7 +19,7 @@ const WINDS = ["east", "north-east", "north", "north-west", "west", "south-west"
 
 /** `adopt`: the world's own call that the first piece answers. `from`: where someone stands, metres east and north of
  * `middle`, kept clear. `just_there`: the spot was chosen for its shape. Else on a slope it goes to the levellest ground near, and `moved` says where, in words. */
-export async function putBase(session: ViewSession, workspace: Workspace, o: { label: string; pieces: readonly SetPiece[]; world: World; middle: GroundSpot; palette: PartsPalette; adopt?: string; from?: { x: number; y: number }; just_there?: boolean }): Promise<Awaited<ReturnType<typeof putConstructs>> & { moved?: string }> {
+export async function putBase(session: ViewSession, workspace: Workspace, o: { label: string; pieces: readonly SetPiece[]; world: World; middle: GroundSpot; palette: PartsPalette; adopt?: string; from?: { x: number; y: number }; just_there?: boolean; /** Left out: `PLACED_IS_KNOWN`. */ players_know?: boolean }): Promise<Awaited<ReturnType<typeof putConstructs>> & { moved?: string }> {
   const reach = Math.max(...o.pieces.map((p) => Math.hypot(p.east_m, p.north_m) + groundReach(p.recipe, o.palette)));
   const over = Math.min(90, Math.max(30, groundReach(o.pieces[0]!.recipe, o.palette)));
   const system = systemOfPlace(o.world.world);
@@ -37,6 +37,6 @@ export async function putBase(session: ViewSession, workspace: Workspace, o: { l
     };
   });
   // One place marks the whole of it: the rest stand at theirs without a mark of their own on the map.
-  const r = await putConstructs(session, workspace, { name: o.label, set, since_present_s: await putAt(session, workspace), one_place: true });
+  const r = await putConstructs(session, workspace, { name: o.label, set, since_present_s: await putAt(session, workspace), one_place: true, ...(o.players_know !== undefined ? { players_know: o.players_know } : {}) });
   return moved ? { ...r, moved } : r;
 }

@@ -10,7 +10,8 @@
   import { untrack } from "svelte";
   import { planOfBuild, type BuildRecipe } from "../../../renderer/src/index.ts";
   import BaseBlocks from "./BaseBlocks.svelte";
-  import { designById, readPartsFile, type PartsPalette, BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, craftStateOf, STATE_FIELD, type ShipState, stateWay, packShipDesigns, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import WhoKnows from "./WhoKnows.svelte";
+  import { designById, PLACED_IS_KNOWN, readPartsFile, type PartsPalette, BOOKKEEPING, ageYears, fromPresent, PRESENT_S, PICTURE_FIELDS, FUEL_FIELDS, KG_PER_T, MANIFEST_WORDS, PERSON, CARGO, aboardLog, flightLines, LOG_RANK, entryFrom, type AboardEntry, type RecordRead, IN_SYSTEM_SHIPS, navShipOf, shipChoices, buildOf, designRefOf, aboardOf, craftStateOf, STATE_FIELD, type ShipState, stateWay, packShipDesigns, secondsToYears, DESIGN_FIELD, type NavShip, byKind, constructsIn, factOf, kindOf, placeHash, knownAt, shipLog, systemShort, templateOf, eyesShow, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownLandmark, type KnownTo as KnownRead, type ConstructTemplate, type Json, type ShipLogEntry, type PlayerSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { KnownTo, dateWords, defaultCalendar, fromPackCalendar, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { fieldWords, valueWords } from "./words.ts";
   import { Aboard, Picture } from "../../manifest/src/index.ts";
@@ -70,6 +71,7 @@
   let choice = $state<string | null>(null);
   let under = $state<string>("");
   let newName = $state("");
+  let newKnown = $state(PLACED_IS_KNOWN);
   let busy = $state(false);
   // Where it goes: the world in view when there is one, else the system itself.
   function openAdd() {
@@ -79,12 +81,13 @@
     under = sel ?? scene.system;
     choice = null;
     newName = "";
+    newKnown = PLACED_IS_KNOWN;
   }
   const chosen = $derived(templates.find((t) => t.id === choice) ?? null);
   async function add() {
     if (!chosen) return;
     busy = true;
-    const r = await session.createFrom?.({ template: chosen.id, under, ...(newName.trim() ? { name: newName.trim() } : {}), at_s: await campaignAt() });
+    const r = await session.createFrom?.({ template: chosen.id, under, ...(newName.trim() ? { name: newName.trim() } : {}), ...(newKnown ? {} : { known: "gm_only" }), at_s: await campaignAt() });
     busy = false;
     if (!r) return;
     if (!r.ok) return void (note = r.message);
@@ -293,6 +296,8 @@
     const nav = navOf(s);
     if (!nav || !ws.setParty) return;
     ws.setParty(isParty(s) ? null : { ship: s.address, name: nameOf(s), nav, at: parentOf(s.address) });
+    // Players travel in it, so they know of it.
+    if (isParty(s) && landmarkOf(s.address) === "gm_only") void setKnownOf(s.address)({ audience: "everyone", landmark: "known", scope: "this" });
     note = isParty(s) ? `${nameOf(s)} is the party's ship: Voyages starts where it is, and Land lands it.` : `The party has no ship.`;
   }
   const bodyAt = (a: string) => {
@@ -336,6 +341,7 @@
         {/each}
         <div class="row">
           <button type="button" class="go" disabled={!chosen || busy} onclick={add} data-add>{chosen ? `Add ${chosen.label}` : "Pick one"}</button>
+          <WhoKnows bind:known={newKnown} />
           <span class="small muted">{chosen ? `From ${chosen.pack}. Its facts start as the template gives them; edit any of them after.` : ""}</span>
         </div>
       </section>

@@ -1,0 +1,94 @@
+// What one role is really told by a send (Alex's table test, 27 Dec 2026). The board routes the GM's own view; before it
+// leaves the GM's machine everything in it that names a thing is checked against what that role knows (the kernel's
+// `scene` for its audience, the one knowledge system), and a thing it does not know is left out. The same reads say in
+// words when a role would get next to nothing, so the Switchboard never says "Showing Samsa" of an empty picture.
+import { fact, type PlayerScene } from "./player-scene.ts";
+import { ORBIT_SCREEN, type LandingShow } from "./landing.ts";
+import type { Shown, ShownPlace } from "./seat.ts";
+
+/** A scene as one audience is given it, or null while it is being read. */
+export type Look = (audience: string, scope: string) => PlayerScene | null;
+
+const has = (s: PlayerScene, address: string) => s.subjects.some((x) => x.address === address);
+
+/**
+ * Is this a thing `audience` may hear of: true, false when only the GM knows of it, null while it is being asked. What
+ * the GM's own scene does not hold either (a galaxy, a place on no list) is nobody's secret.
+ */
+export function maySee(look: Look, audience: string, scope: string, address: string): boolean | null {
+  if (audience === "gm" || !address.startsWith("u:")) return true;
+  const here = look(audience, scope);
+  if (!here) return null;
+  if (has(here, address)) return true;
+  const gm = look("gm", address);
+  const own = look(audience, address);
+  if (!gm || !own) return null;
+  return !has(gm, address) || has(own, address);
+}
+
+/** A send as one audience may have it: null while what it knows is being asked. */
+export function forAudience(s: Shown, audience: string, look: Look): Shown | null {
+  if ("off" in s || audience === "gm") return s;
+  let asking = false;
+  const ok = (address: string | null | undefined) => {
+    if (!address) return true;
+    const r = maySee(look, audience, s.scope, address);
+    if (r === null) asking = true;
+    return r !== false;
+  };
+  // A place that is itself a secret shows nothing at all, and does not say why.
+  const placeOk = ok(s.scope);
+  const landing = s.landing as unknown as LandingShow | undefined;
+  const built = landing?.built?.filter((b) => ok(b.id));
+  const worldOk = [s.selected, s.world, landing?.body].map(ok).every(Boolean);
+  const cameraOk = ok(s.pose?.about);
+  if (asking) return null;
+  if (!placeOk) return { off: true };
+  let out: ShownPlace = s;
+  if (!worldOk || !cameraOk) {
+    // The words, the camera and whatever was said of the thing go with it; the place round it stays.
+    const { title: _title, pose: _pose, world: _world, site: _site, air: _air, ship: _ship, landing: _landing, screen: _screen, photo: _photo, ...rest } = s;
+    out = { ...rest, selected: null };
+  } else if (landing?.built && built!.length !== landing.built.length) out = { ...s, landing: { ...landing, built } as unknown as ShownPlace["landing"] };
+  return out;
+}
+
+/** Nothing a send named reaches this audience? Used to say so to the GM. */
+const leftOut = (sent: ShownPlace, got: Shown) => "off" in got || (!!sent.selected && !got.selected) || (!!sent.pose && !got.pose);
+
+/** Whether an audience can place anything round the star on the chart it is sent (PlayerChart reads the same fact). */
+export function canPlaceWorlds(scene: PlayerScene): boolean {
+  return scene.subjects.some((s) => {
+    if (s.address === scene.scope) return false;
+    const f = fact(s, "orbit.semi_major_axis");
+    return typeof f?.value === "number" || !!f?.band;
+  });
+}
+
+/**
+ * What an audience gets of a send when it is less than the GM would think: one short clause for after its name, or null
+ * when the picture arrives. `sent` is the send as the wire has it (its part and screen named).
+ */
+export function playersGet(sent: Shown, audience: string, look: Look): string | null {
+  if ("off" in sent || audience === "gm") return null;
+  const got = forAudience(sent, audience, look);
+  if (!got) return null;
+  if (leftOut(sent, got)) return "they do not know what you picked, so it is left out";
+  if ("off" in got || got.photo) return null;
+  if (got.photo_withheld) return "the photograph is kept from them";
+  if (got.landing) return null;
+  if (got.screen === ORBIT_SCREEN) return got.selected ? null : "no world is picked, so they see none";
+  if (got.screen || !got.part || !/\.(chart|system-3d)$/.test(got.part)) return null;
+  const scene = look(audience, got.scope);
+  if (!scene || canPlaceWorlds(scene)) return null;
+  return scene.subjects.length > 1 ? "they know no orbits here yet, so they see the star alone" : "they know nothing here but the star";
+}
+
+/** Has this audience been told of everything a GM set down on a world? A picture taken on its ground may show any of it. */
+export function knowsAllPlaced(look: Look, audience: string, world: string): boolean | null {
+  if (audience === "gm") return true;
+  const gm = look("gm", world);
+  const own = look(audience, world);
+  if (!gm || !own) return null;
+  return gm.subjects.every((s) => has(own, s.address) || /^body:/.test(s.address.slice(s.address.lastIndexOf("/") + 1)));
+}

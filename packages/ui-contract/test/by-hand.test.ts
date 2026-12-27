@@ -10,6 +10,7 @@ import { commitFields, undoEdit } from "../src/edit.ts";
 import { poisFromPlaces } from "../src/points-of-interest.ts";
 import { bearingTo, drawAt, firstHeightKm, mapPointAt, nearestPlaced, parkPiece, placedFormation, placeWords, pointNear, positionEdits, putConstructs, SCATTER_MOST, scatterSpots, spotBeside, starAloneSave, templatesFor, type ConstructPlace } from "../src/by-hand.ts";
 import { layoutSystems, readCampaignSystems } from "../src/your-systems.ts";
+import { knownAt } from "../src/known.ts";
 import { constant } from "../src/sheet.ts";
 import type { ConstructTemplate } from "../src/constructs.ts";
 import { plainWorkspace } from "./workspace.ts";
@@ -109,7 +110,7 @@ test("afloat in a world's air: one log piece at a pressure and a place, and word
 test("through the kernel: a system placed on the map, its star alone placed beside it, a station parked round its star", async () => {
   const k = nodeKernel();
   try {
-    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, [pack("base-physics"), pack("base-time"), pack("near-future")]);
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, [pack("base-physics"), pack("base-time"), pack("near-future"), JSON.parse(readFileSync(new URL("../../shell/src/documents/kestrel.player-data.pack.json", import.meta.url), "utf8"))]);
     const ws = plainWorkspace();
     const at = { x: 3, y: -4, z: 0.5 };
     // The typed name seeds the system. About one Sun-like disc in six leaves belts and no planets (4 of 24 names,
@@ -222,6 +223,23 @@ test("through the kernel: a system placed on the map, its star alone placed besi
     assert.deepEqual([...(await stands()).keys()].sort(), ["Halden base", "Halden pad"]);
     await undoEdit(s, ws);
     assert.equal((await stands()).size, 0, "one Undo takes both back");
+    // Put down as only the game master's: nothing a player is told names it, its place or what stands by it, and one
+    // press on the first shows them all.
+    const world_known = await s.send({ kind: "set_known", address: world.address, audience: "everyone", landmark: "known", scope: "this", ...knownAt(ws) });
+    assert.equal(world_known.status, "applied", JSON.stringify(world_known));
+    const den = await putConstructs(s, ws, { name: "Den", set: [{ from: design("ground-base"), name: "Den", at: spot }, { from: design("landing-pad"), name: "Den pad", at: { ...w, ground: spotBeside({ lat_deg: 4, lon_deg: 20 }, radius_m, 70, 45) } }], since_present_s: when, one_place: true, players_know: false });
+    assert.ok(den.ok, JSON.stringify(den));
+    const told = async () => {
+      const [scene, ships] = await Promise.all([s.scene(sys, { audience: "everyone" }), s.shipsAt!({ at_s: when, audience: "everyone", system: sys })]);
+      assert.ok(scene.ok && ships.ok);
+      const text = JSON.stringify([scene.scene.subjects, ships.ships]);
+      return [...den.made, ...den.places].filter((a) => text.includes(`"${a}"`)).length;
+    };
+    assert.equal(await told(), 0, "no player hears of it");
+    const shown = await s.send({ kind: "set_known", address: den.made[0]!, audience: "everyone", landmark: "known", scope: "this", ...knownAt(ws) });
+    assert.equal(shown.status, "applied", JSON.stringify(shown));
+    // The stock data views tell players nothing of a place as such, so what is told is what stands there.
+    assert.equal(await told(), 2, "one press shows the base and its pad");
   } finally {
     await k.close();
   }

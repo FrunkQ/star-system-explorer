@@ -12,17 +12,20 @@
   import Afloat from "./Afloat.svelte";
   import BasePicture from "./BasePicture.svelte";
   import FloorPlan from "./FloorPlan.svelte";
+  import WhoKnows from "./WhoKnows.svelte";
   import { plainJson, putAt, putBase } from "./put-base.ts";
   import { fuelled, POWER_CHOICES } from "./power-choice.ts";
 
-  let { session, workspace, place: start, star, taken = [], onadded }: {
+  let { session, workspace, place: start, star, taken = [], known = $bindable(), onadded }: {
     session: ViewSession;
     workspace: Workspace;
     place: ConstructPlace;
     star: string;
     /** Where something stands on this world already. */
     taken?: readonly { lat_deg: number; lon_deg: number }[];
-    onadded: (address: string, words: string) => void;
+    /** Whether players know of what is put there. */
+    known: boolean;
+    onadded: (address: string, words: string, secret?: boolean) => void;
   } = $props();
 
   const world = untrack(() => (start.around === "world" ? start : null));
@@ -205,7 +208,7 @@
         const here = await findSite(session, { address: world.world, radius_m: world.radius_m, label: world.label }, rules.purposes.find((p) => p.id === o.purpose)?.sites, seed + i, gone);
         const got = await onGround(o, await readBaseSpot(session, world.world, here.spot.lat_deg, here.spot.lon_deg, workspace.time?.view_s), here.spot);
         gone.push(here.spot);
-        r = typeof got === "string" ? got : await putBase(session, workspace, { label: title, pieces: got.pieces, world, middle: got.crater?.at ?? here.spot, just_there: !!got.crater, palette: palette!, adopt: c.id });
+        r = typeof got === "string" ? got : await putBase(session, workspace, { label: title, pieces: got.pieces, world, middle: got.crater?.at ?? here.spot, just_there: !!got.crater, palette: palette!, adopt: c.id, players_know: known });
       } else {
         const got = await inOrbit(downOnIt(c) ? { ...o, aloft: { bar: 0, lat: 0, fill: "" } } : o);
         // Each on its own part of the round, so two ports never share a spot.
@@ -224,7 +227,7 @@
   async function putOrbital(o: MadeOrbital, title: string, at: ConstructPlace, adopt?: string) {
     const built = plainJson(o.recipe ? { build: { ...o.recipe, name: title } } : o.station!);
     const from = adopt ? { adopt, made: built } : { design: { id: "base-colony", kind: "station", label: title, made: built } };
-    return putConstructs(session, workspace, { name: title, set: [{ from, name: title, at }], since_present_s: await putAt(session, workspace) });
+    return putConstructs(session, workspace, { name: title, set: [{ from, name: title, at }], since_present_s: await putAt(session, workspace), players_know: known });
   }
 
   // ── By hand ──
@@ -269,14 +272,14 @@
       const west = Math.max(...made.pieces.map((p) => groundReach(p.recipe, palette!) - p.east_m));
       const middle = made.crater ? made.crater.at : site.by || siteSeed > 1 ? site.spot : spotBeside(site.spot, world.radius_m, west + 15, 0);
       at = { ...world, ground: middle };
-      r = await putBase(session, workspace, { label, pieces: made.pieces, world, middle, palette: palette!, ...(made.crater ? { just_there: true } : middle === site.spot ? {} : { from: { x: -west - 15, y: 0 } }), ...(order ? { adopt: order.from.id } : {}) });
+      r = await putBase(session, workspace, { label, pieces: made.pieces, world, middle, palette: palette!, players_know: known, ...(made.crater ? { just_there: true } : middle === site.spot ? {} : { from: { x: -west - 15, y: 0 } }), ...(order ? { adopt: order.from.id } : {}) });
     } else if (orbital) {
       at = world ? { ...world, ground: undefined, ...(orbital.aloft ? { aloft: orbital.aloft } : {}) } : start;
       r = await putOrbital(orbital, label, at, order?.from.id);
     } else return void (busy = false);
     busy = false;
     if (!r.ok) return void (problem = r.made.length ? `Not all of it was put there: ${r.message}. Undo takes back what was.` : r.message);
-    onadded(r.made[0]!, `${label} ${made && site?.by ? `${site.words} on ${world!.label}` : placeWords(at, star, (a) => `${sayNumber(a, 3)} AU`)}${r.moved ? `, ${r.moved}` : ""}`);
+    onadded(r.made[0]!, `${label} ${made && site?.by ? `${site.words} on ${world!.label}` : placeWords(at, star, (a) => `${sayNumber(a, 3)} AU`)}${r.moved ? `, ${r.moved}` : ""}`, !known);
   }
   const summary = $derived(made ? made.plan.rooms.length : 0);
 </script>
@@ -363,6 +366,7 @@
         {#if !byHand}<button type="button" class="quiet" onclick={fromNothing} data-base-from-nothing>Start from one block</button>{/if}
       {/if}
       <button type="button" class="go" disabled={busy || looking || (!made && !orbital)} onclick={put} data-base-put>{busy ? "Putting it there…" : `Put ${label} there`}</button>
+      <WhoKnows bind:known />
     </div>
     {#if problem}<p class="problem" role="alert" data-base-problem>{problem}</p>{/if}
   {/if}

@@ -27,6 +27,34 @@ impl Kernel {
         })
     }
 
+    /// The fact a thing made with `known` carries from its first event, so no
+    /// player's screen is ever sent it in between (`create`, `make_thing`,
+    /// `adopt_dressing`): `gm_only`, or the address of a thing already there
+    /// that it is as known as. Showing it later is a dated reveal.
+    pub(crate) fn starts_known(
+        &mut self,
+        known: Option<&str>,
+    ) -> Result<Option<(String, String)>, Response> {
+        match known {
+            None => Ok(None),
+            Some("gm_only") => {
+                let view = self.observe.setup.as_ref().map_or_else(
+                    || sse_observe::GM_ONLY_VIEW.to_string(),
+                    |s| s.landmarks().gm_only,
+                );
+                Ok(Some((sse_observe::players_field(), view)))
+            }
+            Some(x) if x.contains(':') => {
+                let with = self.known_address(x)?;
+                Ok(Some((sse_observe::KNOWN_WITH.into(), with.to_string())))
+            }
+            Some(x) => Err(bad(
+                "bad_landmark",
+                format!("{x:?}: a new thing starts gm_only, or as known as another (its address)"),
+            )),
+        }
+    }
+
     fn known_address(&mut self, address: &str) -> Result<Address, Response> {
         let a: Address = address
             .parse()
@@ -263,7 +291,11 @@ impl Kernel {
                         .facts
                         .iter()
                         .filter(|(x, f)| {
-                            **x != a && a.contains(x) && (field.is_some() || f.contains_key(&key))
+                            **x != a
+                                && a.contains(x)
+                                && (field.is_some()
+                                    || f.contains_key(&key)
+                                    || f.contains_key(&sse_observe::players_field()))
                         })
                         .filter(|(_, f)| {
                             field.is_none_or(|fd| f.contains_key(fd) || f.contains_key(&key))

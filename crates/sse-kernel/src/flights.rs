@@ -979,6 +979,29 @@ fn ship_json(
     v
 }
 
+/// A ship as an audience hears of it: what it is docked at, or the place it
+/// stands at, is not named when they have not been shown that (`shown`, the
+/// addresses they know; none for the game master).
+fn keep_back(mut v: serde_json::Value, shown: Option<&[String]>) -> serde_json::Value {
+    let Some(shown) = shown else { return v };
+    let secret = |x: &serde_json::Value| {
+        x.as_str()
+            .is_some_and(|a| a.starts_with("u:") && !shown.iter().any(|s| s == a))
+    };
+    if v.get("with").is_some_and(secret) {
+        v["with"] = serde_json::Value::Null;
+        // The log's own words name it too.
+        v["words"] = v["kind"].clone();
+    }
+    if let Some(g) = v.get_mut("ground").and_then(|g| g.as_object_mut()) {
+        let known = |x: &serde_json::Value| shown.iter().any(|s| x == s.as_str());
+        if !g.get("place").is_none_or(known) {
+            g.remove("place");
+        }
+    }
+    v
+}
+
 /// Where on the ground a landed craft stands (CP1): its latitude and
 /// longitude, the made place it is at, and what wrecked it, when it is one.
 fn ground_json(p: &Piece) -> Option<serde_json::Value> {
@@ -1092,9 +1115,10 @@ pub(crate) fn ships_at(
             if let Some(a) = log.piece_at(at_s).and_then(|(_, p)| aloft_json(p, at_s)) {
                 v["aloft"] = a;
             }
-            ships.push(v);
+            ships.push(keep_back(v, shown));
         } else {
-            elsewhere.push(ship_json(&cs, &log.name, "record", &at, false));
+            let v = ship_json(&cs, &log.name, "record", &at, false);
+            elsewhere.push(keep_back(v, shown));
         }
     }
     // Held logs: those travelling are listed; those at a world are gathered there as counts.

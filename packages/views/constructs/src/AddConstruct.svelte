@@ -10,8 +10,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import BaseMaker from "./BaseMaker.svelte";
+  import WhoKnows from "./WhoKnows.svelte";
   import { plainJson } from "./put-base.ts";
-  import { byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, packDesigns, packGroups, placeWords, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type ConstructPlace, type DesignGroup, keptSet, type KeptSet, type ShipDesign, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { byKind, firstHeightKm, GROUND_KINDS, kindOfDesign, packDesigns, packGroups, placeWords, PLACED_IS_KNOWN, poisFromPlaces, PRESENT_S, putConstructs, readPartsFile, sayNumber, scatterSpots, SCATTER_MOST, sincePresent, spotBeside, systemOfPlace, templatesFor, type ConstructPlace, type DesignGroup, keptSet, type KeptSet, type ShipDesign, type ConstructTemplate, type GroundSpot, type Json, type MadeFrom, type PointOfInterest, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
   import { settleSet } from "../../../renderer/src/index.ts";
 
   let {
@@ -28,7 +29,8 @@
     place: ConstructPlace;
     /** The star's name, for the words. */
     star: string;
-    onadded: (address: string, words: string) => void;
+    /** `secret`: only the game master knows of it as yet. */
+    onadded: (address: string, words: string, secret?: boolean) => void;
     oncancel?: () => void;
   } = $props();
 
@@ -108,6 +110,7 @@
   });
   const place = $derived<ConstructPlace>(start.around === "star" ? { ...start, a_au: Number(a_au) || start.a_au } : { ...start, height_km: Math.max(0, Number(height_km) || 0), ground: ground ? spot : undefined });
   let name = $state("");
+  let known = $state(PLACED_IS_KNOWN);
   let busy = $state(false);
   let problem = $state<string | null>(null);
   const au = (a: number) => `${sayNumber(a, 3)} AU`;
@@ -138,13 +141,14 @@
       name: label,
       ...(set ? { set, one_place: !!chosen.stands } : { from: chosen.from, at: spots }),
       since_present_s: at_s,
+      players_know: known,
       ...(ground && wrecked ? { wrecked: cause.trim() } : {}),
       taken: new Set(marked.map((p) => p.id.replace(/^@/, ""))),
     });
     busy = false;
     const words = `${spots.length > 1 ? `${spots.length} of ${label}` : label} ${placeWords(place, star, au)}${settled?.says.length ? `, ${settled.says.join("; ")}` : ""}`;
     if (!r.ok) return void (problem = r.made.length ? `${words}: not all of it was put there: ${r.message}. Undo takes back what was.` : r.message);
-    onadded(r.made[0]!, words);
+    onadded(r.made[0]!, words, !known);
   }
 </script>
 
@@ -155,7 +159,7 @@
     <button type="button" class="how" aria-pressed={making} onclick={() => (making = true)} data-construct-make>{world ? "Lay out a base or station" : "Lay out a station"}</button>
   </div>
   {#if making}
-    <BaseMaker {session} {workspace} {place} {star} taken={marked} {onadded} />
+    <BaseMaker {session} {workspace} {place} {star} taken={marked} bind:known {onadded} />
   {:else if failed}
     <p class="problem" role="alert">{failed}</p>
   {:else if !templates}
@@ -238,6 +242,7 @@
     {#if split.needWorld.length}<p class="muted small" data-construct-need-world>{split.needWorld.length} {split.needWorld.length === 1 ? "site goes" : "sites go"} on a world's ground: drop the ghost on a world to put one there.</p>{/if}
     <div class="row">
       <button type="button" class="go" disabled={!chosen || busy} onclick={add} data-construct-add>{busy ? "Adding…" : chosen ? `Add ${chosen.label}` : "Pick one"}</button>
+      <WhoKnows bind:known />
       {#if oncancel}<button type="button" class="quiet" onclick={oncancel}>Cancel</button>{/if}
       <span class="small muted">{chosen ? `From ${chosen.pack}. Change any of its facts after, and fly it from Voyage.` : ""}</span>
     </div>
