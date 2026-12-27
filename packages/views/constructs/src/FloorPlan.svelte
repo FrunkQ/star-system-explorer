@@ -35,7 +35,7 @@
   } = $props();
 
   const parts = $derived(new Map(palette.parts.map((p) => [p.id, p])));
-  const blocks = $derived(palette.parts.filter((p) => p.shape.look === "room" && p.kind !== "truss" && p.id !== "room-loft")); // bare structure is nobody's room
+  const blocks = $derived(palette.parts.filter((p) => p.shape.look === "room" && !/^(launch-|works-(hoop|lift)$|room-loft$)/.test(p.id))); // bare structure is nobody's room
   const xy = (v: number) => drawn(v, 3);
   const short = (name: string) => name.replace(/,.*$/, "").replace(/ module$/, "").replace(/^./, (c) => c.toUpperCase());
 
