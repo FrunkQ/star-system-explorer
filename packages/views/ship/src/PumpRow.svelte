@@ -67,7 +67,7 @@
     <p><label><span class="lbl">From</span>
         <select disabled={busy} value={back ? "on" : "held"} onchange={(e) => { back = e.currentTarget.value === "on"; asked = null; }} data-pump-from><option value="held">{name(held)}</option><option value="on">{name(on)}</option></select></label>
       <span class="lbl">to</span> <b>{name(to)}</b></p>
-    <p><label><input type="number" min="0" max={most} step="any" value={Number((asked ?? most).toFixed(3))} oninput={(e) => (asked = Math.max(0, e.currentTarget.valueAsNumber || 0))} aria-label="Propellant to move, tonnes" data-pump-t /> tonnes</label>
+    <p><label><input type="number" min="0" max={most} step="any" value={Math.round((asked ?? most) * 1000) / 1000} oninput={(e) => (asked = Math.max(0, e.currentTarget.valueAsNumber || 0))} aria-label="Propellant to move, tonnes" data-pump-t /> tonnes</label>
       <button type="button" disabled={busy || !(t > 0)} onclick={move} data-pump-go>Move</button></p>
     <dl>
       {#each [{ s: from, g: a, after: a.now_t - t }, { s: to, g: b, after: b.now_t + t }] as x (x.s.construct)}
