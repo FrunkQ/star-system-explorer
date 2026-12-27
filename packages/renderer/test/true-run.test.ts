@@ -32,6 +32,13 @@ function stub(f: number, q: QualityChoice = "auto") {
   return d;
 }
 
+/** A minute of frames in budget: a device cannot be hot before it has worked a while. Returns the clock after it. */
+function warm(r: TrueRun): number {
+  let t = 0;
+  while (t < 62_000) r.frame(12, (t += 12));
+  return t;
+}
+
 test("the system True recipe checks against the pass library", () => {
   assert.deepEqual(checkRecipe(SYSTEM_TRUE, LIBRARY).errors, []);
   // High has the full glare ladder at half size; Light three rungs at quarter size (the finish's tier knob).
@@ -89,8 +96,8 @@ test("Auto lowered to Light on Land says what is no longer drawn, for slow frame
   await r.place();
   assert.equal(r.settings().tier, "gpu-high");
   assert.equal(r.status().lowered, null);
-  let t = 0;
-  while (r.settings().tier === "gpu-high" && t < 60_000) r.frame(40, (t += 40));
+  let t = warm(r);
+  while (r.settings().tier === "gpu-high" && t < 120_000) r.frame(40, (t += 40));
   assert.match(r.status().lowered ?? "", /Dropped to Light: plants and loose rocks are not drawn one by one/);
   // The third step inside a minute lowers the visit: Light is now where it is placed, and it still says so.
   await new Promise((res) => setTimeout(res, 0));
@@ -128,6 +135,7 @@ test("slow spells of loading with easy frames between are not heat, and a step f
   run(180, 24);
   assert.equal(r.settings().tier, "gpu-high");
   assert.equal(r.status().lowered, null);
+  run(14, 4500); // A minute in budget, so only the easy frames between the spells tell them from heat.
   for (let spell = 0; spell < 3; spell++) {
     run(8, 20);
     run(25, 45);
@@ -135,6 +143,23 @@ test("slow spells of loading with easy frames between are not heat, and a step f
   await new Promise((ok) => setTimeout(ok, 0));
   assert.ok(r.status().level > 1, "the spells did take steps");
   assert.equal(d.heatCeiling(), null);
+});
+
+test("Auto that lost its plants to a busy landing gets them back once frames are quick, and is not called hot", async () => {
+  for (const f of [0.05, 0.1, 0.5]) {
+    const d = { ...stub(f), caps: async () => ({ backend: "webgpu", compute: true }) as Capabilities };
+    const r = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, backend: "webgpu", source: "render.land", device: d });
+    await r.place();
+    let t = 0;
+    while (r.settings().tier !== "gpu-basic" && t < 60_000) r.frame(40, (t += 40));
+    assert.equal(r.settings().tier, "gpu-basic");
+    assert.equal(d.heatCeiling(), null, "loading is not heat");
+    // Both cards drew Light in about 5 ms once the ground was read.
+    const calm = t;
+    while (r.settings().tier === "gpu-basic" && t < calm + 30_000) r.frame(5, (t += 5));
+    assert.equal(r.settings().tier, "gpu-high", `${f}: plants again`);
+    assert.equal(r.status().lowered, null);
+  }
 });
 
 test("placed by speed: a quick WebGL2 device at High, a slow one at Light", async () => {
@@ -162,7 +187,7 @@ test("a hot device: steps down three times in a minute, the visit's ceiling drop
   const d = stub(0.5);
   const r = new TrueRun({ recipe: SYSTEM_TRUE, library: LIBRARY, pixels: PIXELS, backend: "webgl2", source: "render.system", device: d });
   await r.place();
-  let t = 0;
+  let t = warm(r);
   for (let i = 0; i < 200 && d.heatCeiling() === null; i++) r.frame(60, (t += 60));
   assert.equal(d.heatCeiling(), "gpu-basic");
   await new Promise((res) => setTimeout(res, 0));
@@ -260,7 +285,7 @@ test("lowered for the visit by three steps down, a galaxy is drawn no larger tha
   const r = new TrueRun({ recipe: GALAXY_TRUE, library: LIBRARY, pixels: PIXELS, backend: "webgpu", source: "render.galaxy", device: d });
   await r.place();
   assert.equal(r.settings().tier, "gpu-high");
-  let t = 0;
+  let t = warm(r);
   for (let i = 0; i < 200 && d.heatCeiling() === null; i++) r.frame(22, (t += 22));
   const before = r.settings().render_scale;
   await new Promise((res) => setTimeout(res, 0));

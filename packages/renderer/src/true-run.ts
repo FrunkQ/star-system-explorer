@@ -87,6 +87,10 @@ export interface TrueRunOptions {
  * heat and capped the visit (27 Dec 2026). */
 const EASY = 0.6;
 const EASY_FRAMES = 10;
+/** Heat takes minutes to build, so a step says nothing of it until the view has kept its budget this long in all, ms.
+ * With the processor busy, both of Alex's cards took three steps while Earth's ground was read and lost Ultra for the
+ * visit within 18 s of landing (27 Dec 2026). */
+const WARM_MS = 60_000;
 
 export class TrueRun {
   #o: TrueRunOptions;
@@ -104,6 +108,10 @@ export class TrueRun {
   #held = false;
   /** Frames well under budget since the last step. */
   #easy = 0;
+  /** How long frames have kept the budget in this view, ms. */
+  #kept = 0;
+  /** This device's measured speed, as it was placed by. */
+  #speed: ProbeResult | null = null;
   readonly rest = new RestClock({ frames: 0 });
 
   constructor(o: TrueRunOptions) {
@@ -138,6 +146,7 @@ export class TrueRun {
     else {
       const caps = o.backend ? await this.#dev.caps().catch(() => null) : null;
       const speed = caps && o.backend ? await this.#dev.speed({ ...caps, backend: o.backend }) : null;
+      this.#speed = speed;
       this.#placed = place({ caps: { backend: o.backend, compute: o.backend === "webgpu" && !!caps?.compute }, probe: speed, pixels: o.pixels, recipe: o.recipe, library: o.library, choice: this.#dev.quality(), heat_ceiling: this.#dev.heatCeiling() });
       tier = this.#placed.tier;
     }
@@ -164,6 +173,13 @@ export class TrueRun {
   /** What a level of this placement draws. */
   #at(level: number): Plan {
     return plan(this.#o.recipe, this.#o.library, this.#tier, level, {}, this.#held);
+  }
+
+  /** What a plan should cost on this device, ms. A richer level is judged by its ratio to the one drawn, so both must be
+   * reckoned at the same speed: with only one of them so, a quick device's step back up read three times too dear and
+   * the ground stayed at Light at 5 ms a frame (27 Dec 2026). */
+  #estimate(p: Plan): number {
+    return estimateMs(p, this.#o.library, this.#o.pixels, {}, (this.#speed ?? dev.speedNow())?.factors ?? null);
   }
 
   #replan() {
@@ -220,15 +236,16 @@ export class TrueRun {
     this.rest.moved(now);
     // The time between frames cannot fall below one refresh: judged against the screen once it is measured.
     this.#gov.budget_ms = this.#judged(this.#tier);
-    const est = estimateMs(this.#plan, this.#o.library, this.#o.pixels, {}, dev.speedNow()?.factors ?? null);
+    const est = this.#estimate(this.#plan);
     const ratio = est > 0 && Number.isFinite(this.#gov.ewma) ? this.#gov.ewma / est : null;
-    const move = this.#gov.sample(ms, (lv) => (ratio === null ? null : estimateMs(this.#at(lv), this.#o.library, this.#o.pixels) * ratio));
+    const move = this.#gov.sample(ms, (lv) => (ratio === null ? null : this.#estimate(this.#at(lv)) * ratio));
     if (ms < EASY * this.#gov.budget_ms) this.#easy++;
+    if (ms <= this.#gov.budget_ms) this.#kept += ms;
     if (!move) return false;
     if (this.#easy >= EASY_FRAMES) this.#dev.heatCool?.();
     this.#easy = 0;
     this.#replan();
-    if (move === "down" && !this.#o.tier && this.#dev.heatDown(now, this.#tier)) {
+    if (move === "down" && !this.#o.tier && this.#kept >= WARM_MS && this.#dev.heatDown(now, this.#tier)) {
       this.#lowered = true;
       void this.place();
     }
@@ -257,7 +274,7 @@ export class TrueRun {
       note: this.#o.tier ? `Drawn at ${this.#o.tier} as set, not by this device's own choice.` : (this.#placed?.note ?? "Placing…"),
       ewma_ms: this.#gov.ewma,
       budget_ms: budget,
-      estimate_ms: estimateMs(p, this.#o.library, this.#o.pixels, {}, dev.speedNow()?.factors ?? null),
+      estimate_ms: this.#estimate(p),
       rest: this.rest.state,
       rest_frames: this.rest.frames,
     };

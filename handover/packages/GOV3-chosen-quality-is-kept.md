@@ -25,6 +25,17 @@ own PC: a base in Germany, where forest closes the sky, on bare green ground. Li
    the HUD): it is the one that takes things away. The ground's
    note says why the picture is drawn as it is.
 
+## Second part: Auto climbs back (27 Dec, after PR 1385)
+
+Runs of the merged code on the PC with its processor busy: Full kept its trees; Auto fell to Light on both cards by 13.4 and
+19.9 s and stayed there, at 5 ms a frame. Two causes, plus one from the first runs:
+
+- **The step back up was reckoned at two speeds.** The drawn level's cost used the device's measured speed and the richer
+  level's did not, so on a quick card the richer one read about three times too dear. Both now use it (`#estimate`).
+- **Heat was judged from the first frame.** A step now counts towards it only once the view has kept its budget for a minute
+  in all (`WARM_MS`). The three heat tests warm the device first.
+- **A step was taken on a quick frame**, with only the average still high. It is now taken only on a slow one.
+
 ## Checks
 
 - `true-run.test.ts`: Full and Ultra keep their tier and plants at 900 ms a frame; Auto lowered says what is gone, for
