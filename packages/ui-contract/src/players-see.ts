@@ -2,7 +2,7 @@
 // leaves the GM's machine everything in it that names a thing is checked against what that role knows (the kernel's
 // `scene` for its audience, the one knowledge system), and a thing it does not know is left out. The same reads say in
 // words when a role would get next to nothing, so the Switchboard never says "Showing Samsa" of an empty picture.
-import { fact, subjectName, type PlayerScene } from "./player-scene.ts";
+import { fact, type PlayerScene } from "./player-scene.ts";
 import { landingTitle, ORBIT_SCREEN, type LandingShow } from "./landing.ts";
 import type { Shown, ShownPlace } from "./seat.ts";
 
@@ -37,10 +37,15 @@ function siteTells(look: Look, audience: string, land: LandingShow): boolean | n
   const gm = look("gm", land.body);
   const own = look(audience, land.body);
   if (!gm || !own) return null;
-  return gm.subjects.some((s) => {
-    const name = subjectName(s).toLowerCase();
-    return !has(own, s.address) && !!name && (label.includes(name) || name.includes(label));
-  });
+  const names = ["name", "name.common", "feature.name"];
+  return gm.subjects.some(
+    (s) =>
+      !has(own, s.address) &&
+      s.facts.some((f) => {
+        const name = names.includes(f.field) && typeof f.value === "string" ? f.value.toLowerCase() : "";
+        return !!name && (label.includes(name) || name.includes(label));
+      }),
+  );
 }
 
 /** A send as one audience may have it: null while what it knows is being asked. */

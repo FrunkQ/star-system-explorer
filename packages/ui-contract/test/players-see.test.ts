@@ -39,8 +39,8 @@ test("a landing goes without what stands there unknown, and a place that is a se
   assert.deepEqual(got(send({ scope: WRECK })), { off: true });
 });
 
-test("a landing named after a hidden thing goes by where it is", () => {
-  const named: Look = (who, scope) => scene(who, scope, { [TARN]: [], ...(who === "everyone" ? {} : { [WRECK]: [{ field: "name", value: SECRET }] }) });
+for (const field of ["name", "name.common"]) test(`a landing named after a hidden thing (its ${field}) goes by where it is`, () => {
+  const named: Look = (who, scope) => scene(who, scope, { [TARN]: [], ...(who === "everyone" ? {} : { [WRECK]: [{ field, value: SECRET }] }) });
   const s = (label: string) => send({ selected: TARN, title: `Tarn, landing at ${label}`, landing: { body: TARN, label: "Tarn", system: SYS, phase: "down", lander: "x", hour_deg: 0, world: { radius_m: 1, star_k: 1, sun_radius: 1 }, site: { lat_deg: 10, lon_deg: 20, label } } as never });
   for (const label of [SECRET, `Beside ${SECRET}`, "Sallow"]) {
     const out = forAudience(s(label), "everyone", named)!;
