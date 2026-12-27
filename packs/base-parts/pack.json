@@ -15745,6 +15745,278 @@
       ]
      },
      {
+      "id": "launch-carriage",
+      "name": "catch tower carriage",
+      "kind": "truss",
+      "alone": true,
+      "figures": {},
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.8,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.9,
+         0.0,
+         7.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.9,
+         7.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.9,
+         0.0,
+         -7.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.9,
+         -7.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 7.8,
+       "radius_m": 7.0,
+       "span_m": 14.0,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "launch-carriage"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from the load it carries and what it is made of"
+      ]
+     },
+     {
+      "id": "launch-catcher",
+      "name": "catching arm",
+      "kind": "truss",
+      "alone": true,
+      "figures": {},
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.5,
+         0.0,
+         1.204
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.5,
+         1.204,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.5,
+         0.0,
+         -1.204
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.5,
+         -1.204,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 7.0,
+       "radius_m": 1.204,
+       "span_m": 28.0,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "launch-catcher"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from the load it carries and what it is made of"
+      ]
+     },
+     {
       "id": "room-hulk",
       "name": "wrecked ship to live in, 3 by 8 cells",
       "kind": "habitat",
@@ -24729,6 +25001,229 @@
          "clock_deg": 112.62,
          "length_m": 5.472,
          "radius_m": 1.609,
+         "paint": "#DAD8D0"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "format": "sse.design/1",
+     "id": "launch-pad-catch",
+     "name": "Launch pad, catch tower",
+     "class": "site",
+     "about": "A lattice tower with two long arms that stack a rocket and catch its stages, a low mount and a flame trench, for a rocket 121 m tall",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Launch pad, catch tower",
+       "parts": [
+        {
+         "key": "slab",
+         "part": "slab",
+         "length_m": 0.6,
+         "radius_m": 68.04,
+         "paint": "#7C7A72"
+        },
+        {
+         "key": "mound",
+         "part": "launch-mound",
+         "on": "slab",
+         "place": "front",
+         "length_m": 6.75,
+         "radius_m": 32.4,
+         "paint": "#A09C92",
+         "turn_deg": 90
+        },
+        {
+         "key": "mount",
+         "part": "launch-mount",
+         "on": "mound",
+         "place": "front",
+         "ring_m": 5.163,
+         "clock_deg": 90,
+         "length_m": 7.2,
+         "radius_m": 13.5,
+         "paint": "#3E4245",
+         "turn_deg": 90
+        },
+        {
+         "key": "clamp-1",
+         "part": "launch-clamp",
+         "on": "mount",
+         "place": "front",
+         "ring_m": 7.602,
+         "clock_deg": 317.223,
+         "length_m": 3,
+         "radius_m": 1.08,
+         "paint": "#6E7377",
+         "turn_deg": 0
+        },
+        {
+         "key": "clamp-2",
+         "part": "launch-clamp",
+         "on": "mount",
+         "place": "front",
+         "ring_m": 0.417,
+         "clock_deg": 90,
+         "length_m": 3,
+         "radius_m": 1.08,
+         "paint": "#6E7377",
+         "turn_deg": 90
+        },
+        {
+         "key": "clamp-3",
+         "part": "launch-clamp",
+         "on": "mount",
+         "place": "front",
+         "ring_m": 7.602,
+         "clock_deg": 222.777,
+         "length_m": 3,
+         "radius_m": 1.08,
+         "paint": "#6E7377",
+         "turn_deg": 180
+        },
+        {
+         "key": "clamp-4",
+         "part": "launch-clamp",
+         "on": "mount",
+         "place": "front",
+         "ring_m": 10.743,
+         "clock_deg": 270,
+         "length_m": 3,
+         "radius_m": 1.08,
+         "paint": "#6E7377",
+         "turn_deg": 270
+        },
+        {
+         "key": "tower",
+         "part": "launch-tower",
+         "on": "mound",
+         "place": "front",
+         "ring_m": 25.545,
+         "clock_deg": 0,
+         "length_m": 138.937,
+         "radius_m": 6.03,
+         "paint": "#3E4245"
+        },
+        {
+         "key": "rod",
+         "part": "launch-mast",
+         "on": "tower",
+         "place": "front",
+         "length_m": 10.926,
+         "radius_m": 1.206,
+         "paint": "#DAD8D0"
+        },
+        {
+         "key": "carriage",
+         "part": "launch-carriage",
+         "on": "tower",
+         "place": "hull",
+         "along": 0.507,
+         "clock_deg": 180,
+         "out_m": -13.025,
+         "length_m": 7.812,
+         "radius_m": 6.995,
+         "paint": "#8E9294"
+        },
+        {
+         "key": "catch-1",
+         "part": "launch-catcher",
+         "on": "carriage",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 227.926,
+         "out_m": 15.626,
+         "turn_deg": 50,
+         "length_m": 6.975,
+         "radius_m": 1.2,
+         "paint": "#3E4245"
+        },
+        {
+         "key": "catch-2",
+         "part": "launch-catcher",
+         "on": "carriage",
+         "place": "hull",
+         "along": 0.5,
+         "clock_deg": 132.074,
+         "out_m": 15.626,
+         "turn_deg": -50,
+         "length_m": 6.975,
+         "radius_m": 1.2,
+         "paint": "#3E4245"
+        },
+        {
+         "key": "arm-1",
+         "part": "launch-arm",
+         "on": "tower",
+         "place": "hull",
+         "along": 0.602,
+         "clock_deg": 180,
+         "length_m": 2.8,
+         "radius_m": 7.507,
+         "paint": "#3E4245"
+        },
+        {
+         "key": "mast-1",
+         "part": "launch-mast",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 60.483,
+         "clock_deg": 225,
+         "length_m": 48.56,
+         "radius_m": 1.7,
+         "paint": "#DAD8D0"
+        },
+        {
+         "key": "lamp-1",
+         "part": "area-light",
+         "on": "mast-1",
+         "place": "hull",
+         "along": 0.8,
+         "clock_deg": 45,
+         "out_m": -1.392
+        },
+        {
+         "key": "mast-2",
+         "part": "launch-mast",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 60.483,
+         "clock_deg": 135,
+         "length_m": 48.56,
+         "radius_m": 1.7,
+         "paint": "#DAD8D0"
+        },
+        {
+         "key": "lamp-2",
+         "part": "area-light",
+         "on": "mast-2",
+         "place": "hull",
+         "along": 0.8,
+         "clock_deg": 315,
+         "out_m": -1.392
+        },
+        {
+         "key": "tank-1",
+         "part": "room-tank",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 57.687,
+         "clock_deg": 321.843,
+         "length_m": 23.967,
+         "radius_m": 5.992,
+         "paint": "#DAD8D0"
+        },
+        {
+         "key": "tank-2",
+         "part": "room-tank",
+         "on": "slab",
+         "place": "front",
+         "ring_m": 57.687,
+         "clock_deg": 38.157,
+         "length_m": 20.214,
+         "radius_m": 5.054,
          "paint": "#DAD8D0"
         }
        ]

@@ -162,7 +162,7 @@ fn earths_detail_patch_holds_everest() {
 /// 19.5 km level has one slope from land to sea: Launch Pad 39A and the assembly building stand on dry land a few metres
 /// up, the ocean off the pad and the lagoon behind it lie below the sea. Everest's patch is untouched by it.
 #[test]
-fn floridas_coast_is_a_second_patch() {
+fn a_world_holds_more_than_one_patch() {
     let earth = load("earth").unwrap();
     let read = |la: f64, lo: f64| {
         let d = dir(la, lo);
@@ -183,6 +183,13 @@ fn floridas_coast_is_a_second_patch() {
     assert!(ocean < -1.0, "the ocean off 39A reads {ocean} m");
     let lagoon = read(28.50, -80.62);
     assert!(lagoon < 0.0, "the Banana River reads {lagoon} m");
+    // So does Texas's, round Starbase: both pads on dry land, and the Gulf a few hundred metres east of them.
+    for (la, lo) in [(25.9961, -97.1544), (25.9971, -97.1581)] {
+        let pad = read(la, lo);
+        assert!((0.5..20.0).contains(&pad), "Starbase's pad reads {pad} m");
+    }
+    let gulf = read(25.9961, -97.13);
+    assert!(gulf < -1.0, "the Gulf off Starbase reads {gulf} m");
     assert_eq!(earth.top_at(dir(27.988, 86.925)), 7);
 }
 

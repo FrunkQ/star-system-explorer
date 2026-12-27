@@ -5,7 +5,7 @@ import type { PartsPalette } from "../../ui-contract/src/index.ts";
 import { builtModel } from "../src/ground-built.ts";
 import { launchPad, PAD_LOOKS, STANDING_PADS, standingPad } from "../src/launch-pad.ts";
 import { LAUNCH } from "../src/launch-pieces.ts";
-import { placeBuild } from "../src/ship-build.ts";
+import { buildPieces, placeBuild } from "../src/ship-build.ts";
 
 const pack = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8")).provides.other as { palette: PartsPalette; designs: { id: string; class: string; made: { build: { parts: unknown } } }[] };
 const palette = pack.palette;
@@ -59,4 +59,52 @@ test("the parts pack holds a pad of each look as launchPad sets it out (node scr
     assert.equal(d?.class, "site", p.id);
     assert.deepEqual(d!.made.build.parts, standingPad(p).parts, p.id);
   }
+});
+
+const stack = { length_m: 121.4, width_m: 9 };
+/** The nearest a catch tower's two arms come to the middle, and where their tops are, at the height they are at. */
+const armsOf = (pad: ReturnType<typeof launchPad>) => {
+  const sides: [number, number] = [Infinity, Infinity];
+  let top = -Infinity;
+  for (const p of buildPieces(placeBuild(pad.build, palette).placed)) {
+    if (!p.part?.startsWith("catch-")) continue;
+    top = Math.max(top, p.x1);
+    for (const o of [p.prism!.foot, p.prism!.head])
+      for (const [i, [y0, z0]] of o.entries()) {
+        const [y1, z1] = o[(i + 1) % o.length]!;
+        const [y, z, dy, dz] = [p.y + y0, p.z + z0, y1 - y0, z1 - z0];
+        const k = Math.min(1, Math.max(0, -(y * dy + z * dz) / Math.max(1e-9, dy * dy + dz * dz)));
+        const side = p.part === "catch-1" ? 0 : 1;
+        sides[side] = Math.min(sides[side], Math.hypot(y + k * dy, z + k * dz));
+      }
+  }
+  return { near: Math.min(...sides), top, sides };
+};
+
+test("a catch tower's arms lie against what they hold, on both sides, with their rails where they were asked for", () => {
+  for (const [held_m, at_m] of [[9, 63], [9, 40], [8, 100]] as const) {
+    const pad = launchPad({ look: "catch", rocket: stack, catch: { stand: "holding", held_m, at_m } });
+    const { top, sides } = armsOf(pad);
+    for (const d of sides) assert.ok(Math.abs(d - held_m / 2) < 0.05, `${d} m for ${held_m} m wide`);
+    assert.ok(Math.abs(top - pad.stand_m - at_m) < 0.02, `${top - pad.stand_m}`);
+    assert.ok(Math.abs(pad.moves.catch!.rail_m - top) < 0.02);
+    assert.equal(pad.moves.arms.length, 0, "the filling arm is out of the way");
+  }
+});
+
+test("they stand clear of the rocket when closed and leave room for a stage to come down when open", () => {
+  const at = (stand: "open" | "closed") => armsOf(launchPad({ look: "catch", rocket: stack, catch: { stand } })).near;
+  assert.ok(at("closed") > 5 && at("closed") < 8, `${at("closed")}`);
+  assert.ok(at("open") > 15, `${at("open")}`);
+});
+
+test("a known tower and arms come out at the size asked for, and the rails stay where the carriage can go", () => {
+  const pad = launchPad({ look: "catch", rocket: stack, tower_m: 146, catch: { arm_m: 36, at_m: 500 } });
+  assert.ok(Math.abs(pad.clear_m - 146) < 1e-9);
+  assert.equal(pad.moves.catch!.arm_m, 36);
+  assert.equal(pad.moves.catch!.rail_m, pad.moves.catch!.reach_m[1]);
+  assert.ok(pad.moves.catch!.rail_m < 146);
+  // Unasked, a tower for the same rocket is as tall as the real one.
+  assert.ok(Math.abs(launchPad({ look: "catch", rocket: stack }).clear_m - 146.3) < 0.5);
+  assert.equal(launchPad({ look: "modern", rocket: stack }).moves.catch, undefined);
 });

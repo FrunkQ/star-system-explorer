@@ -62,7 +62,9 @@ export function worksPieces(r: MassRoom): Piece[] {
   const T = s.length_m;
   const out: Piece[] = [];
   const q = ((Math.round(r.turn_deg / 90) % 4) + 4) % 4;
-  const put = (y: number, z: number): P2 => (q === 0 ? [y, z] : q === 1 ? [z, -y] : q === 2 ? [-y, -z] : [-z, y]);
+  // Everything stands square to its neighbours but a catching arm, which swings: it has no round thing on its side to turn.
+  const at = s.roof === "launch-catcher" ? (r.turn_deg * Math.PI) / 180 : null;
+  const put = (y: number, z: number): P2 => (at !== null ? [y * Math.cos(at) + z * Math.sin(at), z * Math.cos(at) - y * Math.sin(at)] : q === 0 ? [y, z] : q === 1 ? [z, -y] : q === 2 ? [-y, -z] : [-z, y]);
   const lying = q % 2 === 0;
   /** An upright round thing, heights above the ground. */
   const can = (y: number, z: number, x0: number, x1: number, r0: number, r1 = r0, tone?: RoomTone, sides = 16, slopes?: P2) => {

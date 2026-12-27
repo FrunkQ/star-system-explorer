@@ -21,6 +21,14 @@ packs/base-sol/ground/earth-ice-L0.srg
 packs/base-sol/ground/earth-ice-L1.srg
 packs/base-sol/ground/earth-shelf-L0.srg
 packs/base-sol/ground/earth-shelf-L1.srg
+packs/base-sol/ground/earth-starbase-L2.srg
+packs/base-sol/ground/earth-starbase-L3.srg
+packs/base-sol/ground/earth-starbase-L4.srg
+packs/base-sol/ground/earth-starbase-L5.srg
+packs/base-sol/ground/earth-starbase-L6.srg
+packs/base-sol/ground/earth-starbase-L7.srg
+packs/base-sol/ground/earth-starbase-L8.srg
+packs/base-sol/ground/earth-starbase-L9.srg
 packs/base-sol/ground/mars-L0.srg
 packs/base-sol/ground/mars-L1.srg
 packs/base-sol/ground/mercury-L0.srg

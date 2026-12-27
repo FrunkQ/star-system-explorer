@@ -23,10 +23,25 @@ const next = (list, v) => list.find((x) => x >= v) ?? list.at(-1);
 /** A small rocket's pad, or an early one, was a ring on legs with a light mast; the rest are a table over a trench. */
 const lookOf = (p) => (p.height_m <= 24 || (p.height_m <= 42 && p.from < "1990") ? "frontier" : "modern");
 
+// Where a rocket is caught by its tower as it comes back: each tower's own height, and its arms' length, metres.
+const CATCH = {
+  "Starbase OLP1": { tower_m: 146, arm_m: 36, why: "the tower's height is the one filed with the FAA (479 ft, as Wikipedia cites it); its arms' length is from press reports read in summary, and the rest is our guess" },
+  "Starbase OLP2": { tower_m: 144.5, arm_m: 26, why: "the tower's height (474 ft) and its shorter arms are from a fan wiki and press reports read in summary, and the rest is our guess" },
+};
+
 const models = {};
 const held = {};
 for (const p of pads) {
   if (p.site === "Kennedy Space Center") continue;
+  const own = CATCH[`${p.site} ${p.names[0]}`];
+  if (own) {
+    const [length_m, width_m] = [next(TALL, p.height_m), p.width_m];
+    const pad = launchPad({ look: "catch", rocket: { length_m, width_m }, tower_m: own.tower_m, catch: { stand: "open", arm_m: own.arm_m } });
+    const id = `pad-catch-${p.names[0].toLowerCase()}`;
+    models[id] = { look: "catch", length_m, width_m, radius_m: pad.radius_m, clear_m: pad.clear_m, why: own.why, parts: pad.build.parts };
+    held[`${p.site} ${p.names[0]}`] = id;
+    continue;
+  }
   const [look, length_m, width_m] = [lookOf(p), next(TALL, p.height_m), next(WIDE, footOf(p))];
   const id = `pad-${look}-${length_m}x${String(width_m).replace(".", "-")}`;
   if (!models[id]) {

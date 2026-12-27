@@ -244,6 +244,7 @@ def pad_model(kind, recipe=None):
             t.put("apron", "slab", 0.6, 40.0, paint=GREY)
         else:
             m = PAD["models"][recipe]
+            t.why = m.get("why", t.why)
             t.name = f"Launch pad for a rocket of up to {m['length_m']} m" + (", closed" if kind == "closed" else "")
             t.recipe([p for p in m["parts"] if kind != "closed" or p["key"] in ("slab", "mound")])
             t.reach = m["radius_m"] + (0 if kind == "closed" else m["length_m"])

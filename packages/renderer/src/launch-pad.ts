@@ -1,19 +1,21 @@
 // A launch pad set out for a rocket (LP2; Alex 27 Dec 2026: "maybe even add a launch padmso we can see a takeoff
-// vodeo"). Three ways of building one: `apollo`, after Launch Complex 39; `modern`, a low table with a slim walled tower
-// and four lightning masts; `frontier`, a ring on legs where there is little to build with. Everything is sized from the
+// vodeo"). Four ways of building one: `apollo`, after Launch Complex 39; `modern`, a low table with a slim walled tower
+// and four lightning masts; `frontier`, a ring on legs where there is little to build with; `catch`, a lattice tower with two
+// arms on a carriage that rides up it, to stack a rocket and to catch its stages as they come home (LP4). Everything is sized from the
 // rocket that will stand there: its height, its width and how much it burns. The answer is an ordinary build of palette
 // parts, so any campaign can stand it, change it in the Shipyard, or put a dozen in one place.
 // The rocket's middle is the build's middle, its nozzles at `stand_m` above the build's foot. The flame goes out north and
-// south, the tower is on the north, the ramp comes up from the south. Pure: a script can call it.
-import { mastWidth, MOUNT } from "./launch-pieces.ts";
+// south (east and west at a catch tower, clear of its foot), the tower is on the north, the ramp comes up from the south. Pure: a script can call it.
+import { CARRIAGE, CATCHER, mastWidth, MOUNT } from "./launch-pieces.ts";
 import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
 
-export const PAD_LOOKS = ["apollo", "modern", "frontier"] as const;
+export const PAD_LOOKS = ["apollo", "modern", "frontier", "catch"] as const;
 export type PadLook = (typeof PAD_LOOKS)[number];
 export const PAD_WORDS: Record<PadLook, { label: string; says: string }> = {
   apollo: { label: "Apollo", says: "A raised pad with a flame trench, a steel mount and a tall red tower, as the Moon rockets left from" },
   modern: { label: "Modern", says: "A low mount, a slim walled tower with one crew arm, and four lightning masts" },
   frontier: { label: "Frontier", says: "A steel ring on legs over a cone, a light mast and two tanks: what a small place can build" },
+  catch: { label: "Catch tower", says: "A lattice tower with two long arms on a carriage: they stack a rocket and catch its stages as they come home" },
 };
 
 /** The rocket a pad is for. */
@@ -29,18 +31,41 @@ export interface PadRocket {
   /** What its tanks take, cubic metres each (the largest first); missing: from its size. */
   tanks_m3?: number[];
 }
+/** How a catch tower's two arms stand. `open`: swung wide, for a rocket to leave or a stage to come down between them;
+ * `closed`: drawn in with room to spare round the rocket; `holding`: against the skin of what they hold. */
+export const CATCH_STANDS = ["open", "closed", "holding"] as const;
+export type CatchStand = (typeof CATCH_STANDS)[number];
+export interface CatchArms {
+  /** Missing: open. */
+  stand?: CatchStand;
+  /** Their rails' height over where a rocket's nozzles stand, metres: a stage held by pins so far up it hangs with them
+   * there. Missing: a little over half the rocket's height. Kept to what the carriage can reach. */
+  at_m?: number;
+  /** How wide what they hold is, metres; missing: as wide as the rocket. */
+  held_m?: number;
+  /** Hinge to tip, metres; missing: from the rocket's width. */
+  arm_m?: number;
+}
 export interface PadAsk {
   look: PadLook;
   rocket: PadRocket;
   name?: string;
   /** Without the ramp and the tanks: a pad among others that share them. */
   bare?: boolean;
+  /** The `catch` look's arms; the other looks have none. */
+  catch?: CatchArms;
+  /** The tower's top over the ground, metres, where a real one is known (`catch` only); missing: from the rocket's height. */
+  tower_m?: number;
 }
 /** A part of the pad that moves out of the rocket's way, by its key: what it swings about and how. */
 export interface PadMoves {
   /** Arms swing about the tower's corner; clamps fall back from the hold. */
   arms: { key: string; hinge: [number, number]; height_m: number; crew?: boolean }[];
   clamps: { key: string; clock_deg: number }[];
+  /** A catch tower's two arms and what carries them up it: hinged each about an upright line, their rails' top `rail_m`
+   * over the build's foot, between `reach_m`. What they hold has its middle on the build's. Angles are in toward each
+   * other from due south, degrees: as built (`now_deg`), wide open, and against something `held_m` wide. */
+  catch?: { carriage: string; arms: { key: string; hinge: [number, number]; now_deg: number }[]; open_deg: number; holding_deg: number; held_m: number; arm_m: number; rail_m: number; reach_m: [number, number] };
 }
 export interface LaunchPad {
   build: BuildRecipe;
@@ -56,6 +81,10 @@ export interface LaunchPad {
 }
 
 const PAINT = { concrete: "#A09C92", steel: "#8E9294", red: "#B4432C", white: "#DAD8D0", grey: "#6E7377", dark: "#3E4245", slab: "#7C7A72" } as const;
+/** A catch tower beside its rocket: Starbase's first is 146 m (479 ft, the FAA's obstruction study 2021-ASW-4185-OE) for one 121.4 m tall. */
+const TOWER_OVER = 1.205;
+/** How far each arm swings out from due south to stand open. */
+const OPEN_DEG = 50;
 const clockOf = (y: number, z: number) => (((Math.atan2(y, z) * 180) / Math.PI) + 360) % 360;
 
 export function launchPad(ask: PadAsk): LaunchPad {
@@ -170,6 +199,73 @@ export function launchPad(ask: PadAsk): LaunchPad {
     return { build: { format: "sse.build/1", name: ask.name ?? "Launch pad", parts }, stand_m: stand, clear_m: 0.6 + mound + table + tall, radius_m: radius, flame: [[0, 1], [0, -1]], moves };
   }
 
+  if (look === "catch") {
+    const c = ask.catch ?? {};
+    const mound = Math.max(2.5, 0.75 * D);
+    const wide = Math.max(12, 3.6 * D);
+    const table = Math.max(2, 0.8 * D);
+    const radius = 2.1 * wide;
+    const half = Math.max(5, 1.5 * D);
+    on("slab", "slab", null, 0, 0, 0.6, radius, PAINT.slab);
+    // The trench runs east to west, so the flame passes the tower's foot by. The mount is turned with it.
+    on("mound", "launch-mound", "slab", 0, 0, mound, wide, PAINT.concrete, { turn_deg: 90 });
+    const at = MOUNT.south * half * (24.5 / 20.5);
+    on("mount", "launch-mount", "mound", at, 0, table, half, PAINT.dark, { turn_deg: 90 });
+    const across = D / 2 + 0.12 * D;
+    for (const [i, k] of [0, 90, 180, 270].entries()) {
+      const a = (k * Math.PI) / 180;
+      on(`clamp-${i + 1}`, "launch-clamp", "mount", across * Math.sin(a) - at, across * Math.cos(a), hold, 0.12 * D, PAINT.grey, { turn_deg: k });
+      moves.clamps.push({ key: `clamp-${i + 1}`, clock_deg: k });
+    }
+    // The tower, and the carriage that goes round it.
+    const w = Math.max(1.8, 0.67 * D);
+    const round = w * CARRIAGE;
+    const north = half + 1 + 0.45 * D + round;
+    const tall = Math.max(ask.tower_m ?? TOWER_OVER * L, 0.7 * L) - 0.6 - mound;
+    on("tower", "launch-tower", "mound", 0, north, tall, w, PAINT.dark);
+    on("rod", "launch-mast", "tower", 0, 0, 0.09 * L, 0.2 * w, PAINT.white);
+    // The arms: long enough to reach well past the rocket's middle from hinges on the carriage's front corners.
+    const hinge = north - round;
+    const arm = Math.max(c.arm_m ?? 3.1 * D, 1.25 * hinge);
+    const thick = arm * CATCHER.half;
+    const deep = arm * CATCHER.deep;
+    const frame = 1.12 * deep;
+    const reach: [number, number] = [deep + 0.06 * L - table, tall - table - 0.03 * L];
+    const rail = Math.min(reach[1], Math.max(reach[0], c.at_m ?? 0.55 * L));
+    const held = c.held_m ?? D;
+    // An arm's inner face lies against a circle about the middle, or as near as the two tips can come to each other.
+    const inward = (gap: number) => {
+      const most = Math.asin(Math.min(1, Math.max(0, round - thick - 0.1) / arm));
+      return (Math.min(most, Math.atan2(round, hinge) - Math.asin(Math.min(1, (gap / 2 + thick) / Math.hypot(round, hinge)))) * 180) / Math.PI;
+    };
+    const stand = c.stand ?? "open";
+    const now = stand === "open" ? -OPEN_DEG : inward(stand === "closed" ? 1.35 * D : held);
+    // Both are hung from the carriage, so that what moves it moves them.
+    const mid = rail + table - deep / 2;
+    parts.push({ key: "carriage", part: "launch-carriage", on: "tower", place: "hull", along: mid / tall, clock_deg: 180, out_m: -w - round, length_m: frame, radius_m: round, paint: PAINT.steel });
+    const catching: NonNullable<PadMoves["catch"]>["arms"] = [];
+    for (const [i, side] of [-1, 1].entries()) {
+      const a = (now * Math.PI) / 180;
+      const [y, z] = [side * (round - (arm / 2) * Math.sin(a)), -round - (arm / 2) * Math.cos(a)];
+      parts.push({ key: `catch-${i + 1}`, part: "launch-catcher", on: "carriage", place: "hull", along: 0.5, clock_deg: clockOf(y, z), out_m: Math.hypot(y, z) - round - thick, turn_deg: side * now, length_m: deep, radius_m: thick, paint: PAINT.dark });
+      catching.push({ key: `catch-${i + 1}`, hinge: [side * round, hinge], now_deg: now });
+    }
+    const foot = 0.6 + mound + table;
+    moves.catch = { carriage: "carriage", arms: catching, open_deg: -OPEN_DEG, holding_deg: inward(held), held_m: held, arm_m: arm, rail_m: foot + rail, reach_m: [foot + reach[0], foot + reach[1]] };
+    // The arm that fills the upper stage: only while the carriage is not in its way and there is a whole rocket to fill.
+    if (stand === "open") arms("tower", north - w, w, tall, -table, PAINT.dark, (r.arms_m ?? [0.63 * L]).filter((up) => Math.abs(up + table - mid) > frame / 2 + 1.5));
+    for (const [i, side] of [-1, 1].entries()) {
+      const [my, mz] = [side * 1.32 * wide, -1.32 * wide];
+      on(`mast-${i + 1}`, "launch-mast", "slab", my, mz, Math.max(9, 0.4 * L), Math.max(0.8, 0.014 * L), PAINT.white);
+      lamp(`lamp-${i + 1}`, `mast-${i + 1}`, my, mz, 0.8);
+    }
+    if (!ask.bare) for (const [i, m3] of tanks.slice(0, 2).entries()) {
+      const wideOf = Math.cbrt(m3 / (4 * Math.PI));
+      on(`tank-${i + 1}`, "room-tank", "slab", (i ? 1 : -1) * 1.1 * wide, 1.4 * wide, 4 * wideOf, wideOf, PAINT.white);
+    }
+    return { build: { format: "sse.build/1", name: ask.name ?? "Launch pad with a catch tower", parts }, stand_m: foot, clear_m: 0.6 + mound + tall, radius_m: radius, flame: [[1, 0], [-1, 0]], moves };
+  }
+
   const ring = Math.max(1.5, 0.75 * D);
   const table = Math.max(1.6, 0.55 * D);
   const radius = Math.max(9, 2.6 * D);
@@ -197,6 +293,7 @@ export const STANDING_PADS: readonly StandingPad[] = [
   { id: "launch-pad-apollo", name: "Launch pad, Moon rocket", about: "A raised pad with a flame trench, a steel mount and a tall red tower, for a rocket the size of a Saturn V", ask: { look: "apollo", rocket: { length_m: 110.6, width_m: 10.06, hold_m: 3.7, widths_m: [[0, 10.06], [67, 6.6], [92, 3.9]] } } },
   { id: "launch-pad-modern", name: "Launch pad, modern", about: "A low mount, a slim walled tower with one crew arm, and four lightning masts, for a rocket 70 m tall", ask: { look: "modern", rocket: { length_m: 70, width_m: 5 } } },
   { id: "launch-pad-frontier", name: "Launch pad, frontier", about: "A steel ring on legs over a cone, a light mast and two tanks, for a rocket 30 m tall", ask: { look: "frontier", rocket: { length_m: 30, width_m: 3 } } },
+  { id: "launch-pad-catch", name: "Launch pad, catch tower", about: "A lattice tower with two long arms that stack a rocket and catch its stages, a low mount and a flame trench, for a rocket 121 m tall", ask: { look: "catch", rocket: { length_m: 121.4, width_m: 9 } } },
 ];
 /** It as the parts pack keeps it, to the millimetre. */
 export const standingPad = (p: StandingPad): { id: string; name: string; about: string; parts: BuiltPart[] } => ({

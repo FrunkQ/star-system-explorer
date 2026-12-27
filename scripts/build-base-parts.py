@@ -776,7 +776,8 @@ def generic_parts():
                                      ("clamp", "hold-down clamp", 2.4, 4.0, 3.7, "truss"), ("tower", "launch tower, open frame", 12.2, 12.2, 116.0, "truss"),
                                      ("clad", "launch tower, walled", 12.2, 12.2, 80.0, "truss"), ("crane", "hammerhead crane", 6.0, 24.0, 9.0, "truss"),
                                      ("arm", "launch tower arm", 10.0, 10.0, 2.6, "truss"), ("mast", "lightning mast", 6.0, 6.0, 60.0, "truss"),
-                                     ("ramp", "crawler ramp", 40.0, 292.0, 14.6, "truss"), ("ring", "launch ring on legs", 8.0, 8.0, 5.0, "truss")):
+                                     ("ramp", "crawler ramp", 40.0, 292.0, 14.6, "truss"), ("ring", "launch ring on legs", 8.0, 8.0, 5.0, "truss"),
+                                     ("carriage", "catch tower carriage", 14.0, 14.0, 7.8, "truss"), ("catcher", "catching arm", 2.408, 28.0, 7.0, "truss")):
         room(f"launch-{lid}", name, 1, 1, opening="blind", roof=f"launch-{lid}", height=h)
         out[-1]["kind"] = kind
         out[-1]["shape"] |= {"radius_m": w / 2, "span_m": d}

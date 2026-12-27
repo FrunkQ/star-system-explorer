@@ -9,7 +9,7 @@ import type { RoomTone } from "../../ui-contract/src/index.ts";
 type P2 = [number, number];
 
 /** The parts this file draws, by their shape's `roof`. */
-export const LAUNCH = ["launch-mound", "launch-mount", "launch-clamp", "launch-tower", "launch-clad", "launch-crane", "launch-arm", "launch-mast", "launch-ramp", "launch-ring"] as const;
+export const LAUNCH = ["launch-mound", "launch-mount", "launch-clamp", "launch-tower", "launch-clad", "launch-crane", "launch-arm", "launch-mast", "launch-ramp", "launch-ring", "launch-carriage", "launch-catcher"] as const;
 export const isLaunch = (roof: string | undefined): boolean => (LAUNCH as readonly string[]).includes(roof ?? "");
 
 /** How works-pieces.ts draws: heights from the part's foot, everything turned with the part. */
@@ -27,6 +27,11 @@ export const TRENCH = 0.179;
 /** The mount: its hole's half-width as a share of its own, how far south of its middle the hole is (share of its half
  * span), where the tower stands north of it, and how much of its height is legs. */
 export const MOUNT = { hole: 0.334, south: 0.32, tower: 0.55, legs: 0.47 } as const;
+
+/** A catch tower's carriage: how much wider it is than the tower inside it. Its arms: half as thick, and as deep at the
+ * hinge, as shares of their length. */
+export const CARRIAGE = 1.16;
+export const CATCHER = { half: 0.043, deep: 0.25 } as const;
 
 /** A mast's own half-width at a share of its height, from its half-width at the foot. */
 export const mastWidth = (w: number, share: number): number => w * Math.max(0.14, 1 - (0.86 * share) / (1 - ROD));
@@ -214,6 +219,62 @@ export function launchPieces(roof: string, w: number, h: number, T: number, { ca
       taper([...side(0.32 * w, w), -h, h], [...side(0.34 * w, 0.94 * w), h - 0.05, h], 0, T, "soil");
     }
     taper([-0.32 * w, 0.32 * w, -h, 0.55 * h], [-0.32 * w, 0.32 * w, 0.55 * h - 0.05, 0.55 * h], 0, 0.775 * T);
+    return;
+  }
+
+  if (roof === "launch-carriage") {
+    // A frame round the tower, open at the back: two deep posts at the front corners that carry the arms' hinges, beams
+    // between them, and rollers on the tower's own posts.
+    const inside = w / CARRIAGE;
+    const t = w - inside;
+    for (const s of [-1, 1]) {
+      const side = (a: number, b: number): P2 => (s > 0 ? [a, b] : [-b, -a]);
+      box(...side(inside + 0.15 * t, w), -h, -h + 1.6 * t, 0, T);
+      box(...side(inside + 0.25 * t, w - 0.1 * t), 0.72 * h, 0.72 * h + t, 0.08 * T, 0.92 * T);
+      for (const x of [0.06, 0.48, 0.88]) {
+        box(...side(inside + 0.25 * t, w - 0.1 * t), -h, 0.8 * h, x * T, (x + 0.06) * T);
+        // A roller each side of the tower's post.
+        box(...side(inside - 0.02 * t, inside + 0.3 * t), -0.86 * h, -0.8 * h, x * T, (x + 0.08) * T, "dark");
+      }
+      for (const [a, b] of [[0.12, 0.48], [0.54, 0.88]] as const) box(...side(inside + 0.4 * t, inside + 0.7 * t), -0.8 * h, -0.8 * h + 0.4 * t, a * T, b * T, undefined, [0, 1.45 * h]);
+      // The hinge pin, and the ram that swings the arm.
+      can(s * w, -h, -0.02 * T, 1.02 * T, 0.32 * t, 0.32 * t, "trim", 10);
+    }
+    for (const x of [0.02, 0.47, 0.9]) box(-w, w, -h, -h + 0.7 * t, x * T, (x + 0.08) * T);
+    for (const s of [-1, 1]) box(s * 0.8 * w - 0.2 * t, s * 0.8 * w + 0.2 * t, -h + 0.15 * t, -h + 0.5 * t, 0.1 * T, 0.9 * T, undefined, [-s * 1.6 * w, 0]);
+    // The sheaves its cables run over.
+    for (const s of [-1, 1]) box(s * 0.35 * w - 0.4 * t, s * 0.35 * w + 0.4 * t, -h, -h + 0.9 * t, 0.98 * T, 1.06 * T, "dark");
+    return;
+  }
+
+  if (roof === "launch-catcher") {
+    // A box truss from its hinge (north) to its tip, its top level and its underside rising to half its depth, with the
+    // rail that takes the weight along its top on both edges, cushioned, over the outer part where a stage hangs.
+    const c = Math.max(0.09, 0.14 * w);
+    const n = 9;
+    const low = (z: number) => 0.5 * T * ((h - z) / (2 * h));
+    const top = 0.93 * T;
+    for (const s of [-1, 1]) {
+      const y = s * (w - c);
+      box(y - c, y + c, -h, h, top - 2 * c, top);
+      for (let k = 0; k < n; k++) {
+        const [a, b] = [h - (k / n) * 2 * h, h - ((k + 1) / n) * 2 * h];
+        // The underside chord goes up in short level steps of a taper, an upright, and a brace.
+        taper([y - c, y + c, b, a], [y - c, y + c, b, a], (low(a) + low(b)) / 2, (low(a) + low(b)) / 2 + 2 * c);
+        box(y - 0.7 * c, y + 0.7 * c, a - (k ? 0.7 * c : 1.4 * c), a + (k ? 0.7 * c : 0), low(a), top);
+        const down = k % 2 === 0;
+        const from = down ? a : b;
+        box(y - 0.6 * c, y + 0.6 * c, from - 0.6 * c, from + 0.6 * c, (low(a) + low(b)) / 2, top - c, undefined, [0, down ? b - a : a - b]);
+      }
+      box(y - c, y + c, -h, -h + 1.4 * c, low(-h), top);
+      box(s > 0 ? w - 2.2 * c : -w, s > 0 ? w : -w + 2.2 * c, -h, 0.45 * h, top, T, "light");
+      for (let k = 0; k < 8; k++) box(y - 0.5 * c, y + 0.5 * c, -0.95 * h + (k / 8) * 1.4 * h, -0.95 * h + (k / 8) * 1.4 * h + 0.7 * c, top - 3.2 * c, top, "dark");
+    }
+    for (let k = 0; k <= n; k++) {
+      const z = Math.min(h - 0.6 * c, Math.max(-h + 0.6 * c, h - (k / n) * 2 * h));
+      for (const x of [low(z), top - 1.2 * c]) box(-w, w, z - 0.6 * c, z + 0.6 * c, x, x + 1.2 * c);
+    }
+    box(-0.55 * w, 0.55 * w, -0.98 * h, 0.98 * h, top - 1.3 * c, top - c, "trim");
     return;
   }
 
