@@ -1070,11 +1070,12 @@
       const velocity = was ? below.toward.map((x, i) => (x - was.toward[i]!) / dt) : null;
       const v_m_s = velocity ? Math.hypot(...velocity) * radius_m : 0;
       lastBelow = { toward: below.toward, t: now, body: below.body };
-      stacker.r.aim({ toward: below.toward, m_per_px: below.m_per_px, velocity, v_m_s });
+      const ahead = below.ahead ? { ahead: below.ahead } : {};
+      stacker.r.aim({ toward: below.toward, m_per_px: below.m_per_px, velocity, v_m_s, ...ahead });
       // Come to rest: the same view, standing still, so the cap lifts and the stack finishes to the floor.
       if (stillTimer) clearTimeout(stillTimer);
       const r = stacker.r;
-      stillTimer = setTimeout(() => r.aim({ toward: below.toward, m_per_px: below.m_per_px }), 500);
+      stillTimer = setTimeout(() => r.aim({ toward: below.toward, m_per_px: below.m_per_px, ...ahead }), 500);
     });
   });
   $effect(() => () => (stacker?.r.stop(), stillTimer && clearTimeout(stillTimer)));
