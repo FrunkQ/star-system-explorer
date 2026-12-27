@@ -10,6 +10,7 @@ import { RUNGS, RUNG_INFO, RUNG_WORDS, rungRank, type LadderRung } from "./appro
 import { type JourneyCamera, type JourneyFrame, type JourneyPlan } from "./journey.ts";
 import type { NearbyTurn } from "./galaxies-nearby.ts";
 import { readyLine, warmPlan, type BuildTimes, type WarmHost, type WarmItem } from "./settle.ts";
+import { headOf, lookOfHead, rollFor, upOfRoll } from "./free-camera.ts";
 import { KEEP_ALL, type Pose, type Vec3 } from "./pose.ts";
 
 const MPC = 1e6 * constant("pc");
@@ -317,6 +318,33 @@ export function journeyPose(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "up
     // Off the target there is nothing to name: the line of sight itself says where it looks.
     ...(cam.pan ? { look: { dir: [-d[0], -d[1], -d[2]] as Vec3 } } : at.look_at ? { look: { at: at.look_at } } : {}),
   };
+}
+
+/**
+ * A journey's pose on the last screen, drawn over to the view it ends on: its lens and where it looks come in evenly from
+ * where that screen starts (`from_m` across) to the end, so the last picture is the card's own and nothing jumps when the
+ * journey hands over (a view framing a world with its star can look past the world, not at it).
+ */
+export function endingOn(p: Pose, card: Pose, width_m: number, from_m: number): Pose {
+  if (p.about !== card.about) return p;
+  const half = (deg: number) => Math.tan((deg * Math.PI) / 360);
+  const end_m = 2 * card.eye_m * half(card.fov_deg);
+  const whole = Math.log(from_m / end_m);
+  const k = Math.abs(whole) > 1e-6 ? Math.max(0, Math.min(1, Math.log(from_m / width_m) / whole)) : 1;
+  const u = k * k * (3 - 2 * k);
+  const fov_deg = p.fov_deg + u * (card.fov_deg - p.fov_deg);
+  const out: Pose = { ...p, fov_deg, eye_m: width_m / 2 / half(fov_deg) };
+  // A swing off to the side (`look` already said) has its own line of sight.
+  if (!card.look || p.look) return out;
+  if (!("dir" in card.look)) return { ...out, look: card.look };
+  const back: Vec3 = [-p.eye_dir[0], -p.eye_dir[1], -p.eye_dir[2]];
+  const a = headOf(back);
+  const b = headOf(card.look.dir);
+  const short = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+  const dir = lookOfHead({ yaw: a.yaw + u * short(b.yaw - a.yaw), pitch: a.pitch + u * (b.pitch - a.pitch) });
+  // The picture's lean stays as it is while the head turns, and comes to the card's own.
+  const lean = rollFor(back, p.up);
+  return { ...out, look: { dir }, up: upOfRoll(dir, lean + u * short(rollFor(card.look.dir, card.up) - lean)) };
 }
 
 /**

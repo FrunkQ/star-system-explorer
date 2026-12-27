@@ -5,7 +5,7 @@ The surface engine held 178 laws in Rust, the most of any engine, where nobody c
 
 ## Done
 
-66 formula blocks in `packs/base-physics`, each with words for every port, a source and an example, and the engine runs them:
+73 formula blocks in `packs/base-physics`, each with words for every port, a source and an example, and the engine runs them:
 
 - **Craters** (`sse.crater.`, 13): how many the Moon's clock gives, their sizes, bursts, crowding, fading, shapes, gravity's
   part, what air stops, lava floors, roofs cut through.
@@ -17,6 +17,12 @@ The surface engine held 178 laws in Rust, the most of any engine, where nobody c
 - **Stains, cores, plumes, ground, air and seas** (`sse.surface.`, `sse.interior.`, `sse.orbit.mean_motion`, `sse.ocean.`,
   `sse.weather.`): rust, tholin and sulphur, haze, iron's melting and squeezing, roundness, vents, the day's and the
   season's warmth in bare ground, a column of air, how far seas spread.
+
+- **Rivers** (`sse.surface.bankfull_channel`, `water_below_bankfull`, `braid_slope`, `bed_drag`, `river_gravel`): how wide
+  and deep a river cuts, how it shrinks between floods, when it splits, whether it moves its stones. The size of river gravel
+  was written twice, in `rivers.rs` and `ground.rs`; both ask the one block.
+- **The height map** (`sse.surface.bump_height`, `unseen_height`): how tall ground is at each size, on a generated world and
+  below what a real world's map can show. The atlas works its octaves out once when it is made, not at every sample.
 
 Seven shapes asked at every point of a tile stay in Rust for speed and show as locked code blocks (`profiles.rs`):
 `sse.crater.profile`, `sse.volcano.shield_profile`, `sse.landform.line_profile`, `round_profile`, `small_profile`,
@@ -57,8 +63,7 @@ Saved answers: no line of `tests/golden/contract.jsonl` moves. `areas/ground.jso
 
 ## What is left
 
-The laws of `atlas.rs`, `rivers.rs`, `site.rs` and `stamps.rs` (PR 1374 owns those files) and `rocks.rs` (PR 1378), and the
-four below.
+One surface law stays in Rust, `survey.rs::day_hours`, the second row of the table above. `rocks.rs` waits for PR 1378.
 
 For the second PR, not the first (coordinator, 27 Dec 2026): bases, the "Outside" verdict and `ground.rs::airless_swing` read
 the mean of day and night on airless worlds (about 15 °C on the Moon), while PR 1384 adds `sse_climate::airless::ground_day`

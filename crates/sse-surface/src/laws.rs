@@ -68,6 +68,29 @@ pub(crate) fn burst_count(start: f64, total: f64, efold: f64) -> Fixed {
     law("sse.crater.burst_count", &x)
 }
 
+/// How tall bumps finer than a real map are, asked by the map's steepness and
+/// their width, m.
+pub(crate) fn unseen_height(f: &crate::measured::FillRule) -> Fixed {
+    let x = [None, Some(f.corner_m), None, Some(f.hurst)];
+    law("sse.surface.unseen_height", &x)
+}
+
+/// The most octaves of generated detail a height is ever read with.
+const MOST_OCTAVES: u32 = 40;
+
+/// Every octave of a world's generated detail: its width, radians, and its
+/// height, m, on ground of this relief.
+pub(crate) fn octaves(a: &crate::atlas::AtlasSettings, relief_m: f64) -> Vec<(f64, f64)> {
+    let law = held("sse.surface.bump_height");
+    (0..MOST_OCTAVES)
+        .map(|k| {
+            let width = a.detail_wavelength_rad / (1u64 << k) as f64;
+            let x = [a.detail_amplitude, relief_m, k as f64, a.detail_hurst];
+            (width, ask(&law, &x))
+        })
+        .collect()
+}
+
 /// The laws every crater draw asks, held together. They belong to the
 /// physics they were taken under, as the crater field that keeps them does
 /// (its cache is named by that physics).

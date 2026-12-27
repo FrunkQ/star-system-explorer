@@ -533,23 +533,6 @@ crates/sse-small/src/ring.rs::omega
 crates/sse-small/src/ring.rs::reflectance_of_w
 crates/sse-small/src/ring.rs::slab_w
 crates/sse-small/src/ring.rs::structure
-crates/sse-surface/src/atlas.rs::direction
-crates/sse-surface/src/atlas.rs::face_of
-crates/sse-surface/src/atlas.rs::fill_rms_at
-crates/sse-surface/src/atlas.rs::ground_base
-crates/sse-surface/src/atlas.rs::in_site
-crates/sse-surface/src/atlas.rs::measured_height_from
-crates/sse-surface/src/atlas.rs::near_blocks
-crates/sse-surface/src/atlas.rs::noise_rms
-crates/sse-surface/src/atlas.rs::octave
-crates/sse-surface/src/atlas.rs::stamps_near
-crates/sse-surface/src/atlas.rs::tile_features_in
-crates/sse-surface/src/atlas.rs::tile_ground
-crates/sse-surface/src/atlas.rs::tile_impact_features
-crates/sse-surface/src/atlas.rs::tile_landforms_in
-crates/sse-surface/src/atlas.rs::with_layers
-crates/sse-surface/src/atlas.rs::youngest_crater_at
-crates/sse-surface/src/atlas.rs::youngest_crater_of
 crates/sse-surface/src/survey.rs::day_hours
 crates/sse-survey/src/lib.rs::cos_inclination
 crates/sse-survey/src/lib.rs::photometric_noise_ppm
@@ -631,7 +614,7 @@ crates/sse-formation/src/pins.rs plumbing 1 grew 2026-12-27: how near a world is
 crates/sse-formation/src/spectral.rs plumbing 3 grew 2026-12-27: reading the class table, and an even grid of samples
 crates/sse-formation/src/violent.rs plumbing 8 grew 2026-12-27: the books of an impact and a near miss (momentum and energy kept), even draws turned into angles, a solver for a pair of orbits
 crates/sse-kernel/src/cosmos.rs plumbing 7 grew 2026-12-27: clock to whole seconds; the laws are blocks
-crates/sse-kernel/src/dams.rs plumbing 1 grew 2026-12-27: a direction as a latitude and longitude
+crates/sse-kernel/src/dams.rs plumbing 3 grew 2026-12-27: a direction as a latitude and longitude, which rivers lie near a place, and handing the lake's and storm's numbers to the blocks
 crates/sse-kernel/src/features.rs plumbing 3
 crates/sse-kernel/src/galaxy_light.rs plumbing 10
 crates/sse-kernel/src/galaxy_spin.rs plumbing 1 grew 2026-12-27: reads the kept books and runs their flow; the laws are blocks
@@ -641,13 +624,14 @@ crates/sse-nav/src/build.rs plumbing 1
 crates/sse-nav/src/descent.rs plumbing 1
 crates/sse-record/src/groundlay.rs plumbing 4 grew 2026-12-27: geometry of a dug or filled shape: a unit vector, a place as a direction, the cap round a line, the distance to it
 crates/sse-sky/src/glow.rs plumbing 1
-crates/sse-surface/src/atlas.rs plumbing 1 grew 2026-12-27: picks the swells a cell can hold and hands the land to the river valleys
+crates/sse-surface/src/atlas.rs plumbing 11 grew 2026-12-27: the cube-face grid, which features touch a tile, slopes between samples and rounding for storing; the laws are blocks
 crates/sse-surface/src/caves.rs plumbing 3 grew 2026-12-27: walks the cells round a site and reads a key back to a place; the laws are blocks
 crates/sse-surface/src/climate.rs plumbing 2 grew 2026-12-27: counts land and coast cells by latitude
 crates/sse-surface/src/climate_map.rs plumbing 4
 crates/sse-surface/src/core.rs plumbing 1
 crates/sse-surface/src/cover.rs plumbing 3 grew 2026-12-27: the slope of a grid, the air marched round one band, a cap's edges as cosines; the laws are blocks
 crates/sse-surface/src/dam.rs plumbing 13 grew 2026-12-27: geometry on a flat sheet, and the lake filled cell by cell, lowest ground first; the dam's law is block sse.surface.dam_lake
+crates/sse-surface/src/flood.rs plumbing 6 grew 2026-12-27: cuts read across the valley, strips added up, a level found by halving; the speed is block sse.surface.flood_speed
 crates/sse-surface/src/giant_field.rs plumbing 1 grew 2026-12-27: reads a table between its rows
 crates/sse-surface/src/ground.rs plumbing 1 grew 2026-12-27: a smooth random direction for tilted beds
 crates/sse-surface/src/ice_ground.rs plumbing 1
@@ -667,7 +651,7 @@ crates/sse-surface/src/stamps.rs plumbing 6 grew 2026-12-27: the grid of cells t
 crates/sse-surface/src/streaks.rs plumbing 1
 crates/sse-surface/src/survey.rs plumbing 1 grew 2026-12-27: gathers the cells one plume erupted through into a disc
 crates/sse-surface/src/top_layer.rs plumbing 2 grew 2026-12-27: fills a table from the blocks and reads it between its rows
-crates/sse-surface/src/valleys.rs plumbing 5 grew 2026-12-27: walks the channels and turns the cross-section between the numbers block sse.surface.river_valley gives
+crates/sse-surface/src/valleys.rs plumbing 8 grew 2026-12-27: walks the channels step by step and turns the cross-section between the numbers block sse.surface.river_valley gives
 crates/sse-surface/src/weathering.rs plumbing 1
 crates/sse-time/src/pair.rs plumbing 4
 crates/sse-weather/src/aloft.rs plumbing 4 grew 2026-12-26: a base afloat (PR 1367): steps up the air column, reads between its steps, halves a span, adds up a height; the laws are blocks

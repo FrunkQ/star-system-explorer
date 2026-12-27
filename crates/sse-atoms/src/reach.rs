@@ -136,6 +136,9 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.surface.braid_slope", Reach::Follows(&[])),
     ("sse.surface.river_gravel", Reach::Follows(&[])),
     ("sse.surface.water_below_bankfull", Reach::Follows(&[])),
+    // RB6 surface: the height map.
+    ("sse.surface.bump_height", Reach::Follows(&[])),
+    ("sse.surface.unseen_height", Reach::Follows(&[])),
     // RB5: laws that had slipped into Rust, held in force where the engine runs them.
     ("sse.orbit.pair_eccentricity", Reach::Follows(&[])),
     ("sse.orbit.separation_after_drain", Reach::Follows(&[])),
@@ -144,7 +147,10 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.surface.crater_lee", Reach::Follows(&[])),
     ("sse.surface.crater_rays", Reach::Follows(&[])),
     ("sse.surface.crater_sand_trap", Reach::Follows(&[])),
+    ("sse.surface.dam_break", Reach::Follows(&[])),
     ("sse.surface.dam_lake", Reach::Follows(&[])),
+    ("sse.surface.dam_overflow", Reach::Follows(&[])),
+    ("sse.surface.flood_speed", Reach::Follows(&[])),
     ("sse.surface.lava_lake_radius", Reach::Follows(&[])),
     ("sse.surface.plume_deposit", Reach::Follows(&[])),
     ("sse.surface.plume_flight", Reach::Follows(&[])),

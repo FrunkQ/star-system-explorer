@@ -5698,6 +5698,563 @@
    }
   },
   {
+   "id": "sse.surface.dam_overflow",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "rain",
+     "letter": "p"
+    },
+    {
+     "port": "speed",
+     "letter": "u"
+    },
+    {
+     "port": "lasts",
+     "letter": "T"
+    },
+    {
+     "port": "most_land",
+     "letter": "M"
+    },
+    {
+     "port": "lake",
+     "letter": "S"
+    },
+    {
+     "port": "freeboard",
+     "letter": "F"
+    },
+    {
+     "port": "length",
+     "letter": "L"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "land",
+     "letter": "A"
+    },
+    {
+     "port": "over",
+     "letter": "X"
+    },
+    {
+     "port": "depth",
+     "letter": "h"
+    },
+    {
+     "port": "delay",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "basin_area",
+     "letter": "a",
+     "default": 1000000.0,
+     "range": [
+      1,
+      1000000000000.0
+     ],
+     "description": "the land that drains down a valley of the length beside it, m² (Hack 1957)"
+    },
+    {
+     "param": "basin_length",
+     "letter": "l",
+     "default": 1273.0,
+     "range": [
+      1,
+      1000000.0
+     ],
+     "description": "that valley's length, m (Hack 1957)"
+    },
+    {
+     "param": "basin_shape",
+     "letter": "n",
+     "default": 1.6666666666666667,
+     "range": [
+      1,
+      3
+     ],
+     "description": "how a basin's land grows with its length (Hack 1957: length goes as area to the 0.6)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "length",
+     "says": "length"
+    },
+    {
+     "port": "gravity",
+     "says": "gravity"
+    },
+    {
+     "port": "lasts",
+     "says": "storm"
+    },
+    {
+     "port": "lake",
+     "says": "lake area"
+    },
+    {
+     "port": "freeboard",
+     "says": "freeboard"
+    }
+   ],
+   "references": [
+    "Hulsing, H. 1967, Measurement of peak discharge at dams by indirect method, USGS Techniques of Water-Resources Investigations 3-A5. https://pubs.usgs.gov/twri/twri3-a5/",
+    "Hack, J. T. 1957, Studies of longitudinal stream profiles in Virginia and Maryland, USGS Professional Paper 294-B. https://pubs.usgs.gov/pp/0294b/"
+   ],
+   "shown": "A = a (5/3 u T / l)ⁿ,  X = p A = L √g (⅔ h)^{3/2},  t = T ((n+1) S F / (X T))^{1/(n+1)}",
+   "equation": {
+    "name": "A storm over the top of a dam",
+    "formula": "A = min(a * (5 / 3 * u * T / l) ^ n, M)\nI = p * A\nt = if I <= 0 then T else T * ((n + 1) * S * F / (I * T)) ^ (1 / (n + 1))\nX = if t < T then I else 0 * I\nh = 3 / 2 * cbrt((X / L) * (X / L) / g)",
+    "inputs": {
+     "p": {
+      "kind": "surface.storm_rain",
+      "unit": "m s-1",
+      "name": "how fast the storm's rain falls"
+     },
+     "u": {
+      "kind": "surface.flood_speed",
+      "unit": "m s-1",
+      "name": "how fast the storm's water runs down the valleys"
+     },
+     "T": {
+      "kind": "surface.storm_lasts",
+      "unit": "s",
+      "name": "how long the storm rains"
+     },
+     "M": {
+      "kind": "surface.storm_catchment",
+      "unit": "m2",
+      "name": "the most land it can come from: what drains to the dam, or what the storm covers"
+     },
+     "S": {
+      "kind": "surface.lake_area",
+      "unit": "m2",
+      "name": "the lake's area"
+     },
+     "F": {
+      "kind": "surface.dam_freeboard",
+      "unit": "m",
+      "name": "how far the lake stands under the wall's top before the storm"
+     },
+     "L": {
+      "kind": "surface.dam_length",
+      "unit": "m",
+      "name": "how long the wall's top is"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the world's gravity at the ground"
+     },
+     "a": {
+      "kind": "model.basin_area",
+      "unit": "m2",
+      "name": "the land that drains down a valley of the length beside it"
+     },
+     "l": {
+      "kind": "model.basin_length",
+      "unit": "m",
+      "name": "that valley's length"
+     },
+     "n": {
+      "kind": "model.basin_shape",
+      "unit": "1",
+      "name": "how a basin's land grows with its length"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "surface.storm_land",
+      "unit": "m2",
+      "name": "the land whose rain reaches the lake before the storm is over"
+     },
+     "X": {
+      "kind": "surface.dam_overflow",
+      "unit": "m3 s-1",
+      "name": "the most that goes over the wall (0 where the lake never gets to its top)"
+     },
+     "h": {
+      "kind": "surface.dam_overflow_depth",
+      "unit": "m",
+      "name": "how deep the lake then stands over the wall's top"
+     },
+     "t": {
+      "kind": "surface.dam_overflow_delay",
+      "unit": "s",
+      "name": "how long after the rain starts the lake is up to the top"
+     }
+    },
+    "source": {
+     "text": "Hulsing, H. 1967, USGS Techniques of Water-Resources Investigations 3-A5; Hack, J. T. 1957, USGS Professional Paper 294-B",
+     "url": "https://pubs.usgs.gov/twri/twri3-a5/",
+     "where": "flow over a broad crest: critical depth on the crest, two thirds of the head; and how much land drains down a valley of a length"
+    },
+    "explain": {
+     "curious": "A flood takes hours to gather. Each hour the rain falls, water from further up the valleys arrives, so a storm that lasts twice as long sends down more than three times as much.",
+     "science": "The ground is taken as already soaked, so all the rain runs off; the river's own mean flow goes by the dam's outlets, and only the storm's water is counted here. A rise runs down a valley at 5/3 of its water's speed, and by Hack's law the land within that reach goes as its length to the 5/3. Over a broad crest the flow is critical, √g (⅔ h)^{3/2} for each metre, with no loss at the edge."
+    },
+    "examples": [
+     {
+      "p": 7e-07,
+      "u": 2.8,
+      "T": 36000.0,
+      "M": 600000000000.0,
+      "S": 3000000.0,
+      "F": 2.0,
+      "L": 400.0,
+      "g": 9.7,
+      "A": 3420856029.3404117,
+      "X": 2394.599220538288,
+      "h": 2.3189029760964126,
+      "t": 19143.517634168245
+     },
+     {
+      "p": 1e-09,
+      "u": 2.8,
+      "T": 36000.0,
+      "M": 1000000000.0,
+      "S": 3000000.0,
+      "F": 2.0,
+      "L": 400.0,
+      "g": 9.7,
+      "A": 1000000000.0,
+      "X": 0.0,
+      "h": 0.0,
+      "t": 354188.17404192704
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.dam_break",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "depth",
+     "letter": "D"
+    },
+    {
+     "port": "face",
+     "letter": "W"
+    },
+    {
+     "port": "volume",
+     "letter": "V"
+    },
+    {
+     "port": "distance",
+     "letter": "x"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "flow",
+     "letter": "B"
+    },
+    {
+     "port": "wave",
+     "letter": "A"
+    }
+   ],
+   "params": [],
+   "positive": [
+    {
+     "port": "distance",
+     "says": "distance"
+    },
+    {
+     "port": "gravity",
+     "says": "gravity"
+    }
+   ],
+   "references": [
+    "Ritter, A. 1892, Die Fortpflanzung der Wasserwellen, Z. Ver. Dtsch. Ing. 36, 947 (the sudden dam break in a channel)",
+    "Hunt, B. 1982, Asymptotic solution for dam-break problem, J. Hydraul. Div. ASCE 108(HY1), 115-126; its reach as set out by Chanson, H. 2004, Water Resour. Res. 40, W03S99. doi:10.1029/2003WR002662"
+   ],
+   "shown": "B = 8/27 W √(g D),  A = 5/2 V / x",
+   "equation": {
+    "name": "A dam that gives way all at once",
+    "formula": "B = 8 / 27 * W * sqrt(g * D)\nA = 5 / 2 * V / x",
+    "inputs": {
+     "D": {
+      "kind": "surface.dam_depth",
+      "unit": "m",
+      "name": "how deep the lake stands against the wall's foot"
+     },
+     "W": {
+      "kind": "surface.dam_wet_face",
+      "unit": "m2",
+      "name": "how much of the wall the lake stands against, seen from the front"
+     },
+     "V": {
+      "kind": "surface.lake_volume",
+      "unit": "m3",
+      "name": "how much the lake holds"
+     },
+     "x": {
+      "kind": "surface.flood_distance",
+      "unit": "m",
+      "name": "how far down the valley"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the world's gravity at the ground"
+     }
+    },
+    "outputs": {
+     "B": {
+      "kind": "surface.dam_break_flow",
+      "unit": "m3 s-1",
+      "name": "the most that pours through the gap"
+     },
+     "A": {
+      "kind": "surface.flood_wave_section",
+      "unit": "m2",
+      "name": "the most of the valley's cross-section the wave can still fill that far down"
+     }
+    },
+    "source": {
+     "text": "Hunt, B. 1982, J. Hydraul. Div. ASCE 108(HY1), 115; Ritter, A. 1892, Z. Ver. Dtsch. Ing. 36, 947",
+     "url": "https://doi.org/10.1029/2003WR002662",
+     "where": "the flow at the gap of a sudden break, and the kinematic wave of a fixed volume further down; Hunt's holds once the wave has gone several lake lengths, as Chanson 2004 (the link) sets out"
+    },
+    "explain": {
+     "curious": "Near the dam the flood is as big as the gap lets through. Further down it is only as big as the lake was: the same water, drawn out along the valley.",
+     "science": "Ritter's flow at a wall that vanishes at once, over a dry bed, with the gap's mean depth. Down the valley a wave of volume V whose flow goes as its section to the 5/3 has the profile A ∝ s^{3/2} behind its front, so its front fills 5/2 V/x. The smaller of the two rules."
+    },
+    "examples": [
+     {
+      "D": 57.0,
+      "W": 13000.0,
+      "V": 50000000.0,
+      "x": 3300.0,
+      "g": 9.7,
+      "B": 90571.77314447907,
+      "A": 37878.78787878788
+     },
+     {
+      "D": 20.0,
+      "W": 1000.0,
+      "V": 1000000.0,
+      "x": 10000.0,
+      "g": 1.35,
+      "B": 1539.600717839002,
+      "A": 250.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.flood_speed",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "depth",
+     "letter": "h"
+    },
+    {
+     "port": "fall",
+     "letter": "S"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "woods",
+     "letter": "C"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "speed",
+     "letter": "v"
+    },
+    {
+     "port": "flow",
+     "letter": "q"
+    }
+   ],
+   "params": [
+    {
+     "param": "roughness",
+     "letter": "k",
+     "default": 0.5,
+     "range": [
+      0.0001,
+      100
+     ],
+     "description": "the height of what roughens the ground, m (fudge FW1-flood-ground)"
+    },
+    {
+     "param": "resistance",
+     "letter": "c",
+     "default": 8.1,
+     "range": [
+      1,
+      30
+     ],
+     "description": "speed over shear speed at a depth of one roughness (Parker 1991)"
+    },
+    {
+     "param": "drag",
+     "letter": "n",
+     "default": 1.2,
+     "range": [
+      0,
+      5
+     ],
+     "description": "the drag of a round trunk"
+    },
+    {
+     "param": "basal",
+     "letter": "B",
+     "default": 0.003,
+     "range": [
+      0,
+      0.1
+     ],
+     "description": "trunks' cross-section in a closed wood, m² for each m² of ground (fudge FW1-flood-ground)"
+    },
+    {
+     "param": "trunk",
+     "letter": "d",
+     "default": 0.2,
+     "range": [
+      0.001,
+      10
+     ],
+     "description": "a trunk's width, m (fudge FW1-flood-ground)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "gravity",
+     "says": "gravity"
+    }
+   ],
+   "references": [
+    "Parker, G. 1991, Selective sorting and abrasion of river gravel II, J. Hydraul. Eng. 117, 150: Manning-Strickler resistance, U/u* = 8.1 (h/k)^(1/6)",
+    "Nepf, H. M. 2012, Flow and transport in regions with aquatic vegetation, Annu. Rev. Fluid Mech. 44, 123. doi:10.1146/annurev-fluid-120710-101048"
+   ],
+   "shown": "1/v² = 1/(c² g h S (h/k)^{1/3}) + n a/(2 g S),  a = 4 B C/(π d),  q = v h",
+   "equation": {
+    "name": "How fast a flood runs over the land",
+    "formula": "a = 4 * B * C / (pi * d)\nu = c * c * g * h * S * cbrt(h / k)\nv = if h <= 0 or S <= 0 then 0 else 1 / sqrt(1 / u + n * a / (2 * g * S))\nq = v * h",
+    "inputs": {
+     "h": {
+      "kind": "surface.flood_depth",
+      "unit": "m",
+      "name": "how deep the flood is here"
+     },
+     "S": {
+      "kind": "surface.flood_fall",
+      "unit": "1",
+      "name": "how far it falls for each metre along"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "the world's gravity at the ground"
+     },
+     "C": {
+      "kind": "surface.woods_closed",
+      "unit": "1",
+      "name": "how much of the sky the standing trees close"
+     },
+     "k": {
+      "kind": "model.flood_roughness",
+      "unit": "m",
+      "name": "the height of what roughens the ground"
+     },
+     "c": {
+      "kind": "model.flood_resistance",
+      "unit": "1",
+      "name": "speed over shear speed at a depth of one roughness"
+     },
+     "n": {
+      "kind": "model.trunk_drag",
+      "unit": "1",
+      "name": "the drag of a round trunk"
+     },
+     "B": {
+      "kind": "model.trunk_ground_share",
+      "unit": "1",
+      "name": "trunks' cross-section in a closed wood, m² for each m² of ground"
+     },
+     "d": {
+      "kind": "model.trunk_width",
+      "unit": "m",
+      "name": "a trunk's width"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "surface.flood_speed",
+      "unit": "m s-1",
+      "name": "how fast it runs"
+     },
+     "q": {
+      "kind": "surface.flood_flow_per_width",
+      "unit": "m2 s-1",
+      "name": "what each metre of its width carries"
+     }
+    },
+    "source": {
+     "text": "Parker, G. 1991, J. Hydraul. Eng. 117, 150; Nepf, H. M. 2012, Annu. Rev. Fluid Mech. 44, 123",
+     "url": "https://doi.org/10.1146/annurev-fluid-120710-101048",
+     "where": "Manning-Strickler resistance of the ground, and the drag of standing stems, added as they share the fall"
+    },
+    "explain": {
+     "curious": "Trees hold a flood back. Through a wood the water runs at much the same speed however deep it gets, so the same flood stands deeper there than over open ground.",
+     "science": "The slope's pull is shared between the ground (Manning-Strickler, with gravity in it) and the trunks (quadratic drag on their width to the flow). At 3 m deep on a slope of 0.012 it matches a Manning n near 0.08, a heavy stand of timber."
+    },
+    "examples": [
+     {
+      "h": 3.0,
+      "S": 0.012,
+      "g": 9.7,
+      "C": 1.0,
+      "v": 2.8575359434219414,
+      "q": 8.572607830265824
+     },
+     {
+      "h": 3.0,
+      "S": 0.012,
+      "g": 9.7,
+      "C": 0.0,
+      "v": 6.4522919732312385,
+      "q": 19.356875919693714
+     },
+     {
+      "h": 0.0,
+      "S": 0.012,
+      "g": 9.7,
+      "C": 1.0,
+      "v": 0.0,
+      "q": 0.0
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.surface.river_valley",
    "version": "1.0.0",
    "cost": "trivial",
@@ -8201,6 +8758,180 @@
       "D0": 0.02,
       "r": 2.0,
       "D": 0.03
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.bump_height",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "share",
+     "letter": "a"
+    },
+    {
+     "port": "relief",
+     "letter": "R"
+    },
+    {
+     "port": "halvings",
+     "letter": "k"
+    },
+    {
+     "port": "hurst",
+     "letter": "H"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "height",
+     "letter": "h"
+    }
+   ],
+   "references": [
+    "Shepard, M. K. et al. 2001, Journal of Geophysical Research 106, 32777: the roughness of natural terrain, a planetary and remote sensing perspective. doi:10.1029/2000JE001429"
+   ],
+   "shown": "h = a R 2^(−kH)",
+   "equation": {
+    "name": "How tall the ground's smaller bumps are",
+    "formula": "h = a * R * 2 ^ (-k * H)",
+    "inputs": {
+     "a": {
+      "kind": "ground.relief_share",
+      "unit": "1",
+      "name": "how tall the widest bumps are against the relief"
+     },
+     "R": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how tall the world's ground stands"
+     },
+     "k": {
+      "kind": "ground.halvings",
+      "unit": "1",
+      "name": "how many times the widest bump has been halved"
+     },
+     "H": {
+      "kind": "ground.hurst",
+      "unit": "1",
+      "name": "how fast they shrink"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how tall bumps of that width are"
+     }
+    },
+    "source": {
+     "text": "Shepard, M. K. et al. 2001, Journal of Geophysical Research 106, 32777: the roughness of natural terrain, a planetary and remote sensing perspective",
+     "doi": "10.1029/2000JE001429",
+     "where": "natural ground looks alike at every size: height goes as width to a power near 0.5 to 1"
+    },
+    "explain": {
+     "curious": "Stand close to a rock and it can look like a mountain. Rough ground repeats itself at every size.",
+     "science": "Self-affine relief: each halving of width lowers the bumps by 2 to the power H."
+    },
+    "examples": [
+     {
+      "a": 0.02,
+      "R": 8000.0,
+      "k": 3.0,
+      "H": 0.9,
+      "h": 24.62288826689832
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.unseen_height",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "steepness",
+     "letter": "s"
+    },
+    {
+     "port": "widest",
+     "letter": "C"
+    },
+    {
+     "port": "width",
+     "letter": "L"
+    },
+    {
+     "port": "hurst",
+     "letter": "H"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "height",
+     "letter": "h"
+    }
+   ],
+   "positive": [
+    {
+     "port": "widest",
+     "says": "the widest"
+    }
+   ],
+   "references": [
+    "Shepard, M. K. et al. 2001, Journal of Geophysical Research 106, 32777: the roughness of natural terrain, a planetary and remote sensing perspective. doi:10.1029/2000JE001429"
+   ],
+   "shown": "h = s C (λ/C)^H, level above C",
+   "equation": {
+    "name": "How tall bumps too small for a map must be",
+    "formula": "h = s * C * min(L / C, 1) ^ H",
+    "inputs": {
+     "s": {
+      "kind": "ground.steepness",
+      "unit": "1",
+      "name": "how steep the map is there, times what the map misses"
+     },
+     "C": {
+      "kind": "ground.wavelength",
+      "unit": "m",
+      "name": "the width past which the map misses no more height"
+     },
+     "L": {
+      "kind": "ground.wavelength",
+      "unit": "m",
+      "name": "how wide the bumps are"
+     },
+     "H": {
+      "kind": "ground.hurst",
+      "unit": "1",
+      "name": "how fast they shrink"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "landform.relief_m",
+      "unit": "m",
+      "name": "how tall bumps of that width are"
+     }
+    },
+    "source": {
+     "text": "Shepard, M. K. et al. 2001, Journal of Geophysical Research 106, 32777: the roughness of natural terrain, a planetary and remote sensing perspective",
+     "doi": "10.1029/2000JE001429",
+     "where": "the ground's own steepness carried below the map as self-affine relief; the gain and the widest are fitted to Earth (fudge L7-fill)"
+    },
+    "explain": {
+     "curious": "A map from space cannot show a boulder. But where the map is steep the ground is rough, so we can guess how rough.",
+     "science": "Self-affine relief tied to the map's local slope, and level above the width where maps stop missing height."
+    },
+    "examples": [
+     {
+      "s": 0.2,
+      "C": 3000.0,
+      "L": 500.0,
+      "H": 0.8,
+      "h": 143.09690811052553
      }
     ]
    }
