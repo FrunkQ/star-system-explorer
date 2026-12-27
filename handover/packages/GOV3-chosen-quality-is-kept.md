@@ -38,7 +38,10 @@ Runs of the merged code on the PC with its processor busy: Full kept its trees; 
   change of tier froze the page 3 to 4.6 s (the ground and plants are built again), the next second of frames ran at about
   20 ms, and Auto dropped again, four and five times in 150 s. On a device measured quick, the four seconds after a gap of
   250 ms or a change of tier are now left out (`TAIL_MS`), up to 30 s of them in a row, after which it is judged slow
-  after all. Two climbs that do not last 15 s and Auto stays put, so a tier that is truly too dear is not tried for ever.
+  after all. A climb that does not last 15 s is lost: after one to Ultra, or two to
+  a tier with plants, Auto stays put. Live on the PC after this, 150 s each: neither card fell to Light or was called hot,
+  both kept their trees; the RTX 4070 settled at Ultra, the AMD 890M at Full (Ultra costs it 23 ms). Time frozen, nearly all
+  while the ground loads, fell from 47 and 45 s to 25 and 27 s.
 - **A step was taken on a quick frame**, with only the average still high. It is now taken only on a slow one.
 
 ## Checks

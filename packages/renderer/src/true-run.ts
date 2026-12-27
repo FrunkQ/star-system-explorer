@@ -98,9 +98,11 @@ const STALL_MS = 250;
 const TAIL_MS = 4000;
 /** Frames left out this way without one in budget between: the device is that slow after all, and is judged. */
 const TAILS_MS = 30_000;
-/** Climbs back to a richer tier that did not last this long; after `CLIMBS` of them this placement stays where it is. */
+/** A climb back to a richer tier that did not last this long was lost. After one lost climb to Ultra, which is only finer,
+ * or two to a tier that brings the plants back, this placement tries that tier no more: each try is two freezes of about
+ * 4 s, and Alex's AMD card tried an Ultra at 23 ms a frame twice (27 Dec 2026). */
 const HELD_MS = 15_000;
-const CLIMBS = 2;
+const CLIMBS = (to: Tier) => (to === "gpu-ultra" ? 1 : 2);
 
 export class TrueRun {
   #o: TrueRunOptions;
@@ -124,9 +126,9 @@ export class TrueRun {
   #last: number | null = null;
   #tailTo = Number.NEGATIVE_INFINITY;
   #tails = 0;
-  /** When the last step up to a richer tier was taken, and how many of those had to be taken back. */
+  /** When the last step up to a richer tier was taken, and how many to each tier had to be taken back. */
   #climbed: number | null = null;
-  #lost = 0;
+  #lost: Partial<Record<Tier, number>> = {};
   /** This device's measured speed, as it was placed by. */
   #speed: ProbeResult | null = null;
   readonly rest = new RestClock({ frames: 0 });
@@ -174,7 +176,7 @@ export class TrueRun {
     this.#tier = tier;
     if (changed || this.#gov.max !== maxLevel(o.recipe, tier, this.#held)) this.#gov = this.#newGovernor(changed && this.#lowered ? this.#noLarger(this.#plan.render_scale) : 0);
     this.#lowered = false;
-    if (changed) this.#lost = 0;
+    if (changed) this.#lost = {};
     this.#replan();
     this.rest.aim(REST_FRAMES[tier], 0);
     o.onChange?.();
@@ -261,7 +263,7 @@ export class TrueRun {
     const ratio = est > 0 && Number.isFinite(this.#gov.ewma) ? this.#gov.ewma / est : null;
     const move = this.#gov.sample(ms, (lv) => {
       const up = this.#at(lv);
-      if (this.#lost >= CLIMBS && up.tier !== this.#plan.tier) return Number.POSITIVE_INFINITY;
+      if (up.tier !== this.#plan.tier && (this.#lost[up.tier] ?? 0) >= CLIMBS(up.tier)) return Number.POSITIVE_INFINITY;
       return ratio === null ? null : this.#estimate(up) * ratio;
     });
     if (ms < EASY * this.#gov.budget_ms) this.#easy++;
@@ -273,7 +275,7 @@ export class TrueRun {
     this.#replan();
     if (this.#plan.tier !== was) {
       if (move === "up") this.#climbed = now;
-      else if (this.#climbed !== null && now - this.#climbed < HELD_MS) this.#lost++;
+      else if (this.#climbed !== null && now - this.#climbed < HELD_MS) this.#lost[was] = (this.#lost[was] ?? 0) + 1;
       this.#tailTo = now + TAIL_MS;
     }
     if (move === "down" && !this.#o.tier && this.#kept >= WARM_MS && this.#dev.heatDown(now, this.#tier)) {

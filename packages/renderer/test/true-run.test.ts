@@ -188,6 +188,10 @@ async function played(cost: (tier: Tier) => number, seconds: number) {
 test("the frames after a freeze are not judged: a landing costs quick cards nothing, and a tier too dear is not tried for ever", async () => {
   const quick = await played(() => 5, 150);
   assert.deepEqual(quick.changes, [], "no change of tier at all");
+  // The AMD 890M: Ultra at 23 ms is too dear, Full is easy. One try at Ultra, then the trees stay at Full.
+  const amd = await played((t) => (t === "gpu-ultra" ? 23 : 5), 300);
+  assert.equal(amd.r.settings().tier, "gpu-high");
+  assert.deepEqual(amd.changes.map((c) => c.to), ["gpu-high", "gpu-ultra", "gpu-high"]);
   // Full truly too dear here: Light, after at most two climbs, and no see-saw of freezes after them.
   const slow = await played((t) => (t === "gpu-basic" ? 5 : 30), 600);
   assert.equal(slow.r.settings().tier, "gpu-basic");
