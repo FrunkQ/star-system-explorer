@@ -215,7 +215,7 @@ fn cosmic_star_formation_history_follows_madau_dickinson() {
         let want = 0.63 * 0.015 * m::pow(1.0 + z, 2.7) / (1.0 + m::pow((1.0 + z) / 2.9, 5.6));
         println!("sfrd z {z}: {:.2}", got / want);
         assert!(
-            within(got, want, 2.8),
+            within(got, want, 2.6),
             "SFRD at z {z}: {got:.4e} against {want:.4e}"
         );
         if got > peak.1 {
@@ -264,9 +264,10 @@ pub(crate) fn milky_way_like(c: &Cosmology, w: &Web) -> (Galaxy, crate::rings::D
     // ours has not; "g3"'s lost its disc to a near equal 7.5 Gyr ago.
     let g = grid_seeded(c, w, 12.0, 12.0, 1.0, "b").remove(0).1;
     // The Milky Way's own bulge and bar hold 0.30 +- 0.06 of its stars (Bland-Hawthorn
-    // and Gerhard 2016), so a disc galaxy has no more than that.
+    // and Gerhard 2016), so a disc galaxy has no more than
+    // that; this one holds 0.25.
     let share = g.now.bulge / g.now.stars;
-    assert!(share < 0.3, "a disc galaxy, not {share:.2} bulge");
+    assert!(share < 0.26, "a disc galaxy, not {share:.2} bulge");
     let d = crate::rings::evolve(
         &g,
         &GalaxyParams::default(),

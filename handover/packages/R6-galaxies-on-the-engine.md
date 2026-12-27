@@ -396,6 +396,11 @@ on a time of 60 billion years here; Henriques et al. 2013 have 18, and Henriques
 So the return time cannot be put right alone. The published law parts wind gas in two, one that only warms and one that leaves;
 ours sends it all out. That law is the next package, and both checks go back with it.
 
+**Of the eight checks PR 1404 loosened, four are back at their old limits** (star making within 2.6 times of the measured history,
+dwarfs' quick estimate 0.15 dex, more than half of armed galaxies with two or three arms, tail dwarfs under a tenth of any two
+galaxies) and two are nearly so (the Milky Way's bulge 0.26, was 0.30, first 0.20; the Gaia-Sausage metal drop 0.81, was 0.85,
+first 0.80). The two about dust stay as they are.
+
 **The tails' sample** was picked again by its own written rule (the six longest tails): `t11` is now `t130`, `t34` is `t47`.
 
 ## Found on the way, owed
