@@ -965,6 +965,8 @@ mod part_tests;
 #[cfg(test)]
 mod power_tests;
 #[cfg(test)]
+mod ride_tests;
+#[cfg(test)]
 mod spiral_tests;
 #[cfg(test)]
 mod tests;

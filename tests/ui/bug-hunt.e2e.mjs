@@ -60,7 +60,11 @@ try {
   await flies("design:kittiwake");
   await page.locator("[data-land]").click();
   await page.waitForSelector(`${surface}[data-phase='flying'], ${surface}[data-phase='down']`, { timeout: 60000 });
-  if ((await page.locator(surface).getAttribute("data-phase")) === "flying") await page.locator("[data-skip]").click();
+  if ((await page.locator(surface).getAttribute("data-phase")) === "flying") {
+    // The storm's rough air rocks it on the way down: the kernel's ride reaches the picture.
+    await page.waitForFunction(() => JSON.parse(document.querySelector("[data-surface]")?.getAttribute("data-film-now") ?? "{}").rock_deg > 0.05, undefined, { timeout: 60000 });
+    await page.locator("[data-skip]").click();
+  }
   await page.waitForSelector(`${surface}[data-phase='down']`, { timeout: 60000 });
   await page.waitForSelector(`${surface}[data-built]:not([data-built='0'])`, { timeout: 60000 });
   await shot(page, "3-landed");

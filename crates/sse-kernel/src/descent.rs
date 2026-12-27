@@ -7,7 +7,9 @@ use crate::err;
 use crate::protocol::Response;
 use crate::survey::{surveyed, From};
 use sse_core::math as m;
-use sse_nav::descent::{hazards, level, plan_down, Deck, EntryState, Hazard, Lander, World};
+use sse_nav::descent::{
+    hazards, level, plan_down, ride, Deck, EntryState, Hazard, Lander, RoughAir, World,
+};
 use sse_surface::site::{site_over, SiteLimits};
 
 /// Gas constant, J/(mol K).
@@ -29,6 +31,8 @@ pub(crate) struct Ask<'a> {
     pub deck: Option<&'a Deck>,
     /// What was dug out or filled in on the world by then, on its radius.
     pub works: &'a dyn Fn(f64) -> sse_record::groundlay::Groundworks,
+    /// The rough air on the way down: how the craft rides through it is added to the answer.
+    pub rough: Option<&'a [RoughAir]>,
 }
 
 fn bad(e: impl std::fmt::Display) -> Response {
@@ -199,8 +203,12 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         "gravity_m_s2": g,
         "hazards": hz,
         "verdict": verdict,
-        "descent": out,
+        "descent": &out,
     });
+    if let Some(rough) = a.rough {
+        let r = ride(&d.ride, &w, &lander, &out.telemetry, rough);
+        o["ride"] = serde_json::to_value(r).expect("plain");
+    }
     if let Some(k) = a.deck {
         o["deck"] = serde_json::to_value(k).expect("plain");
     }

@@ -900,7 +900,7 @@ crates/sse-kernel/src/galaxy_light.rs plumbing 10
 crates/sse-kernel/src/living.rs plumbing 1
 crates/sse-kernel/src/survey.rs plumbing 1
 crates/sse-nav/src/build.rs plumbing 1
-crates/sse-nav/src/descent.rs plumbing 1
+crates/sse-nav/src/descent.rs plumbing 2 grew 2026-12-27: how a craft rides rough air: a round face's width, the band it is in, units; its laws are four sse.flight blocks
 crates/sse-record/src/groundlay.rs plumbing 4 grew 2026-12-27: geometry of a dug or filled shape: a unit vector, a place as a direction, the cap round a line, the distance to it
 crates/sse-sky/src/glow.rs plumbing 1
 crates/sse-surface/src/atlas.rs plumbing 1 grew 2026-12-27: picks the swells a cell can hold and hands the land to the river valleys
