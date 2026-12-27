@@ -134,18 +134,18 @@
   });
   // A chart read without its light reads it once, for this chart and its edits: at once when True shows, and behind
   // the drawn chart when the galaxy has taken others in, whose torn stars the chart marks (GE3b).
-  let lightFor = "";
+  // Asked by the chart itself: a ring picked on arrival asks for the chart again, and that second one needs its own.
+  let lightFor: { chart: GalaxyChart; lit: boolean } | null = null;
   $effect(() => {
     const c = chart;
     const lit = shownView.style === "true";
     if (!c || c.light || !ctx.session.galaxyLight || !(lit || (!turned && (c.assembly?.stellar_halo_msun ?? 0) > 0))) return;
     const g = gen;
-    const key = `${g}|${c.halo}|${c.at_gyr}|${lit}`;
-    if (lightFor === key) return;
-    lightFor = key;
+    if (lightFor?.chart === c && lightFor.lit === lit) return;
+    lightFor = { chart: c, lit };
     const ed = untrack(() => preview);
     void ctx.session.galaxyLight(c, ed ?? undefined, !lit).then((l) => {
-      if (g !== gen || chart !== c) return;
+      if (!l || g !== gen || chart !== c) return;
       chart = { ...c, light: l };
     });
   });
