@@ -46,7 +46,7 @@
   import FilmHud from "./FilmHud.svelte";
   import BuiltNames from "./BuiltNames.svelte";
   import { filterLayers } from "../../../skins/player/src/filters.ts";
-  import { DAY_S, FilterChain, InfoPanel, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
+  import { crtGlass, curvedGlass, DAY_S, FilterChain, GlassSlider, InfoPanel, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import { hearHere } from "../../../sound/src/here.ts";
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
   import { landerHull } from "../../../sound/src/lander-hull.ts";
@@ -3413,6 +3413,10 @@
   const paceSays = $derived(pace <= 0 ? "stopped" : playRateNow < 1.5 ? "real time" : `${sayNumber(playRateNow, 2)} times real time`);
   /** The green screen's faults: the theme filters' own (skins/player filters.ts). */
   const SCREEN_FEED = filterLayers([{ kind: "scanlines", strength: 0.7, spacing: 3 }, { kind: "grain", strength: 0.5 }, { kind: "vignette", strength: 0.8 }, { kind: "flicker", strength: 0.8 }], { reducedMotion: reducedMotion() });
+  /** The ship's own screen is a CRT: its glass is curved (Alex, 27 Dec 2026), unless the players' whole screen is one already, or more contrast is asked for. */
+  const onScreen = $derived(phase === "flying" && shotOn.screen);
+  const moreContrast = typeof matchMedia === "function" && matchMedia("(prefers-contrast: more)").matches;
+  const screenGlass = $derived(onScreen && !moreContrast && !groundEl?.closest("[data-crt-glass]") ? crtGlass.strength : 0);
   const faceNow = $derived.by(() => {
     const k = tel ? craftLight(tel.heat_w_cm2, 0, null).face_k : 0;
     return tel && tel.heat_w_cm2 >= 0.5 ? `${say(k, "temperature").text}` : "";
@@ -3761,7 +3765,9 @@
   {/if}
   {#if tiles}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="stage" bind:this={groundEl} class:hidden={!grounded} style:right={framed ? `${cardRoom}px` : undefined} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={groundDown} onpointerup={groundUp} onkeydown={lampKey} onwheel={hoverWheel} data-ground>
+    <div class="stage" bind:this={groundEl} class:hidden={!grounded} style:background={screenGlass > 0 ? SHIP_SCREEN.rim : undefined} style:right={framed ? `${cardRoom}px` : undefined} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={groundDown} onpointerup={groundUp} onkeydown={lampKey} onwheel={hoverWheel} data-ground>
+      <!-- The picture and what is drawn on it, bent together by the ship's screen's glass. Nothing in it is pressed on the way down. -->
+      <div class="tube" class:crt={screenGlass > 0} use:curvedGlass={{ strength: screenGlass }}>
       <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
       <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
       {#if phase === "flying" && shotOn.screen}<div class="feed" data-film-screen={screenWire}><FilterChain layers={SCREEN_FEED} within /></div>{/if}
@@ -3775,6 +3781,7 @@
       {#if phase === "flying" && filmLens && world && (el("trajectory") || el("horizon"))}
         <FilmHud lens={filmLens} {w} {h} radius_m={world.radius_m} colour={shotOn.screen ? SHIP_SCREEN.ink : undefined} gates={el("trajectory") && (shotOn.camera === "window" || shotOn.camera === "chase") ? gatesAhead(track, clockOfFilm, flyU, flightS, pace) : []} horizon={el("horizon") && shotOn.camera === "window"} />
       {/if}
+      </div>
       {#if then?.gone && subject}
         <!-- GD1: a look ahead took the world itself. -->
         <p class="gone" role="status" data-then-gone={then.gone}>{then.gone === "swallowed" ? `${starName} has swallowed ${subject.label}. There is no ground left to stand on.` : `${subject.label} has left ${starName} for the dark between the stars.`}</p>
@@ -3829,6 +3836,7 @@
             </div>
             <label>Moment <input type="range" min="0" max="1" step="0.001" value={flyU} oninput={(e) => ((flyU = Math.min(0.999, Number(e.currentTarget.value))), groundStage?.invalidate())} aria-valuetext="T+{fmtT(flyT)}" data-film-at /></label>
             <label>Play speed <input type="range" min="0" max="1" step="0.02" value={paceAt} oninput={(e) => (paceAt = Number(e.currentTarget.value))} aria-valuetext={paceSays} data-film-pace /> <span class="says">{paceSays}</span></label>
+            {#if onScreen}<GlassSlider />{/if}
             <button onclick={skip} data-skip>Skip to the ground</button>
           </div>
         {/if}
@@ -4101,6 +4109,16 @@
     height: min(64vh, 640px);
     outline: none;
     touch-action: none;
+  }
+  .tube {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+  }
+  /* The tube's rounded corners; what is past the glass is its dark rim. */
+  .tube.crt {
+    overflow: hidden;
+    border-radius: 4%;
   }
   .stage canvas {
     position: absolute;

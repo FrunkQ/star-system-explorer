@@ -27,7 +27,7 @@ export const FILM_CAMERA_WORDS: Record<FilmCamera, { label: string; says: string
 };
 
 /** The ship's own screen: a green picture, bright on near black. */
-export const SHIP_SCREEN = { ink: "#5CFF8A", ground: "#02140A" };
+export const SHIP_SCREEN = { ink: "#5CFF8A", ground: "#02140A", /** Past the edge of its curved glass. */ rim: "#010302" };
 
 /** What ends a shot. Heights are metres above the site; heat is a share of the flight's peak. */
 export type FilmMark =

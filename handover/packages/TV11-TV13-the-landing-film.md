@@ -35,6 +35,7 @@ lines and interference; every Wireframe look must work.
 - Aboard, the ship's own bow wave and flames are the window's to draw, and the green screen draws none of the ship.
 - A grid's lines fade before they fill in (`WIRE_COVERS`), and the two filled Wireframe looks fill the near ground, or
   the far ground's sunken edges show through it as solid slabs.
+- The CRT looks come with curved glass (Alex, 27 Dec 2026: "for these crt views we have a filter to distort the screen more - they should be adopted by default when CRT mode is selcted"). The first explorer had the filter ("Barrel Warp"), SSE4 did not: its sum is brought over in `ui-contract/crt-glass.ts` and drawn by the browser over anything (`chart-grammar/crt-glass.svelte.ts`), so words and drawings bend with the picture. On the ship's green screen and the players' Phosphor look (theme filter `glass`); one slider, "Curved glass", one choice a device; off with Screen effects or where more contrast is asked for. The boxes on the page do not move, so presses on Phosphor are sent to what is seen (`tests/ui/nav.mjs` `pressSeen`). A postcard of the green screen is not bent. Seen in Chromium on software drawing only.
 - A camera held all the way down drifts by the whole film, not by the cut the film would be in (`shotShare`).
 - Only True draws what falls. Wireframe and the ship's screen say it (`[RAIN]`, `[METHANE RAIN]`), the Chart shows a sign
   (Alex, 27 Dec, `data-falling` in `Surface.svelte`). Wireframe draws fewer cells, with a slider beside its looks
