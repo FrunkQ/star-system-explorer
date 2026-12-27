@@ -72,3 +72,9 @@ Time a law that runs in a loop in the wasm kernel: natively the slowdown showed 
 ## Engines declare what starts them
 
 `sse_physics::starts::ENGINES`: an engine's id, plain name, the start points it runs at (the flows' own closed list) and its stages in order. Formation's row is the first; weather and surface add theirs. A test in each engine's crate holding the row to what it runs comes with RB6c.
+
+## A phone tap that did nothing (found by this PR's checks, 27 Dec 2026)
+
+- "ui two", `phone-edit.e2e.mjs`: the Age the Sun walk's tap on Look ahead opened nothing. Seen here once in 16 runs on two busy cores. Not from the laws: the page moved under the finger.
+- On a phone the row under the ruler was centred, so each thing that landed late slid Look ahead along it (189, 71, 67, then 25 px from the left). "As measured" lands with the orbits' answer, and when that fell between a tap's touch and its click the click went to the row.
+- The row now starts from the left, and Look ahead stands before What if, which goes once the system is resolved. The test asks that Look ahead never moves; it is red on the old page every time.
