@@ -1013,7 +1013,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         const pixel = f.fovY / Math.max(1, f.height * (f.quality?.render_scale ?? 1));
         const drawn = Math.min(Math.PI / 2 - 0.01, Math.max(f.sun_radius, 0.7 * pixel));
         uDiscS.value = Math.sin(drawn);
-        const L = discRadiance(drawn);
+        const L = discRadiance(f.sun_radius, drawn);
         const through = [0, 0, 0];
         sunThrough(ga, Math.max(0, f.eye[2]), Math.max(0, f.sun[2]), through);
         uDiscL.value = L * (isTrue ? faceDim(f.exposure * L * Math.max(...through.map((T, c) => T * f.sunRgb[c]!)), drawn) : 1);

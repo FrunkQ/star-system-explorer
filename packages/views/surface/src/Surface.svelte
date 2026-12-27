@@ -974,8 +974,14 @@
   let laidFor = $state<string | null>("");
   let wholeAt = $state("");
   const dateKey = $derived(then ? String(then.age_myr) : "now");
-  /** GD1, for a film: the ground is laid for the date shown, baked, and drawn since. */
-  const readyFor = $derived(laidFor === grows && !plantsBusy && !hazeBusy && (!then || kFor === dateKey) ? dateKey : null);
+  // The star as it lives (its cells, spots and limb), read once its disc is wide enough to show them.
+  const STAR_FACE_FROM = (1.5 * Math.PI) / 180;
+  let starLive = $state.raw<LiveStar | null>(null);
+  /** The star whose face has been answered for ("" when its disc is too small to show one). */
+  let starFor = $state("");
+  const starLiveKey = $derived(!watching && scene && worldNow?.star && world && Math.asin(world.sun_radius) >= STAR_FACE_FROM / 2 ? starKey(system, worldNow.star, starGiven(scene, worldNow.star)) : "");
+  /** GD1, for a film: the ground is laid for the date shown, baked, its star's own face read, and drawn since. */
+  const readyFor = $derived(laidFor === grows && !plantsBusy && !hazeBusy && (!then || kFor === dateKey) && starFor === starLiveKey ? dateKey : null);
   const pictureWhole = $derived(phase === "down" && groundStill && readyFor !== null && wholeAt === readyFor);
   const starName = $derived(scene?.subjects.find((x) => x.address === worldNow?.star)?.label ?? "Its star");
   const thenSays = $derived(then && subject ? dateWords(then, { world: subject.label, star: starName }, then_k, thenAir?.burning) : []);
@@ -2534,22 +2540,18 @@
     }
     return { flames: flames.laid, light, time_s };
   }
-  // The star as it lives (its cells, spots and limb), read once its disc is wide enough to show them.
-  const STAR_FACE_FROM = (1.5 * Math.PI) / 180;
-  let starLive = $state.raw<LiveStar | null>(null);
-  const starLiveKey = $derived(!watching && scene && worldNow?.star && world && Math.asin(world.sun_radius) >= STAR_FACE_FROM / 2 ? starKey(system, worldNow.star, starGiven(scene, worldNow.star)) : "");
   $effect(() => {
     const key = starLiveKey;
-    if (!key) return void (starLive = null);
+    if (!key) return void ((starLive = null), (starFor = ""));
     const { a, given } = untrack(() => ({ a: worldNow!.star!, given: starGiven(scene!, worldNow!.star!) }));
     const kept = keptStar(key);
-    if (kept) return void (starLive = typeof kept === "string" ? null : kept);
+    if (kept) return void ((starLive = typeof kept === "string" ? null : kept), (starFor = key));
     starLive = carriedStar(untrack(() => starLive), a, given);
     let off = false;
     const wait = setTimeout(() => {
       void readLiveStar(ctx!.session as unknown as StarReader, untrack(() => system), a, given).then((r) => {
         keepStar(key, r);
-        if (!off) starLive = typeof r === "string" ? null : r;
+        if (!off) ((starLive = typeof r === "string" ? null : r), (starFor = key));
       });
     }, STAR_SETTLE_MS);
     return () => ((off = true), clearTimeout(wait));

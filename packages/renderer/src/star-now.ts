@@ -156,11 +156,11 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
  */
 export const FACE_STEPS = [16, 32, 64, 128, 256, 512] as const;
 
-const faces = new Map<string, { width: number; data: Uint8ClampedArray; version: number; drawn: string; now: StarNow }>();
+const faces = new Map<string, { width: number; data: Uint8ClampedArray; version: number; drawn: string; of: LiveStar | null; now: StarNow }>();
 
 /**
  * A star's face for a view's GPU item (gpu.ts `GpuItem.face`), for views that draw many bodies through true-body.ts:
- * one buffer per key, redrawn only when the moment or size changes, `px` the disc's diameter on screen in device
+ * one buffer per key, redrawn only when the star, the moment or the size changes, `px` the disc's diameter on screen in device
  * pixels. No halo: the caller draws the glare where it has a camera to measure it by.
  */
 export function liveFace(key: string, s: LiveStar, ask: StarNowAsk & { px: number }): { face: { key: string; version: number; width: number; data: Uint8ClampedArray; disc: number; round: boolean }; now: StarNow } {
@@ -170,10 +170,13 @@ export function liveFace(key: string, s: LiveStar, ask: StarNowAsk & { px: numbe
   let f = faces.get(key);
   if (!f || f.width !== width) {
     if (faces.size > 64) faces.clear();
-    f = { width, data: new Uint8ClampedArray(width * width * 4), version: 0, drawn: "", now: { shown: [], ejections: [], prominences: [], limb: 0, boost: 1, reach: 0, words: [], pulse: { light: 1, radius: 1, teff: 1, phase: 0, held: null } } };
+    f = { width, data: new Uint8ClampedArray(width * width * 4), version: 0, drawn: "", of: null, now: { shown: [], ejections: [], prominences: [], limb: 0, boost: 1, reach: 0, words: [], pulse: { light: 1, radius: 1, teff: 1, phase: 0, held: null } } };
     faces.set(key, f);
   }
-  if (f.drawn !== drawn) {
+  // Another star at the same moment is another picture: the kernel's answer after the bare star stood in for it, or
+  // another age of a look ahead, which are all drawn at one moment of its clock.
+  if (f.drawn !== drawn || f.of !== s) {
+    f.of = s;
     f.now = drawStarNow(f, null, s, ask);
     f.drawn = drawn;
     f.version++;

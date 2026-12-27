@@ -155,9 +155,9 @@ export function steamSky(steam_pa: number, sea_left: number, pressure_bar: numbe
 // ------------------------------------------------------------------------------------------------ the fire
 
 /**
- * The smoke over ground whose plants are burning, as the sky's haze: as deep as over the worst fires measured, browner
- * the bluer the light, so the star goes orange in it (fudge register, GD2-fire).
+ * The smoke over ground whose plants are burning, as the sky's haze: a whole world's plants burn at once, so it is far
+ * deeper and sootier than over any fire measured, and browner the bluer the light (fudge register, GD2-fire).
  */
-export const FIRE_SMOKE: NonNullable<AirShape["haze"]> = { tau: 2.5, albedo: [0.95, 0.9, 0.78], g: 0.65 };
+export const FIRE_SMOKE: NonNullable<AirShape["haze"]> = { tau: 7, albedo: [0.86, 0.82, 0.74], g: 0.65 };
 /** What a burnt plant sends back of the light on it, linear (fudge register, GD2-fire). */
 export const CHAR: readonly [number, number, number] = [0.045, 0.038, 0.033];
