@@ -19,7 +19,7 @@ own scoring (results 20 to 28) rides on this pull request.
 4. **Sanz-Requena 2019** was a false alarm: the caption of its table 3 puts region 1 at 60 N, as our line says.
 
 Kept out, because their words print in the core golden, for the galaxy thread's core turn: the ultraviolet aurora's source
-(Gustin et al. 2012 for Ingersoll et al. 1998) and Wyatt 2007's title in `sse-small`. Also left to that thread: the
+(Gustin et al. 2012 for Ingersoll et al. 1998) and Wyatt 2007's title in `sse-small`. That thread also corrected the
 Tully-Fisher slope in `structure.rs`, which is Lelli et al. 2019's (3.85 ± 0.09), not Lelli et al. 2016's (3.71 ± 0.08).
 
 ## The second list (the rest of the check, 1,372 more papers)
@@ -48,7 +48,8 @@ whose Io figures were read in NASA's planetary constants file (NAIF), which take
 
 **Faults left from November.** Fifteen rows still said "wrong citation" or "says something else". Fourteen had been put right in the
 code since, so their rows now say so (van de Hulst's book, not read itself, counts as not found); the ore share's fudge row still gave Kesler and Wilkinson's copper as "above 3.3 km" and
-now says it is for all depths. Greeley 1971 and Loeb and Rasio 1994 are no longer cited. Still open: Gustin, Wyatt and the Tully-Fisher slope with the galaxy thread. Rhines 1975 keeps its old mark, which a page test uses as its
+now says it is for all depths. Greeley 1971 and Loeb and Rasio 1994 are no longer cited. Gustin, Wyatt and the
+Tully-Fisher slope went in with the galaxy thread's core turn (PR 1389). Rhines 1975 keeps its old mark, which a page test uses as its
 example; the code's own words are right.
 
 Rider: `scripts/feedback/tars.mjs` now prints GitHub's own reason when sign-in fails.

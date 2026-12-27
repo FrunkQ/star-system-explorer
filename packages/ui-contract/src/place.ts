@@ -23,8 +23,8 @@ export const PLACE_WORDS: Record<PlaceScale, string> = {
  * The Local galaxy (Alex, 1 Dec 2026: "local galaxy - whole galaxy is a better approach"): the stars around home, a
  * zoomed-in galaxy view, for flybys, nearby supernovae and stars moving over time. It is a step of the line between the
  * whole galaxy and the system, drawn today by the galaxy scale's "Your systems" screen (the campaign's systems on one
- * map, and the home 10 pc cell's drawn stars). It is not a scale of its own: the grand zoom's Local stars rung (GZ7,
- * `approach.ts` STARS_HELD) is held until the star field is settled (CC6), and when it lands this step draws it.
+ * map, and the home 10 pc cell's drawn stars). It is not a scale of its own: the grand zoom's
+ * Local stars rung (GZ7) flies through the same stars in 3D, in the galaxy's own picture (way-stars.ts).
  */
 export const LOCAL_GALAXY_SCREEN = "systems";
 export const LOCAL_GALAXY_WORDS = "Local galaxy";

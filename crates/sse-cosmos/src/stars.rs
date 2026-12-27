@@ -612,6 +612,19 @@ impl<'a> Stars<'a> {
     pub fn frame_of(&self, t_myr: f64) -> i64 {
         m::floor(t_myr / self.params.frame_myr) as i64
     }
+    /// How far a disc's old stars have typically strayed (pc) by `t_myr` from
+    /// where their frame laid them. A read that is to hold every star near a
+    /// place walks the grid this much farther.
+    // plumbing: a speed times a time.
+    pub fn strayed_pc(&self, t_myr: f64) -> f64 {
+        self.params.sigma_r_10 * KMS_PC_MYR * self.laid(t_myr).1
+    }
+    /// When the frame in force began, and how long ago that was.
+    // plumbing: a date to the start of its step.
+    pub(crate) fn laid(&self, t_myr: f64) -> (f64, f64) {
+        let start = self.frame_of(t_myr) as f64 * self.params.frame_myr;
+        (start, t_myr - start)
+    }
     pub(crate) fn cell_address(&self, cell: [i64; 3]) -> Result<Address, String> {
         self.galaxy
             .child_key("cell", &format!("{}_{}_{}", cell[0], cell[1], cell[2]))

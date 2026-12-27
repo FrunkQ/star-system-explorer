@@ -9,6 +9,7 @@ import { ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, Group, HalfFlo
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { Fn, abs, clamp, cross, dot, exp, float, floor, fract, hash, instanceIndex, length, max, min, mix, normalize, select, smoothstep, sqrt, step, texture, uniform, uv, varying, vec2, vec3, vec4, positionLocal } from "three/tsl";
 import type { FlashAsk } from "../../ui-contract/src/index.ts";
+import { tableUv, type AirTables } from "./air-tables.ts";
 import { createFlash } from "./gpu-flash.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { PATCH_N, type CloudPatch } from "./ground-cloud-patch.ts";
@@ -98,7 +99,7 @@ function quads(count: number): InstancedBufferGeometry {
   return g;
 }
 
-export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">): WeatherGpu {
+export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: AirTables): WeatherGpu {
   // The deck.
   const pattern = deckPattern();
   const bytes = new Uint8Array(pattern.length * 4);
@@ -129,10 +130,8 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">): Weather
   const uGround = uniform(new Vector3(1, 1, 1)); // light on level ground
   const uHere = uniform(new Vector3(0, 0, 0)); // the air's glow at the eye
   // For looks up, by sqrt(d.z): what the air lets through of the deck (row 0), and its own glow (row 1).
-  const underHalf = new Uint16Array(UNDER_N * 2 * 4);
-  const underTex = new DataTexture(underHalf, UNDER_N, 2, RGBAFormat, HalfFloatType);
-  underTex.magFilter = underTex.minFilter = LinearFilter;
-  underTex.wrapS = underTex.wrapT = ClampToEdgeWrapping;
+  const underRows = new Float32Array(UNDER_N * 2 * 4);
+  const underUv = tableUv("under");
   const uPer = uniform(1e-4); // pattern repeats a metre
   const uDrift = uniform(new Vector2(0, 0));
   const uFine = uniform(new Vector3(1e-3, 0, 0)); // the underside's own lumps: repeats a metre, and their drift
@@ -213,9 +212,9 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">): Weather
     const above = uDay.mul(float(1).sub(mix(uSoaks, float(1).div(round.y.mul(SOAK_PER_DEPTH).add(1)), uPatched))).div(Math.PI).mul(tops);
     const lit = flashOn(d.mul(min(from, float(4e5)))).div(Math.PI);
     // Seen through the air under it, which glows with the same light.
-    const u = sqrt(clamp(d.z, 0, 1)).mul((UNDER_N - 1) / UNDER_N).add(0.5 / UNDER_N);
-    const air: N = texture(underTex, vec2(u, 0.25)).level(float(0)).xyz;
-    const glow: N = texture(underTex, vec2(u, 0.75)).level(float(0)).xyz;
+    const u = sqrt(clamp(d.z, 0, 1)).mul(underUv.scale[0]).add(underUv.offset[0]);
+    const air: N = texture(tables.texture, vec2(u, underUv.offset[1])).level(float(0)).xyz;
+    const glow: N = texture(tables.texture, vec2(u, underUv.offset[1] + underUv.scale[1])).level(float(0)).xyz;
     const risen = smoothstep(uBase, uTop, uEyeZ);
     return { hides, light: mix(below.add(lit).mul(air).add(uDay.mul(glow)), above.add(lit), risen) };
   };
@@ -423,10 +422,10 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">): Weather
       uHere.value.set(...here);
       for (let i = 0; i < UNDER_N; i++)
         for (let c = 0; c < 3; c++) {
-          underHalf[i * 4 + c] = DataUtils.toHalfFloat(d && f.under ? f.under.through[i * 3 + c]! : 1);
-          underHalf[(UNDER_N + i) * 4 + c] = DataUtils.toHalfFloat(d && f.under ? f.under.glow[i * 3 + c]! : 0);
+          underRows[i * 4 + c] = d && f.under ? f.under.through[i * 3 + c]! : 1;
+          underRows[(UNDER_N + i) * 4 + c] = d && f.under ? f.under.glow[i * 3 + c]! : 0;
         }
-      underTex.needsUpdate = true;
+      tables.put("under", underRows);
       const drops = w?.falls ?? null;
       uRain.value = isTrue ? (drops?.extinction_m ?? 0) : 0;
       // Inside the murk light comes from every side: the sky's half over the ground's.
@@ -478,7 +477,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">): Weather
       flash.dispose();
       for (const g of [streakGeom, splashGeom] as BufferGeometry[]) g.dispose();
       for (const m of [streakMat, splashMat]) m.dispose();
-      for (const t of [deckTex, heightTex, underTex, patchTex]) t.dispose();
+      for (const t of [deckTex, heightTex, patchTex]) t.dispose();
     },
   };
 }

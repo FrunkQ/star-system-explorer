@@ -35,19 +35,12 @@ export interface RungInfo {
 const PC = constant("pc");
 const AU = constant("au");
 
-/**
- * Why Local stars is held. The conserved budget chain (accepted 26 Nov 2026, its section 13) redraws every star
- * nobody has looked at once, when mass is tied through the middle (its stage 3). So the rung is declared here and
- * nothing draws it, and nothing in this contract names a particular generated star.
- */
-export const STARS_HELD = "Local stars is held until the star field is settled (the conserved budget chain's stage 3)";
-
 /** The ladder (design 5.2's table). Widths are the stop's picture width, rough by design: a view sharpens its own. */
 export const RUNG_INFO: Record<LadderRung, RungInfo> = {
   web: { rung: "web", words: "Cosmic web", stop_m: 100e6 * PC, scale: "web" },
   cluster: { rung: "cluster", words: "Galaxies nearby", stop_m: 3e6 * PC, scale: "cluster" },
   galaxy: { rung: "galaxy", words: "Galaxy", stop_m: 60e3 * PC, scale: "galaxy" },
-  stars: { rung: "stars", words: "Local stars", stop_m: 20 * PC, scale: "galaxy", held: STARS_HELD },
+  stars: { rung: "stars", words: "Local stars", stop_m: 20 * PC, scale: "galaxy" },
   system: { rung: "system", words: "System", stop_m: 100 * AU, scale: "system" },
   world: { rung: "world", words: "World", stop_m: 2.5e7, scale: "world" },
   site: { rung: "site", words: "Site", stop_m: 2e3, scale: "world" },

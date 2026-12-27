@@ -11,18 +11,14 @@
 //!   knots that matter gathered into;
 //! - how massive then: the halo's own growth history (McBride et al. 2009 form,
 //!   G2), so a cube read early in time has fewer and smaller haloes;
-//! - its galaxy: G3 on the median halo of its mass today, once per half dex
-//!   (as the DM3 ledger does), read at the cube's time as shares of the halo's
-//!   mass then: stars, star formation and whether it has quenched, read
-//!   ahead or behind by how much earlier or later the halo gathered half its
-//!   mass than the median (assembly bias: void galaxies younger and bluer,
-//!   Hearin and Watson 2013). Each
-//!   halo's own full G3 history is what the galaxy chart draws; using the
-//!   median for its mass is in the fudge register ("web light: median
-//!   galaxies").
+//! - its galaxy: the quick estimate (GW2, `estimate`), from its mass and when
+//!   half of it was in place, read at the cube's time. The galaxy chart's own
+//!   full working holds the collisions it really had; how far the two differ
+//!   is in `handover/packages/R6-galaxies-on-the-engine.md`, GW2.
 
 use crate::cosmology::Cosmology;
-use crate::galaxy::{self, GalaxyParams};
+use crate::estimate::Estimates;
+use crate::galaxy::GalaxyParams;
 use crate::haloes::Haloes;
 use crate::web::{Cache, Web};
 use serde::{Deserialize, Serialize};
@@ -71,97 +67,6 @@ pub struct WebGalaxy {
     pub address: String,
 }
 
-/// G3 on median haloes, half a dex apart, kept through time.
-pub struct MedianGalaxies {
-    lm0: f64,
-    step: f64,
-    /// Per row: (t Gyr, stars / halo, sfr / halo per year, quenched).
-    rows: Vec<Vec<(f64, f64, f64, bool)>>,
-    /// Per row: when the median halo had half its mass, Gyr.
-    half: Vec<f64>,
-}
-
-impl MedianGalaxies {
-    pub fn new(hs: &Haloes, gp: &GalaxyParams, lo: f64, hi: f64) -> Self {
-        let step = 0.5;
-        let lm0 = m::log10(lo);
-        let n = m::ceil((m::log10(hi) - lm0) / step) as u32 + 1;
-        let mut half = vec![];
-        let rows = (0..n)
-            .map(|k| {
-                let mh = m::pow(10.0, lm0 + step * f64::from(k));
-                let h = hs.median(mh, &format!("web-light-{k}"));
-                half.push(hs.cosmo.time_of_scale(1.0 / (1.0 + h.z_half)));
-                let g = galaxy::evolve(hs.cosmo, gp, &h);
-                g.history
-                    .iter()
-                    .chain(std::iter::once(&g.now))
-                    .map(|s| {
-                        let mh = s.halo.max(1.0);
-                        (s.t_gyr, s.stars / mh, s.sfr / mh, s.quenched)
-                    })
-                    .collect()
-            })
-            .collect();
-        MedianGalaxies {
-            lm0,
-            step,
-            rows,
-            half,
-        }
-    }
-
-    /// When the median halo of `m0` today had half its mass, Gyr (linear in
-    /// log mass between rows).
-    pub fn half_mass_gyr(&self, m0: f64) -> f64 {
-        let x = ((m::log10(m0.max(1.0)) - self.lm0) / self.step).max(0.0);
-        let i = (x as usize).min(self.half.len() - 1);
-        let j = (i + 1).min(self.half.len() - 1);
-        let f = (x - i as f64).clamp(0.0, 1.0);
-        self.half[i] + (self.half[j] - self.half[i]) * f
-    }
-
-    /// One row at time t: shares linear in time between its states (none
-    /// before the first).
-    fn row_at(row: &[(f64, f64, f64, bool)], t: f64) -> (f64, f64, bool) {
-        let Some(first) = row.first() else {
-            return (0.0, 0.0, false);
-        };
-        if t < first.0 {
-            return (0.0, 0.0, false);
-        }
-        let i = row.partition_point(|s| s.0 <= t);
-        if i >= row.len() {
-            let l = row[row.len() - 1];
-            return (l.1, l.2, l.3);
-        }
-        let (a, b) = (row[i - 1], row[i]);
-        let f = if b.0 > a.0 {
-            ((t - a.0) / (b.0 - a.0)).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        (a.1 + (b.1 - a.1) * f, a.2 + (b.2 - a.2) * f, a.3)
-    }
-
-    /// Stars and star formation as shares of the halo's mass, and quenched,
-    /// for a halo of `m0` today read at time `t` (linear in log mass between
-    /// rows, clamped at the ends).
-    pub fn at(&self, m0: f64, t: f64) -> (f64, f64, bool) {
-        let x = ((m::log10(m0.max(1.0)) - self.lm0) / self.step).max(0.0);
-        let i = (x as usize).min(self.rows.len() - 1);
-        let j = (i + 1).min(self.rows.len() - 1);
-        let f = (x - i as f64).clamp(0.0, 1.0);
-        let a = Self::row_at(&self.rows[i], t);
-        let b = Self::row_at(&self.rows[j], t);
-        (
-            a.0 + (b.0 - a.0) * f,
-            a.1 + (b.1 - a.1) * f,
-            if f < 0.5 { a.2 } else { b.2 },
-        )
-    }
-}
-
 /// The galaxies in a cube of the web at scale factor `a` (the same cube as
 /// `Web::volume(cosmo, a, centre, extent, n, upto)`), biggest first: those
 /// that started inside it, where the step has moved them. With `strands` (a web
@@ -170,7 +75,8 @@ impl MedianGalaxies {
 #[allow(clippy::too_many_arguments)]
 pub fn cube_galaxies(
     hs: &Haloes,
-    median: &MedianGalaxies,
+    gp: &GalaxyParams,
+    es: &Estimates,
     lp: &WebLightParams,
     a: f64,
     centre: [f64; 3],
@@ -183,7 +89,6 @@ pub fn cube_galaxies(
     let d = c.growth(a);
     let t = web.truncation(d).min(upto);
     let z = 1.0 / a - 1.0;
-    let t_gyr = c.time_of_scale(a);
     let side = hs.params.cell_mpc;
     let half = 0.5 * extent;
     // As with the cube's parcels, the galaxies are those whose matter
@@ -211,15 +116,13 @@ pub fn cube_galaxies(
                         Some((fine, growths)) => fine.stranded(&mut cache, h.position, growths),
                         None => web.displaced(&mut cache, h.position, t, d),
                     };
-                    // Assembly bias: a halo that gathered half its mass
-                    // earlier than the median for its mass (dense places, G2's
-                    // formation shift) holds a galaxy further along, one that
-                    // gathered it later (voids) a younger one, so its galaxy
-                    // is read that much later or earlier on the median's
-                    // history (age matching, Hearin and Watson 2013).
-                    let own_half = c.time_of_scale(1.0 / (1.0 + h.z_half));
-                    let ahead = median.half_mass_gyr(h.mass) - own_half;
-                    let (stars, sfr, quenched) = median.at(h.mass, (t_gyr + ahead).max(0.0));
+                    // Its age counts, not just its mass: a halo that came
+                    // together early (dense places) holds a galaxy further
+                    // along than one that came late (voids).
+                    let half = 1.0 / (1.0 + h.z_half);
+                    let g = es.at(h.mass, half, 1.0 / (1.0 + z));
+                    let (stars, sfr) = (g.stars, g.sfr);
+                    let quenched = g.quenched(gp);
                     // plumbing: solar masses and years to SI.
                     let si = [stars * mh * sun, sfr * mh * sun / YR_S];
                     let safe_share = if si[0] > 0.0 {
