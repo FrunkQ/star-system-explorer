@@ -1,0 +1,28 @@
+{
+ "construct": "fam-moonlab",
+ "name": "MoonLab",
+ "about": "A station in orbit round the Moon, working before 1989. Its first day is ours.",
+ "gcat": "FAM-moonlab",
+ "pieces": [
+  {
+   "from_s": -460252800,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1937400.0,
+     "e": 0.0,
+     "i_deg": 88.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -460252800
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": []
+}

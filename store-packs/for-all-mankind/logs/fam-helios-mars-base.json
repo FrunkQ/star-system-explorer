@@ -1,0 +1,51 @@
+{
+ "construct": "fam-helios-mars-base",
+ "name": "Helios Mars base",
+ "about": "The Helios camp under Gagarin Ridge, buried by a landslide at the end of March 1995.",
+ "gcat": "FAM-helios-mars-base",
+ "pieces": [
+  {
+   "from_s": -153446400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.15,
+    "lon_deg": -72.5
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "to_s": -150076800
+  },
+  {
+   "from_s": -150076800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.15,
+    "lon_deg": -72.5,
+    "wrecked": "buried by a landslide off Gagarin Ridge"
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "after the landslide"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -153447600,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -153446400,
+   "kind": "landing",
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  }
+ ]
+}
