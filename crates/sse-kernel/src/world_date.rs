@@ -209,8 +209,7 @@ pub(crate) fn through(
             continue;
         };
         let now = conditions_now(w, s, b);
-        let heat = |t: f64| sse_surface::giant_field::own_heat_w_m2(b, t);
-        let own = heat(b.age_gyr);
+        let own = sse_surface::climate::own_heat_after(b, 0.0);
         let mut course = FateClimate {
             address: address.clone(),
             starlight: vec![],
@@ -228,8 +227,9 @@ pub(crate) fn through(
                 air_left: held.map_or(1.0, |x| x.air_left),
                 steam_pa: held.map_or(0.0, |x| x.steam_pa),
             };
-            let later = (snap.age_myr - first.age_myr) / 1000.0;
-            let c = d.conditions_over(&now, [own, heat(b.age_gyr + later)]);
+            let later_s = (snap.at_s - first.at_s) as f64;
+            let heat = sse_surface::climate::own_heat_after(b, later_s);
+            let c = d.conditions_over(&now, [own, heat]);
             course.starlight.push(five_figures(d.starlight));
             course.t_surface_k.push(five_figures(c.t_surface_k));
             course

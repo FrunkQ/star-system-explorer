@@ -43,7 +43,10 @@ fn every_world_of_the_sun_is_told_how_warm_it_is_at_each_date() {
     let light = at(mars, "starlight", i);
     assert!((1.3..1.45).contains(&light), "{light}");
     let warmer = at(mars, "t_surface_k", i) / at(mars, "t_surface_k", 0);
-    assert!((warmer - light.powf(0.25)).abs() < 1e-3, "{warmer}");
+    assert!(
+        (warmer - sse_core::math::pow(light, 0.25)).abs() < 1e-3,
+        "{warmer}"
+    );
     // Steam under the boiled sea weighs on the ground: some 270 bar.
     let most = |c: &Value, f: &str| {
         let all = c[f].as_array().unwrap().iter();
