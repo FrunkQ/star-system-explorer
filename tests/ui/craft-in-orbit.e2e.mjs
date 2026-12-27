@@ -109,7 +109,12 @@ try {
   // Held for filming, a step of a quarter of a second turns it by exactly that.
   await gm.evaluate(() => globalThis.ssePictureTime.hold());
   await gm.evaluate(() => globalThis.ssePictureTime.step(0));
-  const held = await turn();
+  // On a busy machine the last live frame can still be on its way to the page.
+  let held = await turn();
+  for (let was = NaN; was !== held; held = await turn()) {
+    was = held;
+    await gm.waitForTimeout(400);
+  }
   for (let i = 0; i < 4; i++) await gm.evaluate(() => globalThis.ssePictureTime.step(250));
   await gm.waitForFunction((t) => Math.abs(Number(document.querySelector(".s3d")?.getAttribute("data-visiting-turn")) - t - 1) < 0.01, held, { timeout: 10000 }).catch(async () => assert.fail(`${held} to ${await turn()}`));
   await shot(gm, "5-a-second-on");
