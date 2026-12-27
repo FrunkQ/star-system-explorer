@@ -1277,7 +1277,7 @@
     // What is heaped over their rooms was dug there: the bare ground's own colour, whatever grows or lies on it.
     const under = things[0] ? patchPoint(near, ...things[0].at_m) : null;
     const soil = under && !wetCover(under.cover, under.depth) ? groundColours({ ...under, plants: undefined }).albedo : null;
-    const key = `${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}`)}|${lightParts["floodlight"] ? 1 : 0}|${soil?.map((v) => v.toFixed(3)) ?? ""}`;
+    const key = `${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}`)}|${lightParts["floodlight"] ? 1 : 0}|${soil?.map((v) => Math.round(1e3 * v)) ?? ""}`;
     if (key === standsKey) return;
     standsKey = key;
     const half = near.half_m * 0.98;
