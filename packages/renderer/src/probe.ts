@@ -276,6 +276,12 @@ export class HeatWatch {
   #downs: number[] = [];
   ceiling: Tier | null = null;
 
+  /** Frames ran well under budget since the last step: that slow spell was the page's (ground read, a base set down), not
+   * heat, and the steps it took are not counted with the next one's. */
+  cool(): void {
+    this.#downs = [];
+  }
+
   /** Note one governor step down at `now_ms`, drawn at `tier`. Returns the new ceiling when it drops, else null. */
   down(now_ms: number, tier: Tier): Tier | null {
     this.#downs = this.#downs.filter((t) => now_ms - t < HEAT_WINDOW_MS);

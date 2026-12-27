@@ -27,7 +27,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
-  import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf } from "../../../renderer/src/index.ts";
+  import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, showerOver, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, withoutSea, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   import { dateWords, growsKey, growsUnder, worldAtDate, type SceneSubject, type WorldAtDate } from "../../../ui-contract/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
@@ -614,7 +614,7 @@
     const sub = subject;
     const sys = system;
     const R = world?.radius_m;
-    // After the card's weather, which says whether it rains here (rain needs its cloud overhead).
+    // After the card's weather, which says what cloud it rains from here.
     const w = siteWeather;
     const g = ++patchGen;
     cloudPatch = null;
@@ -622,7 +622,7 @@
     const [at_s, epoch_s] = untrack(() => [seenSecond(ctx!.workspace), epochSecond(ctx!.workspace)]);
     void readCloudDecks(ctx!.session as unknown as Parameters<typeof readCloudDecks>[0], sys, sub.address, Number(at_s), Number(at_s - epoch_s)).then(async (decks) => {
       if (g !== patchGen || !decks) return;
-      const p = await readCloudPatch(decks, s, R, !!groundWeather(w, 0)?.falls);
+      const p = await readCloudPatch(decks, s, R, showerOver(w));
       if (g === patchGen) cloudPatch = p;
     });
   });
@@ -645,7 +645,7 @@
     });
   });
   $effect(() => {
-    const [a, lightning, falls, p] = [soundAir, lightningHere, weatherHere?.now.falls ?? null, plan];
+    const [a, lightning, falls, p] = [soundAir, lightningHere, skyHere?.falls ?? null, plan];
     const inside = phase === "flying" && !!p;
     if (!a || !weatherHere) return void hearHere(null);
     const [windHere, thick, cloudUp] = [weatherHere.now.wind_m_s, world?.air?.scale_height_m ?? 8000, skyHere?.deck?.lift_m ?? Infinity];
@@ -2064,6 +2064,9 @@
         const q = look === "true" ? st.quality : null;
         const said = q ? `${q.tier}|${q.level}|${q.rest}|${q.rest_frames}` : "";
         if (said !== quality) quality = said;
+        if ((q?.lowered ?? null) !== lowered) lowered = q?.lowered ?? null;
+        const how = q ? [q.note, ...q.badge.detail].join(" ") : "";
+        if (how !== drawnHow) drawnHow = how;
       },
     });
     groundStage = s;
@@ -2089,6 +2092,12 @@
 
   /** The quality controller's place for True (tier|level|rest|frames), on the canvas for tests and measuring. */
   let quality = $state("");
+  /** What Auto has stopped drawing here to keep the picture moving, in the controller's words; null when nothing. */
+  let lowered = $state<string | null>(null);
+  /** Why it is drawn at this quality, and what was reduced, for the note. */
+  let drawnHow = $state("");
+  /** The tier that draws no single plant (ground-plants.ts PLANT_REACH). */
+  const plantless = $derived(planted && quality.startsWith("gpu-basic"));
   /**
    * The meshes and the baked ground (GU2). True and Wireframe draw the baked ground round the eye over the far
    * ground, with the sea as its own surface over it; the 3D diagram draws the kernel's ground alone (near and far),
@@ -3385,7 +3394,7 @@
     {#if world && !world.air}No air: the sky is black and nothing dims the far ground.{:else}Sky from the kernel's air optics, its light scattered many times{hazeNow ? ", with today's dust and haze over the site from the weather, each colour scattered and absorbed by the grains" : ""}.{/if}
     {#if look === "true" && auroraSays}<span data-aurora-sky>{auroraSays}</span>{/if}
     {#if seaNow}{seaNow.line ?? ""}{seaNow.line ? "." : ""} {seaOptics ? `${seaWords(seaOptics.optics, seaOptics.missing)} ` : ""}{seaOptics?.optics.trains ? `The sea is drawn as the kernel's own ${seaOptics.optics.trains.length} wave trains for this liquid` : "The sea is drawn as a few wave trains of that height and period round the wind"}{seaOptics?.optics.whitecap_fraction ? `, white with froth over ${Math.round(seaOptics.optics.whitecap_fraction * 100)}% of it` : ""}; the tide stands {Math.abs(seaNow.tide_m).toFixed(2)} m {seaNow.tide_m >= 0 ? "above" : "below"} mean sea level.{/if}
-    {#if watching}The sun stands where the game master's clock puts it, local time {localTime}.{:else if clock}The sun stands where {subject?.label}'s spin and its place on its orbit put it at the time in view: local time {localTime}{clock.solar_day_s === Infinity ? " (it keeps one face to its star)" : ""}, declination {sunDecl.toFixed(1)}°{shift ? `, moved ${shift > 0 ? "+" : ""}${shift} local h by hand` : ""}.{:else}The world's spin is not on record, so the hour is chosen by hand and the sun stands as at an equinox.{/if} Drawn on {reason}.
+    {#if watching}The sun stands where the game master's clock puts it, local time {localTime}.{:else if clock}The sun stands where {subject?.label}'s spin and its place on its orbit put it at the time in view: local time {localTime}{clock.solar_day_s === Infinity ? " (it keeps one face to its star)" : ""}, declination {sunDecl.toFixed(1)}°{shift ? `, moved ${shift > 0 ? "+" : ""}${shift} local h by hand` : ""}.{:else}The world's spin is not on record, so the hour is chosen by hand and the sun stands as at an equinox.{/if} Drawn on {reason}.{#if drawnHow}{" "}<span data-drawn-how>{drawnHow}{#if plantless && !lowered}{" "}At Light no plant is drawn on its own, only their colour on the ground.{/if}</span>{/if}
   </p>
 {/snippet}
 
@@ -3451,9 +3460,10 @@
             {#if below > 1}<span data-cave-inside>in a cave, {say(below, "length", undefined, { sig: 2 }).text} below the ground</span>{:else if caveLine}<span data-cave-opening>{caveLine}</span>{/if}{/if}
           {#if el("scale")}<span>{fmtM(fromSite)} from it</span>
           <span>horizon {fmtM(horizon)}</span>{/if}
-          {#if el("outside") && world}<span data-hud-el="outside">outside {world.pressure_bar > 0 ? `${sayNumber(world.pressure_bar, 2)} bar` : "no air"}{world.t_k > 0 ? `, ${say(world.t_k, "temperature").text}` : ""}{outsideHere ? `, ${outsideHere.says.charAt(0).toLowerCase()}${outsideHere.says.slice(1)}` : ""}{weatherHere && weatherHere.now.falling !== "none" ? `, ${fallingName(weatherHere.now.falling, weatherHere.now.falling_of).toLowerCase()}` : ""}</span>
+          {#if el("outside") && world}<span data-hud-el="outside">outside {world.pressure_bar > 0 ? `${sayNumber(world.pressure_bar, 2)} bar` : "no air"}{world.t_k > 0 ? `, ${say(world.t_k, "temperature").text}` : ""}{outsideHere ? `, ${outsideHere.says.charAt(0).toLowerCase()}${outsideHere.says.slice(1)}` : ""}{weatherHere && weatherHere.now.falling !== "none" && (skyHere?.falls || !weatherHere.now.falls) ? `, ${fallingName(weatherHere.now.falling, weatherHere.now.falling_of).toLowerCase()}` : ""}</span>
             {#if seaNow}<span data-sea>waves {seaNow.wave_m.toFixed(1)} m every {Math.round(seaNow.period_s)} s · tide {seaNow.tide_m >= 0 ? "+" : ""}{seaNow.tide_m.toFixed(2)} m</span>{/if}{/if}
           {#if el("names")}{#each nearMarks as m (m.l.id)}<span class="quiet" data-hud-el="names">{m.l.name ?? m.l.original_name} {fmtM(m.d)} at {Math.round(m.brg)}°</span>{/each}{/if}
+          {#if lowered && using === "gpu"}<span class="lowered" role="status" data-quality-lowered>{lowered} To keep them, set Quality in Performance to Full.</span>{/if}
         </div>
       {/if}
       {#if phase === "down" && !mapOpen}
@@ -3778,6 +3788,9 @@
     background: color-mix(in srgb, var(--sse-ground) 70%, transparent);
     padding: 4px 8px;
     pointer-events: none;
+  }
+  .lowered {
+    max-width: 24rem;
   }
   .map-layer {
     position: absolute;
