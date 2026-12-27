@@ -24,7 +24,7 @@ Likeness: neither critic found a copy. Round 2 critics have not run on the chang
 
 ## New general parts (27 Dec 2026)
 
-Alex: "and that maybe requires some new base parts", "for every model". In `sse.starship-parts`, for any setting: ice block, cargo net, net hoop, spreader frame, three-fingered claw; drive petals, slabs and cage; twin gun house (top and underside); torpedo cell; canopy; garden drum. Data only. Masses are ours; the net's comes from a hand sum in its `why`; fudge register rows `lf1-hauling-parts.md` and `lf1-torch-drive.md` in `docs/fudges/0760-compound-ships-track-cm/`.
+Alex: "and that maybe requires some new base parts", "for every model". In `sse.starship-parts`, for any setting: ice block, cargo net, net hoop, spreader frame, three-fingered claw; drive petals, slabs and cage; twin gun house (top and underside); torpedo cell; canopy; garden drum. Data only. Masses are ours; the net's comes from a hand sum in its `why`; fudge register rows `F-LF1-hauling-parts.md` and `F-LF1-torch-drive.md` in `docs/fudges/0760-compound-ships-track-cm/`.
 
 **The tow line is the one tether we have** (Alex: "we have tethers, etc", "used on teh hail mary"; ruling `2026-12-25-one-tether.md`). An earlier version of this log said there was none; that was wrong. The let-out mount joins two parts, so it carries the hauler's tug out 400 m from its load (states "Let out on the tow line" and "Turning for weight, upside down", 1.2 rpm, about 0.37 g in the crew decks). It does not wrap round a load, which is what the net part is for. When turning, outward is forward, so the rooms are upside down against how they are under way; the state's name says so.
 
