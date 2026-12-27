@@ -3359,6 +3359,57 @@ pub enum Request {
         )]
         deck: Option<sse_nav::descent::Deck>,
     },
+    /// LP1's climb, the landing's mirror: survey a world as `plan_descent`
+    /// does, stand `rocket` on a pad at `lat_deg`, `lon_deg` and fly it to
+    /// orbit through the world's own air. `rocket` is its stages in the order
+    /// they burn (`{stages, payload_kg, length_m, width_m, tapers}`), or
+    /// `{ship}`: a ship id or nav ship, flown as one stage on its own numbers.
+    /// The answer says whether it leaves the pad, whether it reaches orbit and
+    /// with what left, and holds the climb moment by moment and each dropped
+    /// stage's way down.
+    #[op(
+        heavy,
+        reads,
+        answers = "ascent_planned",
+        edge = "a survey as survey_surface (cached for the same world), one site read, and about 230 trial climbs at 0.25 s steps (about a second native)"
+    )]
+    PlanAscent {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        body: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        options: Option<sse_surface::survey::SurveyOptions>,
+        #[serde(default)]
+        #[ts(optional)]
+        quick: Option<bool>,
+        #[ts(type = "unknown")]
+        rocket: serde_json::Value,
+        lat_deg: f64,
+        lon_deg: f64,
+        /// The way it heads, degrees east of north (default 90, east).
+        #[serde(default)]
+        #[ts(optional)]
+        heading_deg: Option<f64>,
+        /// The orbit's height above the world's mean radius, m (default the
+        /// lowest clear of the air).
+        #[serde(default)]
+        #[ts(optional)]
+        orbit_m: Option<f64>,
+        /// Height of the pad's table above the ground, m.
+        #[serde(default)]
+        #[ts(optional)]
+        pad_height_m: Option<f64>,
+    },
     /// S2 to S7 in order for one world: a surface `fixture` (`Earth`,
     /// `Moon`, ...; no universe needed) or a `body` of an adopted `system`
     /// at `at_s`. `options` is sse-surface's `SurveyOptions` (rotation_hours,
@@ -7677,6 +7728,14 @@ pub enum Response {
     DescentPlanned {
         #[ts(type = "unknown")]
         descent: serde_json::Value,
+    },
+    /// `plan_ascent`: `{body, label, source, at_s?, rocket, mass_kg, site,
+    /// air_at_pad, gravity_m_s2, radius_m, spin_m_s, heading_deg, hazards,
+    /// verdict (orbit, short-of-orbit, stays-on-the-pad), ascent (outcome,
+    /// events, telemetry, dropped)}`.
+    AscentPlanned {
+        #[ts(type = "unknown")]
+        ascent: serde_json::Value,
     },
     /// `survey_surface`: `{body, label, source (fixture:<name>, formation, v3
     /// or facts), version, epoch_myr, at_s?, stages, envelope, deposit_kinds,

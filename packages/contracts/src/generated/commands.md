@@ -1619,6 +1619,29 @@ S5's descent scene: survey a world as `survey_surface` does (a `fixture`, or a `
 | `entry` | EntryState | optional |  |
 | `deck` | Deck | optional | GC2: a built deck at the site, judged in place of the bare ground. |
 
+## `plan_ascent`
+
+LP1's climb, the landing's mirror: survey a world as `plan_descent` does, stand `rocket` on a pad at `lat_deg`, `lon_deg` and fly it to orbit through the world's own air. `rocket` is its stages in the order they burn (`{stages, payload_kg, length_m, width_m, tapers}`), or `{ship}`: a ship id or nav ship, flown as one stage on its own numbers. The answer says whether it leaves the pad, whether it reaches orbit and with what left, and holds the climb moment by moment and each dropped stage's way down.
+
+- heavy, reads; needs seat; settling
+- Answers: `ascent_planned`
+- Edge: a survey as survey_surface (cached for the same world), one site read, and about 230 trial climbs at 0.25 s steps (about a second native)
+
+| argument | type | | what |
+|---|---|---|---|
+| `system` | address | optional |  |
+| `body` | text | optional |  |
+| `fixture` | text | optional |  |
+| `at_s` | date (universe seconds) | optional |  |
+| `options` | SurveyOptions | optional |  |
+| `quick` | true or false | optional |  |
+| `rocket` | any JSON | required |  |
+| `lat_deg` | number (degrees) | required |  |
+| `lon_deg` | number (degrees) | required |  |
+| `heading_deg` | number (degrees) | optional | The way it heads, degrees east of north (default 90, east). |
+| `orbit_m` | number (metres) | optional | The orbit's height above the world's mean radius, m (default the lowest clear of the air). |
+| `pad_height_m` | number (metres) | optional | Height of the pad's table above the ground, m. |
+
 ## `survey_surface`
 
 S2 to S7 in order for one world: a surface `fixture` (`Earth`, `Moon`, ...; no universe needed) or a `body` of an adopted `system` at `at_s`. `options` is sse-surface's `SurveyOptions` (rotation_hours, obliquity_deg, life, settle, reshape, names, renames, wind_m_s); `tiles` are S1 tiles of this world with S7's layers; `quick` is the Orbit detail level (S16): the world's one ground atlas, the same one its globe is drawn from (track GA), the coarse plate run a full survey refines. `limit` caps the features and deposits listed (default 200, 0 for all): remarkable features first, then the named landscape, then craters by size; deposits by size. Totals are always given. `register` false leaves the feature register out (track GA2: the climate and heat panels read none, and a world's first register reads its six whole faces at the year's mean, about 1 s).

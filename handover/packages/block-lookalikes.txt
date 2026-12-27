@@ -67,3 +67,5 @@ crates/sse-weather/src/eddies.rs::speed sse.convection.speed runs sse.weather.ca
 crates/sse-weather/src/formations.rs::speed sse.convection.speed the length of a wind's two parts, geometry
 crates/sse-weather/src/eddies.rs::convected_flux sse.dynamo.convected_flux runs sse.weather.plume_count
 crates/sse-weather/src/folds.rs::turn_rate sse.ship.turn_rate a cyclone's angular speed at a radius of its wind profile; the block is one momentum over one moment of inertia
+crates/sse-activity/src/lib.rs::sound_speed sse.launch.sound_speed a star's own ionised gas, five thirds by its kind and weighed in atomic masses; the block reads an air's weight and heat
+crates/sse-time/src/white_dwarf.rs::default sse.launch.rocket_drag a table of sinking times; two of its figures agree by chance
