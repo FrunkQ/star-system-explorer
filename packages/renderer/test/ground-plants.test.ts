@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import type { LivingLook, LivingTile, PlantKind, SurfaceTile } from "../../ui-contract/src/index.ts";
 import { CROWN_SHADE, plantsOver, standRgb, withLiving } from "../src/living-look.ts";
 import { groundColours } from "../src/surface-patch.ts";
-import { cellChance, crownRadius, keepAt, PlantLife, plantOfCell, type GrowthAt } from "../src/ground-plants.ts";
+import { cellChance, crownHoldsEye, crownRadius, keepAt, PlantLife, plantOfCell, type GrowthAt } from "../src/ground-plants.ts";
 import { PICTURE_H, PICTURE_LAYERS, PICTURE_W, PICTURE_WAYS, plantPictures } from "../src/plant-cards.ts";
 import { LEAVES, PART, plantShape } from "../src/plant-shapes.ts";
 
@@ -106,6 +106,14 @@ test("a crown is widest inside and closes at both ends", () => {
   }
   const peak = (c: number) => Array.from({ length: 99 }, (_, i) => (i + 1) / 100).reduce((b, t) => (crownRadius(c, t) > crownRadius(c, b) ? t : b), 0.01);
   assert.ok(peak(0) < peak(1) && peak(1) < peak(2), "a spire is widest low, a flat top high");
+});
+
+test("a camera among the tops is not shut in one crown, and a walker loses no tree", () => {
+  const tree = { x: 10, y: 0, w: 8, h: 30 };
+  assert.ok(crownHoldsEye(tree, 100, 0.35, [12, 1, 120]), "in the crown");
+  assert.ok(!crownHoldsEye(tree, 100, 0.35, [10.6, 0, 101.7]), "beside the stem, on foot");
+  assert.ok(!crownHoldsEye(tree, 100, 0.35, [18, 0, 120]), "beside the crown");
+  assert.ok(!crownHoldsEye(tree, 100, 0.35, [10, 0, 134]), "over the top");
 });
 
 test("every kind has a shape: whole numbers, unit normals, its foot on the ground and its top at its height", () => {

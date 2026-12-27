@@ -98,7 +98,10 @@ try {
   log("date", /(Year \d+, day \d+, \d\d:\d\d)/.exec(await page.locator("body").innerText())?.[1]);
   await page.screenshot({ path: join(out, "before.jpg"), type: "jpeg", quality: 90 });
 
-  const now = () => page.evaluate(() => JSON.parse(document.querySelector("[data-surface]")?.getAttribute("data-film-now") ?? "null"));
+  const now = () => page.evaluate(() => {
+    const s = JSON.parse(document.querySelector("[data-surface]")?.getAttribute("data-film-now") ?? "null");
+    return s && { ...s, quality: document.querySelector("[data-surface] canvas[data-quality]")?.getAttribute("data-quality") ?? null };
+  });
   const wind = (ms) => page.evaluate((by) => globalThis.ssePictureTime.step(by), ms);
   const at = async (u) => {
     await page.evaluate((v) => {
@@ -211,7 +214,7 @@ try {
       const file = `${String(k++).padStart(5, "0")}.jpg`;
       await picture(join(out, take, file));
       records.push({ file, ...s });
-      if (s && k % 100 === 0) log(take, k, "u", s.u.toFixed(3), (s.altitude_m / 1000).toFixed(1), "km", s.camera);
+      if (s && k % 100 === 0) log(take, k, "u", s.u.toFixed(3), (s.altitude_m / 1000).toFixed(1), "km", s.camera, s.quality);
     }
     writeFileSync(join(out, `${take}.json`), JSON.stringify(records));
     report.takes[take] = records.length;
