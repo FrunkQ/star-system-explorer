@@ -8,7 +8,11 @@ use crate::web::{Web, WebParams};
 use sse_core::{Address, Seed};
 
 fn with_haloes<R>(seed: &str, f: impl FnOnce(&Haloes, &CosmologyPack, &Cosmology) -> R) -> R {
-    let cp = CosmologyPack::from_packs(&[base_cosmology_pack()]).unwrap();
+    // A pack with no fixed home, so that one is searched for.
+    let mut cp = CosmologyPack::from_packs(&[base_cosmology_pack()]).unwrap();
+    cp.home.fixed = None;
+    cp.haloes.fixed.clear();
+    cp.web.measured = None;
     let c = Cosmology::new(cp.params.clone());
     // As the kernel reads it (sse-kernel cosmos.rs `web`).
     let w = Web::new(

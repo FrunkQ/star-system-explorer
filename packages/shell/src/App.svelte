@@ -1953,9 +1953,8 @@
     if (!s || !id || (id !== "home" && !isGalaxy(id))) return;
     void (async () => {
       const names = await s.galaxyNames();
-      // With nothing named, home is only ever "Our galaxy": no search for it.
-      const h = id === "home" && !Object.keys(names).length ? null : await s.homeGalaxy();
-      const home = !h ? id : h.ok ? h.home.halo : null;
+      const h = await s.homeGalaxy();
+      const home = h.ok ? h.home.halo : null;
       const address = id === "home" ? home : id;
       const now = notes.galaxy;
       if (!address || now?.id !== id) return;

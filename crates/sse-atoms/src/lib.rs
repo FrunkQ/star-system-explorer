@@ -922,6 +922,13 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("galaxy.halo_radius_scaled", "distance from a dark halo's middle over its scale radius"),
     ("galaxy.halo_cut_scaled", "where a stripped dark halo is cut off, over its scale radius"),
     ("galaxy.halo_density_left", "a stripped dark halo's density at a place over what it was before anything was lost"),
+    ("galaxy.orbit_sweep", "distance between two galaxies times their speed sideways past each other"),
+    ("galaxy.orbit_turning", "angular momentum of two galaxies about the middle they share"),
+    ("galaxy.halo_turning", "angular momentum of a dark halo's matter"),
+    ("galaxy.halo_edge", "distance from a dark halo's middle to its edge"),
+    ("galaxy.halo_spin", "how fast a dark halo turns, over about what would hold it up by turning alone"),
+    ("galaxy.disc_turning", "angular momentum of a galaxy disc's stars, each counted forward"),
+    ("galaxy.disc_star_mass", "mass of the stars in a galaxy's disc"),
     ("galaxy.jolt_over_binding", "energy a sudden pull gives a satellite galaxy over the energy that holds it together"),
     ("galaxy.jolt_kept_share", "share of a satellite galaxy still bound after a sudden pull"),
     ("web.linear_growth", "how much the universe's small ripples have grown since the start: 1 is today"),
@@ -935,6 +942,28 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("web.star_mass", "mass of a galaxy's stars"),
     ("web.star_rate", "mass of stars a galaxy forms each second"),
     ("web.safe_share", "share of a galaxy's habitable planets that supernovae leave alone"),
+    ("web.tide_squeeze", "strongest squeeze of the cosmic web's tide at a place, grown evenly to today"),
+    ("web.tide_stretch", "weakest squeeze of the cosmic web's tide at a place, grown evenly to today; below zero it stretches"),
+    ("web.surroundings", "density of matter round a halo, out to several times its reach, over the universe's average"),
+    ("web.merger_crowding", "how often haloes fall into this one, over the average for its mass"),
+    ("web.concentration", "edge of a halo over its scale radius"),
+    ("web.edge_creep", "how fast the edge of a halo that nothing falls into moves out as the universe thins"),
+    ("web.mass_creep", "how fast the quoted mass of a halo that nothing falls into rises as the universe thins"),
+    ("web.average_growth_rate", "average growth of all haloes that end at one mass, for each growth of space"),
+    ("web.settled_growth_rate", "growth of a halo that nothing falls into, for each growth of space"),
+    ("web.log_stretch", "how much space has stretched since a date, as a log"),
+    ("web.growth_power", "how steeply the average halo grew at first"),
+    ("web.growth_fall", "how the average halo's growth slows"),
+    ("web.log_mass_share", "a halo's mass at a date over its mass today, as a log"),
+    ("web.fed_share", "share of haloes the cosmic web is still feeding"),
+    ("web.fed_growth_rate", "growth of a halo the cosmic web still feeds, for each growth of space"),
+    ("web.fall_phase", "how far round a pair of galaxies are on the orbit that brings them together"),
+    ("web.pair_separation", "how far apart two galaxies are"),
+    ("web.pair_widest", "the farthest apart two galaxies get"),
+    ("web.pair_meets", "age of the universe when two galaxies meet"),
+    ("web.dark_expansion_rate", "how fast the universe would expand with dark energy alone"),
+    ("web.small_halo_mass", "mass of a halo that falls into a bigger one"),
+    ("web.sinking_time", "time a galaxy takes to sink from a bigger halo's edge to its middle"),
     ("web.pressure_mark", "how strongly a lump of hot gas marks the oldest light behind it, summed over the area it covers"),
     ("sound.vibration_temperature", "temperature at which this shaking wakes up"),
     ("sound.vibration_ways", "how many ways the molecule can shake like this"),
@@ -1813,15 +1842,19 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in
-/// cubic metres for the tank wall flow (CM14c part 3).
+/// cubic metres for the tank wall flow (CM14c part 3), and angular momentum for a galaxy's turning (AM1).
 pub fn units() -> Vec<sse_core::quantity::Unit> {
-    vec![sse_core::quantity::Unit {
-        id: "m3".into(),
-        symbol: "m³".into(),
-        dim: Dimension([3, 0, 0, 0, 0, 0, 0]),
+    let unit = |id: &str, symbol: &str, dim| sse_core::quantity::Unit {
+        id: id.into(),
+        symbol: symbol.into(),
+        dim: Dimension(dim),
         scale: 1.0,
         offset: 0.0,
-    }]
+    };
+    vec![
+        unit("m3", "m³", [3, 0, 0, 0, 0, 0, 0]),
+        unit("kg_m2_s", "kg m²/s", [2, 1, -1, 0, 0, 0, 0]),
+    ]
 }
 
 /// Quantity kinds for the base-physics pack, from the atoms' port kinds.

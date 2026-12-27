@@ -81,7 +81,8 @@ try {
   await gm.locator(".gal").waitFor({ timeout: 30000 });
   // The galaxy chart says which galaxy is in view: its name is the place, and its key is in the link.
   await gm.waitForFunction(() => location.hash === "#chart/galaxy//home", null, { timeout: 20000 });
-  assert.equal((await line.locator("h1").innerText()).trim(), "Our galaxy");
+  // Its name comes with the kernel's answer; until then it is "Our galaxy".
+  await line.locator("h1", { hasText: "Milky Way" }).waitFor({ timeout: 20000 });
   assert.match(await cell(gm, "system").innerText(), /Kestrel/);
   assert.match(await cell(gm, "world").innerText(), new RegExp(tarnName));
   // Find holds the campaign's systems, the levels above, and recent places.
@@ -144,12 +145,12 @@ try {
   await kids.first().waitFor({ timeout: 30000 });
   assert.match(await nearby.locator("h2").first().textContent(), /^In Milky Way neighbourhood/);
   const kid = (await kids.first().innerText()).trim();
-  assert.match(kid, /^Halo /);
+  assert.match(kid, /^(Halo \d+|[A-Z][a-z]+)/, "by its number, or the name the catalogue has it under");
   await shot(gm, "uf1b-nearby-list");
   await kids.first().click();
   await until(gm, "galaxy");
   await gm.waitForFunction(() => /^#chart\/galaxy\/\/.*cell%3A.*halo%3A/.test(location.hash), null, { timeout: 30000 });
-  await gm.waitForFunction(() => /^Halo /.test(document.querySelector(".place h1.title")?.textContent?.trim() ?? ""), null, { timeout: 30000 });
+  await gm.waitForFunction((kid) => document.querySelector(".place h1.title")?.textContent?.trim().startsWith(kid), kid.split(",")[0].trim(), { timeout: 30000 });
   assert.match(await cell(gm, "nearby").innerText(), /Milky Way neighbourhood/, "the level above is the cell by name");
   await shot(gm, "uf1b-galaxy-named");
   await cell(gm, "nearby").click();

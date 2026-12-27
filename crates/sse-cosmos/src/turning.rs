@@ -1,0 +1,579 @@
+//! AM1: one galaxy's own books, mass and turning together (design
+//! SSE4-angular-momentum-account-design, sections 4 and 5). Read only: no
+//! galaxy changes by them yet.
+//!
+//! Matter comes in from the web, loose or on the orbit of a smaller galaxy,
+//! and from then on it only changes hands: dark halo, hot gas, cold gas,
+//! disc stars, bulge, remains, gas thrown out. Every handover is one line
+//! that carries its share of its giver's turning with it, and what an orbit
+//! loses to drag goes to what dragged on it. So the entries always add up
+//! to what fell in, in all three directions, at any date.
+//!
+//! The mass that moves is the galaxy's own history's ([`Moves`], written as
+//! `galaxy.rs` steps it) and each companion's own path. What is new here is
+//! only where the turning goes.
+
+use crate::cosmology::Cosmology;
+use crate::feed::{Arrival, Fed, Member};
+use crate::galaxy::GalaxyParams;
+use crate::haloes::Halo;
+use crate::infall::kms;
+use sse_core::math as m;
+use sse_core::{Address, Seed};
+use sse_resolve::books::{Account, Books, Counter, Transfer};
+use std::collections::BTreeMap;
+
+/// The stocks: all matter, and turning along each axis of the halo's frame.
+pub const STOCKS: [&str; 4] = [crate::accounts::MATTER, "turn.x", "turn.y", "turn.z"];
+/// What one unit of turning stands for, solar masses x kpc x km/s.
+pub const UNIT_TURN: f64 = 1.0e5;
+
+/// The pools of a galaxy, in the order their books are kept.
+pub const POOLS: [&str; 8] = [
+    "web", "halo", "hot", "gas", "disc", "bulge", "remains", "out",
+];
+const WEB: usize = 0;
+const HALO: usize = 1;
+const HOT: usize = 2;
+const GAS: usize = 3;
+const DISC: usize = 4;
+const BULGE: usize = 5;
+const REMAINS: usize = 6;
+const OUT: usize = 7;
+
+/// A way matter moves inside a galaxy as its history is stepped.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Way {
+    /// Gas thrown out before comes back to the disc.
+    FallsBack,
+    /// Loose matter falls in, dark and gas.
+    Loose,
+    /// Hot gas cools onto the disc.
+    Cools,
+    /// Gas turns to disc stars.
+    Forms,
+    /// Winds throw gas out.
+    Blown,
+    /// A merger scatters disc stars into the bulge.
+    Stirred,
+    /// An authored merger's stars, which came on no orbit.
+    Inked,
+    /// A merger's burst turns gas to bulge stars.
+    Bursts,
+    /// Gas a burst's stars shed again, which the history does not keep.
+    Spent,
+}
+
+/// The ways that run all the time, bundled between dates.
+const STEADY: [Way; 5] = [
+    Way::FallsBack,
+    Way::Loose,
+    Way::Cools,
+    Way::Forms,
+    Way::Blown,
+];
+
+/// What moved between a galaxy's pools, in date order, solar masses.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Moves {
+    list: Vec<(f64, Way, f64)>,
+    /// The dates of the galaxy's own history points.
+    dates: Vec<f64>,
+    steady: [f64; 5],
+}
+
+impl Moves {
+    // plumbing: adds up a step's flow until the next date.
+    pub fn add(&mut self, way: Way, msun: f64) {
+        let i = STEADY.iter().position(|w| *w == way);
+        self.steady[i.expect("a steady flow")] += msun;
+    }
+
+    fn flush(&mut self, t: f64) {
+        for (way, sum) in STEADY.into_iter().zip(std::mem::take(&mut self.steady)) {
+            if sum > 0.0 {
+                self.list.push((t, way, sum));
+            }
+        }
+    }
+
+    /// Things that happen at once at `t`, in this order.
+    pub fn at(&mut self, t: f64, happened: &[(Way, f64)]) {
+        self.flush(t);
+        let some = happened.iter().filter(|h| h.1 > 0.0);
+        self.list.extend(some.map(|(way, msun)| (t, *way, *msun)));
+    }
+
+    /// A point of the galaxy's history.
+    pub fn date(&mut self, t: f64) {
+        self.flush(t);
+        self.dates.push(t);
+    }
+}
+
+/// What a pool holds: matter and turning, whole units.
+pub type Held = [i64; 4];
+
+/// The pools at one date.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Row {
+    /// On the galaxy's clock, as its history.
+    pub t: f64,
+    pub pools: [Held; POOLS.len()],
+    /// All its companions still on their orbits, with their own spin.
+    pub orbits: Held,
+    /// The disc stars' turning with every star's counted forward, so two
+    /// discs turning opposite ways do not read as none (units of turning).
+    pub disc_gross: f64,
+}
+
+/// What one companion brought, by its member's place in the tree.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Brought {
+    pub from: String,
+    pub t: f64,
+    /// Its mass over the host's.
+    pub share: f64,
+    /// Its orbit as it fell in, and its own spin (units).
+    pub orbit: Held,
+    pub own: [i64; 3],
+    /// What of it reached the galaxy's middle with its stars and gas (units,
+    /// size).
+    pub arrived: f64,
+    /// Matter its stars and gas came to beyond what it held (units): nothing,
+    /// or its own galaxy grew on after it fell in.
+    pub beyond: i64,
+}
+
+/// A galaxy's books, read at each point of its history.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Turning {
+    pub rows: Vec<Row>,
+    pub brought: Vec<Brought>,
+}
+
+/// The length of an arrow.
+// plumbing: Pythagoras.
+fn size(v: [f64; 3]) -> f64 {
+    m::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+}
+
+/// The size of a pool's turning, units.
+pub fn turn_of(h: &Held) -> f64 {
+    size([h[1] as f64, h[2] as f64, h[3] as f64])
+}
+
+struct Laws {
+    pair: sse_physics::Law,
+    spin: sse_physics::Law,
+}
+
+impl Laws {
+    fn new() -> Laws {
+        let law = |id| sse_physics::law(id).unwrap_or_else(|e| panic!("{e}"));
+        Laws {
+            pair: law("sse.galaxy.pair_turning"),
+            spin: law("sse.galaxy.halo_spin"),
+        }
+    }
+
+    /// The turning of a companion about the middle it shares with its host,
+    /// solar masses x kpc x km/s.
+    fn orbit(&self, msun: f64, host: f64, (x, v): crate::infall::Motion) -> [f64; 3] {
+        let sweep = [
+            x[1] * v[2] - x[2] * v[1],
+            x[2] * v[0] - x[0] * v[2],
+            x[0] * v[1] - x[1] * v[0],
+        ];
+        // The law is even in its units, so it runs on suns and kpc as they are.
+        let each = self
+            .pair
+            .run1(&[msun, host, 1.0 / kms()])
+            .unwrap_or_else(|e| panic!("{e}"));
+        sweep.map(|s| s * each)
+    }
+}
+
+/// The books as they are kept: what each account holds, and the lines
+/// themselves where somebody asked for them.
+struct Ledger {
+    held: Vec<Held>,
+    gross: f64,
+    lines: Option<(Vec<Account>, Books)>,
+}
+
+impl Ledger {
+    /// One line: `matter` and `turn` from one account to another.
+    // plumbing: writes a transfer.
+    fn post(&mut self, t: f64, flow: &str, from: usize, to: usize, amounts: Held) {
+        let had = self.held[from];
+        for (q, n) in amounts.into_iter().enumerate() {
+            self.held[from][q] -= n;
+            self.held[to][q] += n;
+        }
+        if from == DISC && had[0] > 0 {
+            self.gross *= 1.0 - amounts[0] as f64 / had[0] as f64;
+        }
+        if to == DISC {
+            self.gross += turn_of(&amounts);
+        }
+        if let Some((names, books)) = self.lines.as_mut() {
+            let stocks = STOCKS.iter().zip(amounts);
+            let line = Transfer {
+                at_s: at_s(t),
+                flow: flow.into(),
+                from: names[from].clone(),
+                to: names[to].clone(),
+                amounts: stocks.map(|(s, n)| (s.to_string(), n)).collect(),
+            };
+            books.post(line).expect("two different ends");
+        }
+    }
+
+    /// Hand over matter with its share of the giver's turning; what it does
+    /// not have it cannot give. Says what went.
+    fn hand(&mut self, t: f64, flow: &str, from: usize, to: usize, matter: i64) -> Held {
+        let had = self.held[from];
+        let n = matter.clamp(0, had[0].max(0));
+        if n == 0 {
+            return [0; 4];
+        }
+        let share = |q: i64| (i128::from(q) * i128::from(n) / i128::from(had[0])) as i64;
+        let went = [n, share(had[1]), share(had[2]), share(had[3])];
+        self.post(t, flow, from, to, went);
+        went
+    }
+}
+
+/// The galaxy's clock in whole seconds.
+fn at_s(t: f64) -> i64 {
+    m::round(t * crate::patch::GYR_S) as i64
+}
+
+fn units(msun: f64) -> i64 {
+    m::round(msun / crate::accounts::UNIT_MSUN) as i64
+}
+
+/// A companion while its books are open.
+struct Body<'a> {
+    member: &'a Member,
+    orbit: usize,
+    own: usize,
+    /// Its dark matter (and what else no star or cold gas accounts for).
+    dark: f64,
+    bound: f64,
+    told: Brought,
+}
+
+enum What<'a> {
+    /// A companion falls in, or stands at a point of its track.
+    Falls(usize),
+    Slice(usize, usize),
+    Arrives(usize, &'a Arrival),
+    /// Nothing holds it together any more.
+    Ends(usize),
+    Moves(Way, f64),
+    Row,
+}
+
+/// Keep a fed galaxy's books from what was recorded as it grew.
+pub fn of(c: &Cosmology, gp: &GalaxyParams, host: &Halo, fed: &Fed, seed: Seed) -> Turning {
+    keep(c, gp, host, fed, seed, false)
+        .expect("no lines asked for")
+        .0
+}
+
+/// The same, with every line written out, under the names of the level rows.
+pub fn books(
+    c: &Cosmology,
+    gp: &GalaxyParams,
+    host: &Halo,
+    fed: &Fed,
+    seed: Seed,
+) -> Result<(Turning, Books), String> {
+    keep(c, gp, host, fed, seed, true).map(|(t, b)| (t, b.unwrap_or_default()))
+}
+
+// plumbing: puts what happened in date order and writes each as its line.
+fn keep(
+    c: &Cosmology,
+    gp: &GalaxyParams,
+    host: &Halo,
+    fed: &Fed,
+    seed: Seed,
+    write: bool,
+) -> Result<(Turning, Option<Books>), String> {
+    let laws = Laws::new();
+    let none = Moves::default();
+    let moves = fed.galaxy.assembled.as_ref().map_or(&none, |a| &a.moves);
+    let gas_share = c.p.omega_b / c.p.omega_m;
+    let mut names = vec![];
+    let whole: Address = host.address.parse().map_err(|e| format!("{e:?}"))?;
+    if write {
+        names.extend(POOLS.iter().map(|p| Account::new(&whole, p)));
+    }
+    let mut ledger = Ledger {
+        held: vec![[0; 4]; POOLS.len() + 2 * fed.members.len()],
+        gross: 0.0,
+        lines: None,
+    };
+    // The web gives all the galaxy ever holds, and starts with just that.
+    let mut bodies: Vec<Body> = vec![];
+    let mut all: Vec<(f64, u8, What)> = vec![];
+    let mut places = BTreeMap::new();
+    for (i, mb) in fed.members.iter().enumerate() {
+        let from = &mb.progenitor.address;
+        places.insert(from.as_str(), i);
+        let orbit = POOLS.len() + 2 * i;
+        if write {
+            let at: Address = from.parse().map_err(|e| format!("{e:?}"))?;
+            names.push(Account::new(&at, ""));
+            names.push(Account::new(&at, "own"));
+        }
+        let track = &mb.fate.track;
+        let fell = track.first().map_or(0.0, |p| p.0);
+        bodies.push(Body {
+            member: mb,
+            orbit,
+            own: orbit + 1,
+            dark: 0.0,
+            bound: 1.0,
+            told: Brought {
+                from: from.clone(),
+                t: fell,
+                share: mb.progenitor.psi,
+                orbit: [0; 4],
+                own: [0; 3],
+                arrived: 0.0,
+                beyond: 0,
+            },
+        });
+        all.push((fell, 0, What::Falls(i)));
+        let (end, how) = mb.fate.ended();
+        let mut open = true;
+        for (k, p) in track.iter().enumerate().skip(1) {
+            if open {
+                all.push((p.0, 1, What::Slice(i, k)));
+                if how == crate::infall::TORN && p.0 >= end {
+                    all.push((p.0, 3, What::Ends(i)));
+                    open = false;
+                }
+            }
+        }
+    }
+    for a in &fed.arrivals {
+        let from = match a {
+            Arrival::Halo { from, .. }
+            | Arrival::Hot { from, .. }
+            | Arrival::Infall { from, .. }
+            | Arrival::Merge { from, .. } => from,
+            Arrival::Pass { .. } => continue,
+        };
+        if let Some(i) = places.get(from.as_str()) {
+            all.push((a.date(), 2, What::Arrives(*i, a)));
+        }
+    }
+    all.extend(moves.list.iter().map(|x| (x.0, 4, What::Moves(x.1, x.2))));
+    all.extend(moves.dates.iter().map(|t| (*t, 5, What::Row)));
+    all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+
+    let history = &fed.galaxy.history;
+    let started = history.first().map_or(0.0, |s| s.halo);
+    let first = all.first().map_or(0.0, |a| a.0);
+    if write {
+        ledger.lines = Some((names, Books::new()));
+    }
+    let loose = crate::feed::loose_share(&fed.arrivals);
+    let mut counts = vec![Counter::new(crate::accounts::UNIT_MSUN); 11];
+    let dark_of = |x: f64| x * (1.0 - gas_share);
+    ledger.post(
+        first,
+        "loose",
+        WEB,
+        HALO,
+        [units(dark_of(loose * started)), 0, 0, 0],
+    );
+    ledger.post(
+        first,
+        "loose",
+        WEB,
+        HOT,
+        [units(gas_share * loose * started), 0, 0, 0],
+    );
+
+    let mut rows: Vec<Row> = vec![];
+    // The host's own mass at a date, between its history's points.
+    let host_mass = |t: f64| {
+        let k = moves.dates.partition_point(|d| *d <= t);
+        let (a, b) = (k.max(1) - 1, k.min(history.len().max(1) - 1));
+        let Some((x, y)) = history.get(a).zip(history.get(b)) else {
+            return host.mass;
+        };
+        let (ta, tb) = (moves.dates[a], moves.dates[b]);
+        if tb > ta {
+            x.halo + (y.halo - x.halo) * ((t - ta) / (tb - ta)).clamp(0.0, 1.0)
+        } else {
+            x.halo
+        }
+    };
+    let turn_units = |j: [f64; 3]| j.map(|x| m::round(x / UNIT_TURN) as i64);
+    for (t, _, what) in all {
+        match what {
+            What::Falls(i) => {
+                let b = &mut bodies[i];
+                let msun = b.member.progenitor.mass_at_infall_msun;
+                let whole = host_mass(t).max(msun);
+                let at = b.member.fate.motion_at(t).unwrap_or(([0.0; 3], [0.0; 3]));
+                let j = turn_units(laws.orbit(msun, whole - msun, at));
+                // Its own spin, as its halo's: gas and dark turned together.
+                let a = 1.0 / (1.0 + b.member.progenitor.z_infall);
+                let (edge, speed) = gp.virial(c, msun, a);
+                let one = laws.spin.run1(&[1.0, msun, edge, speed]);
+                let own = b.member.halo.spin / one.unwrap_or_else(|e| panic!("{e}"));
+                let own = crate::tails::lean(
+                    seed,
+                    &b.member
+                        .progenitor
+                        .address
+                        .parse()
+                        .map_err(|e| format!("{e:?}"))?,
+                )
+                .map(|x| x * own);
+                let own = turn_units(own);
+                b.told.orbit = [units(msun), j[0], j[1], j[2]];
+                b.told.own = own;
+                ledger.post(t, "arrive", WEB, b.orbit, b.told.orbit);
+                ledger.post(t, "arrive", WEB, b.own, [0, own[0], own[1], own[2]]);
+            }
+            What::Slice(i, k) => {
+                let b = &mut bodies[i];
+                let had = ledger.held[b.orbit];
+                if had[0] <= 0 {
+                    continue;
+                }
+                // What its orbit no longer holds, whatever dragged on it does:
+                // the dark halo and the hot gas, by what there is of each.
+                let msun = had[0] as f64 * crate::accounts::UNIT_MSUN;
+                let at = b.member.fate.motion_at(t).unwrap_or(([0.0; 3], [0.0; 3]));
+                let rest = (host_mass(t) - msun).max(msun);
+                let now = turn_units(laws.orbit(msun, rest, at));
+                let lost: [i64; 3] = std::array::from_fn(|q| had[q + 1] - now[q]);
+                let (dark, hot) = (ledger.held[HALO][0].max(1), ledger.held[HOT][0].max(0));
+                let warm =
+                    lost.map(|x| (i128::from(x) * i128::from(hot) / i128::from(dark + hot)) as i64);
+                ledger.post(t, "drag", b.orbit, HOT, [0, warm[0], warm[1], warm[2]]);
+                let cold: [i64; 3] = std::array::from_fn(|q| lost[q] - warm[q]);
+                ledger.post(t, "drag", b.orbit, HALO, [0, cold[0], cold[1], cold[2]]);
+                // The dark matter pulled off it since.
+                let bound = b.member.fate.bound.get(k).copied().unwrap_or(b.bound);
+                if bound < b.bound {
+                    let off = b.dark * (1.0 - bound / b.bound);
+                    b.dark -= off;
+                    b.bound = bound;
+                    b.leave(&mut ledger, t, "stripped", HALO, units(off));
+                }
+            }
+            What::Arrives(i, a) => {
+                let b = &mut bodies[i];
+                match a {
+                    Arrival::Infall { gas, .. } => {
+                        // The gas its own galaxy never held is the host's at once.
+                        b.leave(&mut ledger, t, "stripped", HOT, units(*gas));
+                        let left = ledger.held[b.orbit][0] as f64 * crate::accounts::UNIT_MSUN;
+                        let msun = b.member.progenitor.mass_at_infall_msun;
+                        b.dark = left - (gas_share * msun - gas).max(0.0);
+                    }
+                    Arrival::Halo { stars, .. } => {
+                        b.leave(&mut ledger, t, "stripped", REMAINS, units(*stars));
+                    }
+                    Arrival::Hot { gas, .. } => {
+                        b.leave(&mut ledger, t, "stripped", OUT, units(*gas));
+                    }
+                    Arrival::Merge { stars, gas, .. } => {
+                        let s = b.leave(&mut ledger, t, "merge", BULGE, units(*stars));
+                        let g = b.leave(&mut ledger, t, "merge", GAS, units(*gas));
+                        b.told.arrived = size(std::array::from_fn(|q| (s[q] + g[q]) as f64));
+                        b.leave(&mut ledger, t, "merge", HALO, i64::MAX);
+                    }
+                    Arrival::Pass { .. } => {}
+                }
+            }
+            What::Ends(i) => {
+                bodies[i].leave(&mut ledger, t, "stripped", HALO, i64::MAX);
+            }
+            What::Moves(way, msun) => {
+                let mut n = |i: usize, x: f64| counts[i].count(x);
+                let (flow, from, to, n) = match way {
+                    Way::Loose => {
+                        let gas = n(9, gas_share * msun);
+                        ledger.post(t, "loose", WEB, HOT, [gas, 0, 0, 0]);
+                        let dark = n(10, dark_of(msun));
+                        ledger.post(t, "loose", WEB, HALO, [dark, 0, 0, 0]);
+                        continue;
+                    }
+                    Way::Inked => {
+                        ledger.post(t, "loose", WEB, BULGE, [n(6, msun), 0, 0, 0]);
+                        continue;
+                    }
+                    Way::FallsBack => ("return", OUT, GAS, n(0, msun)),
+                    Way::Cools => ("cool", HOT, GAS, n(1, msun)),
+                    Way::Forms => ("form", GAS, DISC, n(2, msun)),
+                    Way::Blown => ("wind", GAS, OUT, n(3, msun)),
+                    Way::Stirred => ("stir", DISC, BULGE, n(4, msun)),
+                    Way::Bursts => ("form", GAS, BULGE, n(5, msun)),
+                    Way::Spent => ("shed", GAS, HOT, n(7, msun)),
+                };
+                ledger.hand(t, flow, from, to, n);
+            }
+            What::Row => {
+                let mut orbits = [0; 4];
+                for h in &ledger.held[POOLS.len()..] {
+                    for q in 0..4 {
+                        orbits[q] += h[q];
+                    }
+                }
+                rows.push(Row {
+                    t,
+                    pools: std::array::from_fn(|p| ledger.held[p]),
+                    orbits,
+                    disc_gross: ledger.gross,
+                });
+            }
+        }
+    }
+    let brought = bodies.into_iter().map(|b| b.told).collect();
+    // The web opens with what it gave, so it ends with nothing.
+    let books = ledger.lines.map(|(names, mut books)| {
+        let gave = ledger.held[WEB].map(|x| -x);
+        let stocks = STOCKS.iter().map(|s| s.to_string()).zip(gave);
+        let opened = books.open(names[WEB].clone(), stocks.collect());
+        opened.map(|()| books)
+    });
+    Ok((Turning { rows, brought }, books.transpose()?))
+}
+
+impl Body<'_> {
+    /// Matter leaves it with its share of the orbit's turning and of its own.
+    /// Where its stars and gas come to more than it holds, the web makes up
+    /// the rest, so the galaxy's own history stays true; `beyond` says so.
+    fn leave(&mut self, ledger: &mut Ledger, t: f64, flow: &str, to: usize, n: i64) -> [i64; 3] {
+        let had = ledger.held[self.orbit][0];
+        let went = ledger.hand(t, flow, self.orbit, to, n);
+        let own = ledger.held[self.own];
+        let mut out = [went[1], went[2], went[3]];
+        if had > 0 && went[0] > 0 {
+            let part: [i64; 3] = std::array::from_fn(|q| {
+                (i128::from(own[q + 1]) * i128::from(went[0]) / i128::from(had)) as i64
+            });
+            ledger.post(t, flow, self.own, to, [0, part[0], part[1], part[2]]);
+            for q in 0..3 {
+                out[q] += part[q];
+            }
+        }
+        if n < i64::MAX && n > went[0] {
+            self.told.beyond += n - went[0];
+            ledger.post(t, "loose", WEB, to, [n - went[0], 0, 0, 0]);
+        }
+        out
+    }
+}
