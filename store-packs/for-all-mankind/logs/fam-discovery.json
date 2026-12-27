@@ -1,0 +1,515 @@
+{
+ "construct": "fam-discovery",
+ "name": "Discovery",
+ "about": "One of the first ten Space Shuttles. Named in the show's crew rotations: the flight's number is the show's, the day is ours.",
+ "gcat": "FAM-discovery",
+ "pieces": [
+  {
+   "from_s": -578534400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.615,
+    "lon_deg": -80.694
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "at Kennedy between flights",
+   "to_s": -521510400
+  },
+  {
+   "from_s": -521510400,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 89",
+   "to_s": -521509800
+  },
+  {
+   "from_s": -521509800,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6678137.0,
+     "e": 0.0,
+     "i_deg": 28.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -521509800
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -521496000
+  },
+  {
+   "from_s": -521496000,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:earth/body:moon",
+     "arrive_s": -521233920
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 89",
+   "to_s": -521233920
+  },
+  {
+   "from_s": -521233920,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 90.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -521233920
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 89",
+   "to_s": -521095680
+  },
+  {
+   "from_s": -521095680,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:earth",
+     "arrive_s": -520820400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "home",
+   "to_s": -520819200
+  },
+  {
+   "from_s": -520819200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.615,
+    "lon_deg": -80.694
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -503625600
+  },
+  {
+   "from_s": -503625600,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 93",
+   "to_s": -503625000
+  },
+  {
+   "from_s": -503625000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6678137.0,
+     "e": 0.0,
+     "i_deg": 28.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -503625000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -503611200
+  },
+  {
+   "from_s": -503611200,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:earth/body:moon",
+     "arrive_s": -503349120
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 93",
+   "to_s": -503349120
+  },
+  {
+   "from_s": -503349120,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 90.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -503349120
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 93",
+   "to_s": -503210880
+  },
+  {
+   "from_s": -503210880,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:earth",
+     "arrive_s": -502935600
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "home",
+   "to_s": -502934400
+  },
+  {
+   "from_s": -502934400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.615,
+    "lon_deg": -80.694
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -245635200
+  },
+  {
+   "from_s": -245635200,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 193",
+   "to_s": -245634600
+  },
+  {
+   "from_s": -245634600,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6678137.0,
+     "e": 0.0,
+     "i_deg": 28.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -245634600
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -245620800
+  },
+  {
+   "from_s": -245620800,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:earth/body:moon",
+     "arrive_s": -245358720
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 193",
+   "to_s": -245358720
+  },
+  {
+   "from_s": -245358720,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 90.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -245358720
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 193",
+   "to_s": -245220480
+  },
+  {
+   "from_s": -245220480,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:earth",
+     "arrive_s": -244945200
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "home",
+   "to_s": -244944000
+  },
+  {
+   "from_s": -244944000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.615,
+    "lon_deg": -80.694
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -145584000
+  },
+  {
+   "from_s": -145584000,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 230",
+   "to_s": -145583400
+  },
+  {
+   "from_s": -145583400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6678137.0,
+     "e": 0.0,
+     "i_deg": 28.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -145583400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -145569600
+  },
+  {
+   "from_s": -145569600,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:earth/body:moon",
+     "arrive_s": -145307520
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 230",
+   "to_s": -145307520
+  },
+  {
+   "from_s": -145307520,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 90.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -145307520
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 230",
+   "to_s": -145169280
+  },
+  {
+   "from_s": -145169280,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:earth",
+     "arrive_s": -144894000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "home",
+   "to_s": -144892800
+  },
+  {
+   "from_s": -144892800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.615,
+    "lon_deg": -80.694
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -521510400,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 89"
+  },
+  {
+   "at_s": -520820400,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -520819200,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -503625600,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 93"
+  },
+  {
+   "at_s": -502935600,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -502934400,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -245635200,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 193"
+  },
+  {
+   "at_s": -244945200,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -244944000,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -145584000,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "Jamestown crew rotation, Jamestown 230"
+  },
+  {
+   "at_s": -144894000,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -144892800,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

@@ -1,0 +1,129 @@
+{
+ "construct": "fam-sojourner-2",
+ "name": "Sojourner 2",
+ "about": "Brings home the crews stranded in 1995 and new people out. The year is the show's, the days are ours.",
+ "gcat": "FAM-sojourner-2",
+ "pieces": [
+  {
+   "from_s": -104284800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -89.71,
+    "lon_deg": -152.3
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "made ready at Jamestown",
+   "to_s": -96508200
+  },
+  {
+   "from_s": -96508200,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 90.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -96508200
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -96487200
+  },
+  {
+   "from_s": -96487200,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:mars",
+     "arrive_s": -82598400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -82598400
+  },
+  {
+   "from_s": -82598400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 3796200.0,
+     "e": 0.0,
+     "i_deg": 25.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -82598400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -47088000
+  },
+  {
+   "from_s": -47088000,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:earth",
+     "arrive_s": -28512000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -28512000
+  },
+  {
+   "from_s": -28512000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6828137.0,
+     "e": 0.0,
+     "i_deg": 28.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -28512000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -96508800,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 0,
+   "kind": "stop",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "type": "end_of_mission",
+   "text": "retired"
+  }
+ ]
+}

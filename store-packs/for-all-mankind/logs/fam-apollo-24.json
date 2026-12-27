@@ -1,0 +1,96 @@
+{
+ "construct": "fam-apollo-24",
+ "name": "Apollo 24",
+ "about": "Launched on 24 December 1974 to relieve Jamestown. Its third stage burned too long and threw it past the Moon.",
+ "gcat": "FAM-apollo-24",
+ "pieces": [
+  {
+   "from_s": -789609600,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "ascent",
+   "to_s": -789609000
+  },
+  {
+   "from_s": -789609000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6678137.0,
+     "e": 0.0,
+     "i_deg": 28.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -789609000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -789408000
+  },
+  {
+   "from_s": -789408000,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:earth/body:moon",
+     "arrive_s": -789091200
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -789091200
+  },
+  {
+   "from_s": -789091200,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 406378137.0,
+     "e": 0.492152,
+     "i_deg": 28.6,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -789091200
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "past the Moon and far out; the shape is ours"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -789609600,
+   "kind": "launch",
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  },
+  {
+   "at_s": -788313600,
+   "kind": "stop",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "type": "end_of_mission",
+   "text": "the crew reach the Moon and home by other craft; how it ended is ours"
+  }
+ ]
+}

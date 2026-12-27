@@ -1,0 +1,158 @@
+{
+ "format": "sse.assembly/1",
+ "id": "mine-357-bravo",
+ "name": "357/Bravo mine",
+ "about": "The mining claim across Shackleton crater that the two sides nearly went to war over in 1983: a hut, a plant and the ore tanks.",
+ "sources": {
+  "show": "For All Mankind (Apple TV+), its dates as listed by the For All Mankind Wiki, https://for-all-mankind.fandom.com/wiki/Timeline (read 26 Dec 2026)"
+ },
+ "elements": [
+  {
+   "key": "hut",
+   "part": "room-bay-end",
+   "placements": [
+    {
+     "from": "1983-05-21",
+     "style": "prefab",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "lock",
+   "part": "room-airlock",
+   "placements": [
+    {
+     "from": "1983-05-21",
+     "on": "hut",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 191.309932474,
+     "out_m": 3.778235124,
+     "style": "prefab",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "plant",
+   "part": "room-plant",
+   "placements": [
+    {
+     "from": "1983-05-21",
+     "on": "hut",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 85.236358309,
+     "out_m": 14.474870242,
+     "style": "prefab",
+     "paint": "#B8792E"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "ore-1",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "1983-05-21",
+     "on": "hut",
+     "place": "hull",
+     "length_m": 4.0,
+     "radius_m": 2.0,
+     "along": 0.5,
+     "clock_deg": 93.012788,
+     "out_m": 28.647336,
+     "fuel": "water",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "ore-2",
+   "part": "tank-round",
+   "placements": [
+    {
+     "from": "1983-05-21",
+     "on": "hut",
+     "place": "hull",
+     "length_m": 4.0,
+     "radius_m": 2.0,
+     "along": 0.5,
+     "clock_deg": 81.027373,
+     "out_m": 29.023691,
+     "fuel": "water",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "sun-1",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1983-05-21",
+     "on": "hut",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 258.690068,
+     "out_m": 14.75647
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "sun-2",
+   "part": "solar-table",
+   "placements": [
+    {
+     "from": "1983-05-21",
+     "on": "hut",
+     "place": "hull",
+     "along": 0.25,
+     "clock_deg": 261.869898,
+     "out_m": 21.855844
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "mast",
+   "part": "truss",
+   "placements": [
+    {
+     "from": "1983-05-21",
+     "on": "hut",
+     "place": "hull",
+     "length_m": 12.0,
+     "radius_m": 0.3,
+     "along": 1.5,
+     "clock_deg": 56.309932,
+     "out_m": 9.079985
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  }
+ ]
+}

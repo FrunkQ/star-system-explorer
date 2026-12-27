@@ -1,0 +1,237 @@
+{
+ "format": "sse.assembly/1",
+ "id": "kuznetsov-station",
+ "name": "Kuznetsov Station",
+ "about": "The mining station on Goldilocks, named after the first person to set foot on an asteroid; about eighty miners by 2012.",
+ "sources": {
+  "show": "For All Mankind (Apple TV+), its dates as listed by the For All Mankind Wiki, https://for-all-mankind.fandom.com/wiki/Timeline (read 26 Dec 2026)"
+ },
+ "elements": [
+  {
+   "key": "foot",
+   "part": "hull-section-six",
+   "placements": [
+    {
+     "from": "2005-06-01",
+     "length_m": 3.0,
+     "radius_m": 12.0,
+     "paint": "#686D72"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "works",
+   "part": "habitat-10m",
+   "placements": [
+    {
+     "from": "2005-06-01",
+     "on": "foot",
+     "place": "front",
+     "length_m": 14.0,
+     "radius_m": 8.0,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "beds-1",
+   "part": "habitat-10m",
+   "placements": [
+    {
+     "from": "2005-06-01",
+     "on": "foot",
+     "place": "front",
+     "length_m": 12.0,
+     "radius_m": 4.0,
+     "clock_deg": 60.0,
+     "sym": "beds",
+     "ring_m": 12.5,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "beds-2",
+   "part": "habitat-10m",
+   "placements": [
+    {
+     "from": "2005-06-01",
+     "on": "foot",
+     "place": "front",
+     "length_m": 12.0,
+     "radius_m": 4.0,
+     "clock_deg": 180.0,
+     "sym": "beds",
+     "ring_m": 12.5,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "beds-3",
+   "part": "habitat-10m",
+   "placements": [
+    {
+     "from": "2005-06-01",
+     "on": "foot",
+     "place": "front",
+     "length_m": 12.0,
+     "radius_m": 4.0,
+     "clock_deg": 300.0,
+     "sym": "beds",
+     "ring_m": 12.5,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "ore-1",
+   "part": "cargo-hold-round",
+   "placements": [
+    {
+     "from": "2005-06-01",
+     "on": "foot",
+     "place": "front",
+     "length_m": 10.0,
+     "radius_m": 4.5,
+     "clock_deg": 0.0,
+     "sym": "ore",
+     "ring_m": 13.5,
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "ore-2",
+   "part": "cargo-hold-round",
+   "placements": [
+    {
+     "from": "2005-06-01",
+     "on": "foot",
+     "place": "front",
+     "length_m": 10.0,
+     "radius_m": 4.5,
+     "clock_deg": 120.0,
+     "sym": "ore",
+     "ring_m": 13.5,
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "ore-3",
+   "part": "cargo-hold-round",
+   "placements": [
+    {
+     "from": "2005-06-01",
+     "on": "foot",
+     "place": "front",
+     "length_m": 10.0,
+     "radius_m": 4.5,
+     "clock_deg": 240.0,
+     "sym": "ore",
+     "ring_m": 13.5,
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "neck",
+   "part": "tunnel",
+   "placements": [
+    {
+     "from": "2009-06-01",
+     "on": "works",
+     "place": "front",
+     "length_m": 8.0,
+     "radius_m": 2.0,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "berth",
+   "part": "fan.for-all-mankind-parts.wheel-hub",
+   "placements": [
+    {
+     "from": "2009-06-01",
+     "on": "neck",
+     "place": "front",
+     "length_m": 8.0,
+     "radius_m": 5.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "cooler-1",
+   "part": "radiator-panel",
+   "placements": [
+    {
+     "from": "2009-06-01",
+     "on": "neck",
+     "place": "hull",
+     "length_m": 6.0,
+     "radius_m": 0.1,
+     "clock_deg": 90.0,
+     "sym": "cooler",
+     "along": 0.5,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "cooler-2",
+   "part": "radiator-panel",
+   "placements": [
+    {
+     "from": "2009-06-01",
+     "on": "neck",
+     "place": "hull",
+     "length_m": 6.0,
+     "radius_m": 0.1,
+     "clock_deg": 270.0,
+     "sym": "cooler",
+     "along": 0.5,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  }
+ ]
+}

@@ -1,0 +1,108 @@
+// What a pack's flight logs have standing on a world on the date in view: a lander, a base, a rocket on its pad. The
+// pack gives each a place and the days it stood there (`files.logs`), and a model (`files.craft_designs`), a base as it
+// stood on that day (renderer assembly.ts `craftModel`). Pure reads of the packs in the stack; nothing goes in the record.
+import { heldFiles, readPartsFile, stackPalette, type Json, type LandingBuilt, type Part, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+import { craftModel, heldBuilds, type BuildRecipe } from "../../../renderer/src/index.ts";
+
+/** One stay on the ground, from a log. */
+interface Stay {
+  body: string;
+  id: string;
+  name: string;
+  /** The catalogue id its model is named by. */
+  gcat: string;
+  lat_deg: number;
+  lon_deg: number;
+  from_s: number;
+  to_s: number;
+  wrecked?: string;
+}
+
+const isObj = (v: unknown): v is Record<string, Json> => !!v && typeof v === "object" && !Array.isArray(v);
+const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** Each pack's stays, read once: a pack in the stack never changes under its own object. */
+const read = new WeakMap<object, Stay[]>();
+
+function staysOf(pack: unknown): Stay[] {
+  if (!isObj(pack)) return [];
+  const had = read.get(pack);
+  if (had) return had;
+  const out: Stay[] = [];
+  const other = isObj(pack.provides) && isObj(pack.provides.other) ? pack.provides.other : null;
+  const files = other && isObj(other.files) ? other.files : null;
+  const held = heldFiles(pack);
+  // Only a log dated from the universe's present can be read against the clock here (its `dates`).
+  const dated = other && isObj(other.dates) && other.dates.count_from === "present";
+  if (held && dated && typeof files?.logs === "string" && typeof files.craft_designs === "string") {
+    const index = held(`${files.logs}index.json`);
+    for (const row of isObj(index) && Array.isArray(index.logs) ? index.logs : []) {
+      if (!isObj(row) || typeof row.path !== "string" || typeof row.gcat !== "string") continue;
+      const log = held(`${files.logs}${row.path}`);
+      for (const p of isObj(log) && Array.isArray(log.pieces) ? log.pieces : []) {
+        const s = isObj(p) && isObj(p.state) ? p.state : null;
+        if (!isObj(p) || s?.kind !== "landed" || typeof s.body !== "string" || !num(s.lat_deg) || !num(s.lon_deg) || !num(p.from_s)) continue;
+        out.push({ body: s.body, id: String(row.construct), name: String(row.name ?? row.construct), gcat: row.gcat, lat_deg: s.lat_deg, lon_deg: s.lon_deg, from_s: p.from_s, to_s: num(p.to_s) ? p.to_s : Infinity, ...(typeof s.wrecked === "string" ? { wrecked: s.wrecked } : {}) });
+      }
+    }
+  }
+  read.set(pack, out);
+  return out;
+}
+
+/** A world by the last key of its address: a log written for another copy of the system (`u:sol/sys:sun/body:mars`)
+ * finds Mars wherever it is held, as the kernel's flights do (sse-nav `Lenient`). */
+const worldKey = (address: string): string => address.slice(address.lastIndexOf("body:"));
+
+const standingOn = (packs: readonly unknown[], body: string, t_s: number): Stay[] => packs.flatMap(staysOf).filter((s) => worldKey(s.body) === worldKey(body) && s.from_s <= t_s && t_s < s.to_s);
+
+/** The most of them marked on a world's map: the ones that came last. */
+export const MARKED_MOST = 60;
+
+/** What stands on a world at a time (seconds from the present), as places for its map: press one to go to it. */
+export function heldPlaces(packs: readonly unknown[], body: string, t_s: number): PointOfInterest[] {
+  return standingOn(packs, body, t_s)
+    .sort((a, b) => b.from_s - a.from_s)
+    .slice(0, MARKED_MOST)
+    .map((s) => ({ id: `held:${s.id}`, kind: s.wrecked !== undefined ? "wreck" : "landing", name: s.name, lat_deg: s.lat_deg, lon_deg: s.lon_deg, size_m: 0, notable: true, from: "place" }));
+}
+
+/** The day a time falls on, as a pack's assemblies name their days (the present is J2000.0, UTC noon). */
+const dayAt = (t_s: number): string | undefined => {
+  const d = new Date(Date.UTC(2000, 0, 1, 12) + t_s * 1000);
+  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : undefined;
+};
+
+/** Reads which parts a build uses that the app's own parts pack does not have, so a seat without the pack that has
+ * them can draw it too. Null where the page cannot read the parts pack. */
+export async function packParts(packs: readonly unknown[]): Promise<((build: BuildRecipe) => Part[]) | null> {
+  const base = (await readPartsFile())?.palette;
+  if (!base) return null;
+  const own = new Set(base.parts.map((p) => p.id));
+  const all = new Map<string, Part>([...heldBuilds(packs).parts, ...stackPalette(base, packs).parts].map((p) => [p.id, p]));
+  return (build) => [...new Set(build.parts.map((p) => p.part))].flatMap((id) => (own.has(id) || !all.has(id) ? [] : [all.get(id)!]));
+}
+
+/** What stands within reach of a site at a time, nearest first, each with its model as it was that day. */
+export async function heldRound(packs: readonly unknown[], a: { body: string; radius_m: number; site: { lat: number; lon: number }; t_s: number; reach_m: number; most: number }): Promise<LandingBuilt[]> {
+  const rad = Math.PI / 180;
+  const away = (s: Stay) => {
+    const h = Math.sin(((s.lat_deg - a.site.lat) * rad) / 2) ** 2 + Math.cos(s.lat_deg * rad) * Math.cos(a.site.lat * rad) * Math.sin(((s.lon_deg - a.site.lon) * rad) / 2) ** 2;
+    return 2 * Math.asin(Math.min(1, Math.sqrt(h))) * a.radius_m;
+  };
+  const near = standingOn(packs, a.body, a.t_s)
+    .map((s) => ({ s, d: away(s) }))
+    .filter((x) => x.d <= a.reach_m)
+    .sort((x, y) => x.d - y.d)
+    .slice(0, a.most);
+  if (!near.length) return [];
+  const partsFor = await packParts(packs);
+  if (!partsFor) return [];
+  const day = dayAt(a.t_s);
+  return near.flatMap(({ s }) => {
+    const m = craftModel(packs, s.gcat, day);
+    if (!m) return [];
+    const model = { build: m.build, parts: partsFor(m.build) };
+    return [{ id: s.id, name: s.name, lat_deg: s.lat_deg, lon_deg: s.lon_deg, ...(s.wrecked !== undefined ? { wrecked: s.wrecked } : {}), model: JSON.parse(JSON.stringify(model)) }];
+  });
+}
