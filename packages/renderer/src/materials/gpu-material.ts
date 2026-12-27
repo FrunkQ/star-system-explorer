@@ -21,6 +21,7 @@ import { abs, cameraPosition, clamp, cross, dot, faceDirection, float, floor, fw
 import type { Library } from "./library.ts";
 import type { Material, Resolved } from "./material.ts";
 import { BARE, platingAt, USUAL_WEAR, type HullState, type Plated } from "./plating.ts";
+import { roomBehind } from "./rooms.ts";
 import { textureValue, type TOps } from "./texture-recipe.ts";
 
 // TSL nodes carry their maths as methods; three's types for them are loose, so the node type stays loose here too.
@@ -223,7 +224,7 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
     // Glow: the material's own (a light follows the craft's power), the view's added glow shaded by the seams, and
     // the light system's lamps on the surface.
     const uAdd = uniform(new Vector3(0, 0, 0));
-    const own = r.glow > 0 ? vec3(...r.glow_colour).mul(r.glow * white).mul(glowMask).mul(r.glow_is === "light" ? uLights : 1) : null;
+    const own = r.glow > 0 ? vec3(...r.glow_colour).mul(r.glow * white).mul(glowMask).mul(r.glow_is === "light" ? uLights : 1).mul(r.rooms_m ? roomBehind(r.rooms_m) : 1) : null;
     let emissive: N = uAdd.mul(seams);
     if (own) emissive = emissive.add(own);
     if (o.extraLight) emissive = emissive.add(colour.mul(float(1).sub(metal)).mul(1 / Math.PI).mul(o.extraLight(normalWorld, positionWorld.sub(cameraPosition))));

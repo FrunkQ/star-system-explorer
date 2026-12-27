@@ -32,7 +32,8 @@ On the RTX 4070 (WebGPU, one ship alone, middling ms a frame, before to after): 
 a hull filling 1080p 1.8 to 2.4 became 2.4 to 3.7; a hull filling 4K 7 to 8.7 became 8.7 to 13.9. Part of it is the livery that space
 never drew. Two savings then took 4 to 8% off (the worst 4K close-up 13.7 to 12.5): six noise lookups a pixel for eight, sharing their
 hashes, and `solid()` in `gpu-material.ts`, since three worked a hull's whole paint out again at every pixel of its shadow map.
-The quilting and the finer shadow of round 1 are not timed yet. No texture is added by
+The quilting, the finer shadow and the fixes after round 1 then put 3 to 5% back at 4K (89a8b301: Hail Mary 8.75, Metamorphosis 13.76,
+Dunlin 10.78; at 1080p 2.2, 3.3 and 2.8). No texture is added by
 plating; a livery's number uses one.
 
 ## Critics
@@ -44,6 +45,14 @@ gold bands, the truss's shadow and the camera. Both named, and now done:
 - rims showing their flats: 40 sides for 24 in space.
 Left: the empty black sky and nothing to judge size by are the script's, which draws a ship alone. Lamps like glass balls
 (`lamp-glare.ts`) and a solar wing with nothing to reflect are not this package's.
+
+Round 2, two new critics on 89a8b301: awe 4 and 4, interest 5 and 4. Both liked the quilting, the gold bands and the truss's shadow.
+Both named, and now done:
+- windows as flat cream discs: `rooms.ts` works out, per pixel, the room each ray of sight goes into, some lit and some dark
+  (`rooms_m` on a material);
+- a toothed shadow edge: three's filter takes five looks turned by a pattern of the screen; `shadow-soft.ts` is an even 5 by 5 tent;
+- lamps like glass balls: a glow took 3.4% of the picture's height at any distance; it now goes by its light and distance.
+Left: tank fittings that look printed on; the dark solar wing (the historic craft thread's); the empty sky, which is the script's.
 
 ## Slivers on the Rock Hopper's claw
 
@@ -57,4 +66,4 @@ lathe work, and the inside skins of open shells, drawn from both sides.
 
 ## Owed
 
-- The savings and the changes after round 1 timed on the PC; a second round of critics.
+- The PC timed again with the rooms and the wider shadow filter; none of round 2's fixes has been seen on a real card.

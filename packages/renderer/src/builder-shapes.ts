@@ -136,6 +136,9 @@ function byFacet(g: BufferGeometry): BufferGeometry {
   return g;
 }
 
+/** How far apart a habitat's rooms are laid on its panes: `rooms_m` of the pack's "window-lit". */
+const ROOM_M = 1.8;
+
 /** A ring of a turned piece that rises less than this for its run is its end: plated across, where gores would crowd to a point. */
 const END_SLOPE = 0.35;
 
@@ -439,13 +442,19 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
         for (const side of [1, -1]) {
           const out = (g: BufferGeometry, off: number) => g.scale(1.3, 1, 1).translate(0, off, 0).rotateX(side > 0 ? tilt : Math.PI - tilt).translate(x, 0, 0);
           // It stands clear of the ribs, on a collar.
-          const pane = metreUVs(new CylinderGeometry(port, port, 0.02, 20));
+          const pane = new CylinderGeometry(port, port, 0.02, 20);
+          // Each looks into a room of its own, from the middle of its wall.
+          const place = Float32Array.from({ length: 2 * pane.attributes.position!.count }, (_, i) => (w.length + 0.5) * ROOM_M + (i % 2 ? -side * pane.attributes.position!.getZ(i >> 1) : pane.attributes.position!.getX(i >> 1)));
+          pane.setAttribute("uv", new BufferAttribute(place, 2));
+          pane.userData.metres = true;
           const collar = metreUVs(new CylinderGeometry(port * 1.12, port * 1.12, R * 0.06, 20, 1, true));
           const frame = metreUVs(new TorusGeometry(port * 1.12, port * 0.16, 6, 20).rotateX(Math.PI / 2));
           w.push(out(pane, R * 1.03));
           frames.push(out(frame, R * 1.03), out(collar, R));
         }
-      if (w.length) add(merge(w), "window"), add(merge(frames), "spine");
+      const panes = w.length ? merge(w) : null;
+      if (panes) panes.userData.metres = true;
+      if (panes) add(panes, "window"), add(merge(frames), "spine");
       break;
     }
     case "pod": {

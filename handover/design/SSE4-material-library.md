@@ -20,7 +20,8 @@ mean and finest feature, which the GPU uses to fold far detail to its mean (no s
 
 `sse.material/1` (`material.ts`): base (another material, chain up to 6, loops stopped), colour (linear), metallic,
 roughness, clearcoat, sheen, shimmer (thin-film, with its thickness), brushed (anisotropy), see_through with tint,
-thickness and ior, glow with colour and `glow_is` ("light": only when the part is lit or working; "always"), and up to
+thickness and ior, glow with colour, `glow_is` ("light": only when the part is lit or working; "always") and `rooms_m`
+(the glow is lit rooms this wide, high and deep seen through it: `rooms.ts`), and up to
 four layers {texture, scale, strength, drives colour/relief/rough/metal/glow/cut, tint, relief_m}.
 
 `coating` is the only field that may feed physics (heat sums read it; the renderer never does). Looks never change a

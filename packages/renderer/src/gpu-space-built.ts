@@ -16,6 +16,7 @@ import { Library } from "./materials/library.ts";
 import { sidesFor } from "./ship-mesh.ts";
 import { materialMaker, type MaterialMaker } from "./materials/gpu-material.ts";
 import { filledBy, shadowFit, type Filled } from "./shadow-fit.ts";
+import { tentShadow } from "./shadow-soft.ts";
 import { drawnShares, type SpaceLight, type SpaceModel } from "./space-built.ts";
 import { lampCandela, lampRgb } from "./lights.ts";
 import { beatAt, type ShipLamp } from "./running-lights.ts";
@@ -95,6 +96,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     const star = new DirectionalLight(0xffffff, STAR_LIGHT);
     star.castShadow = true;
     star.shadow.mapSize.set(SHADOW_PX, SHADOW_PX);
+    (star.shadow as unknown as { filterNode: unknown }).filterNode = tentShadow;
     const world = new HemisphereLight(0xffffff, 0x000000, 0);
     const glow = [...model.lamps]
       .sort((a, b) => b.flux_lm - a.flux_lm)
@@ -213,7 +215,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         const c = h.star.shadow.camera;
         [c.left, c.right, c.top, c.bottom, c.near, c.far] = [-half, half, half, -half, R * 0.5, R * 3.5];
         c.updateProjectionMatrix();
-        h.star.shadow.normalBias = (2.5 * half) / SHADOW_PX;
+        h.star.shadow.normalBias = (6 * half) / SHADOW_PX;
         h.star.shadow.bias = -5e-4 * Math.max(0.1, half / R);
         h.world.position.set(...t.down);
         h.world.updateMatrixWorld();
