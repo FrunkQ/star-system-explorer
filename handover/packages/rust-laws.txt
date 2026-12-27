@@ -946,7 +946,6 @@ crates/sse-cosmos/src/web_light.rs plumbing 1
 crates/sse-cosmos/src/web_route.rs plumbing 3
 crates/sse-formation/src/disc.rs plumbing 1
 crates/sse-formation/src/violent.rs plumbing 1
-crates/sse-kernel/src/cosmos.rs plumbing 6
 crates/sse-kernel/src/cosmos.rs plumbing 7 grew 2026-12-27: clock to whole seconds; the laws are blocks
 crates/sse-kernel/src/dams.rs plumbing 1 grew 2026-12-27: a direction as a latitude and longitude
 crates/sse-kernel/src/features.rs plumbing 3
