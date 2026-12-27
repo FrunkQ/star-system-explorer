@@ -180,13 +180,16 @@ mod tests {
         assert!(centre < anti, "centre {centre} anticentre {anti}");
         // Dust: along the midplane V sees only the near disc, so the centre
         // is barely brighter than the anticentre; Ks sees through to the
-        // inner galaxy.
+        // inner galaxy. And the midplane lane is deeper in V than in Ks.
         let v_gain = mag_at(g, "V", 180.0, 0.0) - mag_at(g, "V", 0.0, 0.0);
         let k_gain = mag_at(g, "Ks", 180.0, 0.0) - mag_at(g, "Ks", 0.0, 0.0);
         assert!(
             k_gain > v_gain + 0.5,
             "centre over anticentre V {v_gain} Ks {k_gain}"
         );
+        let v_lane = mag_at(g, "V", 0.0, 0.0) - mag_at(g, "V", 0.0, -8.0);
+        let k_lane = mag_at(g, "Ks", 0.0, 0.0) - mag_at(g, "Ks", 0.0, -8.0);
+        assert!(v_lane > k_lane, "lane V {v_lane} Ks {k_lane}");
         let av = g["a_v"].as_array().unwrap();
         let grid = Grid::new(8).unwrap();
         assert!(av[pixel_of_lb(&grid, 0.0, 0.0) as usize].as_f64().unwrap() > 5.0);

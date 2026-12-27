@@ -2287,6 +2287,15 @@ mod tests {
         );
         assert_eq!(r["type"], "sky", "{r}");
         let sky = &r["sky"];
+        // This one home's counts, by the same factor of 1.5. V < 4 is held by
+        // the mean over nine homes only: here it is 774 against 770 allowed.
+        for (mag, real) in REAL_SKY.into_iter().filter(|s| s.0 != 4.0) {
+            let n = n_brighter(sky, mag);
+            assert!(
+                n > real / 1.5 && n < real * 1.5,
+                "V < {mag}: {n} against {real}"
+            );
+        }
         let stars = sky["stars"].as_array().unwrap();
         assert!(!stars.is_empty());
         // Brightest first, each at or above the limit.
