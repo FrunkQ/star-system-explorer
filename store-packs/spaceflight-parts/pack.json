@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "sse.spaceflight-parts",
- "version": "0.1.0",
+ "version": "0.1.2",
  "kind": [
   "universe"
  ],
@@ -17,6 +17,7 @@
     "note": "Track HC (handover/status/historic-craft.md). Published on Explorers, not built into SSE4. Built by scripts/spaceflight/build_craft.py, build_rockets.py and build_iss_assembly.py."
    },
    "credits": [
+    "Shapes, colours and markings of the best-known craft checked against NASA photographs, public domain, https://images.nasa.gov/ ; each part says which. NASA does not endorse this pack.",
     "Rocket stages, engines and craft sizes from GCAT: General Catalog of Artificial Space Objects, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0. Rearranged; values unchanged.",
     "Station module sizes and dates from NASA, Roscosmos, ESA, JAXA, CSA and CMSA pages; Mir from NASA's Mir Hardware Heritage (SP-4225).",
     "Sea Dragon from R. C. Truax's 1962 Aerojet study for NASA (NTRS 19630034440)."
@@ -3008,7 +3009,7 @@
      "id": "hubble",
      "name": "Hubble Space Telescope",
      "class": "probe",
-     "about": "The telescope as it has flown since 2002: its door open, two stiff array wings, two dishes on masts. It has no engine: the Shuttle put it up and lifted it again.",
+     "about": "The telescope as it has flown since 2002: its door open, two stiff array wings, two dishes on masts. It has no main engine: the Shuttle put it up and lifted it again.",
      "made": {
       "build": {
        "format": "sse.build/1",

@@ -860,7 +860,7 @@ ENGINE_FIT = {
 }
 NO_ENGINE = {
     "voyager": " It has no main engine: small thrusters turn it and trim its course.",
-    "hubble": " It has no engine: the Shuttle put it up and lifted it again.",
+    "hubble": " It has no main engine: the Shuttle put it up and lifted it again.",
     "mercury": " It had no main engine: its only rockets were the three solid retro-rockets in the retro pack.",
     "shenzhou-om": " The orbital module flew on alone with no main engine.",
     "tks-va": " The return capsule had no main engine, only small solid rockets for its landing.",
