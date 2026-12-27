@@ -202,7 +202,7 @@
           <button type="button" class="linkbtn" onclick={drop}>Throw away</button>
           {#if canKeep}
             <button type="button" class="linkbtn" onclick={() => keep(false)} title="The future events join the chronicle; now stays where it is">Keep as history</button>
-            <button type="button" class="linkbtn" onclick={() => keep(true)} title="Keep it and move the system's now to the age shown">Keep and move now to {snapAge}</button>
+            <button type="button" class="linkbtn" onclick={() => keep(true)} title="Keep it and move the campaign's date on to the age shown: everything in the campaign grows older with it">Keep and move now to {snapAge}</button>
           {:else}
             <button type="button" class="linkbtn" data-keep-on-build onclick={() => onbuild?.()} title="Keeping changes the campaign, which is done on the Edit desk: this switches to Edit with the look-ahead still open">Keep on Edit…</button>
           {/if}

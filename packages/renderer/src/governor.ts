@@ -120,7 +120,8 @@ export class Governor {
     const longOver = !sure && this.#slowRun >= 2 && this.#overMs >= down_after * this.budget_ms;
     // Half of the frames slow, or over a longer spell a quarter of them.
     const slowEnough = this.#slow * 2 >= this.#over || (this.#over >= 3 * enough && this.#slow * 4 >= this.#over);
-    const steady = this.#over >= enough && slowEnough && (!sure || this.#spellMs >= SURE_MS);
+    // Never on a quick frame: the spell is then over, though the average has yet to hear of it (27 Dec 2026, RTX 4070).
+    const steady = ms > this.budget_ms && this.#over >= enough && slowEnough && (!sure || this.#spellMs >= SURE_MS);
     if ((steady || longOver) && this.level < this.max) {
       // A step up taken back soon after: be slower to try again.
       if (this.#lastUp >= 0 && this.#frames - this.#lastUp < this.#upAfter * 2) this.#upAfter = Math.min(this.#upAfter * 2, 3600);

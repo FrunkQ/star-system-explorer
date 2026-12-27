@@ -11,7 +11,7 @@ export * from "./torn-marks.ts";
 export { makeDissolve, type Dissolve } from "./dissolve.ts";
 export { turnedBy } from "./turned.ts";
 export { movingGalaxy, MOTION, takenFrom, turnedAt, TAILS, tailShares, tailShown, tailsShow, TIDAL, tidalAt, tidalShown, tidalStars, satelliteAt, starAt, strandThen, type MovingGalaxy, type MovingLights, type MovingTails, type LitAt } from "./galaxy-motion.ts";
-export { besideHeavy, columnLight, faintLight, heavyLight, longerFor, wholeDwarfs } from "./multi-exposure.ts";
+export { besideHeavy, columnLight, faintLight, longerFor, wholeDwarfs } from "./multi-exposure.ts";
 export { cubeEdges, densityLevel, galaxyLight, mixCss, SPACE_CSS, SPACE_MARK_CSS, webGlow, webLights, webParcelLevels, webParcelPlaces, webParcels, WEB_DARK_GLOW, WEB_DENSITY_LEVELS, WEB_LEVEL_INK, WEB_LEVELS, WEB_KINDS, WEB_MARKS, webMarks, WEB_LIGHT_K, WEB_LIGHT_SHOW, webThreads } from "./web-cube.ts";
 export type { WebCubeData, WebGalaxyData, WebKind, WebLightGroup } from "./web-cube.ts";
 export { longTimeWords, webGlowMeter, webLightCloud, WEB_GLOW, WEB_GLOW_REFS, type WebLightCloud } from "./web-light.ts";

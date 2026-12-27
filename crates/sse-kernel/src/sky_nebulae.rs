@@ -280,7 +280,7 @@ pub(crate) fn nebulae_seen(
                 "phase": r.phase,
                 "l_deg": l,
                 "b_deg": b,
-                "dir": dir,
+                "dir": crate::sky::along(ask.axes, dir),
                 "distance_pc": dist,
                 "a_v": a_v,
                 "age_myr": r.age_s / yr / 1e6,

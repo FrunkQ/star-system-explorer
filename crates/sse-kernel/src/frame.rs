@@ -121,8 +121,23 @@ pub(crate) fn sol() -> Frame {
     }
 }
 
+/// Is this the Solar System's address in its universe?
+pub(crate) fn is_sol(system: &Address) -> bool {
+    system.to_string().ends_with("/sys:sol")
+}
+
+/// How a system lies in its galaxy: the Solar System as measured, any other
+/// as drawn.
+pub(crate) fn of(seed: &Seed, system: &Address) -> Result<Frame, Response> {
+    if is_sol(system) {
+        Ok(sol())
+    } else {
+        drawn(seed, system)
+    }
+}
+
 /// Any other system: an isotropic pole and a uniform longitude zero, keyed.
-pub(crate) fn drawn(seed: &Seed, system: &Address) -> Result<Frame, Response> {
+fn drawn(seed: &Seed, system: &Address) -> Result<Frame, Response> {
     let d = Draws::new(
         *seed,
         system.clone(),

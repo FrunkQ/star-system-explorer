@@ -75,6 +75,7 @@ export interface CalendarRead {
 }
 import { parseLane, type KernelClient, type LaneArray } from "../../kernel-client/src/index.ts";
 import { readNearby } from "./galaxies-nearby.ts";
+import { skyStore } from "./sky-store.ts";
 import { COMMON_NAME, GALAXY_KINDS, isGalaxy } from "./galaxy-names.ts";
 import { NodeStore, nodeKey } from "./node-store.ts";
 import { WantLoader } from "./want-list.ts";
@@ -1663,12 +1664,13 @@ export class Session implements ViewSession {
   }
 
   /**
-   * Keep a look-ahead as history; with `move_now_myr`, the system's "now" moves to that star age.
+   * Keep a look-ahead as history; with `move_now_myr`, the campaign's now moves on to the date the star is that old.
+   * The star's birth stays: every screen's clock moves to the same date, and a birth moved back too aged it twice.
    * `write_back` also writes the aged star and surviving orbits as one `time.aged` event.
    */
   async commitLookAhead(branch: string, move_now_myr?: number, write_back?: boolean): Promise<{ ok: true; event_id: string; state_hash: string; aged_event?: string; aged_at_myr?: number } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master keeps a look-ahead" };
-    const w = await this.#write("commit_look_ahead", { branch, ...(move_now_myr !== undefined ? { move_now_myr } : {}), ...(write_back ? { write_back: true } : {}) });
+    const w = await this.#write("commit_look_ahead", { branch, ...(move_now_myr !== undefined ? { accept: "campaign_now", move_now_myr } : {}), ...(write_back ? { write_back: true } : {}) });
     if (!w.ok) return w;
     const r = w.reply;
     if (r.type !== "committed") return { ok: false, code: "unexpected", message: JSON.stringify(r) };
@@ -2321,6 +2323,8 @@ export class Session implements ViewSession {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master moves a system" };
     const w = await this.#write("set_star_slot", star ? { system, star } : { system });
     if (!w.ok) return w;
+    // It sees another sky from there.
+    skyStore.clear();
     const r = w.reply;
     return r.type === "star_slot_set" ? { ok: true, slot: (r as unknown as { slot: import("./galaxy.ts").StarSlot }).slot } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }

@@ -541,7 +541,7 @@ Commit a look-ahead branch (top-level design 12.2). `accept` names what acceptin
 
 With neither, the branch is kept as history and nothing moves. (T2's per-system `system.now_year` is no longer written.)
 
-- trivial, writes (shared); touches system, record, branches; needs gm; settling
+- trivial, writes (shared); touches system, clock, flights, record, branches; needs gm; settling
 - Answers: `committed`
 - Edge: with accept system_age, the look-ahead again plus set_system_age
 
@@ -3069,7 +3069,7 @@ LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (def
 
 ## `sky_from_here`
 
-Y2 (night sky design 4.3): the stars seen from a place at a time down to a limiting magnitude. The observer is a star system's address, or a galactic position in pc, or (neither) the Sun's radius. Each luminosity class is walked through the count tree inside the distance where its brightest member reaches the limit; each star found gets band magnitudes through its own dust column and is kept when it reaches the limit in `band` (default V). `cone` narrows the sky to a field. Read only.
+Y2 (night sky design 4.3): the stars seen from a place at a time down to a limiting magnitude. The observer is a star system's address (a campaign system sees from the star it was put at), or a galactic position in pc, or (neither) the Sun's radius. Each luminosity class is walked through the count tree inside the distance where its brightest member reaches the limit; each star found gets band magnitudes through its own dust column and is kept when it reaches the limit in `band` (default V). `cone` narrows the sky to a field. Read only.
 
 - medium, reads; needs seat; settling
 - Answers: `sky`
