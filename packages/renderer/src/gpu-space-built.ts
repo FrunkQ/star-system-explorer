@@ -13,7 +13,7 @@ import { partShapes, type Finish } from "./builder-shapes.ts";
 import { lampGlares, type LampGlares } from "./lamp-glare.ts";
 import { FINISH_MATERIAL, Library, paintedMaterial, skinMaterial } from "./materials/library.ts";
 import { materialMaker, type MaterialMaker } from "./materials/gpu-material.ts";
-import { drawnShare, type SpaceLight, type SpaceModel } from "./space-built.ts";
+import { drawnShares, type SpaceLight, type SpaceModel } from "./space-built.ts";
 import { lampCandela, lampRgb } from "./lights.ts";
 import { beatAt, type ShipLamp } from "./running-lights.ts";
 import { STAR_LIGHT } from "./star-light.ts";
@@ -160,12 +160,13 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       const ids = new Set(things.map((t) => t.id));
       for (const [id, h] of held) if (!ids.has(id)) (drop(h), held.delete(id));
       let drawn = 0;
-      for (const t of things) {
+      const shares = drawnShares(things.map((t) => ({ rel: t.rel, radius: t.model.radius_m * t.per_m })), near, world);
+      for (const [i, t] of things.entries()) {
         const r = t.model.radius_m * t.per_m;
         const d = Math.hypot(...t.rel);
         // Under a pixel or two across it is its mark, and its shapes would only shimmer.
         if (!(d > 0) || ((2 * r) / d) * px_per_rad < 1.5) continue;
-        const k = drawnShare(t.rel, r, near, world);
+        const k = shares[i] ?? null;
         if (k === null) continue;
         let h = held.get(t.id);
         if (h && h.key !== t.model.key) (drop(h), (h = undefined));

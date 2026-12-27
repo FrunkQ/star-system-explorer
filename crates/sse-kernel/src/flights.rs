@@ -1143,7 +1143,7 @@ pub(crate) fn ships_at(
             }
             let row = then.as_ref().and_then(|st| st.facts.get(&c));
             if let Some(m) = row.and_then(sse_trigger::mount::mount_of) {
-                v["held"] = serde_json::json!({ "on": m.on, "berth": m.berth });
+                v["held"] = serde_json::json!({ "on": m.on, "port": m.port, "berth": m.berth });
             } else if let Some(h) = row.and_then(sse_trigger::stand::Heading::read) {
                 v["heading"] = serde_json::to_value(h).expect("plain");
             }
