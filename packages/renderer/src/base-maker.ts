@@ -7,6 +7,7 @@
 import { say, sayNumber, type BaseDesignRules, type BasePurpose, type BaseRoomRule, type BaseSums, type PartsPalette, type RoomStyle } from "../../ui-contract/src/index.ts";
 import { cellsOf, coveredBy, joinsOf, LOOKS, quarter, buildOfPlan, shellOf, type BasePlan, type PlanRoom } from "./base-plan.ts";
 import { digReach, pitOf, tipOf, type Dig } from "./base-digs.ts";
+import { launchPad } from "./launch-pad.ts";
 import { routeWays, type Blocked } from "./base-ways.ts";
 import { placeBuild, type BuildRecipe, type BuiltPart, type BuiltWay } from "./ship-build.ts";
 
@@ -25,6 +26,9 @@ export interface BaseOrder {
   temperature_k?: number;
   /** Landing pads, over the purpose's own. */
   pads?: number;
+  /** A pad that rockets stand up on and leave from (LS1), with its tower: a ring on legs for a small place, a table over a
+   * trench for a big one. */
+  launch?: boolean;
   /** A clear dome over all of it but the pads, the fuel and what burns: inside it people walk about with no suit. */
   dome?: boolean;
   /** How far out that dome must stand, m: on a crater's rim. It is never smaller than what it covers. */
@@ -70,6 +74,9 @@ export interface MadeBase {
   /** Why it is built so, in sentences: each reads one figure of the kernel's. */
   why: string[];
 }
+
+/** The rocket a base's launch pad is set out for, metres: a small one while few live there, a big one past that. Authored. */
+const LAUNCH = { big_from: 60, small: { length_m: 30, width_m: 3 }, big: { length_m: 60, width_m: 6 } } as const;
 
 /** The most rooms one base is laid out with: more people than that are housed in blocks of streets round it. */
 export const ROOMS_MOST = 90;
@@ -723,6 +730,13 @@ export async function makeBase(asked: BaseOrder, rules: BaseDesignRules, palette
     const numbered = pads > 1 ? { ...pad, parts: pad.parts.map((b) => (marks(b) ? { ...b, number: i + 1 } : b)) } : pad;
     const p = stand({ id: `pad-${i + 1}`, design: "landing-pad", name: pads > 1 ? `${o.name} pad ${i + 1}` : `${o.name} landing pad`, recipe: numbered }, 14, reach + apart_m, ahead);
     links.push({ from: hall, to: [p.east_m, p.north_m], kind: pads > 1 || o.people > 40 ? "road" : "track" });
+  }
+  if (o.launch) {
+    // As far off as a landing, and past its own tower's height, on the side of the landing pads.
+    const big = o.people > LAUNCH.big_from;
+    const set = launchPad({ look: big ? "modern" : "frontier", rocket: big ? LAUNCH.big : LAUNCH.small, name: `${o.name} launch pad` });
+    const p = stand({ id: "launch", name: `${o.name} launch pad`, recipe: set.build }, set.radius_m, reach + Math.max(apart_m, set.clear_m), ahead + 0.6);
+    links.push({ from: hall, to: [p.east_m, p.north_m], kind: "road" });
   }
   for (const k of purpose?.kit ?? []) {
     const d = designs.get(k);

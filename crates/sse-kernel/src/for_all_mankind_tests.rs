@@ -158,3 +158,43 @@ fn every_craft_has_its_model() {
         );
     }
 }
+
+/// The space centres pack: the kernel holds every pad and hall as it reads them, and Kennedy's pad is on the Earth from
+/// the year it was built.
+#[test]
+fn the_space_centres_stand() {
+    const CENTRES: &str = "store-packs/space-centres";
+    let mut k = open_sol(&[]);
+    let logs: Vec<J> = read(&format!("{CENTRES}/logs/index.json"))["logs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| read(&format!("{CENTRES}/logs/{}", r["path"].as_str().unwrap())))
+        .collect();
+    assert!(logs.len() > 140);
+    let r = send(
+        &mut k,
+        json!({"op":"hold_flights","source":"sse.space-centres","system":SOL,"logs":logs,"count_from":"present"}),
+    );
+    assert_eq!(r["held"], logs.len(), "{r}");
+    // The chart counts them with the Earth, each from the day it was built: Kennedy's first in 1965.
+    let standing = |r: &J| {
+        r["gathered"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|g| g["with"].as_str().unwrap().ends_with("/body:earth"))
+            .map(|g| g["count"].as_u64().unwrap())
+            .sum::<u64>()
+    };
+    let (early, moon, now) = (
+        standing(&at(&mut k, noon(1957, 10, 4))),
+        standing(&at(&mut k, noon(1969, 7, 15))),
+        standing(&at(&mut k, noon(2026, 12, 1))),
+    );
+    assert!(early > 0 && early < 10, "{early} in 1957");
+    assert!(
+        moon > 40 && moon < now && now > 120,
+        "{moon} in 1969, {now} in 2026"
+    );
+}
