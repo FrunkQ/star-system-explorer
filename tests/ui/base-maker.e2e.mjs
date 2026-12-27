@@ -102,6 +102,17 @@ try {
   await maker.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(await maker.innerText()));
   await gm.waitForSelector(`${surface}[data-built='${pieces}']`, { timeout: 60000 }).catch(async () => (await shot(gm, "failed"), assert.fail(`${pieces} should stand here, not ${await gm.locator(surface).getAttribute("data-built")}; ${errors.join("; ")}`)));
   await shot(gm, "3-standing");
+  // In the Chart what stands there is an outline with its name.
+  const style = async (name) => {
+    await gm.locator('[data-frame-chip="View style"]').click();
+    await gm.locator("[data-chip-tray]").getByRole("group", { name: "View style" }).getByRole("button", { name }).first().click();
+  };
+  const styled = await gm.locator(surface).getAttribute("data-look");
+  await style("Chart");
+  await gm.waitForFunction(() => Number(document.querySelector("[data-built-names]")?.getAttribute("data-built-names")) > 0, undefined, { timeout: 30000 });
+  await gm.waitForTimeout(1500);
+  await shot(gm, "3b-chart");
+  if (styled === "true" || styled === "wireframe") await style(styled === "true" ? "True" : "Wireframe");
 
   // Mars given a class C starport: its codes call for a downport, and one press lays one out and puts it down as theirs.
   const mars = decodeURIComponent(gm.url()).match(/u:[^/]+\/sys:[^/]+\/body:[\w@-]+/)?.[0];

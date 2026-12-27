@@ -39,6 +39,7 @@
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
   import FilmHud from "./FilmHud.svelte";
+  import BuiltNames from "./BuiltNames.svelte";
   import { filterLayers } from "../../../skins/player/src/filters.ts";
   import { DAY_S, FilterChain, InfoPanel, onPhone, opensFrom, reducedMotion, WeatherCard } from "../../../chart-grammar/src/index.ts";
   import { hearHere } from "../../../sound/src/here.ts";
@@ -51,7 +52,7 @@
   import { bowed, madeGround, oneWork, spotBeside, commitGroundwork, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
-  import { damModel, damStand, tilesNear, GroundWorks, lakeAt, lakeMesh, floodMesh, type FloodHere, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
+  import { topsOf, type NamedTop, damModel, damStand, tilesNear, GroundWorks, lakeAt, lakeMesh, floodMesh, type FloodHere, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
   import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromRecord, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params, follow, onport }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext; onport?: (p: ViewPort | null) => void } = $props();
@@ -1268,6 +1269,8 @@
   const deckText = $derived(JSON.stringify(deckHere?.deck ?? null));
   /** Where each stands on the drawn ground, and what the walk and the lander stand on over a slab. */
   let stands: { thing: BuiltThing; stand: BuiltStand }[] = [];
+  /** Where each one's name goes, for the Chart. */
+  let builtTops = $state.raw<NamedTop[]>([]);
   let standsKey = "";
   /** How many stand in the picture, and how many of their lamps are lit. */
   let builtShown = $state(0);
@@ -1309,6 +1312,7 @@
     gpu.setBuilt([...stands, ...walls], { lit: L > 0, rgb: [c[0] * L, c[1] * L, c[2] * L], r_m: (lm) => glass * Math.sqrt(lm / Math.max(1, fl)) }, soil, shipsPack?.library);
     touchedKey = "";
     builtShown = stands.length;
+    builtTops = topsOf(stands);
     builtAt = stands[0]?.thing.at_m.map((v) => Math.round(v)).join() ?? "";
     builtLitShown = L > 0 ? stands.reduce((n, x) => n + (x.thing.wrecked ? 0 : x.thing.model.lamps.length), 0) : 0;
   }
@@ -2706,7 +2710,7 @@
   const heightHere = $derived((eyeLevel(eyeNow, world?.radius_m ?? 1e9)?.height_m ?? eyeNow[2]) - siteZ);
   let headingNow = $state(90);
   // The head as last drawn (plain, not reactive): a change is told to the port.
-  let headNow: [number, number] = [NaN, NaN];
+  let headNow = $state.raw<[number, number]>([NaN, NaN]);
   /**
    * Frames run on while anything in the picture moves by itself: the flown descent, a walk (keys held), the sea's
    * waves and running rivers (on the picture's clock), and the baked ground still baking round the eye. Anything else
@@ -3532,6 +3536,9 @@
       {#if then?.gone && subject}
         <!-- GD1: a look ahead took the world itself. -->
         <p class="gone" role="status" data-then-gone={then.gone}>{then.gone === "swallowed" ? `${starName} has swallowed ${subject.label}. There is no ground left to stand on.` : `${subject.label} has left ${starName} for the dark between the stars.`}</p>
+      {/if}
+      {#if look === "3d" && phase === "down" && builtTops.length && el("names")}
+        <BuiltNames tops={builtTops} lens={{ eye: eyeNow, fwd: [Math.cos(headNow[1]) * Math.cos(headNow[0]), Math.cos(headNow[1]) * Math.sin(headNow[0]), Math.sin(headNow[1])], up: [0, 0, 1], fov_deg: 60 }} {w} {h} />
       {/if}
       {#if hud}
         <!-- The one HUD's elements on the ground (19.3, 21.5), each by its own tick: the compass and ranges are the grid

@@ -541,7 +541,7 @@ function putAerials(yard: ReturnType<typeof yardOf>, name: string, people: numbe
       const paint = a.part === "aerial-radome" ? style?.paints?.[0] : undefined;
       const recipe: BuildRecipe = { format: "sse.build/1", name: part.name, parts: [{ key: "aerial", part: a.part, turn_deg: 90 * (i % 4), ...(paint ? { paint } : {}) }, ...(a.part === "aerial-mast" ? [{ key: "beacon", part: "beacon", on: "aerial", place: "front" as const }] : [])] };
       // All round it, so that no building stands between any part of the sky and one of them.
-      yard.stand({ id: `${a.part}-${i + 1}`, name: `${name} ${part.name}${n > 1 ? ` ${i + 1}` : ""}`.trim(), recipe }, groundReach(recipe, palette), 0, ahead + LISTEN.side + 2.4 * k);
+      yard.stand({ id: `${a.part}-${i + 1}`, name: `${name} ${part.name.split(",")[0]}${n > 1 ? ` ${i + 1}` : ""}`.trim(), recipe }, groundReach(recipe, palette), 0, ahead + LISTEN.side + 2.4 * k);
     }
   }
 }

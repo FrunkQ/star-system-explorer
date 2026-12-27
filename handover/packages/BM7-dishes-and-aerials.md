@@ -20,6 +20,9 @@ Coordinator's reading: use the Shipyard's own parts first; who a base talks to, 
 - `Piece.aimed`: a round body, or a bowl, about any line. With it every dish on any ship's hull is now drawn as a bowl that faces out from the hull; it
   was drawn before as a cone that faced the bow.
 - Dishes are sized things (`isSized`): a plan changed by hand keeps them where they stood.
+- The Chart style on the ground drew what is built, and the lander, as solid shapes in ink with no names ("Build space centres for every pack" took them for
+  missing). They are now paper inside with ink along every edge (`chartMaterials`, `outline` in `ground-built.ts`), and each has its name over it while the
+  HUD's Names are on (`built-names.ts`): a base first, then what belongs to it by what it adds to the base's own name, none laid over another.
 
 ## Checks
 

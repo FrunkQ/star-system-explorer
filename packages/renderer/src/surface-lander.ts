@@ -9,11 +9,12 @@
 // sized from its height alone. Where the lander is the party's own ship (LR6b), the caller passes the ship's model
 // (ship-mesh.ts `shipMesh`, from its design) and its style's albedos as `ship`: it stands on its tail, its drive
 // down, at its own length, its lamps on its sides near the ground.
-import { flashAt, hueOf } from "./ground-built.ts";
+import { chartMaterials, flashAt, hueOf, outline } from "./ground-built.ts";
 import type { ShipLamp } from "./running-lights.ts";
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, LatheGeometry, type LineSegments, Matrix4, Mesh, Quaternion, SphereGeometry, Vector2, Vector3, DoubleSide, type Material } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { Fn, abs, cameraPosition, dot, exp, float, mix, normalWorld, normalize, positionLocal, positionWorld, sin, step, fract, uniform, uv, vec3, vec4 } from "three/tsl";
+import { disposeWireEdges } from "./wire-look.ts";
 import { LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO } from "../../ui-contract/src/index.ts";
 import type { ShipMesh, Surface } from "./ship-mesh.ts";
 import { STOCK_LEG } from "./lander-rest.ts";
@@ -88,6 +89,8 @@ export interface LanderPaint {
   lit(albedo: Node<"vec3">): Node<"vec4">;
   glow(radiance: Node<"vec3">): Node<"vec4">;
   ink: Node<"vec4">;
+  /** The diagram's paper: what fills a thing drawn as an outline there. */
+  paper: Node<"vec4">;
   /** What a clear pane sends back, its share as the opacity. */
   glass?: Node<"vec4">;
 }
@@ -137,9 +140,10 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   inkMat.colorNode = paint.ink;
   const inkWire = new MeshBasicNodeMaterial({ wireframe: true });
   inkWire.colorNode = paint.ink;
+  const { paper, inkLine } = chartMaterials(paint);
 
   const geoms: BufferGeometry[] = [];
-  const parts: { mesh: Mesh; lit: Material; lamp?: boolean; dressed?: Material }[] = [];
+  const parts: { mesh: Mesh; lit: Material; lamp?: boolean; dressed?: Material; line?: LineSegments }[] = [];
   const stock = new Group();
   const add = (g: BufferGeometry, lit: Material, at: [number, number, number], rot?: [number, number, number], lamp = false) => {
     geoms.push(g);
@@ -284,7 +288,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   // The ship's own model, when set: built once per ship, its parts painted like the stock shape's.
   const own = new Group();
   group.add(own);
-  let ownParts: { mesh: Mesh; lit: Material; lamp?: number; small?: boolean }[] = [];
+  let ownParts: { mesh: Mesh; lit: Material; lamp?: number; small?: boolean; line?: LineSegments }[] = [];
   let ownLamps: { at: [number, number, number]; l?: ShipLamp }[] = [];
   /** The materials of its coloured and flashing lamps, one for each way of burning. */
   const burns = new Map<string, { mat: MeshBasicNodeMaterial; on: { value: number }; l: ShipLamp }>();
@@ -309,6 +313,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   let ownStates: { entry: Group; landed: Group } | null = null;
   const dropOwn = () => {
     for (const p of ownParts) {
+      disposeWireEdges(p.mesh.geometry);
       p.mesh.geometry.dispose();
       if (!p.lamp) p.lit.dispose();
       p.mesh.removeFromParent();
@@ -470,8 +475,9 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   /** The lander's own frame in the site's metres (for its lamps' places). */
   const frame = new Matrix4();
   const paintFor = (l: string) => {
-    for (const p of parts) p.mesh.material = l === "true" ? (p.dressed ?? p.lit) : l === "wireframe" ? inkWire : inkMat;
-    for (const p of ownParts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : inkMat;
+    for (const p of parts) p.mesh.material = l === "true" ? (p.dressed ?? p.lit) : l === "wireframe" ? inkWire : p.lamp ? inkMat : paper;
+    for (const p of ownParts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : p.lamp ? inkMat : paper;
+    for (const p of [...parts, ...ownParts]) if (!p.lamp) outline(p, inkLine, l === "3d");
     for (const p of flown) p.mesh.material = l === "true" ? p.lit : l === "wireframe" || p.glows ? inkWire : inkMat;
   };
   return {
@@ -563,8 +569,8 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       for (const b of burns.values()) b.mat.dispose();
       for (const b of bodies) b.dressed?.dispose();
       stockPaint?.dispose();
-      for (const g of geoms) g.dispose();
-      for (const m of [hullTrue, legTrue, lampMat, inkMat, inkWire, faceMat, sheathMat, flameMat, clothMat]) m.dispose();
+      for (const g of geoms) (disposeWireEdges(g), g.dispose());
+      for (const m of [hullTrue, legTrue, lampMat, inkMat, inkWire, paper, inkLine, faceMat, sheathMat, flameMat, clothMat]) m.dispose();
     },
   };
 }

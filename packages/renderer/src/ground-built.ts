@@ -10,8 +10,8 @@
 // surface's GPU path (gpu-surface.ts `setBuilt`) draws with the lander's own paint hooks.
 import { lineRgb } from "./line-colour.ts";
 import { lightsSetting, runningLights } from "./running-lights.ts";
-import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, SphereGeometry, Vector3 } from "three";
-import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, LineSegments, Matrix4, Mesh, SphereGeometry, Vector3 } from "three";
+import { LineBasicNodeMaterial, MeshBasicNodeMaterial, type Node } from "three/webgpu";
 import { attribute, distance, float, select, uniform, vec3 } from "three/tsl";
 import { keyedShare, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { chunkLevels, floorsOf, liftOf, type Floors } from "./ground-levels.ts";
@@ -25,6 +25,7 @@ import { beamShare } from "./lights.ts";
 import { materialColour } from "./materials/gpu-material.ts";
 import type { Library } from "./materials/library.ts";
 import { linear255 } from "./srgb.ts";
+import { disposeWireEdges, wireEdges } from "./wire-look.ts";
 import type { LanderPaint } from "./surface-lander.ts";
 
 type V3 = [number, number, number];
@@ -631,6 +632,26 @@ export interface BuiltOnGround {
   dispose(): void;
 }
 
+/** Two faces that turn by more than this meet in an edge the Chart draws, degrees: a round tank keeps its rims, not its sides. */
+const OUTLINE_DEG = 28;
+/** The Chart's own look for what is built: paper inside, ink along every edge. The faces stand a hair back, so their edges are whole. */
+export function chartMaterials(paint: LanderPaint): { paper: MeshBasicNodeMaterial; inkLine: LineBasicNodeMaterial } {
+  const paper = new MeshBasicNodeMaterial({ side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  paper.colorNode = paint.paper;
+  const inkLine = new LineBasicNodeMaterial();
+  inkLine.colorNode = paint.ink;
+  return { paper, inkLine };
+}
+/** A shape's edges in ink, shown or not; made the first time they are asked for. */
+export function outline(p: { mesh: Mesh; line?: LineSegments }, ink: LineBasicNodeMaterial, on: boolean): void {
+  if (on && !p.line) {
+    p.line = new LineSegments(wireEdges(p.mesh.geometry, OUTLINE_DEG), ink);
+    p.line.frustumCulled = false;
+    p.mesh.add(p.line);
+  }
+  if (p.line) p.line.visible = on;
+}
+
 export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const group = new Group();
   const uLamp = uniform(new Vector3(0, 0, 0));
@@ -671,6 +692,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   };
   const ink = new MeshBasicNodeMaterial();
   ink.colorNode = paint.ink;
+  const { paper, inkLine } = chartMaterials(paint);
   const inkWire = new MeshBasicNodeMaterial({ wireframe: true });
   inkWire.colorNode = paint.ink;
   const ball = new SphereGeometry(1, 8, 6);
@@ -725,7 +747,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   let banks: BufferGeometry[] = [];
   /** Each lamp's glass: where it is and looks in the site's frame, and its size when it faces the eye. */
   let bulbs: { mesh: Mesh; l: BuiltLamp; at: V3; aim: V3; r_m: number }[] = [];
-  let parts: { mesh: Mesh; lit: MeshBasicNodeMaterial }[] = [];
+  let parts: { mesh: Mesh; lit: MeshBasicNodeMaterial; line?: LineSegments }[] = [];
   let at: { root: Group; origin: V3 }[] = [];
   let look = "";
   const put = (root: Group, geo: BufferGeometry, lit: MeshBasicNodeMaterial) => {
@@ -746,7 +768,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       }
       uSoil.value.set(...(soil ?? TONES.soil));
       group.clear();
-      for (const b of banks) b.dispose();
+      for (const b of banks) (disposeWireEdges(b), b.dispose());
       banks = [];
       bulbs = [];
       parts = [];
@@ -817,12 +839,15 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       if (l !== look) {
         look = l;
         for (const g of glazed) g.visible = l === "true";
-        for (const p of parts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : ink;
+        for (const p of parts) {
+          p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : p.mesh.geometry === ball ? ink : paper;
+          if (p.mesh.geometry !== ball) outline(p, inkLine, l === "3d");
+        }
       }
     },
     dispose() {
-      for (const g of geoms.values()) (g.body.dispose(), g.foot?.dispose());
-      for (const m of [whole, burnt, footing, pane, lampMat, ink, inkWire, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
+      for (const g of geoms.values()) for (const x of [g.body, g.foot]) if (x) (disposeWireEdges(x), x.dispose());
+      for (const m of [whole, burnt, footing, pane, lampMat, ink, paper, inkLine, inkWire, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
       ball.dispose();
     },
   };
