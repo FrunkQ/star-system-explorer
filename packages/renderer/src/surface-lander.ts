@@ -99,8 +99,12 @@ export interface LanderPaint {
 export interface LanderOnGround {
   readonly group: Group;
   set(pose: LanderPose | null): void;
-  /** Each frame: the scene is drawn about the eye, so the lander is placed relative to it; the look picks the paint. */
-  place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null): void;
+  /**
+   * Each frame: the scene is drawn about the eye, so the lander is placed relative to it; the look picks the paint.
+   * Seen from `aboard`, its own bow wave and flames are the window's to draw (gpu-window.ts), and a screen that draws
+   * the ground in lines draws none of the ship round the eye.
+   */
+  place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null, aboard?: boolean): void;
   /** The lamps' places in the site's frame, for tests and marks: a tail lander's five stock ones, then its own. */
   lamps(): [number, number, number][];
   /** Its base in the site's metres: the middle of the face its engines are on, and how wide. */
@@ -469,6 +473,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   };
 
   let pose: LanderPose | null = null;
+  let flaming = false;
   let look = "";
   const tilt = new Quaternion();
   /** The lander's own frame in the site's metres (for its lamps' places). */
@@ -509,7 +514,6 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       if (fl) group.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), (-p.heading_deg * Math.PI) / 180).premultiply(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(...fl.up).normalize()));
       for (const l of legs) l.leg.visible = l.pad.visible = !fl || fl.legs_out;
       if (ownStates) (ownStates.entry.visible = !!fl && !fl.engines_down), (ownStates.landed.visible = !ownStates.entry.visible);
-      flight.visible = !!fl;
       flight.scale.set(base.long ?? base.r, base.r, base.r);
       // A belly lander's own tiles glow; the air stands off them as it does off any face.
       face.visible = !ownStates;
@@ -521,7 +525,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       canopy.position.set(0, 0, 0.9);
       const bright = (v: readonly [number, number, number] | undefined) => !!v && Math.max(...v) > 0;
       sheath.visible = bright(fl?.sheath);
-      flames.visible = bright(fl?.flame);
+      flaming = bright(fl?.flame);
       uFace.value.set(...(fl?.face ?? NONE));
       uSheath.value.set(...(fl?.sheath ?? NONE));
       uFlame.value.set(...(fl?.flame ?? NONE));
@@ -540,8 +544,11 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       lampR = on ? lr : 0;
       for (const q of ownParts) if (q.lamp) q.mesh.scale.setScalar(lampR * q.lamp);
     },
-    place(eye, l, t_s = null) {
+    place(eye, l, t_s = null, aboard = false) {
       if (!pose) return;
+      group.visible = pose.height_m > 0 && !(aboard && l !== "true");
+      flight.visible = !!pose.flight && !aboard;
+      flames.visible = flaming && !aboard;
       for (const b of burns.values()) b.on.value = flashAt(b.l.flash_s, t_s, b.l.lit);
       group.position.set(pose.at_m[0] - eye[0], pose.at_m[1] - eye[1], pose.ground_m - eye[2]);
       // A running light is seen from far past where its glass is wider than a dot, so it never draws smaller than one.

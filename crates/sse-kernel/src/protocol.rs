@@ -3358,6 +3358,15 @@ pub enum Request {
             type = "{ name: string; rated_kg: number; radius_m: number; height_m?: number }"
         )]
         deck: Option<sse_nav::descent::Deck>,
+        /// The rough air on the way down (the weather column's bands, metres
+        /// above the site): the answer then has `ride`, how far the craft
+        /// rocks and how hard it is jolted at each telemetry line.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ from_m: number; to_m: number; turbulence: number }[]"
+        )]
+        rough: Option<Vec<sse_nav::descent::RoughAir>>,
     },
     /// S2 to S7 in order for one world: a surface `fixture` (`Earth`,
     /// `Moon`, ...; no universe needed) or a `body` of an adopted `system`
