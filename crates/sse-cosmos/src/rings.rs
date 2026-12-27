@@ -62,14 +62,6 @@ pub struct RingParams {
     pub threshold: f64,
     pub threshold_slope: f64,
     pub return_fraction: f64,
-    /// Share of the disc's mean abundances that fallback gas carries (it mixes with
-    /// pristine gas in the halo on the way back).
-    pub fallback_metals: f64,
-    /// Winds leave the thin outer disc more easily: ring mass loading is the
-    /// galaxy's times exp(k (R/R_d - R_ref/R_d)) (radially rising loading is what
-    /// observed gradients need, Belfiore et al. 2019).
-    pub eta_radial: f64,
-    pub eta_ref_rd: f64,
     /// Slow inward gas drift, km/s (Lacey and Fall 1985; Spitoni and Matteucci 2011
     /// find about 1 km/s steepens the gradient as observed). Gas drifting out of the
     /// innermost ring feeds the nucleus.
@@ -107,9 +99,6 @@ impl Default for RingParams {
             threshold: 4.0,
             threshold_slope: 2.0,
             return_fraction: 0.4,
-            fallback_metals: 0.5,
-            eta_radial: 0.6,
-            eta_ref_rd: 3.15,
             drift_kms: 1.0,
             yield_alpha: 2.0,
             yield_fe_cc: 0.7,
@@ -223,6 +212,20 @@ impl Disc {
 }
 
 impl RingParams {
+    /// How much more wind each place loses than the galaxy does, given how fast
+    /// stars form at each place and how far out it is (kpc), in a halo `reach`
+    /// kpc across. Winds answer to the speed needed to leave, as the galaxy's
+    /// own do (`slope`), and in a halo whose stars circle at one speed that
+    /// falls slowly outward: v_esc^2 = 2 v_c^2 (1 + ln(reach / r)). The whole
+    /// disc's wind is the galaxy's own, whatever its shape.
+    pub(crate) fn wind_shares(places: &[(f64, f64)], reach: f64, slope: f64) -> Vec<f64> {
+        let ease = |r: f64| m::pow(1.0 + m::ln((reach / r).max(1.0)), -0.5 * slope);
+        let made: f64 = places.iter().map(|(stars, _)| stars).sum();
+        let lost: f64 = places.iter().map(|&(stars, r)| stars * ease(r)).sum();
+        let mean = if made > 0.0 { lost / made } else { 1.0 };
+        places.iter().map(|&(_, r)| ease(r) / mean).collect()
+    }
+
     /// Stars made a year on each square parsec holding `sigma` of gas (solar
     /// masses).
     pub(crate) fn stars_per_year(&self, sigma: f64) -> f64 {
@@ -284,6 +287,8 @@ pub fn evolve(
 
     let mut gas = vec![0.0; nr];
     let mut units = vec![[0.0f64; 6]; nr];
+    let mut thrown = vec![0.0; nr];
+    let mut thrown_units = vec![[0.0f64; 6]; nr];
     let mut formed = vec![vec![0.0f64; n]; nr];
     let mut feh = vec![vec![-9.0f64; n]; nr];
     let mut afe = vec![vec![0.0f64; n]; nr];
@@ -296,53 +301,52 @@ pub fn evolve(
         let hist =
             &gal.history[(k * every / gp.history_every.max(1) as usize).min(gal.history.len() - 1)];
         let eta = gp.eta(hist.v_c, hist.z);
-        let inflow: f64 = gal.inflow[k * every..(k + 1) * every].iter().sum();
+        // What the winds threw out falls back to where it left, with its own
+        // metals: it kept its turning.
         let back: f64 = gal.returned[k * every..(k + 1) * every].iter().sum();
-        // Mean abundances of the disc's gas, for the fallback share.
-        let gsum: f64 = gas.iter().sum();
-        let mut mean = [0.0f64; 6];
-        if gsum > 0.0 {
-            for g in 0..6 {
-                mean[g] = units.iter().map(|u| u[g]).sum::<f64>() / gsum;
+        let away: f64 = thrown.iter().sum();
+        if away > 0.0 {
+            let share = (back / away).min(1.0);
+            for i in 0..nr {
+                gas[i] += thrown[i] * share;
+                thrown[i] -= thrown[i] * share;
+                for g in 0..6 {
+                    units[i][g] += thrown_units[i][g] * share;
+                    thrown_units[i][g] -= thrown_units[i][g] * share;
+                }
             }
         }
         // Each step's gas lies as wide as its own turning holds it (`landing`).
         let mut adds = vec![0.0f64; nr];
         for q in k * every..(k + 1) * every {
-            let [new, back] = gal.landed_kpc[q];
-            for (msun, wide) in [
-                (gal.inflow[q] - gal.returned[q], new),
-                (gal.returned[q], back),
-            ] {
-                if msun <= 0.0 {
-                    continue;
-                }
-                let inside = |r: f64| 1.0 - (1.0 + r / wide) * m::exp(-r / wide);
-                let mut low = 0.0;
-                for (i, a) in adds.iter_mut().enumerate() {
-                    let high = if i + 1 == nr {
-                        1.0
-                    } else {
-                        inside(edges[i + 1])
-                    };
-                    *a += msun * (high - low);
-                    low = high;
-                }
+            let (msun, wide) = (gal.inflow[q] - gal.returned[q], gal.landed_kpc[q]);
+            if msun <= 0.0 {
+                continue;
+            }
+            let inside = |r: f64| 1.0 - (1.0 + r / wide) * m::exp(-r / wide);
+            let mut low = 0.0;
+            for (i, a) in adds.iter_mut().enumerate() {
+                let high = if i + 1 == nr {
+                    1.0
+                } else {
+                    inside(edges[i + 1])
+                };
+                *a += msun * (high - low);
+                low = high;
             }
         }
-        let rd = hist.disc_kpc.max(0.1);
+        for (g, add) in gas.iter_mut().zip(&adds) {
+            *g += add;
+        }
+        let places: Vec<(f64, f64)> = (0..nr)
+            .map(|i| (p.stars_per_year(gas[i] / area[i]) * area[i], mid[i]))
+            .collect();
+        let reach = crate::galaxy::G_KPC * hist.halo / (hist.v_c * hist.v_c).max(1.0);
+        let share = RingParams::wind_shares(&places, reach, gp.eta_slope);
         for i in 0..nr {
-            let add = adds[i];
-            gas[i] += add;
-            if inflow > 0.0 {
-                for g in 0..6 {
-                    units[i][g] += add * (back / inflow) * p.fallback_metals * mean[g];
-                }
-            }
             // Star formation this step.
-            let sigma = gas[i] / area[i];
-            let rate = p.stars_per_year(sigma) * area[i];
-            let eta = (eta * m::exp(p.eta_radial * (mid[i] / rd - p.eta_ref_rd))).min(gp.eta_max);
+            let rate = places[i].0;
+            let eta = (eta * share[i]).min(gp.eta_max);
             let sf = (rate * dt * 1.0e9).min(gas[i] / (1.0 - p.return_fraction + eta) * 0.9);
             formed[i][k] = sf;
             feh[i][k] = if gas[i] > 0.0 && units[i][FE] > 0.0 {
@@ -362,6 +366,11 @@ pub fn evolve(
             } else {
                 0.0
             };
+            let blown = eta * sf / gas[i].max(1.0e-30);
+            thrown[i] += eta * sf;
+            for g in 0..6 {
+                thrown_units[i][g] += units[i][g] * blown;
+            }
             gas[i] *= keep;
             for u in units[i].iter_mut() {
                 *u *= keep;

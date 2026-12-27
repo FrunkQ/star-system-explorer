@@ -446,3 +446,28 @@ fn pack_settings_are_the_defaults_and_golden_holds() {
     assert_eq!(cp.rings, crate::rings::RingParams::default());
     crate::golden::check("galaxy.json", &crate::scenario::galaxy_golden());
 }
+
+#[test]
+#[ignore]
+fn am2_profile() {
+    let (c, w) = world();
+    let (g, d) = milky_way_like(&c, &w);
+    println!(
+        "disc {:.2} kpc unit {:.2} gas {:.2e} stars {:.2e} sfr {:.2}",
+        g.now.disc_kpc, g.ring_unit_kpc, g.now.gas, g.now.stars, g.now.sfr
+    );
+    for i in [100, 300, 600, 900, 1200] {
+        println!("landed {:?}", g.landed_kpc[i]);
+    }
+    for r in &d.rings {
+        let a = m::PI * (r.outer_kpc * r.outer_kpc - r.inner_kpc * r.inner_kpc) * 1.0e6;
+        println!(
+            "{:7.2} gas/pc2 {:9.2} formed/pc2 {:9.2} sfr {:.3} feh {:.2}",
+            r.radius_kpc,
+            r.gas / a,
+            r.formed.iter().sum::<f64>() / a,
+            r.formed.last().unwrap() / d.step_gyr / 1.0e9,
+            r.feh.last().unwrap()
+        );
+    }
+}

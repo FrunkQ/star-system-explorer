@@ -191,10 +191,10 @@ pub struct Galaxy {
     pub inflow: Vec<f64>,
     pub returned: Vec<f64>,
     /// AM2: how wide the disc is (scale length, kpc) that each step's new gas
-    /// lands in, and what falls back; and the rings' unit of length, which is
+    /// lands in (what falls back goes where it left); and the rings' unit of length, which is
     /// the halo's and so no edit's.
     #[serde(default, skip_serializing)]
-    pub landed_kpc: Vec<[f64; 2]>,
+    pub landed_kpc: Vec<f64>,
     #[serde(default, skip_serializing)]
     pub ring_unit_kpc: f64,
     pub step_gyr: f64,
@@ -376,7 +376,7 @@ pub fn evolve_feeding(
         (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64, p.seed_black_hole);
     let (mut ejected, mut ejected_metals) = (0.0_f64, 0.0_f64);
     let mut lie = crate::landing::Gas::new();
-    let (mut out_turn, mut disc_formed) = (0.0_f64, crate::landing::Left::default());
+    let mut disc_formed = crate::landing::Left::default();
     let mut history = vec![];
     let mut arm_discs = vec![];
     let mut inflow_steps = vec![];
@@ -463,12 +463,6 @@ pub fn evolve_feeding(
         } else {
             0.0
         };
-        let back_turn = if ejected > 0.0 {
-            out_turn * back / ejected
-        } else {
-            0.0
-        };
-        out_turn -= back_turn;
         ejected -= back;
         ejected_metals -= back_metals;
         metals += back_metals;
@@ -476,30 +470,30 @@ pub fn evolve_feeding(
         let inflow = (fb * loose * dmh + brought) * eps + back;
         let eta = p.eta(v_c, z);
         lie.land(inflow - back, each);
-        if back > 0.0 {
-            lie.land(back, back_turn / back);
-        }
+        lie.fall_back(back);
         let whole = lie.turn() / lie.total().max(1.0e-30);
-        let made = lie.form(&p.gas_law, v_c, dt * 1.0e9, 1.0 - p.return_fraction + eta);
+        let [made, blown] = lie.form(p, eta, v_c, r_vir, dt * 1.0e9);
         let formed = made.msun;
         let sfr_gyr = formed / dt; // solar masses per Gyr
-        let over = if formed > 0.0 && whole > 0.0 {
-            made.turn / formed / whole
-        } else {
-            1.0
+        let over = |x: crate::landing::Left| {
+            if x.msun > 0.0 && whole > 0.0 {
+                x.turn / x.msun / whole
+            } else {
+                1.0
+            }
         };
         disc_formed.msun += formed;
         disc_formed.turn += made.turn;
-        out_turn += eta * made.turn;
         let zg = if gas + inflow > 0.0 {
             metals / (gas + inflow)
         } else {
             0.0
         };
-        metals =
-            (metals + p.yield_z * formed - zg * (1.0 - p.return_fraction + eta) * formed).max(0.0);
-        ejected += eta * formed;
-        ejected_metals += zg * eta * formed;
+        metals = (metals + p.yield_z * formed
+            - zg * ((1.0 - p.return_fraction) * formed + blown.msun))
+            .max(0.0);
+        ejected += blown.msun;
+        ejected_metals += zg * blown.msun;
         gas = lie.total();
         stars += (1.0 - p.return_fraction) * formed;
         if let Some(mv) = moves.as_mut() {
@@ -507,8 +501,8 @@ pub fn evolve_feeding(
             mv.add(FallsBack, back);
             mv.add(Loose, loose * dmh);
             mv.add(Cools, inflow - back);
-            mv.from_disc(Forms, (1.0 - p.return_fraction) * formed, over);
-            mv.from_disc(Blown, eta * formed, over);
+            mv.from_disc(Forms, (1.0 - p.return_fraction) * formed, over(made));
+            mv.from_disc(Blown, blown.msun, over(blown));
         }
         if !quiet(t) {
             bh += p.black_hole_steady * formed;
@@ -600,15 +594,11 @@ pub fn evolve_feeding(
             }
         }
         bulge = bulge.min(stars);
-        lie.now_holds(gas, each);
+        lie.now_holds(gas, ejected, each);
         let quenched = stars > 0.0 && sfr_gyr / 1.0e9 < p.quenched_ssfr * stars;
         inflow_steps.push(inflow + fed_inflow);
         returned_steps.push(back);
-        let wide = |each: f64| (each / (2.0 * v_c.max(1.0))).max(1.0e-3);
-        landed.push([
-            wide(each),
-            wide(if back > 0.0 { back_turn / back } else { each }),
-        ]);
+        landed.push((each / (2.0 * v_c.max(1.0))).max(1.0e-3));
         ring_unit = halo.spin * r_vir / m::sqrt(2.0);
         // The state is the galaxy at the END of the step, after this step's
         // mergers and bursts, so it carries the end's time, redshift and halo
