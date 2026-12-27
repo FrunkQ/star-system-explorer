@@ -17,6 +17,8 @@ export interface Shot {
   fov: number;
   /** Hull wear over the design's own, 0 to 1. */
   wear?: number;
+  /** How long to go on timing it, ms. */
+  time_ms: number;
 }
 interface Packs {
   parts: { provides: { other: { palette: PartsPalette } } };
@@ -64,12 +66,17 @@ w.__open = async (width, height, packs) => {
     camera.lookAt(out.clone().negate());
     camera.updateMatrixWorld();
     built.set([{ id: s.design, model: m, rel: [-eye.x, -eye.y, -eye.z], per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], light: { star: 1, world: [0.11, 0.12, 0.145] }, lux: 1e5, sun: s.sun, down: [0, 0, -1], t_s: null }], camera.near, height / (s.fov * RAD), camera, null);
-    for (let i = 0; i < 2; i++) await d.renderer.renderAsync(scene, camera);
+    for (let i = 0; i < 4; i++) await d.renderer.renderAsync(scene, camera);
     await done();
-    const t = performance.now();
-    for (let i = 0; i < 8; i++) await d.renderer.renderAsync(scene, camera);
-    await done();
-    return { ms: (performance.now() - t) / 8, radius_m: m.radius_m };
+    // Each frame is waited for, and the middling one taken: a card still waking up, or a queue, tells nothing of the shader.
+    const times: number[] = [];
+    for (const t0 = performance.now(); times.length < 5 || (performance.now() - t0 < s.time_ms && times.length < 1000); ) {
+      const t = performance.now();
+      await d.renderer.renderAsync(scene, camera);
+      await done();
+      times.push(performance.now() - t);
+    }
+    return { ms: times.sort((x, y) => x - y)[times.length >> 1]!, radius_m: m.radius_m };
   };
   return d.backend;
 };

@@ -1,5 +1,5 @@
 // Craft from the packs, each alone in sunlight, as True draws them beside a world: stills to judge a hull by, and how long
-// a frame takes. No app and no kernel, so a change to the look is seen in seconds.
+// a frame takes (the middling one of two seconds'). No app and no kernel, so a change to the look is seen in seconds.
 //   node scripts/trailer/craft.mjs --out DIR --shots SHOTS.json [--only NAME] [--size 1920x1080] [--gpu] [--root OTHER_CHECKOUT]
 // SHOTS.json: { "name": { "design": "dunlin", "yaw": 45, "pitch": 15, "dist": -1.8, "sun": [0.4, 0.7, 0.5], "wear": 0.3,
 //   "frames": 12, "to": { "yaw": 60, "dist": 12 } } }. `dist` is metres, or the craft's own radii below 0; with `frames` the
@@ -42,7 +42,7 @@ try {
       const t = frames > 1 ? i / (frames - 1) : 0;
       const mix = (k, or) => (from[k] ?? or) + ((to[k] ?? from[k] ?? or) - (from[k] ?? or)) * t;
       const at = from.at && to.at ? from.at.map((v, k) => v + (to.at[k] - v) * t) : from.at;
-      const r = await page.evaluate((s) => window.__shot(s), { ...from, yaw: mix("yaw", 45), pitch: mix("pitch", 15), dist: mix("dist", -1.8), fov: mix("fov", 35), ...(at ? { at } : {}) });
+      const r = await page.evaluate((s) => window.__shot(s), { ...from, yaw: mix("yaw", 45), pitch: mix("pitch", 15), dist: mix("dist", -1.8), fov: mix("fov", 35), time_ms: frames > 1 ? 0 : 2000, ...(at ? { at } : {}) });
       times.push(r.ms);
       const file = frames > 1 ? join(out, name, `${String(i + 1).padStart(2, "0")}.png`) : join(out, `${name}.png`);
       mkdirSync(join(file, ".."), { recursive: true });
