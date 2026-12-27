@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
 import { sceneFromResolved } from "../src/make.ts";
-import { landingLinkSite, landingSeaOf, landingShowOf, landingTimeOf, landingTitle, landmarkOrder, landerHeightOf, lampRadiance, orbitTitle, groundGrant, ORBIT_SCREEN, roundPose, suggestLander } from "../src/landing.ts";
+import { landingLinkSite, landingSeaOf, landingShowOf, landingTimeOf, landingTitle, landmarkOrder, landerHeightOf, landerOverhead, lampRadiance, orbitTitle, groundGrant, ORBIT_SCREEN, roundPose, suggestLander } from "../src/landing.ts";
 import { nodeKernel } from "./node-kernel.ts";
 import { caveOpenings, floorFromRefusal, levelFor, patchKeys, readPatch, groundHeightAt } from "../../renderer/src/index.ts";
 
@@ -21,6 +21,19 @@ test("the lander a world's air suggests", () => {
   assert.equal(suggestLander(0.006, 210), "mars-lander");
   assert.equal(suggestLander(1.5, 94), "titan-probe");
   assert.equal(suggestLander(1.013, 288), "capsule");
+});
+
+test("a drop ship overhead is suggested to fly the drop", () => {
+  const pack = (p: string) => JSON.parse(text(p)).provides.other;
+  const flown = pack("packs/base-parts/pack.json").designs.filter((d: { lander?: unknown }) => d.lander);
+  const set = pack("store-packs/another-bug-hunt/pack.json").groups[0].things;
+  assert.equal(landerOverhead(flown, [], set)?.id, "kittiwake", "the colony's own drop ship, not the ship that cannot land");
+  assert.equal(landerOverhead(flown, [], set.filter((t: { height_km?: number }) => !t.height_km)), null, "nothing in the set is in orbit");
+  // One put in orbit in the campaign: by the design it names, or by its build read back with its keys in another order.
+  assert.equal(landerOverhead(flown, [{ design: "not-one-that-lands" }, { design: "kittiwake" }], [])?.id, "kittiwake");
+  const turned = Object.fromEntries(Object.entries(flown[0].made.build).reverse());
+  assert.equal(landerOverhead(flown, [{ build: { format: "sse.build/1", parts: [] } }, { build: turned }], [])?.id, flown[0].id);
+  assert.equal(landerOverhead(flown, [], []), null);
 });
 
 test("landmarks, descents and the ground round a site on the sample Earth and Moon", async () => {
