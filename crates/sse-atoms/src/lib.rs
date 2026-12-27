@@ -1201,6 +1201,12 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     // A ship's states (YD19).
     ("ship.cable_length", "distance between two bodies let out on a cable or boom"),
     ("ship.body_mass", "mass of one body of a ship split in two"),
+    // Two ships on one line, turning together (AT2).
+    ("ship.gyration_radius", "radius of gyration of a body about its own centre of mass"),
+    ("ship.turn_inertia", "moment of inertia about the axis a ship or a pair turns about"),
+    ("ship.turn_momentum", "angular momentum of a turning ship or pair"),
+    ("ship.line_density", "mass of a metre of line"),
+    ("ship.line_force", "pull in a line, or the most it can hold"),
     // One set of station sums (SS2).
     ("station.gravity", "gravity at a spun hull's rim or a world's surface"),
     ("station.spin_rate", "turns a second of a spun hull"),

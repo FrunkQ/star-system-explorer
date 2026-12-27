@@ -19,6 +19,7 @@
 //! | `mount.bond` | `fixed`, `latch` or `rest` |
 //! | `mount.lines` | what may pass across: `propellant`, `power`, `air`, `people` |
 //! | `mount.berth` | where it sits on the carrier and which way round ([`crate::stand`]), when its builds were measured |
+//! | `mount.line` | the line let out between the two, and how they turn on it (sse-nav `pair`) |
 //! | `mount.push` | the separation push a release gives, when the mount says |
 //!
 //! Two rules cover every case: **capture** (`construct.mount`) starts a
@@ -48,7 +49,7 @@
 //! says what was not checked (steer, never stop).
 
 use crate::split::{DOCKED, MASS, PART};
-use crate::stand::{self, Berth, Heading, Stood, BERTH, HEADING};
+use crate::stand::{self, Berth, Heading, Stood, Swung, BERTH, HEADING};
 use crate::templates::fields;
 use sse_chronicle::UniverseTime;
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, State};
@@ -59,6 +60,8 @@ use std::collections::BTreeMap;
 pub mod kinds {
     pub const MOUNT: &str = "construct.mount";
     pub const RELEASE: &str = "construct.release";
+    /// The line between two mounted craft, or their turn, is told something new (AT2).
+    pub const LINE: &str = "construct.line";
 }
 
 pub const ON: &str = "mount.on";
@@ -73,9 +76,11 @@ pub const BOND: &str = "mount.bond";
 pub const LINES: &str = "mount.lines";
 pub const PUSH: &str = "mount.push";
 /// Every mount fact, so a release unsets exactly what a mount set.
-pub const ALL: [&str; 12] = [
-    ON, PLACE, PORT, OWN_PORT, BAY, ALONG, CLOCK, STAND_OFF, BOND, LINES, PUSH, BERTH,
+pub const ALL: [&str; 13] = [
+    ON, PLACE, PORT, OWN_PORT, BAY, ALONG, CLOCK, STAND_OFF, BOND, LINES, PUSH, BERTH, LINE,
 ];
+/// The line let out between a held craft and its carrier, and how the two turn on it (sse-nav `pair`).
+pub const LINE: &str = "mount.line";
 pub const PORTS: &str = "port.";
 /// A port's position, its facing and the part it is on (`port.<id>.at` and so on).
 pub const PORT_AT: &str = "at";
@@ -450,6 +455,8 @@ pub struct Done {
     pub notes: Vec<String>,
     /// A release: how the craft stood, when its berth and the root's heading say.
     pub stood: Option<Stood>,
+    /// A release from a line: how its carrier stood, which goes its own way too.
+    pub carrier_stood: Option<Stood>,
 }
 
 fn live<'s>(st: &'s State, a: &Address) -> Result<&'s BTreeMap<String, Value>, String> {
@@ -572,7 +579,7 @@ fn later_change(universe: &Chronicle, a: &Address, at: UniverseTime) -> Option<U
     universe
         .events()
         .iter()
-        .filter(|e| e.body.kind == kinds::MOUNT || e.body.kind == kinds::RELEASE)
+        .filter(|e| [kinds::MOUNT, kinds::RELEASE, kinds::LINE].contains(&e.body.kind.as_str()))
         .filter(|e| e.body.subject.contains(a) && e.body.activated_at > at)
         .map(|e| e.body.activated_at)
         .min()
@@ -907,18 +914,68 @@ pub fn mount(
         mount: m,
         notes,
         stood: None,
+        carrier_stood: None,
     })
+}
+
+/// A word to the line between two mounted craft: `line` is its new
+/// `mount.line`, and `heading`, when given, the one their carrier now holds.
+pub fn line(
+    universe: &mut Chronicle,
+    root: &Address,
+    carried: &Address,
+    line: Value,
+    heading: Option<Heading>,
+    at: UniverseTime,
+    publisher: &Publisher,
+) -> Result<ContentHash, String> {
+    in_root(root, carried)?;
+    let st = universe.state_at(at);
+    let Some(m) = mount_of(live(&st, carried)?) else {
+        return Err(format!("{carried} is not carried by anything at that time"));
+    };
+    if let Some(t) = later_change(universe, carried, at) {
+        return Err(format!(
+            "{carried} has a mount, line or release later, at {} s; write them in date order",
+            t.s
+        ));
+    }
+    let on: Address =
+        m.on.parse()
+            .map_err(|_| format!("{carried} is carried by {:?}, not an address", m.on))?;
+    let mut set: BTreeMap<Address, BTreeMap<String, Value>> =
+        [(carried.clone(), [(LINE.to_string(), line)].into())].into();
+    if let Some(h) = heading {
+        set.insert(on.clone(), [(HEADING.to_string(), h.value())].into());
+    }
+    let e = event(
+        kinds::LINE,
+        vec![on, carried.clone()],
+        at,
+        Payload {
+            set,
+            unset: BTreeMap::new(),
+            data: None,
+        },
+        universe,
+        publisher,
+    )?;
+    universe.append(e).map_err(|e| e.to_string())
 }
 
 /// Release: `carried` leaves its carrier at `at` (it must be `carrier`, when
 /// named). Nothing moves; the carried construct becomes the root of what it
-/// carries. A push given here wins over the mount's own.
+/// carries. A push given here wins over the mount's own. `swung` is how the
+/// two stood (the held one, then its carrier) when they were on a line: each
+/// then keeps the way it was turned, and its turn.
+#[allow(clippy::too_many_arguments)]
 pub fn release(
     universe: &mut Chronicle,
     root: &Address,
     carried: &Address,
     carrier: Option<&Address>,
     push_m_s: Option<f64>,
+    swung: Option<&[Swung; 2]>,
     at: UniverseTime,
     publisher: &Publisher,
 ) -> Result<Done, String> {
@@ -949,7 +1006,7 @@ pub fn release(
     let mut top = None;
     while let Some(r) = at_row {
         let Some(up) = mount_of(r) else {
-            top = Heading::read(r);
+            top = Heading::read(r).map(|h| h.at(at.s));
             break;
         };
         berths.extend(up.berth);
@@ -958,18 +1015,21 @@ pub fn release(
         }
         at_row = up.on.parse().ok().and_then(|a: Address| st.facts.get(&a));
     }
-    let stood = top.and_then(|h| stand::stood(&berths, &h));
-    let kept = match &stood {
-        Some(s) => {
-            let h = Heading {
-                of: s.of,
-                x: s.axes.0[0],
-                y: s.axes.0[1],
-            };
-            [(carried.clone(), [(HEADING.to_string(), h.value())].into())].into()
-        }
-        None => BTreeMap::new(),
+    // On a line, its carrier has swung too.
+    let line = swung.filter(|_| berths.len() == 1).zip(top);
+    let carrier_stood = line.and_then(|(s, h)| s[1].stood(&h));
+    let stood = match line {
+        Some((s, h)) => s[0].stood(&h),
+        None => top.and_then(|h| stand::stood(&berths, &h)),
     };
+    let kept: BTreeMap<Address, BTreeMap<String, Value>> =
+        [(carried, &stood), (&h, &carrier_stood)]
+            .into_iter()
+            .filter_map(|(c, s)| {
+                let v = s.as_ref()?.heading(at.s).value();
+                Some((c.clone(), [(HEADING.to_string(), v)].into()))
+            })
+            .collect();
     let gone: Vec<String> = if m.docked {
         vec![DOCKED.to_string()]
     } else {
@@ -1011,5 +1071,6 @@ pub fn release(
         mount: m,
         notes,
         stood,
+        carrier_stood,
     })
 }

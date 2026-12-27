@@ -30,6 +30,7 @@ pub mod insystem;
 pub mod kepler;
 pub mod links;
 pub mod mix;
+pub mod pair;
 pub mod part;
 pub mod places;
 pub mod power;

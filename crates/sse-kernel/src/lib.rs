@@ -152,6 +152,8 @@ mod life;
 mod life_tests;
 #[cfg(test)]
 mod light_curve_tests;
+#[cfg(test)]
+mod line_tests;
 mod living;
 #[cfg(test)]
 mod living_tests;

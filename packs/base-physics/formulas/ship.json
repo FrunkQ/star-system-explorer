@@ -1924,6 +1924,465 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.ship.pair_inertia",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass_near",
+     "letter": "m"
+    },
+    {
+     "port": "mass_far",
+     "letter": "M"
+    },
+    {
+     "port": "separation",
+     "letter": "D"
+    },
+    {
+     "port": "gyration_near",
+     "letter": "k"
+    },
+    {
+     "port": "gyration_far",
+     "letter": "K"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "inertia",
+     "letter": "I"
+    }
+   ],
+   "checks": [
+    {
+     "port": "mass_near",
+     "min": 0,
+     "finite": true,
+     "says": "mass must be zero or more, got {}"
+    },
+    {
+     "port": "mass_far",
+     "min": 0,
+     "finite": true,
+     "says": "mass must be zero or more, got {}"
+    },
+    {
+     "port": "separation",
+     "min": 0,
+     "finite": true,
+     "says": "separation must be zero or more, got {}"
+    },
+    {
+     "port": "gyration_near",
+     "min": 0,
+     "finite": true,
+     "says": "radius of gyration must be zero or more, got {}"
+    },
+    {
+     "port": "gyration_far",
+     "min": 0,
+     "finite": true,
+     "says": "radius of gyration must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 10: rotational inertia and the parallel-axis theorem. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "I = m M D² / (m + M) + m k² + M K²",
+   "equation": {
+    "name": "How hard two joined bodies are to turn about their shared centre",
+    "formula": "I = (if m + M <= 0 then 0 else m * M / (m + M) * D^2) + m * k^2 + M * K^2",
+    "inputs": {
+     "m": {
+      "kind": "ship.body_mass",
+      "unit": "kg",
+      "name": "this body's mass"
+     },
+     "M": {
+      "kind": "ship.body_mass",
+      "unit": "kg",
+      "name": "the other body's mass"
+     },
+     "D": {
+      "kind": "ship.cable_length",
+      "unit": "m",
+      "name": "distance between the two centres of mass"
+     },
+     "k": {
+      "kind": "ship.gyration_radius",
+      "unit": "m",
+      "name": "this body's radius of gyration about its own centre"
+     },
+     "K": {
+      "kind": "ship.gyration_radius",
+      "unit": "m",
+      "name": "the other body's radius of gyration about its own centre"
+     }
+    },
+    "outputs": {
+     "I": {
+      "kind": "ship.turn_inertia",
+      "unit": "kg m2",
+      "name": "moment of inertia of the pair about its centre of mass"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapter 10 (rotational inertia and the parallel-axis theorem)"
+    },
+    "explain": {
+     "curious": "Two ships on a long line are hard to turn and hard to stop: twice the distance apart is four times the effort.",
+     "science": "The parallel-axis theorem about the shared centre of mass: the two point terms add to the reduced mass times D squared, and each body keeps its own inertia m k squared."
+    },
+    "examples": [
+     {
+      "m": 120000.0,
+      "M": 80000.0,
+      "D": 450.0,
+      "k": 10.0,
+      "K": 5.0,
+      "I": 9734000000.0,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ship.turn_momentum",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "spin_rate",
+     "letter": "n"
+    },
+    {
+     "port": "inertia",
+     "letter": "I"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "momentum",
+     "letter": "H"
+    }
+   ],
+   "checks": [
+    {
+     "port": "spin_rate",
+     "min": 0,
+     "finite": true,
+     "says": "spin rate must be zero or more, got {}"
+    },
+    {
+     "port": "inertia",
+     "min": 0,
+     "finite": true,
+     "says": "moment of inertia must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 11: angular momentum of a rigid body, L = I omega. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "H = 2π n I",
+   "equation": {
+    "name": "The angular momentum of a turning body",
+    "formula": "H = 2 * pi * n * I",
+    "inputs": {
+     "n": {
+      "kind": "station.spin_rate",
+      "unit": "Hz",
+      "name": "turns a second"
+     },
+     "I": {
+      "kind": "ship.turn_inertia",
+      "unit": "kg m2",
+      "name": "moment of inertia about the axis"
+     }
+    },
+    "outputs": {
+     "H": {
+      "kind": "ship.turn_momentum",
+      "unit": "kg m2 s-1",
+      "name": "angular momentum"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapter 11 (angular momentum of a rigid body, L = I omega)"
+    },
+    "explain": {
+     "curious": "What the thrusters have to put in to set ships turning, and take out again to stop them.",
+     "science": "L = I omega about a fixed axis, with omega = 2 pi n. Only an outside torque changes it: here, the ships' own thrusters."
+    },
+    "examples": [
+     {
+      "n": 0.03,
+      "I": 10000000000.0,
+      "H": 1884955592.1538758,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ship.turn_rate",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "momentum",
+     "letter": "H"
+    },
+    {
+     "port": "inertia",
+     "letter": "I"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "spin_rate",
+     "letter": "n"
+    }
+   ],
+   "checks": [
+    {
+     "port": "momentum",
+     "min": 0,
+     "finite": true,
+     "says": "angular momentum must be zero or more, got {}"
+    },
+    {
+     "port": "inertia",
+     "min": 0,
+     "finite": true,
+     "says": "moment of inertia must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 11: conservation of angular momentum. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "n = H / (2π I)",
+   "equation": {
+    "name": "How fast a body turns with the angular momentum it has",
+    "formula": "n = if I <= 0 then 0 else H / (2 * pi * I)",
+    "inputs": {
+     "H": {
+      "kind": "ship.turn_momentum",
+      "unit": "kg m2 s-1",
+      "name": "angular momentum"
+     },
+     "I": {
+      "kind": "ship.turn_inertia",
+      "unit": "kg m2",
+      "name": "moment of inertia about the axis"
+     }
+    },
+    "outputs": {
+     "n": {
+      "kind": "station.spin_rate",
+      "unit": "Hz",
+      "name": "turns a second"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapter 11 (conservation of angular momentum)"
+    },
+    "explain": {
+     "curious": "A skater with arms out turns slower. So do two ships: let out more line while they turn, and the turn slows by itself.",
+     "science": "With no outside torque I omega stays the same, so the rate falls as the moment of inertia grows, close to one over the distance squared for a long line."
+    },
+    "examples": [
+     {
+      "H": 1884955592.1538758,
+      "I": 40000000000.0,
+      "n": 0.0075,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ship.line_pull",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass_near",
+     "letter": "m"
+    },
+    {
+     "port": "spin_rate",
+     "letter": "n"
+    },
+    {
+     "port": "spin_radius",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "pull",
+     "letter": "T"
+    }
+   ],
+   "checks": [
+    {
+     "port": "mass_near",
+     "min": 0,
+     "finite": true,
+     "says": "mass must be zero or more, got {}"
+    },
+    {
+     "port": "spin_rate",
+     "min": 0,
+     "finite": true,
+     "says": "spin rate must be zero or more, got {}"
+    },
+    {
+     "port": "spin_radius",
+     "min": 0,
+     "finite": true,
+     "says": "radius must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 6: uniform circular motion, F = m v^2 / R. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "T = m (2π n)² r",
+   "equation": {
+    "name": "The pull in a line that holds a turning body",
+    "formula": "T = m * (2 * pi * n)^2 * r",
+    "inputs": {
+     "m": {
+      "kind": "ship.body_mass",
+      "unit": "kg",
+      "name": "mass on the end of the line"
+     },
+     "n": {
+      "kind": "station.spin_rate",
+      "unit": "Hz",
+      "name": "turns a second"
+     },
+     "r": {
+      "kind": "station.spin_radius",
+      "unit": "m",
+      "name": "its centre of mass's distance from the point it turns about"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "ship.line_force",
+      "unit": "N",
+      "name": "tension in the line"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapter 6 (uniform circular motion, F = m v^2 / R)"
+    },
+    "explain": {
+     "curious": "The line has to pull each ship round, or it would fly off straight. Both ends feel the same pull, since the heavier ship swings the smaller circle.",
+     "science": "The centripetal force m omega^2 r. About a shared centre of mass m r = M R, so the tension is the same worked from either end. The line's own mass is left out."
+    },
+    "examples": [
+     {
+      "m": 120000.0,
+      "n": 0.03,
+      "r": 180.0,
+      "T": 767460.4382287085,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.ship.line_strength",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "strength_for_weight",
+     "letter": "S"
+    },
+    {
+     "port": "line_density",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "strength",
+     "letter": "F"
+    }
+   ],
+   "checks": [
+    {
+     "port": "strength_for_weight",
+     "min": 0,
+     "finite": true,
+     "says": "strength for weight must be zero or more, got {}"
+    },
+    {
+     "port": "line_density",
+     "min": 0,
+     "finite": true,
+     "says": "mass per metre must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 12: stress, strain and ultimate strength. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "F = S μ",
+   "equation": {
+    "name": "The most a line can hold",
+    "formula": "F = S * u",
+    "inputs": {
+     "S": {
+      "kind": "station.strength_need",
+      "unit": "J kg-1",
+      "name": "the line's strength over its density"
+     },
+     "u": {
+      "kind": "ship.line_density",
+      "unit": "kg m-1",
+      "name": "mass of a metre of the line"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "ship.line_force",
+      "unit": "N",
+      "name": "the pull at which the line parts"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapter 12 (stress, strain and ultimate strength)"
+    },
+    "explain": {
+     "curious": "A stronger thread or a thicker one holds more: this is both at once, for a line of a given weight a metre.",
+     "science": "The breaking force is ultimate strength times cross-section; strength over density times density times cross-section is specific strength times mass per metre."
+    },
+    "examples": [
+     {
+      "S": 2083000.0,
+      "u": 10.0,
+      "F": 20830000.0,
+      "tolerance": 1e-09
+     }
+    ]
+   }
   }
  ]
 }

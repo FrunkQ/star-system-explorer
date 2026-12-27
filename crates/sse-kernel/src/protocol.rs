@@ -5258,6 +5258,55 @@ pub enum Request {
         system: Option<String>,
         at_s: i64,
     },
+    /// AT2: a word to the line between `address` and what carries it: `let_out_m`
+    /// of line out, or turning together at `rpm`, `over_s` seconds after
+    /// `at_s`. The two turn about the centre of mass they share, about the
+    /// pole of their orbit, and line let out while they turn slows them
+    /// (`sse.ship.pair_inertia` and its neighbours). `ends` gives both craft
+    /// as their builds have them, and is needed the first time; masses kept
+    /// on the record win over it. `made` is the line itself.
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "system flights record",
+        answers = "line_worked",
+        edge = "one universe event"
+    )]
+    LineConstruct {
+        address: String,
+        #[serde(default)]
+        #[ts(optional)]
+        let_out_m: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        rpm: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        over_s: Option<f64>,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "Record<\"on\" | \"held\", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number }>"
+        )]
+        ends: Option<crate::flights::Ends>,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ name: string; strength_j_kg: number; kg_m: number }"
+        )]
+        made: Option<sse_nav::pair::Made>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<sse_nav::NavSystem>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        at_s: i64,
+    },
     /// CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`,
     /// across mounts that carry a `propellant` line (the two in one
     /// compound at that second). Moves the kept `fuel.propellant` (or
@@ -7771,6 +7820,17 @@ pub enum Response {
         notes: Vec<String>,
         /// CM2: the flight-log entries written (the carrier's split or join event, the carried construct's piece).
         logged: Vec<String>,
+        event_id: String,
+        state_hash: String,
+    },
+    /// `line_construct`: the pair's figures once the change is made: line out,
+    /// how far apart, turns a minute, what is felt aboard each, and the pull
+    /// on the line beside the most it can hold.
+    LineWorked {
+        address: String,
+        #[ts(type = "unknown")]
+        figures: serde_json::Value,
+        notes: Vec<String>,
         event_id: String,
         state_hash: String,
     },

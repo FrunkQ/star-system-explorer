@@ -385,6 +385,66 @@ impl Kernel {
         })
     }
 
+    pub(crate) fn line_construct(
+        &mut self,
+        args::LineConstruct {
+            address,
+            let_out_m,
+            rpm,
+            over_s,
+            ends,
+            made,
+            fixture,
+            nav,
+            system,
+            at_s,
+        }: args::LineConstruct,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let eph = ephemeris(u, fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+        let a = in_universe(&u.root, &address)?;
+        let at = UniverseTime::seconds(at_s);
+        let st = u.chronicle.state_at(at);
+        let refused = |e: String| err("line_refused", e);
+        let told = flights::line_told(
+            &u.record,
+            &u.root,
+            &st,
+            &a,
+            &flights::LineAsk {
+                let_out_m,
+                rpm,
+                over_s: over_s.unwrap_or(0.0),
+                ends,
+                made,
+                at_s,
+            },
+            eph.as_ref()
+                .map(|s| s as &dyn sse_nav::flightlog::Ephemeris),
+        )
+        .map_err(refused)?;
+        let id = sse_trigger::mount::line(
+            &mut u.chronicle,
+            &u.root,
+            &a,
+            json_to_value(&serde_json::to_value(&told.pair).expect("plain")).map_err(refused)?,
+            told.heading,
+            at,
+            &Publisher::new("gm", "line", "1"),
+        )
+        .map_err(refused)?;
+        Ok(Response::LineWorked {
+            address: a.to_string(),
+            figures: serde_json::to_value(
+                told.pair.figures(told.pair.settled_s().max(at_s as f64)),
+            )
+            .expect("plain"),
+            notes: told.notes,
+            event_id: id.hex(),
+            state_hash: latest_hash(&u.chronicle),
+        })
+    }
+
     pub(crate) fn release_construct(
         &mut self,
         args::ReleaseConstruct {
@@ -402,12 +462,15 @@ impl Kernel {
         let a = in_universe(&u.root, &address)?;
         let from = from.map(|f| in_universe(&u.root, &f)).transpose()?;
         let at = UniverseTime::seconds(at_s);
+        let swung = flights::line_of(&u.chronicle.state_at(at), &a)
+            .map(|p| flights::swung(&p, at_s as f64));
         let d = sse_trigger::mount::release(
             &mut u.chronicle,
             &u.root,
             &a,
             from.as_ref(),
             push_m_s,
+            swung.as_ref(),
             at,
             &Publisher::new("gm", "release", "1"),
         )
@@ -426,6 +489,7 @@ impl Kernel {
             d.mount.place.word(),
             d.mount.push_m_s,
             d.stood.as_ref(),
+            d.carrier_stood.as_ref(),
             at_s,
             eph.as_ref()
                 .map(|s| s as &dyn sse_nav::flightlog::Ephemeris),
