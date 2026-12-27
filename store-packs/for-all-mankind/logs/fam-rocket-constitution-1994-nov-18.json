@@ -1,0 +1,42 @@
+{
+ "construct": "fam-rocket-constitution-1994-nov-18",
+ "name": "Space Shuttle for Constitution",
+ "about": "The Space Shuttle that launches Constitution on 1994 Nov 18. It stands here for three days before, and is spent on the way up.",
+ "gcat": "FAM-rocket-constitution-1994-nov-18",
+ "pieces": [
+  {
+   "from_s": -161827200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.608,
+    "lon_deg": -80.604
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on its pad; three days is ours",
+   "to_s": -161567400
+  },
+  {
+   "from_s": -161567400,
+   "state": {
+    "kind": "gone",
+    "how": "reentered"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "its stages fall away on the climb"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -161568000,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

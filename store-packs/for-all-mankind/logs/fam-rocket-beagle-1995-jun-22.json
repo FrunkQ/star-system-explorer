@@ -1,0 +1,42 @@
+{
+ "construct": "fam-rocket-beagle-1995-jun-22",
+ "name": "Space Shuttle for Beagle",
+ "about": "The Space Shuttle that launches Beagle on 1995 Jun 22. It stands here for three days before, and is spent on the way up.",
+ "gcat": "FAM-rocket-beagle-1995-jun-22",
+ "pieces": [
+  {
+   "from_s": -143164800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.608,
+    "lon_deg": -80.604
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on its pad; three days is ours",
+   "to_s": -142905000
+  },
+  {
+   "from_s": -142905000,
+   "state": {
+    "kind": "gone",
+    "how": "reentered"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "its stages fall away on the climb"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -142905600,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}
