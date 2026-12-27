@@ -27,13 +27,15 @@ pub(crate) fn settings() -> TailParams {
     (*sse_physics::read::<TailParams>()).clone()
 }
 
-/// Galaxies whose last heavy companion passed close and slowly enough to
-/// leave long tails, found by the survey below.
-const TAILED: [(&str, f64); 4] = [
-    ("t16", 1.0e12),
-    ("t92", 3.0e12),
+/// The six with the longest tails of the survey below (run again when the
+/// galaxies' histories were redrawn, GW1).
+const TAILED: [(&str, f64); 6] = [
     ("t134", 3.0e12),
-    ("t53", 3.0e12),
+    ("t5", 3.0e12),
+    ("t55", 1.0e12),
+    ("t11", 3.0e12),
+    ("t17", 3.0e12),
+    ("t34", 1.0e12),
 ];
 
 /// Those, grown once for all the tests here.

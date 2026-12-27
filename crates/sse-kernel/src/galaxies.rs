@@ -221,6 +221,7 @@ pub(crate) fn galaxies_seen(
     let hi = |v: f64| m::floor((v + reach) / side) as i64;
     let pc_m = MPC_M / 1.0e6;
     let now_gyr = c.age_gyr();
+    let seen_s = c.date_at(a_obs);
     // The campaign may sit at another time than the web's now; the light
     // left at (campaign time - look-back) on the web's own clock.
     let t_obs_gyr = ask.t_myr / 1000.0;
@@ -250,8 +251,15 @@ pub(crate) fn galaxies_seen(
                 let cell = crate::cosmos::halo_cell_kept(hs, gp, [x, y, z]);
                 for h in &cell.haloes {
                     haloes += 1;
-                    // Our own halo is us, not a galaxy in our sky.
-                    if h.address == host.address {
+                    // Our own halo is us, not a galaxy in our sky; one that
+                    // has fallen into ours is a satellite, met below; one
+                    // that has sunk into another is no more.
+                    let gone = h.falls.as_ref().is_some_and(|f| {
+                        let ours = f.into == host.address;
+                        let at = if ours { f.t_s } else { f.merged_s };
+                        at as f64 <= seen_s
+                    });
+                    if h.address == host.address || gone {
                         continue;
                     }
                     let at = hs.place(&mut cache, h, a_obs);
@@ -350,11 +358,10 @@ fn seen(
     let rel = [0, 1, 2].map(|i| (at.position[i] - home.position[i]) * 1.0e6 - o[i]);
     let d_pc = m::sqrt(dot(rel, rel));
     let d_mpc = d_pc / 1.0e6;
-    // Inside our own halo's reach: taken to be part of us (fudge F37).
     let reach = ask
         .reach_mpc
         .map_or(sky.galaxy_reach_mpc, |r| r.clamp(0.0, sky.galaxy_reach_mpc));
-    if d_mpc < sky.home_exclusion_mpc || d_mpc > reach {
+    if d_mpc > reach {
         return Ok(None);
     }
     let dir = [rel[0] / d_pc, rel[1] / d_pc, rel[2] / d_pc];
@@ -729,7 +736,7 @@ pub(crate) fn satellites_seen(
         "host_mass_msun": m_host, "r200_kpc": r200_kpc,
         "subhaloes": drawn, "merged": merged, "remains": remains,
         "expected": tree.expected, "accreted_share": tree.accreted_psi,
-        "pinned": tree.progenitors.iter().filter(|p| p.pinned).count(),
+        "big": tree.progenitors.iter().filter(|p| p.ratio >= hs.params.major_ratio).count(),
     });
     if ask.paths {
         let o = ask.observer_pc;

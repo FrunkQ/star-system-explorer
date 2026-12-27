@@ -88,7 +88,7 @@ fn a_short_read_holds_what_a_wide_one_does() {
         stars.iter().filter(|s| d(s) <= 10.0).count()
     };
     let (short, wide) = (near(10.0), near(20.0));
-    assert!(wide > 100 && short * 10 >= wide * 9, "{short} of {wide}");
+    assert!(wide > 100 && short * 100 >= wide * 97, "{short} of {wide}");
 }
 
 #[test]

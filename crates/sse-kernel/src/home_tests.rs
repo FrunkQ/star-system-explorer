@@ -30,7 +30,7 @@ fn home_is_a_catalogued_halo_that_fits_the_wish() {
     let addr = h["halo"].as_str().unwrap();
     assert!(addr.starts_with("u:gz12c/cell:"), "{addr}");
     assert!(!addr.contains(STAND_IN));
-    assert_eq!(h["by"], "web");
+    assert_eq!(h["by"], "fixed");
     assert_eq!(h["fits_wish"], true, "{h}");
     let mass = h["mass_msun"].as_f64().unwrap();
     assert!((5.0e11..=2.0e12).contains(&mass), "{mass}");
@@ -116,7 +116,7 @@ fn the_gm_can_make_another_galaxy_home_and_undo_it() {
     );
     let back = ask(&mut k, r#"{"op":"set_home"}"#);
     assert_eq!(back["home"]["halo"], web["halo"], "{back}");
-    assert_eq!(back["home"]["by"], "web");
+    assert_eq!(back["home"]["by"], "fixed");
     // Not a catalogued halo of this universe: refused, nothing written.
     for bad in [
         "u:g3/halo:milky-way-like",
@@ -217,8 +217,16 @@ fn the_home_sits_among_stars_and_dust_like_the_suns() {
 /// still has a home out in the disc, not in its middle.
 #[test]
 fn a_wide_thin_galaxy_s_home_is_outside_its_bulge() {
-    let mut k = Kernel::new();
-    k.handle_json(r#"{"op":"open_universe","id":"wide","seed":"campaign 1"}"#);
+    let mut k = open("wide");
+    let text = include_str!("../../../packs/base-cosmology/pack.json");
+    let mut pack: serde_json::Value = serde_json::from_str(text).unwrap();
+    pack["id"] = "test.wide".into();
+    let ours = &mut pack["provides"]["other"]["cosmology"]["haloes"]["fixed"][0];
+    assert_eq!(ours["key"], "milky-way");
+    ours["spin"] = 0.1.into();
+    let load = serde_json::json!({"op": "load_stack", "packs": [pack]});
+    let r = ask(&mut k, &load.to_string());
+    assert_eq!(r["type"], "stack_loaded", "{r}");
     let c = ask(&mut k, r#"{"op":"galaxy_chart"}"#)["chart"].clone();
     let (r, rd) = (
         c["sun_radius_kpc"].as_f64().unwrap(),

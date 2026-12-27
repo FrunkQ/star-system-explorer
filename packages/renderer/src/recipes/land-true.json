@@ -17,7 +17,7 @@
     { "tier": "gpu-high", "tiers": ["gpu-ultra"], "says": "Dropped to Full: the ground's finest rings and longest shadow marches go first." },
     { "render_scale": 0.85, "says": "Drawn at a little under full resolution." },
     { "set": { "pass": "finish", "param": "glare_rungs", "value": 4 }, "tiers": ["gpu-high"], "says": "The glare reaches less far." },
-    { "tier": "gpu-basic", "tiers": ["gpu-high"], "says": "Dropped to Light." },
+    { "tier": "gpu-basic", "tiers": ["gpu-high"], "says": "Dropped to Light: plants and loose rocks are not drawn one by one, only the colour and shape they give the ground." },
     { "render_scale": 0.75, "says": "Drawn at three-quarter resolution, enlarged." },
     { "set": { "pass": "finish-basic", "param": "glare_rungs", "value": 2 }, "tiers": ["gpu-basic"], "says": "The glare reaches less far." },
     { "render_scale": 0.6, "says": "Drawn at three-fifths resolution, enlarged." },

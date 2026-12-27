@@ -202,7 +202,7 @@ test("today's moment is today's still picture: every torn star's strand lies whe
   try {
     const pack = (p: string) => JSON.parse(readFileSync(new URL(`../../../packs/${p}/pack.json`, import.meta.url), "utf8"));
     const session = await Session.open(k.client, gmSeat(), { id: "h2", seed: "h2" }, ["base-physics", "base-time", "base-reference", "base-manifest"].map(pack));
-    const r = await session.galaxyChart({ cell: [-1, 0, -1], halo: "halo:1" });
+    const r = await session.galaxyChart({ cell: [0, 0, 0], halo: "halo:milky-way" });
     assert.ok(r.ok, JSON.stringify(r).slice(0, 300));
     const node = r.chart.light!;
     const m = (await session.galaxyMotion(r.chart, MOTION.over_msun))!;
