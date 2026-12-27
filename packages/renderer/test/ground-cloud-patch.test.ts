@@ -16,8 +16,8 @@ function decks(cover: number, tau: number): CloudDecks {
   for (let i = 0; i < 32; i++) layer.set([...Array<number>(3).fill(Math.round(slabReflectance(tau, CLOUD_G) * 255)), Math.round(coverThreshold(cover) * 255)], i * 4);
   return { width: 8, height: 4, layers: [layer], freq, offsets: coverOffsets("sys|world"), heights: [{ base_m: 1500, top_m: 5000 }] } as unknown as CloudDecks;
 }
-function lay(d: CloudDecks, lat: number, lon: number, rain = false, n = 64): CloudPatch {
-  const rows = layPatch(d, { lat, lon }, R, rain, n);
+function lay(d: CloudDecks, lat: number, lon: number, n = 64): CloudPatch {
+  const rows = layPatch(d, { lat, lon }, R, n);
   for (;;) {
     const r = rows.next();
     if (r.done) return r.value;
@@ -63,10 +63,34 @@ test("the table keeps the cover and the depth it was given", () => {
   assert.equal(patchMean(lay(decks(0, 20), 10, 20), PATCH_REACH_M).cover, 0);
 });
 
-test("rain at the site has its cloud overhead, and a dry clear site has none", () => {
-  const d = decks(0, 20);
-  assert.ok(patchMean(lay(d, 10, 20, true, 256), 1000).cover > 0.9);
-  assert.ok(near(lay(d, 10, 20, true), 60000, 0).share < 1e-9, "a shower is small");
+/** The kernel's weather at a place with this much rain a day from broken cloud: the drops as it sends them for Arizona. */
+const raining = (mm_day: number, cover: number) =>
+  here({
+    cloud_cover: cover,
+    clouds: [{ kind: "stratocumulus", of: "water", cover, base_m: 900, top_m: 2100, optical_depth: 6 }],
+    falling: "rain",
+    falling_mm_day: mm_day,
+    falls: { kind: "rain", of: "water", rate_mm_h: mm_day / 4.8, width_m: 0.0007, largest_m: 0.006, fall_m_s: 3, count_m3: 103, extinction_m: 6.3e-5, splash: 2, splash_height_m: 0.01, density_kg_m3: 1000, viscosity_pa_s: 0.001, flashes_m2_s: 0 },
+  });
+
+test("rain follows its cloud: a dry place is mostly dry with open sky, a wet one mostly under rain, and no cloud is added for it", () => {
+  const share = (mm_day: number, cover: number) => {
+    const d = decks(cover, 6);
+    let [wet, sky] = [0, 0];
+    for (let k = 0; k < 40; k++) {
+      const p = lay(d, 60 * Math.sin(k * 1.7), k * 97, 48);
+      const w = groundWeather(raining(mm_day, cover), 0, p)!;
+      // Where it rains the site is under cloud, and never the other way about.
+      assert.equal(!!w.falls, w.deck!.cover >= 0.5, `site ${k}: rain ${!!w.falls} under ${w.deck!.cover}`);
+      wet += w.falls ? 1 / 40 : 0;
+      sky += w.deck!.cover / 40;
+    }
+    return { wet, sky };
+  };
+  const [dry, soaked] = [share(0.59, 0.29), share(9, 0.95)];
+  assert.ok(dry.wet > 0.05 && dry.wet < 0.5 && Math.abs(dry.sky - 0.29) < 0.15, JSON.stringify(dry));
+  assert.ok(soaked.wet > 0.7, JSON.stringify(soaked));
+  assert.equal(share(12, 1).wet.toFixed(3), "1.000", "a full deck leaves no site dry");
 });
 
 test("a site under a gap has open sky over it; a clear site sees the cloud away from it", () => {

@@ -40,6 +40,8 @@ const DECK_DEPTH = 2;
 /** FE3: cloud within this of the site, or twice its base's height, is the sky overhead; cloud within the second is seen from a high eye. */
 const OVERHEAD_M = 5000;
 const FAR_CLOUD_M = 1e6;
+/** Rain reaches a site that stands under cloud more than under open sky (fudge register, WX1-falling). */
+const UNDER_CLOUD = 0.5;
 
 /** How fast a cloud's light falls with its depth, in the sum below (gpu-weather.ts does the same sum). */
 export const SOAK_PER_DEPTH = 0.75 * (1 - CLOUD_G);
@@ -73,7 +75,7 @@ export function groundWeather(p: PlaceWeather | null, site_z: number, patch: Clo
   }
   // What falls comes out of a cloud: a day's trace of rain under a sky that is clear now is not falling now, and with no
   // cloud's base to start from it was drawn as rain all the way up.
-  const falls = deck && n.falls && n.falls.fall_m_s > 0 && n.falls.width_m > 0 ? n.falls : null;
+  let falls = deck && n.falls && n.falls.fall_m_s > 0 && n.falls.width_m > 0 ? n.falls : null;
   if (patch) {
     // A clear site under a sky with cloud elsewhere in it: that cloud at the world's usual heights.
     if (!deck && patch.heights) {
@@ -82,6 +84,9 @@ export function groundWeather(p: PlaceWeather | null, site_z: number, patch: Clo
     }
     // The light and the camera's meter go by the cloud that stands over the site, not by its cell's share.
     if (deck) deck = { ...deck, around: deck.cover, cover: patchMean(patch, Math.max(OVERHEAD_M, 2 * deck.lift_m)).cover, patch };
+    // So does the rain. The day's fall is the whole cell's and comes in part of the day: a dry place's little cloud
+    // seldom stands over the site, a wet one's nearly always does, and in a gap it is not raining now.
+    if (!deck || deck.cover < UNDER_CLOUD) falls = null;
   }
   if (!deck) return null;
   // The bearing is where the wind comes from, clockwise from north.

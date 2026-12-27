@@ -14,8 +14,6 @@ export const PATCH_N = 256;
 export const PATCH_REACH_M = 2e6;
 /** A layer this deep hides the sun's disc and is part of the deck drawn (ground-weather.ts `DECK_DEPTH`). */
 const THICK = 2;
-/** Rain at the site falls from cloud over the site: a shower's own cloud, smaller than the orbit view can show, this wide (fudge register, FE3-shower). */
-const SHOWER_M = 6000;
 
 export interface CloudPatch {
   n: number;
@@ -53,7 +51,7 @@ function deckAt(layer: Uint8Array, w: number, h: number, d: V3<number>): [number
 const depthOf = (r: number) => (2 * r) / (Math.max(0.02, 1 - r) * (1 - CLOUD_G));
 
 /** One row of the table at a time, so the caller can let the page breathe between them. */
-export function* layPatch(decks: CloudDecks, site: { lat: number; lon: number }, radius_m: number, rain: boolean, n = PATCH_N, reach_m = PATCH_REACH_M): Generator<undefined, CloudPatch> {
+export function* layPatch(decks: CloudDecks, site: { lat: number; lon: number }, radius_m: number, n = PATCH_N, reach_m = PATCH_REACH_M): Generator<undefined, CloudPatch> {
   const rad = Math.PI / 180;
   const [sa, ca, so, co] = [Math.sin(site.lat * rad), Math.cos(site.lat * rad), Math.sin(site.lon * rad), Math.cos(site.lon * rad)];
   const up: V3<number> = [ca * co, ca * so, sa];
@@ -90,12 +88,8 @@ export function* layPatch(decks: CloudDecks, site: { lat: number; lon: number },
         clear *= 1 - share;
         depth += share * depthOf(Math.min(0.97, refl * cloudBody(NUM, refl, p.value, p.spread, t, aboveAt)));
       });
-      let share = 1 - clear;
+      const share = 1 - clear;
       depth = share > 0 ? depth / share : 0;
-      if (rain) {
-        const near = Math.exp(-((r_m / SHOWER_M) ** 2));
-        if (near > share) [share, depth] = [near, Math.max(depth, THICK)];
-      }
       data[(j * n + i) * 2] = share;
       data[(j * n + i) * 2 + 1] = depth;
     }
@@ -107,8 +101,8 @@ export function* layPatch(decks: CloudDecks, site: { lat: number; lon: number },
 }
 
 /** The whole table, a few milliseconds of work at a time. */
-export async function readCloudPatch(decks: CloudDecks, site: { lat: number; lon: number }, radius_m: number, rain: boolean): Promise<CloudPatch> {
-  const rows = layPatch(decks, site, radius_m, rain);
+export async function readCloudPatch(decks: CloudDecks, site: { lat: number; lon: number }, radius_m: number): Promise<CloudPatch> {
+  const rows = layPatch(decks, site, radius_m);
   for (;;) {
     const until = performance.now() + 6;
     while (performance.now() < until) {

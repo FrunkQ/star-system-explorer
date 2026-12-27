@@ -614,7 +614,7 @@
     const sub = subject;
     const sys = system;
     const R = world?.radius_m;
-    // After the card's weather, which says whether it rains here (rain needs its cloud overhead).
+    // Laid again with the card's weather, so for the date that was read.
     const w = siteWeather;
     const g = ++patchGen;
     cloudPatch = null;
@@ -622,7 +622,7 @@
     const [at_s, epoch_s] = untrack(() => [seenSecond(ctx!.workspace), epochSecond(ctx!.workspace)]);
     void readCloudDecks(ctx!.session as unknown as Parameters<typeof readCloudDecks>[0], sys, sub.address, Number(at_s), Number(at_s - epoch_s)).then(async (decks) => {
       if (g !== patchGen || !decks) return;
-      const p = await readCloudPatch(decks, s, R, !!groundWeather(w, 0)?.falls);
+      const p = await readCloudPatch(decks, s, R);
       if (g === patchGen) cloudPatch = p;
     });
   });
@@ -645,7 +645,7 @@
     });
   });
   $effect(() => {
-    const [a, lightning, falls, p] = [soundAir, lightningHere, weatherHere?.now.falls ?? null, plan];
+    const [a, lightning, falls, p] = [soundAir, lightningHere, skyHere?.falls ?? null, plan];
     const inside = phase === "flying" && !!p;
     if (!a || !weatherHere) return void hearHere(null);
     const [windHere, thick, cloudUp] = [weatherHere.now.wind_m_s, world?.air?.scale_height_m ?? 8000, skyHere?.deck?.lift_m ?? Infinity];
@@ -3451,7 +3451,7 @@
             {#if below > 1}<span data-cave-inside>in a cave, {say(below, "length", undefined, { sig: 2 }).text} below the ground</span>{:else if caveLine}<span data-cave-opening>{caveLine}</span>{/if}{/if}
           {#if el("scale")}<span>{fmtM(fromSite)} from it</span>
           <span>horizon {fmtM(horizon)}</span>{/if}
-          {#if el("outside") && world}<span data-hud-el="outside">outside {world.pressure_bar > 0 ? `${sayNumber(world.pressure_bar, 2)} bar` : "no air"}{world.t_k > 0 ? `, ${say(world.t_k, "temperature").text}` : ""}{outsideHere ? `, ${outsideHere.says.charAt(0).toLowerCase()}${outsideHere.says.slice(1)}` : ""}{weatherHere && weatherHere.now.falling !== "none" ? `, ${fallingName(weatherHere.now.falling, weatherHere.now.falling_of).toLowerCase()}` : ""}</span>
+          {#if el("outside") && world}<span data-hud-el="outside">outside {world.pressure_bar > 0 ? `${sayNumber(world.pressure_bar, 2)} bar` : "no air"}{world.t_k > 0 ? `, ${say(world.t_k, "temperature").text}` : ""}{outsideHere ? `, ${outsideHere.says.charAt(0).toLowerCase()}${outsideHere.says.slice(1)}` : ""}{weatherHere && weatherHere.now.falling !== "none" && (skyHere?.falls || !weatherHere.now.falls) ? `, ${fallingName(weatherHere.now.falling, weatherHere.now.falling_of).toLowerCase()}` : ""}</span>
             {#if seaNow}<span data-sea>waves {seaNow.wave_m.toFixed(1)} m every {Math.round(seaNow.period_s)} s · tide {seaNow.tide_m >= 0 ? "+" : ""}{seaNow.tide_m.toFixed(2)} m</span>{/if}{/if}
           {#if el("names")}{#each nearMarks as m (m.l.id)}<span class="quiet" data-hud-el="names">{m.l.name ?? m.l.original_name} {fmtM(m.d)} at {Math.round(m.brg)}°</span>{/each}{/if}
         </div>

@@ -19,12 +19,12 @@ unconnected level. eg: on Samsa VI would we see cloud cover for the storm?" They
   256 x 256 table out to 2,000 km, fine at the site and coarse at its edge. The deck in `gpu-weather.ts` reads its
   share of cloud and depth there; lumps too small for the orbit pattern (under some 12 km on an Earth) stay the deck's.
 - `ground-weather.ts`: the ground's light and the camera's meter go by the cloud over the site, not its cell's share.
-  A clear site sees the cloud beyond it. Rain at a site always has a cloud over it (fudge FE3-shower).
+  A clear site sees the cloud beyond it. Rain falls from the cloud over the site (see FE3b).
 
 ## Checks
 
 - `ground-cloud-patch.test.ts`: the table against the orbit pattern at 60 places worked out separately; the cover and
-  depth kept; rain has its cloud; a gap is a gap.
+  depth kept; rain follows its cloud; a gap is a gap.
 - Seen on the software renderer only: Ixora coming down through broken cloud, and Samsa VI on the day its storm comes
   (cloud top, inside, rain below). Not yet on the PC's card. Pictures: project files `sse4/handover-screens/FE3-screens/`.
 
@@ -33,3 +33,16 @@ unconnected level. eg: on Samsa VI would we see cloud cover for the storm?" They
 - A player's screen has no table and keeps the old repeating pattern with the cell's cover.
 - The deck still has no shape of its own in depth: no towers or walls to fly between. That is the next step, on Alex's word.
 - The table is laid for the day the landing is chosen; cloud does not move on during a descent beyond the wind's drift.
+
+## FE3b: a trace of rain is not a grey day (27 Dec 2026)
+
+Seen on Alex's PC: Arizona with half a millimetre of rain a day was drawn under a full grey sky in steady rain. FE3 put a
+shower's cloud over any site whose cell had rain that day, however little: the amount never reached the picture.
+
+- The shower cloud and its fudge (FE3-shower) are gone. The table holds the orbit view's cloud and nothing else.
+- Rain falls at a site when that cloud covers at least half the sky over it (`groundWeather`), at the kernel's rate. In
+  a gap it is dry, lit and quiet. The sound of rain and the status line now go by the rain drawn; the weather card still gives the whole day.
+- Read on Earth from the real kernel, three dates: Arizona on 0.59 mm a day has 29% cover in its cell and open sky over
+  the site; the Amazon (7.7 and 9.3), the Congo (12.4) and London (3.3 to 8.9) are fully overcast at the site and raining.
+- Left: looks other than True, and players' screens, have no table. They keep the old deck, whose highest lump is over
+  the site, so they rain whenever the kernel has any.
