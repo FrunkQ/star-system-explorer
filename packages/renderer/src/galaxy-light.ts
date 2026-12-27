@@ -127,6 +127,9 @@ export const GALAXY_SHAPES = {
   ragged_depth: 0.7,
   /** Grid cells: about this many scale lengths across for old light, finer for young. */
   cell_rd: 0.35,
+  /** Past this many scale lengths out the disc is laid in parts that widen with the distance: hardly any of its light is
+   * there, and its thinnest gas can lie sixty scale lengths out. */
+  coarser_from_rd: 4,
   young_cell_rd: 0.18,
   /** How much more than the gas the new stars gather in a splash's ring: the power of its lift (the same power by which
    * the arms' gas and new stars outdo the old, Meidt et al. 2021, 3 to 4). */
@@ -220,8 +223,11 @@ function armNear(x: number, y: number, half: number, dense: Crest[]): number {
   return best;
 }
 
-/** Crest points filled in so no gap is wider than half the arm's width. */
-function denseArms(arms: readonly (readonly [number, number][])[], half: number, hefts: readonly number[]): Crest[] {
+/** How many times wider the disc's parts are at `r` than within it. */
+const coarser = (r: number, rd: number) => Math.max(1, r / (GALAXY_SHAPES.coarser_from_rd * rd));
+
+/** Crest points filled in so no gap is wider than half the arm's width (more, far out). */
+function denseArms(arms: readonly (readonly [number, number][])[], half: number, hefts: readonly number[], rd: number): Crest[] {
   return arms.map((arm, i) => {
     const out: [number, number][] = [];
     for (let n = 0; n < arm.length; n++) {
@@ -233,7 +239,7 @@ function denseArms(arms: readonly (readonly [number, number][])[], half: number,
       if (!next) continue;
       const x2 = next[0] * Math.cos(next[1]);
       const y2 = next[0] * Math.sin(next[1]);
-      const steps = Math.floor(Math.hypot(x2 - x, y2 - y) / (half / 2));
+      const steps = Math.floor(Math.hypot(x2 - x, y2 - y) / ((half / 2) * coarser(r, rd)));
       for (let s = 1; s < steps; s++) out.push([x + ((x2 - x) * s) / steps, y + ((y2 - y) * s) / steps]);
     }
     return { at: out, heft: hefts[i]! };
@@ -429,7 +435,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
   const sc: DiscScars = scarsAt(chart.assembly?.marks ?? [], chart.at_gyr, rd);
   const seed = seedOf(chart.key || chart.halo || "galaxy");
   const half = S.arm_halfwidth_rd * rd;
-  const dense = denseArms(chart.arms, half, heftsOf(chart));
+  const dense = denseArms(chart.arms, half, heftsOf(chart), rd);
   const c = chart.arm_contrast;
   // The kernel's own bar (GA1): a barred galaxy need have no arms to start from its ends.
   const bar = chart.bar_half_kpc ? { half: chart.bar_half_kpc, angle: ((chart.bar_angle_deg ?? 0) * Math.PI) / 180 } : null;
@@ -562,7 +568,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
       if (!(total > 0)) continue;
       disc += total;
       const firstPop = out.length;
-      const cell = (young ? S.young_cell_rd : S.cell_rd) * rd;
+      const cell = (young ? S.young_cell_rd : S.cell_rd) * rd * coarser(0.5 * (r0 + r1), rd);
       const nr = Math.max(1, Math.round((r1 - r0) / cell));
       const cells: { x: number; y: number; r: number; phi: number; dr: number; dphi: number; arm: number; w: number }[] = [];
       for (let ir = 0; ir < nr; ir++) {
@@ -914,7 +920,7 @@ function dustOf(chart: GalaxyChart, light: GalaxyLight, band: GalaxyBand, q: Dus
     const across = S.lane_width_rd * rd;
     const lw = normalise(lane.map((p) => p.heft * (0.3 + cloudy(p.x, p.y)) * q.brightness(p.r, p.phi)));
     lane.forEach((p, i) => clouds.push({ x: p.x, y: p.y, z: lifted(p.r, p.phi), c: alongCov(p.tx, p.ty, Math.max(p.step, across), across, standing(S.dust_kpc, keyed(seed + 83, clouds.length, 0))), area: whole * share * lw[i]! }));
-    const cell = S.dust_cell_rd * rd;
+    const cell = S.dust_cell_rd * rd * coarser(0.5 * (a + b), rd);
     const nr = Math.max(1, Math.round((b - a) / cell));
     const cells: { x: number; y: number; r: number; phi: number; dr: number; dphi: number; w: number }[] = [];
     for (let ir = 0; ir < nr; ir++) {

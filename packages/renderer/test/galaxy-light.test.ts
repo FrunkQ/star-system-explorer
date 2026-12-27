@@ -501,3 +501,10 @@ test("two sets of arms, the disc's own and those a passing companion raised, eac
   assert.ok(sets(0.5, 0.1) > 1.4 * even);
   assert.ok(sets(0.1, 0.5) < even / 1.4);
 });
+
+test("a disc whose thinnest gas lies sixty scale lengths out costs no more than a few times one that stops at eight", () => {
+  const many = (rd: number) => galaxyLightCloud({ ...chartOf([]), disc_kpc: rd } as GalaxyChart, light().light).own;
+  // The same rings out to 16 kpc, under discs of 2 and of a quarter of a kiloparsec.
+  const [usual, far] = [many(2), many(0.25)];
+  assert.ok(far < 6 * usual, `${far} parts against ${usual}`);
+});
