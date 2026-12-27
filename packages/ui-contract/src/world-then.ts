@@ -6,6 +6,7 @@
 import { constant } from "./sheet.ts";
 import { fmtAge } from "./fate.ts";
 import { say, sayNumber } from "./figures.ts";
+import type { LightLeft } from "./light.ts";
 import type { SystemScene } from "./scene.ts";
 
 /** What a look ahead says of one world at the date shown. */
@@ -19,6 +20,8 @@ export interface WorldFate {
 /** The star as a world sees it now: what `worldAtDate` moves. */
 export interface UnderStar {
   star_k: number;
+  /** What the star's own air lets out of its glow, where that is not all of it. */
+  star_left?: LightLeft;
   /** The star's angular size as its radius over its distance (the sine of the angle its disc's edge stands at). */
   sun_radius: number;
   host_lsun?: number;
@@ -26,7 +29,7 @@ export interface UnderStar {
 }
 
 /** The same at a date, with what is left of the world's sea and air. */
-export interface WorldAtDate extends Required<UnderStar> {
+export interface WorldAtDate extends Required<Omit<UnderStar, "star_left">>, Pick<UnderStar, "star_left"> {
   age_myr: number;
   phase: string;
   /** The star's light on the world then over now. */
@@ -55,6 +58,7 @@ export function worldAtDate(scene: Pick<SystemScene, "star_then" | "worlds_then"
     age_myr: s.age_myr,
     phase: s.phase,
     star_k: s.teff_k,
+    ...(s.light_left ? { star_left: s.light_left } : {}),
     sun_radius: Math.min(0.999, (s.radius_sun * constant("R_sun")) / orbit_m),
     host_lsun,
     orbit_m,

@@ -151,8 +151,8 @@ export type { SoundLabel, SoundLayer, SoundTier, SoundSource, ScoreNote, SoundSc
 export { NEAR_M, airPath, bandAt, airWords } from "./sound-air.ts";
 export type { SoundAir, SoundBand, SoundMaker, AirPath, PathBand } from "./sound-air.ts";
 export * from "./listen.ts";
-export { LIGHT_SCHEMA, BANDS, LINES, HONESTY_WORDS, SYMBOLS, DRAPER_K, planck, thermalColour, checkLightRecipe, paint, describeLight, litFromSystem, litFromPlayers, teffFromSpectral, linearSrgb, xyz, cmf, bandRadiance } from "./light.ts";
-export type { BandRecipe, Honesty, LightDescription, LitBody } from "./light.ts";
+export { LIGHT_SCHEMA, BANDS, LINES, HONESTY_WORDS, SYMBOLS, DRAPER_K, planck, chromaticity, lightLeftOf, thermalColour, checkLightRecipe, paint, describeLight, litFromSystem, litFromPlayers, teffFromSpectral, linearSrgb, xyz, cmf, bandRadiance } from "./light.ts";
+export type { BandRecipe, Honesty, LightDescription, LightLeft, LitBody } from "./light.ts";
 export { indexOf, nodeAt, channelOf, sampleTable, texelOf, rgbaOf } from "./table.ts";
 export type { Table, TableAxis, TableChannel, TableSampling, Spacing } from "./table.ts";
 export { importedSystems, sceneFromImport, reportSummary, leftOutLines, sceneFromFormation, worldWords, noWorldsWhy, companionWorlds, sceneFromResolved, listedTitle, cloudShape, cloudSubjects, v3BeltShape, R_EARTH_M, R_SUN_M } from "./make.ts";

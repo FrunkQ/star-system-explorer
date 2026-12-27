@@ -246,6 +246,9 @@ mod stability_tests;
 mod star_elements;
 #[cfg(test)]
 mod star_elements_tests;
+mod star_light;
+#[cfg(test)]
+mod star_light_tests;
 mod star_weather;
 #[cfg(test)]
 mod star_weather_tests;
@@ -1572,10 +1575,12 @@ pub(crate) fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::A
 
 /// The blocks the kernel adds to the library: the logic set (J2:
 /// `logic.*`, `world.*`, `chance.*`) and the code blocks of crates above
-/// the physics (CB2: the climate's stages, `sse.climate.*`).
+/// the physics (CB2: the climate's stages, `sse.climate.*`; ND2: light on a
+/// wire, `sse_light::blocks`).
 pub(crate) fn kernel_blocks(r: &mut sse_flow::AtomRegistry) {
     sse_logic::register(r);
     sse_climate::stages::register(r);
+    sse_light::blocks::register(r);
 }
 
 /// The system a NAV op reads: a NAV `fixture`, an inline `nav` system, or a
@@ -3309,6 +3314,12 @@ impl Kernel {
                         },
                     )
                 })?;
+                if fi.kind == sse_light::blocks::MAKEUP_KIND
+                    && !matches!(v, sse_flow::Val::Record(_))
+                {
+                    let m = format!("{} is not known for this world", fi.kind);
+                    return Err(err("missing_input", m));
+                }
                 typed.insert(fi.name.clone(), v.clone());
                 continue;
             }
@@ -3365,7 +3376,14 @@ impl Kernel {
             match self.stack.as_ref().and_then(|(_, fs)| fs.get(flow)) {
                 None => climate = true,
                 Some(f) => {
-                    climate |= f.doc.inputs.iter().any(|i| !i.is_number());
+                    // ND1: what an air is made of is the world's own fact too.
+                    for i in f.doc.inputs.iter().filter(|i| !i.is_number()) {
+                        if i.kind == sse_light::blocks::MAKEUP_KIND {
+                            numbers.insert(i.kind.clone());
+                        } else {
+                            climate = true;
+                        }
+                    }
                     numbers.extend(
                         f.doc
                             .inputs

@@ -1198,11 +1198,12 @@ pub fn plain(m: &str) -> String {
 pub(crate) const CODE_BLOCK_NOTE: &str = "This is a code block: hard Rust code, kept that way for performance, so its working cannot be edited here. What it does, what it takes and what it gives are shown below. Its working changes only through a pull request or a fork.";
 
 /// What a quantity kind is, in words: the physics blocks' own table, then
-/// the climate records'.
+/// the climate records' and the light blocks'.
 pub(crate) fn kind_says(kind: &str) -> Option<&'static str> {
     sse_atoms::KIND_DESCRIPTIONS
         .iter()
         .chain(sse_climate::stages::PORT_SAYS)
+        .chain(sse_light::blocks::PORT_SAYS)
         .find(|(id, says)| *id == kind && !says.is_empty())
         .map(|(_, says)| *says)
 }
@@ -1453,6 +1454,8 @@ impl Kernel {
             .blocks
             .clone()
             .unwrap_or_else(|| self.physics.blocks().clone());
+        // ND5: the data sheet's rows the sets add, in order.
+        let mut sheet = SheetRows::over(&below);
         // Departures confirmed by the sets that apply, for the fudge list.
         let mut departed: Vec<J> = vec![];
         // What the draft would make, whether or not it applies: the values
@@ -1464,6 +1467,7 @@ impl Kernel {
             let (mut f2, mut b2, mut w2) = (flows.clone(), made.clone(), filled.clone());
             let mut d2 = departed.clone();
             let mut e2 = edits.clone();
+            let mut s2 = sheet.clone();
             let mut warns = vec![];
             let mut reach = vec![];
             let mut agreed: Vec<(String, DepartsRef, f64, f64, Option<String>)> = vec![];
@@ -1794,6 +1798,10 @@ impl Kernel {
                             Err(m) => problems.push(problem(&at, m)),
                         }
                     }
+                    ChangeItem::Rows { rows, put } => match s2.put(rows, put) {
+                        Ok(said) => lines.extend(said),
+                        Err(m) => problems.push(problem(&at, m)),
+                    },
                     ChangeItem::Set { set, .. } => problems.push(problem(
                         &at,
                         format!("set {set} needs a value (a figure) or starts (a flow)"),
@@ -1814,6 +1822,9 @@ impl Kernel {
                     says: p.says,
                 }));
                 fudges.extend(f);
+            }
+            if s2 != sheet {
+                problems.extend(s2.problems().into_iter().map(|m| problem("rows", m)));
             }
             problems.extend(publisher_problems(&f2, stack));
             let kinds = with_own_kinds(&f2, &cx, &others);
@@ -1961,6 +1972,7 @@ impl Kernel {
             }
             if applies {
                 (flows, made, filled, departed, edits) = (f2, b2, w2, d2, e2);
+                sheet = s2;
             }
             sets.push(SetReport {
                 said: set.said.clone(),
@@ -1980,7 +1992,7 @@ impl Kernel {
             sets.iter().all(|s| s.applies)
         };
         let mut pack_problems = vec![];
-        let pack = (!flows.is_empty() || !made.is_empty() || !filled.is_empty() || !edits.is_empty()).then(|| {
+        let pack = (!flows.is_empty() || !made.is_empty() || !filled.is_empty() || !edits.is_empty() || !sheet.is_empty()).then(|| {
             // A chain of one's own replaces nothing.
             let replaces: Vec<J> = flows
                 .keys()
@@ -2115,6 +2127,12 @@ impl Kernel {
             for key in ["quantity_kinds", "flows", "boxes", "blocks"] {
                 let more = provides.get(key).cloned().unwrap_or(J::Null);
                 append(&mut built["provides"], key, &more);
+            }
+            for (table, rows) in &sheet.rows {
+                if !built["provides"]["reference"].is_object() {
+                    built["provides"]["reference"] = json!({});
+                }
+                append(&mut built["provides"]["reference"], table, &json!(rows));
             }
             let more = extra.get("fudges").cloned().unwrap_or(J::Null);
             append(&mut built, "fudges", &more);
@@ -2624,6 +2642,110 @@ pub enum ChangeItem {
         #[ts(optional)]
         value: Option<f64>,
     },
+    /// ND5: rows for the data sheet, so what a new step reads comes and goes
+    /// with it: `rows` is a table of the sheet (`substances`, `sources` and
+    /// the like), `put` its rows, written as a pack's `reference` writes them.
+    /// A row of an id the sheet has already adds to it, property by property.
+    Rows {
+        rows: String,
+        #[ts(type = "Array<unknown>")]
+        put: Vec<J>,
+    },
+}
+
+/// The data sheet below the campaign's own pack, and the rows the change sets
+/// put on it.
+#[derive(Clone, PartialEq)]
+struct SheetRows {
+    below: Vec<(String, J)>,
+    rows: BTreeMap<String, Vec<J>>,
+}
+
+impl SheetRows {
+    fn over(below: &[&sse_pack::PackManifest]) -> Self {
+        let own = below.iter().filter(|p| !p.provides.reference.is_empty());
+        Self {
+            below: own
+                .map(|p| (p.id.clone(), json!(p.provides.reference)))
+                .collect(),
+            rows: BTreeMap::new(),
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.rows.is_empty()
+    }
+
+    /// The row of `id` as the sheet and the sets so far have it: each place
+    /// that writes it, the sheet's first.
+    fn held<'a>(&'a self, table: &'a str, id: &'a str) -> impl Iterator<Item = &'a J> {
+        let below = self
+            .below
+            .iter()
+            .filter_map(move |(_, r)| r[table].as_array());
+        below
+            .chain(self.rows.get(table))
+            .flatten()
+            .filter(move |r| r["id"].as_str() == Some(id))
+    }
+
+    /// Put rows on a table, said in words: what is new and what it takes the
+    /// place of.
+    fn put(&mut self, table: &str, put: &[J]) -> Result<Vec<String>, String> {
+        if put.is_empty() {
+            return Err(format!("rows {table}: put needs at least one row"));
+        }
+        let mut said = vec![];
+        for row in put {
+            let id = row["id"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| format!("rows {table}: every row needs an id"))?;
+            let before: Vec<&J> = self.held(table, id).collect();
+            if before.is_empty() {
+                said.push(format!("Data sheet, {table}: added {id}."));
+            } else {
+                let (mut new, mut over) = (vec![], vec![]);
+                for (k, v) in row
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .filter(|x| x.0 != "id")
+                {
+                    let parts: Vec<String> = match v.as_object() {
+                        // A property group: each property in it is its own.
+                        Some(o) if !o.contains_key("v") && !o.contains_key("fit") => {
+                            o.keys().map(|p| format!("/{k}/{p}")).collect()
+                        }
+                        _ => vec![format!("/{k}")],
+                    };
+                    for at in parts {
+                        let had = before.iter().any(|b| b.pointer(&at).is_some());
+                        let name = at[1..].replace('/', ".");
+                        if had { &mut over } else { &mut new }.push(name);
+                    }
+                }
+                let what = [("adds", new), ("replaces", over)]
+                    .into_iter()
+                    .filter(|(_, l)| !l.is_empty())
+                    .map(|(w, l)| format!("{w} {}", l.join(", ")))
+                    .collect::<Vec<_>>();
+                said.push(format!("Data sheet, {table}: {id} {}.", what.join("; ")));
+            }
+            let mine = self.rows.entry(table.to_string()).or_default();
+            mine.push(row.clone());
+        }
+        Ok(said)
+    }
+
+    /// What the sheet's own load says is wrong with them.
+    fn problems(&self) -> Vec<String> {
+        let mut all = self.below.clone();
+        all.push(("this change".to_string(), json!(self.rows)));
+        sse_reference::Reference::from_json(&all)
+            .err()
+            .unwrap_or_default()
+    }
 }
 
 /// One set as `try_changes` found it.

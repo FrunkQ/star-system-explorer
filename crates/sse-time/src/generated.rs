@@ -61,6 +61,7 @@ pub fn spec_from_run(run: &SystemRun) -> SystemSpec {
                 a_in_au: c.a_min_au,
                 a_out_au: c.a_max_au,
                 mass_me: c.mass_earth(),
+                disturbed_s: None,
             })
     });
     SystemSpec {

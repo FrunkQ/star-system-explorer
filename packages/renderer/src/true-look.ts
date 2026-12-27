@@ -3,7 +3,7 @@
 // globe into a small equirectangular picture for a lit sphere. Nothing is invented: a world whose tiles are not read
 // yet, or that has none (a giant, until cloud colours come), is drawn plain and says so.
 import { stainPrepared, type StainHue } from "./stain-look.ts";
-import { naturalDirection, planck, type Globe, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { chromaticity, naturalDirection, planck, type Globe, type LightLeft, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { starRgb } from "./sky.ts";
 import { fastFace, lookupFast, prepare, type Prepared } from "./surface.ts";
 import { composeFaces, type Composite } from "./texture-ladder.ts";
@@ -91,10 +91,10 @@ export function trueSurface(tiles: readonly SurfaceTile[], width = 128, height =
   return { ...equirect(stainPrepared(prepare(globe, "survey", 1), stains), width, height), faces: composeFaces(tiles, stains) };
 }
 
-/** A star's own colour as a CSS colour: its surface temperature's (sky.ts `starRgb`, linear) encoded to sRGB. */
-export function starCss(t_k: number): string {
+/** A star's own colour as a CSS colour: its surface temperature's (sky.ts `starRgb`, linear), less what its own air takes (`left`), encoded to sRGB. */
+export function starCss(t_k: number, left?: LightLeft): string {
   const enc = (v: number) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
-  const [r, g, b] = starRgb(t_k);
+  const [r, g, b] = left ? chromaticity(starRgb(t_k).map((v, i) => v * left[i]!) as LightLeft) : starRgb(t_k);
   return `rgb(${enc(r)}, ${enc(g)}, ${enc(b)})`;
 }
 

@@ -1,5 +1,7 @@
 use crate::white_dwarf::*;
+use sse_atoms::remnant as rb;
 use sse_core::draw::Seed;
+use sse_core::math as m;
 
 fn input(mass: f64, ages: &[f64], address: &str, belt: Option<BeltIn>) -> WhiteDwarfIn {
     WhiteDwarfIn {
@@ -265,6 +267,49 @@ fn a_cool_helium_white_dwarf_dredges_carbon_and_a_fed_one_shows_metals() {
         "{}",
         cool[0].photosphere_kg_m3
     );
+}
+
+/// Where the light of a cool helium surface leaves, against published models
+/// (Blouin, Dufour and Allard 2018, ApJ 863, 184, section 4.3 and figure 16;
+/// log g 8, metals in a chondrite's shares): 0.93 g/cm3 at 4000 K with a
+/// calcium atom to 1e11 of helium, by the same ideal ionisation law as here,
+/// and about 0.1 g/cm3 with ten times that, from 4000 to 6000 K. Nothing here is fitted
+/// to them.
+#[test]
+fn a_cool_helium_surface_is_as_dense_as_published_models() {
+    let of = |t: f64, log_ca: f64, s: &WhiteDwarfSettings| {
+        let rubble = rb::debris_elements();
+        let ca = rubble.iter().find(|x| x.0 == "ca").unwrap();
+        let traces: Vec<Trace> = rubble
+            .iter()
+            .map(|(el, share, a)| Trace {
+                element: (*el).into(),
+                mass_fraction: 0.0,
+                log_per_atom: log_ca + m::log10((share / a) / (ca.1 / ca.2)),
+                from: "rubble",
+            })
+            .collect();
+        let he = rb::particle_mass(rb::gas_weight("he").unwrap());
+        helium_photosphere(1e6, t, he, &traces, s).unwrap()
+    };
+    let s = settings();
+    let mut free = s.clone();
+    free.densest_helium_kg_m3 = 1e9;
+    let (_, thick) = of(4000.0, -11.0, &free);
+    assert!((thick / 930.0 - 1.0).abs() < 0.15, "{thick}");
+    for t in [5000.0, 6000.0] {
+        let (_, rho) = of(t, -10.0, &s);
+        assert!((60.0..180.0).contains(&rho), "{t} K: {rho}");
+    }
+    // More metal, more electrons, a foggier and so a thinner skin.
+    assert!(of(5000.0, -8.0, &s).1 < 0.3 * of(5000.0, -10.0, &s).1);
+    // With no metal at all cold helium would be clear far down: held where
+    // the published models stop, at the ideal gas's pressure there.
+    let he = rb::particle_mass(rb::gas_weight("he").unwrap());
+    let (p, rho) = helium_photosphere(1e6, 4500.0, he, &[], &s).unwrap();
+    assert_eq!(rho, s.densest_helium_kg_m3);
+    let ideal = rho * 1.380649e-23 * 4500.0 / he;
+    assert!((p / ideal - 1.0).abs() < 1e-9);
 }
 
 #[test]

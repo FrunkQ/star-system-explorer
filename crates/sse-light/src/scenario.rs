@@ -7,6 +7,11 @@ use crate::paths::{PathsAsk, Viewer};
 use crate::{C, G, K_B};
 use sse_core::math as m;
 
+/// The light model of the physics in force: this crate's one reader of it.
+pub(crate) fn light_model() -> std::sync::Arc<crate::emit::Model> {
+    crate::emit::Model::base()
+}
+
 const PC: f64 = sse_core::sheet::PC;
 
 /// The three fixture bodies of design 3.4, each standing for a column of
@@ -150,11 +155,8 @@ pub fn golden() -> serde_json::Value {
 
 /// The Solar System's light, body by body (`tests/golden/light-bodies.json`).
 pub fn bodies_golden() -> serde_json::Value {
-    let all = crate::emit::publish_all(
-        &crate::emit::solar_system().bodies,
-        &crate::emit::Model::base(),
-    )
-    .expect("solar system light");
+    let all = crate::emit::publish_all(&crate::emit::solar_system().bodies, &light_model())
+        .expect("solar system light");
     let g: Vec<_> = all
         .iter()
         .map(|b| {

@@ -58,6 +58,7 @@
   import type { IdeaDraft } from "../../agents/src/orac.ts";
   import { chainTarget, loadStarts, startEntries, startsTarget } from "../../agents/src/orac-chains.ts";
   import { figureEntries, figureLookup, settingTarget } from "../../agents/src/orac-figures.ts";
+  import { jobTarget } from "../../agents/src/orac-job.ts";
   import { atomEntries, atomIssueTarget, blendTarget, flowEntries, lensEntries, lensTarget, loadAtoms, physicsTarget } from "../../agents/src/orac-targets.ts";
   import { programTarget, ruleEntries, sifterEntries, sifterTarget } from "../../agents/src/orac-rules.ts";
   import { blockEntries, boxTarget, tableTarget } from "../../agents/src/orac-blocks.ts";
@@ -2528,6 +2529,7 @@
     return {
       targets: () => [
         settingTarget(s, ws),
+        jobTarget(s, ws),
         physicsTarget(s, ws),
         chainTarget(s, ws),
         startsTarget(s, ws),

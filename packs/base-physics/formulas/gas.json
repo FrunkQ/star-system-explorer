@@ -1210,6 +1210,290 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.gas.ionised_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "ionisation_energy",
+     "letter": "E"
+    },
+    {
+     "port": "weight_ratio",
+     "letter": "w"
+    },
+    {
+     "port": "electron_density",
+     "letter": "ne"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "f"
+    }
+   ],
+   "constants": {
+    "h": "sheet/h",
+    "m_e": "sheet/m_e",
+    "k_B": "constants/k_B"
+   },
+   "positive": [
+    {
+     "port": "electron_density",
+     "says": "density of free electrons"
+    },
+    {
+     "port": "temperature",
+     "says": "temperature"
+    }
+   ],
+   "references": [
+    "Saha, M. N. 1921, On a physical theory of stellar spectra, Proc. R. Soc. Lond. A 99, 135. https://doi.org/10.1098/rspa.1921.0029",
+    "Blouin, S., Dufour, P. and Allard, N. F. 2018, A new generation of cool white dwarf atmosphere models. I, ApJ 863, 184: in cool helium the free electrons come from the traces of metal, the plain Saha equation holds below about 0.1 g/cm3 and moves the density by a few per cent at 1 g/cm3. https://doi.org/10.3847/1538-4357/aad4a9"
+   ],
+   "shown": "f/(1−f) = 2w e^(−E/k_B T) / (n_e λ³),  λ = h/√(2π m_e k_B T)",
+   "equation": {
+    "name": "How much of an element has lost an electron",
+    "formula": "L = h / sqrt(2 * pi * m_e * k_B * T)\nr = 2 * w * exp(-E / (k_B * T)) / (ne * L^3)\nf = r / (1 + r)",
+    "inputs": {
+     "E": {
+      "kind": "gas.ionisation_energy",
+      "unit": "J",
+      "name": "energy to free the outermost electron"
+     },
+     "w": {
+      "kind": "gas.ion_weight_ratio",
+      "unit": "1",
+      "name": "statistical weight of the ion over the atom's"
+     },
+     "ne": {
+      "kind": "gas.electron_density",
+      "unit": "m-3",
+      "name": "free electrons in each cubic metre"
+     },
+     "T": {
+      "kind": "star.effective_temperature",
+      "unit": "K",
+      "name": "temperature"
+     },
+     "h": {
+      "kind": "constant.h",
+      "unit": "J s",
+      "name": "Planck constant"
+     },
+     "m_e": {
+      "kind": "constant.m_e",
+      "unit": "kg",
+      "name": "electron mass"
+     },
+     "k_B": {
+      "kind": "constant.k_B",
+      "unit": "J/K",
+      "name": "Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "gas.ionised_share",
+      "unit": "1",
+      "name": "share of its atoms that are ions"
+     }
+    },
+    "source": {
+     "text": "Saha 1921, Proc. R. Soc. Lond. A 99, 135",
+     "doi": "10.1098/rspa.1921.0029",
+     "where": "the ionisation equation"
+    },
+    "explain": {
+     "curious": "Heat knocks electrons off atoms. Sodium and calcium let go easily, helium hardly ever, so a pinch of metal gives a cool helium star nearly all its free electrons.",
+     "science": "Saha's equation for one step of ionisation in an ideal gas, with the ground terms' weights in place of the full partition functions. Crowding above about 0.1 g/cm3 eases ionisation a little, which it leaves out."
+    },
+    "examples": [
+     {
+      "E": 8.233707487550184e-19,
+      "w": 0.5,
+      "ne": 1e+20,
+      "T": 5000.0,
+      "f": 0.982581369375916,
+      "tolerance": 1e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.gas.helium_minus_cross_section",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wavelength",
+     "letter": "lambda"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "electron_pressure",
+     "letter": "Pe"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sigma",
+     "letter": "s"
+    }
+   ],
+   "models": {
+    "a": {
+     "value": 0.1749,
+     "grade": "fitted",
+     "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average"
+    },
+    "b": {
+     "value": 1.8994,
+     "grade": "fitted",
+     "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average"
+    },
+    "c": {
+     "value": 0.54921,
+     "grade": "fitted",
+     "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average"
+    },
+    "d": {
+     "value": 0.0852,
+     "grade": "fitted",
+     "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average"
+    },
+    "e": {
+     "value": -0.11888,
+     "grade": "fitted",
+     "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average"
+    },
+    "um": {
+     "value": 1e-06,
+     "grade": "assumed",
+     "source": "unit the table gives wavelengths in"
+    },
+    "Tr": {
+     "value": 5040.0,
+     "grade": "assumed",
+     "source": "theta is 5040 K over the temperature, by definition"
+    },
+    "k0": {
+     "value": 1e-29,
+     "grade": "assumed",
+     "source": "1e-26 cm4/dyn, the unit of John 1994's table"
+    }
+   },
+   "positive": [
+    {
+     "port": "wavelength",
+     "says": "wavelength"
+    },
+    {
+     "port": "temperature",
+     "says": "temperature"
+    }
+   ],
+   "references": [
+    "John, T. L. 1994, Absorption coefficients of the negative helium ion, MNRAS 269, 871: table of k(lambda, theta) from 0.5 to 15 micrometres and 1400 to 10080 K. https://doi.org/10.1093/mnras/269.4.871",
+    "Hollands, M. A., Gaensicke, B. T., Tremblay, P.-E. and Koester, D. 2026, Any colour you like: the diverse chromaticities of white dwarfs, RASTI 5, rzag069: the light of cool helium atmospheres is held back mostly by this absorption. https://doi.org/10.1093/rasti/rzag069"
+   ],
+   "shown": "σ = a P_e λ^b θ^c e^(d ln²λ + e lnλ lnθ),  θ = 5040 K/T, λ in μm",
+   "equation": {
+    "name": "Light held back by electrons brushing past helium",
+    "formula": "x = ln(lambda / um)\ny = ln(Tr / T)\ns = a * k0 * Pe * exp(b * x + c * y + d * x^2 + e * x * y)",
+    "inputs": {
+     "lambda": {
+      "kind": "light.wavelength",
+      "unit": "m",
+      "name": "wavelength"
+     },
+     "T": {
+      "kind": "star.effective_temperature",
+      "unit": "K",
+      "name": "temperature"
+     },
+     "Pe": {
+      "kind": "gas.electron_pressure",
+      "unit": "Pa",
+      "name": "pressure of the free electrons"
+     },
+     "um": {
+      "kind": "model.reference_wavelength",
+      "unit": "m",
+      "name": "one micrometre"
+     },
+     "Tr": {
+      "kind": "model.reference_temperature",
+      "unit": "K",
+      "name": "temperature theta is counted from"
+     },
+     "k0": {
+      "kind": "model.cross_section_per_pressure",
+      "unit": "m2/Pa",
+      "name": "the table's own unit"
+     },
+     "a": {
+      "kind": "model.fit_scale",
+      "unit": "1",
+      "name": "strength at one micrometre and 5040 K"
+     },
+     "b": {
+      "kind": "model.fit_wavelength_power",
+      "unit": "1",
+      "name": "power of the wavelength"
+     },
+     "c": {
+      "kind": "model.fit_coolness_power",
+      "unit": "1",
+      "name": "power of 5040 K over T"
+     },
+     "d": {
+      "kind": "model.fit_wavelength_curve",
+      "unit": "1",
+      "name": "bend with wavelength"
+     },
+     "e": {
+      "kind": "model.fit_cross_term",
+      "unit": "1",
+      "name": "how the two act together"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "gas.absorption_cross_section",
+      "unit": "m2",
+      "name": "cross-section for each helium atom"
+     }
+    },
+    "source": {
+     "text": "John 1994, MNRAS 269, 871",
+     "doi": "10.1093/mnras/269.4.871",
+     "where": "table 1"
+    },
+    "explain": {
+     "curious": "Helium is clear, but a loose electron passing a helium atom can swallow light. The more loose electrons, the foggier the star's skin.",
+     "science": "Free-free absorption of the negative helium ion, stimulated emission counted, for each neutral helium atom and in proportion to the electron pressure. A fit to a published table: outside 0.5 to 3 micrometres or 1400 to 10080 K it is stretched."
+    },
+    "examples": [
+     {
+      "lambda": 7.594e-07,
+      "T": 5040.0,
+      "Pe": 1.0,
+      "s": 1.043658790563511e-30,
+      "tolerance": 1e-06
+     }
+    ]
+   }
   }
  ]
 }

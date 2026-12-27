@@ -2,7 +2,7 @@
 // distance from it (metres, f64), never a flattened system-wide position.
 // The view shows one frame at a time (rendering rule 2): a centre body and
 // the bodies that orbit it, at log-scaled display distances.
-import { KM_PER_AU, constant, fact, parentOf, primaryOf, subjectName, type Mark, type PlayerScene, type PlayerSubject, type SceneSubject, type SystemScene } from "../../../ui-contract/src/index.ts";
+import { KM_PER_AU, constant, fact, parentOf, primaryOf, subjectName, type LightLeft, type Mark, type PlayerScene, type PlayerSubject, type SceneSubject, type SystemScene } from "../../../ui-contract/src/index.ts";
 import type { FrameNode } from "../../../renderer/src/index.ts";
 import type { SmallSample } from "./small-sample.ts";
 import type { SmallShape } from "../../../ui-contract/src/index.ts";
@@ -28,6 +28,8 @@ export interface Body3D {
   radius_m?: number | null;
   /** Its surface temperature, kelvin (a star's own), for True's infrared; null or absent when not known. */
   t_k?: number | null;
+  /** A star: what its own air lets out of its glow, where that is not all of it. */
+  light_left?: LightLeft;
   /** Its own output, W (a star's luminosity), and its Bond albedo, when on record: what the light model is given (LN2). */
   luminosity_w?: number;
   bond_albedo?: number;
@@ -76,7 +78,7 @@ export function fromSystemScene(scene: SystemScene, mark: (s: SceneSubject) => M
     .filter((s) => s === star || s.orbit)
     .map((s) => {
       const rings = scene.subjects.filter((r) => r.ring && r.parent === s.address).map((r) => ({ name: r.label, ...r.ring! }));
-      return { id: s.address, parent: s === star ? null : (s.parent ?? star?.address ?? null), name: s.label, ...(s.kind === "star" ? { star: true } : {}), a_m: s.orbit ? s.orbit.a_au * KM_PER_AU * 1000 : null, phase_deg: s.orbit?.phase_deg ?? 0, phase_known: true, ...(s.orbit?.r_m ? { r_m: s.orbit.r_m } : {}), ...(s.orbit?.v_m_s ? { v_m_s: s.orbit.v_m_s } : {}), ...(s.orbit?.period_s && s.orbit.at_s !== undefined ? { period_s: s.orbit.period_s, phase_at_s: s.orbit.at_s } : {}), ...(s.leaving ? { leaving: true } : {}), mark: mark(s), radius_m: radiusOf(s), t_k: tempOf(s), ...lightOf(s), ...(rings.length ? { rings } : {}), ...(s.tilt_rad !== undefined ? { tilt_rad: s.tilt_rad } : {}), ...(s.orbit?.axes ? { axes: s.orbit.axes } : {}), ...massOf(s), ...j2Of(s) };
+      return { id: s.address, parent: s === star ? null : (s.parent ?? star?.address ?? null), name: s.label, ...(s.kind === "star" ? { star: true } : {}), a_m: s.orbit ? s.orbit.a_au * KM_PER_AU * 1000 : null, phase_deg: s.orbit?.phase_deg ?? 0, phase_known: true, ...(s.orbit?.r_m ? { r_m: s.orbit.r_m } : {}), ...(s.orbit?.v_m_s ? { v_m_s: s.orbit.v_m_s } : {}), ...(s.orbit?.period_s && s.orbit.at_s !== undefined ? { period_s: s.orbit.period_s, phase_at_s: s.orbit.at_s } : {}), ...(s.leaving ? { leaving: true } : {}), mark: mark(s), radius_m: radiusOf(s), t_k: tempOf(s), ...(s.light_left ? { light_left: s.light_left } : {}), ...lightOf(s), ...(rings.length ? { rings } : {}), ...(s.tilt_rad !== undefined ? { tilt_rad: s.tilt_rad } : {}), ...(s.orbit?.axes ? { axes: s.orbit.axes } : {}), ...massOf(s), ...j2Of(s) };
     });
 }
 

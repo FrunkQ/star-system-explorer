@@ -6,7 +6,7 @@
 // file turns them into pixels; where it has to choose something the kernel
 // does not publish (spot places, spot temperature, coronal temperature) the
 // choice is named here and in docs/fudges.md.
-import { constant, planck, thermalColour, type ViewBand } from "../../ui-contract/src/index.ts";
+import { constant, planck, thermalColour, type LightLeft, type ViewBand } from "../../ui-contract/src/index.ts";
 import { srgb255 } from "./srgb.ts";
 
 export const STAR_REFERENCES = [
@@ -297,6 +297,8 @@ export interface FlarePatch {
 
 export interface StarDraw {
   teff_k: number;
+  /** What its own air lets out of its glow (ui-contract `LightLeft`); left out, all of it. */
+  left?: LightLeft | undefined;
   spots: Spot[];
   /** Central meridian longitude, degrees (the star turns under the viewer). */
   lon_deg: number;
@@ -377,7 +379,7 @@ export function drawStar(out: { width: number; data: Uint8ClampedArray }, s: Sta
   const d = out.data;
   const R = (n / 2) * disc;
   const c = n / 2;
-  const base = (thermalColour(s.teff_k).match(/[0-9a-f]{2}/gi) ?? ["ff", "ff", "ff"]).map((h) => decode(parseInt(h, 16) / 255));
+  const base = (thermalColour(s.teff_k, s.left).match(/[0-9a-f]{2}/gi) ?? ["ff", "ff", "ff"]).map((h) => decode(parseInt(h, 16) / 255));
   const spotT = Math.max(1000, s.teff_k - SPOT_DELTA_K);
   const spotRatio = RGB_M.map((l) => planck(l, spotT) / planck(l, s.teff_k));
   const spots = s.spots.map((p) => {

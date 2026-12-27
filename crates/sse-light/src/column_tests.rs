@@ -53,6 +53,7 @@ fn gas(x: f64) -> GasLight {
         wavelengths_m: wl,
         rayleigh_m2,
         absorb_m2,
+        pairs_m5: vec![],
         held: vec![],
     }
 }
@@ -82,6 +83,34 @@ fn deck(tau: f64, cover: f64, height_m: f64) -> Deck {
         base_m: height_m,
         top_m: height_m,
     }
+}
+
+/// Colliding pairs dim a gap by the density squared: worked out here by hand
+/// from the coefficient, against a gas that scatters nothing.
+#[test]
+fn colliding_pairs_count_by_density_squared() {
+    let bare = |p0_pa: f64, k: f64| {
+        let mut g = gas(0.0);
+        g.rayleigh_m2 = vec![0.0; g.rayleigh_m2.len()];
+        g.pairs_m5 = vec![k; g.rayleigh_m2.len()];
+        let a = AirShape { p0_pa, ..air() };
+        let n0 = p0_pa / (a.molecule_kg * a.gravity_m_s2 * a.scale_height_m);
+        let tau = k * n0 * n0 * a.scale_height_m / 2.0;
+        let mut p = Painter::new(&eye(), &light(), a, g, vec![white()]).unwrap();
+        (p.gap(0.0, f64::INFINITY).unwrap()[0].1, tau)
+    };
+    let (thin, depth) = bare(1.0e5, 1.0e-57);
+    let (thick, four) = bare(2.0e5, 1.0e-57);
+    assert!((four / depth - 4.0).abs() < 1e-9 && depth > 0.05, "{depth}");
+    assert!(bare(1.0e5, 0.0).0 > 0.999);
+    assert!(
+        (-sse_core::math::ln(thin) / depth - 1.0).abs() < 1e-9,
+        "{thin} {depth}"
+    );
+    assert!(
+        (-sse_core::math::ln(thick) / four - 1.0).abs() < 1e-9,
+        "{thick} {four}"
+    );
 }
 
 #[test]

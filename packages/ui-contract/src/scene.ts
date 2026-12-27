@@ -3,6 +3,7 @@
 // the shell loads a fixture in this shape, labelled as a fixture. Views draw
 // only from a scene and never compute physics.
 import type { Json } from "./json.ts";
+import type { LightLeft } from "./light.ts";
 import type { DeriveRef } from "./session.ts";
 import { constant } from "./sheet.ts";
 
@@ -81,6 +82,8 @@ export interface SceneSubject {
   tilt_rad?: number;
   /** The tides hold one face to its host (or its star): its day is its orbit, and a lineup keeps it still. */
   locked?: true;
+  /** A star: what its own air lets out of its glow (light.ts `LightLeft`), where that is not all of it. */
+  light_left?: LightLeft;
   facts: SceneFact[];
   /** Evidence and honesty stamps (resolved, authored, impossible, fictional, ...). */
   stamps: string[];
@@ -159,6 +162,8 @@ export interface StarThen {
   mass_sun: number;
   radius_sun: number;
   teff_k: number;
+  /** What its own air lets out of its glow (light.ts `LightLeft`), where that is not all of it. */
+  light_left?: LightLeft;
   /** While a look ahead runs, how long the one picture shown of this age stands for, seconds: half the way to the ages
    * either side. Absent on an age rested on, which is that moment itself. */
   stands_s?: number;

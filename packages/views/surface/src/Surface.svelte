@@ -45,7 +45,7 @@
   import ListenPanel from "../../../sound/src/ListenPanel.svelte";
   import { hullLoad, landerHull } from "../../../sound/src/lander-hull.ts";
   import { fallingName, groundUnder, latLonWords, placeWeatherForPlayers, placeWeatherOf, readPlaceWeather, weatherWords, type PlaceWeather, type SoundAir } from "../../../ui-contract/src/index.ts";
-  import { hudOn } from "../../../ui-contract/src/index.ts";
+  import { hudOn, lightLeftOf, type LightLeft } from "../../../ui-contract/src/index.ts";
   import { findLand, LAND_GROUPS, readLand, landShare, type Land, type LandKind } from "../../../ui-contract/src/index.ts";
   import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
   import { bowed, commitGroundwork, damSays, damShape, lakeSide, type Dam, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
@@ -113,7 +113,7 @@
   /** GD1: the date a look ahead shows, as this world has it: its star, how far off, its sea and air left. Null: today. */
   const then = $derived<WorldAtDate | null>(watching ? (show?.then ?? null) : worldNow && scene && subject ? worldAtDate(scene, subject.address, worldNow.orbiter ?? subject.address, worldNow.star, worldNow) : null);
   /** The world as it is drawn: under its star at the date shown. Its ground, air and day are today's. */
-  const world = $derived<World | null>(worldNow && then ? { ...worldNow, star_k: then.star_k, sun_radius: then.sun_radius, host_lsun: then.host_lsun, orbit_m: then.orbit_m, ...(then_k ? { t_k: then_k } : {}) } : worldNow);
+  const world = $derived<World | null>(worldNow && then ? { ...worldNow, star_k: then.star_k, star_left: then.star_left, sun_radius: then.sun_radius, host_lsun: then.host_lsun, orbit_m: then.orbit_m, ...(then_k ? { t_k: then_k } : {}) } : worldNow);
   /** No sea is left by the date shown: no water anywhere, no rain, nothing growing. */
   const dry = $derived(!!then && then.sea_left <= 0);
   /** What grows by the date shown is asked by this ("" today). */
@@ -199,6 +199,7 @@
       let dist = Number(f["orbit.semi_major_axis"] ?? 0);
       let star = "";
       let star_k = 0;
+      let star_left: LightLeft | undefined;
       let star_r = 0;
       let star_m = 0;
       let star_l = 0;
@@ -209,6 +210,7 @@
         if (typeof h["star.effective_temperature"] === "number") {
           star = host;
           star_k = h["star.effective_temperature"] as number;
+          star_left = lightLeftOf(h);
           star_r = Number(h["body.radius"] ?? 0);
           star_m = Number(h["body.mass"] ?? 0);
           // Its light: the kernel's luminosity, else Stefan and Boltzmann's from its size and temperature.
@@ -246,6 +248,7 @@
         ...(surf?.gravity_m_s2 ? { gravity_m_s2: surf.gravity_m_s2 } : {}),
         air,
         star_k: star_k || constant("T_sun"),
+        ...(star_left ? { star_left } : {}),
         sun_radius: star_r > 0 && dist > 0 ? star_r / dist : 0.0047,
         tilt_deg: tiltDeg,
         ...(spin ? { spin_s: tiltDeg > 90 ? -Math.abs(spin) : spin } : {}),
@@ -1940,7 +1943,7 @@
     if (!world?.host_lsun || !world.orbit_m) return 0;
     // The starlight at the top of the air through the renderer's one copy of the light door's sum (hot-glow.ts).
     const flux = daylightFlux({ t_k: world.star_k, r_m: world.sun_radius, d_m: 1 });
-    const c = linear(thermalColour(world.star_k));
+    const c = linear(thermalColour(world.star_k, world.star_left));
     return starLuxAtTop(flux, world.star_k) / (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] || 1);
   }
   /** The lamps on what is built here come on when the sun is near the horizon, as the lander's may. */
@@ -2847,7 +2850,7 @@
     if (!world || !then) return null;
     const g = hotGlow(world.t_k, { t_k: world.star_k, r_m: world.sun_radius, d_m: 1 });
     if (!g) return null;
-    const c = linear(thermalColour(world.star_k));
+    const c = linear(thermalColour(world.star_k, world.star_left));
     const white = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / Math.PI;
     return [g.rgb[0] * white, g.rgb[1] * white, g.rgb[2] * white];
   });
@@ -2976,7 +2979,7 @@
       width: f.width,
       height: f.height,
       sun,
-      sunRgb: linear(thermalColour(world.star_k)),
+      sunRgb: linear(thermalColour(world.star_k, world.star_left)),
       tau: air ? air.zenith_depth : [0, 0, 0],
       ...(airNow ? { air: airNow } : {}),
       scale_height_m: air?.scale_height_m ?? 8000,

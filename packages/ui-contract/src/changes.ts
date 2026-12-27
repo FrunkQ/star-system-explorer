@@ -213,6 +213,7 @@ export function setWords(set: ChangeSet): string {
   if (!first) return "A change to the physics";
   if ("fill" in first) return `A new working for ${first.fill}`;
   if ("attach" in first) return `Changed what starts ${first.attach}`;
+  if ("rows" in first) return `Changed the data sheet's ${first.rows}`;
   if ("make" in first && first.chain) return `Made chain ${first.chain.id}`;
   if ("make" in first) return `Made ${first.number?.name ?? first.form?.name ?? first.table?.id ?? "a block"}`;
   if ("flow" in first) return `Changed ${first.flow}`;

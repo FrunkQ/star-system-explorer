@@ -3,6 +3,7 @@
 // its own; each snapshot comes back as a scene the chart can draw. The main
 // line does not move until the GM keeps the branch.
 import type { WorldFate } from "./world-then.ts";
+import type { LightLeft } from "./light.ts";
 import { lastOf } from "./address.ts";
 import { primaryOf, type SceneFact, type SceneEvent, type SceneSubject, type ShedShell, type StarThen, type SystemScene } from "./scene.ts";
 import { constant } from "./sheet.ts";
@@ -55,6 +56,8 @@ export interface FateStar {
   mass: number;
   colour: string;
   rgb: [number, number, number];
+  /** What its own air lets out of its glow, where that is not all of it. */
+  light_left?: LightLeft;
 }
 export interface FatePlanet {
   name: string;
@@ -173,7 +176,7 @@ function onItsWay(r: LookedAhead, p: FatePlanet, phase_deg: number, snap: FateSn
 }
 
 /** The star at a snapshot, unrounded, as a scene holds it. */
-const starThen = (address: string, s: FateSnapshot): StarThen => ({ address, age_myr: s.age_myr, phase: s.star.phase, mass_sun: s.star.mass, radius_sun: s.star.radius_rsun, teff_k: s.star.teff });
+const starThen = (address: string, s: FateSnapshot): StarThen => ({ address, age_myr: s.age_myr, phase: s.star.phase, mass_sun: s.star.mass, radius_sun: s.star.radius_rsun, teff_k: s.star.teff, ...(s.star.light_left ? { light_left: s.star.light_left } : {}) });
 /** While a look ahead runs, one picture stands for every age from half way back to the age before to half way on to the
  * next: that long, in seconds. */
 export function standsFor(r: Pick<LookedAhead, "snapshots">, at: number): number {
@@ -296,9 +299,11 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot, 
     .map((s) => {
       if (s === star) {
         // Its class is a label read off the star now (a G2 V Sun is not a G2 V red giant): it goes with the figures.
+        const { light_left: _now, ...rest } = s;
         const keep = s.facts.filter((f) => !["mass_sun", "luminosity_sun", "radius_sun", "teff_k"].includes(f.field) && f.field !== "spectral");
         return {
-          ...s,
+          ...rest,
+          ...(snap.star.light_left ? { light_left: snap.star.light_left } : {}),
           subtitle: starWords(snap.star),
           // The star's own prose describes it now, not then.
           prose: `At ${fmtAge(snap.age_myr)} ${s.label} is a ${starWords(snap.star)}${snap.star.phase === BLACK_HOLE ? "" : `, ${sig(snap.star.luminosity)} times the Sun's luminosity`}.`,

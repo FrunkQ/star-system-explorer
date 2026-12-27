@@ -920,6 +920,7 @@ crates/sse-surface/src/streaks.rs plumbing 1
 crates/sse-surface/src/valleys.rs plumbing 5 grew 2026-12-27: walks the channels and turns the cross-section between the numbers block sse.surface.river_valley gives
 crates/sse-surface/src/weathering.rs plumbing 1
 crates/sse-time/src/pair.rs plumbing 4
+crates/sse-time/src/white_dwarf.rs plumbing 2 grew 2026-12-27: finds the pressure where the opacity and the pressure agree by halving a bracket, and reads a row of the sheet for the scattering block; every law it runs is a block
 crates/sse-weather/src/aloft.rs plumbing 4 grew 2026-12-26: a base afloat (PR 1367): steps up the air column, reads between its steps, halves a span, adds up a height; the laws are blocks
 crates/sse-weather/src/place.rs plumbing 1
 crates/sse-weather/src/sound_air.rs plumbing 2

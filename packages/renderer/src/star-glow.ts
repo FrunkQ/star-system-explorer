@@ -8,7 +8,7 @@
 // exposure the glare relative to white is π · (F_seen / F_exposed) · PSF(θ), whatever the star: a white surface at
 // the observer's distance gets the same flux as the eye. `exposure` is F_seen / F_exposed; 1 is that daylight
 // exposure, and a view that knows the real flux at its eye (a world's sky, a ship far out) can pass the ratio.
-import { thermalColour } from "../../ui-contract/src/index.ts";
+import { thermalColour, type LightLeft } from "../../ui-contract/src/index.ts";
 import { srgb255 } from "./srgb.ts";
 import { limbDarkening } from "./star.ts";
 
@@ -92,6 +92,8 @@ const decode = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) 
 
 export interface GlowDraw {
   teff_k: number;
+  /** What the star's own air lets out of its glow (ui-contract `LightLeft`); left out, all of it. */
+  left?: LightLeft | undefined;
   /** The drawn disc's angular radius as the camera sees it, degrees. */
   disc_deg: number;
   /** Flux at the eye over the exposure's (1: the worlds' own daylight). */
@@ -127,7 +129,7 @@ export function drawGlow(out: { width: number; data: Uint8ClampedArray }, g: Glo
   const k = (g.exposure ?? 1) * (g.boost ?? 1);
   // The glow changes only with the zoom and the star's light, not with each picture: a picture already drawn for
   // the same numbers is copied (the profile, when given, is a function of the disc and reach in the key).
-  const key = `${n}|${g.teff_k}|${g.disc_deg}|${reach}|${k}`;
+  const key = `${n}|${g.teff_k}|${g.left ?? ""}|${g.disc_deg}|${reach}|${k}`;
   const kept = glows.get(key);
   if (kept && out.data.length === kept.length) {
     out.data.set(kept);
@@ -146,7 +148,7 @@ function paintGlow(out: { width: number; data: Uint8ClampedArray }, g: GlowDraw,
   const d = out.data;
   const prof = g.profile ?? glareProfile(g.disc_deg, 128, reach);
   const m = prof.length;
-  const base = (thermalColour(g.teff_k).match(/[0-9a-f]{2}/gi) ?? ["ff", "ff", "ff"]).map((h) => decode(parseInt(h, 16) / 255));
+  const base = (thermalColour(g.teff_k, g.left).match(/[0-9a-f]{2}/gi) ?? ["ff", "ff", "ff"]).map((h) => decode(parseInt(h, 16) / 255));
   const c = n / 2;
   const rad = Math.PI / 180;
   const tanReach = Math.tan(reach * rad);

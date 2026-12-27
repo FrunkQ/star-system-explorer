@@ -44,7 +44,8 @@ Only about 3 in 100 nearby white dwarfs leave the blackbody track, so the pack m
 **Why it is a good choice for SSE4.** The last row. SSE4 already dates the moment an aged system's asteroids
 scatter inward and "rain metals onto the white dwarf" (`sse-time/src/epoch.rs`). With this paper the star's
 colour becomes a consequence of the system's own history: "why is this star green?" is answered by "because its
-asteroid belt fell into it 2 Gyr ago". That is the "why is this here?" idea applied to a star, and it gives the
+asteroid belt began falling into it long ago and still is: metals sink out of a cool helium surface in 3 to 4
+million years, so what colours it now landed lately" (corrected 27 Dec 2026). That is the "why is this here?" idea applied to a star, and it gives the
 academic what-if for free: change what fell in, and the colour changes.
 
 **What would change on screen.** The white dwarf's dot on the system chart and in the sky, its disc on the Body
@@ -210,7 +211,7 @@ The central shot is 5: the paper as a row of simple blocks.
 | 5 | **The chain opens as blocks**: what fell in → atmosphere (gas, traces, density) → broad absorbers (sodium, calcium, carbon) → spectrum → colour to the eye. Click one: its formula, its inputs, the paper and DOI. Switch Curious, Science, Engine | "The paper has not vanished into a codebase. Here it is." | ND1, ND2, ND5, flow editor |
 | 6 | The reproduction report: the paper's stars beside the pack's, swatch against swatch, with the stated tolerance and the fudge list | "It shows its working, and where it falls short." | ND6 |
 | 7 | Accept. The reach preview: which stars in this universe change, before and after | "Nothing changes until you say so." | ND5, Packs preview |
-| 8 | Payoff: the white dwarf turns green. Its disc, with the tint shifting at the limb; its spectrum with the sodium trough. Why? "Its asteroid belt fell into it 2.1 Gyr ago", and the ruler jumps to that event | "Why is this star green? Because it ate its planets." | ND1, ND2, renderer star disc, spectrum chart (O12 in the shell) |
+| 8 | Payoff: the white dwarf turns green. Its disc, with the tint shifting at the limb; its spectrum with the sodium trough. Why? "Its asteroids are still falling in", with when that began, and the ruler jumps to that event | "Why is this star green? Because it ate its planets." | ND1, ND2, renderer star disc, spectrum chart (O12 in the shell) |
 | 9 | By hand, no AI: drag the sodium abundance up. Green slides to blue, the stars the paper predicts between its two examples. Then change what fell in | "Now ask your own what-if." | ND5, flow editor |
 | 10 | Save as a pack. The listing: blocks added, tables, sources, fudges, and "cost to make: $X, once" | "One person paid for the thinking." | ND7 |
 | 11 | A second browser with no key. Fetch from Explorers, add, same star, same green, same hash | "Everyone else just loads it." | ND8 |

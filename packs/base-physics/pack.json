@@ -28034,6 +28034,99 @@
             ],
             "shown": "T⁴ = T_e⁴ + (1 − A) L μ / (4π d² σ)",
             "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "c": "constants/c",
+              "h": "sheet/h",
+              "k_B": "constants/k_B"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 5000.0,
+                  "lambda": 7.513163796203116e-7,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Heat leaks out of a star mostly at one stretch of wavelengths. How foggy the gas is there decides how deep we see.",
+                "science": "The peak, by frequency, of the Rosseland weight. Taking an opacity that varies as a power of wavelength at this one place stands in for the full mean."
+              },
+              "formula": "lambda = h * c / (x * k_B * T)",
+              "inputs": {
+                "T": {
+                  "kind": "star.effective_temperature",
+                  "name": "temperature",
+                  "unit": "K"
+                },
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m/s"
+                },
+                "h": {
+                  "kind": "constant.h",
+                  "name": "Planck constant",
+                  "unit": "J s"
+                },
+                "k_B": {
+                  "kind": "constant.k_B",
+                  "name": "Boltzmann constant",
+                  "unit": "J/K"
+                },
+                "x": {
+                  "kind": "model.rosseland_peak",
+                  "name": "where the weight is greatest, in photon energies over kT",
+                  "unit": "1"
+                }
+              },
+              "name": "The wavelength that carries most heat out",
+              "outputs": {
+                "lambda": {
+                  "kind": "light.wavelength",
+                  "name": "wavelength",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1002/9783527618170",
+                "text": "Rybicki and Lightman 1979, Radiative Processes in Astrophysics",
+                "where": "eq. 1.110"
+              }
+            },
+            "id": "sse.light.heat_wavelength",
+            "inputs": [
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "models": {
+              "x": {
+                "grade": "fitted",
+                "source": "the maximum of x^4 e^x/(e^x - 1)^2, the Rosseland mean's weight by frequency, worked out here",
+                "value": 3.830016
+              }
+            },
+            "outputs": [
+              {
+                "letter": "lambda",
+                "port": "wavelength"
+              }
+            ],
+            "positive": [
+              {
+                "port": "temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley, section 1.8: the Rosseland mean weighs each frequency by dB/dT. https://doi.org/10.1002/9783527618170"
+            ],
+            "shown": "λ = h c / (3.83 k_B T)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.light",
@@ -33600,6 +33693,290 @@
               "Barklem, P. S., Piskunov, N. and O'Mara, B. J. 2000, A list of data for the broadening of metallic lines by neutral hydrogen collisions, Astron. Astrophys. Suppl. 142, 467: Unsöld's widths are often about two times too small; measured or computed widths take precedence. doi:10.1051/aas:2000167"
             ],
             "shown": "C6 = (e²/4πε₀) α_p a₀² (5/2) Ry² / h · [1/(I − E_u)² − 1/(I − E_l)²],  γ6/N = 17 v^(3/5) C6^(2/5)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "h": "sheet/h",
+              "k_B": "constants/k_B",
+              "m_e": "sheet/m_e"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "E": 8.233707487550184e-19,
+                  "T": 5000.0,
+                  "f": 0.982581369375916,
+                  "ne": 1e+20,
+                  "tolerance": 1e-6,
+                  "w": 0.5
+                }
+              ],
+              "explain": {
+                "curious": "Heat knocks electrons off atoms. Sodium and calcium let go easily, helium hardly ever, so a pinch of metal gives a cool helium star nearly all its free electrons.",
+                "science": "Saha's equation for one step of ionisation in an ideal gas, with the ground terms' weights in place of the full partition functions. Crowding above about 0.1 g/cm3 eases ionisation a little, which it leaves out."
+              },
+              "formula": "L = h / sqrt(2 * pi * m_e * k_B * T)\nr = 2 * w * exp(-E / (k_B * T)) / (ne * L^3)\nf = r / (1 + r)",
+              "inputs": {
+                "E": {
+                  "kind": "gas.ionisation_energy",
+                  "name": "energy to free the outermost electron",
+                  "unit": "J"
+                },
+                "T": {
+                  "kind": "star.effective_temperature",
+                  "name": "temperature",
+                  "unit": "K"
+                },
+                "h": {
+                  "kind": "constant.h",
+                  "name": "Planck constant",
+                  "unit": "J s"
+                },
+                "k_B": {
+                  "kind": "constant.k_B",
+                  "name": "Boltzmann constant",
+                  "unit": "J/K"
+                },
+                "m_e": {
+                  "kind": "constant.m_e",
+                  "name": "electron mass",
+                  "unit": "kg"
+                },
+                "ne": {
+                  "kind": "gas.electron_density",
+                  "name": "free electrons in each cubic metre",
+                  "unit": "m-3"
+                },
+                "w": {
+                  "kind": "gas.ion_weight_ratio",
+                  "name": "statistical weight of the ion over the atom's",
+                  "unit": "1"
+                }
+              },
+              "name": "How much of an element has lost an electron",
+              "outputs": {
+                "f": {
+                  "kind": "gas.ionised_share",
+                  "name": "share of its atoms that are ions",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1098/rspa.1921.0029",
+                "text": "Saha 1921, Proc. R. Soc. Lond. A 99, 135",
+                "where": "the ionisation equation"
+              }
+            },
+            "id": "sse.gas.ionised_share",
+            "inputs": [
+              {
+                "letter": "E",
+                "port": "ionisation_energy"
+              },
+              {
+                "letter": "w",
+                "port": "weight_ratio"
+              },
+              {
+                "letter": "ne",
+                "port": "electron_density"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "f",
+                "port": "share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "electron_density",
+                "says": "density of free electrons"
+              },
+              {
+                "port": "temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "Saha, M. N. 1921, On a physical theory of stellar spectra, Proc. R. Soc. Lond. A 99, 135. https://doi.org/10.1098/rspa.1921.0029",
+              "Blouin, S., Dufour, P. and Allard, N. F. 2018, A new generation of cool white dwarf atmosphere models. I, ApJ 863, 184: in cool helium the free electrons come from the traces of metal, the plain Saha equation holds below about 0.1 g/cm3 and moves the density by a few per cent at 1 g/cm3. https://doi.org/10.3847/1538-4357/aad4a9"
+            ],
+            "shown": "f/(1−f) = 2w e^(−E/k_B T) / (n_e λ³),  λ = h/√(2π m_e k_B T)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Pe": 1.0,
+                  "T": 5040.0,
+                  "lambda": 7.594e-7,
+                  "s": 1.043658790563511e-30,
+                  "tolerance": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Helium is clear, but a loose electron passing a helium atom can swallow light. The more loose electrons, the foggier the star's skin.",
+                "science": "Free-free absorption of the negative helium ion, stimulated emission counted, for each neutral helium atom and in proportion to the electron pressure. A fit to a published table: outside 0.5 to 3 micrometres or 1400 to 10080 K it is stretched."
+              },
+              "formula": "x = ln(lambda / um)\ny = ln(Tr / T)\ns = a * k0 * Pe * exp(b * x + c * y + d * x^2 + e * x * y)",
+              "inputs": {
+                "Pe": {
+                  "kind": "gas.electron_pressure",
+                  "name": "pressure of the free electrons",
+                  "unit": "Pa"
+                },
+                "T": {
+                  "kind": "star.effective_temperature",
+                  "name": "temperature",
+                  "unit": "K"
+                },
+                "Tr": {
+                  "kind": "model.reference_temperature",
+                  "name": "temperature theta is counted from",
+                  "unit": "K"
+                },
+                "a": {
+                  "kind": "model.fit_scale",
+                  "name": "strength at one micrometre and 5040 K",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "model.fit_wavelength_power",
+                  "name": "power of the wavelength",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "model.fit_coolness_power",
+                  "name": "power of 5040 K over T",
+                  "unit": "1"
+                },
+                "d": {
+                  "kind": "model.fit_wavelength_curve",
+                  "name": "bend with wavelength",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "model.fit_cross_term",
+                  "name": "how the two act together",
+                  "unit": "1"
+                },
+                "k0": {
+                  "kind": "model.cross_section_per_pressure",
+                  "name": "the table's own unit",
+                  "unit": "m2/Pa"
+                },
+                "lambda": {
+                  "kind": "light.wavelength",
+                  "name": "wavelength",
+                  "unit": "m"
+                },
+                "um": {
+                  "kind": "model.reference_wavelength",
+                  "name": "one micrometre",
+                  "unit": "m"
+                }
+              },
+              "name": "Light held back by electrons brushing past helium",
+              "outputs": {
+                "s": {
+                  "kind": "gas.absorption_cross_section",
+                  "name": "cross-section for each helium atom",
+                  "unit": "m2"
+                }
+              },
+              "source": {
+                "doi": "10.1093/mnras/269.4.871",
+                "text": "John 1994, MNRAS 269, 871",
+                "where": "table 1"
+              }
+            },
+            "id": "sse.gas.helium_minus_cross_section",
+            "inputs": [
+              {
+                "letter": "lambda",
+                "port": "wavelength"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              },
+              {
+                "letter": "Pe",
+                "port": "electron_pressure"
+              }
+            ],
+            "models": {
+              "Tr": {
+                "grade": "assumed",
+                "source": "theta is 5040 K over the temperature, by definition",
+                "value": 5040.0
+              },
+              "a": {
+                "grade": "fitted",
+                "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average",
+                "value": 0.1749
+              },
+              "b": {
+                "grade": "fitted",
+                "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average",
+                "value": 1.8994
+              },
+              "c": {
+                "grade": "fitted",
+                "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average",
+                "value": 0.54921
+              },
+              "d": {
+                "grade": "fitted",
+                "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average",
+                "value": 0.0852
+              },
+              "e": {
+                "grade": "fitted",
+                "source": "least squares fit, made here, to John 1994's table from 0.506 to 3.04 micrometres and 1400 to 10080 K: within 7.5 per cent everywhere and 2 per cent on average",
+                "value": -0.11888
+              },
+              "k0": {
+                "grade": "assumed",
+                "source": "1e-26 cm4/dyn, the unit of John 1994's table",
+                "value": 1e-29
+              },
+              "um": {
+                "grade": "assumed",
+                "source": "unit the table gives wavelengths in",
+                "value": 1e-6
+              }
+            },
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "sigma"
+              }
+            ],
+            "positive": [
+              {
+                "port": "wavelength",
+                "says": "wavelength"
+              },
+              {
+                "port": "temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "John, T. L. 1994, Absorption coefficients of the negative helium ion, MNRAS 269, 871: table of k(lambda, theta) from 0.5 to 15 micrometres and 1400 to 10080 K. https://doi.org/10.1093/mnras/269.4.871",
+              "Hollands, M. A., Gaensicke, B. T., Tremblay, P.-E. and Koester, D. 2026, Any colour you like: the diverse chromaticities of white dwarfs, RASTI 5, rzag069: the light of cool helium atmospheres is held back mostly by this absorption. https://doi.org/10.1093/rasti/rzag069"
+            ],
+            "shown": "σ = a P_e λ^b θ^c e^(d ln²λ + e lnλ lnθ),  θ = 5040 K/T, λ in μm",
             "version": "1.0.0"
           }
         ],
@@ -61963,6 +62340,105 @@
             ],
             "shown": "L = 0.02 M^(2/3) / t²",
             "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "sT": "sheet/sigma_T"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "kappa": 4.614090561722841e-7,
+                  "m": 6.646e-27,
+                  "sa": 1e-33,
+                  "sr": 2e-33,
+                  "tolerance": 1e-6,
+                  "x": 1e-6
+                }
+              ],
+              "explain": {
+                "curious": "Three things stop light in a helium star's skin: electrons brushing past atoms, the atoms themselves, and loose electrons.",
+                "science": "Absorption, Rayleigh scattering and Thomson scattering added for each particle and divided by its mass."
+              },
+              "formula": "kappa = (sa + sr + x * sT) / m",
+              "inputs": {
+                "m": {
+                  "kind": "atmosphere.particle_mass",
+                  "name": "mass of one particle",
+                  "unit": "kg"
+                },
+                "sT": {
+                  "kind": "constant.sigma_T",
+                  "name": "what one free electron scatters",
+                  "unit": "m2"
+                },
+                "sa": {
+                  "kind": "gas.absorption_cross_section",
+                  "name": "what one particle absorbs",
+                  "unit": "m2"
+                },
+                "sr": {
+                  "kind": "gas.rayleigh_cross_section",
+                  "name": "what one particle scatters",
+                  "unit": "m2"
+                },
+                "x": {
+                  "kind": "gas.electrons_per_atom",
+                  "name": "free electrons for each particle",
+                  "unit": "1"
+                }
+              },
+              "name": "How foggy a gas is for its weight",
+              "outputs": {
+                "kappa": {
+                  "kind": "atmosphere.mean_opacity",
+                  "name": "opacity",
+                  "unit": "m2/kg"
+                }
+              },
+              "source": {
+                "doi": "10.1017/CBO9781316036570",
+                "text": "Gray 2005, The Observation and Analysis of Stellar Photospheres",
+                "where": "chapter 8, the continuous absorption coefficient"
+              }
+            },
+            "id": "sse.remnant.scattering_opacity",
+            "inputs": [
+              {
+                "letter": "sa",
+                "port": "absorbs"
+              },
+              {
+                "letter": "sr",
+                "port": "scatters"
+              },
+              {
+                "letter": "x",
+                "port": "electrons_per_atom"
+              },
+              {
+                "letter": "m",
+                "port": "particle_mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "kappa",
+                "port": "opacity"
+              }
+            ],
+            "positive": [
+              {
+                "port": "particle_mass",
+                "says": "mass of a particle"
+              }
+            ],
+            "references": [
+              "Gray, D. F. 2005, The Observation and Analysis of Stellar Photospheres, 3rd edn, Cambridge University Press: the sources of continuous opacity add. https://doi.org/10.1017/CBO9781316036570"
+            ],
+            "shown": "κ = (σ_a + σ_s + x_e σ_T) / m",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.remnant",
@@ -82847,6 +83323,48 @@
         "range": null
       },
       {
+        "description": "free electrons in each cubic metre of a gas",
+        "dim": [
+          -3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.electron_density",
+        "range": null
+      },
+      {
+        "description": "pressure of a gas's free electrons",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.electron_pressure",
+        "range": null
+      },
+      {
+        "description": "free electrons for each particle of a gas",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.electrons_per_atom",
+        "range": null
+      },
+      {
         "description": "number density of hydrogen nuclei in the surrounding gas",
         "dim": [
           -3,
@@ -82875,6 +83393,20 @@
         "range": null
       },
       {
+        "description": "statistical weight of an ion over its atom's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.ion_weight_ratio",
+        "range": null
+      },
+      {
         "description": "energy to tear the outer electron off an absorbing atom",
         "dim": [
           2,
@@ -82886,6 +83418,20 @@
           0
         ],
         "id": "gas.ionisation_energy",
+        "range": null
+      },
+      {
+        "description": "share of an element's atoms that are ions",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "gas.ionised_share",
         "range": null
       },
       {

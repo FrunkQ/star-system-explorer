@@ -84,7 +84,13 @@ pub struct WhiteDwarfSettings {
     pub surface_needs_log_q: Vec<Row>,
     /// Mean opacity at the photosphere, log10 m2/kg, hottest first.
     pub opacity_hydrogen: Vec<Row>,
-    pub opacity_helium: Vec<Row>,
+    /// What gives a helium surface its free electrons: each element, the
+    /// energy to free its outermost electron (eV), and the statistical weight
+    /// of its ion over its atom's.
+    pub electron_givers: Vec<(String, f64, f64)>,
+    /// The densest a helium surface gets where the light leaves, kg/m3:
+    /// packed tighter than this, helium itself gives electrons up.
+    pub densest_helium_kg_m3: f64,
     /// The elements the retention tables time, in their columns' order. One
     /// that falls in without a column is read between its neighbours by
     /// atomic weight.
@@ -130,17 +136,20 @@ impl Default for WhiteDwarfSettings {
                 (5000.0, -2.7),
                 (4000.0, -3.0),
             ],
-            opacity_helium: vec![
-                (25000.0, -1.0),
-                (20000.0, -1.3),
-                (15000.0, -2.3),
-                (12000.0, -3.3),
-                (10000.0, -4.0),
-                (8000.0, -4.5),
-                (6000.0, -5.3),
-                (5000.0, -5.7),
-                (4000.0, -6.0),
-            ],
+            electron_givers: [
+                ("h", 13.598, 0.5),
+                ("he", 24.587, 2.0),
+                ("c", 11.260, 0.667),
+                ("o", 13.618, 0.444),
+                ("na", 5.139, 0.5),
+                ("mg", 7.646, 2.0),
+                ("si", 8.152, 0.667),
+                ("ca", 6.113, 2.0),
+                ("fe", 7.902, 1.2),
+            ]
+            .map(|(e, ev, w)| (e.into(), ev, w))
+            .to_vec(),
+            densest_helium_kg_m3: 1000.0,
             sinking_elements: ["c", "na", "mg", "si", "ca", "fe"]
                 .map(String::from)
                 .to_vec(),
@@ -205,7 +214,9 @@ impl Default for WhiteDwarfSettings {
                 src("late_pulse_share", "Iben 1984 (ApJ 277, 333); Blöcker 2001 (Ap&SS 275, 1): about a fifth of stars leave the giant branch late enough in the pulse cycle for a final flash (born-again stars, PG 1159 stars); the hydrogen-poor fifth of hot white dwarfs (Bédard et al. 2020). Unverified"),
                 src("thinnest_log_q", "A very late pulse leaves only traces of hydrogen (Herwig et al. 1999, A&A 349, L5), and a white dwarf that always shows helium keeps less than 1e-10 to 1e-11 of its mass (Bédard, Bergeron and Brassard 2023, arXiv:2302.05424, section 4.1). How far below is not known: 1e-17 is a stand-in (fudge F-WD1)"),
                 src("surface_needs_log_q", "All the hydrogen left in the star, as a share of its mass, needed for hydrogen to show on top. Above 30000 K, hydrogen still floating up: the change to a hydrogen surface comes at 68000 to 82400 K, 47200 to 60100 K and 31400 to 41300 K (strong and weak wind, the middle taken) with 1e-7, 3e-9 and 1e-10 left, about 7000 K hotter for each half power of ten more, and never with less (Bédard, Bergeron and Brassard 2023, arXiv:2302.05424, sections 3.1 and 4.1). With 3e-9 or less only a layer thinner than 1e-14 of the Sun reaches the top, and helium's convection dilutes that by about 20600 K; a thicker one is mixed in when the two convection zones meet, between 8360 K and 5000 K, where hydrogen's reaches its deepest, 1e-6 (Rolland, Bergeron and Fontaine 2018, ApJ 857, 56, doi:10.3847/1538-4357/aab713, table 3 and section 4.3, read between its two convection strengths at the strength Bédard uses)"),
-                src("opacity", "order-of-magnitude Rosseland means at a white dwarf's photosphere (hydrogen: bound-free and H-minus; helium: He-minus free-free, far lower when cool), written from memory and not yet compared with the photospheric densities of model atmospheres (Bergeron, Saumon and Wesemael 1995, ApJ 443, 764; Kowalski and Saumon 2006, ApJ 651, L137). A stand-in for model atmospheres. Unverified"),
+                src("opacity_hydrogen", "order-of-magnitude Rosseland means at a hydrogen white dwarf's photosphere (bound-free and H-minus), written from memory and not yet compared with model atmospheres (Bergeron, Saumon and Wesemael 1995, ApJ 443, 764). A stand-in. Unverified"),
+                src("electron_givers", "First ionisation energies and ground terms: Kramida, Ralchenko, Reader and the NIST ASD Team, NIST Atomic Spectra Database, doi:10.18434/T4W30F. The weights are those of the ground terms, not whole partition functions. Unverified against the database row by row"),
+                src("densest_helium_kg_m3", "Blouin, Dufour and Allard 2018 (ApJ 863, 184, doi:10.3847/1538-4357/aad4a9), section 2.4: the photosphere of their cool helium models never passes about 1 g/cm3. A published figure standing in for helium's own pressure ionisation and its liquid's equation of state (fudge F-WD3)"),
                 src("retention", "Koester 2009 (A&A 498, 517, doi:10.1051/0004-6361/200811468, arXiv:0903.1499), surface gravity log g = 8: the mixed mass and how long each metal takes to sink by surface gas and temperature, copied from the paper's tables. Hydrogen: tables 2 and 5 up to 13000 K (the deeper convection the paper calls more realistic), tables 1 and 4 above, where it says the two sets are identical; the 9500 K row is left out. Helium: tables 3 and 6. The tables run from 25000 to 6000 K; hotter and cooler stars hold the end rows. Oxygen has no column: its time is read between carbon's and sodium's by atomic weight. Read in full 24 Dec 2026"),
                 src("calcium_seen_log", "Zuckerman et al. 2003 (ApJ 596, 477) and 2010 (ApJ 722, 725): calcium shows on hydrogen above about log Ca/H -8 near 10000 K, on cool helium down to about log Ca/He -11. Unverified"),
                 src("carbon_seen_log", "Dufour, Bergeron and Fontaine 2005 (ApJ 627, 404): Swan bands show above about log C/He -7.5 in cool helium atmospheres. Unverified"),
@@ -382,6 +393,294 @@ pub(crate) fn retention(
     })
 }
 
+/// Whether a star that left the giant branch at `phase` of its last thermal
+/// pulse had a final helium flash, and log10 of the hydrogen it keeps as a
+/// share of its mass `mwd` (kg).
+fn hydrogen_left(mwd: f64, phase: f64, s: &WhiteDwarfSettings) -> Result<(bool, f64), String> {
+    let thick = m::log10(block("sse.remnant.hydrogen_layer", &[mwd])?[0] / mwd);
+    let late = phase > 1.0 - s.late_pulse_share;
+    Ok((
+        late,
+        if late {
+            let depth = (phase - (1.0 - s.late_pulse_share)) / s.late_pulse_share;
+            thick + depth * (s.thinnest_log_q - thick)
+        } else {
+            thick
+        },
+    ))
+}
+
+/// The drawn phase of the last thermal pulse of the star at `at`.
+fn pulse_phase(seed: &Seed, at: Address) -> f64 {
+    Draws::new(
+        *seed,
+        at,
+        Stream::new(PULSE_STREAM).expect("a valid stream"),
+    )
+    .unit(0)
+}
+
+/// Rubble falling in now (kg/s), from a belt of `mass_kg` whose scattering began
+/// `since_s` ago.
+fn rubble_now(mass_kg: f64, since_s: f64) -> Result<f64, String> {
+    Ok(block("sse.remnant.debris_supply", &[mass_kg, since_s])?[0])
+}
+
+/// What the light of a white dwarf leaves through.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Surface {
+    /// Hydrogen floats on top, else helium shows.
+    pub hydrogen: bool,
+    /// The gases by share of mass (hydrogen and helium; traces apart).
+    pub gases: BTreeMap<&'static str, f64>,
+    pub traces: Vec<Trace>,
+    pub pressure_pa: f64,
+    pub density_kg_m3: f64,
+    /// The class read off these facts: a label, never fed back.
+    pub class: sse_formation::spectral::StarClass,
+}
+
+impl Surface {
+    /// The share of its particles each gas is, by the data sheet's names.
+    pub fn makeup(&self) -> BTreeMap<String, f64> {
+        let debris = rb::debris_elements();
+        let weight = |el: &str| {
+            rb::gas_weight(el)
+                .or_else(|| debris.iter().find(|x| x.0 == el).map(|x| x.2))
+                .unwrap_or(rb::CARBON_WEIGHT)
+        };
+        let mut atoms: BTreeMap<String, f64> = BTreeMap::new();
+        for (el, x) in self.gases.iter().map(|(g, x)| (*g, *x)).chain(
+            self.traces
+                .iter()
+                .map(|t| (t.element.as_str(), t.mass_fraction)),
+        ) {
+            *atoms.entry(el.to_string()).or_default() += x / weight(el);
+        }
+        let all: f64 = atoms.values().sum();
+        atoms.values_mut().for_each(|x| *x /= all);
+        atoms
+    }
+}
+
+/// A white dwarf as it is known at one date: what [`surface_of`] reads.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Known {
+    pub address: Address,
+    pub mass_kg: f64,
+    /// At its surface, m/s2.
+    pub gravity: f64,
+    pub teff_k: f64,
+    /// Rubble raining on it: its belt's mass (kg), and how long ago the
+    /// scattering began (s).
+    pub fed: Option<(f64, f64)>,
+}
+
+/// The surface of a white dwarf whose mass, gravity and temperature are known,
+/// drawn or measured: the same laws as [`read`], which works those out from
+/// the star it was.
+pub fn surface_of(k: &Known, seed: &Seed, s: &WhiteDwarfSettings) -> Result<Surface, String> {
+    if !(k.mass_kg > 0.0 && k.gravity > 0.0 && k.teff_k > 0.0) {
+        return Err("a white dwarf needs a mass, a gravity and a temperature".into());
+    }
+    let (_, log_q) = hydrogen_left(k.mass_kg, pulse_phase(seed, k.address.clone()), s)?;
+    let rubble = match k.fed {
+        Some((mass_kg, since_s)) if since_s > 0.0 => rubble_now(mass_kg, since_s)?,
+        _ => 0.0,
+    };
+    surface(k.mass_kg, k.teff_k, k.gravity, log_q, rubble, s)
+}
+
+/// The surface of a white dwarf of mass `mwd` (kg), temperature `t` (K) and
+/// gravity `g` (m/s2), with `log_q` of hydrogen left and `rubble` (kg/s)
+/// falling in.
+fn surface(
+    mwd: f64,
+    t: f64,
+    g: f64,
+    log_q: f64,
+    rubble: f64,
+    s: &WhiteDwarfSettings,
+) -> Result<Surface, String> {
+    let needs = if t > s.stirring_starts_k {
+        lerp(&s.surface_needs_log_q, t)
+    } else {
+        // Below the stirring's start the need only grows as the star
+        // cools: the deepest the convection has reached so far.
+        let cooler: Vec<Row> = s
+            .surface_needs_log_q
+            .iter()
+            .copied()
+            .filter(|r| r.0 <= s.stirring_starts_k)
+            .collect();
+        lerp(&cooler, t)
+    };
+    let hydrogen = log_q >= needs;
+    let (gas, ret, ca_seen) = if hydrogen {
+        ("h", &s.retention_hydrogen, s.calcium_seen_log[0])
+    } else {
+        ("he", &s.retention_helium, s.calcium_seen_log[1])
+    };
+    let a_gas = rb::gas_weight(gas).expect("a surface gas");
+    let ret = retention(ret, &s.sinking_elements, t)?;
+    let mixed = mwd * m::exp(m::ln(10.0) * ret.log_mixed);
+    let mut traces = vec![];
+    let mut taken = 0.0;
+    let per_atom = |x: f64, a: f64| m::log10((x / a) / (1.0 / a_gas)).max(-99.0);
+    if rubble > 0.0 {
+        for (el, share, a) in rb::debris_elements() {
+            let tau = m::exp(m::ln(10.0) * ret.log_years(a)) * JULIAN_YEAR;
+            let x = block("sse.remnant.settled_trace", &[rubble * share, tau, mixed])?[0];
+            if x > 0.0 {
+                taken += x;
+                traces.push(Trace {
+                    element: el.into(),
+                    mass_fraction: x,
+                    log_per_atom: per_atom(x, a),
+                    from: "rubble",
+                });
+            }
+        }
+    }
+    let mut carbon_seen = false;
+    if !hydrogen {
+        let c = block("sse.remnant.carbon_dredge", &[t])?[0];
+        if c > 0.0 {
+            let x = c * rb::CARBON_WEIGHT / a_gas;
+            taken += x;
+            let lp = m::log10(c);
+            carbon_seen = lp >= s.carbon_seen_log;
+            traces.push(Trace {
+                element: "c".into(),
+                mass_fraction: x,
+                log_per_atom: lp,
+                from: "core",
+            });
+        }
+        let xh = (m::exp(m::ln(10.0) * log_q) * mwd / mixed).min(1.0);
+        if xh > 0.0 && log_q > -90.0 {
+            let a_h = rb::gas_weight("h").expect("hydrogen");
+            taken += xh;
+            traces.push(Trace {
+                element: "h".into(),
+                mass_fraction: xh,
+                log_per_atom: per_atom(xh, a_h),
+                from: "envelope",
+            });
+        }
+    }
+    let metals_seen = traces
+        .iter()
+        .any(|x| x.element == "ca" && x.log_per_atom >= ca_seen);
+    let mut gases = BTreeMap::new();
+    gases.insert(if hydrogen { "h" } else { "he" }, (1.0 - taken).max(0.0));
+    let particle = rb::particle_mass(a_gas);
+    let (pressure_pa, density_kg_m3) = if hydrogen {
+        let kappa = m::exp(m::ln(10.0) * lerp(&s.opacity_hydrogen, t));
+        let ph = block("sse.remnant.photosphere", &[g, kappa, t, particle])?;
+        (ph[0], ph[1])
+    } else {
+        helium_photosphere(g, t, particle, &traces, s)?
+    };
+    let class = white_dwarf_class(
+        t,
+        &WhiteDwarfSurface {
+            hydrogen_on_top: hydrogen,
+            metals_seen,
+            carbon_seen,
+        },
+    );
+    Ok(Surface {
+        hydrogen,
+        gases,
+        traces,
+        pressure_pa,
+        density_kg_m3,
+        class,
+    })
+}
+
+/// The pressure (Pa) and density (kg/m3) where the light of a helium surface
+/// leaves. Cold helium is clear: what stops the light is the few free
+/// electrons its traces of metal give, and the clearer the gas the deeper,
+/// and so the denser, the place seen. The two are settled together by the
+/// density of free electrons at which the depth seen is the depth the
+/// electrons there allow.
+// plumbing: halves a bracket until the blocks agree; every law it runs is a block
+pub(crate) fn helium_photosphere(
+    g: f64,
+    t: f64,
+    particle: f64,
+    traces: &[Trace],
+    s: &WhiteDwarfSettings,
+) -> Result<(f64, f64), String> {
+    let k_b =
+        sse_physics::constant_or_shipped("k_B").ok_or("no Boltzmann constant on the sheet")?;
+    let ev = sse_physics::constant_or_shipped("e").ok_or("no elementary charge on the sheet")?;
+    let givers: Vec<(f64, f64, f64)> = s
+        .electron_givers
+        .iter()
+        .filter_map(|(el, volts, weight)| {
+            let per_atom = if el == "he" {
+                1.0
+            } else {
+                let of = traces.iter().filter(|x| x.element == *el);
+                of.map(|x| m::exp(m::ln(10.0) * x.log_per_atom)).sum()
+            };
+            (per_atom > 0.0).then_some((per_atom, volts * ev, *weight))
+        })
+        .collect();
+    let wave = block("sse.light.heat_wavelength", &[t])?[0];
+    let clear = helium_scatters(wave, k_b)?;
+    // At a density of free electrons: the pressure that holds it, and the
+    // pressure the light would leave from there.
+    let at = |electrons: f64| -> Result<([f64; 2], [f64; 2]), String> {
+        let mut each = 0.0;
+        for (per_atom, joules, weight) in &givers {
+            let ions = block("sse.gas.ionised_share", &[*joules, *weight, electrons, t])?;
+            each += per_atom * ions[0];
+        }
+        let crowd = electrons / each.max(1e-300);
+        let absorbs = block(
+            "sse.gas.helium_minus_cross_section",
+            &[wave, t, electrons * k_b * t],
+        )?[0];
+        let kappa = block(
+            "sse.remnant.scattering_opacity",
+            &[absorbs, clear, each, particle],
+        )?[0];
+        let seen = block("sse.remnant.photosphere", &[g, kappa, t, particle])?;
+        Ok(([crowd * k_b * t, crowd * particle], [seen[0], seen[1]]))
+    };
+    let (mut few, mut many) = (0.0, 32.0);
+    for _ in 0..48 {
+        let mid = 0.5 * (few + many);
+        let (held, seen) = at(m::exp(m::ln(10.0) * mid))?;
+        if held[0] < seen[0] {
+            few = mid;
+        } else {
+            many = mid;
+        }
+    }
+    let (_, seen) = at(m::exp(m::ln(10.0) * 0.5 * (few + many)))?;
+    let fits = (s.densest_helium_kg_m3 / seen[1]).min(1.0);
+    Ok((seen[0] * fits, seen[1] * fits))
+}
+
+/// How much one helium atom scatters at `wave` (m), from the sheet's own row.
+// plumbing: reads a row of the sheet and runs the scattering block on it
+fn helium_scatters(wave: f64, k_b: f64) -> Result<f64, String> {
+    let row = sse_physics::row("substances", "he").ok_or("no helium on the sheet")?;
+    let seen = &row["optical"]["refractivity_589nm"];
+    let num = |k: &str| seen[k].as_f64().ok_or("helium's refractivity is missing");
+    let atoms = num("at_pa")? / (k_b * num("at_k")?);
+    let ran = block(
+        "sse.air.rayleigh_cross_section",
+        &[wave, num("v")?, atoms, 1.0],
+    )?;
+    Ok(ran[0])
+}
+
 /// Read a white dwarf's surface at its ages.
 pub fn read(
     input: &WhiteDwarfIn,
@@ -408,21 +707,9 @@ pub fn read(
         .address
         .parse()
         .map_err(|e| format!("address: {e:?}"))?;
-    let draws = Draws::new(
-        *seed,
-        at,
-        Stream::new(PULSE_STREAM).expect("a valid stream"),
-    );
-    let phase = draws.unit(0);
+    let phase = pulse_phase(seed, at);
     let mwd = line.remnant_mass * M_SUN;
-    let thick = m::log10(block("sse.remnant.hydrogen_layer", &[mwd])?[0] / mwd);
-    let late = phase > 1.0 - s.late_pulse_share;
-    let log_q = if late {
-        let depth = (phase - (1.0 - s.late_pulse_share)) / s.late_pulse_share;
-        thick + depth * (s.thinnest_log_q - thick)
-    } else {
-        thick
-    };
+    let (late, log_q) = hydrogen_left(mwd, phase, s)?;
     let onset = input
         .belt
         .as_ref()
@@ -438,123 +725,25 @@ pub fn read(
         let st = line.state_at(&fits, age);
         let t = st.teff;
         let r = st.radius * sse_core::quantity::consts::R_SUN;
-        let g = G * mwd / (r * r);
-        let needs = if t > s.stirring_starts_k {
-            lerp(&s.surface_needs_log_q, t)
-        } else {
-            // Below the stirring's start the need only grows as the star
-            // cools: the deepest the convection has reached so far.
-            let cooler: Vec<Row> = s
-                .surface_needs_log_q
-                .iter()
-                .copied()
-                .filter(|r| r.0 <= s.stirring_starts_k)
-                .collect();
-            lerp(&cooler, t)
-        };
-        let hydrogen = log_q >= needs;
-        let (gas, ret, opacity, ca_seen) = if hydrogen {
-            (
-                "h",
-                &s.retention_hydrogen,
-                &s.opacity_hydrogen,
-                s.calcium_seen_log[0],
-            )
-        } else {
-            (
-                "he",
-                &s.retention_helium,
-                &s.opacity_helium,
-                s.calcium_seen_log[1],
-            )
-        };
-        let a_gas = rb::gas_weight(gas).expect("a surface gas");
-        let ret = retention(ret, &s.sinking_elements, t)?;
-        let mixed = mwd * m::exp(m::ln(10.0) * ret.log_mixed);
+        let g = block("sse.planet.surface_gravity", &[mwd, r])?[0];
         let rubble = match (&input.belt, onset) {
-            (Some(b), Some(on)) => block(
-                "sse.remnant.debris_supply",
-                &[b.mass_me * M_EARTH, (age - on) * MYR],
-            )?[0],
+            (Some(b), Some(on)) => rubble_now(b.mass_me * M_EARTH, (age - on) * MYR)?,
             _ => 0.0,
         };
-        let mut traces = vec![];
-        let mut taken = 0.0;
-        let per_atom = |x: f64, a: f64| m::log10((x / a) / (1.0 / a_gas)).max(-99.0);
-        if rubble > 0.0 {
-            for (el, share, a) in rb::debris_elements() {
-                let tau = m::exp(m::ln(10.0) * ret.log_years(a)) * JULIAN_YEAR;
-                let x = block("sse.remnant.settled_trace", &[rubble * share, tau, mixed])?[0];
-                if x > 0.0 {
-                    taken += x;
-                    traces.push(Trace {
-                        element: el.into(),
-                        mass_fraction: x,
-                        log_per_atom: per_atom(x, a),
-                        from: "rubble",
-                    });
-                }
-            }
-        }
-        let mut carbon_seen = false;
-        if !hydrogen {
-            let c = block("sse.remnant.carbon_dredge", &[t])?[0];
-            if c > 0.0 {
-                let x = c * rb::CARBON_WEIGHT / a_gas;
-                taken += x;
-                let lp = m::log10(c);
-                carbon_seen = lp >= s.carbon_seen_log;
-                traces.push(Trace {
-                    element: "c".into(),
-                    mass_fraction: x,
-                    log_per_atom: lp,
-                    from: "core",
-                });
-            }
-            let xh = (m::exp(m::ln(10.0) * log_q) * mwd / mixed).min(1.0);
-            if xh > 0.0 && log_q > -90.0 {
-                let a_h = rb::gas_weight("h").expect("hydrogen");
-                taken += xh;
-                traces.push(Trace {
-                    element: "h".into(),
-                    mass_fraction: xh,
-                    log_per_atom: per_atom(xh, a_h),
-                    from: "envelope",
-                });
-            }
-        }
-        let metals_seen = traces
-            .iter()
-            .any(|x| x.element == "ca" && x.log_per_atom >= ca_seen);
-        let mut gases = BTreeMap::new();
-        gases.insert(if hydrogen { "h" } else { "he" }, (1.0 - taken).max(0.0));
-        let kappa = m::exp(m::ln(10.0) * lerp(opacity, t));
-        let ph = block(
-            "sse.remnant.photosphere",
-            &[g, kappa, t, rb::particle_mass(a_gas)],
-        )?;
-        let (p, rho) = (ph[0], ph[1]);
-        let cls = white_dwarf_class(
-            t,
-            &WhiteDwarfSurface {
-                hydrogen_on_top: hydrogen,
-                metals_seen,
-                carbon_seen,
-            },
-        );
+        let x = surface(mwd, t, g, log_q, rubble, s)?;
         rows.push(WhiteDwarfRow {
             age_myr: age,
             cooling_myr: age - line.t_end,
             teff_k: t,
             log_g: m::log10(g * 100.0),
-            on_top: if hydrogen { "hydrogen" } else { "helium" },
-            gases,
-            traces,
-            photosphere_pa: p,
-            photosphere_kg_m3: rho,
+            on_top: if x.hydrogen { "hydrogen" } else { "helium" },
+            gases: x.gases,
+            traces: x.traces,
+            photosphere_pa: x.pressure_pa,
+            photosphere_kg_m3: x.density_kg_m3,
             rubble_kg_s: rubble,
-            class: cls.code,
-            class_why: cls.why,
+            class: x.class.code,
+            class_why: x.class.why,
         });
     }
     Ok(WhiteDwarfRead {
@@ -574,16 +763,21 @@ pub fn read(
             "sse.remnant.settled_trace",
             "sse.remnant.carbon_dredge",
             "sse.remnant.photosphere",
+            "sse.light.heat_wavelength",
+            "sse.gas.ionised_share",
+            "sse.gas.helium_minus_cross_section",
+            "sse.air.rayleigh_cross_section",
+            "sse.remnant.scattering_opacity",
         ],
     })
 }
 
 fn notes() -> Vec<String> {
     vec![
-        "facts only: no colour is worked out from them yet (the Orac showcase, new-physics demo ND2 onward)".into(),
+        "facts only: the star's colour follows from them where the chain in force has a gas step (body.surface_light)".into(),
         "the rubble is taken as CI chondrite; each element sinks in its own time, oxygen's read between carbon's and sodium's".into(),
-        "the mixing, opacity and retention tables are a published-table fallback for model atmosphere and envelope grids (fudge register F-WD1 and F-WD2)".into(),
-        "the photosphere's density is an ideal gas's; cool helium atmospheres are dense enough that this fails".into(),
+        "the mixing, hydrogen opacity and retention tables are a published-table fallback for model atmosphere and envelope grids (fudge register F-WD1 and F-WD2)".into(),
+        "a helium surface's density follows from the free electrons its traces give (Saha) and what they and the helium hold back at the wavelength that carries most heat; it is an ideal gas's, held at the densest that published models reach, and leaves out helium's own bound states, which matter above about 12000 K".into(),
         "cooling is Mestel's law with the core's own ions (helium, carbon-oxygen or oxygen-neon); no crystallisation, phase separation or Debye cooling yet (F-S37)".into(),
         "the mixed mass and sinking times are Koester 2009's own tables, for a star of ordinary surface gravity (log g 8) between 6000 and 25000 K; a cooler or hotter one keeps the nearest row".into(),
     ]

@@ -59,7 +59,7 @@ export function starScene(o: { width: number; height: number; dpr: number; groun
     shownTick.set(s.key, at_tick);
     const face = liveFace(s.key, s.live, { t: s.live.age_s + at_tick * s.clock, clock: s.clock, span: s.clock / 10, calm: o.calm, px: Math.max(16, px) }).face;
     const c = at(s.x, s.y);
-    items.push({ id: s.key, rel: c, radius: s.r, ...trueLook({ key: s.key, star: true, colour: thermalColour(s.live.teff), radius_m: s.live.radius, face, pole: [0, 1, 0] }) });
+    items.push({ id: s.key, rel: c, radius: s.r, ...trueLook({ key: s.key, star: true, colour: thermalColour(s.live.teff, s.live.left), radius_m: s.live.radius, face, pole: [0, 1, 0] }) });
   }
   for (const b of o.bodies ?? []) items.push({ id: b.key, rel: at(b.x, b.y), radius: b.r, colour: b.colour });
   const rings: GpuRing[] = (o.lines ?? []).map((l) => ({ points: l.points.map((p) => at(p.x, p.y)), colour: l.colour, ...(l.over ? { over: true } : {}) }));

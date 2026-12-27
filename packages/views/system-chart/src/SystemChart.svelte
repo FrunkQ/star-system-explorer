@@ -1124,7 +1124,7 @@
     // A black hole gives off no light of its own: its place is dark, never a glowing ball.
     if (scene.star_then?.phase === BLACK_HOLE) return NO_LIGHT;
     const t = Number(star?.facts.find((f) => f.field === "teff_k")?.value);
-    return Number.isFinite(t) && t > 0 ? starCss(t) : "";
+    return Number.isFinite(t) && t > 0 ? starCss(t, star?.light_left) : "";
   });
   // Reading surfaces is live work, so it is status beside "About this picture" while it runs, not a note (7 Dec 2026).
   const surfaceProgress = $derived(ctx.session.seat.authority === "gm" && reading && (reading.inView || !chosenRead) ? `Reading surfaces: ${reading.done} of ${reading.of} worlds…` : "");
