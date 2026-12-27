@@ -24,6 +24,7 @@ Nobody has opened the book for these. They were read on 25 and 27 Dec 2026 on th
 |---|---|---|---|
 | Hail Mary: 47 m, 100 t empty, 1.5 g, 1,009 spin drives, three crew | the same | wiki, Hail Mary; the 47 m from a summary | |
 | Hail Mary's fuel, 2,000 t | 41,487 t, what 1.5 g all the way with a stop needs | wiki, Hail Mary | |
+| Astrophage gives off one wavelength, 25.984 micrometres (infrared) | the same, as the drives' `beam_um` | readers' highlights of the book on Goodreads; one review says 7.84 | |
 | She splits on her own cables and turns for weight, alone | the same | wiki, Hail Mary | the turn rate: 3.45 a minute is ours |
 | Blip-A: 139 m, 23 crew | the crew kept; about 300 m long, after the film | wiki, Blip-A | |
 | Blip-A's fuel, 31,000 t | 997,910 t, for our weight of the ship and 10.08 light years at 1.5 g with a stop | wiki, Blip-A | |
@@ -36,4 +37,4 @@ Nobody has opened the book for these. They were read on 25 and 27 Dec 2026 on th
 
 ## Not found anywhere we could read
 
-The tunnel between the ships. The sampler's chain, about 10 km long. Fuel shared before the ships part. The two ships ever turning together: the pack has it, and its postcard says it is not in the book as far as we know, and that the physics allows it.
+The tunnel between the ships. How strong xenonite is: the sampler's chain is xenonite and 10 km long, in a chapter summary, and no figure for its strength is given. Fuel shared before the ships part. The two ships ever turning together: the pack has it, and its postcard says it is not in the book as far as we know, and that the physics allows it.

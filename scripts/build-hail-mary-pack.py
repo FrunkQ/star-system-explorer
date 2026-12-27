@@ -353,6 +353,7 @@ def spin_drive(pid, name, length, radius, thrust, mass_t, credit, profile, push=
             "exhaust_km_s": fig(C / 1000.0, "km s-1", "its exhaust is light"),
             "fuel_j_per_kg": fig(C * C, "J kg-1", "all of the fuel's mass"),
             "mass_t": fig(mass_t, "t", "what the ship's empty weight leaves for it"),
+            "beam_um": fig(25.984, "um", "the one wavelength Astrophage gives off, in the book"),
         },
         "points": [{"id": "mount", "place": "front", "size_m": 3.0, "lines": ["propellant", "power"], "at": [length, 0, 0], "facing": [1, 0, 0]}],
         "shape": {"hint": "lathe", "length_m": length, "radius_m": radius, "profile": profile, "shape_src": "our own shape"},

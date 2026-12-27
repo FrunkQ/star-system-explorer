@@ -1327,6 +1327,13 @@
         "src": "pack choice",
         "mark": "authored",
         "why": "what the ship's empty weight leaves for it"
+       },
+       "beam_um": {
+        "v": 25.984,
+        "unit": "um",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "the one wavelength Astrophage gives off, in the book"
        }
       },
       "points": [
@@ -1437,6 +1444,13 @@
         "src": "pack choice",
         "mark": "authored",
         "why": "what the ship's empty weight leaves for it"
+       },
+       "beam_um": {
+        "v": 25.984,
+        "unit": "um",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "the one wavelength Astrophage gives off, in the book"
        }
       },
       "points": [
@@ -1543,6 +1557,13 @@
         "src": "pack choice",
         "mark": "authored",
         "why": "what the ship's empty weight leaves for it"
+       },
+       "beam_um": {
+        "v": 25.984,
+        "unit": "um",
+        "src": "pack choice",
+        "mark": "authored",
+        "why": "the one wavelength Astrophage gives off, in the book"
        }
       },
       "points": [
