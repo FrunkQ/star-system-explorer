@@ -594,7 +594,13 @@ dry_run?: boolean, writer?: string, at_s: bigint, fixture?: string, nav?: unknow
  * seconds) or `"present"` (seconds from the universe's present, as
  * a pack's `dates.count_from` declares; Sol today's do).
  */
-count_from?: string, } | { "op": "orbit_stability", system: string, bodies?: unknown[], add?: unknown[], at_s?: bigint, } | { "op": "set_campaign_now", at_s: bigint, } | { "op": "campaign_now" } | { "op": "calendar" } | { "op": "set_calendars", calendars: unknown[], shown?: string, } | { "op": "intents" } | { "op": "set_seats", seats: unknown[], at_s: bigint, } | { "op": "send_intent", seat: string, intent: unknown, at_s: bigint, check_only?: boolean, for_seat?: unknown, } | { "op": "templates" } | { "op": "create", template?: string, design?: BuiltTo, under: string, key?: string, name?: string, at_s: bigint, } | { "op": "retire", address: string, reason?: string, at_s: bigint, } | { "op": "rehost", address: string, to: string, keep?: "tidy" | "motion", at_s: bigint, } | { "op": "preview_tree", system: string, at_s: bigint, edits: unknown[], } | { "op": "split_construct", address: string, key?: string, name?: string, parts?: Array<string>, mass_kg?: number, at_s: bigint, } | { "op": "join_constructs", address: string, with: string, how?: "dock" | "undock" | "merge", at_s: bigint, } | { "op": "mount_construct", address: string, on: string, place: "front" | "behind" | "inside" | "hull" | "outside", port?: string, own_port?: string, bay?: string, along_m?: number, clock_deg?: number, stand_off_m?: number, bond?: "fixed" | "latch" | "rest", lines?: Array<string>, push_m_s?: number, 
+count_from?: string, } | { "op": "orbit_stability", system: string, bodies?: unknown[], add?: unknown[], at_s?: bigint, } | { "op": "set_campaign_now", at_s: bigint, } | { "op": "campaign_now" } | { "op": "calendar" } | { "op": "set_calendars", calendars: unknown[], shown?: string, } | { "op": "intents" } | { "op": "set_seats", seats: unknown[], at_s: bigint, } | { "op": "send_intent", seat: string, intent: unknown, at_s: bigint, check_only?: boolean, for_seat?: unknown, } | { "op": "templates" } | { "op": "create", template?: string, design?: BuiltTo, under: string, key?: string, name?: string, 
+/**
+ * Who knows of it from its first moment: `gm_only`, and no player
+ * does until they are shown it; or the address of a thing already
+ * there, and it is as known as that. Left out, as what it is under.
+ */
+known?: string, at_s: bigint, } | { "op": "retire", address: string, reason?: string, at_s: bigint, } | { "op": "rehost", address: string, to: string, keep?: "tidy" | "motion", at_s: bigint, } | { "op": "preview_tree", system: string, at_s: bigint, edits: unknown[], } | { "op": "split_construct", address: string, key?: string, name?: string, parts?: Array<string>, mass_kg?: number, at_s: bigint, } | { "op": "join_constructs", address: string, with: string, how?: "dock" | "undock" | "merge", at_s: bigint, } | { "op": "mount_construct", address: string, on: string, place: "front" | "behind" | "inside" | "hull" | "outside", port?: string, own_port?: string, bay?: string, along_m?: number, clock_deg?: number, stand_off_m?: number, bond?: "fixed" | "latch" | "rest", lines?: Array<string>, push_m_s?: number, 
 /**
  * CM2: write it `authored` when the flight logs have the two craft
  * further apart than a capture allows (it is then made, with a note).
@@ -744,7 +750,19 @@ sheet?: Record<string, unknown>,
 /**
  * `catalogued` (the default: measured) or `authored` (made up).
  */
-evidence?: string, apply?: boolean, } | { "op": "make_thing", address: string, level: string, facts: Record<string, unknown>, } | { "op": "campaign_tags" } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, at_s: bigint, } | { "op": "hold_dressing", candidate: string, held?: boolean, } | { "op": "name_sample", scheme: string, kind: string, layer?: string, count?: number, start?: number, seed?: string, 
+evidence?: string, apply?: boolean, } | { "op": "make_thing", address: string, level: string, facts: Record<string, unknown>, 
+/**
+ * Who knows of it from its first moment: `gm_only`, and no player
+ * does until they are shown it; or the address of a thing already
+ * there, and it is as known as that. Left out, as what it is under.
+ */
+known?: string, } | { "op": "campaign_tags" } | { "op": "read_matter", table?: string, id?: string, } | { "op": "phase_at", substance: string, p_pa: number, t_k: number, } | { "op": "read_reach", constant: string, value?: number, } | { "op": "dressing", scope: string, at_s?: bigint, } | { "op": "adopt_dressing", candidate: string, name?: string, 
+/**
+ * Who knows of it from its first moment: `gm_only`, and no player
+ * does until they are shown it; or the address of a thing already
+ * there, and it is as known as that. Left out, as what it is under.
+ */
+known?: string, at_s: bigint, } | { "op": "hold_dressing", candidate: string, held?: boolean, } | { "op": "name_sample", scheme: string, kind: string, layer?: string, count?: number, start?: number, seed?: string, 
 /**
  * The parent's name, for forms that follow it.
  */
