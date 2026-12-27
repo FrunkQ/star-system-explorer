@@ -24,7 +24,7 @@ Nothing here is staged. A beat SSE4 cannot do truly has no card until it can; it
 | 4 | The Blip-A | `blip-a` | |
 | 5 | The Blip-A comes over and the two join | none | ships that join on screen |
 | 6 | The Hail Mary splits and turns for weight | `spinning` | the spin-up as a move: the same |
-| 7 | The two made fast, then turning together | `docked`, `turning-together` | the line going out as a move: the same |
+| 7 | The two made fast; then, as in the film, the Hail Mary lets out her line and spins, the Blip-A matches her and the tube joins again | `docked`, `turning-together` | the moves between: letting go, spinning up, matching and joining again while turning, the same |
 | 8 | Astrophage, built as blocks | none | Orac's second showcase (ND9). The blocks go into this pack, ready made, under `provides` beside the fuel |
 | 9 | Adrian | `adrian` | |
 | 10 | The sampler let down on its chain | none | the line let out into air (LN1); the living part, ND9 |

@@ -21,7 +21,7 @@ const CARDS = [
   ship("blip-a", "The Blip-A", "blip-a", "Someone else is here. Racks of xenonite rods round a dark hull, and not one light on her: her crew have no eyes."),
   ship("spinning", "Turning for weight", "hail-mary", "To work in the laboratory, the Hail Mary splits on her own cables and turns, 3.45 times a minute, for one g.", { state: "turning", closer: 1 }),
   ship("docked", "Two ships, made fast", "docked-pair", "The Hail Mary alongside the Blip-A on a short gangway: a human and an Eridian, with one problem between them.", { state: "whole", closer: 7 }),
-  ship("turning-together", "Turning together", "docked-pair", "The line is out and both ships turn as one, for Earth's weight in the laboratory. Not in the book, as far as we know. The physics allows it.", { state: "turning", closer: 4 }),
+  ship("turning-together", "Turning together", "docked-pair", "As in the film: the Hail Mary lets out her line and spins, the Blip-A matches her, and the tube between them joins again. Now both turn as one, for Earth's weight in the laboratory.", { state: "turning", closer: 4 }),
   world("adrian", "Adrian", "tau_ceti", "Adrian", "Green with Taumoeba and streaked dark red with the Astrophage it eats. The answer is in that air, where the pressure is a fiftieth of Earth's.", { weather: true }),
   ship("beetle", "A beetle", "beetle", "John, Paul, George and Ringo: four of these carry the answer home. Half a metre long and nearly all fuel.", { closer: 2 }),
   world("forty-eridani", "40 Eridani", "40_eridani", null, "Rocky's star, and the two small ones that go round it far out. Erid is the innermost world; Threeworld, the third, is where this star's Astrophage goes to breed."),

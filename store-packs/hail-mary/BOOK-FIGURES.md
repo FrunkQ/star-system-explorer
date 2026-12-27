@@ -37,4 +37,8 @@ Nobody has opened the book for these. They were read on 25 and 27 Dec 2026 on th
 
 ## Not found anywhere we could read
 
-The tunnel between the ships. How strong xenonite is: the sampler's chain is xenonite and 10 km long, in a chapter summary, and no figure for its strength is given. Fuel shared before the ships part. The two ships ever turning together: the pack has it, and its postcard says it is not in the book as far as we know, and that the physics allows it.
+How strong xenonite is: the sampler's chain is xenonite and 10 km long, in a chapter summary, and no figure for its strength is given. Fuel shared before the ships part.
+
+## From the film
+
+The two ships turning together, after they first meet: the Hail Mary lets out her line and spins, the Blip-A matches her, and the tube joins again (Alex, 27 Dec 2026). The turn rate and the length of the line are ours.
