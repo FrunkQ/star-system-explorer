@@ -156,6 +156,7 @@ test("a rock hides its own bump in the ground, and its broken faces are flat how
       const [x, y, z] = [p[v]!, p[v + 1]!, p[v + 2]!];
       assert.ok(Math.abs(Math.hypot(m[v]!, m[v + 1]!, m[v + 2]!) - 1) < 1e-6);
       assert.ok(z >= -ROCK_FOOT - 1e-6 && Math.hypot(x, y, z) < 2.3);
+      if (z < -1e-3) assert.ok(Math.abs(m[v + 2]!) < 1e-6 || Math.hypot(x, y) < 1e-6, `shape ${s}: a side under the ground's level stands upright: ${m[v + 2]}`);
       if (z <= 0.05) continue;
       // Outside the stamp (or as near as the worn edges bring it).
       const q = Math.abs(x) ** pow + Math.abs(y) ** pow;

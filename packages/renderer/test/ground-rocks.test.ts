@@ -248,3 +248,18 @@ test("on a slope the ground's own bump never stands out over the upright rock dr
   assert.ok(middle(out) < 0.05, `the ground over the rock: ${middle(out)}`);
   assert.ok(under.sort((p, q) => p - q)[Math.floor(under.length * 0.02)]! > -ROCK_FOOT, `the ground under the foot: ${under[0]}`);
 });
+
+test("where rocks lie over each other the ground stands no higher than the highest of them", () => {
+  const s = setup();
+  const c = new GroundClipmap({ ...s, n: 255, character: rocky(s, 400, 400) });
+  c.update(0, 0);
+  const near = c.rocksNear(0, 0, 4000).filter((r) => stampWeight(r.rock.d, c.spacing(c.levelAt(r.x, r.y))) === 1);
+  let shared = 0;
+  for (const r of near) {
+    const tops = near.map((o) => [o.z, rockProfile(o.rock, o.rock.cos * (r.x - o.x) + o.rock.sin * (r.y - o.y), -o.rock.sin * (r.x - o.x) + o.rock.cos * (r.y - o.y))] as const).filter(([, up]) => up > 0);
+    if (tops.length > 1) shared++;
+    const top = Math.max(...tops.map(([z, up]) => z + up));
+    assert.ok(c.heightAt(r.x, r.y) < top + 0.1 * r.rock.h + 0.01, `${c.heightAt(r.x, r.y) - top} m over a rock ${r.rock.h} m high`);
+  }
+  assert.ok(shared > 10, `${shared} rocks lie over another`);
+});

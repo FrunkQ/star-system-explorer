@@ -64,6 +64,11 @@ renderer; the kernel's rock draw reads its sample as the renderer's now does (a 
   nothing of it was drawn, while the quality label said all was well. The online checks do not draw True, so only
   `surface.e2e` run by hand or on the PC counts them. The caves' three pictures are now one, and the count is 15. Run that
   test after any merge that adds a texture to the ground, its air or its weather.
+- A stone's foot is the bare ground on one level fixed by the stone's width (`footLevel`). Its shape and its bump are worked
+  at different times, and read from whichever level was drawn they stood at different heights. Where stones overlap the
+  ground takes the highest, not the sum, and its bump keeps a node inside the stone's edge (else teeth round its foot).
+- A flat stone on a slope shows its side under the ground's level: that side's normal must be level, or it is coloured
+  and grained as a top (one brown stone with streaks down it).
 
 ## Left
 

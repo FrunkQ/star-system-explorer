@@ -25,7 +25,7 @@ import { bounceOf, MID_VARY, sunVisOf, type GroundLight } from "./gpu-ground.ts"
 import { FACE_HURST, FACE_PIXELS, FACE_SLOPE, groundCover, wallAlong, type Relief } from "./gpu-relief.ts";
 import type { GroundClipmap, NearRock } from "./ground-clipmap.ts";
 import { STRUCTURE } from "./ground-materials.ts";
-import { ROCK_SHAPES } from "./ground-rocks.ts";
+import { CELL_LO, ROCK_SHAPES } from "./ground-rocks.ts";
 import { mix32, unit24 } from "./place-noise.ts";
 import { inHole } from "./ground-solids.ts";
 
@@ -152,6 +152,9 @@ export function rockShapes(detail = ROCK_DETAIL): RockShape[] {
         }
         grow = Math.max(grow, lo / r);
       }
+      // A side under the ground's level stands upright, however the face over it leans (kept leaning, it was coloured and
+      // grained as a top: brown, with streaks down it, where a slope leaves it bare).
+      if (under) n[2] = 0;
       const nl = Math.hypot(n[0]!, n[1]!, n[2]!);
       normals.set(nl > 0 ? [n[0]! / nl, n[1]! / nl, n[2]! / nl] : [0, 0, -1], v * 3);
     }
@@ -168,6 +171,8 @@ interface Placed {
   y: number;
   up: number;
   widths: number;
+  /** Levels of ground then filled, up to the one its smallest rock stands on. */
+  deep: number;
   count: number;
   kept: Float32Array;
   key: Float64Array;
@@ -307,6 +312,9 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
   let widths = SHAPE_REACH;
   let version = 0;
 
+  /** The levels filled now that class k's rocks stand on: when more are, they have moved a little. */
+  const deepFor = (c: GroundClipmap, k: number): number => Math.min(c.filledLevels, c.footLevel((c.s.spacing_m / 2 ** k) * CELL_LO) + 1);
+
   /** The rocks of class k round the eye, then every class's nearest for their size into the buffers. Stops at each `yield`. */
   function* placing(c: GroundClipmap, k: number, eye: readonly [number, number], up: number, sun: [number, number, number], sun_radius: number): Generator<void, void, void> {
     // Sunlight worked for a rock holds until the sun or the ground moves.
@@ -315,6 +323,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
     if (was) for (let q = 0; q < was.count; q++) if (!Number.isNaN(was.sun[q]!)) known.set(was.key[q]!, was.sun[q]!);
     stale.delete(k);
     const [version0, sun0] = [c.levels[0]!.version, lastSun];
+    const deep = deepFor(c, k);
     const R = c.s.radius_m;
     // No rock over a hole a true 3D piece cuts in the ground (a cave's opening, ground-solids.ts): it would float.
     const holes = c.s.holes ?? [];
@@ -349,7 +358,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       }
       yield;
     }
-    byClass.set(k, { x: eye[0], y: eye[1], up, widths, count: key.length, kept: Float32Array.from(kept), key: Float64Array.from(key), rank: Float32Array.from(rank), shape: Uint8Array.from(shape), at: Float64Array.from(at), sun: Float32Array.from(lit) });
+    byClass.set(k, { x: eye[0], y: eye[1], up, widths, deep, count: key.length, kept: Float32Array.from(kept), key: Float64Array.from(key), rank: Float32Array.from(rank), shape: Uint8Array.from(shape), at: Float64Array.from(at), sun: Float32Array.from(lit) });
     // The ground or the sun moved on meanwhile: this class takes its turn again.
     if (c.levels[0]!.version !== version0 || lastSun !== sun0) stale.add(k);
     yield;
@@ -465,7 +474,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
             const reach = widths * (c.s.spacing_m / 2 ** k) / 3;
             if (reach < SHAPE_FROM_M * widths) continue;
             const was = byClass.get(k);
-            const moved = !was ? Infinity : stale.has(k) ? 1e9 : was.widths < widths * 0.8 ? 1 : Math.hypot(eye[0] - was.x, eye[1] - was.y, up - was.up) / reach;
+            const moved = !was ? Infinity : stale.has(k) ? 1e9 : was.widths < widths * 0.8 || was.deep < deepFor(c, k) ? 1 : Math.hypot(eye[0] - was.x, eye[1] - was.y, up - was.up) / reach;
             if (moved > worst) ((worst = moved), (pick = k));
           }
           if (pick < 0) break;
@@ -477,7 +486,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       group.position.set(-eye[0], -eye[1], -eye[2]);
       uEye.value.set(eye[0], eye[1], eye[2]);
       // Still to do: a class on its way, marked stale (the sun moved, the ground changed) or never placed.
-      busy = job !== null || stale.size > 0 || c.rockClasses.some((k) => c.s.spacing_m / 2 ** k / 3 >= SHAPE_FROM_M && !byClass.has(k));
+      busy = job !== null || stale.size > 0 || c.rockClasses.some((k) => c.s.spacing_m / 2 ** k / 3 >= SHAPE_FROM_M && (byClass.get(k)?.deep ?? -1) < deepFor(c, k));
       let n = 0;
       for (const m of meshes) n += m.count;
       return n;

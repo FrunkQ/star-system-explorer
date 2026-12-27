@@ -246,6 +246,8 @@ export interface Level {
   h: Float64Array;
   /** The landforms' stamp on each node, m (drawn and walked on; never read by the next level's bake). */
   lf: Float32Array;
+  /** The rocks' part of `lf`, m. */
+  rk: Float32Array;
   /** Whether this level holds anything yet. */
   filled: boolean;
   /** Bumped whenever nodes change (the GPU re-uploads the level). */
@@ -327,7 +329,7 @@ export class GroundClipmap {
     this.face = faceOfDir(this.frame.up).face;
     this.N0 = 2 ** setup.level * setup.samples;
     const nn = setup.n * setup.n;
-    this.levels = Array.from({ length: setup.levels }, (_, k) => ({ k, ox: 0, oy: 0, h: new Float64Array(nn), lf: new Float32Array(nn), filled: false, version: 0 }));
+    this.levels = Array.from({ length: setup.levels }, (_, k) => ({ k, ox: 0, oy: 0, h: new Float64Array(nn), lf: new Float32Array(nn), rk: new Float32Array(nn), filled: false, version: 0 }));
     this.look = new Float32Array(nn * 4);
     this.grain = new Float32Array(nn * 4);
     this.material = new Uint8Array(nn);
@@ -1007,6 +1009,8 @@ export class GroundClipmap {
     const sc = 2 ** k;
     const classes = this.rockClasses.filter((c) => stampWeight((this.s.spacing_m / 2 ** c) * CELL_HI, sp) > 0);
     if (!classes.length) return;
+    // Where rocks lie over each other the ground is lifted to the highest, not by their sum, which stood out over them all.
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) L.rk[mod(j, n) * n + mod(i, n)] = 0;
     const rocks = this.rocksIn(x0 / sc, y0 / sc, x1 / sc, y1 / sc, classes);
     for (const r of rocks) {
       const w = stampWeight(r.d, sp);
@@ -1015,7 +1019,11 @@ export class GroundClipmap {
       const unit = Math.min(Math.hypot(J[0], J[2]), Math.hypot(J[1], J[3]));
       // The rock's reach in level-k nodes (its long half-axis, with room for the face's stretch).
       const reach = ((r.a / 2) / unit) * sc * 1.1 + 1;
-      const foot = this.rockFoot(r, k);
+      const foot = this.rockFoot(r);
+      // The ground falls from the last node on a rock to the first one off it, so its bump keeps a node inside the rock's
+      // edge (at most a third of the way in), or that fall stands out round the drawn shape as teeth.
+      const inside = (axis: number) => 1 / Math.max(2 / 3, 1 - (2 * unit) / (sc * axis));
+      const [in_a, in_b] = [inside(r.a), inside(r.b)];
       const ci = r.px * sc;
       const cj = r.py * sc;
       const i0 = Math.max(x0, Math.floor(ci - reach));
@@ -1029,14 +1037,19 @@ export class GroundClipmap {
           const di = (i - ci) / sc;
           const ex = J[0] * di + J[1] * dj;
           const ny = J[2] * di + J[3] * dj;
-          const z = rockProfile(r, r.cos * ex + r.sin * ny, -r.sin * ex + r.cos * ny);
+          const z = rockProfile(r, (r.cos * ex + r.sin * ny) * in_a, (-r.sin * ex + r.cos * ny) * in_b);
           if (z > 0) {
             const q = row + mod(i, n);
-            L.lf[q] = L.lf[q]! + w * rockLift(z, foot + z - L.h[q]!);
+            L.rk[q] = Math.max(L.rk[q]!, w * rockLift(z, foot + z - L.h[q]! - L.lf[q]!));
           }
         }
       }
     }
+    for (let j = y0; j <= y1; j++)
+      for (let i = x0; i <= x1; i++) {
+        const q = mod(j, n) * n + mod(i, n);
+        L.lf[q] = L.lf[q]! + L.rk[q]!;
+      }
   }
 
   /**
@@ -1065,9 +1078,26 @@ export class GroundClipmap {
     return out;
   }
 
-  /** The bare ground a rock drawn at level k stands on: at its middle, one level coarser, which every level-k node round it can read. */
-  private rockFoot(r: Rock, k: number): number {
-    return this.heightAtNode(r.px, r.py, Math.max(0, k - 1), Number.NaN, Number.NaN, true);
+  /** The finest level too coarse to show a rock `d_m` wide (`stampWeight`): the one whose ground it stands on. */
+  footLevel(d_m: number): number {
+    let k = 0;
+    while (k + 1 < this.levels.length && stampWeight(d_m, this.spacing(k + 1)) <= 0) k++;
+    return k;
+  }
+
+  /** How many levels, from the coarsest, hold ground now. */
+  get filledLevels(): number {
+    let k = 0;
+    while (k < this.levels.length && this.levels[k]!.filled) k++;
+    return k;
+  }
+
+  /**
+   * The ground a rock stands on, without any rock's bump: at its middle, on `footLevel`. The same whichever level it is
+   * drawn on and from wherever it is seen, so its bump and its shape, worked at different times, always meet.
+   */
+  private rockFoot(r: Rock): number {
+    return this.heightAtNode(r.px, r.py, this.footLevel(r.d), Number.NaN, Number.NaN, true);
   }
 
   /** `rocksNearIn` a row of cells at a time (the array is used again for the next row), so a frame can stop between rows. */
@@ -1094,13 +1124,7 @@ export class GroundClipmap {
         const x = lx + eye_x;
         const y = ly + eye_y;
         if ((cut && cut.at(x, y) > 0) || this.cleared(x, y, r.d / 2)) continue;
-        const k = this.levelAtNode(r.px, r.py);
-        if (k < 0) continue;
-        // It stands on its foot, and on whatever other rock lies under its middle.
-        const foot = this.rockFoot(r, k);
-        const bare = this.heightAtNode(r.px, r.py, k, x, y, true);
-        const own = stampWeight(r.d, this.spacing(k)) * rockLift(r.h, foot + r.h - bare);
-        const z = foot + this.heightAtNode(r.px, r.py, k, x, y) - bare - own;
+        const z = this.rockFoot(r);
         if (!Number.isFinite(z)) continue;
         const q0 = mod(Math.round(r.py), n) * n + mod(Math.round(r.px), n);
         out.push({ rock: r, x, y, z, q0, rank: dist / r.d });
@@ -1170,7 +1194,7 @@ export class GroundClipmap {
     for (let k = Math.min(finest, this.levels.length - 1); k >= 0; k--) {
       const px = p0x * 2 ** k;
       const py = p0y * 2 ** k;
-      if (this.holds(k, px, py)) return bilinear(this.levels[k]!.h, this.s.n, px, py) + (this.onTop && !bare ? bilinear(this.levels[k]!.lf, this.s.n, px, py) : 0) - (bare ? 0 : (this.s.cut?.at(x, y) ?? 0));
+      if (this.holds(k, px, py)) return bilinear(this.levels[k]!.h, this.s.n, px, py) + (this.onTop ? bilinear(this.levels[k]!.lf, this.s.n, px, py) - (bare ? bilinear(this.levels[k]!.rk, this.s.n, px, py) : 0) : 0) - (bare ? 0 : (this.s.cut?.at(x, y) ?? 0));
     }
     return Number.NaN;
   }
