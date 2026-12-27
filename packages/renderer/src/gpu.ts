@@ -379,12 +379,12 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     return m;
   };
   // PQ-CL1: the cloud decks as cover (gpu-cloud-decks.ts), one material per world, new decks laid into it.
-  const deckMats = new Map<string, { m: DeckMaterial; n: number }>();
-  const deckMat = (key: string, d: CloudDecks, next: CloudDecks | null, time: DeckTime | undefined, id: string) => {
+  const deckMats = new Map<string, { m: DeckMaterial; n: number; shell: AirShell | null }>();
+  const deckMat = (key: string, d: CloudDecks, next: CloudDecks | null, time: DeckTime | undefined, id: string, air: { shape: AirShape; shell: AirShell } | null) => {
     let e = deckMats.get(key);
-    if (e && (e.n !== d.layers.length || (next && next.layers.length !== d.layers.length))) (e.m.dispose(), deckMats.delete(key), (e = undefined));
+    if (e && (e.shell !== (air?.shell ?? null) || e.n !== d.layers.length || (next && next.layers.length !== d.layers.length))) (e.m.dispose(), deckMats.delete(key), (e = undefined));
     if (!e) {
-      e = { m: makeDeckMaterial(d), n: d.layers.length };
+      e = { m: makeDeckMaterial(d, air), n: d.layers.length, shell: air?.shell ?? null };
       // Render-mining item 1: the tops' own light (relief, lit past the ground's terminator, thin cloud's forward glow).
       shadeOf(id).wear(e.m.material, undefined, e.m.cloud);
       deckMats.set(key, e);
@@ -936,12 +936,17 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           pp.scale.setScalar(it.radius);
           scene.add(pp);
         }
+        // OB1: the decks stand in the air at their own height, so they are drawn after its shell and lay over themselves
+        // only the air above them; where a haze hangs over them (no `above`), or there is no air, they go under it all.
+        const airOver = o.light && it.air && !it.shines && it.emit === undefined ? it.air : null;
+        if (airOver && !shells.has(airOver.key)) shells.set(airOver.key, makeAirShell(airOver.shape, airOver.luts));
         if (lit && it.clouds?.texture.decks) {
-          const dm = new Mesh(globeFor(disc_px, dist, it.radius), deckMat(`${it.clouds.key}|decks`, it.clouds.texture.decks, it.clouds.next ?? null, it.clouds.time, it.id));
+          const stands = airOver?.shape.above ? { shape: airOver.shape, shell: shells.get(airOver.key)! } : null;
+          const dm = new Mesh(globeFor(disc_px, dist, it.radius), deckMat(`${it.clouds.key}|decks`, it.clouds.texture.decks, it.clouds.next ?? null, it.clouds.time, it.id, stands));
           dm.position.copy(m.position);
           dm.quaternion.copy(m.quaternion);
           dm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
-          dm.renderOrder = 0.25;
+          dm.renderOrder = stands ? 1.25 : 0.25;
           scene.add(dm);
           dress.set(dm, { of: m, what: "clouds" });
         }
@@ -963,9 +968,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           scene.add(cm);
           dress.set(cm, { of: m, what: "clouds" });
         }
-        if (o.light && it.air && !it.shines && it.emit === undefined) {
-          let sh = shells.get(it.air.key);
-          if (!sh) shells.set(it.air.key, (sh = makeAirShell(it.air.shape, it.air.luts)));
+        if (o.light && airOver) {
+          const sh = shells.get(airOver.key)!;
           const toStar: Vec3 = o.light.at ? [o.light.at[0] - it.rel[0], o.light.at[1] - it.rel[1], o.light.at[2] - it.rel[2]] : (o.light.from ?? [0, 0, 1]);
           // The point light's strength (3), as the lit globe gets.
           // The shell wears the globe's turn and stretch (a giant's flattening, a locked moon's stretch): a round shell

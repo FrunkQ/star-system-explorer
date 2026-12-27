@@ -18,7 +18,7 @@ import type { TrueTexture } from "../true-look.ts";
 export const WARM_PX = 192;
 
 /** An Earth-like air (Rayleigh and a thin haze): any air's shell has the same shader. */
-const AIR: AirShape = { beta: [0.037, 0.086, 0.21], scale_height: 1.3e-3, haze: { tau: 0.1, albedo: [0.9, 0.9, 0.9], g: 0.7 } };
+const AIR: AirShape = { beta: [0.037, 0.086, 0.21], scale_height: 1.3e-3, haze: { tau: 0.1, albedo: [0.9, 0.9, 0.9], g: 0.7 }, above: { step_m: 8000, share: [1, 0.35, 0.1, 0.03] } };
 
 const flat = (n: number, v = 128): Uint8Array => new Uint8Array(n * 4).fill(v);
 const map = (): TrueTexture => ({ width: 4, height: 2, data: flat(8), mean: [128, 128, 128] });

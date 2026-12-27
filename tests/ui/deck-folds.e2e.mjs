@@ -62,6 +62,16 @@ try {
     const lok = li.pastTerminator >= 0.001 && li.deepNight <= 0.0005 && li.deepNightNoRadius <= 0.0005;
     console.log(`${lok ? "ok" : "FAIL"} ${label} cloud tops past the terminator: ${li.pastTerminator.toFixed(4)} lit within the dip, ${li.deepNight.toFixed(4)} beyond it, ${li.deepNightNoRadius.toFixed(4)} with no radius given`);
     if (!lok) failed = true;
+    // OB1 (detail.ts airCheck): a deck seen from above keeps what the air over its own top lets through, to 1 in 100.
+    // Drawn under the whole air, a top at 8 km kept 0.67 of its blue where it should keep 0.86.
+    const aok = ["ground", "high"].every((k) => out.air[k].every((x, i) => Math.abs(x - out.air[`${k}Want`][i]) <= 0.01));
+    const three = (v) => v.map((x) => x.toFixed(3)).join(" ");
+    console.log(`${aok ? "ok" : "FAIL"} ${label} cloud through the air above it: at the ground ${three(out.air.ground)} (worked out ${three(out.air.groundWant)}), at 8 km ${three(out.air.high)} (worked out ${three(out.air.highWant)})`);
+    if (!aok) failed = true;
+    // OB1 (detail.ts blockCheck): the light on the tops is smooth, not in blocks of two by two pixels.
+    const bok = out.blocks.inside > 0 && out.blocks.inside >= 0.9 * out.blocks.across;
+    console.log(`${bok ? "ok" : "FAIL"} ${label} light on the tops: steps of ${out.blocks.inside.toFixed(5)} inside a block of two by two, ${out.blocks.across.toFixed(5)} between blocks`);
+    if (!bok) failed = true;
     // A far world through a long lens (detail.ts farCheck): the deck never loses to its own ground in the depth buffer.
     const fok = out.far.holes <= 0.005;
     console.log(`${fok ? "ok" : "FAIL"} ${label} far world through a long lens: ${(100 * out.far.holes).toFixed(2)}% of the disc shows holes in full cloud`);

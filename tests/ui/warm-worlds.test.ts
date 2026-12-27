@@ -120,6 +120,28 @@ test("while the page is busy only the chosen world is drawn; the rest wait; a st
   assert.equal(pauses, 3);
 });
 
+test("OB1: a world coming into view between a warmed world's ground and its True look goes first", async () => {
+  const f = fakeSession({ id: "between" });
+  const ctx = { session: f.session } as never;
+  let pauses = 0;
+  const built: string[] = [];
+  const run = warmWorlds(ctx, "s", sol, {
+    stopped: () => built.length >= 1,
+    // Quiet until the first world's ground is asked for; then a world in view is read, for three looks at the clock.
+    mayRead: () => f.asked.length === 0 || pauses >= 3,
+    pause: async () => {
+      pauses++;
+      assert.deepEqual(f.asked, ["mercury"], "its True look waits");
+    },
+    selected: () => null,
+    count: 1,
+    built: (a) => built.push(a),
+  });
+  assert.equal(await run, 1);
+  assert.equal(pauses, 3);
+  assert.deepEqual(f.asked, ["mercury", "mercury"], "then it is read");
+});
+
 test("while a live view holds background work (Land), nothing is drawn, not even the chosen world; let go, it carries on", async () => {
   const f = fakeSession({ id: "held" });
   const ctx = { session: f.session } as never;

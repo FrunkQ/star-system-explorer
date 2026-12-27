@@ -32,6 +32,28 @@ export interface AirShape {
     /** GU1: grains with a measured size, two lobes per colour (ground-air.ts `grainPhase`); absent, the grey `g` lobe. */
     phase?: { fd: [number, number, number]; gd: [number, number, number]; gb: number };
   };
+  /**
+   * OB1: how much of this air lies above each height, a share for every `step_m` from the ground, so a cloud deck is
+   * seen and lit through the air above it alone (`heightInAir`). A share past 1 is a deck below all the air this
+   * shape counts. Absent where a haze hangs over the decks: they are then drawn under the whole air, as the ground is.
+   */
+  above?: { step_m: number; share: number[] };
+}
+
+/**
+ * Where a cloud top `z_m` metres up stands in this air, in the world's radii: the height at which the shape's even
+ * thinning (e^(-h/H)) leaves the share of air above it that the real air does. A cold high air is thinner than that
+ * thinning says and an air counted only from its clouds up starts at them, so it is the air over the cloud that is
+ * kept, not the metres. Between the ground and the top of the shell; the ground where the shape does not say.
+ */
+export function heightInAir(a: AirShape, z_m: number): number {
+  const t = a.above;
+  if (!t || !t.share.length || !(z_m > 0)) return 0;
+  const i = z_m / t.step_m;
+  const j = Math.floor(i);
+  const at = t.share[j] ?? 0;
+  const share = at + ((t.share[j + 1] ?? 0) - at) * (i - j);
+  return a.scale_height * Math.min(TOP_H, Math.max(0, share > 0 ? -Math.log(share) : TOP_H));
 }
 
 /** The haze's extinction at the ground per radius (its vertical depth over the scale height), 0 with none. */
@@ -95,6 +117,20 @@ export function shellSpan<S>(n: Ops<S>, b: S, oo: S, camBack: S, top: S): { tIn:
   const hit = n.mul(n.step(n.k(0), discG), n.step(tIn, tG));
   const tEnd = n.min(tOut, n.add(n.mul(tG, hit), n.mul(n.k(1e9), n.sub(n.k(1), hit))));
   return { tIn, tEnd };
+}
+
+/**
+ * OB1: the view ray's way through the air down to a cloud top `low` radii from the world's centre, as `shellSpan` to
+ * the ground. A ray that passes beside that height (the deck's own shell stands a little higher than its cloud) ends
+ * at its lowest point, where the cloud it shows would be.
+ */
+export function cloudSpan<S>(n: Ops<S>, b: S, oo: S, camBack: S, top: S, low: S): { tIn: S; tEnd: S } {
+  const nb = n.sub(n.k(0), b);
+  const bb = n.mul(b, b);
+  const rootTop = n.sqrt(n.max(n.sub(bb, n.sub(oo, n.mul(top, top))), n.k(0)));
+  const tIn = n.max(n.sub(nb, rootTop), n.sub(n.k(0), camBack));
+  const tLow = n.sub(nb, n.sqrt(n.max(n.sub(bb, n.sub(oo, n.mul(low, low))), n.k(0))));
+  return { tIn, tEnd: n.max(tIn, tLow) };
 }
 
 /**
