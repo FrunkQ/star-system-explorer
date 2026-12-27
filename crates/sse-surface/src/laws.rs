@@ -37,12 +37,13 @@ pub(crate) fn run(id: &str, x: &[f64]) -> f64 {
 #[derive(Clone)]
 pub(crate) struct Fixed(Arc<FixedLaw>);
 
-impl Fixed {
-    fn new(id: &str, inputs: &[Option<f64>]) -> Self {
-        let law = held(id).fixed(inputs);
-        Fixed(Arc::new(law.unwrap_or_else(|e| panic!("{e}"))))
-    }
+/// The block held with these inputs fixed and the rest (`None`) left free.
+fn law(id: &str, inputs: &[Option<f64>]) -> Fixed {
+    let law = held(id).fixed(inputs);
+    Fixed(Arc::new(law.unwrap_or_else(|e| panic!("{e}"))))
+}
 
+impl Fixed {
     /// Its answer at the inputs left free, in port order (0 where the block
     /// refuses them, as [`ask`]).
     pub(crate) fn ask(&self, free: &[f64]) -> f64 {
@@ -64,7 +65,7 @@ impl std::fmt::Debug for Fixed {
 /// makes and how fast it fades are the burst's own.
 pub(crate) fn burst_count(start: f64, total: f64, efold: f64) -> Fixed {
     let x = [None, Some(start), Some(total), Some(efold)];
-    Fixed::new("sse.crater.burst_count", &x)
+    law("sse.crater.burst_count", &x)
 }
 
 /// The laws every crater draw asks, held together. They belong to the
@@ -90,8 +91,8 @@ impl CraterLaws {
     pub(crate) fn take(s: &ImpactSettings) -> Self {
         let (small, large) = (Some(s.sfd_slope_small), Some(s.sfd_slope_large));
         CraterLaws {
-            moon: Fixed::new("sse.crater.moon_count", &s.moon_clock()),
-            size: Fixed::new(
+            moon: law("sse.crater.moon_count", &s.moon_clock()),
+            size: law(
                 "sse.crater.size_law",
                 &[None, small, large, Some(s.sfd_break_km)],
             ),

@@ -584,7 +584,7 @@ pub fn shield_height(sh: &Shield, v: [f64; 3], radius_km: f64) -> f64 {
 }
 
 impl ImpactSettings {
-    /// What `sse.crater.moon_count` takes, its date left free.
+    /// The Moon's clock's settings, its date left free.
     pub(crate) fn moon_clock(&self) -> [Option<f64>; 5] {
         let s = self;
         let set = [s.chron_a, s.chron_b, s.chron_c, s.chron_ref_gyr].map(Some);

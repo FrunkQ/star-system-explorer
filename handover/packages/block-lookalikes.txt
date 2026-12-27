@@ -56,6 +56,7 @@ crates/sse-small/src/comet.rs::onset_au sse.dynamo.onset where a comet wakes; th
 crates/sse-surface/src/ocean_cover.rs::sea_ice_share sse.climate.sea_ice_share runs the block through ice_share_about
 crates/sse-surface/src/impacts.rs::impacts sse.cave.tube_forming 1.0001 keeps the largest crater drawn just over the smallest listed
 crates/sse-surface/src/impacts.rs::impacts sse.chance.mean_even_in_log 1.0001 keeps the largest crater drawn just over the smallest listed
+crates/sse-surface/src/impacts.rs::moon_count sse.crater.moon_count asks the block, held by crates/sse-surface/src/laws.rs
 crates/sse-surface/src/laws.rs::* * holds the ground's blocks for its loops: each function asks the block it is named after
 crates/sse-weather/src/eddies.rs::convected_flux sse.dynamo.convected_flux runs sse.weather.plume_count
 crates/sse-survey/src/lib.rs::period sse.tides.period runs sse.orbit.period; the block is the time between tides
@@ -66,4 +67,6 @@ crates/sse-nav/src/lib.rs::reserve sse.base.reserve the default share of propell
 crates/sse-climate/src/air_heat.rs::adiabat_top sse.weather.adiabat_top steps up in metres through air whose heat capacity changes with temperature, to a height; the block gives a pressure on one dry adiabat
 crates/sse-surface/src/survey.rs::day_hours sse.weather.thunder_heard the hours in a year by chance; it reads a locked world's day off its orbit
 crates/sse-weather/src/eddies.rs::speed sse.convection.speed runs sse.weather.cascade_speed, the wind round an eddy of one size
+crates/sse-weather/src/eddies.rs::speed sse.plate.speed the wind round an eddy, not a plate of crust
+crates/sse-weather/src/formations.rs::speed sse.plate.speed a wind's speed, not a plate of crust
 crates/sse-weather/src/formations.rs::speed sse.convection.speed the length of a wind's two parts, geometry
