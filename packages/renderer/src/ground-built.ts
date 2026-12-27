@@ -572,7 +572,7 @@ export function lifted(m: BuiltModel, levels: readonly number[]): { positions: F
 export interface BuiltOnGround {
   readonly group: Group;
   /** The things to draw and how each stands; `lit` lights their lamps at `lamp_rgb` radiance for a lamp `lamp_r_m` in radius.
-   * `library` gives the plates and grime over their paint (absent: plain). `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
+   * `library` gives the wall panels over their paint (absent: plain). `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
   set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }, soil?: V3 | null, library?: Library | null): void;
   /** `t_s` is the lamps' clock, for those that flash; null: steady. */
   place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null): void;
@@ -587,7 +587,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const authored = attribute("albedo", "vec3") as Node<"vec3">;
   const albedo = select(distance(authored, vec3(...TONES.soil)).lessThan(float(1e-4)), uSoil, authored) as Node<"vec3">;
   let dressedBy: Library | null = null;
-  /** Plates and grime over the paint, at their own size in metres: what tells the eye how big a wall is. */
+  /** Wall panels over the paint, at their own size in metres: what tells the eye how big a wall is. */
   const walled = (c: Node<"vec3">) => {
     if (!dressedBy?.material(WALL)) return c;
     const at = attribute("uv", "vec2") as Node<"vec2">;

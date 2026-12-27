@@ -94,7 +94,7 @@ function mod289<S>(o: Ops<S>, x: S): S {
   return o.sub(x, o.mul(o.floor(o.mul(x, o.k(1 / PERIOD))), o.k(PERIOD)));
 }
 /** (34x² + 10x) mod 289: exact in float32 for 0 ≤ x < 289 (the largest product is under 2.9 million). */
-function permute<S>(o: Ops<S>, x: S): S {
+export function permute<S>(o: Ops<S>, x: S): S {
   return mod289(o, o.mul(o.add(o.mul(x, o.k(34)), o.k(10)), x));
 }
 /** A lattice point's hash, 0..288. */

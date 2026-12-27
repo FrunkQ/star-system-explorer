@@ -1,0 +1,34 @@
+# YD12a: hulls less perfect
+
+Thread "Make ship hulls less perfect", 27 Dec 2026. Alex, that day: 13:07:11 "if we can have the hulls looking dirtier with
+more "detailing" that would be great"; 13:07:30 "not literal dirt - just less perfect"; 13:08:01 "realism - a roughness and vary of
+texture maybe". Built on PR 1386; merges after PR 1397.
+
+## What was wrong
+
+- A craft in space never wore its livery: no plate, bands, number or tiles, only bare skin and paint. The Shipyard and the
+  ground view did.
+- Panels differed only in colour, never in shine or lie, and vanished as soon as their seams were under a pixel.
+- A mottled grime layer stood in for detail, and textures ran in chevrons and streaks over balls and tapers.
+- Paint on foil stayed metal, so a painted tank looked near black.
+
+## Done
+
+- `materials/plating.ts` and `plating` on `sse.material/1` (design note: SSE4-material-library.md, Plating). Used by white paint,
+  blanket, gunmetal, armour plate and base walls in `packs/base-ships`, and heavy plate in the Mothership ships.
+- `dress.ts`: one dressing for the Shipyard and for craft in space, which now wear their livery. Paint moves with a part whose
+  state moves it.
+- `metreUVs`: turned pieces run along their outline and round their widest, so plates on a ball narrow to its poles as gores do.
+  Each part starts at its own place in the plating.
+- Shipyard, Paint tab: "Hull wear", New to Battered, kept in the build's `looks.livery.wear`. "Make a texture" no longer drops the livery.
+- Real craft and assemblies are drawn as new, with no hatch or vent made up (`lookOf`, `AS_NEW`).
+- No mass, figure, coating or kernel code changed.
+
+## Cost
+
+Measured on software WebGL2, 1280 by 720, a hull filling the picture: a quarter to a half longer a frame than before, part of it
+the livery that space never drew. A whole ship in view: about a fifth. No texture added by plating; a livery's number uses one.
+
+## Owed
+
+- True on the PC's graphics card; two fresh critics on pictures from it.

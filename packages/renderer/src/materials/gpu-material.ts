@@ -119,7 +119,8 @@ const layered = (colour: N, l: Resolved["layers"][number], v: N): N => (l.tint ?
 
 /** A pixel's side on the surface, of the footprint (its two sides together). */
 const PIXEL = 0.7;
-const platedAt = (r: Resolved, coord: N, footprint: N, hull: HullState<N>): Plated<N> | null => (r.plating ? platingAt(TSL_T, r.plating, coord.x, coord.y, footprint.mul(PIXEL), hull) : null);
+const platedAt = (r: Resolved, coord: N, footprint: N, hull: HullState<N>, light = false): Plated<N> | null =>
+  r.plating ? platingAt(TSL_T, r.plating, coord.x, coord.y, footprint.mul(PIXEL), hull, light) : null;
 /** What plating does to the colour. */
 const plated = (c: N, p: Plated<N> | null): N => (p ? mix(c.mul(vec3(p.warmth.add(1), 1, float(1).sub(p.warmth))).mul(p.tone), vec3(...BARE.colour), p.bare) : c);
 
@@ -159,7 +160,7 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
     let seams: N = float(1);
     let cut: N = null;
     const footprint = length(fwidth(coord));
-    const p = platedAt(r, coord, footprint, hull);
+    const p = platedAt(r, coord, footprint, hull, phone);
     if (p) {
       colour = plated(colour, p);
       seams = p.tone;

@@ -32,6 +32,9 @@ export interface Assembly {
   elements: AssemblyElement[];
 }
 
+/** A real craft's hull: as new as when it flew, with no hatch or vent it never had. */
+const AS_NEW: Livery = { wear: 0, fittings: false };
+
 /** The day of a date, as the assembly writes days. */
 export const dayOf = (d: Date | string): string => (typeof d === "string" ? d.slice(0, 10) : d.toISOString().slice(0, 10));
 
@@ -60,7 +63,7 @@ export function assemblyAt(a: Assembly, day: string): { build: BuildRecipe; note
     left = left.filter((b) => !done.has(b.key));
   }
   for (const b of left) notes.push(here.has(b.on ?? "") ? `${b.key} and its carrier ${b.on} hold each other up, so they are left out.` : `${b.key} sits on ${b.on}, which was not there on ${day}, so it is left out.`);
-  return { build: { format: "sse.build/1", name: a.name, parts: out, running_lights: 0 }, notes, present: out.map((b) => b.key) };
+  return { build: { format: "sse.build/1", name: a.name, parts: out, running_lights: 0, looks: { livery: { ...AS_NEW } } }, notes, present: out.map((b) => b.key) };
 }
 
 /** The days the station changed: each first placement, each move and each leaving, in order, with what happened. */
@@ -121,10 +124,10 @@ const FLOWN_BY = 2025;
 
 const flown = (year: unknown): boolean => typeof year === "number" && year <= FLOWN_BY;
 
-/** A design's `look` as it is drawn: a real craft's hull is as new as when it flew, with no hatch or vent it never had. */
+/** A design's `look` as it is drawn: a real craft's is `AS_NEW` where it says nothing itself. */
 export function lookOf(d: { look?: unknown; year?: unknown }): Livery | undefined {
   const own = d.look && typeof d.look === "object" ? (d.look as Livery) : undefined;
-  return flown(d.year) ? { ...own, wear: own?.wear ?? 0, fittings: own?.fittings ?? false } : own;
+  return flown(d.year) ? { ...AS_NEW, ...own } : own;
 }
 
 /** A design's build as it is drawn, wearing its look; a real craft is given no lights we made up. */
