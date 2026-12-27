@@ -1618,6 +1618,7 @@ S5's descent scene: survey a world as `survey_surface` does (a `fixture`, or a `
 | `lon_deg` | number (degrees) | required |  |
 | `entry` | EntryState | optional |  |
 | `deck` | Deck | optional | GC2: a built deck at the site, judged in place of the bare ground. |
+| `rough` | list of RoughAir | optional | The rough air on the way down (the weather column's bands, metres above the site): the answer then has `ride`, how far the craft rocks and how hard it is jolted at each telemetry line. |
 
 ## `plan_ascent`
 

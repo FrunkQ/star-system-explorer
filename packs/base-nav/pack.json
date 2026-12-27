@@ -265,6 +265,16 @@
      "roughness_limit_m": 5.0,
      "site_radius_m": 2000.0,
      "entry_fpa_deg": -2.0,
+     "ride": {
+      "gust_full_m_s": 6.4,
+      "eddy_m": 533.0,
+      "righting_slope": 0.2,
+      "lift_slope": 1.5,
+      "wake_shake": 0.01,
+      "wake_length": 1.06,
+      "steering_rad_s": 1.0,
+      "damping": 0.3
+     },
      "landers": {
       "capsule": {
        "name": "Crew capsule",

@@ -219,6 +219,26 @@ export function wireQuadEdges(positions: ArrayLike<number>, index: ArrayLike<num
   return new Uint32Array(out);
 }
 
+/**
+ * A grid's lines lie closer than a pixel far off or seen edge-on, and would run together into a solid patch: where they
+ * cover more than this share of the picture they fade, faster than they crowd, so ground far off is dimmer and never
+ * solid. A cell of `cell` pixels by `cell` times the steepness of the look is covered 1/across + 1/along by its two rows.
+ */
+export const WIRE_COVERS = 0.3;
+
+/** How far apart a grid's lines lie at each of its vertices: the mean length of the edges that meet there. */
+export function cellsOf(positions: ArrayLike<number>, rows: ArrayLike<number>): Float32Array {
+  const n = positions.length / 3;
+  const sum = new Float32Array(n);
+  const count = new Uint16Array(n);
+  for (let i = 0; i + 1 < rows.length; i += 2) {
+    const [a, b] = [rows[i]!, rows[i + 1]!];
+    const l = Math.hypot(positions[3 * a]! - positions[3 * b]!, positions[3 * a + 1]! - positions[3 * b + 1]!, positions[3 * a + 2]! - positions[3 * b + 2]!);
+    for (const v of [a, b]) ((sum[v] = sum[v]! + l), (count[v] = count[v]! + 1));
+  }
+  return sum.map((s, i) => (count[i] ? s / count[i]! : 0));
+}
+
 export interface WireMaterials {
   line: LineBasicMaterial;
   /** Vector: the spots on every apex (wireSpots). */

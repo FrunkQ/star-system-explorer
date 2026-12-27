@@ -14,7 +14,7 @@ import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Discard, Fn, abs, attribute, clamp, dot, float, floor, fract, instancedDynamicBufferAttribute, max, min, mix, normalLocal, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, texture, uniform, uv, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { bounceOf, standVisOf, type GroundLight } from "./gpu-ground.ts";
 import type { GroundClipmap } from "./ground-clipmap.ts";
-import { PlantField, type Plant, type PlantReach } from "./ground-plants.ts";
+import { crownHoldsEye, PlantField, type Plant, type PlantReach } from "./ground-plants.ts";
 import { kindRgb } from "./living-look.ts";
 import { PICTURE_H, PICTURE_W, PICTURE_WAYS, plantPictures, type PlantPictures } from "./plant-cards.ts";
 import { plantShape } from "./plant-shapes.ts";
@@ -394,6 +394,7 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
         for (const ch of nearFirst)
           for (const p of ch.plants) {
             const [dx, dy] = [p.x - eye[0], p.y - eye[1]];
+            if (crownHoldsEye(p, p.z - dropAt(p.x, p.y), kinds[p.kind]!.clear, eye)) continue;
             // A giant drawn from its small picture is coarse at the reach of a tree, so it keeps its shape in step with its height.
             const giant = (pictures.first[p.kind] ?? -1) >= 0 ? Math.max(1, p.h / PICTURE_TALL_M) : 1;
             const d = Math.hypot(dx, dy, eye[2] - p.z - p.h / 2) / giant;
