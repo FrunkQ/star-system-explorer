@@ -230,6 +230,8 @@ mod sky_nebulae;
 mod sky_nebulae_tests;
 #[cfg(test)]
 mod sky_parts_tests;
+#[cfg(test)]
+mod sky_seat_tests;
 mod slot;
 #[cfg(test)]
 mod slot_tests;
@@ -3609,7 +3611,7 @@ impl Kernel {
             refused: r.refused,
             clouds: r.clouds,
             dust: r.dust,
-            frame: frame::drawn(&u.seed, &a)?.json(),
+            frame: frame::of(&u.seed, &a)?.json(),
         })
     }
 

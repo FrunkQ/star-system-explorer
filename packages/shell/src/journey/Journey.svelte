@@ -116,10 +116,9 @@
   const slant = $derived.by(() => {
     if (!place || ROOM[0] !== "system") return null;
     const [above, below] = [Math.log10(RUNG_INFO.stars.stop_m / starsEnd_m), Math.log10(edge_m / systemStop_m)];
-    return slantSeam((place.to_galactic ?? SQUARE) as Turn3, above / (above + below));
+    return slantSeam(place.to_galaxy as Turn3, above / (above + below));
   });
   const down = $derived(!ROOM.length || !system ? undefined : place === null ? { galaxy: { floor_m: RUNG_INFO.galaxy.stop_m / 2 }, [ROOM[0]!]: { widest_m: edge_m } } : { stars: { floor_m: starsEnd_m, ...slant?.upper }, [ROOM[0]!]: { widest_m: edge_m, ...(ROOM[0] === "system" ? { width_m: systemStop_m } : {}), ...slant?.lower } });
-  const SQUARE: Turn3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   /** The way along the web's strands to the galaxy, once the web is read (it is before the journey can leave its start). */
   let route = $state.raw<Vec3[] | null>(null);
   const planned = $derived(journeyPlan({ to: handover && to === "galaxy" ? lowest : DRAWS.includes(to) ? to : lowest, approach: { ...approach, from }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced, ...(route ? { route } : {}), ...(down ? { down } : {}), ...(ROOM.length && end ? { end } : handover && closeIn ? { end: { width_m: ROOM_WIDEST_M } } : {}) }));
