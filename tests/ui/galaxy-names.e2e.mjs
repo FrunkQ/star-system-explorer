@@ -2,7 +2,7 @@
 // Usage: node tests/ui/galaxy-names.e2e.mjs [--screens <dir>]
 // On the Edit desk our own galaxy is named in the Name field of its card on the Halo cells screen: the card, the cell
 // and the place line take the name, the galaxy chart goes by it, Undo takes it back, and there an emptied field puts
-// "Our galaxy" back. On Explore, where nothing is kept, there is no field.
+// "Milky Way" back. On Explore, where nothing is kept, there is no field.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk, go, level } from "./nav.mjs";
@@ -43,13 +43,13 @@ try {
   await shot(page, "2-chart");
   // Undone like any edit, then given again and emptied.
   await drive(page, "undo");
-  await says("[data-info-panel] .name", "Our galaxy");
+  await says("[data-info-panel] .name", "Milky Way");
   await field.fill(NAME);
   await field.press("Enter");
   await says("[data-info-panel] .name", NAME);
   await field.fill("");
   await field.press("Enter");
-  await says("[data-info-panel] .name", "Our galaxy");
+  await says("[data-info-panel] .name", "Milky Way");
   assert.deepEqual(errors, []);
   await browser.close();
   console.log("galaxy names e2e: ok");

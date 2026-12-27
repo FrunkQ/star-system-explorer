@@ -347,8 +347,12 @@ fn only_a_heavy_companion_splashes_a_ring() {
 /// block out gets the same galaxies (the pack is the one to edit).
 #[test]
 fn the_pack_states_the_figures_the_code_falls_back_on() {
-    let cp = crate::scenario::CosmologyPack::from_packs(&[crate::scenario::base_cosmology_pack()])
-        .unwrap();
+    let mut cp =
+        crate::scenario::CosmologyPack::from_packs(&[crate::scenario::base_cosmology_pack()])
+            .unwrap();
+    // The fixed haloes are the pack's own rows; without them there are none.
+    assert!(!cp.haloes.fixed.is_empty());
+    cp.haloes.fixed.clear();
     assert_eq!(cp.sky, crate::sky::SkyParams::default());
     assert_eq!(cp.haloes, crate::haloes::HaloParams::default());
 }

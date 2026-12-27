@@ -9,16 +9,16 @@
 //!
 //! Every term is computed elsewhere: the cell's matter by the web, its
 //! catalogued haloes by G2, the haloes below the floor by the same mass
-//! function, and each halo's reservoirs by G3. G3 is run once per half dex
-//! of halo mass on a median halo and read off by mass (a halo's baryons by
-//! its own mass, not its own history: F48). Hot halo gas is the halo's
+//! function, and each halo's reservoirs by the quick estimate (GW2,
+//! `estimate`), from its mass and when half of it was in place. Hot halo gas is the halo's
 //! share of baryons less what its galaxy holds and threw out, so each
 //! halo closes; the gas between galaxies is the cell's baryons less every
 //! halo's, so the cell closes.
 
 use crate::cosmology::Cosmology;
-use crate::galaxy::GalaxyParams;
+use crate::estimate::Estimates;
 use crate::haloes::{conditional_dn_dlnm, Haloes};
+use crate::supply::Supply;
 use crate::web::{Cache, Environment};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -87,61 +87,22 @@ pub struct Ledger {
     pub samples_a_side: u32,
 }
 
-/// Per halo mass, its reservoirs as shares of its mass (G3 on a median halo),
-/// on a grid of half a dex.
-pub struct Reservoirs {
-    lm0: f64,
-    step: f64,
-    rows: Vec<Ordinary>,
-}
-
-impl Reservoirs {
-    /// G3 on median haloes from `lo` to `hi` solar masses.
-    pub fn new(hs: &Haloes, gp: &GalaxyParams, lo: f64, hi: f64) -> Self {
-        let c = hs.cosmo;
-        let fb = c.p.omega_b / c.p.omega_m;
-        let step = 0.5;
-        let lm0 = m::log10(lo);
-        let n = m::ceil((m::log10(hi) - lm0) / step) as u32 + 1;
-        let rows = (0..n)
-            .map(|k| {
-                let mh = m::pow(10.0, lm0 + step * f64::from(k));
-                let h = hs.median(mh, &format!("ledger-{k}"));
-                let g = crate::galaxy::evolve(c, gp, &h);
-                let n = &g.now;
-                let mh = n.halo.max(1.0);
-                let held = n.stars + n.gas + n.black_hole;
-                let thrown = g.ejected_now.min((fb * mh - held).max(0.0));
-                Ordinary {
-                    stars: n.stars / mh,
-                    cold_gas: n.gas / mh,
-                    hot_gas: (fb * mh - held - thrown).max(0.0) / mh,
-                    thrown_out: thrown / mh,
-                    black_holes: n.black_hole / mh,
-                    between_galaxies: 0.0,
-                }
-            })
-            .collect();
-        Reservoirs { lm0, step, rows }
-    }
-
-    /// Shares of a halo of mass `mh`, linear in log mass between grid points
-    /// (clamped at the ends).
-    pub fn at(&self, mh: f64) -> Ordinary {
-        let x = ((m::log10(mh.max(1.0)) - self.lm0) / self.step).max(0.0);
-        let i = (x as usize).min(self.rows.len() - 1);
-        let j = (i + 1).min(self.rows.len() - 1);
-        let f = (x - i as f64).clamp(0.0, 1.0);
-        let (a, b) = (&self.rows[i], &self.rows[j]);
-        let l = |p: f64, q: f64| p + (q - p) * f;
-        Ordinary {
-            stars: l(a.stars, b.stars),
-            cold_gas: l(a.cold_gas, b.cold_gas),
-            hot_gas: l(a.hot_gas, b.hot_gas),
-            thrown_out: l(a.thrown_out, b.thrown_out),
-            black_holes: l(a.black_holes, b.black_holes),
-            between_galaxies: 0.0,
-        }
+/// What a halo of `mass` holds today, as shares of its mass: its galaxy by
+/// the quick estimate, the rest of its share of ordinary matter hot.
+// plumbing: a subtraction, so that each halo closes.
+fn held(es: &Estimates, c: &Cosmology, mass: f64, z_half: f64) -> Ordinary {
+    let fb = c.p.omega_b / c.p.omega_m;
+    let half = 1.0 / (1.0 + z_half);
+    let g = es.at(mass, half, 1.0);
+    let inside = g.stars + g.gas + g.black_hole;
+    let thrown_out = es.thrown_out(mass, half).min((fb - inside).max(0.0));
+    Ordinary {
+        stars: g.stars,
+        cold_gas: g.gas,
+        hot_gas: (fb - inside - thrown_out).max(0.0),
+        thrown_out,
+        black_holes: g.black_hole,
+        between_galaxies: 0.0,
     }
 }
 
@@ -169,7 +130,7 @@ impl Default for LedgerParams {
 }
 
 /// The ledger of one cell today.
-pub fn cell(hs: &Haloes, res: &Reservoirs, lp: &LedgerParams, idx: [i64; 3]) -> Ledger {
+pub fn cell(hs: &Haloes, es: &Estimates, lp: &LedgerParams, idx: [i64; 3]) -> Ledger {
     let c: &Cosmology = hs.cosmo;
     let cell = hs.cell(idx);
     let side = hs.params.cell_mpc;
@@ -177,7 +138,7 @@ pub fn cell(hs: &Haloes, res: &Reservoirs, lp: &LedgerParams, idx: [i64; 3]) -> 
     let fb = c.p.omega_b / c.p.omega_m;
     let mut ord = Ordinary::default();
     for h in &cell.haloes {
-        ord.add(&res.at(h.mass), h.mass);
+        ord.add(&held(es, c, h.mass, h.z_half), h.mass);
     }
     // Below the catalogue floor, by the same conditional mass function.
     let lo = m::ln(lp.floor_low_msun);
@@ -199,7 +160,7 @@ pub fn cell(hs: &Haloes, res: &Reservoirs, lp: &LedgerParams, idx: [i64; 3]) -> 
         1.0
     };
     let below = below_all * scale;
-    // Those big enough for a galaxy carry G3's reservoirs.
+    // Those big enough for a galaxy hold what one of theirs does.
     if hi > gal {
         let n = 16;
         let dx = (hi - gal) / f64::from(n);
@@ -207,7 +168,9 @@ pub fn cell(hs: &Haloes, res: &Reservoirs, lp: &LedgerParams, idx: [i64; 3]) -> 
             let x = gal + (f64::from(k) + 0.5) * dx;
             let mm = m::exp(x);
             let mass_in = conditional_dn_dlnm(c, mm, 0.0, cell.delta_l) * mm * dx * volume * scale;
-            ord.add(&res.at(mm), mass_in);
+            // One of the usual age for its mass.
+            let z_half = Supply::average(c, mm).z_when(0.5);
+            ord.add(&held(es, c, mm, z_half), mass_in);
         }
     }
     let halo_baryons = ord.stars + ord.cold_gas + ord.hot_gas + ord.thrown_out + ord.black_holes;

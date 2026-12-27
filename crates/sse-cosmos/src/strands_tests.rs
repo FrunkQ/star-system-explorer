@@ -1,14 +1,19 @@
 //! V9w6: the web's fine strands and its gas.
 
 use crate::cosmology::Cosmology;
+use crate::estimate::Estimates;
 use crate::haloes::Haloes;
 use crate::scenario::{base_cosmology_pack, CosmologyPack};
 use crate::strands::{crowding, halo_gas, thin_gas, GasTable};
 use crate::web::{Cache, Web, WebParams};
-use crate::web_light::{cube_galaxies, MedianGalaxies, WebLightParams};
+use crate::web_light::{cube_galaxies, WebLightParams};
 use sse_core::{Address, Seed};
 
 fn world(octaves: u32) -> (Cosmology, CosmologyPack, Web) {
+    world_of("g3", octaves)
+}
+
+fn world_of(seed: &str, octaves: u32) -> (Cosmology, CosmologyPack, Web) {
     let cp = CosmologyPack::from_packs(&[base_cosmology_pack()]).unwrap();
     let c = Cosmology::new(cp.params.clone());
     let w = Web::new(
@@ -17,8 +22,8 @@ fn world(octaves: u32) -> (Cosmology, CosmologyPack, Web) {
             octaves: cp.web.octaves.min(octaves),
             ..cp.web.clone()
         },
-        &Seed::from_text("g3"),
-        &Address::universe("g3").unwrap(),
+        &Seed::from_text(seed),
+        &Address::universe(seed).unwrap(),
     )
     .unwrap();
     (c, cp, w)
@@ -144,9 +149,9 @@ fn galaxies_sit_on_the_fine_strands() {
         floor_msun: 1e12,
         ..cp.web_light.clone()
     };
-    let median = MedianGalaxies::new(&hs, &cp.galaxy, lp.floor_msun, cp.haloes.max_mass);
+    let es = Estimates::new(&hs, &cp.galaxy, lp.floor_msun, cp.haloes.max_mass);
     let g = fine.octave_growths(c.growth(1.0), fine.finest_octave(60.0 / 48.0));
-    let read = |s| cube_galaxies(&hs, &median, &lp, 1.0, [0.0; 3], 60.0, 3, s);
+    let read = |s| cube_galaxies(&hs, &cp.galaxy, &es, &lp, 1.0, [0.0; 3], 60.0, 3, s);
     let (plain, on) = (read(None), read(Some((&fine, g.as_slice()))));
     assert_eq!(plain.len(), on.len(), "the same galaxies");
     let grid = crowding(&fine.strands([0.0; 3], 60.0, 48, &g), 60.0, 48);
@@ -170,15 +175,10 @@ fn galaxies_sit_on_the_fine_strands() {
     assert!(near(&on) > near(&plain), "{} {}", near(&on), near(&plain));
 }
 
-#[test]
-fn a_route_keeps_to_the_strands() {
-    let (c, _, w) = world(16);
-    let d = c.growth(1.0);
-    let (from, to) = ([0.0, 0.0, 0.0], [90.0, -60.0, 40.0]);
+/// The matter near the way from one place to another, and near as many places
+/// on the straight line.
+fn matter_near(w: &Web, d: f64, from: [f64; 3], to: [f64; 3]) -> (usize, usize) {
     let way = w.route(d, from, to).expect("far enough to travel");
-    assert!((8..=40).contains(&way.len()), "{}", way.len());
-    assert_eq!((way[0], way[way.len() - 1]), (from, to));
-    assert!(way.windows(2).all(|p| p[0] != p[1]));
     // The matter near the way, against the same number of places on the
     // straight line between its ends.
     let (extent, n) = (240.0, 96);
@@ -196,9 +196,21 @@ fn a_route_keeps_to_the_strands() {
     let along: usize = way.iter().map(near).sum();
     let last = (way.len() - 1) as f64;
     let straight: usize = (0..way.len())
-        .map(|i| near(&[0, 1, 2].map(|k| to[k] * i as f64 / last)))
+        .map(|i| near(&[0, 1, 2].map(|k| from[k] + (to[k] - from[k]) * i as f64 / last)))
         .sum();
     println!("{} points, matter {along} against {straight}", way.len());
+    (along, straight)
+}
+
+#[test]
+fn a_route_keeps_to_the_strands() {
+    let (c, _, w) = world(16);
+    let d = c.growth(1.0);
+    let (from, to) = ([0.0, 0.0, 0.0], [90.0, -60.0, 40.0]);
+    let way = w.route(d, from, to).expect("far enough to travel");
+    assert!((8..=40).contains(&way.len()), "{}", way.len());
+    assert_eq!((way[0], way[way.len() - 1]), (from, to));
+    assert!(way.windows(2).all(|p| p[0] != p[1]));
     // A way to fly: it never turns back on itself for long. Several ends, so one
     // lucky pair does not pass it.
     for to in [
@@ -215,6 +227,14 @@ fn a_route_keeps_to_the_strands() {
         let long: f64 = way.windows(2).map(|p| leg(&p[0], &p[1])).sum();
         println!("{} times the straight line", long / leg(&from, &to));
         assert!(long < 1.6 * leg(&from, &to), "{to:?}: {long}");
+    }
+    // Over several universes, as one way may happen on a crowded line.
+    let (mut along, mut straight) = (0, 0);
+    for seed in ["g3", "a1", "b2", "c4", "d5", "e6"] {
+        let (c, _, w) = world_of(seed, 16);
+        let (a, s) = matter_near(&w, c.growth(1.0), from, to);
+        along += a;
+        straight += s;
     }
     assert!(along > 2 * straight, "{along} {straight}");
     assert!(w.route(d, from, [5.0, 5.0, 5.0]).is_none(), "too near");

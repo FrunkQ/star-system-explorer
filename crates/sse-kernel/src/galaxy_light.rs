@@ -28,10 +28,10 @@ use sse_light::table::Eye;
 
 /// A solar mass (kg) from the sheet in force; a kiloparsec (m) and a year (s)
 /// are units.
-fn msun() -> f64 {
+pub(crate) fn msun() -> f64 {
     sse_physics::constant_or_base("M_sun").unwrap_or(f64::NAN)
 }
-const KPC_M: f64 = 1.0e3 * sse_core::sheet::PC;
+pub(crate) const KPC_M: f64 = 1.0e3 * sse_core::sheet::PC;
 const YR_S: f64 = sse_core::quantity::consts::JULIAN_YEAR;
 /// R_V of the dust (diffuse dust of our galaxy, CCM 1989).
 const R_V: f64 = 3.1;
@@ -226,11 +226,18 @@ fn ring_births(d: &Disc, ring: usize, at: f64, step: &[f64]) -> Vec<(f64, f64)> 
             break;
         }
         let end = t1.min(at);
-        let share = (end - t0) / (t1 - t0);
+        // Cut where the young light starts, so exactly its stars count as young.
+        let cut = (at - YOUNG_GYR).clamp(t0, end);
         let sub = if end >= at - (t1 - t0) { 4 } else { 1 };
-        for j in 0..sub {
-            let t = t0 + (end - t0) * (j as f64 + 0.5) / sub as f64;
-            out.push((at - t, formed * step[k] * share / sub as f64));
+        for (from, to) in [(t0, cut), (cut, end)] {
+            if to <= from {
+                continue;
+            }
+            let each = formed * step[k] * (to - from) / (t1 - t0) / f64::from(sub);
+            for j in 0..sub {
+                let t = from + (to - from) * (f64::from(j) + 0.5) / f64::from(sub);
+                out.push((at - t, each));
+            }
         }
     }
     out

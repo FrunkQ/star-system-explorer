@@ -153,10 +153,16 @@ pub(crate) fn local_stars(
             .map(|(_, sys)| sys.clone())
     };
 
-    // The walk: every class out to the same reach.
+    // The walk: every class out to the same reach, and as much farther as
+    // stars have strayed from their cells; those outside are left out below.
     let classes = st.params.class_edges_lsun.len() + 1;
     let (found, _, reads) = st
-        .sky_walk_part(&vec![ask.radius_pc; classes], obs, t, None)
+        .sky_walk_part(
+            &vec![ask.radius_pc + st.strayed_pc(t); classes],
+            obs,
+            t,
+            None,
+        )
         .map_err(|e| err("bad_request", e))?;
     let mut all: Vec<StarSystem> = found.into_iter().map(|f| f.system).collect();
     all.retain(|s| {
