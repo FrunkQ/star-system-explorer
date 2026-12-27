@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-LF1-hauling-parts | Hauling and finishing parts (LF1, `scripts/build-starship-parts.py`: ice block, cargo net, net hoop, spreader frame, claw, drive housings, gun house, torpedo cell, canopy, garden drum) | Each weight is an authored figure. The net's 90 t is a hand sum: 48,000 t held at 0.36 g by cable worked at 1 GPa, half as much again for the mesh; the spreader's 60 t is not worked out beam by beam, and neither is checked against the push of the ship it is put on | No sum yet takes the pull along a ship and sizes what carries it | The pull at each joint from the thrust and the mass behind it, with cable and beam strength from base-tech | Open (estimate) |

@@ -18,12 +18,37 @@ Owner thread: "Move hard-coded physics into editable blocks" (Opus, from 15 Dec 
 | RB7 | Climate stages usable in pack flows and the flow editor | built (`packages/RB7-climate-in-flows.md`) |
 | RB8 | Copies that never named their block: 9 blocks and further copies run; 2 forgotten blocks wired in; 5 superseded blocks removed; `audit-block-copies.py --unnamed`, in check.sh and CI since 23 Dec (Alex's yes) | merged PR 1290 (`packages/RB8-unnamed-copies.md`) |
 | RB5 | Slips since 7 Dec: rays, vents, streaks, solids, pair draws and orbits, giant vortices (23 blocks) | built (`packages/RB5-slipped-laws.md`): Rust laws 951 to 926 |
+| RB0c | The laws check counts `// plumbing:` marks per file too (133 marks in 39 files on 26 Dec; Alex's yes 26 Dec) | built (`packages/RB0c-plumbing-counts.md`) |
+| RB6a | Formation's laws: discs, growth, stars' lives, impacts, leftovers, early life, classic Accrete (81 blocks, no answer moved) | built (`packages/RB6a-formation-laws.md`): Rust laws 923 to 866 |
+| RB6b | `secular.rs`, 18 owed lines | next |
+| RB6c | Formation as a declared chain of stages that says what starts it (the pattern of CB2) | after RB6b |
+| RB6d | Laws formation has twice (white dwarf radius, contraction time, Hill radii, speeds) and the size law's sign | after a choice; moves worlds |
 | RB6w | The weather engine: 36 formula blocks, six locked code blocks, no unmarked law left of 106 | built (`packages/RB6w-weather-laws.md`), no answer moved |
-| RB6+ | Big engines area by area (formation, cosmos, surface, weather, flight's entry march), then TypeScript laws onto baked tables | later |
+| RB6+ | The big engines, in the order below, then TypeScript laws onto baked tables | formation started 26 Dec (thread "Move formation physics into blocks") |
+
+## The order for the laws that are left (Alex, 26 Dec 2026, "yes to all")
+
+923 on 26 Dec. Reasons for the order are in the audit (project files `sse4/audits/what-we-missed-2026-12-26.md`, 1.5).
+
+1. **Formation** (86). It also clears the 19 owed lines. RB6a took 57; RB6b takes the owed ones.
+2. **Air and sea over time** (parts of `sse-time`, `sse-life`, `sse-climate`, and `sse-kernel/src/sea.rs`), moved as part of
+   building air that ages (`status/air-ages.md`), so they are written once.
+3. **The kernel crate's own** (75).
+4. **Navigation** (62), the entry march as a repeat box.
+5. **Weather** (106), giants first. Done, RB6w.
+6. **Surface** (178).
+7. **Cosmos** (146) last: the collapse engine is rewriting it, and moves laws as it touches each file.
+
+An engine declares what starts it as its laws move (`status/chain-triggers.md`).
 
 Standing rule for every builder: a new law is a formula block run through `sse_physics` (one call: `run`; in a loop:
 `law` held once; over a map, a path or to a steady state: a repeat box). Plumbing (geometry, grids, noise, Kepler,
 n-body, a solver's stepping) is marked `// plumbing: <why>`. The ledger refuses anything else.
+
+Plumbing marks are counted per file in the same ledger (`path plumbing N`), and a count may only shrink. If a new
+function is true plumbing, mark it, then write the file's ledger line by hand with the reason:
+`path plumbing N grew YYYY-MM-DD: what it is`, and say so in the pull request. `--shrink` lowers counts and never raises
+one. Every `// plumbing:` line outside tests counts, so do not use the words for a plain note inside a function.
 
 ## Every formula block is run
 

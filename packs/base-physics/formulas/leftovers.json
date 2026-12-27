@@ -1,0 +1,833 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.leftovers",
+ "about": "Belts, comet clouds, moons and rings: what planet building leaves lying about. Every law formation's leftovers stage runs (package RB6).",
+ "atoms": [
+  {
+   "id": "sse.leftovers.body_density",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "metal",
+     "letter": "a"
+    },
+    {
+     "port": "rock",
+     "letter": "b"
+    },
+    {
+     "port": "carbon",
+     "letter": "c"
+    },
+    {
+     "port": "water",
+     "letter": "d"
+    },
+    {
+     "port": "co2",
+     "letter": "e"
+    },
+    {
+     "port": "co",
+     "letter": "f"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "density",
+     "letter": "r"
+    }
+   ],
+   "params": [
+    {
+     "param": "metal_density",
+     "letter": "ra",
+     "default": 7800.0,
+     "range": [
+      100,
+      20000.0
+     ],
+     "description": "density of iron and nickel, kg/m3"
+    },
+    {
+     "param": "rock_density",
+     "letter": "rb",
+     "default": 3000.0,
+     "range": [
+      100,
+      20000.0
+     ],
+     "description": "density of rock, kg/m3"
+    },
+    {
+     "param": "carbon_density",
+     "letter": "rc",
+     "default": 2000.0,
+     "range": [
+      100,
+      20000.0
+     ],
+     "description": "density of soot and tars, kg/m3"
+    },
+    {
+     "param": "water_density",
+     "letter": "rd",
+     "default": 1000.0,
+     "range": [
+      100,
+      20000.0
+     ],
+     "description": "density of water ice, kg/m3"
+    },
+    {
+     "param": "co2_density",
+     "letter": "re",
+     "default": 1500.0,
+     "range": [
+      100,
+      20000.0
+     ],
+     "description": "density of frozen carbon dioxide, kg/m3"
+    },
+    {
+     "param": "co_density",
+     "letter": "rf",
+     "default": 900.0,
+     "range": [
+      100,
+      20000.0
+     ],
+     "description": "density of frozen carbon monoxide, kg/m3"
+    }
+   ],
+   "references": [
+    "Dohnanyi, J. S. 1969, JGR 74, 2531: a collisional cascade settles to N(>D) proportional to D^-2.5. https://ui.adsabs.harvard.edu/abs/1969JGR....74.2531D"
+   ],
+   "shown": "1/ρ = Σ xᵢ/ρᵢ",
+   "equation": {
+    "name": "How dense a small body of mixed stuff is",
+    "formula": "r = 1 / (a / ra + b / rb + c / rc + d / rd + e / re + f / rf)",
+    "inputs": {
+     "a": {
+      "kind": "body.group_share",
+      "unit": "1",
+      "name": "iron and nickel, share of its mass"
+     },
+     "b": {
+      "kind": "body.group_share",
+      "unit": "1",
+      "name": "rock, share of its mass"
+     },
+     "c": {
+      "kind": "body.group_share",
+      "unit": "1",
+      "name": "soot and tars, share of its mass"
+     },
+     "d": {
+      "kind": "body.group_share",
+      "unit": "1",
+      "name": "water ice, share of its mass"
+     },
+     "e": {
+      "kind": "body.group_share",
+      "unit": "1",
+      "name": "frozen carbon dioxide, share of its mass"
+     },
+     "f": {
+      "kind": "body.group_share",
+      "unit": "1",
+      "name": "frozen carbon monoxide, share of its mass"
+     },
+     "ra": {
+      "kind": "model.density_metal",
+      "unit": "kg m-3",
+      "name": "density of iron and nickel, kg/m3"
+     },
+     "rb": {
+      "kind": "model.density_rock",
+      "unit": "kg m-3",
+      "name": "density of rock, kg/m3"
+     },
+     "rc": {
+      "kind": "model.density_carbon",
+      "unit": "kg m-3",
+      "name": "density of soot and tars, kg/m3"
+     },
+     "rd": {
+      "kind": "model.density_water",
+      "unit": "kg m-3",
+      "name": "density of water ice, kg/m3"
+     },
+     "re": {
+      "kind": "model.density_co2",
+      "unit": "kg m-3",
+      "name": "density of frozen carbon dioxide, kg/m3"
+     },
+     "rf": {
+      "kind": "model.density_co",
+      "unit": "kg m-3",
+      "name": "density of frozen carbon monoxide, kg/m3"
+     }
+    },
+    "outputs": {
+     "r": {
+      "kind": "body.density",
+      "unit": "kg m-3",
+      "name": "how much each cubic metre holds"
+     }
+    },
+    "source": {
+     "text": "Dohnanyi, J. S. 1969, JGR 74, 2531: a collisional cascade settles to N(>D) proportional to D^-2.5",
+     "url": "https://ui.adsabs.harvard.edu/abs/1969JGR....74.2531D",
+     "where": "not given there: round laboratory densities, with no pores"
+    },
+    "explain": {
+     "curious": "Many asteroids are lighter than rock: they are heaps of rubble, half holes.",
+     "science": "Volumes add, so the shares over their densities do; empty space between grains is left out."
+    },
+    "examples": [
+     {
+      "a": 0.2,
+      "b": 0.8,
+      "c": 0.0,
+      "d": 0.0,
+      "e": 0.0,
+      "f": 0.0,
+      "r": 3421.0526315789475
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.leftovers.diameter",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "density",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "diameter",
+     "letter": "D"
+    }
+   ],
+   "positive": [
+    {
+     "port": "density",
+     "says": "density"
+    }
+   ],
+   "references": [
+    "Dohnanyi, J. S. 1969, JGR 74, 2531: a collisional cascade settles to N(>D) proportional to D^-2.5. https://ui.adsabs.harvard.edu/abs/1969JGR....74.2531D"
+   ],
+   "shown": "D = ∛(6M/πρ)",
+   "equation": {
+    "name": "How wide a small body of a given mass is",
+    "formula": "D = cbrt(6 * m / (pi * r))",
+    "inputs": {
+     "m": {
+      "kind": "impact.mass",
+      "unit": "kg",
+      "name": "its mass"
+     },
+     "r": {
+      "kind": "body.density",
+      "unit": "kg m-3",
+      "name": "how much each cubic metre holds"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "body.size",
+      "unit": "m",
+      "name": "how wide it is"
+     }
+    },
+    "source": {
+     "text": "Dohnanyi, J. S. 1969, JGR 74, 2531: a collisional cascade settles to N(>D) proportional to D^-2.5",
+     "url": "https://ui.adsabs.harvard.edu/abs/1969JGR....74.2531D",
+     "where": "a sphere"
+    },
+    "explain": {
+     "curious": "Ceres holds a third of the asteroid belt in a ball a thousand kilometres wide.",
+     "science": "A round body's volume is πD³/6."
+    },
+    "examples": [
+     {
+      "m": 9.4e+20,
+      "r": 2160.0,
+      "D": 940210.6365868965
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.leftovers.rank_weight",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "rank",
+     "letter": "x"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "weight",
+     "letter": "w"
+    }
+   ],
+   "params": [
+    {
+     "param": "size_slope",
+     "letter": "q",
+     "default": 2.5,
+     "range": [
+      1,
+      2.9
+     ],
+     "description": "how steeply numbers climb toward small sizes: N(>D) goes as D to minus this"
+    }
+   ],
+   "references": [
+    "Dohnanyi, J. S. 1969, JGR 74, 2531: a collisional cascade settles to N(>D) proportional to D^-2.5. https://ui.adsabs.harvard.edu/abs/1969JGR....74.2531D"
+   ],
+   "shown": "m_k = m₁ k^(−3/2.5)",
+   "equation": {
+    "name": "How heavy the next smaller body in a belt is",
+    "formula": "w = if x <= 1 then 1 else x ^ (-3 / q)",
+    "inputs": {
+     "x": {
+      "kind": "belt.rank",
+      "unit": "1",
+      "name": "its place in line by size, over how many share the top size"
+     },
+     "q": {
+      "kind": "model.size_slope",
+      "unit": "1",
+      "name": "how steeply numbers climb toward small sizes: N(>D) goes as D to minus this"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "its mass over the largest body’s"
+     }
+    },
+    "source": {
+     "text": "Dohnanyi, J. S. 1969, JGR 74, 2531: a collisional cascade settles to N(>D) proportional to D^-2.5",
+     "url": "https://ui.adsabs.harvard.edu/abs/1969JGR....74.2531D",
+     "where": "the steady cascade’s slope"
+    },
+    "explain": {
+     "curious": "Break rocks against rocks for long enough and the sizes always settle into the same pattern.",
+     "science": "In a steady collisional cascade the number larger than D goes as D^−2.5, so the k-th largest body's mass goes as k^−1.2."
+    },
+    "examples": [
+     {
+      "x": 10.0,
+      "w": 0.06309573444801933
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.leftovers.count_above",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "top_count",
+     "letter": "n"
+    },
+    {
+     "port": "largest",
+     "letter": "D"
+    },
+    {
+     "port": "size",
+     "letter": "d"
+    },
+    {
+     "port": "size_slope",
+     "letter": "q"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "count",
+     "letter": "N"
+    }
+   ],
+   "positive": [
+    {
+     "port": "size",
+     "says": "size"
+    }
+   ],
+   "references": [
+    "Dohnanyi, J. S. 1969, JGR 74, 2531: a collisional cascade settles to N(>D) proportional to D^-2.5. https://ui.adsabs.harvard.edu/abs/1969JGR....74.2531D"
+   ],
+   "shown": "N(>D) = (D₁/D)^2.5",
+   "equation": {
+    "name": "How many bodies in a belt are bigger than a given size",
+    "formula": "N = n * (D / d) ^ q",
+    "inputs": {
+     "n": {
+      "kind": "belt.count",
+      "unit": "1",
+      "name": "how many share the top size"
+     },
+     "D": {
+      "kind": "belt.size_km",
+      "unit": "1",
+      "name": "the largest body’s width, in kilometres"
+     },
+     "d": {
+      "kind": "belt.size_km",
+      "unit": "1",
+      "name": "the size to count from, in kilometres"
+     },
+     "q": {
+      "kind": "belt.size_slope",
+      "unit": "1",
+      "name": "how steeply numbers climb toward small sizes"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "belt.count",
+      "unit": "1",
+      "name": "how many are larger"
+     }
+    },
+    "source": {
+     "text": "Dohnanyi, J. S. 1969, JGR 74, 2531: a collisional cascade settles to N(>D) proportional to D^-2.5",
+     "url": "https://ui.adsabs.harvard.edu/abs/1969JGR....74.2531D",
+     "where": "the steady cascade’s slope"
+    },
+    "explain": {
+     "curious": "The asteroid belt holds more than a million bodies wider than a kilometre.",
+     "science": "The same power law, counted from the largest down."
+    },
+    "examples": [
+     {
+      "n": 1.0,
+      "D": 940.0,
+      "d": 1.0,
+      "q": 2.5,
+      "N": 27090663.011451013
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.leftovers.comet_cloud",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "host_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "inner",
+     "letter": "i"
+    },
+    {
+     "port": "outer",
+     "letter": "o"
+    }
+   ],
+   "params": [
+    {
+     "param": "sun_inner",
+     "letter": "i0",
+     "default": 3000.0,
+     "range": [
+      100,
+      100000.0
+     ],
+     "description": "where the Sun's begins, au"
+    },
+    {
+     "param": "sun_outer",
+     "letter": "o0",
+     "default": 100000.0,
+     "range": [
+      1000.0,
+      1000000.0
+     ],
+     "description": "where the Sun's ends, au"
+    }
+   ],
+   "references": [
+    "Duncan, M., Quinn, T. and Tremaine, S. 1987, AJ 94, 1330: the Oort cloud spans about 3,000 to 100,000 AU, isotropic, thermal eccentricities. https://ui.adsabs.harvard.edu/abs/1987AJ.....94.1330D"
+   ],
+   "shown": "3,000 to 100,000 au × ∛(M/M☉)",
+   "equation": {
+    "name": "Where a star's comet cloud begins and ends",
+    "formula": "s = cbrt(M)\ni = i0 * s\no = o0 * s",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "i0": {
+      "kind": "model.sun_inner",
+      "unit": "1",
+      "name": "where the Sun's begins, au"
+     },
+     "o0": {
+      "kind": "model.sun_outer",
+      "unit": "1",
+      "name": "where the Sun's ends, au"
+     }
+    },
+    "outputs": {
+     "i": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "where it begins, in astronomical units"
+     },
+     "o": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "where it ends, in astronomical units"
+     }
+    },
+    "source": {
+     "text": "Duncan, M., Quinn, T. and Tremaine, S. 1987, AJ 94, 1330: the Oort cloud spans about 3,000 to 100,000 AU, isotropic, thermal eccentricities",
+     "url": "https://ui.adsabs.harvard.edu/abs/1987AJ.....94.1330D",
+     "where": "the Sun's cloud; the scaling is that of the tide's reach"
+    },
+    "explain": {
+     "curious": "The Sun's farthest comets are nearly halfway to the next star.",
+     "science": "The Galaxy's tide sets the outer edge, which grows as the cube root of the mass holding on."
+    },
+    "examples": [
+     {
+      "M": 1.0,
+      "i": 3000.0,
+      "o": 100000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.leftovers.irregular_moons",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "hill_radius",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "inner",
+     "letter": "i"
+    },
+    {
+     "port": "outer",
+     "letter": "o"
+    }
+   ],
+   "params": [
+    {
+     "param": "closest",
+     "letter": "a",
+     "default": 0.1,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the closest, share of the Hill radius"
+    },
+    {
+     "param": "farthest",
+     "letter": "b",
+     "default": 0.5,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the farthest, share of the Hill radius"
+    }
+   ],
+   "references": [
+    "Jewitt, D. and Haghighipour, N. 2007, ARA&A 45, 261: irregular moons orbit at 0.1 to 0.5 Hill radii, eccentric, many retrograde. https://ui.adsabs.harvard.edu/abs/2007ARA%26A..45..261J"
+   ],
+   "shown": "0.1 to 0.5 r_H",
+   "equation": {
+    "name": "Where a giant keeps its captured moons",
+    "formula": "i = a * h\no = b * h",
+    "inputs": {
+     "h": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the giant’s Hill radius, in astronomical units"
+     },
+     "a": {
+      "kind": "model.irregular_closest",
+      "unit": "1",
+      "name": "the closest, share of the Hill radius"
+     },
+     "b": {
+      "kind": "model.irregular_farthest",
+      "unit": "1",
+      "name": "the farthest, share of the Hill radius"
+     }
+    },
+    "outputs": {
+     "i": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the closest, in astronomical units"
+     },
+     "o": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the farthest, in astronomical units"
+     }
+    },
+    "source": {
+     "text": "Jewitt, D. and Haghighipour, N. 2007, ARA&A 45, 261: irregular moons orbit at 0.1 to 0.5 Hill radii, eccentric, many retrograde",
+     "url": "https://ui.adsabs.harvard.edu/abs/2007ARA%26A..45..261J",
+     "where": "orbits at 0.1 to 0.5 Hill radii"
+    },
+    "explain": {
+     "curious": "Many of Jupiter's outer moons go round it backwards: they were caught, not born there.",
+     "science": "Beyond about half the Hill radius the star's pull takes moons away."
+    },
+    "examples": [
+     {
+      "h": 0.355,
+      "i": 0.0355,
+      "o": 0.1775
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.leftovers.satellite_disc",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "moons",
+     "letter": "s"
+    }
+   ],
+   "params": [
+    {
+     "param": "moon_share",
+     "letter": "ks",
+     "default": 0.0001,
+     "range": [
+      0,
+      0.1
+     ],
+     "description": "moons' mass over the planet's"
+    }
+   ],
+   "references": [
+    "Canup, R. M. and Ward, W. R. 2006, Nature 441, 834: regular satellite systems hold about 1e-4 of their planet's mass. https://ui.adsabs.harvard.edu/abs/2006Natur.441..834C"
+   ],
+   "shown": "M_moons = 10⁻⁴ M_p",
+   "equation": {
+    "name": "How much of a giant planet goes into its moons",
+    "formula": "s = ks * m",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the giant’s mass, in Earths"
+     },
+     "ks": {
+      "kind": "model.moon_share",
+      "unit": "1",
+      "name": "moons' mass over the planet's"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the mass of its moons, in Earths"
+     }
+    },
+    "source": {
+     "text": "Canup, R. M. and Ward, W. R. 2006, Nature 441, 834: regular satellite systems hold about 1e-4 of their planet's mass",
+     "url": "https://ui.adsabs.harvard.edu/abs/2006Natur.441..834C",
+     "where": "regular moons hold about 1e-4 of their planet"
+    },
+    "explain": {
+     "curious": "Jupiter, Saturn and Uranus all put the same tiny share of themselves into moons.",
+     "science": "Moons grow in the disc round a young giant and spiral in; growth and loss balance at a fixed share of the planet."
+    },
+    "examples": [
+     {
+      "m": 317.8,
+      "s": 0.03178
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.leftovers.great_rings",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "moons",
+     "letter": "m"
+    },
+    {
+     "port": "draw",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "chance",
+     "letter": "p"
+    },
+    {
+     "port": "rings",
+     "letter": "r"
+    }
+   ],
+   "params": [
+    {
+     "param": "ringed",
+     "letter": "pr",
+     "default": 0.25,
+     "range": [
+      0,
+      1
+     ],
+     "description": "chance of great rings (one of the Sun's four giants)"
+    },
+    {
+     "param": "ring_mass",
+     "letter": "kr",
+     "default": 0.0001,
+     "range": [
+      0,
+      1
+     ],
+     "description": "rings' mass over the moons' (Saturn's over Titan's)"
+    },
+    {
+     "param": "ring_least",
+     "letter": "a",
+     "default": 0.5,
+     "range": [
+      0,
+      10
+     ],
+     "description": "the lightest rings, times that"
+    },
+    {
+     "param": "ring_range",
+     "letter": "b",
+     "default": 1.5,
+     "range": [
+      0,
+      10
+     ],
+     "description": "how much more the heaviest have, times that"
+    }
+   ],
+   "references": [
+    "Canup, R. M. 2010, Nature 468, 943: massive rings from a large moon's mantle stripped as it spirals in. https://ui.adsabs.harvard.edu/abs/2010Natur.468..943C"
+   ],
+   "shown": "M_rings ≈ 10⁻⁴ M_moons",
+   "equation": {
+    "name": "Whether a giant wears great rings, and how heavy they are",
+    "formula": "p = pr\nr = m * kr * (a + b * u)",
+    "inputs": {
+     "m": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "the mass of its moons, in Earths"
+     },
+     "u": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "pr": {
+      "kind": "model.ringed",
+      "unit": "1",
+      "name": "chance of great rings"
+     },
+     "kr": {
+      "kind": "model.ring_mass",
+      "unit": "1",
+      "name": "rings' mass over the moons'"
+     },
+     "a": {
+      "kind": "model.ring_least",
+      "unit": "1",
+      "name": "the lightest rings, times that"
+     },
+     "b": {
+      "kind": "model.ring_range",
+      "unit": "1",
+      "name": "how much more the heaviest have, times that"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "impact.share",
+      "unit": "1",
+      "name": "the chance it has great rings"
+     },
+     "r": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "what they weigh, in Earths"
+     }
+    },
+    "source": {
+     "text": "Canup, R. M. 2010, Nature 468, 943: massive rings from a large moon's mantle stripped as it spirals in",
+     "url": "https://ui.adsabs.harvard.edu/abs/2010Natur.468..943C",
+     "where": "rings from a stripped moon; the odds and range are choices"
+    },
+    "explain": {
+     "curious": "Saturn's rings may be the icy coat torn off a lost moon.",
+     "science": "A large moon spiralling in is stripped of its ice first; the ice stays as rings and the rocky heart falls in."
+    },
+    "examples": [
+     {
+      "m": 0.024,
+      "u": 0.5,
+      "p": 0.25,
+      "r": 3.0000000000000005e-06
+     }
+    ]
+   }
+  }
+ ]
+}

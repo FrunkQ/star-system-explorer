@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Governor, badge } from "../src/governor.ts";
+import { FrameTimes, Governor, badge } from "../src/governor.ts";
 import { estimateMs, maxLevel, plan, type RecipeDoc } from "../src/recipe.ts";
 import { LIBRARY } from "../src/passes.ts";
 
@@ -47,6 +47,33 @@ test("a fast device keeps full quality", () => {
   const { levels, changes } = run({ tier: "canvas", factor: () => 0.3, frames: 600, budget: 33.3 });
   assert.equal(changes, 0);
   assert.equal(levels.at(-1), 0);
+});
+
+test("a device slower than four frames a second is judged by its frames, not by the page's own work", () => {
+  // A GPU in software on a slowed phone: 800 ms a frame at full quality, 10 ms of it the page's own work.
+  const g = new Governor(5, { budget_ms: 33.3 });
+  const t = new FrameTimes();
+  let now = 0;
+  let frames = 0;
+  while (now < 15000) {
+    if (g.sample(t.took(now, 10, true)) === "up") assert.fail("it never steps up");
+    now += g.level === 5 ? 20 : 800;
+    frames++;
+  }
+  assert.equal(g.level, 5, "every reduction is taken inside 15 s");
+  assert.ok(frames > 20, `it kept drawing: ${frames} frames`);
+});
+
+test("one long pause is not a slow frame, and frames that do not run on have only their own work", () => {
+  const t = new FrameTimes();
+  assert.equal(t.took(0, 5, true), 5);
+  assert.equal(t.took(16, 5, true), 16);
+  assert.equal(t.took(60016, 5, true), 5, "a hidden tab");
+  assert.equal(t.took(60032, 5, true), 16);
+  assert.equal(t.took(61032, 5, true), 1000, "long again soon after: the frames are slow");
+  for (let i = 1; i <= 20; i++) t.took(61032 + 16 * i, 5, true);
+  assert.equal(t.took(63000, 5, false), 5, "alone again after many quick ones");
+  assert.equal(t.took(63016, 5, false), 5, "nothing asked for this frame straight after the last");
 });
 
 test("a slow device steps down until its frames fit the budget, then holds", () => {

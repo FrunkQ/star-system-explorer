@@ -397,6 +397,67 @@ impl Law {
     }
 }
 
+/// A held law with some inputs fixed ([`Law::fixed`]), for a loop that
+/// changes only the others.
+pub struct FixedLaw {
+    law: Law,
+    fast: Option<sse_flow::FixedAtom>,
+    inputs: Vec<f64>,
+    free: Vec<usize>,
+}
+
+/// Most inputs a fixed law takes without making a list.
+const FEW_INPUTS: usize = 16;
+
+impl Law {
+    /// This law with the inputs given fixed (`Some`, in port order): what
+    /// depends on them alone is worked out once, here, and each later run
+    /// repeats only what the free inputs move. The same bits as
+    /// [`Law::run_into`] with every input handed over. Worth it from about
+    /// ten runs up.
+    pub fn fixed(&self, inputs: &[Option<f64>]) -> Result<FixedLaw, String> {
+        if inputs.len() != self.n_in || inputs.len() > FEW_INPUTS {
+            return Err(format!(
+                "{}: takes {} inputs (at most {FEW_INPUTS} here), got {}",
+                self.id,
+                self.n_in,
+                inputs.len()
+            ));
+        }
+        Ok(FixedLaw {
+            fast: self.atom.fixed(inputs, &[]),
+            law: self.clone(),
+            inputs: inputs.iter().map(|x| x.unwrap_or(0.0)).collect(),
+            free: (0..inputs.len()).filter(|k| inputs[*k].is_none()).collect(),
+        })
+    }
+}
+
+impl FixedLaw {
+    /// Run it at the free inputs, in port order, the outputs written into
+    /// `out`.
+    pub fn run_into(&self, free: &[f64], out: &mut [f64]) -> Result<(), String> {
+        if free.len() != self.free.len() {
+            return Err(format!(
+                "{}: {} inputs are free, got {}",
+                self.law.id,
+                self.free.len(),
+                free.len()
+            ));
+        }
+        let mut x = [0.0_f64; FEW_INPUTS];
+        let x = &mut x[..self.inputs.len()];
+        x.copy_from_slice(&self.inputs);
+        for (k, v) in self.free.iter().zip(free) {
+            x[*k] = *v;
+        }
+        match &self.fast {
+            Some(f) if f(x, out).is_some() => Ok(()),
+            _ => self.law.run_into(x, out),
+        }
+    }
+}
+
 /// The block in force by id, held for a loop ([`Law`]).
 pub fn law(id: &str) -> Result<Law, String> {
     let atom = in_force()

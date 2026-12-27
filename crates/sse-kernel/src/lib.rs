@@ -55,6 +55,7 @@ mod conventions;
 #[cfg(test)]
 mod conventions_tests;
 mod cosmos;
+mod dams;
 mod descent;
 mod dressing;
 #[cfg(test)]
@@ -92,6 +93,8 @@ mod flights_tests;
 mod fly_tests;
 #[cfg(test)]
 mod flying_tests;
+#[cfg(test)]
+mod for_all_mankind_tests;
 #[cfg(test)]
 mod form_tests;
 mod formation_record;

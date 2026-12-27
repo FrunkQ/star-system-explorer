@@ -1,9 +1,10 @@
 // Built things standing on a world's ground (GC1 to GC3): a base, a landing pad, a parked ship, a wreck. Each is a
 // Shipyard design drawn from its parts (ship-build.ts), in its own paint, so a thing on the ground is the thing the
-// Shipyard shows. A design stands on its stern: its x is up. Three ways to stand, read from what it is made of:
+// Shipyard shows. A design stands on its stern: its x is up. Four ways to stand, read from what it is made of:
 //   a design with a slab (a part of kind `deck`) is founded: level, its slab at the highest ground under it, its
 //     foundation carried down to the lowest;
 //   a design with no slab rests on the ground as a landed craft does (lander-rest.ts), tilted with it;
+//   a winged craft lies level on its belly;
 //   a wreck lies along the ground on its side, sunk a little, turned and rolled by a draw keyed to its address.
 // Its own light parts are lamps in the one light system. Pure numbers in this file but for `createBuilt`, which the
 // surface's GPU path (gpu-surface.ts `setBuilt`) draws with the lander's own paint hooks.
@@ -73,6 +74,8 @@ export interface BuiltModel {
   field?: boolean;
   /** Its ways in, (y, z), a little outside each: where a track worn to it ends. */
   doors: [number, number][];
+  /** A winged craft by itself (not on its launcher): it stands on its belly, as one rolls to a stop. */
+  winged?: boolean;
   /** The deck a craft may land on, when a part of it is one and nothing stands on that part but its marking. */
   deck?: BuiltDeck;
   lamps: BuiltLamp[];
@@ -134,6 +137,18 @@ export function deckOf(placed: readonly PlacedPart[]): BuiltDeck | undefined {
   return undefined;
 }
 
+/** What stands on the ground among a base's rooms and is no room itself (a dome, a tank, a mast), clipped to nothing: each
+ * stands level on ground made up under its own foot, as a room does. Its foot's outline, round. */
+function looseFeet(placed: readonly PlacedPart[], floor: number): { key: string; o: [number, number][] }[] {
+  return placed.flatMap((q) => {
+    const s = q.part.shape;
+    if (isRoom(s) || s.look === "table" || q.built.on !== undefined || Math.abs(q.x0 - floor) > 0.3) return [];
+    // A ball rests on a point: what is made up under it is most of its width.
+    const r = Math.max(0.5, s.radius_m * Math.max(0.6, s.hint === "lathe" ? (s.profile?.[0]?.[1] ?? 1) : 1));
+    return [{ key: q.key, o: Array.from({ length: 24 }, (_, i): [number, number] => [q.y + r * Math.cos((i * Math.PI) / 12), q.z + r * Math.sin((i * Math.PI) / 12)]) }];
+  });
+}
+
 /** Points over the ground a floor covers, so a hump under it is seen: round its `edge` every few metres (its legs say that
  * where it has them), and halfway in. */
 function pointsOver(o: readonly [number, number][], edge: boolean): [number, number][] {
@@ -157,7 +172,8 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   const paint = new Map(placed.map((q) => [q.key, paintOf(q.built.paint)]));
   const rooms = placed.filter((q) => isRoom(q.part.shape)).map(roomAt);
   const tables = placed.filter((q) => q.part.shape.look === "table");
-  const plan = placed.some((q) => q.part.kind === "deck") || flies ? null : floorsOf(rooms, tables);
+  const loose = rooms.length ? looseFeet(placed, mesh.bounds[0][0]) : [];
+  const plan = placed.some((q) => q.part.kind === "deck") || flies ? null : floorsOf(rooms, [...tables, ...loose]);
   /** The floor a part is on: its own, or that of what it is clipped to. */
   const carriers = new Map(placed.map((q) => [q.key, q.built.on]));
   const floorOf = (key: string | undefined): number => {
@@ -197,6 +213,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     const s = roomSkirt(r, rooms);
     return s ? [{ ...s, ...(plan ? { on: floorOf(r.key) } : {}) }] : [];
   });
+  if (!slab) for (const { key, o } of loose) skirts.push({ o, soil: false, ...(plan ? { on: floorOf(key) } : {}) });
   // What sits on the ground is founded as legs are: level over the highest ground under any corner of it.
   const sat = skirts.filter((k) => !k.legs);
   const feet = [...legs, ...sat.flatMap((k) => k.o)];
@@ -213,6 +230,8 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     ...(plan ? { floors: { plan, of: Uint16Array.from(of), posts, feet: [...posts, ...skirts.flatMap((k) => pointsOver(k.o, !k.legs).map((at) => ({ at, on: k.on ?? 0 })))] } } : {}),
     ...(tables.length && !rooms.length ? { field: true } : {}),
     ...(deck ? { deck } : {}),
+    // One riding a launcher's side, or with boosters on its own, still points up.
+    ...(placed.some((q) => q.part.kind === "wing") && !placed.some((q) => q.part.kind === "stage" && q.built.place === "hull") ? { winged: true } : {}),
     doors: rooms.map(doorOf).filter((d) => d !== null),
     lamps: [...lampsOf(placed, plan ? floorOf : null), ...runningLights(placed, lightsSetting(recipe, placed)).map(({ key: _on, ...l }): BuiltLamp => ({ ...l, aim: [1, 0, 0] }))],
     ...(recipe.ways?.length ? { ways: recipe.ways } : {}),
@@ -261,7 +280,7 @@ const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[
 export function footprint(t: BuiltThing): number {
   const [lo, hi] = t.model.bounds;
   if (t.model.legs) return t.model.legs.radius_m + 2;
-  if (t.wrecked && !t.model.slab) return Math.max((hi[0] - lo[0]) / 2, Math.abs(lo[1]), hi[1]);
+  if ((t.wrecked || t.model.winged) && !t.model.slab) return Math.max((hi[0] - lo[0]) / 2, Math.abs(lo[1]), hi[1]);
   return t.model.slab ? t.model.slab.radius_m * 1.1 : Math.max(-lo[1], hi[1], -lo[2], hi[2]);
 }
 
@@ -310,6 +329,14 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
     const mid: V3 = [t.at_m[0], t.at_m[1], (a + b) / 2 + over + 0.8 * r];
     const half = lo[0] + len / 2;
     return { origin: [mid[0] - x[0] * half, mid[1] - x[1] * half, mid[2] - x[2] * half], axes: [x, y, z], foundation_m: 0 };
+  }
+  if (t.model.winged) {
+    // Its own way of facing, as a wreck has; level on the highest ground under it, belly down.
+    const h = 2 * Math.PI * keyedShare(`${t.id}/heading`);
+    const x: V3 = [Math.sin(h), Math.cos(h), 0];
+    const mid = lo[0] + len / 2;
+    const g = overDisc(ground, t.at_m, len / 2);
+    return { origin: [t.at_m[0] - x[0] * mid, t.at_m[1] - x[1] * mid, g.hi - lo[2]], axes: [x, [-x[1], x[0], 0], [0, 0, 1]], foundation_m: 0 };
   }
   // Standing: x up, y east, z north (a turn of the axes, so faces keep their winding).
   if (t.model.slab || t.model.legs) {
