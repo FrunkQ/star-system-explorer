@@ -19,6 +19,7 @@ lights?", "should be possible with existing ship system".
 - What floats carries its name across its envelope, by the same name painting a ship's hull has (`name-paint.ts`), broken in two lines
   where that makes it bigger, and the Shipyard's running lights. No beacon sits on the name. The eye stands a little over it, so the
   cloud is behind it. Left unnamed, one is called after its world with a number.
+- Soil heaped on a room or banked under it takes the bare ground's own reflectance where it stands (it was one brown, on Europa's ice too).
 - Two constructs put round one world by hand get their own berths, 3 km apart.
 
 The rest of UR8 as designed (craft as nodes of the one tree, drawn from every level) is still to do: `design/SSE4-one-render-engine-design.md`, 21.11.

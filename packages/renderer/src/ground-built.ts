@@ -12,7 +12,7 @@ import { lineRgb } from "./line-colour.ts";
 import { lightsSetting, runningLights } from "./running-lights.ts";
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, SphereGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { attribute, uniform, vec3 } from "three/tsl";
+import { attribute, distance, float, select, uniform, vec3 } from "three/tsl";
 import { keyedShare, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { chunkLevels, floorsOf, liftOf, type Floors } from "./ground-levels.ts";
 import { settle, shipFooting } from "./lander-rest.ts";
@@ -534,8 +534,9 @@ export function lifted(m: BuiltModel, levels: readonly number[]): { positions: F
 
 export interface BuiltOnGround {
   readonly group: Group;
-  /** The things to draw and how each stands; `lit` lights their lamps at `lamp_rgb` radiance for a lamp `lamp_r_m` in radius. */
-  set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }): void;
+  /** The things to draw and how each stands; `lit` lights their lamps at `lamp_rgb` radiance for a lamp `lamp_r_m` in radius.
+   * `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
+  set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }, soil?: V3 | null): void;
   /** `t_s` is the lamps' clock, for those that flash; null: steady. */
   place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null): void;
   dispose(): void;
@@ -544,15 +545,19 @@ export interface BuiltOnGround {
 export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const group = new Group();
   const uLamp = uniform(new Vector3(0, 0, 0));
+  // Soil heaped on a room or banked under it was dug where it lies, so it has that ground's own colour.
+  const uSoil = uniform(new Vector3(...TONES.soil));
+  const authored = attribute("albedo", "vec3") as Node<"vec3">;
+  const albedo = select(distance(authored, vec3(...TONES.soil)).lessThan(float(1e-4)), uSoil, authored) as Node<"vec3">;
   const uShade = (s: number) => {
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
-    m.colorNode = paint.lit((attribute("albedo", "vec3") as Node<"vec3">).mul(s));
+    m.colorNode = paint.lit(albedo.mul(s));
     return m;
   };
   const whole = uShade(1);
   const burnt = uShade(SCORCHED);
   const footing = new MeshBasicNodeMaterial({ side: DoubleSide });
-  footing.colorNode = paint.lit(attribute("albedo", "vec3") as Node<"vec3">);
+  footing.colorNode = paint.lit(albedo);
   const lampMat = new MeshBasicNodeMaterial();
   lampMat.colorNode = paint.glow(uLamp);
   // One more material for each colour and each beat a marker flashes at.
@@ -634,7 +639,8 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   };
   return {
     group,
-    set(things, lamp) {
+    set(things, lamp, soil) {
+      uSoil.value.set(...(soil ?? TONES.soil));
       group.clear();
       for (const b of banks) b.dispose();
       banks = [];
