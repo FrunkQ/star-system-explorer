@@ -74,3 +74,14 @@ which GPU drew; `sheet.html` and `sheet.png` lay it all out. `--poi` adds points
 (GU3d) find labelled features on Mars, the Moon, Io, Earth and Mercury, and each is shot from the ground and the
 drone, standing south and looking north; `poi/poi.json` records world, place, feature id, kind and name. Pictures go
 to project files `sse4/handover-screens/L1-screens/`, never the repo.
+
+`landing-film.mjs` films the drop on Samsa VI (the Another Bug Hunt pack) picture by picture on held picture time: the
+landing film with its own cuts, then the same landing again from each camera held all the way down, then the hottest
+moment with the flight stopped. It lands at dusk in the cyclone, slides the start to a moment when flashes fall (the
+kernel's own, never added), and saves `data-film-now` for every picture.
+
+```
+scripts/build-shell.sh
+node scripts/trailer/landing-film.mjs --out /tmp/look --width 960 --height 540 --every 100 --takes film,outside   # a quick look, 6 minutes on a software GPU
+node scripts/trailer/landing-film.mjs --gpu --channel chrome --out <project files>/sse4/trailer-library/landing-1 --width 3840 --height 2160
+```
