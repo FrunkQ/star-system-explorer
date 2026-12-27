@@ -50,6 +50,8 @@ NOTE_ROOTS = ["handover/design"]
 GOLDEN = "tests/golden"
 EARLIER = ["docs/citations.md", "docs/citations"]
 SKIP_DIRS = {"node_modules", "target", "dist", ".git", "generated", "screens"}
+# What a build copies out of the packs, by path: its sources are read where they are kept.
+BUILT = {"packages/kernel-client/wasm", "packages/shell/public"}
 CODE_EXT = {".rs", ".ts", ".js", ".mjs", ".svelte", ".json", ".py"}
 
 # --- recognising a citation -------------------------------------------------------
@@ -205,7 +207,7 @@ def files_under(roots, exts):
             out.append(top)
             continue
         for d, dirs, fs in os.walk(top):
-            dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS)
+            dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS and rel(os.path.join(d, x)) not in BUILT)
             for f in sorted(fs):
                 # A citation check's own report lists the evidence it read, not claims SSE4 rests on.
                 if f.endswith("-citation-check.md"):
