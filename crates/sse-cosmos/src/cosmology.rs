@@ -342,11 +342,6 @@ impl Cosmology {
         self.time_of_scale(a) * crate::patch::GYR_S
     }
 
-    /// The way back: the scale factor at a date in seconds.
-    pub fn scale_at(&self, t_s: f64) -> f64 {
-        self.scale_of_time(t_s / crate::patch::GYR_S)
-    }
-
     pub fn age_gyr(&self) -> f64 {
         self.time_of_scale(1.0)
     }

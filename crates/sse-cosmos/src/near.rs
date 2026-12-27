@@ -61,11 +61,12 @@ impl Laws {
         }
     }
 
-    /// Separation, widest separation and meeting date of a pair.
-    fn at(&self, phase: f64, mass_kg: f64, t_s: f64) -> [f64; 3] {
+    /// Separation, widest separation and meeting date of a pair that set
+    /// out `age_s` ago.
+    fn at(&self, phase: f64, mass_kg: f64, age_s: f64) -> [f64; 3] {
         let mut out = [0.0; 3];
         self.pair
-            .run_into(&[phase, mass_kg, t_s], &mut out)
+            .run_into(&[phase, mass_kg, age_s], &mut out)
             .unwrap_or_else(|e| panic!("{e}"));
         out
     }
@@ -73,9 +74,11 @@ impl Laws {
     /// The orbit of a pair now `apart_m` from each other. None: they never
     /// fall back.
     // plumbing: solves the orbit for its phase, which only closes the gap.
-    fn orbit(&self, c: &Cosmology, mass_kg: f64, apart_m: f64, t_s: f64) -> Option<Orbit> {
-        let phase = bisect(0.05, 2.0 * m::PI, |e| self.at(e, mass_kg, t_s)[0] > apart_m)?;
-        let [_, widest, meets_s] = self.at(phase, mass_kg, t_s);
+    fn orbit(&self, c: &Cosmology, mass_kg: f64, apart_m: f64, age_s: f64) -> Option<Orbit> {
+        let phase = bisect(0.05, 2.0 * m::PI, |e| {
+            self.at(e, mass_kg, age_s)[0] > apart_m
+        })?;
+        let [_, widest, meets_s] = self.at(phase, mass_kg, age_s);
         let dark = c.p.h0 * m::sqrt(c.omega_l) * self.hubble;
         let most = self.widest.run1(&[mass_kg, dark]);
         (widest < most.unwrap_or_else(|e| panic!("{e}"))).then_some(Orbit { mass_kg, meets_s })
@@ -159,7 +162,7 @@ pub(crate) fn join(c: &Cosmology, reach_mpc: f64, haloes: &mut [Halo], at: &[[f6
         let Some((falls, _, j, _)) = first else {
             continue;
         };
-        let a = c.scale_at(falls);
+        let a = c.scale_of_time(falls / crate::patch::GYR_S);
         let z = 1.0 / a - 1.0;
         let rate = c.p.h0 * c.e(a) * laws.hubble;
         let sink = laws
