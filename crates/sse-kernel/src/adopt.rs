@@ -718,10 +718,7 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         {
             row.insert(h.kind.clone(), f(h.value));
         }
-        // Its seas: the water left at the surface once its air settled, kg.
-        if let Some(h) = w.facts.iter().find(|h| h.kind == "early.surface_water") {
-            row.insert("hydrosphere.water_mass".to_string(), f(h.value));
-        }
+        air_facts(&mut row, run, (p, w), &fits, spec.age_myr);
         // When it finished forming, after the system's birth.
         row.insert(
             "early.formed".to_string(),
@@ -764,6 +761,73 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         out.insert(p.address.clone(), row);
     }
     out
+}
+
+/// The share of its light a world nobody has measured throws back.
+fn default_albedo() -> f64 {
+    sse_physics::try_read::<sse_surface::SurfaceSettings>().map_or(0.3, |s| s.albedo_default)
+}
+
+/// `kg` of a world's air by gas, from the shares of its molecules on its
+/// record; all of it `other` where the record names none.
+fn air_of(row: &BTreeMap<String, Value>, kg: f64) -> BTreeMap<String, f64> {
+    if kg <= 0.0 {
+        return BTreeMap::new();
+    }
+    let shares = catalogued_gases(Some(row)).unwrap_or_default();
+    sse_air::by_mass(&shares, kg).unwrap_or_else(|_| BTreeMap::from([("other".to_string(), kg)]))
+}
+
+/// AG2: a grown world's air and seas today, marched from its birth under its
+/// star ([`sse_formation::early::air_now`]), in the fields a catalogued
+/// world's are read from. A world whose gas hides any ground keeps only its
+/// share of it and the size that gives it.
+fn air_facts(
+    row: &mut BTreeMap<String, Value>,
+    run: &SystemRun,
+    (p, w): (
+        &sse_formation::early::Protoplanet,
+        &sse_formation::early::WorldStart,
+    ),
+    fits: &sse_formation::hurley::Fits,
+    age_myr: f64,
+) {
+    let stars = &run.history.stars;
+    let host = run.host_index(&p.address);
+    let albedo = default_albedo();
+    let now = stars.get(host).and_then(|s| {
+        sse_formation::early::air_now(p, w, (fits, &s.life), albedo, age_myr)
+            .unwrap_or_else(|e| panic!("{e}"))
+    });
+    let water = |row: &mut BTreeMap<String, Value>, kg: f64| {
+        row.insert("hydrosphere.water_mass".to_string(), f(kg));
+    };
+    let Some(now) = now else {
+        return water(
+            row,
+            w.surface_water_oceans * sse_formation::early::EARTH_OCEAN_KG,
+        );
+    };
+    let held = &now.held;
+    water(row, held.sea);
+    let some = held.sea > 0.01 * sse_formation::early::EARTH_OCEAN_KG;
+    row.insert("body.oceans".to_string(), Value::Bool(some));
+    row.insert(
+        "atmosphere.h2_envelope_fraction".to_string(),
+        f(now.envelope_share),
+    );
+    row.insert("body.radius".to_string(), f(now.radius_m));
+    if now.envelope_share > sse_core::body::DEEP_ENVELOPE_SHARE {
+        return;
+    }
+    row.insert(
+        "atmosphere.surface_pressure".to_string(),
+        f(now.pressure_pa),
+    );
+    let shares = sse_air::shares(held).unwrap_or_else(|e| panic!("{e}"));
+    for (gas, x) in shares {
+        row.insert(format!("atmosphere.composition.{gas}"), f(x));
+    }
 }
 
 fn adopt_formation(
@@ -1030,6 +1094,7 @@ pub(crate) fn with_moons(spec: &mut SystemSpec, facts: &Facts) {
 /// gives no size for is left out: nothing says how hard it holds its air.
 fn worlds_in(view: &sse_core::body::Bodies, spec: &SystemSpec) -> Vec<WorldSpec> {
     let ocean = sse_physics::constant_or_base("M_ocean_earth").unwrap_or(0.0);
+    let albedo = default_albedo();
     let mut out = vec![];
     for p in &spec.planets {
         for address in std::iter::once(&p.address).chain(&p.moons) {
@@ -1050,8 +1115,8 @@ fn worlds_in(view: &sse_core::body::Bodies, spec: &SystemSpec) -> Vec<WorldSpec>
             let area = 4.0 * m::PI * radius_m * radius_m;
             let gravity = sse_core::quantity::consts::G * mass_kg / (radius_m * radius_m);
             let pa = v.num("atmosphere.surface_pressure").unwrap_or(0.0).max(0.0);
-            let air_kg = pa * area / gravity;
-            if water_kg + air_kg > 0.0 {
+            let air = air_of(v.row, pa * area / gravity);
+            if water_kg > 0.0 || !air.is_empty() {
                 out.push(WorldSpec {
                     address: address.clone(),
                     name: crate::names::typed_common(v.row).unwrap_or_else(|| address.clone()),
@@ -1059,7 +1124,11 @@ fn worlds_in(view: &sse_core::body::Bodies, spec: &SystemSpec) -> Vec<WorldSpec>
                     gravity_m_s2: gravity,
                     radius_m,
                     water_kg,
-                    air_kg,
+                    albedo: v
+                        .num("body.albedo")
+                        .filter(|x| (0.0..1.0).contains(x))
+                        .unwrap_or(albedo),
+                    air,
                 });
             }
         }
@@ -1577,6 +1646,7 @@ pub(crate) fn bodies_from_facts(
                     ))
                 })
                 .collect(),
+            air: catalogued_gases(Some(r)).unwrap_or_default(),
             // BV6: the one rule on the body view, read off the row (its
             // envelope share, else its bulk density), never the solid radius.
             deep_envelope: sse_core::body::deep_envelope(r),
@@ -1703,9 +1773,9 @@ pub(crate) fn bodies_from_facts(
         // GH1: an estimated temperature (no measured one) warmed by a
         // giant's own heat, as its star warms it.
         if measured.is_none() {
-            let t = sse_physics::warmth::under_air_k(
+            let t = body.under_its_air_k(
                 sse_surface::giant_field::warmed_k(&body, albedo, body.age_gyr, t_eq),
-                pressure_pa,
+                starlight_w_m2(teff, r_star, a_star),
             );
             if let sse_surface::Climate::Fixed { t_surface_k, .. } = &mut body.climate {
                 *t_surface_k = t;
@@ -1799,14 +1869,23 @@ fn equilibrium_of(
 /// by the law in force, and the bare temperature from the block in force
 /// (`sse_physics::warmth::bare_k`). No light known is no warmth.
 fn bare_temperature_k(teff_k: f64, r_star_m: f64, a_m: f64, albedo: f64) -> f64 {
+    let s = starlight_w_m2(teff_k, r_star_m, a_m);
+    if s > 0.0 {
+        sse_physics::warmth::bare_k(s, albedo)
+    } else {
+        0.0
+    }
+}
+
+/// The light a star gives at `a_m`, W/m2; none when its size or heat is not known.
+fn starlight_w_m2(teff_k: f64, r_star_m: f64, a_m: f64) -> f64 {
     let Some(l_w) = star_luminosity_w(r_star_m, teff_k) else {
         return 0.0;
     };
-    let s = sse_light_door::Door::open().whole_w_m2(
+    sse_light_door::Door::open().whole_w_m2(
         &[sse_light_door::Source::new(l_w, a_m)],
         &sse_surface::starlight::law_in_force,
-    );
-    sse_physics::warmth::bare_k(s, albedo)
+    )
 }
 
 /// The facts as some events left them: only the events `keep` picks (those

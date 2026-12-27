@@ -301,7 +301,15 @@ pub struct AirParams {
     pub o2_switch_fraction: f64,
     /// Hydrogen escape is the block `sse.atmosphere.diffusion_limited_escape`
     /// with f_T = 2 f_CH4 (H2 itself is not yet in the air box) over this
-    /// share of Earth's area (`area_rel`).
+    /// share of Earth's area (`area_rel`), through this world's own air: its
+    /// gravity, how cold its thin upper air is, and its mean molar mass
+    /// (Earth's when nothing says).
+    #[serde(default = "earth_gravity")]
+    pub gravity_m_s2: f64,
+    #[serde(default = "earth_upper_air")]
+    pub upper_air_k: f64,
+    #[serde(default = "earth_air")]
+    pub mean_molar_kg: f64,
     /// Land life multiplies silicate weathering by this (Berner 1997).
     pub land_weathering_factor: f64,
     /// E3 competing sinks (evolution design section 7). Fire: COPSE's
@@ -337,6 +345,18 @@ pub struct AirParams {
     pub sources: Vec<String>,
 }
 
+fn earth_gravity() -> f64 {
+    sse_core::sheet::GM_EARTH / (sse_core::sheet::R_EARTH_MEAN * sse_core::sheet::R_EARTH_MEAN)
+}
+/// The middle air over Earth, K (US Standard Atmosphere 1976, 11 to 20 km).
+fn earth_upper_air() -> f64 {
+    216.65
+}
+/// Dry air, kg/mol (US Standard Atmosphere 1976).
+fn earth_air() -> f64 {
+    0.028_964_4
+}
+
 impl Default for AirParams {
     fn default() -> Self {
         AirParams {
@@ -354,6 +374,9 @@ impl Default for AirParams {
             ch4_life_oxic_yr: 9.1,
             ch4_life_anoxic_yr: 1000.0,
             o2_switch_fraction: 1.0e-5,
+            gravity_m_s2: earth_gravity(),
+            upper_air_k: earth_upper_air(),
+            mean_molar_kg: earth_air(),
             land_weathering_factor: 4.0,
             fire_k: 3.0,
             ignition_slope: 48.0,
@@ -693,7 +716,13 @@ impl AirBox {
         // The escape limit is the block's own setting in force.
         let per_f_ch4 = sse_physics::run(
             "sse.atmosphere.diffusion_limited_escape",
-            &[2.0, earth * p.area_rel],
+            &[
+                2.0,
+                earth * p.area_rel,
+                p.gravity_m_s2,
+                p.upper_air_k,
+                p.mean_molar_kg,
+            ],
         )
         .expect("escape block")[1]
             * yr;

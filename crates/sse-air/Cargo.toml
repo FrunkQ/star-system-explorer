@@ -1,0 +1,13 @@
+[package]
+name = "sse-air"
+description = "SSE4 air that ages (AG1, AG2): what a world's air and seas are made of, how warm they keep its ground, and what light, wind and hydrogen take from them; one sum for formation, the look ahead and the kernel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+sse-climate.workspace = true
+sse-core.workspace = true
+sse-physics.workspace = true
+sse-reference.workspace = true

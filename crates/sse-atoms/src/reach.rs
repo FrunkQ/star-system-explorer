@@ -317,6 +317,12 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.atmosphere.energy_limited_loss", Reach::Follows(&["G"])),
     ("sse.atmosphere.light_driven_loss", Reach::Follows(&[])),
     ("sse.atmosphere.wind_stripped", Reach::Follows(&[])),
+    // Air that ages (AG1, AG2): closed forms.
+    ("sse.atmosphere.hydrogen_wind", Reach::Follows(&[])),
+    ("sse.climate.gas_infrared_depth", Reach::Follows(&[])),
+    ("sse.atmosphere.captured_gas", Reach::Follows(&[])),
+    ("sse.climate.wet_air_ceiling", Reach::Follows(&[])),
+    ("sse.climate.vapour_column", Reach::Follows(&[])),
     // Flight (TV7): closed forms.
     ("sse.flight.braking_distance", Reach::Follows(&[])),
     ("sse.flight.braking_in_air", Reach::Follows(&[])),

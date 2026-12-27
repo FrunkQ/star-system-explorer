@@ -592,9 +592,7 @@
      "step_share": 0.02,
      "sea_left": [0.95, 0.85, 0.7, 0.55, 0.4, 0.25, 0.1, 0.0],
      "steam_left": [0.75, 0.5, 0.25, 0.1, 0.0],
-     "warm_sea_k": [320.0, 340.0, 373.0],
-     "air_kg_mol": 0.029,
-     "hard_light_m": 1.2e-7
+     "warm_sea_k": [320.0, 340.0, 373.0]
     },
     "sources": {
      "reimers_eta": "Reimers 1975; eta near 0.5 fits the red giant branch mass loss implied by horizontal branch stars in globular clusters (McDonald and Zijlstra 2015 give 0.477)",
@@ -608,7 +606,7 @@
      "pairs": "GP3, the pair stepper (crates/sse-time/src/pair.rs, track BX): step sizes are numerics; kick_sigma_kms from Hobbs et al. 2005 (MNRAS 360, 974), a Maxwellian of 265 km/s in each direction, and a black hole's kick the neutron star's spread times kick_reference_msun over its own mass (the same momentum, a stand-in for fallback); the overflow rate's cap, the thermal timescale's share, gravitational waves' 64/5 and magnetic braking's strength are the blocks' own numbers (sse.orbit.overflow_rate, sse.star.thermal_timescale, sse.orbit.gw_decay, sse.star.magnetic_braking), changed there; braking's mass range is left to the stepper's own defaults (pair.rs: Hurley, Tout and Pols 2002 eq. 50, after Rappaport, Verbunt and Joss 1983) until the matter sheet carries them; type_ia_msun just below the Chandrasekhar mass; each field's meaning is in pair.rs. Stand-ins are in the fudge register rows on sse-time pair.rs (BX1 to BX4)",
      "pair_rules": "GP3, the rule table at first contact (crates/sse-time/src/binary.rs): critical mass ratios from Hurley, Tout and Pols 2002 (MNRAS 329, 897, section 2.6.1 and eq. 57: 3 for main-sequence donors as BSE, 0.695 below 0.7 solar masses, 4 in the Hertzsprung gap, giant_x 0.3); 1.0 for a main-sequence donor below low_mass_main_sequence_msun (0.7 solar masses) onto a compact star (Claeys et al. 2014, A&A 563, A83, arXiv:1401.2895, table 2, read in full 24 Dec 2026; it defines no limit above 0.7, so a heavier donor keeps the 3 it has onto any star); common envelope alpha 1 and lambda 0.5 (Webbink 1984; de Kool 1990)",
      "white_dwarf": "B3a white dwarf surfaces (crates/sse-time/src/white_dwarf.rs): each value's source is in white_dwarf.sources",
-     "worlds": "GD2, the accounts of the worlds' seas and air (crates/sse-time/src/worlds.rs): unit_kg is what one whole unit of the books stands for; step_share the most of a store that may move in one step of the sum (numerics: half of it lands on the same dates to 1%); sea_left, steam_left and warm_sea_k are the moments that get a step of their own, for the picture; air_kg_mol is dry air's mean mole, 0.029 kg, for the air under the steam; hard_light_m is the end of the band Ribas et al. 2005 sum stars' hard light over, 1 to 1200 angstrom. The laws are blocks: sse.climate.runaway_flux, sse.climate.sea_boil_rate, sse.light.share_below, sse.activity.xuv_share, sse.atmosphere.energy_limited_loss, sse.atmosphere.diffusion_limited_escape, sse.atmosphere.light_driven_loss, sse.atmosphere.wind_stripped"
+     "worlds": "GD2, the accounts of the worlds' seas and air (crates/sse-time/src/worlds.rs): unit_kg is what one whole unit of the books stands for; step_share the most of a store that may move in one step of the sum (numerics: half of it lands on the same dates to 1%); sea_left, steam_left and warm_sea_k are the moments that get a step of their own, for the picture. The laws are blocks, run by crates/sse-air: sse.climate.sea_boil_rate, sse.light.share_below, sse.activity.xuv_share, sse.atmosphere.energy_limited_loss, sse.atmosphere.diffusion_limited_escape, sse.atmosphere.hydrogen_wind, sse.atmosphere.light_driven_loss, sse.atmosphere.wind_stripped"
     }
    }
   }

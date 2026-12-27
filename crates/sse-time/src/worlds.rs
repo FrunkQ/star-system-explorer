@@ -1,23 +1,19 @@
 //! What becomes of a world's sea and air as its star ages (GD2).
 //!
-//! Each world opens an account for its sea and one for its air
+//! The sum itself is [`sse_air::Sum`], the one formation runs from a world's
+//! birth (AG2): every gas apart, hydrogen first, what it drags along, what the
+//! rest of the light lifts and what the star's wind takes. This turns it into
+//! accounts: each world opens one for its sea and one for its air
 //! ([`sse_resolve::Books`]), and everything after is a dated transfer:
 //!
-//! - **boil**, **rain**: under more light than a wet air can shed the extra
-//!   heat turns sea to steam; under less, steam rains back out
-//!   (`sse.climate.sea_boil_rate`).
-//! - **leak**: the star's harsh light splits the steam and drives its
-//!   hydrogen off to space (`sse.atmosphere.energy_limited_loss`), no faster
-//!   than hydrogen climbs through the rest of the air
-//!   (`sse.atmosphere.diffusion_limited_escape`).
-//! - **rust**: the oxygen that hydrogen leaves behind goes into the hot rock.
-//! - **escape**: what is left of that light drives off the rest of the air, once
-//!   it is hard enough to lift it (`sse.atmosphere.light_driven_loss`).
-//! - **strip**: the star's wind drags air off as it blows past
-//!   (`sse.atmosphere.wind_stripped`).
+//! - **boil**, **rain**: sea to steam and back.
+//! - **leak**: hydrogen split from the steam, gone to space.
+//! - **rust**: the oxygen it leaves behind, gone into the hot rock.
+//! - **escape**: air the star's light drove off, or its hydrogen dragged off.
+//! - **strip**: air the star's wind dragged off.
 //!
 //! How hard the light is comes from the star as it stands: its age, its
-//! swelling and its own heat (`sse.activity.xuv_share`).
+//! swelling and its own heat ([`sse_air::hard_share`]).
 //!
 //! It runs over a finished [`AgeingRun`]: the star and the orbits are read,
 //! never changed. The steps the sea's fall falls between are added to the
@@ -27,6 +23,7 @@
 
 use crate::epoch::{Ageing, AgeingRun, Snapshot};
 use serde::{Deserialize, Serialize};
+use sse_air::{Care, Held, Light, Moved, Sky, Sum, World, GASES, N};
 use sse_core::math as m;
 use sse_core::quantity::consts::{AU, G};
 use sse_core::Address;
@@ -39,33 +36,6 @@ const YEAR: f64 = sse_core::time::YEAR_S as f64;
 /// Seconds since the star's birth as the million years its life line is read in.
 fn myr(t: f64) -> f64 {
     t / YEAR / 1.0e6
-}
-
-/// Water, from the data sheet in force.
-struct Water {
-    sheet: std::sync::Arc<sse_reference::Reference>,
-    kg_mol: f64,
-    h2_kg_mol: f64,
-    /// Hydrogen's share of it by mass.
-    hydrogen: f64,
-    /// The heat that turns a kilogram of it to steam, J.
-    latent: f64,
-}
-
-impl Water {
-    fn read() -> Option<Water> {
-        let sheet = sse_physics::sheet_with("substances");
-        let kg_mol = sheet.molar_mass_kg_mol("h2o")?;
-        let h2_kg_mol = sheet.molar_mass_kg_mol("h2")?;
-        let row = sse_physics::row("substances", "h2o")?;
-        Some(Water {
-            latent: sse_physics::row_number(&row, &["phases", "latent_vaporisation"])?,
-            hydrogen: h2_kg_mol / kg_mol,
-            h2_kg_mol,
-            kg_mol,
-            sheet,
-        })
-    }
 }
 
 /// The entries a world's accounts are kept under.
@@ -90,11 +60,6 @@ pub struct WorldSettings {
     /// The sea's temperatures on its boiling line that do, K: plants wilt and
     /// burn long before the sea has fallen enough to see.
     pub warm_sea_k: Vec<f64>,
-    /// The mean mass of a mole of the air under the steam, kg.
-    pub air_kg_mol: f64,
-    /// The longest wavelength that drives air off, m: the end of the band the
-    /// stars' hard light is measured over.
-    pub hard_light_m: f64,
 }
 
 /// A world with something to lose, as it stands at the run's start.
@@ -109,7 +74,10 @@ pub struct WorldSpec {
     pub gravity_m_s2: f64,
     pub radius_m: f64,
     pub water_kg: f64,
-    pub air_kg: f64,
+    /// The share of its star's light it throws back.
+    pub albedo: f64,
+    /// Its air, kg of each gas by its id on the data sheet.
+    pub air: BTreeMap<String, f64>,
 }
 
 impl WorldSpec {
@@ -119,10 +87,30 @@ impl WorldSpec {
     fn mass(&self) -> f64 {
         self.gravity_m_s2 * self.radius_m * self.radius_m / G
     }
+    /// All its air, kg.
+    pub fn air_kg(&self) -> f64 {
+        self.air.values().sum()
+    }
     /// The starlight, over Earth's today, past which its sea boils.
     pub fn runaway_flux(&self) -> Result<f64, String> {
-        let m_earth = sse_physics::constant_or_shipped("M_earth").ok_or("no sheet row M_earth")?;
-        Ok(run("sse.early.runaway_limit", &[self.mass() / m_earth])?[0])
+        sse_air::runaway_flux(self.mass())
+    }
+    fn world(&self) -> World {
+        let mut air = [0.0; N];
+        for (gas, kg) in &self.air {
+            air[sse_air::place_of(gas)] += kg.max(0.0);
+        }
+        World {
+            radius_m: self.radius_m,
+            mass_kg: self.mass(),
+            albedo: self.albedo,
+            born: Held {
+                sea: self.water_kg,
+                air,
+                ..Held::default()
+            },
+            settles: false,
+        }
     }
 }
 
@@ -139,51 +127,26 @@ pub struct WorldNow {
     pub steam_pa: f64,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
-struct Held {
-    /// Water in the sea, kg.
-    sea: f64,
-    /// Water in the air, kg.
-    steam: f64,
-    /// The rest of the air, kg.
-    air: f64,
-}
-
-/// What moved in one step of the sum, kg.
-#[derive(Clone, Copy, Default, Debug)]
-struct Moved {
-    /// Sea to steam; below zero, rain.
-    boiled: f64,
-    /// Water split, its hydrogen gone.
-    leaked: f64,
-    steam_stripped: f64,
-    air_stripped: f64,
-    /// Dry air the star's light drove off.
-    air_shed: f64,
-}
-
-fn run(id: &str, inputs: &[f64]) -> Result<Vec<f64>, String> {
-    sse_physics::run(id, inputs).map_err(|e| format!("{id}: {e}"))
-}
-
-struct Sum<'a> {
+/// The ageing star over one world.
+struct Aged<'a> {
     ageing: &'a Ageing<'a>,
-    world: &'a WorldSpec,
-    set: &'a WorldSettings,
-    water: &'a Water,
-    /// Starlight on Earth today, W/m2: what the boiling is measured against.
-    earth_light: f64,
     m_sun: f64,
-    /// The starlight, over Earth's, its sea boils above, and the speed that
-    /// leaves the world.
-    runaway: f64,
-    escape_m_s: f64,
     /// The orbit at each step of the run: seconds since the star's birth, au.
     orbit: Vec<(f64, f64)>,
 }
 
-impl Sum<'_> {
-    fn a_m(&self, t: f64) -> f64 {
+impl Sky for Aged<'_> {
+    fn light(&self, t: f64) -> Result<Light, String> {
+        let aged = self.ageing.star.state_at(myr(t));
+        let star = &aged.star;
+        let all =
+            warmth::starlight_w_m2(&[(star.luminosity * warmth::l_sun_w(), self.distance_m(t))]);
+        let r = star.radius * sse_core::quantity::consts::R_SUN;
+        let gravity = G * aged.mass * self.m_sun / (r * r);
+        let hard = all * sse_air::hard_share(t, star.teff, gravity)?;
+        Ok(Light { all, hard })
+    }
+    fn distance_m(&self, t: f64) -> f64 {
         let o = &self.orbit;
         let i = o.partition_point(|x| x.0 <= t).clamp(1, o.len() - 1);
         let (p, q) = (o[i - 1], o[i]);
@@ -194,114 +157,9 @@ impl Sum<'_> {
         };
         (p.1 + (q.1 - p.1) * u) * AU
     }
-
-    /// What moves in a second, kg: water boiled (or rained), water leaked,
-    /// dry air shed.
-    fn rates(&self, t: f64, h: &Held) -> Result<(f64, f64, f64), String> {
-        let w = self.world;
-        let a = self.a_m(t);
-        let aged = self.ageing.star.state_at(myr(t));
-        let star = &aged.star;
-        let light = warmth::starlight_w_m2(&[(star.luminosity * warmth::l_sun_w(), a)]);
-        // The hard light, for as much of the sky as is there to take it.
-        let r_star = star.radius * sse_core::quantity::consts::R_SUN;
-        let g_star = G * aged.mass * self.m_sun / (r_star * r_star);
-        let xuv = if star.teff > 0.0 && g_star > 0.0 {
-            let own = run("sse.light.share_below", &[self.set.hard_light_m, star.teff])?[0];
-            let share = run(
-                "sse.activity.xuv_share",
-                &[t.max(1.0e6 * YEAR), g_star, own],
-            )?[0];
-            share * light
-        } else {
-            0.0
-        };
-        let shed = |xuv: f64| -> Result<f64, String> {
-            if h.air <= 0.0 {
-                return Ok(0.0);
-            }
-            let each = run("sse.atmosphere.light_driven_loss", &[xuv, self.escape_m_s])?[0];
-            Ok(each * w.area_m2())
-        };
-        if h.sea + h.steam <= 0.0 {
-            return Ok((0.0, 0.0, shed(xuv)?));
-        }
-        let over_earth = light / self.earth_light;
-        let boil = run(
-            "sse.climate.sea_boil_rate",
-            &[over_earth, self.water.latent, self.runaway],
-        )?[0]
-            * w.area_m2();
-        let boil = if boil > 0.0 && h.sea <= 0.0 || boil < 0.0 && h.steam <= 0.0 {
-            0.0
-        } else {
-            boil
-        };
-        // A cold trap holds the little steam over a cool sea down: only a sky
-        // full of steam carries water high enough to be split.
-        if h.steam <= 0.0 {
-            return Ok((boil, 0.0, shed(xuv)?));
-        }
-        let driven = run(
-            "sse.atmosphere.energy_limited_loss",
-            &[xuv, w.radius_m, w.mass()],
-        )?[0];
-        let steam_mol = h.steam / self.water.kg_mol;
-        let mixing = steam_mol / (steam_mol + h.air / self.set.air_kg_mol);
-        let climbs = run(
-            "sse.atmosphere.diffusion_limited_escape",
-            &[mixing, w.area_m2()],
-        )?[0]
-            * self.water.h2_kg_mol;
-        // Hydrogen is lifted first; the light it has no use for is left to
-        // lift the rest.
-        let gone = driven.min(climbs);
-        let spare = if driven > 0.0 {
-            1.0 - gone / driven
-        } else {
-            0.0
-        };
-        Ok((boil, gone / self.water.hydrogen, shed(xuv * spare)?))
-    }
-
-    /// What moves between two ages, from the rates at `at`.
-    fn moved(&self, ta: f64, tb: f64, at: f64, h: &Held) -> Result<Moved, String> {
-        let dt = tb - ta;
-        let (boil, leak, lit) = self.rates(at, h)?;
-        let boiled = (boil * dt).clamp(-h.steam, h.sea);
-        let steam = h.steam + boiled;
-        let leaked = (leak * dt).min(steam);
-        // The wind's own mass, not a rate: a star that sheds its envelope at
-        // once sheds it in one step however short.
+    fn wind_kg(&self, from: f64, to: f64) -> f64 {
         let star = &self.ageing.star;
-        let shed = (star.mass_at(myr(ta)) - star.mass_at(myr(tb))).max(0.0) * self.m_sun;
-        let air_shed = (lit * dt).min(h.air);
-        let (over, air) = (steam - leaked, h.air - air_shed);
-        let total = over + air;
-        let mut out = Moved {
-            boiled,
-            leaked,
-            air_shed,
-            ..Moved::default()
-        };
-        if shed > 0.0 && total > 0.0 {
-            let off = run(
-                "sse.atmosphere.wind_stripped",
-                &[shed, self.world.radius_m, self.a_m(at)],
-            )?[0]
-                .min(total);
-            out.steam_stripped = off * (over / total);
-            out.air_stripped = off * (air / total);
-        }
-        Ok(out)
-    }
-
-    /// Whether a step is short enough for its rates to stand for all of it.
-    fn fine(&self, mv: &Moved) -> bool {
-        let most = self.set.step_share * self.world.water_kg;
-        mv.boiled.abs() <= most
-            && mv.leaked + mv.steam_stripped <= most
-            && mv.air_shed + mv.air_stripped <= self.set.step_share * self.world.air_kg
+        (star.mass_at(myr(from)) - star.mass_at(myr(to))).max(0.0) * self.m_sun
     }
 }
 
@@ -342,7 +200,8 @@ impl Course {
         Held {
             sea: mix(a.sea, b.sea),
             steam: mix(a.steam, b.steam),
-            air: mix(a.air, b.air),
+            air: std::array::from_fn(|k| mix(a.air[k], b.air[k])),
+            frost: a.frost,
         }
     }
 }
@@ -352,13 +211,13 @@ fn whole_years(t: f64) -> f64 {
     m::ceil(t / YEAR) * YEAR
 }
 
-fn course(sum: &Sum, t0: f64, t1: f64, steps: &[f64]) -> Result<Course, String> {
-    let w = sum.world;
-    let mut h = Held {
-        sea: w.water_kg,
-        steam: 0.0,
-        air: w.air_kg,
-    };
+fn course(
+    sum: &Sum,
+    (w, set): (&WorldSpec, &WorldSettings),
+    (t0, t1): (f64, f64),
+    steps: &[f64],
+) -> Result<Course, String> {
+    let mut h = sum.world.born;
     let mut c = Course {
         points: vec![(t0, h, Moved::default())],
         marks: vec![],
@@ -370,57 +229,22 @@ fn course(sum: &Sum, t0: f64, t1: f64, steps: &[f64]) -> Result<Course, String> 
     let per_pa = w.area_m2() / w.gravity_m_s2;
     // The steam that lets the sea get as hot as each marked warmth: where its
     // boiling line passes it.
-    let boils = |p: f64| sum.water.sheet.boiling_k("h2o", p).map_or(0.0, |l| l.0);
-    let vapour: Vec<f64> = sum
-        .set
+    let gases = sse_air::gases()?;
+    let vapour: Vec<f64> = set
         .warm_sea_k
         .iter()
-        .map(|k| {
-            let (mut lo, mut hi) = (0.0_f64, 1.0e7_f64);
-            for _ in 0..60 {
-                let mid = 0.5 * (lo + hi);
-                if boils(mid) < *k {
-                    lo = mid;
-                } else {
-                    hi = mid;
-                }
-            }
-            hi * per_pa
-        })
+        .map(|k| gases.water_full_pa(*k) * per_pa)
         .collect();
-    // Shorter than anything here takes, and the end of halving.
-    let least = YEAR;
     for s in steps.windows(2) {
         let (mut t, end) = (s[0].max(t0), s[1].min(t1));
         let mut dt = end - t;
-        while t < end && h.sea + h.steam + h.air > 0.0 {
-            dt = dt.min(end - t);
-            let (mut mv, mut tb);
-            loop {
-                tb = whole_years(t + dt).min(end);
-                mv = sum.moved(t, tb, 0.5 * (t + tb), &h)?;
-                if dt <= least || sum.fine(&mv) && sum.fine(&sum.moved(t, tb, tb, &h)?) {
-                    break;
-                }
-                dt *= 0.5;
-            }
-            let next = Held {
-                sea: h.sea - mv.boiled,
-                steam: h.steam + mv.boiled - mv.leaked - mv.steam_stripped,
-                air: h.air - mv.air_shed - mv.air_stripped,
-            };
-            // What is under half a unit of the books is nothing.
-            let some = |x: f64| if x < 0.5 * sum.set.unit_kg { 0.0 } else { x };
-            let next = Held {
-                sea: some(next.sea),
-                steam: some(next.steam),
-                air: some(next.air),
-            };
-            let left = &sum.set.sea_left;
+        while t < end && h.water() + h.dry() > 0.0 {
+            let step = sum.step(t, dt, end, &h)?;
+            let (tb, next) = (step.at, step.held);
             c.marks
-                .extend(passed(left, w.water_kg, h.sea, next.sea, t, tb));
+                .extend(passed(&set.sea_left, w.water_kg, h.sea, next.sea, t, tb));
             if h.sea <= 0.0 {
-                let left = &sum.set.steam_left;
+                let left = &set.steam_left;
                 c.marks
                     .extend(passed(left, w.water_kg, h.steam, next.steam, t, tb));
             }
@@ -434,17 +258,18 @@ fn course(sum: &Sum, t0: f64, t1: f64, steps: &[f64]) -> Result<Course, String> 
             if h.sea <= 0.0 && h.steam > 0.0 && next.steam <= 0.0 {
                 c.clear = Some(tb);
             }
-            if h.air > 0.0 && next.air <= 0.0 {
+            if h.dry() > 0.0 && next.dry() <= 0.0 {
                 c.airless = Some(tb);
             }
             h = next;
+            dt = 2.0 * (tb - t);
             t = tb;
-            c.points.push((t, h, mv));
-            dt *= 2.0;
+            c.points.push((t, h, step.moved));
         }
     }
     let sum = |f: fn(&Moved) -> f64| c.points.iter().map(|p| f(&p.2)).sum::<f64>();
-    let (lit, blown) = (sum(|m| m.air_shed), sum(|m| m.air_stripped));
+    let lit = sum(|m| m.shed.iter().sum());
+    let blown = sum(|m| m.stripped.iter().sum());
     if lit > 0.0 {
         c.by_light = lit / (lit + blown);
     }
@@ -502,12 +327,15 @@ fn split(kg: f64, hydrogen: f64, unit: f64) -> (i64, i64) {
     (whole(kg * hydrogen), whole(kg * (1.0 - hydrogen)))
 }
 
-fn amounts(h: i64, o: i64, air: i64) -> Amounts {
-    BTreeMap::from([
-        ("hydrogen".to_string(), h),
-        ("oxygen".to_string(), o),
-        ("dry_air".to_string(), air),
-    ])
+/// Water's two elements and each gas that has any, as the books name them.
+fn amounts(h: i64, o: i64, air: &[i64; N]) -> Amounts {
+    let water = [("hydrogen", h), ("oxygen", o)];
+    let gases = GASES.into_iter().zip(*air).filter(|(_, x)| *x != 0);
+    water
+        .into_iter()
+        .chain(gases)
+        .map(|(id, x)| (id.to_string(), x))
+        .collect()
 }
 
 /// Write one world's course into the books, a line a flow at each step of
@@ -526,23 +354,27 @@ fn write(
     let (sea, air) = (Account::new(&at, SEA), Account::new(&at, AIR));
     let (rock, gas) = (Account::new(&at, ROCK), Account::new(&sys, GAS));
     let whole = |x: f64| m::round(x / unit) as i64;
+    const NONE: [i64; N] = [0; N];
+    let born = c.points[0].1.air;
     let (mut sea_h, mut sea_o) = split(w.water_kg, hydrogen, unit);
-    let (mut air_h, mut air_o, mut dry) = (0_i64, 0_i64, whole(w.air_kg));
+    let (mut air_h, mut air_o, mut dry) = (0_i64, 0_i64, born.map(whole));
     if w.water_kg > 0.0 {
-        books.open(sea.clone(), amounts(sea_h, sea_o, 0))?;
+        books.open(sea.clone(), amounts(sea_h, sea_o, &NONE))?;
     }
-    if w.air_kg > 0.0 {
-        books.open(air.clone(), amounts(0, 0, dry))?;
+    if w.air_kg() > 0.0 {
+        books.open(air.clone(), amounts(0, 0, &dry))?;
     }
     let mut leaked = Counter::new(unit);
     let mut k = 0;
     for t in &ages[1..] {
-        let (mut leak, mut blown, mut lit) = (0.0, 0.0, 0.0);
+        let (mut leak, mut blown, mut lit) = (0.0, 0.0, [0.0; N]);
         while k < c.points.len() && c.points[k].0 <= *t {
             let mv = &c.points[k].2;
             leak += mv.leaked;
             blown += mv.steam_stripped;
-            lit += mv.air_shed;
+            for (all, x) in lit.iter_mut().zip(mv.shed) {
+                *all += x;
+            }
             k += 1;
         }
         let h = c.at(*t);
@@ -563,9 +395,9 @@ fn write(
         let (sh, so) = (sh.min(sea_h + air_h), so.min(sea_o + air_o));
         let (dh, d_o) = (sea_h - sh, sea_o - so);
         if dh + d_o >= 0 {
-            post("boil", &sea, &air, amounts(dh, d_o, 0))?;
+            post("boil", &sea, &air, amounts(dh, d_o, &NONE))?;
         } else {
-            post("rain", &air, &sea, amounts(-dh, -d_o, 0))?;
+            post("rain", &air, &sea, amounts(-dh, -d_o, &NONE))?;
         }
         (sea_h, sea_o) = (sh, so);
         (air_h, air_o) = (air_h + dh, air_o + d_o);
@@ -584,18 +416,15 @@ fn write(
             gone_o += off_o;
             (off_h, off_o) = (0, 0);
         }
-        post("leak", &air, &gas, amounts(leak_h, 0, 0))?;
-        post("rust", &air, &rock, amounts(0, gone_o, 0))?;
-        let off_dry = dry - whole(h.air);
-        let by_light = whole(lit).clamp(0, off_dry);
-        post("escape", &air, &gas, amounts(0, 0, by_light))?;
-        post(
-            "strip",
-            &air,
-            &gas,
-            amounts(off_h, off_o, off_dry - by_light),
-        )?;
-        (air_h, air_o, dry) = (th, to, whole(h.air));
+        post("leak", &air, &gas, amounts(leak_h, 0, &NONE))?;
+        post("rust", &air, &rock, amounts(0, gone_o, &NONE))?;
+        let left = h.air.map(whole);
+        let off: [i64; N] = std::array::from_fn(|k| dry[k] - left[k]);
+        let by_light: [i64; N] = std::array::from_fn(|k| whole(lit[k]).clamp(0, off[k]));
+        post("escape", &air, &gas, amounts(0, 0, &by_light))?;
+        let by_wind: [i64; N] = std::array::from_fn(|k| off[k] - by_light[k]);
+        post("strip", &air, &gas, amounts(off_h, off_o, &by_wind))?;
+        (air_h, air_o, dry) = (th, to, left);
     }
     Ok(())
 }
@@ -613,14 +442,17 @@ pub fn account(ageing: &Ageing, out: &mut AgeingRun) -> Result<Books, String> {
         .spec
         .worlds
         .iter()
-        .filter(|w| w.water_kg + w.air_kg > 0.0 && w.gravity_m_s2 > 0.0 && w.radius_m > 0.0)
+        .filter(|w| w.water_kg + w.air_kg() > 0.0 && w.gravity_m_s2 > 0.0 && w.radius_m > 0.0)
         .collect();
     if worlds.is_empty() || out.snapshots.len() < 2 {
         add_steps(ageing, out, asked());
         return Ok(books);
     }
-    let water = Water::read().ok_or("no sheet row for water")?;
-    let earth_light = warmth::starlight_w_m2(&[(warmth::l_sun_w(), AU)]);
+    let hydrogen = sse_air::gases()?.hydrogen_in_water;
+    let care = Care {
+        step_share: set.step_share,
+        nothing_kg: 0.5 * set.unit_kg,
+    };
     let m_sun = sse_physics::constant_or_shipped("M_sun").ok_or("no sheet row M_sun")?;
     let since = |s: &Snapshot| since_birth(ageing, s);
     let ages: Vec<f64> = out.snapshots.iter().map(since).collect();
@@ -643,18 +475,14 @@ pub fn account(ageing: &Ageing, out: &mut AgeingRun) -> Result<Books, String> {
             continue;
         }
         let (t0, t1) = (orbit[0].0, orbit[orbit.len() - 1].0);
-        let sum = Sum {
+        let sky = Aged {
             ageing,
-            world: w,
-            set,
-            water: &water,
-            earth_light,
             m_sun,
-            runaway: w.runaway_flux()?,
-            escape_m_s: m::sqrt(2.0 * w.gravity_m_s2 * w.radius_m),
             orbit,
         };
-        courses.push((w, t1, course(&sum, t0, t1, &ages)?));
+        let world = w.world();
+        let sum = Sum::new(&world, &sky, care)?;
+        courses.push((w, t1, course(&sum, (w, set), (t0, t1), &ages)?));
     }
     let marks = courses.iter().flat_map(|c| c.2.marks.clone()).collect();
     add_steps(ageing, out, marks);
@@ -663,21 +491,14 @@ pub fn account(ageing: &Ageing, out: &mut AgeingRun) -> Result<Books, String> {
     let ages: Vec<f64> = out.snapshots.iter().map(since).collect();
     for (w, t1, c) in &courses {
         let mine: Vec<f64> = ages.iter().copied().filter(|t| t <= t1).collect();
-        write(
-            ageing,
-            &mut books,
-            w,
-            c,
-            &mine,
-            (water.hydrogen, set.unit_kg),
-        )?;
+        write(ageing, &mut books, w, c, &mine, (hydrogen, set.unit_kg))?;
         for s in out.snapshots.iter_mut().filter(|s| since(s) <= *t1) {
             let h = c.at(since(s));
             let share = |x: f64, of: f64| if of > 0.0 { x / of } else { 1.0 };
             s.worlds.push(WorldNow {
                 address: w.address.clone(),
                 sea_left: share(h.sea, w.water_kg),
-                air_left: share(h.air, w.air_kg),
+                air_left: share(h.dry(), w.air_kg()),
                 steam_pa: h.steam * w.gravity_m_s2 / w.area_m2(),
             });
         }
@@ -698,7 +519,7 @@ pub fn account(ageing: &Ageing, out: &mut AgeingRun) -> Result<Books, String> {
         say(c.airless, "air_lost", format!(
             "{n} has no air left: {:.0}% of it was driven off by its star's harshest light (Ji et al. 2025), and the rest dragged off by the wind the star blew past it (Zendejas, Segura and Raga 2010)",
             100.0 * c.by_light
-        ), &[("air_kg", w.air_kg), ("share_by_light", c.by_light)]);
+        ), &[("air_kg", w.air_kg()), ("share_by_light", c.by_light)]);
     }
     Ok(books)
 }

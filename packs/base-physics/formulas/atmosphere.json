@@ -866,6 +866,18 @@
     {
      "port": "area",
      "letter": "A"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "heavy_molar_mass",
+     "letter": "mu"
     }
    ],
    "outputs": [
@@ -878,214 +890,161 @@
      "letter": "o2"
     }
    ],
+   "constants": {
+    "k": "constants/k_B",
+    "NA": "sheet/N_A"
+   },
    "params": [
     {
-     "param": "limit",
-     "letter": "lim",
-     "default": 4.151347667934617e-07,
+     "param": "diffusion",
+     "letter": "b0",
+     "default": 1.2097e+21,
      "range": [
-      0.0,
-      1e-05
+      1e+20,
+      1e+22
      ],
-     "description": "the diffusion limit, mol H2 per m² per second per unit f_T: 2.5e13 molecules cm^-2 s^-1 (Walker 1977; Catling et al. 2001)"
+     "description": "how readily hydrogen slips through the heavier gas at the reference temperature"
+    },
+    {
+     "param": "diffusion_temperature",
+     "letter": "T0",
+     "default": 200.0,
+     "range": [
+      50,
+      2000
+     ],
+     "description": "temperature the diffusion is quoted at"
+    },
+    {
+     "param": "diffusion_exponent",
+     "letter": "x",
+     "default": 0.75,
+     "range": [
+      0.5,
+      1
+     ],
+     "description": "how it grows with temperature"
+    },
+    {
+     "param": "light_molar_mass",
+     "letter": "mh",
+     "default": 0.00201588,
+     "range": [
+      0.001,
+      0.01
+     ],
+     "description": "molar mass of hydrogen"
+    }
+   ],
+   "checks": [
+    {
+     "port": "hydrogen",
+     "min": 0,
+     "says": "hydrogen's share is negative"
     }
    ],
    "references": [
-    "Catling, D. C., Zahnle, K. J. and McKay, C. P. 2001, Science 293, 839: diffusion-limited hydrogen escape 2.5e13 f_T(H2) molecules cm^-2 s^-1 with f_T = f_H2 + 2 f_CH4 + ...; two H2 lost leave one O2 behind. doi:10.1126/science.1061976",
-    "Catling, D. C. and Claire, M. W. 2005, EPSL 237, 1: oxygen as a balance of sources and sinks; the escape flux, eq. 4. doi:10.1016/j.epsl.2005.06.013",
-    "Walker, J. C. G. 1977, Evolution of the Atmosphere, Macmillan: the diffusion limit on hydrogen escape"
+    "Zahnle, K. J., Gacesa, M. and Catling, D. C. 2019, Strange messenger: a new history of hydrogen on Earth, as told by xenon, Geochim. Cosmochim. Acta 244, 56: eqs. A.43 and A.44: the diffusion limit through a still air. https://arxiv.org/abs/1809.06960",
+    "Hunten, D. M. 1973, J. Atmos. Sci. 30, 1481: the escape of light gases is limited by diffusion."
    ],
-   "shown": "Φ = 2.5e13 f_T cm⁻² s⁻¹ × area; O2 left = Φ/2",
+   "shown": "φ = (m_air − m_H₂) g b f / (k T)",
    "equation": {
-    "name": "Hydrogen leaks to space",
-    "formula": "h2 = lim * ft * A\no2 = h2 / 2",
+    "name": "How fast hydrogen can climb out of an air",
+    "formula": "lim = max(mu - mh, 0) / NA * g * b0 * (T / T0) ^ x / (k * T) / NA\nh2 = lim * ft * A\no2 = h2 / 2",
     "inputs": {
      "ft": {
       "kind": "air.hydrogen_total_mixing",
       "unit": "1",
-      "name": "all hydrogen-bearing gases as H2, by moles (f_H2 + 2 f_CH4 + ...)",
-      "valid": [
-       0.0,
-       1.0
-      ]
+      "name": "hydrogen's share of the air by molecules, in all its forms, as H₂"
      },
      "A": {
       "kind": "planet.surface_area",
       "unit": "m2",
-      "name": "the world's surface area"
+      "name": "the world's surface"
      },
-     "lim": {
-      "kind": "model.escape_diffusion_limit",
-      "unit": "mol m-2 s-1",
-      "name": "diffusion limit"
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     },
+     "T": {
+      "kind": "atmosphere.upper_temperature",
+      "unit": "K",
+      "name": "temperature of the thin air it climbs through"
+     },
+     "mu": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "mean molar mass of the rest of the air"
+     },
+     "k": {
+      "kind": "constant.k_B",
+      "unit": "J K-1",
+      "name": "Boltzmann's constant"
+     },
+     "NA": {
+      "kind": "constant.N_A",
+      "unit": "mol-1",
+      "name": "Avogadro's number"
+     },
+     "b0": {
+      "kind": "model.diffusion_coefficient",
+      "unit": "m-1 s-1",
+      "name": "how readily hydrogen slips through the heavier gas at the reference temperature"
+     },
+     "T0": {
+      "kind": "model.diffusion_temperature",
+      "unit": "K",
+      "name": "temperature the diffusion is quoted at"
+     },
+     "x": {
+      "kind": "model.diffusion_exponent",
+      "unit": "1",
+      "name": "how it grows with temperature"
+     },
+     "mh": {
+      "kind": "model.light_molar_mass",
+      "unit": "kg mol-1",
+      "name": "molar mass of hydrogen"
      }
     },
     "outputs": {
      "h2": {
       "kind": "atmosphere.hydrogen_escape",
       "unit": "mol yr-1",
-      "name": "hydrogen lost to space a year, as H2"
+      "name": "hydrogen lost to space a year, at most, as H₂"
      },
      "o2": {
       "kind": "atmosphere.escape_oxygen_left",
       "unit": "mol yr-1",
-      "name": "the O2 that lost hydrogen leaves behind a year"
+      "name": "the oxygen that lost hydrogen leaves behind a year"
      }
     },
     "source": {
-     "text": "Catling, Zahnle and McKay 2001, Science 293, 839",
-     "doi": "10.1126/science.1061976",
-     "where": "the diffusion-limited escape flux"
+     "text": "Zahnle, K. J., Gacesa, M. and Catling, D. C. 2019, Geochim. Cosmochim. Acta 244, 56",
+     "url": "https://arxiv.org/abs/1809.06960",
+     "where": "eq. A.43, with the diffusion coefficient that gives eq. A.44's 3.0e13 per cm² per second on Earth at 200 K"
     },
     "explain": {
-     "curious": "Light hydrogen climbs to the top of the air and leaks into space. Methane carries it up there in an oxygen-free air. Every two hydrogen molecules lost leave one oxygen molecule's worth of oxidised world behind, which slowly rusts the planet.",
-     "science": "Escape at the diffusion limit 2.5e13 f_T(H2) cm^-2 s^-1, with f_T the total hydrogen mixing ratio counted as H2 (f_H2 + 2 f_CH4 + ...), over the whole surface; two H2 lost leave one O2 (Catling et al. 2001; Catling and Claire 2005 eq. 4)."
+     "curious": "However hard a star shines, hydrogen can leave only as fast as it finds its way up through the heavier air.",
+     "science": "Diffusion-limited escape. It goes by the world's own gravity, the cold of its upper air and how much heavier the rest of the air is."
     },
     "examples": [
      {
       "ft": 0.001,
-      "A": 510070000000000.0,
-      "lim": 4.151347667934617e-07,
-      "h2": 6682252073430.446,
-      "o2": 3341126036715.223
-     }
-    ]
-   }
-  },
-  {
-   "id": "sse.atmosphere.envelope_loss",
-   "version": "1.0.0",
-   "cost": "trivial",
-   "inputs": [
-    {
-     "port": "xuv_fluence",
-     "letter": "F"
-    },
-    {
-     "port": "radius",
-     "letter": "R"
-    },
-    {
-     "port": "core_mass",
-     "letter": "Mc"
-    },
-    {
-     "port": "envelope_mass",
-     "letter": "Me"
-    }
-   ],
-   "outputs": [
-    {
-     "port": "kept_share",
-     "letter": "k"
-    }
-   ],
-   "constants": {
-    "G": "constants/G"
-   },
-   "params": [
-    {
-     "param": "efficiency",
-     "letter": "eps",
-     "default": 0.1,
-     "range": [
-      0.01,
-      1.0
-     ],
-     "description": "share of the absorbed XUV energy that lifts gas out (Owen and Wu 2017 use about 0.1)"
-    }
-   ],
-   "positive": [
-    {
-     "port": "radius",
-     "says": "radius"
-    },
-    {
-     "port": "core_mass",
-     "says": "core mass"
-    },
-    {
-     "port": "envelope_mass",
-     "says": "envelope mass"
-    }
-   ],
-   "checks": [
-    {
-     "port": "xuv_fluence",
-     "min": 0,
-     "says": "XUV fluence is negative"
-    }
-   ],
-   "references": [
-    "Owen, J. E. and Wu, Y. 2017, ApJ 847, 29: the evaporation valley in the Kepler planets (energy-limited photoevaporation carves the radius valley). doi:10.3847/1538-4357/aa890a",
-    "Watson, A. J., Donahue, T. M. and Walker, J. C. G. 1981, Icarus 48, 150: the dynamics of a rapidly escaping atmosphere (the energy limit). doi:10.1016/0019-1035(81)90101-9"
-   ],
-   "shown": "kept = max(0, 1 − ε F π R² / (G M_c M_env / R))",
-   "equation": {
-    "name": "How much of a young world's gas envelope its star's X-rays leave",
-    "formula": "absorbed = eps * F * pi * R * R\nbinding = G * Mc * Me / R\nk = max(1 - absorbed / binding, 0)",
-    "inputs": {
-     "F": {
-      "kind": "star.xuv_fluence",
-      "unit": "J m-2",
-      "name": "X-ray and far-ultraviolet energy the star sends per square metre over the time"
-     },
-     "R": {
-      "kind": "body.radius",
-      "unit": "m",
-      "name": "radius of the world with its envelope"
-     },
-     "Mc": {
-      "kind": "interior.core_mass",
-      "unit": "kg",
-      "name": "mass of the rock and metal under the gas"
-     },
-     "Me": {
-      "kind": "atmosphere.envelope_mass",
-      "unit": "kg",
-      "name": "mass of the gas envelope"
-     },
-     "G": {
-      "kind": "constant.G",
-      "unit": "m3 kg-1 s-2",
-      "name": "gravitational constant"
-     },
-     "eps": {
-      "kind": "model.escape_efficiency",
-      "unit": "1",
-      "name": "share of the energy that lifts gas out"
-     }
-    },
-    "outputs": {
-     "k": {
-      "kind": "atmosphere.envelope_kept_share",
-      "unit": "1",
-      "name": "share of the envelope the world keeps (0: stripped to its rock)"
-     }
-    },
-    "source": {
-     "text": "Owen, J. E. and Wu, Y. 2017, ApJ 847, 29",
-     "doi": "10.3847/1538-4357/aa890a",
-     "where": "section 2, energy-limited mass loss"
-    },
-    "explain": {
-     "curious": "A young star blazes in X-rays. Close in, that heat can boil a small world's hydrogen away, leaving bare rock; that is why there are few planets about twice Earth's size.",
-     "science": "Energy-limited escape: the XUV energy the world's disc absorbs, times an efficiency, against the envelope's binding energy on the core, G M_c M_env / R. Where the energy wins the envelope goes; where it falls short, the world keeps the share the energy could not lift (a first-order share, not a time history)."
-    },
-    "examples": [
-     {
-      "F": 100000000000000.0,
-      "R": 15000000.0,
-      "Mc": 3e+25,
-      "Me": 6e+23,
-      "k": 0.9999117437600126
+      "A": 510000000000000.0,
+      "g": 9.82,
+      "T": 200.0,
+      "mu": 0.044,
+      "h2": 8015549181325.582,
+      "o2": 4007774590662.791
      }
     ]
    }
   },
   {
    "id": "sse.atmosphere.energy_limited_loss",
-   "version": "1.0.0",
+   "version": "2.0.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -1113,13 +1072,33 @@
    "params": [
     {
      "param": "efficiency",
-     "letter": "eps",
+     "letter": "e15",
+     "default": 0.1,
+     "range": [
+      0.01,
+      1.0
+     ],
+     "description": "share of the absorbed energy that lifts gas out of a world it leaves at 15 km/s (Owen and Wu 2017)"
+    },
+    {
+     "param": "most",
+     "letter": "most",
      "default": 0.3,
      "range": [
       0.01,
       1.0
      ],
-     "description": "share of the absorbed energy that lifts gas out (Luger and Barnes 2015: 0.15 to 0.30, the high end for hydrogen from water)"
+     "description": "the most of it that ever does (Luger and Barnes 2015: 0.15 to 0.30, the high end for hydrogen from water)"
+    },
+    {
+     "param": "efficiency_speed",
+     "letter": "v0",
+     "default": 15000.0,
+     "range": [
+      1000.0,
+      100000.0
+     ],
+     "description": "escape speed the efficiency is quoted at"
     }
    ],
    "positive": [
@@ -1140,12 +1119,13 @@
     }
    ],
    "references": [
-    "Luger, R. and Barnes, R. 2015, Astrobiology 15, 119: eqs. 2 and 5: energy-limited escape; section 3.2: the efficiency. https://arxiv.org/abs/1411.7412"
+    "Luger, R. and Barnes, R. 2015, Astrobiology 15, 119: eqs. 2 and 5: energy-limited escape; section 3.2: the efficiency. https://arxiv.org/abs/1411.7412",
+    "Owen, J. E. and Wu, Y. 2017, ApJ 847, 29: eq. 31: the efficiency falls as the escape speed squared, 0.1 at 15 km/s. https://arxiv.org/abs/1705.10810"
    ],
    "shown": "q = ε π F R³ / (G M)",
    "equation": {
     "name": "How fast a star's harshest light can drive a world's hydrogen off",
-    "formula": "q = eps * pi * F * R ^ 3 / (G * M)",
+    "formula": "v2 = 2 * G * M / R\neps = min(most, e15 * v0 ^ 2 / v2)\nq = eps * pi * F * R ^ 3 / (G * M)",
     "inputs": {
      "F": {
       "kind": "planet.xuv_flux",
@@ -1167,10 +1147,20 @@
       "unit": "m3 kg-1 s-2",
       "name": "gravitational constant"
      },
-     "eps": {
+     "e15": {
       "kind": "model.escape_efficiency",
       "unit": "1",
-      "name": "share of the energy that lifts gas out"
+      "name": "share of the energy that lifts gas out at 15 km/s"
+     },
+     "most": {
+      "kind": "model.escape_efficiency",
+      "unit": "1",
+      "name": "the most that ever does"
+     },
+     "v0": {
+      "kind": "model.escape_efficiency_speed",
+      "unit": "m s-1",
+      "name": "escape speed the efficiency is quoted at"
      }
     },
     "outputs": {
@@ -1187,15 +1177,17 @@
     },
     "explain": {
      "curious": "Harsh starlight splits steam high in the sky, and the hydrogen boils away into space. It takes a world like Earth a billion years or more to lose an ocean this way.",
-     "science": "Energy-limited escape: the XUV power the world's disc takes in, times an efficiency, over the depth of its gravity well. An upper bound; diffusion may slow it. Oxygen stays behind below 40 times the XUV that Earth gets (their eq. 9)."
+     "science": "Energy-limited escape: the XUV power the world's disc takes in, times an efficiency, over the depth of its gravity well. The deeper the well, the longer the gas takes to leave and the more of the energy it glows away. An upper bound; diffusion may slow it."
     },
     "examples": [
      {
       "F": 0.0046,
       "R": 6400000.0,
       "M": 6e+24,
-      "eps": 0.3,
-      "q": 2837.996836432402
+      "e15": 0.1,
+      "most": 0.3,
+      "v0": 15000.0,
+      "q": 1700.850627890507
      }
     ]
    }
@@ -1475,6 +1467,360 @@
       "q0": 2.8e-10,
       "top": 10.0,
       "q": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.hydrogen_wind",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "driven",
+     "letter": "D"
+    },
+    {
+     "port": "limit",
+     "letter": "L"
+    },
+    {
+     "port": "hydrogen",
+     "letter": "x"
+    },
+    {
+     "port": "light_molar_mass",
+     "letter": "m1"
+    },
+    {
+     "port": "heavy_molar_mass",
+     "letter": "m2"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "hydrogen_lost",
+     "letter": "h"
+    },
+    {
+     "port": "dragged",
+     "letter": "d"
+    },
+    {
+     "port": "spare",
+     "letter": "s"
+    }
+   ],
+   "checks": [
+    {
+     "port": "driven",
+     "min": 0,
+     "says": "the lift is negative"
+    },
+    {
+     "port": "limit",
+     "min": 0,
+     "says": "the limit is negative"
+    }
+   ],
+   "references": [
+    "Hunten, D. M., Pepin, R. O. and Walker, J. C. G. 1987, Mass fractionation in hydrodynamic escape, Icarus 69, 532: heavier gases go once the hydrogen flux passes the crossover. doi:10.1016/0019-1035(87)90022-4",
+    "Zahnle, K. J., Gacesa, M. and Catling, D. C. 2019, Strange messenger: a new history of hydrogen on Earth, as told by xenon, Geochim. Cosmochim. Acta 244, 56: eqs. A.43 and A.44: the diffusion limit through a still air. https://arxiv.org/abs/1809.06960"
+   ],
+   "shown": "past the limit, the rest is dragged along",
+   "equation": {
+    "name": "What a wind of hydrogen carries off with it",
+    "formula": "own = m1 * x / (m1 * x + m2 * (1 - x))\nex = max(D - L, 0)\nh = min(D, L) + x * ex * own\nd = x * ex * (1 - own)\ns = if D <= 0 then 1 else (1 - x) * ex / D",
+    "inputs": {
+     "D": {
+      "kind": "atmosphere.escape_rate",
+      "unit": "kg s-1",
+      "name": "hydrogen the light could lift a second"
+     },
+     "L": {
+      "kind": "atmosphere.escape_rate",
+      "unit": "kg s-1",
+      "name": "hydrogen that can climb a second through still air"
+     },
+     "x": {
+      "kind": "air.hydrogen_total_mixing",
+      "unit": "1",
+      "name": "hydrogen's share of the air by molecules"
+     },
+     "m1": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "molar mass of hydrogen"
+     },
+     "m2": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "mean molar mass of the rest"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "atmosphere.escape_rate",
+      "unit": "kg s-1",
+      "name": "hydrogen lost a second"
+     },
+     "d": {
+      "kind": "atmosphere.escape_rate",
+      "unit": "kg s-1",
+      "name": "heavier gas dragged off with it a second"
+     },
+     "s": {
+      "kind": "atmosphere.spare_light",
+      "unit": "1",
+      "name": "share of the light left over"
+     }
+    },
+    "source": {
+     "text": "Hunten, D. M., Pepin, R. O. and Walker, J. C. G. 1987, Icarus 69, 532",
+     "doi": "10.1016/0019-1035(87)90022-4",
+     "where": "the crossover mass; the share of the light by hydrogen's share of the air is a stand-in"
+    },
+    "explain": {
+     "curious": "Early on, hydrogen could leave a young world so fast that it took heavier gases with it, like leaves in a gale.",
+     "science": "Up to the diffusion limit hydrogen leaves alone. Past it, both gases flow and the light's energy is shared by mass. Only the share of the light that falls on hydrogen drives this; the rest is left for the heavy air."
+    },
+    "examples": [
+     {
+      "D": 100000.0,
+      "L": 20000.0,
+      "x": 0.5,
+      "m1": 0.002016,
+      "m2": 0.029,
+      "h": 22599.948413721948,
+      "d": 37400.05158627805,
+      "s": 0.4
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.birth_nitrogen",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "carbon",
+     "letter": "c"
+    },
+    {
+     "port": "water",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "released",
+     "letter": "m"
+    }
+   ],
+   "params": [
+    {
+     "param": "per_carbon",
+     "letter": "nc",
+     "default": 0.085,
+     "range": [
+      0,
+      1
+     ],
+     "description": "nitrogen that comes with each kilogram of carbon"
+    },
+    {
+     "param": "per_water",
+     "letter": "nw",
+     "default": 0.0062,
+     "range": [
+      0,
+      1
+     ],
+     "description": "nitrogen, as ammonia, that comes with each kilogram of ice"
+    },
+    {
+     "param": "core_share",
+     "letter": "fc",
+     "default": 0.9,
+     "range": [
+      0,
+      1
+     ],
+     "description": "nitrogen that follows the iron into the core"
+    },
+    {
+     "param": "kept_share",
+     "letter": "fm",
+     "default": 0.3,
+     "range": [
+      0,
+      1
+     ],
+     "description": "nitrogen that freezes into the mantle"
+    }
+   ],
+   "references": [
+    "Lodders, K. 2021, Relative atomic Solar System abundances, mass fractions, and atomic masses of the elements and their isotopes, Space Sci. Rev. 217, 44. doi:10.1007/s11214-021-00825-8",
+    "Mumma, M. J. and Charnley, S. B. 2011, The chemical composition of comets, Annu. Rev. Astron. Astrophys. 49, 471. doi:10.1146/annurev-astro-081309-130811"
+   ],
+   "shown": "M_N = (0.085 M_C (1 − 0.9) + 0.0062 M_ice)(1 − 0.3)",
+   "equation": {
+    "name": "How much nitrogen a new world breathes out",
+    "formula": "m = (nc * c * (1 - fc) + nw * w) * Me * (1 - fm)",
+    "inputs": {
+     "c": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its solid carbon, in Earths"
+     },
+     "w": {
+      "kind": "body.mass_earths",
+      "unit": "1",
+      "name": "its frozen water, in Earths"
+     },
+     "nc": {
+      "kind": "model.nitrogen_per_carbon",
+      "unit": "1",
+      "name": "nitrogen that comes with each kilogram of carbon"
+     },
+     "nw": {
+      "kind": "model.nitrogen_per_water",
+      "unit": "1",
+      "name": "nitrogen, as ammonia, that comes with each kilogram of ice"
+     },
+     "fc": {
+      "kind": "model.carbon_core_share",
+      "unit": "1",
+      "name": "nitrogen that follows the iron into the core"
+     },
+     "fm": {
+      "kind": "model.carbon_kept_share",
+      "unit": "1",
+      "name": "nitrogen that freezes into the mantle"
+     },
+     "Me": {
+      "kind": "constant.M_earth",
+      "unit": "kg",
+      "name": "Earth's mass"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "atmosphere.mass",
+      "unit": "kg",
+      "name": "the nitrogen it gives off"
+     }
+    },
+    "source": {
+     "text": "Lodders, K. 2021, Space Sci. Rev. 217, 44",
+     "doi": "10.1007/s11214-021-00825-8",
+     "where": "nitrogen over carbon in CI chondrites; ammonia in comets' ice near 0.8 % (Mumma and Charnley 2011)"
+    },
+    "explain": {
+     "curious": "Most of the air you breathe came in as soot and dirty ice.",
+     "science": "Nitrogen arrives with a world's organics and ices. What came with the organics splits between core, mantle and air as their carbon does."
+    },
+    "examples": [
+     {
+      "c": 0.001,
+      "w": 0.001,
+      "nc": 0.085,
+      "nw": 0.0062,
+      "fc": 0.9,
+      "fm": 0.3,
+      "m": 6.145360735957328e+19
+     }
+    ]
+   },
+   "constants": {
+    "Me": "sheet/M_earth"
+   }
+  },
+  {
+   "id": "sse.atmosphere.captured_gas",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "metals",
+     "letter": "Z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "helium_share",
+     "letter": "y"
+    }
+   ],
+   "params": [
+    {
+     "param": "first_helium",
+     "letter": "y0",
+     "default": 0.24,
+     "range": [
+      0.2,
+      0.3
+     ],
+     "description": "helium before any star made more"
+    },
+    {
+     "param": "helium_made",
+     "letter": "dy",
+     "default": 2.0,
+     "range": [
+      0,
+      10
+     ],
+     "description": "helium made for each part of heavier elements"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution as a function of mass and metallicity, MNRAS 315, 543. doi:10.1046/j.1365-8711.2000.03426.x"
+   ],
+   "shown": "Y = 0.24 + 2 Z",
+   "equation": {
+    "name": "What the gas a young world catches is made of",
+    "formula": "Y = y0 + dy * Z\ny = Y / (1 - Z)",
+    "inputs": {
+     "Z": {
+      "kind": "star.metallicity_z",
+      "unit": "1",
+      "name": "everything heavier than helium in the cloud, by mass"
+     },
+     "y0": {
+      "kind": "model.helium_first",
+      "unit": "1",
+      "name": "helium before any star made more"
+     },
+     "dy": {
+      "kind": "model.helium_made",
+      "unit": "1",
+      "name": "helium made for each part of heavier elements"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "matter.helium_mass_share",
+      "unit": "1",
+      "name": "helium's share of the hydrogen and helium a world catches"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, MNRAS 315, 543",
+     "doi": "10.1046/j.1365-8711.2000.03426.x",
+     "where": "section 2: X = 0.76 − 3 Z, Y = 0.24 + 2 Z, the mix the stars here are made of"
+    },
+    "explain": {
+     "curious": "A young world's first sky is a breath of the cloud its star was born in: hydrogen, with a quarter helium.",
+     "science": "The disc has its star's mix. Hydrogen and helium are caught together; the rest is dust."
+    },
+    "examples": [
+     {
+      "Z": 0.014,
+      "y0": 0.24,
+      "dy": 2.0,
+      "y": 0.2718052738336714
      }
     ]
    }

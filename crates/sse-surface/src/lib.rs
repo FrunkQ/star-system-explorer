@@ -374,6 +374,10 @@ pub struct Body {
     /// default for water.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sea_dissolved: BTreeMap<String, f64>,
+    /// AG1: its air's gases by share of molecules, as its record holds them
+    /// (`atmosphere.composition.<gas>`); empty when nothing says.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub air: BTreeMap<String, f64>,
     /// A gas envelope deep enough that there is no reachable solid surface:
     /// the one rule on the body view (`sse_core::body::deep_envelope`), read
     /// off the world's row when it is built. Every fork on "is it a giant"
@@ -502,6 +506,24 @@ pub struct Body {
     /// beside the heat the moon makes; nothing reads it for physics yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tide_orbit: Option<TideOrbit>,
+}
+
+impl Body {
+    /// AG1: how warm its air keeps its ground, K, over the `bare_k` it would
+    /// have with none in `light_w_m2` of light: by its own gases where its record holds them
+    /// ([`sse_air::ground_k`]), else by the weight of its air alone.
+    pub fn under_its_air_k(&self, bare_k: f64, light_w_m2: f64) -> f64 {
+        let pa = self.pressure_bar * 1e5;
+        if self.air.is_empty() || self.deep_envelope {
+            return sse_physics::warmth::under_air_k(bare_k, pa);
+        }
+        let r = self.radius_earth * R_EARTH_M;
+        let mass_kg = self.mass_earth * sse_core::sheet::M_EARTH;
+        let gravity = sse_core::sheet::G * mass_kg / (r * r);
+        let boils_in = sse_air::boils_in(light_w_m2, mass_kg);
+        sse_air::ground_k(bare_k, pa, gravity, &self.air, self.oceans > 0.0, boils_in)
+            .unwrap_or_else(|_| sse_physics::warmth::under_air_k(bare_k, pa))
+    }
 }
 
 /// HF6.1 (tidal orbits design sections 3.1 to 3.6): a moon's tide budget.
@@ -927,13 +949,13 @@ impl Ctx<'_> {
                     stars.push((o.life.state_at(fits, age).luminosity, o.d_au));
                 }
                 // BE6: the bare temperature from the block in force.
-                let t_eq =
-                    sse_physics::warmth::bare_k(crate::starlight::stars_w_m2(&stars), *albedo);
+                let light = crate::starlight::stars_w_m2(&stars);
+                let t_eq = sse_physics::warmth::bare_k(light, *albedo);
                 // GH1: a giant's own heat warms it as well as its star.
                 // BE6b: under the world's own air, the grey greenhouse.
-                sse_physics::warmth::under_air_k(
+                self.b.under_its_air_k(
                     crate::giant_field::warmed_k(self.b, *albedo, t_gyr, t_eq),
-                    self.b.pressure_bar * 1e5,
+                    light,
                 )
             }
         }

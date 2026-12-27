@@ -1,0 +1,189 @@
+use crate::*;
+use sse_core::quantity::consts::{AU, JULIAN_YEAR};
+use sse_core::sheet as s;
+
+const GYR: f64 = 1.0e9 * JULIAN_YEAR;
+
+fn mix(of: &[(&str, f64)]) -> Mix {
+    let mut out = [0.0; N];
+    for (id, x) in of {
+        out[place_of(id)] = *x;
+    }
+    out
+}
+
+/// A Sun of steady light and the crown's own fading.
+struct Sun {
+    a_m: f64,
+    light: f64,
+}
+
+impl Sky for Sun {
+    fn light(&self, t: f64) -> Result<Light, String> {
+        let all = self.light * s::S_SUN * (AU / self.a_m) * (AU / self.a_m);
+        Ok(Light {
+            all,
+            hard: all * hard_share(t, 5772.0, 274.0)?,
+        })
+    }
+    fn distance_m(&self, _: f64) -> f64 {
+        self.a_m
+    }
+    fn wind_kg(&self, _: f64, _: f64) -> f64 {
+        0.0
+    }
+}
+
+const CARE: Care = Care {
+    step_share: 0.05,
+    nothing_kg: 5.0e11,
+};
+
+/// The warmth of an air by its gases against worlds that have been measured
+/// and worlds others have worked out line by line.
+#[test]
+fn gases_keep_the_ground_as_warm_as_they_do() {
+    let warm = |light: f64, albedo: f64, bar: f64, g: f64, air: &[(&str, f64)], wet: bool| {
+        let bare = sse_physics::warmth::bare_k(light, albedo);
+        let air = air.iter().map(|(k, x)| (k.to_string(), *x)).collect();
+        ground_k(bare, bar * 1.0e5, g, &air, wet, None).unwrap()
+    };
+    let near = |got: f64, want: f64, by: f64, what: &str| {
+        assert!((got - want).abs() <= by, "{what}: {got:.1} K, not {want} K");
+    };
+    let earth = [
+        ("n2", 0.78),
+        ("o2", 0.21),
+        ("ar", 0.0093),
+        ("co2", 4.2e-4),
+        ("ch4", 1.9e-6),
+    ];
+    near(
+        warm(1361.0, 0.294, 1.013, 9.81, &earth, true),
+        288.0,
+        3.0,
+        "Earth",
+    );
+    near(
+        warm(
+            586.2,
+            0.25,
+            0.0061,
+            3.71,
+            &[("co2", 0.95), ("n2", 0.05)],
+            false,
+        ),
+        215.0,
+        4.0,
+        "Mars",
+    );
+    near(
+        warm(
+            2601.3,
+            0.76,
+            92.0,
+            8.87,
+            &[("co2", 0.965), ("n2", 0.035)],
+            false,
+        ),
+        737.0,
+        15.0,
+        "Venus",
+    );
+}
+
+/// Hydrogen leaves first, a heavy air stays, and nothing is made from nothing.
+#[test]
+fn an_earth_loses_its_first_hydrogen_and_keeps_its_nitrogen() {
+    let born = Held {
+        sea: s::M_OCEAN_EARTH,
+        air: mix(&[("h2", 5.0e19), ("n2", 4.0e18), ("co2", 1.0e19)]),
+        ..Held::default()
+    };
+    let world = World {
+        radius_m: s::R_EARTH_MEAN,
+        mass_kg: s::M_EARTH,
+        albedo: 0.3,
+        born,
+        settles: true,
+    };
+    let sun = Sun {
+        a_m: AU,
+        light: 0.8,
+    };
+    let sum = Sum::new(&world, &sun, CARE).unwrap();
+    // From when its star has calmed enough to leave a heavy air be.
+    let h = sum.grown(GYR, 4.5 * GYR).unwrap();
+    assert_eq!(h.air[place_of("h2")], 0.0, "{h:?}");
+    assert!(h.air[place_of("n2")] > 1.0e18, "{h:?}");
+    assert!(h.sea > 0.9 * born.sea && h.steam == 0.0, "{h:?}");
+    for k in 0..N {
+        assert!(h.all_of(k) <= born.all_of(k) * (1.0 + 1e-12));
+    }
+}
+
+/// Far out, a world's gases lie frozen on it; brought in, they rise again.
+#[test]
+fn frost_comes_down_in_the_cold() {
+    let born = Held {
+        air: mix(&[("co2", 5.0e18), ("n2", 4.0e18)]),
+        ..Held::default()
+    };
+    let world = World {
+        radius_m: s::R_EARTH_MEAN,
+        mass_kg: s::M_EARTH,
+        albedo: 0.3,
+        born,
+        settles: true,
+    };
+    let at = |a: f64| {
+        let sun = Sun {
+            a_m: a * AU,
+            light: 1.0,
+        };
+        let sum = Sum::new(&world, &sun, CARE).unwrap();
+        sum.settled(GYR, &born).unwrap()
+    };
+    let (far, _) = at(10.0);
+    let (near, warm) = at(1.0);
+    let co2 = place_of("co2");
+    assert!(far.air[co2] < 1e-3 * born.air[co2], "{far:?}");
+    assert!((far.all_of(co2) / born.air[co2] - 1.0).abs() < 1e-12);
+    assert!(far.air[place_of("n2")] > 0.99 * born.air[place_of("n2")]);
+    assert_eq!(near.air[co2], born.air[co2]);
+    assert!(warm.t_k > 273.0, "{}", warm.t_k);
+}
+
+/// The same world in finer steps comes to the same end.
+#[test]
+fn finer_steps_say_the_same() {
+    let born = Held {
+        sea: s::M_OCEAN_EARTH,
+        air: mix(&[("h2", 1.0e22), ("he", 3.0e21), ("n2", 4.0e18)]),
+        ..Held::default()
+    };
+    let world = World {
+        radius_m: s::R_EARTH_MEAN,
+        mass_kg: s::M_EARTH,
+        albedo: 0.3,
+        born,
+        settles: false,
+    };
+    let sun = Sun {
+        a_m: 0.9 * AU,
+        light: 0.8,
+    };
+    let left = |step_share: f64| {
+        let care = Care { step_share, ..CARE };
+        let sum = Sum::new(&world, &sun, care).unwrap();
+        sum.grown(1.0e-2 * GYR, 0.3 * GYR).unwrap()
+    };
+    let (a, b) = (left(0.05), left(0.01));
+    for k in 0..N {
+        assert!(
+            (a.air[k] - b.air[k]).abs() <= 0.03 * born.air[k],
+            "{} {a:?} {b:?}",
+            GASES[k]
+        );
+    }
+}

@@ -511,6 +511,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sse-air"
+version = "0.1.0"
+dependencies = [
+ "sse-climate",
+ "sse-core",
+ "sse-physics",
+ "sse-reference",
+]
+
+[[package]]
 name = "sse-atoms"
 version = "0.1.0"
 dependencies = [
@@ -663,6 +673,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sse-air",
  "sse-atoms",
  "sse-builtin",
  "sse-chronicle",
@@ -744,6 +755,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-activity",
+ "sse-air",
  "sse-atoms",
  "sse-builtin",
  "sse-catalogue",
@@ -795,6 +807,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sse-air",
  "sse-atoms",
  "sse-builtin",
  "sse-chronicle",
@@ -1066,6 +1079,7 @@ dependencies = [
  "miniz_oxide",
  "serde",
  "serde_json",
+ "sse-air",
  "sse-atoms",
  "sse-builtin",
  "sse-climate",
@@ -1095,6 +1109,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sse-air",
  "sse-atoms",
  "sse-builtin",
  "sse-chronicle",

@@ -50,12 +50,6 @@ pub struct AdviceParams {
     /// with the source. A reaction not listed has no quick sink without
     /// life or a catalyst.
     pub lifetimes: BTreeMap<String, (f64, String)>,
-    /// Diffusion-limited hydrogen escape on Earth, H2 molecules per cm² per
-    /// second per unit mixing ratio (Hunten 1973, doi:10.1175/1520-0469(1973)030<1481:TEOLGF>2.0.CO;2;
-    /// the 2.5e13 of Catling and Kasting 2017), scaled by gravity over
-    /// standard gravity (the sheet's g0); the column is the air's own weight
-    /// over its mean molar mass (the sheet's molar masses).
-    pub escape_flux: f64,
     /// Hydrogen that leaves faster than this is left out of the suggestion.
     pub escape_keep_s: f64,
 }
@@ -67,7 +61,6 @@ impl Default for AdviceParams {
             differs_dex: 1.0,
             trace: 1.0e-9,
             carbon_per_hydrogen: 0.99,
-            escape_flux: 2.5e13,
             escape_keep_s: 1.0e8 * crate::clock::JULIAN_YEAR_S,
             lifetimes: [
                 (
@@ -255,7 +248,18 @@ pub fn advise(
         }
     };
     let mut expected: BTreeMap<String, f64> = BTreeMap::new();
-    if let Some(r) = redox {
+    let told: Vec<Option<f64>> = OUTGASSED
+        .iter()
+        .map(|g| get(row, &format!("early.outgas_{g}")))
+        .collect();
+    if told.iter().all(Option::is_some) {
+        // Formation's own mix, which knows how much iron it had to rust.
+        for (g, x) in OUTGASSED.iter().zip(told.into_iter().flatten()) {
+            if x > p.trace {
+                expected.insert(g.to_string(), x);
+            }
+        }
+    } else if let Some(r) = redox {
         let at_pa = gas_pa.or(set_pa).unwrap_or(1.0e5);
         let (ins, outs) =
             run("sse.atmosphere.outgassed_mix", &[r, h_mol, c_mol, at_pa]).map_err(bad)?;
@@ -341,18 +345,23 @@ pub fn advise(
             differs.push(serde_json::json!({ "gas": g, "set": s, "expected": 0.0, "why": why }));
         }
     }
-    // Hydrogen escapes at the diffusion limit (Hunten 1973): about
-    // `escape_flux` H2 molecules per cm² per second per unit mixing ratio on
-    // Earth, scaling with gravity (the flux is b f / H_air); the air's
-    // column over that is how long it lasts.
+    // Hydrogen escapes no faster than it climbs through the rest of the air
+    // (`sse.atmosphere.diffusion_limited_escape`, the law every world's air
+    // runs on); the air's column over that is how long it lasts. The air it
+    // climbs through is taken as warm as the ground, which the answer hardly
+    // feels (as the fourth root).
     let mut escapes = vec![];
     let pa_for = set_pa.or(gas_pa);
     if let (Some(g), Some(pa)) = (gravity, pa_for) {
         let air = if set.is_empty() { &expected } else { &set };
         let mu = mean_molar_mass(air);
-        let column = pa * sse_core::sheet::N_A / (mu * g) * 1.0e-4;
-        let flux = p.escape_flux * g / sse_core::sheet::G0;
-        let yr = column / flux / crate::clock::JULIAN_YEAR_S;
+        let column = pa / (mu * g);
+        let climbs = sse_physics::run(
+            "sse.atmosphere.diffusion_limited_escape",
+            &[1.0, 1.0, g, t_k, mu],
+        )
+        .map_err(bad)?[0];
+        let yr = column / climbs / crate::clock::JULIAN_YEAR_S;
         escapes.push(serde_json::json!({
             "gas": "h2",
             "time_s": yr * crate::clock::JULIAN_YEAR_S,

@@ -1,0 +1,237 @@
+//! How warm a world's own gases keep its ground (AG1), and what of them stays
+//! in the air at that warmth.
+
+use crate::gases::{gases, Gases, Mix, CH4, CO2, H2, N};
+use sse_physics::{warmth, Law};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+struct Laws {
+    depth: Law,
+    vapour: Law,
+    ceiling: Law,
+    churns: Law,
+}
+
+fn laws() -> Result<Arc<Laws>, String> {
+    let kept: Arc<Result<Arc<Laws>, String>> = sse_physics::memo("sse-air.warmth", || {
+        Ok(Arc::new(Laws {
+            depth: sse_physics::law("sse.climate.gas_infrared_depth")?,
+            vapour: sse_physics::law("sse.climate.vapour_column")?,
+            ceiling: sse_physics::law("sse.climate.wet_air_ceiling")?,
+            churns: sse_physics::law("sse.climate.churning_ceiling")?,
+        }))
+    });
+    (*kept).clone()
+}
+
+/// The ground an air lies on.
+#[derive(Clone, Copy, Debug)]
+pub struct Ground {
+    /// How warm it would be with no air, K.
+    pub bare_k: f64,
+    pub gravity_m_s2: f64,
+    pub area_m2: f64,
+}
+
+/// How an air and its sea settle.
+#[derive(Clone, Copy, Debug)]
+pub struct Warm {
+    pub t_k: f64,
+    /// Water vapour over each square metre, kg.
+    pub vapour_kg_m2: f64,
+    /// What stays in the air, kg by gas; the rest lies frozen or as liquid.
+    pub air: Mix,
+    /// The weight of all of it, vapour too, Pa.
+    pub pressure_pa: f64,
+}
+
+/// Close enough for a temperature, K, and the most rounds to get there.
+const NEAR_K: f64 = 0.01;
+const ROUNDS: usize = 60;
+
+/// An air clearer than this in the infrared keeps its ground cooler than any
+/// churning would: below it the ceiling is not asked.
+const DEEP: f64 = 2.0;
+
+/// Where a world's water is.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Water {
+    /// On the ground, with its vapour over it.
+    Sea,
+    /// All aloft, too little to run away: it warms as any gas does.
+    Aloft,
+    /// All aloft in more light than a wet sky can shed, W/m2, which sets how
+    /// hot it gets ([`steam_ground_k`]).
+    Boiled(f64),
+}
+
+/// How warm the ground gets under `all` the gases it holds (kg, frozen or
+/// not) and `water_kg` of sea, starting from bare rock: each round the warmth
+/// so far says how much is thawed and how much vapour the sea gives, and that
+/// air says how warm the ground is. It climbs to the first warmth that holds.
+pub fn warm(ground: &Ground, all: &Mix, water_kg: f64, water: Water) -> Result<Warm, String> {
+    let steam = water != Water::Sea;
+    let (g, laws) = (gases()?, laws()?);
+    let mut now = Warm {
+        t_k: ground.bare_k,
+        vapour_kg_m2: 0.0,
+        air: *all,
+        pressure_pa: 0.0,
+    };
+    let sea = water_kg / ground.area_m2;
+    // A bare rock in the dark has nothing to warm.
+    for _ in 0..ROUNDS {
+        aloft(&g, ground, all, now.t_k, &mut now.air);
+        let dry: f64 = now.air.iter().sum::<f64>() / ground.area_m2;
+        // The most vapour a sea lifts into this air, by weight.
+        let most = if sea > 0.0 && !steam {
+            laws.ceiling.run1(&[dry * ground.gravity_m_s2])?
+        } else {
+            0.0
+        };
+        now.vapour_kg_m2 = if steam {
+            sea
+        } else if sea > 0.0 && ground.bare_k > 0.0 {
+            // Past its critical point a sea has no pressure of its own, and
+            // the ceiling alone says what hangs over it.
+            let full = g.water_full_pa(now.t_k).min(most);
+            laws.vapour
+                .run1(&[full, now.t_k, ground.gravity_m_s2])?
+                .min(sea)
+        } else {
+            0.0
+        };
+        let column = |k: usize| now.air[k] / ground.area_m2;
+        now.pressure_pa = (dry + now.vapour_kg_m2) * ground.gravity_m_s2;
+        let depth = laws.depth.run1(&[
+            column(CO2),
+            // The fit through steam skies has its own vapour in it.
+            if matches!(water, Water::Boiled(_)) {
+                0.0
+            } else {
+                now.vapour_kg_m2
+            },
+            column(CH4),
+            column(H2),
+            now.pressure_pa,
+            if sea > now.vapour_kg_m2 { 0.0 } else { 1.0 },
+        ])?;
+        let mut next = warmth::grey_k(ground.bare_k, depth);
+        if depth > DEEP {
+            // An air this deep churns, and no churning air is steeper than
+            // its own adiabat.
+            let between = 0.5 * (ground.bare_k + now.t_k);
+            let heat = g.molar_heat(&now.air, now.vapour_kg_m2 * ground.area_m2, between);
+            next = next.min(laws.churns.run1(&[ground.bare_k, now.pressure_pa, heat])?);
+        }
+        if sea > 0.0 && !steam {
+            // No warmer than where the sea has made its own sky of steam.
+            next = next.min(g.water_full_k(most)).max(ground.bare_k);
+        }
+        if let (Water::Boiled(light), true) = (water, sea > 0.0) {
+            let steam_pa = now.vapour_kg_m2 * ground.gravity_m_s2;
+            next = next.max(steam_ground_k(next, steam_pa, ground.gravity_m_s2, light));
+        }
+        let moved = (next - now.t_k).abs();
+        now.t_k = next;
+        if moved < NEAR_K {
+            break;
+        }
+    }
+    Ok(now)
+}
+
+/// What of `all` stays aloft at `t_k`: a gas above the pressure its own frost
+/// holds over it comes down until it is not.
+fn aloft(g: &Gases, ground: &Ground, all: &Mix, t_k: f64, air: &mut Mix) {
+    let weigh = ground.gravity_m_s2 / ground.area_m2;
+    // Its pressure is its share by molecules of the weight of the air it is
+    // part of, which a gas coming down changes: a few rounds settle it.
+    let was = *air;
+    let part = if was.iter().sum::<f64>() > 0.0 {
+        &was
+    } else {
+        all
+    };
+    let total: f64 = part.iter().sum();
+    if total <= 0.0 {
+        return;
+    }
+    let mean = total / g.moles(part);
+    for k in 0..N {
+        air[k] = all[k];
+        if all[k] > 0.0 && g.freezes(k) {
+            let pa = all[k] * weigh * mean / g.molar_kg[k];
+            let full = g.full_pa(k, t_k);
+            if pa > full {
+                air[k] = all[k] * (full / pa);
+            }
+        }
+    }
+}
+
+/// How warm an air known by its gases' shares of its molecules keeps the
+/// ground, K, `bare_k` warm with no air and under `pressure_pa` of it. Over a
+/// sea (`wet`) the vapour is the sea's own; water among the shares of a world
+/// with none is steam overhead, in a light past the runaway limit when
+/// `boils_in` gives one ([`crate::boils_in`]).
+pub fn ground_k(
+    bare_k: f64,
+    pressure_pa: f64,
+    gravity_m_s2: f64,
+    shares: &BTreeMap<String, f64>,
+    wet: bool,
+    boils_in: Option<f64>,
+) -> Result<f64, String> {
+    let g = gases()?;
+    let ground = Ground {
+        bare_k,
+        gravity_m_s2,
+        area_m2: 1.0,
+    };
+    let mut air = [0.0; N];
+    let mut steam = 0.0;
+    for (gas, x) in shares {
+        if gas == "h2o" {
+            steam += x * g.water_kg_mol;
+        } else {
+            let k = crate::place_of(gas);
+            air[k] += x * g.molar_kg[k];
+        }
+    }
+    let all = air.iter().sum::<f64>() + steam;
+    if all <= 0.0 || pressure_pa <= 0.0 || gravity_m_s2 <= 0.0 {
+        return Ok(bare_k);
+    }
+    let column = pressure_pa / gravity_m_s2 / all;
+    let air = air.map(|x| x * column);
+    // A sea deeper than any air holds as vapour.
+    const DEEP_KG_M2: f64 = 1.0e6;
+    let warm = if wet {
+        warm(&ground, &air, DEEP_KG_M2, Water::Sea)?
+    } else {
+        let aloft = boils_in.map_or(Water::Aloft, Water::Boiled);
+        warm(&ground, &air, steam * column, aloft)?
+    };
+    Ok(warm.t_k)
+}
+
+/// How hot a sky of steam makes the ground, K, over the `t_k` the rest of the
+/// air gives it: the fit through steam atmospheres
+/// (`sse.climate.steam_ground_temperature`), from 2.7 bar to 27,000:
+/// below that the steam's share fades out with its weight, and past it more
+/// steam makes it no hotter.
+pub fn steam_ground_k(t_k: f64, steam_pa: f64, gravity_m_s2: f64, light_w_m2: f64) -> f64 {
+    const FIT_FROM_PA: f64 = 2.7e5;
+    const FIT_TO_PA: f64 = 2.7e9;
+    let s_sun = sse_physics::constant_or_shipped("S_sun").unwrap_or(f64::INFINITY);
+    let light = (light_w_m2 / s_sun).clamp(1.0, 30.0);
+    let hot = sse_physics::run(
+        "sse.climate.steam_ground_temperature",
+        &[steam_pa.clamp(FIT_FROM_PA, FIT_TO_PA), gravity_m_s2, light],
+    )
+    .map_or(0.0, |v| v[0]);
+    let share = (steam_pa / FIT_FROM_PA).min(1.0);
+    t_k + (hot - t_k) * share
+}

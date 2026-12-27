@@ -284,7 +284,7 @@
   },
   {
    "id": "sse.interior.redox_iw",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -316,6 +316,10 @@
     {
      "port": "redox_at_core_formation",
      "letter": "core"
+    },
+    {
+     "port": "mantle_iron",
+     "letter": "n"
     }
    ],
    "params": [
@@ -482,6 +486,11 @@
       "kind": "interior.redox_iw_core",
       "unit": "1",
       "name": "the same at core formation, where metal and rock last met"
+     },
+     "n": {
+      "kind": "interior.mantle_iron",
+      "unit": "mol kg-1",
+      "name": "iron left as FeO in the mantle, for each kilogram of rock and metal"
      }
     },
     "source": {
@@ -508,7 +517,8 @@
       "x0": 0.001,
       "s": 2.7,
       "d": 0.4641113813305613,
-      "core": -2.235888618669439
+      "core": -2.235888618669439,
+      "n": 0.7834183901871253
      },
      {
       "f": 0.24,
@@ -524,7 +534,8 @@
       "x0": 0.001,
       "s": 2.7,
       "d": 1.2383229618260034,
-      "core": -1.4616770381739967
+      "core": -1.4616770381739967,
+      "n": 2.0771779031247206
      },
      {
       "f": 0.7,
@@ -540,7 +551,8 @@
       "x0": 0.001,
       "s": 2.7,
       "d": -3.0952541825808826,
-      "core": -5.795254182580883
+      "core": -5.795254182580883,
+      "n": 0.0
      },
      {
       "f": 0.3,
@@ -556,7 +568,8 @@
       "x0": 0.001,
       "s": 2.7,
       "d": -3.0952541825808826,
-      "core": -5.795254182580883
+      "core": -5.795254182580883,
+      "n": 0
      }
     ]
    }
@@ -726,6 +739,163 @@
       "z": 0.25,
       "f": 0.5,
       "C": 0.2287091905851511
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.interior.redox_after_gas",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "redox",
+     "letter": "d0"
+    },
+    {
+     "port": "mantle_iron",
+     "letter": "n"
+    },
+    {
+     "port": "hydrogen_made",
+     "letter": "h"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "redox",
+     "letter": "d"
+    }
+   ],
+   "params": [
+    {
+     "param": "ferric_at_reference",
+     "letter": "rs",
+     "default": 0.0384,
+     "range": [
+      0.001,
+      1
+     ],
+     "description": "ferric over ferrous iron in a melt at the reference oxygen fugacity (Sossi et al. 2020: 0.037 of Earth's mantle iron is ferric)"
+    },
+    {
+     "param": "reference_redox",
+     "letter": "ds",
+     "default": 0.5,
+     "range": [
+      -5,
+      6
+     ],
+     "description": "the oxygen fugacity that goes with it, log10 units against iron-wüstite"
+    },
+    {
+     "param": "ferric_exponent",
+     "letter": "a",
+     "default": 0.196,
+     "range": [
+      0.1,
+      0.3
+     ],
+     "description": "how the ratio grows with oxygen fugacity (Kress and Carmichael 1991: 0.196)"
+    },
+    {
+     "param": "most_ferric",
+     "letter": "sm",
+     "default": 0.999,
+     "range": [
+      0.5,
+      0.9999
+     ],
+     "description": "the most of the iron that can turn ferric"
+    },
+    {
+     "param": "most_redox",
+     "letter": "dm",
+     "default": 6.0,
+     "range": [
+      0,
+      10
+     ],
+     "description": "the highest oxygen fugacity it is read to"
+    }
+   ],
+   "references": [
+    "Kress, V. C. and Carmichael, I. S. E. 1991, The compressibility of silicate liquids containing Fe2O3 and the effect of composition, temperature, oxygen fugacity and pressure on their redox states, Contrib. Mineral. Petrol. 108, 82. doi:10.1007/BF00307328",
+    "Sossi, P. A., Burnham, A. D., Badro, J., Lanzirotti, A., Newville, M. and O'Neill, H. St. C. 2020, Science Advances 6, eabd1387: 0.037 of the iron ferric at IW+0.5. doi:10.1126/sciadv.abd1387"
+   ],
+   "shown": "ΔIW = ΔIW₀ + log₁₀(R / R₀) / 0.196, two irons rusted for each H₂",
+   "equation": {
+    "name": "How making hydrogen rusts a mantle",
+    "formula": "R = rs * 10 ^ (a * (d0 - ds))\nt = if n <= 0 then sm else min(R / (1 + R) + 2 * h / n, sm)\nd = if h <= 0 then d0 else min(d0 + log10(t / (1 - t) / R) / a, dm)",
+    "inputs": {
+     "d0": {
+      "kind": "interior.redox_iw",
+      "unit": "1",
+      "name": "the melt's oxygen fugacity before, log10 units against iron-wüstite"
+     },
+     "n": {
+      "kind": "interior.mantle_iron",
+      "unit": "mol kg-1",
+      "name": "iron oxide in the mantle, for each kilogram of rock and metal"
+     },
+     "h": {
+      "kind": "interior.hydrogen_made",
+      "unit": "mol kg-1",
+      "name": "hydrogen, as H₂, its water gave up, for each kilogram of rock and metal"
+     },
+     "rs": {
+      "kind": "model.ferric_ratio",
+      "unit": "1",
+      "name": "ferric over ferrous iron in a melt at the reference oxygen fugacity (Sossi et al. 2020: 0.037 of Earth's mantle iron is ferric)"
+     },
+     "ds": {
+      "kind": "model.reference_redox",
+      "unit": "1",
+      "name": "the oxygen fugacity that goes with it, log10 units against iron-wüstite"
+     },
+     "a": {
+      "kind": "model.ferric_exponent",
+      "unit": "1",
+      "name": "how the ratio grows with oxygen fugacity (Kress and Carmichael 1991: 0.196)"
+     },
+     "sm": {
+      "kind": "model.most_ferric_share",
+      "unit": "1",
+      "name": "the most of the iron that can turn ferric"
+     },
+     "dm": {
+      "kind": "model.most_redox",
+      "unit": "1",
+      "name": "the highest oxygen fugacity it is read to"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "interior.redox_iw",
+      "unit": "1",
+      "name": "the melt's oxygen fugacity after"
+     }
+    },
+    "source": {
+     "text": "Kress, V. C. and Carmichael, I. S. E. 1991, Contrib. Mineral. Petrol. 108, 82",
+     "doi": "10.1007/BF00307328",
+     "where": "eq. 7: ln(Fe₂O₃/FeO) = 0.196 ln fO₂ + terms in temperature and make-up"
+    },
+    "explain": {
+     "curious": "Rock can pull the oxygen out of water and set hydrogen free, but only until its iron has rusted.",
+     "science": "2 FeO + H₂O = Fe₂O₃ + H₂. Every hydrogen molecule leaves two irons ferric, and a melt richer in ferric iron holds its gas at a higher oxygen fugacity, so the reaction chokes itself."
+    },
+    "examples": [
+     {
+      "d0": 1.0,
+      "n": 2.0,
+      "h": 0.1,
+      "rs": 0.0384,
+      "ds": 0.5,
+      "a": 0.196,
+      "sm": 0.999,
+      "dm": 6.0,
+      "d": 3.807422766789819
      }
     ]
    }
