@@ -29,6 +29,7 @@
     onpack,
     onkeepnew,
     ontravel,
+    ongmonly,
     others = [],
   }: {
     ctx: ViewContext;
@@ -56,6 +57,8 @@
     onkeepnew?: (view: PostcardView) => void;
     /** TL4: the card's way of arriving changed in its Arrive by row (null: a cut). Absent: the row is read-only. */
     ontravel?: (travel: Approach | null) => void;
+    /** Hidden from the store and players, or not; only a campaign's own card can be changed. */
+    ongmonly?: (on: boolean) => void;
     /** The other cards a journey may start from ("From another card"), by id and name. */
     others?: readonly { id: string; name: string }[];
   } = $props();
@@ -275,6 +278,16 @@
         <dt>When</dt><dd>{when}</dd>
         <dt>How</dt><dd>{how}{exposure ? `. ${exposure}` : ""}</dd>
         {#if credit}<dt>Who</dt><dd>{credit}</dd>{/if}
+        {#if ongmonly || card.bookmark.gm_only}
+          <dt>Shown to</dt>
+          <dd>
+            {#if ongmonly}
+              <label class="gm-only" title="The store page, its pictures and counts leave this postcard out, and it never turns up by itself on a player's screen. You use it, and can show it, like any other. Somebody who opens the saved file could still find it."
+                ><input type="checkbox" data-postcard-gm-only checked={!!card.bookmark.gm_only} onchange={(e) => ongmonly?.(e.currentTarget.checked)} /> Hide from store</label
+              >
+            {:else}<span data-postcard-gm-only-said>Hidden from the store: only you see it, until you show it</span>{/if}
+          </dd>
+        {/if}
         <dt>Travels as</dt><dd data-postcard-goes>{goes.words}</dd>
         <dt>Arrive by</dt>
         <dd class="arrive" data-postcard-arrive>

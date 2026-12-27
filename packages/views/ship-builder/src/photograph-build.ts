@@ -6,7 +6,7 @@
 import { mount, unmount } from "svelte";
 import type { AimResult, Pose, PostcardView, ViewContext, ViewPort } from "../../../ui-contract/src/index.ts";
 import { designById, type ShipState } from "../../../ui-contract/src/index.ts";
-import type { BuildRecipe } from "../../../renderer/src/index.ts";
+import { dressed, type BuildRecipe } from "../../../renderer/src/index.ts";
 import { ShipBuilder } from "../../ship/src/index.ts";
 
 /** What a ship design's postcard names: `design:<id>`, a design kept in the campaign, and `design:<id>#<state>` for the
@@ -41,7 +41,8 @@ export async function designBuild(ctx: ViewContext, about: string): Promise<{ bu
   if (!("build" in d.design.made)) return "This design has no build of parts to draw.";
   const states = d.design.states ?? [];
   const at = states.find((x) => x.id === state) ?? states[0];
-  return { build: d.design.made.build as BuildRecipe, name: d.name, states, state: at?.id ?? null };
+  // In its own paint, as the builder opens it: the look is the design's, beside the build.
+  return { build: dressed(d.design.made.build as BuildRecipe, d.design.look), name: d.name, states, state: at?.id ?? null };
 }
 
 /** The builder's stage colour, as the page's theme gives it. */

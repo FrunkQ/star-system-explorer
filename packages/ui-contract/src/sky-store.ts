@@ -132,6 +132,8 @@ export interface KeptSky {
   xyz_pc: [number, number, number] | null;
   /** The system's frame in the galaxy (null: none known, so the stars are laid square on its frame). */
   frame: { to_galactic: M3; evidence?: string } | null;
+  /** The star of the galaxy's own it is seen from, if any: the system's, or the one it was put at. */
+  star?: string;
   points: SkyPoints;
   /** The Sun's photosphere from 1 au in each band: the light that makes white read white in True. */
   sun_mag: Record<string, number>;
@@ -160,7 +162,7 @@ export interface SkyReader {
 
 /** One `sky_from_here` read in its drawing form (`points`), as the store reads it. */
 export type SkyRaw = {
-  observer?: { xyz_pc?: [number, number, number] };
+  observer?: { star?: string | null; xyz_pc?: [number, number, number] };
   system_frame?: { to_galactic?: M3; evidence?: string } | null;
   points: { n: number; address: string[]; dir: number[]; distance_pc: number[]; light_time_yr: number[]; teff_k: number[]; luminosity_lsun: number[]; double: boolean[]; pinned: boolean[]; mag: Record<string, number[]> };
   sun_mag: Record<string, number>;
@@ -469,7 +471,7 @@ export class SkyStore {
       const prev = this.#kept.get(key);
       let kept: KeptSky;
       const res = from === "system" ? await inParts(r, { ...ask, observer }) : null;
-      // A system with no place in the galaxy yet: the Sun's sky, laid square on its frame (fudge register). Every such
+      // A system with no place in the galaxy yet (the Solar System has the Sun's): the Sun's sky, laid square (fudge register). Every such
       // system shares the one kept copy of the Sun's sky, read once.
       if (res && !res.ok) from = "sun";
       if (from === "sun" && observer !== null) {
@@ -486,6 +488,7 @@ export class SkyStore {
           observer,
           from,
           xyz_pc: raw.observer?.xyz_pc ?? null,
+          ...(raw.observer?.star ? { star: raw.observer.star } : {}),
           frame: raw.system_frame && Array.isArray(raw.system_frame.to_galactic) ? { to_galactic: raw.system_frame.to_galactic, ...(raw.system_frame.evidence ? { evidence: raw.system_frame.evidence } : {}) } : null,
           points,
           sun_mag: raw.sun_mag,

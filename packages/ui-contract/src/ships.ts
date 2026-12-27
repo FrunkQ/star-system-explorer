@@ -28,7 +28,7 @@ export interface ShipNow {
   ended_guess?: string;
   mark?: string | null;
   /** On a world's ground (the campaign's own ships): where, the place it stands at, and what wrecked it, if it lies there a wreck. */
-  ground?: { lat_deg: number; lon_deg: number; place?: string; wrecked?: string };
+  ground?: { lat_deg: number; lon_deg: number; place?: string; wrecked?: string; faces_deg?: number; buried?: number };
   /** Afloat in a world's air (BM4): over what, and at what level, the wind having carried it there by this date. */
   aloft?: { lat_deg: number; lon_deg: number; p_bar: number; z_m: number; implausible?: string };
   words: string;

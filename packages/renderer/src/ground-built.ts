@@ -298,6 +298,10 @@ export interface BuiltThing {
   model: BuiltModel;
   /** It lies there a wreck. */
   wrecked: boolean;
+  /** Which way it is turned, degrees clockwise from north: its design's north, or a wreck's nose. */
+  faces_deg?: number;
+  /** How much of a wreck lies in the ground, 0 to 1 of its height; a tenth where nobody says. */
+  buried?: number;
 }
 
 /** How it stands: its own frame in the site's metres, and how far its foundation reaches below its stern. */
@@ -326,12 +330,56 @@ const norm = (v: V3): V3 => {
 };
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
+const DEG = Math.PI / 180;
+/** The sine and cosine of which way a standing thing is turned. */
+const turnOf = (t: Pick<BuiltThing, "faces_deg">): [number, number] => (t.faces_deg ? [Math.sin(t.faces_deg * DEG), Math.cos(t.faces_deg * DEG)] : [0, 1]);
+/** Where a point of a standing design (its y east and z north before it is turned) comes to on the site, metres. */
+export function onTheGround(t: Pick<BuiltThing, "at_m" | "faces_deg">, [y, z]: readonly [number, number]): [number, number] {
+  const [s, c] = turnOf(t);
+  return [t.at_m[0] + y * c + z * s, t.at_m[1] - y * s + z * c];
+}
+
 /** How far out from its spot a thing covers, metres: plants and rocks keep off this disc. */
 export function footprint(t: BuiltThing): number {
   const [lo, hi] = t.model.bounds;
   if (t.model.legs) return t.model.legs.radius_m + 2;
   if ((t.wrecked || t.model.winged) && !t.model.slab) return Math.max((hi[0] - lo[0]) / 2, Math.abs(lo[1]), hi[1]);
   return t.model.slab ? t.model.slab.radius_m * 1.1 : Math.max(-lo[1], hi[1], -lo[2], hi[2]);
+}
+
+/** Which way a wreck with nothing under it lies, radians clockwise from north: as it was laid, else its own way. */
+const lies = (t: BuiltThing): number => (t.faces_deg !== undefined ? t.faces_deg * DEG : 2 * Math.PI * keyedShare(`${t.id}/heading`));
+
+/** The most discs one wreck's length is covered with, and how far past its side they reach, m. */
+const LYING = { most: 24, past_m: 2 } as const;
+
+/**
+ * The ground a thing covers, as discs plants and rocks keep off: one for what stands (its footprint), and for a long
+ * wreck a row of them along it, each as wide as it is there, so the woods come up to its sides.
+ */
+export function covers(t: BuiltThing): { x: number; y: number; r: number }[] {
+  const [lo, hi] = t.model.bounds;
+  const len = hi[0] - lo[0];
+  const wide = Math.max(1, hi[1] - lo[1], hi[2] - lo[2]);
+  if (!t.wrecked || t.model.slab || t.model.legs || len < 2 * wide) return [{ x: t.at_m[0], y: t.at_m[1], r: footprint(t) }];
+  const n = Math.min(LYING.most, Math.ceil((3 * len) / wide));
+  const side = Array.from({ length: n }, () => [Infinity, -Infinity] as [number, number]);
+  for (const b of Object.values(t.model.mesh.surfaces))
+    for (let i = 0; b && i < b.positions.length; i += 3) {
+      const k = side[Math.min(n - 1, Math.max(0, Math.floor(((b.positions[i]! - lo[0]) / len) * n)))]!;
+      // One that rolled as it came down may lie on any side.
+      const y = b.positions[i + 1]!;
+      const out = t.faces_deg !== undefined ? null : Math.hypot(y, b.positions[i + 2]!);
+      k[0] = Math.min(k[0], out === null ? y : -out);
+      k[1] = Math.max(k[1], out ?? y);
+    }
+  const h = lies(t);
+  const [e, m] = [Math.sin(h), Math.cos(h)];
+  return side.flatMap(([a, b], i) => {
+    if (a > b) return [];
+    const [along, across] = [((i + 0.5) / n - 0.5) * len, (a + b) / 2];
+    return [{ x: t.at_m[0] + along * e - across * m, y: t.at_m[1] + along * m + across * e, r: Math.max((b - a) / 2, len / n / 2) + LYING.past_m }];
+  });
 }
 
 /** Ground read over a disc: its highest and lowest, at the centre and three rings. */
@@ -358,8 +406,9 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
   // A wreck's way of lying is its own, the same on every screen and every visit. What had a slab under it is still on
   // it, subsided to one side; anything else lies along the ground.
   if (t.wrecked && !t.model.slab && !t.model.legs) {
-    const h = 2 * Math.PI * keyedShare(`${t.id}/heading`);
-    const roll = 2 * Math.PI * keyedShare(`${t.id}/roll`);
+    const h = lies(t);
+    // One laid down on purpose lies as it was drawn, its top up.
+    const roll = t.faces_deg !== undefined ? 0 : 2 * Math.PI * keyedShare(`${t.id}/roll`);
     const r = Math.max(0.1, Math.min(Math.max(hi[1], -lo[1]), Math.max(hi[2], -lo[2])));
     const [e, n] = [Math.sin(h), Math.cos(h)];
     const at = (d: number) => ground(t.at_m[0] + d * e, t.at_m[1] + d * n);
@@ -376,7 +425,8 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
     const s = Math.sin(roll);
     const y = [0, 1, 2].map((k) => side[k]! * c + up[k]! * s) as V3;
     const z = cross(x, y);
-    const mid: V3 = [t.at_m[0], t.at_m[1], (a + b) / 2 + over + 0.8 * r];
+    // What was dug in by its fall lies through what stands between its ends.
+    const mid: V3 = [t.at_m[0], t.at_m[1], (a + b) / 2 + (t.buried === undefined ? over : 0) + (1 - 2 * (t.buried ?? 0.1)) * r];
     const half = lo[0] + len / 2;
     return { origin: [mid[0] - x[0] * half, mid[1] - x[1] * half, mid[2] - x[2] * half], axes: [x, y, z], foundation_m: 0 };
   }
@@ -391,9 +441,11 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
   // Standing: x up, y east, z north (a turn of the axes, so faces keep their winding).
   if (t.model.slab || t.model.legs) {
     const reach = t.model.slab?.radius_m ?? t.model.legs!.radius_m;
+    const [s, c] = turnOf(t);
+    const land = (y: number, z: number) => ground(...onTheGround(t, [y, z]));
+    const axes: BuiltStand["axes"] = [[0, 0, 1], [c, -s, 0], [s, c, 0]];
     const floors = t.wrecked ? undefined : t.model.floors;
     if (floors) {
-      const land = (y: number, z: number) => ground(t.at_m[0] + y, t.at_m[1] + z);
       const level = chunkLevels(floors.plan, floors.feet, land);
       const root = level[0]!;
       const levels = level.map((v) => v - root);
@@ -403,9 +455,9 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
       for (const p of floors.posts) deep.set(p.on, Math.max(deep.get(p.on) ?? 0, lift(p.on, ...p.at) + root - land(...p.at)));
       const rims = (t.model.skirts ?? []).filter((k) => !k.legs || (deep.get(k.on ?? 0) ?? 0) > LEGS_MOST_M).map((k) => ({ ...k, rise: (y: number, z: number) => lift(k.on ?? 0, y, z) }));
       const bank = bankUnder(rims, lo[0], (y, z) => land(y, z) - root, t.model.doors);
-      return { origin: [t.at_m[0], t.at_m[1], root - lo[0]], axes: [[0, 0, 1], [1, 0, 0], [0, 1, 0]], foundation_m: Math.max(0, ...deep.values()) + 0.3, levels, ...(bank ? { bank } : {}) };
+      return { origin: [t.at_m[0], t.at_m[1], root - lo[0]], axes, foundation_m: Math.max(0, ...deep.values()) + 0.3, levels, ...(bank ? { bank } : {}) };
     }
-    const zs = t.model.legs?.at.map(([y, z]) => ground(t.at_m[0] + y, t.at_m[1] + z));
+    const zs = t.model.legs?.at.map((p) => land(...p));
     const g = zs ? { hi: Math.max(...zs), lo: Math.min(...zs) } : overDisc(ground, t.at_m, reach);
     if (t.wrecked) {
       const h = 2 * Math.PI * keyedShare(`${t.id}/heading`);
@@ -416,8 +468,8 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
       return { origin: [t.at_m[0] - x[0] * lo[0], t.at_m[1] - x[1] * lo[0], at], axes: [x, cross(z, x), z], foundation_m: g.hi - g.lo + 0.3 + reach * Math.tan(lean) };
     }
     const rims = t.model.slab ? [{ o: slabRim(t.model.slab), soil: false }] : (t.model.skirts ?? []).filter((k) => !k.legs || g.hi - g.lo > LEGS_MOST_M);
-    const bank = g.hi - g.lo > 0.05 ? bankUnder(rims, lo[0], (y, z) => ground(t.at_m[0] + y, t.at_m[1] + z) - g.hi, t.model.doors) : null;
-    return { origin: [t.at_m[0], t.at_m[1], g.hi - lo[0]], axes: [[0, 0, 1], [1, 0, 0], [0, 1, 0]], foundation_m: g.hi - g.lo + 0.3, ...(bank ? { bank } : {}) };
+    const bank = g.hi - g.lo > 0.05 ? bankUnder(rims, lo[0], (y, z) => land(y, z) - g.hi, t.model.doors) : null;
+    return { origin: [t.at_m[0], t.at_m[1], g.hi - lo[0]], axes, foundation_m: g.hi - g.lo + 0.3, ...(bank ? { bank } : {}) };
   }
   const rest = settle(shipFooting(t.model.mesh), len, 0, t.at_m, ground);
   const x = norm([-rest.slope[0], -rest.slope[1], 1]);

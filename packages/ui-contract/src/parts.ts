@@ -121,6 +121,8 @@ export interface PartShape {
  * anticlockwise seen from the nose, as many in each. `tone`: glass and openings, or frames and legs (a picture only). */
 export interface PartSolid {
   tone?: "dark" | "trim";
+  /** Lit as one rounded skin (a grown hull, a cast shell), not as flat walls. */
+  smooth?: boolean;
   stations: { at: number; corners: [number, number][] }[];
 }
 

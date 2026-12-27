@@ -30,10 +30,11 @@ try {
         await row.waitFor();
         assert.match(await row.innerText(), /Checked/);
         await page.locator("[data-ack-find]").fill("");
-        await page.locator("[data-ack-state='unchecked']").click();
-        assert.match(await page.locator("[data-ack-source]").first().innerText(), /Not checked yet/);
+        // On the whole list: how many wait to be checked shrinks as the reference check goes on.
         await page.locator("[data-ack-more]").click();
         assert.equal(await page.locator("[data-ack-source]").count(), 300);
+        await page.locator("[data-ack-state='unchecked']").click();
+        assert.match(await page.locator("[data-ack-source]").first().innerText(), /Not checked yet/);
         for (const id of ["data", "code", "libraries"]) await page.locator(`#${id}`).scrollIntoViewIfNeeded().then(() => shot(page, `${id}-${vp}`));
         await page.locator("#libraries details").first().locator("summary").click();
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "a licence's lines wrap");

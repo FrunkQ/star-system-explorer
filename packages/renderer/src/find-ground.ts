@@ -2,14 +2,14 @@
 // hills, a storm on its way. One kind of land by itself is ui-contract's land-kinds.ts (`findLand`).
 // The ground of a made-up world is its own in every campaign, so a place to go is looked for, never typed. Reads the
 // kernel's living cover on the whole world once (level 0, about 40 km a sample) and its weather at a few places.
-import { placeWeatherOf, stormAt, stormMarks, thickestWoods, type GroundSpot, type StormMark, type SurfaceTile, type ViewSession, type Woods } from "../../ui-contract/src/index.ts";
+import { placeWeatherOf, stormAt, stormMarks, thickestWoods, type Dam, type DesignGroup, type GroundSpot, type StormMark, type SurfaceTile, type ViewSession, type Woods } from "../../ui-contract/src/index.ts";
 import type { LivingReader } from "./living-look.ts";
 import { nearestRiver, roughestNear, type SetReader } from "./settle-set.ts";
 import { tileSpot } from "./surface-patch.ts";
 
 /** What a set of sites wants round it (a pack's group, `setting`): it is looked for on the whole world. Woods always. */
-export type Want = "river" | "hills" | "storm";
-export type SettingReader = LivingReader & SetReader & Pick<ViewSession, "weather" | "surfaceTiles">;
+export type Want = "river" | "hills" | "storm" | "dam";
+export type SettingReader = LivingReader & SetReader & Pick<ViewSession, "weather" | "surfaceTiles" | "readDams">;
 
 export interface Setting {
   lat_deg: number;
@@ -20,6 +20,8 @@ export interface Setting {
   river_m?: number;
   /** How much the ground rises and falls over a kilometre at its roughest near there, m. */
   relief_m?: number;
+  /** The wall its valley holds, and the lake behind it. The place is the wall's foot. */
+  dam?: Dam;
   /** The storm on its way: its kind, and in how many days it is on the place. */
   storm?: { kind: string; in_days: number; /** The rain when its middle is nearest, mm a day. */ rain_mm_day: number };
 }
@@ -40,6 +42,14 @@ const READ_CLOSELY = 4;
 const SOAKING_MM_DAY = 20;
 /** Places looked at lie at least this far apart, degrees of arc: a region scan is about a degree across. */
 const LOOK_APART_DEG = 1;
+/** A valley this near closed woods has them on its sides, m: about one sample of the whole-world read. */
+const DAM_NEAR_WOODS_M = 55000;
+/** The storm a dam is tried with, mm of rain a day: a tropical one, over closed woods. */
+const TRY_STORM = { rain_mm_day: 60, woods: 1, run_m: 1000 };
+/** A valley whose lake such a storm sends over the wall is worth this many that hold it. */
+const OVER_THE_TOP = 4;
+/** Dams the kernel is asked for: the shortest walls first. */
+const DAMS_LOOKED_AT = 40;
 
 /** A storm is on a place when its middle is within this share of its size: its rain falls hardest round the middle. */
 const ON_IT = 0.75;
@@ -108,7 +118,7 @@ function flowNear(tiles: readonly SurfaceTile[], d: [number, number, number]): n
  * river near, and the roughest ground beside it. Everything is read from the kernel for this world on this date; where
  * no place has it all, the best there is comes back with what it lacks left out.
  */
-export async function findSetting(k: SettingReader, at: { system: string; body: string; day: number; radius_m: number }, wants: readonly Want[]): Promise<{ ok: true; at: Setting } | { ok: false; why: string }> {
+export async function findSetting(k: SettingReader, at: { system: string; body: string; day: number; radius_m: number; dam?: DesignGroup["dam"] }, wants: readonly Want[]): Promise<{ ok: true; at: Setting } | { ok: false; why: string }> {
   if (!k.livingCover) return { ok: false, why: "This screen cannot read what grows here." };
   const { system, body, radius_m } = at;
   const r = await k.livingCover({ system, body, tiles: [0, 1, 2, 3, 4, 5].map((face) => ({ face, level: 0, x: 0, y: 0 })) });
@@ -121,15 +131,27 @@ export async function findSetting(k: SettingReader, at: { system: string; body: 
     for (const s of stormMarks(read.data as unknown as StormMark[])) if (s.track?.length && !seen.has(s.id)) seen.set(s.id, s);
   }
   const storms = stormPaths([...seen.values()], at.day);
-  const woods = thickestWoods(r.living, LOOK_CLOSELY * 40, LOOK_APART_DEG).map((w) => ({ w, storm: stormOver(storms, at.day, dirOf({ lat: w.lat_deg, lon: w.lon_deg }), radius_m) }));
+  let places: (Woods & { dam?: Dam })[] = thickestWoods(r.living, LOOK_CLOSELY * 40, LOOK_APART_DEG);
+  // Valleys that hold a wall are few: the kernel looks for them beside the woods, and only those are gone to.
+  if (wants.includes("dam") && places.length) {
+    const held = await k.readDams?.({ system, body, height_m: at.dam?.height_m, most: DAMS_LOOKED_AT, within_m: DAM_NEAR_WOODS_M, storm: TRY_STORM, ...(at.dam?.freeboard_m !== undefined ? { freeboard_m: at.dam.freeboard_m } : {}), near: places.map((w): [number, number] => [w.lat_deg, w.lon_deg]) });
+    const dirs = places.map((w) => dirOf({ lat: w.lat_deg, lon: w.lon_deg }));
+    if (held?.ok && held.read.dams.length)
+      places = held.read.dams.map((dam) => {
+        const d = dirOf({ lat: dam.foot[0], lon: dam.foot[1] });
+        const cos = dirs.map((q) => q[0] * d[0] + q[1] * d[1] + q[2] * d[2]);
+        return { ...places[cos.indexOf(Math.max(...cos))]!, lat_deg: dam.foot[0], lon_deg: dam.foot[1], dam };
+      });
+  }
+  const woods = places.map((w) => ({ w, storm: stormOver(storms, at.day, dirOf({ lat: w.lat_deg, lon: w.lon_deg }), radius_m) }));
   if (!woods.length) return { ok: false, why: "Plants grow here, but no wood closes over the ground anywhere." };
   // Rivers big enough to carve a channel are few: the whole-world tiles say where water gathers, so the scans go there.
   const wet = wants.includes("river") ? await k.surfaceTiles(system, body) : null;
   const flows = (w: Woods) => (wet?.ok ? flowNear(wet.tiles, dirOf({ lat: w.lat_deg, lon: w.lon_deg })) : 0);
-  const byRiver = woods.filter((x) => flows(x.w) > 0);
+  const byRiver = woods.filter((x) => x.w.dam || flows(x.w) > 0);
   if (byRiver.length) woods.splice(0, woods.length, ...byRiver);
   // The ones with the hardest storm coming first, tall woods before low ones.
-  const worth = (x: (typeof woods)[number]) => (x.storm?.draw ?? 0) * tall(x.w);
+  const worth = (x: (typeof woods)[number]) => (x.storm?.draw ?? 0) * tall(x.w) * (x.w.dam?.flood?.over_m3_s ? OVER_THE_TOP : 1);
   if (storms.length) woods.sort((a, b) => worth(b) - worth(a));
   const rainWith = async (spot: GroundSpot, in_days: number) => {
     const w = await k.weather({ want: "place", system, body, lat: spot.lat_deg, lon: spot.lon_deg, day: at.day + in_days });
@@ -142,7 +164,8 @@ export async function findSetting(k: SettingReader, at: { system: string; body: 
   for (const { w, storm } of woods.slice(0, LOOK_CLOSELY)) {
     const here: Setting = { ...w };
     let bank: GroundSpot = { lat_deg: w.lat_deg, lon_deg: w.lon_deg };
-    if (wants.includes("river")) {
+    if (w.dam) here.river_m = 0;
+    else if (wants.includes("river")) {
       const near = await nearestRiver(k, system, body, radius_m, bank);
       if (near) ((here.river_m = near.off_m), (bank = near.at));
     }

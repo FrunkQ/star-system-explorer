@@ -230,6 +230,8 @@ mod sky_nebulae;
 mod sky_nebulae_tests;
 #[cfg(test)]
 mod sky_parts_tests;
+#[cfg(test)]
+mod sky_seat_tests;
 mod slot;
 #[cfg(test)]
 mod slot_tests;
@@ -1572,10 +1574,12 @@ pub(crate) fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::A
 
 /// The blocks the kernel adds to the library: the logic set (J2:
 /// `logic.*`, `world.*`, `chance.*`) and the code blocks of crates above
-/// the physics (CB2: the climate's stages, `sse.climate.*`).
+/// the physics (CB2: the climate's stages, `sse.climate.*`; RB6w: the
+/// weather's, `sse.weather.*`).
 pub(crate) fn kernel_blocks(r: &mut sse_flow::AtomRegistry) {
     sse_logic::register(r);
     sse_climate::stages::register(r);
+    sse_weather::stages::register(r);
 }
 
 /// The system a NAV op reads: a NAV `fixture`, an inline `nav` system, or a
@@ -3609,7 +3613,7 @@ impl Kernel {
             refused: r.refused,
             clouds: r.clouds,
             dust: r.dust,
-            frame: frame::drawn(&u.seed, &a)?.json(),
+            frame: frame::of(&u.seed, &a)?.json(),
         })
     }
 
