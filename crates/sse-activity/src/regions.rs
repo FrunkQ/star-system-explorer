@@ -438,7 +438,7 @@ pub fn channel_at(
 }
 
 const HATHAWAY15: &str = "Hathaway, D. H. 2015, The solar cycle, Living Reviews in Solar Physics 12, 4: spot groups appear near 25 to 30 degrees latitude early in a cycle and drift toward about 8 degrees by its end (Spörer's law); Joy's law and Hale's polarity law; a poleward meridional flow of 10 to 20 m/s carries decayed field toward the poles. https://arxiv.org/abs/1502.07020";
-const BAUMANN05: &str = "Baumann, I. and Solanki, S. K. 2005, On the size distribution of sunspot groups in the Greenwich sunspot record 1874-1976, A&A 443, 1061: peak group areas follow a lognormal distribution from tens to thousands of millionths of a hemisphere. https://arxiv.org/abs/astro-ph/0508207";
+const BAUMANN05: &str = "Baumann, I. and Solanki, S. K. 2005, On the size distribution of sunspot groups in the Greenwich sunspot record 1874-1976, A&A 443, 1061: peak group areas follow a lognormal distribution from tens to thousands of millionths of a hemisphere. doi:10.1051/0004-6361:20053415";
 const STRASSMEIER09: &str = "Strassmeier, K. G. 2009, Starspots, Astronomy and Astrophysics Review 17, 251: Doppler images of active stars show spots far larger than the Sun's, often at high latitudes and the poles. doi:10.1007/s00159-009-0020-6";
 
 fn refs_of(ids: &[&str]) -> Vec<Reference> {
