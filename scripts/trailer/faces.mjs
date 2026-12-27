@@ -57,7 +57,8 @@ try {
   await page.locator(`[data-time="${arg("--time", "midday")}"]`).first().click();
   await page.locator("[data-land]").click();
   await page.waitForSelector(`${surface}[data-phase='flying'][data-face]`, { timeout: 60000 });
-  const slide = (which, v) => page.locator(which).evaluate((el, x) => ((el.value = String(x)), el.dispatchEvent(new Event("input", { bubbles: true }))), v);
+  // The slider's own steps are coarser than a picture of the slow shots, so it is told to take any value.
+  const slide = (which, v) => page.locator(which).evaluate((el, x) => ((el.step = "any"), (el.value = String(x)), el.dispatchEvent(new Event("input", { bubbles: true }))), v);
   await slide("[data-film-pace]", 0);
   await view(page, "View style", "True");
   await page.waitForSelector(`${surface}[data-look='true']`);
@@ -88,10 +89,23 @@ try {
     await page.evaluate(() => globalThis.ssePictureTime.hold());
   };
   const tick = () => page.evaluate((ms) => globalThis.ssePictureTime.step(ms), (1000 * every) / FPS);
+  // A moment may need shaders the app has not built yet, and until they are it keeps the last picture up: each moment is
+  // drawn again until the app says it is whole, or a film sticks there. Says how many tries it took.
+  const whole = () => page.evaluate(async () => {
+    let done = null;
+    void globalThis.sse.settled("proper", { timeout_ms: 60000 }).then((r) => (done = r));
+    for (let n = 1; ; n++) {
+      await globalThis.ssePictureTime.step(0);
+      await new Promise((r) => setTimeout(r, 30));
+      if (done && !done.settled) throw new Error(`a picture was not whole after a minute: ${done.why}`);
+      if (done) return (await globalThis.ssePictureTime.step(0), n);
+    }
+  });
   const take = async (camera) => {
+    const tries = await whole();
     const s = await page.locator(surface).evaluate((e) => ({ face: e.getAttribute("data-face"), now: e.getAttribute("data-film-now") ?? e.querySelector("[data-film-now]")?.getAttribute("data-film-now") ?? null }));
     await page.screenshot({ path: join(out, "frames", `${String(list.length).padStart(5, "0")}.jpg`), type: "jpeg", quality: 95, clip, timeout: 60000 });
-    list.push({ camera, face: s.face, now: s.now && JSON.parse(s.now) });
+    list.push({ camera, tries, face: s.face, now: s.now && JSON.parse(s.now) });
   };
   for (const [camera, a, b, n] of SHOTS) {
     await page.locator(`[data-film-view=${camera}]`).evaluate((e) => e.click());
