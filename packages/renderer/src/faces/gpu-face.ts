@@ -1,11 +1,12 @@
 // A ship's face on the GPU (SF1): the sheet from face-patch.ts wearing the paint from face-look.ts. Its numbers are
 // uniforms, so a change of mood is a few floats and no new shader, picture or shape. One draw a face; no texture.
-import { BufferAttribute, BufferGeometry, FrontSide, Vector3, Vector4, type ColorRepresentation, Color } from "three";
+import { BufferAttribute, BufferGeometry, FrontSide, Mesh, type Matrix4, Vector3, Vector4, type ColorRepresentation, Color } from "three";
 import { MeshPhysicalNodeMaterial } from "three/webgpu";
 import { attribute, float, length, fwidth, mix, normalLocal, step, transformNormalToView, uniform, vec3 } from "three/tsl";
 import { TSL_T } from "../materials/gpu-material.ts";
-import { eyeNumbers, eyePaint, type EyeOf, type FacePose, type FaceStyle } from "./face-look.ts";
-import type { FaceSheet } from "./face-patch.ts";
+import { CALM, eyeNumbers, eyePaint, type EyeOf, type FacePose, type FaceStyle } from "./face-look.ts";
+import { FACE_IRIS, FACE_LID, facePlaces, faceSheet, type FaceSheet, type FaceWear } from "./face-patch.ts";
+import type { PlacedPart } from "../ship-build.ts";
 
 // TSL nodes carry their maths as methods; three's types for them are loose, so the node type stays loose here too.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -73,8 +74,31 @@ export function faceMaterial(u: FaceUniforms, sheet: FaceSheet, white: number): 
   return m;
 }
 
-/** A direction in the build's frame as somewhere to look from a face, right and up, each -1 to 1. */
-export function lookToward(sheet: Pick<FaceSheet, "right" | "up">, way: readonly [number, number, number]): [number, number] {
-  const v = new Vector3(...way).normalize();
-  return [v.dot(new Vector3(...sheet.right)), v.dot(new Vector3(...sheet.up))];
+/** A build's face, ready to be put on it. */
+export interface HullFace {
+  /** One mesh a face, each with the part it is on. */
+  sheets: { key: string; mesh: Mesh<BufferGeometry, MeshPhysicalNodeMaterial> }[];
+  set: FaceUniforms["set"];
+  dispose(): void;
+}
+
+/**
+ * A build's face over its hull (`hull`: loose triangles in the build's frame), null when there is nowhere to wear it.
+ * `moved`: where its state has put a part, when that is not where it was built.
+ */
+export function hullFace(placed: readonly PlacedPart[], w: FaceWear, hull: readonly ArrayLike<number>[], white: number, moved?: ReadonlyMap<string, Matrix4>): HullFace | null {
+  const u = faceUniforms(w.style ?? "cartoon", { iris: w.iris ?? FACE_IRIS, lid: w.lid ?? FACE_LID });
+  const sheets = (facePlaces(placed, w) ?? []).flatMap((p) => {
+    const m = moved?.get(p.key!);
+    const way = (v: readonly [number, number, number]) => new Vector3(...v).transformDirection(m!).toArray() as [number, number, number];
+    const sheet = faceSheet(m ? { ...p, at: new Vector3(...p.at).applyMatrix4(m).toArray() as [number, number, number], out: way(p.out), up: way(p.up) } : p, hull);
+    if (!sheet) return [];
+    const mesh = new Mesh(sheetGeometry(sheet), faceMaterial(u, sheet, white));
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
+    return [{ key: p.key!, mesh }];
+  });
+  if (!sheets.length) return null;
+  u.set(CALM);
+  return { sheets, set: u.set, dispose: () => sheets.forEach(({ mesh }) => (mesh.geometry.dispose(), mesh.material.dispose())) };
 }

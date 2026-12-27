@@ -1,0 +1,1711 @@
+{
+ "format": "sse.pack/2",
+ "id": "fan.ships-with-faces",
+ "version": "0.1.0",
+ "kind": [
+  "presentation",
+  "physics"
+ ],
+ "kernel_range": "^0.1",
+ "licence": "CC-BY-4.0",
+ "provides": {
+  "quantity_kinds": [
+   {
+    "id": "craft.arrived",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "1 when a craft stands on the ground or is docked, else 0",
+    "range": null
+   },
+   {
+    "id": "craft.damage",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how badly a craft is damaged: 0 whole, 1 wrecked",
+    "range": null
+   },
+   {
+    "id": "craft.falling_speed",
+    "dim": [
+     1,
+     0,
+     -1,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how fast a craft is coming down, below zero when it climbs",
+    "range": null
+   },
+   {
+    "id": "craft.felt_g",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "weight felt aboard a craft, in Earth gravities",
+    "range": null
+   },
+   {
+    "id": "craft.heating",
+    "dim": [
+     0,
+     1,
+     -3,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "heat reaching each square metre of a craft's nose from the air it meets",
+    "range": null
+   },
+   {
+    "id": "craft.height",
+    "dim": [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "a craft's height over the ground under it",
+    "range": null
+   },
+   {
+    "id": "craft.propellant_left",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "share of a full load of propellant a craft has left",
+    "range": null
+   },
+   {
+    "id": "feeling.either",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "one of two frights, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "feeling.fright",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how frightened a craft looks, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "feeling.hurt",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how hurt a craft looks, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "feeling.joy",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how glad a craft looks, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "feeling.sleep",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how fast asleep a craft looks, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "feeling.strain",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how hard a craft looks to be straining, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "feeling.weariness",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how worn out a craft looks, 0 to 1",
+    "range": null
+   },
+   {
+    "id": "model.fright_gentle_speed",
+    "dim": [
+     1,
+     0,
+     -1,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "falling speed under which the ground is hardly frightening",
+    "range": null
+   },
+   {
+    "id": "model.fright_heat_from",
+    "dim": [
+     0,
+     1,
+     -3,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "heating at which a craft starts to look frightened",
+    "range": null
+   },
+   {
+    "id": "model.fright_heat_full",
+    "dim": [
+     0,
+     1,
+     -3,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "heating at which a craft looks as frightened as it can",
+    "range": null
+   },
+   {
+    "id": "model.fright_warning",
+    "dim": [
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how long before it would hit the ground a craft starts to look frightened",
+    "range": null
+   },
+   {
+    "id": "model.sleep_quiet",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "how little a craft must feel to drop off",
+    "range": null
+   },
+   {
+    "id": "model.strain_from",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "weight felt at which a craft starts to look strained",
+    "range": null
+   },
+   {
+    "id": "model.strain_full",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "weight felt at which a craft looks as strained as it can",
+    "range": null
+   },
+   {
+    "id": "model.weary_below",
+    "dim": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "description": "share of propellant left at which a craft starts to look tired",
+    "range": null
+   }
+  ],
+  "formulas": [
+   {
+    "format": "sse.formulas/1",
+    "family": "fan.faces",
+    "about": "How a ship would feel, one plain rule each. Make-believe: read by the picture and by nothing else.",
+    "atoms": [
+     {
+      "id": "fan.faces.heat_fright",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "heating",
+        "letter": "q"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "fright",
+        "letter": "F"
+       }
+      ],
+      "params": [
+       {
+        "param": "starts",
+        "letter": "a",
+        "default": 50000.0,
+        "range": [
+         0.0,
+         100000000.0
+        ],
+        "description": "heating at which it starts to look frightened, W/m²"
+       },
+       {
+        "param": "full",
+        "letter": "b",
+        "default": 800000.0,
+        "range": [
+         1.0,
+         1000000000.0
+        ],
+        "description": "heating at which it is terrified, W/m²"
+       }
+      ],
+      "references": [
+       "Ships with faces (SF1): a rule of make-believe, ours, about how a ship would feel. No ship feels anything."
+      ],
+      "shown": "fright = (heat − starts) / (full − starts)",
+      "equation": {
+       "name": "Frightened by the heat",
+       "formula": "F = clamp((q - a) / (b - a), 0, 1)",
+       "logic": true,
+       "inputs": {
+        "q": {
+         "kind": "craft.heating",
+         "unit": "W/m2",
+         "name": "heat reaching its nose"
+        },
+        "a": {
+         "kind": "model.fright_heat_from",
+         "unit": "W/m2",
+         "name": "heating at which it starts to look frightened, W/m²"
+        },
+        "b": {
+         "kind": "model.fright_heat_full",
+         "unit": "W/m2",
+         "name": "heating at which it is terrified, W/m²"
+        }
+       },
+       "outputs": {
+        "F": {
+         "kind": "feeling.either",
+         "unit": "1",
+         "name": "fright, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "Falling into air at orbital speed heats the nose. A little is nothing much; a lot is terrifying.",
+        "science": "Nothing below the first setting, everything above the second, and evenly between them."
+       },
+       "examples": [
+        {
+         "q": 550000.0,
+         "a": 100000.0,
+         "b": 1000000.0,
+         "F": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "fan.faces.ground_fright",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "height",
+        "letter": "h"
+       },
+       {
+        "port": "falling_speed",
+        "letter": "v"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "fright",
+        "letter": "F"
+       }
+      ],
+      "params": [
+       {
+        "param": "warning",
+        "letter": "T",
+        "default": 45.0,
+        "range": [
+         1.0,
+         3600.0
+        ],
+        "description": "how long before it would hit the ground it starts to worry, seconds"
+       },
+       {
+        "param": "gentle",
+        "letter": "s",
+        "default": 60.0,
+        "range": [
+         1.0,
+         5000.0
+        ],
+        "description": "a fall slower than this is hardly frightening, m/s"
+       }
+      ],
+      "references": [
+       "Ships with faces (SF1): a rule of make-believe, ours, about how a ship would feel. No ship feels anything."
+      ],
+      "shown": "fright = 1 − height / (falling speed × warning)",
+      "equation": {
+       "name": "Frightened of the ground coming up",
+       "formula": "d = max(v, 0) * T\nF = if d <= h then 0 else (1 - h / d) * clamp(v / s, 0, 1)",
+       "logic": true,
+       "inputs": {
+        "h": {
+         "kind": "craft.height",
+         "unit": "m",
+         "name": "height over the ground"
+        },
+        "v": {
+         "kind": "craft.falling_speed",
+         "unit": "m/s",
+         "name": "speed it is coming down at"
+        },
+        "T": {
+         "kind": "model.fright_warning",
+         "unit": "s",
+         "name": "how long before it would hit the ground it starts to worry, seconds"
+        },
+        "s": {
+         "kind": "model.fright_gentle_speed",
+         "unit": "m/s",
+         "name": "a fall slower than this is hardly frightening, m/s"
+        }
+       },
+       "outputs": {
+        "F": {
+         "kind": "feeling.either",
+         "unit": "1",
+         "name": "fright, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "It works out how far it would fall in the warning time. When that is further than the ground is away, it starts to worry. Coming down gently hardly bothers it.",
+        "science": "The fall in the warning time T at the speed now is v T. Fright is the share of that fall the ground is in the way of, less for a fall slower than a hard bump."
+       },
+       "examples": [
+        {
+         "h": 1000.0,
+         "v": 100.0,
+         "T": 40.0,
+         "s": 50.0,
+         "F": 0.75,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "fan.faces.worst_fright",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "one",
+        "letter": "a"
+       },
+       {
+        "port": "other",
+        "letter": "b"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "fright",
+        "letter": "F"
+       }
+      ],
+      "params": [],
+      "references": [
+       "Ships with faces (SF1): a rule of make-believe, ours, about how a ship would feel. No ship feels anything."
+      ],
+      "shown": "fright = the greater of the two",
+      "equation": {
+       "name": "The worst fright wins",
+       "formula": "F = max(a, b)",
+       "logic": true,
+       "inputs": {
+        "a": {
+         "kind": "feeling.either",
+         "unit": "1",
+         "name": "one fright"
+        },
+        "b": {
+         "kind": "feeling.either",
+         "unit": "1",
+         "name": "the other fright"
+        }
+       },
+       "outputs": {
+        "F": {
+         "kind": "feeling.fright",
+         "unit": "1",
+         "name": "fright, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "Two frights at once are only as bad as the worse of them.",
+        "science": "The greater of the two."
+       },
+       "examples": [
+        {
+         "a": 0.25,
+         "b": 0.5,
+         "F": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "fan.faces.strain",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "felt_g",
+        "letter": "g"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "strain",
+        "letter": "S"
+       }
+      ],
+      "params": [
+       {
+        "param": "starts",
+        "letter": "a",
+        "default": 1.8,
+        "range": [
+         0.0,
+         100.0
+        ],
+        "description": "weight felt at which it starts to strain, in Earth gravities"
+       },
+       {
+        "param": "full",
+        "letter": "b",
+        "default": 7.0,
+        "range": [
+         0.1,
+         1000.0
+        ],
+        "description": "weight felt at which it can bear no more, in Earth gravities"
+       }
+      ],
+      "references": [
+       "Ships with faces (SF1): a rule of make-believe, ours, about how a ship would feel. No ship feels anything."
+      ],
+      "shown": "strain = (g felt − starts) / (full − starts)",
+      "equation": {
+       "name": "Straining against its own weight",
+       "formula": "S = clamp((g - a) / (b - a), 0, 1)",
+       "logic": true,
+       "inputs": {
+        "g": {
+         "kind": "craft.felt_g",
+         "unit": "1",
+         "name": "weight felt aboard, in Earth gravities"
+        },
+        "a": {
+         "kind": "model.strain_from",
+         "unit": "1",
+         "name": "weight felt at which it starts to strain, in Earth gravities"
+        },
+        "b": {
+         "kind": "model.strain_full",
+         "unit": "1",
+         "name": "weight felt at which it can bear no more, in Earth gravities"
+        }
+       },
+       "outputs": {
+        "S": {
+         "kind": "feeling.strain",
+         "unit": "1",
+         "name": "strain, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "One g is ordinary. At six, everybody aboard is holding on.",
+        "science": "Nothing below the first setting, everything above the second, and evenly between them."
+       },
+       "examples": [
+        {
+         "g": 4.0,
+         "a": 2.0,
+         "b": 6.0,
+         "S": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "fan.faces.weariness",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "propellant_left",
+        "letter": "p"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "weariness",
+        "letter": "W"
+       }
+      ],
+      "params": [
+       {
+        "param": "below",
+        "letter": "a",
+        "default": 0.3,
+        "range": [
+         0.01,
+         1.0
+        ],
+        "description": "share of propellant left at which it starts to tire"
+       }
+      ],
+      "references": [
+       "Ships with faces (SF1): a rule of make-believe, ours, about how a ship would feel. No ship feels anything."
+      ],
+      "shown": "weariness = 1 − propellant left / below",
+      "equation": {
+       "name": "Worn out as the tanks run dry",
+       "formula": "W = clamp(1 - p / a, 0, 1)",
+       "logic": true,
+       "inputs": {
+        "p": {
+         "kind": "craft.propellant_left",
+         "unit": "1",
+         "name": "share of its propellant left"
+        },
+        "a": {
+         "kind": "model.weary_below",
+         "unit": "1",
+         "name": "share of propellant left at which it starts to tire"
+        }
+       },
+       "outputs": {
+        "W": {
+         "kind": "feeling.weariness",
+         "unit": "1",
+         "name": "weariness, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "A ship with full tanks could go all day. With the last of them going, it can hardly keep its eyes open.",
+        "science": "Nothing until the share left falls to the setting, then evenly to an empty tank."
+       },
+       "examples": [
+        {
+         "p": 0.125,
+         "a": 0.25,
+         "W": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "fan.faces.joy",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "arrived",
+        "letter": "k"
+       },
+       {
+        "port": "damage",
+        "letter": "d"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "joy",
+        "letter": "J"
+       }
+      ],
+      "params": [],
+      "references": [
+       "Ships with faces (SF1): a rule of make-believe, ours, about how a ship would feel. No ship feels anything."
+      ],
+      "shown": "joy = arrived × what is whole",
+      "equation": {
+       "name": "Glad to have arrived",
+       "formula": "J = clamp(k, 0, 1) * (1 - clamp(d, 0, 1))",
+       "logic": true,
+       "inputs": {
+        "k": {
+         "kind": "craft.arrived",
+         "unit": "1",
+         "name": "1 when it is down or docked"
+        },
+        "d": {
+         "kind": "craft.damage",
+         "unit": "1",
+         "name": "how badly it is damaged"
+        }
+       },
+       "outputs": {
+        "J": {
+         "kind": "feeling.joy",
+         "unit": "1",
+         "name": "joy, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "Down in one piece, or safely docked: nothing is better. Less so with bits missing.",
+        "science": "Arrived, times the share of it that is whole."
+       },
+       "examples": [
+        {
+         "k": 1.0,
+         "d": 0.25,
+         "J": 0.75,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
+      "id": "fan.faces.sleep",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "fright",
+        "letter": "F"
+       },
+       {
+        "port": "strain",
+        "letter": "S"
+       },
+       {
+        "port": "weariness",
+        "letter": "W"
+       },
+       {
+        "port": "joy",
+        "letter": "J"
+       },
+       {
+        "port": "hurt",
+        "letter": "H"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "sleep",
+        "letter": "Z"
+       }
+      ],
+      "params": [
+       {
+        "param": "quiet",
+        "letter": "a",
+        "default": 0.1,
+        "range": [
+         0.001,
+         5.0
+        ],
+        "description": "how much feeling keeps it awake"
+       }
+      ],
+      "references": [
+       "Ships with faces (SF1): a rule of make-believe, ours, about how a ship would feel. No ship feels anything."
+      ],
+      "shown": "sleep = 1 − everything else it feels / quiet",
+      "equation": {
+       "name": "Asleep when nothing is happening",
+       "formula": "Z = clamp(1 - (F + S + W + J + H) / a, 0, 1)",
+       "logic": true,
+       "inputs": {
+        "F": {
+         "kind": "feeling.fright",
+         "unit": "1",
+         "name": "fright"
+        },
+        "S": {
+         "kind": "feeling.strain",
+         "unit": "1",
+         "name": "strain"
+        },
+        "W": {
+         "kind": "feeling.weariness",
+         "unit": "1",
+         "name": "weariness"
+        },
+        "J": {
+         "kind": "feeling.joy",
+         "unit": "1",
+         "name": "joy"
+        },
+        "H": {
+         "kind": "craft.damage",
+         "unit": "1",
+         "name": "hurt"
+        },
+        "a": {
+         "kind": "model.sleep_quiet",
+         "unit": "1",
+         "name": "how much feeling keeps it awake"
+        }
+       },
+       "outputs": {
+        "Z": {
+         "kind": "feeling.sleep",
+         "unit": "1",
+         "name": "sleep, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "Most of space is a very long wait. With nothing to feel, a ship nods off.",
+        "science": "What is left when every other feeling is added up, over how little it takes to keep it awake."
+       },
+       "examples": [
+        {
+         "F": 0.1,
+         "S": 0.0,
+         "W": 0.0,
+         "J": 0.0,
+         "H": 0.0,
+         "a": 0.2,
+         "Z": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "flows": [
+   {
+    "format": "sse.flow/1",
+    "id": "fan.ships-with-faces.mood",
+    "version": "0.1.0",
+    "hook": "craft.mood",
+    "starts": [
+     "craft.drawn"
+    ],
+    "inputs": [
+     {
+      "name": "heating",
+      "kind": "craft.heating"
+     },
+     {
+      "name": "height",
+      "kind": "craft.height"
+     },
+     {
+      "name": "falling_speed",
+      "kind": "craft.falling_speed"
+     },
+     {
+      "name": "felt_g",
+      "kind": "craft.felt_g"
+     },
+     {
+      "name": "propellant_left",
+      "kind": "craft.propellant_left"
+     },
+     {
+      "name": "arrived",
+      "kind": "craft.arrived"
+     },
+     {
+      "name": "damage",
+      "kind": "craft.damage"
+     }
+    ],
+    "nodes": [
+     {
+      "id": "heat",
+      "atom": "fan.faces.heat_fright"
+     },
+     {
+      "id": "ground",
+      "atom": "fan.faces.ground_fright"
+     },
+     {
+      "id": "fright",
+      "atom": "fan.faces.worst_fright"
+     },
+     {
+      "id": "strain",
+      "atom": "fan.faces.strain"
+     },
+     {
+      "id": "tired",
+      "atom": "fan.faces.weariness"
+     },
+     {
+      "id": "glad",
+      "atom": "fan.faces.joy"
+     },
+     {
+      "id": "sleep",
+      "atom": "fan.faces.sleep"
+     }
+    ],
+    "wires": [
+     {
+      "from": "in.heating",
+      "to": "heat.heating"
+     },
+     {
+      "from": "in.height",
+      "to": "ground.height"
+     },
+     {
+      "from": "in.falling_speed",
+      "to": "ground.falling_speed"
+     },
+     {
+      "from": "heat.fright",
+      "to": "fright.one"
+     },
+     {
+      "from": "ground.fright",
+      "to": "fright.other"
+     },
+     {
+      "from": "in.felt_g",
+      "to": "strain.felt_g"
+     },
+     {
+      "from": "in.propellant_left",
+      "to": "tired.propellant_left"
+     },
+     {
+      "from": "in.arrived",
+      "to": "glad.arrived"
+     },
+     {
+      "from": "in.damage",
+      "to": "glad.damage"
+     },
+     {
+      "from": "fright.fright",
+      "to": "sleep.fright"
+     },
+     {
+      "from": "strain.strain",
+      "to": "sleep.strain"
+     },
+     {
+      "from": "tired.weariness",
+      "to": "sleep.weariness"
+     },
+     {
+      "from": "glad.joy",
+      "to": "sleep.joy"
+     },
+     {
+      "from": "in.damage",
+      "to": "sleep.hurt"
+     }
+    ],
+    "publishes": [
+     {
+      "kind": "feeling.fright",
+      "from": "fright.fright"
+     },
+     {
+      "kind": "feeling.strain",
+      "from": "strain.strain"
+     },
+     {
+      "kind": "feeling.weariness",
+      "from": "tired.weariness"
+     },
+     {
+      "kind": "feeling.joy",
+      "from": "glad.joy"
+     },
+     {
+      "kind": "feeling.sleep",
+      "from": "sleep.sleep"
+     },
+     {
+      "kind": "feeling.hurt",
+      "from": "in.damage"
+     }
+    ],
+    "tests": [
+     {
+      "name": "coasting in orbit with full tanks: fast asleep",
+      "inputs": {
+       "heating": {
+        "value": 0.0,
+        "unit": "w_m2"
+       },
+       "height": {
+        "value": 400000.0,
+        "unit": "m"
+       },
+       "falling_speed": {
+        "value": 0.0,
+        "unit": "m_s"
+       },
+       "felt_g": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "propellant_left": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "arrived": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "damage": {
+        "value": 0.0,
+        "unit": "one"
+       }
+      },
+      "expect": {
+       "feeling.sleep": {
+        "value": 1,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "feeling.fright": {
+        "value": 0,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "feeling.joy": {
+        "value": 0,
+        "unit": "one",
+        "tol": 0.01
+       }
+      }
+     },
+     {
+      "name": "the worst of a fall from orbit, 80 W/cm² and 4 g: terrified",
+      "inputs": {
+       "heating": {
+        "value": 800000.0,
+        "unit": "w_m2"
+       },
+       "height": {
+        "value": 60000.0,
+        "unit": "m"
+       },
+       "falling_speed": {
+        "value": 300.0,
+        "unit": "m_s"
+       },
+       "felt_g": {
+        "value": 4.0,
+        "unit": "one"
+       },
+       "propellant_left": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "arrived": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "damage": {
+        "value": 0.0,
+        "unit": "one"
+       }
+      },
+      "expect": {
+       "feeling.fright": {
+        "value": 1,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "feeling.strain": {
+        "value": 0.423,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "feeling.sleep": {
+        "value": 0,
+        "unit": "one",
+        "tol": 0.01
+       }
+      }
+     },
+     {
+      "name": "1 km up and falling at 100 m/s: ten seconds to go",
+      "inputs": {
+       "heating": {
+        "value": 0.0,
+        "unit": "w_m2"
+       },
+       "height": {
+        "value": 1000.0,
+        "unit": "m"
+       },
+       "falling_speed": {
+        "value": 100.0,
+        "unit": "m_s"
+       },
+       "felt_g": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "propellant_left": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "arrived": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "damage": {
+        "value": 0.0,
+        "unit": "one"
+       }
+      },
+      "expect": {
+       "feeling.fright": {
+        "value": 0.778,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "feeling.strain": {
+        "value": 0,
+        "unit": "one",
+        "tol": 0.01
+       }
+      }
+     },
+     {
+      "name": "the last 20 m on its engines at 2 m/s: hardly worried",
+      "inputs": {
+       "heating": {
+        "value": 0.0,
+        "unit": "w_m2"
+       },
+       "height": {
+        "value": 20.0,
+        "unit": "m"
+       },
+       "falling_speed": {
+        "value": 2.0,
+        "unit": "m_s"
+       },
+       "felt_g": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "propellant_left": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "arrived": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "damage": {
+        "value": 0.0,
+        "unit": "one"
+       }
+      },
+      "expect": {
+       "feeling.fright": {
+        "value": 0.026,
+        "unit": "one",
+        "tol": 0.01
+       }
+      }
+     },
+     {
+      "name": "down in one piece",
+      "inputs": {
+       "heating": {
+        "value": 0.0,
+        "unit": "w_m2"
+       },
+       "height": {
+        "value": 0.0,
+        "unit": "m"
+       },
+       "falling_speed": {
+        "value": 0.0,
+        "unit": "m_s"
+       },
+       "felt_g": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "propellant_left": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "arrived": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "damage": {
+        "value": 0.0,
+        "unit": "one"
+       }
+      },
+      "expect": {
+       "feeling.joy": {
+        "value": 1,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "feeling.sleep": {
+        "value": 0,
+        "unit": "one",
+        "tol": 0.01
+       }
+      }
+     },
+     {
+      "name": "down in pieces",
+      "inputs": {
+       "heating": {
+        "value": 0.0,
+        "unit": "w_m2"
+       },
+       "height": {
+        "value": 0.0,
+        "unit": "m"
+       },
+       "falling_speed": {
+        "value": 0.0,
+        "unit": "m_s"
+       },
+       "felt_g": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "propellant_left": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "arrived": {
+        "value": 1.0,
+        "unit": "one"
+       },
+       "damage": {
+        "value": 1.0,
+        "unit": "one"
+       }
+      },
+      "expect": {
+       "feeling.joy": {
+        "value": 0,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "feeling.hurt": {
+        "value": 1,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "feeling.sleep": {
+        "value": 0,
+        "unit": "one",
+        "tol": 0.01
+       }
+      }
+     },
+     {
+      "name": "a tenth of a tank left",
+      "inputs": {
+       "heating": {
+        "value": 0.0,
+        "unit": "w_m2"
+       },
+       "height": {
+        "value": 400000.0,
+        "unit": "m"
+       },
+       "falling_speed": {
+        "value": 0.0,
+        "unit": "m_s"
+       },
+       "felt_g": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "propellant_left": {
+        "value": 0.1,
+        "unit": "one"
+       },
+       "arrived": {
+        "value": 0.0,
+        "unit": "one"
+       },
+       "damage": {
+        "value": 0.0,
+        "unit": "one"
+       }
+      },
+      "expect": {
+       "feeling.weariness": {
+        "value": 0.667,
+        "unit": "one",
+        "tol": 0.01
+       },
+       "feeling.sleep": {
+        "value": 0,
+        "unit": "one",
+        "tol": 0.01
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "other": {
+   "about": {
+    "label": "Ships with faces",
+    "title": "Ships with faces",
+    "text": "Eyes on your ships, and faces that follow what is happening to them. Falling into air frightens them, hard braking makes them grit their teeth, empty tanks wear them out, and a safe landing makes their day. Between the planets they sleep.\n\nIt is also a gentle first look at a physics flow. Open \"How a ship feels\" in the flow editor: a few readings of the ship go in, one plain rule each says how it feels, and the strongest feeling picks the face. Turn a number, or change a rule, and watch it react.\n\nA face never changes where a ship goes or what it weighs. Pick one of three styles for any ship you build in the Shipyard, under Paint and name.",
+    "fictional": true,
+    "note": "Written by scripts/build-ships-with-faces-pack.py."
+   },
+   "credits": [
+    "Inspired by u/tengam15's Big Chart O' Expressions on Reddit. The faces here are our own, drawn from numbers; nothing of the chart is copied."
+   ],
+   "faces": {
+    "format": "sse.faces/1",
+    "expressions": {
+     "steady": {
+      "label": "Steady"
+     },
+     "content": {
+      "label": "Content",
+      "bottom": 0.12,
+      "bow": 0.35,
+      "look": [
+       0,
+       0.15
+      ]
+     },
+     "happy": {
+      "label": "Happy",
+      "h": 0.54,
+      "bottom": 0.16,
+      "bow": 0.62,
+      "iris": 1.05,
+      "look": [
+       0,
+       0.42
+      ]
+     },
+     "overjoyed": {
+      "label": "Overjoyed",
+      "shut": 1,
+      "bow": 0.62,
+      "w": 0.38,
+      "blush": 0.7
+     },
+     "wink": {
+      "label": "Winking",
+      "bottom": 0.14,
+      "bow": 0.5,
+      "right": {
+       "shut": 1,
+       "bow": 0.5
+      },
+      "look": [
+       0,
+       0.3
+      ]
+     },
+     "bashful": {
+      "label": "Bashful",
+      "w": 0.31,
+      "h": 0.38,
+      "up": -0.05,
+      "blush": 1,
+      "iris": 1.1,
+      "look": [
+       0.45,
+       -0.75
+      ]
+     },
+     "uneasy": {
+      "label": "Uneasy",
+      "w": 0.3,
+      "h": 0.42,
+      "iris": 0.7,
+      "slant": -0.25,
+      "top": 0.02
+     },
+     "startled": {
+      "label": "Startled",
+      "w": 0.4,
+      "h": 0.58,
+      "iris": 0.6
+     },
+     "scared": {
+      "label": "Scared",
+      "w": 0.4,
+      "h": 0.6,
+      "iris": 0.42,
+      "slant": -0.3,
+      "top": -0.02,
+      "tremble": 0.6
+     },
+     "terrified": {
+      "label": "Terrified",
+      "w": 0.43,
+      "h": 0.72,
+      "iris": 0.24,
+      "tremble": 1
+     },
+     "effort": {
+      "label": "Straining",
+      "h": 0.42,
+      "top": 0.2,
+      "slant": 0.35,
+      "bottom": 0.14,
+      "iris": 0.95
+     },
+     "gritted": {
+      "label": "Gritted",
+      "shut": 1,
+      "stroke": "tight",
+      "w": 0.42
+     },
+     "fed-up": {
+      "label": "Fed up",
+      "w": 0.4,
+      "h": 0.42,
+      "top": 0.5,
+      "rings": 0.6,
+      "iris": 1.0
+     },
+     "angry": {
+      "label": "Angry",
+      "top": 0.24,
+      "slant": 0.62,
+      "iris": 0.75
+     },
+     "furious": {
+      "label": "Furious",
+      "w": 0.42,
+      "top": 0.3,
+      "slant": 0.95,
+      "bottom": 0.16,
+      "iris": 0.45,
+      "tremble": 0.4
+     },
+     "tired": {
+      "label": "Tired",
+      "top": 0.4,
+      "slant": -0.22,
+      "rings": 0.8,
+      "up": -0.05,
+      "look": [
+       0,
+       -0.35
+      ]
+     },
+     "worn-out": {
+      "label": "Worn out",
+      "h": 0.44,
+      "top": 0.6,
+      "slant": -0.3,
+      "rings": 1,
+      "up": -0.14,
+      "look": [
+       0,
+       -0.6
+      ]
+     },
+     "asleep": {
+      "label": "Asleep",
+      "shut": 1,
+      "bow": -0.32,
+      "up": -0.12
+     },
+     "sad": {
+      "label": "Sad",
+      "top": 0.16,
+      "slant": -0.55,
+      "iris": 1.2,
+      "look": [
+       0,
+       -0.45
+      ]
+     },
+     "curious": {
+      "label": "Curious",
+      "left": {
+       "h": 0.42,
+       "top": 0.22,
+       "w": 0.33
+      },
+      "right": {
+       "h": 0.62,
+       "w": 0.4
+      },
+      "look": [
+       0.5,
+       0.35
+      ]
+     },
+     "suspicious": {
+      "label": "Suspicious",
+      "w": 0.42,
+      "top": 0.4,
+      "bottom": 0.3,
+      "look": [
+       0.8,
+       0
+      ]
+     },
+     "dizzy": {
+      "label": "Dizzy",
+      "left": {
+       "w": 0.42,
+       "h": 0.6,
+       "up": 0.08,
+       "iris": 0.5
+      },
+      "right": {
+       "w": 0.28,
+       "h": 0.36,
+       "up": -0.1,
+       "iris": 0.8
+      },
+      "rings": 0.5
+     },
+     "dead": {
+      "label": "Out cold",
+      "shut": 1,
+      "stroke": "cross",
+      "w": 0.36
+     }
+    },
+    "ladders": [
+     {
+      "feeling": "feeling.hurt",
+      "steps": [
+       [
+        0.3,
+        "dizzy"
+       ],
+       [
+        0.9,
+        "dead"
+       ]
+      ]
+     },
+     {
+      "feeling": "feeling.fright",
+      "steps": [
+       [
+        0.08,
+        "uneasy"
+       ],
+       [
+        0.25,
+        "startled"
+       ],
+       [
+        0.5,
+        "scared"
+       ],
+       [
+        0.8,
+        "terrified"
+       ]
+      ]
+     },
+     {
+      "feeling": "feeling.strain",
+      "steps": [
+       [
+        0.08,
+        "effort"
+       ],
+       [
+        0.55,
+        "gritted"
+       ]
+      ]
+     },
+     {
+      "feeling": "feeling.joy",
+      "steps": [
+       [
+        0.2,
+        "content"
+       ],
+       [
+        0.6,
+        "happy"
+       ],
+       [
+        0.9,
+        "overjoyed"
+       ]
+      ]
+     },
+     {
+      "feeling": "feeling.weariness",
+      "steps": [
+       [
+        0.1,
+        "tired"
+       ],
+       [
+        0.6,
+        "worn-out"
+       ]
+      ]
+     },
+     {
+      "feeling": "feeling.sleep",
+      "steps": [
+       [
+        0.6,
+        "asleep"
+       ]
+      ]
+     }
+    ],
+    "wears": {
+     "stock-lander": {
+      "style": "between",
+      "iris": "#2f6fb5"
+     },
+     "kittiwake": {
+      "style": "real",
+      "where": "front",
+      "iris": "#c8781e"
+     },
+     "sse.starship-parts.dunlin": {
+      "style": "real",
+      "where": "front",
+      "iris": "#2f7fd0"
+     }
+    }
+   }
+  }
+ }
+}

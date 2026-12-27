@@ -192,7 +192,10 @@ export type { SurfaceFrame, SurfaceGpu, SurfaceMesh } from "./gpu-surface.ts";
 // Going down into a world with no ground ("From here" FH8, FH9 first cut).
 export { beamAt, billow, deckAround, drawInside, levelAt, lightHere, lightWords, longExposure, pressureAt, readFromHere, skyTable } from "./from-here.ts";
 export type { FromHere, FromHereDeck, FromHereLevel, FromHereNamed, InsideView, SkyTable } from "./from-here.ts";
-export type { LanderPose, LanderShip } from "./surface-lander.ts";
+export { between, blinked, CALM, eyeNumbers, eyePaint, FACE_REACH, FACE_STYLES, FACE_STYLE_WORDS, poseOf, type FacePose, type FaceStyle, type PoseData } from "./faces/face-look.ts";
+export { FACE_IRIS, FACE_LID, facePlaces, faceSheet, faceWorn, type FacePlace, type FaceWear } from "./faces/face-patch.ts";
+export { blinkAt, FacePlay } from "./faces/face-play.ts";
+export type { LanderFace, LanderPose, LanderShip } from "./surface-lander.ts";
 export { nearestWorn, offStrip, WAY_HALF_M, standOnTrack, wornGround, type TrackEnd, type WornStrip } from "./ground-tracks.ts";
 export { cellsOf, coveredBy, fits, joinsOf, planOfBuild, quarter, buildOfPlan, restyled, roomChanged, shellOf, snapped, withoutRoom, withRoom, type BasePlan, type PlanRoom } from "./base-plan.ts";
 export { TOWN, isSized, loadsOf, makeBase, powerWords, shipsFuelled, storeWords, programme, groundReach, ROOMS_MOST, styleFor, whyWords, withPiece, withPower, type BaseOrder, type Drawn, type MadeBase, type SetDig, type SetPiece } from "./base-maker.ts";

@@ -20,6 +20,9 @@ import { STOCK_LEG } from "./lander-rest.ts";
 import type { BellyShip, Cover, Livery, PosedShip } from "./belly-lander.ts";
 import { liveryPaint, standardLivery, type LiveryPaint } from "./livery.ts";
 import type { Library } from "./materials/library.ts";
+import { CALM, type FacePose } from "./faces/face-look.ts";
+import { FACE_IRIS, FACE_LID, faceSheet, type FacePlace, type FaceWear } from "./faces/face-patch.ts";
+import { FACE_GLOW, faceUniforms, sheetGeometry, type FaceUniforms } from "./faces/gpu-face.ts";
 
 /** The smallest a ship's own lit lamp draws, its radius over its distance from the eye (a picture choice, fudge MS3-glare). */
 export const LAMP_DOT = 0.0015;
@@ -63,8 +66,16 @@ export interface LanderPose {
   lights: boolean;
   /** The lamps' radiance in the surface's units (the star's top-of-air light is 1), linear RGB; absent: 0. */
   lamp?: [number, number, number];
+  /** The face it wears (SF1), the same object while it is the same face; absent or null: none. */
+  face?: LanderFace | null;
   /** In the air (TV12): how it flies. Absent: standing on the ground. */
   flight?: LanderFlight;
+}
+
+/** A craft's face: how it is worn, and for a ship's own model where, in its build's frame (face-patch.ts `facePlaces`). */
+export interface LanderFace {
+  wear: FaceWear;
+  places?: readonly FacePlace[];
 }
 
 /** The craft on its way down. Radiances are linear RGB in the surface's units, as the lamps' are. */
@@ -97,6 +108,8 @@ export interface LanderPaint {
 export interface LanderOnGround {
   readonly group: Group;
   set(pose: LanderPose | null): void;
+  /** Its face's expression from here on, where it wears one. */
+  feel(pose: FacePose): void;
   /** Each frame: the scene is drawn about the eye, so the lander is placed relative to it; the look picks the paint. */
   place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null): void;
   /** The lamps' places in the site's frame, for tests and marks: a tail lander's five stock ones, then its own. */
@@ -116,6 +129,9 @@ const SPILL = LAMP_SPILL;
 const BEACON_Z = 0.94;
 /** A parachute's lines, in its radii (about its laid-out width; fudge register, FILM-craft). */
 const CHUTE_LINES = 2.2;
+
+/** The stock shape's faces: on its body, one to each side it is watched from on the way down. */
+const STOCK_FACES: readonly FacePlace[] = [-1, 1].map((s): FacePlace => ({ at: [s * BODY.r, 0, 0.47], out: [s, 0, 0], up: [0, 0, 1], unit_m: 0.17 }));
 
 /** What a ship's surface wears when it is painted. */
 const COVER_OF: Record<Surface, Cover> = { hull: "plate", tanks: "plate", shield: "tiles", drive: "frames", spine: "frames", radiators: "frames" };
@@ -466,6 +482,64 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     lampsOn();
   };
 
+  // The face (SF1): the sheets laid over whichever craft this is, in its own frame, lit as its hull is.
+  let faceOf: LanderFace | null = null;
+  let faceNumbers: FaceUniforms | null = null;
+  let sheets: Mesh[] = [];
+  const dropFace = () => {
+    for (const m of sheets) m.geometry.dispose(), (m.material as Material).dispose(), m.removeFromParent();
+    sheets = [];
+    faceNumbers = null;
+  };
+  /** The hull's triangles in the lander's own frame: a belly lander's as it flies, since its hull is the same down. */
+  const hullHere = (): ArrayLike<number>[] => {
+    const meshes = ownStates ? (ownStates.entry.children as Mesh[]) : ownParts.length ? ownParts.filter((q) => q.lamp === undefined).map((q) => q.mesh) : bodies.map((b) => b.mesh);
+    return meshes.map((m) => {
+      m.updateMatrix();
+      const { position } = m.geometry.attributes as Record<string, BufferAttribute>;
+      const at = m.geometry.index;
+      const [n, v] = [at?.count ?? position!.count, new Vector3()];
+      const out = new Float32Array(3 * n);
+      for (let i = 0; i < n; i++) v.fromBufferAttribute(position!, at ? at.getX(i) : i).applyMatrix4(m.matrix).toArray(out, 3 * i);
+      return out;
+    });
+  };
+  /** A face's place in the build's frame, in the lander's own. */
+  const placeHere = (p: FacePlace): FacePlace => {
+    const sh = ownOf!;
+    if (sh.belly) {
+      const [lo, hi] = sh.belly.landed.bounds;
+      const H = hi[2] - lo[2];
+      const mid = sh.belly.feet.reduce((a, f) => a + f[0] / sh.belly!.feet.length, 0);
+      return { ...p, at: [(p.at[0] - mid) / H, p.at[1] / H, (p.at[2] - lo[2]) / H], unit_m: p.unit_m / H };
+    }
+    const [lo, hi] = sh.mesh.bounds;
+    const len = hi[0] - lo[0];
+    const turned = (v: readonly number[]): [number, number, number] => [v[1]!, v[2]!, v[0]!];
+    return { at: [p.at[1] / len, p.at[2] / len, (p.at[0] - lo[0]) / len], out: turned(p.out), up: turned(p.up), unit_m: p.unit_m / len };
+  };
+  const wearFace = (f: LanderFace) => {
+    const w = f.wear;
+    const u = faceUniforms(w.style ?? "cartoon", { iris: w.iris ?? FACE_IRIS, lid: w.lid ?? FACE_LID });
+    faceNumbers = u;
+    u.set(CALM);
+    const places = ownParts.length ? (f.places ?? []).map(placeHere) : STOCK_FACES;
+    const hull = hullHere();
+    for (const p of places) {
+      const sheet = faceSheet(p, hull);
+      if (!sheet) continue;
+      const mat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const on = u.paint(sheet);
+      mat.colorNode = vec4(finish(on.colour).add(paint.glow(on.colour.mul(FACE_GLOW / Math.PI))).xyz, on.cover);
+      const m = new Mesh(sheetGeometry(sheet), mat);
+      m.frustumCulled = false;
+      // Paint casts no shadow of its own.
+      m.userData["glows"] = true;
+      group.add(m);
+      sheets.push(m);
+    }
+  };
+
   let pose: LanderPose | null = null;
   let look = "";
   const tilt = new Quaternion();
@@ -475,19 +549,27 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     for (const p of parts) p.mesh.material = l === "true" ? (p.dressed ?? p.lit) : l === "wireframe" ? inkWire : inkMat;
     for (const p of ownParts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : inkMat;
     for (const p of flown) p.mesh.material = l === "true" ? p.lit : l === "wireframe" || p.glows ? inkWire : inkMat;
+    for (const m of sheets) m.visible = l === "true";
   };
   return {
     group,
     set(p) {
       pose = p;
       const sh = p?.ship ?? null;
-      if (sh !== ownOf) {
+      const wants = p?.face ?? null;
+      const other = sh !== ownOf;
+      if (other) {
         dropOwn();
         ownOf = sh;
         if (sh) buildOwn(sh);
         look = "";
       }
       if (p) dressStock(sh ? null : p.dress, p.height_m);
+      if (p && (other || wants !== faceOf)) {
+        dropFace();
+        if ((faceOf = wants)) wearFace(wants);
+        look = "";
+      }
       const worn = ownPaint ?? stockPaint;
       if (worn !== faceWorn) faceWears((faceWorn = worn));
       stock.visible = !ownParts.length;
@@ -538,6 +620,9 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       lampR = on ? lr : 0;
       for (const q of ownParts) if (q.lamp) q.mesh.scale.setScalar(lampR * q.lamp);
     },
+    feel(f) {
+      faceNumbers?.set(f);
+    },
     place(eye, l, t_s = null) {
       if (!pose) return;
       for (const b of burns.values()) b.on.value = flashAt(b.l.flash_s, t_s, b.l.lit);
@@ -561,6 +646,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       return pose ? { at: new Vector3(0, 0, z).applyMatrix4(frame).toArray() as [number, number, number], r_m: r * pose.height_m } : null;
     },
     dispose() {
+      dropFace();
       dropOwn();
       for (const b of burns.values()) b.mat.dispose();
       for (const b of bodies) b.dressed?.dispose();

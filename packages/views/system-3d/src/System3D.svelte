@@ -27,7 +27,7 @@
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { rangeRingLines } from "./range-rings.ts";
-  import { craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere } from "./crafts.ts";
+  import { CraftFaces, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere } from "./crafts.ts";
   import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D } from "./bodies.ts";
 
   let {
@@ -1849,6 +1849,7 @@
     };
   }
 
+  const craftFaces = new CraftFaces();
   /** UR8: the craft round the world at the centre, and that world, which hides those behind it. */
   function craftsDrawn(): NonNullable<StageScene["builts"]> | undefined {
     const b = centreBody;
@@ -1863,7 +1864,7 @@
     // Lamps flash at their own rate while the clock runs, however fast it runs, and burn steady while it is stopped
     // (Alex, 26 Dec 2026). The picture's time is read so that they are drawn again as it moves on.
     const t_s = !reducedMotion() && clock && clock.rate > 0 && Number.isFinite(pictureT) ? pictureNow() / 1000 : null;
-    const things = here.flatMap((c) => craftDrawn(c, { eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: l, star_rad, albedo, lux: luxAt(b), t_s, turned_s }) ?? []);
+    const things = here.flatMap((c) => craftDrawn(c, { eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: l, star_rad, albedo, lux: luxAt(b), t_s, turned_s, faces: craftFaces }) ?? []);
     return { things, world: { rel: relOf(b.id), radius: centreR } };
   }
 

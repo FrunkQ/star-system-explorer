@@ -1,7 +1,7 @@
 // The campaign's own craft in orbit, each with what it is built as, for the True picture to draw beside its world (UR8).
 // Where each is comes from the kernel (`ships_at` `near`); its build from the design kept with it or the one it names.
-import { buildOf, changeProgress, craftStateOf, designById, designRefOf, DESIGN_FIELD, factOf, STATE_FIELD, readPartsFile, readShipsFile, stackPalette, type Json, type PlayerSubject, type ShipsAt, type ShipState, type ViewSession } from "../../../ui-contract/src/index.ts";
-import { asDesigned, readLooks, spaceModel, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel } from "../../../renderer/src/index.ts";
+import { buildOf, changeProgress, craftStateOf, designById, designRefOf, DESIGN_FIELD, facesHere, factOf, STATE_FIELD, readPartsFile, readShipsFile, stackPalette, type Json, type PlayerSubject, type ShipsAt, type ShipState, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { asDesigned, faceWorn, type FaceWear, readLooks, spaceModel, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel } from "../../../renderer/src/index.ts";
 import type { CraftHere } from "../../system-3d/src/index.ts";
 
 /** The most of them drawn: each is a build's worth of shapes to hold. */
@@ -53,19 +53,24 @@ export class CraftModels {
     const under = changeProgress(kept, now_s) < 1;
     if (under && kept) this.due_s = Math.min(this.due_s, kept.since_s! + kept.s!);
     const state = (under ? kept?.from : kept?.state) ?? null;
-    const key = JSON.stringify([own ?? ref, state]);
+    // A pack may give its design a face (SF1).
+    const wears = facesHere(session.stack().base)?.wears as Record<string, FaceWear> | undefined;
+    const key = JSON.stringify([own ?? ref, state, ref ? (wears?.[ref] ?? null) : null]);
     let m = this.#held.get(key);
-    if (!m) this.#held.set(key, (m = this.#make(session, own, ref, state)));
+    if (!m) this.#held.set(key, (m = this.#make(session, own, ref, state, wears)));
     return m;
   }
 
-  async #make(session: ViewSession, own: unknown, ref: string | null, state: string | null): Promise<SpaceModel | null> {
+  async #make(session: ViewSession, own: unknown, ref: string | null, state: string | null, wears?: Record<string, FaceWear>): Promise<SpaceModel | null> {
     const [w, file, named] = await Promise.all([(this.#wear ??= readWear()), readPartsFile(), own || !ref ? null : designById(session as Parameters<typeof designById>[0], ref)]);
     const build = (own ?? (named?.design.made as { build?: Json } | undefined)?.build) as BuildRecipe | undefined;
     if (!w || !file || !build?.parts) return null;
     const st = session.stack();
     const palette = stackPalette(file.palette, [...st.base, ...(st.campaign ? [st.campaign] : [])]);
     const plain = JSON.parse(JSON.stringify(build)) as BuildRecipe;
+    const { face: chosen, ...looks } = plain.looks ?? {};
+    const face = faceWorn(chosen, wears, ref);
+    if (face || chosen) plain.looks = { ...looks, ...(face ? { face } : {}) };
     // A craft never put in a state is in its design's first; the point a spin turns about is the kernel's sum.
     const states = JSON.parse(JSON.stringify(named?.design.states ?? [])) as ShipState[];
     const now = states.find((s) => s.id === state) ?? states[0];

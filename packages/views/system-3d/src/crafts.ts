@@ -1,6 +1,6 @@
 // The campaign's own craft beside their world in True (UR8): what the chart hands this view of each, and what a frame
 // of the drawing needs of it (renderer space-built.ts has the sums).
-import { hangs, spaceLight, stood, turning, usualBerth, type GpuBuilt, type SpaceModel, type Standing, type Triad } from "../../../renderer/src/index.ts";
+import { CALM, FacePlay, hangs, spaceLight, stood, turning, usualBerth, type FacePose, type GpuBuilt, type SpaceModel, type Standing, type Triad } from "../../../renderer/src/index.ts";
 
 type V3 = [number, number, number];
 
@@ -12,6 +12,8 @@ export interface CraftHere extends Standing {
   with: string;
   /** Null while its build is read, or when it has none. */
   model: SpaceModel | null;
+  /** The expression its face should wear (SF1); null or absent: calm. */
+  feels?: FacePose | null;
   /** Its build's x, y and z, once it is stood (`standing`). */
   axes?: Triad;
 }
@@ -41,8 +43,20 @@ export const VISIT_FAR = 80;
 /** As near as it comes, in its own radii: clear of every part. */
 export const VISIT_NEAR = 1.15;
 
+/** Each craft's face from moment to moment, kept while its page is. */
+export class CraftFaces {
+  #plays = new Map<string, FacePlay>();
+  /** What to draw now. `t_s` null: the picture stands still, and so does the face. */
+  at(c: CraftHere, t_s: number | null): GpuBuilt["face"] {
+    if (!c.model?.face) return undefined;
+    let p = this.#plays.get(c.id);
+    if (!p) this.#plays.set(c.id, (p = new FacePlay(c.id)));
+    return { pose: p.at(c.feels ?? CALM, t_s ?? 0, t_s === null) };
+  }
+}
+
 /** One craft for the drawing. `turned_s`: how long the picture has run, for one that spins. `eye` is in the world's frame, in the drawing's units; `per_m` those units in a metre. */
-export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; radius_m: number; sun: V3; star_rad: number; albedo: V3; lux: number; t_s: number | null; turned_s: number }): GpuBuilt | null {
+export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; radius_m: number; sun: V3; star_rad: number; albedo: V3; lux: number; t_s: number | null; turned_s: number; faces?: CraftFaces }): GpuBuilt | null {
   if (!c.model) return null;
   const { r_m } = c.near;
   return {
@@ -56,5 +70,6 @@ export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; 
     sun: o.sun,
     down: [-r_m[0], -r_m[1], -r_m[2]],
     t_s: o.t_s,
+    face: o.faces?.at(c, o.t_s),
   };
 }

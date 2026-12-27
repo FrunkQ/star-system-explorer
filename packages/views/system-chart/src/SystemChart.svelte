@@ -25,6 +25,8 @@
   import PairPage from "./PairPage.svelte";
   import { pairPage, scenePair } from "./pair-page.ts";
   import { CraftModels } from "./crafts-here.ts";
+  import { CraftMoods, facesHere, spaceReadings, type MoodReader } from "../../../ui-contract/src/index.ts";
+  import { poseOf, type FacePose, type PoseData } from "../../../renderer/src/index.ts";
   import type { SpaceModel } from "../../../renderer/src/index.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
   import { readCloudDecks, type CloudDecks, type KernelRing, type PairFlowRead, jetLights } from "../../../renderer/src/index.ts";
@@ -579,10 +581,38 @@
   const craftModels = new CraftModels();
   let craftsBuilt = $state.raw<ReadonlyMap<string, SpaceModel | null>>(new Map());
   const craftsPlaced = $derived(looksTrue && ctx.session.seat.authority === "gm" ? CraftModels.placed(shipsHere?.now ?? null) : []);
+  // How each one that wears a face feels (SF1), from its readings through the flow; asked again only when they have stirred.
+  const craftMoods = new CraftMoods();
+  let craftFaces = $state.raw<ReadonlyMap<string, FacePose>>(new Map());
+  /** An expression's numbers as a pose, the same object each time it is asked for. */
+  const posesHeld = new Map<string, FacePose>();
+  function facePose(d: unknown): FacePose {
+    const key = JSON.stringify(d);
+    let p = posesHeld.get(key);
+    if (!p) posesHeld.set(key, (p = poseOf(d as PoseData)));
+    return p;
+  }
+  $effect(() => {
+    void ctx.workspace.revision;
+    const faced = craftsPlaced.filter((c) => craftsBuilt.get(c.id)?.face);
+    const faces = faced.length ? facesHere(ctx.session.stack().base) : null;
+    if (!faces) return void (untrack(() => craftFaces.size) && (craftFaces = new Map()));
+    const ships = new Map((shipsHere?.now.ships ?? []).map((s) => [s.construct, s]));
+    const told = new Map(faced.flatMap((c) => {
+      const r = spaceReadings(ships.get(c.id)!, bodies3d.find((b) => b.id === c.with)?.radius_m ?? 0);
+      return r ? [[c.id, r] as const] : [];
+    }));
+    let on = true;
+    void craftMoods.of(ctx.session as unknown as MoodReader, faces, told, ctx.session.stack().hash).then((all) => {
+      const poses = new Map([...all].flatMap(([id, f]) => (f ? [[id, facePose(faces.expressions[f])] as const] : [])));
+      if (on && ([...poses].some(([id, p]) => craftFaces.get(id) !== p) || poses.size !== craftFaces.size)) craftFaces = poses;
+    });
+    return () => (on = false);
+  });
   // Their places move with the clock; what they are built as is read again only when others are there, the campaign
   // changes, or one of them has finished changing its state.
   const craftIds = $derived(craftsPlaced.map((c) => c.id).join(" "));
-  const crafts = $derived(craftsPlaced.map((c) => ({ ...c, model: craftsBuilt.get(c.id) ?? null })));
+  const crafts = $derived(craftsPlaced.map((c) => ({ ...c, model: craftsBuilt.get(c.id) ?? null, feels: craftFaces.get(c.id) ?? null })));
   const craftsAt_s = $derived(shipsHere && ctx.workspace.time ? shipsHere.now.at_s - sincePresent(ctx.workspace.time.epoch_s) : undefined);
   let craftsDue_s = $state(Infinity);
   const craftsChanged = $derived((shipsHere?.now.at_s ?? -Infinity) >= craftsDue_s);

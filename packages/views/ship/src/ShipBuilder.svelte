@@ -13,6 +13,8 @@
   import { modelOfPose, poseOfModel, type OrbitCam, hullIs } from "../../../renderer/src/index.ts";
   import { PAINT_SWATCHES, SIMPLE_LIGHTS, lightsSetting, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
   import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, readPartsFile, type PartsFile, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent, statesFor, stateName, type ShipState } from "../../../ui-contract/src/index.ts";
+  import { CALM, FACE_IRIS, FACE_STYLES, FACE_STYLE_WORDS, FacePlay, poseOf, type FacePose, type FaceWear, type PoseData } from "../../../renderer/src/index.ts";
+  import { facesHere } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
   import ShipStates from "./ShipStates.svelte";
 
@@ -543,6 +545,17 @@
     wearing = true;
     recipe = { ...recipe, looks: { ...recipe.looks, livery: { ...recipe.looks?.livery, wear } } };
   }
+  // Its face (SF1): kept with the build's looks, so it is worn wherever the ship is drawn. The expressions are a pack's;
+  // trying one here is only a look, since in the picture the ship's readings choose.
+  const faceSet = $derived(ctx ? facesHere(ctx.session.stack().base) : null);
+  const faceNow = $derived(recipe.looks?.face && !recipe.looks.face.off ? recipe.looks.face : null);
+  let faceTried = $state<string | null>(null);
+  const faceTriedPose = $derived<FacePose>(faceTried && faceSet?.expressions[faceTried] ? poseOf(faceSet.expressions[faceTried] as PoseData) : CALM);
+  const facePlay = new FacePlay("shipyard");
+  function setFace(f: FaceWear) {
+    push();
+    recipe = { ...recipe, looks: { ...recipe.looks, face: f } };
+  }
   const hexColour = (h: string): [number, number, number] => {
     const n = parseInt(h.slice(1), 16);
     const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
@@ -745,10 +758,11 @@
       ondrawn: (f) => {
         if (scene && f.backend !== "canvas2d") stage?.dispatchEvent(new CustomEvent("sse-frame", { bubbles: true, detail: { canvas, backend: f.backend } }));
       },
-      animate: () => standMoves,
+      animate: () => standMoves || (!!faceNow && !calm()),
       drawLayer: (f) => {
         if (!scene) return false;
         standNow();
+        if (faceNow) scene.feel(facePlay.at(faceTriedPose, pictureNow() / 1000, calm()));
         // Its lamps: a frame is drawn again when the next one changes, and none in between.
         const wait = scene.beat(calm() ? null : pictureNow() / 1000);
         clearTimeout(beat);
@@ -830,7 +844,7 @@
     for (const b of recipe.parts) if (b.paint) paints[b.key] = b.paint;
     const frame = reframe !== lastFrame;
     lastFrame = reframe;
-    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, ...(recipe.looks ? { looks: recipe.looks } : {}), markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, lights: lightsSetting(recipe, l.placed), frame, ...(ink ? { ink } : {}) });
+    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, ...(recipe.looks ? { looks: recipe.looks } : {}), markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, face: faceNow, lights: lightsSetting(recipe, l.placed), frame, ...(ink ? { ink } : {}) });
     standFresh = true;
     world?.invalidate();
   });
@@ -1311,6 +1325,29 @@
             <div class="row wear"><span>New</span><input id="b-wear" type="range" min="0" max="1" step="0.05" value={hullIs(recipe.name, recipe.looks?.livery).wear} oninput={(e) => wearHull(+e.currentTarget.value)} onchange={() => (wearing = false)} data-hull-wear /><span>Battered</span></div>
             <p class="note">Only how it looks. The ship's name sets its panels, so it always looks the same.</p>
           </div>
+          <div class="sect" data-face-choice>
+            <span class="lbl">Face</span>
+            <div class="row faces">
+              <button type="button" class="btn small" aria-pressed={!faceNow} onclick={() => setFace({ ...recipe.looks?.face, off: true })} data-face-style="none">None</button>
+              {#each FACE_STYLES as st (st)}<button type="button" class="btn small" title={FACE_STYLE_WORDS[st].says} aria-pressed={!!faceNow && (faceNow.style ?? "cartoon") === st} onclick={() => setFace({ ...recipe.looks?.face, off: false, style: st })} data-face-style={st}>{FACE_STYLE_WORDS[st].label}</button>{/each}
+            </div>
+            {#if faceNow}
+              <div class="row faces">
+                {#each [["side", "On its sides"], ["front", "On its nose"]] as const as [w, label] (w)}<button type="button" class="btn small" aria-pressed={(faceNow.where ?? "side") === w} onclick={() => setFace({ ...faceNow, where: w })} data-face-where={w}>{label}</button>{/each}
+                <label class="iris">Eyes <input type="color" value={faceNow.iris ?? FACE_IRIS} onchange={(e) => setFace({ ...faceNow, iris: e.currentTarget.value })} data-face-iris /></label>
+              </div>
+              {#if faceSet}
+                <label class="lbl" for="b-face-try">Try an expression</label>
+                <select id="b-face-try" class="inp" bind:value={faceTried} data-face-try>
+                  <option value={null}>Calm</option>
+                  {#each Object.entries(faceSet.expressions) as [id, x] (id)}<option value={id}>{x.label}</option>{/each}
+                </select>
+                <p class="note">This is only a look. When it flies, what happens to the ship picks its face.</p>
+              {:else}
+                <p class="note">It blinks, and that is all, until a pack such as Ships with faces gives it expressions.</p>
+              {/if}
+            {/if}
+          </div>
           <div class="sect texturizer" data-texturizer>
             <button type="button" class="btn small" aria-expanded={tzOpen} onclick={() => (tzOpen = !tzOpen)} data-texturizer-open>{tzOpen ? "Close the texture maker" : "Make a texture"}</button>
             {#if tzOpen}
@@ -1589,6 +1626,8 @@
   .tzset select { width: 100%; min-width: 0; }
   .tzset .row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 8px; align-items: center; }
   .tzset .row input[type="range"] { width: 100%; min-width: 0; }
+  .row.faces { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .row.faces .iris { display: flex; gap: 6px; align-items: center; }
   .row.wear { display: flex; gap: 8px; align-items: center; font-size: 12px; }
   .row.wear input { flex: 1; min-width: 0; }
   .tzset .row.btns { grid-template-columns: auto auto; justify-content: start; }

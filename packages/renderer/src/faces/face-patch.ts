@@ -25,6 +25,14 @@ export interface FaceWear {
   /** The iris's colour, #rrggbb, and the lids'. */
   iris?: string;
   lid?: string;
+  /** It wears none, whatever a pack says. */
+  off?: boolean;
+}
+
+/** The face a craft wears: its build's own, else what a pack gives its design (`wears`); null for none. */
+export function faceWorn(own: FaceWear | undefined, wears: Readonly<Record<string, FaceWear>> | undefined, design: string | null | undefined): FaceWear | null {
+  const w = own ?? (design ? wears?.[design] : undefined);
+  return w && !w.off ? w : null;
 }
 
 /** A face's colours where it names none. */
@@ -37,6 +45,8 @@ export interface FacePlace {
   out: V3;
   up: V3;
   unit_m: number;
+  /** The part it is on. */
+  key?: string;
 }
 
 const BODY = new Set(["tank", "bay", "habitat", "shell", "shield", "stage", "node", "pod"]);
@@ -65,12 +75,12 @@ export function facePlaces(placed: readonly PlacedPart[], w: FaceWear): FacePlac
     const unit_m = w.half_m ? w.half_m / FACE_REACH[0] : (ROUND * r) / FACE_REACH[0];
     const a = ((w.tilt_deg ?? 12) * Math.PI) / 180;
     const ahead = c[0] + on.part.shape.length_m / 2;
-    return [{ at: [ahead, c[1], c[2] + (w.above_m ?? 0)], out: [Math.cos(a), 0, Math.sin(a)], up: [-Math.sin(a), 0, Math.cos(a)], unit_m }];
+    return [{ key: on.key, at: [ahead, c[1], c[2] + (w.above_m ?? 0)], out: [Math.cos(a), 0, Math.sin(a)], up: [-Math.sin(a), 0, Math.cos(a)], unit_m }];
   }
   const nose = (w.up ?? "nose") === "nose";
   const long = on.part.shape.length_m;
   const unit_m = w.half_m ? w.half_m / FACE_REACH[0] : Math.min((ROUND * r) / FACE_REACH[nose ? 0 : 1], (0.5 * long) / FACE_REACH[nose ? 1 : 0]);
-  return [-1, 1].map((s): FacePlace => ({ at: [x ?? c[0], c[1] + s * r, c[2] + (w.above_m ?? 0)], out: [0, s, 0], up: nose ? [1, 0, 0] : [0, 0, 1], unit_m }));
+  return [-1, 1].map((s): FacePlace => ({ key: on.key, at: [x ?? c[0], c[1] + s * r, c[2] + (w.above_m ?? 0)], out: [0, s, 0], up: nose ? [1, 0, 0] : [0, 0, 1], unit_m }));
 }
 
 export interface FaceSheet {

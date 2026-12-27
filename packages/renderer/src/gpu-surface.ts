@@ -21,6 +21,7 @@ import type { AuroraSky } from "./aurora.ts";
 import type { SkyDome } from "./sky-dome.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { createLander, type LanderPaint, type LanderPose } from "./surface-lander.ts";
+import type { FacePose } from "./faces/face-look.ts";
 import { createBuilt, type BuiltOnGround } from "./ground-built.ts";
 import type { PlantsDrawn } from "./gpu-plants.ts";
 import type { PlantReach } from "./ground-plants.ts";
@@ -252,6 +253,8 @@ export interface SurfaceGpu {
   swapMeshes(meshes: SurfaceMesh[]): void;
   /** The lander standing on the ground (LR6, surface-lander.ts); null: none. */
   setLander(l: LanderPose | null): void;
+  /** The expression on its face from here on, where it wears one (SF1). */
+  feelLander(f: FacePose): void;
   /** What else is built here (GC1, ground-built.ts): bases, pads, parked ships and wrecks, each as it stands on the drawn ground. */
   setBuilt: BuiltOnGround["set"];
   /** The lander's lamps in the site's frame (metres), so the page can light the ground from them (lights.ts). */
@@ -874,6 +877,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       const drawn = list.filter((s) => s.indices.length);
       order = [...order.filter((s) => !now.has(s.key)), ...drawn];
       addMeshes(drawn);
+    },
+    feelLander(f) {
+      lander.feel(f);
     },
     setLander(l) {
       lander.set(l);

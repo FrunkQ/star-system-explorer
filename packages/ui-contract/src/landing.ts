@@ -292,6 +292,15 @@ export interface LandingShow {
    * same ship from these.
    */
   ship_model?: { ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json };
+  /** The face its craft wears and what it does on the way down (SF1), worked out once by the GM's screen: how it is worn, each expression's numbers, and from when each is on. */
+  face?: LandingFace | null;
+}
+
+/** A lander's face for one descent (craft-mood.ts), whole in itself, so a seat that holds no pack draws the same. */
+export interface LandingFace {
+  wear: Record<string, Json>;
+  poses: Record<string, Json>;
+  spells: import("./craft-mood.ts").FaceSpell[];
 }
 
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);

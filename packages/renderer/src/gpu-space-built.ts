@@ -5,14 +5,13 @@
 // Each has lights of its own, held by its materials alone: the star at the share it gets here, casting the thing's own
 // shadows on itself, and its world's light from below. The scene's star lamp has no shadows and would light it in its
 // world's shadow too.
-import { BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Matrix4, Mesh, PointLight, Quaternion, Vector3, type Material, type PerspectiveCamera } from "three";
+import { BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Matrix4, Mesh, PointLight, Quaternion, Vector3, type PerspectiveCamera } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { WebGPURenderer } from "three/webgpu";
 import { lights, positionWorld, uniform } from "three/tsl";
 import { partShapes, type Finish } from "./builder-shapes.ts";
 import { CALM, type FacePose } from "./faces/face-look.ts";
-import { FACE_IRIS, FACE_LID, facePlaces, faceSheet } from "./faces/face-patch.ts";
-import { faceMaterial, faceUniforms, sheetGeometry, type FaceUniforms } from "./faces/gpu-face.ts";
+import { hullFace, type HullFace } from "./faces/gpu-face.ts";
 import { lampGlares, type LampGlares } from "./lamp-glare.ts";
 import { dressFor, finishOf, type Coat, type Dress } from "./dress.ts";
 import { Library } from "./materials/library.ts";
@@ -43,7 +42,7 @@ export interface GpuBuilt {
   /** The way to its world. */
   down: V3;
   /** Its face's expression now, and where it looks (absent: where the expression does); one with a face and none given is calm. */
-  face?: { pose: FacePose; look?: readonly [number, number] };
+  face?: { pose: FacePose; look?: readonly [number, number] } | undefined;
   /** The moment its lamps are drawn at, seconds; null: all lit, steadily. */
   t_s: number | null;
 }
@@ -78,8 +77,7 @@ interface Held {
   glow: HullLamp[];
   geoms: BufferGeometry[];
   worn: Dress;
-  face: FaceUniforms | null;
-  faces: Material[];
+  face: HullFace | null;
 }
 
 export interface SpaceBuilt {
@@ -148,7 +146,6 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       rod.dispose();
     }
     const geoms: BufferGeometry[] = [];
-    const faces: Material[] = [];
     for (const { f, paint, coat, geoms: gs } of by.values()) {
       const one = mergeGeometries(gs, false);
       for (const x of gs) x.dispose();
@@ -164,29 +161,11 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       mesh.receiveShadow = true;
       g.add(mesh);
     }
-    let face: FaceUniforms | null = null;
-    if (model.face) {
-      const w = model.face;
-      const hull = geoms.map((x) => x.attributes.position!.array);
-      face = faceUniforms(w.style ?? "cartoon", { iris: w.iris ?? FACE_IRIS, lid: w.lid ?? FACE_LID });
-      for (const at of facePlaces(model.placed, w) ?? []) {
-        const sheet = faceSheet(at, hull);
-        if (!sheet) continue;
-        const one = sheetGeometry(sheet);
-        const m = faceMaterial(face, sheet, STAR_LIGHT / Math.PI);
-        m.lightsNode = own;
-        const mesh = new Mesh(one, m);
-        mesh.frustumCulled = false;
-        mesh.receiveShadow = true;
-        geoms.push(one);
-        faces.push(m);
-        g.add(mesh);
-      }
-      face.set(CALM);
-    }
+    const face = model.face ? hullFace(model.placed, model.face, geoms.map((x) => x.attributes.position!.array), STAR_LIGHT / Math.PI, moved) : null;
+    for (const { mesh } of face?.sheets ?? []) (mesh.material.lightsNode = own), g.add(mesh);
     const lamps = lampGlares();
     lamps.set(model.lamps);
-    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, geoms, worn, face, faces };
+    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, geoms, worn, face };
   }
   const drop = (h: Held) => {
     h.maker.dispose();
@@ -194,7 +173,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     h.lamps.dispose();
     h.star.dispose();
     for (const x of h.geoms) x.dispose();
-    for (const x of h.faces) x.dispose();
+    h.face?.dispose();
   };
   const [at, turn, size, s, from] = [new Vector3(), new Quaternion(), new Vector3(), new Vector3(), new Vector3()];
   const [basis, stand, lamp] = [new Matrix4(), new Matrix4(), new Matrix4()];
