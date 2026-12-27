@@ -190,7 +190,7 @@ export interface BuiltFrom {
   seed?: number;
   overrides?: Json;
   build?: Json;
-  /** The parts it uses that the app's own parts pack does not have, so every screen can draw it. */
+  /** The parts it is made of that a pack of the campaign's brings (or lays over a base part): a seat reads no packs. */
   parts?: Json[];
 }
 
@@ -202,6 +202,11 @@ export interface LandingBuilt {
   lon_deg: number;
   /** What brought it down, when it lies there a wreck. */
   wrecked?: string;
+  /** Which way it is turned, degrees clockwise from north, and how much of a wreck is in the ground (0 to 1). */
+  faces_deg?: number;
+  buried?: number;
+  /** Only the game master knows of it: never sent to a seat. */
+  gm_only?: boolean;
   model: BuiltFrom;
 }
 

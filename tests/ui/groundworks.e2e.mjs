@@ -157,10 +157,10 @@ try {
     assert.ok(wall, "the wall is kept as a dam");
     const line = wall.shape.line;
     // The walk starts 12 m west of the site, facing east across the wall, and the way along its top is 8 m wide. A link
-    // carries a place to about 10 m, so of the spots along the wall's middle the one is taken whose link stands the walk
+    // carries a place to about 10 m, so of the spots along the wall's middle, where it is highest, the one is taken whose link stands the walk
     // nearest 1.5 m short of the wall's own line.
     const east = 1 / (111195 * Math.cos((line[0][0] * Math.PI) / 180));
-    const spots = line.slice(4, 12).flatMap((p, i) => Array.from({ length: 10 }, (_, k) => [0, 1].map((c) => p[c] + (k / 10) * (line[i + 5][c] - p[c]))));
+    const spots = line.slice(6, 10).flatMap((p, i) => Array.from({ length: 10 }, (_, k) => [0, 1].map((c) => p[c] + (k / 10) * (line[i + 7][c] - p[c]))));
     const sites = spots.map(([la, lo]) => {
       const at = [+la.toFixed(4), +(lo + 10.5 * east).toFixed(4)];
       return { at, off: Math.hypot((at[0] - la) * 111195, (at[1] - lo) / east - 10.5) };
@@ -168,9 +168,16 @@ try {
     await landAt(sites.reduce((best, x) => (x.off < best.off ? x : best)).at);
     await gm.locator("[data-drone]").uncheck();
     await gm.waitForTimeout(2500);
+    // The height is told from the site's own ground, which moves a few metres when the fine ground arrives.
+    const height = (text) => Number(/(\d+) m above the site/.exec(text)?.[1]);
+    let stands = "";
+    for (let i = 0; i < 20; i++) {
+      stands = await gm.locator(S).innerText();
+      if (height(stands) >= 30 && height(stands) <= 62) break;
+      await gm.waitForTimeout(1000);
+    }
     await shot(gm, "dm1-walkway");
-    const stands = await gm.locator(S).innerText();
-    const over = Number(/(\d+) m above the site/.exec(stands)?.[1]);
+    const over = height(stands);
     assert.ok(over >= 30 && over <= 62, `the walk stands on the walkway: ${stands.slice(0, 200)}`);
     // 3.5 m ahead: on the way still, and clear of the walk's own buttons.
     await press(0.2, 0.92);

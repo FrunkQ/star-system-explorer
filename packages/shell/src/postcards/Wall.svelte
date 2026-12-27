@@ -2,7 +2,7 @@
   // The wall (PC3, design section 6): this campaign's postcards, then postcards opened from outside (visits), then the
   // sets from packs. A row of stamps; press one and it opens as a card. Presentation only.
   import { untrack } from "svelte";
-  import { addCard, withTravel, isTravelogue, type Approach, chosenLens, envelope, nextCardId, type Card, type Postcard, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { addCard, withGmOnly, withTravel, isTravelogue, type Approach, chosenLens, envelope, nextCardId, type Card, type Postcard, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import CardFace from "./Card.svelte";
   import { keepStamp, stampFor, withStamp } from "../../../ui-contract/src/index.ts";
   import { visits, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./visits.svelte.ts";
@@ -117,7 +117,7 @@
             if (!opened.card.bookmark.stamp) toSave[opened.card.id] = uri;
           }}
           onpack={() => packForSending(ctx, scene, opened.card.bookmark, { packs, kernel, credit: [], asTable: !!ws.shared })}
-          {...opened.visiting ? {} : { onkeepnew: (v: PostcardView) => keepNew(opened.card, v), ontravel: (t: Approach | null) => (ws.bookmarks = withTravel(ws.bookmarks ?? [], opened.card.id, t)) }}
+          {...opened.visiting ? {} : { onkeepnew: (v: PostcardView) => keepNew(opened.card, v), ongmonly: (on: boolean) => (ws.bookmarks = withGmOnly(ws.bookmarks ?? [], opened.card.id, on)), ontravel: (t: Approach | null) => (ws.bookmarks = withTravel(ws.bookmarks ?? [], opened.card.id, t)) }}
           others={opened.visiting ? [] : ownCards.filter((x) => x.id !== opened.card.id && x.bookmark.scope === opened.card.bookmark.scope).map((x) => ({ id: x.id, name: x.name }))}
         />
       {/key}
@@ -130,7 +130,7 @@
       <ul class="row" data-postcard-row="campaign">
         {#each ownCards as c (c.id)}
           {@const s = stampOf(c, false)}
-          <li><button type="button" class="tile" data-postcard-tile={c.id} data-travelogue={isTravelogue(c.bookmark) ? "" : undefined} onclick={() => (openId = c.id)}>{#if s}<img src={s} alt="" />{:else}<span class="blank"></span>{/if}<span class="name">{isTravelogue(c.bookmark) ? "▶ " : ""}{c.name}</span></button></li>
+          <li><button type="button" class="tile" data-postcard-tile={c.id} data-travelogue={isTravelogue(c.bookmark) ? "" : undefined} onclick={() => (openId = c.id)}>{#if s}<img src={s} alt="" />{:else}<span class="blank"></span>{/if}<span class="name">{isTravelogue(c.bookmark) ? "▶ " : ""}{c.name}</span>{#if c.bookmark.gm_only}<span class="hidden-mark" data-postcard-hidden>Hidden from the store</span>{/if}</button></li>
         {/each}
       </ul>
     {:else}
@@ -140,7 +140,7 @@
       <h3>Opened here</h3>
       <ul class="row" data-postcard-row="visits">
         {#each visits.list as c (c.id)}
-          <li><button type="button" class="tile" data-postcard-tile={c.id} onclick={() => (openId = `visit:${c.id}`)}>{#if c.stamp}<img src={c.stamp} alt="" />{:else}<span class="blank"></span>{/if}<span class="name">{c.name}</span></button></li>
+          <li><button type="button" class="tile" data-postcard-tile={c.id} onclick={() => (openId = `visit:${c.id}`)}>{#if c.stamp}<img src={c.stamp} alt="" />{:else}<span class="blank"></span>{/if}<span class="name">{c.name}</span>{#if c.bookmark.gm_only}<span class="hidden-mark" data-postcard-hidden>Hidden from the store</span>{/if}</button></li>
         {/each}
       </ul>
     {/if}
@@ -148,7 +148,7 @@
       <h3>{set.title}</h3>
       <ul class="row" data-postcard-row={`set:${set.id}`}>
         {#each set.cards as c (c.id)}
-          <li><button type="button" class="tile" data-postcard-tile={c.id} onclick={() => (openId = `set:${set.id}:${c.id}`)}>{#if c.stamp}<img src={c.stamp} alt="" />{:else}<span class="blank"></span>{/if}<span class="name">{c.name}</span></button></li>
+          <li><button type="button" class="tile" data-postcard-tile={c.id} onclick={() => (openId = `set:${set.id}:${c.id}`)}>{#if c.stamp}<img src={c.stamp} alt="" />{:else}<span class="blank"></span>{/if}<span class="name">{c.name}</span>{#if c.bookmark.gm_only}<span class="hidden-mark" data-postcard-hidden>Hidden from the store</span>{/if}</button></li>
         {/each}
       </ul>
     {/each}
@@ -216,6 +216,12 @@
   .name {
     padding: 0 6px;
     text-align: left;
+  }
+  .hidden-mark {
+    padding: 0 6px;
+    text-align: left;
+    font-size: 11px;
+    opacity: 0.75;
   }
   .back {
     font: inherit;

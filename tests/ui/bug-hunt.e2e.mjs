@@ -1,5 +1,5 @@
 // The Another Bug Hunt fan pack in a real browser, against the built shell (scripts/build-shell.sh first): the pack is
-// added as a file, Make a system opens Samsa, "Find a place for Samsa VI colony" finds jungle, a river and a storm on its way, and "Put something here" offers the
+// added as a file, Make a system opens Samsa, "Find a place for Samsa VI colony" finds jungle, a valley that holds a dam and a storm on its way, and "Put something here" offers the
 // pack's own set of sites and puts them down in one press, The Metamorphosis and the drop ship in orbit and the rest on the ground.
 // Usage: node tests/ui/bug-hunt.e2e.mjs [--screens DIR]
 import "./chart-first.mjs";
@@ -41,7 +41,7 @@ try {
   await page.locator("[data-find-setting]").click();
   await page.locator("[data-found-place]").waitFor({ timeout: 120000 });
   const found = await page.locator("[data-found-place]").innerText();
-  assert.match(found, /river runs through/);
+  assert.match(found, /holds a dam 60 m high/);
   // A storm that brings heavy rain, not one that only passes by: over 20 mm a day where it is worst.
   assert.ok(Number(/with ([\d.]+) mm of rain a day/.exec(found)?.[1]) > 20, found);
   await page.locator("[data-before-storm]").click();
@@ -59,6 +59,8 @@ try {
   await page.waitForSelector(`${surface}[data-phase='down']`, { timeout: 60000 });
   await page.waitForSelector(`${surface}[data-built]:not([data-built='0'])`, { timeout: 60000 });
   await shot(page, "3-landed");
+  // The dam between the station and the radio tower holds its lake; the storm's water is not over it yet.
+  assert.equal(await page.locator(surface).getAttribute("data-dams"), "1");
   console.log(`built in sight: ${await page.locator(surface).getAttribute("data-built")}`);
   // The two ships put in orbit are on the system chart, going round Samsa VI.
   await page.locator("[data-take-off]").click();
@@ -68,8 +70,8 @@ try {
   await go(page, "postcards");
   const cards = page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-tile]');
   await cards.first().waitFor({ timeout: 60000 });
-  assert.equal(await cards.count(), 4);
-  assert.equal(await page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-tile] img').count(), 4, "each with its picture");
+  assert.equal(await cards.count(), 8, "the hidden one too: this is the game master's wall");
+  assert.equal(await page.locator('[data-postcard-row="set:fan.another-bug-hunt.postcards"] [data-postcard-tile] img').count(), 8, "each with its picture");
   await shot(page, "5-postcards");
   await cards.filter({ hasText: "The Metamorphosis" }).click();
   await page.locator("[data-postcard-drawn]").first().waitFor({ timeout: 90000 });

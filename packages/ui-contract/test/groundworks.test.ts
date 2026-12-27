@@ -2,7 +2,7 @@
 // players, and one change as one Undo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bowed, commitGroundwork, damSays, damShape, GROUNDWORK, groundworkBack, lakeSide, nextGroundworkId, rockSays, spotSays, toolShape, type Dam, type Groundwork } from "../src/groundworks.ts";
+import { bowed, commitGroundwork, damSays, damShape, floodSays, GROUNDWORK, groundworkBack, lakeSide, nextGroundworkId, rockSays, spotSays, toolShape, type Dam, type Groundwork } from "../src/groundworks.ts";
 import type { AppliedEdit, Workspace } from "../src/view.ts";
 import type { ViewSession } from "../src/session.ts";
 
@@ -121,4 +121,23 @@ test("a dam is kept as a wall filled up to its top, and says what it holds", () 
 test("what a work is for is said to the game master", () => {
   const w = work("a", { kind: "spoil tip", name: "Tip 2" });
   assert.ok(spotSays([w], [{ work: 0, by_m: 9 }], { now_m: 39, was_m: 30 }).lines.some((l) => l.startsWith("Tip 2 (spoil tip)")));
+});
+
+test("a flood says when the lake tops the wall, how much goes over, and what it does to each place", () => {
+  const dam: Dam = {
+    wall: [[0, 0], [0, 0.01]], length_m: 400, crest_m: 160, foot_m: 100, foot: [0, 0.005],
+    flood: {
+      land_m2: 1e9, over_m3_s: 2439, over_deep_m: 2.27, over_after_s: 4 * 60 * 60, break_m3_s: 78000,
+      spill: { cuts: [], places: [{ level_m: 90, deep_m: 2.5, after_s: 12 * 60 }, { level_m: 90, deep_m: 0, after_s: 14 * 60 }, null] },
+      breaks: { cuts: [], places: [{ level_m: 110, deep_m: 22, after_s: 2 * 60 }, null, null] },
+    },
+  };
+  assert.deepEqual(floodSays(dam, "spill", ["Greta Base", "landing zone", "radio tower"]), [
+    "The lake tops the wall 4 hours after the rain starts. 2,400 m³ a second goes over it, 2.3 m deep.",
+    "Greta Base: 2.5 m under water, 12 minutes later.",
+    "Dry: landing zone.",
+  ]);
+  assert.deepEqual(floodSays(dam, "break", ["Greta Base"]), ["The wall gives way: 78,000 m³ a second at once.", "Greta Base: 22 m under water, 2 minutes later."]);
+  assert.deepEqual(floodSays({ ...dam, flood: { ...dam.flood!, spill: undefined } }, "spill", []), ["The lake holds this rain: none goes over the wall."]);
+  assert.deepEqual(floodSays({ ...dam, flood: undefined }, "spill", []), []);
 });

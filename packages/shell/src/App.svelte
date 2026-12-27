@@ -1069,7 +1069,7 @@
     appVersion: APP_VERSION,
     // The listing's pictures: the campaign's postcards (the one camera; drawn by the postcard's own still), its photos
     // and art, and the maker's added pictures kept as its art. What it holds and its system, for the store's card.
-    postcards: () => (ws.bookmarks ?? []).filter((b) => isPostcard(b)).map((b) => ({ id: b.id, name: b.name, ...(b.view?.style ? { style: b.view.style } : {}), ...(b.stamp ? { stamp: b.stamp } : {}) })),
+    postcards: () => (ws.bookmarks ?? []).filter((b) => isPostcard(b) && !b.gm_only).map((b) => ({ id: b.id, name: b.name, ...(b.view?.style ? { style: b.view.style } : {}), ...(b.stamp ? { stamp: b.stamp } : {}) })),
     drawPostcard: async (id) => {
       const b = (ws.bookmarks ?? []).find((x) => x.id === id);
       if (!b || !session || !isPostcard(b)) return "That postcard is not in this campaign any more";
@@ -1084,7 +1084,7 @@
     },
     holds: async () => {
       const d = session ? await session.designs() : null;
-      const marks = ws.bookmarks ?? [];
+      const marks = (ws.bookmarks ?? []).filter((b) => !b.gm_only);
       return campaignHolds(scene.subjects, { designs: d?.ok ? d.designs.length : 0, postcards: marks.length });
     },
     sketch: () => campaignSketch(scene.subjects),
@@ -1974,7 +1974,7 @@
     // then hashchange, and the address bar written between them from the last landing sent Land back to it.
     const asked = ws.landing_site;
     if (asked && asked.body === ws.selection) {
-      const { body: _b, arrive: _a, ...site } = asked;
+      const { body: _b, arrive: _a, next: _n, ...site } = asked;
       return JSON.stringify(site);
     }
     if (!lastLanding) return "";
