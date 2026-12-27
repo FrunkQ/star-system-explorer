@@ -317,7 +317,12 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
                 .cloned()
                 .collect(),
             by: n.by.clone(),
-            links: n.subjects.iter().filter(|s| *s != a).cloned().collect(),
+            links: n
+                .subjects
+                .iter()
+                .filter(|s| *s != a && !kept_back(inp, s, audience))
+                .cloned()
+                .collect(),
         })
         .collect();
     // Nothing shown: the audience does not learn the subject exists.
@@ -329,6 +334,20 @@ fn subject(inp: &SceneInput, a: &Address, v: &DataView, audience: &str) -> Optio
         notes,
         undisclosed,
     })
+}
+
+/// Is `a` kept GM only from `audience`: a note about two things never names
+/// the one its reader has not been shown.
+fn kept_back(inp: &SceneInput, a: &Address, audience: &str) -> bool {
+    if audience == GM {
+        return false;
+    }
+    let id = effective_view_tagged(inp.state, inp.tags, a, audience, inp.campaign);
+    id == GM_ONLY_VIEW
+        || inp
+            .views
+            .get(&id)
+            .is_some_and(|v| is_gm_only(v, inp.campaign))
 }
 
 fn is_gm_only(v: &DataView, c: &Campaign) -> bool {

@@ -141,6 +141,44 @@ fn a_place_goes_with_the_thing_it_was_made_for() {
     assert!(scene(&mut k) && !told(&sent_to(&mut k, "everyone", &a), &a));
 }
 
+/// What everyone may read about a world they know (a note, a route, a light,
+/// who holds what) never names a hidden thing filed under it.
+#[test]
+fn nothing_told_of_a_known_world_names_the_hidden_thing_on_it() {
+    let mut k = kernel();
+    set(&mut k, json!({"address": TARN, "landmark": "known"}));
+    let a = place(&mut k, Some("gm_only"));
+    for q in [
+        json!({"op": "add_note", "address": TARN, "links": [a], "text": "Lights were seen here.", "audience": "everyone", "at_s": 1}),
+        json!({"op": "set_link", "id": "run", "a": TARN, "b": a, "name": "The run", "audience": "everyone", "at_s": 1}),
+        json!({"op": "set_light", "parent": a, "id": "lamp", "flux_lm": 1000.0, "at": {"x_m": 0.0, "y_m": 0.0, "z_m": 1.0}, "audience": "everyone", "at_s": 1}),
+        json!({"op": "hold", "place": a, "layer": "misc.trade", "key": "sallow", "status": "holds", "audience": "everyone", "at_s": 1}),
+    ] {
+        let r = send(&mut k, q.clone());
+        assert_ne!(r["type"], "error", "{q}: {r}");
+    }
+    let reads = |k: &mut crate::Kernel, who: &str| {
+        [
+            json!({"op": "scene", "audience": who, "scope": "u:kestrel", "at_s": 10}),
+            json!({"op": "links_in", "audience": who, "at_s": 10}),
+            json!({"op": "lights_in", "audience": who, "at_s": 10}),
+            json!({"op": "holdings", "audience": who, "place": TARN, "layer": "misc.trade", "inside": true, "at_s": 10}),
+        ]
+        .map(|q| send(k, q).to_string())
+    };
+    for r in reads(&mut k, "gm") {
+        assert!(r.contains(&a), "{r}");
+    }
+    for r in reads(&mut k, "everyone") {
+        assert!(!r.contains(&a), "{r}");
+        assert!(!r.contains("\"error\""), "{r}");
+    }
+    set(&mut k, json!({"address": a, "landmark": "known"}));
+    for r in reads(&mut k, "everyone") {
+        assert!(r.contains(&a), "{r}");
+    }
+}
+
 /// A ship the players know, standing at a place they do not, never names it.
 #[test]
 fn a_known_ship_does_not_name_the_hidden_place_it_stands_at() {

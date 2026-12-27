@@ -11,7 +11,7 @@ use sse_core::{Address, ContentHash};
 use sse_observe::known::{exceptions, KnownChange, Landmark};
 use sse_observe::scene::{Scene, GM};
 use sse_observe::EVERYONE;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn bad(code: &str, m: impl Into<String>) -> Response {
     err(code, m)
@@ -53,6 +53,30 @@ impl Kernel {
                 format!("{x:?}: a new thing starts gm_only, or as known as another (its address)"),
             )),
         }
+    }
+
+    /// Which of these places and things `audience` may not hear of: the GM's
+    /// scene holds it and theirs does not. What a list of the record's items
+    /// (links, lights, holdings) leaves out for them, so an item everyone may
+    /// see never names a thing they have not been shown.
+    pub(crate) fn kept_from<'a>(
+        &mut self,
+        audience: &str,
+        at_s: Option<i64>,
+        named: impl IntoIterator<Item = &'a Address>,
+    ) -> Result<BTreeSet<Address>, Response> {
+        let mut out = BTreeSet::new();
+        if audience == GM || self.observe.setup.is_none() {
+            return Ok(out);
+        }
+        let at_s = at_s.unwrap_or(i64::MAX);
+        for a in named.into_iter().collect::<BTreeSet<_>>() {
+            let has = |s: &Scene| s.subjects.iter().any(|x| x.address == *a);
+            if !has(&self.known_scene(audience, a, at_s)?) && has(&self.known_scene(GM, a, at_s)?) {
+                out.insert(a.clone());
+            }
+        }
+        Ok(out)
     }
 
     fn known_address(&mut self, address: &str) -> Result<Address, Response> {
