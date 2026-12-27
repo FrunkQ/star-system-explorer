@@ -97,3 +97,7 @@ sourced length. Parts whose drawn cabin and stated volume disagree are listed by
 
 Frost on cold tanks at the pad (with the launch pad thread), leg splay on the LK, the remaining launchers' stages, probe bodies
 beyond Voyager and Hubble. The For All Mankind bases' rooms.
+
+Which engine bells glow, once PR 1403 is in (an engine part then takes `cooled`; with no fuel mix it is taken as uncooled, so it
+glows). Of the eleven `sc-engine` parts, check each against its source and set `cooled: true` where the bell is cooled or lined, by
+`sc_engine` in `build_craft.py`. Then look at Apollo with its engine burning, with both branches in.
