@@ -211,6 +211,14 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.leftovers.great_rings", Reach::Follows(&[])),
     // RB6: formation's laws moved out of Rust (collisions, leftovers, early life, classic Accrete).
     ("sse.accrete.cloud_size", Reach::Follows(&[])),
+    // RB6b: secular orbit change
+    ("sse.secular.line_up_time", Reach::Follows(&[])),
+    ("sse.secular.pull_on_neighbour", Reach::Follows(&[])),
+    ("sse.secular.stretch_amplitude", Reach::Follows(&[])),
+    ("sse.secular.stretch_of_amplitude", Reach::Follows(&[])),
+    ("sse.secular.tilt_amplitude", Reach::Follows(&[])),
+    ("sse.secular.tilt_of_amplitude", Reach::Follows(&[])),
+    ("sse.secular.weight", Reach::Follows(&[])),
     // RB2b: the climate's cold laws, held in force where the climate runs.
     ("sse.air.knudsen", Reach::Follows(&[])),
     ("sse.air.lennard_jones_viscosity", Reach::Follows(&[])),
