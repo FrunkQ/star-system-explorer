@@ -197,7 +197,7 @@ export type { FromHere, FromHereDeck, FromHereLevel, FromHereNamed, InsideView, 
 export type { LanderPose, LanderShip } from "./surface-lander.ts";
 export { nearestWorn, offStrip, WAY_HALF_M, standOnTrack, wornGround, type TrackEnd, type WornStrip } from "./ground-tracks.ts";
 export { cellsOf, coveredBy, fits, joinsOf, planOfBuild, quarter, buildOfPlan, restyled, roomChanged, shellOf, snapped, withoutRoom, withRoom, type BasePlan, type PlanRoom } from "./base-plan.ts";
-export { TOWN, isSized, loadsOf, makeBase, powerWords, shipsFuelled, storeWords, programme, groundReach, ROOMS_MOST, styleFor, whyWords, withPiece, withPower, type BaseOrder, type Drawn, type MadeBase, type SetDig, type SetPiece } from "./base-maker.ts";
+export { TOWN, isSized, linkWords, linksOf, loadsOf, makeBase, powerWords, shipsFuelled, storeWords, programme, groundReach, ROOMS_MOST, styleFor, whyWords, withPiece, withPower, type BaseOrder, type Drawn, type MadeBase, type SetDig, type SetPiece } from "./base-maker.ts";
 export { routeWays, type Blocked, type WayAsked } from "./base-ways.ts";
 export { CANS_MOST, makeOrbital, type MadeOrbital, type OrbitOrder } from "./base-orbit.ts";
 export { drawGlares, drawHung, LOOK_DOWN, standOff, type Hung, type SeenLamp } from "./afloat-picture.ts";
@@ -207,6 +207,7 @@ export { aloftWords, belowTheRoof, makeFloating } from "./base-float.ts";
 export { smallPicture, type SmallScene } from "./small-picture.ts";
 export { hullIs, standardLivery, type PaintedPlate, type Stance } from "./livery.ts";
 export { bellyShip, type BellyShip, type Livery, type PosedShip } from "./belly-lander.ts";
+export { namesSeen, topsOf, type GroundLens, type NamedTop, type NameSeen } from "./built-names.ts";
 export { builtModel, builtPoint, builtWay, covers, deckOf, faceShare, flashAt, footprint, lampPoint, lifted, onTheGround, standBuilt, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing } from "./ground-built.ts";
 export { settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type LanderFooting, type LanderRest, type Touchdown, type TouchdownLimits } from "./lander-rest.ts";
 // One light system (track LT): lamps placed, carried or on a ship, their light and their glow in the air.
@@ -308,7 +309,7 @@ export { coastsOnMap, findShore, standOnShore, toWatersEdge, type FoundShore, ty
 export { berthOf, steadiestWay, WAYS_ROUND, comeFrom, dockPlaces, spotsAlong, usualBerth, usualPlace, type Berthed, type Come, type DockPlace } from "./berth.ts";
 export { HEADINGS, headingId, stood, type Berth, type Heading, type Standing, type Stands, type Triad, cross } from "./space-stand.ts";
 export { lineEnd, pairNow, type HeldLine, type LineEnd } from "./pair.ts";
-export { carriedOn, drawnShares, firstLook, hangingHeading, hangs, spaceLight, spaceModel, turning, type SpaceLight, type SpaceModel } from "./space-built.ts";
+export { carriedOn, drawnShares, firstLook, hangingHeading, hangs, spaceLight, spaceModel, turning, type SpaceLight, type SpaceModel, drawnShare } from "./space-built.ts";
 export type { GpuBuilt } from "./gpu-space-built.ts";
 export { linear255 } from "./srgb.ts";
 export { nameInk, nameLines, type NameInk } from "./name-paint.ts";

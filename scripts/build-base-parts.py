@@ -764,6 +764,21 @@ def generic_parts():
     out[-1]["kind"] = "truss"
     out[-1]["figures"] = {}
     out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "src": "geometry"}
+    # What a base talks and listens with (BM7; Alex, 27 Dec 2026: "antennas, dishes, comms panels. We need them in most
+    # bases"): a dish that turns on its pedestal, a mast of whips and drums, a flat array and a ball over a dish.
+    room("aerial-dish", "steerable dish on a pedestal", 2, 2, round_ends=2, opening="blind", roof="aerial-dish", height=8.8)
+    out[-1]["shape"] |= {"radius_m": 4.0, "span_m": 8.0}
+    out[-1]["figures"] = {"aperture_m": fig(8.0, "m", "geometry", "derived", why="its diameter"), "area_m2": fig(round(PI * 16.0, 6), "m2", "geometry", "derived", why="the disc of its aperture")}
+    out[-1]["scale"] = {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}
+    room("aerial-mast", "aerial mast, whips and drums", 1, 1, opening="blind", roof="aerial-mast", height=26.0)
+    room("aerial-panels", "flat array on a frame", 1, 3, opening="blind", roof="aerial-panels", height=7.5)
+    room("aerial-radome", "dish under a radome", 3, 3, round_ends=2, opening="blind", roof="aerial-radome", height=11.2)
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "with_volume": ["volume_m3"], "src": "geometry"}
+    for p in out[-4:]:
+        p["kind"] = "bay"
+    out[-3]["kind"], out[-3]["figures"] = "truss", {}
+    out[-2]["figures"] = {"area_m2": fig(round(7.5 * 3 * ROOM_CELL, 6), "m2", "geometry", "derived", why="the face that looks out")}
+    out[-1]["figures"]["volume_m3"]["why"] = "the block of space it fills"
     # Not rooms anyone built: what a hideout grows round (Alex, 26 Dec 2026: "pirate/scavenger base").
     room("room-hulk", "wrecked ship to live in, 3 by 8 cells", 3, 8, opening="blind", roof="hulk")
     room("room-scrap", "scrap yard, 4 by 4 cells", 4, 4, opening="blind", roof="scrap")

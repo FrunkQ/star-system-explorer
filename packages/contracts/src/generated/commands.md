@@ -2259,6 +2259,7 @@ BM1: what a base on the ground needs of its people and its spot: the wall that h
 | `wares` | list of text | optional | Which of the rules' `stores.wares` its people work at, by id: what a gas field, a refinery or a mine keeps till a ship takes it. |
 | `aloft_bar` | number | optional | It floats in the world's air (BM4) at this pressure, bar; 0 asks for the level as warm as its people keep it. The air there stands in for the ground's, and the answer's `aloft` says what it is. |
 | `fill` | text | optional | What its envelope is filled with, one of the rules' `float.fills`; left out, the first that lifts enough. |
+| `links` | list of text | optional | What its dishes are for (BM7), ids of the rules' `radio.links`: who it talks to and what it listens for. The answer's `links` say how many dishes each takes and how wide; one whose distance is a share of the world's own from its star needs the `world`. |
 
 ## `log_flight`
 

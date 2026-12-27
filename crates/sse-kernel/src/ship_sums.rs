@@ -478,6 +478,7 @@ impl crate::Kernel {
             wares,
             aloft_bar,
             fill,
+            links,
         }: crate::protocol::args::BaseSums,
     ) -> Result<Response, Response> {
         let (mut open, c) = match &world {
@@ -564,6 +565,8 @@ impl crate::Kernel {
                 .as_ref()
                 .and_then(|s| mole_of(&self.observe.reference, &s.air)),
             afloat,
+            links,
+            star_distance_m: open.star_distance_m,
         };
         let s = sse_nav::base::base_sums(
             rules,
@@ -680,6 +683,10 @@ impl crate::Kernel {
             co2_share: c.gases.get("co2").copied(),
             open_water: Some(c.liquid.as_deref() == Some("water") && c.ocean_fraction > 0.0),
             ground_ice: Some(c.ground_ice_kg_m2.get("h2o").is_some_and(|m| *m > 0.0)),
+            star_distance_m: b
+                .star_au
+                .or(b.orbit.as_ref().map(|o| o.a_au))
+                .map(|au| au * sse_core::sheet::AU),
         };
         Ok((open, c))
     }
@@ -699,4 +706,5 @@ struct OpenGround {
     co2_share: Option<f64>,
     open_water: Option<bool>,
     ground_ice: Option<bool>,
+    star_distance_m: Option<f64>,
 }
