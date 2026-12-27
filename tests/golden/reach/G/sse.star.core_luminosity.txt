@@ -1,0 +1,1 @@
+G follows {"block":"sse.star.core_luminosity","reads":[],"uses_it":false}

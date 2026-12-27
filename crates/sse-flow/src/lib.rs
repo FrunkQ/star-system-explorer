@@ -10,8 +10,8 @@ pub mod value;
 
 pub use boxes::{BoxDoc, BoxSource, NoBoxes};
 pub use decl::{
-    Atom, AtomDecl, AtomError, AtomRegistry, BlockClass, Call, CostClass, DimRule, Env, Out, Param,
-    Port, Reference, World,
+    Atom, AtomDecl, AtomError, AtomRegistry, BlockClass, Call, CostClass, DimRule, Env, FixedAtom,
+    Out, Param, Port, Reference, World,
 };
 pub use flow::{
     Context, EvalError, Evaluation, Explanation, Flow, FlowDoc, FlowError, InputValue, ParamValue,

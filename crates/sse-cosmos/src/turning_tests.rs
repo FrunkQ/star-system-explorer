@@ -26,6 +26,28 @@ fn kept(w: &World, seed: &str, mass: f64, name: &str) -> (crate::feed::Fed, Turn
     (f, t, b)
 }
 
+/// The galaxy engine's row names the stages a galaxy goes through, in order.
+#[test]
+fn the_engine_row_is_what_a_galaxy_runs() {
+    let w = world();
+    let (f, t, _) = kept(&w, "am1", 2.0e11, "s0");
+    let ran = [
+        ("supply", f.galaxy.history.last().unwrap().halo > 0.0),
+        ("tree", !f.tree.progenitors.is_empty()),
+        ("companions", !f.members.is_empty()),
+        ("growth", f.galaxy.now.stars > 0.0),
+        ("books", !t.rows.is_empty()),
+    ];
+    let row = sse_physics::starts::engine(sse_physics::starts::GALAXY).unwrap();
+    let (last, own) = row.stages.split_last().unwrap();
+    assert_eq!(
+        own.iter().map(|s| s.id).collect::<Vec<_>>(),
+        ran.map(|r| r.0)
+    );
+    assert!(ran.iter().all(|r| r.1), "{ran:?}");
+    assert_eq!(last.id, "sse.base.galaxy-turning");
+}
+
 /// Read by hand: `cargo test --release -p sse-cosmos am1_report -- --ignored --nocapture`.
 #[test]
 #[ignore]

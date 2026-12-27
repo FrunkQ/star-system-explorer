@@ -615,6 +615,7 @@ impl FormationHistory {
 
     /// Star states at `t` Myr, read from the stored slices (log-linear between
     /// neighbours in the same phase; the earlier slice across a phase change).
+    // plumbing: a straight line in logs between two kept slices
     pub fn state_at(&self, t: f64) -> Vec<StarState> {
         let s = &self.slices;
         let i = s.partition_point(|x| x.t_myr <= t);
