@@ -107,8 +107,32 @@ No one-frame jumps in either collision. What the films showed, and what it is:
 - **Arms do not answer a pass.** g3's companion has 5.7 billion suns of stars to the host's 26 billion and passes at 26 and 11
   kpc. Such a pass should raise or bend the arms; the kernel's arms come from the disc alone. Needs a law, not drawing.
 
+### Each galaxy keeps its own picture as it is torn (27 Dec 2026)
+
+Critics on the first teaser: galaxies were soft blurs until detail came on at the hit, the one falling in was a hard white
+tube with beads, its torn sheet had a bright outline, and small companions were plain balls. Alex: "do it right if possible."
+
+- **One drawing for both.** A heavy companion had a drawing of its own (`discLights`). It is now laid by the host's
+  (`companionDisc` feeds `galaxyLightCloud` a small galaxy), so it has a core, arms, young stars and dust, from its first
+  picture. Its young light follows its own star formation (`companionMix`): no star formation, no knots.
+- **A tail is the picture, drawn out.** A pulled disc used to be a lattice of fresh lights in the kernel's cells, which is
+  what showed as a tube with beads and an outline. Each light and dark cloud of the galaxy's own picture now keeps its place
+  in its cell, and its shape is stretched as the cell is (`sheetOf`, `laid`). Nothing is changed for anything else as a sheet
+  begins or ends (tested: lights and dust leave from where the picture has them).
+- **The host's dust and young stars go with its tail**, and leave the disc there. The young fade within 100 million years.
+- **Dust is as strayed as the stars**, or it drew hard dark lines where the sheet folds.
+- Written for any pair. Filmed in the cloud on three: `u:g3/cell:0.1.-1/halo:1` 11.95 to 12.85 (four arms, companion 0.7),
+  `u:a1/cell:-1.1.-1/halo:0` 13.15 to 13.75 (two arms) and `u:h3/cell:-1.-1.0/halo:3` 10.0 to 10.75 (five arms, both discs
+  pulled). Sheets in `sse4/handover-screens/GE3b-screens/`. Galaxies' pasts moved with PR 1389 and will again, so look a pair
+  up afresh before filming: the older addresses above no longer collide as told.
+- A torn outer disc of old stars is smooth and grey: it had few arms and little dust to take with it.
+- What reads as a blue and red fade at a merger is the companion's gas, which the kernel hands over all at once when it
+  merges. The galaxy growth work owns that.
+- Placing a collision's 29,000 lights and 9,000 dark clouds takes about 25 ms in Node on the cloud machine, against 5,000
+  and 4 to 9 ms before.
+
 ## Left out
-- Gas in the tails, and the new stars it makes there outside the dwarfs: they are as old stars.
+- The new stars that gas in the tails makes outside the dwarfs. Its dust is drawn.
 - Tidal dwarfs on far galaxies.
 
 ## In the Grand Zoom (25 Dec 2026)
