@@ -162,6 +162,8 @@ export interface StarThen {
   mass_sun: number;
   radius_sun: number;
   teff_k: number;
+  /** Its light, the Sun's being 1 (the ageing model's own figure, not worked out from the two above). */
+  luminosity_sun: number;
   /** What its own air lets out of its glow (light.ts `LightLeft`), where that is not all of it. */
   light_left?: LightLeft;
   /** While a look ahead runs, how long the one picture shown of this age stands for, seconds: half the way to the ages

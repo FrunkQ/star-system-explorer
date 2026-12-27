@@ -1417,17 +1417,19 @@
               "examples": [
                 {
                   "lambda": [
-                    5e-07
+                    1,
+                    0.5
                   ],
-                  "T": 5772,
-                  "h": 6.62607015e-34,
-                  "c": 299792458,
-                  "k": 1.380649e-23,
+                  "T": 1,
+                  "h": 1,
+                  "c": 1,
+                  "k": 1,
                   "xmax": 700,
                   "B": [
-                    26238500000000.0
+                    1.163953413738653,
+                    10.017129135978601
                   ],
-                  "tolerance": 1e-05
+                  "tolerance": 1e-09
                 }
               ]
             }
@@ -1472,11 +1474,11 @@
               },
               "examples": [
                 {
-                  "P": 101325,
-                  "T": 273.15,
-                  "k": 1.380649e-23,
-                  "n": 2.68678e+25,
-                  "tolerance": 1e-05
+                  "P": 100,
+                  "T": 10,
+                  "k": 2,
+                  "n": 5,
+                  "tolerance": 1e-09
                 }
               ]
             }
@@ -1486,14 +1488,14 @@
             "atom": "sse.math.equation",
             "config": {
               "name": "Depth of gas the light crosses on its way out",
-              "formula": "H = P / (rho * g)",
+              "formula": "H = P / (d * g)",
               "inputs": {
                 "P": {
                   "kind": "atmosphere.photosphere_pressure",
                   "unit": "Pa",
                   "name": "pressure where the light leaves"
                 },
-                "rho": {
+                "d": {
                   "kind": "atmosphere.photosphere_density",
                   "unit": "kg m-3",
                   "name": "density where the light leaves"
@@ -1521,11 +1523,11 @@
               },
               "examples": [
                 {
-                  "P": 101325,
-                  "rho": 1.225,
-                  "g": 9.80665,
-                  "H": 8434.5,
-                  "tolerance": 0.0001
+                  "P": 100,
+                  "d": 2,
+                  "g": 10,
+                  "H": 5,
+                  "tolerance": 1e-09
                 }
               ]
             }
@@ -1582,7 +1584,7 @@
           },
           {
             "from": "in.density",
-            "to": "deep.rho"
+            "to": "deep.d"
           },
           {
             "from": "in.gravity",

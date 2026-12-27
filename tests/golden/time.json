@@ -1,9 +1,9 @@
 {
   "chronicle_events": 201,
-  "chronicle_head": "ef9283f2588a0e7b3fb47df2bd3420dbbb1817a7a3f30c53ecb0f79c84a58a21",
+  "chronicle_head": "accad7cea79ad289d6f19164099cb3ba34e431331f5525113a14bf3424ef3069",
   "events": [
     [
-      484308792536407200,
+      486303431574614400,
       "oceans_lost",
       [
         "u:sol/sys:0/body:2"
@@ -106,8 +106,8 @@
       144
     ]
   ],
-  "manifest": "13e691ce5ad39c591ae40c73a318d655906ba71d740763ad8bc4c93f24f66c40",
-  "run_digest": "b2ab75314403cba13debe205b00f61bf158047822fa67d9434ffc74b8a1c12fd",
+  "manifest": "94f1f67a362902168539ae8fbf8a04098ba295c51d52af354fad2649dc3cc585",
+  "run_digest": "d78eeea70cb16c239360fd367de9373a2335599a70330acd2c8c33a266d8c6fd",
   "windows": [
     [
       11053.796134460601,

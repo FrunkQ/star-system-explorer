@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `landing.rs` `settle`, pack `settle_threshold` 0.9 (AM2) | A disc too heavy for what holds it loses its slowest stars to the bulge, at once, until it is steady: top speed over √(G M / R_d) of 0.9 or more, looked at 2.2 scale lengths out | Lacey et al. 2016 take 0.9 for the same rule. Between 0.9 and 1.1 a disc keeps its bar. How long a bar takes to feed the bulge is left out | Bars that grow, slow down and buckle over a few turns; the disc's own warmth in the rule | cited number, simple rule |

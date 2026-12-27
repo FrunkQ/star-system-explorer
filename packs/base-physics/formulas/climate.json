@@ -2538,6 +2538,395 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.climate.sea_boil_rate",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "flux",
+     "letter": "S"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "runaway_flux",
+     "letter": "S0"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rate",
+     "letter": "r"
+    }
+   ],
+   "params": [
+    {
+     "param": "shed_most",
+     "letter": "F",
+     "default": 291.0,
+     "range": [
+      100.0,
+      500.0
+     ],
+     "description": "the most heat a wet air can shed to space, W/m² (Kopparapu et al. 2013: 291)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "latent_heat",
+     "says": "latent heat of vaporisation"
+    },
+    {
+     "port": "runaway_flux",
+     "says": "runaway starlight"
+    }
+   ],
+   "checks": [
+    {
+     "port": "flux",
+     "min": 0,
+     "says": "starlight is negative"
+    }
+   ],
+   "references": [
+    "Kopparapu, R. K. et al. 2013, ApJ 765, 131: section 3.1 and Fig. 3a: the outgoing heat of a wet air levels out at 291 W/m². doi:10.1088/0004-637X/765/2/131"
+   ],
+   "shown": "r = F (S/S₀ − 1) / L",
+   "equation": {
+    "name": "How fast a sea boils off under more light than its air can shed",
+    "formula": "r = F * (S / S0 - 1) / L",
+    "inputs": {
+     "S": {
+      "kind": "planet.insolation_earths",
+      "unit": "1",
+      "name": "starlight on the world, over Earth's today"
+     },
+     "L": {
+      "kind": "material.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat that turns a kilogram of the sea to steam"
+     },
+     "F": {
+      "kind": "model.wet_air_heat_limit",
+      "unit": "W m-2",
+      "name": "most heat a wet air can shed"
+     },
+     "S0": {
+      "kind": "planet.insolation_earths",
+      "unit": "1",
+      "name": "starlight that matches it, over Earth's"
+     }
+    },
+    "outputs": {
+     "r": {
+      "kind": "ocean.boil_rate",
+      "unit": "kg m-2 s-1",
+      "name": "sea turned to steam a second on each square metre of the world; below zero, steam raining back out"
+     }
+    },
+    "source": {
+     "text": "Kopparapu, R. K. et al. 2013, ApJ 765, 131",
+     "doi": "10.1088/0004-637X/765/2/131",
+     "where": "section 3.1 and Fig. 3a: the outgoing heat of a wet air levels out at 291 W/m²"
+    },
+    "explain": {
+     "curious": "A world with a sea can only shed so much heat, however hot it gets: its own steam holds the rest in. Once its star passes that, the extra has nowhere to go but into boiling the sea.",
+     "science": "Above the runaway limit the outgoing infrared of a water-rich air is fixed at F, so what is absorbed beyond it, F (S/S₀ − 1), goes into latent heat. The warming of the steam and of the sea itself is left out, so this is the quickest it can go. Below the limit the shortfall is made up by condensing: steam rains out at the same law."
+    },
+    "examples": [
+     {
+      "S": 1.111,
+      "L": 2468000.0,
+      "F": 291.0,
+      "S0": 1.1,
+      "r": 1.1790923824959492e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.climate.steam_ground_temperature",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "steam_pressure",
+     "letter": "p"
+    },
+    {
+     "port": "g",
+     "letter": "g"
+    },
+    {
+     "port": "flux",
+     "letter": "S"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ground_temperature",
+     "letter": "T"
+    }
+   ],
+   "models": {
+    "p0": {
+     "value": 100000.0,
+     "grade": "derived",
+     "source": "definition: 1 bar"
+    },
+    "g0": {
+     "value": 1.0,
+     "grade": "derived",
+     "source": "definition: the fit takes gravity in m/s²"
+    },
+    "one_k": {
+     "value": 1.0,
+     "grade": "derived",
+     "source": "definition: the fit gives kelvin"
+    },
+    "k1": {
+     "value": 2.688,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "k2": {
+     "value": 1.019,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "k3": {
+     "value": 1.099,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "k4": {
+     "value": 0.4683,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "k5": {
+     "value": 0.7664,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "k6": {
+     "value": 0.4224,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "c1": {
+     "value": 3.401,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "c2": {
+     "value": 0.1501,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "c3": {
+     "value": -0.03146,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "c4": {
+     "value": 0.04702,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "c5": {
+     "value": -0.004911,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "c6": {
+     "value": 0.008519,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "c7": {
+     "value": -0.01467,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "c8": {
+     "value": -0.007091,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "c9": {
+     "value": -0.007627,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    },
+    "c10": {
+     "value": 0.008348,
+     "grade": "fitted",
+     "source": "Turbet et al. 2020, table 1"
+    }
+   },
+   "positive": [
+    {
+     "port": "steam_pressure",
+     "says": "steam pressure"
+    },
+    {
+     "port": "g",
+     "says": "gravity"
+    },
+    {
+     "port": "flux",
+     "says": "starlight"
+    }
+   ],
+   "references": [
+    "Turbet, M., Bolmont, E., Ehrenreich, D., et al. 2020, A&A 638, A41: eq. 1 and table 1. https://arxiv.org/abs/1911.08878"
+   ],
+   "shown": "log₁₀ T = a ten-term fit in log p, log g and log S",
+   "equation": {
+    "name": "How hot the ground is under a sea turned to steam",
+    "formula": "x = (log10(p / p0) - k1) / k2\ny = (log10(g / g0) - k3) / k4\nz = (log10(S) - k5) / k6\nT = one_k * 10 ^ (c1 + c2 * x + c3 * y + c4 * z + c5 * x ^ 2 + c6 * x * y + c7 * y ^ 2 + c8 * z ^ 2 + c9 * y ^ 3 + c10 * z ^ 3)",
+    "inputs": {
+     "p": {
+      "kind": "atmosphere.steam_pressure",
+      "unit": "Pa",
+      "name": "weight of the steam overhead"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "surface gravity"
+     },
+     "S": {
+      "kind": "planet.insolation_earths",
+      "unit": "1",
+      "name": "starlight on the world, over Earth's today"
+     },
+     "p0": {
+      "kind": "model.reference_pressure",
+      "unit": "Pa",
+      "name": "1 bar, the pressure the fit is quoted in"
+     },
+     "g0": {
+      "kind": "model.unit_gravity",
+      "unit": "m s-2",
+      "name": "1 m/s², the gravity the fit is quoted in"
+     },
+     "one_k": {
+      "kind": "model.one_kelvin",
+      "unit": "K",
+      "name": "1 K, what the fit gives"
+     },
+     "k1": {
+      "kind": "model.steam_fit_k1",
+      "unit": "1",
+      "name": "fit number k1"
+     },
+     "k2": {
+      "kind": "model.steam_fit_k2",
+      "unit": "1",
+      "name": "fit number k2"
+     },
+     "k3": {
+      "kind": "model.steam_fit_k3",
+      "unit": "1",
+      "name": "fit number k3"
+     },
+     "k4": {
+      "kind": "model.steam_fit_k4",
+      "unit": "1",
+      "name": "fit number k4"
+     },
+     "k5": {
+      "kind": "model.steam_fit_k5",
+      "unit": "1",
+      "name": "fit number k5"
+     },
+     "k6": {
+      "kind": "model.steam_fit_k6",
+      "unit": "1",
+      "name": "fit number k6"
+     },
+     "c1": {
+      "kind": "model.steam_fit_c1",
+      "unit": "1",
+      "name": "fit number c1"
+     },
+     "c2": {
+      "kind": "model.steam_fit_c2",
+      "unit": "1",
+      "name": "fit number c2"
+     },
+     "c3": {
+      "kind": "model.steam_fit_c3",
+      "unit": "1",
+      "name": "fit number c3"
+     },
+     "c4": {
+      "kind": "model.steam_fit_c4",
+      "unit": "1",
+      "name": "fit number c4"
+     },
+     "c5": {
+      "kind": "model.steam_fit_c5",
+      "unit": "1",
+      "name": "fit number c5"
+     },
+     "c6": {
+      "kind": "model.steam_fit_c6",
+      "unit": "1",
+      "name": "fit number c6"
+     },
+     "c7": {
+      "kind": "model.steam_fit_c7",
+      "unit": "1",
+      "name": "fit number c7"
+     },
+     "c8": {
+      "kind": "model.steam_fit_c8",
+      "unit": "1",
+      "name": "fit number c8"
+     },
+     "c9": {
+      "kind": "model.steam_fit_c9",
+      "unit": "1",
+      "name": "fit number c9"
+     },
+     "c10": {
+      "kind": "model.steam_fit_c10",
+      "unit": "1",
+      "name": "fit number c10"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "temperature of the ground under the steam"
+     }
+    },
+    "source": {
+     "text": "Turbet, M., Bolmont, E., Ehrenreich, D., et al. 2020, A&A 638, A41",
+     "url": "https://arxiv.org/abs/1911.08878",
+     "where": "eq. 1 and table 1"
+    },
+    "explain": {
+     "curious": "An ocean turned to steam is a blanket hundreds of times heavier than our air. Under it the ground glows red: rock melts.",
+     "science": "Turbet et al. 2020's polynomial through a grid of 1D steam atmospheres, good to about 10%, from 2.7 bar to 27 kbar, 0.2 to 6 Earth gravities and 1 to 30 times Earth's sunlight."
+    },
+    "examples": [
+     {
+      "p": 27000000.0,
+      "g": 9.8,
+      "S": 1.2,
+      "T": 1732.6778510968904
+     }
+    ]
+   }
   }
  ]
 }

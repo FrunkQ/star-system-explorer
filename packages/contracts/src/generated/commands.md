@@ -541,7 +541,7 @@ Commit a look-ahead branch (top-level design 12.2). `accept` names what acceptin
 
 With neither, the branch is kept as history and nothing moves. (T2's per-system `system.now_year` is no longer written.)
 
-- trivial, writes (shared); touches system, record, branches; needs gm; settling
+- trivial, writes (shared); touches system, clock, flights, record, branches; needs gm; settling
 - Answers: `committed`
 - Edge: with accept system_age, the look-ahead again plus set_system_age
 
@@ -1530,7 +1530,7 @@ S14a's cave survey (Site level): survey a world as `survey_surface` does (a `fix
 
 ## `read_living_cover`
 
-VG2's living cover: what grows on a world's ground, from the life its own history left it and the climate at each place. For a `body` of an adopted `system` at `at_s` (or a surface `fixture`): whether land life lives here, its lineages' colours and the kinds of plant it grows (`look`), and for each of `tiles` every sample's closure, ground cover, moisture and canopy height (packed unless `packed` is false), and for each of `points` (`[lat_deg, lon_deg]`) the numbers with their reasons. A world with no land life answers so at once, with no tiles, before any survey. `suppose` true asks what would grow if life had reached the land (a what-if, marked as one; a fixture has no history, so it answers only so). `starlight` and `sea_left` ask for another date of its star's life: the same plants under that light, with the world's temperature there (`then`). Read only.
+VG2's living cover: what grows on a world's ground, from the life its own history left it and the climate at each place. For a `body` of an adopted `system` at `at_s` (or a surface `fixture`): whether land life lives here, its lineages' colours and the kinds of plant it grows (`look`), and for each of `tiles` every sample's closure, ground cover, moisture and canopy height (packed unless `packed` is false), and for each of `points` (`[lat_deg, lon_deg]`) the numbers with their reasons. A world with no land life answers so at once, with no tiles, before any survey. `suppose` true asks what would grow if life had reached the land (a what-if, marked as one; a fixture has no history, so it answers only so). `starlight`, `sea_left`, `air_left` and `steam_pa` ask for another date of its star's life: the same plants under that light and sky, with the world's temperature there (`then`). Read only.
 
 - heavy, reads; needs seat; settling
 - Answers: `living_read`
@@ -1548,6 +1548,8 @@ VG2's living cover: what grows on a world's ground, from the life its own histor
 | `suppose` | true or false | optional |  |
 | `starlight` | number | optional | The star's light on the world at the date shown over its light now (its luminosity over the square of the orbit, then over now). Left out: as now. |
 | `sea_left` | number | optional | The share of the world's sea still there at that date, 0 to 1. With none left no rain falls and nothing grows. Left out: all. |
+| `air_left` | number | optional | The share of its air still there at that date, 0 to 1, steam not counted. Left out: all. |
+| `steam_pa` | number | optional | The weight of the steam overhead at that date, Pa. Left out: none. |
 
 ## `read_ground_character`
 
@@ -1572,7 +1574,7 @@ GU3's ground character (Site level): survey a world as `survey_surface` does (a 
 
 ## `read_dams`
 
-DM1: walls across river valleys and the lakes they hold, on the ground as it stands (what was dug out or filled in by `at_s` included, other dams left out). The world as `read_ground_character` takes it. With `wall` (its line, `[lat_deg, lon_deg]` each, and `crest_m` on the world's datum): the lake it holds. With `through` (`[lat_deg, lon_deg]`): the shortest wall `height_m` high through there, and its lake. With neither: the places on the world whose river valleys hold a wall that high best, up to `most` (default 6), each with its lake. The water stands `freeboard_m` (default 3) under the wall's top, or at the lowest gap it can leave by. Read only.
+DM1: walls across river valleys and the lakes they hold, on the ground as it stands (what was dug out or filled in by `at_s` included, other dams left out). The world as `read_ground_character` takes it. With `wall` (its line, `[lat_deg, lon_deg]` each, and `crest_m` on the world's datum): the lake it holds. With `through` (`[lat_deg, lon_deg]`): the shortest wall `height_m` high through there, and its lake. With neither: the places on the world whose river valleys hold a wall that high best, up to `most` (default 6), each with its lake; `near` (places, `[lat_deg, lon_deg]` each) keeps that to valleys within `within_m` (default 30 km) of one of them. The water stands `freeboard_m` (default 3) under the wall's top, or at the lowest gap it can leave by. With `storm`: what that rain sends over the wall and how deep it stands down the valley, and the same if the wall gives way (`flood`). Read only.
 
 - heavy, reads; needs seat; settling
 - Answers: `dams_read`
@@ -1591,6 +1593,9 @@ DM1: walls across river valleys and the lakes they hold, on the ground as it sta
 | `height_m` | number (metres) | optional |  |
 | `freeboard_m` | number (metres) | optional |  |
 | `most` | integer | optional |  |
+| `near` | list of list of number | optional |  |
+| `within_m` | number (metres) | optional |  |
+| `storm` | DamStorm | optional |  |
 
 ## `plan_descent`
 
@@ -1633,6 +1638,10 @@ S2 to S7 in order for one world: a surface `fixture` (`Earth`, `Moon`, ...; no u
 | `quick` | true or false | optional |  |
 | `limit` | integer | optional |  |
 | `register` | true or false | optional |  |
+| `starlight` | number | optional | The climate (its zones, winds and warmth) as it is at another date of its star's life; the four are `read_living_cover`'s. The ground is today's, a dried sea's floor bare. Left out: as now. |
+| `sea_left` | number | optional |  |
+| `air_left` | number | optional |  |
+| `steam_pa` | number | optional |  |
 
 ## `systems`
 
@@ -3064,7 +3073,7 @@ LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (def
 
 ## `sky_from_here`
 
-Y2 (night sky design 4.3): the stars seen from a place at a time down to a limiting magnitude. The observer is a star system's address, or a galactic position in pc, or (neither) the Sun's radius. Each luminosity class is walked through the count tree inside the distance where its brightest member reaches the limit; each star found gets band magnitudes through its own dust column and is kept when it reaches the limit in `band` (default V). `cone` narrows the sky to a field. Read only.
+Y2 (night sky design 4.3): the stars seen from a place at a time down to a limiting magnitude. The observer is a star system's address (a campaign system sees from the star it was put at), or a galactic position in pc, or (neither) the Sun's radius. Each luminosity class is walked through the count tree inside the distance where its brightest member reaches the limit; each star found gets band magnitudes through its own dust column and is kept when it reaches the limit in `band` (default V). `cone` narrows the sky to a field. Read only.
 
 - medium, reads; needs seat; settling
 - Answers: `sky`

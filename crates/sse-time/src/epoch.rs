@@ -46,6 +46,11 @@ pub struct TimeSettings {
     pub outflow_steps: u32,
     #[serde(default)]
     pub outflow_s: [f64; 2],
+    /// Dates the asker wants a step at besides the run's own, seconds after
+    /// the star's birth: a film has one for every picture. They are read off
+    /// the same run, so asking for more of them changes nothing it says.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also_s: Vec<f64>,
     /// A pair closer than this many mutual Hill radii opens a detailed window.
     pub window_hill: f64,
     pub window_years: f64,
@@ -55,8 +60,6 @@ pub struct TimeSettings {
     pub window_rewrite_da: f64,
     /// Beyond this many Myr after the start, futures are "one plausible future".
     pub horizon_myr: f64,
-    /// Insolation (Earth units) at which an ocean world's greenhouse runs away.
-    pub runaway_greenhouse_flux: f64,
     /// White dwarf colour bands: lower Teff bound and name, hottest first.
     pub colours: Vec<(f64, String)>,
     pub pollution_delay_myr: f64,
@@ -85,6 +88,10 @@ pub struct TimeSettings {
         skip_serializing_if = "crate::neutron_star::NeutronStarSettings::is_default"
     )]
     pub neutron_star: crate::neutron_star::NeutronStarSettings,
+    /// GD2: how the accounts of the worlds' seas and air are kept
+    /// (`worlds.rs`); a stack without them keeps none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worlds: Option<crate::worlds::WorldSettings>,
     #[serde(default)]
     pub sources: BTreeMap<String, String>,
 }
@@ -154,6 +161,10 @@ pub struct SystemSpec {
     pub debris: Option<DebrisSpec>,
     #[serde(default)]
     pub sources: String,
+    /// GD2: the worlds with a sea or air to lose, moons too. The kernel fills
+    /// them from the open universe's facts, as it does the moons.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub worlds: Vec<crate::worlds::WorldSpec>,
     /// BX2: the seed the death's kick is drawn from (keyed by each body's
     /// address); none is the kernel's default, "sse4".
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -240,6 +251,13 @@ pub struct Snapshot {
     pub at_s: i64,
     pub star: StarNow,
     pub planets: Vec<PlanetNow>,
+    /// GD2: what each world with a sea or air has left of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(
+        feature = "ts",
+        ts(as = "Option<Vec<crate::worlds::WorldNow>>", optional)
+    )]
+    pub worlds: Vec<crate::worlds::WorldNow>,
 }
 
 /// A dated transition with its reason.
@@ -279,6 +297,9 @@ pub struct AgeingRun {
     pub snapshots: Vec<Snapshot>,
     pub events: Vec<TimeEvent>,
     pub windows: Vec<WindowReport>,
+    /// GD2: every transfer of sea and air, with its two ends.
+    #[serde(default, skip_serializing_if = "sse_resolve::books::Page::is_empty")]
+    pub books: sse_resolve::books::Page,
     /// Deterministic work units (steps, window steps), for progress.
     pub work: u64,
 }
@@ -352,7 +373,7 @@ impl<'a> Ageing<'a> {
         })
     }
 
-    fn star_now(&self, t: f64) -> StarNow {
+    pub(crate) fn star_now(&self, t: f64) -> StarNow {
         let s = self.star.state_at(t);
         StarNow {
             phase: s.star.phase.label().into(),
@@ -432,7 +453,6 @@ impl<'a> Ageing<'a> {
     ) -> Result<Option<AgeingRun>, String> {
         let s = self.settings;
         let t0 = self.spec.age_myr;
-        let horizon = t0 + s.horizon_myr;
         let mut live: Vec<Live> = self
             .spec
             .planets
@@ -457,6 +477,7 @@ impl<'a> Ageing<'a> {
             snapshots: vec![],
             events: vec![],
             windows: vec![],
+            books: Default::default(),
             work: 0,
         };
         let m0 = self.star.mass_at(t0);
@@ -467,15 +488,7 @@ impl<'a> Ageing<'a> {
                   why: String,
                   level: &str,
                   nums: &[(&str, f64)]| {
-            run.events.push(TimeEvent {
-                age_myr: t,
-                kind: kind.into(),
-                subjects: subj,
-                why,
-                level: level.into(),
-                plausible_future: t > horizon,
-                numbers: nums.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
-            });
+            run.events.push(self.event(t, kind, subj, why, level, nums));
         };
         let ts = self.schedule(t0, target_myr);
         let l = self.star.line.clone();
@@ -605,12 +618,14 @@ impl<'a> Ageing<'a> {
                 .filter(|x| x.here() && x.spec.oceans && !x.boiled)
             {
                 let flux = |t: f64, a: f64| self.star.state_at(t).star.luminosity / (a * a);
-                if flux(tb, lp.p.a) >= s.runaway_greenhouse_flux {
+                let runaway = sse_physics::run("sse.early.runaway_limit", &[lp.spec.mass_me])
+                    .map_err(|e| format!("sse.early.runaway_limit: {e}"))?[0];
+                if flux(tb, lp.p.a) >= runaway {
                     // Date the crossing by fixed bisection (orbit taken at the step's end).
                     let (mut lo, mut hi) = (ta, tb);
                     for _ in 0..60 {
                         let mid = 0.5 * (lo + hi);
-                        if flux(mid, lp.p.a) >= s.runaway_greenhouse_flux {
+                        if flux(mid, lp.p.a) >= runaway {
                             hi = mid;
                         } else {
                             lo = mid;
@@ -625,7 +640,7 @@ impl<'a> Ageing<'a> {
                         vec![lp.spec.address.clone()],
                         format!(
                             "{} has brightened to {:.3} times the Sun's present luminosity, so {} receives {:.2} times the sunlight that reaches Earth today; above {:.2} an ocean world's water vapour greenhouse runs away and the oceans boil off (Kopparapu et al. 2014)",
-                            self.spec.name, lum, lp.spec.name, lum / (lp.p.a * lp.p.a), s.runaway_greenhouse_flux
+                            self.spec.name, lum, lp.spec.name, lum / (lp.p.a * lp.p.a), runaway
                         ),
                         "standard",
                         &[("luminosity", lum), ("flux", lum / (lp.p.a * lp.p.a))],
@@ -783,6 +798,7 @@ impl<'a> Ageing<'a> {
                 return Ok(None);
             }
         }
+        run.books = crate::worlds::account(self, &mut run)?.page();
         run.events
             .sort_by(|a, b| a.age_myr.total_cmp(&b.age_myr).then(a.kind.cmp(&b.kind)));
         Ok(Some(run))
@@ -885,10 +901,11 @@ impl<'a> Ageing<'a> {
                 subjects: vec![star.clone()],
                 why,
                 level: "sketch".into(),
-                plausible_future: t > self.spec.age_myr + s.horizon_myr,
+                plausible_future: false,
                 numbers,
             },
         );
+        // All of it happens on the one date.
         for e in out.iter_mut() {
             e.plausible_future = t > self.spec.age_myr + s.horizon_myr;
         }
@@ -1016,22 +1033,50 @@ impl<'a> Ageing<'a> {
     }
 
     fn snapshot(&self, t: f64, live: &[Live]) -> Snapshot {
+        let planets = live
+            .iter()
+            .map(|x| PlanetNow {
+                name: x.spec.name.clone(),
+                address: x.spec.address.clone(),
+                a_au: x.p.a,
+                e: x.p.e,
+                i_deg: x.p.i / DEG,
+                engulfed: x.engulfed,
+                unbound: x.unbound,
+            })
+            .collect();
+        self.step(t, planets)
+    }
+
+    /// One step of a run at a star age (Myr), with the planets it has then.
+    pub(crate) fn step(&self, t: f64, planets: Vec<PlanetNow>) -> Snapshot {
         Snapshot {
             age_myr: t,
             at_s: crate::branch::universe_time(self.spec, t).s,
             star: self.star_now(t),
-            planets: live
-                .iter()
-                .map(|x| PlanetNow {
-                    name: x.spec.name.clone(),
-                    address: x.spec.address.clone(),
-                    a_au: x.p.a,
-                    e: x.p.e,
-                    i_deg: x.p.i / DEG,
-                    engulfed: x.engulfed,
-                    unbound: x.unbound,
-                })
-                .collect(),
+            planets,
+            worlds: vec![],
+        }
+    }
+
+    /// Something that happens at a star age (Myr), with its reason.
+    pub(crate) fn event(
+        &self,
+        t: f64,
+        kind: &str,
+        subjects: Vec<String>,
+        why: String,
+        level: &str,
+        numbers: &[(&str, f64)],
+    ) -> TimeEvent {
+        TimeEvent {
+            age_myr: t,
+            kind: kind.into(),
+            subjects,
+            why,
+            level: level.into(),
+            plausible_future: t > self.spec.age_myr + self.settings.horizon_myr,
+            numbers: numbers.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
         }
     }
 }

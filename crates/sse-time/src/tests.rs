@@ -407,8 +407,8 @@ fn a_belt_falls_in_when_its_record_says() {
     assert_eq!(falls(&sp), None, "no giant, nothing said");
     let year = sse_core::time::YEAR_S as f64;
     for (after, want) in [(4_000.0, dies + 4_000.0), (-1_000.0, dies)] {
-        let at = sp.birth_s as f64 + (dies + after) * 1e6 * year;
-        sp.debris.as_mut().unwrap().disturbed_s = Some(at as i64);
+        let since = (dies + after) * 1e6 * year;
+        sp.debris.as_mut().unwrap().disturbed_s = Some(sp.birth_s + since as i64);
         let got = falls(&sp).unwrap();
         assert!((got - want).abs() < 1.0, "{got} {want}");
     }

@@ -94,6 +94,85 @@ fn the_set_reads_and_its_ships_are_summed() {
     }
 }
 
+/// The kernel with the pack's own `id` system entered, as Make a system enters it.
+fn entered(id: &str) -> (Kernel, String) {
+    let mut k = Kernel::new();
+    let r = ask(
+        &mut k,
+        json!({"op": "open_universe", "id": "home", "seed": "hail mary"}),
+    );
+    assert_ne!(r["type"], "error", "{r}");
+    let hm = read("store-packs/hail-mary/pack.json");
+    let sheet = &hm["provides"]["other"]["systems"][id];
+    let at = format!("u:home/sys:{}", id.replace('_', "-"));
+    let r = ask(
+        &mut k,
+        json!({"op": "enter_sheet", "system": at, "title": sheet["title"], "pack": "fan.hail-mary", "id": id,
+            "sheet": sheet, "evidence": "authored", "apply": true}),
+    );
+    assert_eq!(r["type"], "sheet_entered", "{r}");
+    (k, at)
+}
+
+/// One beetle: the book's fuel and 500 g, and light enough empty to reach 0.93 of light speed and stop again.
+#[test]
+fn a_beetle_gets_home() {
+    let mut k = stacked();
+    let r = ask(
+        &mut k,
+        json!({"op": "ship_sums", "design": "fan.hail-mary.beetle"}),
+    );
+    assert_eq!(r["type"], "ship_sums_are", "{r}");
+    let rec = &r["sums"]["record"];
+    let dry = rec["dry_t"].as_f64().unwrap() * 1000.0;
+    assert!((4.0..=4.75).contains(&dry), "{rec}");
+    let g = rec["accel_g"].as_f64().unwrap();
+    assert!((g / 500.0 - 1.0).abs() < 0.03, "{rec}");
+}
+
+/// Both systems enter whole and last by the kernel's own checks (each has one pair worth watching, as Mercury is at
+/// home: Tau Ceti g and h for h's stretched path, Threeworld for being so small), and no world this pack invents pulls its star by more
+/// than 0.8 m/s, about what the claimed planets do: it could be there and not have been seen.
+#[test]
+fn the_systems_enter_and_last() {
+    let ours = ["Shepherd", "Planet Two", "Threeworld", "Planet Four"];
+    for (id, planets, moons) in [("tau_ceti", 5, 3), ("40_eridani", 4, 2)] {
+        let (mut k, at) = entered(id);
+        let r = ask(
+            &mut k,
+            json!({"op": "orbit_stability", "system": at, "at_s": 0}),
+        );
+        let doubts: Vec<&J> = r["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| c["level"] != 0)
+            .map(|c| &c["says"])
+            .collect();
+        assert_eq!(r["verdict"], "watch", "{id}: {doubts:?}");
+        assert_eq!(doubts.len(), 1, "{id}: {doubts:?}");
+
+        let r = ask(&mut k, json!({"op": "resolved_system", "system": at}));
+        assert_eq!(r["type"], "system_resolved", "{r}");
+        let facts: Vec<&J> = r["facts"].as_object().unwrap().values().collect();
+        let count = |kind: &str| facts.iter().filter(|f| f["body.kind"] == kind).count();
+        assert_eq!((count("planet"), count("moon")), (planets, moons), "{id}");
+        let n = |f: &J, key: &str| f[key].as_f64().unwrap_or_else(|| panic!("{key}: {f}"));
+        let star = facts
+            .iter()
+            .find(|f| f["body.kind"] == "star" && f["orbit.host"].is_null())
+            .map(|f| n(f, "body.mass"))
+            .unwrap();
+        for f in &facts {
+            if ours.iter().any(|o| f["name"] == *o) {
+                let a = n(f, "orbit.semi_major_axis");
+                let pull = n(f, "body.mass") / star * (6.6743e-11 * star / a).sqrt();
+                assert!(pull < 0.8, "{} pulls {pull} m/s", f["name"]);
+            }
+        }
+    }
+}
+
 /// A hull section narrowed at one end weighs by its own smaller skin, and leaning it over changes nothing.
 #[test]
 fn a_tapered_section_weighs_by_its_skin() {

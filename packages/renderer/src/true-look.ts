@@ -3,13 +3,14 @@
 // globe into a small equirectangular picture for a lit sphere. Nothing is invented: a world whose tiles are not read
 // yet, or that has none (a giant, until cloud colours come), is drawn plain and says so.
 import { stainPrepared, type StainHue } from "./stain-look.ts";
-import { chromaticity, naturalDirection, planck, type Globe, type LightLeft, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { naturalDirection, planck, type Globe, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { starRgb } from "./sky.ts";
 import { fastFace, lookupFast, prepare, type Prepared } from "./surface.ts";
 import { composeFaces, type Composite } from "./texture-ladder.ts";
 import type { GroundStack } from "./ground-stack.ts";
 
 import type { CloudDecks } from "./cloud-cover.ts";
+import { chromaticity, type LightLeft } from "../../ui-contract/src/index.ts";
 
 export interface TrueTexture {
   width: number;

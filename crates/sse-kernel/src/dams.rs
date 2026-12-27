@@ -6,12 +6,13 @@
 
 use crate::err;
 use crate::ground::dir;
-use crate::protocol::Response;
+use crate::protocol::{DamStorm, Response};
 use crate::survey::{surveyed, From};
 use sse_core::math as m;
 use sse_record::groundlay::Groundworks;
 use sse_surface::atlas::Atlas;
 use sse_surface::dam::{self, Lake, Sheet};
+use sse_surface::flood::{self, Bed, Laws, Section, Water};
 
 /// How high a wall is where nobody says, m.
 pub const HEIGHT_M: f64 = 60.0;
@@ -22,12 +23,29 @@ const LONGEST_LEAST_M: f64 = 400.0;
 /// Valleys whose cross-sections a search reads, and most dams it answers.
 const LOOKED_AT: usize = 160;
 const MOST: usize = 24;
+/// How near a place named a valley counts as there, m, where nobody says, and
+/// the most places named at once.
+pub const WITHIN_M: f64 = 30_000.0;
+const MOST_NEAR: usize = 4096;
 /// A place found holds water at least this share of the wall's height deep.
 const HOLDS: f64 = 0.7;
 /// Times a place pressed on a valley's side is taken down towards the river,
 /// and how near the lowest ground is near enough, as a share of the height.
 const DOWN_TO_THE_RIVER: usize = 4;
 const NEAR_ENOUGH: f64 = 0.02;
+/// How far down the valley a flood is followed where nobody says, and at
+/// most, m, and how far apart its cuts are.
+const FLOOD_RUN_M: f64 = 6_000.0;
+const FLOOD_MOST_M: f64 = 30_000.0;
+const FLOOD_STEP_M: f64 = 150.0;
+/// How long a storm rains where nobody says, s, and rounds its water's speed
+/// is worked out in.
+const STORM_LASTS_S: f64 = 10.0 * 60.0 * 60.0;
+const SPEED_ROUNDS: usize = 6;
+/// A lake is never quite at its wall's top before the storm, m.
+const LEAST_FREEBOARD_M: f64 = 0.01;
+/// The day rain is counted by, s (24 hours, on any world).
+const RAIN_DAY_S: f64 = 24.0 * 60.0 * 60.0;
 
 pub(crate) struct Ask<'a> {
     pub from: From<'a>,
@@ -38,6 +56,12 @@ pub(crate) struct Ask<'a> {
     pub height_m: f64,
     pub freeboard_m: f64,
     pub most: usize,
+    /// A search keeps to valleys within `within_m` of one of these.
+    pub near: Option<&'a [[f64; 2]]>,
+    pub within_m: f64,
+    /// The storm over each dam read, for what it and the dam giving way
+    /// send down the valley.
+    pub storm: Option<&'a DamStorm>,
     /// What was dug out or filled in, dams left out, on the world's radius.
     pub works: &'a dyn Fn(f64) -> Groundworks,
 }
@@ -54,6 +78,10 @@ fn lat_lon(d: [f64; 3]) -> [f64; 2] {
     ]
 }
 
+fn river_json(s: &sse_surface::atlas::valleys::Step) -> serde_json::Value {
+    serde_json::json!({"flow_m3_s": s.flow_m3_s, "fall": s.fall, "drains_m2": s.drains_m2})
+}
+
 /// The world a wall is asked of.
 struct Place<'a> {
     atlas: &'a Atlas,
@@ -64,12 +92,47 @@ struct Place<'a> {
     liquid_kg_m3: Option<f64>,
     height_m: f64,
     freeboard_m: f64,
+    /// What rains on each dam read, if anything does.
+    storm: Option<&'a DamStorm>,
 }
 
 /// A wall with what it holds.
 struct Dam {
     json: serde_json::Value,
     lake: Option<Lake>,
+}
+
+/// One flood as it is answered: its cuts, and the places asked about.
+fn flood_json(
+    sheet: &Sheet,
+    sections: &[Section],
+    places: &[[f64; 2]],
+    ground: &mut dyn FnMut([f64; 2]) -> f64,
+) -> serde_json::Value {
+    let ll = |p| lat_lon(sheet.dir(p));
+    let cuts: Vec<_> = sections
+        .iter()
+        .map(|s| {
+            serde_json::json!({
+                "at": ll(s.at), "left": ll(s.left), "right": ll(s.right),
+                "level_m": s.level_m, "deep_m": s.deep_m, "flow_m3_s": s.flow_m3_s,
+                "speed_m_s": s.speed_m_s, "along_m": s.along_m, "after_s": s.after_s,
+            })
+        })
+        .collect();
+    let places: Vec<_> = places
+        .iter()
+        .map(|p| {
+            let q = sheet.at(dir(p[0], p[1]));
+            flood::at(sections, q).map_or(serde_json::Value::Null, |(level_m, after_s)| {
+                serde_json::json!({
+                    "level_m": level_m, "after_s": after_s,
+                    "deep_m": (level_m - ground(q)).max(0.0),
+                })
+            })
+        })
+        .collect();
+    serde_json::json!({"cuts": cuts, "places": places})
 }
 
 impl Place<'_> {
@@ -94,9 +157,11 @@ impl Place<'_> {
             "foot_m": foot_m,
             "foot": lat_lon(sheet.dir(foot)),
         });
-        let flow = self.atlas.river_flow_at(sheet.dir(foot));
-        if let Some(q) = flow {
-            o["river"] = serde_json::json!({"flow_m3_s": q});
+        let river = self.atlas.river_course(sheet.dir(foot), 0.0, 1.0);
+        let river = river.first();
+        let flow = river.map(|r| r.flow_m3_s);
+        if let Some(r) = river {
+            o["river"] = river_json(r);
         }
         if let Some(l) = &lake {
             let mut lj = serde_json::json!({
@@ -137,8 +202,120 @@ impl Place<'_> {
                 lj["holds"] = h;
             }
             o["lake"] = lj;
+            if let Some(storm) = self.storm {
+                o["flood"] = self.flood(sheet, line, crest_m, l, storm)?;
+            }
         }
         Ok(Dam { json: o, lake })
+    }
+
+    /// What a storm sends over the wall, and what the lake does if the wall
+    /// gives way: how much, how deep down the valley, and when.
+    // plumbing: hands the lake's and the storm's numbers to the blocks, and reads a storm's round footprint.
+    fn flood(
+        &self,
+        sheet: &Sheet,
+        line: &[[f64; 2]],
+        crest_m: f64,
+        lake: &Lake,
+        storm: &DamStorm,
+    ) -> Result<serde_json::Value, Response> {
+        let law = |id: &str| sse_physics::law(id).map_err(|e| bad(e.to_string()));
+        let mut heights = self.atlas.heights(self.level);
+        let mut ground = |p: [f64; 2]| {
+            let d = sheet.dir(p);
+            self.works.over(d, heights.at(d))
+        };
+        let (foot, foot_m) = dam::foot(&mut ground, line);
+        let run_m = storm.run_m.unwrap_or(FLOOD_RUN_M).clamp(0.0, FLOOD_MOST_M);
+        let river = self
+            .atlas
+            .river_course(sheet.dir(foot), run_m, FLOOD_STEP_M);
+        let Some(first) = river.first() else {
+            return Ok(serde_json::json!({"why": "no river runs here"}));
+        };
+        let length_m: f64 = line.windows(2).map(|w| dam::apart(w[0], w[1])).sum();
+        let mut catchment = first.drains_m2;
+        if let Some(across) = storm.across_m {
+            catchment = catchment.min(0.25 * m::PI * across * across);
+        }
+        let course: Vec<Bed> = river
+            .iter()
+            .map(|s| Bed {
+                at: sheet.at(s.at),
+                floor_m: s.floor_m,
+                fall: s.fall,
+            })
+            .collect();
+        let speed = law("sse.surface.flood_speed")?;
+        let laws = |woods: f64| Laws {
+            speed: &speed,
+            gravity: self.gravity,
+            woods,
+        };
+        let woods = laws(storm.woods.unwrap_or(0.0).clamp(0.0, 1.0));
+        // How fast the storm's water comes down the valleys above: as fast
+        // as it leaves by the one below, which it takes the storm's flow to
+        // know.
+        let over_the_top = law("sse.surface.dam_overflow")?;
+        let (mut over, mut runs_m_s) = ([0.0; 4], 1.0);
+        for _ in 0..SPEED_ROUNDS {
+            over_the_top
+                .run_into(
+                    &[
+                        storm.rain_mm_day / 1000.0 / RAIN_DAY_S,
+                        runs_m_s,
+                        storm.lasts_s.unwrap_or(STORM_LASTS_S),
+                        catchment,
+                        lake.area_m2,
+                        (crest_m - lake.level_m).max(LEAST_FREEBOARD_M),
+                        length_m,
+                        self.gravity,
+                    ],
+                    &mut over,
+                )
+                .map_err(|e| bad(e.to_string()))?;
+            let q = first.flow_m3_s + over[1];
+            let near = &course[..course.len().min(3)];
+            match flood::down(&mut ground, near, Water::Steady(q), &woods).first() {
+                Some(s) => runs_m_s = s.speed_m_s,
+                None => break,
+            }
+        }
+        // The gap is as wide as the lake is against the wall, up to its top.
+        let face = flood::wet_face(&mut ground, line, lake.level_m);
+        let broken = law("sse.surface.dam_break")?;
+        let wave = |x: f64| {
+            let mut out = [0.0; 2];
+            let deep = lake.level_m - foot_m;
+            broken
+                .run_into(
+                    &[deep, face, lake.volume_m3, x.max(1.0), self.gravity],
+                    &mut out,
+                )
+                .map(|()| out)
+                .unwrap_or([0.0; 2])
+        };
+        let places = storm.places.as_deref().unwrap_or(&[]);
+        let mut o = serde_json::json!({
+            "land_m2": over[0],
+            "over_m3_s": over[1],
+            "over_deep_m": over[2],
+        });
+        if over[1] > 0.0 {
+            o["over_after_s"] = over[3].into();
+            // What goes over runs down with the river the outlets let by.
+            let q = first.flow_m3_s + over[1];
+            let s = flood::down(&mut ground, &course, Water::Steady(q), &woods);
+            o["spill"] = flood_json(sheet, &s, places, &mut ground);
+        }
+        let most = wave(1.0)[0];
+        o["break_m3_s"] = most.into();
+        // A wall of water takes the trees with it.
+        let fills = |x: f64| wave(x)[1];
+        let s = flood::down(&mut ground, &course, Water::Wave(most, &fills), &laws(0.0));
+        o["breaks"] = flood_json(sheet, &s, places, &mut ground);
+        Ok(o)
     }
 
     /// The shortest wall as high as asked near `at`, its height counted from
@@ -171,6 +348,7 @@ impl Place<'_> {
     }
 }
 
+// plumbing: geometry, which rivers lie within a distance of the places named (the angle between two directions).
 pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
     let on = |p: &[f64; 2]| (-90.0..=90.0).contains(&p[0]) && p[1].is_finite();
     if a.wall.is_some_and(|w| {
@@ -185,6 +363,28 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
         || !(a.freeboard_m >= 0.0 && a.freeboard_m < a.height_m)
     {
         return Err(bad("height_m above 0, and freeboard_m from 0 to under it"));
+    }
+    if a.near
+        .is_some_and(|n| n.is_empty() || n.len() > MOST_NEAR || !n.iter().all(on))
+        || !(a.within_m > 0.0 && a.within_m.is_finite())
+    {
+        return Err(bad(format!(
+            "near: 1 to {MOST_NEAR} [lat_deg, lon_deg]; within_m above 0"
+        )));
+    }
+    if a.storm.is_some_and(|s| {
+        !(s.rain_mm_day >= 0.0 && s.rain_mm_day.is_finite())
+            || [s.across_m, s.lasts_s]
+                .iter()
+                .flatten()
+                .any(|x| !(*x > 0.0 && x.is_finite()))
+            || s.places
+                .as_ref()
+                .is_some_and(|p| p.len() > MOST_NEAR || !p.iter().all(on))
+    }) {
+        return Err(bad(
+            "storm: rain_mm_day 0 or more, across_m and lasts_s above 0, places [lat_deg, lon_deg]",
+        ));
     }
     let (source, body, _, sv, _, _) = surveyed(a.from, None, a.quick)?;
     let layers = sv.atlas.layers().filter(|l| l.solid).ok_or_else(|| {
@@ -206,6 +406,7 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
         }),
         height_m: a.height_m,
         freeboard_m: a.freeboard_m,
+        storm: a.storm,
     };
     let mut why = None;
     let mut dams = vec![];
@@ -229,8 +430,20 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
             }
         }
     } else {
-        let steps = sv.atlas.deep_steps(a.height_m);
-        if steps.is_empty() {
+        // Beside places named, the hills round a shallow valley may hold a
+        // wall too: every river there is looked at.
+        let mut steps = match a.near {
+            Some(_) => sv.atlas.river_steps(),
+            None => sv.atlas.deep_steps(a.height_m),
+        };
+        let anywhere = !steps.is_empty();
+        if let Some(near) = a.near {
+            let near: Vec<[f64; 3]> = near.iter().map(|p| dir(p[0], p[1])).collect();
+            let far = m::cos((a.within_m / sv.atlas.radius_m).min(std::f64::consts::PI));
+            let by = |d: [f64; 3], q: &[f64; 3]| d[0] * q[0] + d[1] * q[1] + d[2] * q[2] >= far;
+            steps.retain(|s| near.iter().any(|q| by(s.at, q)));
+        }
+        if !anywhere {
             why = Some(format!(
                 "{} has no river valley {} m deep",
                 body.label, a.height_m
@@ -249,14 +462,16 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
             };
             let holds = |l: &Lake| !l.runs_on && l.level_m - l.foot_m >= HOLDS * a.height_m;
             if d.lake.as_ref().is_some_and(holds) {
-                d.json["river"] = serde_json::json!({"flow_m3_s": s.flow_m3_s, "fall": s.fall});
+                d.json["river"] = river_json(s);
                 dams.push(d.json);
             }
         }
         if dams.is_empty() && why.is_none() {
             why = Some(format!(
-                "no river valley on {} holds a wall {} m high",
-                body.label, a.height_m
+                "no river valley on {}{} holds a wall {} m high",
+                body.label,
+                if a.near.is_some() { " near there" } else { "" },
+                a.height_m
             ));
         }
     }

@@ -230,6 +230,8 @@ mod sky_nebulae;
 mod sky_nebulae_tests;
 #[cfg(test)]
 mod sky_parts_tests;
+#[cfg(test)]
+mod sky_seat_tests;
 mod slot;
 #[cfg(test)]
 mod slot_tests;
@@ -295,6 +297,9 @@ mod working_tests;
 mod world_chains;
 #[cfg(test)]
 mod world_chains_tests;
+mod world_date;
+#[cfg(test)]
+mod world_date_tests;
 mod world_stack;
 #[cfg(test)]
 mod world_stack_tests;
@@ -1575,11 +1580,12 @@ pub(crate) fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::A
 
 /// The blocks the kernel adds to the library: the logic set (J2:
 /// `logic.*`, `world.*`, `chance.*`) and the code blocks of crates above
-/// the physics (CB2: the climate's stages, `sse.climate.*`; ND2: light on a
-/// wire, `sse_light::blocks`).
+/// the physics (CB2: the climate's stages, `sse.climate.*`; RB6w: the
+/// weather's, `sse.weather.*`; ND2: light on a wire, `sse_light::blocks`).
 pub(crate) fn kernel_blocks(r: &mut sse_flow::AtomRegistry) {
     sse_logic::register(r);
     sse_climate::stages::register(r);
+    sse_weather::stages::register(r);
     sse_light::blocks::register(r);
 }
 
@@ -2821,7 +2827,7 @@ impl Kernel {
             };
             let p = &ev.params;
             let mid = 0.5 * (from_myr + to_myr);
-            let (blo, bhi) = ev.tree_box();
+            let (blo, bhi) = ev.tree_box(mid);
             let (lo, hi, sphere) = match (centre_pc, radius_pc) {
                 (Some(c), Some(r)) if r > 0.0 && r.is_finite() => {
                     let g = ev.to_grid(c, mid);
@@ -3627,7 +3633,7 @@ impl Kernel {
             refused: r.refused,
             clouds: r.clouds,
             dust: r.dust,
-            frame: frame::drawn(&u.seed, &a)?.json(),
+            frame: frame::of(&u.seed, &a)?.json(),
         })
     }
 

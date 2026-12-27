@@ -264,7 +264,8 @@ fn craters_and_rocks_are_found_by_key_and_empty_cells_are_refused() {
             let mut read = None;
             let mut out = vec![];
             for class in 6..11u32 {
-                let mid = 1u32 << (base + class - 1);
+                // A sample in from the tile's edge: a cell may read the sample beside its own.
+                let mid = (1u32 << (base + class - 1)) + (1 << class);
                 for i in 0..900 {
                     let key = [0, base + class, mid + i % 30, mid + i / 30];
                     let c = RockCell::of(key, g.floor_level, samples).unwrap();

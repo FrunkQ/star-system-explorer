@@ -8,6 +8,7 @@ crates/sse-climate/src/ebm.rs::insolation sse.climate.insolation the daily mean 
 crates/sse-climate/src/ebm.rs::sea_ice_share sse.climate.sea_ice_share runs the block through ice_share_about
 crates/sse-codes/src/plan.rs::luminosity sse.star.luminosity runs sse.star.ms_luminosity
 crates/sse-codes/src/plan.rs::optical_depth sse.gas.optical_depth runs sse.climate.infrared_optical_depth through sse_physics::warmth
+crates/sse-cosmos/src/arms.rs::reading sse.range.reading what a disc's arms are at a date; the block says whether a weapon's or signal's energy is enough
 crates/sse-cosmos/src/cosmology.rs::collapse_redshift sse.web.feeding_ends the collapse threshold 1.686, when a patch falls in; the block is when the tide starves one
 crates/sse-cosmos/src/epochs.rs::ionised_fraction sse.web.feeding_ends the collapse threshold 1.686 in the share of matter fallen in; the block is when the tide starves a halo
 crates/sse-cosmos/src/haloes.rs::bin_table sse.web.feeding_ends the collapse threshold 1.686 in the count of haloes; the block is when the tide starves one
@@ -61,4 +62,8 @@ crates/sse-cosmos/src/remains.rs::shells sse.galaxy.stream_crossings only turns 
 crates/sse-cosmos/src/remains.rs::strand sse.galaxy.stream_crossings turns the block's 80 percent width into a spread; the crossings come from the block, run through its held laws
 crates/sse-cosmos/src/remains.rs::threads sse.galaxy.stream_crossings turns the block's 80 percent width into a spread, as `strand` does; the crossings come from the block, run through its held laws
 crates/sse-nav/src/lib.rs::reserve sse.base.reserve the default share of propellant a craft holds back, a number; nothing kept in tanks
+crates/sse-climate/src/air_heat.rs::adiabat_top sse.weather.adiabat_top steps up in metres through air whose heat capacity changes with temperature, to a height; the block gives a pressure on one dry adiabat
+crates/sse-surface/src/survey.rs::day_hours sse.weather.thunder_heard the hours in a year by chance; it reads a locked world's day off its orbit
+crates/sse-weather/src/eddies.rs::speed sse.convection.speed runs sse.weather.cascade_speed, the wind round an eddy of one size
+crates/sse-weather/src/formations.rs::speed sse.convection.speed the length of a wind's two parts, geometry
 crates/sse-weather/src/eddies.rs::convected_flux sse.dynamo.convected_flux runs sse.weather.plume_count

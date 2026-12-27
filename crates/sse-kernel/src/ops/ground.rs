@@ -194,12 +194,17 @@ impl Kernel {
             quick,
             limit,
             register,
+            starlight,
+            sea_left,
+            air_left,
+            steam_pa,
         }: args::SurveySurface,
     ) -> Result<Response, Response> {
         let tiles = tiles.unwrap_or_default();
         let register = register.unwrap_or(true);
         let quick = quick.unwrap_or(false);
         let limit = limit.unwrap_or(200) as usize;
+        let date = crate::world_date::WorldDate::new(starlight, sea_left, air_left, steam_pa)?;
         let w = self.world_ask(fixture, system, body, at_s)?;
         let survey = survey::survey_surface(survey::Request {
             from: self.world_from(&w),
@@ -208,6 +213,7 @@ impl Kernel {
             quick,
             limit,
             register,
+            date,
             reference: &self.observe.reference,
         })?;
         Ok(Response::SurfaceSurveyed { survey })
@@ -285,6 +291,8 @@ impl Kernel {
             suppose,
             starlight,
             sea_left,
+            air_left,
+            steam_pa,
         }: args::ReadLivingCover,
     ) -> Result<Response, Response> {
         let tiles = tiles.unwrap_or_default();
@@ -311,7 +319,7 @@ impl Kernel {
             packed: packed.unwrap_or(true),
             points: &points,
             suppose: suppose.unwrap_or(false),
-            date: living::DateAsk::new(starlight, sea_left)?,
+            date: crate::world_date::WorldDate::new(starlight, sea_left, air_left, steam_pa)?,
         })?;
         Ok(Response::LivingRead { living })
     }
@@ -352,6 +360,9 @@ impl Kernel {
             height_m,
             freeboard_m,
             most,
+            near,
+            within_m,
+            storm,
         }: args::ReadDams,
     ) -> Result<Response, Response> {
         let w = self.world_ask(fixture, system, body, at_s)?;
@@ -365,6 +376,9 @@ impl Kernel {
             height_m: height_m.unwrap_or(dams::HEIGHT_M),
             freeboard_m: freeboard_m.unwrap_or(sse_record::groundworks::FREEBOARD_M),
             most: most.unwrap_or(6) as usize,
+            near: near.as_deref(),
+            within_m: within_m.unwrap_or(dams::WITHIN_M),
+            storm: storm.as_ref(),
             works: &works,
         })?;
         Ok(Response::DamsRead { dams })

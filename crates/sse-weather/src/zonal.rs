@@ -136,6 +136,7 @@ impl ZonalBlock {
         self.liquid(c).map(|s| s.condensed_kg_m3).unwrap_or(1000.0)
     }
 
+    // plumbing: a track drifting with the climate's wind, step by step round the sphere.
     /// The drawn cyclones alive on a date, before pins.
     pub fn drawn(&self, c: &Conditions, date: Date) -> Vec<WeatherSystem> {
         let st = &self.z.storms;
@@ -347,9 +348,7 @@ impl ZonalBlock {
         }
         if here("order-calm") {
             for l in layers.iter_mut() {
-                let v = m::sqrt(l.wind_m_s[0] * l.wind_m_s[0] + l.wind_m_s[1] * l.wind_m_s[1]);
-                let k = if v > 1.0 { 1.0 / v } else { 1.0 };
-                l.wind_m_s = [k * l.wind_m_s[0], k * l.wind_m_s[1]];
+                l.wind_m_s = crate::formations::light_air(l.wind_m_s);
                 l.turbulence = 0.0;
             }
         }

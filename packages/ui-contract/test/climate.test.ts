@@ -23,7 +23,7 @@ test("the climate's bands gather into six 30° belts, north first, weighted by a
 });
 
 test("regime and extrapolation words", () => {
-  assert.equal(regimeWords("earth-like"), "Earth-like");
+  assert.equal(regimeWords("earth-like"), "Earth-like winds");
   assert.equal(regimeWords("airless"), "Airless");
   assert.equal(regimeWords("tidally-locked"), "Tidally locked");
   assert.ok(isExtrapolation("pressure 90 bar is outside the tested range (0.006 to 10 bar): an extrapolation"));

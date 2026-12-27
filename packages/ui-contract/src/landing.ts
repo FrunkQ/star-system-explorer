@@ -213,7 +213,7 @@ export interface BuiltFrom {
   seed?: number;
   overrides?: Json;
   build?: Json;
-  /** The parts it uses that the app's own parts pack does not have, so every screen can draw it. */
+  /** The parts it is made of that a pack of the campaign's brings (or lays over a base part): a seat reads no packs. */
   parts?: Json[];
 }
 
@@ -225,6 +225,11 @@ export interface LandingBuilt {
   lon_deg: number;
   /** What brought it down, when it lies there a wreck. */
   wrecked?: string;
+  /** Which way it is turned, degrees clockwise from north, and how much of a wreck is in the ground (0 to 1). */
+  faces_deg?: number;
+  buried?: number;
+  /** Only the game master knows of it: never sent to a seat. */
+  gm_only?: boolean;
   model: BuiltFrom;
 }
 
@@ -281,6 +286,8 @@ export interface LandingShow {
   world: LandingWorld;
   /** GD1: the date the GM looks ahead to, as this world sees its star and has its sea then (world-then.ts). Absent: today. */
   then?: import("./world-then.ts").WorldAtDate | null;
+  /** GD2: what the GM's screen read of the ground's air at that date (renderer ground-then.ts `ThenAir`): its warmth, pressure and optics, and whether its plants burn. */
+  then_air?: { t_k: number; pressure_bar: number; air: LandingWorld["air"]; burning: boolean } | null;
   /** What stands on the ground round the site, for each seat to draw. */
   built?: LandingBuilt[];
   /** What was dug out or filled in here, in the order made, as players are told of it. */

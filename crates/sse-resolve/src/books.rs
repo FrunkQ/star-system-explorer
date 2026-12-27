@@ -16,6 +16,9 @@
 //! zero; every other stock may not.
 
 use crate::level::Levels;
+use serde::{Deserialize, Serialize};
+use sse_chronicle::{Event, Payload};
+use sse_core::cbor::Value;
 use sse_core::math as m;
 use sse_core::Address;
 use std::collections::{BTreeMap, BTreeSet};
@@ -245,5 +248,188 @@ impl Counter {
         let add = whole - self.counted;
         self.counted = whole;
         add
+    }
+}
+
+/// The event a page of books is kept as.
+pub const BOOKS_PAGE: &str = "books.page";
+
+/// Books as one table, for keeping in a chronicle: who holds an account and
+/// what it opened with, then a row a transfer in date order. Names are said
+/// once and rows point at them, so a galaxy's thousands of lines stay small.
+/// Nothing in it knows what level it is for.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Page {
+    pub stocks: Vec<String>,
+    pub flows: Vec<String>,
+    pub accounts: Vec<PageAccount>,
+    /// Date (seconds from the universe's origin), flow, from, to, then an
+    /// amount a stock, the numbers after the date being places in the lists.
+    pub rows: Vec<(i64, u32, u32, u32, Vec<i64>)>,
+}
+
+/// One account of a page.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PageAccount {
+    pub at: Address,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub entry: String,
+    /// What it opened with, an amount a stock; none for one that only
+    /// receives.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opened: Option<Vec<i64>>,
+}
+
+impl Page {
+    pub fn is_empty(&self) -> bool {
+        self.accounts.is_empty()
+    }
+
+    /// The books it holds, or why it is not a page.
+    pub fn books(&self) -> Result<Books, String> {
+        let amounts = |v: &Vec<i64>| -> Result<Amounts, String> {
+            if v.len() != self.stocks.len() {
+                return Err(format!(
+                    "{} amounts for {} stocks",
+                    v.len(),
+                    self.stocks.len()
+                ));
+            }
+            Ok(self.stocks.iter().cloned().zip(v.iter().copied()).collect())
+        };
+        let account = |i: u32| {
+            self.accounts
+                .get(i as usize)
+                .map(|a| Account::new(&a.at, &a.entry))
+                .ok_or_else(|| format!("no account {i} on the page"))
+        };
+        let mut out = Books::new();
+        for (i, a) in self.accounts.iter().enumerate() {
+            if let Some(v) = &a.opened {
+                out.open(account(i as u32)?, amounts(v)?)?;
+            }
+        }
+        for (at_s, flow, from, to, v) in &self.rows {
+            out.post(Transfer {
+                at_s: *at_s,
+                flow: self
+                    .flows
+                    .get(*flow as usize)
+                    .cloned()
+                    .ok_or_else(|| format!("no flow {flow} on the page"))?,
+                from: account(*from)?,
+                to: account(*to)?,
+                amounts: amounts(v)?,
+            })?;
+        }
+        Ok(out)
+    }
+
+    /// The event that keeps it, for the caller to stamp, date and cause: on
+    /// a branch it goes if the branch is thrown away and stays if it is kept.
+    pub fn payload(&self) -> Payload {
+        // Built value by value: a date is past 2^53 and would lose its last
+        // digits on the way through a JSON number.
+        let int = |n: i64| Value::Int(i128::from(n));
+        let ints = |v: &[i64]| Value::Array(v.iter().map(|n| int(*n)).collect());
+        let texts = |v: &[String]| Value::Array(v.iter().cloned().map(Value::Text).collect());
+        let map = |v: Vec<(&str, Value)>| {
+            Value::Map(v.into_iter().map(|(k, x)| (k.to_string(), x)).collect())
+        };
+        let account = |a: &PageAccount| {
+            let mut v = vec![("at", Value::Text(a.at.to_string()))];
+            if !a.entry.is_empty() {
+                v.push(("entry", Value::Text(a.entry.clone())));
+            }
+            if let Some(o) = &a.opened {
+                v.push(("opened", ints(o)));
+            }
+            map(v)
+        };
+        let row = |(at_s, flow, from, to, v): &(i64, u32, u32, u32, Vec<i64>)| {
+            let place = |n: &u32| int(i64::from(*n));
+            Value::Array(vec![
+                int(*at_s),
+                place(flow),
+                place(from),
+                place(to),
+                ints(v),
+            ])
+        };
+        Payload {
+            data: Some(map(vec![
+                ("stocks", texts(&self.stocks)),
+                ("flows", texts(&self.flows)),
+                (
+                    "accounts",
+                    Value::Array(self.accounts.iter().map(account).collect()),
+                ),
+                ("rows", Value::Array(self.rows.iter().map(row).collect())),
+            ])),
+            ..Default::default()
+        }
+    }
+
+    /// The page an event keeps, if it keeps one.
+    pub fn of_event(e: &Event) -> Result<Option<Page>, String> {
+        if e.body.kind != BOOKS_PAGE {
+            return Ok(None);
+        }
+        let data = e
+            .body
+            .payload
+            .data
+            .as_ref()
+            .ok_or("a books page with no data")?;
+        serde_json::to_value(data)
+            .and_then(serde_json::from_value)
+            .map(Some)
+            .map_err(|x| format!("books page: {x}"))
+    }
+}
+
+impl Books {
+    /// These books as one page.
+    pub fn page(&self) -> Page {
+        let accounts: Vec<&Account> = self.accounts().into_iter().collect();
+        let stocks: BTreeSet<&String> = self
+            .opened
+            .values()
+            .chain(self.transfers.keys().map(|t| &t.amounts))
+            .flat_map(BTreeMap::keys)
+            .collect();
+        let flows: BTreeSet<&String> = self.transfers.keys().map(|t| &t.flow).collect();
+        let row = |a: &Amounts| -> Vec<i64> {
+            stocks
+                .iter()
+                .map(|s| a.get(*s).copied().unwrap_or(0))
+                .collect()
+        };
+        let place = |a: &Account| accounts.binary_search(&a).unwrap_or(0) as u32;
+        Page {
+            rows: self
+                .transfers()
+                .map(|t| {
+                    let flow = flows.iter().position(|f| **f == t.flow).unwrap_or(0);
+                    (
+                        t.at_s,
+                        flow as u32,
+                        place(&t.from),
+                        place(&t.to),
+                        row(&t.amounts),
+                    )
+                })
+                .collect(),
+            accounts: accounts
+                .iter()
+                .map(|a| PageAccount {
+                    at: a.at.clone(),
+                    entry: a.entry.clone(),
+                    opened: self.opened.get(*a).map(&row),
+                })
+                .collect(),
+            stocks: stocks.iter().map(|s| s.to_string()).collect(),
+            flows: flows.iter().map(|s| s.to_string()).collect(),
+        }
     }
 }

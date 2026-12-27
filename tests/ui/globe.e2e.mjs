@@ -112,7 +112,7 @@ try {
     const why = gm.locator("[data-climate-why]");
     await why.waitFor({ timeout: 20000 });
     assert.equal(await why.getAttribute("data-climate-why"), "earth-like");
-    assert.equal(await gm.locator("[data-climate-label]").innerText(), "Earth-like");
+    assert.equal(await gm.locator("[data-climate-label]").innerText(), "Earth-like winds");
     assert.equal(await why.locator("[data-climate-belts] tbody tr").count(), 6, "six 30° belts");
     assert.match(await why.locator("[data-climate-belts]").innerText(), /Equator to 30° N\s+\d+ °C/);
     assert.ok((await why.locator("[data-climate-lines] li").count()) > 0, "the kernel's why lines");
