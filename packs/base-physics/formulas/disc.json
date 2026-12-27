@@ -1,0 +1,1638 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.disc",
+ "about": "The disc a star is born in: how it is made up, how warm and thick it is, how it spreads and clears. Every law formation's discs run (package RB6).",
+ "atoms": [
+  {
+   "id": "sse.disc.solids_mix",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "metallicity",
+     "letter": "f"
+    },
+    {
+     "port": "alpha_enhancement",
+     "letter": "al"
+    },
+    {
+     "port": "carbon_to_oxygen",
+     "letter": "co"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "metal",
+     "letter": "Xm"
+    },
+    {
+     "port": "rock",
+     "letter": "Xr"
+    },
+    {
+     "port": "carbon",
+     "letter": "Xc"
+    },
+    {
+     "port": "water",
+     "letter": "Xw"
+    },
+    {
+     "port": "co2",
+     "letter": "Xd"
+    },
+    {
+     "port": "co",
+     "letter": "Xo"
+    }
+   ],
+   "params": [
+    {
+     "param": "solar_metal",
+     "letter": "m0",
+     "default": 0.0018,
+     "range": [
+      0,
+      0.1
+     ],
+     "description": "iron and nickel in the Sun's birth mix, by mass"
+    },
+    {
+     "param": "solar_rock",
+     "letter": "r0",
+     "default": 0.0035,
+     "range": [
+      0,
+      0.1
+     ],
+     "description": "silicates and oxides in the Sun's birth mix, by mass"
+    },
+    {
+     "param": "solar_carbon",
+     "letter": "c0",
+     "default": 0.001,
+     "range": [
+      0,
+      0.1
+     ],
+     "description": "refractory carbon in the Sun's birth mix, by mass"
+    },
+    {
+     "param": "solar_water",
+     "letter": "w0",
+     "default": 0.0045,
+     "range": [
+      0,
+      0.1
+     ],
+     "description": "water in the Sun's birth mix, by mass"
+    },
+    {
+     "param": "solar_co2",
+     "letter": "d0",
+     "default": 0.0008,
+     "range": [
+      0,
+      0.1
+     ],
+     "description": "carbon dioxide in the Sun's birth mix, by mass"
+    },
+    {
+     "param": "solar_co",
+     "letter": "o0",
+     "default": 0.0022,
+     "range": [
+      0,
+      0.1
+     ],
+     "description": "carbon monoxide in the Sun's birth mix, by mass"
+    },
+    {
+     "param": "solar_carbon_to_oxygen",
+     "letter": "co0",
+     "default": 0.55,
+     "range": [
+      0.1,
+      2
+     ],
+     "description": "carbon atoms for each oxygen atom in the Sun"
+    },
+    {
+     "param": "oxygen_lock",
+     "letter": "l",
+     "default": 0.6,
+     "range": [
+      0,
+      5
+     ],
+     "description": "how fast extra carbon locks oxygen away from water (first order, after Oberg et al. 2011 figure 2)"
+    },
+    {
+     "param": "most_water",
+     "letter": "wm",
+     "default": 1.5,
+     "range": [
+      1,
+      5
+     ],
+     "description": "the most water a carbon-poor cloud makes, against the Sun's share"
+    }
+   ],
+   "references": [
+    "Oberg, K. I., Murray-Clay, R. and Bergin, E. A. 2011, ApJL 743, L16: H2O 135 K, CO2 47 K, CO 20 K. doi:10.1088/2041-8205/743/1/L16",
+    "Asplund, M. et al. 2009, ARA&A 47, 481: the Sun's birth mix, Z = 0.0142. https://ui.adsabs.harvard.edu/abs/2009ARA%26A..47..481A"
+   ],
+   "shown": "X = X☉ 10^[Fe/H], times 10^[α/Fe] for rock and water, times (C/O)/(C/O)☉ for carbon",
+   "equation": {
+    "name": "How much of each solid a star's birth cloud carries",
+    "formula": "z = 10 ^ f\ne = 10 ^ al\nc = co / co0\nw = clamp(1 - l * (co - co0), 0, wm)\nXm = m0 * z\nXr = r0 * z * e\nXc = c0 * z * c\nXw = w0 * z * e * w\nXd = d0 * z * c\nXo = o0 * z * c",
+    "inputs": {
+     "f": {
+      "kind": "star.metallicity_dex",
+      "unit": "1",
+      "name": "iron against the Sun, a power of ten"
+     },
+     "al": {
+      "kind": "star.alpha_enhancement_dex",
+      "unit": "1",
+      "name": "oxygen, magnesium and silicon against iron, a power of ten"
+     },
+     "co": {
+      "kind": "star.carbon_to_oxygen",
+      "unit": "1",
+      "name": "carbon atoms for each oxygen atom"
+     },
+     "m0": {
+      "kind": "model.solar_metal",
+      "unit": "1",
+      "name": "iron and nickel in the Sun's birth mix, by mass"
+     },
+     "r0": {
+      "kind": "model.solar_rock",
+      "unit": "1",
+      "name": "silicates and oxides in the Sun's birth mix, by mass"
+     },
+     "c0": {
+      "kind": "model.solar_carbon",
+      "unit": "1",
+      "name": "refractory carbon in the Sun's birth mix, by mass"
+     },
+     "w0": {
+      "kind": "model.solar_water",
+      "unit": "1",
+      "name": "water in the Sun's birth mix, by mass"
+     },
+     "d0": {
+      "kind": "model.solar_co2",
+      "unit": "1",
+      "name": "carbon dioxide in the Sun's birth mix, by mass"
+     },
+     "o0": {
+      "kind": "model.solar_co",
+      "unit": "1",
+      "name": "carbon monoxide in the Sun's birth mix, by mass"
+     },
+     "co0": {
+      "kind": "model.solar_carbon_to_oxygen",
+      "unit": "1",
+      "name": "carbon atoms for each oxygen atom in the Sun"
+     },
+     "l": {
+      "kind": "model.oxygen_lock",
+      "unit": "1",
+      "name": "how fast extra carbon locks oxygen away from water"
+     },
+     "wm": {
+      "kind": "model.most_water",
+      "unit": "1",
+      "name": "the most water a carbon-poor cloud makes, against the Sun's share"
+     }
+    },
+    "outputs": {
+     "Xm": {
+      "kind": "disc.metal_share",
+      "unit": "1",
+      "name": "iron and nickel, share of the gas by mass"
+     },
+     "Xr": {
+      "kind": "disc.rock_share",
+      "unit": "1",
+      "name": "silicates and oxides, share of the gas by mass"
+     },
+     "Xc": {
+      "kind": "disc.carbon_share",
+      "unit": "1",
+      "name": "soot and tars, share of the gas by mass"
+     },
+     "Xw": {
+      "kind": "disc.water_share",
+      "unit": "1",
+      "name": "water, share of the gas by mass"
+     },
+     "Xd": {
+      "kind": "disc.co2_share",
+      "unit": "1",
+      "name": "carbon dioxide, share of the gas by mass"
+     },
+     "Xo": {
+      "kind": "disc.co_share",
+      "unit": "1",
+      "name": "carbon monoxide, share of the gas by mass"
+     }
+    },
+    "source": {
+     "text": "Oberg, K. I., Murray-Clay, R. and Bergin, E. A. 2011, ApJL 743, L16: H2O 135 K, CO2 47 K, CO 20 K",
+     "doi": "10.1088/2041-8205/743/1/L16",
+     "where": "the carriers of carbon and oxygen, figure 2"
+    },
+    "explain": {
+     "curious": "Stars born from richer gas have more to build planets with; stars rich in carbon make drier ones.",
+     "science": "Metals follow iron; oxygen's carriers follow the alpha elements too; carbon's carriers follow C/O. Extra carbon takes oxygen into carbon monoxide, which leaves less for water."
+    },
+    "examples": [
+     {
+      "f": 0.1,
+      "al": 0.05,
+      "co": 0.6,
+      "Xm": 0.0022660657412295012,
+      "Xr": 0.00494388140617964,
+      "Xc": 0.0013733731765027278,
+      "Xw": 0.006165726382278322,
+      "Xd": 0.0010986985412021824,
+      "Xo": 0.0030214209883060016
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.disc.irradiation_temperature",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "host_luminosity",
+     "letter": "L"
+    },
+    {
+     "port": "host_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "params": [
+    {
+     "param": "temperature_at_1au",
+     "letter": "T1",
+     "default": 150.0,
+     "range": [
+      10,
+      1000
+     ],
+     "description": "warmth at 1 au round the Sun, K"
+    }
+   ],
+   "positive": [
+    {
+     "port": "distance",
+     "says": "distance"
+    },
+    {
+     "port": "host_mass",
+     "says": "host mass"
+    }
+   ],
+   "references": [
+    "Chiang, E. I. and Goldreich, P. 1997, ApJ 490, 368, eq. 12a: passive flared disc interior, T = 150 K (r / 1 AU)^-3/7 (L / L_sun)^2/7 (M / M_sun)^-1/7. doi:10.1086/304869"
+   ],
+   "shown": "T = 150 K (r/au)^(−3/7) (L/L☉)^(2/7) (M/M☉)^(−1/7)",
+   "equation": {
+    "name": "How warm starlight keeps a planet-forming disc",
+    "formula": "T = T1 * a ^ (-3 / 7) * L ^ (2 / 7) * M ^ (-1 / 7)",
+    "inputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out, in astronomical units"
+     },
+     "L": {
+      "kind": "star.luminosity_suns",
+      "unit": "1",
+      "name": "the light of the star or stars inside, in Suns"
+     },
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "T1": {
+      "kind": "model.disc_temperature_at_1au",
+      "unit": "K",
+      "name": "warmth at 1 au round the Sun, K"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "disc.irradiation_temperature",
+      "unit": "K",
+      "name": "how warm starlight alone keeps the middle of the disc"
+     }
+    },
+    "source": {
+     "text": "Chiang, E. I. and Goldreich, P. 1997, ApJ 490, 368, eq. 12a: passive flared disc interior, T = 150 K (r / 1 AU)^-3/7 (L / L_sun)^2/7 (M / M_sun)^-1/7",
+     "doi": "10.1086/304869",
+     "where": "eq. 12a"
+    },
+    "explain": {
+     "curious": "A disc flares like a bowl, so its far parts still catch starlight and stay a little warmer than you might expect.",
+     "science": "A passive disc in vertical balance flares, and catches light at a grazing angle that grows outward; that gives T ∝ r^(−3/7)."
+    },
+    "examples": [
+     {
+      "a": 5.2,
+      "L": 1.2,
+      "M": 1.0,
+      "T": 77.95713973375038
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.disc.midplane_temperature",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "irradiation_temperature",
+     "letter": "Ti"
+    },
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "accretion_rate",
+     "letter": "Md"
+    },
+    {
+     "port": "gas_column",
+     "letter": "S"
+    },
+    {
+     "port": "opacity",
+     "letter": "k0"
+    },
+    {
+     "port": "dust_share",
+     "letter": "X"
+    },
+    {
+     "port": "solar_dust_share",
+     "letter": "X0"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "constants": {
+    "G": "constants/G",
+    "sigma": "constants/sigma_SB",
+    "au": "sheet/au",
+    "Ms": "sheet/M_sun",
+    "yr": "sheet/yr_julian"
+   },
+   "positive": [
+    {
+     "port": "distance",
+     "says": "distance"
+    }
+   ],
+   "references": [
+    "Mori, S. et al. 2019: midplane temperature of an accreting, irradiated disc (after Hubeny 1990). https://arxiv.org/abs/1901.06921"
+   ],
+   "shown": "T⁴ = T_irr⁴ + ¾ τ T_eff⁴,  T_eff⁴ = 3 G M Ṁ / (8π σ r³),  τ = ½ κ Σ",
+   "equation": {
+    "name": "How warm the middle of a planet-forming disc is",
+    "formula": "r = a * au\nmd = Md * Ms / yr\nTe4 = 3 * G * M * Ms * md / (8 * pi * sigma * r * r * r)\nk = k0 * X / X0\ntau = 1 / 2 * k * S\nTa4 = 3 / 4 * tau * Te4\nT = (Ti * Ti * Ti * Ti + Ta4) ^ (1 / 4)",
+    "inputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out, in astronomical units"
+     },
+     "Ti": {
+      "kind": "disc.irradiation_temperature",
+      "unit": "K",
+      "name": "how warm starlight alone keeps the middle of the disc"
+     },
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "Md": {
+      "kind": "disc.accretion_rate",
+      "unit": "1",
+      "name": "gas flowing onto the star, in solar masses a year"
+     },
+     "S": {
+      "kind": "disc.gas_column_cgs",
+      "unit": "1",
+      "name": "gas above and below each square centimetre, in grams"
+     },
+     "k0": {
+      "kind": "disc.opacity_cgs",
+      "unit": "1",
+      "name": "how well the dusty gas blocks heat at the Sun’s dust share, in cm2/g"
+     },
+     "X": {
+      "kind": "disc.dust_share",
+      "unit": "1",
+      "name": "metal and rock dust, share of the gas by mass"
+     },
+     "X0": {
+      "kind": "disc.dust_share",
+      "unit": "1",
+      "name": "the same for the Sun’s mix"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "sigma": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "Stefan-Boltzmann constant"
+     },
+     "au": {
+      "kind": "constant.au",
+      "unit": "m",
+      "name": "astronomical unit"
+     },
+     "Ms": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "yr": {
+      "kind": "constant.yr_julian",
+      "unit": "s",
+      "name": "a Julian year"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "disc.midplane_temperature",
+      "unit": "K",
+      "name": "how warm the middle of the disc is"
+     }
+    },
+    "source": {
+     "text": "Mori, S. et al. 2019: midplane temperature of an accreting, irradiated disc (after Hubeny 1990)",
+     "url": "https://arxiv.org/abs/1901.06921",
+     "where": "the midplane temperature"
+    },
+    "explain": {
+     "curious": "Close to a young star the falling gas rubs itself hot enough to melt rock; far out only starlight warms it.",
+     "science": "Accretion heat leaves through an optically thick column, so the middle is hotter than the face by ¾ τ; starlight adds as a fourth power."
+    },
+    "examples": [
+     {
+      "a": 1.0,
+      "Ti": 150.0,
+      "M": 1.0,
+      "Md": 1e-08,
+      "S": 500.0,
+      "k0": 3.0,
+      "X": 0.0053,
+      "X0": 0.0053,
+      "T": 416.46177225867405
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.disc.local_gas",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "distance",
+     "letter": "a"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "sound_speed_squared",
+     "letter": "c2"
+    },
+    {
+     "port": "thickness",
+     "letter": "h"
+    },
+    {
+     "port": "orbital_rate",
+     "letter": "w"
+    }
+   ],
+   "constants": {
+    "kB": "constants/k_B",
+    "NA": "sheet/N_A",
+    "G": "constants/G",
+    "au": "sheet/au",
+    "Ms": "sheet/M_sun"
+   },
+   "params": [
+    {
+     "param": "mean_weight",
+     "letter": "mu",
+     "default": 2.34,
+     "range": [
+      1,
+      5
+     ],
+     "description": "mean weight of a gas particle in the disc, hydrogen and helium, in hydrogen atoms"
+    },
+    {
+     "param": "hydrogen_molar_mass",
+     "letter": "A",
+     "default": 0.001008,
+     "range": [
+      0.0001,
+      0.1
+     ],
+     "description": "molar mass of hydrogen atoms, kg/mol"
+    }
+   ],
+   "positive": [
+    {
+     "port": "distance",
+     "says": "distance"
+    },
+    {
+     "port": "host_mass",
+     "says": "host mass"
+    }
+   ],
+   "references": [
+    "Mori, S. et al. 2019: midplane temperature of an accreting, irradiated disc (after Hubeny 1990). https://arxiv.org/abs/1901.06921"
+   ],
+   "shown": "h = c_s / v_K,  c_s = √(k_B T / μ m_H),  Ω = √(G M / r³)",
+   "equation": {
+    "name": "Sound speed, orbit speed and thickness of a disc's gas",
+    "formula": "c2 = kB * T / (mu * (A / NA))\ncs = sqrt(c2)\nvk = sqrt(G * M * Ms / (a * au))\nh = cs / vk\nr = a * au\nw = sqrt(G * M * Ms / (r * r * r))",
+    "inputs": {
+     "T": {
+      "kind": "disc.midplane_temperature",
+      "unit": "K",
+      "name": "how warm the middle of the disc is"
+     },
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out, in astronomical units"
+     },
+     "kB": {
+      "kind": "constant.k_B",
+      "unit": "J K-1",
+      "name": "Boltzmann constant"
+     },
+     "NA": {
+      "kind": "constant.N_A",
+      "unit": "mol-1",
+      "name": "Avogadro constant"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "au": {
+      "kind": "constant.au",
+      "unit": "m",
+      "name": "astronomical unit"
+     },
+     "Ms": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "mu": {
+      "kind": "model.mean_weight",
+      "unit": "1",
+      "name": "mean weight of a gas particle in the disc, hydrogen and helium, in hydrogen atoms"
+     },
+     "A": {
+      "kind": "model.hydrogen_molar_mass",
+      "unit": "kg mol-1",
+      "name": "molar mass of hydrogen atoms, kg/mol"
+     }
+    },
+    "outputs": {
+     "c2": {
+      "kind": "disc.sound_speed_squared",
+      "unit": "m2 s-2",
+      "name": "the square of the speed of sound in the gas"
+     },
+     "h": {
+      "kind": "disc.thickness",
+      "unit": "1",
+      "name": "half thickness of the disc over its distance out"
+     },
+     "w": {
+      "kind": "disc.orbital_rate",
+      "unit": "s-1",
+      "name": "how fast it goes round, radians a second"
+     }
+    },
+    "source": {
+     "text": "Mori, S. et al. 2019: midplane temperature of an accreting, irradiated disc (after Hubeny 1990)",
+     "url": "https://arxiv.org/abs/1901.06921",
+     "where": "the standard vertical balance of a thin disc"
+    },
+    "explain": {
+     "curious": "Planet-forming discs are thin: about as thick, for their width, as a vinyl record is for its own.",
+     "science": "Pressure holds the gas up against the star's pull; the half thickness is the sound speed over the orbital speed."
+    },
+    "examples": [
+     {
+      "T": 280.0,
+      "M": 1.0,
+      "a": 1.0,
+      "c2": 986996.9869602612,
+      "h": 0.03335529626537122,
+      "w": 1.990983674453926e-07
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.disc.viscous_time",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "viscosity",
+     "letter": "al"
+    },
+    {
+     "port": "sound_speed_squared",
+     "letter": "c2"
+    },
+    {
+     "port": "orbital_rate",
+     "letter": "w"
+    },
+    {
+     "port": "distance",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "time",
+     "letter": "t"
+    }
+   ],
+   "positive": [
+    {
+     "port": "viscosity",
+     "says": "viscosity"
+    },
+    {
+     "port": "sound_speed_squared",
+     "says": "sound speed"
+    },
+    {
+     "port": "orbital_rate",
+     "says": "orbital rate"
+    }
+   ],
+   "references": [
+    "Hartmann, L. et al. 1998, ApJ 495, 385: similarity-solution discs, accretion about 1e-8 solar masses a year at 1 Myr. https://ui.adsabs.harvard.edu/abs/1998ApJ...495..385H"
+   ],
+   "shown": "t_s = R² / (3ν),  ν = α c_s² / Ω",
+   "equation": {
+    "name": "How long a planet-forming disc takes to spread",
+    "formula": "nu = al * c2 / w\nt = r * r / (3 * nu)",
+    "inputs": {
+     "al": {
+      "kind": "disc.viscosity",
+      "unit": "1",
+      "name": "how strongly the gas rubs, Shakura and Sunyaev’s alpha"
+     },
+     "c2": {
+      "kind": "disc.sound_speed_squared",
+      "unit": "m2 s-2",
+      "name": "the square of the speed of sound in the gas"
+     },
+     "w": {
+      "kind": "disc.orbital_rate",
+      "unit": "s-1",
+      "name": "how fast it goes round, radians a second"
+     },
+     "r": {
+      "kind": "disc.distance",
+      "unit": "m",
+      "name": "the disc’s characteristic radius"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "disc.viscous_time",
+      "unit": "s",
+      "name": "the time in which the disc spreads and drains"
+     }
+    },
+    "source": {
+     "text": "Hartmann, L. et al. 1998, ApJ 495, 385: similarity-solution discs, accretion about 1e-8 solar masses a year at 1 Myr",
+     "url": "https://ui.adsabs.harvard.edu/abs/1998ApJ...495..385H",
+     "where": "the similarity solution’s time scale, for a rub that grows with distance"
+    },
+    "explain": {
+     "curious": "A disc drains like honey: slowly, spreading outward as most of it slides in.",
+     "science": "The scaling time of the γ = 1 similarity solution (Lynden-Bell and Pringle 1974), at the starting radius."
+    },
+    "examples": [
+     {
+      "al": 0.01,
+      "c2": 300000.0,
+      "w": 1.2e-09,
+      "r": 4500000000000.0,
+      "t": 2700000000000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.disc.clearing_time",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "disc_mass",
+     "letter": "m0"
+    },
+    {
+     "port": "viscous_time",
+     "letter": "tv"
+    },
+    {
+     "port": "boil_off",
+     "letter": "Mp"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "time",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "shortest_life",
+     "letter": "tm",
+     "default": 0.1,
+     "range": [
+      0.001,
+      10
+     ],
+     "description": "the shortest life a disc is given, millions of years"
+    }
+   ],
+   "positive": [
+    {
+     "port": "viscous_time",
+     "says": "viscous time"
+    },
+    {
+     "port": "boil_off",
+     "says": "boil-off"
+    }
+   ],
+   "references": [
+    "Owen, J. E., Clarke, C. J. and Ercolano, B. 2012, MNRAS 422, 1880: X-ray photoevaporation, about 1e-9 to 1e-8 solar masses a year. doi:10.1111/j.1365-2966.2011.20337.x"
+   ],
+   "shown": "Ṁ₀ (1 + t/t_s)^(−3/2) = Ṁ_pe",
+   "equation": {
+    "name": "When a star's light blows the last of its disc away",
+    "formula": "Md0 = m0 / (2 * tv * 10 ^ 6)\nx = max(Md0 / Mp, 1) ^ (2 / 3)\nt = max((x - 1) * tv, tm)",
+    "inputs": {
+     "m0": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the disc’s mass at the start, in solar masses"
+     },
+     "tv": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "the time in which the disc spreads and drains, in millions of years"
+     },
+     "Mp": {
+      "kind": "disc.accretion_rate",
+      "unit": "1",
+      "name": "gas the light carries off, in solar masses a year"
+     },
+     "tm": {
+      "kind": "model.shortest_life",
+      "unit": "1",
+      "name": "the shortest life a disc is given, millions of years"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "when the gas has gone, in millions of years"
+     }
+    },
+    "source": {
+     "text": "Owen, J. E., Clarke, C. J. and Ercolano, B. 2012, MNRAS 422, 1880: X-ray photoevaporation, about 1e-9 to 1e-8 solar masses a year",
+     "doi": "10.1111/j.1365-2966.2011.20337.x",
+     "where": "discs clear when accretion falls to the rate light boils gas off"
+    },
+    "explain": {
+     "curious": "Planets have only a few million years to gather gas before their star clears the table.",
+     "science": "The inflow falls as the disc drains; once it is weaker than the wind that X-rays and ultraviolet drive, the gas is not replaced and goes."
+    },
+    "examples": [
+     {
+      "m0": 0.03,
+      "tv": 0.5,
+      "Mp": 2e-09,
+      "t": 2.5411009977866996
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.disc.spreading",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "disc_mass",
+     "letter": "m0"
+    },
+    {
+     "port": "radius",
+     "letter": "R0"
+    },
+    {
+     "port": "viscous_time",
+     "letter": "tv"
+    },
+    {
+     "port": "clearing_time",
+     "letter": "te"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mass_left",
+     "letter": "m"
+    },
+    {
+     "port": "radius_now",
+     "letter": "R"
+    },
+    {
+     "port": "accretion_rate",
+     "letter": "Md"
+    }
+   ],
+   "positive": [
+    {
+     "port": "viscous_time",
+     "says": "viscous time"
+    }
+   ],
+   "references": [
+    "Hartmann, L. et al. 1998, ApJ 495, 385: similarity-solution discs, accretion about 1e-8 solar masses a year at 1 Myr. https://ui.adsabs.harvard.edu/abs/1998ApJ...495..385H"
+   ],
+   "shown": "M = M₀ T^(−½),  R_c = R₀ T,  Ṁ = M₀ / (2 t_s) T^(−3/2),  T = 1 + t/t_s",
+   "equation": {
+    "name": "How a planet-forming disc thins and spreads as it ages",
+    "formula": "x = 1 + t / tv\nm = if t >= te then 0 else m0 / sqrt(x)\nR = R0 * (1 + min(t, te) / tv)\nMd = if t >= te then 0 else m0 / (2 * tv * 10 ^ 6) / (x * sqrt(x))",
+    "inputs": {
+     "m0": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the disc’s mass at the start, in solar masses"
+     },
+     "R0": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the disc’s characteristic radius at the start, in astronomical units"
+     },
+     "tv": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "the time in which the disc spreads and drains, in millions of years"
+     },
+     "te": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "when the gas has gone, in millions of years"
+     },
+     "t": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "the disc’s age, in millions of years"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "gas left in the disc, in solar masses"
+     },
+     "R": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the disc’s characteristic radius now, in astronomical units"
+     },
+     "Md": {
+      "kind": "disc.accretion_rate",
+      "unit": "1",
+      "name": "gas flowing onto the star, in solar masses a year"
+     }
+    },
+    "source": {
+     "text": "Hartmann, L. et al. 1998, ApJ 495, 385: similarity-solution discs, accretion about 1e-8 solar masses a year at 1 Myr",
+     "url": "https://ui.adsabs.harvard.edu/abs/1998ApJ...495..385H",
+     "where": "the similarity solution for γ = 1"
+    },
+    "explain": {
+     "curious": "Most of the disc falls onto the star; a little gas carries the spin outward, so the disc grows as it empties.",
+     "science": "Lynden-Bell and Pringle's similarity solution, for a rub that grows with distance, until the light clears it."
+    },
+    "examples": [
+     {
+      "m0": 0.03,
+      "R0": 30.0,
+      "tv": 0.5,
+      "te": 4.0,
+      "t": 1.0,
+      "m": 0.017320508075688773,
+      "R": 90.0,
+      "Md": 5.773502691896257e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.disc.surface_density",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass_left",
+     "letter": "m"
+    },
+    {
+     "port": "radius_now",
+     "letter": "Rc"
+    },
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "inner_edge",
+     "letter": "ri"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "gas_column",
+     "letter": "S"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius_now",
+     "says": "radius"
+    },
+    {
+     "port": "distance",
+     "says": "distance"
+    }
+   ],
+   "references": [
+    "Hartmann, L. et al. 1998, ApJ 495, 385: similarity-solution discs, accretion about 1e-8 solar masses a year at 1 Myr. https://ui.adsabs.harvard.edu/abs/1998ApJ...495..385H"
+   ],
+   "shown": "Σ = M / (2π R_c r) e^(−r/R_c)",
+   "equation": {
+    "name": "How much gas lies over each patch of a planet-forming disc",
+    "formula": "S = if a < ri then 0 else m / (2 * pi * Rc * a) * exp(-a / Rc)",
+    "inputs": {
+     "m": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "gas left in the disc, in solar masses"
+     },
+     "Rc": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the disc’s characteristic radius now, in astronomical units"
+     },
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out, in astronomical units"
+     },
+     "ri": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "where the disc starts, in astronomical units"
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "disc.gas_column_msun",
+      "unit": "1",
+      "name": "gas over each square astronomical unit, in solar masses"
+     }
+    },
+    "source": {
+     "text": "Hartmann, L. et al. 1998, ApJ 495, 385: similarity-solution discs, accretion about 1e-8 solar masses a year at 1 Myr",
+     "url": "https://ui.adsabs.harvard.edu/abs/1998ApJ...495..385H",
+     "where": "the similarity solution for γ = 1"
+    },
+    "explain": {
+     "curious": "The gas is thickest close in and fades out past the disc's edge.",
+     "science": "The γ = 1 similarity profile: inverse with distance, cut off exponentially at the characteristic radius; none inside a cavity two stars have cleared."
+    },
+    "examples": [
+     {
+      "m": 0.02,
+      "Rc": 40.0,
+      "a": 5.0,
+      "ri": 0.0,
+      "S": 1.404537443096252e-05
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.disc.share_inside",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "radius",
+     "letter": "Rc"
+    },
+    {
+     "port": "inner_edge",
+     "letter": "ri"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "s"
+    },
+    {
+     "port": "uncut_share_outside",
+     "letter": "o"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Hartmann, L. et al. 1998, ApJ 495, 385: similarity-solution discs, accretion about 1e-8 solar masses a year at 1 Myr. https://ui.adsabs.harvard.edu/abs/1998ApJ...495..385H"
+   ],
+   "shown": "s = 1 − e^((r_in − r)/R_c)",
+   "equation": {
+    "name": "How much of a disc lies closer in than a given distance",
+    "formula": "e = exp(-ri / Rc)\no = exp(-a / Rc)\ns = if a <= ri then 0 else (e - o) / e",
+    "inputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out, in astronomical units"
+     },
+     "Rc": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the disc’s characteristic radius, in astronomical units"
+     },
+     "ri": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "where the disc starts, in astronomical units"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "disc.share_inside",
+      "unit": "1",
+      "name": "the share of the disc’s mass closer in than this"
+     },
+     "o": {
+      "kind": "disc.share_outside",
+      "unit": "1",
+      "name": "the share farther out, of a disc with no hole in its middle"
+     }
+    },
+    "source": {
+     "text": "Hartmann, L. et al. 1998, ApJ 495, 385: similarity-solution discs, accretion about 1e-8 solar masses a year at 1 Myr",
+     "url": "https://ui.adsabs.harvard.edu/abs/1998ApJ...495..385H",
+     "where": "the similarity profile summed over radius"
+    },
+    "explain": {
+     "curious": "Most of the building material lies far out, where there is more room.",
+     "science": "The integral of the γ = 1 profile, scaled so that a disc with a cavity still holds all its mass."
+    },
+    "examples": [
+     {
+      "a": 20.0,
+      "Rc": 30.0,
+      "ri": 1.0,
+      "s": 0.4691805494379861,
+      "o": 0.513417119032592
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.disc.radius_of_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "share",
+     "letter": "s"
+    },
+    {
+     "port": "radius",
+     "letter": "Rc"
+    },
+    {
+     "port": "inner_edge",
+     "letter": "ri"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "distance",
+     "letter": "a"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_share",
+     "letter": "z",
+     "default": 1e-300,
+     "range": [
+      1e-307,
+      1e-06
+     ],
+     "description": "the least share outside that is told from none (a guard)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Hartmann, L. et al. 1998, ApJ 495, 385: similarity-solution discs, accretion about 1e-8 solar masses a year at 1 Myr. https://ui.adsabs.harvard.edu/abs/1998ApJ...495..385H"
+   ],
+   "shown": "r = −R_c ln((1 − s) e^(−r_in/R_c))",
+   "equation": {
+    "name": "How far out a given share of a disc reaches",
+    "formula": "e = exp(-ri / Rc)\na = -Rc * ln(max(e * (1 - s), z))",
+    "inputs": {
+     "s": {
+      "kind": "disc.share_inside",
+      "unit": "1",
+      "name": "the share of the disc’s mass closer in than this"
+     },
+     "Rc": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the disc’s characteristic radius, in astronomical units"
+     },
+     "ri": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "where the disc starts, in astronomical units"
+     },
+     "z": {
+      "kind": "model.least_share",
+      "unit": "1",
+      "name": "the least share outside that is told from none"
+     }
+    },
+    "outputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the distance that share reaches, in astronomical units"
+     }
+    },
+    "source": {
+     "text": "Hartmann, L. et al. 1998, ApJ 495, 385: similarity-solution discs, accretion about 1e-8 solar masses a year at 1 Myr",
+     "url": "https://ui.adsabs.harvard.edu/abs/1998ApJ...495..385H",
+     "where": "the similarity profile summed over radius, turned round"
+    },
+    "explain": {
+     "curious": "Ask for half the disc and this says how far out you must go.",
+     "science": "The exact inverse of the share inside a distance."
+    },
+    "examples": [
+     {
+      "s": 0.5,
+      "Rc": 30.0,
+      "ri": 1.0,
+      "a": 21.79441541679836
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.disc.young_disc",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass_draw",
+     "letter": "u"
+    },
+    {
+     "port": "size_draw",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mass_share",
+     "letter": "f"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "viscosity",
+     "letter": "al"
+    },
+    {
+     "port": "opacity",
+     "letter": "k"
+    }
+   ],
+   "params": [
+    {
+     "param": "typical_mass_share",
+     "letter": "f0",
+     "default": 0.03,
+     "range": [
+      0.0001,
+      0.5
+     ],
+     "description": "a typical young disc's mass over its star's (chosen, see the fudge register)"
+    },
+    {
+     "param": "mass_spread",
+     "letter": "sf",
+     "default": 0.4,
+     "range": [
+      0,
+      2
+     ],
+     "description": "how widely discs differ in mass, powers of ten"
+    },
+    {
+     "param": "most_mass_share",
+     "letter": "fm",
+     "default": 0.15,
+     "range": [
+      0.01,
+      1
+     ],
+     "description": "the heaviest a disc can be before it breaks up under its own pull, over its star's mass"
+    },
+    {
+     "param": "typical_radius",
+     "letter": "R0",
+     "default": 30.0,
+     "range": [
+      1,
+      500
+     ],
+     "description": "a typical young disc's characteristic radius, au (chosen, see the fudge register)"
+    },
+    {
+     "param": "radius_spread",
+     "letter": "sr",
+     "default": 0.3,
+     "range": [
+      0,
+      2
+     ],
+     "description": "how widely discs differ in size, powers of ten"
+    },
+    {
+     "param": "disc_viscosity",
+     "letter": "al0",
+     "default": 0.01,
+     "range": [
+      1e-05,
+      0.1
+     ],
+     "description": "Shakura and Sunyaev's alpha, one for every disc (see the fudge register)"
+    },
+    {
+     "param": "disc_opacity",
+     "letter": "k0",
+     "default": 3.0,
+     "range": [
+      0.01,
+      100
+     ],
+     "description": "Rosseland mean opacity at the Sun's dust share, cm2/g (see the fudge register)"
+    }
+   ],
+   "references": [
+    "Andrews, S. M. et al. 2010, ApJ 723, 1241 (characteristic radii 14 to 200 AU); Andrews et al. 2013, ApJ 771, 129 (disc mass scales with stellar mass). doi:10.1088/0004-637X/723/2/1241"
+   ],
+   "shown": "M_d / M = 0.03 × 10^(0.4 z₁) ≤ 0.15,  R_c = 30 au × 10^(0.3 z₂)",
+   "equation": {
+    "name": "How big and heavy a newborn star's disc is",
+    "formula": "f = min(f0 * 10 ^ (sf * u), fm)\nR = R0 * 10 ^ (sr * v)\nal = al0\nk = k0",
+    "inputs": {
+     "u": {
+      "kind": "disc.mass_draw",
+      "unit": "1",
+      "name": "where this disc falls among discs by mass, in spreads from the middle"
+     },
+     "v": {
+      "kind": "disc.size_draw",
+      "unit": "1",
+      "name": "where this disc falls among discs by size, in spreads from the middle"
+     },
+     "f0": {
+      "kind": "model.typical_mass_share",
+      "unit": "1",
+      "name": "a typical young disc's mass over its star's"
+     },
+     "sf": {
+      "kind": "model.mass_spread",
+      "unit": "1",
+      "name": "how widely discs differ in mass, powers of ten"
+     },
+     "fm": {
+      "kind": "model.most_mass_share",
+      "unit": "1",
+      "name": "the heaviest a disc can be before it breaks up under its own pull, over its star's mass"
+     },
+     "R0": {
+      "kind": "model.typical_radius",
+      "unit": "1",
+      "name": "a typical young disc's characteristic radius, au"
+     },
+     "sr": {
+      "kind": "model.radius_spread",
+      "unit": "1",
+      "name": "how widely discs differ in size, powers of ten"
+     },
+     "al0": {
+      "kind": "model.disc_viscosity",
+      "unit": "1",
+      "name": "Shakura and Sunyaev's alpha, one for every disc"
+     },
+     "k0": {
+      "kind": "model.disc_opacity",
+      "unit": "1",
+      "name": "Rosseland mean opacity at the Sun's dust share, cm2/g"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "disc.mass_share",
+      "unit": "1",
+      "name": "the disc’s mass over its star’s"
+     },
+     "R": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the disc’s characteristic radius, in astronomical units"
+     },
+     "al": {
+      "kind": "disc.viscosity",
+      "unit": "1",
+      "name": "how strongly the gas rubs, Shakura and Sunyaev’s alpha"
+     },
+     "k": {
+      "kind": "disc.opacity_cgs",
+      "unit": "1",
+      "name": "how well the dusty gas blocks heat at the Sun’s dust share, in cm2/g"
+     }
+    },
+    "source": {
+     "text": "Andrews, S. M. et al. 2010, ApJ 723, 1241 (characteristic radii 14 to 200 AU); Andrews et al. 2013, ApJ 771, 129 (disc mass scales with stellar mass)",
+     "doi": "10.1088/0004-637X/723/2/1241",
+     "where": "the spread of observed discs; the middles are chosen for discs at birth"
+    },
+    "explain": {
+     "curious": "No two stars start with the same disc, which is why no two planetary systems are the same.",
+     "science": "Mass and size are drawn from bell curves in powers of ten; above about 0.15 of the star's mass a disc is unstable to its own gravity."
+    },
+    "examples": [
+     {
+      "u": 0.5,
+      "v": -0.5,
+      "f": 0.0475467957738334,
+      "R": 21.238373531524136,
+      "al": 0.01,
+      "k": 3.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.disc.boil_off",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "ultraviolet",
+     "letter": "F"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "boil_off",
+     "letter": "Mp"
+    }
+   ],
+   "params": [
+    {
+     "param": "own_light",
+     "letter": "kx",
+     "default": 1e-09,
+     "range": [
+      1e-12,
+      1e-06
+     ],
+     "description": "gas the star's own X-rays drive off, solar masses a year for a Sun-sized star"
+    },
+    {
+     "param": "outside_light",
+     "letter": "ku",
+     "default": 1e-09,
+     "range": [
+      1e-12,
+      1e-06
+     ],
+     "description": "gas neighbours' ultraviolet drives off a typical disc in a strong field, solar masses a year (a sketch)"
+    },
+    {
+     "param": "strong_field",
+     "letter": "F0",
+     "default": 1000.0,
+     "range": [
+      1,
+      1000000.0
+     ],
+     "description": "the ultraviolet the outside rate is given at, in usual Milky Way units"
+    },
+    {
+     "param": "outside_radius",
+     "letter": "R0",
+     "default": 30.0,
+     "range": [
+      1,
+      500
+     ],
+     "description": "the disc radius the outside rate is given at, au"
+    }
+   ],
+   "references": [
+    "Owen, J. E., Clarke, C. J. and Ercolano, B. 2012, MNRAS 422, 1880: X-ray photoevaporation, about 1e-9 to 1e-8 solar masses a year. doi:10.1111/j.1365-2966.2011.20337.x",
+    "Haworth, T. J. et al. 2018, MNRAS 481, 452: the FRIED grid of discs boiled off by outside light (a sketch after it, not the grid). doi:10.1093/mnras/sty2323"
+   ],
+   "shown": "Ṁ_pe = 10⁻⁹ M + 10⁻⁹ (G₀/1000)(R_c/30 au)",
+   "equation": {
+    "name": "How fast light boils a planet-forming disc away",
+    "formula": "Mp = kx * M + ku * (F / F0) * (R / R0)",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "F": {
+      "kind": "galaxy.ultraviolet_g0",
+      "unit": "1",
+      "name": "ultraviolet light from neighbouring stars, in units of the Milky Way’s usual"
+     },
+     "R": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the disc’s characteristic radius, in astronomical units"
+     },
+     "kx": {
+      "kind": "model.own_light",
+      "unit": "1",
+      "name": "gas the star's own X-rays drive off, solar masses a year for a Sun-sized star"
+     },
+     "ku": {
+      "kind": "model.outside_light",
+      "unit": "1",
+      "name": "gas neighbours' ultraviolet drives off a typical disc in a strong field, solar masses a year"
+     },
+     "F0": {
+      "kind": "model.strong_field",
+      "unit": "1",
+      "name": "the ultraviolet the outside rate is given at, in usual Milky Way units"
+     },
+     "R0": {
+      "kind": "model.outside_radius",
+      "unit": "1",
+      "name": "the disc radius the outside rate is given at, au"
+     }
+    },
+    "outputs": {
+     "Mp": {
+      "kind": "disc.accretion_rate",
+      "unit": "1",
+      "name": "gas the light carries off, in solar masses a year"
+     }
+    },
+    "source": {
+     "text": "Owen, J. E., Clarke, C. J. and Ercolano, B. 2012, MNRAS 422, 1880: X-ray photoevaporation, about 1e-9 to 1e-8 solar masses a year",
+     "doi": "10.1111/j.1365-2966.2011.20337.x",
+     "where": "the size of the X-ray rate; the outside part is a sketch"
+    },
+    "explain": {
+     "curious": "Discs born beside giant stars are stripped in the glare, like the ones Hubble saw in Orion.",
+     "science": "The star's X-rays evaporate its own disc; ultraviolet from hot neighbours strips it from outside, faster the larger it is."
+    },
+    "examples": [
+     {
+      "M": 1.0,
+      "F": 100.0,
+      "R": 30.0,
+      "Mp": 1.1000000000000001e-09
+     }
+    ]
+   }
+  }
+ ]
+}

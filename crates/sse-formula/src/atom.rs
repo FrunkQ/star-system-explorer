@@ -90,6 +90,18 @@ struct Check {
     says: String,
 }
 
+impl Check {
+    /// Whether the port's own value passes (a check against another port is
+    /// made where both are to hand).
+    fn holds(&self, x: f64) -> bool {
+        self.min.is_none_or(|m| x >= m)
+            && self.over.is_none_or(|m| x > m)
+            && self.below.is_none_or(|b| x < b)
+            && self.max.is_none_or(|m| x <= m)
+            && (!self.finite || x.is_finite())
+    }
+}
+
 /// A refusal kept from the old block: the port must be above zero, and
 /// the refusal names it in these words ("semi-major axis must be positive").
 #[derive(Clone, Debug, Deserialize)]
@@ -428,6 +440,19 @@ impl FormulaAtom {
         Ok(())
     }
 
+    /// Whether the checks that read an input `asked` for all pass.
+    fn passes(
+        positive: &[(usize, String)],
+        checks: &[(usize, Option<usize>, Check)],
+        inputs: &[f64],
+    ) -> bool {
+        positive.iter().all(|(k, _)| inputs[*k] > 0.0)
+            && checks.iter().all(|(k, other, c)| match other {
+                Some(o) => inputs[*k] > inputs[*o],
+                None => c.holds(inputs[*k]),
+            })
+    }
+
     fn check_inputs(&self, inputs: &[f64]) -> Result<(), AtomError> {
         for (k, what) in &self.positive {
             let x = inputs[*k];
@@ -444,12 +469,7 @@ impl FormulaAtom {
                 }
                 return Err(AtomError(c.says.replacen("{}", &format!("{x}"), 1)));
             }
-            let ok = c.min.is_none_or(|m| x >= m)
-                && c.over.is_none_or(|m| x > m)
-                && c.below.is_none_or(|b| x < b)
-                && c.max.is_none_or(|m| x <= m)
-                && (!c.finite || x.is_finite());
-            if !ok {
+            if !c.holds(x) {
                 return Err(AtomError(c.says.replacen("{}", &format!("{x}"), 1)));
             }
         }
@@ -508,6 +528,42 @@ impl Atom for FormulaAtom {
         }
         let (mut x, mut nums) = ([0.0_f64; MAX_SLOTS], [0.0_f64; MAX_SLOTS]);
         self.eval_with(inputs, params, &mut x, &mut nums, out)
+    }
+    fn fixed(&self, inputs: &[Option<f64>], params: &[f64]) -> Option<sse_flow::FixedAtom> {
+        use crate::compiled::{Compiled, MAX_SLOTS, SHORT};
+        if self.from.len() > MAX_SLOTS || self.parsed.outputs.len() > SHORT {
+            return None;
+        }
+        // Every letter but a free input is a fixed number.
+        let letters: Vec<Option<f64>> = (self.from.iter())
+            .map(|f| match f {
+                From::Port(k) => inputs[*k],
+                other => Some(self.letter(other, &[], params)),
+            })
+            .collect();
+        let compiled = Compiled::with(&self.parsed, &letters)?;
+        let free: Vec<(usize, usize)> = (self.from.iter().enumerate())
+            .filter_map(|(i, f)| match f {
+                From::Port(k) if inputs[*k].is_none() => Some((i, *k)),
+                _ => None,
+            })
+            .collect();
+        let (positive, checks) = (self.positive.clone(), self.checks.clone());
+        let (out_of, n) = (self.out.clone(), self.from.len());
+        Some(Box::new(move |inputs, out| {
+            if !FormulaAtom::passes(&positive, &checks, inputs) || out.len() != out_of.len() {
+                return None;
+            }
+            let (mut x, mut nums) = ([0.0_f64; MAX_SLOTS], [0.0_f64; SHORT]);
+            for (i, k) in &free {
+                x[*i] = inputs[*k];
+            }
+            compiled.run_into(&x[..n], &mut nums)?;
+            for (o, k) in out.iter_mut().zip(&out_of) {
+                *o = nums[*k];
+            }
+            Some(())
+        }))
     }
     fn eval_many(
         &self,

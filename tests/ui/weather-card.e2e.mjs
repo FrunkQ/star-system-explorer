@@ -74,6 +74,25 @@ try {
   await shot(gm, "wx0-ground");
   console.log(`ground: ${(await gm.locator(card).innerText()).replace(/\s*\n\s*/g, " | ")}`);
 
+  // A world with no air: star weather for the same section, by its own ground and its star's storms, never a season.
+  await gm.locator(".place [data-picker-chip]").click();
+  await gm.locator("[data-picker-find]").fill("moon");
+  await gm.locator("[data-picker-pop] .tree li").filter({ has: gm.locator(".name", { hasText: /^Moon\b/ }) }).first().locator(".name").click();
+  await go(gm, "surface");
+  await gm.waitForSelector("[data-surface] [data-landmark-row]", { timeout: 60000 });
+  await gm.locator("[data-landmark-row]").first().click();
+  await gm.waitForSelector(`${card} [data-weather="ground-day"]`, { timeout: 60000 });
+  await gm.waitForSelector(`${card} [data-weather-coming]`, { timeout: 30000 });
+  const bare = (await gm.locator(card).innerText()).replace(/\s*\n\s*/g, " | ");
+  console.log(`moon: ${bare}`);
+  assert.match(bare, /^Star weather/i);
+  assert.doesNotMatch(bare, /No storm in the next|Spring|Summer|Autumn|Winter/, "no weather and no Earth's seasons where there is no air");
+  // An imported moon is not filed under its planet, and still has the star's wind at its planet's distance.
+  assert.match(bare, /Star's wind \| \d+ km\/s/, "the star's wind reaches it");
+  assert.match(bare, /storm from the star/i, "the star's storms are the forecast");
+  await gm.locator(card).scrollIntoViewIfNeeded();
+  await shot(gm, "wx0b-moon");
+
   assert.deepEqual(errors, [], "no page errors");
   await browser.close();
   console.log("weather card: ok");
