@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # The kernel is rebuilt when it is missing or older than anything it is built from: the Rust sources, the Cargo files,
-# the built-in file list, and the packs a crate compiles in. A shell built on an old kernel failed in ways that looked
+# the built-in file list, the tables kept beside them (sse-pack's pack-contents.json), and the packs a crate compiles in. A shell built on an old kernel failed in ways that looked
 # like real faults (7 Dec 2026: the Traveller pack refused with "missing field `pack`"). CI builds the wasm first, so
 # there it is always newer and nothing is rebuilt twice.
 wasm=packages/kernel-client/wasm/sse_wasm_bg.wasm
@@ -14,7 +14,7 @@ if [ ! -f "$wasm" ]; then
 else
   newer=$(
     {
-      find crates Cargo.toml Cargo.lock -newer "$wasm" \( -name '*.rs' -o -name 'Cargo.toml' -o -name 'Cargo.lock' -o -name '*.txt' \) -print || true
+      find crates Cargo.toml Cargo.lock -newer "$wasm" \( -name '*.rs' -o -name 'Cargo.toml' -o -name 'Cargo.lock' -o -name '*.txt' -o -name '*.json' \) -print || true
       { grep -rhoE 'include_(str|bytes)!\("[^"]*packs/[^"]*"\)' crates || true; } | sed -E 's#^[^"]*"(\.\./)*##; s#"\)$##' | sort -u |
         while read -r p; do if [ -f "$p" ] && [ "$p" -nt "$wasm" ]; then echo "$p"; fi; done
     } | sed -n 1p
