@@ -32,7 +32,8 @@ it just the same code surely".
 `ships_told_tests.rs` (two roles, a secret station, a secret world, orbits, a craft's look); `ui-contract/test/players-ships.test.ts` (a GM and
 two players on kernels of their own: orbit, dock, let go, hide); `player-system.test.ts`; `players-ships.e2e.mjs` in the browser (a desk and a phone:
 docked at a secret ship, then that ship revealed), its True part on the PC's list (beside the docked pair; the engines lit, laid beside the GM's own
-screen; the course there is written to both kernels, as no screen yet flies a craft placed from a pack's design). `tests/golden/contract.jsonl` did not move.
+screen; the course there is written to both kernels, as no screen yet flies a craft placed from a pack's design). `tests/golden/contract.jsonl` did not move; `traveller-codes.json` moved in one line, the
+Traveller pack's own hash, as its data views say more now (0.1.1).
 
 ## Not done, and known
 
