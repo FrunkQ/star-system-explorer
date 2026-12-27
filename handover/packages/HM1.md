@@ -17,7 +17,7 @@ Design: "Jungle drop and golden shot", sections 10.8 and 10.9 (project files), c
 
 `store-packs/hail-mary`, written by `scripts/build-hail-mary-pack.py`: Tau Ceti with Adrian, 40 Eridani with Erid, Taumoeba and Astrophage, the Hail Mary and the Blip-A. See its README for where it parts from the book.
 
-- Fuel for the book's times comes from the relativistic rocket: 41,487 t and 798,328 t.
+- Fuel for the book's times comes from the relativistic rocket: 41,487 t and 997,910 t (798,328 t before the second pass made the Blip-A heavier).
 - The book's figures came from published summaries, not the book. Astrophage's grain mass is from memory. Both are marked authored in the pack.
 - Not here, by plan: the meeting, the dip and the dated flights.
 
@@ -39,3 +39,23 @@ Alex asked for the Hail Mary and the Blip-A as the film has them, the centre of 
 - A postcard taken after a state made the ship longer or set it turning stood as near as the state before, and cut the ship off. The builder now reports its camera again when the framed size changes. Seen by eye on the cards; no automatic test covers it.
 
 **Known.** In the docked turn the line is drawn straight along the Hail Mary, though the pair's centre of mass sits to one side, so a real one would hang about ten degrees over.
+
+## Third pass, 27 Dec 2026: whole systems, the beetle, and the story as postcards
+
+Alex: no running lights on the Blip-A ("Rocky was blind"); "at least 3 developped solar systems Erid, Earth and Adrians homes"; "fill out the system realistically... we had some modelled in sse3 on the store - we can reuse if they make sense"; the journeys "as travelogue postcards at the right time", "All under REAL physics"; the beetles, "1 ship times 4". Pack 0.2.0. The story, card by card, with what waits for what, is in the pack's README; every figure of the book's and where it was read is in its `BOOK-FIGURES.md`.
+
+- **From SSE3.** Our own Local Neighbourhood map's Tau Ceti agrees with the measurements (g, h, e, f and the belt), so that shape is used, with the figures from the paper. Its 40 Eridani does not fit the book (Erid at 0.61 au with a 121-hour day) and has another story's planet in it, so nothing of it is used. The Tau Ceti on the store is another person's work, and has two worlds close enough together to doubt, so nothing was taken from it.
+- **What is invented has to be possible.** No invented world pulls its star by more than 0.8 m/s, and `orbit_stability` finds each system lasts, with one pair to watch in each, as Mercury is at home (`the_systems_enter_and_last`).
+- **Adrian had 1 % nitrogen; it now has none.** Nitrogen kills Taumoeba, in the book.
+- **Beetle.** 125 kg of fuel and 0.93 of light speed, with a stop, leave 4.7 kg for everything else.
+- Lights: `running_lights: 0` on the Blip-A and on the docked pair, with lamps as parts for the Hail Mary. "Attach and detach ships on screen" has a mark for each part (`unlit`) that will replace this.
+
+**Found, not mended here.**
+
+- The camera bar's shutter (`take_postcard`) leaves the day's weather off a world's card; the world's own "Take a postcard" keeps it. Adrian by the shutter comes out blue.
+- The blueprint behind a ship half a metre long has its lettering at full size, one line over another (the beetle's card).
+- A set of designs put down together always stands its first one on the ground, so a set of ships in orbit cannot be made.
+- A habitat always draws its rows of windows, so the Blip-A's hub has some.
+- `scripts/build-postcard-set.mjs` waits for a button, `data-keep-postcard`, that is gone.
+- Flights between stars take only generated stars, and a ship between stars has no place to be drawn.
+- `scripts/citations.py --check` looks for "from memory" and the like through the whole file again for every citation in it, so beside a built kernel it runs for over ten minutes; looking once a file takes it 12 seconds.

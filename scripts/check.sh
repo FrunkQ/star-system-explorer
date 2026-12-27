@@ -38,6 +38,7 @@ python3 scripts/build-base-parts.py --check
 python3 scripts/build-paper-spacecraft.py --check
 # The Hail Mary fan pack is written by its script, with the fuel each flight needs worked out from its light years.
 python3 -I scripts/build-hail-mary-pack.py --check
+node scripts/build-hail-mary-postcards.mjs --check
 # The Blake's 7 fan pack is written by its script.
 python3 -I scripts/build-blakes-7-pack.py --check
 # The Another Bug Hunt fan pack is written by its script.
