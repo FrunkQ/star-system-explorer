@@ -69,6 +69,12 @@ renderer; the kernel's rock draw reads its sample as the renderer's now does (a 
   ground takes the highest, not the sum, and its bump keeps a node inside the stone's edge (else teeth round its foot).
 - A flat stone on a slope shows its side under the ground's level: that side's normal must be level, or it is coloured
   and grained as a top (one brown stone with streaks down it).
+- The land's shadow is one sweep on the processor for where the sun stands (`landShadow` in gpu-far-land.ts: for each
+  sample, up to what height and by land how far off it is shaded), and one read in the shaders. The march it replaces
+  stepped over most far rims, and each level of the ground stepped at its own distances: on the Moon at 43.3 S 11.4 W with
+  the sun low, one ring found the rim that shades the whole place and lay black in false sunlight. The near ground's own
+  march now doubles, so its levels look at the same places. Stones, plants, ships and buildings read the land's shadow
+  too; before, they stood sunlit in it.
 
 ## Left
 

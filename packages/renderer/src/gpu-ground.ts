@@ -73,6 +73,8 @@ export interface GroundLight {
    * and the ground's roughness shadowing. Absent: 1.
    */
   sunVis?(p: N, n: N): N;
+  /** The share of the sun's disc the land round the site leaves clear, carried across a mesh's faces (gpu-far-land.ts). Absent: 1. */
+  landVis?: N;
   /** Light bounced onto `p` from sunlit ground and cliffs round it (LT2), irradiance in the sky light's units, reflected as albedo / π. Absent: none. */
   bounce?(p: N, n: N): N;
   /** How wet the ground lies under what falls, 0 to 1 (gpu-weather.ts). Absent: dry. */
@@ -81,6 +83,8 @@ export interface GroundLight {
 
 /** The direct sun's share at `p` once the one lighting system's casters are counted (1 until it feeds them). */
 export const sunVisOf = (light: GroundLight, p: N, n: N): N => (light.sunVis ? light.sunVis(p, n) : float(1));
+/** The same for what stands on the ground, which has no horizon of its own: the land's shadow counts too. */
+export const standVisOf = (light: GroundLight, p: N, n: N): N => (light.landVis ? sunVisOf(light, p, n).mul(light.landVis) : sunVisOf(light, p, n));
 /** Bounced light reflected by reflectance `alb` at `p` (vec3; nothing until the one lighting system feeds it). */
 export const bounceOf = (light: GroundLight, alb: N, p: N, n: N): N => (light.bounce ? alb.mul(light.bounce(p, n)).mul(1 / Math.PI) : vec3(0, 0, 0));
 
@@ -121,10 +125,9 @@ export interface GroundGpu {
   dispose(): void;
 }
 
-/** How far each point looks: steps toward the sun over the baked ground and past it over the land round the site, steps for the open sky, and the most rocks and plants drawn as shapes. */
+/** How far each point looks: steps toward the sun over the baked ground (gpu-far-land.ts has the land past it), steps for the open sky, and the most rocks and plants drawn as shapes. */
 export interface GroundMarch {
   sun: number;
-  far: number;
   sky: number;
   rocks?: number;
   plants?: PlantReach;
@@ -537,7 +540,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       vDelta.assign(d);
       // Inside the finer level's square: collapse to its middle (triangles there have no area; see the fragment stage).
       const inner = d.x.greaterThan(t4.x.add(1)).and(d.x.lessThan(t4.z.sub(1))).and(d.y.greaterThan(t4.y.add(1))).and(d.y.lessThan(t4.w.sub(1)));
-      // The ground's own horizon toward the sun: samples spaced in doubling steps over this level and coarser ones.
+      // The ground's own horizon toward the sun: samples spaced in doubling steps over this level and coarser ones,
+      // so two levels, whose cells are twice each other's, look at the same places.
       const s0 = t7.w.mul(float(2).pow(uK));
       const sunXY = vec2(uSun.x, uSun.y);
       const sunFlat = max(length(sunXY), 1e-4);
@@ -547,15 +551,15 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       If(inner.not(), () => {
       if (march.sun > 0)
         Loop(march.sun, ({ i }: { i: N }) => {
-          const dist = t7.w.mul(float(1.5)).mul(float(2.2).pow(float(i)));
+          const dist = t7.w.mul(float(1.5)).mul(float(2).pow(float(i)));
           const qx = xy.x.add(dir.x.mul(dist));
           const qy = xy.y.add(dir.y.mul(dist));
           const kk = int(levelFor(uK, length(vec2(qx, qy)), s0));
           const zz = groundAtLevel(kk, qx, qy);
           best.assign(max(best, zz.sub(z).div(dist)));
         });
-      // And past them the land round the site: a canyon's far wall or a range on the horizon, the same from every level.
-      if (march.far > 0) best.assign(max(best, farLand.rise(uEyeXY.add(xy), z.add(uEyeZ), dir, t7.w.mul(1.5 * 2.2 ** march.sun), march.far)));
+      // And the land round the site: a canyon's far wall or a range on the horizon, the same from every level.
+      best.assign(max(best, farLand.rise(uEyeXY.add(xy), z.add(uEyeZ))));
       // How much sky: the mean rise of the horizon round four ways at short range (none on the basic tier).
       if (march.sky > 0) {
         const lost = float(0).toVar();

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { coverContrast, GRIT_M, gritSlope, NO_SLOPE, relief, RELIEF_SIZE, slopeAt, slopeAtMetre, SLOPE_RANGE, STEEPEST } from "../src/ground-relief.ts";
 import { GroundClipmap, type ClipmapSetup } from "../src/ground-clipmap.ts";
-import { FAR_LAND_N, farLandTable } from "../src/gpu-far-land.ts";
+import { FAR_LAND_N, farLandTable, landShadow } from "../src/gpu-far-land.ts";
 import { skyLean } from "../src/ground-sky.ts";
 import { ROCK_FOOT, rockShapes } from "../src/gpu-rocks.ts";
 import { ROCK_SHAPES } from "../src/ground-rocks.ts";
@@ -116,6 +116,34 @@ test("the land round the site keeps its heights, the world's curve taken off, an
   const y = ((2 * 20) / (FAR_LAND_N - 1) - 1) * 6e3 * 0.9999;
   assert.ok(Math.abs(at(2, 100, 20) - (500 + x / 100 - curveDrop(Math.hypot(x, y), R))) < 1e-2);
   assert.ok(at(0, 0, 64) < -10000, "nothing stands where the ground is not known");
+});
+
+test("the land's shadow reaches as far as a ray walked toward the sun says, whichever square it is asked in", () => {
+  // A rim 8 km across and 3 km high, 60 km off, over gently rolling ground; the sun low, off the table's axes.
+  const u: [number, number] = [Math.cos(0.4), Math.sin(0.4)];
+  const land = (x: number, y: number) => 60 * Math.sin(x / 9e3) * Math.cos(y / 7e3) + 3000 * Math.exp(-(((x * u[0] + y * u[1] - 60e3) / 5e3) ** 2));
+  const t = farLandTable(land, [120e3, 30e3, 6e3], R);
+  const tan = 0.02;
+  const s = landShadow(t, u, tan);
+  for (let l = 0; l < 3; l++) {
+    const cell = (2 * t.halves[l]! * 0.9999) / (FAR_LAND_N - 1);
+    for (const [i, j] of [[50, 70], [64, 64], [30, 90], [80, 40]] as const) {
+      const [x, y] = [-t.halves[l]! * 0.9999 + i * cell, -t.halves[l]! * 0.9999 + j * cell];
+      let best = -Infinity;
+      let far = 0;
+      for (let d = 0; d < 110e3; d += 50) {
+        const [px, py] = [x + u[0] * d, y + u[1] * d];
+        const h = land(px, py) - curveDrop(Math.hypot(px, py), R) - d * tan;
+        if (h > best) (best = h), (far = d);
+      }
+      const k = (l * FAR_LAND_N + j) * FAR_LAND_N + i;
+      assert.ok(best > t.z[k]! + 200, "the rim shades this place");
+      assert.ok(Math.abs(s.top[k]! - best) < 0.1 * (best - t.z[k]!), `square ${l}, ${i} ${j}: shaded to ${s.top[k]!.toFixed(0)} m, the ray says ${best.toFixed(0)} m`);
+      assert.ok(Math.abs(s.off[k]! - far) < 4e3, `and by land ${s.off[k]!.toFixed(0)} m off, the ray says ${far} m`);
+    }
+  }
+  const noon = landShadow(t, u, 5);
+  assert.deepEqual(noon.top, t.z, "a high sun leaves every place its own ground");
 });
 
 test("the sky lights a slope that faces its bright side more, to first order exactly; an even sky, all alike", () => {
