@@ -145,8 +145,8 @@ years crates/sse-surface/src/wear.rs 50
 years crates/sse-surface/src/weathering.rs 6
 years crates/sse-time/src/aged_pairs.rs 10
 years crates/sse-time/src/binary.rs 5
-years crates/sse-time/src/branch.rs 18
-years crates/sse-time/src/epoch.rs 30
+years crates/sse-time/src/branch.rs 17
+years crates/sse-time/src/epoch.rs 29
 years crates/sse-time/src/flow.rs 31
 years crates/sse-time/src/generated.rs 18
 years crates/sse-time/src/neutron_star.rs 38

@@ -104,6 +104,24 @@ export function standOnShore(p: Patch, look_m = Math.min(p.half_m / 2, 4000)): {
   return best;
 }
 
+/**
+ * How far to move along the look to stand `BACK_M` short of the water, m, on a patch centred where the eye is: the
+ * drawn ground ends where its samples are the sea's or stand below it, up to a whole sample from where a straight line
+ * between two of them meets the sea's level. Without this the eye stood in the shallows. 0 where the look crosses no water's edge.
+ */
+export function toWatersEdge(p: Patch, bearing_deg: number): number {
+  const [ux, uy] = [Math.sin(bearing_deg / RAD), Math.cos(bearing_deg / RAD)];
+  const mid = (p.n - 1) / 2;
+  const dry = (q: number) => {
+    const k = Math.round(mid + q * uy) * p.n + Math.round(mid + q * ux);
+    return p.cover[k] === 0 && p.floor_m[k]! > 0;
+  };
+  const most = Math.floor(mid) - 1;
+  let best: number | null = null;
+  for (let q = -most; q < most; q++) if (dry(q) && !dry(q + 1) && (best === null || Math.abs(q) < Math.abs(best))) best = q;
+  return best === null ? 0 : best * p.step_m - BACK_M;
+}
+
 export type ShoreReader = Pick<ViewSession, "surfaceTilesAt">;
 export type FoundShore = { ok: true; at: Shore } | { ok: false; why: string };
 
@@ -145,11 +163,14 @@ export async function findShore(
       }
       if (!r.tiles.length) break;
       const last = level === floor;
-      const p = readPatch(last ? await grow(r.tiles) : r.tiles, at.lat_deg, at.lon_deg, radius_m, half, 2 * SAMPLES_ACROSS + 1);
+      const laid = last ? await grow(r.tiles) : r.tiles;
+      const p = readPatch(laid, at.lat_deg, at.lon_deg, radius_m, half, 2 * SAMPLES_ACROSS + 1);
       const s = standOnShore(p);
       if (!s) break;
       at = latLon(localToDir(siteFrame(at.lat_deg, at.lon_deg), s.x, s.y, radius_m));
       if (last) {
+        const by = toWatersEdge(readPatch(laid, at.lat_deg, at.lon_deg, radius_m, 2 * laid[0]!.spacing_m, 161), s.bearing);
+        at = latLon(localToDir(siteFrame(at.lat_deg, at.lon_deg), by * Math.sin(s.bearing / RAD), by * Math.cos(s.bearing / RAD), radius_m));
         const score = s.score * (1.2 - cloud);
         if (!best || score > best.score) best = { score, at: { ...at, heading_deg: (s.bearing + 360) % 360, time: s.bearing >= 0 ? "dawn" : "dusk", basin_m: s.basin_m, green: s.green, cloud } };
         break;

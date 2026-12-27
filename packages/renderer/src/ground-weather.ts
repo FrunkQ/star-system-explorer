@@ -227,21 +227,28 @@ export function topOverClear(ga: GroundAir, w: GroundWeather | null, sun_z: numb
   return clear > 0 ? ((lightAt(ga, sun_z, Math.max(0, eye_z, w.deck.top_m))[1] + stars) * airTakes(ga, w.deck)) / clear : 1;
 }
 
+/** The light that ground glowing by its own heat adds over it, over what a clear sky gives the ground, in green. */
+export function glowOver(ga: GroundAir, glow: number, sun_z: number, eye_z: number, stars: number): number {
+  const clear = glow > 0 ? lightAt(ga, sun_z, Math.max(0, eye_z))[1] + stars : 0;
+  return clear > 0 ? (Math.PI * glow) / clear : 0;
+}
+
 /** Cloud is white: metered as grey it comes out grey, so it is given the stop a photographer gives snow (fudge register, WX1-deck). */
 const WHITE_GIVEN = 2;
 
 /**
  * The deck as the meter sees it: how much of a look it hides, and its brightness as gpu-weather.ts draws it, in green.
  * From above, its tops. From under it, its underside over the share of light that comes through, since `deckExposure`
- * opens the whole picture by that share afterwards. Null where there is no deck.
+ * opens the whole picture by that share afterwards. Ground hot enough to glow (`glow`, its light in green) lights the
+ * underside too. Null where there is no deck.
  */
-export function deckSeen(ga: GroundAir, w: GroundWeather | null, sun_z: number, eye_z: number, stars: number): ((d: readonly number[]) => { hides: number; L: number }) | null {
+export function deckSeen(ga: GroundAir, w: GroundWeather | null, sun_z: number, eye_z: number, stars: number, glow = 0): ((d: readonly number[]) => { hides: number; L: number }) | null {
   const deck = w?.deck;
   if (!deck) return null;
   const risen = Math.min(1, Math.max(0, (eye_z - deck.base_m) / Math.max(1, deck.top_m - deck.base_m)));
   const day = lightAt(ga, sun_z, Math.max(0, eye_z, deck.top_m))[1] + stars;
   const soaks = cloudLetsThrough(deck.optical_depth);
-  const share = 1 - deck.cover + deck.cover * soaks * topOverClear(ga, w, sun_z, eye_z, stars);
+  const share = 1 - deck.cover + deck.cover * soaks * topOverClear(ga, w, sun_z, eye_z, stars) + glowOver(ga, glow, sun_z, eye_z, stars);
   const top = (day * (1 - soaks)) / Math.PI;
   const hides = (through: number, dz: number) => deck.cover * (1 - Math.exp((-deck.optical_depth * through) / Math.max(0.02, Math.abs(dz))));
   const air = airUnderDeck(ga, deck, eye_z);
@@ -251,16 +258,16 @@ export function deckSeen(ga: GroundAir, w: GroundWeather | null, sun_z: number, 
     // Three times as bright overhead as at the horizon (Moon and Spencer 1942).
     const i = Math.round(Math.sqrt(Math.min(1, dz)) * (UNDER_N - 1)) * 3 + 1;
     const seen = (air.base[1] * air.through[i]! * 9 * (2 * dz + 1)) / (21 * Math.PI) + air.glow[i]!;
-    return { hides: hides(1 - risen, dz), L: (day * seen) / (share * WHITE_GIVEN) };
+    return { hides: hides(1 - risen, dz), L: (day * seen + glow * (1 - soaks) * air.through[i]!) / (share * WHITE_GIVEN) };
   };
 }
 
 /** How much longer (or, at dusk, shorter) the picture is exposed under the deck, so a dull day reads as a dull day and not as night (fudge register, WX1-deck). */
-export function deckExposure(w: GroundWeather | null, top_over_clear = 1): number {
+export function deckExposure(w: GroundWeather | null, top_over_clear = 1, glow_over_clear = 0): number {
   const d = w?.deck;
   if (!d) return 1;
   // Under the deck comes what its own top gathers, over what the open sky would give the ground: far more, at dusk.
-  const share = 1 - d.cover + d.cover * cloudLetsThrough(d.optical_depth) * top_over_clear;
+  const share = 1 - d.cover + d.cover * cloudLetsThrough(d.optical_depth) * top_over_clear + glow_over_clear;
   return share > 1 ? 1 / share : Math.max(1, DULL / share);
 }
 const DULL = 0.75;

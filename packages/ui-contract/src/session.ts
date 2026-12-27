@@ -302,7 +302,7 @@ export interface ViewSession {
   /** One system through the formation pipeline; writes nothing (GM only). */
   runFormation(req: FormationRequest): Promise<{ ok: true; result: FormationRan } | { ok: false; code: string; message: string }>;
   /** Age a system forward on a branch (T2); GM only. */
-  lookAhead(system: SystemSpec, target_myr: number): Promise<{ ok: true; result: LookedAhead } | { ok: false; code: string; message: string }>;
+  lookAhead(system: SystemSpec, target_myr: number, also_s?: readonly number[]): Promise<{ ok: true; result: LookedAhead } | { ok: false; code: string; message: string }>;
   /** Keep a look-ahead as history, optionally moving the system's "now"; GM only. */
   commitLookAhead(branch: string, move_now_myr?: number, write_back?: boolean): Promise<{ ok: true; event_id: string; state_hash: string; aged_event?: string; aged_at_myr?: number } | { ok: false; code: string; message: string }>;
   /** Write an imported save or a formation run into the open universe as history (GM only). */
@@ -359,9 +359,10 @@ export interface ViewSession {
   /** A world's one climate (W7a), from a quick survey (kernel `survey_surface`, about half a second, cached by the kernel); GM only. */
   /**
    * A world's climate from its quick survey; with `places`, also its register's places for the planet map (the
-   * remarkable first, the climate's extremes among them, at most `places` of them).
+   * remarkable first, the climate's extremes among them, at most `places` of them), and with `under`, the climate as
+   * it is at that date of its star's life (`faceUnder`), on the same ground.
    */
-  surveyClimate(system: string, body: string, opts?: { places?: number }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }>;
+  surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }>;
   /** A world's heat books over its life (track HF's screen): the quick survey's envelope with its core history, the same numbers that drive the world, and the climate's sunlight books (HV2b); GM only. */
   surveyHeat(system: string, body: string): Promise<{ ok: true; envelope: import("./heat-flow.ts").HeatEnvelope; sunlight: import("./heat-flow.ts").Sunlight | null } | { ok: false; code: string; message: string }>;
   /** The open universe as a document to keep (U10, kernel `export_chronicle`); GM only. */
@@ -1625,12 +1626,15 @@ export class Session implements ViewSession {
     return r.type === "formation_ran" ? { ok: true, result: r as unknown as FormationRan } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  /** Age a system forward on a branch of its own (T2). The main line does not move until the branch is committed. */
-  async lookAhead(system: SystemSpec, target_myr: number): Promise<{ ok: true; result: LookedAhead } | { ok: false; code: string; message: string }> {
+  /**
+   * Age a system forward on a branch of its own (T2). The main line does not move until the branch is committed.
+   * `also_s`: dates to have a step at besides the run's own, seconds after the star's birth (a film's pictures).
+   */
+  async lookAhead(system: SystemSpec, target_myr: number, also_s?: readonly number[]): Promise<{ ok: true; result: LookedAhead } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master looks ahead" };
     // A write (it opens a branch of the chronicle): logged, so a player's kernel opens the same look-ahead at the same
     // point and keeping it replays to the same state.
-    const w = await this.#write("look_ahead", { system: JSON.parse(JSON.stringify(system)) as Json, target_myr });
+    const w = await this.#write("look_ahead", { system: JSON.parse(JSON.stringify(system)) as Json, target_myr, ...(also_s?.length ? { settings: { ...((await this.settings(["time"])).time as Record<string, Json>), also_s: [...also_s] } } : {}) });
     if (!w.ok) return w;
     if (w.reply.type !== "looked_ahead") return { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
     const result = w.reply as unknown as LookedAhead;
@@ -1868,12 +1872,12 @@ export class Session implements ViewSession {
     return r.type === "descent_planned" ? { ok: true, plan: (r as unknown as { descent: import("./landing.ts").DescentPlan }).descent } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async surveyClimate(system: string, body: string, opts?: { places?: number }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }> {
+  async surveyClimate(system: string, body: string, opts?: { places?: number; under?: import("./living.ts").DateUnder }): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary; places?: import("./landing.ts").Landmark[] } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master surveys a world" };
     // quick: the Orbit level, the same world the globe shows. The register (a kept reading of the same atlas) only when
     // the planet map wants its places: the climate and heat panels read none.
     const places = Math.max(0, Math.round(opts?.places ?? 0));
-    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: Math.max(1, places), register: places > 0 });
+    const r = await this.#call({ op: "survey_surface", system, body, quick: true, limit: Math.max(1, places), register: places > 0, ...opts?.under });
     if (r.type !== "surface_surveyed") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const sv = (r as unknown as { survey?: { climate?: import("./climate.ts").ClimateSummary; register?: { features?: import("./landing.ts").Landmark[]; renames?: { feature: string; name: string; restore?: boolean }[] } } }).survey;
     const c = sv?.climate;
