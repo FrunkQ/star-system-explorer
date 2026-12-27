@@ -1,0 +1,22 @@
+[
+ {"op": "load_stack", "packs": ["$pack:base-physics"]},
+ {"op": "open_universe", "id": "dg1", "seed": "dg1"},
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "ground-1", "shape": {"line": [[-4.5, 137.4]], "half_width_m": 20, "side_m": 9, "change": {"by_m": -5}}, "name": "Survey pit", "made_by": "the Kestrel's crew", "reason": "looking for ice", "at_s": 100},
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "ground-2", "shape": {"line": [[-4.5, 137.4], [-4.5, 137.41]], "half_width_m": 6, "side_m": 18, "change": {"to_m": [-4480, -4482]}, "only": "dig"}, "at_s": 200},
+ {"op": "groundworks_on", "world": "u:dg1/sys:0/body:3"},
+ {"op": "groundworks_on", "world": "u:dg1/sys:0/body:3", "at_s": 150, "audience": "everyone"},
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "ground-1", "shape": {"line": [[-4.5, 137.4]], "half_width_m": 20, "side_m": 9, "change": {"by_m": -5}}, "name": "Survey pit", "made_by": "the Kestrel's crew", "natural": "Old Hollow", "at_s": 300},
+ {"op": "groundworks_on", "world": "u:dg1/sys:0/body:3"},
+ {"op": "groundworks_on", "world": "u:dg1/sys:0/body:3", "audience": "seat:ana"},
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "ground-2", "withdraw": true, "at_s": 400},
+ {"op": "groundworks_on", "world": "u:dg1/sys:0/body:3"},
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "bad", "at_s": 500},
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "bad", "shape": {"line": [], "half_width_m": 5, "side_m": 0, "change": {"by_m": 1}}, "at_s": 500},
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "bad", "shape": {"line": [[0, 0]], "half_width_m": 5, "side_m": 0, "change": {"by_m": 1}, "only": "dig"}, "at_s": 500},
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "dam-1", "shape": {"line": [[-4.5, 137.4], [-4.5, 137.41]], "half_width_m": 4, "side_m": 0, "change": {"to_m": [-4400]}, "only": "fill", "freeboard_m": 3}, "kind": "dam", "at_s": 600},
+ {"op": "groundworks_on", "world": "u:dg1/sys:0/body:3"},
+ {"op": "set_groundwork", "world": "u:dg1/sys:0/body:3", "id": "bad", "shape": {"line": [[0, 0]], "half_width_m": 5, "side_m": 0, "change": {"to_m": [1]}, "only": "fill", "freeboard_m": 3}, "at_s": 600},
+ {"op": "read_dams", "fixture": "Earth", "quick": true, "height_m": 40, "most": 1},
+ {"op": "read_dams", "fixture": "Moon", "quick": true, "wall": [[1, 1], [1, 1.02]], "crest_m": -100000},
+ {"op": "read_dams", "fixture": "Moon", "quick": true, "wall": [[1, 1]]}
+]
