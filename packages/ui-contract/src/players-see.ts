@@ -48,13 +48,13 @@ export function forAudience(s: Shown, audience: string, look: Look): Shown | nul
   let out: ShownPlace = s;
   if (!placeOk) {
     const { title: _title, photo: _photo, ...rest } = s;
-    out = s = rest;
+    out = rest;
   }
   if (!worldOk || !cameraOk) {
     // The words, the camera and whatever was said of the thing go with it; the place round it stays.
-    const { title: _title, pose: _pose, world: _world, site: _site, air: _air, ship: _ship, landing: _landing, screen: _screen, photo: _photo, ...rest } = s;
+    const { title: _title, pose: _pose, world: _world, site: _site, air: _air, ship: _ship, landing: _landing, screen: _screen, photo: _photo, ...rest } = out;
     out = { ...rest, selected: null };
-  } else if (landing?.built && built!.length !== landing.built.length) out = { ...s, landing: { ...landing, built } as unknown as ShownPlace["landing"] };
+  } else if (landing?.built && built!.length !== landing.built.length) out = { ...out, landing: { ...landing, built } as unknown as ShownPlace["landing"] };
   return out;
 }
 
