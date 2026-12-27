@@ -121,7 +121,8 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
   const group = new Group();
   const held = new Map<string, Held>();
 
-  function make(model: SpaceModel, key: string, star_k: number | null): Held {
+  function make(model: SpaceModel, key: string, by_heat: BuiltHeat | null): Held {
+    const star_k = by_heat?.star_k ?? null;
     const g = new Group();
     const per_m = uniform(1);
     const round = surround();
@@ -145,8 +146,8 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         const stood = model.pose?.moved.get(l.key);
         return { l, section: model.pose?.turnsWith.get(l.key), light, at: (stood ? lens.applyMatrix4(stood) : lens).toArray() as V3, cd, place };
       });
-    const drive = driveLight(burners(model.placed, model.jets ?? [], model.pose), star_k);
-    const heat = star_k === null ? null : heatSkin();
+    const drive = driveLight(burners(model.placed, model.jets ?? [], model.pose), star_k, by_heat?.grey);
+    const heat = by_heat ? heatSkin(by_heat.grey) : null;
     const burns = burnLamps(BURNS_NEAR[backend]);
     const own = lights([star, world, ...glow.map((x) => x.light), ...burns.lights]);
     const worn = dressFor(maker, { name: model.name, placed: model.placed, livery: model.livery });
@@ -253,9 +254,9 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         const k = shares[i] ?? null;
         if (k === null) continue;
         let h = held.get(t.id);
-        const key = `${t.model.key}|${t.heat?.star_k ?? ""}`;
+        const key = `${t.model.key}|${t.heat?.star_k ?? ""}|${t.heat?.grey ? "grey" : ""}`;
         if (h && h.key !== key) (drop(h), (h = undefined));
-        if (!h) held.set(t.id, (h = make(t.model, key, t.heat?.star_k ?? null)));
+        if (!h) held.set(t.id, (h = make(t.model, key, t.heat ?? null)));
         if (t.heat) h.heat?.set(t.heat);
         // One lux, or one watt a square metre, in the picture's light.
         const unit = t.heat ? (t.heat.full_w_m2 > 0 ? STAR_LIGHT / t.heat.full_w_m2 : 0) : t.lux > 0 ? STAR_LIGHT / t.lux : 0;

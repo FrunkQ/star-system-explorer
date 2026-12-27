@@ -5,6 +5,8 @@
 <script lang="ts">
   import { SPECTRUM_REGIONS, lensSpans, spectrumAt, visibleAt, type ViewLens } from "../../ui-contract/src/index.ts";
 
+  import HeatKey from "./HeatKey.svelte";
+
   let { lens }: { lens: ViewLens } = $props();
   // Visible's own colours, as a rainbow across 380 to 750 nm, where a layer is laid "natural".
   const RAINBOW = "linear-gradient(90deg,#6a00b8 0,#2a3cff 18%,#00b4ff 30%,#00d060 42%,#f0f000 55%,#ff9000 65%,#ff0000 80%,#7a0000 100%)";
@@ -41,7 +43,7 @@
   </div>
   <div class="k">On the picture</div>
   <ul class="legend" data-sensor-legend>
-    {#each spans as s, i (i)}<li><span class="sw" style:background={paint(s.colour)}></span>{s.label}{#if s.colour === "natural"}{" "}<i>in its natural colours</i>{/if}</li>{/each}
+    {#if lens.ramp === "heat"}<li class="heat"><HeatKey /></li>{:else}{#each spans as s, i (i)}<li><span class="sw" style:background={paint(s.colour)}></span>{s.label}{#if s.colour === "natural"}{" "}<i>in its natural colours</i>{/if}</li>{/each}{/if}
     {#if !spans.length}<li>{lens.legend}</li>{/if}
   </ul>
 </div>

@@ -20,11 +20,12 @@
   import { carriedOn, firstLook, linear255, closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, globeAxes, standOver, towardBasis, type Axes, zoomNear, type GroundView, longGain, domeFor, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, starView, viewStep, onStep, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, projectPoint, discPx, createStage, clearCentre, type Insets, orbitOfPose, poseOfOrbit, tree, type Camera, type OrbitCam, type GpuHalo, type GpuLight, type Stage, type StageCamera, type StageFrame, type StageScene, type StarNow, type LiveStar, shellCloud, shellNote, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type AirFlow, type PlumeFacts, plumeNote, cometNote, cometTails, comaSpot, spotCloud, type GlowSpot, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, starLuxAtTop, type AuroraDraw, type AuroraPlan, type CometActivity, type PairFlowRead, rocheMesh, pairFrame, frameAxes, streamLine, discRings, hotSpotGlow, jetBeams, jetKey, windGlow } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import type { Pose, ShedShell, SkyLight, ViewPort, WireLook } from "../../../ui-contract/src/index.ts";
-  import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
+  import { clockAt, pictureFrame, pictureNow, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, heatRgb, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { meteredAt, splitAtNow, type CameraMetered, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, shotForSet, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
   import { edgeMarks, eyeAtPlace, horizonOf, overPlace, readAngle, FLY_KEEP_OUT, flySpeed, rollFor, rollWords, HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, zoomSlider, zoomWords, drawn, cameraNumbers, readFigure, sayNumber, sayText } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
+  import HeatKey from "../../../chart-grammar/src/HeatKey.svelte";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { rangeRingLines } from "./range-rings.ts";
   import { besideOf, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere, flownOn } from "./crafts.ts";
@@ -71,6 +72,7 @@
     long = false,
     skyLight = "eye",
     exposure = 1,
+    heatColours = true,
     onmetered,
     onground,
     groundDown = false,
@@ -175,6 +177,8 @@
     skyLight?: SkyLight;
     /** True: the camera's brightness over the view's own exposure (ui-contract camera.ts `exposureScale`), in the shared finish. */
     exposure?: number;
+    /** True's infrared in false colour by temperature; false: in grey, for a composite to lay in one colour. */
+    heatColours?: boolean;
     /** True: the camera's meter (camera.ts): auto's shutter time for a grey card face-on in the star's light at the
      * selected world (or the first lit one), for the camera's dials; null where nothing is lit. */
     onmetered?: (read: CameraMetered | null) => void;
@@ -228,6 +232,8 @@
   const trueBand = $derived(band === "xray" || band === "infrared" ? band : glow && band !== "visible" && band !== "mag" ? "whole" : "visible");
   /** By the heat of things: hulls and worlds alike. */
   const hot = $derived(trueBand === "infrared");
+  /** Its colours are a key's: temperature. */
+  const keyed = $derived(hot && heatColours && band !== "mag");
   const craftsShow = $derived(hot || trueBand === "visible");
   const overlay = $derived(hud);
   // Mag (V10e): the picture gives way to the fields, in 3D and True alike: each world's lines and the wind's bubble.
@@ -1447,7 +1453,7 @@
       : trueBand === "xray"
         ? "X-rays, in mapped colour: the star's corona on a log scale, brighter over its spots and flares. Worlds give off almost none, so they are dark."
         : trueBand === "infrared"
-          ? `Thermal infrared (10 µm), in mapped grey on a log scale ${THERMAL_DECADES} decades deep from the star: each body glows by its own temperature, the same over its whole disc; a ship by what its star, its world and any engine near by warm each side of it to, and a drive of light at its own wavelength (the Light panel's near-infrared recipes paint the flat chart).`
+          ? `Thermal infrared (10 µm), ${heatColours ? "in false colour by temperature, blue cold to white as hot as a star, the same colours in every system; the camera's exposure does not change them" : `in mapped grey on a log scale ${THERMAL_DECADES} decades deep from the star`}: each body glows by its own temperature, the same over its whole disc; a ship by what its star, its world and any engine near by warm each side of it to, and a drive of light at its own wavelength (the Light panel's near-infrared recipes paint the flat chart).`
           : trueBand === "whole"
             ? `Each body as one brightness in this band, in mapped grey, from its own light here as the light model gives it (the starlight it reflects and its own glow), spread over its disc, on a log scale ${WHOLE_BODY_DECADES} decades deep from the brightest. A body drawn dark gives off almost none here; nothing is mapped across a disc yet.`
             : band !== "visible" && band !== "mag"
@@ -1745,7 +1751,7 @@
           const isStar = b.parent === null || !!b.star;
           const far = restDrawn.get(b.id);
           // Mag: the worlds dark under their fields, the star a dim grey (its own field is not drawn yet).
-          const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : trueBand === "infrared" ? thermalGrey(b.t_k ?? 0, starK) : trueBand === "whole" ? (glow?.get(b.id) ?? 0) : trueBand === "xray" && !isStar ? 0 : undefined;
+          const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : hot ? (heatColours ? heatRgb(b.t_k ?? 0) : thermalGrey(b.t_k ?? 0, starK)) : trueBand === "whole" ? (glow?.get(b.id) ?? 0) : trueBand === "xray" && !isStar ? 0 : undefined;
           // The rest of the system: a world a few pixels across is a spot of its own colour, lit by the star (its
           // phase), with no picture, air or rings to draw (Alex: "just spots of the right colour"); in another band it
           // gives off what the same body would.
@@ -1838,7 +1844,7 @@
           // the star is not glared twice; the glow moves onto the finish when the star is drawn at its real brightness.
           finish: {
             glare: halo === null,
-            ...(exposure !== 1 ? { exposure } : {}),
+            ...(keyed ? { mapped: true } : exposure !== 1 ? { exposure } : {}),
           },
           ...(sky && trueBand === "visible" && !mag ? { stars: starsDrawn(sky, skyLight === "lifted" ? longGain(sky.share, cam.fovY / h) : 1) } : {}),
         },
@@ -1885,7 +1891,7 @@
     const heatAt = (r: Vec3) => {
       if (!hot || !star?.radius_m) return null;
       const d_m = own ? Math.hypot(...r) : away;
-      return d_m > 0 ? { star_k: starK, full_w_m2: daylightFlux({ t_k: starK, r_m: star.radius_m, d_m }), world_w_m2: constant("sigma_SB") * (b.t_k ?? 0) ** 4 } : null;
+      return d_m > 0 ? { star_k: starK, full_w_m2: daylightFlux({ t_k: starK, r_m: star.radius_m, d_m }), world_w_m2: constant("sigma_SB") * (b.t_k ?? 0) ** 4, ...(heatColours ? {} : { grey: true }) } : null;
     };
     const things = here.flatMap((c) => craftDrawn(c, { heat: heatAt(c.near.r_m), eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: own ? null : l, star_rad, albedo, lux: own ? luxOut(c.near.r_m) : luxAt(b), t_s, turned_s }) ?? []);
     return { things, world: { rel: relOf(b.id), radius: centreR } };
@@ -2476,6 +2482,7 @@
     <button type="button" aria-label="Zoom in" disabled={atFloor} onclick={() => zoomBy(1 / 1.25)}>+</button>
     <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
   </div>
+  {#if keyed && isTrue && using === "gpu" && hud && !narrow}<div class="heat"><HeatKey /></div>{/if}
   <PictureNotes id="s3d-notes" busy={progress}>
     {#if lay?.unplaced.length}<span>Position not known: {lay.unplaced.map((b) => b.name).join(", ")}.</span>{/if}
     <span>{realScale ? "Real scale: distances and sizes in proportion (a world smaller than a pixel shows as a point)" : "Distances on a log scale, sizes not to scale"}{distanceNote}.{restNote} Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}.</span>
@@ -2705,6 +2712,18 @@
     color: var(--sse-ink);
     font-family: var(--sse-font-body);
     cursor: pointer;
+  }
+  /* Beside "About this picture"; a phone has it in the sensor panel. */
+  .heat {
+    position: absolute;
+    left: 142px;
+    bottom: 12px;
+    width: 220px;
+    max-width: calc(100% - 280px);
+    padding: 6px 8px 0;
+    background: var(--sse-ground-raised);
+    color: var(--sse-ink);
+    pointer-events: none;
   }
   .zoom {
     position: absolute;
