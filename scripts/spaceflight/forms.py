@@ -131,7 +131,7 @@ def lm_ascent():
         # The cabin: a drum lying fore and aft, faceted by its panels, its face cut back under the windows.
         hull([(0.44, [1.2, 1.18]), (1.5, [1.2, 1.18]), (1.86, [0.78, 1.02], {"off": [0, -0.04]}), (2.02, [0.42, 0.9], {"off": [0, -0.1]})], outline=cabin, at=[1.42, 0, 0], aim=[0, 0, 1], roll_deg=180, **PANEL_BLACK),
         # The middle, its roof open round the docking tunnel (a part of its own, on the thrust line).
-        hull([(0.42, [1.02, 1.0], {"square": 0.9}), (2.62, [1.02, 1.0], {"square": 0.9}), (2.8, [0.72, 0.72], {"square": 0.8, "off": [0, 0.35]}), (2.8, [0.42, 0.42], {"off": [0, 0.55]})], at=[0, 0, -0.55], ends=[None, "open"], **PANEL_NICKEL),
+        hull([(0.42, [1.02, 1.0], {"square": 0.9}), (2.62, [1.02, 1.0], {"square": 0.9, "hard": True}), (2.8, [0.72, 0.72], {"square": 0.8, "off": [0, 0.35], "hard": True}), (2.8, [0.42, 0.42], {"off": [0, 0.55]})], at=[0, 0, -0.55], ends=[None, "open"], **PANEL_NICKEL),
         # The fuel tanks out to either side, the oxidiser's nearer in: big faceted boxes.
         hull([(0.75, [0.92, 0.86]), (1.5, [0.92, 0.86]), (2.12, [0.5, 0.48])], outline=pod, at=[0.92, 0, -0.35], aim=[0, 1, 0], **PANEL_BLACK),
         hull([(0.75, [0.84, 0.8]), (1.3, [0.84, 0.8]), (1.86, [0.5, 0.46])], outline=pod, at=[0.98, 0, -0.35], aim=[0, -1, 0], **PANEL_NICKEL),
@@ -146,7 +146,7 @@ def lm_ascent():
         band(0, 0.1, 1.5, [-24, 24], **PANEL_NICKEL), band(0, 0.1, 1.5, [100, 145], **PANEL_NICKEL), band(0, 1.5, 2.1, [140, 220], **PANEL_SILVER),
         band(2, 0.7, 1.5, [-30, 60], **PANEL_NICKEL), band(2, 1.5, 2.2, [-30, 30], n=2, step_deg=130, **PANEL_NICKEL),
         band(3, 0.7, 1.9, [30, 120], **PANEL_BLACK),
-        {"kind": "window", "on": 0, "at": [1.72, 338], "wide_m": 0.34, "high_m": 0.5, "frame_m": 0.05, "colour": "#080a0d", "n": 2, "step_deg": 44},
+        {"kind": "window", "on": 0, "at": [1.68, 319], "wide_m": 0.28, "high_m": 0.46, "frame_m": 0.04, "colour": "#080a0d", "n": 2, "step_deg": 82},
         {"kind": "rib", "on": 4, "from": 1.44, "to": 2.08, "high_m": 0.01, "wide_m": 0.05, "n": 2, "material": "film-gold"},
     ], "photo-lm-orbit, photo-lm-moon: 4.3 m across its tanks, 2.8 m tall")
 
@@ -183,10 +183,11 @@ def lm_descent():
         band(0, 1.12, 1.7, material="film-black"),
         band(0, 0.62, 1.12, [22, 68], n=2, step_deg=90, material="film-black"),
         band(0, 0.05, 1.12, [112, 158], material="film-gold"),
-        {"kind": "patches", "on": 0, "at": [0.5, 332], "run_deg": 270, "material": "paint-smooth", "list": [{"box": [-0.36, -0.2, 0.72, 0.4], "colour": "#d6d4cb"}]},
-        {"kind": "letters", "on": 0, "at": [0.585, 332], "text": "UNITED", "high_m": 0.12, "run_deg": 270, "colour": BLACK, "material": "paint-smooth"},
-        {"kind": "letters", "on": 0, "at": [0.415, 332], "text": "STATES", "high_m": 0.12, "run_deg": 270, "colour": BLACK, "material": "paint-smooth"},
-        flag(0, 0.5, 28, 0.38),
+        # The sign and the flag, either side of the ladder: the corner faces beside it are behind the bays.
+        {"kind": "patches", "on": 0, "at": [0.5, 345], "run_deg": 270, "material": "paint-smooth", "list": [{"box": [-0.28, -0.16, 0.56, 0.32], "colour": "#d6d4cb"}]},
+        {"kind": "letters", "on": 0, "at": [0.57, 345], "text": "UNITED", "high_m": 0.09, "run_deg": 270, "colour": BLACK, "material": "paint-smooth"},
+        {"kind": "letters", "on": 0, "at": [0.43, 345], "text": "STATES", "high_m": 0.09, "run_deg": 270, "colour": BLACK, "material": "paint-smooth"},
+        flag(0, 0.5, 15, 0.28),
     ], "photo-lm-orbit, photo-lm-moon: 4.2 m across its faces, 1.7 m deep")
 
 

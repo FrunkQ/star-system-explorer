@@ -531,6 +531,30 @@ function hoopsBetween(all: readonly FormDetail[], a: number, b: number): number 
   return high;
 }
 
+/** The stretches of a hoop, from clock `k0` to `k1`, that no window takes: a hoop stops at a window's frame. */
+function besideWindows(skin: Skin, all: readonly FormDetail[], x: number, half: number, k0: number, k1: number): [number, number][] {
+  const taken: [number, number][] = [];
+  for (const d of all)
+    if (d.kind === "window")
+      for (const [dx, dc] of steps(d)) {
+        const frame = d.frame_m ?? 0;
+        const [at, c] = [d.at[0] + dx, d.at[1] + dc];
+        if (Math.abs(at - x) > d.wide_m / 2 + frame + half) continue;
+        const r = skin.frame(at, c).r;
+        const wide = r > 1e-6 ? (d.high_m / 2 + frame) / r / RAD : 180;
+        for (const turn of [-360, 0, 360]) if (c + turn + wide > k0 && c + turn - wide < k1) taken.push([c + turn - wide, c + turn + wide]);
+      }
+  taken.sort((a, b) => a[0] - b[0]);
+  const out: [number, number][] = [];
+  let from = k0;
+  for (const [a, z] of taken) {
+    if (a > from) out.push([from, a]);
+    from = Math.max(from, z);
+  }
+  if (from < k1) out.push([from, k1]);
+  return out;
+}
+
 function onSkin(skin: Skin, d: FormDetail, seg: number, b: FormBody, out: Soups, all: readonly FormDetail[]): void {
   const own: Cover = d.material || d.colour ? d : b;
   if (d.kind === "rib") {
@@ -549,10 +573,13 @@ function onSkin(skin: Skin, d: FormDetail, seg: number, b: FormBody, out: Soups,
     }
     const n = d.n ?? 1;
     const step = d.step_m ?? (n > 1 ? (d.to - d.from) / (n - 1) : 0);
-    const m = Math.max(3, Math.round((seg * (k1 - k0)) / 360));
     for (let i = 0; i < n; i++) {
-      const at = Array.from({ length: m + 1 }, (_, j) => skin.frame(d.from + i * step, k0 + ((k1 - k0) * j) / m));
-      for (let j = 0; j < m; j++) bar(soup, at[j]!, at[j + 1]!, d.wide_m, d.high_m, "along");
+      const x = d.from + i * step;
+      for (const [a, z] of besideWindows(skin, all, x, d.wide_m / 2, k0, k1)) {
+        const m = Math.max(z - a > 60 ? 3 : 1, Math.round((seg * (z - a)) / 360));
+        const at = Array.from({ length: m + 1 }, (_, j) => skin.frame(x, a + ((z - a) * j) / m));
+        for (let j = 0; j < m; j++) bar(soup, at[j]!, at[j + 1]!, d.wide_m, d.high_m, "along");
+      }
     }
     return;
   }
@@ -585,13 +612,15 @@ function onSkin(skin: Skin, d: FormDetail, seg: number, b: FormBody, out: Soups,
       });
       const frame = d.frame_m ?? 0;
       const pane = out.of({ material: d.material ?? "glass-dark", ...(d.colour ? { colour: d.colour } : {}) });
-      const [m, mn] = lay(0, 0, lift);
+      // Flat glass over a round skin: far enough off for the skin's bulge not to come through between its middle and its edge.
+      const up = lift + Math.max(d.wide_m, d.high_m) ** 2 / (32 * Math.max(f.r, d.high_m / 2));
+      const [m, mn] = lay(0, 0, up);
       for (let i = 0; i < edge.length; i++) {
         const [p, q] = [edge[i]!, edge[(i + 1) % edge.length]!];
-        pane.tri(m, lay(...p)[0], lay(...q)[0], mn, (v) => [v.x, v.y + v.z]);
+        pane.tri(m, lay(...p, up)[0], lay(...q, up)[0], mn, (v) => [v.x, v.y + v.z]);
         if (!frame) continue;
         const grow = (e: readonly [number, number]): [number, number] => [e[0] * (1 + (2 * frame) / d.wide_m), e[1] * (1 + (2 * frame) / d.high_m)];
-        const [pi, qi, po, qo] = [lay(...p, 3 * lift)[0], lay(...q, 3 * lift)[0], lay(...grow(p), 0)[0], lay(...grow(q), 0)[0]];
+        const [pi, qi, po, qo] = [lay(...p, up + 2 * lift)[0], lay(...q, up + 2 * lift)[0], lay(...grow(p), 0)[0], lay(...grow(q), 0)[0]];
         const rim = out.of(b);
         const nn = qo.clone().sub(po).cross(pi.clone().sub(po)).normalize();
         if (nn.dot(mn) < 0) nn.negate();
@@ -602,7 +631,8 @@ function onSkin(skin: Skin, d: FormDetail, seg: number, b: FormBody, out: Soups,
     const w = (d.run_deg ?? 0) * RAD;
     /** A box in the lettering's own frame (x the way it reads, y up its letters), laid on the skin in short lengths. */
     const box = (soup: Soup, q: readonly [[number, number], [number, number], [number, number], [number, number]]) => {
-      const on = (p: readonly [number, number]) => lay(p[0] * Math.cos(w) - p[1] * Math.sin(w), p[0] * Math.sin(w) + p[1] * Math.cos(w));
+      // Lettering lies on the patches under it, not in them.
+      const on = (p: readonly [number, number]) => lay(p[0] * Math.cos(w) - p[1] * Math.sin(w), p[0] * Math.sin(w) + p[1] * Math.cos(w), d.kind === "letters" ? lift + thin : lift);
       const mix = (p: readonly number[], r: readonly number[], t: number): [number, number] => [p[0]! + (r[0]! - p[0]!) * t, p[1]! + (r[1]! - p[1]!) * t];
       const bend = (p: readonly number[], r: readonly number[]) => Math.abs((r[0]! - p[0]!) * Math.sin(w) + (r[1]! - p[1]!) * Math.cos(w));
       const parts = (a: number) => Math.max(1, Math.ceil(a / Math.max(0.02, f.r * 0.13)));

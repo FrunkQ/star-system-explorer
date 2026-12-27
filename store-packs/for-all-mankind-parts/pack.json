@@ -1744,7 +1744,7 @@
         "stowed": -180
        }
       },
-      "form": {"format":"sse.form/1","size":{"length_m":5.2,"radius_m":0.12},"bodies":[{"family":"lattice","rods":[[[5.044,0,-0.1],[2.34,0,2.059],0.182],[[2.34,0,2.059],[0.26,0,3.432],0.137]],"rod_m":0.182,"material":"foil-gold","colour":"#b98a3a"},{"family":"lattice","rods":[[[2.6,1.03,-0.15],[2.34,0,2.059],0.109],[[2.6,-1.03,-0.15],[2.34,0,2.059],0.109],[[4.94,0.824,-0.12],[2.34,0,2.059],0.073],[[4.94,-0.824,-0.12],[2.34,0,2.059],0.073]],"rod_m":0.091,"material":"truss-metal"},{"family":"hull","stations":[{"x":0,"r":0.636},{"x":0.062,"r":0.884},{"x":0.156,"r":0.884},{"x":0.26,"r":0.265},{"x":0.39,"r":0.182}],"at":[0,0,3.432],"material":"paint-aluminium"}],"why":"ours; the show's own design is not copied"}
+      "form": {"format":"sse.form/1","size":{"length_m":5.2,"radius_m":0.12},"bodies":[{"family":"lattice","rods":[[[5.044,0,-0.1],[2.34,0,2.059],0.182],[[2.34,0,2.059],[0.26,0,3.432],0.137]],"rod_m":0.182,"material":"foil-gold","colour":"#b98a3a"},{"family":"lattice","rods":[[[4.93,0.343,-0.832],[2.34,0,2.059],0.109],[[4.93,-0.343,-0.832],[2.34,0,2.059],0.109],[[4.94,0.824,-0.12],[2.34,0,2.059],0.073],[[4.94,-0.824,-0.12],[2.34,0,2.059],0.073]],"rod_m":0.091,"material":"truss-metal"},{"family":"hull","stations":[{"x":0,"r":0.636},{"x":0.062,"r":0.884},{"x":0.156,"r":0.884},{"x":0.26,"r":0.265},{"x":0.39,"r":0.182}],"at":[0,0,3.432],"material":"paint-aluminium"}],"why":"ours; the show's own design is not copied"}
      },
      {
       "id": "fan.for-all-mankind-parts.lsam-pallet",
@@ -6240,7 +6240,7 @@
         "stowed": -180
        }
       },
-      "form": {"format":"sse.form/1","size":{"length_m":5.6,"radius_m":0.12},"bodies":[{"family":"lattice","rods":[[[5.432,0,-0.1],[2.52,0,2.016],0.196],[[2.52,0,2.016],[0.28,0,3.36],0.147]],"rod_m":0.196,"material":"paint-aluminium"},{"family":"lattice","rods":[[[2.8,1.008,-0.15],[2.52,0,2.016],0.118],[[2.8,-1.008,-0.15],[2.52,0,2.016],0.118],[[5.32,0.806,-0.12],[2.52,0,2.016],0.078],[[5.32,-0.806,-0.12],[2.52,0,2.016],0.078]],"rod_m":0.098,"material":"truss-metal"},{"family":"hull","stations":[{"x":0,"r":0.685},{"x":0.067,"r":0.952},{"x":0.168,"r":0.952},{"x":0.28,"r":0.286},{"x":0.42,"r":0.196}],"at":[0,0,3.36],"material":"paint-aluminium"}],"why":"ours; the show's own design is not copied"}
+      "form": {"format":"sse.form/1","size":{"length_m":5.6,"radius_m":0.12},"bodies":[{"family":"lattice","rods":[[[5.432,0,-0.1],[2.52,0,2.016],0.196],[[2.52,0,2.016],[0.28,0,3.36],0.147]],"rod_m":0.196,"material":"paint-aluminium"},{"family":"lattice","rods":[[[4.865,0.336,-0.896],[2.52,0,2.016],0.118],[[4.865,-0.336,-0.896],[2.52,0,2.016],0.118],[[5.32,0.806,-0.12],[2.52,0,2.016],0.078],[[5.32,-0.806,-0.12],[2.52,0,2.016],0.078]],"rod_m":0.098,"material":"truss-metal"},{"family":"hull","stations":[{"x":0,"r":0.685},{"x":0.067,"r":0.952},{"x":0.168,"r":0.952},{"x":0.28,"r":0.286},{"x":0.42,"r":0.196}],"at":[0,0,3.36],"material":"paint-aluminium"}],"why":"ours; the show's own design is not copied"}
      },
      {
       "id": "fan.for-all-mankind-parts.msam-popeye-cabin",
@@ -6751,7 +6751,7 @@
         "stowed": -180
        }
       },
-      "form": {"format":"sse.form/1","size":{"length_m":8.0,"radius_m":0.12},"bodies":[{"family":"lattice","rods":[[[7.76,0,-0.1],[3.6,0,2.976],0.28],[[3.6,0,2.976],[0.4,0,4.96],0.21]],"rod_m":0.28,"material":"paint-aluminium"},{"family":"lattice","rods":[[[4.0,1.488,-0.15],[3.6,0,2.976],0.168],[[4.0,-1.488,-0.15],[3.6,0,2.976],0.168],[[7.6,1.19,-0.12],[3.6,0,2.976],0.112],[[7.6,-1.19,-0.12],[3.6,0,2.976],0.112]],"rod_m":0.14,"material":"truss-metal"},{"family":"hull","stations":[{"x":0,"r":0.979},{"x":0.096,"r":1.36},{"x":0.24,"r":1.36},{"x":0.4,"r":0.408},{"x":0.6,"r":0.28}],"at":[0,0,4.96],"material":"paint-aluminium"}],"why":"ours; the show's own design is not copied"}
+      "form": {"format":"sse.form/1","size":{"length_m":8.0,"radius_m":0.12},"bodies":[{"family":"lattice","rods":[[[7.76,0,-0.1],[3.6,0,2.976],0.28],[[3.6,0,2.976],[0.4,0,4.96],0.21]],"rod_m":0.28,"material":"paint-aluminium"},{"family":"lattice","rods":[[[7.04,0.496,-1.28],[3.6,0,2.976],0.168],[[7.04,-0.496,-1.28],[3.6,0,2.976],0.168],[[7.6,1.19,-0.12],[3.6,0,2.976],0.112],[[7.6,-1.19,-0.12],[3.6,0,2.976],0.112]],"rod_m":0.14,"material":"truss-metal"},{"family":"hull","stations":[{"x":0,"r":0.979},{"x":0.096,"r":1.36},{"x":0.24,"r":1.36},{"x":0.4,"r":0.408},{"x":0.6,"r":0.28}],"at":[0,0,4.96],"material":"paint-aluminium"}],"why":"ours; the show's own design is not copied"}
      },
      {
       "id": "fan.for-all-mankind-parts.sojourner-class-shadow",
@@ -8767,7 +8767,7 @@
         "stowed": -180
        }
       },
-      "form": {"format":"sse.form/1","size":{"length_m":2.8,"radius_m":0.12},"bodies":[{"family":"lattice","rods":[[[2.716,0,-0.1],[1.26,0,1.042],0.098],[[1.26,0,1.042],[0.14,0,1.736],0.074]],"rod_m":0.098,"material":"paint-aluminium"},{"family":"lattice","rods":[[[1.4,0.521,-0.15],[1.26,0,1.042],0.059],[[1.4,-0.521,-0.15],[1.26,0,1.042],0.059],[[2.66,0.417,-0.12],[1.26,0,1.042],0.039],[[2.66,-0.417,-0.12],[1.26,0,1.042],0.039]],"rod_m":0.049,"material":"truss-metal"},{"family":"hull","stations":[{"x":0,"r":0.343},{"x":0.034,"r":0.476},{"x":0.084,"r":0.476},{"x":0.14,"r":0.143},{"x":0.21,"r":0.098}],"at":[0,0,1.736],"material":"paint-aluminium"}],"why":"ours; the show's own design is not copied"}
+      "form": {"format":"sse.form/1","size":{"length_m":2.8,"radius_m":0.12},"bodies":[{"family":"lattice","rods":[[[2.716,0,-0.1],[1.26,0,1.042],0.098],[[1.26,0,1.042],[0.14,0,1.736],0.074]],"rod_m":0.098,"material":"paint-aluminium"},{"family":"lattice","rods":[[[2.442,0.174,-0.448],[1.26,0,1.042],0.059],[[2.442,-0.174,-0.448],[1.26,0,1.042],0.059],[[2.66,0.417,-0.12],[1.26,0,1.042],0.039],[[2.66,-0.417,-0.12],[1.26,0,1.042],0.039]],"rod_m":0.049,"material":"truss-metal"},{"family":"hull","stations":[{"x":0,"r":0.343},{"x":0.034,"r":0.476},{"x":0.084,"r":0.476},{"x":0.14,"r":0.143},{"x":0.21,"r":0.098}],"at":[0,0,1.736],"material":"paint-aluminium"}],"why":"ours; the show's own design is not copied"}
      },
      {
       "id": "fan.for-all-mankind-parts.north-korean-mars-capsule-shield",
@@ -9510,7 +9510,7 @@
         "stowed": -180
        }
       },
-      "form": {"format":"sse.form/1","size":{"length_m":1.4,"radius_m":0.12},"bodies":[{"family":"lattice","rods":[[[1.358,0,-0.1],[0.63,0,0.504],0.049],[[0.63,0,0.504],[0.07,0,0.84],0.037]],"rod_m":0.049,"material":"paint-aluminium"},{"family":"lattice","rods":[[[0.7,0.252,-0.15],[0.63,0,0.504],0.029],[[0.7,-0.252,-0.15],[0.63,0,0.504],0.029],[[1.33,0.202,-0.12],[0.63,0,0.504],0.02],[[1.33,-0.202,-0.12],[0.63,0,0.504],0.02]],"rod_m":0.025,"material":"truss-metal"},{"family":"hull","stations":[{"x":0,"r":0.171},{"x":0.017,"r":0.238},{"x":0.042,"r":0.238},{"x":0.07,"r":0.071},{"x":0.105,"r":0.049}],"at":[0,0,0.84],"material":"paint-aluminium"}],"why":"ours; the show's own design is not copied"}
+      "form": {"format":"sse.form/1","size":{"length_m":1.4,"radius_m":0.12},"bodies":[{"family":"lattice","rods":[[[1.358,0,-0.1],[0.63,0,0.504],0.049],[[0.63,0,0.504],[0.07,0,0.84],0.037]],"rod_m":0.049,"material":"paint-aluminium"},{"family":"lattice","rods":[[[1.322,0.084,-0.224],[0.63,0,0.504],0.029],[[1.322,-0.084,-0.224],[0.63,0,0.504],0.029],[[1.33,0.202,-0.12],[0.63,0,0.504],0.02],[[1.33,-0.202,-0.12],[0.63,0,0.504],0.02]],"rod_m":0.025,"material":"truss-metal"},{"family":"hull","stations":[{"x":0,"r":0.171},{"x":0.017,"r":0.238},{"x":0.042,"r":0.238},{"x":0.07,"r":0.071},{"x":0.105,"r":0.049}],"at":[0,0,0.84],"material":"paint-aluminium"}],"why":"ours; the show's own design is not copied"}
      },
      {
       "id": "fan.for-all-mankind-parts.hermes-lander-box",
@@ -10902,7 +10902,7 @@
         "stowed": -180
        }
       },
-      "form": {"format":"sse.form/1","size":{"length_m":4.8,"radius_m":0.12},"bodies":[{"family":"lattice","rods":[[[4.656,0,-0.1],[2.16,0,1.786],0.168],[[2.16,0,1.786],[0.24,0,2.976],0.126]],"rod_m":0.168,"material":"paint-aluminium"},{"family":"lattice","rods":[[[2.4,0.893,-0.15],[2.16,0,1.786],0.101],[[2.4,-0.893,-0.15],[2.16,0,1.786],0.101],[[4.56,0.714,-0.12],[2.16,0,1.786],0.067],[[4.56,-0.714,-0.12],[2.16,0,1.786],0.067]],"rod_m":0.084,"material":"truss-metal"},{"family":"hull","stations":[{"x":0,"r":0.588},{"x":0.058,"r":0.816},{"x":0.144,"r":0.816},{"x":0.24,"r":0.245},{"x":0.36,"r":0.168}],"at":[0,0,2.976],"material":"paint-aluminium"}],"why":"ours; the show's own design is not copied"}
+      "form": {"format":"sse.form/1","size":{"length_m":4.8,"radius_m":0.12},"bodies":[{"family":"lattice","rods":[[[4.656,0,-0.1],[2.16,0,1.786],0.168],[[2.16,0,1.786],[0.24,0,2.976],0.126]],"rod_m":0.168,"material":"paint-aluminium"},{"family":"lattice","rods":[[[4.109,0.298,-0.768],[2.16,0,1.786],0.101],[[4.109,-0.298,-0.768],[2.16,0,1.786],0.101],[[4.56,0.714,-0.12],[2.16,0,1.786],0.067],[[4.56,-0.714,-0.12],[2.16,0,1.786],0.067]],"rod_m":0.084,"material":"truss-metal"},{"family":"hull","stations":[{"x":0,"r":0.588},{"x":0.058,"r":0.816},{"x":0.144,"r":0.816},{"x":0.24,"r":0.245},{"x":0.36,"r":0.168}],"at":[0,0,2.976],"material":"paint-aluminium"}],"why":"ours; the show's own design is not copied"}
      },
      {
       "id": "fan.for-all-mankind-parts.hopper-cabin",

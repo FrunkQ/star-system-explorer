@@ -57,6 +57,16 @@ Alex, 27 Dec: "the ship improver needs to go over the for all mankind pack with 
   picture somebody is shown (Alex, 27 Dec: "not noticing an atmo haze on earth": the stand-in of `craft.mjs` has none).
 - The app gives up going beside a craft whose model takes over ten seconds to build, and says nothing.
 
+## Faults seen in 4K stills on the PC, mended
+
+- Hoops ran across windows on some thirty parts, and a round skin came through flat glass: a hoop now stops at a window's frame and
+  the glass stands off by the skin's bulge (`part-form.ts`, with a test). Lettering lies on the patches under it.
+- The lunar module's flag and sign were behind its corner bays, its windows on a fold, its roof shaded by the wrong normals.
+- The fan pack's landing legs had two braces ending in the air: `leg` now says how far down the hull reaches.
+- `film-silver` was all metal and went black off the glint: 0.78 metal, roughness 0.27. The Shuttle's windscreen surround is painted
+  on the skin, not laid over it.
+- Left: the amber film speckles where it is seen nearly edge on. Alex's PC has the stills in `HC10-screens\pc\stills-4k` (before these).
+
 ## Docking ports
 
 Apollo (block II), the lunar module and its ascent stage, every Soyuz with an orbital module and Progress each carry a docking part of

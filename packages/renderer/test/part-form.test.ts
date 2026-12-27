@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Box3 } from "three";
+import { Box3, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { checkForm, formOf, formPieces, type PartForm } from "../src/part-form.ts";
 import { glyph } from "../src/block-letters.ts";
 import { partShapes } from "../src/builder-shapes.ts";
@@ -114,4 +114,22 @@ test("block letters: every letter and figure the craft wear is drawn", () => {
   const worn = new Set(FORMED.flatMap((p) => (formOf(p)!.details ?? []).flatMap((d) => (d.kind === "letters" ? [...d.text] : []))));
   assert.ok(worn.size > 8);
   for (const c of worn) if (c !== " ") assert.ok(glyph(c).length > 0, c);
+});
+
+test("nothing of the hull shows through a window: a hoop stops at its frame, and a round skin does not bulge through flat glass", () => {
+  const f: PartForm = {
+    format: "sse.form/1", size: { length_m: 10, radius_m: 5 },
+    bodies: [{ family: "hull", stations: [{ x: 0, r: 5 }, { x: 10, r: 5 }] }],
+    details: [{ kind: "rib", on: 0, from: 5.3, to: 5.3, n: 1, high_m: 0.06, wide_m: 0.2 }, { kind: "window", on: 0, at: [5, 0], wide_m: 2, high_m: 2.4, frame_m: 0.06, n: 8, step_deg: 45 }],
+  };
+  const skin = new MeshBasicMaterial({ side: DoubleSide });
+  const all = formPieces(f, { length_m: 10, radius_m: 5 }, 96).map((p) => Object.assign(new Mesh(p.geometry, skin), { name: p.material ?? "hull" }));
+  const seen = (x: number, deg: number) => {
+    const out = new Vector3(0, Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180));
+    return new Raycaster(out.clone().multiplyScalar(9).setX(x), out.clone().negate()).intersectObjects(all)[0]!.object.name;
+  };
+  for (let k = 0; k < 8; k++) for (const x of [-0.8, -0.3, 0.3, 0.6]) for (const c of [-9, -4, 0, 4, 9]) assert.equal(seen(x, k * 45 + c), "glass-dark", `${x} m, clock ${k * 45 + c}`);
+  // Between two windows the hoop is still there.
+  const hoop = new Raycaster(new Vector3(0.3, 9 * Math.sin(Math.PI / 8), 9 * Math.cos(Math.PI / 8)), new Vector3(0, -Math.sin(Math.PI / 8), -Math.cos(Math.PI / 8))).intersectObjects(all)[0]!;
+  assert.ok(Math.hypot(hoop.point.y, hoop.point.z) > 5.04);
 });

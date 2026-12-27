@@ -246,14 +246,16 @@ def wing(L, R, span, top=FELT, under=TILES, edge="#5e6062", fin=False):
     return {**form(L, R, [hull(st, aim=[0, 1, 0], **top)], marks, OURS), "flat": True}
 
 
-def leg(L, reach, cover=GOLD, r=None, foot=None):
-    """A landing leg: a main strut out to a dished foot, two braces back to the hull; its foot is the lowest thing it has (x = 0)."""
+def leg(L, reach, hull_below, cover=GOLD, r=None, foot=None):
+    """A landing leg: a main strut out to a dished foot, braces back to the hull, two of them to its floor, which is
+    `hull_below` of the leg's length down from where the leg is fixed; its foot is the lowest thing it has (x = 0)."""
     r = r or 0.035 * L
     f = foot or 0.17 * L
     knee = [r3(L * 0.45), 0, r3(reach * 0.6)]
+    low = r3(L * (1 - 0.8 * hull_below))
     return form(L, 0.12, [
         rods([[[r3(L * 0.97), 0, -0.1], knee, r], [knee, [r3(0.05 * L), 0, r3(reach)], r3(r * 0.75)]], r, **cover),
-        rods([[[r3(L * 0.5), r3(0.3 * reach), -0.15], knee, r3(r * 0.6)], [[r3(L * 0.5), r3(-0.3 * reach), -0.15], knee, r3(r * 0.6)], [[r3(L * 0.95), r3(0.24 * reach), -0.12], knee, r3(r * 0.4)], [[r3(L * 0.95), r3(-0.24 * reach), -0.12], knee, r3(r * 0.4)]], r3(r * 0.5), material="truss-metal"),
+        rods([[[low, r3(0.1 * reach), -0.16 * L], knee, r3(r * 0.6)], [[low, r3(-0.1 * reach), -0.16 * L], knee, r3(r * 0.6)], [[r3(L * 0.95), r3(0.24 * reach), -0.12], knee, r3(r * 0.4)], [[r3(L * 0.95), r3(-0.24 * reach), -0.12], knee, r3(r * 0.4)]], r3(r * 0.5), material="truss-metal"),
         hull([(0, r3(f * 0.72)), (r3(0.012 * L), r3(f)), (r3(0.03 * L), r3(f)), (r3(0.05 * L), r3(f * 0.3)), (r3(0.075 * L), r3(r))], at=[0, 0, r3(reach)], material="paint-aluminium"),
     ], None, OURS)
 
@@ -464,8 +466,8 @@ def scope_tube(L, R):
 
 # --- which part of which craft wears what ------------------------------------------------------------------------------
 
-def scale_leg(k, cover):
-    return lambda L, R, s: leg(L, k * L, cover)
+def scale_leg(k, hull_below, cover):
+    return lambda L, R, s: leg(L, k * L, hull_below, cover)
 
 
 SHUTTLES = {
@@ -475,7 +477,7 @@ SHUTTLES = {
     "wing": lambda L, R, s: wing(L, R, s), "fin": lambda L, R, s: wing(L, R, s, fin=True),
 }
 SOJOURNER = {
-    "thrust": lambda L, R, s: thrust(L, R, PLATES), "leg": scale_leg(0.62, {"material": "paint-aluminium"}), "life": lambda L, R, s: life(L, R, FELT), "shadow": lambda L, R, s: shadow(L, R), "shield": lambda L, R, s: nose_shield(R, L),
+    "thrust": lambda L, R, s: thrust(L, R, PLATES), "leg": scale_leg(0.62, 0.15, {"material": "paint-aluminium"}), "life": lambda L, R, s: life(L, R, FELT), "shadow": lambda L, R, s: shadow(L, R), "shield": lambda L, R, s: nose_shield(R, L),
     "tank": lambda L, R, s: tank(L, R, FOAM, marks=[*named(L * 0.5, "UNITED STATES", 1.1, up=20), paint(L * 0.13, L * 0.15, BLACK), paint(L * 0.85, L * 0.87, BLACK)]),
     "side": lambda L, R, s: tank(L, R, FOAM, marks=[paint(L * 0.12, L * 0.15, BLACK)], held=True), "drop": lambda L, R, s: tank(L, R, GOLD, marks=[paint(L * 0.12, L * 0.15, "#dcdbd5")], held=True),
     "decks": lambda L, R, s: cabin(L, R, PLATES, 3, [flag(0, L * 0.5, 38, 0.9), flag(0, L * 0.5, 322, 0.9)]), "bridge": lambda L, R, s: bridge(L, R, FELT, stripe=BLACK), "lock": lambda L, R, s: lock(L, R),
@@ -488,7 +490,7 @@ RANGER = {
 WHEEL = {"wheel": lambda L, R, s: rim(L, R, SKIN, None), "wheel-2": lambda L, R, s: rim(L, R, SKIN, ORANGE), "hub": lambda L, R, s: hub(L, R, SKIN), "hub-2": lambda L, R, s: hub(L, R, SKIN, ORANGE)}
 
 LOOKS = {
-    "lsam": {"tank": lambda L, R, s: lsam_tank(L, R), "deck": lambda L, R, s: lsam_deck(L, R), "cabin": lambda L, R, s: lsam_cabin(L, R), "leg": scale_leg(0.66, GOLD), "pallet": lambda L, R, s: pallet(L, R)},
+    "lsam": {"tank": lambda L, R, s: lsam_tank(L, R), "deck": lambda L, R, s: lsam_deck(L, R), "cabin": lambda L, R, s: lsam_cabin(L, R), "leg": scale_leg(0.66, 0.065, GOLD), "pallet": lambda L, R, s: pallet(L, R)},
     "pathfinder-shuttle": SHUTTLES, "third-generation-shuttle": SHUTTLES,
     "polaris-spaceplane": {"tail": lambda L, R, s: plane_tail(L, R), "tank": lambda L, R, s: plane_body(L, R), "cabin": lambda L, R, s: plane_cabin(L, R), "bridge": lambda L, R, s: plane_nose(L, R),
                            "wing": lambda L, R, s: wing(L, R, s, SKIN, edge="#33506e"), "fin": lambda L, R, s: wing(L, R, s, {"material": "paint-smooth", "colour": "#33506e"}, edge="#d6d5cd", fin=True)},
@@ -496,15 +498,15 @@ LOOKS = {
     "moonlab": {"lab": lambda L, R, s: cabin(L, R, FELT, 3, [flag(0, L * 0.33, 0, 0.6), *named(L * 0.5, "MOONLAB", 0.7, up=0)], per=8), "quarters": lambda L, R, s: cabin(L, R, FELT, 2), "node": lambda L, R, s: tunnel(L, R),
                 "mount": lambda L, R, s: drum(L, R, GOLD, [boxes(0.6, L - 0.9, 0.7, 0.3, R, 4, material="shield-plates"), hull([(0, 0.28), (0.5, 0.28)], at=[L, 0.5, 0], ends=[None, "dark-opening"], material="panel-black", array=[around(3)])], [ribs(0.3, L - 0.3, 3)])},
     "paine-telescope": {"drum": lambda L, R, s: scope_drum(L, R), "tube": lambda L, R, s: scope_tube(L, R), "door": lambda L, R, s: {**form(L, R, [{"family": "panel", "outline": [[L / 2 + 1.85 * math.cos(math.pi * i / 10), 1.95 + 1.85 * math.sin(math.pi * i / 10)] for i in range(20)], "thick_m": 0.08, "material": "film-creased", "colour": "#d3d5d6", "back": {"material": "panel-black"}}, rods([[[L / 2 - 0.5, -0.1, 0], [L / 2 - 0.5, 0.4, 0]], [[L / 2 + 0.5, -0.1, 0], [L / 2 + 0.5, 0.4, 0]]], 0.07, **METAL)], None, OURS), "flat": True}},
-    "msam-popeye": {"shield": lambda L, R, s: shield(R, L), "tank": lambda L, R, s: mars_lander_tank(L, R, SKIN, ORANGE), "cabin": lambda L, R, s: mars_cabin(L, R, PLATES, ORANGE, "POPEYE"), "brow": lambda L, R, s: brow(L, R, 0.4, SKIN), "leg": scale_leg(0.6, {"material": "paint-aluminium"})},
-    "hopper": {"shield": lambda L, R, s: shield(R, L), "tank": lambda L, R, s: mars_lander_tank(L, R, GREY), "cabin": lambda L, R, s: mars_cabin(L, R, SKIN, None, "HELIOS", big=False), "bridge": lambda L, R, s: brow(L, R, 0.5, SKIN, ORANGE), "leg": scale_leg(0.62, {"material": "paint-aluminium"})},
+    "msam-popeye": {"shield": lambda L, R, s: shield(R, L), "tank": lambda L, R, s: mars_lander_tank(L, R, SKIN, ORANGE), "cabin": lambda L, R, s: mars_cabin(L, R, PLATES, ORANGE, "POPEYE"), "brow": lambda L, R, s: brow(L, R, 0.4, SKIN), "leg": scale_leg(0.6, 0.164, {"material": "paint-aluminium"})},
+    "hopper": {"shield": lambda L, R, s: shield(R, L), "tank": lambda L, R, s: mars_lander_tank(L, R, GREY), "cabin": lambda L, R, s: mars_cabin(L, R, SKIN, None, "HELIOS", big=False), "bridge": lambda L, R, s: brow(L, R, 0.5, SKIN, ORANGE), "leg": scale_leg(0.62, 0.18, {"material": "paint-aluminium"})},
     "sojourner-1": SOJOURNER, "sojourner-class": SOJOURNER,
     "mars-94": {"skirt": lambda L, R, s: drum(L, R, SOVIET, [], [stringers(0.3, L - 0.3, 48, 0.1, 0.2), ribs(0.2, L - 0.2, 3, 0.08, 0.2)], 0.3, ("engine-batting", None)), "tank": lambda L, R, s: tank(L, R, {"material": "paint-smooth", "colour": "#cfd0c8"}, marks=[paint(L * 0.7, L * 0.73, RED), *named(L * 0.5, "CCCP", 1.7, RED, 0)]),
                 "strap": lambda L, R, s: tank(L, R, SOVIET, marks=[paint(L * 0.86, L * 0.88, RED)], held=True), "shadow": lambda L, R, s: shadow(L, R), "decks": lambda L, R, s: cabin(L, R, QUILT, 3, per=8), "bridge": lambda L, R, s: form(L, R, [hull(dome(L, R, L * 0.49), curved=True, **QUILT), port_ring(L), boxes(L * 0.4, L * 0.58, 0.9, 0.3, R * 0.98, 6, 30, **SOVIET)], [round_panes(L * 0.68, 0.6, 5, 60, -30), ribs(L * 0.35, L * 0.65, 2, 0.04, 0.1)], OURS)},
-    "north-korean-mars-capsule": {"stage": lambda L, R, s: drum(L, R, SOVIET, [rails(0.4, L - 0.4, R, 4), hull(bottle(1.6, 0.3), at=[0.6, 0, R], curved=True, material="film-creased", array=[around(4, 90)], roll_deg=0)], [ribs(0.2, L - 0.2, 4, 0.03, 0.08), paint(L * 0.8, L * 0.87, RED)]), "shield": lambda L, R, s: shield(R, L), "leg": scale_leg(0.62, {"material": "paint-aluminium"})},
+    "north-korean-mars-capsule": {"stage": lambda L, R, s: drum(L, R, SOVIET, [rails(0.4, L - 0.4, R, 4), hull(bottle(1.6, 0.3), at=[0.6, 0, R], curved=True, material="film-creased", array=[around(4, 90)], roll_deg=0)], [ribs(0.2, L - 0.2, 4, 0.03, 0.08), paint(L * 0.8, L * 0.87, RED)]), "shield": lambda L, R, s: shield(R, L), "leg": scale_leg(0.62, 0.16, {"material": "paint-aluminium"})},
     "hyperion-orbiter": {"tank": lambda L, R, s: tank(L, R, GOLD, feed=False), "bus": lambda L, R, s: octagon_bus(L, R)},
     "hermes-lander": {"deck": lambda L, R, s: form(L, R, [hull([(0, R * 0.9), (0.08, R * 0.95, {"hard": True}), (L - 0.05, R * 0.95, {"hard": True}), (L, R * 0.9)], sides=6, ends=["film-gold", "paint-smooth"], **SKIN), hull(dome(0.5, 0.24, 0.2), at=[0, 0.7, R * 0.62], curved=True, material="film-gold", array=[around(3)])], [flag(0, L / 2, 30, 0.2, run=0)], OURS),
-                      "box": lambda L, R, s: form(L, R, [hull([(0, [R * 0.9, R * 0.7], {"square": 0.95}), (L * 0.8, [R * 0.9, R * 0.7], {"square": 0.95})], **GOLD), hull([(0, 0.13), (0.3, 0.13)], at=[L * 0.75, 0.22, 0.12], material="paint-aluminium", ends=[None, "paint-smooth"])], None, OURS), "leg": scale_leg(0.6, {"material": "paint-aluminium"})},
+                      "box": lambda L, R, s: form(L, R, [hull([(0, [R * 0.9, R * 0.7], {"square": 0.95}), (L * 0.8, [R * 0.9, R * 0.7], {"square": 0.95})], **GOLD), hull([(0, 0.13), (0.3, 0.13)], at=[L * 0.75, 0.22, 0.12], material="paint-aluminium", ends=[None, "paint-smooth"])], None, OURS), "leg": scale_leg(0.6, 0.07, {"material": "paint-aluminium"})},
     "unity": {"block": lambda L, R, s: thrust(L, R, GREY), "tank": lambda L, R, s: tank(L, R, SKIN, marks=[paint(L * 0.78, L * 0.82, ORANGE)]), "shadow": lambda L, R, s: shadow(L, R), "hold": lambda L, R, s: hold(L, R, SKIN, ORANGE), "life": lambda L, R, s: life(L, R, FELT),
               "decks": lambda L, R, s: cabin(L, R, SKIN, 5, named(L * 0.5, "UNITY", 1.6, ORANGE, 0), per=8), "bridge": lambda L, R, s: bridge(L, R, SKIN, stripe=ORANGE)},
     "ranger-1": RANGER, "ranger-2": RANGER,
