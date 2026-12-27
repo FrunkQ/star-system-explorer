@@ -1,12 +1,29 @@
-// The lamps of a ship in the builder's view: each a small glare that faces the eye, as big on the screen near or far as
-// a point of light is to the eye, drawn off the hull toward the viewer so the hull behind it does not cut it.
+// The lamps of a ship in the builder's view: each a small glare that faces the eye, as big on the screen as
+// its light at the eye makes it, so a lamp is the same lamp on a boat and on a ship a kilometre long. It is drawn off the hull toward the viewer so the hull behind it does not cut it.
 import { CanvasTexture, type Camera, Group, type Matrix4, type PerspectiveCamera, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from "three";
 import { lampRgb } from "./lights.ts";
 import { beatAt, type ShipLamp } from "./running-lights.ts";
 
-/** How wide the glare of a 2,000 lumen lamp is, as a share of the view's height, and how that goes with its light (fudge register, MS3-glare). */
+/** How wide the glare of a 2,000 lumen lamp is, as a share of the view's height, in a view this many metres tall at the lamp (fudge register, MS3-glare). */
 const GLARE = 0.034;
-export const glareOf = (flux_lm: number) => GLARE * Math.min(1.5, Math.max(0.4, (flux_lm / 2000) ** 0.25));
+const VIEW_M = 25;
+/** The widest a glare gets, and the least it is drawn: its bright middle is an eighth of it, a dot or two of a 1080 line picture. */
+const WIDEST = 0.05;
+const LEAST = 0.013;
+/** How far off the hull a glare is drawn, toward the eye, as a share of the view's height there: the same however small it is, or the hull cuts it. */
+const CLEAR = 0.019;
+/** Where its own width is less than this it is dimmer than a dot at full: a 2,000 lumen lamp in a view 2.7 km tall. */
+const FAINT = 0.0015;
+/**
+ * A lamp's glare in a view `tall_m` metres tall where the lamp is: its width as a share of the view's height, and how much of its
+ * light is drawn. The light scattered in an eye falls as the cube of the angle from its source (Stiles and Holladay's glare, CIE
+ * 146:2002, close in), so where it falls to a given faintness goes as the cube root of the light arriving, itself as the lamp's
+ * light over its distance squared. Too far off to draw smaller it is a pinpoint, and further still it dims.
+ */
+export function glareOf(flux_lm: number, tall_m: number): { share: number; light: number } {
+  const share = GLARE * Math.cbrt((flux_lm / 2000) * (VIEW_M / Math.max(tall_m, 1e-3)) ** 2);
+  return { share: Math.min(WIDEST, Math.max(LEAST, share)), light: Math.min(1, (share / FAINT) ** 3) };
+}
 
 const css = (c: readonly number[], white: number, alpha: number) => {
   const top = Math.max(...c, 1e-6);
@@ -48,8 +65,9 @@ export function lampGlares(): LampGlares {
   const group = new Group();
   const mats = new Map<string, SpriteMaterial>();
   let all: { l: ShipLamp; s: Sprite; on: boolean }[] = [];
+  // One for each kind of lamp: those of a kind dim together, which they only do once the whole ship is far off.
   const materialOf = (l: ShipLamp) => {
-    const id = `${l.colour_nm ?? ""}|${l.colour_k ?? ""}`;
+    const id = `${l.colour_nm ?? ""}|${l.colour_k ?? ""}|${l.flux_lm}`;
     let m = mats.get(id);
     if (!m) mats.set(id, (m = new SpriteMaterial({ map: glareTexture(lampRgb(l.colour_k, l.colour_nm)), transparent: true, depthWrite: false })));
     return m;
@@ -76,6 +94,7 @@ export function lampGlares(): LampGlares {
     },
     place(cam, stand) {
       const tall = 2 * Math.tan((cam.fov * Math.PI) / 360);
+      for (const m of mats.values()) m.opacity = 0;
       for (const { l, s, on } of all) {
         const m = stand(l.key);
         s.visible = on && !!m;
@@ -83,8 +102,11 @@ export function lampGlares(): LampGlares {
         at.set(...l.at).applyMatrix4(m);
         to.copy((cam as Camera).position).sub(at);
         const far = to.length();
-        const size = far * tall * glareOf(l.flux_lm);
-        s.position.copy(at).addScaledVector(to, Math.min(0.5, (0.55 * size) / far));
+        // The stand's scale is how many of the view's own lengths go to a metre: space is not drawn in metres.
+        const { share, light } = glareOf(l.flux_lm, (far * tall) / m.getMaxScaleOnAxis());
+        const size = far * tall * share;
+        s.material.opacity = Math.max(s.material.opacity, light);
+        s.position.copy(at).addScaledVector(to, Math.min(0.5, CLEAR * tall));
         s.scale.set(size, size, 1);
       }
     },
