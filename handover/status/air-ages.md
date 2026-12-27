@@ -16,7 +16,7 @@ What it found on `main` (f0100e0b): a grown rocky world has no pressure in the k
 | One kernel answer to "this world at this date" (TP11 part 3, log `packages/TP11.md`), read by the card, globe, climate and ground alike | built 27 Dec 2026 |
 | AG0 read the sources, sheet rows | accepted |
 | AG1 own air at birth (the store, birth terms, fast step, infrared depth from columns) | accepted; with AG2 and P3 this is SSE3 parity for air |
-| AG2 loss over age (the march, thermal escape, the star's own ultraviolet history, marks). Takes in formation's own hard light curve and hydrogen loss (`early.rs` `xuv_fluence`, `sse.atmosphere.envelope_loss`) and `atmos.rs` `escape_flux`, whose 2.5e13 has no paper that was read; core golden lane | accepted |
+| AG2 loss over age (the march, thermal escape, the star's own ultraviolet history, marks). Takes in formation's own hard light curve and hydrogen loss (`early.rs` `xuv_fluence`, `sse.atmosphere.envelope_loss`) and `atmos.rs` `escape_flux`, whose 2.5e13 has no paper that was read. Read 27 Dec 2026 for it: Zahnle, Gacesa and Catling 2019 (arXiv 1809.06960) eq. A.43 gives the limit as a law for any world, (m_air − m_H2) g b f / (k T), and A.44 its value for Earth through carbon dioxide, 3.0e13 f at 200 K; one block of that law replaces the 2.5e13 in `atmos.rs` and in `sse.atmosphere`'s oxygen block. Core golden lane | accepted |
 | AG3 volcanoes and decay gases through time | accepted; needs HF4b.2 and HF7.1 on main |
 | AG3b great eruptions as a stream, so short carbon dioxide spikes appear (added on Alex's question, 1 Dec 2026 13:23 UTC) | accepted |
 | AG4 rock's take of carbon dioxide and oxygen, lost seas, runaways | accepted |
