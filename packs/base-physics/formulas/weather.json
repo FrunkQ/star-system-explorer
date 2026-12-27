@@ -406,17 +406,17 @@
     "A1": {
      "value": 1.257,
      "grade": "measured",
-     "source": "Allen and Raabe 1985, the slip correction's constants (unverified)"
+     "source": "Davies 1945, the slip correction's constants: 1 + (l/a)(1.257 + 0.400 exp(-1.10 a/l))"
     },
     "A2": {
      "value": 0.4,
      "grade": "measured",
-     "source": "Allen and Raabe 1985 (unverified)"
+     "source": "Davies 1945"
     },
     "A3": {
      "value": 1.1,
      "grade": "measured",
-     "source": "Allen and Raabe 1985 (unverified)"
+     "source": "Davies 1945"
     },
     "T3": {
      "value": 300.0,
@@ -492,7 +492,7 @@
    ],
    "references": [
     "Stokes, G. G. 1851, On the effect of the internal friction of fluids on the motion of pendulums, Trans. Camb. Phil. Soc. 9, 8: the drag on a small sphere (unverified)",
-    "Allen, M. D. and Raabe, O. G. 1985, Slip correction measurements of spherical solid aerosol particles in an improved Millikan apparatus, Aerosol Sci. Technol. 4, 269 (unverified). doi:10.1080/02786828508959055",
+    "Davies, C. N. 1945, Definitive equations for the fluid resistance of spheres, Proc. Phys. Soc. 57, 259. doi:10.1088/0959-5309/57/4/301",
     "Ackerman, A. S. and Marley, M. S. 2001, Precipitating condensation clouds in substellar atmospheres, ApJ 556, 872: cloud as a balance of mixing and fall-out (unverified). doi:10.1086/321540"
    ],
    "shown": "v = 2 r² ρ_p g / (9 μ) × (1 + Kn (A₁ + A₂ e^(−A₃/Kn))), Kn = λ / r, λ = (μ / p) √(π R T / 2M); τ = Δz / v",
@@ -584,13 +584,13 @@
      }
     },
     "source": {
-     "text": "Stokes 1851; Allen and Raabe 1985",
-     "doi": "10.1080/02786828508959055",
+     "text": "Stokes 1851; Davies 1945",
+     "doi": "10.1088/0959-5309/57/4/301",
      "where": "the slip-corrected fall of a small sphere"
     },
     "explain": {
      "curious": "Cloud is not forever: its ice crystals slowly fall out and new ones form. Small crystals in thin air drift down for weeks to months, and that is how long the winds have to stir the cloud.",
-     "science": "Stokes drag on a sphere, corrected for slip when the gas's mean free path is not small beside the particle (Cunningham, with Allen and Raabe's constants). The deck lasts as long as its particles take to fall through it."
+     "science": "Stokes drag on a sphere, corrected for slip when the gas's mean free path is not small beside the particle (Cunningham, with Davies's constants). The deck lasts as long as its particles take to fall through it."
     },
     "examples": [
      {

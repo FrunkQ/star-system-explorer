@@ -706,7 +706,7 @@ export const GROUND_AIR_REFS = [
   { what: "Diffraction carries half the extinction of grains much larger than the wavelength (extinction paradox)", cite: "van de Hulst 1957, Light Scattering by Small Particles, section 8.22; Bohren and Huffman 1983, section 4.4", url: "https://doi.org/10.1002/9783527618156" },
   { what: "The eye's adapted key falls with the adapting luminance", cite: "Krawczyk et al. 2005 (with Myszkowski and Seidel), Lightness perception in tone reproduction for HDR images, Computer Graphics Forum 24(3), 635", url: "https://doi.org/10.1111/j.1467-8659.2005.00888.x" },
   { what: "Exposure from the log-average luminance of the scene", cite: "Reinhard, Stark, Shirley and Ferwerda 2002, Photographic tone reproduction for digital images, ACM TOG 21(3), 267", url: "https://doi.org/10.1145/566654.566575" },
-  { what: "Mars's blue sunset from forward scattering by dust", cite: "Ehlers et al. 2014, Icarus 231, 268", url: "https://doi.org/10.1016/j.icarus.2013.12.012" },
+  { what: "Mars's blue sunset from forward scattering by dust", cite: "Ehlers et al. 2014, Applied Optics 53, 1808", url: "https://doi.org/10.1364/AO.53.001808" },
 ];
 
 /**

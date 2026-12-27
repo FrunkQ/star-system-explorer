@@ -48,7 +48,7 @@
     }
    ],
    "references": [
-    "Link, F. 1969, Eclipse Phenomena in Astronomy, Springer: the light in a planet's shadow is sunlight bent through its limb, reddened along the grazing path; the column along a grazing ray in an exponential atmosphere is n √(2π r H). doi:10.1007/978-3-642-86775-6"
+    "Link, F. 1969, Eclipse Phenomena in Astronomy, Springer: the light in a planet's shadow is sunlight bent through its limb, reddened along the grazing path; the column along a grazing ray in an exponential atmosphere is n √(2π r H). doi:10.1007/978-3-642-86475-9"
    ],
    "shown": "N = n √(2π r H)",
    "equation": {
@@ -80,7 +80,7 @@
     },
     "source": {
      "text": "Link, F. 1969, Eclipse Phenomena in Astronomy",
-     "doi": "10.1007/978-3-642-86775-6",
+     "doi": "10.1007/978-3-642-86475-9",
      "where": "chapter 2"
     },
     "explain": {
