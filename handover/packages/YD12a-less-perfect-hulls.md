@@ -2,7 +2,7 @@
 
 Thread "Make ship hulls less perfect", 27 Dec 2026. Alex, that day: 13:07:11 "if we can have the hulls looking dirtier with
 more "detailing" that would be great"; 13:07:30 "not literal dirt - just less perfect"; 13:08:01 "realism - a roughness and vary of
-texture maybe". Built on PR 1386; merges after PR 1397.
+texture maybe". Built on PR 1397; merges after it.
 
 ## What was wrong
 
@@ -19,7 +19,9 @@ texture maybe". Built on PR 1386; merges after PR 1397.
 - `dress.ts`: one dressing for the Shipyard and for craft in space, which now wear their livery. Paint moves with a part whose
   state moves it.
 - `metreUVs`: turned pieces run along their outline and round their widest, so plates on a ball narrow to its poles as gores do.
-  Each part starts at its own place in the plating.
+  Each part starts at its own place in the plating. A turned piece's flat ends are plated across.
+- Foil is laid in blankets, so a stock ship's bare tanks show panels.
+- `scripts/trailer/craft.mjs`: any pack craft drawn alone and timed, with no app and no kernel.
 - Shipyard, Paint tab: "Hull wear", New to Battered, kept in the build's `looks.livery.wear`. "Make a texture" no longer drops the livery.
 - Real craft and assemblies are drawn as new, with no hatch or vent made up (`lookOf`, `AS_NEW`).
 - No mass, figure, coating or kernel code changed.
