@@ -70,8 +70,13 @@ const WEIGHT_SQ = Math.sqrt(WEIGHTS.reduce((a, b) => a + b * b, 0));
  *
  * `o.pixels`, given a moved place, measures the pixels across a cell there (the GPU's own derivatives): the groups' warp
  * squeezes the octaves inside them in places, and an octave squeezed under two pixels has to fade like any other.
+ *
+ * OB1: `o.across`, given a place, says how it moves over one pixel each way (the GPU's own derivatives of the place, which
+ * is smooth). `slope` is then how the drawn pattern changes over that pixel, from each octave's own analytic gradient. The
+ * GPU's derivative of the pattern itself is one number for each block of 2 by 2 pixels, a difference between
+ * neighbours: cloud tops lit by it were stepped, and blocky once the picture was enlarged.
  */
-export function coverDetail<S>(o: Ops<S> & { hold?(a: S): S; pixels?(at: V3<S>): S }, q: V3<S>, px_per_cell: S | null): { value: S; spread: S; steepLost: S } {
+export function coverDetail<S>(o: Ops<S> & { hold?(a: S): S; pixels?(at: V3<S>): S; across?(at: V3<S>): readonly [V3<S>, V3<S>] }, q: V3<S>, px_per_cell: S | null): { value: S; spread: S; steepLost: S; slope: [S, S] } {
   let sum = o.k(0);
   let lost = o.k(0);
   let lostSteep = o.k(0);
@@ -79,6 +84,8 @@ export function coverDetail<S>(o: Ops<S> & { hold?(a: S): S; pixels?(at: V3<S>):
   // Where the smaller octaves are read: moved by the groups' slope as each group is laid.
   let at = q;
   let px = px_per_cell;
+  let over = o.across?.(at);
+  const slope: [S, S] = [zero, zero];
   for (let k = 0; k < WEIGHTS.length; k++) {
     const f = FREQS[k]!;
     // Each octave moved along a diagonal so the octaves' lattices do not line up at the origin.
@@ -88,12 +95,18 @@ export function coverDetail<S>(o: Ops<S> & { hold?(a: S): S; pixels?(at: V3<S>):
     const keep = px === null ? o.k(1) : octaveKeep(o, o.mul(px, o.k(1 / f)), CELL_MIN_PX, RUNG_FADE);
     const n = simplex(o, p, zero);
     sum = o.add(sum, o.mul(n.value, o.mul(keep, o.k(a))));
+    if (over)
+      for (const i of [0, 1] as const) {
+        const d = o.add(o.add(o.mul(n.grad[0], over[i][0]), o.mul(n.grad[1], over[i][1])), o.mul(n.grad[2], over[i][2]));
+        slope[i] = o.add(slope[i], o.mul(d, o.mul(keep, o.k((a * f * 0.5) / WEIGHT_SUM))));
+      }
     if (f < 1) {
       // Sideways to the slope (its components taken in turn), so the warp swirls rather than only squeezes.
       const w = o.k(GROUP_WARP);
       const hold = (x: S) => (o.hold ? o.hold(x) : x);
       at = ([o.add(at[0], o.mul(w, o.sub(n.grad[1], n.grad[2]))), o.add(at[1], o.mul(w, o.sub(n.grad[2], n.grad[0]))), o.add(at[2], o.mul(w, o.sub(n.grad[0], n.grad[1])))] as V3<S>).map(hold) as V3<S>;
       if (px !== null && o.pixels) px = o.pixels(at);
+      over = o.across?.(at);
     }
     // The faded octave keeps keep² of its variance; the rest, 1 − keep², is what the pixel lost.
     lost = o.add(lost, o.mul(o.sub(o.k(1), o.mul(keep, keep)), o.k(a * a)));
@@ -105,7 +118,7 @@ export function coverDetail<S>(o: Ops<S> & { hold?(a: S): S; pixels?(at: V3<S>):
   // The octaves are near independent, so their spreads add in squares: the lost share of the whole pattern's spread.
   // (The processor's own measure of the pattern draws every octave and loses nothing.)
   const spread = px_per_cell === null ? o.k(0) : o.mul(o.sqrt(lost), o.k(coverSpread() / WEIGHT_SQ));
-  return { value, spread, steepLost: o.sqrt(o.mul(lostSteep, o.k(1 / STEEP_SQ))) };
+  return { value, spread, steepLost: o.sqrt(o.mul(lostSteep, o.k(1 / STEEP_SQ))), slope };
 }
 
 /** The octaves' steepness in squares, summed (each octave's slope goes as its weight times its frequency). */
@@ -128,15 +141,13 @@ export function coverSteepness(): number {
     const t = i * golden;
     const p: V3<number> = [MIDDLE + DRAWN * r * Math.cos(t), MIDDLE + DRAWN * r * Math.sin(t), MIDDLE + DRAWN * z];
     const e = 1e-3;
-    const g = ([0, 1, 2] as const).map((ax) => {
-      const a = [...p] as V3<number>;
-      const b = [...p] as V3<number>;
-      a[ax] = p[ax] - e;
-      b[ax] = p[ax] + e;
-      return (coverPattern(NUM, b) - coverPattern(NUM, a)) / (2 * e);
-    });
-    // Mean square along one direction: a third of the 3D gradient's.
-    q += (g[0]! * g[0]! + g[1]! * g[1]! + g[2]! * g[2]!) / 3;
+    // Along one direction a point, each axis in turn: the pattern has no way it prefers, and three times the work for
+    // the same mean held the page for most of a second as the first world's clouds came in.
+    const [a, b] = [[...p] as V3<number>, [...p] as V3<number>];
+    a[i % 3]! -= e;
+    b[i % 3]! += e;
+    const g = (coverPattern(NUM, b) - coverPattern(NUM, a)) / (2 * e);
+    q += g * g;
   }
   return (steepAll = Math.sqrt(q / N));
 }

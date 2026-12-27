@@ -8,7 +8,7 @@
 <script lang="ts" module>
   import { composeFaces, coverOf, sameCover, withFiner, TILE_SAMPLES, type AirShape as AirKept, type FieldReadJson, type LiveStar, type TrueTexture as Kept } from "../../../renderer/src/index.ts";
   // Every world's True look, read once for the page and shared with the body card's globe (body/src/true-store.ts).
-  import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readRoughWorld, readTrueWorld, trueRough, onStirred, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
+  import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readRoughWorld, readTrueWorld, trueRough, roughAir, onStirred, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
   /** read_field's Solar System fixture, read once for the page (Mag, V10e). */
   let solFields: Promise<FieldReadJson[]> | null = null;
 </script>
@@ -31,7 +31,7 @@
   import { exposureScale, type CameraMetered } from "../../../ui-contract/src/index.ts";
   import { sincePresent, clockAt, pictureFrame, pictureNow, constant as sheetConstant, groundPlace, mayScout } from "../../../ui-contract/src/index.ts";
   import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, carriedStar, keepStar, keptStar, readLiveStar, readStarAges, NO_LIGHT, STAR_SETTLE_MS, starGiven, starKey, readTrueFace, readTrueShape, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
-  import { finerTiles, nearStack, type StackReport, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, mayReadAhead, readLevel, finerNotWanted, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
+  import { finerTiles, nearStack, type StackReport, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, mayReadAhead, readingInView, readLevel, finerNotWanted, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
   import { quality as qualityNow } from "../../../renderer/src/device.ts";
   import { dropFiner } from "../../body/src/finer-tiles.ts";
@@ -776,12 +776,19 @@
           const tr = untrack(() => ctx.workspace.time);
           // A world in view gets its quick coarse face first (about a second for Mars against several for the whole
           // ground and its air), so it is never a bare disc while the full face is read (Alex: always a picture).
+          // OB1: and nothing off screen is read meanwhile.
+          const release = inView ? readingInView() : () => {};
           if (inView && !surfaces.has(addr)) {
-            await readRoughWorld(ctx, sys, addr);
-            if (g !== trueGen) return;
+            await readRoughWorld(ctx, sys, addr).catch(() => {});
+            if (g !== trueGen) return release();
             const rough = trueRough.get(key);
             if (rough && !trueSurfaces.has(key) && !untrack(() => surfaces.has(addr))) surfaces = new Map(untrack(() => surfaces)).set(addr, rough);
           }
+          // OB1: its gas goes on with it (the rim and the blue over the ground), until the full look's air takes its place.
+          if (inView)
+            void roughAir(key).then((air) => {
+              if (air && g === trueGen && !trueSurfaces.has(key) && !untrack(() => airs.has(addr))) airs = new Map(untrack(() => airs)).set(addr, air);
+            });
           await readTrueWorld(ctx, sys, addr, label(s), {
             quick: !!cr && cr.rate !== 0,
             // The picture clock's date, a whole hour (JB7): a world read while the clock runs, or after it stops away
@@ -799,7 +806,7 @@
             stirred: (was, still) => {
               if (untrack(() => surfaces.get(addr)) === was) surfaces = new Map(untrack(() => surfaces)).set(addr, still);
             },
-          });
+          }).finally(release);
           trueSeasons.set(key, seasonOf(s.address));
         }
         const kp = truePlumes.get(key);
@@ -816,6 +823,8 @@
         }
         const a = trueAirs.get(key);
         if (a && airs.get(s.address) !== a) airs = new Map(airs).set(s.address, a);
+        // No air in the full look after all: the quick one does not stay.
+        else if (!a && airs.has(s.address)) airs = new Map([...airs].filter(([x]) => x !== s.address));
         done++;
       }
       reading = { done, of: order.length, none, why: noneWhy, inView: false, ahead: 0 };
