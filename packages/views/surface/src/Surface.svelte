@@ -3057,9 +3057,6 @@
         <!-- GD1: a look ahead took the world itself. -->
         <p class="gone" role="status" data-then-gone={then.gone}>{then.gone === "swallowed" ? `${starName} has swallowed ${subject.label}. There is no ground left to stand on.` : `${subject.label} has left ${starName} for the dark between the stars.`}</p>
       {/if}
-      {#if lowered && hud && using === "gpu"}
-        <p class="lowered" role="status" data-quality-lowered>{lowered} To keep them, set Quality in Performance to Full.</p>
-      {/if}
       {#if hud}
         <!-- The one HUD's elements on the ground (19.3, 21.5), each by its own tick: the compass and ranges are the grid
              and scale; height and caves the depth; the air, wind and sea the outside; landmarks the names. -->
@@ -3072,6 +3069,7 @@
           {#if el("outside") && world}<span data-hud-el="outside">outside {world.pressure_bar > 0 ? `${sayNumber(world.pressure_bar, 2)} bar` : "no air"}{world.t_k > 0 ? `, ${say(world.t_k, "temperature").text}` : ""}{outsideHere ? `, ${outsideHere.says.charAt(0).toLowerCase()}${outsideHere.says.slice(1)}` : ""}{weatherHere && weatherHere.now.falling !== "none" ? `, ${fallingName(weatherHere.now.falling, weatherHere.now.falling_of).toLowerCase()}` : ""}</span>
             {#if seaNow}<span data-sea>waves {seaNow.wave_m.toFixed(1)} m every {Math.round(seaNow.period_s)} s · tide {seaNow.tide_m >= 0 ? "+" : ""}{seaNow.tide_m.toFixed(2)} m</span>{/if}{/if}
           {#if el("names")}{#each nearMarks as m (m.l.id)}<span class="quiet" data-hud-el="names">{m.l.name ?? m.l.original_name} {fmtM(m.d)} at {Math.round(m.brg)}°</span>{/each}{/if}
+          {#if lowered && using === "gpu"}<span class="lowered" role="status" data-quality-lowered>{lowered} To keep them, set Quality in Performance to Full.</span>{/if}
         </div>
       {/if}
       {#if mapOpen && phase === "down" && !watching && subject && site && world && tiles}
@@ -3375,18 +3373,7 @@
     pointer-events: none;
   }
   .lowered {
-    position: absolute;
-    left: 50%;
-    top: 8px;
-    translate: -50% 0;
-    width: max-content;
-    max-width: min(34rem, 45%);
-    margin: 0;
-    font-size: 0.85em;
-    color: var(--sse-ink);
-    background: color-mix(in srgb, var(--sse-ground) 75%, transparent);
-    padding: 4px 8px;
-    pointer-events: none;
+    max-width: 24rem;
   }
   .map-layer {
     position: absolute;
