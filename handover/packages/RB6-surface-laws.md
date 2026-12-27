@@ -52,6 +52,14 @@ and the ground close up, in the browser's kernel, before and after. Every number
 warms by day (`swing_k`), on the Moon and Mercury, moves in its tenth digit. The old code worked the Stefan-Boltzmann
 constant out from its parts; the block reads it from the data sheet, as every other block does.
 
+Saved answers: no line of `tests/golden/contract.jsonl` moves. `areas/ground.jsonl` (three lines) and `areas/landforms.jsonl`
+(one line) move in `swing_k` alone, for that reason. `reach/` gains a file for each new block.
+
+## What is left
+
+The laws of `atlas.rs`, `rivers.rs`, `site.rs` and `stamps.rs` (PR 1374 owns those files) and `rocks.rs` (PR 1378), and the
+four below.
+
 ## What starts it
 
 `sse_physics::starts::ENGINES` has the surface engine's row: it starts when True draws a world, and its stages are the ones a

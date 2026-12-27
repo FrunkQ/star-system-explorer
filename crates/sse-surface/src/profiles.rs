@@ -368,7 +368,7 @@ pub fn profiles() -> Vec<Profile> {
             VAS,
             [
                 "The Great Red Spot fades into the clouds round it rather than ending at a line.",
-                "A Gaussian of the storm's half width.",
+                "A Gaussian of the distance from the storm's centre in half widths: 1 at the centre, about a third one half width out. A drawn fade, not a model of the storm's winds.",
             ],
             |x| storm_shade(x[0]),
         ),
