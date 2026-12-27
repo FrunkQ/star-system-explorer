@@ -433,7 +433,13 @@ steam_pa?: number, } | { "op": "read_ground_character", system?: string, body?: 
 /**
  * GC2: a built deck at the site, judged in place of the bare ground.
  */
-deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number }, } | { "op": "plan_ascent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, rocket: unknown, lat_deg: number, lon_deg: number, 
+deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number }, 
+/**
+ * The rough air on the way down (the weather column's bands, metres
+ * above the site): the answer then has `ride`, how far the craft
+ * rocks and how hard it is jolted at each telemetry line.
+ */
+rough?: { from_m: number; to_m: number; turbulence: number }[], } | { "op": "plan_ascent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, rocket: unknown, lat_deg: number, lon_deg: number, 
 /**
  * The way it heads, degrees east of north (default 90, east).
  */

@@ -7,7 +7,7 @@ narrow packages/shell/src/postcards/still.ts 1
 narrow packages/views/black-hole/src/BlackHole.svelte 2
 narrow packages/views/body/src/BodyPicture.svelte 1
 narrow packages/views/galaxy-3d/src/Galaxy3D.svelte 1
-narrow packages/views/system-3d/src/System3D.svelte 4
+narrow packages/views/system-3d/src/System3D.svelte 3
 words packages/renderer/src/light-path.ts 1
 letters packages/renderer/src/sky.ts 4
 letters packages/views/window/src/SkyBeyond.svelte 3
