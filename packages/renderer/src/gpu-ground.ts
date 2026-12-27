@@ -456,8 +456,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     const y = t0.y.add(J.z.mul(d.x)).add(J.w.mul(d.y)).add(t2.w.mul(ii).add(t3.x.mul(ij).mul(2)).add(t3.y.mul(jj)).mul(0.5));
     return vec2(x, y);
   };
-  /** Ground height relative to the eye at a local point, read from level k (nearest node; the linear part of its expansion inverted). */
-  const groundAtLevel = (k: N, qx: N, qy: N): N => {
+  /** Ground height relative to the eye at a local point, read from level k (the linear part of its expansion inverted): the nearest node's, or `between` the four round it. The march toward the sun needs the second: by the nearest, every other node's sample fell half a cell off, and where the sun grazed the ground that drew a grid of black dots. */
+  const groundAtLevel = (k: N, qx: N, qy: N, between = false): N => {
     const t0 = P(k, 0);
     const t3 = P(k, 3);
     const Ji = P(k, 6);
@@ -465,10 +465,11 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     const ry = qy.sub(t0.y);
     const di = Ji.x.mul(rx).add(Ji.y.mul(ry));
     const dj = Ji.z.mul(rx).add(Ji.w.mul(ry));
-    const tx = wrap(floor(di.add(half + 0.5)).add(t3.z));
-    const ty = wrap(floor(dj.add(half + 0.5)).add(t3.w));
+    const [i, j] = [di.add(between ? half : half + 0.5), dj.add(between ? half : half + 0.5)];
+    const node = (x: number, y: number): N => hAt(k, int(wrap(floor(i).add(t3.z).add(x))), int(wrap(floor(j).add(t3.w).add(y))));
+    const h = between ? mix(mix(node(0, 0), node(1, 0), fract(i)), mix(node(0, 1), node(1, 1), fract(i)), fract(j)) : node(0, 0);
     // Past the level's own square there is no node to read (its texture wraps to the far side's): nothing stands there.
-    return select(max(abs(di), abs(dj)).lessThan(half), hAt(k, int(tx), int(ty)).add(t0.z).sub(drop(vec2(qx, qy))), float(-1e6));
+    return select(max(abs(di), abs(dj)).lessThan(half), h.add(t0.z).sub(drop(vec2(qx, qy))), float(-1e6));
   };
   /** The finest level (≤ k) whose square holds a point at distance r from the eye. */
   const levelFor = (k: N, r: N, s0: N): N => clamp(floor(log2(float(half).mul(s0).div(max(r, 1e-3)))), float(0), k);
@@ -570,7 +571,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
           const qx = xy.x.add(dir.x.mul(dist));
           const qy = xy.y.add(dir.y.mul(dist));
           const kk = int(levelFor(uK, length(vec2(qx, qy)), s0));
-          const zz = groundAtLevel(kk, qx, qy);
+          const zz = groundAtLevel(kk, qx, qy, true);
           best.assign(max(best, zz.sub(z).div(dist)));
         });
       // And the land round the site: a canyon's far wall or a range on the horizon, the same from every level.

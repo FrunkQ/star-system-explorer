@@ -83,6 +83,10 @@ renderer; the kernel's rock draw reads its sample as the renderer's now does (a 
 - Airless ground up close: its pits were one size and about half as deep as wide or more, so a tenth of the picture was
   black under a sun 29 degrees up (Moon, 26.3 N 3 E, eye at 1.7 m: a sieve). They are now small craters in three sizes, a
   fifth as deep as wide when new and worn from there, over clods; its slopes are about 14 degrees at the picture's texel.
+- A grid of black dots where the sun grazes the ground (seen on the PC, Moon 20 S 20 E): each corner's march toward the
+  sun read the nearest corner's height, up to half a cell from where it asked, so a rise a cell off counted as nearer and
+  steeper. In a copy of the march over made-up rough ground, sun 8 degrees up, 10.5% of corners were dark that should be
+  lit; reading between the four corners round the point leaves 0.1%.
 
 ## Left
 
