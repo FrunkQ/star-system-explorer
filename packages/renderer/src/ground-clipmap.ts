@@ -36,8 +36,9 @@ function smooth(a: number, b: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 }
-import { LandformStamps, NONE16, NONE8, type GroundCharacterTile, type Landform } from "./ground-landforms.ts";
+import { LANDFORM_RESOLVE_NODES, LandformStamps, NONE16, NONE8, type GroundCharacterTile, type Landform } from "./ground-landforms.ts";
 import { RiverCarves, type River } from "./ground-rivers.ts";
+import { GroundWorks, changedShapes, workWidth, type DrawnWork } from "./ground-works.ts";
 import { cliffOf, packRecipe, recipeOf, STRUCTURE, TALUS } from "./ground-materials.ts";
 import { CELL_HI, cellGround, rockClasses, rockProfile, rocksIn, stampWeight, type CellAt, type CellGround, type Rock, type RockGround } from "./ground-rocks.ts";
 
@@ -190,6 +191,10 @@ export interface ClipmapSetup {
   stamped?: readonly Landform[];
   /** The kernel's rivers round the site (the same read's `rivers`): their channels carved into what is drawn. */
   rivers?: readonly River[];
+  /** What was dug out or filled in round the site (ground-works.ts), in the order made. */
+  works?: readonly DrawnWork[];
+  /** Is this spot (m east, north) under a dam's wall or its lake? Nothing grows or lies loose there. */
+  drowned?: (x: number, y: number) => boolean;
   /** How far from the site the levels may centre, m (the walk's reach; a descent far off sees the site's ground). */
   reach_m?: number;
   /**
@@ -209,6 +214,9 @@ export interface ClipmapSetup {
   /** What this world's plants look like (VG4), when its tiles carry a living cover: drawn round the eye (ground-plants.ts). */
   living?: LivingLook;
 }
+
+/** The site's face has nodes closer together toward its corners than its nominal spacing, by up to this. */
+const WORK_BOX_SLACK = 1.5;
 
 /** A rock drawn as a shape near the eye: the rock, its centre in local metres, the ground under it (m), its level-0 node (toroidal index), how near for its size. */
 export interface NearRock {
@@ -279,7 +287,10 @@ export class GroundClipmap {
   /** Level 0's plants per node (VG3), four bytes: canopy closed, low cover, moisture (255ths), canopy height (half metres). Null: nothing grows here. */
   readonly plants: Uint8Array | null;
   /** Whether anything is drawn on top of the chain of levels (landforms, rivers, rocks). */
-  private readonly onTop: boolean;
+  private onTop: boolean;
+  /** What was dug out or filled in, laid last. Each work alone, with the width a level must resolve to show it. */
+  private works: { shape: DrawnWork; one: GroundWorks; wide_m: number }[] = [];
+  private laid: DrawnWork[] = [];
   private charByKey = new Map<string, GroundCharacterTile>();
   readonly frame: ReturnType<typeof siteFrame>;
   private byKey = new Map<string, SurfaceTile>();
@@ -344,6 +355,7 @@ export class GroundClipmap {
     // Layered rock anywhere in the ground character: its ledges are drawn on top as well.
     const layered = (setup.character ?? []).some((t) => (t.channels.layer_dm as Uint16Array | undefined)?.some((v) => v !== NONE16 && v > 0));
     this.onTop = !!(this.stamps || this.carves || this.rockClasses.length || layered);
+    this.setWorks(setup.works ?? []);
   }
 
   /** Spacing of level k, m (nominal: the kernel's spacing halved k times). */
@@ -467,21 +479,88 @@ export class GroundClipmap {
         if (k === 0) {
           for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) this.bakeKernel(i, j);
         } else this.bakeRect(L, x0, y0, x1, y1);
-        // What is drawn on top of the chain: the landforms stamped, the rocks laid on, then the rivers' channels carved
-        // through them.
-        if (this.onTop) {
-          if (this.stamps && k > 0) this.stamps.stamp(L.lf, n, k, this.spacing(k), x0, y0, x1, y1);
-          else for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) L.lf[mod(j, n) * n + mod(i, n)] = 0;
-          if (k > 0) this.ledges(L, x0, y0, x1, y1);
-          if (k > 0 && this.rockClasses.length) this.stampRocks(L, x0, y0, x1, y1);
-          this.carves?.carve(L.h, L.lf, n, k, this.spacing(k), x0, y0, x1, y1);
-        }
+        if (this.onTop) this.layTop(L, x0, y0, x1, y1);
       }
       L.filled = true;
       L.version++;
       // A node a level keeps is still its own value: every node is a pure function of the kernel's samples and its key.
     }
     return this.baked - before;
+  }
+
+  /**
+   * What is drawn on top of the chain: the landforms stamped, the rocks laid on, then the rivers' channels carved
+   * through them, and last what was dug out or filled in.
+   */
+  private layTop(L: Level, x0: number, y0: number, x1: number, y1: number) {
+    const n = this.s.n;
+    const k = L.k;
+    if (this.stamps && k > 0) this.stamps.stamp(L.lf, n, k, this.spacing(k), x0, y0, x1, y1);
+    else for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) L.lf[mod(j, n) * n + mod(i, n)] = 0;
+    if (k > 0) this.ledges(L, x0, y0, x1, y1);
+    if (k > 0 && this.rockClasses.length) this.stampRocks(L, x0, y0, x1, y1);
+    this.carves?.carve(L.h, L.lf, n, k, this.spacing(k), x0, y0, x1, y1);
+    for (const w of this.works) {
+      const nodes = w.wide_m / this.spacing(k);
+      const weight = Math.min(1, Math.max(0, (nodes - LANDFORM_RESOLVE_NODES) / LANDFORM_RESOLVE_NODES));
+      const box = weight > 0 ? this.boxOf(w.shape, k) : null;
+      if (!box) continue;
+      const sc = 2 ** k;
+      for (let j = Math.max(y0, box[1]); j <= Math.min(y1, box[3]); j++)
+        for (let i = Math.max(x0, box[0]); i <= Math.min(x1, box[2]); i++) {
+          const q = mod(j, n) * n + mod(i, n);
+          const h = L.h[q]! + L.lf[q]!;
+          L.lf[q] = L.lf[q]! + (w.one.over(this.dirOfNode(i / sc, j / sc), h) - h) * weight;
+        }
+    }
+  }
+
+  /** The nodes of level k a groundwork can reach, inclusive. */
+  private boxOf(s: DrawnWork, k: number): [number, number, number, number] {
+    // A straight run between two points bows off the face's own straight line by its length squared over 8 radii.
+    const run = s.line.reduce((most, p, i) => (i ? Math.max(most, Math.hypot(p[0] - s.line[i - 1]![0], ((p[1] - s.line[i - 1]![1] + 540) % 360) - 180) * (Math.PI / 180) * this.s.radius_m) : 0), 0);
+    const pad = ((s.half_width_m + s.side_m + (run * run) / (8 * this.s.radius_m)) / this.s.spacing_m) * WORK_BOX_SLACK + 1;
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [la, lo] of s.line) {
+      const f = siteFrame(la, lo).up;
+      const { u, v } = faceCoords(this.face, f);
+      const x = ((u + 1) / 2) * this.N0 - 0.5;
+      const y = ((v + 1) / 2) * this.N0 - 0.5;
+      ((x0 = Math.min(x0, x)), (y0 = Math.min(y0, y)), (x1 = Math.max(x1, x)), (y1 = Math.max(y1, y)));
+    }
+    const sc = 2 ** k;
+    return [Math.floor((x0 - pad) * sc), Math.floor((y0 - pad) * sc), Math.ceil((x1 + pad) * sc), Math.ceil((y1 + pad) * sc)];
+  }
+
+  /**
+   * Lay these groundworks in place of the last ones. Only the nodes under a work that changed are laid again, and
+   * nothing is baked: the ground below them is as it was. Returns how many nodes were laid.
+   */
+  setWorks(now: readonly DrawnWork[]): number {
+    const changed = changedShapes(this.laid, now);
+    if (!changed.length) return 0;
+    this.laid = [...now];
+    const here = this.frame.up;
+    // A work past the horizon of the site's face cannot be in any level's window.
+    const near = (s: DrawnWork) => s.line.some(([la, lo]) => dot(siteFrame(la, lo).up, here) > 0.5);
+    this.works = now.filter(near).map((shape) => ({ shape, one: new GroundWorks([shape], this.s.radius_m), wide_m: workWidth(shape) }));
+    this.onTop ||= this.works.length > 0;
+    const n = this.s.n;
+    let laid = 0;
+    for (const L of this.levels) {
+      if (!L.filled) continue;
+      for (const s of changed) {
+        const b = this.boxOf(s, L.k);
+        const [x0, y0, x1, y1] = [Math.max(b[0], L.ox), Math.max(b[1], L.oy), Math.min(b[2], L.ox + n - 1), Math.min(b[3], L.oy + n - 1)];
+        if (x0 > x1 || y0 > y1) continue;
+        // What grows is level 0's own look: cleared where the ground is fresh, back where it is not.
+        if (L.k === 0 && this.plants) for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) this.bakeKernel(i, j);
+        this.layTop(L, x0, y0, x1, y1);
+        laid += (x1 - x0 + 1) * (y1 - y0 + 1);
+        L.version++;
+      }
+    }
+    return laid;
   }
 
   /** Whether every level up to `finest` is baked and current. */
@@ -526,7 +605,7 @@ export class GroundClipmap {
         this.plants.set([lv.closure[a]!, lv.ground[a]!, lv.moist[a]!, Math.min(255, Math.round(tall * 2))], q * 4);
         // No carpet of far crowns over what is built. The plants themselves are asked one by one (ground-plants.ts): a
         // node here is tens of metres across, and clearing the whole of it for a track left a bare field either side.
-        if (!((s.clear?.length || s.worn?.length) && this.cleared(...this.localOfNode(i, j), s.spacing_m / 2))) canopy = (tall * lv.closure[a]!) / 255;
+        if (!((s.clear?.length || s.worn?.length || this.works.length || s.drowned) && this.cleared(...this.localOfNode(i, j), s.spacing_m / 2))) canopy = (tall * lv.closure[a]!) / 255;
       }
       const gt = this.charByKey.get(`${this.face}/${s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`);
       const g = gt;
@@ -756,16 +835,45 @@ export class GroundClipmap {
   rocksIn(x0: number, y0: number, x1: number, y1: number, classes: readonly number[] = this.rockClasses): Rock[] {
     const all = rocksIn(this.s.seed, this.face, classes, this.s.spacing_m, x0, y0, x1, y1, this.cellAt);
     const cut = this.s.cut;
-    if (!cut && !this.s.clear?.length && !this.s.worn?.length) return all;
+    if (!cut && !this.s.clear?.length && !this.s.worn?.length && !this.works.length && !this.s.drowned) return all;
     return all.filter((r) => {
       const [x, y] = this.localOfNode(r.px, r.py);
       return !(cut && cut.at(x, y) > 0) && !this.cleared(x, y, r.d / 2);
     });
   }
 
+  /** Is this spot on ground freshly dug or filled, where nothing grows and no rock lies yet? */
+  private fresh(x: number, y: number): boolean {
+    if (!this.works.length) return false;
+    const [px, py] = this.nodeOfLocal(x, y);
+    const d = this.dirOfNode(px, py);
+    return this.works.some((w) => !w.shape.grown && w.one.share(d) > 0.1);
+  }
+
+  /** The drawn ground's height at a local point before anyone dug or filled there, m; NaN where nothing is baked. */
+  heightBeforeWorks(x: number, y: number): number {
+    if (!this.works.length) return this.heightAt(x, y);
+    const [p0x, p0y] = this.nodeOfLocal(x, y);
+    for (let k = this.levels.length - 1; k >= 0; k--) {
+      const [px, py] = [p0x * 2 ** k, p0y * 2 ** k];
+      if (!this.holds(k, px, py)) continue;
+      // The four nodes round it laid without the works, read, and laid back: nothing drawn changes.
+      const L = this.levels[k]!;
+      const [i, j] = [Math.floor(px), Math.floor(py)];
+      const works = this.works;
+      this.works = [];
+      this.layTop(L, i, j, i + 1, j + 1);
+      const z = this.heightAt(x, y);
+      this.works = works;
+      this.layTop(L, i, j, i + 1, j + 1);
+      return z;
+    }
+    return Number.NaN;
+  }
+
   /** Is this spot (and `more` metres round it) on ground cleared for something built? Worn ground asks only for `foot`. */
   cleared(x: number, y: number, more = 0, foot = more): boolean {
-    return !!this.s.clear?.some((c) => Math.hypot(x - c.x, y - c.y) < c.r + more) || !!this.s.worn?.some((w) => offStrip(w, x, y) < foot);
+    return !!this.s.clear?.some((c) => Math.hypot(x - c.x, y - c.y) < c.r + more) || !!this.s.worn?.some((w) => offStrip(w, x, y) < foot) || this.fresh(x, y) || !!this.s.drowned?.(x, y);
   }
 
   /** Metres east and north per level-0 node unit along i and along j, at a point: [dxdi, dxdj, dydi, dydj]. */

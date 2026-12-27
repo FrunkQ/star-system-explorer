@@ -1,0 +1,296 @@
+// Ground people dig out or fill in (the record's `set_groundwork` and `groundworks_on`) in the screens' terms: the
+// tools' shapes, what is said of a spot that was worked, and one change as one Undo. The world's own ground is never
+// changed: the kernel and the renderer lay the works over it in the order made.
+import type { AppliedEdit, Workspace } from "./view.ts";
+import type { IntentResult, ViewSession } from "./session.ts";
+import type { Json } from "./json.ts";
+import { sayNumber } from "./figures.ts";
+import { YEAR_S } from "./intent.ts";
+
+/** A groundwork's shape, as the kernel words it. */
+export interface GroundShape {
+  /** [lat_deg, lon_deg]: one point is a round spot, more are a line. */
+  line: [number, number][];
+  /** Half the width that gets the whole change, m. */
+  half_width_m: number;
+  /** How far beyond that the change fades to nothing, m. */
+  side_m: number;
+  /** Metres added (below 0: taken), or the level the ground is brought to (one, or one for each point), m. */
+  change: { by_m: number } | { to_m: number[] };
+  /** Bring to a level by digging alone, or by filling alone. */
+  only?: "dig" | "fill";
+  /** It is a dam: a wall that holds a lake back, the water kept this far below the wall's top, m. */
+  freeboard_m?: number;
+}
+
+/** The lake behind a dam (kernel `read_dams`): never kept, always worked out from the ground. */
+export interface DamLake {
+  /** Its surface, m on the world's datum. */
+  level_m: number;
+  /** It stands at a gap in the ground, below the wall's top. */
+  spills: boolean;
+  /** It runs on past the ground that was looked at. */
+  runs_on: boolean;
+  area_m2: number;
+  volume_m3: number;
+  deepest_m: number;
+  /** How far from the wall the water reaches, m. */
+  reaches_m: number;
+  /** The cells it covers: `cell_m` wide on a flat sheet at `middle`, as [row north, first, last column east]. */
+  middle: [number, number];
+  cell_m: number;
+  rows: [number, number, number][];
+  holds?: { filling_time_s?: number; foot_pressure_pa: number; push_n_m: number; fall_w: number };
+}
+
+/** A wall across a valley and what it holds back (kernel `read_dams`). */
+export interface Dam {
+  wall: [number, number][];
+  length_m: number;
+  crest_m: number;
+  foot_m: number;
+  foot: [number, number];
+  river?: { flow_m3_s: number; fall?: number };
+  lake?: DamLake;
+}
+
+/** What `read_dams` answers: `why` where there is no dam to show. */
+export interface DamsRead {
+  body: string;
+  label: string;
+  liquid?: string;
+  gravity_m_s2: number;
+  dams: Dam[];
+  why?: string;
+}
+
+/** A groundwork as the reader is told of it (kernel `groundworks_on`). */
+export interface Groundwork {
+  groundwork: string;
+  world: string;
+  id: string;
+  shape: GroundShape;
+  name?: string;
+  made_by?: string;
+  /** What kind of thing it is, in words: "mine pit", "spoil tip", "dam". */
+  kind?: string;
+  /** The game master passes it off as a natural feature under this name ("" for none). Players are never sent this. */
+  natural?: string;
+  /** Known to be somebody's work; false only in what a player is told of one passed off as natural. */
+  artificial: boolean;
+  since_s?: number;
+  reason?: string;
+}
+
+/** What `set_groundwork` takes. */
+export interface GroundworkDraft {
+  world: string;
+  id: string;
+  shape?: GroundShape;
+  name?: string;
+  made_by?: string;
+  /** What kind of thing it is, in words: "mine pit", "spoil tip", "dam". */
+  kind?: string;
+  natural?: string;
+  reason?: string;
+  withdraw?: boolean;
+  /** When it is made, s. */
+  at_s?: number;
+}
+
+/** The tools: what a press on the ground does. */
+export type GroundTool = "dig" | "raise" | "level" | "cut" | "bank" | "dam";
+export const GROUND_TOOLS: readonly { id: GroundTool; label: string; says: string; line: boolean }[] = [
+  { id: "dig", label: "Dig", says: "Take ground away round a spot", line: false },
+  { id: "raise", label: "Raise", says: "Add ground round a spot", line: false },
+  { id: "level", label: "Level", says: "Bring the ground round a spot to one height: a pad, a floor, a terrace", line: false },
+  { id: "cut", label: "Cut", says: "Dig along a line, falling evenly from its first point to its last: a channel, a road through a hill", line: true },
+  { id: "bank", label: "Bank", says: "Build up along a line, level with its first point: a causeway, a rampart, a dyke", line: true },
+  { id: "dam", label: "Dam", says: "Build a wall across a valley, as short as it can be, and let the river fill a lake behind it", line: false },
+];
+
+/** The shape a tool makes at the points pressed (`ground` their heights), `wide_m` across its full change, `by_m` deep or high. */
+export function toolShape(tool: GroundTool, points: readonly { lat: number; lon: number; z: number }[], wide_m: number, by_m: number): GroundShape | null {
+  if (!points.length || !(wide_m > 0)) return null;
+  const line = points.map((p): [number, number] => [p.lat, p.lon]);
+  const by = Math.abs(by_m);
+  const shape = (change: GroundShape["change"], side_m: number, only?: "dig" | "fill"): GroundShape => ({ line, half_width_m: wide_m / 2, side_m, change, ...(only ? { only } : {}) });
+  // Sides stand at about 40 degrees, which loose ground holds: the fade is steepest half way, at 1.5 times its mean.
+  const side = Math.max(1, 1.8 * by);
+  const z = points[0]!.z;
+  switch (tool) {
+    case "dig":
+      return by > 0 ? shape({ by_m: -by }, side) : null;
+    case "raise":
+      return by > 0 ? shape({ by_m: by }, side) : null;
+    case "level":
+      return shape({ to_m: [z] }, Math.max(2, wide_m / 4));
+    case "cut": {
+      if (line.length < 2 || !(by > 0)) return null;
+      // Water runs down it: its floor never rises on the way.
+      let low = Infinity;
+      const floor = points.map((p) => (low = Math.min(low, p.z - by)));
+      return shape({ to_m: floor }, side, "dig");
+    }
+    case "bank":
+      return line.length < 2 || !(by > 0) ? null : shape({ to_m: line.map(() => z + by) }, side, "fill");
+    case "dam":
+      // Its line is found on the ground by the kernel (damShape).
+      return null;
+  }
+}
+
+/** Half the width of a dam's walkway, m; how far under its top the lake is kept; how far its middle bows upstream, as a share of its length. */
+const WALKWAY_HALF_M = 4;
+export const DAM_FREEBOARD_M = 3;
+const BOW = 0.16;
+/** Straight pieces a bowed wall is laid in. */
+const BOW_PIECES = 16;
+
+const RAD = Math.PI / 180;
+/** Metres east and north of `at` on a flat sheet there, and back: a wall is short enough for it. */
+const flat = (at: readonly [number, number], p: readonly [number, number], radius_m: number): [number, number] => [(((p[1] - at[1] + 540) % 360) - 180) * RAD * radius_m * Math.cos(at[0] * RAD), (p[0] - at[0]) * RAD * radius_m];
+const back = (at: readonly [number, number], [x, y]: readonly [number, number], radius_m: number): [number, number] => [at[0] + y / radius_m / RAD, at[1] + x / (radius_m * Math.cos(at[0] * RAD)) / RAD];
+
+/** Which side of a dam its lake lies on: +1 to the left of its line from first point to last, -1 to the right. */
+export function lakeSide(dam: Pick<Dam, "wall" | "lake">, radius_m: number): 1 | -1 {
+  const l = dam.lake;
+  if (!l?.rows.length) return 1;
+  let [x, y, n] = [0, 0, 0];
+  for (const [j, a, b] of l.rows) ((n += b - a + 1), (x += ((a + b) / 2) * (b - a + 1)), (y += j * (b - a + 1)));
+  const a = dam.wall[0]!;
+  const b = flat(a, dam.wall[dam.wall.length - 1]!, radius_m);
+  const m = flat(a, l.middle, radius_m);
+  return b[0] * (m[1] + (y / n) * l.cell_m) - b[1] * (m[0] + (x / n) * l.cell_m) >= 0 ? 1 : -1;
+}
+
+/** A dam's wall bowed toward its lake, as an arch leans on its valley's sides. */
+export function bowed(dam: Pick<Dam, "wall" | "lake">, radius_m: number): [number, number][] {
+  const a = dam.wall[0]!;
+  const b = flat(a, dam.wall[dam.wall.length - 1]!, radius_m);
+  const side = lakeSide(dam, radius_m);
+  return Array.from({ length: BOW_PIECES + 1 }, (_, i) => {
+    const t = i / BOW_PIECES;
+    const out = 4 * BOW * t * (1 - t) * side;
+    return back(a, [b[0] * t - b[1] * out, b[1] * t + b[0] * out], radius_m);
+  });
+}
+
+/** The groundwork a dam is kept as: a wall filled up to its top, with a way along it. */
+export function damShape(dam: Pick<Dam, "wall" | "crest_m">, freeboard_m = DAM_FREEBOARD_M): GroundShape {
+  return { line: dam.wall.map(([la, lo]): [number, number] => [la, lo]), half_width_m: WALKWAY_HALF_M, side_m: 0, change: { to_m: [dam.crest_m] }, only: "fill", freeboard_m };
+}
+
+const size = (m: number) => (m >= 1000 ? `${sayNumber(m / 1000, 2)} km` : `${sayNumber(m, 2)} m`);
+const area = (m2: number) => (m2 >= 1e5 ? `${sayNumber(m2 / 1e6, 2)} km²` : `${sayNumber(m2, 2)} m²`);
+const YEAR = Number(YEAR_S);
+const HOUR = 60 * 60;
+const DAY = 24 * HOUR;
+const lasts = (s: number) => (s >= 2 * YEAR ? `${sayNumber(s / YEAR, 2)} years` : s >= 2 * DAY ? `${sayNumber(s / DAY, 2)} days` : s >= 2 * HOUR ? `${sayNumber(s / HOUR, 2)} hours` : `${sayNumber(s / 60, 2)} minutes`);
+
+/** A dam and its lake in a sentence or two. */
+export function damSays(dam: Dam, liquid?: string): string {
+  const l = dam.lake;
+  const wall = `A wall ${size(dam.crest_m - dam.foot_m)} high and ${size(dam.length_m)} long`;
+  if (!l) return `${wall}. It holds nothing back here.`;
+  const held = `holds back a lake${liquid && liquid !== "water" ? ` of ${liquid}` : ""} ${size(l.level_m - dam.foot_m)} deep at the wall, ${l.runs_on ? "more than " : ""}${size(l.reaches_m)} long, ${l.runs_on ? "more than " : ""}${area(l.area_m2)}`;
+  const spills = l.spills ? " It stands lower than the wall because it finds a gap in the ground to leave by." : "";
+  const fill = l.holds?.filling_time_s ? ` The river would take ${l.runs_on ? "more than " : ""}${lasts(l.holds.filling_time_s)} to fill it.` : dam.river ? "" : " No river runs here to fill it.";
+  return `${wall} ${held}.${spills}${fill}`;
+}
+
+/** The id of a new groundwork: one after the last standing, since an id used before keeps its place in the order laid. */
+export function nextGroundworkId(standing: readonly { id: string }[]): string {
+  const n = standing.map((g) => Number(/^ground-(\d+)$/.exec(g.id)?.[1] ?? 0));
+  return `ground-${Math.max(0, ...n) + 1}`;
+}
+
+const metres = (m: number) => sayNumber(Math.abs(m), 0, { upTo: Math.abs(m) >= 10 ? 0 : 1 });
+
+/** Rock moved, in words a person can picture. */
+export function rockSays(dug_m3: number, filled_m3: number): string {
+  const size = (v: number) => (v >= 1e9 ? `${sayNumber(v / 1e9, 2)} km³` : `${sayNumber(v, 2)} m³`);
+  const parts = [...(dug_m3 >= 0.5 ? [`digs out ${size(dug_m3)}`] : []), ...(filled_m3 >= 0.5 ? [`fills in ${size(filled_m3)}`] : [])];
+  return parts.length ? parts.join(", ") : "moves no ground";
+}
+
+/** What a press on the ground says. `now_m` is its height as it stands, `was_m` before anyone worked it. */
+export interface SpotSays {
+  title: string;
+  lines: string[];
+  /** The last work that reaches the spot and may be told of (its place in the list), for the game master's controls. */
+  work?: number;
+}
+
+/**
+ * What is said of a spot of ground. `did` is what each work did there, in the order made. Players see only what the
+ * record told them: ground passed off as natural is an ordinary natural feature, by its name if it has one.
+ */
+export function spotSays(works: readonly Groundwork[], did: readonly { work: number; by_m: number }[], spot: { now_m: number; was_m: number; material?: string; sea?: boolean }): SpotSays {
+  const up = (z: number) => `${metres(z)} m ${z < 0 ? "below" : "above"} ${spot.sea ? "sea level" : "this world's zero height"}`;
+  const height = `${up(spot.now_m)}${spot.material ? `, ${spot.material}` : ""}.`;
+  // Less than a hand's depth is the fade at a work's edge, not something anyone would see.
+  const here = did.filter((d) => Math.abs(d.by_m) >= 0.05 && works[d.work]);
+  if (!here.length) return { title: "Natural ground", lines: [height] };
+  const last = here[here.length - 1]!.work;
+  const known = here.filter((d) => works[d.work]!.artificial);
+  if (!known.length) {
+    const name = [...here].reverse().map((d) => works[d.work]!.name).find((n) => n);
+    return { title: name || "Natural ground", lines: [height] };
+  }
+  const by = known.reduce((s, d) => s + d.by_m, 0);
+  const lines: string[] = [];
+  const dam = works[last]!.artificial && works[last]!.shape.freeboard_m !== undefined;
+  for (const d of [...known].reverse()) {
+    const w = works[d.work]!;
+    // A dam says it is one in the title.
+    const kind = w.kind && !(dam && w === works[last]) ? w.kind : "";
+    const who = [w.name && kind ? `${w.name} (${kind})` : w.name || kind.replace(/^./, (c) => c.toUpperCase()), w.made_by ? `${w.name || kind ? "made" : "Made"} by ${w.made_by}` : ""].filter(Boolean).join(", ");
+    if (who) lines.push(`${who}.`);
+    if (w.natural !== undefined) lines.push(w.natural ? `Players are told it is a natural feature, ${w.natural}.` : "Players are told it is natural.");
+  }
+  // Only who knows of every work here can say what the ground was.
+  lines.push(known.length === here.length ? `The ground here was ${up(spot.was_m)}; it is now ${spot.now_m < 0 !== spot.was_m < 0 ? up(spot.now_m) : `${metres(spot.now_m)} m`}.` : height);
+  if (dam) return { title: `Artificial: a dam, ${metres(by)} m high here`, lines, work: last };
+  return { title: Math.abs(by) < 0.05 ? "Artificial: worked over" : by < 0 ? `Artificial: dug out, ${metres(by)} m` : `Artificial: filled in, ${metres(by)} m`, lines, work: last };
+}
+
+/** The undo stack's field for a groundwork: before and after hold the draft that stood, or only the date where there was none. */
+export const GROUNDWORK = "groundwork";
+
+const draftOf = (g: Groundwork): GroundworkDraft => ({
+  world: g.world,
+  id: g.id,
+  shape: g.shape,
+  ...(g.name ? { name: g.name } : {}),
+  ...(g.made_by ? { made_by: g.made_by } : {}),
+  ...(g.kind ? { kind: g.kind } : {}),
+  ...(g.natural !== undefined ? { natural: g.natural } : {}),
+  ...(g.reason ? { reason: g.reason } : {}),
+});
+
+/** The intent that has a groundwork stand as `now` from `at_s` on (null: gone). */
+export function groundworkIntent(address: string, now: GroundworkDraft | null, at_s: number): { kind: "write"; op: "set_groundwork"; ask: Json } {
+  const cut = address.lastIndexOf("/groundwork:");
+  const gone = { world: address.slice(0, cut), id: address.slice(cut + "/groundwork:".length), withdraw: true };
+  // Plain data: an entry read back from the undo stack is the page's own live state, which no worker can be sent.
+  return { kind: "write", op: "set_groundwork", ask: JSON.parse(JSON.stringify({ ...(now ?? gone), at_s: Math.round(at_s) })) as Json };
+}
+
+/** Take a groundwork back to how it stood on one side of an entry of the undo stack. */
+export function groundworkBack(e: AppliedEdit, now_s: number): ReturnType<typeof groundworkIntent> {
+  const [to, from] = [e.before.value, e.after.value] as unknown as GroundworkDraft[];
+  return groundworkIntent(e.address, to!.shape ? to! : null, Math.max(now_s, to!.at_s ?? 0, from!.at_s ?? 0));
+}
+
+/** Make, change or take away a groundwork as one change with one Undo. `was` is the one that stands there now, if any. */
+export async function commitGroundwork(session: ViewSession, ws: Workspace, was: Groundwork | null, now: GroundworkDraft | null, at_s: number): Promise<IntentResult> {
+  const address = was?.groundwork ?? `${now!.world}/groundwork:${now!.id}`;
+  const r = await session.send(groundworkIntent(address, now, at_s));
+  if (r.status === "applied") {
+    // An Undo is never dated before what it takes back, wherever the clock has been moved to since.
+    const side = (d: GroundworkDraft | null): AppliedEdit["before"] => ({ value: (d ? { ...d, at_s } : { at_s }) as unknown as Json, display: d ? d.name || "ground worked" : "ground as it was" });
+    ws.noteApplied({ address, field: GROUNDWORK, before: side(was ? draftOf(was) : null), after: side(now), event_id: r.event_id });
+  }
+  return r;
+}
