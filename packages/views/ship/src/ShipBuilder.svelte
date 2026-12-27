@@ -314,7 +314,8 @@
     const f = hover !== null ? free[hover] : undefined;
     if (!f || !placingPart) return layout;
     // The ghost is drawing alone: no sums for a part not yet placed.
-    return buildShape({ ...recipe, parts: [...recipe.parts, ...ghostParts(f, placingPart)] }, palette);
+    const tried = ghostParts(f, placingPart);
+    return buildShape({ ...recipe, parts: [...recipe.parts, ...tried] }, palette, tried.length);
   });
 
   // --- the plan and the shopping list ---

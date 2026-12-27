@@ -124,7 +124,7 @@ fn air_and_bare_surfaces() {
 /// Moons in a host's bubble: Ganymede's own field stands off Jupiter's about
 /// two Ganymede radii out (Kivelson et al. 1998); Titan at 20.3 Saturn radii
 /// crosses Saturn's edge as the wind gusts (Bertucci et al. 2008,
-/// doi:10.1126/science.1165280).
+/// doi:10.1126/science.1159780).
 #[test]
 fn moons_inside_and_crossing() {
     let set = Settings::default();

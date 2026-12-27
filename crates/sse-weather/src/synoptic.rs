@@ -29,6 +29,7 @@ use crate::rules::Prepared;
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
+use sse_core::sphere;
 
 const KM: f64 = 1000.0;
 
@@ -67,6 +68,7 @@ pub struct Synoptic {
     pub source: String,
 }
 
+// code block: sse.weather.sky
 /// One cell's cover redrawn as the day's pattern.
 pub fn scatter(
     fs: &FormationSettings,
@@ -124,7 +126,7 @@ pub fn scatter(
         }
     }
     let before = total_cover(cell);
-    let (largest, life_s) = eddy_scales(fs, s, c, p, omega);
+    let eddies = p.eddies.get_or_init(|| eddies_today(fs, s, c, p, omega));
     let seed = seed_of(c);
     let fronts = front_field(sy, c, date, systems, lat, lon);
     // RC2: the field is carried, not only drifted: along each layer's row by its wind (the zonal cell's own, rising
@@ -132,7 +134,7 @@ pub fn scatter(
     // they are worked out once for each of the two field slices; the shared field rides the middle layer's wind.
     let turners = crate::formations::turners(systems, p.circ.spin_sign);
     let rise = s.clouds.wind_rise_per_layer;
-    let slices = Slices::new(date, life_s, &turners);
+    let slices = Slices::new(date, eddies.renewal_s, &turners);
     let carried: Vec<[(f64, f64); 2]> = (0..cell.layers.len().min(3))
         .map(|k| {
             let u =
@@ -146,7 +148,7 @@ pub fn scatter(
             .or(carried.last())
             .copied()
             .unwrap_or([(lat, lon); 2]);
-        noise(seed, field, sy, c, largest, &slices, at)
+        noise(seed, field, sy, c, eddies, &slices, at)
     };
     let shared = carry(1, 0);
     let n = cell.layers.len().min(3);
@@ -202,16 +204,16 @@ pub(crate) fn patch_cover(
         return cover;
     }
     let sy = &fs.synoptic;
-    let (largest, life_s) = eddy_scales(fs, s, c, p, omega);
+    let eddies = p.eddies.get_or_init(|| eddies_today(fs, s, c, p, omega));
     let turners = crate::formations::turners(systems, p.circ.spin_sign);
-    let slices = Slices::new(date, life_s, &turners);
+    let slices = Slices::new(date, eddies.renewal_s, &turners);
     let u = |la: f64| {
         crate::circulation::zonal_wind(s, &p.circ, la) * (1.0 + s.clouds.wind_rise_per_layer)
     };
     let at = slices.places(&u, c.radius_m, lat, lon);
     // A field number of its own, clear of the cloud layers' first few.
     let field = name.bytes().fold(1u64 << 32, |h, b| mix(h ^ u64::from(b)));
-    let eta = noise(seed_of(c), field, sy, c, largest, &slices, at);
+    let eta = noise(seed_of(c), field, sy, c, eddies, &slices, at);
     let spread = sy.edge_spread;
     let t = m::sqrt(1.0 + spread * spread) * inv_phi(1.0 - cover);
     phi((eta - t) / spread.max(1e-3))
@@ -236,12 +238,61 @@ pub fn eddy_scales(
         .unwrap_or(45.0)
         .abs()
         .max(15.0);
-    let f = 2.0 * omega * m::sin(track * m::PI / 180.0);
-    let h = s.climate.circulation.tropopause_scale_heights * c.scale_height_m();
-    let lambda_m = fs.cyclones.eady_wavelengths * fs.cyclones.n_s * h / f;
-    let largest = (0.5 * lambda_m).min(m::PI * c.radius_m);
-    let renew_s = largest / fs.cyclones.peak_wind_m_s.max(0.1);
-    (largest, renew_s)
+    let lambda_m = eady_wave_m(fs, s, c, omega, track);
+    sse_physics::run(
+        "sse.weather.eddy_renewal",
+        &[lambda_m, c.radius_m, fs.cyclones.peak_wind_m_s],
+    )
+    .map_or((f64::NAN, f64::NAN), |v| (v[0], v[1]))
+}
+
+/// From one storm to the next along a track, m (`sse.weather.eady_wave`); longer than any world where nothing turns.
+pub(crate) fn eady_wave_m(
+    fs: &FormationSettings,
+    s: &crate::WeatherSettings,
+    c: &Conditions,
+    omega: f64,
+    lat_deg: f64,
+) -> f64 {
+    sse_physics::run(
+        "sse.weather.eady_wave",
+        &[
+            fs.cyclones.eady_wavelengths,
+            fs.cyclones.n_s,
+            s.climate.circulation.tropopause_scale_heights * c.scale_height_m(),
+            omega,
+            lat_deg * m::PI / 180.0,
+        ],
+    )
+    .map_or(f64::MAX, |v| v[0])
+}
+
+/// The eddies the day's cloud pattern is made of, the same for every cell.
+#[derive(Clone, Copy, Debug)]
+pub struct Eddies {
+    /// The largest, m, and the time the pattern takes to renew itself, s ([`eddy_scales`]).
+    pub largest_m: f64,
+    pub renewal_s: f64,
+    /// The strength of eddies half the size, against these: wide weather's and narrow weather's
+    /// (`sse.weather.eddy_spectrum_step`).
+    step: [f64; 2],
+}
+
+pub(crate) fn eddies_today(
+    fs: &FormationSettings,
+    s: &crate::WeatherSettings,
+    c: &Conditions,
+    p: &Prepared,
+    omega: f64,
+) -> Eddies {
+    let (largest_m, renewal_s) = eddy_scales(fs, s, c, p, omega);
+    let step = [fs.synoptic.slope_synoptic, fs.synoptic.slope_mesoscale]
+        .map(|p| sse_physics::run("sse.weather.eddy_spectrum_step", &[p]).map_or(0.0, |v| v[0]));
+    Eddies {
+        largest_m,
+        renewal_s,
+        step,
+    }
 }
 
 fn total_cover(cell: &Cell) -> f64 {
@@ -332,6 +383,7 @@ impl Slices {
     }
 }
 
+// plumbing: noise blended over two slices, its spread put back; the eddies' sizes and strengths are blocks.
 /// The water's departure from its mean, in units of its spread: eddies from the largest down to the finest, read in
 /// each slice at the place the cloud came from (`at`, from [`Slices::places`]).
 fn noise(
@@ -339,30 +391,31 @@ fn noise(
     field: u64,
     sy: &Synoptic,
     c: &Conditions,
-    largest_m: f64,
+    eddies: &Eddies,
     slices: &Slices,
     at: [(f64, f64); 2],
 ) -> f64 {
     let mut total = 0.0;
     for ((n, weight, _, _), (la, lo)) in slices.k.iter().zip(at) {
         let d = crate::formations::dir(la, lo);
-        total += weight * octaves(seed, field, *n as i64, sy, c, largest_m, d);
+        total += weight * octaves(seed, field, *n as i64, sy, c, eddies, d);
     }
     // Blending two independent fields narrows the spread; put it back.
     let w = slices.w;
     total / m::sqrt((1.0 - w) * (1.0 - w) + w * w)
 }
 
+// plumbing: noise summed over halving sizes.
 fn octaves(
     seed: u64,
     field: u64,
     slice: i64,
     sy: &Synoptic,
     c: &Conditions,
-    largest_m: f64,
+    eddies: &Eddies,
     d: [f64; 3],
 ) -> f64 {
-    let mut spacing = largest_m;
+    let mut spacing = eddies.largest_m;
     let finest = sy.finest_km * KM;
     let mut amp = 1.0;
     let mut sum = 0.0;
@@ -373,19 +426,18 @@ fn octaves(
         let v = value3(seed, field, o, slice, [d[0] * r, d[1] * r, d[2] * r]) / VALUE_SD;
         sum += amp * v;
         norm += amp * amp;
-        // A spectrum E(k) ~ k^-p gives each halving of scale 2^((1-p)/2) of the amplitude.
-        let p = if spacing * 2.0 > sy.break_km * KM {
-            sy.slope_synoptic
+        amp *= if spacing * 2.0 > sy.break_km * KM {
+            eddies.step[0]
         } else {
-            sy.slope_mesoscale
+            eddies.step[1]
         };
-        amp *= m::pow(2.0, (1.0 - p) / 2.0);
         spacing *= 0.5;
         o += 1;
     }
     sum / m::sqrt(norm)
 }
 
+// code block: sse.weather.sky
 /// Each cyclone's fronts, per layer, in units of the field's spread.
 fn front_field(
     sy: &Synoptic,
@@ -410,16 +462,10 @@ fn front_field(
         let hemi = if sl >= 0.0 { 1.0 } else { -1.0 };
         let (la, lo) = (sl * m::PI / 180.0, so * m::PI / 180.0);
         let q = crate::formations::dir(lat, lon);
-        let east = [-m::sin(lo), m::cos(lo), 0.0];
-        let north = [
-            -m::sin(la) * m::cos(lo),
-            -m::sin(la) * m::sin(lo),
-            m::cos(la),
-        ];
+        let (east, north) = sphere::east_north_rad(la, lo);
         let centre = crate::formations::dir(sl, so);
-        let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-        let (pe, pn) = (dot(q, east), dot(q, north));
-        let ang = m::acos(dot(q, centre).clamp(-1.0, 1.0));
+        let (pe, pn) = (sphere::dot(q, east), sphere::dot(q, north));
+        let ang = sphere::angle(q, centre);
         let across = m::hypot(pe, pn).max(1e-12);
         let dist = ang * c.radius_m / KM / r_km;
         let x = dist * pe / across;
@@ -456,6 +502,7 @@ fn front_field(
     out
 }
 
+// plumbing: geometry, how far a place is from a drawn curve.
 /// Where (x, y) stands from a curve over s in [0, 1]: its signed distance across
 /// the curve (positive to the left of the curve's direction of travel, which is
 /// east for the cold front and poleward for the warm front), and how far past
@@ -486,11 +533,13 @@ fn to_curve(f: impl Fn(f64) -> [f64; 2], x: f64, y: f64) -> (f64, f64) {
     (best.1, best.2)
 }
 
+// plumbing: statistics, the normal curve.
 /// The standard normal's cumulative distribution.
 pub fn phi(x: f64) -> f64 {
     0.5 * m::erfc(-x / core::f64::consts::SQRT_2)
 }
 
+// plumbing: statistics, the normal curve turned round.
 /// Its inverse (Acklam's rational approximation, then one Newton step on `phi`).
 pub fn inv_phi(p: f64) -> f64 {
     let p = p.clamp(1e-12, 1.0 - 1e-12);
@@ -615,7 +664,8 @@ mod tests {
         let e = fixture("Earth");
         let fs = &b.formations;
         let p0 = b.prepare(&e, Date { day: 180.0 });
-        let (largest, life_s) = eddy_scales(fs, &b.settings, &e, &p0, e.spin_rate());
+        let eddies = eddies_today(fs, &b.settings, &e, &p0, e.spin_rate());
+        let life_s = eddies.renewal_s;
         let (mut s1, mut s2, mut f1, mut f2, mut n, mut moved) = (0.0, 0.0, 0.0, 0.0, 0.0, 0);
         for d in 0..10 {
             let date = Date {
@@ -639,7 +689,7 @@ mod tests {
                         0,
                         &fs.synoptic,
                         &e,
-                        largest,
+                        &eddies,
                         &with,
                         with.places(&u, e.radius_m, lat, lon),
                     );
@@ -648,7 +698,7 @@ mod tests {
                         0,
                         &fs.synoptic,
                         &e,
-                        largest,
+                        &eddies,
                         &without,
                         without.places(&u, e.radius_m, lat, lon),
                     );

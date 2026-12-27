@@ -753,112 +753,6 @@ crates/sse-time/src/star.rs::clock_fraction
 crates/sse-time/src/star.rs::core_for
 crates/sse-time/src/star.rs::star_with
 crates/sse-trigger/src/lib.rs::watched
-crates/sse-weather/src/aerosols.rs::area_km2
-crates/sse-weather/src/aerosols.rs::atmosphere_factor
-crates/sse-weather/src/aerosols.rs::chain
-crates/sse-weather/src/aerosols.rs::imprint
-crates/sse-weather/src/aerosols.rs::load
-crates/sse-weather/src/aerosols.rs::mastin_height_km
-crates/sse-weather/src/aerosols.rs::n_strat
-crates/sse-weather/src/aerosols.rs::prepare
-crates/sse-weather/src/aerosols.rs::shape
-crates/sse-weather/src/aerosols.rs::veil_cooling_k
-crates/sse-weather/src/barriers.rs::hold_factor
-crates/sse-weather/src/barriers.rs::jet_cores
-crates/sse-weather/src/circulation.rs::base_of
-crates/sse-weather/src/circulation.rs::bump
-crates/sse-weather/src/circulation.rs::deck_place
-crates/sse-weather/src/colourants.rs::drawn_factor
-crates/sse-weather/src/colourants.rs::local
-crates/sse-weather/src/colourants.rs::made
-crates/sse-weather/src/colourants.rs::sun_with
-crates/sse-weather/src/eddies.rs::area_m2
-crates/sse-weather/src/eddies.rs::eddies_between
-crates/sse-weather/src/eddies.rs::fade_at
-crates/sse-weather/src/eddies.rs::lon_at
-crates/sse-weather/src/eddies.rs::lon_at#2
-crates/sse-weather/src/eddies.rs::mid_deg
-crates/sse-weather/src/eddies.rs::plumes_between
-crates/sse-weather/src/eddies.rs::strength_at
-crates/sse-weather/src/folds.rs::dir
-crates/sse-weather/src/folds.rs::lat_lon
-crates/sse-weather/src/folds.rs::place_back_by
-crates/sse-weather/src/folds.rs::time_acted
-crates/sse-weather/src/folds.rs::turn_about
-crates/sse-weather/src/folds.rs::turn_rate
-crates/sse-weather/src/formations.rs::dir
-crates/sse-weather/src/formations.rs::distance_km
-crates/sse-weather/src/formations.rs::imprint
-crates/sse-weather/src/formations.rs::lifted_saturates
-crates/sse-weather/src/formations.rs::report
-crates/sse-weather/src/formations.rs::spin
-crates/sse-weather/src/formations.rs::systems
-crates/sse-weather/src/formations.rs::track
-crates/sse-weather/src/formations.rs::upwelling
-crates/sse-weather/src/giants.rs::band_rho_km
-crates/sse-weather/src/giants.rs::band_wind
-crates/sse-weather/src/giants.rs::banded_wind
-crates/sse-weather/src/giants.rs::blend_jet
-crates/sse-weather/src/giants.rs::condensables
-crates/sse-weather/src/giants.rs::deformation_m
-crates/sse-weather/src/giants.rs::distance_km
-crates/sse-weather/src/giants.rs::drift_lon
-crates/sse-weather/src/giants.rs::family
-crates/sse-weather/src/giants.rs::first_saturation
-crates/sse-weather/src/giants.rs::giant_cell
-crates/sse-weather/src/giants.rs::half_km
-crates/sse-weather/src/giants.rs::held_colourants
-crates/sse-weather/src/giants.rs::held_shares
-crates/sse-weather/src/giants.rs::layout
-crates/sse-weather/src/giants.rs::poisson
-crates/sse-weather/src/giants.rs::polygon_edge_km
-crates/sse-weather/src/giants.rs::polygon_edge_slope_km
-crates/sse-weather/src/giants.rs::polygon_hold
-crates/sse-weather/src/giants.rs::set_heights
-crates/sse-weather/src/giants.rs::storm_r_at
-crates/sse-weather/src/giants.rs::storm_wind
-crates/sse-weather/src/giants.rs::storm_xy
-crates/sse-weather/src/giants.rs::t_at
-crates/sse-weather/src/giants.rs::table_decks
-crates/sse-weather/src/giants.rs::tau_550
-crates/sse-weather/src/giants.rs::top_bar
-crates/sse-weather/src/giants.rs::unit
-crates/sse-weather/src/giants.rs::zonal_vorticity
-crates/sse-weather/src/giants.rs::zone_weight
-crates/sse-weather/src/hooks.rs::column
-crates/sse-weather/src/hooks.rs::sound
-crates/sse-weather/src/hooks.rs::trigger_storm
-crates/sse-weather/src/mixing.rs::blocks_strain
-crates/sse-weather/src/mixing.rs::doublings
-crates/sse-weather/src/mixing.rs::edge_mixing
-crates/sse-weather/src/mixing.rs::mixed_rows
-crates/sse-weather/src/mixing.rs::mixing_profile
-crates/sse-weather/src/mixing.rs::read_ages
-crates/sse-weather/src/rules.rs::lat_lon
-crates/sse-weather/src/rules.rs::patch_dir
-crates/sse-weather/src/stirred.rs::advance
-crates/sse-weather/src/stirred.rs::eddy_sum
-crates/sse-weather/src/stirred.rs::frame
-crates/sse-weather/src/stirred.rs::lat_lon
-crates/sse-weather/src/stirred.rs::new
-crates/sse-weather/src/stirred.rs::norm
-crates/sse-weather/src/stirred.rs::read_place
-crates/sse-weather/src/stirred.rs::stirred_patch
-crates/sse-weather/src/stirred.rs::storm_of
-crates/sse-weather/src/stirred.rs::stretch_and_area
-crates/sse-weather/src/stirred.rs::tapered_storm_wind
-crates/sse-weather/src/stirred.rs::unit
-crates/sse-weather/src/stirred.rs::wind
-crates/sse-weather/src/synoptic.rs::eddy_scales
-crates/sse-weather/src/synoptic.rs::front_field
-crates/sse-weather/src/synoptic.rs::inv_phi
-crates/sse-weather/src/synoptic.rs::noise
-crates/sse-weather/src/synoptic.rs::octaves
-crates/sse-weather/src/synoptic.rs::phi
-crates/sse-weather/src/synoptic.rs::scatter
-crates/sse-weather/src/synoptic.rs::to_curve
-crates/sse-weather/src/zonal.rs::cell
-crates/sse-weather/src/zonal.rs::drawn
 crates/sse-atoms/src/hurley/mod.rs plumbing 1
 crates/sse-climate/src/airless.rs plumbing 2 grew 2026-12-27: the star's height over a place (spherical trigonometry), and the stepping of heat down through bare ground until a day repeats; its glow, inertia, yearly store and still balance are blocks
 crates/sse-climate/src/ocean.rs plumbing 1
@@ -921,6 +815,18 @@ crates/sse-surface/src/valleys.rs plumbing 5 grew 2026-12-27: walks the channels
 crates/sse-surface/src/weathering.rs plumbing 1
 crates/sse-time/src/pair.rs plumbing 4
 crates/sse-weather/src/aloft.rs plumbing 5 grew 2026-12-27: UR8, one more: the pressure at a height, by halving the span; the 4 before (PR 1367) step up the air column, read between its steps, halve a span, add up a height; the laws are blocks
+crates/sse-weather/src/barriers.rs plumbing 1 grew 2026-12-27: RB6w, finds where a giant's zonal wind turns with latitude; the wind is its block
+crates/sse-weather/src/circulation.rs plumbing 2 grew 2026-12-27: RB6w, a walk up the air column to where a gas first saturates (the vapour pressure is a block); a smooth bump to blend by
+crates/sse-weather/src/colourants.rs plumbing 2 grew 2026-12-27: RB6w, a mean over the year's steps of the climate's own sunlight; a draw spread evenly in the logarithm
+crates/sse-weather/src/eddies.rs plumbing 7 grew 2026-12-27: RB6w, areas between latitudes, middles and draws of a size class, the fade in and out of a drawn thing, the draw of plumes; how many, how fast and how long are blocks
+crates/sse-weather/src/folds.rs plumbing 1 grew 2026-12-27: RB6w, geometry, a point turned about an axis
+crates/sse-weather/src/formations.rs plumbing 3 grew 2026-12-27: RB6w, a position stepped along the sphere at a given wind; the length and bearing of a wind's two parts
+crates/sse-weather/src/giants.rs plumbing 9 grew 2026-12-27: RB6w, a table read between its rows, a search and levels in pressure round laws that are blocks, a drift round a latitude circle, polygon sides, flat maps round a storm and ellipses
+crates/sse-weather/src/hooks.rs plumbing 1 grew 2026-12-27: RB6w, a storm the GM places, stepped along the steering wind
+crates/sse-weather/src/mixing.rs plumbing 2 grew 2026-12-27: RB6w, doublings the picture can show, from its pixels; one tridiagonal solve, its rates from blocks
 crates/sse-weather/src/place.rs plumbing 1
+crates/sse-weather/src/rules.rs plumbing 1 grew 2026-12-27: RB6w, geometry, a point of a flat picture put back on the sphere
 crates/sse-weather/src/sound_air.rs plumbing 2
-crates/sse-weather/src/synoptic.rs plumbing 1
+crates/sse-weather/src/stirred.rs plumbing 2 grew 2026-12-27: RB6w, the path solver's step control; the singular value and determinant of a 2 by 2 map
+crates/sse-weather/src/synoptic.rs plumbing 6 grew 2026-12-27: RB6w, noise summed and blended over slices, distance from a drawn curve, the normal curve and its inverse, and the older mark
+crates/sse-weather/src/zonal.rs plumbing 1 grew 2026-12-27: RB6w, a storm's track stepped along the climate's wind
