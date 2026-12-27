@@ -5167,6 +5167,22 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         push_m_s: Option<f64>,
+        /// Where it sits on the carrier, measured from the two builds: its
+        /// middle from the carrier's middle (`at_m`) and its axes `x`, `y` in the carrier's
+        /// frame, and the way `out`. It is drawn there, and leaves from there.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; out: [number, number, number] }"
+        )]
+        berth: Option<sse_trigger::stand::Berth>,
+        /// The heading the compound's root takes if it holds none.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ of: \"orbit\" | \"star\" | \"sky\"; x: [number, number, number]; y: [number, number, number] }"
+        )]
+        heading: Option<sse_trigger::stand::Heading>,
         /// CM2: write it `authored` when the flight logs have the two craft
         /// further apart than a capture allows (it is then made, with a note).
         #[serde(default)]
