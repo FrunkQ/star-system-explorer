@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `sse.weather.visibility` (haze 8, rain 3 mm a day) and `sse.weather.thunder_heard` (15 km) | How much haze and rain shorten the view, and how far thunder carries, are typed numbers for every world | They were typed inside the Rust until RB6w moved them, unchanged, into blocks where a GM can see and edit them | The view from the air's own extinction by what hangs in it, and thunder's reach from sound's absorption and bending in the world's own air (`sound_air.rs` has the absorption) | stand-in, editable |

@@ -579,7 +579,7 @@ fn deck_bases_sit_where_their_vapour_saturates() {
     // Heights rise with the decks and the cell carries them.
     let gp = prepare(&gs, &c, Date { day: 0.0 });
     let mut cell = giant_cell(&gs, &c, &gp, 10.0, 0.0);
-    set_heights(&gs, &c, &l, &mut cell);
+    set_heights(&l, &deck_heights(&gs, &c, &l), &mut cell);
     assert!(cell.layers.last().unwrap().base_m > cell.layers[1].base_m);
     assert!(cell.layers.last().unwrap().top_m > cell.layers.last().unwrap().base_m);
 }

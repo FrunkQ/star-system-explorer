@@ -8,6 +8,10 @@
  "kernel_range": "^0.1",
  "licence": "Apache-2.0",
  "provides": {
+  "quantity_kinds": [
+   {"id": "weather.eastward_wind", "dim": [1, 0, -1, 0, 0, 0, 0], "range": null, "description": "how fast the wind blows towards the east; a negative wind blows west"},
+   {"id": "weather.warmer_than_usual", "dim": [0, 0, 0, 0, 1, 0, 0], "range": null, "description": "how much warmer the air near the ground is than its season's usual; negative is colder"}
+  ],
   "other": {
    "figures": [
     {"id": "weather_formations/tropical.per_year_earth", "name": "How often tropical storms form, on a world like Earth", "unit": "per year", "usual": [8, 800]},
