@@ -229,6 +229,9 @@ import { LONG_CLIP } from "./stars-behind.ts";
 export { LONG_CLIP };
 import { buildsOf, type Builds } from "./stage/builds.ts";
 
+/** Looks at each pixel's edges while a craft is in the picture (finish.ts `samples`): what every card offers. */
+const CRAFT_SAMPLES = 4;
+
 /** Wireframe in the shared Gpu: the look, the ink for what has no colour of its own, Flat lit's light. */
 export interface WireDraw {
   look: WireLook;
@@ -1191,10 +1194,11 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       if (jx !== 0 || jy !== 0) cam.setViewOffset(o.width, o.height, -jx, jy, o.width, o.height);
       else cam.clearViewOffset();
       cam.updateProjectionMatrix();
+      let crafts = false;
       if (o.builts && !o.wire && !o.ortho) {
         camera.updateMatrixWorld();
         const b = (spaceBuilt ??= createSpaceBuilt(renderer, backend));
-        if (b.set(o.builts.things, camera.near, o.height / 2 / Math.tan(o.fovY / 2), camera, o.builts.world)) scene.add(b.group);
+        if (b.set(o.builts.things, camera.near, o.height / 2 / Math.tan(o.fovY / 2), camera, o.builts.world)) (scene.add(b.group), (crafts = true));
       } else if (spaceBuilt) (spaceBuilt.dispose(), (spaceBuilt = null));
       renderer.setSize(o.width, o.height, false);
       let came = "drawn" as "drawn" | "part" | "held";
@@ -1216,7 +1220,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         return put ? ("again" as const) : ("show" as const);
       };
       if (o.finish && !o.wire) {
-        const shown = (finish ??= startFinish(renderer)).render(scene, cam, { ...(late ? { late: standIn } : {}), ...(o.clear ? { clear: true } : {}), exposure: o.finish.exposure ?? 1, stretch: o.finish.stretch, pixel_deg: o.ortho ? 0 : (o.fovY * 180) / Math.PI / Math.max(1, o.height), glare: !o.ortho && o.finish.glare !== false, rungs: o.finish.rungs, glare_scale: o.finish.glare_scale, render_scale: o.finish.render_scale, accumulate: o.finish.accumulate });
+        const shown = (finish ??= startFinish(renderer)).render(scene, cam, { ...(late ? { late: standIn } : {}), ...(o.clear ? { clear: true } : {}), exposure: o.finish.exposure ?? 1, stretch: o.finish.stretch, pixel_deg: o.ortho ? 0 : (o.fovY * 180) / Math.PI / Math.max(1, o.height), glare: !o.ortho && o.finish.glare !== false, rungs: o.finish.rungs, glare_scale: o.finish.glare_scale, render_scale: o.finish.render_scale, samples: crafts ? CRAFT_SAMPLES : 1, accumulate: o.finish.accumulate });
         if (!shown) came = "held";
         // A canvas with nothing on it yet has no last picture to keep: plain balls stand there until the finish is built.
         if (!shown && !pictured && late === "stand-in" && worlds.size) {
