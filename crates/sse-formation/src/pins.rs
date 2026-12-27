@@ -74,6 +74,7 @@ pub const CLEAR_HILL: f64 = 8.0;
 
 /// Score of one world against one pin: log distance in orbit (0.1 dex scale)
 /// and mass (0.5 dex scale), squared.
+// plumbing: how far apart two worlds are, for matching a pin; no law of nature
 fn score(mass: f64, a: f64, pin: &WorldPin) -> f64 {
     let da = m::log10(a.max(1e-6) / pin.a_au) / 0.1;
     let dm = m::log10(mass.max(1e-9) / pin.mass_earth) / 0.5;

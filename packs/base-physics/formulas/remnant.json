@@ -2862,6 +2862,227 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.remnant.white_dwarf_radius",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "constants": {
+    "Mc": "sheet/M_ch"
+   },
+   "params": [
+    {
+     "param": "scale",
+     "letter": "k",
+     "default": 0.0115,
+     "range": [
+      0.001,
+      0.1
+     ],
+     "description": "the radius the law is scaled by, in Suns"
+    },
+    {
+     "param": "least_radius",
+     "letter": "Rn",
+     "default": 1.4e-05,
+     "range": [
+      1e-06,
+      0.001
+     ],
+     "description": "a neutron star's radius, the least it can be, in Suns"
+    }
+   ],
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543. https://doi.org/10.1046/j.1365-8711.2000.03426.x"
+   ],
+   "shown": "R = 0.0115 R☉ √((M_Ch/M)^⅔ − (M/M_Ch)^⅔)",
+   "equation": {
+    "name": "How big a white dwarf is",
+    "formula": "x = (Mc / M) ^ (2 / 3) - (M / Mc) ^ (2 / 3)\nR = max(k * sqrt(max(x, 0)), Rn)",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the white dwarf’s mass, in solar masses"
+     },
+     "Mc": {
+      "kind": "constant.M_ch",
+      "unit": "1",
+      "name": "the Chandrasekhar mass, in solar masses"
+     },
+     "k": {
+      "kind": "model.white_dwarf_radius_scale",
+      "unit": "1",
+      "name": "the radius the law is scaled by, in Suns"
+     },
+     "Rn": {
+      "kind": "model.least_radius",
+      "unit": "1",
+      "name": "a neutron star's radius, the least it can be, in Suns"
+     }
+    },
+    "outputs": {
+     "R": {
+      "kind": "star.radius_suns",
+      "unit": "1",
+      "name": "its radius, in Suns"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543",
+     "url": "https://doi.org/10.1046/j.1365-8711.2000.03426.x",
+     "where": "eq. 91"
+    },
+    "explain": {
+     "curious": "The heavier a white dwarf, the smaller it is; Sirius B is as heavy as the Sun and as small as Earth.",
+     "science": "Electrons packed as tight as they go hold it up; near the Chandrasekhar mass they no longer can, and the radius falls away."
+    },
+    "examples": [
+     {
+      "M": 0.6,
+      "R": 0.012778467098439529
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.neutron_star_glow",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "luminosity",
+     "letter": "L"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "params": [
+    {
+     "param": "light_scale",
+     "letter": "k",
+     "default": 0.02,
+     "range": [
+      0.0001,
+      1
+     ],
+     "description": "its light a million years after birth for one solar mass, in Suns"
+    },
+    {
+     "param": "least_age",
+     "letter": "t0",
+     "default": 0.1,
+     "range": [
+      1e-06,
+      10
+     ],
+     "description": "the age before which the law holds steady, millions of years"
+    },
+    {
+     "param": "neutron_radius",
+     "letter": "Rn",
+     "default": 1.4e-05,
+     "range": [
+      1e-06,
+      0.001
+     ],
+     "description": "a neutron star's radius, about 10 km, in Suns"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543. https://doi.org/10.1046/j.1365-8711.2000.03426.x"
+   ],
+   "shown": "L = 0.02 M^(2/3) / t²",
+   "equation": {
+    "name": "How bright and big a cooling neutron star is",
+    "formula": "a = max(t, t0)\nL = k * M ^ (2 / 3) / (a * a)\nR = Rn",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the neutron star’s mass, in solar masses"
+     },
+     "t": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "how long since it was born, in millions of years"
+     },
+     "k": {
+      "kind": "model.neutron_star_light",
+      "unit": "1",
+      "name": "its light a million years after birth for one solar mass, in Suns"
+     },
+     "t0": {
+      "kind": "model.neutron_star_least_age",
+      "unit": "1",
+      "name": "the age before which the law holds steady, millions of years"
+     },
+     "Rn": {
+      "kind": "model.neutron_radius",
+      "unit": "1",
+      "name": "a neutron star's radius, about 10 km, in Suns"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "star.luminosity_suns",
+      "unit": "1",
+      "name": "its light, in Suns"
+     },
+     "R": {
+      "kind": "star.radius_suns",
+      "unit": "1",
+      "name": "its radius, in Suns"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543",
+     "url": "https://doi.org/10.1046/j.1365-8711.2000.03426.x",
+     "where": "eq. 93"
+    },
+    "explain": {
+     "curious": "A neutron star is a city-sized ember.",
+     "science": "A simple law for a sphere cooling by its own light, held steady for the first hundred thousand years."
+    },
+    "examples": [
+     {
+      "M": 1.4,
+      "t": 1.0,
+      "L": 0.025029298982703892,
+      "R": 1.4e-05
+     }
+    ]
+   }
   }
  ]
 }

@@ -2,7 +2,7 @@
 use crate::history::{FormationHistory, How, Manifest};
 use crate::hurley::Fits;
 use crate::inherit::InheritancePins;
-use crate::lifeline::{white_dwarf_mass, LifeLine, Phase, L_HD};
+use crate::lifeline::{white_dwarf_mass, LifeLine, Phase};
 use crate::scenario::{envelope, system};
 use crate::stars::{kroupa_quantile, multiplicity_fraction, roche_lobe_fraction, StarPins};
 use sse_core::math as m;
@@ -183,7 +183,11 @@ fn every_life_line_stays_inside_real_stars() {
                 assert!(s.teff > 2900.0, "{at}: {} K", s.teff);
                 // Nothing cool is brighter than the Humphreys-Davidson limit.
                 if s.teff < 8000.0 {
-                    assert!(s.luminosity <= 1.001 * L_HD, "{at}: {} L_sun", s.luminosity);
+                    assert!(
+                        s.luminosity <= 1.001 * crate::lifeline::brightest_cool_star(),
+                        "{at}: {} L_sun",
+                        s.luminosity
+                    );
                 }
                 if s.phase == Phase::WolfRayet {
                     assert!(s.teff > 30_000.0 && s.radius < 30.0, "{at}");

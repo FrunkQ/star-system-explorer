@@ -26,7 +26,6 @@ use crate::hierarchy::{from_chain, Node};
 use crate::inherit::Inheritance;
 use crate::stars::{roche_lobe_fraction, Star};
 use serde::{Deserialize, Serialize};
-use sse_core::math as m;
 use sse_core::{Address, Seed};
 
 pub const REF_HW99: &str = "Holman, M. J. and Wiegert, P. A. 1999, AJ 117, 621: widest lasting orbit round one star of a pair (eq. 3) and nearest round both (eq. 4)";
@@ -186,7 +185,9 @@ impl Walk<'_> {
                 let outer = if truncation.is_some_and(|t| t <= edge) {
                     0.0
                 } else {
-                    m::exp(-edge / rc)
+                    crate::laws::DiscLaws::held()
+                        .share_inside
+                        .get(&[edge, rc, 0.0])[1]
                 };
                 // Too little to grow from: it stays with the two sides.
                 let outer = if outer >= LEAST_OUTER_SHARE {
