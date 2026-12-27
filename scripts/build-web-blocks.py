@@ -192,8 +192,232 @@ atoms.append(atom(
     "Supernova rate follows star formation, so the danger to each star goes as the specific star formation rate. The share falls as one over one plus that rate over the Milky Way's: half are safe at our own rate. Metallicity is left out (Buchhave et al. 2012: small planets form at every metallicity). It says where life is likelier, never where life is.",
     ex))
 
+# 6 to 8. What feeds a halo (GW1; design SSE4-galaxies-fed-by-the-web 4.1).
+BOR17 = "Borzyszkowski et al. 2017, MNRAS 469, 594: how the cosmic web inhibits halo growth; a halo grows only while its linear density beats the lopsided part of the tide, δ > λ1 - λ3 (equations 3 and 4). doi:10.1093/mnras/stx873"
+DIE13 = "Diemer et al. 2013, ApJ 766, 25: the pseudo-evolution of halo mass; a halo that nothing falls into still gains quoted mass as the reference density falls. doi:10.1088/0004-637X/766/1/25"
+COR15 = "Correa et al. 2015, MNRAS 450, 1514: the accretion history of dark matter haloes; the average growth of main progenitors. doi:10.1093/mnras/stv689"
+ex = [dict(t=t, u=u, d=1.686, D=1.686 / max(t - u, 1e-12)) for t, u in [(2.0, -0.5), (1.0, 0.2), (4.0, -3.0)]]
+atoms.append(atom(
+    "sse.web.feeding_ends",
+    [("web.tide_squeeze", "t"), ("web.tide_stretch", "u")],
+    [("web.linear_growth", "D")],
+    [par("collapse_threshold", "d", 1.686, [1.2, 2.2], "linear density at which a round patch has fallen together")],
+    [BOR17],
+    "D = δ_c / (λ1 - λ3)",
+    "When the cosmic web stops feeding a halo",
+    "D = d / max(t - u, 1 / 10^12)",
+    {"t": port("web.tide_squeeze", "1", "the tide's strongest squeeze at the halo's own size, grown evenly to today"),
+     "u": port("web.tide_stretch", "1", "the tide's weakest squeeze there; below zero it stretches"),
+     "d": port("model.collapse_threshold", "1", "linear density at which a round patch has fallen together")},
+    {"D": port("web.linear_growth", "1", "growth of small ripples when the feeding ends: above 1 is still to come")},
+    {"text": "Borzyszkowski et al. 2017, MNRAS 469, 594", "doi": "10.1093/mnras/stx873", "where": "equation 4, with the density of a halo collapsing at growth D put in as δ_c / D, which is our step"},
+    "A galaxy grows by pulling in the matter round it. If it sits inside a thick strand of the cosmic web, that matter is being pulled along the strand faster than the galaxy can catch it, and the galaxy is starved.",
+    "A halo forming at growth D stands on a linear density δ_c/D. Simulated haloes go on growing only while that beats λ1 - λ3, the lopsided part of the linear tide smoothed at the halo's own mass. The two are equal at D = δ_c/(λ1 - λ3). A linear tide at the starting place, so later passes and mergers are not in it.",
+    ex))
+
+FAK09 = "Fakhouri and Ma 2009, MNRAS 394, 1825: environmental dependence of dark matter halo growth I, halo merger rates; equation 11. doi:10.1111/j.1365-2966.2009.14480.x"
+def crowded(o, M):
+    return 0.968 * o ** 0.135 * (M / 1e12) ** -0.0252
+
+ex = [dict(o=o, M=M * MSUN, k=0.968, P=1e12 * MSUN, a=0.135, b=-0.0252, F=crowded(o, M)) for o, M in [(1.0, 1e12), (0.2, 1e11), (10.0, 1e13)]]
+atoms.append(atom(
+    "sse.web.crowded_mergers",
+    [("web.surroundings", "o"), ("web.halo_mass", "M")],
+    [("web.merger_crowding", "F")],
+    [par("average", "k", 0.968, [0.9, 1.1], "how often in average surroundings, for a halo of 10^12 suns"),
+     par("pivot_mass", "P", 1e12 * MSUN, [1e41, 1e44], "10^12 suns, the mass the fit is centred on, kg"),
+     par("crowd_slope", "a", 0.135, [0, 0.4], "how steeply mergers rise with the density around"),
+     par("mass_slope", "b", -0.0252, [-0.1, 0.1], "how that changes with the halo's mass")],
+    [FAK09],
+    "f = 0.968 (1 + δ₇)^0.135 (M / 10¹² M☉)^-0.0252",
+    "How much more often galaxies merge where it is crowded",
+    "F = k * max(o, 1 / 10^6)^a * (M / P)^b",
+    {"o": port("web.surroundings", "1", "density within 7 Mpc/h of the halo, over the universe's average"),
+     "M": port("web.halo_mass", "kg", "the halo's mass today"),
+     "k": port("model.average", "1", "how often in average surroundings, for a halo of 10^12 suns"),
+     "P": port("model.pivot_mass", "kg", "10^12 suns, the mass the fit is centred on"),
+     "a": port("model.crowd_slope", "1", "how steeply mergers rise with the density around"),
+     "b": port("model.mass_slope", "1", "how that changes with the halo's mass")},
+    {"F": port("web.merger_crowding", "1", "mergers against the average for its mass")},
+    {"text": "Fakhouri and Ma 2009, MNRAS 394, 1825", "doi": "10.1111/j.1365-2966.2009.14480.x", "where": "equation 11, the fit for the density with the halo's own mass left in"},
+    "Galaxies in busy parts of the universe bump into each other more often. In the emptiest places they mostly live alone.",
+    "The mean merger rate of simulated haloes, for each mass and redshift up to 2, is multiplied by a power of the matter density in a ball of 7 Mpc/h round them. The same factor holds for great and small mergers.",
+    ex))
+
+def creep(c):
+    mu = math.log(1 + c) - c / (1 + c)
+    g = c * c / ((1 + c) ** 2 * mu)
+    return 2 / (3 - g), 2 * g / (3 - g)
+
+ex = [dict(c=c, S=creep(c)[0], K=creep(c)[1]) for c in (3.0, 5.0, 10.0, 20.0)]
+atoms.append(atom(
+    "sse.web.settled_creep",
+    [("web.concentration", "c")],
+    [("web.edge_creep", "S"), ("web.mass_creep", "K")],
+    [],
+    [DIE13],
+    "d ln M = 2g / (3 - g) × -d ln H, with g = d ln M / d ln r at the edge",
+    "How a halo that nothing falls into still gains quoted mass",
+    "m = ln(1 + c) - c / (1 + c)\ng = c * c / ((1 + c) * (1 + c) * m)\nS = 2 / (3 - g)\nK = g * S",
+    {"c": port("web.concentration", "1", "the halo's edge over its scale radius")},
+    {"S": port("web.edge_creep", "1", "how fast the edge moves out, for each fall in the expansion rate, both as logs"),
+     "K": port("web.mass_creep", "1", "how fast the mass inside it rises, the same way")},
+    {"text": "Diemer et al. 2013, ApJ 766, 25", "doi": "10.1088/0004-637X/766/1/25", "where": "a static profile read at a falling reference density; the closed form for an NFW profile is ours"},
+    "Astronomers say where a galaxy's halo ends by how dense it is against the rest of the universe. The universe keeps thinning, so the line moves outward and the halo seems to grow, though nothing has fallen in.",
+    "The edge holds 200 times the critical density, which goes as H². For a profile that stands still, M(<r)/r³ ∝ H² gives d ln r = 2/(3 - g) × -d ln H and d ln M = g d ln r, with g the slope of the mass inside r for a Navarro, Frenk and White profile.",
+    ex))
+
+def fed(A, K, F):
+    return max(A, (A - (1 - F) * K) / F)
+
+def average(u, a, b):
+    return a * u + b * (math.exp(u) - 1), max(0.0, -(a + b * math.exp(u)))
+
+ex = [dict(u=u, a=a, b=b, y=average(u, a, b)[0], A=average(u, a, b)[1]) for u, a, b in [(0.0, 0.2, -0.7), (1.0, 0.24, -0.75), (2.5, 0.3, -0.9)]]
+atoms.append(atom(
+    "sse.web.average_growth",
+    [("web.log_stretch", "u"), ("web.growth_power", "a"), ("web.growth_fall", "b")],
+    [("web.log_mass_share", "y"), ("web.average_growth_rate", "A")],
+    [],
+    [COR15],
+    "M(z) = M₀ (1 + z)^α e^(β z)",
+    "How a halo grows on average",
+    "y = a * u + b * (exp(u) - 1)\nA = max(0, -(a + b * exp(u)))",
+    {"u": port("web.log_stretch", "1", "how much space has stretched since, ln(1 + z)"),
+     "a": port("web.growth_power", "1", "the fit's α for the mass it ends with"),
+     "b": port("web.growth_fall", "1", "the fit's β for the same mass")},
+    {"y": port("web.log_mass_share", "1", "its mass then over its mass today, as a log"),
+     "A": port("web.average_growth_rate", "1", "how fast it grows then, d ln M / d ln a")},
+    {"text": "Correa et al. 2015, MNRAS 450, 1514", "doi": "10.1093/mnras/stv689", "where": "equation 14; the growth rate is its slope"},
+    "Halos of dark matter start small and grow. Early on they grow fast, and later, as space stretches, they slow down.",
+    "The two numbers follow from the spectrum of ripples for the mass the halo ends with. The rate is the same line's slope in the logarithm of the size of space.",
+    ex))
+
+ex = [dict(A=A, K=K, F=F, r=fed(A, K, F)) for A, K, F in [(0.6, 0.35, 0.1), (1.5, 0.6, 0.8), (3.0, 0.8, 1.0)]]
+atoms.append(atom(
+    "sse.web.fed_rate",
+    [("web.average_growth_rate", "A"), ("web.settled_growth_rate", "K"), ("web.fed_share", "F")],
+    [("web.fed_growth_rate", "r")],
+    [],
+    [COR15, BOR17],
+    "r = (A - (1 - F) K) / F",
+    "How fast a halo grows while the web still feeds it",
+    "r = max(A, (A - (1 - F) * K) / F)",
+    {"A": port("web.average_growth_rate", "1", "average growth of all haloes that end at this mass, d ln M / d ln a"),
+     "K": port("web.settled_growth_rate", "1", "growth of one that nothing falls into, the same way"),
+     "F": port("web.fed_share", "1", "share of them still being fed")},
+    {"r": port("web.fed_growth_rate", "1", "growth of one still being fed, the same way")},
+    {"text": "Correa et al. 2015, MNRAS 450, 1514", "doi": "10.1093/mnras/stv689", "where": "the average growth; that fed and settled haloes must add up to it is bookkeeping, and ours"},
+    "Some galaxies have stopped being fed and some have not. We know how fast they all grow on average, so the ones still being fed must be growing faster than the average to make up for the rest.",
+    "Closure: the average growth of a population is the fed haloes' and the settled haloes', each by its share. The logs are averaged, not the masses, which leaves the mean mass within a few hundredths of the published line at a Milky Way's mass and about a tenth low in its past growth at 10¹⁰ Suns.",
+    ex))
+
+KW59 = "Kahn, F. D. and Woltjer, L. 1959, ApJ 130, 705: intergalactic matter and the Galaxy; two galaxies that set out together and fall back under their own pull. doi:10.1086/146762"
+PT14 = "Pavlidou, V. and Tomaras, T. N. 2014, JCAP 09, 020: where the world stands still; the widest a group can be and still turn round against dark energy, (3 G M / Λ c²)^(1/3). doi:10.1088/1475-7516/2014/09/020"
+NFW97 = "Navarro, J. F., Frenk, C. S. and White, S. D. M. 1997, ApJ 490, 493: a universal density profile from hierarchical clustering; r200, the edge of a halo. doi:10.1086/304888"
+BMQ08 = "Boylan-Kolchin, M., Ma, C.-P. and Quataert, E. 2008, MNRAS 383, 93: dynamical friction and galaxy merging time-scales; the fit to whole-merger particle runs. doi:10.1111/j.1365-2966.2007.12530.x"
+GYR = 1e9 * YR
+def pair(e, M, t):
+    w = e - math.sin(e)
+    a = (G * M * t * t / (w * w)) ** (1 / 3)
+    return a * (1 - math.cos(e)), 2 * a, 2 * math.pi * t / w
+
+ex = [dict(e=e, M=M * MSUN, t=t * GYR, **dict(zip("rwT", pair(e, M * MSUN, t * GYR)))) for e, M, t in [(4.2, 3e12, 13.8), (3.0, 1e12, 13.8), (6.0, 2e11, 6.0)]]
+atoms.append(atom(
+    "sse.web.falling_pair",
+    [("web.fall_phase", "e"), ("web.halo_mass", "M"), ("group.age", "t")],
+    [("web.pair_separation", "r"), ("web.pair_widest", "w"), ("web.pair_meets", "T")],
+    [],
+    [KW59],
+    "r = a (1 - cos η), t = √(a³/GM) (η - sin η)",
+    "Two galaxies falling back together",
+    "s = e - sin(e)\na = cbrt(G * M * t * t / (s * s))\nr = a * (1 - cos(e))\nw = 2 * a\nT = 2 * pi * t / s",
+    {"G": port("constant.G", "m3 kg-1 s-2", "gravitational constant"),
+     "e": port("web.fall_phase", "1", "how far round the orbit they are: 0 at the start, π at their widest, 2π when they meet"),
+     "M": port("web.halo_mass", "kg", "mass of the two haloes together"),
+     "t": port("group.age", "s", "age of the universe at the time")},
+    {"r": port("web.pair_separation", "m", "how far apart they are"),
+     "w": port("web.pair_widest", "m", "the farthest apart they ever are"),
+     "T": port("web.pair_meets", "s", "age of the universe when they meet")},
+    {"text": "Kahn and Woltjer 1959, ApJ 130, 705", "doi": "10.1086/146762", "where": "the timing argument, in the usual form of an orbit straight in and out"},
+    "Every pair of galaxies set out together, at the start of the universe. If they hold enough matter, their pull stops them flying apart and brings them back. How far apart they are now says when they will meet.",
+    "Two point masses on a radial Kepler orbit that left one place at the Big Bang, so mass, separation and age fix the whole orbit. It leaves out dark energy, sideways motion and the pull of others.",
+    ex, {"G": "constants/G"}))
+
+ex = [dict(M=M * MSUN, H=1.82e-18, r=(G * M * MSUN / 1.82e-18 ** 2) ** (1 / 3)) for M in (1e11, 3e12, 1e15)]
+atoms.append(atom(
+    "sse.web.widest_bound",
+    [("web.halo_mass", "M"), ("web.dark_expansion_rate", "H")],
+    [("web.pair_widest", "r")],
+    [],
+    [PT14],
+    "r = (G M / H_Λ²)^(1/3)",
+    "How far apart two galaxies can be and still fall back",
+    "r = cbrt(G * M / (H * H))",
+    {"G": port("constant.G", "m3 kg-1 s-2", "gravitational constant"),
+     "M": port("web.halo_mass", "kg", "mass of the two haloes together"),
+     "H": port("web.dark_expansion_rate", "s-1", "how fast the universe would expand with dark energy alone")},
+    {"r": port("web.pair_widest", "m", "the farthest apart they can be and still turn back")},
+    {"text": "Pavlidou and Tomaras 2014, JCAP 09, 020", "doi": "10.1088/1475-7516/2014/09/020", "where": "the greatest turnaround radius, (3 G M / Λ c²)^(1/3), with Λ c² / 3 written as the square of the expansion rate it would give alone"},
+    "Dark energy pushes everything apart, and pushes harder the wider the gap. Past this distance it wins, and the two never come back.",
+    "Where the pull G M / r² of a mass equals the push H_Λ² r of a cosmological constant.",
+    ex, {"G": "constants/G"}))
+
+def sinks(M, m, H, e=0.5):
+    q = M / m
+    return 0.1 / H * 0.216 * q ** 1.3 / math.log(1 + q) * math.exp(1.9 * e)
+
+ex = [dict(M=M * MSUN, m=x * MSUN, H=H0, k=0.216, b=1.3, c=1.9, e=0.5, T=sinks(M, x, H0)) for M, x in [(2e12, 1e12), (1e12, 1e11), (1e13, 5e10)]]
+atoms.append(atom(
+    "sse.web.sinking_time",
+    [("web.halo_mass", "M"), ("web.small_halo_mass", "m"), ("web.expansion_rate", "H")],
+    [("web.sinking_time", "T")],
+    [par("scale", "k", 0.216, [0.1, 0.5], "the fit's overall scale"),
+     par("mass_slope", "b", 1.3, [1.0, 1.6], "how much slower a lighter one sinks"),
+     par("roundness_slope", "c", 1.9, [1.0, 3.0], "how much slower one on a round orbit sinks"),
+     par("roundness", "e", 0.5, [0.0, 1.0], "how round its orbit is: 0 straight in, 1 a circle; half is usual")],
+    [BMQ08],
+    "T = 0.1/H × 0.216 (M/m)^1.3 / ln(1 + M/m) × e^(1.9 η)",
+    "How long a galaxy takes to sink into a bigger one",
+    "q = M / m\nT = k * q^b * exp(c * e) / (10 * H * ln(1 + q))",
+    {"M": port("web.halo_mass", "kg", "mass of the bigger halo"),
+     "m": port("web.small_halo_mass", "kg", "mass of the one that falls in"),
+     "H": port("web.expansion_rate", "s-1", "how fast the universe expands then"),
+     "k": port("model.scale", "1", "the fit's overall scale"),
+     "b": port("model.mass_slope", "1", "how much slower a lighter one sinks"),
+     "c": port("model.roundness_slope", "1", "how much slower one on a round orbit sinks"),
+     "e": port("model.roundness", "1", "how round its orbit is")},
+    {"T": port("web.sinking_time", "s", "time from the bigger halo's edge to its middle")},
+    {"text": "Boylan-Kolchin, Ma and Quataert 2008, MNRAS 383, 93", "doi": "10.1111/j.1365-2966.2007.12530.x", "where": "equations 5 and 6, on an orbit as wide as the halo; the halo's own time is 0.1/H at 200 times the critical density"},
+    "A galaxy that falls into a bigger one drags a wake of matter behind it, and the wake pulls it back. Heavy ones sink in a few turns; light ones can circle for longer than the universe has lasted.",
+    "A fit to particle simulations of extended satellites sinking from the virial radius, in units of the host's dynamical time. Good to a factor of about two for any one galaxy.",
+    ex))
+
+def edge(M, H):
+    return (2 * G * M / (200 * H * H)) ** (1 / 3)
+
+ex = [dict(M=M * MSUN, H=H0, n=200.0, R=edge(M * MSUN, H0)) for M in (1e10, 1e12, 1e15)]
+atoms.append(atom(
+    "sse.web.halo_edge",
+    [("web.halo_mass", "M"), ("web.expansion_rate", "H")],
+    [("web.pair_separation", "R")],
+    [par("times", "n", 200.0, [100.0, 500.0], "how many times the critical density a halo is, out to its edge")],
+    [NFW97],
+    "R = (2 G M / (200 H^2))^(1/3)",
+    "Where a halo of dark matter ends",
+    "R = (2 * G * M / (n * H^2))^(1/3)",
+    {"G": port("constant.G", "m3 kg-1 s-2", "gravitational constant"),
+     "M": port("web.halo_mass", "kg", "mass of the halo"),
+     "H": port("web.expansion_rate", "s-1", "how fast the universe expands then"),
+     "n": port("model.times", "1", "how many times the critical density a halo is, out to its edge")},
+    {"R": port("web.pair_separation", "m", "distance from its middle to its edge")},
+    {"text": "Navarro, Frenk and White 1997, ApJ 490, 493", "doi": "10.1086/304888", "where": "section 2, the radius r200 and its mass"},
+    "A cloud of dark matter has no sharp edge, so one is agreed: out to there it is two hundred times denser than a universe just dense enough to stop growing. Inside it, matter has fallen in and settled; outside, it is still arriving.",
+    "The radius inside which the mean density is 200 times the critical density 3 H^2 / (8 pi G).",
+    ex, {"G": "sheet/G"}))
+
 d = {"format": "sse.formulas/1", "family": "sse.web",
-     "about": "Physics blocks whose maths is a formula: the cosmic web's strands and its gas, for the Dark matter and gas lens (V9w6), and where life is likelier (V9w7). Where matter starts is the seed's own field (crates/sse-cosmos/src/web.rs).",
+     "about": "Physics blocks whose maths is a formula: the cosmic web's strands and its gas, for the Dark matter and gas lens (V9w6), where life is likelier (V9w7), what feeds a halo (GW1), and which galaxies fall together (GW3). Where matter starts is the seed's own field (crates/sse-cosmos/src/web.rs).",
      "atoms": atoms}
 text = json.dumps(d, indent=1, ensure_ascii=False) + "\n"
 if "--check" in sys.argv:

@@ -3,6 +3,51 @@
   "about": "The one collapse engine's level rows for the cosmos (R0, handover/design/SSE4-one-engine-interface.md). A level is data: what a parent makes, how its children are keyed, counted, shared, placed and aged, and what keeps one. The physics each plug-in names stays in its own crate.",
   "levels": [
     {
+      "id": "halo",
+      "about": "Haloes of dark matter and gas, each with its galaxy, in a patch of the cosmic web: counted by the mass function for how dense the patch is, the biggest first while its matter lasts, each fed for as long as the web's tide there lets it.",
+      "parent": "web-cell",
+      "child_kind": "halo",
+      "key": { "family": "keyed64", "salt": "cosmos.halo", "version": 1 },
+      "stock": { "type": "budgets", "ids": ["matter", "turn.x", "turn.y", "turn.z"], "signed": ["turn.x", "turn.y", "turn.z"] },
+      "count": { "plugin": "cosmos.haloes.sheth-tormen" },
+      "share": { "plugin": "cosmos.haloes.sheth-tormen" },
+      "place": { "plugin": "cosmos.haloes.peak" },
+      "life": { "plugin": "cosmos.haloes.supply" },
+      "flows": [
+        { "name": "loose", "from": "web-cell.loose", "to": "halo", "carries": ["matter"], "about": "Matter falling in on its own." },
+        { "name": "cool", "from": "halo.hot", "to": "halo.gas", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Hot gas cooling onto the disc, with its share of the hot gas's turning." },
+        { "name": "form", "from": "halo.gas", "to": "halo.disc", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Gas turning to stars, in the disc or, in a merger's burst, in the bulge." },
+        { "name": "wind", "from": "halo.gas", "to": "halo.out", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Gas its stars throw out." },
+        { "name": "return", "from": "halo.out", "to": "halo.gas", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Thrown-out gas falling back." },
+        { "name": "shed", "from": "halo.gas", "to": "halo.hot", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Gas a burst's stars give back at once, too hot to stay." },
+        { "name": "stir", "from": "halo.disc", "to": "halo.bulge", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Disc stars a merger scatters into the bulge." }
+      ],
+      "keep_on": [],
+      "facts": "halo",
+      "below": "progenitor"
+    },
+    {
+      "id": "progenitor",
+      "about": "The smaller haloes a halo swallowed, each with a galaxy of its own until then: counted by the mass function of what falls in, more where the web is crowded, and dated by the host's own growth.",
+      "parent": "halo",
+      "child_kind": "prog",
+      "key": { "family": "keyed64", "salt": "cosmos.galaxy.satellite.v1", "version": 1 },
+      "stock": { "type": "budgets", "ids": ["matter", "turn.x", "turn.y", "turn.z"], "signed": ["turn.x", "turn.y", "turn.z"] },
+      "count": { "plugin": "cosmos.assembly.shmf" },
+      "share": { "plugin": "cosmos.assembly.shmf" },
+      "place": { "plugin": "cosmos.infall.orbit" },
+      "flows": [
+        { "name": "gather", "from": "web-cell.loose", "to": "progenitor", "carries": ["matter"], "about": "What a smaller halo had gathered by the time it fell in." },
+        { "name": "arrive", "from": "progenitor", "to": "halo", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "A smaller halo falling in whole." },
+        { "name": "drag", "from": "progenitor", "to": "halo", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Turning an orbit loses to what drags on it." },
+        { "name": "stripped", "from": "progenitor", "to": "halo", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "Matter pulled off a smaller halo on its way round: dark to the halo, stars to the remains, gas to the hot gas." },
+        { "name": "merge", "from": "progenitor", "to": "halo", "carries": ["matter", "turn.x", "turn.y", "turn.z"], "about": "What is left of a smaller halo reaching the middle." }
+      ],
+      "keep_on": [],
+      "facts": "halo",
+      "below": "progenitor"
+    },
+    {
       "id": "star",
       "about": "Star systems in a galaxy's star cells: counted by the luminosity-class tree under each cell's expected number, each with its whole orbit and life in closed form.",
       "parent": "galaxy-ring",

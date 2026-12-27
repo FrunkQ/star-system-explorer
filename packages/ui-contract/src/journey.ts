@@ -55,6 +55,15 @@ export interface RungAim {
   good?: Vec3;
   leave?: Vec3;
   up?: Vec3;
+  /**
+   * How it stands at its two seams where the rung on the other side has axes of its own (a system lies at a slant in its
+   * galaxy, GZ7): the picture's up and the pole a cinematic path swings about, as the two rungs share them there. Left
+   * out: `up`, and the frame's own pole.
+   */
+  arrive_up?: Vec3;
+  arrive_pole?: Vec3;
+  leave_up?: Vec3;
+  leave_pole?: Vec3;
 }
 
 export interface JourneyAsk {
@@ -173,6 +182,8 @@ interface Key {
   w: number;
   dir: Vec3;
   up: Vec3;
+  /** What a cinematic path swings about; left out, the frame's pole. */
+  pole?: Vec3;
 }
 
 export interface JourneyPlan {
@@ -291,6 +302,26 @@ export function poseWidthM(p: Pose): number {
 /** A bookmark's pose as the journey's end. */
 export function journeyEnd(p: Pose): NonNullable<JourneyAsk["end"]> {
   return { width_m: poseWidthM(p), eye_dir: p.eye_dir, up: p.up };
+}
+
+/** A rotation as three rows. */
+export type Turn3 = readonly [Vec3, Vec3, Vec3];
+/** Between two axes frames, `m` taking the lower rung's directions to the upper's: a direction taken up, and one brought down. */
+export const takenUp = (m: Turn3, v: Vec3): Vec3 => [dot(m[0], v), dot(m[1], v), dot(m[2], v)];
+export const broughtDown = (m: Turn3, v: Vec3): Vec3 => [m[0][0] * v[0] + m[1][0] * v[1] + m[2][0] * v[2], m[0][1] * v[0] + m[1][1] * v[1] + m[2][1] * v[2], m[0][2] * v[0] + m[1][2] * v[1] + m[2][2] * v[2]];
+
+/**
+ * The aims either side of a seam between two rungs whose axes lie at a slant to each other (GZ7: Local stars in the
+ * galaxy's axes, the system in its own), so the picture does not turn at the seam: the turn from the upper rung's good
+ * view to the lower's is spread evenly over the zoom between their stops, `share` of it done at the seam. `m` takes the
+ * lower rung's directions to the upper's. What leaves the one is what arrives in the other, said in each one's axes.
+ */
+export function slantSeam(m: Turn3, share: number, upper: Pick<RungAim, "good" | "up"> = {}, lower: Pick<RungAim, "good" | "up"> = {}): { upper: Pick<RungAim, "leave" | "leave_up" | "leave_pole">; lower: Pick<RungAim, "arrive" | "arrive_up" | "arrive_pole"> } {
+  const u = Math.max(0, Math.min(1, share));
+  const leave = slerp(upper.good ?? DEFAULT_GOOD, takenUp(m, lower.good ?? DEFAULT_GOOD), u);
+  const leave_up = squareUp(slerp(upper.up ?? DEFAULT_UP, takenUp(m, lower.up ?? DEFAULT_UP), u), leave);
+  const leave_pole = slerp([0, 0, 1], takenUp(m, [0, 0, 1]), u);
+  return { upper: { leave, leave_up, leave_pole }, lower: { arrive: broughtDown(m, leave), arrive_up: broughtDown(m, leave_up), arrive_pole: broughtDown(m, leave_pole) } };
 }
 
 // --- the zoom profile ------------------------------------------------------------------------------------------
@@ -589,14 +620,15 @@ export function journeyPlan(ask: JourneyAsk): JourneyPlanned {
     const keys: Key[] = [];
     const sIn = seams.find((s) => s.to_entry === i);
     const sOut = seams.find((s) => s.from_entry === i);
-    const atT = (tt: number, dir: Vec3, u: Vec3) => keys.push({ t: tt, w: widthAt(plan, tt), dir: norm(dir), up: u });
-    atT(sIn ? sIn.t : 0, i === 0 ? good : (e.aim.arrive ?? good), up);
+    const atT = (tt: number, dir: Vec3, u: Vec3, pole?: Vec3) => keys.push({ t: tt, w: widthAt(plan, tt), dir: norm(dir), up: u, ...(pole ? { pole: norm(pole) } : {}) });
+    if (i === 0 || !sIn) atT(0, good, up);
+    else atT(sIn.t, e.aim.arrive ?? good, e.aim.arrive_up ?? up, e.aim.arrive_pole);
     if (!reduced) {
       const tg = crossing(plan, stopW[i]!, sIn ? sIn.t : 0, sOut ? sOut.t : total);
       if (tg !== null && tg > keys[0]!.t) atT(tg, good, up);
     }
     if (i === n - 1) atT(total, ask.end?.eye_dir ?? good, ask.end?.up ?? up);
-    else if (sOut) atT(sOut.t, e.aim.leave ?? good, up);
+    else if (sOut) atT(sOut.t, e.aim.leave ?? good, e.aim.leave_up ?? up, e.aim.leave_pole);
     return keys.sort((x, y) => x.t - y.t);
   });
   return { ok: true, plan };
@@ -635,11 +667,12 @@ export function widthAt(plan: JourneyPlan, t: number): number {
   return l.w0 * 10 ** (l.w1 < l.w0 ? -p : p);
 }
 
-function aimAt(plan: JourneyPlan, entry: number, t: number, w: number): { dir: Vec3; up: Vec3 } {
+const POLE: Vec3 = [0, 0, 1];
+function aimAt(plan: JourneyPlan, entry: number, t: number, w: number): { dir: Vec3; up: Vec3; pole: Vec3 } {
   const keys = plan.keys[entry]!;
-  if (t <= keys[0]!.t || keys.length === 1) return { dir: keys[0]!.dir, up: squareUp(keys[0]!.up, keys[0]!.dir) };
+  if (t <= keys[0]!.t || keys.length === 1) return { dir: keys[0]!.dir, up: squareUp(keys[0]!.up, keys[0]!.dir), pole: keys[0]!.pole ?? POLE };
   const last = keys[keys.length - 1]!;
-  if (t >= last.t) return { dir: last.dir, up: squareUp(last.up, last.dir) };
+  if (t >= last.t) return { dir: last.dir, up: squareUp(last.up, last.dir), pole: last.pole ?? POLE };
   let j = 0;
   while (j < keys.length - 2 && t > keys[j + 1]!.t) j++;
   const k0 = keys[j]!;
@@ -648,7 +681,7 @@ function aimAt(plan: JourneyPlan, entry: number, t: number, w: number): { dir: V
   const span = lg(k1.w / k0.w);
   const u = Math.abs(span) > 1e-9 ? Math.max(0, Math.min(1, lg(w / k0.w) / span)) : (t - k0.t) / (k1.t - k0.t);
   const dir = slerp(k0.dir, k1.dir, u);
-  return { dir, up: squareUp(slerp(k0.up, k1.up, u), dir) };
+  return { dir, up: squareUp(slerp(k0.up, k1.up, u), dir), pole: k0.pole || k1.pole ? slerp(k0.pole ?? POLE, k1.pole ?? POLE, u) : POLE };
 }
 
 const smooth = (x: number) => {
@@ -794,18 +827,30 @@ function swingAt(plan: JourneyPlan, t: number, amount: number): Swing | null {
   };
 }
 
-/** A line of sight and its up, swung: turned about the frame's pole, then tipped over or under. */
-function swung(dir: Vec3, up: Vec3, s: Swing): { dir: Vec3; up: Vec3 } {
-  const pole: Vec3 = [0, 0, 1];
+/** A line of sight and its up, swung: turned about the pole, then tipped over or under. */
+function swung(dir: Vec3, up: Vec3, s: Swing, pole: Vec3): { dir: Vec3; up: Vec3 } {
   const d = turned(dir, pole, s.yaw);
   const u = turned(up, pole, s.yaw);
-  const flat = Math.hypot(d[0], d[1]);
+  const high = dot(d, pole);
+  const out = cross(pole, d);
+  const flat = Math.hypot(out[0], out[1], out[2]);
   if (flat < 1e-6) return { dir: d, up: u };
-  const el = Math.atan2(d[2], flat);
+  const el = Math.atan2(high, flat);
   const to = Math.max(Math.min(el, SWING_LOW), Math.min(Math.max(el, SWING_HIGH), el + s.tilt));
   // About the level axis on the right of the line of sight: a turn by -a lifts the eye by a.
-  const right: Vec3 = [-d[1] / flat, d[0] / flat, 0];
+  const right: Vec3 = [out[0] / flat, out[1] / flat, out[2] / flat];
   return { dir: norm(turned(d, right, el - to)), up: norm(turned(u, right, el - to)) };
+}
+
+/** The line of sight a journey has where its picture is first `width_m` wide on the way in, target to eye. */
+export function towardAt(plan: JourneyPlan, width_m: number, swing = 0): Vec3 {
+  let [lo, hi] = [0, plan.total_s];
+  for (let k = 0; k < 50; k++) {
+    const t = (lo + hi) / 2;
+    if (widthAt(plan, t) > width_m) lo = t;
+    else hi = t;
+  }
+  return journeyAt(plan, hi, swing).views.at(-1)!.eye_dir;
 }
 
 /**
@@ -822,7 +867,7 @@ export function journeyAt(plan: JourneyPlan, t: number, swing = plan.approach.pa
   const cam = (entry: number, width: number, opacity: number): JourneyCamera => {
     const e = plan.path[entry]!;
     const aim = aimAt(plan, entry, tt, width);
-    const { dir, up } = sw ? swung(aim.dir, aim.up, sw) : aim;
+    const { dir, up } = sw ? swung(aim.dir, aim.up, sw, aim.pole) : aim;
     const fly = e.rung === "web" ? travelling(plan, tt, dir, sw?.yaw ?? 0, swing) : null;
     return { entry, rung: e.rung, ...(e.target ? { target: e.target } : {}), width_m: width, eye_dir: dir, up, opacity, ...(pan ? { pan } : {}), ...(fly ? { eye_dir: fly.dir, up: fly.up, off_mpc: fly.off_mpc, slice: fly.slice } : {}) };
   };

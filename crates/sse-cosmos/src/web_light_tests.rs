@@ -1,10 +1,11 @@
 //! V9w light from haloes: the web cube's galaxies.
 
 use crate::cosmology::Cosmology;
+use crate::estimate::Estimates;
 use crate::haloes::Haloes;
 use crate::scenario::{base_cosmology_pack, CosmologyPack};
 use crate::web::{Environment, Web, WebParams};
-use crate::web_light::{cube_galaxies, MedianGalaxies};
+use crate::web_light::cube_galaxies;
 use sse_core::{Address, Seed};
 
 fn world() -> (Cosmology, CosmologyPack, Web) {
@@ -46,14 +47,14 @@ fn the_haloes_above_a_floor_are_the_cells_own() {
             let want: Vec<_> = full.haloes.iter().filter(|h| h.mass >= floor).collect();
             assert_eq!(light.len(), want.len(), "cell {idx:?} floor {floor:e}");
             for (a, b) in light.iter().zip(want) {
-                // Bit for bit: mass, place, growth and spin; only the mergers and neighbour are left out.
+                // Bit for bit: mass, place, growth and spin; and its bigger neighbour; only the mergers are left out.
                 assert_eq!(a.address, b.address);
                 assert_eq!(a.mass.to_bits(), b.mass.to_bits());
                 assert_eq!(a.position.map(f64::to_bits), b.position.map(f64::to_bits));
-                assert_eq!(a.alpha.to_bits(), b.alpha.to_bits());
-                assert_eq!(a.beta.to_bits(), b.beta.to_bits());
+                assert_eq!(a.supply, b.supply);
                 assert_eq!(a.spin.to_bits(), b.spin.to_bits());
-                assert!(a.mergers.is_empty() && a.neighbour.is_none());
+                assert!(a.mergers.is_empty());
+                assert_eq!((&a.neighbour, &a.falls), (&b.neighbour, &b.falls));
             }
         }
     }
@@ -63,10 +64,20 @@ fn the_haloes_above_a_floor_are_the_cells_own() {
 fn galaxies_light_the_web_not_the_voids() {
     let (c, cp, w) = world();
     let hs = haloes(&c, &cp, &w);
-    let median = MedianGalaxies::new(&hs, &cp.galaxy, cp.web_light.floor_msun, cp.haloes.max_mass);
+    let es = Estimates::new(&hs, &cp.galaxy, cp.web_light.floor_msun, cp.haloes.max_mass);
     let (centre, extent, n) = ([0.0, 0.0, 0.0], 100.0, 32);
     let upto = w.params.octaves - 1;
-    let gals = cube_galaxies(&hs, &median, &cp.web_light, 1.0, centre, extent, upto, None);
+    let gals = cube_galaxies(
+        &hs,
+        &cp.galaxy,
+        &es,
+        &cp.web_light,
+        1.0,
+        centre,
+        extent,
+        upto,
+        None,
+    );
     println!("{} galaxies", gals.len());
     // About 0.01 haloes above 1e11 per cubic Mpc today: thousands in a 100 Mpc cube.
     assert!(
@@ -153,12 +164,23 @@ fn galaxies_light_the_web_not_the_voids() {
 fn the_young_web_has_fewer_and_smaller_galaxies() {
     let (c, cp, w) = world();
     let hs = haloes(&c, &cp, &w);
-    let median = MedianGalaxies::new(&hs, &cp.galaxy, cp.web_light.floor_msun, cp.haloes.max_mass);
+    let es = Estimates::new(&hs, &cp.galaxy, cp.web_light.floor_msun, cp.haloes.max_mass);
     let upto = w.params.octaves - 1;
-    let now = cube_galaxies(&hs, &median, &cp.web_light, 1.0, [0.0; 3], 60.0, upto, None);
+    let now = cube_galaxies(
+        &hs,
+        &cp.galaxy,
+        &es,
+        &cp.web_light,
+        1.0,
+        [0.0; 3],
+        60.0,
+        upto,
+        None,
+    );
     let then = cube_galaxies(
         &hs,
-        &median,
+        &cp.galaxy,
+        &es,
         &cp.web_light,
         0.25,
         [0.0; 3],

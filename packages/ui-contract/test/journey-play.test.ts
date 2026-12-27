@@ -37,7 +37,7 @@ test("the place line as progress: passed, current, coming; a held rung between s
   const p = r.ok ? r.plan : null!;
   const steps = journeySteps(p, journeyAt(p, p.seams[0]!.t + 0.01));
   assert.deepEqual(steps.map((s) => s.state), ["passed", "current", "held", "held", "coming", "off", "off"]);
-  assert.match(steps[3]!.why!, /conserved budget chain/);
+  assert.match(steps[3]!.why!, /not drawn here/);
 });
 
 test("the width line: light years and a power of ten", () => {

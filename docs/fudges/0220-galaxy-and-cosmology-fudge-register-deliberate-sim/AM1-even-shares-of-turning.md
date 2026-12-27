@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `crates/sse-cosmos/src/turning.rs` (AM1) | Where a galaxy's turning goes: whatever moves takes an even share of its giver's; loose matter from the web brings none; drag is shared between dark halo and hot gas by mass; a companion's own spin is its halo's usual one, leaning any way; a disc's size is read as if every orbit in it had the halo's edge speed | Read only: no galaxy is drawn from it yet. The summed halo spin lands in the simulated range without tuning | Winds that leave from where the stars form; turning from the web's own tide on loose matter; the real rotation curve; infall orbits with their measured spreads (AM2 on) | stand-in |

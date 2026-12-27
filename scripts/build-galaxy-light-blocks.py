@@ -10,7 +10,7 @@ galaxy's spiral arms are worked out with (crates/sse-cosmos/src/arms.rs, GA1);
 how long its bar is (crates/sse-kernel/src/cosmos.rs, GA2), and the blocks a torn satellite's stars spread by
 (crates/sse-cosmos/src/remains.rs, GH4b). Run from the repository root:
 python3 scripts/build-galaxy-light-blocks.py"""
-import json, math
+import json, math, sys
 
 M_H = 1.6735575e-27  # kg, the hydrogen atom (CODATA 2018)
 X_H = 0.7438  # hydrogen's mass share of the Sun's starting mix (Asplund et al. 2009)
@@ -52,6 +52,9 @@ HQ88 = "Hernquist, L. and Quinn, P. J. 1988, ApJ 331, 682: formation of shell ga
 DON20 = "Donlon, T., Newberg, H. J., Sanderson, R. and Widrow, L. M. 2020, ApJ 902, 119: the Milky Way's shell structure reveals the time of a radial collision; shells are gone about 5 Gyr after the first pass through the centre. doi:10.3847/1538-4357/abb5f6"
 MAN19 = "Mancillas, B. et al. 2019, A&A 632, A122: probing the merger history of red early-type galaxies with their faint stellar substructures; streams and shells stay visible for 0.7 to 4 Gyr. doi:10.1051/0004-6361/201936320"
 HJ15 = "Hendel, D. and Johnston, K. V. 2015, MNRAS 454, 2472: tidal debris morphology and the orbits of satellite galaxies; the same debris is a stream on a round orbit and a set of shells on a radial one. doi:10.1093/mnras/stv2035"
+MD99 = "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press: chapter 2, the two-body problem and the orbits of both bodies about their common centre. doi:10.1017/CBO9781139174817"
+BUL01 = "Bullock, J. S. et al. 2001, ApJ 555, 240: a universal angular momentum profile for galactic halos; the spin parameter λ′ = J/(√2 M V R), middle value 0.035, spread 0.5 in ln λ′. doi:10.1086/321477"
+MMW98 = "Mo, H. J., Mao, S. and White, S. D. M. 1998, MNRAS 295, 319: the formation of galactic discs; an exponential disc in a flat rotation curve holds J = 2 M V R_d. doi:10.1046/j.1365-8711.1998.01227.x"
 DG16 = "Díaz-García, S., Salo, H., Laurikainen, E. and Herrera-Endoqui, M. 2016, A&A 587, A160: characterization of galactic bars from 3.6 μm S4G imaging; mean bar length over disc scale length by galaxy type, about 600 bars. doi:10.1051/0004-6361/201526161"
 
 LT76 = "Lynds, R. and Toomre, A. 1976, ApJ 209, 382: on the interpretation of ring galaxies, the binary ring system II Hz 4; a companion falling straight through a disc pulls its stars in for a moment, and their rebound is a ring that runs outwards. doi:10.1086/154730"
@@ -442,6 +445,92 @@ atoms.append(atom(
     ex))
 
 
+# GH2b: a stripped halo and a jolted one, whole as they are in the family.
+atoms.append({
+ "id": "sse.galaxy.stripped_halo",
+ "version": "1.0.0",
+ "cost": "trivial",
+ "inputs": [{"port": "galaxy.halo_radius_scaled", "letter": "x"}, {"port": "galaxy.halo_cut_scaled", "letter": "t"}],
+ "outputs": [{"port": "galaxy.halo_density_left", "letter": "H"}],
+ "params": [
+  {
+   "param": "middle_thinning",
+   "letter": "k",
+   "default": 0.3,
+   "range": [0.0, 1.0],
+   "description": "how much the middle thins as the cut moves in: the power of 1 + r_s/r_cut"}],
+ "references": [
+  "Errani, R. and Navarro, J. F. 2021, MNRAS 505, 18: the asymptotic tidal remnants of cold dark matter subhaloes; what a steady pull leaves of a halo depends only on how much it lost, and nears a halo cut off by an exponential. The power 0.3 is recalled, not read at source. doi:10.1093/mnras/stab1215"],
+ "shown": "ρ/ρ₀ = e^(−r/r_cut) / (1 + r_s/r_cut)^κ",
+ "equation": {
+  "name": "How much of a dark halo's density is left once a bigger galaxy has stripped it",
+  "formula": "H = exp(-x / t) / (1 + 1 / t)^k",
+  "inputs": {
+   "x": {
+    "kind": "galaxy.halo_radius_scaled",
+    "unit": "1",
+    "name": "distance from the halo's middle over its scale radius"},
+   "t": {"kind": "galaxy.halo_cut_scaled", "unit": "1", "name": "where the halo is cut off, over its scale radius"},
+   "k": {"kind": "model.middle_thinning", "unit": "1", "name": "how much the middle thins as the cut moves in"}},
+  "outputs": {
+   "H": {
+    "kind": "galaxy.halo_density_left",
+    "unit": "1",
+    "name": "density there over what it was before anything was lost"}},
+  "source": {
+   "text": "Errani and Navarro 2021, MNRAS 505, 18",
+   "doi": "10.1093/mnras/stab1215",
+   "where": "the density of what is left"},
+  "explain": {
+   "curious": "A small galaxy that falls into a big one loses the outside of its dark halo first. What is left shrinks faster than it thins, so it grows denser the more it loses, and a tight little middle can hold on for billions of years.",
+   "science": "An NFW halo stripped by tides follows one curve whatever its orbit: its density is its old one times e^(−r/r_cut)/(1 + r_s/r_cut)^κ, with r_cut set by the share of mass still bound."},
+  "examples": [
+   {"x": 1.0, "t": 2.0, "H": 0.5370631828626454, "tolerance": 1e-09},
+   {"x": 0.1, "t": 0.05, "H": 0.05429317604420337, "tolerance": 1e-09}]}})
+atoms.append({
+ "id": "sse.galaxy.jolt_kept",
+ "version": "1.0.0",
+ "cost": "trivial",
+ "inputs": [{"port": "galaxy.jolt_over_binding", "letter": "h"}],
+ "outputs": [{"port": "galaxy.jolt_kept_share", "letter": "K"}],
+ "params": [
+  {
+   "param": "jolt_for_half",
+   "letter": "a",
+   "default": 7.5,
+   "range": [1.0, 50.0],
+   "description": "heat over binding energy that frees half of the halo, fitted to section 4.1.1 of van den Bosch et al. 2018"},
+  {
+   "param": "jolt_steepness",
+   "letter": "b",
+   "default": 0.69,
+   "range": [0.2, 3.0],
+   "description": "how steeply the share freed over the share kept climbs with the heat, fitted to the same"}],
+ "references": [
+  "van den Bosch, F. C., Ogiya, G., Hahn, O. and Burkert, A. 2018, MNRAS 474, 3043: disruption of dark matter substructure, fact or fiction; a jolt of 1 and 10 times a halo's binding energy frees 20 and 55 percent of it. doi:10.1093/mnras/stx2956"],
+ "shown": "kept = 1 / (1 + (E/E_b ÷ 7.5)^0.69)",
+ "equation": {
+  "name": "How much of a small galaxy's halo a sudden jolt leaves in place",
+  "formula": "K = 1 / (1 + (h / a)^b)",
+  "inputs": {
+   "h": {
+    "kind": "galaxy.jolt_over_binding",
+    "unit": "1",
+    "name": "energy the jolt gives over the energy that holds the halo together"},
+   "a": {"kind": "model.jolt_for_half", "unit": "1", "name": "jolt that frees half"},
+   "b": {"kind": "model.jolt_steepness", "unit": "1", "name": "how steeply the freed part climbs"}},
+  "outputs": {"K": {"kind": "galaxy.jolt_kept_share", "unit": "1", "name": "share of the halo still bound"}},
+  "source": {
+   "text": "van den Bosch et al. 2018, MNRAS 474, 3043",
+   "doi": "10.1093/mnras/stx2956",
+   "where": "section 4.1.1, a two-number fit to its results"},
+  "explain": {
+   "curious": "Each time a small galaxy dives through a big one's disc, the pull rises and falls so fast that its stars and dark matter are jolted. The loose outside flies off. The middle hardly feels it, so even a jolt far stronger than the grip that holds the galaxy together leaves some of it behind.",
+   "science": "Impulsive heating goes as r², so it goes mostly to matter that is barely bound. Simulated haloes given 1 and 10 times their binding energy lose 20 and 55 percent; a curve with two numbers runs through them and never reaches everything."},
+  "examples": [
+   {"h": 1.0, "K": 0.800637432081548, "tolerance": 1e-09},
+   {"h": 10.0, "K": 0.4505371492755897, "tolerance": 1e-09}]}})
+
 # 13. to 18. How a torn satellite's stars spread (GH4b).
 def scale(m_, M_):
     return min(1.0, (m_ / M_) ** (1 / 3))
@@ -607,8 +696,82 @@ atoms.append(atom(
     ex))
 
 p = 'packs/base-physics/formulas/galaxy.json'
+# AM1: a galaxy's books of turning.
+def pair(m, M, h):
+    return m * M / (m + M) * h
+
+ex = [dict(m=m, M=M, h=h, L=pair(m, M, h)) for m, M, h in [(1.0e11 * MSUN, 9.0e11 * MSUN, 5.0e26), (5.0e11 * MSUN, 5.0e11 * MSUN, -5.0e26), (1.0, 3.0, 4.0)]]
+atoms.append(atom(
+    "sse.galaxy.pair_turning",
+    [("web.small_halo_mass", "m"), ("web.halo_mass", "M"), ("galaxy.orbit_sweep", "h")],
+    [("galaxy.orbit_turning", "L")],
+    [],
+    [MD99],
+    "L = m M / (m + M) × (r × v)",
+    "How much turning two galaxies circling each other hold",
+    "L = m * M / (m + M) * h",
+    {"m": {"kind": "web.small_halo_mass", "unit": "kg", "name": "mass of the companion"},
+     "M": {"kind": "web.halo_mass", "unit": "kg", "name": "mass of the galaxy it circles"},
+     "h": {"kind": "galaxy.orbit_sweep", "unit": "m2 s-1", "name": "distance between them times their speed sideways past each other"}},
+    {"L": {"kind": "galaxy.orbit_turning", "unit": "kg m2 s-1", "name": "angular momentum of the pair about the middle they share"}},
+    {"text": "Murray and Dermott 1999, Solar System Dynamics", "doi": "10.1017/CBO9781139174817", "where": "chapter 2, both bodies' orbits about their common centre"},
+    "Two galaxies never circle a fixed point in one of them: they swing round the balance point between them, and the big one swings too. For a small companion that hardly matters. For one as heavy as its host it halves the turning.",
+    "The angular momentum about the pair's own centre of mass is the reduced mass times r × v of one about the other.",
+    ex))
+
+def spin(L, M, R, v):
+    return L / (math.sqrt(2) * M * R * v)
+
+ex = [dict(L=L, M=M, R=R, v=v, s=spin(L, M, R, v)) for L, M, R, v in [(7.0e67, 1.0e12 * MSUN, 6.2e21, 1.45e5), (1.0e68, 2.0e12 * MSUN, 7.8e21, 1.8e5)]]
+atoms.append(atom(
+    "sse.galaxy.halo_spin",
+    [("galaxy.halo_turning", "L"), ("web.halo_mass", "M"), ("galaxy.halo_edge", "R"), ("galaxy.circular_speed", "v")],
+    [("galaxy.halo_spin", "s")],
+    [],
+    [BUL01],
+    "λ′ = J / (√2 M V R)",
+    "How fast a halo of dark matter turns, for its size",
+    "s = L / (sqrt(2) * M * v * R)",
+    {"L": {"kind": "galaxy.halo_turning", "unit": "kg m2 s-1", "name": "angular momentum of the halo's matter"},
+     "M": {"kind": "web.halo_mass", "unit": "kg", "name": "mass of that matter"},
+     "R": {"kind": "galaxy.halo_edge", "unit": "m", "name": "distance from the halo's middle to its edge"},
+     "v": {"kind": "galaxy.circular_speed", "unit": "m s-1", "name": "speed of a circular orbit at the edge"}},
+    {"s": {"kind": "galaxy.halo_spin", "unit": "1", "name": "the halo's turning over about what it would need to hold itself up by turning"}},
+    {"text": "Bullock et al. 2001, ApJ 555, 240", "doi": "10.1086/321477", "where": "equation 5, the spin parameter λ′"},
+    "A halo of dark matter hardly turns at all: its particles rush about every way, and only a slight lean one way over the other is left when they are added up. That small lean is what makes galaxies flat, because gas keeps it as it sinks.",
+    "J inside radius R over √2 M V R, with V the circular speed at R. Simulated haloes have a middle value near 0.035 and a spread of about 0.5 in its logarithm.",
+    ex))
+
+def held(k, M, v):
+    return k / (2 * M * v)
+
+ex = [dict(K=k, M=M, v=v, h=held(k, M, v)) for k, M, v in [(2.0e67, 5.0e10 * MSUN, 2.2e5), (1.0e66, 5.0e9 * MSUN, 1.0e5)]]
+atoms.append(atom(
+    "sse.galaxy.disc_size_from_turning",
+    [("galaxy.disc_turning", "K"), ("galaxy.disc_star_mass", "M"), ("galaxy.circular_speed", "v")],
+    [("galaxy.disc_scale_length", "h")],
+    [],
+    [MMW98],
+    "R_d = J_d / (2 M_d V)",
+    "How wide a disc its turning holds open",
+    "h = K / (2 * M * v)",
+    {"K": {"kind": "galaxy.disc_turning", "unit": "kg m2 s-1", "name": "angular momentum of the disc's stars, each counted forward"},
+     "M": {"kind": "galaxy.disc_star_mass", "unit": "kg", "name": "mass of the disc's stars"},
+     "v": {"kind": "galaxy.circular_speed", "unit": "m s-1", "name": "speed of a circular orbit in the disc"}},
+    {"h": {"kind": "galaxy.disc_scale_length", "unit": "m", "name": "distance over which the disc's stars thin out by a factor e"}},
+    {"text": "Mo, Mao and White 1998, MNRAS 295, 319", "doi": "10.1046/j.1365-8711.1998.01227.x", "where": "section 2.2: a thin exponential disc where every orbit has one speed holds 2 M V R_d"},
+    "A disc of stars is held open by its turning, as a spun pizza is. Give the same stars more turning and they must circle further out. Take some away and the whole disc draws in.",
+    "An exponential disc of scale length R_d in a flat rotation curve holds J = 2 M V R_d. It leaves out how the curve dips inwards and how the disc's own pull lifts it.",
+    ex))
+
 d = {"format": "sse.formulas/1", "family": "sse.galaxy",
-     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
+     "about": "Physics blocks whose maths is a formula: a galaxy's light past its stars' own (UR2), how a home star's place is judged (GZ12b), and its spiral arms: how many, how wound, how strong (GA1), how long its bar is (GA2), how hard a splash hits it (GE3b), and how a torn satellite's stars string out, widen and mix (GH4b), and what its turning is and does (AM1). The stars' light itself is each population's star formation history through the sky's simple stellar population (crates/sse-kernel/src/galaxies.rs Ssp).",
      "atoms": atoms}
-open(p, 'w').write(json.dumps(d, indent=1, ensure_ascii=False) + "\n")
+text = json.dumps(d, indent=1, ensure_ascii=False) + "\n"
+if "--check" in sys.argv:
+    with open(p, encoding="utf-8") as f:
+        if f.read() != text:
+            sys.exit("galaxy.json is stale: run python3 scripts/build-galaxy-light-blocks.py")
+else:
+    open(p, "w", encoding="utf-8").write(text)
 print("ok", len(atoms))

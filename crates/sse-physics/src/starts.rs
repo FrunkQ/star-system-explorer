@@ -39,6 +39,7 @@ pub const WORLD_RESOLVED: &str = "world.resolved";
 pub const LIGHT_ASKED: &str = "light.asked";
 pub const MAKEUP_ASKED: &str = "makeup.asked";
 pub const SHIP_SUMMED: &str = "ship.summed";
+pub const GALAXY_DRAWN: &str = "galaxy.drawn";
 pub const PAGE_BUILT: &str = "page.built";
 pub const PICTURE_DRAWN: &str = "picture.drawn";
 /// A flow that declares no start point: it runs only when somebody asks.
@@ -65,8 +66,8 @@ impl StartPoint {
     }
 }
 
-/// Every start point, in the order things happen to a world.
-pub const TABLE: [StartPoint; 9] = [
+/// Every start point, in the order things happen to a world, then the galaxy's, then the screen's.
+pub const TABLE: [StartPoint; 10] = [
     row(
         SYSTEM_FORMED,
         "When a system is formed",
@@ -104,6 +105,13 @@ pub const TABLE: [StartPoint; 9] = [
         SHIP_SUMMED,
         "When a ship's sums are worked out",
         "each tank of a ship",
+        false,
+    )
+    .not_own(),
+    row(
+        GALAXY_DRAWN,
+        "When a galaxy's turning is read",
+        "each galaxy charted",
         false,
     )
     .not_own(),
@@ -154,6 +162,7 @@ const fn stage(id: &'static str, words: &'static str) -> Stage {
 }
 
 pub const FORMATION: &str = "sse.engine.formation";
+pub const GALAXY: &str = "sse.engine.galaxy";
 pub const WEATHER: &str = "sse.engine.weather";
 
 /// Every engine that declares itself, in id order. An engine adds its row
@@ -181,6 +190,25 @@ pub const ENGINES: &[Engine] = &[
                 "Each world's first ages: magma, air and water",
             ),
             stage("sse.base.planet-heat", "The heat each solid world makes"),
+        ],
+    },
+    Engine {
+        id: GALAXY,
+        words: "How a galaxy grows",
+        starts: &[GALAXY_DRAWN],
+        stages: &[
+            stage("supply", "What the web round it brings, and when"),
+            stage("tree", "Which smaller galaxies fall in, and when"),
+            stage(
+                "companions",
+                "Each one's orbit, what it loses and when it arrives",
+            ),
+            stage(
+                "growth",
+                "Gas cools, stars form and collisions stir the disc",
+            ),
+            stage("books", "Where all the matter and turning went"),
+            stage("sse.base.galaxy-turning", "How fast its halo turns"),
         ],
     },
     Engine {

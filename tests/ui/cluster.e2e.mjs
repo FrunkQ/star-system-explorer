@@ -17,6 +17,8 @@ const { screens, engines } = cli();
 const server = await serve();
 const base = server.base;
 const shot = shooter(screens);
+// What a galaxy nobody has named goes by: its number, or the name the catalogue has it under.
+const called = (key) => (/^\d+$/.test(key) ? `Halo ${key}` : key.split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join(" "));
 
 try {
   for (const name of engines) {
@@ -38,7 +40,7 @@ try {
     // GZ12: the map opens on home's own cell with home picked; that cell is "Milky Way neighbourhood" wherever it is.
     await clu.locator("[data-is-home]").waitFor({ timeout: 30000 });
     const ourCell = await clu.getAttribute("data-cell");
-    assert.equal(await clu.locator(".ledger h3").innerText(), "Our galaxy");
+    assert.equal(await clu.locator(".ledger h3").innerText(), "Milky Way");
     await gm.waitForFunction((c) => window.__places.at(-1)?.id === `cell:${c}`, ourCell, { timeout: 30000 });
     assert.equal((await gm.evaluate(() => window.__places.at(-1))).name, "Milky Way neighbourhood");
     assert.equal(await clu.locator("[data-cell-name]").innerText(), "Milky Way neighbourhood");
@@ -60,10 +62,10 @@ try {
       assert.equal(p.id, "cell:0.0.0");
       assert.match(p.name, ourCell === "0.0.0" ? /^Milky Way neighbourhood$/ : /^[A-Z][a-z]+ neighbourhood$/);
       assert.ok(p.children.length >= 5 && p.children.length <= 24, `galaxies below (${p.children.length})`);
-      assert.match(p.children[0].id, /cell:0\.0\.0\/halo:\d+$/);
-      assert.equal(p.children[0].name, `Halo ${top}`, "the biggest first");
+      assert.match(p.children[0].id, /cell:0\.0\.0\/halo:[\w-]+$/);
+      assert.equal(p.children[0].name, called(await clu.locator("circle.halo.big").getAttribute("data-halo-dot")), "the biggest first");
     }
-    assert.ok(top, "the biggest halo is picked");
+    assert.ok(top, "a halo is picked");
     await gm.waitForFunction(() => document.querySelector(".clu.cells canvas") !== null);
     await gm.waitForTimeout(600);
     await shot(gm, "v9-cluster");
@@ -120,7 +122,7 @@ try {
     await clu.locator("[data-chart-galaxy]").click();
     await gm.waitForSelector(".gal [data-ring]", { timeout: 30000 });
     await gm.waitForFunction((k) => new RegExp(`cell:0\\.0\\.0/halo:${k}$`).test(document.querySelector(".gal")?.getAttribute("data-galaxy") ?? ""), key, { timeout: 30000 });
-    assert.match(await gm.locator(".gal h2").innerText(), new RegExp(`Halo ${key}, cell 0\\.0\\.0`));
+    assert.match(await gm.locator(".gal h2").innerText(), new RegExp(/^\d+$/.test(key) ? `Halo ${key}, cell 0\\.0\\.0` : called(key)));
     await shot(gm, "v9-cluster-charted");
     // And up a level to Halo cells, which keeps the halo picked.
     await level(gm, "nearby");
