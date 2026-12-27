@@ -167,12 +167,12 @@ function flatEnds(g: LatheGeometry): void {
       if (to === undefined) {
         own.set(i, (to = pos.length / 3));
         for (const list of [pos, nrm]) list.push(list[3 * i]!, list[3 * i + 1]!, list[3 * i + 2]!);
-        // A truly flat end faces one way all over, not half round its rim's corner.
-        if (level) for (const a of [0, 1, 2]) nrm[nrm.length - 3 + a] = level[a]!;
         const phi = phiStart + (Math.floor(i / points.length) / segments) * phiLength;
         const out = points[i % points.length]!.x;
         uv.push(out * Math.cos(phi), out * Math.sin(phi));
       }
+      // A truly flat end faces one way all over, not half round its rim's corner. A facet with no area, at the middle, can't say.
+      if (level) for (const a of [0, 1, 2]) nrm[3 * to + a] = level[a]!;
       index[k] = to;
     }
   }
