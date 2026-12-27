@@ -84,6 +84,9 @@ test("a build's weight is measured where its parts are", () => {
   const e = lineEnd(m, { mass_from: even, held_kg: {} } as never, door.at, door.facing);
   assert.equal(e.mass_kg, 1000 * m.placed.length);
   assert.ok(len(e.mass_at_m) < m.radius_m && e.gyration_m > 0 && e.gyration_m < m.radius_m);
+  // Her crew rooms are told, so what is felt is told where they live and not at her middle.
+  assert.equal(e.rooms_m?.length, m.placed.filter((q) => q.part.kind === "habitat").length);
+  assert.ok(e.rooms_m!.length > 0 && e.rooms_m!.every((r) => len(r) < m.radius_m));
   // All of it in one part: the weight is there.
   const one = m.placed[0]!.key;
   const f = lineEnd(m, { mass_from: { ...even, [one]: { kg: 1e12 } }, held_kg: {} } as never, door.at, door.facing);

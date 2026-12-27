@@ -614,7 +614,7 @@ heading?: { of: "orbit" | "star" | "sky"; x: [number, number, number]; y: [numbe
  * carrier that turns joins its turn: from the second it is there the
  * two go round the mass they share, with the turning they brought.
  */
-ends?: Record<"on" | "held", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number }>, made?: { name: string; strength_j_kg: number; kg_m: number }, 
+ends?: Record<"on" | "held", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number; rooms_m?: [number, number, number][] }>, made?: { name: string; strength_j_kg: number; kg_m: number }, 
 /**
  * CM2: write it `authored` when the flight logs have the two craft
  * further apart than a capture allows (it is then made, with a note).
@@ -631,7 +631,7 @@ fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "rel
  * is worked out in (as for `mount_construct`); without one the
  * carrier's orbit is copied and the push only noted.
  */
-fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "point_construct", address: string, heading?: { of: "orbit" | "star" | "sky"; x: [number, number, number]; y: [number, number, number] }, rpm?: number, from_rpm?: number, axis?: [number, number, number], over_s?: number, at_s: bigint, } | { "op": "line_construct", address: string, let_out_m?: number, rpm?: number, over_s?: number, ends?: Record<"on" | "held", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number }>, made?: { name: string; strength_j_kg: number; kg_m: number }, fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "transfer_propellant", from: string, to: string, t: number, tank?: "propellant" | "jump", writer?: string, reason?: string, 
+fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "point_construct", address: string, heading?: { of: "orbit" | "star" | "sky"; x: [number, number, number]; y: [number, number, number] }, rpm?: number, from_rpm?: number, axis?: [number, number, number], over_s?: number, at_s: bigint, } | { "op": "line_construct", address: string, let_out_m?: number, rpm?: number, over_s?: number, ends?: Record<"on" | "held", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number; rooms_m?: [number, number, number][] }>, made?: { name: string; strength_j_kg: number; kg_m: number }, fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "transfer_propellant", from: string, to: string, t: number, tank?: "propellant" | "jump", writer?: string, reason?: string, 
 /**
  * What `from` holds, in tonnes, where its record keeps no level yet
  * (a tank never set is full, and only its build says how much that is).

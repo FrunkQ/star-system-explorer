@@ -328,7 +328,12 @@ fn one_that_matches_a_turning_carrier_joins_its_turn_without_a_jerk() {
 #[test]
 fn one_that_joins_on_the_axle_turns_about_its_own_middle_with_no_load() {
     let mut k = open();
-    let end = |z: f64| json!({"mass_kg":1.0,"mass_at_m":[0.0,0.0,0.0],"door_m":[0.0,0.0,z],"gyration_m":12.0});
+    // The carrier's crew are on an arm, 75 m out from the axle; the held one's are not told.
+    let mut on =
+        json!({"mass_kg":1.0,"mass_at_m":[0.0,0.0,0.0],"door_m":[0.0,0.0,20.0],"gyration_m":12.0});
+    on["rooms_m"] = json!([[10.0, 0.0, 3.0], [75.0, 0.0, 5.0]]);
+    let held =
+        json!({"mass_kg":1.0,"mass_at_m":[0.0,0.0,0.0],"door_m":[0.0,0.0,-20.0],"gyration_m":12.0});
     done(
         &mut k,
         json!({"op":"mount_construct","address":DROP,"on":BIG,"place":"outside",
@@ -336,7 +341,7 @@ fn one_that_joins_on_the_axle_turns_about_its_own_middle_with_no_load() {
             "berth":{"at_m":[0.0,0.0,40.0],"x":[1.0,0.0,0.0],"y":[0.0,1.0,0.0],"out":[0.0,0.0,1.0],
                 "come":{"at_m":[-100.0,0.0,300.0],"x":[1.0,0.0,0.0],"y":[0.0,1.0,0.0],
                     "clear_m":60.0,"over_s":1000.0}},
-            "ends":{"on":end(20.0),"held":end(-20.0)},
+            "ends":{"on":on,"held":held},
             "made":{"name":"aramid","strength_j_kg":2.0e6,"kg_m":10.0},
             "heading":{"of":"orbit","x":[0.0,1.0,0.0],"y":[0.0,0.0,1.0],
                 "turn":{"hz":0.0575,"axis":[0.0,0.0,1.0],"from_s":T0+100}}}),
@@ -361,9 +366,12 @@ fn one_that_joins_on_the_axle_turns_about_its_own_middle_with_no_load() {
         "{l}"
     );
     let f = l["figures"].clone();
-    for none in ["pull_n", "on_m_s2", "held_m_s2"] {
+    for none in ["pull_n", "on_m", "held_m_s2"] {
         assert!(f[none].as_f64().unwrap() < 1e-9, "{none}: {f}");
     }
+    // Her crew feel what they did alone: 75 m out at 3.45 turns a minute is one g, near enough.
+    let g = f["on_m_s2"].as_f64().unwrap();
+    assert!((g - 9.789).abs() < 0.01, "{f}");
     // Drawn further apart along the axle, they go on at the same rate: nothing went round further out.
     done(
         &mut k,

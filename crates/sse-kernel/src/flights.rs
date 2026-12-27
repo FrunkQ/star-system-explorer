@@ -540,7 +540,7 @@ pub(crate) fn on_release(
 // ------------------------------------------------------------ AT2: two craft on one line
 
 /// Both craft on a line, as their builds have them.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ends {
     pub on: End,
@@ -727,7 +727,7 @@ pub(crate) fn line_told(
     let mut pair = match (had, m.berth) {
         (Some(p), _) => p,
         (None, Some(b)) => {
-            let ends = ask.ends.ok_or_else(|| {
+            let ends = ask.ends.clone().ok_or_else(|| {
                 "ends: how both craft are built is needed when line is first let out".to_string()
             })?;
             let made = ask

@@ -68,6 +68,8 @@ export interface LineEnd {
   mass_at_m: V3;
   door_m: V3;
   gyration_m: number;
+  /** The middles of its crew rooms, where what is felt is told. */
+  rooms_m?: V3[];
 }
 
 /**
@@ -81,18 +83,21 @@ export function lineEnd(m: SpaceModel, totals: ShipTotals, door: Readonly<V3>, o
   const rooms = m.placed.reduce((n, q) => n + room(q), 0);
   const all = fuel.reduce((n, [, kg]) => n + kg, 0);
   const bits: { kg: number; at: V3; long: V3 }[] = [];
+  const rooms_m: V3[] = [];
   const v = new Vector3();
   for (const q of m.placed) {
     const f = totals.mass_from[q.key];
     const kg = (f && "kg" in f && !("counted" in f && !f.counted) ? f.kg : 0) + (rooms > 0 ? (all * room(q)) / rooms : 0);
-    if (!(kg > 0)) continue;
+    const lived = q.part.kind === "habitat";
+    if (!(kg > 0) && !lived) continue;
     const pieces = buildPieces([q]);
     if (!pieces.length) continue;
     const [lo, hi] = shipMesh({ pieces }, { segments: 8, panel_m: 1 }).bounds;
     v.set((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2);
     const to = m.pose?.moved.get(q.key);
     if (to) v.applyMatrix4(to);
-    bits.push({ kg, at: v.toArray() as V3, long: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]] });
+    if (lived) rooms_m.push(v.toArray() as V3);
+    if (kg > 0) bits.push({ kg, at: v.toArray() as V3, long: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]] });
   }
   const c = m.centre_m;
   const from = (p: Readonly<V3>): V3 => [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
@@ -107,5 +112,5 @@ export function lineEnd(m: SpaceModel, totals: ShipTotals, door: Readonly<V3>, o
   };
   const own = (l: Readonly<V3>) => l.reduce((n, x, i) => n + ((x * x) / 12) * (d[i]! ** 2 + (1 - d[i]! ** 2) / 2), 0);
   const k2 = bits.reduce((n, b) => n + b.kg * (spread([b.at[0] - at[0], b.at[1] - at[1], b.at[2] - at[2]]) + own(b.long)), 0) / kg;
-  return { mass_kg: kg, mass_at_m: from(at), door_m: from(door), gyration_m: Math.sqrt(k2) };
+  return { mass_kg: kg, mass_at_m: from(at), door_m: from(door), gyration_m: Math.sqrt(k2), ...(rooms_m.length ? { rooms_m: rooms_m.map(from) } : {}) };
 }

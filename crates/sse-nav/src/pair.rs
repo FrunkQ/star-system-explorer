@@ -86,7 +86,7 @@ impl Ramp {
 }
 
 /// One craft on the line, measured from its build, in its own frame from its middle.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct End {
     pub mass_kg: f64,
@@ -96,6 +96,10 @@ pub struct End {
     pub door_m: V3,
     /// Its radius of gyration about the line the pair turns about.
     pub gyration_m: f64,
+    /// The middles of the rooms people live in, for what is felt there; with
+    /// none, what is felt is told at the centre of mass.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rooms_m: Vec<V3>,
 }
 
 /// What the line is made of.
@@ -168,9 +172,10 @@ pub struct Figures {
     pub line_m: f64,
     pub apart_m: f64,
     pub rpm: f64,
-    /// Each one's distance from the point they turn about, and what is felt there.
+    /// Each one's centre of mass from the line they turn about.
     pub on_m: f64,
     pub held_m: f64,
+    /// What is felt in the room of each that is farthest out, or at its centre of mass where no rooms are told.
     pub on_m_s2: f64,
     pub held_m_s2: f64,
     /// Speed each goes at when the line is let go, m/s.
@@ -240,8 +245,14 @@ impl Pair {
             if !(e.gyration_m.is_finite() && e.gyration_m >= 0.0) {
                 return Err(format!("{who}: gyration_m must be zero or more"));
             }
-            if !e.mass_at_m.iter().chain(&e.door_m).all(|x| x.is_finite()) {
-                return Err(format!("{who}: mass_at_m and door_m are metres"));
+            if !e
+                .mass_at_m
+                .iter()
+                .chain(&e.door_m)
+                .chain(e.rooms_m.iter().flatten())
+                .all(|x| x.is_finite())
+            {
+                return Err(format!("{who}: mass_at_m, door_m and rooms_m are metres"));
             }
         }
         for (what, v) in [
@@ -494,6 +505,24 @@ impl Pair {
             .collect()
     }
 
+    /// How far from the line they turn about one's people are: its room
+    /// farthest out, or `mass_m`, its centre of mass, where none is told.
+    fn people_m(&self, e: &End, h: &Hung, mass_m: f64) -> f64 {
+        let k = self.axis.unwrap_or([0.0, 0.0, 1.0]);
+        let z = cross(h.x, h.y);
+        e.rooms_m
+            .iter()
+            .map(|r| {
+                let p = add(
+                    h.middle_m,
+                    add(add(scale(h.x, r[0]), scale(h.y, r[1])), scale(z, r[2])),
+                );
+                norm(sub(p, scale(k, dot(k, p))))
+            })
+            .reduce(f64::max)
+            .unwrap_or(mass_m)
+    }
+
     pub fn figures(&self, t: f64) -> Figures {
         let line_m = self.line.at(t);
         let (_, _, _, apart) = self.hang(line_m);
@@ -503,14 +532,15 @@ impl Pair {
         let [strength_n] = run(LINE_STRENGTH, &[self.made.strength_j_kg, self.made.kg_m]);
         let felt = |r: f64| crate::states::felt_gravity(hz * 60.0, r);
         let (a, b) = self.stands(t);
+        let (on, held) = self.hung(line_m);
         Figures {
             line_m,
             apart_m: apart,
             rpm: hz * 60.0,
             on_m,
             held_m,
-            on_m_s2: felt(on_m),
-            held_m_s2: felt(held_m),
+            on_m_s2: felt(self.people_m(&self.on, &on, on_m)),
+            held_m_s2: felt(self.people_m(&self.held, &held, held_m)),
             on_m_s: norm(a.v_m_s),
             held_m_s: norm(b.v_m_s),
             pull_n,

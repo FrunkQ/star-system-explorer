@@ -5224,7 +5224,7 @@ pub enum Request {
         #[serde(default)]
         #[ts(
             optional,
-            type = "Record<\"on\" | \"held\", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number }>"
+            type = "Record<\"on\" | \"held\", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number; rooms_m?: [number, number, number][] }>"
         )]
         ends: Option<crate::flights::Ends>,
         #[serde(default)]
@@ -5351,7 +5351,7 @@ pub enum Request {
         #[serde(default)]
         #[ts(
             optional,
-            type = "Record<\"on\" | \"held\", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number }>"
+            type = "Record<\"on\" | \"held\", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number; rooms_m?: [number, number, number][] }>"
         )]
         ends: Option<crate::flights::Ends>,
         #[serde(default)]

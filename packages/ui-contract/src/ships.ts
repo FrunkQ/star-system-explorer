@@ -20,7 +20,7 @@ export interface PairFigures {
   /** Between their centres of mass. */
   apart_m: number;
   rpm: number;
-  /** Each one's distance from the point they turn about, what is felt there, and its speed if it were let go. */
+  /** Each one's middle of weight from the line they turn about, what is felt in its room farthest out (there, with no rooms told), and its speed if it were let go. */
   on_m: number;
   held_m: number;
   on_m_s2: number;
@@ -49,7 +49,7 @@ export interface HeadingSaid {
   turn?: { hz: number; axis: V3; from_s: number; from_hz?: number; over_s?: number };
 }
 /** How two joined craft are built, for the sums of their turn (renderer pair.ts `lineEnd`), and what the line between them is made of. */
-export type LineEnds = Record<"on" | "held", { mass_kg: number; mass_at_m: V3; door_m: V3; gyration_m: number }>;
+export type LineEnds = Record<"on" | "held", { mass_kg: number; mass_at_m: V3; door_m: V3; gyration_m: number; rooms_m?: V3[] }>;
 export interface LineMade {
   name: string;
   strength_j_kg: number;
