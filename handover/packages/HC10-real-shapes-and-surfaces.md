@@ -57,6 +57,14 @@ Alex, 27 Dec: "the ship improver needs to go over the for all mankind pack with 
   picture somebody is shown (Alex, 27 Dec: "not noticing an atmo haze on earth": the stand-in of `craft.mjs` has none).
 - The app gives up going beside a craft whose model takes over ten seconds to build, and says nothing.
 
+## Docking ports
+
+Apollo (block II), the lunar module and its ascent stage, every Soyuz with an orbital module and Progress each carry a docking part of
+their own (`docking` in `build_craft.py`: look `port`, a people line), so the attach card finds the door by itself. `berth.ts`
+measures a part that has a form as it is drawn: Apollo and the lunar module now meet ring to ring with the probe down the tunnel;
+by the plain shapes they stood 0.34 m apart. The parts carry no mass of their own. The lunar module's ring had been drawn 0.55 m off
+its thrust line; it is on it now.
+
 ## Bare stainless steel
 
 `steel-bare` in `packs/base-ships`: ring welds every 1.8 m, slack sheet between them, for Starship (its thread's packs) and any other
@@ -101,3 +109,5 @@ beyond Voyager and Hubble. The For All Mankind bases' rooms.
 Which engine bells glow, once PR 1403 is in (an engine part then takes `cooled`; with no fuel mix it is taken as uncooled, so it
 glows). Of the eleven `sc-engine` parts, check each against its source and set `cooled: true` where the bell is cooled or lined, by
 `sc_engine` in `build_craft.py`. Then look at Apollo with its engine burning, with both branches in.
+
+Docking ports on the stations (Skylab, Salyut, Mir, the ISS, Tiangong), the Shuttle, Shenzhou and the newer capsules.

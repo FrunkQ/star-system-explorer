@@ -29153,6 +29153,13 @@
          "place": "front"
         },
         {
+         "key": "load-dock",
+         "part": "apollo-probe",
+         "on": "load-cm",
+         "place": "front",
+         "sink_m": 0.64
+        },
+        {
          "key": "load-high-gain",
          "part": "apollo-high-gain",
          "on": "load-sm",
@@ -29508,6 +29515,13 @@
          "part": "cap-apollo",
          "on": "load-sm",
          "place": "front"
+        },
+        {
+         "key": "load-dock",
+         "part": "apollo-probe",
+         "on": "load-cm",
+         "place": "front",
+         "sink_m": 0.64
         },
         {
          "key": "load-high-gain",

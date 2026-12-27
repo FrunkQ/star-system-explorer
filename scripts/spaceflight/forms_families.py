@@ -55,7 +55,6 @@ def progress_cargo():
     # The orbital module's shell, then the tank section where a Soyuz has its cabin.
     return form(4.4, 1.13, [
         hull([(0, 1.0), (1.9, 0.98), (2.0, 0.92, {"hard": True}), (2.2, 1.05), (2.6, 1.13), (3.3, 1.13), (3.85, 0.95), (4.2, 0.68), (4.4, 0.62)], ends=[None, "dark-opening"], **QUILT),
-        port_ring(4.38, 0.6),
         rods([[[3.6, 0.75, 0.6], [3.9, 1.0, 1.3], 0.03], [[3.6, -0.75, 0.6], [3.9, -1.0, 1.3], 0.03]], 0.03, material="truss-metal"),
         {"family": "dish", "at": [3.9, 1.0, 1.3], "aim": [1, 0, 0], "r": 0.26, "depth": 0.08, "material": "paint-smooth", "colour": "#dcdcd4"},
         {"family": "dish", "at": [3.9, -1.0, 1.3], "aim": [1, 0, 0], "r": 0.2, "depth": 0.06, "material": "paint-smooth", "colour": "#dcdcd4"},

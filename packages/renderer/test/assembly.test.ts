@@ -5,6 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assemblyAt, assemblySteps, everyPart, heldBuilds, packDesigns, type Assembly } from "../src/assembly.ts";
+import { berthOf, dockPlaces } from "../src/berth.ts";
+import { spaceModel } from "../src/space-built.ts";
 import { buildPieces, frameOf, placeBuild } from "../src/ship-build.ts";
 import { shipMesh } from "../src/ship-mesh.ts";
 import { bundlePack, type PartsPalette } from "../../ui-contract/src/index.ts";
@@ -86,6 +88,20 @@ test("every part a real craft names is found by a view that draws it, the parts 
   const craft = packDesigns([bundled.pack]);
   assert.ok(craft.length > 100, `${craft.length} craft`);
   for (const d of craft) assert.deepEqual(d.build.parts.filter((q) => !have.has(q.part)).map((q) => q.part), [], d.id);
+});
+
+test("craft that docked by their noses have a door there, and Apollo and its lunar module meet ring to ring, the probe in the tunnel", () => {
+  const sp = (f: string) => json(`../../../store-packs/spaceflight-parts/${f}.json`);
+  const pal: PartsPalette = { ...BASE, parts: [...BASE.parts, ...HIST, ...sp("builds/craft-parts").parts] };
+  const craft = packDesigns([sp("pack")]);
+  const model = (id: string) => spaceModel(craft.find((d) => d.id === id || d.id.endsWith(`.${id}`))!.build, pal, { surfaces: {} } as never)!;
+  const door = (m: ReturnType<typeof model>) => dockPlaces(m).filter((p) => p.door_m);
+  for (const id of ["apollo-csm", "apollo-lm", "apollo-lm-ascent", "soyuz-7k-ok", "soyuz-ms", "progress-m"]) {
+    assert.deepEqual(door(model(id)).map((p) => p.facing), [[1, 0, 0]], id);
+  }
+  const [csm, lm] = [model("apollo-csm"), model("apollo-lm")];
+  const { gap_m } = berthOf(csm, door(csm)[0]!, lm, door(lm)[0]!);
+  assert.ok(gap_m < 0.06, `they stand ${gap_m.toFixed(3)} m apart`);
 });
 
 test("Tiangong's lab modules at the side ports keep their arrays' width: face on to the ship's axis, not a line", () => {

@@ -5,7 +5,8 @@
 // A build offers its doors first, then its nose, stern, top, underside and sides. The held one is brought in along the
 // way the carrier's place faces until its door meets the other, or until the two hulls would touch, whichever is first.
 import { Matrix4, Vector3 } from "three";
-import { buildPieces, freePoints, type BuildRecipe } from "./ship-build.ts";
+import { formOf, formPieces } from "./part-form.ts";
+import { buildPieces, freePoints, partToBuild, type BuildRecipe } from "./ship-build.ts";
 import { shipMesh } from "./ship-mesh.ts";
 import type { SpaceModel } from "./space-built.ts";
 import { dot, squared, turnedBy, unit, type Berth, type Triad, type V3 } from "./space-stand.ts";
@@ -35,7 +36,11 @@ function skinOf(m: SpaceModel): Skin {
     const all: number[] = [];
     // Its parts where its state has them: those that have not moved together, each that has by itself.
     const by = new Map<Matrix4 | undefined, ReturnType<typeof buildPieces>>();
+    // A part with a form of its own is measured as it is drawn, so a probe goes into the tunnel made for it.
+    const formed = m.placed.flatMap((q) => ((f) => (f ? [{ q, f }] : []))(formOf(q.part)));
+    const own = new Set(formed.map(({ q }) => q.key));
     for (const p of buildPieces(m.placed)) {
+      if (own.has(p.part ?? "")) continue;
       const to = m.pose?.moved.get(p.part ?? "");
       by.set(to, [...(by.get(to) ?? []), p]);
     }
@@ -47,6 +52,19 @@ function skinOf(m: SpaceModel): Skin {
           if (to) v.applyMatrix4(to);
           all.push(v.x, v.y, v.z);
         }
+    for (const { q, f } of formed) {
+      const to = m.pose?.moved.get(q.key);
+      for (const { geometry } of formPieces(f, q.part.shape, 12)) {
+        const at = geometry.attributes.position!;
+        for (let k = 0; k < (geometry.index?.count ?? at.count); k++) {
+          const i = geometry.index ? geometry.index.getX(k) : k;
+          v.set(...partToBuild(q, [at.getX(i) + q.part.shape.length_m / 2, at.getY(i), at.getZ(i)]));
+          if (to) v.applyMatrix4(to);
+          all.push(v.x, v.y, v.z);
+        }
+        geometry.dispose();
+      }
+    }
     skins.set(m, (s = { tri: Float64Array.from(all) }));
   }
   return s;

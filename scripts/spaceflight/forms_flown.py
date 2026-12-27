@@ -165,15 +165,21 @@ def soyuz_orbital():
     R = 1.13
     return form(2.98, R, [
         hull([(0, 0.62), (0.12, 0.72), (0.45, 1.02), (0.85, R), (1.55, R), (2.05, 0.98), (2.4, 0.72), (2.5, 0.66, {"hard": True}), (2.62, 0.64)], curved=True, ends=[None, "dark-opening"], **QUILT),
-        # The docking ring and its probe.
-        {"family": "ring", "at": [2.62, 0, 0], "r": 0.62, "tube": [0.06, 0.05], "material": "truss-metal"},
-        hull([(2.5, 0.42), (2.75, 0.2), (2.8, 0.06), (3.2, 0.05), (3.24, 0.09)], material="truss-metal"),
         # Kurs, its docking radar: a dish on an arm and one on the other side.
         rods([[[1.9, 0.75, 0.6], [2.2, 1.0, 1.25], 0.03], [[1.9, -0.8, 0.5], [2.2, -1.4, 0.75], 0.03]], 0.03, material="truss-metal"),
         {"family": "dish", "at": [2.2, 1.0, 1.25], "aim": [1, 0, 0], "r": 0.24, "depth": 0.07, "material": "paint-smooth", "colour": "#cfd0c8"},
         {"family": "dish", "at": [2.2, -1.4, 0.75], "aim": [1, 0, 0], "r": 0.24, "depth": 0.07, "material": "paint-smooth", "colour": "#cfd0c8"},
     ], [{"kind": "window", "on": 0, "at": [1.25, 60], "wide_m": 0.3, "high_m": 0.3, "round": True, "frame_m": 0.06, "colour": "#0b0d10"},
         {"kind": "window", "on": 0, "at": [1.15, 200], "wide_m": 0.68, "high_m": 0.68, "round": True, "frame_m": 0.05, "colour": "#3a3c37", "material": "blanket-dark"}], "photo-soyuz")
+
+
+def soyuz_probe():
+    # The docking ring in front of a Soyuz or a Progress, and its probe: a part of its own, so a port is known for one.
+    return form(0.3, 0.66, [
+        hull([(0, 0.6), (0.24, 0.62), (0.3, 0.6)], material="truss-metal", ends=[None, "dark-opening"]),
+        {"family": "ring", "at": [0.26, 0, 0], "r": 0.62, "tube": [0.06, 0.05], "material": "truss-metal"},
+        hull([(0.29, 0.42), (0.41, 0.2), (0.46, 0.06), (0.86, 0.05), (0.9, 0.09)], material="truss-metal"),
+    ], None, "photo-soyuz")
 
 
 def soyuz_descent():
@@ -379,7 +385,7 @@ FORMS = {
     "orbiter": orbiter, "lv-stage-ov": orbiter, "buran-fuselage": lambda: orbiter([]), "lv-orbiter-wing": orbiter_wing, "lv-orbiter-fin": orbiter_fin, "lv-engine-ssme": ssme, "lv-engine-aj10-190": oms_engine,
     "lv-stage-et": external_tank, "lv-stage-srm-strap-on": booster,
     "cap-vostok": vostok_sphere, "svc-vostok": vostok_service, "cap-mercury": mercury, "cap-gemini": gemini_capsule, "svc-gemini": gemini_adapter,
-    "soyuz-om": soyuz_orbital, "soyuz-dm": soyuz_descent, "soyuz-sm": soyuz_service,
+    "soyuz-om": soyuz_orbital, "soyuz-probe": soyuz_probe, "soyuz-dm": soyuz_descent, "soyuz-sm": soyuz_service,
     "cap-dragon2": crew_dragon, "sc-engine-superdraco": superdraco, "trunk-dragon2": dragon_trunk, "cap-orion": orion_capsule, "esm-orion": orion_service,
     **{f"lv-stage-falcon-9-st-1-1d{v}": falcon_first(L) for v, L in (("", 42), ("-4", 43.5), ("-5", 43.5), ("-ft", 43.5))},
     **{f"lv-stage-falcon-9-st-2{v}": falcon_second(L) for v, L in (("-1d", 12.6), ("-1d-4", 12.6), ("-1d-5", 12.6))},

@@ -91,6 +91,12 @@ def part(id_, name, kind, hint, L, R, *, profile=None, sides=None, span=None, lo
     return p
 
 
+def docking(id_, name, L, R, year):
+    """What a craft docks by, in front of its crew's way out. The attach card finds a door by its look and its people line."""
+    return part(id_, name, "node", "lathe", L, R, look="port", year=year, crew=True,
+                points=[q for q in body_points(L, R, True) if q["id"] in ("front", "behind")], why=EST + "; its mass is the craft's")
+
+
 def lathe_volume(L, R, profile):
     """A lathe's volume from its profile (frusta), for a crew module's room."""
     prof = profile or [[0, 1], [1, 1]]
@@ -187,6 +193,9 @@ FAM_PARTS = [
     part("svc-gemini", "Gemini adapter", "shell", "lathe", 2.3, 1.525, profile=[[0, 1], [1, 0.75]], year=1964),
     crew_part("cap-apollo", "Apollo command module", 3.2, 1.95, [[0, 0.95], [0.06, 1], [0.9, 0.17], [1, 0.15]], 1966),
     part("svc-apollo", "Apollo service module", "shell", "lathe", 4.6, 1.95, profile=[[0, 0.95], [0.02, 1], [1, 1]], year=1966, why="4.6 m of the module's 7.5 m, read off NASA photograph AS15-88-11974; the rest is its engine's bell, a part of its own"),
+    docking("apollo-probe", "Apollo docking probe", 0.3, 0.42, 1968),
+    docking("lm-drogue", "lunar module docking tunnel", 0.7, 0.44, 1968),
+    docking("soyuz-probe", "Soyuz docking probe", 0.3, 0.66, 1966),
     part("apollo-high-gain", "Apollo high-gain antenna", "dish", "truss", 1.6, 0.8, year=1968, points=[pt("base", "behind", [0, 0, 0], [-1, 0, 0])], why=EST + "; four dishes on an arm"),
     part("apollo-sla", "Apollo lunar module adapter", "shell", "lathe", 8.5, 3.3, profile=[[0, 1], [0.247, 0.8985], [1, 0.594]], year=1966, why="28 ft tall, 6.6 m across at its foot and the service module's 3.9 m at its top (NASA SP-4029)"),
     part("apollo-escape-tower", "Apollo launch escape system", "shell", "lathe", 10.1, 0.66, profile=[[0, 1], [0.3, 0.5], [1, 0.2]], year=1966, points=[pt("base", "behind", [0, 0, 0], [-1, 0, 0])], why="about 10.1 m with its tower; its cover goes down over the command module"),
@@ -309,7 +318,7 @@ def soyuz(name, panels_span=None, om=True, dish=False):
     sm = b.add("soyuz-sm", key="sm")
     dm = b.add("soyuz-dm", sm, "front", key="dm")
     if om:
-        b.add("soyuz-om", dm, "front", key="om")
+        b.add("soyuz-probe", b.add("soyuz-om", dm, "front", key="om"), "front", key="dock", sink_m=0.62)
     if panels_span:
         b.panels(sm, 2, 1.4, wing(panels_span, 2.72), along=0.55, sym="arrays")
     if dish:
@@ -320,7 +329,7 @@ def soyuz(name, panels_span=None, om=True, dish=False):
 def progress(name, panels_span=None):
     b = B(name)
     sm = b.add("soyuz-sm", key="sm")
-    b.add("progress-cargo", sm, "front", key="cargo")
+    b.add("soyuz-probe", b.add("progress-cargo", sm, "front", key="cargo"), "front", key="dock", sink_m=0.28)
     if panels_span:
         b.panels(sm, 2, 1.4, wing(panels_span, 2.72), along=0.55, sym="arrays")
     return b
@@ -383,8 +392,9 @@ def family_designs():
     b = B("Agena target"); g = b.add("agena", key="agena"); b.add("sf-frustum", g, "front", length_m=0.8, radius_m=0.7)
     add("agena-target", "Agena target", b, 1966, "The stage Gemini crews docked to, its docking cone on its nose.", structure_t=3.2)
     for id_, nm, hg, yr in [("apollo-csm", "Apollo command and service module", True, 1968), ("apollo-csm-block-1", "Apollo (block I and boilerplates)", False, 1964)]:
-        b = B(nm); sm = b.add("svc-apollo", key="sm"); b.add("cap-apollo", sm, "front", key="cm")
+        b = B(nm); sm = b.add("svc-apollo", key="sm"); cm = b.add("cap-apollo", sm, "front", key="cm")
         if hg:
+            b.add("apollo-probe", cm, "front", key="dock", sink_m=0.64)
             b.add("apollo-high-gain", sm, "behind", key="high-gain", ring_m=1.75, clock_deg=128)
         add(id_, nm, b, yr, "The cone of the command module on its service module." + (" The high-gain antenna stands off the service module." if hg else ""), structure_t=11.9, crew=3)
     b = B("Apollo command module"); b.add("cap-apollo", key="cm")
@@ -393,8 +403,9 @@ def family_designs():
     b.add("lm-gear", d, "port", point="gear", key="gear")
     # Standing as it landed, along its thrust axis: legs down (-x) from the corners, the ascent stage on the front face.
     a = b.add("lm-ascent", d, "front", key="ascent"); b.add("lm-aerials", a, "port", point="roof", key="aerials")
+    b.add("lm-drogue", a, "front", key="dock", sink_m=0.65)
     add("apollo-lm", "Apollo lunar module", b, 1968, "The descent stage on its four legs and the crew's ascent stage on top.", structure_t=4.3, crew=2)
-    b = B("Lunar module ascent stage"); a = b.add("lm-ascent", key="ascent"); b.add("lm-aerials", a, "port", point="roof", key="aerials"); add("apollo-lm-ascent", "Apollo lunar module ascent stage", b, 1968, "The ascent stage alone, as it was left in orbit.", structure_t=2.2, crew=2)
+    b = B("Lunar module ascent stage"); a = b.add("lm-ascent", key="ascent"); b.add("lm-aerials", a, "port", point="roof", key="aerials"); b.add("lm-drogue", a, "front", key="dock", sink_m=0.65); add("apollo-lm-ascent", "Apollo lunar module ascent stage", b, 1968, "The ascent stage alone, as it was left in orbit.", structure_t=2.2, crew=2)
     b = B("Lunar module descent stage"); d = b.add("lm-descent", key="descent")
     b.add("lm-gear", d, "port", point="gear", key="gear")
     add("apollo-lm-descent", "Apollo lunar module descent stage", b, 1968, "The descent stage alone.", structure_t=2.0)
@@ -411,7 +422,7 @@ def family_designs():
     add("zond", "Zond (Soyuz 7K-L1)", soyuz("Zond (Soyuz 7K-L1)", 9.0, om=False, dish=True), 1967, "The Soyuz built to loop round the Moon: no orbital module, a dish on its descent module.", structure_t=5.4)
     add("progress", "Progress (7K-TG)", progress("Progress (7K-TG)"), 1978, "The first cargo ship: Soyuz's service module under cargo and fuel modules.", structure_t=7.0)
     add("progress-m", "Progress M", progress("Progress M", 10.6), 1989, "Progress M, M1, M-M and MS: arrays on the service module.", structure_t=7.2)
-    b = progress("Progress M-SO"); b.parts = [x for x in b.parts if x["part"] != "progress-cargo"]; b.add("cyl-module", "sm", "front", key="module", length_m=4.1, radius_m=1.275)
+    b = progress("Progress M-SO"); b.parts = [x for x in b.parts if x["key"] not in ("cargo", "dock")]; b.add("cyl-module", "sm", "front", key="module", length_m=4.1, radius_m=1.275)
     add("progress-m-so", "Progress M-SO (module carrier)", b, 2001, "A Progress service module carrying a small station module (Pirs, Prichal) up to the station.", structure_t=7.0)
     b = B("Shenzhou"); sm = b.add("sm-shenzhou", key="sm"); dm = b.add("cap-shenzhou", sm, "front", key="dm"); om_ = b.add("om-shenzhou", dm, "front", key="om")
     b.panels(sm, 2, 2.0, 7.5, sym="arrays")

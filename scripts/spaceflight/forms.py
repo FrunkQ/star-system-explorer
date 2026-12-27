@@ -35,15 +35,13 @@ CM_R = 1.955
 
 
 def command_module():
-    # A 33 degree cone on a shallow round heat shield, its edge rounded; the forward ring and the docking probe.
+    # A 33 degree cone on a shallow round heat shield, its edge rounded; the forward ring. The docking probe is a part of its own.
     st = [(-0.36, 0.0), (-0.3, 0.9), (-0.12, 1.55), (0.02, 1.84), (0.14, 1.945), (0.26, CM_R), (0.38, 1.90), (2.62, 0.5, {"hard": True}), (2.7, 0.42), (2.86, 0.42, {"hard": True}), (2.86, 0.3)]
     for i, s in enumerate(st):
         if i < 7:
             s = st[i] = (s[0], s[1], {"hard": False})
     return form(3.2, 1.95, [
         hull(st, material="film-silver", ends=[None, "dark-opening"]),
-        rods([[[2.84, 0, 0.27], [3.2, 0, 0.05]], [[2.84, 0, -0.27], [3.2, 0, -0.05]], [[2.84, 0.27, 0], [3.2, 0.05, 0]], [[2.84, -0.27, 0], [3.2, -0.05, 0]], [[2.8, 0, 0], [3.42, 0, 0], 0.045]], 0.018, material="truss-metal", colour="#8f9196"),
-        hull([(0, 0.075), (0.09, 0.05)], at=[3.4, 0, 0], ends=[None, None], material="truss-metal"),
         # The pitch, yaw and roll jets: pairs of small dark mouths near the base and one pair by the nose.
         hull([(0, 0.055), (0.03, 0.06)], at=[0.62, 0, 1.76], aim=[0.545, 0, 0.838], material="dark-opening", array=[{"n": 2, "step": [0, 0.17, 0]}, around(4)]),
     ], [
@@ -55,6 +53,23 @@ def command_module():
         {"kind": "window", "on": 0, "at": [1.1, 62], "wide_m": 0.33, "high_m": 0.33, "frame_m": 0.04, "colour": "#0b0d10", "n": 2, "step_deg": -124},
         {"kind": "patches", "on": 0, "at": [1.15, 0], "run_deg": 270, "material": "film-silver", "list": [{"box": [-0.44, -0.5, 0.88, 0.02], "colour": "#4b4c50"}, {"box": [-0.44, 0.36, 0.88, 0.02], "colour": "#4b4c50"}, {"box": [-0.44, -0.5, 0.02, 0.88], "colour": "#4b4c50"}, {"box": [0.42, -0.5, 0.02, 0.88], "colour": "#4b4c50"}]},
     ], "photo-csm; the base 3.91 m across, the cone's half angle 33 degrees")
+
+
+def apollo_probe():
+    # In front of the command module, its front the ring that meets the lunar module's: the probe reaches 0.6 m past it.
+    return form(0.3, 0.42, [
+        hull([(0, 0.4), (0.3, 0.4)], material="truss-metal", ends=[None, "dark-opening"]),
+        rods([[[0.28, 0, 0.27], [0.64, 0, 0.05]], [[0.28, 0, -0.27], [0.64, 0, -0.05]], [[0.28, 0.27, 0], [0.64, 0.05, 0]], [[0.28, -0.27, 0], [0.64, -0.05, 0]], [[0.24, 0, 0], [0.86, 0, 0], 0.045]], 0.018, material="truss-metal", colour="#8f9196"),
+        hull([(0.84, 0.075), (0.93, 0.05)], ends=[None, None], material="truss-metal"),
+    ], None, "photo-csm")
+
+
+def lm_drogue():
+    # The tunnel in the lunar module's roof, open upwards: its rim, and the cone the probe slides into.
+    return form(0.7, 0.44, [
+        hull([(0.58, 0.44), (0.7, 0.44, {"hard": True}), (0.7, 0.38)], ends=["open", "open"], material="truss-metal"),
+        hull([(0, 0.07), (0.06, 0.09), (0.64, 0.4)], ends=["dark-opening", "open"], material="panel-nickel", colour="#b9b2a0"),
+    ], None, "photo-lm-orbit: the hatch and drogue in the roof")
 
 
 SM_L = 4.6
@@ -114,9 +129,9 @@ def lm_ascent():
     pod = face([(-0.45, 1), (0.45, 1), (1, 0.35), (1, -0.4), (0.5, -1), (-0.5, -1), (-1, -0.4), (-1, 0.35)])
     return form(2.8, 2.0, [
         # The cabin: a drum lying fore and aft, faceted by its panels, its face cut back under the windows.
-        hull([(0.15, [1.2, 1.18]), (1.5, [1.2, 1.18]), (1.86, [0.78, 1.02], {"off": [0, -0.04]}), (2.02, [0.42, 0.9], {"off": [0, -0.1]})], outline=cabin, at=[1.42, 0, 0], aim=[0, 0, 1], roll_deg=180, **PANEL_BLACK),
-        # The middle, with the hatch to the command module in its roof.
-        hull([(0.42, [1.02, 1.0], {"square": 0.9}), (2.62, [1.02, 1.0], {"square": 0.9}), (2.8, [0.72, 0.72], {"square": 0.8})], at=[0, 0, -0.55], **PANEL_NICKEL),
+        hull([(0.44, [1.2, 1.18]), (1.5, [1.2, 1.18]), (1.86, [0.78, 1.02], {"off": [0, -0.04]}), (2.02, [0.42, 0.9], {"off": [0, -0.1]})], outline=cabin, at=[1.42, 0, 0], aim=[0, 0, 1], roll_deg=180, **PANEL_BLACK),
+        # The middle, its roof open round the docking tunnel (a part of its own, on the thrust line).
+        hull([(0.42, [1.02, 1.0], {"square": 0.9}), (2.62, [1.02, 1.0], {"square": 0.9}), (2.8, [0.72, 0.72], {"square": 0.8, "off": [0, 0.35]}), (2.8, [0.42, 0.42], {"off": [0, 0.55]})], at=[0, 0, -0.55], ends=[None, "open"], **PANEL_NICKEL),
         # The fuel tanks out to either side, the oxidiser's nearer in: big faceted boxes.
         hull([(0.75, [0.92, 0.86]), (1.5, [0.92, 0.86]), (2.12, [0.5, 0.48])], outline=pod, at=[0.92, 0, -0.35], aim=[0, 1, 0], **PANEL_BLACK),
         hull([(0.75, [0.84, 0.8]), (1.3, [0.84, 0.8]), (1.86, [0.5, 0.46])], outline=pod, at=[0.98, 0, -0.35], aim=[0, -1, 0], **PANEL_NICKEL),
@@ -144,9 +159,6 @@ def lm_aerials():
         {"family": "dish", "at": [2.75, -1.55, 0.35], "aim": [0.5, -0.8, 0.3], "r": 0.33, "depth": 0.12, "material": "paint-smooth", "colour": "#6a6c70", "back": {"material": "paint-smooth", "colour": WHITE}},
         rods([[[2.5, 0, 1.4], [2.76, 0, 1.6], 0.06], [[2.45, 0, 1.2], [2.6, 0, 1.45], 0.12], [[2.3, -0.9, 0.2], [2.7, -1.5, 0.34], 0.04], [[2.78, 0, 1.62], [2.88, 0, 1.92], 0.012],
               [[2.5, 0.75, -0.6], [2.95, 1.2, -0.9]], [[2.82, 1.1, -1.05], [3.08, 1.3, -0.75], 0.012], [[2.5, -0.75, -1.1], [2.95, -1.1, -1.45]], [[2.82, -1.0, -1.6], [3.08, -1.2, -1.3], 0.012], [[2.6, 0.5, -1.7], [3.75, 0.5, -1.7], 0.012]], 0.025, material="film-gold"),
-        # The docking ring in the roof and the round target beside it.
-        {"family": "ring", "at": [2.82, 0, -0.55], "r": 0.42, "tube": [0.05, 0.05], "material": "truss-metal"},
-        hull([(2.7, 0.4), (2.83, 0.4)], at=[0, 0, -0.55], material="panel-black"),
         # The forward hatch, square, its rim gold; the round tracking light above it.
         hull([(1.9, [0.36, 0.38], {"square": 0.95}), (2.06, [0.36, 0.38], {"square": 0.95})], at=[0.86, 0, 0], aim=[0, 0, 1], material="panel-nickel", colour="#9b9a94"),
         {"family": "ring", "at": [1.66, 0, 2.04], "aim": [0, 0, 1], "r": 0.12, "tube": [0.02, 0.035], "material": "paint-smooth", "colour": WHITE},
@@ -322,7 +334,7 @@ def j_2():
 
 
 FORMS = {
-    "cap-apollo": command_module, "svc-apollo": service_module, "sc-engine-sps": sps_bell, "apollo-high-gain": high_gain,
+    "cap-apollo": command_module, "apollo-probe": apollo_probe, "lm-drogue": lm_drogue, "svc-apollo": service_module, "sc-engine-sps": sps_bell, "apollo-high-gain": high_gain,
     "lm-ascent": lm_ascent, "lm-aerials": lm_aerials, "lm-descent": lm_descent, "lm-gear": lm_gear,
     "lv-stage-saturn-s-ic": s_ic, "lv-stage-s-ii-interstage": ring_interstage, "lv-stage-saturn-s-ii": s_ii, "lv-saturn-v-cone": cone_interstage, "lv-stage-saturn-s-ivb": s_ivb,
     "apollo-sla": sla, "apollo-escape-tower": escape_tower, "lv-engine-f-1": f_1, "lv-engine-j-2": j_2,

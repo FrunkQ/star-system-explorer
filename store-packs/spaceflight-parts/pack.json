@@ -302,6 +302,13 @@
          "place": "front"
         },
         {
+         "key": "dock",
+         "part": "apollo-probe",
+         "on": "cm",
+         "place": "front",
+         "sink_m": 0.64
+        },
+        {
          "key": "high-gain",
          "part": "apollo-high-gain",
          "on": "sm",
@@ -423,6 +430,13 @@
          "point": "roof"
         },
         {
+         "key": "dock",
+         "part": "lm-drogue",
+         "on": "ascent",
+         "place": "front",
+         "sink_m": 0.65
+        },
+        {
          "key": "engine",
          "part": "sc-engine-lm-descent",
          "on": "descent",
@@ -459,6 +473,13 @@
          "on": "ascent",
          "place": "port",
          "point": "roof"
+        },
+        {
+         "key": "dock",
+         "part": "lm-drogue",
+         "on": "ascent",
+         "place": "front",
+         "sink_m": 0.65
         },
         {
          "key": "engine",
@@ -751,7 +772,14 @@
          "place": "front"
         },
         {
-         "key": "p4",
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "om",
+         "place": "front",
+         "sink_m": 0.62
+        },
+        {
+         "key": "p5",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -762,7 +790,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -816,6 +844,13 @@
          "place": "front"
         },
         {
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "om",
+         "place": "front",
+         "sink_m": 0.62
+        },
+        {
          "key": "engine",
          "part": "sc-engine-ktdu-35",
          "on": "sm",
@@ -859,7 +894,14 @@
          "place": "front"
         },
         {
-         "key": "p4",
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "om",
+         "place": "front",
+         "sink_m": 0.62
+        },
+        {
+         "key": "p5",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -870,7 +912,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -924,7 +966,14 @@
          "place": "front"
         },
         {
-         "key": "p4",
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "om",
+         "place": "front",
+         "sink_m": 0.62
+        },
+        {
+         "key": "p5",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -935,7 +984,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -989,7 +1038,14 @@
          "place": "front"
         },
         {
-         "key": "p4",
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "om",
+         "place": "front",
+         "sink_m": 0.62
+        },
+        {
+         "key": "p5",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -1000,7 +1056,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -1054,7 +1110,14 @@
          "place": "front"
         },
         {
-         "key": "p4",
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "om",
+         "place": "front",
+         "sink_m": 0.62
+        },
+        {
+         "key": "p5",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -1065,7 +1128,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p5",
+         "key": "p6",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -1177,6 +1240,13 @@
          "place": "front"
         },
         {
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "cargo",
+         "place": "front",
+         "sink_m": 0.28
+        },
+        {
          "key": "engine",
          "part": "sc-engine-ktdu-35",
          "on": "sm",
@@ -1210,7 +1280,14 @@
          "place": "front"
         },
         {
-         "key": "p3",
+         "key": "dock",
+         "part": "soyuz-probe",
+         "on": "cargo",
+         "place": "front",
+         "sink_m": 0.28
+        },
+        {
+         "key": "p4",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
@@ -1221,7 +1298,7 @@
          "sym": "arrays"
         },
         {
-         "key": "p4",
+         "key": "p5",
          "part": "sf-panel",
          "on": "sm",
          "place": "hull",
