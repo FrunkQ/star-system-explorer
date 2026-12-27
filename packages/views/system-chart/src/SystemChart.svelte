@@ -547,7 +547,8 @@
     const f = ctx.ships?.()?.figures;
     return f && f.construct === ctx.workspace.selection && hudTick("flight") ? f : null;
   });
-  const flightName = $derived(flightFigs ? (ctx.ships?.()?.now.ships.find((x) => x.construct === flightFigs.construct)?.name ?? "") : "");
+  // Its name and what it is doing are the drawn ship's own, so the panel calls a carrier what the picture does.
+  const flightShip = $derived(flightFigs ? ctx.ships?.()?.now.ships.find((x) => x.construct === flightFigs.construct) : undefined);
   // Pencil (track SV): a body the table does not know is drawn in pencil on the GM's chart, on the Edit and Play desks
   // whatever the lens, and wherever a lens carries the "What the table knows" layer; never through a player lens.
   const pencilOn = $derived(!!known && !through && hudShows(shownView.hud, "known") && (hasLayer(L, "known") || ctx.workspace.desk === "build" || ctx.workspace.desk === "run"));
@@ -579,7 +580,7 @@
 </script>
 
 <div class="chart" bind:this={chartEl} bind:clientWidth={w} bind:clientHeight={h} {...marks}>
-  {#if flightFigs}<FlightHud figures={flightFigs} name={flightName} why={hudTick("why")} />{/if}
+  {#if flightFigs}<FlightHud figures={flightFigs} name={flightShip?.name ?? ""} words={flightShip?.words} why={hudTick("why")} />{/if}
   <SystemPicture {ctx} {scene} {shipsHere} pencilled={pencilOn ? pencilled : undefined} zones={on("zones")} {onport} {course} pressFrames={framesOnPress} {cover} tracks={tracksOn} names={namesOn} orbits={orbitsOn} cameraTools={!asPlayers(L)} bind:marks />
   {#if dims !== "3d"}
   <ChartGround>

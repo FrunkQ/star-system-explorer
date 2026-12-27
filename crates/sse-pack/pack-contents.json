@@ -362,7 +362,7 @@
       "rule": "by_id",
       "physics": true,
       "read_by": "kernel",
-      "floor": null,
+      "floor": "base-parts",
       "about": "Ship, station and land structure designs (sse.design/1).",
       "refers_to": [
         {

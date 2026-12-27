@@ -27,12 +27,27 @@ it just the same code surely".
 - **A burning engine stayed dark on a player's screen** when the table had not been told the star's size: how bright a drive looks is set against
   the star's own light, which came out as none. The star's light is then taken as the Sun's, and the frame's words say so.
 
+## Any drawn ship, flown from the screen
+
+What the players were given to see could not be started at the table. Mended, joining what was there:
+
+- **The app's own designs.** The kernel knew a campaign's designs and its packs', not the built-in parts pack's, so a Kittiwake had no figures and no
+  "Make this the party's ship", silently. `designs` now has `base-parts` as its floor in `pack-contents.json`, like the parts themselves, and
+  "Built to" lists them (`shipDesignsHere`).
+- **The press is on the ship's card** on the map as well as in Ships and stations (which only shows with a game pack): `PartyButton.svelte`, with what the
+  ship flies as read one way (`party-nav.ts`).
+- **A ship taken up keeps its flight.** It was put back at the world it was made at, whatever its log said. `flight-kept.ts` asks `flight_now` where it is
+  and reads its flight's legs back from its log.
+- **The line at the foot.** The time tools can need a second line (True's Colours); the row was a fixed 96 px, so they covered "Send this view". It grows.
+- **The flight computer's line** called a carrier by its address. It now says the drawn ship's own words. It is the game master's alone: a player's
+  screen follows no ship and never asks for `flight_figures`.
+
 ## Checks
 
 `ships_told_tests.rs` (two roles, a secret station, a secret world, orbits, a craft's look); `ui-contract/test/players-ships.test.ts` (a GM and
-two players on kernels of their own: orbit, dock, let go, hide); `player-system.test.ts`; `players-ships.e2e.mjs` in the browser (a desk and a phone:
+two players on kernels of their own: orbit, dock, let go, hide); `flight-kept.test.ts` (waiting, flying, at a stop, home, broken off; the app's own ship summed); `player-system.test.ts`; `players-ships.e2e.mjs` in the browser (a desk and a phone:
 docked at a secret ship, then that ship revealed), its True part on the PC's list (beside the docked pair; the engines lit, laid beside the GM's own
-screen; the course there is written to both kernels, as no screen yet flies a craft placed from a pack's design). `tests/golden/contract.jsonl` did not move; `traveller-codes.json` moved in one line, the
+screen; the docking, the letting go and the flight are all started from the app's own buttons). `tests/golden/contract.jsonl` did not move; `traveller-codes.json` moved in one line, the
 Traveller pack's own hash, as its data views say more now (0.1.1).
 
 ## Not done, and known

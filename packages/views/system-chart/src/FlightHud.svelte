@@ -9,13 +9,13 @@
 <script lang="ts">
   import { clockWords, figureBar, figureValue, hudFigures, whyWords, type FlightFiguresRead } from "../../../ui-contract/src/index.ts";
 
-  let { figures, name, why = false }: { figures: FlightFiguresRead; name: string; why?: boolean } = $props();
+  let { figures, name, words, why = false }: { figures: FlightFiguresRead; name: string; words?: string; why?: boolean } = $props();
   const rows = $derived(hudFigures(figures));
 </script>
 
 <section class="hud" aria-label="Flight figures for {name}" data-flight-hud={figures.construct} data-at-s={figures.at_s}>
   <h3><span class="k">Flight computer</span> <span class="who">{name}</span></h3>
-  <p class="doing">{figures.words}</p>
+  <p class="doing">{words ?? figures.words}</p>
   <dl>
     {#each rows as f (f.id)}
       {@const bar = figureBar(f)}

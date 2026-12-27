@@ -3708,7 +3708,8 @@
   }
   .app {
     display: grid;
-    grid-template-rows: 64px minmax(0, 1fr) 96px 28px;
+    /* The time tools may need two lines: the ruler grows for them, so they never cover the status line below. */
+    grid-template-rows: 64px minmax(0, 1fr) minmax(96px, auto) 28px;
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
