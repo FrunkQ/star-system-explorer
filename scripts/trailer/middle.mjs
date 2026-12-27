@@ -58,23 +58,6 @@ async function rig(page, dir) {
     async hold(s) {
       for (let i = 0; i < Math.round(s * fps); i++) await shoot();
     },
-    /** One picture, once what is drawn has both changed since the last one and stopped changing. Gives the tries it took over. */
-    async moved(wait_ms, most = 20) {
-      const look = () => page.screenshot({ type: "jpeg", quality: 60, scale: "css", animations: "allow", timeout: 120000 });
-      let seen = await look();
-      for (let k = 0; ; k++) {
-        const same = this.last?.equals(seen) ?? false;
-        await page.evaluate(() => globalThis.ssePictureTime?.step(0));
-        await page.waitForTimeout(wait_ms);
-        const next = await look();
-        if ((!same && next.equals(seen)) || k >= most) {
-          this.last = next;
-          await shoot();
-          return k;
-        }
-        seen = next;
-      }
-    },
     /** The panel `to` sits in rolls until all of it shows (or its top, where it is taller than the panel). */
     async scroll(to, s = 0.6) {
       const k = Math.max(1, Math.round(s * fps));
@@ -133,6 +116,8 @@ async function rig(page, dir) {
 }
 
 const still = (page) => page.waitForTimeout(700);
+/** The app's own word for done: the kernel has answered and the picture in front is the real one. */
+const settled = (page, timeout_ms = 60000) => page.evaluate((ms) => globalThis.sse.settled("proper", { timeout_ms: ms }), timeout_ms);
 /** Hold the picture clock from here, so only the camera moves it. */
 const holdClock = (page) => page.evaluate(() => globalThis.ssePictureTime?.hold());
 
@@ -374,8 +359,16 @@ const SHOTS = {
     const cam = await rig(page, dir);
     // The picture alone, filling the window.
     await page.addStyleTag({ content: `body *{visibility:hidden!important} .s3d{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:9999!important} .s3d canvas{visibility:visible!important}` });
-    // The world's finer face arrives a while after the ship does.
-    await cam.cut(() => page.waitForTimeout(25000));
+    // The world's finer face is read in the background after the ship is drawn: filmed only once nothing is left to read.
+    await cam.cut(async () => {
+      for (let quiet = 0, k = 0; quiet < 5 && k < 90; k++) {
+        await page.waitForTimeout(2000);
+        const w = await page.evaluate(() => globalThis.sse.where());
+        quiet = w.asking || w.behind ? 0 : quiet + 1;
+      }
+      await settled(page);
+      await page.waitForTimeout(v.gpu ? 25000 : 10000);
+    });
     await cam.hold(1.5);
     // Let go gently: at the usual half metre a second she is out of the picture in under a second of film.
     await cam.cut(async () => {
@@ -397,14 +390,16 @@ const SHOTS = {
       await still(page);
     });
     // A minute of campaign time a second: one whole second for each picture at 60 a second. The ships' places are asked
-    // of the kernel for each second, and the answer can be late, so a picture that has not moved on is taken again.
-    let again = 0;
+    // of the kernel for each second, so each picture waits until the app says that second is answered and drawn.
+    const late = [];
     for (let i = 1; i <= Math.round(7 * fps); i++) {
-      await drive(page, "plan_ahead", { seconds: 2 + Math.round((i * 60) / fps) });
-      const k = await cam.moved(1000 / 20);
-      again += k;
+      const seconds = Math.round((i * 60) / fps);
+      await drive(page, "plan_ahead", { seconds });
+      const done = await settled(page, 20000);
+      if (!done.settled) late.push(`${seconds}: ${done.why}`);
+      await cam.hold(1 / fps);
     }
-    console.log("undock: pictures taken again", again);
+    if (late.length) console.log("undock: not settled in time at", late.join("; "));
     return cam;
   },
 };
