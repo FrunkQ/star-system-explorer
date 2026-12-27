@@ -541,7 +541,7 @@ Commit a look-ahead branch (top-level design 12.2). `accept` names what acceptin
 
 With neither, the branch is kept as history and nothing moves. (T2's per-system `system.now_year` is no longer written.)
 
-- trivial, writes (shared); touches system, record, branches; needs gm; settling
+- trivial, writes (shared); touches system, clock, flights, record, branches; needs gm; settling
 - Answers: `committed`
 - Edge: with accept system_age, the look-ahead again plus set_system_age
 

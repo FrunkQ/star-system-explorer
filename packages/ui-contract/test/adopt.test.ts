@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
 import { sceneFromResolved, sceneFromFormation } from "../src/make.ts";
+import { atAge } from "../src/clock.ts";
 import { childrenOf, primaryOf } from "../src/scene.ts";
 import { nodeKernel } from "./node-kernel.ts";
 
@@ -171,6 +172,15 @@ test("look ahead from the resolved spec, keep with write-back: the star read bac
     assert.ok(sun.facts.filter((x) => x.field !== "name").every((x) => x.source === "derived"));
     assert.ok(!sun.stamps.includes("authored"));
     assert.equal(aged.title, "Sol");
+    // It is aged once: the star keeps its birth, and the kernel's now is the second the screen's clock goes to, so
+    // telling the kernel the clock's date (App.svelte, a moment after the keep) moves nothing. A birth moved back as
+    // well made the Sun kept at 10 billion years one of 15.4, a white dwarf.
+    assert.equal(after.result.birth_s, sys.result.birth_s);
+    assert.ok(Math.abs(after.result.spec!.age_myr - snap.age_myr) < 1e-3, `${after.result.spec!.age_myr} Myr, kept at ${snap.age_myr}`);
+    assert.ok(Math.abs(lum(aged) / snap.star.luminosity - 1) < 0.01, `${lum(aged)} Suns, ${snap.star.luminosity} looked ahead to`);
+    const clock = atAge(BigInt(sys.result.birth_s!), snap.age_myr * 1e6);
+    const now = await s.campaignNow();
+    assert.ok(now.ok && now.at_s === clock, `the kernel's now ${now.ok && now.at_s}, the screen's ${clock}`);
   } finally {
     k.close();
   }
