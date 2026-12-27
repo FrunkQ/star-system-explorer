@@ -104,11 +104,14 @@ function mirrored(s: Surround, colour: N, metal: N, rough: N): N {
   const eye = normalize(positionWorld.sub(cameraPosition));
   const at = dot(reflect(eye, normalWorld), s.down as N);
   const soft = rough.mul(rough).add(0.01);
+  // How much of what the pixel gathers the disc can fill: nearly all for a world close by, next to none for one far off.
+  const disc = float(1).sub(s.cos as N);
+  const share = clamp(disc.div(disc.add(soft)), 0, 1);
   const seen = smoothstep((s.cos as N).sub(soft), (s.cos as N).add(soft), at);
   // Schlick's rise to a mirror at a glancing angle, less on a rough surface.
   const edge = pow(clamp(float(1).add(dot(eye, normalWorld)), 0, 1), 5).mul(float(1).sub(rough));
   const f = mix(vec3(0.04), colour, metal);
-  return f.add(vec3(1).sub(f).mul(edge)).mul(s.light as N).mul(seen);
+  return f.add(vec3(1).sub(f).mul(edge)).mul(s.light as N).mul(seen).mul(share);
 }
 
 /** A library material as drawn, with the few things a view changes after it is made. */

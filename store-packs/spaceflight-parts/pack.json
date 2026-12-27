@@ -1727,7 +1727,7 @@
      "id": "cygnus",
      "name": "Cygnus",
      "class": "ship",
-     "about": "The pressurised cargo module on its service module and two round arrays (drawn square).",
+     "about": "The pressurised cargo module on its service module and two round arrays.",
      "made": {
       "build": {
        "format": "sse.build/1",
@@ -1735,38 +1735,30 @@
        "parts": [
         {
          "key": "svc",
-         "part": "sf-cyl",
-         "length_m": 1.3,
-         "radius_m": 1.5
+         "part": "cygnus-service"
         },
         {
          "key": "pcm",
-         "part": "cyl-module",
+         "part": "cygnus-cargo",
          "on": "svc",
-         "place": "front",
-         "length_m": 6.4,
-         "radius_m": 1.53
+         "place": "front"
         },
         {
          "key": "p3",
-         "part": "sf-panel",
+         "part": "round-array",
          "on": "svc",
          "place": "hull",
          "along": 0.5,
-         "clock_deg": 90.0,
-         "length_m": 2.0,
-         "radius_m": 0.185,
+         "clock_deg": 90,
          "sym": "arrays"
         },
         {
          "key": "p4",
-         "part": "sf-panel",
+         "part": "round-array",
          "on": "svc",
          "place": "hull",
          "along": 0.5,
-         "clock_deg": 270.0,
-         "length_m": 2.0,
-         "radius_m": 0.185,
+         "clock_deg": 270,
          "sym": "arrays"
         },
         {
@@ -1796,9 +1788,7 @@
        "parts": [
         {
          "key": "htv",
-         "part": "cyl-module",
-         "length_m": 9.8,
-         "radius_m": 2.2
+         "part": "htv-body"
         },
         {
          "key": "engine-1",
@@ -1863,9 +1853,7 @@
        "parts": [
         {
          "key": "atv",
-         "part": "cyl-module",
-         "length_m": 10.3,
-         "radius_m": 2.25
+         "part": "atv-body"
         },
         {
          "key": "p2",
@@ -1966,9 +1954,7 @@
        "parts": [
         {
          "key": "tz",
-         "part": "cyl-module",
-         "length_m": 10.6,
-         "radius_m": 1.675
+         "part": "tianzhou-body"
         },
         {
          "key": "p2",
@@ -2888,6 +2874,28 @@
          "radius_m": 1.15,
          "length_m": 3.2,
          "sym": "ssme"
+        },
+        {
+         "key": "p8",
+         "part": "lv-engine-aj10-190",
+         "on": "ov",
+         "place": "behind",
+         "ring_m": 2.77,
+         "clock_deg": 39,
+         "radius_m": 0.58,
+         "length_m": 2.7,
+         "sym": "oms"
+        },
+        {
+         "key": "p9",
+         "part": "lv-engine-aj10-190",
+         "on": "ov",
+         "place": "behind",
+         "ring_m": 2.77,
+         "clock_deg": 321,
+         "radius_m": 0.58,
+         "length_m": 2.7,
+         "sym": "oms"
         }
        ],
        "structure_t": 78.0,

@@ -286,7 +286,69 @@
    "year_src": "first flight",
    "credit": "nasa-iss-ref",
    "check": "unverified",
-   "size_src": "length and diameter as the agency gives them"
+   "size_src": "length and diameter as the agency gives them",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 1.86,
+     "radius_m": 0.95
+    },
+    "bodies": [
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.95
+       },
+       {
+        "x": 0.4,
+        "r": 0.95
+       },
+       {
+        "x": 1.4,
+        "r": 0.78
+       },
+       {
+        "x": 1.86,
+        "r": 0.76
+       }
+      ],
+      "ends": [
+       "dark-opening",
+       "dark-opening"
+      ],
+      "material": "blanket-dark",
+      "colour": "#2b2c2c"
+     },
+     {
+      "family": "ring",
+      "at": [
+       1.84,
+       0,
+       0
+      ],
+      "r": 0.7,
+      "tube": [
+       0.07,
+       0.05
+      ],
+      "material": "truss-metal"
+     }
+    ],
+    "details": [
+     {
+      "kind": "rib",
+      "on": 0,
+      "from": 0.1,
+      "to": 1.7,
+      "high_m": 0.03,
+      "wide_m": 0.06,
+      "n": 3
+     }
+    ],
+    "why": "photo-iss: black, off its axis in life"
+   }
   },
   {
    "id": "iss-unity",
@@ -1672,7 +1734,128 @@
    "year_src": "first flight",
    "credit": "roscosmos-iss",
    "check": "unverified",
-   "size_src": "length and diameter as the agency gives them"
+   "size_src": "length and diameter as the agency gives them",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 4.91,
+     "radius_m": 1.275
+    },
+    "bodies": [
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.66
+       },
+       {
+        "x": 0.35,
+        "r": 1.275
+       },
+       {
+        "x": 4.41,
+        "r": 1.275
+       },
+       {
+        "x": 4.79,
+        "r": 0.66
+       },
+       {
+        "x": 4.91,
+        "r": 0.66
+       }
+      ],
+      "ends": [
+       "dark-opening",
+       "dark-opening"
+      ],
+      "material": "blanket-white",
+      "colour": "#b9b8ab"
+     },
+     {
+      "family": "lattice",
+      "rods": [
+       [
+        [
+         0.55,
+         0.3,
+         1.345
+        ],
+        [
+         4.21,
+         0.3,
+         1.345
+        ]
+       ]
+      ],
+      "rod_m": 0.018,
+      "material": "truss-metal",
+      "colour": "#a08c4a",
+      "array": [
+       {
+        "n": 4,
+        "step_deg": 90
+       }
+      ]
+     },
+     {
+      "family": "ring",
+      "at": [
+       0.02,
+       0,
+       0
+      ],
+      "r": 0.62,
+      "tube": [
+       0.07,
+       0.05
+      ],
+      "material": "truss-metal"
+     },
+     {
+      "family": "ring",
+      "at": [
+       4.89,
+       0,
+       0
+      ],
+      "r": 0.62,
+      "tube": [
+       0.07,
+       0.05
+      ],
+      "material": "truss-metal"
+     }
+    ],
+    "details": [
+     {
+      "kind": "rib",
+      "on": 0,
+      "from": 0.45,
+      "to": 4.31,
+      "high_m": 0.03,
+      "wide_m": 0.06,
+      "n": 3
+     },
+     {
+      "kind": "window",
+      "on": 0,
+      "at": [
+       2.38,
+       120
+      ],
+      "wide_m": 0.3,
+      "high_m": 0.3,
+      "round": true,
+      "frame_m": 0.05,
+      "colour": "#0b0d10",
+      "n": 2,
+      "step_deg": 60
+     }
+    ],
+    "why": "photo-iss"
+   }
   },
   {
    "id": "iss-s0",
@@ -4148,7 +4331,114 @@
    "year_src": "first flight",
    "credit": "jaxa-iss",
    "check": "unverified",
-   "size_src": "length and diameter as the agency gives them"
+   "size_src": "length and diameter as the agency gives them",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 5,
+     "radius_m": 2
+    },
+    "bodies": [
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": [
+         2,
+         0.95
+        ],
+        "square": 0.95
+       },
+       {
+        "x": 5,
+        "r": [
+         2,
+         0.95
+        ],
+        "square": 0.95
+       }
+      ],
+      "material": "shield-plates"
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0.2,
+        "r": [
+         0.4,
+         0.5
+        ],
+        "square": 0.95
+       },
+       {
+        "x": 1.1,
+        "r": [
+         0.4,
+         0.5
+        ],
+        "square": 0.95
+       }
+      ],
+      "at": [
+       0,
+       2.45,
+       0.2
+      ],
+      "mirror": "y",
+      "material": "blanket-white",
+      "array": [
+       {
+        "n": 4,
+        "step": [
+         1.2,
+         0,
+         0
+        ]
+       }
+      ]
+     },
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0.3,
+        "r": [
+         0.5,
+         0.4
+        ],
+        "square": 0.95
+       },
+       {
+        "x": 1.2,
+        "r": [
+         0.5,
+         0.4
+        ],
+        "square": 0.95
+       }
+      ],
+      "at": [
+       0.8,
+       0,
+       1.3
+      ],
+      "material": "foil-gold",
+      "array": [
+       {
+        "n": 2,
+        "step": [
+         2,
+         0,
+         0
+        ]
+       }
+      ]
+     }
+    ],
+    "why": "photo-iss"
+   }
   },
   {
    "id": "iss-poisk",
@@ -4222,7 +4512,128 @@
    "year_src": "first flight",
    "credit": "roscosmos-iss",
    "check": "unverified",
-   "size_src": "length and diameter as the agency gives them"
+   "size_src": "length and diameter as the agency gives them",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 4.04,
+     "radius_m": 1.275
+    },
+    "bodies": [
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.66
+       },
+       {
+        "x": 0.35,
+        "r": 1.275
+       },
+       {
+        "x": 3.54,
+        "r": 1.275
+       },
+       {
+        "x": 3.92,
+        "r": 0.66
+       },
+       {
+        "x": 4.04,
+        "r": 0.66
+       }
+      ],
+      "ends": [
+       "dark-opening",
+       "dark-opening"
+      ],
+      "material": "blanket-white",
+      "colour": "#b9b8ab"
+     },
+     {
+      "family": "lattice",
+      "rods": [
+       [
+        [
+         0.55,
+         0.3,
+         1.345
+        ],
+        [
+         3.34,
+         0.3,
+         1.345
+        ]
+       ]
+      ],
+      "rod_m": 0.018,
+      "material": "truss-metal",
+      "colour": "#a08c4a",
+      "array": [
+       {
+        "n": 4,
+        "step_deg": 90
+       }
+      ]
+     },
+     {
+      "family": "ring",
+      "at": [
+       0.02,
+       0,
+       0
+      ],
+      "r": 0.62,
+      "tube": [
+       0.07,
+       0.05
+      ],
+      "material": "truss-metal"
+     },
+     {
+      "family": "ring",
+      "at": [
+       4.02,
+       0,
+       0
+      ],
+      "r": 0.62,
+      "tube": [
+       0.07,
+       0.05
+      ],
+      "material": "truss-metal"
+     }
+    ],
+    "details": [
+     {
+      "kind": "rib",
+      "on": 0,
+      "from": 0.45,
+      "to": 3.44,
+      "high_m": 0.03,
+      "wide_m": 0.06,
+      "n": 2
+     },
+     {
+      "kind": "window",
+      "on": 0,
+      "at": [
+       1.945,
+       120
+      ],
+      "wide_m": 0.3,
+      "high_m": 0.3,
+      "round": true,
+      "frame_m": 0.05,
+      "colour": "#0b0d10",
+      "n": 2,
+      "step_deg": 60
+     }
+    ],
+    "why": "photo-iss"
+   }
   },
   {
    "id": "iss-tranquility",
@@ -4691,7 +5102,128 @@
    "year_src": "first flight",
    "credit": "roscosmos-iss",
    "check": "unverified",
-   "size_src": "length and diameter as the agency gives them"
+   "size_src": "length and diameter as the agency gives them",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 6,
+     "radius_m": 1.175
+    },
+    "bodies": [
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.66
+       },
+       {
+        "x": 0.35,
+        "r": 1.175
+       },
+       {
+        "x": 5.5,
+        "r": 1.175
+       },
+       {
+        "x": 5.88,
+        "r": 0.66
+       },
+       {
+        "x": 6,
+        "r": 0.66
+       }
+      ],
+      "ends": [
+       "dark-opening",
+       "dark-opening"
+      ],
+      "material": "blanket-white",
+      "colour": "#b9b8ab"
+     },
+     {
+      "family": "lattice",
+      "rods": [
+       [
+        [
+         0.55,
+         0.3,
+         1.245
+        ],
+        [
+         5.3,
+         0.3,
+         1.245
+        ]
+       ]
+      ],
+      "rod_m": 0.018,
+      "material": "truss-metal",
+      "colour": "#a08c4a",
+      "array": [
+       {
+        "n": 4,
+        "step_deg": 90
+       }
+      ]
+     },
+     {
+      "family": "ring",
+      "at": [
+       0.02,
+       0,
+       0
+      ],
+      "r": 0.62,
+      "tube": [
+       0.07,
+       0.05
+      ],
+      "material": "truss-metal"
+     },
+     {
+      "family": "ring",
+      "at": [
+       5.98,
+       0,
+       0
+      ],
+      "r": 0.62,
+      "tube": [
+       0.07,
+       0.05
+      ],
+      "material": "truss-metal"
+     }
+    ],
+    "details": [
+     {
+      "kind": "rib",
+      "on": 0,
+      "from": 0.45,
+      "to": 5.4,
+      "high_m": 0.03,
+      "wide_m": 0.06,
+      "n": 3
+     },
+     {
+      "kind": "window",
+      "on": 0,
+      "at": [
+       2.925,
+       120
+      ],
+      "wide_m": 0.3,
+      "high_m": 0.3,
+      "round": true,
+      "frame_m": 0.05,
+      "colour": "#0b0d10",
+      "n": 2,
+      "step_deg": 60
+     }
+    ],
+    "why": "photo-iss"
+   }
   },
   {
    "id": "iss-leonardo",
@@ -4933,7 +5465,70 @@
    "year_src": "first flight",
    "credit": "nasa-iss-ref",
    "check": "unverified",
-   "size_src": "4.0 m long and 3.2 m across expanded (2.16 m by 2.36 m packed)"
+   "size_src": "4.0 m long and 3.2 m across expanded (2.16 m by 2.36 m packed)",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 4,
+     "radius_m": 1.6
+    },
+    "bodies": [
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 1.1
+       },
+       {
+        "x": 0.25,
+        "r": 1.15,
+        "hard": true
+       },
+       {
+        "x": 0.6,
+        "r": 1.5
+       },
+       {
+        "x": 1.4,
+        "r": 1.6
+       },
+       {
+        "x": 2.6,
+        "r": 1.6
+       },
+       {
+        "x": 3.4,
+        "r": 1.5
+       },
+       {
+        "x": 3.75,
+        "r": 1.15,
+        "hard": true
+       },
+       {
+        "x": 4,
+        "r": 1.1
+       }
+      ],
+      "curved": true,
+      "material": "felt-white",
+      "colour": "#d2d0c6"
+     }
+    ],
+    "details": [
+     {
+      "kind": "rib",
+      "on": 0,
+      "from": 0.6,
+      "to": 3.4,
+      "high_m": 0.04,
+      "wide_m": 0.12,
+      "n": 5
+     }
+    ],
+    "why": "photo-iss"
+   }
   },
   {
    "id": "iss-ida",
@@ -5418,7 +6013,121 @@
    "year_src": "first flight",
    "credit": "roscosmos-iss",
    "check": "unverified",
-   "size_src": "a ball node with six ports: one on Nauka, five free; drawn as a short can"
+   "size_src": "a ball node with six ports: one on Nauka, five free; drawn as a short can",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 4.91,
+     "radius_m": 1.65
+    },
+    "bodies": [
+     {
+      "family": "hull",
+      "stations": [
+       {
+        "x": 0,
+        "r": 0.66
+       },
+       {
+        "x": 0.5,
+        "r": 0.75
+       },
+       {
+        "x": 1.3,
+        "r": 1.4
+       },
+       {
+        "x": 2.2,
+        "r": 1.65
+       },
+       {
+        "x": 3.1,
+        "r": 1.4
+       },
+       {
+        "x": 4,
+        "r": 0.75
+       },
+       {
+        "x": 4.91,
+        "r": 0.66
+       }
+      ],
+      "ends": [
+       "dark-opening",
+       "dark-opening"
+      ],
+      "material": "blanket-white",
+      "colour": "#b9b8ab"
+     },
+     {
+      "family": "lattice",
+      "rods": [
+       [
+        [
+         2.4,
+         0.3,
+         1.72
+        ],
+        [
+         2,
+         0.3,
+         1.72
+        ]
+       ]
+      ],
+      "rod_m": 0.018,
+      "material": "truss-metal",
+      "colour": "#a08c4a",
+      "array": [
+       {
+        "n": 4,
+        "step_deg": 90
+       }
+      ]
+     },
+     {
+      "family": "ring",
+      "at": [
+       0.02,
+       0,
+       0
+      ],
+      "r": 0.62,
+      "tube": [
+       0.07,
+       0.05
+      ],
+      "material": "truss-metal"
+     },
+     {
+      "family": "ring",
+      "at": [
+       4.89,
+       0,
+       0
+      ],
+      "r": 0.62,
+      "tube": [
+       0.07,
+       0.05
+      ],
+      "material": "truss-metal"
+     }
+    ],
+    "details": [
+     {
+      "kind": "rib",
+      "on": 0,
+      "from": 2.3,
+      "to": 2.1,
+      "high_m": 0.03,
+      "wide_m": 0.06,
+      "n": 2
+     }
+    ],
+    "why": "photo-iss"
+   }
   },
   {
    "id": "iss-canadarm2-boom",
@@ -6014,7 +6723,75 @@
    "year_src": "first flight",
    "credit": "roscosmos-iss",
    "check": "unverified",
-   "size_src": "10.67 m by 3.35 m each"
+   "size_src": "10.67 m by 3.35 m each",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 3.35,
+     "radius_m": 0.05
+    },
+    "bodies": [
+     {
+      "family": "panel",
+      "outline": [
+       [
+        0.05,
+        0.5
+       ],
+       [
+        3.3,
+        0.5
+       ],
+       [
+        3.3,
+        1.9743
+       ],
+       [
+        0.05,
+        1.9743
+       ]
+      ],
+      "thick_m": 0.02,
+      "material": "solar-cells",
+      "back": {
+       "material": "paint-smooth",
+       "colour": "#8e8f84"
+      },
+      "array": [
+       {
+        "n": 6,
+        "step": [
+         0,
+         1.5243,
+         0
+        ]
+       }
+      ]
+     },
+     {
+      "family": "lattice",
+      "rods": [
+       [
+        [
+         1.67,
+         0,
+         0
+        ],
+        [
+         1.67,
+         9.5457,
+         0
+        ]
+       ]
+      ],
+      "rod_m": 0.04,
+      "material": "truss-metal",
+      "colour": "#b5b3a8"
+     }
+    ],
+    "why": "photo-iss",
+    "flat": true
+   }
   },
   {
    "id": "iss-zvezda-wing",
@@ -6066,7 +6843,75 @@
    "year_src": "first flight",
    "credit": "roscosmos-iss",
    "check": "unverified",
-   "size_src": "29.7 m tip to tip across both wings"
+   "size_src": "29.7 m tip to tip across both wings",
+   "form": {
+    "format": "sse.form/1",
+    "size": {
+     "length_m": 3.35,
+     "radius_m": 0.05
+    },
+    "bodies": [
+     {
+      "family": "panel",
+      "outline": [
+       [
+        0.05,
+        0.5
+       ],
+       [
+        3.3,
+        0.5
+       ],
+       [
+        3.3,
+        2.0056
+       ],
+       [
+        0.05,
+        2.0056
+       ]
+      ],
+      "thick_m": 0.02,
+      "material": "solar-cells",
+      "back": {
+       "material": "paint-smooth",
+       "colour": "#8e8f84"
+      },
+      "array": [
+       {
+        "n": 8,
+        "step": [
+         0,
+         1.5556,
+         0
+        ]
+       }
+      ]
+     },
+     {
+      "family": "lattice",
+      "rods": [
+       [
+        [
+         1.67,
+         0,
+         0
+        ],
+        [
+         1.67,
+         12.8444,
+         0
+        ]
+       ]
+      ],
+      "rod_m": 0.04,
+      "material": "truss-metal",
+      "colour": "#b5b3a8"
+     }
+    ],
+    "why": "photo-iss",
+    "flat": true
+   }
   }
  ]
 }

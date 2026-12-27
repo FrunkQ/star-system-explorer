@@ -11895,6 +11895,30 @@
          "mass_in": "s2"
         },
         {
+         "key": "s2-e4",
+         "part": "lv-engine-aj10-190",
+         "on": "s2",
+         "place": "behind",
+         "radius_m": 0.58,
+         "length_m": 2.7,
+         "ring_m": 2.77,
+         "clock_deg": 39,
+         "sym": "s2-engines",
+         "mass_in": "s2"
+        },
+        {
+         "key": "s2-e5",
+         "part": "lv-engine-aj10-190",
+         "on": "s2",
+         "place": "behind",
+         "radius_m": 0.58,
+         "length_m": 2.7,
+         "ring_m": 2.77,
+         "clock_deg": 321,
+         "sym": "s2-engines",
+         "mass_in": "s2"
+        },
+        {
          "key": "s2-wing-r",
          "part": "lv-orbiter-wing",
          "on": "s2",

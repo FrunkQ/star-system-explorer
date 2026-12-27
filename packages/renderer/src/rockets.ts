@@ -12,6 +12,8 @@ export interface BellSet {
   radius_m?: number;
   length_m?: number;
   ring_m?: number;
+  /** Where each stands on its ring, when they are not spaced evenly from the top. */
+  clocks_deg?: number[];
 }
 
 export interface RocketStage {
@@ -106,7 +108,7 @@ export function rocketRecipe(rk: Rocket, palette: PartsPalette): { build: BuildR
     let e = 0;
     if (sets.some((x) => x.radius_m)) {
       for (const x of sets)
-        for (let i = 0; i < (partOf(x.engine) ? x.count : 0); i++) parts.push({ key: `${key}-e${++e}`, part: x.engine, on: key, place: "behind", radius_m: x.radius_m!, length_m: x.length_m!, ...(x.ring_m ? { ring_m: x.ring_m, clock_deg: (i * 360) / x.count } : {}), sym: `${sym}-engines`, mass_in: key });
+        for (let i = 0; i < (partOf(x.engine) ? x.count : 0); i++) parts.push({ key: `${key}-e${++e}`, part: x.engine, on: key, place: "behind", radius_m: x.radius_m!, length_m: x.length_m!, ...(x.ring_m ? { ring_m: x.ring_m, clock_deg: x.clocks_deg?.[i] ?? (i * 360) / x.count } : {}), sym: `${sym}-engines`, mass_in: key });
       return;
     }
     const n = sets.reduce((a, x) => a + (partOf(x.engine) ? x.count : 0), 0);

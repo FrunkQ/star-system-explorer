@@ -583,6 +583,8 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
       p.geometry = g;
     }
   for (const p of pieces) {
+    // A wing that lies flat across the ship's axis, its face along it (the four-wing X of ATV and Skylab's telescope).
+    if (q.part.shape.look === "flat") p.geometry.rotateY(Math.PI / 2);
     if (flat) {
       // One that is not the same above and below keeps its top up on the far side too.
       if (formed && q.roll_deg % 360 > 180) mirrored(p.geometry);

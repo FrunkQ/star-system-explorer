@@ -361,7 +361,7 @@ AFT = {"lv-saturn-v-cone": ("Saturn V S-IVB interstage", [[0, 1], [1, 0.6561]], 
 STANDS_ON = {"saturn-v": "lv-saturn-v-cone", "saturn-ib": "lv-saturn-ib-ring", "uprated-saturn-i": "lv-saturn-ib-ring"}
 # The bells at their own size, on the ring they stood on (metres).
 BELLS = {
-    "lv-stage-ov": [{"engine": "lv-engine-ssme", "count": 3, "ring_m": 1.5, "radius_m": 1.15, "length_m": 3.2}],
+    "lv-stage-ov": [{"engine": "lv-engine-ssme", "count": 3, "ring_m": 1.5, "radius_m": 1.15, "length_m": 3.2}, {"engine": "lv-engine-aj10-190", "count": 2, "clocks_deg": [39, 321], "ring_m": 2.77, "radius_m": 0.58, "length_m": 2.7}],
     "lv-stage-saturn-s-ic": [{"engine": "lv-engine-f-1", "count": 4, "ring_m": 4.62, "radius_m": 1.86, "length_m": 5.6}, {"engine": "lv-engine-f-1", "count": 1, "radius_m": 1.86, "length_m": 5.6}],
     "lv-stage-saturn-s-ii": [{"engine": "lv-engine-j-2", "count": 4, "ring_m": 2.67, "radius_m": 1.02, "length_m": 3.4}, {"engine": "lv-engine-j-2", "count": 1, "radius_m": 1.02, "length_m": 3.4}],
     "lv-stage-saturn-s-ivb": [{"engine": "lv-engine-j-2", "count": 1, "radius_m": 1.02, "length_m": 3.4}],

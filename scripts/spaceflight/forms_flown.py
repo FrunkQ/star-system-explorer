@@ -3,8 +3,10 @@ Falcon 9, Voyager and Hubble, and the station's modules. Read by forms.py, whose
 import math
 
 from form_kit import BLACK, RED, WHITE, around, band, bell, flag, form, hull, rods
+from forms_families import FAMILIES, SOURCES as FAMILY_SOURCES
 
 SOURCES = {
+    **FAMILY_SOURCES,
     "photo-shuttle": "NASA photographs ISS028-E-015111 and ISS028-E-015671 (Atlantis from the station, STS-135) and S130-E-012456 (Endeavour's payload bay), https://images.nasa.gov/details/iss028e015111 (public domain)",
     "photo-soyuz": "NASA photographs ISS072-E-000032 (Soyuz MS-25 leaving the station) and ISS014-E-19073 (Soyuz TMA-10 arriving), https://images.nasa.gov/details/iss072e000032 (public domain)",
     "photo-gemini": "NASA photographs S65-63197 and S65-63171, Gemini 7 seen from Gemini 6, https://images.nasa.gov/details/s65-63197 (public domain)",
@@ -34,9 +36,7 @@ def orbiter(marks=None):
     body = hull([(x, r, {"square": [0.3, 0.8 if x < 28 else 0.55], "off": [0, (off or [0])[0]]}) for x, r, *off in st], curved=True, material=BLANKET, ends=[TILES, None])
     pod = hull([(-1.2, 0.75), (-0.9, 1.05), (1.5, 1.2), (4.5, 1.1), (6.8, 0.45), (7.4, 0.1)], curved=True, at=[0, 1.75, 2.25], mirror="y", material=BLANKET, ends=[TILES, None])
     flap = hull([(-2.3, [2.4, 0.08], {"square": 0.9}), (0.1, [2.5, 0.22], {"square": 0.9})], at=[0, 0, -2.4], material=TILES)
-    # The small engines at each pod's end.
-    oms = hull([(-2.7, 0.58), (-2.1, 0.42), (-1.2, 0.15)], curved=True, at=[0, 1.75, 2.15], mirror="y", ends=["open", None], material="drive-metal")
-    return form(L, R, [body, pod, flap, oms], [
+    return form(L, R, [body, pod, flap], [
         # Black tiles beneath and round the nose, grey carbon at its tip, blankets and white tiles above.
         band(0, 0, 28.4, [115, 245], material=TILES), band(0, 28.4, 33.2, [82, 278], material=TILES), band(0, 33.2, 34.1, material="paint-smooth", colour=RCC),
         # The windscreen's black surround, six panes, and the two that look up.
@@ -65,6 +65,12 @@ def orbiter_fin():
 def ssme():
     b, d = bell(3.2, 1.15, 0.27, "drive-metal", colour="#4d4a48", chamber=0.7)
     return form(3.2, 1.15, [b, hull([(2.3, 0.3), (2.6, 0.5), (3.2, 0.55)], material="engine-batting")], [{"kind": "rib", "on": 0, "from": 0.05, "to": 2.1, "high_m": 0.025, "wide_m": 0.06, "n": 9}], "4.3 m long, 2.3 m across its mouth; a metre of it is inside the hull")
+
+
+def oms_engine():
+    # The Shuttle's small engine: it stands at its pod's end, which reaches 1.2 m behind the bulkhead it is counted from.
+    b, d = bell(2.7, 0.58, 0.15, "drive-metal", chamber=1.3)
+    return form(2.7, 0.58, [b, hull([(1.3, 0.15), (1.4, 0.24), (1.7, 0.24)], material="drive-metal")], d, "photo-shuttle")
 
 
 def external_tank():
@@ -339,7 +345,8 @@ def hubble():
 
 
 FORMS = {
-    "orbiter": orbiter, "lv-stage-ov": orbiter, "buran-fuselage": lambda: orbiter([]), "lv-orbiter-wing": orbiter_wing, "lv-orbiter-fin": orbiter_fin, "lv-engine-ssme": ssme,
+    **FAMILIES,
+    "orbiter": orbiter, "lv-stage-ov": orbiter, "buran-fuselage": lambda: orbiter([]), "lv-orbiter-wing": orbiter_wing, "lv-orbiter-fin": orbiter_fin, "lv-engine-ssme": ssme, "lv-engine-aj10-190": oms_engine,
     "lv-stage-et": external_tank, "lv-stage-srm-strap-on": booster,
     "cap-vostok": vostok_sphere, "svc-vostok": vostok_service, "cap-mercury": mercury, "cap-gemini": gemini_capsule, "svc-gemini": gemini_adapter,
     "soyuz-om": soyuz_orbital, "soyuz-dm": soyuz_descent, "soyuz-sm": soyuz_service,

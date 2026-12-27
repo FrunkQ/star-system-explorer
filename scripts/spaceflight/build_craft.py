@@ -129,6 +129,7 @@ GENERIC = [
     part("sf-step-cyl", "body, stepped", "shell", "lathe", 2, 1, profile=[[0, 1], [0.55, 1], [0.56, 0.6], [1, 0.6]], alone=True, why="a plain shape: a wide drum under a narrower one"),
     part("sf-flared-cyl", "body, flared", "shell", "lathe", 2, 1, profile=[[0, 1], [0.25, 0.6], [1, 0.6]], alone=True, why="a plain shape: a drum flaring out at its base"),
     part("sf-dome", "body, dome", "shell", "lathe", 2, 1, profile=[[0, 1], [0.4, 0.92], [0.75, 0.62], [1, 0.05]], alone=True, why="a plain shape"),
+    part("round-array", "round solar array", "solar", "panel", 3.7, 0.05, span=4.1, year=2013),
     # What clips on.
     part("sf-panel", "solar array wing", "solar", "panel", 1, 0.05, span=1,
          figures={"area_m2": {"v": 1.0, "unit": "m2", "src": "geometry", "mark": "derived", "why": "its length times its span, one face"}},
@@ -212,6 +213,12 @@ FAM_PARTS = [
     crew_part("cap-starliner", "Starliner capsule", 3.0, 2.28, [[0, 1], [0.1, 0.98], [0.85, 0.45], [1, 0.35]], 2019),
     crew_part("cap-orion", "Orion capsule", 3.3, 2.5, [[0, 0.98], [0.07, 1], [0.9, 0.3], [1, 0.28]], 2014),
     part("esm-orion", "Orion service module", "shell", "lathe", 4.0, 2.05, profile=[[0, 0.95], [0.03, 1], [1, 1]], year=2014, why=EST + "; the drum alone: the main engine is its own part"),
+    # The cargo ships that carry their own skins: the drum's size as their designs have always had it.
+    part("cygnus-service", "Cygnus service module", "shell", "lathe", 1.3, 1.5, year=2013),
+    crew_part("cygnus-cargo", "Cygnus cargo module", 6.4, 1.53, [[0, 0.95], [0.04, 1], [0.96, 1], [1, 0.6]], 2013),
+    crew_part("htv-body", "HTV (Kounotori)", 9.8, 2.2, [[0, 0.95], [0.04, 1], [0.96, 1], [1, 0.6]], 2009),
+    crew_part("atv-body", "ATV", 10.3, 2.25, [[0, 0.95], [0.04, 1], [0.96, 1], [1, 0.6]], 2008),
+    crew_part("tianzhou-body", "Tianzhou", 10.6, 1.675, [[0, 0.95], [0.04, 1], [0.96, 1], [1, 0.6]], 2017),
     crew_part("cyl-module", "pressurised cylinder module", 6.4, 1.53, [[0, 0.95], [0.04, 1], [0.96, 1], [1, 0.6]], 2013),
     crew_part("cap-tks", "TKS return capsule", 2.8, 1.36, [[0, 1], [0.08, 0.98], [0.6, 0.5], [1, 0.3]], 1976),
     crew_part("tks-module", "TKS-derived module (TKS, Zarya, Kvant-2, Kristall, Spektr, Priroda, Nauka)", 12.4, 2.175,
@@ -413,12 +420,12 @@ def family_designs():
     add("starliner", "Starliner", b, 2019, "The capsule on its service module, arrays on the service module's base.", structure_t=10.0, crew=4)
     b = B("Orion"); e = b.add("esm-orion", key="esm"); b.add("cap-orion", e, "front", key="cm"); b.panels(e, 4, 2.0, 7.0, along=0.4, start=45, sym="arrays", flat=True)
     add("orion", "Orion", b, 2014, "Orion's capsule on its European service module, with the four array wings in an X.", structure_t=16.0, crew=4)
-    b = B("Cygnus"); s = b.add("sf-cyl", key="svc", length_m=1.3, radius_m=1.5); b.add("cyl-module", s, "front", key="pcm", length_m=6.4, radius_m=1.53); b.panels(s, 2, 2.0, 3.7, sym="arrays")
-    add("cygnus", "Cygnus", b, 2013, "The pressurised cargo module on its service module and two round arrays (drawn square).", structure_t=7.5)
-    b = B("HTV"); b.add("cyl-module", key="htv", length_m=9.8, radius_m=2.2); add("htv", "HTV (Kounotori)", b, 2009, "A long drum, its arrays on its skin.", structure_t=10.5)
-    b = B("ATV"); s = b.add("cyl-module", key="atv", length_m=10.3, radius_m=2.25); b.panels(s, 4, 1.8, 8.0, along=0.12, start=45, sym="arrays", flat=True)
+    b = B("Cygnus"); s = b.add("cygnus-service", key="svc"); b.add("cygnus-cargo", s, "front", key="pcm"); [b.add("round-array", s, "hull", along=0.5, clock_deg=c, sym="arrays") for c in (90, 270)]
+    add("cygnus", "Cygnus", b, 2013, "The pressurised cargo module on its service module and two round arrays.", structure_t=7.5)
+    b = B("HTV"); b.add("htv-body", key="htv"); add("htv", "HTV (Kounotori)", b, 2009, "A long drum, its arrays on its skin.", structure_t=10.5)
+    b = B("ATV"); s = b.add("atv-body", key="atv"); b.panels(s, 4, 1.8, 8.0, along=0.12, start=45, sym="arrays", flat=True)
     add("atv", "ATV", b, 2008, "Europe's cargo ship: a drum with four array wings in an X at its stern.", structure_t=10.5)
-    b = B("Tianzhou"); s = b.add("cyl-module", key="tz", length_m=10.6, radius_m=1.675); b.panels(s, 2, 2.0, 6.0, along=0.15, sym="arrays")
+    b = B("Tianzhou"); s = b.add("tianzhou-body", key="tz"); b.panels(s, 2, 2.0, 6.0, along=0.15, sym="arrays")
     add("tianzhou", "Tianzhou", b, 2017, "China's cargo ship, two array wings at its stern.", structure_t=6.5)
     b = B("Qingzhou"); b.add("cyl-module", key="qz", length_m=6.0, radius_m=1.6); add("qingzhou", "Qingzhou", b, 2026, "A small cargo drum.", structure_t=4.0)
     b = B("TKS"); m = b.add("tks-module", key="fgb"); b.add("cap-tks", m, "front", key="va"); b.panels(m, 2, 3.0, 6.5, along=0.3, sym="arrays")
@@ -458,6 +465,8 @@ def family_designs():
         if main:
             for i, cl in enumerate([0, 120, 240]):
                 b.add("lv-engine-ssme", o, "behind", ring_m=1.5, clock_deg=cl, radius_m=1.15, length_m=3.2, sym="ssme")
+            for cl in (39, 321):
+                b.add("lv-engine-aj10-190", o, "behind", ring_m=2.77, clock_deg=cl, radius_m=0.58, length_m=2.7, sym="oms")
         add(id_, nm, b, yr, about, structure_t=78.0, crew=7 if main else None)
     b = B("Voyager"); v = b.add("voyager-bus", key="bus"); b.add("voyager-dish", v, "front", key="dish")
     add("voyager", "Voyager", b, 1977, "The ten-sided bus behind its dish, cameras on one arm, three nuclear generators on another, the magnetometer's boom trailing (drawn at its first 13 m).", structure_t=0.722, cls="probe")

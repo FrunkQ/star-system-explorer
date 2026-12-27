@@ -755,6 +755,12 @@ export function formPieces(f: PartForm, size: { length_m: number; radius_m: numb
         c.userData.metres = true;
         const by = fit.clone().multiply(m);
         c.applyMatrix4(by);
+        // Metres stay metres on a form stretched to its part: along the body, and across it.
+        const [along, across] = [new Vector3(), new Vector3()].map((v, a) => v.setFromMatrixColumn(by, a).length());
+        if (Math.abs(along! - 1) > 1e-6 || Math.abs(across! - 1) > 1e-6) {
+          const uv = c.attributes.uv!;
+          for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * along!, uv.getY(i) * across!);
+        }
         if (by.determinant() < 0) flip(c);
         all.set(k, [...(all.get(k) ?? []), { geometry: c, ...cover }]);
       }
