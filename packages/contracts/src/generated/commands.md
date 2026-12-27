@@ -2406,6 +2406,7 @@ TV10: change a construct's flight at `when_s` (design section 10): `cancel` drop
 | `when_s` | date (universe seconds) | required |  |
 | `to` | any JSON | optional |  |
 | `dry_run` | true or false | optional | Say what the change would do (for cancel: `does` and `risk`) and write nothing. |
+| `ship` | ship (a template id, or a Ship) | optional | The ship as held when the flight began (a NAV ship or template, as `flight_figures` takes): a cancel under way keeps what its burns have used, by the rocket law at its exhaust speed, and `tanks` in the reply says what is left. Without it the split is even by change of speed, and a tank the record never set is left alone. |
 | `writer` | text | optional |  |
 | `at_s` | date (universe seconds) | required |  |
 | `fixture` | text | optional |  |
@@ -3122,6 +3123,7 @@ Voyages between stars (V8 part 3): the cheapest chain of legs for one ship from 
 | argument | type | | what |
 |---|---|---|---|
 | `from` | text | required |  |
+| `drift` | StarDrift | optional | Between the stars only: the ship drifts here (`{at_pc, v_km_s}`, as `flight_now` gives them) and starts from there instead of `from`, which is then the star the search is centred on. It stops, turns and goes, or carries on where it already heads for the star; the first leg's `from` is empty and it keeps `leaves`. |
 | `to` | text | optional |  |
 | `home` | text | optional |  |
 | `ship` | ship (a template id, or a Ship) | required |  |

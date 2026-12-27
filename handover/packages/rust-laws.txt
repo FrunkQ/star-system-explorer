@@ -402,7 +402,6 @@ crates/sse-nav/src/flightplan.rs::pass_pair
 crates/sse-nav/src/flightplan.rs::solve_leg
 crates/sse-nav/src/flightplan.rs::spiral_at
 crates/sse-nav/src/flightplan.rs::spiral_sweep
-crates/sse-nav/src/flightplan.rs::torch_shape
 crates/sse-nav/src/ftl.rs::home_days
 crates/sse-nav/src/ftl.rs::lagrange
 crates/sse-nav/src/ftl.rs::norm
