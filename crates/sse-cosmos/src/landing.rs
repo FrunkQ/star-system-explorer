@@ -204,7 +204,7 @@ impl Gas {
         reach: f64,
         years: f64,
     ) -> [Left; 2] {
-        if self.looked % LOOK == 0 {
+        if self.looked.is_multiple_of(LOOK) {
             let kpc = 1.0 / speed.max(1.0);
             let pc2: [f64; BINS] = core::array::from_fn(|i| {
                 let (a, b) = (self.edges[i] * kpc, self.edges[i + 1] * kpc);
