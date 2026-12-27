@@ -360,7 +360,7 @@ For the Solar System the models are published series, which are long sums of sin
 |---|---|---|
 | The planets | the VSOP87 series (Bretagnon and Francou 1988, A&A 202, 309; fitted to DE200; no terms stated in its files) | about 1 arcsecond for Mercury to Mars over 4,000 years either side of J2000, for Jupiter and Saturn over 2,000 years, for Uranus and Neptune over 6,000 years |
 | The Moon | the ELP/MPP02 lunar theory (Chapront and Francou 2003, A&A 404, 735), cut to the terms that matter; the data files' terms are not yet read | under 3 arcsec and 2 km against DE406 over 3000 BC to AD 3000, under 0.03 arcsec and 30 m over two millennia near now. Eclipse times to about a minute near the present is my estimate from that, for RW17 to check |
-| The big moons of Jupiter and Saturn | IMCCE's L1 (Galilean moons, Lainey et al. 2007) and TASS 1.7 (Saturn), whose use is "SUBJECTED TO CONDITIONS" on a page that no longer exists (IMCCE became the Laboratoire Temps Espace in 2025), so mean orbits with their slow turning rates come first, and RW17 asks LTE | L1: "few hundreds of kilometers for the period [1970:2010]"; moon shadows and mutual events |
+| The big moons of Jupiter and Saturn | IMCCE's L1 (Galilean moons, Lainey et al. 2006) and TASS 1.7 (Saturn), whose use is "SUBJECTED TO CONDITIONS" on a page that no longer exists (IMCCE became the Laboratoire Temps Espace in 2025), so mean orbits with their slow turning rates come first, and RW17 asks LTE | L1: "few hundreds of kilometers for the period [1970:2010]"; moon shadows and mutual events |
 | Everything else | catalogue orbits at a date, as section 6.1 | decades |
 
 Three honest limits, each for the fudge register.

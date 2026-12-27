@@ -13,7 +13,7 @@ handover/packages/RK1-data/RK1-sources.md.
 
 SOURCES = {
     "nist-webbook-hydrazine": ("NIST Chemistry WebBook, SRD 69: hydrazine (phase change: Tboil 386.65 K, Tipton, Stone et al. 1989; Tfus 274.65 K, Lempe, Neuhaeuser et al. 1966; liquid enthalpy of formation 50.63 kJ/mol, Chase 1998)", None, "https://webbook.nist.gov/cgi/cbook.cgi?ID=C302012&Units=SI&Mask=7", "unverified"),
-    "nist-webbook-mmh": ("NIST Chemistry WebBook, SRD 69: methylhydrazine (Ttriple 220.79 K, Aston, Finke et al. 1951; liquid enthalpy of formation 54.14 kJ/mol, Cole and Gilbert 1951)", None, "https://webbook.nist.gov/cgi/cbook.cgi?ID=C60344&Units=SI&Mask=7", "unverified"),
+    "nist-webbook-mmh": ("NIST Chemistry WebBook, SRD 69: methylhydrazine (Ttriple 220.79 K, Aston, Fink et al. 1951; liquid enthalpy of formation 54.14 kJ/mol, Cole and Gilbert 1951)", None, "https://webbook.nist.gov/cgi/cbook.cgi?ID=C60344&Units=SI&Mask=7", "unverified"),
     "nist-webbook-udmh": ("NIST Chemistry WebBook, SRD 69: 1,1-dimethylhydrazine (Tboil 337.1 K, Weast and Grasselli 1989; Tfus 216 K, McMillan 1967; liquid enthalpy of formation 48.3 +- 3.6 kJ/mol, Donovan, Shomate and McBride 1960 as reanalysed by Cox and Pilcher 1970)", None, "https://webbook.nist.gov/cgi/cbook.cgi?ID=C57147&Units=SI&Mask=7", "unverified"),
     "nist-webbook-n2o4": ("NIST Chemistry WebBook, SRD 69: dinitrogen tetroxide (liquid enthalpy of formation -19.56 kJ/mol, Chase 1998, NIST-JANAF)", None, "https://webbook.nist.gov/cgi/cbook.cgi?ID=C10544726&Units=SI&Mask=7", "unverified"),
     "nist-webbook-h2o2": ("NIST Chemistry WebBook, SRD 69: hydrogen peroxide (Tfus 272.26 K, Cuthbertson, Matheson and Maass 1928)", None, "https://webbook.nist.gov/cgi/cbook.cgi?ID=C7722841&Units=SI&Mask=7", "unverified"),

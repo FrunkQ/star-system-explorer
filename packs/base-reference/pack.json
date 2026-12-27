@@ -9832,7 +9832,7 @@
           "src": "millot2018",
           "check": "unverified",
           "at_place": "70 to 180 GPa, below about 5000 K (reverberating shocks)",
-          "note": "Millot et al. 2018 quote about 150 S/cm on reverberating shocks at 70 to 180 GPa, against about 30 S/cm (3000 S/m) on the single-shock Hugoniot above 30 GPa and 2000 K, which rises from 0.1 S/cm at 10 GPa; Yakushev 1998 gives 2000 S/m at 75 GPa. Mostly ionic: the electronic part is under 100 S/cm below 200 GPa and 5000 K"
+          "note": "Millot et al. 2018 quote about 150 S/cm on reverberating shocks at 70 to 180 GPa, against about 30 S/cm (3000 S/m) on the single-shock Hugoniot above 30 GPa and 2000 K, which rises from 0.1 S/cm at 10 GPa; Yakushev et al. 2000 (doi:10.1134/1.559145) measure 1.2 to about 150 S/cm over 12 to 130 GPa in multistage shocks. Mostly ionic: the electronic part is under 100 S/cm below 200 GPa and 5000 K"
          }
         }
        },
@@ -25276,7 +25276,7 @@
     },
     {
      "id": "nist-webbook-mmh",
-     "text": "NIST Chemistry WebBook, SRD 69: methylhydrazine (Ttriple 220.79 K, Aston, Finke et al. 1951; liquid enthalpy of formation 54.14 kJ/mol, Cole and Gilbert 1951)",
+     "text": "NIST Chemistry WebBook, SRD 69: methylhydrazine (Ttriple 220.79 K, Aston, Fink et al. 1951; liquid enthalpy of formation 54.14 kJ/mol, Cole and Gilbert 1951)",
      "status": "unverified",
      "url": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C60344&Units=SI&Mask=7"
     },
