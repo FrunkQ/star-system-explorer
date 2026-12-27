@@ -42,7 +42,7 @@
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { savePref } from "../prefs.ts";
   import { SPACE_CSS, type WayFrame, type WayPlace } from "../../../renderer/src/index.ts";
-  import { REDUCED_FADE_S, ROOM_DIP_S, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, DEFAULT_GOOD, type RungAim, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, ROOM_DIP_S, aloneFrom, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, DEFAULT_GOOD, type RungAim, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -271,7 +271,7 @@
     if (!room || !frame || !plan || dipping) return;
     // It stands where it will first be seen from a while before it is: a screen shown on its last camera jumps.
     const c = roomShows ? roomCam(frame, roomEntry) : roomFirst > 0 && proper(roomFirst) && frame.entry === roomFirst - 1 && frame.width_m < 10 * starsEnd_m ? camAt(roomFirst) : null;
-    if (c && roomScreen === room.screenOf(c.rung)) untrack(() => room!.set(c));
+    if (c && roomScreen === room.screenOf(c.rung)) untrack(() => room!.set(c, aloneFrom(plan!, c.entry)));
   });
   const mayRead = (i: number) => opened.includes(i);
   const steps = $derived(plan && frame ? journeySteps(plan, frame) : []);

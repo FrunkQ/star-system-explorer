@@ -86,3 +86,5 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   decoration from the region's seed), within the kernel's radius and with its light kept whole.
   Before and after: project files `sse4/handover-screens/GZ7-screens/nebulae-round-and-swept.png` (round left, swept right;
   a long exposure above, the plain camera on an even band below).
+- **Two stars where there is one** (26.0 to 27.6 s, found on the PC in the merged code). The system's screen went over to the
+  kept view's look while the stars were still fading over it. It now waits until it is seen on its own (`aloneFrom`).
