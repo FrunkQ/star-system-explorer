@@ -2,8 +2,8 @@
 // leaves the GM's machine everything in it that names a thing is checked against what that role knows (the kernel's
 // `scene` for its audience, the one knowledge system), and a thing it does not know is left out. The same reads say in
 // words when a role would get next to nothing, so the Switchboard never says "Showing Samsa" of an empty picture.
-import { fact, type PlayerScene } from "./player-scene.ts";
-import { ORBIT_SCREEN, type LandingShow } from "./landing.ts";
+import { fact, subjectName, type PlayerScene } from "./player-scene.ts";
+import { landingTitle, ORBIT_SCREEN, type LandingShow } from "./landing.ts";
 import type { Shown, ShownPlace } from "./seat.ts";
 
 /** A scene as one audience is given it, or null while it is being read. */
@@ -26,6 +26,23 @@ export function maySee(look: Look, audience: string, scope: string, address: str
   return !has(gm, address) || has(own, address);
 }
 
+/**
+ * Does the name a landing's site goes by speak of something on that world this audience has not been shown? A site takes
+ * the name of what was picked there ("Sallow Wreck", "Beside Sallow Wreck", the set a pad is part of), so any name
+ * holding the other counts. Null while it is being asked.
+ */
+function siteTells(look: Look, audience: string, land: LandingShow): boolean | null {
+  const label = land.site?.label?.toLowerCase();
+  if (!label) return false;
+  const gm = look("gm", land.body);
+  const own = look(audience, land.body);
+  if (!gm || !own) return null;
+  return gm.subjects.some((s) => {
+    const name = subjectName(s).toLowerCase();
+    return !has(own, s.address) && !!name && (label.includes(name) || name.includes(label));
+  });
+}
+
 /** A send as one audience may have it: null while what it knows is being asked. */
 export function forAudience(s: Shown, audience: string, look: Look): Shown | null {
   if ("off" in s || audience === "gm") return s;
@@ -43,7 +60,8 @@ export function forAudience(s: Shown, audience: string, look: Look): Shown | nul
   const built = landing?.built?.filter((b) => ok(b.id));
   const worldOk = [s.selected, s.world, landing?.body].map(ok).every(Boolean);
   const cameraOk = ok(s.pose?.about);
-  if (asking) return null;
+  const tells = landing && worldOk ? siteTells(look, audience, landing) : false;
+  if (asking || tells === null) return null;
   if (!placeOk && !look(audience, s.scope)?.subjects.length) return { off: true };
   let out: ShownPlace = s;
   if (!placeOk) {
@@ -54,7 +72,15 @@ export function forAudience(s: Shown, audience: string, look: Look): Shown | nul
     // The words, the camera and whatever was said of the thing go with it; the place round it stays.
     const { title: _title, pose: _pose, world: _world, site: _site, air: _air, ship: _ship, landing: _landing, screen: _screen, photo: _photo, ...rest } = out;
     out = { ...rest, selected: null };
-  } else if (landing?.built && built!.length !== landing.built.length) out = { ...out, landing: { ...landing, built } as unknown as ShownPlace["landing"] };
+  } else if (landing) {
+    if (tells) {
+      // Named by where it is; the photograph's words may name it too.
+      const { photo: _photo, ...bare } = out;
+      const site = { ...landing.site, label: "" };
+      out = { ...bare, title: landingTitle({ ...landing, site }), landing: { ...(landing as object), site } as unknown as ShownPlace["landing"] };
+    }
+    if (built && built.length !== landing.built!.length) out = { ...out, landing: { ...(out.landing as object), built } as unknown as ShownPlace["landing"] };
+  }
   return out;
 }
 

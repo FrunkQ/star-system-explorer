@@ -22,6 +22,8 @@ secrets design (section 9). `PLACED_IS_KNOWN` in `ui-contract/src/by-hand.ts` is
 - `share.svelte.ts` checks every send for each role before it leaves (`ui-contract/src/players-see.ts` `forAudience`):
   selection, world, camera, landing and what stands round it. What the role does not know is left out; a place that is
   itself a secret shows a blank screen. While the kernel is being asked, a screen keeps what it had.
+- A landing at a hidden thing went out under its name ("Mars, landing at Sallow Wreck"). The site and the title now go by
+  latitude and longitude for a role that has not been shown it.
 - `ships_at` for players no longer names a hidden carrier or place a known ship is at. A data view chosen by a screen
   no longer lifts a GM-only thing.
 - A note, link, light or holding told to players is held back, or drops the name, where it is about a thing they have not
