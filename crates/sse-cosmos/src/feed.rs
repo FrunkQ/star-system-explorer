@@ -247,11 +247,8 @@ impl Member {
 
 /// The galaxy's state at a time (the history point at or before it).
 pub fn state_at(g: &Galaxy, t_gyr: f64) -> &GalaxyState {
-    g.history
-        .iter()
-        .take_while(|s| s.t_gyr <= t_gyr)
-        .last()
-        .unwrap_or(&g.history[0])
+    let k = g.history.partition_point(|s| s.t_gyr <= t_gyr);
+    &g.history[k.max(1) - 1]
 }
 
 /// Every member's galaxy and orbit in the host's potential, followed to

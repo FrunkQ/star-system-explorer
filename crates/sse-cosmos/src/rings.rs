@@ -63,8 +63,8 @@ pub struct RingParams {
     pub threshold_slope: f64,
     pub return_fraction: f64,
     /// Slow inward gas drift, km/s (Lacey and Fall 1985; Spitoni and Matteucci 2011
-    /// find about 1 km/s steepens the gradient as observed). Gas drifting out of the
-    /// innermost ring feeds the nucleus.
+    /// find about 1 km/s steepens the gradient as observed). Gas that
+    /// has drifted to the innermost ring stays there and makes stars.
     pub drift_kms: f64,
     /// Yields in solar units per solar mass of stars formed.
     pub yield_alpha: f64,
@@ -267,11 +267,14 @@ pub fn evolve(
     let dt = gal.step_gyr * every as f64;
     let unit = gal.ring_unit_kpc.max(0.1);
     let nr = p.rings.max(1) as usize;
-    let edges: Vec<f64> = (0..=nr)
+    let mut edges: Vec<f64> = (0..=nr)
         .map(|i| unit * p.inner_rd * m::pow(p.outer_rd / p.inner_rd, i as f64 / nr as f64))
         .collect();
     let mid: Vec<f64> = (0..nr).map(|i| m::sqrt(edges[i] * edges[i + 1])).collect();
-    // Area in pc^2 (for densities) and the infall profile weights.
+    // What lands inside the first ring's inner edge lies in it (below), so it
+    // is the disc's middle, not a hoop round a hole.
+    edges[0] = 0.0;
+    // Area in pc^2 (for densities).
     let area: Vec<f64> = (0..nr)
         .map(|i| m::PI * (edges[i + 1] * edges[i + 1] - edges[i] * edges[i]) * 1.0e6)
         .collect();
