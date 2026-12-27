@@ -909,6 +909,11 @@ pub(crate) fn fed_by(
         host: Arc::new(pot),
         light,
     };
+    // A galaxy whose past is known has a known spin too (its row's), so its gas
+    // turns by that until its companions' own orbits are known as well (GH7).
+    if !host.past.is_empty() {
+        return fed;
+    }
     let hot = crate::turning::of(c, gp, host, &fed, hs.seed).hot_turns();
     fed.galaxy = grow(Some(&|t| {
         let k = hot.partition_point(|h| h.0 <= t);
