@@ -36,6 +36,18 @@ SOURCES = {
     "gcat": "J. McDowell, General Catalog of Artificial Space Objects (GCAT), launch points and launch vehicles, CC-BY 4.0: https://planet4589.org/space/gcat",
     "wiki-baikonur": "Wikipedia, Baikonur Cosmodrome (coordinates of its pads): https://en.wikipedia.org/wiki/Baikonur_Cosmodrome",
     "wiki-plesetsk": "Wikipedia, Plesetsk Cosmodrome (coordinates of its pads): https://en.wikipedia.org/wiki/Plesetsk_Cosmodrome",
+    "wiki-vib": "Wikipedia, Vertical Integration Building: https://en.wikipedia.org/wiki/Vertical_Integration_Building",
+    "wiki-buran-runway": "Wikipedia, Baikonur Cosmodrome (sites 110, 112 and 251): https://en.wikipedia.org/wiki/Baikonur_Cosmodrome",
+    "globalsecurity-41": "GlobalSecurity, Complex 41 (the Vertical Integration Facility): https://www.globalsecurity.org/space/facility/ccas-lc-41.htm",
+    "nasa-39a-hangar": "NASA, SpaceX Work Continues on 39A Hangar (2015): https://blogs.nasa.gov/commercialcrew/2015/06/10/spacex-work-continues-on-39a-hangar",
+    "sfn-39a-hangar": "Spaceflight Now, Falcon Heavy rocket hangar rises at launch pad 39A (2015): https://spaceflightnow.com/2015/02/25/falcon-heavy-rocket-hangar-rises-at-pad-39a/",
+    "rsw-254": "A. Zak, RussianSpaceWeb, Site 254 (size of the orbiter hall): https://russianspaceweb.com/baikonur_energia_254.html",
+    "rsw-112": "A. Zak, RussianSpaceWeb, Site 112: https://russianspaceweb.com/baikonur_energia_112.html",
+    "jaxa-tnsc": "JAXA, Tanegashima Space Center layout (size of the assembly building): https://global.jaxa.jp/about/centers/tnsc/files/layout.pdf",
+    "esa-baf": "ESA, Ariane 5 final assembly building and the transfer to the pad: https://www.esa.int/ESA_Multimedia/Images/1998/01/Ariane-5_final_assembly_building",
+    "cgtn-jiuquan": "CGTN, China's first satellite launch centre (2022; the 93 m assembly building): https://news.cgtn.com/news/2022-08-28/This-is-China-s-first-satellite-launch-center-1cRzMizUAbm/index.html",
+    "cgtn-wenchang": "CGTN, China's tallest vehicle assembly building (2022; 99.4 m): https://news.cgtn.com/news/2022-08-26/This-is-China-s-tallest-vehicle-assembly-building-1cO7vfvIwve/index.html",
+    "nmf-wenchang": "National Maritime Foundation, China's Wenchang Satellite Launch Centre (the 2,800 m of rail): https://maritimeindia.org/chinas-wenchang-satellite-launch-centre-and-yuan-wang-rocket-transport-ships/",
     "lh2-sphere": "NASA, World's Largest Liquid Hydrogen Tank Nearing Completion (2022): https://ntrs.nasa.gov/citations/20220004276",
 }
 
@@ -230,6 +242,54 @@ def pads():
             old.model, old.reach = pad_model("deck", size), 2 * size
 
 
+# --- the best known halls, by the pads they serve ---------------------------------------------------------------------
+
+def pad_at(name, code):
+    p = next(p for p in PADS if p["site"] == name and code in p["names"])
+    return p["lat"], p["lon"]
+
+
+def hall(name, tid, title, pad, off, part, high, wide, day, about, src, why, turn=0, until=None, paint=WHITE, way=5.0, day_known=False):
+    """A hall beside a pad: how far off it stands east and north of it, and the way rockets take between the two."""
+    site(name)
+    at = pad_at(name, pad)
+    t = Thing(tid, title, beside(at, *off), day, about, src, KNOWN if day_known else GUESS, why)
+    t.put("hall", part, high, wide, turn=turn, paint=paint)
+    if until:
+        t.until = until
+    if way:
+        # From its door to the edge of the pad.
+        d = math.hypot(*off)
+        near = lambda m: beside(at, off[0] / d * m, off[1] / d * m)
+        t.ways.append({"kind": "road", "half_m": way, "points": [[round(v, 1) for v in metres(t.place, near(m))] for m in (d - wide / 2, 40)], "from": day})
+    return t
+
+
+def halls():
+    foot = 0.3048
+    # Cape Canaveral, and the hangar a later owner put across Kennedy's crawlerway.
+    hall("Kennedy Space Center", "ksc-pad-a-hangar", "39A hangar", "LC39A", (0, -330), "works-hangar", 22.0, 300 * foot / 1.31, "2015-09-01", "Where rockets are put together lying down, at the foot of the pad, across the way Saturn V once came up.",
+         "nasa-39a-hangar", "300 ft long and at the pad's south edge, as published; its width, height and opening day are ours", way=None)
+    hall("Cape Canaveral", "cc-vif-41", "Vertical Integration Facility", "SLC41", (0, -1800 * foot), "works-assembly", 292 * foot, 34.0, "2001-04-01", "Where Atlas V and then Vulcan are stacked standing up, before the short ride to the pad.",
+         "globalsecurity-41", "292 ft tall and 1,800 ft south of the pad, as published; its width is ours")
+    site("Cape Canaveral")
+    vib = Thing("cc-vib", "Vertical Integration Building", (28.4916, -80.5794), "1964-06-01", "Where Titan III and Titan IV were stacked, for a rail ride of kilometres to pads 40 and 41.", "wiki-vib", KNOWN, "240 ft tall; the days it opened and came down are known only to the year, and its width is ours")
+    vib.put("hall", "works-assembly", 240 * foot, 60.0, paint=PALE)
+    vib.until = "2006-07-01"
+    # Baikonur: the Moon rocket's halls, south of its pads.
+    hall("Baikonur", "baikonur-112", "Assembly hall 112", "LC110R", (-300, -3600), "works-hall", 48.0, 230.0, "1966-06-01", "Where the N1 Moon rocket was built, lying down, and later Energia. Part of its roof fell in 2002.",
+         "rsw-112", "its place south of the pads is known; the distance and its size are ours", turn=90, paint=PALE, way=9.0)
+    site("Baikonur")
+    ok = Thing("baikonur-254", "Buran hall 254", beside(pad_at("Baikonur", "LC110R"), 700, -3300), "1984-06-01", "Where the Buran orbiters were readied: 222 m long.", "rsw-254", GUESS, "its size is published; its place and its day are ours")
+    ok.put("hall", "works-hall", 34.0, 222.0 / 1.625, turn=90, paint=WHITE)
+    hall("Baikonur", "baikonur-2", "Assembly hall, site 2", "LC1", (-900, -1100), "works-hall", 26.0, 60.0, "1957-01-01", "Where Sputnik's rocket and Gagarin's were put together, a short way by rail from the pad.", "wiki-baikonur", "that it is there is known; its place and size are ours", paint=PALE, way=2.5)
+    # Kourou, Tanegashima, Jiuquan, Wenchang: the tall halls rockets leave standing up.
+    hall("Kourou", "kourou-baf", "Final Assembly Building", "ELA3", (1980, -1980), "works-assembly", 90.0, 60.0, "1995-06-01", "Where Ariane 5 got its cargo, 90 m tall inside a sea of forest.", "esa-baf", "90 m tall and 2.8 km from the pad, as published; which way it lies is ours", way=6.0)
+    hall("Tanegashima", "tanegashima-vab", "Vehicle Assembly Building", "Y2", (-300, 400), "works-assembly", 81.0, 64.0, "1999-06-01", "Two rockets can stand in here at once, behind some of the largest sliding doors in the world.", "jaxa-tnsc", "81 m tall and 64 m wide, as published; its place and day are ours", turn=90, way=6.0)
+    hall("Jiuquan", "jiuquan-vab", "Vertical assembly building", "LC921", (0, 1500), "works-assembly", 93.0, 60.0, "1998-06-01", "Every Chinese crew's rocket is stacked in here and rolls 1.5 km to the pad standing up.", "cgtn-jiuquan", "93 m tall and 1.5 km from the pad, as published; which way it lies and its day are ours", turn=90, way=10.0)
+    hall("Wenchang", "wenchang-501", "Assembly building 501", "LC101", (-1980, 1980), "works-assembly", 99.4, 62.0, "2014-06-01", "The tallest assembly building in China, for the heaviest Long March.", "cgtn-wenchang", "99.4 m tall and 2.8 km of rail from the pad, as published; which way it lies and its day are ours", way=10.0)
+
+
 # --- the pack --------------------------------------------------------------------------------------------------------
 
 def dump(doc):
@@ -239,6 +299,7 @@ def dump(doc):
 def build():
     kennedy()
     pads()
+    halls()
     assert len({t.id for t in ALL}) == len(ALL)
     files, index = {}, []
     for t in sorted(ALL, key=lambda t: (t.day, t.id)):

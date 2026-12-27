@@ -178,6 +178,16 @@
   "xichang-lc3": "assembly:pad-stand-60",
   "xichang-lc4": "assembly:pad-apron-20",
   "yasny-sh370-13": "assembly:pad-silo-40",
-  "yasny-sh370-11": "assembly:pad-silo-40"
+  "yasny-sh370-11": "assembly:pad-silo-40",
+  "ksc-pad-a-hangar": "assembly:ksc-pad-a-hangar",
+  "cc-vif-41": "assembly:cc-vif-41",
+  "cc-vib": "assembly:cc-vib",
+  "baikonur-112": "assembly:baikonur-112",
+  "baikonur-254": "assembly:baikonur-254",
+  "baikonur-2": "assembly:baikonur-2",
+  "kourou-baf": "assembly:kourou-baf",
+  "tanegashima-vab": "assembly:tanegashima-vab",
+  "jiuquan-vab": "assembly:jiuquan-vab",
+  "wenchang-501": "assembly:wenchang-501"
  }
 }

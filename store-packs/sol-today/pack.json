@@ -1,7 +1,7 @@
 {
   "format": "sse.pack/2",
   "id": "sse.sol-today",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "kind": [
     "universe"
   ],
@@ -12,6 +12,12 @@
     },
     {
       "id": "sse.spaceflight-parts",
+      "range": "^0.1"
+    }
+  ],
+  "suggests": [
+    {
+      "id": "sse.space-centres",
       "range": "^0.1"
     }
   ],

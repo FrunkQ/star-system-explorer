@@ -1,0 +1,22 @@
+{
+ "construct": "ksc-pad-a-hangar",
+ "name": "39A hangar",
+ "about": "Where rockets are put together lying down, at the foot of the pad, across the way Saturn V once came up.",
+ "gcat": "ksc-pad-a-hangar",
+ "pieces": [
+  {
+   "from_s": 494380800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.605332,
+    "lon_deg": -80.6041
+   },
+   "mark": "estimated",
+   "src": "nasa-39a-hangar",
+   "writer": "pack",
+   "why": "300 ft long and at the pad's south edge, as published; its width, height and opening day are ours"
+  }
+ ],
+ "events": []
+}

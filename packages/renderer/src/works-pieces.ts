@@ -288,7 +288,7 @@ export function worksPieces(r: MassRoom): Piece[] {
         for (let k = 0; k < 4; k++) face(m - wide + (k * wide) / 2 + rib, m - wide + ((k + 1) * wide) / 2 - rib, 0.3, foot, 2 * rib, k % 2 ? "light" : undefined);
         for (let k = 0; k < 7; k++) face(m - slim, m + slim, foot + (k / 7) * (head - foot) + rib, foot + ((k + 1) / 7) * (head - foot), 2 * rib, k % 2 ? "light" : undefined);
         // A door for people, at a person's size.
-        face(m + wide + 5, m + wide + 6.2, 0, 2.3, 2 * rib + 0.05, "dark");
+        face(m + wide + Math.min(5, 0.07 * h), m + wide + Math.min(5, 0.07 * h) + 1.2, 0, 2.3, 2 * rib + 0.05, "dark");
       }
     }
     // On its roof: the cranes' housings and the vents that change its air.

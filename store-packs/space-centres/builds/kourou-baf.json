@@ -1,0 +1,42 @@
+{
+ "format": "sse.assembly/1",
+ "id": "kourou-baf",
+ "name": "Final Assembly Building",
+ "about": "Where Ariane 5 got its cargo, 90 m tall inside a sea of forest.",
+ "sources": {
+  "esa-baf": "ESA, Ariane 5 final assembly building and the transfer to the pad: https://www.esa.int/ESA_Multimedia/Images/1998/01/Ariane-5_final_assembly_building"
+ },
+ "elements": [
+  {
+   "key": "hall",
+   "part": "works-assembly",
+   "placements": [
+    {
+     "from": "1995-06-01",
+     "length_m": 90.0,
+     "radius_m": 30.0,
+     "paint": "#DCDDD8"
+    }
+   ],
+   "src": "esa-baf",
+   "mark": "estimated"
+  }
+ ],
+ "ways": [
+  {
+   "kind": "road",
+   "half_m": 6.0,
+   "points": [
+    [
+     -21.2,
+     21.2
+    ],
+    [
+     -1951.8,
+     1951.8
+    ]
+   ],
+   "from": "1995-06-01"
+  }
+ ]
+}

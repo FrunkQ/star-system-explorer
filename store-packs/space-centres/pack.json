@@ -35,6 +35,18 @@
     "J. McDowell, General Catalog of Artificial Space Objects (GCAT), launch points and launch vehicles, CC-BY 4.0: https://planet4589.org/space/gcat",
     "Wikipedia, Baikonur Cosmodrome (coordinates of its pads): https://en.wikipedia.org/wiki/Baikonur_Cosmodrome",
     "Wikipedia, Plesetsk Cosmodrome (coordinates of its pads): https://en.wikipedia.org/wiki/Plesetsk_Cosmodrome",
+    "Wikipedia, Vertical Integration Building: https://en.wikipedia.org/wiki/Vertical_Integration_Building",
+    "Wikipedia, Baikonur Cosmodrome (sites 110, 112 and 251): https://en.wikipedia.org/wiki/Baikonur_Cosmodrome",
+    "GlobalSecurity, Complex 41 (the Vertical Integration Facility): https://www.globalsecurity.org/space/facility/ccas-lc-41.htm",
+    "NASA, SpaceX Work Continues on 39A Hangar (2015): https://blogs.nasa.gov/commercialcrew/2015/06/10/spacex-work-continues-on-39a-hangar",
+    "Spaceflight Now, Falcon Heavy rocket hangar rises at launch pad 39A (2015): https://spaceflightnow.com/2015/02/25/falcon-heavy-rocket-hangar-rises-at-pad-39a/",
+    "A. Zak, RussianSpaceWeb, Site 254 (size of the orbiter hall): https://russianspaceweb.com/baikonur_energia_254.html",
+    "A. Zak, RussianSpaceWeb, Site 112: https://russianspaceweb.com/baikonur_energia_112.html",
+    "JAXA, Tanegashima Space Center layout (size of the assembly building): https://global.jaxa.jp/about/centers/tnsc/files/layout.pdf",
+    "ESA, Ariane 5 final assembly building and the transfer to the pad: https://www.esa.int/ESA_Multimedia/Images/1998/01/Ariane-5_final_assembly_building",
+    "CGTN, China's first satellite launch centre (2022; the 93 m assembly building): https://news.cgtn.com/news/2022-08-28/This-is-China-s-first-satellite-launch-center-1cRzMizUAbm/index.html",
+    "CGTN, China's tallest vehicle assembly building (2022; 99.4 m): https://news.cgtn.com/news/2022-08-26/This-is-China-s-tallest-vehicle-assembly-building-1cO7vfvIwve/index.html",
+    "National Maritime Foundation, China's Wenchang Satellite Launch Centre (the 2,800 m of rail): https://maritimeindia.org/chinas-wenchang-satellite-launch-centre-and-yuan-wang-rocket-transport-ships/",
     "NASA, World's Largest Liquid Hydrogen Tank Nearing Completion (2022): https://ntrs.nasa.gov/citations/20220004276",
     "Models: our own, from the base maker's parts. No logos or insignia are drawn."
    ],
@@ -49,9 +61,17 @@
    },
    "builds": {
     "assemblies": [
+     "builds/baikonur-112.json",
+     "builds/baikonur-2.json",
+     "builds/baikonur-254.json",
+     "builds/cc-vib.json",
+     "builds/cc-vif-41.json",
+     "builds/jiuquan-vab.json",
+     "builds/kourou-baf.json",
      "builds/ksc-lcc.json",
      "builds/ksc-opf-3.json",
      "builds/ksc-opf.json",
+     "builds/ksc-pad-a-hangar.json",
      "builds/ksc-pad-a-lh2.json",
      "builds/ksc-pad-a-lox.json",
      "builds/ksc-pad-a.json",
@@ -75,7 +95,9 @@
      "builds/pad-stand-40.json",
      "builds/pad-stand-50.json",
      "builds/pad-stand-60.json",
-     "builds/pad-stand-75.json"
+     "builds/pad-stand-75.json",
+     "builds/tanegashima-vab.json",
+     "builds/wenchang-501.json"
     ]
    }
   }
