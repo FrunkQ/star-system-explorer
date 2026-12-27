@@ -18,12 +18,12 @@ const [out, root, only] = [arg("out"), resolve(arg("root", ".")), arg("only")];
 const [width, height] = arg("size", "1280x720").split("x").map(Number);
 const shots = JSON.parse(readFileSync(arg("shots"), "utf8"));
 const json = (p) => JSON.parse(readFileSync(join(root, p), "utf8"));
-const FLOWN = "store-packs/spaceflight-parts/builds";
 const packs = {
   parts: json("packs/base-parts/pack.json"),
   ships: json("packs/base-ships/pack.json"),
   stack: [json("packs/base-parts/pack.json"), ...readdirSync(join(root, "store-packs")).filter((p) => existsSync(join(root, "store-packs", p, "pack.json"))).map((p) => json(`store-packs/${p}/pack.json`)).filter((p) => p.provides?.other?.designs || p.provides?.other?.palette)],
-  held: ["craft-parts.json", "parts.json"].flatMap((f) => json(`${FLOWN}/${f}`).parts),
+  // The parts the historic craft's packs keep in files of their own.
+  held: readdirSync(join(root, "store-packs")).map((p) => `store-packs/${p}/builds`).filter((d) => existsSync(join(root, d))).flatMap((d) => readdirSync(join(root, d)).flatMap((f) => json(`${d}/${f}`).parts ?? [])),
 };
 const dir = mkdtempSync(join(tmpdir(), "craft-"));
 await build({ root: join(root, "scripts/trailer/craft"), base: "./", logLevel: "error", build: { outDir: dir, emptyOutDir: true, chunkSizeWarningLimit: 8000 } });
