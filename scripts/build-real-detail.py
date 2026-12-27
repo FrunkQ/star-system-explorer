@@ -4,17 +4,18 @@
 A world's globe files (`build-real-ground.py`) cover every tile down to a coarse level. A detail patch adds finer
 levels over one round area only: at each level below the globe's finest, just the tiles that meet the area and their
 parents, in the same SRG1 format, each tile still stored against its parent's prediction. The kernel reads the patch
-inside the area named in the world's `ground.json` entry (`detail_area`) and blends it into the globe across the
+inside the area named with it in the world's `ground.json` entry (one of its `patches`) and blends it into the globe across the
 area's outer ring; everywhere else the world is unchanged.
 
 The source is a folder of Web Mercator GeoTIFF tiles (AWS Terrain Tiles, `geotiff/{z}/{x}/{y}.tif`) covering the
 area with a margin. Where a tile reaches past the source, it keeps its parent's prediction (a zero residual).
 
 Usage:
-    build-real-detail.py <world> <globe_dir> <radius_m> <last_level> <lat> <lon> <area_m> <tiles_dir> <out_dir>
+    build-real-detail.py <world> <globe_dir> <radius_m> <last_level> <lat> <lon> <area_m> <tiles_dir> <out_dir> [name] [shore]
 
 `globe_dir` holds `<world>-L*.srg`, the globe files the patch hangs from (decoded here, so the parents are exactly
-the kernel's). `area_m` is the area's outer radius; tiles are packed wherever they meet it.
+the kernel's). `area_m` is the area's outer radius; tiles are packed wherever they meet it. `name` tells
+one patch's files from another's (default `detail`); `shore` keeps every place on its own side of sea level.
 Needs numpy, scipy and rasterio (scratch tooling only; nothing here runs in the app).
 """
 import glob
@@ -73,7 +74,8 @@ class Mercator:
         ds = [rasterio.open(p) for p in sorted(glob.glob(os.path.join(folder, "*.tif")))]
         if not ds:
             raise SystemExit(f"no tiles in {folder}")
-        a, t = merge(ds)
+        # The finest tiles are 32-bit floats whose stated no-data value their own type cannot hold.
+        a, t = merge(ds, nodata=-32768)
         self.a = a[0].astype(np.float64)
         self.t = t
         self.cache = {}
@@ -108,7 +110,12 @@ def tile_meets(face, level, tx, ty, centre, cos_r):
     return bool((np.tensordot(centre, d, 1) >= cos_r).any())
 
 
-def build(world, globe_dir, radius_m, last, lat, lon, area_m, tiles_dir, out):
+def shored(h):
+    """Heights beside a sea rounded away from its level, so a whole-metre step neither drowns a marsh nor fills a lagoon."""
+    return np.where(h < 0, np.minimum(np.round(h), -1), np.maximum(np.round(h), 1))
+
+
+def build(world, globe_dir, radius_m, last, lat, lon, area_m, tiles_dir, out, name="detail", shore=False):
     files = sorted(glob.glob(os.path.join(globe_dir, f"{world}-L*.srg")),
                    key=lambda p: int(p.rsplit("-L", 1)[1].split(".")[0]))
     parents = {}
@@ -138,19 +145,20 @@ def build(world, globe_dir, radius_m, last, lat, lon, area_m, tiles_dir, out):
             la, lo = g.tile_dirs(face, level, tx, ty)
             pred = g.predict(parents[(face, tx // 2, ty // 2)], (tx % 2) * S, (ty % 2) * S)
             h, inside = src.sample(la, lo, sp)
+            h = shored(h) if shore else h
             steps = np.where(inside, np.round((np.clip(h, -32000, 32000) - pred) / q), 0).astype(np.int64)
             tiles[(face, tx, ty)] = pred + steps * q
             blob = g.encode(steps)
             index.append(struct.pack("<BBHHI", face, 0, tx, ty, len(blob)))
             payload.append(blob)
         data = b"SRG1" + struct.pack("<BBHHI", 1, level, S, q, len(index)) + b"".join(index) + b"".join(payload)
-        name = os.path.join(out, f"{world}-detail-L{level}.srg")
-        with open(name, "wb") as f:
+        path = os.path.join(out, f"{world}-{name}-L{level}.srg")
+        with open(path, "wb") as f:
             f.write(data)
-        print(f"{name}: {len(index)} tiles, {len(data) / 1024:.0f} KiB, spacing {sp:.0f} m, step {q} m, "
+        print(f"{path}: {len(index)} tiles, {len(data) / 1024:.0f} KiB, spacing {sp:.0f} m, step {q} m, "
               f"highest {max(int(t[1:-1, 1:-1].max()) for t in tiles.values())} m", file=sys.stderr)
         sums.append(int(sum(int(t.sum()) for t in tiles.values())))
-        names.append(name)
+        names.append(path)
         parents = tiles
     return names, sums
 
@@ -160,5 +168,6 @@ if __name__ == "__main__":
     if len(a) < 9:
         print(__doc__)
         sys.exit(2)
-    names, sums = build(a[0], a[1], float(a[2]), int(a[3]), float(a[4]), float(a[5]), float(a[6]), a[7], a[8])
+    names, sums = build(a[0], a[1], float(a[2]), int(a[3]), float(a[4]), float(a[5]), float(a[6]), a[7], a[8],
+                        a[9] if len(a) > 9 else "detail", "shore" in a[10:])
     print(json.dumps({"files": names, "sums": sums}))
