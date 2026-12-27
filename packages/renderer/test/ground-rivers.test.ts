@@ -33,6 +33,14 @@ function setup(over: Partial<ClipmapSetup> = {}): ClipmapSetup {
   return { seed: seedOf("sol/earth"), tiles: flatTiles(face, ((u + 1) / 2) * N0, ((v + 1) / 2) * N0, 60), level: LEVEL, samples: S, spacing_m: SPACING, radius_m: R, site: SITE, n: 31, levels: 6, beyond: () => ({ z: GROUND, cover: 0, material: 4, albedo: 0.15 }), detail: {}, ...over };
 }
 
+/** Which way each triangle of a flat sheet faces: up is positive. */
+const facing = (m: { positions: Float32Array; indices: Uint32Array }) =>
+  Array.from({ length: m.indices.length / 3 }, (_, t) => {
+    const [a, b, c] = [0, 1, 2].map((k) => m.indices[t * 3 + k]! * 3) as [number, number, number];
+    const p = m.positions;
+    return (p[b]! - p[a]!) * (p[c + 1]! - p[a + 1]!) - (p[b + 1]! - p[a + 1]!) * (p[c]! - p[a]!);
+  });
+
 /** A straight river running east through the site: lat fixed, lon from west to east. */
 function eastward(state: River["state"], over: Partial<RiverVertex> = {}): River {
   const dlon = 400 / ((R * Math.cos((SITE.lat * Math.PI) / 180) * Math.PI) / 180);
@@ -71,6 +79,7 @@ test("the water is a ribbon at its surface carrying the flow; ice is dry and whi
   assert.deepEqual([m.flow[0], m.flow[1], Math.round(m.flow[2]! * 10) / 10], [1, 0, 1.3]);
   // 0.55 of the water's 60 m either side of the line.
   assert.ok(Math.abs(Math.abs(m.positions[10 * 3 + 1]!) - 33) < 0.5);
+  assert.ok(facing(m).every((a) => a > 0), "it faces the sky: a sheet facing down is never drawn");
   const ice = riverMesh([eastward("frozen")], local, R, 9.8)!;
   assert.ok(ice.wet.every((w) => w === 0) && ice.flow.every((f) => f === 0) && ice.albedo[0]! > 0.5);
   assert.equal(riverMesh([eastward("dry", { width_m: 0, depth_m: 0, speed_m_s: 0 })], local, R, 9.8), null);

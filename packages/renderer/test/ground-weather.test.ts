@@ -1,7 +1,7 @@
 // The weather over the ground view (WX1): the kernel's cloud and falling drops as the shaders take them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cloudLetsThrough, deckExposure, deckPattern, deckSeen, DECK_N, groundWeather, landing, shellsAt, SHELLS, splashLasts, underDeck, wetAlbedo, wetness, type FallsHere } from "../src/ground-weather.ts";
+import { airUnderDeck, cloudLetsThrough, deckExposure, deckPattern, deckSeen, DECK_N, groundWeather, landing, shellsAt, SHELLS, splashLasts, underDeck, UNDER_N, wetAlbedo, wetness, type FallsHere } from "../src/ground-weather.ts";
 import { groundAir } from "../src/ground-air.ts";
 import type { PlaceWeather } from "../../ui-contract/src/index.ts";
 
@@ -40,7 +40,9 @@ test("the meter sees the cloud's tops from above, its underside from below, and 
   assert.ok(above([0, 0, -1]).hides > 0.99 && above([0, 0, 1]).hides === 0);
   const under = deckSeen(air, w, 0.5, 2, 0)!;
   assert.ok(under([0, 0, 1]).hides > 0.99 && under([0, 0, -1]).hides === 0);
-  assert.ok(Math.abs(under([0, 0, 1]).L / under([0, 0, 1e-9]).L - 3) < 1e-6, "three times as bright overhead");
+  // With no air between, the cloud's own shape: three times as bright overhead.
+  const bare = deckSeen(groundAir(null, 6.371e6), w, 0.5, 2, 0)!;
+  assert.ok(Math.abs(bare([0, 0, 1]).L / bare([0, 0, 1e-9]).L - 3) < 1e-6);
 });
 
 test("a thick cloud lets through about a fifth of the light, a thin one nearly all", () => {
@@ -87,4 +89,69 @@ test("a splash hangs longer where gravity is weak", () => {
   assert.ok(Math.abs(splashLasts(0.03, 9.81) - 0.156) < 0.002);
   assert.ok(splashLasts(0.03, 1.35) > 2.5 * splashLasts(0.03, 9.81));
   assert.ok(Math.abs(landing(rain) - 627) < 1);
+});
+
+/** The share of light coming down out of a cloud's underside that lands below a slab, by following photons: even scattering, none lost, the cloud sending back `back` of what comes up. */
+function photons(depth: number, back: number, n = 40000): number {
+  let seed = 7;
+  const rnd = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  let down = 0;
+  for (let i = 0; i < n; i++) {
+    let t = 0;
+    let mu = Math.sqrt(1 - rnd()); // depth below the cloud, and the cosine down
+    for (;;) {
+      t += -Math.log(1 - rnd()) * mu;
+      if (t >= depth) {
+        down++;
+        break;
+      }
+      if (t < 0) {
+        if (rnd() >= back) break;
+        t = 0;
+        mu = Math.sqrt(1 - rnd());
+      } else mu = 2 * rnd() - 1;
+    }
+  }
+  return down / n;
+}
+
+test("HZ2: light under a deck falls through the air below it as a photon count says, however deep", () => {
+  const R = 6.05e6;
+  const deck = { cover: 1, base_m: 44e3, top_m: 60e3, lift_m: 44e3, optical_depth: 30 };
+  const soaks = cloudLetsThrough(30);
+  const H = 15.9e3;
+  for (const depth of [0.2, 2, 8]) {
+    const beta = depth / ((H / R) * (1 - Math.exp(-44e3 / H)));
+    const u = airUnderDeck(groundAir({ beta: [beta, beta, beta], scale_height: H / R }, R), deck, 0);
+    const counted = soaks * photons(depth, 1 - soaks);
+    assert.ok(Math.abs(u.ground[1] / counted - 1) < 0.08, `${depth}: ${u.ground[1]} against ${counted}`);
+    // The sky seen from the ground, summed over the hemisphere, is the light that lands on it.
+    let sum = 0;
+    for (let i = 0; i < 400; i++) {
+      const mu = (i + 0.5) / 400;
+      const x = Math.sqrt(mu) * (UNDER_N - 1);
+      const j = Math.min(UNDER_N - 2, Math.floor(x));
+      const read = (t: Float32Array) => t[j * 3 + 1]! * (1 - x + j) + t[j * 3 + 4]! * (x - j);
+      sum += (2 * Math.PI * mu * (read(u.glow) + (read(u.through) * u.base[1] * 3 * (2 * mu + 1)) / (7 * Math.PI))) / 400;
+    }
+    assert.ok(Math.abs(sum / u.ground[1] - 1) < 0.12, `${depth}: sky ${sum}, ground ${u.ground[1]}`);
+  }
+});
+
+test("HZ2: Venus's sky from the ground is her air's colour and not her clouds'; under Earth's rain cloud little moves", () => {
+  const venus = groundAir({ beta: [2635, 6240, 15570], scale_height: 15.9e3 / 6.05e6, haze: { tau: 0.3, albedo: [0.9993, 0.9972, 0.9375], g: 0.7 } }, 6.05e6);
+  const v = airUnderDeck(venus, { cover: 1, base_m: 43.8e3, top_m: 59.75e3, lift_m: 43.8e3, optical_depth: 30 }, 2);
+  const up = (UNDER_N - 1) * 3;
+  assert.ok(v.through[up + 1]! < 1e-3, "the cloud itself is hidden");
+  assert.ok(v.glow[up]! > 1.5 * v.glow[up + 1]! && v.glow[up + 1]! > 1.5 * v.glow[up + 2]!, `orange: ${[...v.glow.slice(up)]}`);
+  assert.ok(v.ground[0] > 1.5 * v.ground[1], `${v.ground}`);
+  const earth = groundAir({ beta: [37, 86, 211], scale_height: 8e3 / 6.371e6 }, 6.371e6);
+  const e = airUnderDeck(earth, { cover: 1, base_m: 1000, top_m: 5000, lift_m: 1000, optical_depth: 20 }, 2);
+  for (const c of [0, 1, 2]) assert.ok(Math.abs(e.ground[c]! / cloudLetsThrough(20) - 1) < 0.03, `${e.ground}`);
+  assert.ok(e.through[up + 2]! > 0.95);
 });
