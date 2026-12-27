@@ -16,18 +16,20 @@
   import type { Arrive, Landmark, LivingLook, NavShip, Part, PartsPalette, PlacedLight, ShipNeeds, ShipState, SurfaceTile, ViewPort } from "../../../ui-contract/src/index.ts";
   import { exposureScale, meteredAt, nextLightId, onGround } from "../../../ui-contract/src/index.ts";
   import { keepNear, nearFloor, nearTiles } from "../../body/src/finer-tiles.ts";
-  import type { StainHue } from "../../../renderer/src/index.ts";
+  import type { GroundOptics, StainHue } from "../../../renderer/src/index.ts";
   // The world's map tiles (a second or so) and its landmarks, kept per world for the page's life.
   const globes = new Map<string, SurfaceTile[]>();
   /** What stains each world's ground (TRUE4), coloured from the sheet, kept with its globe for the finer patches. */
   const stainsOf = new Map<string, StainHue[]>();
+  /** Each world's measured ground rows from the sheet, kept beside them: its finer patches wear the globe's own colours. */
+  const opticsOf = new Map<string, GroundOptics>();
   const marks = new Map<string, Landmark[]>();
 </script>
 
 <script lang="ts">
   import { untrack } from "svelte";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
-  import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, showerOver, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf } from "../../../renderer/src/index.ts";
+  import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, showerOver, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
   import { spanWords } from "../../../ui-contract/src/index.ts";
@@ -135,6 +137,8 @@
   /** A world with no ground: the view goes down into its air instead of landing. */
   let inside = $state<{ system: string; body: string; label: string; day: number; first: Json } | null>(null);
   let gen = 0;
+  /** The key this world's colours are kept under (`stainsOf`, `opticsOf`, `globes`): its picture key with it, so the finer ground must ask by the same one. */
+  let coloursKey = "";
   /** The world's map as it is today: what a date's map is laid from. */
   let tilesNow: SurfaceTile[] | null = null;
   /**
@@ -184,8 +188,10 @@
       if (r.readMatter && record !== undefined) stainsOf.set(key, await readStains(r as MatterReader, record));
       // A sea coloured by its own liquid's optics from the kernel (liquid-optics.ts); clear where the sheet has none.
       const wet = liquidOf(record, sub.address);
-      const laid = await grown(reads, sys, sub.address, withLiquid(r.readMatter ? stainTiles(withGround(t.tiles, await readGroundOptics(r as MatterReader, groundRowsOf(record, sub.address))), stainsOf.get(key) ?? []) : t.tiles.map((x) => softenGround(x)), wet));
+      if (r.readMatter) opticsOf.set(key, await readGroundOptics(r as MatterReader, groundRowsOf(record, sub.address)));
+      const laid = await grown(reads, sys, sub.address, withLiquid(r.readMatter ? stainTiles(withGround(t.tiles, opticsOf.get(key)!), stainsOf.get(key) ?? []) : t.tiles.map((x) => softenGround(x)), wet));
       if (g !== gen) return;
+      coloursKey = key;
       globes.set(key, laid);
       tilesNow = laid;
       tiles = laid;
@@ -874,8 +880,10 @@
         continue;
       }
       if (!r.tiles.length) return r.refused[0]?.why ?? "no tiles";
-      // The finer ground stained as the globe it sits in (TRUE4), and stood on the lump (RW16a).
-      const near = await grownNear(reads!, system, sub.address, withLiquid(stainTiles(r.tiles, stainsOf.get(`${system}|${sub.address}`) ?? []), liquidOf(undefined, sub.address)), growsUnder(grows));
+      // The finer ground in the globe's own colours (the sheet's measured rows, then what stains it, TRUE4), and stood on
+      // the lump (RW16a).
+      const optics = opticsOf.get(coloursKey);
+      const near = await grownNear(reads!, system, sub.address, withLiquid(optics ? stainTiles(withGround(r.tiles, optics), stainsOf.get(coloursKey) ?? []) : r.tiles, liquidOf(undefined, sub.address)), growsUnder(grows));
       const laid = near.tiles;
       keep?.(laid, near.look);
       return readPatch(laid, site!.lat, site!.lon, w.radius_m, half, nFor(laid[0]!.spacing_m), seaZ(), w.figure ? smallBodyShape(w.figure, sub.address).mean : undefined);
@@ -2243,7 +2251,7 @@
           beyond: (d) => {
             const [x, y] = local(d);
             const g = patchPoint(Math.abs(x) < nr.half_m && Math.abs(y) < nr.half_m ? nr : nm && Math.abs(x) < nm.half_m && Math.abs(y) < nm.half_m ? nm : nf, x, y);
-            return { z: g.cover !== 0 ? g.z - g.depth : g.z, cover: g.cover, material: g.material, albedo: g.albedo, ...(g.plants ? { plants: g.plants } : {}) };
+            return { z: g.cover !== 0 ? g.z - g.depth : g.z, cover: g.cover, material: g.material, albedo: g.albedo, ...(g.bare ? { bare: g.bare } : {}), ...(g.plants ? { plants: g.plants } : {}) };
           },
           detail: { roughness_m: charPending ? 0 : roughness },
           air: (worldNow!.pressure_bar ?? 0) > 0,
@@ -2326,18 +2334,38 @@
           if (Math.hypot(sd.mesh.positions[i]!, sd.mesh.positions[i + 1]!) <= sinkR) lowZ = Math.min(lowZ, sd.mesh.positions[i + 2]!);
     // And below the floor of anything dug here, or that the tools could dig next.
     lowZ -= builtDeep * DEEP_STEP;
+    const bakedHalf = clip ? ((n - 1) / 2) * nr.spacing_m : 0;
+    /** The lowest a finer patch lies within `reach` metres of a point, as a height at that point (the world's curve taken out). */
+    const lowestNear = (fine: Patch, x: number, y: number, reach: number) => {
+      const drop = curveDrop(Math.hypot(x, y), R);
+      let low = Number.POSITIVE_INFINITY;
+      for (let a = -4; a <= 4; a++)
+        for (let b = -4; b <= 4; b++) {
+          const [u, v] = [x + (a / 4) * reach, y + (b / 4) * reach];
+          if (Math.abs(u) <= fine.half_m && Math.abs(v) <= fine.half_m) low = Math.min(low, groundHeightAt(fine, u, v) - curveDrop(Math.hypot(u, v), R) + drop);
+        }
+      return low;
+    };
     const sunk = (q: Patch) => (x: number, y: number) => {
-      const p = patchPoint(q, x, y);
-      return q === nc && sinkR > 0 && Math.hypot(x, y) <= sinkR && Number.isFinite(lowZ) ? { ...p, z: Math.min(p.z, lowZ - 20) } : p;
+      const p = { ...patchPoint(q, x, y) };
+      // The far ground starts under the middle ground's rim, by the lowest of it within a far cell, so no line of sight
+      // slips between the two (a pale sliver of sky on a far slope, RTX 4070, 26 Dec 2026).
+      const out = Math.max(Math.abs(x), Math.abs(y));
+      if (q === nc && sinkR > 0 && Math.hypot(x, y) <= sinkR && Number.isFinite(lowZ)) return { ...p, z: Math.min(p.z, lowZ - 20) };
+      if (q === nf && nm && out < nm.half_m - nf.step_m / 2 && out > nm.half_m - 4 * nf.step_m) p.z = Math.min(p.z, lowestNear(nm, x, y, q.step_m));
+      // So does whichever lies round the baked ground: across a valley at its rim the sheet's cells stood as a flat lid.
+      else if (q === nc && clip && out <= bakedHalf) p.z = Math.min(p.z, lowestNear(nr, x, y, q.step_m));
+      return p;
     };
     // Rings, finest drawn over coarser where they overlap (a higher layer): the near ground (3D, or every look with no
     // baked ground), the middle ground, the far ground; each coarser one leaves a hole where the finer always covers.
     const innerHole = (q: Patch) => (clip ? Math.max(0, covered - 2 * q.step_m) : NEAR_HALF - 2 * q.step_m);
+    gpu.setLand(farLandTable((x, y) => groundHeightAt(Math.abs(x) < nr.half_m && Math.abs(y) < nr.half_m ? nr : nm && Math.abs(x) < nm.half_m && Math.abs(y) < nm.half_m ? nm : nf, x, y), [nf.half_m, nm ? nm.half_m : nf.half_m / 4, nr.half_m], R));
     const nearMesh = groundMesh("near", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), nm ? 2 : 1);
     gpu.setMeshes([
       ...wideGround(R),
-      groundMesh("far", nf.n, nf.half_m, nm ? nm.half_m - 2 * nf.step_m : innerHole(nf), R, sunk(nf)),
-      ...(nm ? [groundMesh("mid", nm.n, nm.half_m, innerHole(nm), R, sunk(nm), 1)] : []),
+      { ...groundMesh("far", nf.n, nf.half_m, nm ? nm.half_m - 2 * nf.step_m : innerHole(nf), R, sunk(nf)), sheet: nf.step_m },
+      ...(nm ? [{ ...groundMesh("mid", nm.n, nm.half_m, innerHole(nm), R, sunk(nm), 1), sheet: nm.step_m }] : []),
       clip ? { ...nearMesh, looks: ["3d"] } : nearMesh,
       ...(clip ? [{ ...wetOnly(groundMesh("sea", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), 1)), looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
       ...(clip && riversDrawn ? [{ ...riversDrawn, looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
@@ -2533,7 +2561,7 @@
     const drawnZ = (x: number, y: number) => groundAt(cl(x), cl(y)).z;
     const looks = viewLooks({ eye, forward: fwd, up: [0, 0, 1], fovY: (60 * Math.PI) / 180, aspect }, drawnZ, (x, y) => {
       const g = patchPoint(p, cl(x), cl(y));
-      return { albedo: g.albedo, wet: wetCover(g.cover, g.depth), kind: clip?.recipeAt(x, y) ?? -1 };
+      return { albedo: g.bare ? 0.2126 * g.bare[0] + 0.7152 * g.bare[1] + 0.0722 * g.bare[2] : g.albedo, wet: wetCover(g.cover, g.depth), kind: clip?.recipeAt(x, y) ?? -1 };
     });
     // By day under a cloud deck the sky is one bright sheet several stops over the land it lights: metered as it lies it leaves
     // the land near black, so whoever holds the camera there exposes for the land (fudge register, JD2-worn-ground).
@@ -3035,6 +3063,9 @@
     // rocks gone until it moved (RTX 4070 trace, 12 Dec 2026). Resting sharpens the picture, never rebuilds the ground.
     const t = f.quality?.tier ?? "gpu-basic";
     tierNow = t !== "still" ? clipmapTier(t) : (clipTier ?? clipmapTier(movingTier ?? t));
+    // Nor does stepping back up to the finest: it is the same ground on a wider mesh, and the page stood still for up to a
+    // second as the eye turned (RTX 4070, 27 Dec 2026). The passes and the sharpness still go up with the controller.
+    if (tierNow === "ultra" && clipTier === "high") tierNow = "high";
     buildMeshes();
     // Lit at dusk, under a cloud that makes a dusk of its own, and for whoever is coming down.
     builtLit = sun[2] < 0.1 || phase === "flying" || deckExposed(eye[2], 1) > GLOOM;

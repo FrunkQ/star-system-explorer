@@ -177,3 +177,16 @@ test("frames far over budget step down in the same wall time as frames at budget
   while (h.level === 0 && n < 100) (h.sample(34), n++);
   assert.equal(n, 10);
 });
+
+test("one slow frame just after a step does not bring the next step", () => {
+  const g = new Governor(3, { budget_ms: 16.9 });
+  while (g.level === 0) g.sample(24);
+  for (let i = 0; i < 4; i++) g.sample(10); // settling
+  g.sample(120);
+  for (let i = 0; i < 60; i++) g.sample(12);
+  assert.equal(g.level, 1, "the frames after it fit the budget");
+  // Slow from the first frame on, it steps as soon as it ever did: two frames of half a second.
+  const slow = new Governor(3, { budget_ms: 16.9 });
+  slow.sample(500);
+  assert.equal(slow.sample(500), "down");
+});
