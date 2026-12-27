@@ -468,8 +468,8 @@ def build():
 def pack():
     return {
         "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1",
-        "licence": "Unofficial fan pack about the Mothership role-playing game, in our own words, for free use at the table. No text, art, deck plans or logos are copied. Not affiliated with or "
-                   "endorsed by Tuesday Knight Games or any rights holder. Our own data: CC BY 4.0.",
+        # A licence the store knows; whose names these are is in the notice.
+        "licence": "CC-BY-4.0",
         "requires": [{"id": "sse.starship-parts", "range": "^0.1"}],
         "provides": {"other": {
             "about": {
@@ -477,7 +477,7 @@ def pack():
                 "text": "Nine ships and six small craft after the Shipbreaker's Toolkit, and The Metamorphosis, built from Shipyard parts and ready to open and change there. We are not compatible with Mothership. We make Mothership compatible with physics.",
                 "fictional": True, "note": "Free fan content. Not built into SSE4, not featured, never sold. Written by scripts/build-mothership-ships.py.",
             },
-            "notice": {"text": "Unofficial fan content about Mothership. Not affiliated with or endorsed by Tuesday Knight Games or any other rights holder."},
+            "notice": {"text": "Unofficial fan content about Mothership. Not affiliated with or endorsed by Tuesday Knight Games or any other rights holder. The pack's own data is CC BY 4.0; that covers nothing of theirs. No text, art, deck plans or logos are copied, and the names belong to their owners."},
             "credits": [
                 "Mothership and the Shipbreaker's Toolkit are published by Tuesday Knight Games.",
                 "Ship names, lengths, crews, sleepers and what each carries follow the Shipbreaker's Toolkit; outlines follow its side views as shapes only. No text or art is copied.",
