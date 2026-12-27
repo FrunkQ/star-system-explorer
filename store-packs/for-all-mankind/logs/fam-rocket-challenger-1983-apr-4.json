@@ -1,0 +1,42 @@
+{
+ "construct": "fam-rocket-challenger-1983-apr-4",
+ "name": "Space Shuttle for Challenger",
+ "about": "The Space Shuttle that launches Challenger on 1983 Apr  4. It stands here for three days before, and is spent on the way up.",
+ "gcat": "FAM-rocket-challenger-1983-apr-4",
+ "pieces": [
+  {
+   "from_s": -528681600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.608,
+    "lon_deg": -80.604
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on its pad; three days is ours",
+   "to_s": -528421800
+  },
+  {
+   "from_s": -528421800,
+   "state": {
+    "kind": "gone",
+    "how": "reentered"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "its stages fall away on the climb"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -528422400,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

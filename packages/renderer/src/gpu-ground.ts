@@ -80,6 +80,10 @@ const MUD_TINT = vec3(1.25, 0.93, 0.62);
 /** Bare earth is no darker than this, whatever grew on it; wet, it reflects this share less. */
 const MUD_LEAST = 0.09;
 const MUD_WET = 0.35;
+/** Without soil (no plants ever grew here) worn ground keeps its own colour and only goes this much of its brightness, as
+ * trodden dust and ice do; ground brighter than the pair is snow or ice whatever grows nearby (fudge register, JD2-worn-ground). */
+const TRODDEN = 0.8;
+const SNOW_BRIGHT = [0.35, 0.55] as const;
 
 export interface GroundFrame {
   look: "true" | "3d" | "wireframe";
@@ -307,6 +311,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const uWornAB = Array.from({ length: MAX_WORN }, () => uniform(new Vector4(0, 0, 0, 0)));
   // x: half width; y: 1 where wheels have left ruts.
   const uWornR = Array.from({ length: MAX_WORN }, () => uniform(new Vector2(-1e6, 0)));
+  /** 1 where the world's tiles carry a living cover, so the ground is soil and wears to mud. */
+  const uSoil = uniform(0);
   const uWornIn = uniform(new Vector3(0, 0, -1));
   /** x: how much the ground is worn at `q` (from the eye, m), 0 to 1; y: how deep in a wheel rut. `rough` (-1 to 1) breaks the edge. */
   const wornAt = (q: N, rough: N): N =>
@@ -695,7 +701,9 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const worn = wornAt(vec2(p.x, p.y), patchy);
       const wet: N = light.wet ?? float(0);
       const pool = smoothstep(float(0.5), float(0.62), rank.oneMinus().mul(0.6).add(patchy.mul(0.25)).add(worn.y.mul(0.35))).mul(worn.x).mul(wet).mul(smoothstep(float(0.9), float(0.97), (nMesh as N).z));
-      const churned = vec3(max(dot(alb0, vec3(0.2126, 0.7152, 0.0722)), float(MUD_LEAST))).mul(MUD_TINT).mul(float(1).sub(wet.mul(MUD_WET)));
+      const own = dot(alb0, vec3(0.2126, 0.7152, 0.0722));
+      const mud = vec3(max(own, float(MUD_LEAST))).mul(MUD_TINT).mul(float(1).sub(wet.mul(MUD_WET)));
+      const churned = mix(alb0.mul(TRODDEN), mud, uSoil.mul(float(1).sub(smoothstep(float(SNOW_BRIGHT[0]), float(SNOW_BRIGHT[1]), own))));
       const alb = mix(alb0, churned.mul(float(1).sub(worn.y.mul(0.35))).mul(float(1).sub(pool.mul(0.55))), worn.x);
       const nrm: N = normalize(mix(nrm0, vec3(0, 0, 1), pool.mul(0.95)));
       // The one reflectance model, with the numbers of the structure on top at this point.
@@ -737,6 +745,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       for (let k = 0; k <= want && c.levels[k]!.filled; k++) finest = k;
       uEyeXY.value.set(f.eye[0], f.eye[1]);
       uEyeZ.value = f.eye[2];
+      uSoil.value = c.s.tiles.some((t) => t.living) ? 1 : 0;
       const strips = nearestWorn(c.s.worn ?? [], f.eye[0], f.eye[1]);
       const key0 = `${strips.map((w) => `${w.ax},${w.ay},${w.bx},${w.by},${w.r},${w.ruts ?? ""}`).join()}|${f.eye[0]}|${f.eye[1]}`;
       if (key0 !== wornKey) {

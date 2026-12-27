@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LAND_AS_IT_LIES, WET_DARKENING, cleanSnowAlbedo, forgetGroundOptics, groundReflectance, groundRowsOf, groundUnderSnow, landTone, readGroundOptics, reflectanceAt, rowBands, withGround, GROUND_ROWS } from "../src/ground-optics.ts";
-import { sampleColour, SURFACE_MATERIALS, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { airDust, LAND_AS_IT_LIES, WET_DARKENING, cleanSnowAlbedo, forgetGroundOptics, groundReflectance, groundRowsOf, groundUnderSnow, landTone, readGroundOptics, reflectanceAt, rowBands, withGround, GROUND_ROWS } from "../src/ground-optics.ts";
+import { dustyFrostAt, frostAt, sampleColour, SURFACE_MATERIALS, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { readFileSync } from "node:fs";
 import { Session } from "../../ui-contract/src/session.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
@@ -188,4 +188,30 @@ test("PQ15d: under snow the kernel's albedo mixes ground and snow by area; the g
   // mixed albedo, brighter, and dropped under the ice side).
   const green = (t: SurfaceTile | undefined) => t!.ground_rgb![1]!;
   assert.ok(Math.abs(green(t1) - green(b)) <= 1 && Math.abs(green(t2) - green(b)) <= 1, `ground under snow ${green(t1)}, ${green(t2)} against bare ${green(b)}`);
+});
+
+test("IC4: frost from a dusty air is drawn at the kernel's albedo with that dust's warmth, clean frost without it", () => {
+  const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : Math.pow((c / 255 + 0.055) / 1.055, 2.4));
+  const dust = [0.3, 0.15, 0.07];
+  const red = dustyFrostAt(0.45, dust);
+  const clean = frostAt(0.45);
+  // As bright as the kernel says, in the green band where it is told; warmer than clean frost of the same albedo.
+  assert.ok(Math.abs(lin(red[1]) - 0.45) < 0.005, `${red}`);
+  assert.ok(red[0] / red[2] > 1.1 * (clean[0] / clean[2]), `${red} against ${clean}`);
+  // Dust as bright as the frost cannot be what darkened it: clean ice's hue.
+  assert.deepEqual(dustyFrostAt(0.45, [0.5, 0.5, 0.5]), clean);
+  // Only the stain the air lays on the dust mantle counts, and only where it is measured.
+  const stain = { kind: "x", material_id: "x", share: 0.5, hue: [1, 1, 1] as [number, number, number], from: "powder" as const };
+  assert.equal(airDust([stain]), undefined);
+  assert.deepEqual(airDust([stain, { ...stain, bare: 0.1, reflectance: [0.3, 0.15, 0.07] }]), dust);
+});
+
+test("IC4: ice that lasts the year is drawn at its own albedo, as the frost beside it is", () => {
+  const n = 1;
+  const tile = {
+    address: "x", elevation_dm: [0], material: new Uint8Array(n), cover: new Uint8Array(n).fill(4), snow: new Uint8Array(n),
+    albedo: new Int32Array(n).fill(430), frost_rgb: frostAt(0.45),
+  } as unknown as SurfaceTile;
+  const lasting = sampleColour(tile, 0);
+  assert.deepEqual([...lasting], frostAt(0.43).map((x) => Math.round(x)));
 });

@@ -1,0 +1,136 @@
+{
+ "format": "sse.pack/2",
+ "id": "fan.for-all-mankind",
+ "version": "0.1.0",
+ "kind": [
+  "universe"
+ ],
+ "requires": [
+  {
+   "id": "sse.base-sol",
+   "range": "^0.1"
+  },
+  {
+   "id": "sse.spaceflight-parts",
+   "range": "^0.1"
+  },
+  {
+   "id": "sse.starship-parts",
+   "range": "^0.1"
+  },
+  {
+   "id": "fan.for-all-mankind-parts",
+   "range": "^0.1"
+  }
+ ],
+ "kernel_range": "^0.1",
+ "licence": "CC-BY-4.0",
+ "provides": {
+  "other": {
+   "about": {
+    "label": "For All Mankind",
+    "title": "For All Mankind",
+    "fictional": true,
+    "text": "An unofficial fan pack: the space race that never stopped, on the real Solar System. Set the clock anywhere from 1969 to 2012 and find the ships, stations and bases of the show where they were on that day, as they stood on that day. It flies the real rockets of the Spaceflight history parts pack to its own launch schedule.",
+    "note": "Written by scripts/for-all-mankind/build_timeline.py. A time marked authored is the show's; estimated is ours."
+   },
+   "introduction": {
+    "what": "Four decades of the show's space race on this campaign's Solar System: 73 launches, 94 ships, stations and bases, and who was aboard.",
+    "how": [
+     "Roll call says who was in space on any day, and aboard what. Press a craft to go to it.",
+     "Set the clock: Jamestown lands on 12 October 1973, Happy Valley starts on 18 February 1995, and both grow as the years pass.",
+     "Three days before a launch, its rocket is on the pad at Kennedy or Baikonur, or afloat in the South Pacific.",
+     "Every step in a flight log says whether its day is the show's or ours. The show often gives only a month or a year.",
+     "It has its own history, so use a campaign of its own: with History of spaceflight loaded too, you would see both."
+    ],
+    "opens": {
+     "screen": "rollcall"
+    }
+   },
+   "notice": {
+    "text": "Unofficial and free, made by a fan for other fans. Not affiliated with, or endorsed by, Apple, Sony Pictures Television or anyone else who owns For All Mankind. The names belong to their owners. No pictures, text, logos or designs from the show are used."
+   },
+   "credits": [
+    "For All Mankind (Apple TV+, Sony Pictures Television; Ronald D. Moore, Matt Wolpert and Ben Nedivi): the names, the people and the story's dates.",
+    "Dates as collected by the For All Mankind Wiki, https://for-all-mankind.fandom.com (facts only); where the show gives none, ours. Sizes are of our own models",
+    "Rockets and real craft: the Spaceflight history parts pack, from GCAT, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0."
+   ],
+   "dates": {
+    "count_from": "present",
+    "about": "Every date in this pack is whole seconds from J2000.0 (2000 January 1, 12:00), negative before it; the universe's present is J2000.0."
+   },
+   "crews": "crews.json",
+   "calendar": {
+    "name": "Gregorian (UTC days, read on TT)",
+    "epoch_s": -43200,
+    "epoch_year": 2000,
+    "day_s": 86400,
+    "year_days": 365,
+    "leap": {
+     "every": 4,
+     "except_every": 100,
+     "but_every": 400
+    },
+    "months": [
+     {
+      "name": "January",
+      "days": 31
+     },
+     {
+      "name": "February",
+      "days": 28
+     },
+     {
+      "name": "March",
+      "days": 31
+     },
+     {
+      "name": "April",
+      "days": 30
+     },
+     {
+      "name": "May",
+      "days": 31
+     },
+     {
+      "name": "June",
+      "days": 30
+     },
+     {
+      "name": "July",
+      "days": 31
+     },
+     {
+      "name": "August",
+      "days": 31
+     },
+     {
+      "name": "September",
+      "days": 30
+     },
+     {
+      "name": "October",
+      "days": 31
+     },
+     {
+      "name": "November",
+      "days": 30
+     },
+     {
+      "name": "December",
+      "days": 31
+     }
+    ],
+    "leap_month": 1,
+    "format": "{mday} {month} {year}",
+    "about": "Days start at midnight UTC on J2000's day, counted in seconds from J2000.0 on TT; TT runs about a minute ahead of UTC since 1972 (64.2 s in 2000), so a time within that minute of midnight may read as the next day. Years before 2000 count back with the same leap rule (proleptic Gregorian)."
+   },
+   "files": {
+    "catalogue": "catalogue.json",
+    "logs": "logs/",
+    "crews": "crews.json",
+    "craft_designs": "craft-designs.json"
+   }
+  }
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "construct": "fam-rocket-columbia-1983-may-12",
+ "name": "Space Shuttle for Columbia",
+ "about": "The Space Shuttle that launches Columbia on 1983 May 12. It stands here for three days before, and is spent on the way up.",
+ "gcat": "FAM-rocket-columbia-1983-may-12",
+ "pieces": [
+  {
+   "from_s": -525398400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.608,
+    "lon_deg": -80.604
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on its pad; three days is ours",
+   "to_s": -525138600
+  },
+  {
+   "from_s": -525138600,
+   "state": {
+    "kind": "gone",
+    "how": "reentered"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "its stages fall away on the climb"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -525139200,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

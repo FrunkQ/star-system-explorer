@@ -1,0 +1,1439 @@
+{
+ "format": "sse.assembly/1",
+ "id": "phoenix",
+ "name": "Phoenix (built as the Polaris hotel)",
+ "about": "Polaris was the first hotel in orbit: one wheel, 137 m across, turning for its guests' weight. Helios bought the wreck, gave it methane engines, tanks and a lander, and flew it to Mars as Phoenix. It has stayed in Mars orbit since, a station with a second wheel and room for more and more Hoppers.",
+ "sources": {
+  "show": "For All Mankind (Apple TV+), its dates as listed by the For All Mankind Wiki, https://for-all-mankind.fandom.com/wiki/Timeline (read 26 Dec 2026)"
+ },
+ "elements": [
+  {
+   "key": "hub",
+   "part": "fan.for-all-mankind-parts.wheel-hub",
+   "placements": [
+    {
+     "from": "1990-06-01",
+     "length_m": 12.0,
+     "radius_m": 6.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "the hotel was built from 1990 to 1992"
+  },
+  {
+   "key": "lounge",
+   "part": "habitat-10m",
+   "placements": [
+    {
+     "from": "1990-06-01",
+     "on": "hub",
+     "place": "front",
+     "length_m": 16.0,
+     "radius_m": 5.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "door",
+   "part": "airlock",
+   "placements": [
+    {
+     "from": "1990-06-01",
+     "on": "lounge",
+     "place": "front",
+     "length_m": 3.0,
+     "radius_m": 1.6,
+     "paint": "#686D72"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "shaft",
+   "part": "tunnel",
+   "placements": [
+    {
+     "from": "1990-06-01",
+     "on": "hub",
+     "place": "behind",
+     "length_m": 8.0,
+     "radius_m": 2.2,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-spoke-1",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "hub",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port1",
+     "sym": "wheel-spoke",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-1",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "wheel-spoke-1",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-spoke-2",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "hub",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port2",
+     "sym": "wheel-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "wheel-spoke-2",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-spoke-3",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "hub",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port3",
+     "sym": "wheel-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-3",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "wheel-spoke-3",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-spoke-4",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "hub",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port4",
+     "sym": "wheel-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-4",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "wheel-spoke-4",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-spoke-5",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "hub",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port5",
+     "sym": "wheel-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-5",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "wheel-spoke-5",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-spoke-6",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "hub",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port6",
+     "sym": "wheel-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-6",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "wheel-spoke-6",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-spoke-7",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "hub",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port7",
+     "sym": "wheel-spoke",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-7",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "wheel-spoke-7",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-spoke-8",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "hub",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port8",
+     "sym": "wheel-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-8",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "wheel-spoke-8",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-spoke-9",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "hub",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port9",
+     "sym": "wheel-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-9",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "wheel-spoke-9",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-spoke-10",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "hub",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port10",
+     "sym": "wheel-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-10",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "wheel-spoke-10",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-spoke-11",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "hub",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port11",
+     "sym": "wheel-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-11",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "wheel-spoke-11",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-spoke-12",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "hub",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port12",
+     "sym": "wheel-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-12",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1991-03-01",
+     "on": "wheel-spoke-12",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "boom",
+   "part": "truss",
+   "placements": [
+    {
+     "from": "1991-10-01",
+     "on": "shaft",
+     "place": "behind",
+     "length_m": 11.0,
+     "radius_m": 1.8
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "array-1",
+   "part": "solar-panel",
+   "placements": [
+    {
+     "from": "1991-10-01",
+     "on": "boom",
+     "place": "hull",
+     "length_m": 10.0,
+     "radius_m": 0.4,
+     "clock_deg": 90.0,
+     "sym": "array",
+     "along": 0.5
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "80 m of solar panels a side, the show's figure"
+  },
+  {
+   "key": "array-2",
+   "part": "solar-panel",
+   "placements": [
+    {
+     "from": "1991-10-01",
+     "on": "boom",
+     "place": "hull",
+     "length_m": 10.0,
+     "radius_m": 0.4,
+     "clock_deg": 270.0,
+     "sym": "array",
+     "along": 0.5
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "80 m of solar panels a side, the show's figure"
+  },
+  {
+   "key": "tanks",
+   "part": "frame-six",
+   "placements": [
+    {
+     "from": "1993-09-01",
+     "on": "boom",
+     "place": "behind",
+     "length_m": 26.0,
+     "radius_m": 3.2
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "Helios fits it out for Mars, 1993 and 1994"
+  },
+  {
+   "key": "tank-1",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "1993-09-01",
+     "on": "tanks",
+     "place": "hull",
+     "length_m": 24.0,
+     "radius_m": 4.6,
+     "clock_deg": 0.0,
+     "sym": "tank",
+     "along": 0.5,
+     "fuel": "methane-oxygen",
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "tank-2",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "1993-09-01",
+     "on": "tanks",
+     "place": "hull",
+     "length_m": 24.0,
+     "radius_m": 4.6,
+     "clock_deg": 60.0,
+     "sym": "tank",
+     "along": 0.5,
+     "fuel": "methane-oxygen",
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "tank-3",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "1993-09-01",
+     "on": "tanks",
+     "place": "hull",
+     "length_m": 24.0,
+     "radius_m": 4.6,
+     "clock_deg": 120.0,
+     "sym": "tank",
+     "along": 0.5,
+     "fuel": "methane-oxygen",
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "tank-4",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "1993-09-01",
+     "on": "tanks",
+     "place": "hull",
+     "length_m": 24.0,
+     "radius_m": 4.6,
+     "clock_deg": 180.0,
+     "sym": "tank",
+     "along": 0.5,
+     "fuel": "methane-oxygen",
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "tank-5",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "1993-09-01",
+     "on": "tanks",
+     "place": "hull",
+     "length_m": 24.0,
+     "radius_m": 4.6,
+     "clock_deg": 240.0,
+     "sym": "tank",
+     "along": 0.5,
+     "fuel": "methane-oxygen",
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "tank-6",
+   "part": "tank-10m",
+   "placements": [
+    {
+     "from": "1993-09-01",
+     "on": "tanks",
+     "place": "hull",
+     "length_m": 24.0,
+     "radius_m": 4.6,
+     "clock_deg": 300.0,
+     "sym": "tank",
+     "along": 0.5,
+     "fuel": "methane-oxygen",
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "thrust",
+   "part": "hull-section-six",
+   "placements": [
+    {
+     "from": "1993-09-01",
+     "on": "tanks",
+     "place": "behind",
+     "length_m": 3.0,
+     "radius_m": 6.0,
+     "paint": "#4A4E53"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "engine-1",
+   "part": "fan.for-all-mankind-parts.methane-engine",
+   "placements": [
+    {
+     "from": "1993-09-01",
+     "on": "thrust",
+     "place": "behind",
+     "clock_deg": 45.0,
+     "sym": "engine",
+     "ring_m": 3.6
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "engine-2",
+   "part": "fan.for-all-mankind-parts.methane-engine",
+   "placements": [
+    {
+     "from": "1993-09-01",
+     "on": "thrust",
+     "place": "behind",
+     "clock_deg": 135.0,
+     "sym": "engine",
+     "ring_m": 3.6
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "engine-3",
+   "part": "fan.for-all-mankind-parts.methane-engine",
+   "placements": [
+    {
+     "from": "1993-09-01",
+     "on": "thrust",
+     "place": "behind",
+     "clock_deg": 225.0,
+     "sym": "engine",
+     "ring_m": 3.6
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "engine-4",
+   "part": "fan.for-all-mankind-parts.methane-engine",
+   "placements": [
+    {
+     "from": "1993-09-01",
+     "on": "thrust",
+     "place": "behind",
+     "clock_deg": 315.0,
+     "sym": "engine",
+     "ring_m": 3.6
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "cooler-1",
+   "part": "radiator-panel",
+   "placements": [
+    {
+     "from": "1993-09-01",
+     "on": "boom",
+     "place": "hull",
+     "length_m": 8.0,
+     "radius_m": 0.09,
+     "clock_deg": 0.0,
+     "sym": "cooler",
+     "along": 0.5,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "cooler-2",
+   "part": "radiator-panel",
+   "placements": [
+    {
+     "from": "1993-09-01",
+     "on": "boom",
+     "place": "hull",
+     "length_m": 8.0,
+     "radius_m": 0.09,
+     "clock_deg": 180.0,
+     "sym": "cooler",
+     "along": 0.5,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "dock-mast",
+   "part": "tunnel",
+   "placements": [
+    {
+     "from": "1997-06-01",
+     "on": "door",
+     "place": "front",
+     "length_m": 20.0,
+     "radius_m": 2.4,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "a Mars station from the late 1990s"
+  },
+  {
+   "key": "hub-2",
+   "part": "fan.for-all-mankind-parts.wheel-hub",
+   "placements": [
+    {
+     "from": "1997-06-01",
+     "on": "dock-mast",
+     "place": "front",
+     "length_m": 12.0,
+     "radius_m": 6.0,
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-spoke-1",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "hub-2",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port1",
+     "sym": "wheel-2-spoke",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-1",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "wheel-2-spoke-1",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel-2",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-spoke-2",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "hub-2",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port2",
+     "sym": "wheel-2-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-2",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "wheel-2-spoke-2",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel-2",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-spoke-3",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "hub-2",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port3",
+     "sym": "wheel-2-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-3",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "wheel-2-spoke-3",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel-2",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-spoke-4",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "hub-2",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port4",
+     "sym": "wheel-2-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-4",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "wheel-2-spoke-4",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel-2",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-spoke-5",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "hub-2",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port5",
+     "sym": "wheel-2-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-5",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "wheel-2-spoke-5",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel-2",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-spoke-6",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "hub-2",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port6",
+     "sym": "wheel-2-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-6",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "wheel-2-spoke-6",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel-2",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-spoke-7",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "hub-2",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port7",
+     "sym": "wheel-2-spoke",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-7",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "wheel-2-spoke-7",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel-2",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-spoke-8",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "hub-2",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port8",
+     "sym": "wheel-2-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-8",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "wheel-2-spoke-8",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel-2",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-spoke-9",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "hub-2",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port9",
+     "sym": "wheel-2-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-9",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "wheel-2-spoke-9",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel-2",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-spoke-10",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "hub-2",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port10",
+     "sym": "wheel-2-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-10",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "wheel-2-spoke-10",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel-2",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-spoke-11",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "hub-2",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port11",
+     "sym": "wheel-2-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-11",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "wheel-2-spoke-11",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel-2",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-spoke-12",
+   "part": "spoke",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "hub-2",
+     "place": "port",
+     "length_m": 56.5,
+     "radius_m": 1.05,
+     "point": "port12",
+     "sym": "wheel-2-spoke",
+     "turn_deg": 90,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "wheel-2-12",
+   "part": "ring-section",
+   "placements": [
+    {
+     "from": "1998-06-01",
+     "on": "wheel-2-spoke-12",
+     "place": "port",
+     "length_m": 36.901,
+     "radius_m": 3.0,
+     "point": "tip",
+     "across": true,
+     "sym": "wheel-2",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "dock-1",
+   "part": "fan.for-all-mankind-parts.wheel-hub",
+   "placements": [
+    {
+     "from": "2002-01-01",
+     "on": "hub-2",
+     "place": "front",
+     "length_m": 9.0,
+     "radius_m": 4.6,
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "eight Hopper berths by 2003"
+  },
+  {
+   "key": "dock-2",
+   "part": "fan.for-all-mankind-parts.wheel-hub",
+   "placements": [
+    {
+     "from": "2009-01-01",
+     "on": "dock-1",
+     "place": "front",
+     "length_m": 9.0,
+     "radius_m": 4.6,
+     "paint": "#C8602C"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "thirteen Hopper berths by 2012"
+  },
+  {
+   "key": "dock-end",
+   "part": "airlock",
+   "placements": [
+    {
+     "from": "2009-01-01",
+     "on": "dock-2",
+     "place": "front",
+     "length_m": 3.0,
+     "radius_m": 1.6,
+     "paint": "#686D72"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  }
+ ]
+}

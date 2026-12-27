@@ -1,0 +1,145 @@
+{
+ "format": "sse.assembly/1",
+ "id": "chollima",
+ "name": "Chollima base",
+ "about": "North Korea's own base in Argyre, there by early 2004. The show gives it a name and a place; the layout is ours.",
+ "sources": {
+  "show": "For All Mankind (Apple TV+), its dates as listed by the For All Mankind Wiki, https://for-all-mankind.fandom.com/wiki/Timeline (read 26 Dec 2026)"
+ },
+ "elements": [
+  {
+   "key": "command",
+   "part": "room-command",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "style": "bunker",
+     "cover_m": 1.0,
+     "paint": "#A8352A"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "lock",
+   "part": "room-airlock",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 180.0,
+     "out_m": 3.6,
+     "style": "bunker",
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "quarters",
+   "part": "room-quarters",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 90.0,
+     "out_m": -0.0,
+     "turn_deg": 270,
+     "style": "bunker",
+     "cover_m": 1.0,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "mess",
+   "part": "room-mess",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 0.0,
+     "out_m": 1.8,
+     "style": "bunker",
+     "cover_m": 1.0,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "greenhouse",
+   "part": "room-greenhouse",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 40.601294645,
+     "out_m": 5.795180023,
+     "style": "bunker",
+     "paint": "#D3D0C6"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "plant",
+   "part": "room-plant",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 320.194428908,
+     "out_m": 5.058449417,
+     "style": "bunker",
+     "cover_m": 1.0,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  },
+  {
+   "key": "reactor",
+   "part": "room-reactor",
+   "placements": [
+    {
+     "from": "2002-06-01",
+     "on": "command",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 56.88865804,
+     "out_m": 40.426308784,
+     "style": "bunker",
+     "cover_m": 1.0,
+     "paint": "#8A8E8D"
+    }
+   ],
+   "src": "show",
+   "mark": "estimated",
+   "why": "our layout; the show's own dates say when the place grew, not which room came when"
+  }
+ ]
+}
