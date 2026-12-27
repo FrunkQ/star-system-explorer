@@ -100,6 +100,12 @@ test("a site needs ground: offered at a world, held back round the star with the
   assert.equal(placeWords(star, "Kestrel", (a) => `${a} AU`), "round Kestrel at 2 AU");
 });
 
+test("afloat in a world's air: one log piece at a pressure and a place, and words that say so", () => {
+  const p: ConstructPlace = { around: "world", world: "u:k/sys:sol/body:saturn", label: "Saturn", radius_m: 5.8e7, height_km: 0, angle_deg: 0, aloft: { lat_deg: 20, lon_deg: 30, p_bar: 9.7, z_m: -80e3, drift_deg_day: 4 } as never };
+  assert.deepEqual(parkPiece(p, 50).state, { kind: "aloft", body: "u:k/sys:sol/body:saturn", epoch_s: 50, lat_deg: 20, lon_deg: 30, p_bar: 9.7, z_m: -80e3, drift_deg_day: 4 });
+  assert.equal(placeWords(p), "afloat in the air of Saturn at 9.7 bar");
+});
+
 test("through the kernel: a system placed on the map, its star alone placed beside it, a station parked round its star", async () => {
   const k = nodeKernel();
   try {

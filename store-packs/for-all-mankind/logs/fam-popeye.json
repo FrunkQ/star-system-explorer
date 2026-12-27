@@ -1,0 +1,68 @@
+{
+ "construct": "fam-popeye",
+ "name": "Popeye (MSAM)",
+ "about": "The lander Phoenix carried, which turned back from the first landing in a dust storm.",
+ "gcat": "FAM-popeye",
+ "pieces": [
+  {
+   "from_s": -165106800,
+   "state": {
+    "kind": "docked",
+    "to": "fam-phoenix"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -153446400
+  },
+  {
+   "from_s": -153446400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.146,
+    "lon_deg": -72.504
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "the first landing was given up on 15 February; this one's day is ours",
+   "to_s": -150076800
+  },
+  {
+   "from_s": -150076800,
+   "state": {
+    "kind": "gone",
+    "how": "landed_lost"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "hurt in the landslide, and used up in the months after"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -165106800,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-phoenix"
+  },
+  {
+   "at_s": -153447600,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -153446400,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

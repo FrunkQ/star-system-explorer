@@ -1,0 +1,2229 @@
+{
+ "about": "Every craft, station and base in the timeline, and its launch schedule. Written by scripts/for-all-mankind/build_timeline.py.",
+ "credit": "Dates as collected by the For All Mankind Wiki, https://for-all-mankind.fandom.com (facts only); where the show gives none, ours. Sizes are of our own models",
+ "launch_columns": [
+  "tag",
+  "date_utc",
+  "vehicle",
+  "site",
+  "pad",
+  "gcat_launch_code",
+  "dest",
+  "orbital_payload_t"
+ ],
+ "launches": [
+  [
+   "FAM 1969-001",
+   "1969 Jun 22",
+   "N1",
+   "Baikonur",
+   null,
+   null,
+   "First Moon landing (orbiter)",
+   null
+  ],
+  [
+   "FAM 1969-002",
+   "1969 Jul 16",
+   "Saturn V",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Apollo 11",
+   null
+  ],
+  [
+   "FAM 1969-003",
+   "1969 Sep 15",
+   "N1",
+   "Baikonur",
+   null,
+   null,
+   "Luna 16",
+   null
+  ],
+  [
+   "FAM 1969-004",
+   "1969 Sep 19",
+   "Saturn V",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Apollo 12",
+   null
+  ],
+  [
+   "FAM 1970-005",
+   "1970 Aug  3",
+   "N1",
+   "Baikonur",
+   null,
+   null,
+   "Luna 17",
+   null
+  ],
+  [
+   "FAM 1970-006",
+   "1970 Aug 15",
+   "N1",
+   "Baikonur",
+   null,
+   null,
+   "Venera 7",
+   null
+  ],
+  [
+   "FAM 1971-007",
+   "1971 Apr 19",
+   "Proton",
+   "Baikonur",
+   null,
+   null,
+   "Salyut 1",
+   null
+  ],
+  [
+   "FAM 1971-008",
+   "1971 Oct 18",
+   "Saturn V",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Apollo 15",
+   null
+  ],
+  [
+   "FAM 1972-009",
+   "1972 Nov 10",
+   "Saturn V",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Apollo 18",
+   null
+  ],
+  [
+   "FAM 1973-010",
+   "1973 Oct  8",
+   "Saturn V (cargo)",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Jamestown",
+   null
+  ],
+  [
+   "FAM 1974-011",
+   "1974 Jan 28",
+   "Saturn V",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Apollo 21",
+   null
+  ],
+  [
+   "FAM 1974-012",
+   "1974 Jul 15",
+   "Saturn V",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Apollo 22",
+   null
+  ],
+  [
+   "FAM 1974-013",
+   "1974 Aug 11",
+   "N1",
+   "Baikonur",
+   null,
+   null,
+   "Zvezda",
+   null
+  ],
+  [
+   "FAM 1974-014",
+   "1974 Dec 24",
+   "Saturn V",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Apollo 24",
+   null
+  ],
+  [
+   "FAM 1974-015",
+   "1974 Dec 26",
+   "Saturn V",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Apollo 25",
+   null
+  ],
+  [
+   "FAM 1975-016",
+   "1975 May 14",
+   "Saturn V (cargo)",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Skylab",
+   null
+  ],
+  [
+   "FAM 1975-017",
+   "1975 Aug 20",
+   "Titan IIIE",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Hyperion",
+   null
+  ],
+  [
+   "FAM 1977-018",
+   "1977 Jun 15",
+   "Sea Dragon",
+   "South Pacific, from the sea",
+   null,
+   null,
+   "Sea Dragon 1",
+   null
+  ],
+  [
+   "FAM 1981-019",
+   "1981 Aug 15",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Enterprise",
+   null
+  ],
+  [
+   "FAM 1982-020",
+   "1982 Apr 12",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Columbia",
+   null
+  ],
+  [
+   "FAM 1982-021",
+   "1982 Aug 10",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Atlantis",
+   null
+  ],
+  [
+   "FAM 1983-022",
+   "1983 Feb 20",
+   "Proton",
+   "Baikonur",
+   null,
+   null,
+   "Mir",
+   null
+  ],
+  [
+   "FAM 1983-023",
+   "1983 Apr  4",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Challenger",
+   null
+  ],
+  [
+   "FAM 1983-024",
+   "1983 May 12",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Columbia",
+   null
+  ],
+  [
+   "FAM 1983-025",
+   "1983 May 14",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Kon-Tiki",
+   null
+  ],
+  [
+   "FAM 1983-026",
+   "1983 Jun 23",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Discovery",
+   null
+  ],
+  [
+   "FAM 1983-027",
+   "1983 Jul  5",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Beagle",
+   null
+  ],
+  [
+   "FAM 1983-028",
+   "1983 Jul 25",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Challenger",
+   null
+  ],
+  [
+   "FAM 1983-029",
+   "1983 Aug  5",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Atlantis",
+   null
+  ],
+  [
+   "FAM 1983-030",
+   "1983 Aug 10",
+   "Sea Dragon",
+   "South Pacific, from the sea",
+   null,
+   null,
+   "Sea Dragon 16",
+   null
+  ],
+  [
+   "FAM 1983-031",
+   "1983 Sep  2",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Columbia",
+   null
+  ],
+  [
+   "FAM 1983-032",
+   "1983 Sep 17",
+   "Energia",
+   "Baikonur",
+   null,
+   null,
+   "Buran",
+   null
+  ],
+  [
+   "FAM 1983-033",
+   "1983 Sep 18",
+   "Sea Dragon",
+   "South Pacific, from the sea",
+   null,
+   null,
+   "Sea Dragon 17",
+   null
+  ],
+  [
+   "FAM 1983-034",
+   "1983 Sep 19",
+   "Soyuz",
+   "Baikonur",
+   null,
+   null,
+   "Soyuz (Apollo-Soyuz)",
+   null
+  ],
+  [
+   "FAM 1983-035",
+   "1983 Sep 19",
+   "carrier aircraft",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Pathfinder",
+   null
+  ],
+  [
+   "FAM 1983-036",
+   "1983 Sep 19",
+   "Saturn IB",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Apollo 75",
+   null
+  ],
+  [
+   "FAM 1983-037",
+   "1983 Oct 20",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Victoria",
+   null
+  ],
+  [
+   "FAM 1983-038",
+   "1983 Nov 22",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Constitution",
+   null
+  ],
+  [
+   "FAM 1983-039",
+   "1983 Dec 15",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Endeavour",
+   null
+  ],
+  [
+   "FAM 1984-040",
+   "1984 Jan 16",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Discovery",
+   null
+  ],
+  [
+   "FAM 1987-041",
+   "1987 Feb 10",
+   "carrier aircraft",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Polaris spaceplane 1",
+   null
+  ],
+  [
+   "FAM 1988-042",
+   "1988 Apr 10",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Thomas Paine Space Telescope",
+   null
+  ],
+  [
+   "FAM 1990-043",
+   "1990 Jun  2",
+   "carrier aircraft",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Polaris spaceplane 1",
+   null
+  ],
+  [
+   "FAM 1991-044",
+   "1991 Apr 10",
+   "carrier aircraft",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Polaris spaceplane 2",
+   null
+  ],
+  [
+   "FAM 1992-045",
+   "1992 Feb 20",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Beagle",
+   null
+  ],
+  [
+   "FAM 1992-046",
+   "1992 Mar 20",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Discovery",
+   null
+  ],
+  [
+   "FAM 1992-047",
+   "1992 Apr 18",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Endeavour",
+   null
+  ],
+  [
+   "FAM 1992-048",
+   "1992 May  5",
+   "carrier aircraft",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Pathfinder",
+   null
+  ],
+  [
+   "FAM 1992-049",
+   "1992 May 18",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Victoria",
+   null
+  ],
+  [
+   "FAM 1992-050",
+   "1992 Jun 15",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Columbia",
+   null
+  ],
+  [
+   "FAM 1992-051",
+   "1992 Jul  9",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Enterprise",
+   null
+  ],
+  [
+   "FAM 1992-052",
+   "1992 Jul 16",
+   "carrier aircraft",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Polaris spaceplane 1",
+   null
+  ],
+  [
+   "FAM 1992-053",
+   "1992 Jul 17",
+   "carrier aircraft",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Polaris spaceplane 2",
+   null
+  ],
+  [
+   "FAM 1992-054",
+   "1992 Jul 20",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Kon-Tiki",
+   null
+  ],
+  [
+   "FAM 1992-055",
+   "1992 Aug  5",
+   "Sea Dragon",
+   "South Pacific, from the sea",
+   null,
+   null,
+   "Sea Dragon 38",
+   null
+  ],
+  [
+   "FAM 1992-056",
+   "1992 Aug 25",
+   "Sea Dragon",
+   "South Pacific, from the sea",
+   null,
+   null,
+   "Sea Dragon 39",
+   null
+  ],
+  [
+   "FAM 1992-057",
+   "1992 Oct 20",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Enterprise",
+   null
+  ],
+  [
+   "FAM 1994-058",
+   "1994 Nov 18",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Constitution",
+   null
+  ],
+  [
+   "FAM 1994-059",
+   "1994 Dec 20",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Columbia",
+   null
+  ],
+  [
+   "FAM 1995-060",
+   "1995 Jan 22",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Challenger",
+   null
+  ],
+  [
+   "FAM 1995-061",
+   "1995 Feb 20",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Atlantis",
+   null
+  ],
+  [
+   "FAM 1995-062",
+   "1995 Mar 10",
+   "Sea Dragon",
+   "South Pacific, from the sea",
+   null,
+   null,
+   "Sea Dragon 46",
+   null
+  ],
+  [
+   "FAM 1995-063",
+   "1995 Mar 22",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Endeavour",
+   null
+  ],
+  [
+   "FAM 1995-064",
+   "1995 Apr  5",
+   "carrier aircraft",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Vanguard",
+   null
+  ],
+  [
+   "FAM 1995-065",
+   "1995 Apr 20",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Constitution",
+   null
+  ],
+  [
+   "FAM 1995-066",
+   "1995 May 20",
+   "Sea Dragon",
+   "South Pacific, from the sea",
+   null,
+   null,
+   "Sea Dragon 47",
+   null
+  ],
+  [
+   "FAM 1995-067",
+   "1995 May 22",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Discovery",
+   null
+  ],
+  [
+   "FAM 1995-068",
+   "1995 Jun 22",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Beagle",
+   null
+  ],
+  [
+   "FAM 1995-069",
+   "1995 Jul 15",
+   "Sea Dragon",
+   "South Pacific, from the sea",
+   null,
+   null,
+   "Sea Dragon 48",
+   null
+  ],
+  [
+   "FAM 1995-070",
+   "1995 Jul 22",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Victoria",
+   null
+  ],
+  [
+   "FAM 1995-071",
+   "1995 Aug 20",
+   "Space Shuttle",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Enterprise",
+   null
+  ],
+  [
+   "FAM 1995-072",
+   "1995 Sep 20",
+   "carrier aircraft",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Pathfinder",
+   null
+  ],
+  [
+   "FAM 1997-073",
+   "1997 Mar 10",
+   "carrier aircraft",
+   "Kennedy Space Center",
+   null,
+   null,
+   "Third generation shuttle",
+   null
+  ]
+ ],
+ "departed": [
+  {
+   "jcat": "FAM-rocket-first-landing-1969-jun-22",
+   "name": "N1 for First Moon landing (orbiter)",
+   "launched": "1969 Jun 22",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 77.9,
+   "diameter_m": 14,
+   "span_m": 14
+  },
+  {
+   "jcat": "FAM-first-landing",
+   "name": "First Moon landing (orbiter)",
+   "launched": "1969 Jun 22",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 8.1,
+   "diameter_m": 9.8,
+   "span_m": 9.8
+  },
+  {
+   "jcat": "FAM-first-landing-lk",
+   "name": "First Moon landing (LK)",
+   "launched": "1969 Jun 22",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 5.0,
+   "diameter_m": 2.9,
+   "span_m": 2.9
+  },
+  {
+   "jcat": "FAM-rocket-apollo-11-1969-jul-16",
+   "name": "Saturn V for Apollo 11",
+   "launched": "1969 Jul 16",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 109.3,
+   "diameter_m": 10.1,
+   "span_m": 10.1
+  },
+  {
+   "jcat": "FAM-apollo-11",
+   "name": "Apollo 11",
+   "launched": "1969 Jul 16",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 13.5,
+   "diameter_m": 7.7,
+   "span_m": 7.7
+  },
+  {
+   "jcat": "FAM-apollo-11-lander",
+   "name": "Apollo 11 Eagle",
+   "launched": "1969 Jul 16",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 6.2,
+   "diameter_m": 4.3,
+   "span_m": 4.3
+  },
+  {
+   "jcat": "FAM-rocket-luna-16-1969-sep-15",
+   "name": "N1 for Luna 16",
+   "launched": "1969 Sep 15",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 77.9,
+   "diameter_m": 14,
+   "span_m": 14
+  },
+  {
+   "jcat": "FAM-luna-16",
+   "name": "Luna 16",
+   "launched": "1969 Sep 15",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 8.1,
+   "diameter_m": 9.8,
+   "span_m": 9.8
+  },
+  {
+   "jcat": "FAM-luna-16-lk",
+   "name": "Luna 16 (LK)",
+   "launched": "1969 Sep 15",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 5.0,
+   "diameter_m": 2.9,
+   "span_m": 2.9
+  },
+  {
+   "jcat": "FAM-rocket-apollo-12-1969-sep-19",
+   "name": "Saturn V for Apollo 12",
+   "launched": "1969 Sep 19",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 109.3,
+   "diameter_m": 10.1,
+   "span_m": 10.1
+  },
+  {
+   "jcat": "FAM-apollo-12",
+   "name": "Apollo 12",
+   "launched": "1969 Sep 19",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 13.5,
+   "diameter_m": 7.7,
+   "span_m": 7.7
+  },
+  {
+   "jcat": "FAM-apollo-12-lander",
+   "name": "Apollo 12 lander",
+   "launched": "1969 Sep 19",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 6.2,
+   "diameter_m": 4.3,
+   "span_m": 4.3
+  },
+  {
+   "jcat": "FAM-rocket-luna-17-1970-aug-3",
+   "name": "N1 for Luna 17",
+   "launched": "1970 Aug  3",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 77.9,
+   "diameter_m": 14,
+   "span_m": 14
+  },
+  {
+   "jcat": "FAM-luna-17",
+   "name": "Luna 17",
+   "launched": "1970 Aug  3",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 8.1,
+   "diameter_m": 9.8,
+   "span_m": 9.8
+  },
+  {
+   "jcat": "FAM-rocket-venera-7-1970-aug-15",
+   "name": "N1 for Venera 7",
+   "launched": "1970 Aug 15",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 77.9,
+   "diameter_m": 14,
+   "span_m": 14
+  },
+  {
+   "jcat": "FAM-venera-7",
+   "name": "Venera 7",
+   "launched": "1970 Aug 15",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 16.3,
+   "diameter_m": 16.2,
+   "span_m": 16.2
+  },
+  {
+   "jcat": "FAM-venera-7-probe",
+   "name": "Venera 7 probe",
+   "launched": "1970 Aug 15",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 2.5,
+   "diameter_m": 1.2,
+   "span_m": 1.2
+  },
+  {
+   "jcat": "FAM-rocket-salyut-1-1971-apr-19",
+   "name": "Proton for Salyut 1",
+   "launched": "1971 Apr 19",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 55.9,
+   "diameter_m": 7.4,
+   "span_m": 7.4
+  },
+  {
+   "jcat": "FAM-salyut-1",
+   "name": "Salyut 1",
+   "launched": "1971 Apr 19",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 13.7,
+   "diameter_m": 17.1,
+   "span_m": 17.1
+  },
+  {
+   "jcat": "FAM-rocket-apollo-15-1971-oct-18",
+   "name": "Saturn V for Apollo 15",
+   "launched": "1971 Oct 18",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 109.3,
+   "diameter_m": 10.1,
+   "span_m": 10.1
+  },
+  {
+   "jcat": "FAM-apollo-15",
+   "name": "Apollo 15",
+   "launched": "1971 Oct 18",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 13.5,
+   "diameter_m": 7.7,
+   "span_m": 7.7
+  },
+  {
+   "jcat": "FAM-apollo-15-lander",
+   "name": "Apollo 15 Seahawk",
+   "launched": "1971 Oct 18",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 6.2,
+   "diameter_m": 4.3,
+   "span_m": 4.3
+  },
+  {
+   "jcat": "FAM-rocket-apollo-18-1972-nov-10",
+   "name": "Saturn V for Apollo 18",
+   "launched": "1972 Nov 10",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 109.3,
+   "diameter_m": 10.1,
+   "span_m": 10.1
+  },
+  {
+   "jcat": "FAM-apollo-18",
+   "name": "Apollo 18",
+   "launched": "1972 Nov 10",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 13.5,
+   "diameter_m": 7.7,
+   "span_m": 7.7
+  },
+  {
+   "jcat": "FAM-apollo-18-lander",
+   "name": "Apollo 18 LSAM",
+   "launched": "1972 Nov 10",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 11.2,
+   "diameter_m": 9.8,
+   "span_m": 9.8
+  },
+  {
+   "jcat": "FAM-rocket-jamestown-1973-oct-8",
+   "name": "Saturn V (cargo) for Jamestown",
+   "launched": "1973 Oct  8",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 104.4,
+   "diameter_m": 10.1,
+   "span_m": 10.1
+  },
+  {
+   "jcat": "FAM-jamestown",
+   "name": "Jamestown",
+   "launched": "1973 Oct  8",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 13.3,
+   "diameter_m": 189.4,
+   "span_m": 189.4
+  },
+  {
+   "jcat": "FAM-rocket-apollo-21-1974-jan-28",
+   "name": "Saturn V for Apollo 21",
+   "launched": "1974 Jan 28",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 109.3,
+   "diameter_m": 10.1,
+   "span_m": 10.1
+  },
+  {
+   "jcat": "FAM-apollo-21",
+   "name": "Apollo 21",
+   "launched": "1974 Jan 28",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 13.5,
+   "diameter_m": 7.7,
+   "span_m": 7.7
+  },
+  {
+   "jcat": "FAM-apollo-21-lander",
+   "name": "Apollo 21 LSAM",
+   "launched": "1974 Jan 28",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 11.2,
+   "diameter_m": 9.8,
+   "span_m": 9.8
+  },
+  {
+   "jcat": "FAM-rocket-apollo-22-1974-jul-15",
+   "name": "Saturn V for Apollo 22",
+   "launched": "1974 Jul 15",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 109.3,
+   "diameter_m": 10.1,
+   "span_m": 10.1
+  },
+  {
+   "jcat": "FAM-apollo-22",
+   "name": "Apollo 22",
+   "launched": "1974 Jul 15",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 13.5,
+   "diameter_m": 7.7,
+   "span_m": 7.7
+  },
+  {
+   "jcat": "FAM-apollo-22-lander",
+   "name": "Apollo 22 LSAM Excalibur",
+   "launched": "1974 Jul 15",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 11.2,
+   "diameter_m": 9.8,
+   "span_m": 9.8
+  },
+  {
+   "jcat": "FAM-rocket-zvezda-1974-aug-11",
+   "name": "N1 for Zvezda",
+   "launched": "1974 Aug 11",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 77.9,
+   "diameter_m": 14,
+   "span_m": 14
+  },
+  {
+   "jcat": "FAM-zvezda",
+   "name": "Zvezda",
+   "launched": "1974 Aug 11",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 13.8,
+   "diameter_m": 109,
+   "span_m": 109
+  },
+  {
+   "jcat": "FAM-rocket-apollo-24-1974-dec-24",
+   "name": "Saturn V for Apollo 24",
+   "launched": "1974 Dec 24",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 109.3,
+   "diameter_m": 10.1,
+   "span_m": 10.1
+  },
+  {
+   "jcat": "FAM-rocket-apollo-25-1974-dec-26",
+   "name": "Saturn V for Apollo 25",
+   "launched": "1974 Dec 26",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 109.3,
+   "diameter_m": 10.1,
+   "span_m": 10.1
+  },
+  {
+   "jcat": "FAM-apollo-24",
+   "name": "Apollo 24",
+   "launched": "1974 Dec 24",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 13.5,
+   "diameter_m": 7.7,
+   "span_m": 7.7
+  },
+  {
+   "jcat": "FAM-apollo-25",
+   "name": "Apollo 25",
+   "launched": "1974 Dec 26",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 13.5,
+   "diameter_m": 7.7,
+   "span_m": 7.7
+  },
+  {
+   "jcat": "FAM-apollo-24-lander",
+   "name": "Apollo 24 LSAM Osprey",
+   "launched": "1974 Dec 24",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 11.2,
+   "diameter_m": 9.8,
+   "span_m": 9.8
+  },
+  {
+   "jcat": "FAM-rocket-skylab-1975-may-14",
+   "name": "Saturn V (cargo) for Skylab",
+   "launched": "1975 May 14",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 104.4,
+   "diameter_m": 10.1,
+   "span_m": 10.1
+  },
+  {
+   "jcat": "FAM-skylab",
+   "name": "Skylab",
+   "launched": "1975 May 14",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 32.0,
+   "diameter_m": 34.1,
+   "span_m": 34.1
+  },
+  {
+   "jcat": "FAM-rocket-hyperion-1975-aug-20",
+   "name": "Titan IIIE for Hyperion",
+   "launched": "1975 Aug 20",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 52.2,
+   "diameter_m": 9.3,
+   "span_m": 9.3
+  },
+  {
+   "jcat": "FAM-hyperion",
+   "name": "Hyperion",
+   "launched": "1975 Aug 20",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 3.5,
+   "diameter_m": 10.4,
+   "span_m": 10.4
+  },
+  {
+   "jcat": "FAM-hermes",
+   "name": "Hermes",
+   "launched": "1975 Aug 20",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 1.9,
+   "diameter_m": 2.8,
+   "span_m": 2.8
+  },
+  {
+   "jcat": "FAM-sea-dragon-1",
+   "name": "Sea Dragon 1",
+   "launched": "1977 Jun 15",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 147,
+   "diameter_m": 23,
+   "span_m": 23
+  },
+  {
+   "jcat": "FAM-enterprise",
+   "name": "Enterprise",
+   "launched": "1981 Jun  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 38.5,
+   "diameter_m": 23.9,
+   "span_m": 23.9
+  },
+  {
+   "jcat": "FAM-rocket-enterprise-1981-aug-15",
+   "name": "Space Shuttle for Enterprise",
+   "launched": "1981 Aug 15",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-atlantis",
+   "name": "Atlantis",
+   "launched": "1981 Sep  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 38.5,
+   "diameter_m": 23.9,
+   "span_m": 23.9
+  },
+  {
+   "jcat": "FAM-beagle",
+   "name": "Beagle",
+   "launched": "1981 Sep  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 38.5,
+   "diameter_m": 23.9,
+   "span_m": 23.9
+  },
+  {
+   "jcat": "FAM-challenger",
+   "name": "Challenger",
+   "launched": "1981 Sep  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 38.5,
+   "diameter_m": 23.9,
+   "span_m": 23.9
+  },
+  {
+   "jcat": "FAM-columbia",
+   "name": "Columbia",
+   "launched": "1981 Sep  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 38.5,
+   "diameter_m": 23.9,
+   "span_m": 23.9
+  },
+  {
+   "jcat": "FAM-constitution",
+   "name": "Constitution",
+   "launched": "1981 Sep  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 38.5,
+   "diameter_m": 23.9,
+   "span_m": 23.9
+  },
+  {
+   "jcat": "FAM-discovery",
+   "name": "Discovery",
+   "launched": "1981 Sep  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 38.5,
+   "diameter_m": 23.9,
+   "span_m": 23.9
+  },
+  {
+   "jcat": "FAM-endeavour",
+   "name": "Endeavour",
+   "launched": "1981 Sep  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 38.5,
+   "diameter_m": 23.9,
+   "span_m": 23.9
+  },
+  {
+   "jcat": "FAM-kon-tiki",
+   "name": "Kon-Tiki",
+   "launched": "1981 Sep  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 38.5,
+   "diameter_m": 23.9,
+   "span_m": 23.9
+  },
+  {
+   "jcat": "FAM-victoria",
+   "name": "Victoria",
+   "launched": "1981 Sep  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 38.5,
+   "diameter_m": 23.9,
+   "span_m": 23.9
+  },
+  {
+   "jcat": "FAM-rocket-columbia-1982-apr-12",
+   "name": "Space Shuttle for Columbia",
+   "launched": "1982 Apr 12",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-atlantis-1982-aug-10",
+   "name": "Space Shuttle for Atlantis",
+   "launched": "1982 Aug 10",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-mir-1983-feb-20",
+   "name": "Proton for Mir",
+   "launched": "1983 Feb 20",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 55.9,
+   "diameter_m": 7.4,
+   "span_m": 7.4
+  },
+  {
+   "jcat": "FAM-mir",
+   "name": "Mir",
+   "launched": "1983 Feb 20",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 15.2,
+   "diameter_m": 27,
+   "span_m": 27
+  },
+  {
+   "jcat": "FAM-rocket-challenger-1983-apr-4",
+   "name": "Space Shuttle for Challenger",
+   "launched": "1983 Apr  4",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-columbia-1983-may-12",
+   "name": "Space Shuttle for Columbia",
+   "launched": "1983 May 12",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-kon-tiki-1983-may-14",
+   "name": "Space Shuttle for Kon-Tiki",
+   "launched": "1983 May 14",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-mine-357-bravo",
+   "name": "357/Bravo",
+   "launched": "1983 May 21",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 12,
+   "diameter_m": 73.2,
+   "span_m": 73.2
+  },
+  {
+   "jcat": "FAM-rocket-discovery-1983-jun-23",
+   "name": "Space Shuttle for Discovery",
+   "launched": "1983 Jun 23",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-pathfinder",
+   "name": "Pathfinder",
+   "launched": "1983 Jul  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 53.3,
+   "diameter_m": 30.4,
+   "span_m": 30.4
+  },
+  {
+   "jcat": "FAM-rocket-beagle-1983-jul-5",
+   "name": "Space Shuttle for Beagle",
+   "launched": "1983 Jul  5",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-challenger-1983-jul-25",
+   "name": "Space Shuttle for Challenger",
+   "launched": "1983 Jul 25",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-buran",
+   "name": "Buran",
+   "launched": "1983 Sep 17",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 38.0,
+   "diameter_m": 23.9,
+   "span_m": 23.9
+  },
+  {
+   "jcat": "FAM-rocket-atlantis-1983-aug-5",
+   "name": "Space Shuttle for Atlantis",
+   "launched": "1983 Aug  5",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-sea-dragon-16",
+   "name": "Sea Dragon 16",
+   "launched": "1983 Aug 10",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 147,
+   "diameter_m": 23,
+   "span_m": 23
+  },
+  {
+   "jcat": "FAM-rocket-columbia-1983-sep-2",
+   "name": "Space Shuttle for Columbia",
+   "launched": "1983 Sep  2",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-buran-1983-sep-17",
+   "name": "Energia for Buran",
+   "launched": "1983 Sep 17",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 61.3,
+   "diameter_m": 34.7,
+   "span_m": 34.7
+  },
+  {
+   "jcat": "FAM-sea-dragon-17",
+   "name": "Sea Dragon 17",
+   "launched": "1983 Sep 18",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 147,
+   "diameter_m": 23,
+   "span_m": 23
+  },
+  {
+   "jcat": "FAM-rocket-soyuz-apollo-1983-sep-19",
+   "name": "Soyuz for Soyuz (Apollo-Soyuz)",
+   "launched": "1983 Sep 19",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 42,
+   "diameter_m": 8.3,
+   "span_m": 8.3
+  },
+  {
+   "jcat": "FAM-rocket-apollo-75-1983-sep-19",
+   "name": "Saturn IB for Apollo 75",
+   "launched": "1983 Sep 19",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 64.2,
+   "diameter_m": 7.7,
+   "span_m": 7.7
+  },
+  {
+   "jcat": "FAM-soyuz-apollo",
+   "name": "Soyuz (Apollo-Soyuz)",
+   "launched": "1983 Sep 19",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 8.1,
+   "diameter_m": 2.7,
+   "span_m": 2.7
+  },
+  {
+   "jcat": "FAM-apollo-75",
+   "name": "Apollo 75",
+   "launched": "1983 Sep 19",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 13.5,
+   "diameter_m": 7.7,
+   "span_m": 7.7
+  },
+  {
+   "jcat": "FAM-rocket-victoria-1983-oct-20",
+   "name": "Space Shuttle for Victoria",
+   "launched": "1983 Oct 20",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-constitution-1983-nov-22",
+   "name": "Space Shuttle for Constitution",
+   "launched": "1983 Nov 22",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-endeavour-1983-dec-15",
+   "name": "Space Shuttle for Endeavour",
+   "launched": "1983 Dec 15",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-discovery-1984-jan-16",
+   "name": "Space Shuttle for Discovery",
+   "launched": "1984 Jan 16",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-moonlab",
+   "name": "MoonLab",
+   "launched": "1985 Jun  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 19.7,
+   "diameter_m": 32.2,
+   "span_m": 32.2
+  },
+  {
+   "jcat": "FAM-polaris-plane-1",
+   "name": "Polaris spaceplane 1",
+   "launched": "1987 Jan 10",
+   "owner": "Polaris Space Tours",
+   "state": "US",
+   "length_m": 26,
+   "diameter_m": 16.6,
+   "span_m": 16.6
+  },
+  {
+   "jcat": "FAM-chinese-lunar-base",
+   "name": "Chinese lunar base",
+   "launched": "1987 Jul 15",
+   "owner": "China",
+   "state": "CN",
+   "length_m": 9.3,
+   "diameter_m": 94.3,
+   "span_m": 94.3
+  },
+  {
+   "jcat": "FAM-paine-telescope",
+   "name": "Thomas Paine Space Telescope",
+   "launched": "1988 Apr 10",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 13.2,
+   "diameter_m": 23.6,
+   "span_m": 23.6
+  },
+  {
+   "jcat": "FAM-polaris-plane-2",
+   "name": "Polaris spaceplane 2",
+   "launched": "1990 Jan 10",
+   "owner": "Polaris Space Tours",
+   "state": "US",
+   "length_m": 26,
+   "diameter_m": 16.6,
+   "span_m": 16.6
+  },
+  {
+   "jcat": "FAM-phoenix",
+   "name": "Phoenix (once Polaris)",
+   "launched": "1990 Jun  1",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 135.4,
+   "diameter_m": 163.6,
+   "span_m": 163.6
+  },
+  {
+   "jcat": "FAM-rocket-beagle-1992-feb-20",
+   "name": "Space Shuttle for Beagle",
+   "launched": "1992 Feb 20",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-discovery-1992-mar-20",
+   "name": "Space Shuttle for Discovery",
+   "launched": "1992 Mar 20",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-endeavour-1992-apr-18",
+   "name": "Space Shuttle for Endeavour",
+   "launched": "1992 Apr 18",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-victoria-1992-may-18",
+   "name": "Space Shuttle for Victoria",
+   "launched": "1992 May 18",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-columbia-1992-jun-15",
+   "name": "Space Shuttle for Columbia",
+   "launched": "1992 Jun 15",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-enterprise-1992-jul-9",
+   "name": "Space Shuttle for Enterprise",
+   "launched": "1992 Jul  9",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-kon-tiki-1992-jul-20",
+   "name": "Space Shuttle for Kon-Tiki",
+   "launched": "1992 Jul 20",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-sea-dragon-38",
+   "name": "Sea Dragon 38",
+   "launched": "1992 Aug  5",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 147,
+   "diameter_m": 23,
+   "span_m": 23
+  },
+  {
+   "jcat": "FAM-sea-dragon-39",
+   "name": "Sea Dragon 39",
+   "launched": "1992 Aug 25",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 147,
+   "diameter_m": 23,
+   "span_m": 23
+  },
+  {
+   "jcat": "FAM-rocket-enterprise-1992-oct-20",
+   "name": "Space Shuttle for Enterprise",
+   "launched": "1992 Oct 20",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-vanguard",
+   "name": "Vanguard",
+   "launched": "1994 Jan  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 53.3,
+   "diameter_m": 30.4,
+   "span_m": 30.4
+  },
+  {
+   "jcat": "FAM-sojourner-1",
+   "name": "Sojourner 1 (Sojourner-T)",
+   "launched": "1994 Oct 14",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 60,
+   "diameter_m": 128.4,
+   "span_m": 128.4
+  },
+  {
+   "jcat": "FAM-north-korean-capsule",
+   "name": "North Korean Mars capsule",
+   "launched": "1994 Sep 10",
+   "owner": "North Korea",
+   "state": "KP",
+   "length_m": 9.7,
+   "diameter_m": 11,
+   "span_m": 11
+  },
+  {
+   "jcat": "FAM-mars-94",
+   "name": "Mars-94",
+   "launched": "1994 Oct 12",
+   "owner": "Soviet space programme",
+   "state": "SU",
+   "length_m": 58,
+   "diameter_m": 31.8,
+   "span_m": 31.8
+  },
+  {
+   "jcat": "FAM-popeye",
+   "name": "Popeye (MSAM)",
+   "launched": "1994 Oct  8",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 12.9,
+   "diameter_m": 9.8,
+   "span_m": 9.8
+  },
+  {
+   "jcat": "FAM-rocket-constitution-1994-nov-18",
+   "name": "Space Shuttle for Constitution",
+   "launched": "1994 Nov 18",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-columbia-1994-dec-20",
+   "name": "Space Shuttle for Columbia",
+   "launched": "1994 Dec 20",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-challenger-1995-jan-22",
+   "name": "Space Shuttle for Challenger",
+   "launched": "1995 Jan 22",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-atlantis-1995-feb-20",
+   "name": "Space Shuttle for Atlantis",
+   "launched": "1995 Feb 20",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-happy-valley",
+   "name": "Happy Valley",
+   "launched": "1995 Feb 18",
+   "owner": "NASA, then the Mars alliance",
+   "state": "US",
+   "length_m": 32,
+   "diameter_m": 277.9,
+   "span_m": 277.9
+  },
+  {
+   "jcat": "FAM-helios-mars-base",
+   "name": "Helios Mars base",
+   "launched": "1995 Feb 20",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 18,
+   "diameter_m": 78.8,
+   "span_m": 78.8
+  },
+  {
+   "jcat": "FAM-sea-dragon-46",
+   "name": "Sea Dragon 46",
+   "launched": "1995 Mar 10",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 147,
+   "diameter_m": 23,
+   "span_m": 23
+  },
+  {
+   "jcat": "FAM-rocket-endeavour-1995-mar-22",
+   "name": "Space Shuttle for Endeavour",
+   "launched": "1995 Mar 22",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-constitution-1995-apr-20",
+   "name": "Space Shuttle for Constitution",
+   "launched": "1995 Apr 20",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-sea-dragon-47",
+   "name": "Sea Dragon 47",
+   "launched": "1995 May 20",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 147,
+   "diameter_m": 23,
+   "span_m": 23
+  },
+  {
+   "jcat": "FAM-rocket-discovery-1995-may-22",
+   "name": "Space Shuttle for Discovery",
+   "launched": "1995 May 22",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-beagle-1995-jun-22",
+   "name": "Space Shuttle for Beagle",
+   "launched": "1995 Jun 22",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-sea-dragon-48",
+   "name": "Sea Dragon 48",
+   "launched": "1995 Jul 15",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 147,
+   "diameter_m": 23,
+   "span_m": 23
+  },
+  {
+   "jcat": "FAM-rocket-victoria-1995-jul-22",
+   "name": "Space Shuttle for Victoria",
+   "launched": "1995 Jul 22",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-rocket-enterprise-1995-aug-20",
+   "name": "Space Shuttle for Enterprise",
+   "launched": "1995 Aug 20",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 49.5,
+   "diameter_m": 35.4,
+   "span_m": 35.4
+  },
+  {
+   "jcat": "FAM-international-space-port",
+   "name": "International Space Port",
+   "launched": "1996 Jun  1",
+   "owner": "M-7",
+   "state": "US",
+   "length_m": 89,
+   "diameter_m": 107.2,
+   "span_m": 107.2
+  },
+  {
+   "jcat": "FAM-sojourner-2",
+   "name": "Sojourner 2",
+   "launched": "1996 Dec 10",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 52.3,
+   "diameter_m": 18.8,
+   "span_m": 18.8
+  },
+  {
+   "jcat": "FAM-third-generation-shuttle",
+   "name": "Third generation shuttle",
+   "launched": "1997 Jan  1",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 67.9,
+   "diameter_m": 39.5,
+   "span_m": 39.5
+  },
+  {
+   "jcat": "FAM-sojourner-3",
+   "name": "Sojourner 3",
+   "launched": "1998 Dec 20",
+   "owner": "NASA",
+   "state": "US",
+   "length_m": 52.3,
+   "diameter_m": 18.8,
+   "span_m": 18.8
+  },
+  {
+   "jcat": "FAM-unity",
+   "name": "Unity",
+   "launched": "1999 Apr  1",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 89.2,
+   "diameter_m": 56.8,
+   "span_m": 56.8
+  },
+  {
+   "jcat": "FAM-chollima",
+   "name": "Chollima base",
+   "launched": "2002 Jun  1",
+   "owner": "North Korea",
+   "state": "KP",
+   "length_m": 9.3,
+   "diameter_m": 106.1,
+   "span_m": 106.1
+  },
+  {
+   "jcat": "FAM-hopper-1",
+   "name": "Hopper-1",
+   "launched": "2002 Jun  1",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 14.1,
+   "diameter_m": 8.4,
+   "span_m": 8.4
+  },
+  {
+   "jcat": "FAM-hopper-2",
+   "name": "Hopper-2",
+   "launched": "2002 Jun  1",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 14.1,
+   "diameter_m": 8.4,
+   "span_m": 8.4
+  },
+  {
+   "jcat": "FAM-hopper-3",
+   "name": "Hopper-3",
+   "launched": "2002 Jun  1",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 14.1,
+   "diameter_m": 8.4,
+   "span_m": 8.4
+  },
+  {
+   "jcat": "FAM-hopper-4",
+   "name": "Hopper-4",
+   "launched": "2002 Jun  1",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 14.1,
+   "diameter_m": 8.4,
+   "span_m": 8.4
+  },
+  {
+   "jcat": "FAM-ranger-1",
+   "name": "Ranger-1",
+   "launched": "2003 Feb 20",
+   "owner": "M-7 and Helios",
+   "state": "US",
+   "length_m": 70,
+   "diameter_m": 39.2,
+   "span_m": 39.2
+  },
+  {
+   "jcat": "FAM-goldilocks",
+   "name": "Goldilocks (2003LC)",
+   "launched": "2003 Jul  2",
+   "owner": "nobody",
+   "state": "US",
+   "length_m": 1100,
+   "diameter_m": 840,
+   "span_m": 840
+  },
+  {
+   "jcat": "FAM-ranger-2",
+   "name": "Ranger-2",
+   "launched": "2003 Sep 20",
+   "owner": "M-7 and Helios",
+   "state": "US",
+   "length_m": 67,
+   "diameter_m": 39.2,
+   "span_m": 39.2
+  },
+  {
+   "jcat": "FAM-kuznetsov-station",
+   "name": "Kuznetsov Station",
+   "launched": "2005 Mar  1",
+   "owner": "Mars alliance",
+   "state": "US",
+   "length_m": 33,
+   "diameter_m": 44,
+   "span_m": 44
+  },
+  {
+   "jcat": "FAM-titan-probe",
+   "name": "Helios Titan probe",
+   "launched": "2008 Mar  1",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 7.8,
+   "diameter_m": 5.4,
+   "span_m": 5.4
+  },
+  {
+   "jcat": "FAM-jupiter-probe",
+   "name": "Kuragin Jupiter probe",
+   "launched": "2008 May  1",
+   "owner": "Kuragin",
+   "state": "SU",
+   "length_m": 7.8,
+   "diameter_m": 5.4,
+   "span_m": 5.4
+  },
+  {
+   "jcat": "FAM-isn-mars-base",
+   "name": "ISN Mars base",
+   "launched": "2008 Sep  1",
+   "owner": "Independent Spacefaring Nations",
+   "state": "ISN",
+   "length_m": 24,
+   "diameter_m": 157.2,
+   "span_m": 157.2
+  },
+  {
+   "jcat": "FAM-mars-space-elevator",
+   "name": "Mars space elevator works",
+   "launched": "2008 Oct  1",
+   "owner": "Kuragin",
+   "state": "SU",
+   "length_m": 92,
+   "diameter_m": 120,
+   "span_m": 120
+  },
+  {
+   "jcat": "FAM-korolev-outpost-one",
+   "name": "Korolev Outpost One",
+   "launched": "2010 May  1",
+   "owner": "Helios Aerospace",
+   "state": "US",
+   "length_m": 24,
+   "diameter_m": 86.7,
+   "span_m": 86.7
+  },
+  {
+   "jcat": "FAM-landing-shuttle-1",
+   "name": "Bradford landing shuttle 1",
+   "launched": "2012 Jan  1",
+   "owner": "Off-Planet Expeditionary Force",
+   "state": "M-6",
+   "length_m": 17.1,
+   "diameter_m": 13,
+   "span_m": 13
+  },
+  {
+   "jcat": "FAM-landing-shuttle-2",
+   "name": "Bradford landing shuttle 2",
+   "launched": "2012 Jan  1",
+   "owner": "Off-Planet Expeditionary Force",
+   "state": "M-6",
+   "length_m": 17.1,
+   "diameter_m": 13,
+   "span_m": 13
+  },
+  {
+   "jcat": "FAM-landing-shuttle-3",
+   "name": "Bradford landing shuttle 3",
+   "launched": "2012 Jan  1",
+   "owner": "Off-Planet Expeditionary Force",
+   "state": "M-6",
+   "length_m": 17.1,
+   "diameter_m": 13,
+   "span_m": 13
+  },
+  {
+   "jcat": "FAM-landing-shuttle-4",
+   "name": "Bradford landing shuttle 4",
+   "launched": "2012 Jan  1",
+   "owner": "Off-Planet Expeditionary Force",
+   "state": "M-6",
+   "length_m": 17.1,
+   "diameter_m": 13,
+   "span_m": 13
+  },
+  {
+   "jcat": "FAM-landing-shuttle-5",
+   "name": "Bradford landing shuttle 5",
+   "launched": "2012 Jan  1",
+   "owner": "Off-Planet Expeditionary Force",
+   "state": "M-6",
+   "length_m": 17.1,
+   "diameter_m": 13,
+   "span_m": 13
+  },
+  {
+   "jcat": "FAM-landing-shuttle-6",
+   "name": "Bradford landing shuttle 6",
+   "launched": "2012 Jan  1",
+   "owner": "Off-Planet Expeditionary Force",
+   "state": "M-6",
+   "length_m": 17.1,
+   "diameter_m": 13,
+   "span_m": 13
+  },
+  {
+   "jcat": "FAM-landing-shuttle-7",
+   "name": "Bradford landing shuttle 7",
+   "launched": "2012 Jan  1",
+   "owner": "Off-Planet Expeditionary Force",
+   "state": "M-6",
+   "length_m": 17.1,
+   "diameter_m": 13,
+   "span_m": 13
+  },
+  {
+   "jcat": "FAM-landing-shuttle-8",
+   "name": "Bradford landing shuttle 8",
+   "launched": "2012 Jan  1",
+   "owner": "Off-Planet Expeditionary Force",
+   "state": "M-6",
+   "length_m": 17.1,
+   "diameter_m": 13,
+   "span_m": 13
+  },
+  {
+   "jcat": "FAM-uss-bradford",
+   "name": "USS Bradford",
+   "launched": "2012 Jan  1",
+   "owner": "Off-Planet Expeditionary Force",
+   "state": "M-6",
+   "length_m": 121,
+   "diameter_m": 56.3,
+   "span_m": 56.3
+  },
+  {
+   "jcat": "FAM-kosmos-1",
+   "name": "Kosmos-1",
+   "launched": "2012 Jul 15",
+   "owner": "Kuragin",
+   "state": "SU",
+   "length_m": 59.5,
+   "diameter_m": 27.6,
+   "span_m": 27.6
+  }
+ ],
+ "landings": []
+}

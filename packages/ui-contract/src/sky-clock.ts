@@ -25,6 +25,12 @@ export function seenSecond(ws: Pick<Clocked, "time">): bigint {
   return ws.time?.view_s ?? PRESENT_S;
 }
 
+/**
+ * A universe second as the kernel's weather counts days: from the universe's origin, not from the campaign's start. The
+ * one sum every view asks by (FE3), so the storm seen from orbit is the storm on the ground.
+ */
+export const weatherDay = (at_s: bigint | number): number => Number(at_s) / GREGORIAN.day_s;
+
 /** The universe second the campaign's calendar starts (day 1 of year 1). */
 export function epochSecond(ws: Pick<Clocked, "time">): bigint {
   return ws.time?.epoch_s ?? PRESENT_S;

@@ -1,0 +1,56 @@
+{
+ "construct": "fam-venera-7-probe",
+ "name": "Venera 7 probe",
+ "about": "The probe Venera 7 drops at Venus. It lands where the real Venera 7 did.",
+ "gcat": "FAM-venera-7-probe",
+ "pieces": [
+  {
+   "from_s": -927169200,
+   "state": {
+    "kind": "docked",
+    "to": "fam-venera-7"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -916869600
+  },
+  {
+   "from_s": -916869600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:venus",
+    "lat_deg": -5.0,
+    "lon_deg": -9.0
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "the real Venera 7's place"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -927169200,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-venera-7"
+  },
+  {
+   "at_s": -916870800,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -916869600,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}
