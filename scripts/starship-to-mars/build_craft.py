@@ -39,21 +39,24 @@ OURS_ON = {"landing legs": 5.0}
 MARS_DRY = round(DRY - sum(OURS_OFF.values()) + sum(OURS_ON.values()), 1)
 
 made.NS = NS
-made.OWN = {"ship-body", "mars-ship-body", "depot-body", "booster-body", "hot-stage-ring", "heat-tiles", "flaps", "cargo-door", "windows", "raptor-3-sea", "raptor-3-vacuum"}
+made.OWN = {"ship-body", "mars-ship-body", "depot-body", "booster-body", "hot-stage-ring", "heat-tiles", "flaps", "grid-fins", "cargo-door", "windows", "raptor-3-sea", "raptor-3-vacuum"}
 
 
 def fig(v, unit, src, why, mark="cited", **k):
     return {"v": round(v, 6), "unit": unit, "src": src, "mark": mark, "why": why, **k}
 
 
-def nose(length, tip_from):
-    """The outline of a ship: straight sides, then a pointed arch drawn in to a small round tip."""
+def nose(length, tip_from, blunt=1.1):
+    """The outline of a ship: straight sides, then a pointed arch closed by a round tip, `blunt` metres in radius."""
     n = length - tip_from
-    rho = (R * R + n * n) / (2 * R)
+    k = n + 1.5  # the arch would come to its point a little beyond the round tip
+    rho = (R * R + k * k) / (2 * R)
     out = [[0, 1], [tip_from / length, 1]]
-    for i in range(1, 11):
-        x = n * i / 10
-        out.append([round((tip_from + x) / length, 5), round(max(0.02, (math.sqrt(rho * rho - x * x) + R - rho) / R), 5)])
+    for left in [n * (1 - i / 9) for i in range(1, 9)] + [0.7, 0.35, 0.12, 0]:
+        x = n - left
+        arch = math.sqrt(rho * rho - x * x) + R - rho
+        tip = math.sqrt(2 * blunt * left - left * left) if left < blunt else blunt
+        out.append([round(1 - left / length, 5), round(max(0.02, (min(arch, tip) if left < blunt else arch) / R), 5)])
     out[-1][0] = 1
     return out
 
@@ -112,6 +115,24 @@ def flaps():
     return fitted("flaps", "Four flaps", "shell", [one(s, rows, z) for s in (1, -1) for rows, z in ((aft, -0.05), (fore, 0.12))], area, "two big flaps at the stern and two small ones by the nose")
 
 
+def grid_fins(at=0.94, deep_m=0.7, reach_m=4.2, wide_m=3.4, length=TANK_L):
+    """Three open grids standing out round the booster's top, the air going through them end to end."""
+    def bar(turn, r0, r1, t0, t1):
+        c, k = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        ring = [[round((r * c - t * k) / R, 5), round((r * k + t * c) / R, 5)] for r, t in ((r0, t0), (r1, t0), (r1, t1), (r0, t1))]
+        return {"stations": [{"at": round(at + d * deep_m / 2 / length, 5), "corners": ring} for d in (-1, 1)]}
+    root, half, thin = R * 0.99, wide_m / 2, 0.09
+    out = []
+    for turn in (0, 90, 180):
+        for i in range(5):
+            t = -half + wide_m * i / 4
+            out.append(bar(turn, root, R + reach_m, t - thin, t + thin))
+        for i in range(1, 6):
+            r = R + reach_m * i / 5
+            out.append(bar(turn, r - thin, r + thin, -half, half))
+    return fitted("grid-fins", "Three grid fins", "shell", out, 3 * reach_m * wide_m, "three big fins, as the third version has", length)
+
+
 def patch(at0, at1, y, tone, z0=0.0):
     """A panel on the ship's back."""
     out = []
@@ -149,7 +170,7 @@ def parts():
         body("depot-body", "Depot hull and tanks", BODY_L, SHIP_LINE, fig(100.0, "t", "ours", "our guess: a ship with no tiles, no flaps and no cargo bay, and more insulation", "authored"),
              fig(TANKFUL, "t", "ours", "our guess: one ship's tankful", "authored"), "a ship's hull with nothing on it for coming home"),
         body("booster-body", "Super Heavy V3 hull and tanks", TANK_L, [[0, 1], [1, 1]], fig(220.0, "t", GCAT, "GCAT's weight for the third booster, empty"), fig(3650.0, "t", SPACEX, "the booster's published tankful"), "a plain tube"),
-        ring, tiles(), flaps(),
+        ring, tiles(), flaps(), grid_fins(),
         fitted("cargo-door", "Cargo door", "shell", [patch(0.62, 0.8, 0.42, "trim")], 60.0, "a door on its back, under the nose"),
         fitted("windows", "Cabin windows", "shell", [patch(a, a + 0.018, 0.3, "dark") for a in (0.74, 0.79, 0.84)], 12.0, "three rows under the nose; the published pictures show a big window, and ours are plain"),
         engine("raptor-3-sea", "Raptor 3, sea level", BELL_L, 0.65, 250e3 * 9.80665, 250e3 * 9.80665 * 350 / 327, 327, 350, "its sea-level push, raised as its exhaust speeds up with no air round it"),
@@ -191,8 +212,7 @@ def booster(s, key="s1"):
     s.cluster(f"{key}-middle", "raptor-3-sea", key, 10, 2.35)
     s.cluster(f"{key}-outer", "raptor-3-sea", key, 20, 3.8)
     s.put("ring", "hot-stage-ring", "front", key, paint=DARK, mass_in=key)
-    for i, c in enumerate((0, 90, 180)):
-        s.put(f"fin-{i + 1}", "lattice-plate", "hull", key, clock_deg=c, along=0.93, L=3.6, sym="fin", paint=DARK, mass_in=key)
+    s.over("fins", "grid-fins", key, DARK)
     s.last = "ring"
     return s
 

@@ -43,3 +43,4 @@ SpaceX's published plan for Mars, flown as a dated schedule on the real Solar Sy
 - The Moon. Artemis comes before Mars in SpaceX's own order; this pack tells only the Mars story.
 - Real people. The crews are seats, not names.
 - Money. Every flight keeps its days, tonnes, propellant and where that came from (`stop` and `burn` events in each log), so that a later economics engine can read them.
+- Pressing a button to move propellant between two docked ships. The schedule books each transfer at one instant; the app is gaining the button separately.

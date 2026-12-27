@@ -4,7 +4,7 @@
 //! final descent where it must. The answer says whether parachutes work in
 //! this air or engines must do it all, and gives a timed sequence of events.
 //!
-//! Planar equations of motion over a spherical world (no lift), integrated by
+//! Planar equations of motion over a spherical world, integrated by
 //! RK4 at a fixed step (deterministic). Heating: Sutton and Graves 1971,
 //! q = k √(ρ / r_n) v³ (NASA TR R-376, https://ntrs.nasa.gov/citations/19720003329).
 //! Drag: D = ½ ρ v² C_d A. Terminal speed under a canopy √(2 m g / (ρ C_d A)).

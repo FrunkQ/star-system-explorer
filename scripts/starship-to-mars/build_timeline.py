@@ -65,8 +65,8 @@ BASE = (39.20, -162.50)
 
 
 def field(n):
-    """Landing places in rows, more than a kilometre apart, so one ship's engines do not stone the next."""
-    return round(BASE[0] + 0.05 + 0.025 * (n // 7), 4), round(BASE[1] - 0.12 + 0.035 * (n % 7), 4)
+    """Landing places in rows 700 m apart, the nearest a kilometre from the base, so that engines do not stone it."""
+    return round(BASE[0] + 0.018 + 0.012 * (n // 7), 4), round(BASE[1] - 0.048 + 0.016 * (n % 7), 4)
 
 
 # --- time and sums --------------------------------------------------------------------------------------------------
