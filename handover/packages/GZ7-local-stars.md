@@ -36,6 +36,8 @@ nothing is stored, so when the field changes this follows it.
   keep their names on the system's screen while the marks are on.
 - **Found on the PC's graphics card** (27 Dec): two one-frame dark flashes as a star passed very close (one star now counts for at
   most a fiftieth of the gas); pointers at unnamed stars swapping several times a second (gone); a ball of faint stars about the Sun from 3,000 light years (`wayLeast`).
+  Then: the inner worlds' names on each other, and Jupiter's on the mark's words (at Real scale a name now waits for room, the
+  sun's and the larger worlds' first, or a pointer on it; the mark gives way to the system's own names).
 - **It ends at Real scale** ("a realistic dive means the bottom level should probably be real scale"): a zoom from a Readable
   system view (or from the flat Chart, which has no Real scale: then in True) arrives at Real, on the level's own framing from the same side, and stays there. A camera about a world is kept.
 

@@ -440,7 +440,8 @@
     return `${goes?.star === "Sun" ? "The Sun" : goes?.star || "The star"} is bright now: a shorter exposure, so the gas and dust fade`;
   });
   const markAt = $derived.by(() => {
-    if (!frame || !marked || dipping) return null;
+    // On the system's own screen its names take over: the sun's is one of them, and the mark's words would lie on a planet's.
+    if (!frame || !marked || dipping || (roomShows && !through && !!goes && goes.within === undefined)) return null;
     const { x: midX, y: midY, px } = laid;
     const v = frame.views;
     // On the flight along the strands the galaxy is ahead, not in the middle: where it is, or the edge it lies beyond.
@@ -726,7 +727,7 @@
     mask-composite: intersect;
   }
   /* The marks on: the other worlds in the picture keep their names too (Alex, 26 Dec 2026), as a view's HUD shows them. */
-  :global(body:has(.journey.roomy.marks:not(.through)) [data-body] .name.hover) {
+  :global(body:has(.journey.roomy.marks:not(.through)) [data-body] .name.hover:not(.crowded)) {
     visibility: visible;
   }
   :global(body:has(.journey.through) [data-body] .name) {

@@ -226,7 +226,7 @@ try {
     // own screen showed. (The chart room's screen is behind the player, not a layer: while it shows, the player is
     // marked roomy.)
     await p3.evaluate(() => {
-      const seen = (window.__zoom = { least: Infinity, galaxyLeast: Infinity, starsLeast: Infinity, starsMost: -Infinity, stars: 0, goals: [], galaxyWhole: -Infinity, roomSeen: false, square: 0, soft: 0, names: 0, shown: 0, without: 0, light: [], pointed: [], late: 0 });
+      const seen = (window.__zoom = { least: Infinity, galaxyLeast: Infinity, starsLeast: Infinity, starsMost: -Infinity, stars: 0, goals: [], galaxyWhole: -Infinity, roomSeen: false, square: 0, soft: 0, names: 0, shown: 0, without: 0, light: [], pointed: [], late: 0, piled: [] });
       const note = () => {
         const p = document.querySelector("[data-journey-player]");
         if (!p) return;
@@ -253,6 +253,11 @@ try {
         const whole = (l) => l.style.clipPath === "inset(0px)" && l.offsetWidth === l.offsetParent?.clientWidth;
         for (const l of p.classList.contains("roomy") ? p.querySelectorAll("[data-journey-layer]:not(.hidden)") : [])
           if (Number(l.style.opacity) < 0.9 && Number(l.style.opacity) > 0) getComputedStyle(l).maskImage.includes("gradient") && parseFloat(l.style.getPropertyValue("--soft")) > 3 || whole(l) ? seen.soft++ : seen.square++;
+        // No name on the system's screen lies on another, or on the mark's (27 Dec 2026).
+        if (p.classList.contains("roomy") && !seen.piled.length) {
+          const said = [...document.querySelectorAll("[data-body] .name, [data-journey-mark] p")].filter((n) => getComputedStyle(n).visibility === "visible").map((n) => [n.textContent.trim(), n.getBoundingClientRect()]);
+          for (const [i, [a, r]] of said.entries()) for (const [b, q] of said.slice(i + 1)) if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 4) seen.piled.push(`${a} on ${b}`);
+        }
         // The room's own names wait while a level fades over it, or they lie bunched up over the galaxy.
         if (p.classList.contains("roomy") && [...p.querySelectorAll("[data-journey-layer]:not(.hidden)")].some((l) => Number(l.style.opacity) > 0.1))
           for (const n of document.querySelectorAll("[data-body] .name")) (seen.names++, getComputedStyle(n).visibility === "visible" && seen.shown++);
@@ -276,7 +281,7 @@ try {
       if (/Go on/.test(await p3.locator("[data-journey-go]").innerText().catch(() => ""))) await p3.keyboard.press("Space");
       await p3.waitForTimeout(200);
     }
-    const { least, galaxyLeast, galaxyWhole, starsLeast, starsMost, stars, goals, roomSeen, square, names, shown, without, light, pointed, late } = await p3.evaluate(() => window.__zoom);
+    const { least, galaxyLeast, galaxyWhole, starsLeast, starsMost, stars, goals, roomSeen, square, names, shown, without, light, pointed, late, piled } = await p3.evaluate(() => window.__zoom);
     // The galaxy closes in until its stars take over, between its stop (about 2e21 m) and theirs (6e17 m), and they go on from
     // there down to the system's edge with nothing else drawn (GZ7): no width between is without a picture.
     assert.ok(galaxyLeast <= 20 && galaxyLeast >= 18, `closed in to 1e${galaxyLeast} m`);
@@ -295,6 +300,7 @@ try {
     assert.ok(galaxyWhole >= 22, `our galaxy drawn whole from 1e${galaxyWhole} m across`);
     // Then on down through the chart room's System screen to the view in front (a planetary system, under 1e14 m).
     assert.ok(roomSeen, "carried on down through the chart room's own screen");
+    assert.deepEqual(piled, [], "names lie on each other");
     assert.equal(square, 0, "no level is a hard square over the chart room as it fades");
     if (slotted) assert.ok(names > 0 && without > 0, `names under the galaxy to hide: ${names}, ${without} in sight without the rule`);
     assert.equal(shown, 0, "the system's names wait until the galaxy has faded");
