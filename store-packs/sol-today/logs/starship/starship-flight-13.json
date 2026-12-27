@@ -1,0 +1,136 @@
+{
+ "construct": "starship-flight-13",
+ "name": "Starship Flight 13 (Ship 40)",
+ "about": "The second flight of the third Starship, with the first full-size Starlink V3 satellites. The ship came down softly in the Indian Ocean, tipped over and stayed afloat, and was brought home to Starbase after 75 days at sea. Its booster was lost.",
+ "pieces": [
+  {
+   "from_s": 838205529,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "the ascent itself is not drawn",
+   "to_s": 838206014
+  },
+  {
+   "from_s": 838206014,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6479637.0,
+     "e": 0.014429820682856153,
+     "i_deg": 33.450087,
+     "node_deg": 126.174969,
+     "peri_deg": 328.132244,
+     "m0_deg": 97.99003,
+     "epoch_s": 838206014
+    }
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "8 by 195 km at 26.5 degrees (GCAT): just short of an orbit, so that it comes down by itself. Which way round it lies is worked out from the pad and the clock",
+   "to_s": 838208379
+  },
+  {
+   "from_s": 838208379,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "entry"
+    }
+   },
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "why": "belly first; the time SpaceX published before the launch; the measured one is not published",
+   "to_s": 838209449
+  },
+  {
+   "from_s": 838209449,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": -17.6,
+    "lon_deg": 106.7
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "came down upright in the Indian Ocean, tipped over and floated: the first ship to be recovered from the sea",
+   "to_s": 844646469
+  },
+  {
+   "from_s": 844646469,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 25.9869,
+    "lon_deg": -97.1882
+   },
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "why": "back at Starbase after 75 days at sea; the day is counted from that, and the spot is to about 200 m"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 838205529,
+   "kind": "launch",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "from Pad 2 at Starbase, Texas"
+  },
+  {
+   "at_s": 838205670,
+   "kind": "split",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "into": [
+    "super-heavy-20"
+   ],
+   "keeps_identity": true,
+   "why": "the ship lights its engines and the booster falls away"
+  },
+  {
+   "at_s": 838206564,
+   "kind": "split",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "into": [
+    "starship-flight-13-satellites"
+   ],
+   "keeps_identity": true,
+   "why": "the first of them leaves its slot; the rest follow over the next half hour or so"
+  },
+  {
+   "at_s": 838208379,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "why": "the time SpaceX published before the launch; the measured one is not published"
+  },
+  {
+   "at_s": 838209449,
+   "kind": "landing",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "stood on its engines over the Indian Ocean and came down where it was meant to"
+  }
+ ],
+ "gcat": "A11929"
+}

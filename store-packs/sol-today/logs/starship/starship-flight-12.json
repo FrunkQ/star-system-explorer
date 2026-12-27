@@ -1,0 +1,122 @@
+{
+ "construct": "starship-flight-12",
+ "name": "Starship Flight 12 (Ship 39)",
+ "about": "The first flight of the third Starship, and the first from Pad 2. One of the ship's engines failed on the way up and the other five made up for it. It let go 20 dummy satellites and two real test ones, and came down on target in the Indian Ocean. Its booster was lost.",
+ "pieces": [
+  {
+   "from_s": 832761089,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "the ascent itself is not drawn",
+   "to_s": 832761646
+  },
+  {
+   "from_s": 832761646,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6467637.0,
+     "e": 0.016157369376172473,
+     "i_deg": 8.323492,
+     "node_deg": 77.071402,
+     "peri_deg": 311.956677,
+     "m0_deg": 99.674202,
+     "epoch_s": 832761646
+    }
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "-15 by 194 km at 26.5 degrees (GCAT): just short of an orbit, so that it comes down by itself. Which way round it lies is worked out from the pad and the clock",
+   "to_s": 832763956
+  },
+  {
+   "from_s": 832763956,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "entry"
+    }
+   },
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "why": "belly first; the time SpaceX published before the launch; the measured one is not published",
+   "to_s": 832765069
+  },
+  {
+   "from_s": 832765069,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": -17.6,
+    "lon_deg": 106.7
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "came down upright in the Indian Ocean and was lost there"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 832761089,
+   "kind": "launch",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "from Pad 2 at Starbase, Texas"
+  },
+  {
+   "at_s": 832761231,
+   "kind": "split",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "into": [
+    "super-heavy-19"
+   ],
+   "keeps_identity": true,
+   "why": "the ship lights its engines and the booster falls away"
+  },
+  {
+   "at_s": 832762269,
+   "kind": "split",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "into": [
+    "starship-flight-12-satellites"
+   ],
+   "keeps_identity": true,
+   "why": "the first of them leaves its slot; the rest follow over the next half hour or so"
+  },
+  {
+   "at_s": 832763956,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "why": "the time SpaceX published before the launch; the measured one is not published"
+  },
+  {
+   "at_s": 832765069,
+   "kind": "landing",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "stood on its engines over the Indian Ocean and came down where it was meant to"
+  }
+ ],
+ "gcat": "A11856"
+}

@@ -17,8 +17,10 @@ fn logs() -> BTreeMap<String, FlightLog> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../store-packs/sol-today/logs");
     // The showcase logs (build_logs.py) and, under departed/, one per craft that left Earth orbit
     // (build_departed_logs.py, RS8), and under earth-orbit/ the stations and crewed flights (RS8 part 2).
-    let mut names: Vec<PathBuf> = [dir.clone(), dir.join("departed"), dir.join("earth-orbit")]
+    // starship/ has the version 3 flights before the showcase, Flight 16 (starship_flights.py).
+    let mut names: Vec<PathBuf> = ["", "departed", "earth-orbit", "starship"]
         .iter()
+        .map(|d| dir.join(d))
         .flat_map(|d| std::fs::read_dir(d).unwrap())
         .map(|e| e.unwrap().path())
         .filter(|p| p.extension().is_some_and(|x| x == "json"))

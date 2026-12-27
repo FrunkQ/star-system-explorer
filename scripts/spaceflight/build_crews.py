@@ -3,6 +3,7 @@
 
 Usage (from the repo root, after build_logs.py and build_departed_logs.py):
   python3 -I scripts/spaceflight/build_crews.py <dir with McDowell's astro.tsv and segments.tsv>
+  python3 -I scripts/spaceflight/build_crews.py --index      (only logs/index.json, after new logs; needs no tables)
 
 The two tables are Jonathan McDowell's human spaceflight lists (https://planet4589.org/space/astro/web/index.html,
 TSV at https://planet4589.org/space/astro/tsv/astro.tsv and segments.tsv; same author and licence as GCAT,
@@ -81,8 +82,8 @@ def table(name):
     return rows
 
 
-UPDATED = next(line[len("# Updated "):].strip() for line in open(os.path.join(SRC, "segments.tsv"), encoding="utf-8")
-               if line.startswith("# Updated"))
+UPDATED = None if SRC == "--index" else next(line[len("# Updated "):].strip() for line in open(os.path.join(SRC, "segments.tsv"), encoding="utf-8")
+                                              if line.startswith("# Updated"))
 
 # ---------------------------------------------------------------- the pack's logs, by name
 LOGS = {}
@@ -107,6 +108,8 @@ with open(os.path.join(PACK, "logs/index.json"), "w", encoding="utf-8") as fh:
     json.dump({"about": "One row per flight log in this folder (written by scripts/spaceflight/build_crews.py).",
                "logs": INDEX}, fh, ensure_ascii=False, indent=0)
     fh.write("\n")
+if SRC == "--index":  # a flight log was added and the crews were not: only the list of logs is written again
+    sys.exit()
 # McDowell's station and craft names where the pack's logs are named otherwise (the showcase logs).
 ALIASES = {"ISS": "iss", "Skylab": "skylab-orbital-workshop", "Apollo 11 CSM": "apollo-11", "Apollo 11": "apollo-11",
            "Columbia (STS-1)": "sts-1-columbia", "LM 5": "apollo-11-eagle"}

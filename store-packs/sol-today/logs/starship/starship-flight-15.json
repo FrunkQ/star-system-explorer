@@ -1,0 +1,324 @@
+{
+ "construct": "starship-flight-15",
+ "name": "Starship Flight 15 (Ship 42)",
+ "about": "The first Starship to be caught: after 14 orbits the ship flew back to Starbase and the tower it had left took it out of the air in its arms. Its booster had used too much propellant to try, turned away over the Gulf and was destroyed.",
+ "pieces": [
+  {
+   "from_s": 847882125,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "the ascent itself is not drawn",
+   "to_s": 847882614
+  },
+  {
+   "from_s": 847882614,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6497137.0,
+     "e": 0.02447231757618779,
+     "i_deg": 53.836759,
+     "node_deg": 175.693104,
+     "peri_deg": 21.612819,
+     "m0_deg": 105.608351,
+     "epoch_s": 847882614
+    }
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "-40 by 278 km at 30.5 degrees (GCAT): it would fall back by itself if nothing more were done. Which way round it lies is worked out from the pad and the clock",
+   "to_s": 847883691
+  },
+  {
+   "from_s": 847883691,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6644637.0,
+     "e": 0.000827735209613407,
+     "i_deg": 53.836759,
+     "node_deg": 175.693104,
+     "peri_deg": 201.612819,
+     "m0_deg": 0.0,
+     "epoch_s": 847883691
+    }
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "261 by 272 km at 30.5 degrees (GCAT)",
+   "to_s": 847894491
+  },
+  {
+   "from_s": 847894491,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6644637.0,
+     "e": 0.000827735209613407,
+     "i_deg": 53.807103,
+     "node_deg": 175.10957,
+     "peri_deg": 201.150399,
+     "m0_deg": 3.413133,
+     "epoch_s": 847894491
+    }
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "the same orbit, turned a little by the Earth's bulge",
+   "to_s": 847905291
+  },
+  {
+   "from_s": 847905291,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6644637.0,
+     "e": 0.000827735209613407,
+     "i_deg": 53.773694,
+     "node_deg": 174.526112,
+     "peri_deg": 200.688213,
+     "m0_deg": 6.826265,
+     "epoch_s": 847905291
+    }
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "the same orbit, turned a little by the Earth's bulge",
+   "to_s": 847916091
+  },
+  {
+   "from_s": 847916091,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6644637.0,
+     "e": 0.000827735209613407,
+     "i_deg": 53.736535,
+     "node_deg": 173.942739,
+     "peri_deg": 200.226306,
+     "m0_deg": 10.239398,
+     "epoch_s": 847916091
+    }
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "the same orbit, turned a little by the Earth's bulge",
+   "to_s": 847926891
+  },
+  {
+   "from_s": 847926891,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6644637.0,
+     "e": 0.000827735209613407,
+     "i_deg": 53.695632,
+     "node_deg": 173.359461,
+     "peri_deg": 199.764724,
+     "m0_deg": 13.65253,
+     "epoch_s": 847926891
+    }
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "the same orbit, turned a little by the Earth's bulge",
+   "to_s": 847937691
+  },
+  {
+   "from_s": 847937691,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6644637.0,
+     "e": 0.000827735209613407,
+     "i_deg": 53.650989,
+     "node_deg": 172.776285,
+     "peri_deg": 199.303512,
+     "m0_deg": 17.065663,
+     "epoch_s": 847937691
+    }
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "the same orbit, turned a little by the Earth's bulge",
+   "to_s": 847948491
+  },
+  {
+   "from_s": 847948491,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6644637.0,
+     "e": 0.000827735209613407,
+     "i_deg": 53.602611,
+     "node_deg": 172.193219,
+     "peri_deg": 198.842715,
+     "m0_deg": 20.478795,
+     "epoch_s": 847948491
+    }
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "the same orbit, turned a little by the Earth's bulge",
+   "to_s": 847959875
+  },
+  {
+   "from_s": 847959875,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6536387.0,
+     "e": 0.01656113690942718,
+     "i_deg": 53.54758,
+     "node_deg": 171.578754,
+     "peri_deg": 81.406054,
+     "m0_deg": 180.0,
+     "epoch_s": 847959875
+    }
+   },
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "why": "on its way down: about 64 m/s off leaves its low point near 50 km. the time SpaceX published before the launch; the measured one is not published",
+   "to_s": 847961945
+  },
+  {
+   "from_s": 847961945,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "entry"
+    }
+   },
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "why": "belly first, then upright on its engines for the last seconds; the time SpaceX published before the launch; the measured one is not published",
+   "to_s": 847963271
+  },
+  {
+   "from_s": 847963271,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 25.9971,
+    "lon_deg": -97.1581
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "held by the arms of Pad 2's tower",
+   "to_s": 848006471
+  },
+  {
+   "from_s": 848006471,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 25.9876,
+    "lon_deg": -97.1872
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "taken back to the production site and not flown again; when it was moved is our guess"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 847882125,
+   "kind": "launch",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "from Pad 2 at Starbase, Texas"
+  },
+  {
+   "at_s": 847882264,
+   "kind": "split",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "into": [
+    "super-heavy-22"
+   ],
+   "keeps_identity": true,
+   "why": "the ship lights its engines and the booster falls away"
+  },
+  {
+   "at_s": 847883691,
+   "kind": "burn",
+   "mark": "recorded",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "dv_m_s": 92.0,
+   "engine": "raptor-3",
+   "why": "one engine for about 20 seconds makes it an orbit: 92 m/s, as Jonathan McDowell worked it out"
+  },
+  {
+   "at_s": 847884279,
+   "kind": "split",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "into": [
+    "starlink-group-31-2"
+   ],
+   "keeps_identity": true,
+   "why": "the first of them leaves its slot; the rest follow over the next half hour or so"
+  },
+  {
+   "at_s": 847959875,
+   "kind": "burn",
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "dv_m_s": 64.0,
+   "engine": "raptor-3",
+   "why": "one engine for about 10 seconds; its size is ours, from the 92 m/s of the burn before, half as long on a ship 40 t lighter"
+  },
+  {
+   "at_s": 847961945,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "wikipedia-starship-flights",
+   "writer": "pack",
+   "why": "the time SpaceX published before the launch; the measured one is not published"
+  },
+  {
+   "at_s": 847963271,
+   "kind": "landing",
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "caught by the tower's arms: the first upper stage ever taken out of the air on its way back from orbit"
+  }
+ ],
+ "gcat": "S101384"
+}

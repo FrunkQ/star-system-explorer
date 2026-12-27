@@ -5,6 +5,8 @@ Usage: python3 -I scripts/spaceflight/import_gcat.py <dir with GCAT .tsv files> 
 
 Download the files from https://planet4589.org/space/gcat/tsv/ first:
   launch/launch.tsv cat/deepcat.tsv cat/hcocat.tsv cat/lprcat.tsv cat/landercat.tsv cat/psatcat.tsv
+With --launches after them, only the list of orbital launches is brought up to date in the catalogue already there
+(launch.tsv alone is read): the rest carries Wikidata's ids and the names our models are picked by, added since.
 Writes <out dir>/catalogue.json: the wide, thin level of track RS (design section 3, level 1).
 The output is sorted and has no timestamps of its own, so the same GCAT release gives the same bytes.
 """
@@ -54,6 +56,17 @@ for x in rd(P("launch.tsv")):
     launches.append([x["Launch_Tag"], x["Launch_Date"], x["LV_Type"], x["Launch_Site"], x["Launch_Pad"],
                      code, x.get("Dest", "-"), num(x.get("OrbPay"))])
 launches.sort(key=lambda r: r[0])
+
+if "--launches" in sys.argv:
+    path = os.path.join(out, "catalogue.json")
+    doc = json.load(open(path, encoding="utf-8"))
+    doc["gcat_updated"]["launch"] = updated(P("launch.tsv"))
+    doc["counts"]["orbital_launches"], doc["launches"] = len(launches), launches
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"), sort_keys=False)
+        f.write("\n")
+    print(json.dumps(doc["counts"]))
+    sys.exit()
 
 # Everything that left Earth orbit: payloads (Type P) in the deep-space, heliocentric and lunar and
 # planetary registers. GCAT keeps one row per orbit phase; the phase count is kept here as a pointer
