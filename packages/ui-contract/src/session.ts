@@ -95,6 +95,7 @@ import type { LifeView } from "./life.ts";
 import type { Adopted, FormationRan, FormationRequest, ListedSystem, SystemResolved, V3Imported } from "./make.ts";
 import { shedAsks, shedShell, type LookedAhead, type SystemSpec } from "./fate.ts";
 import type { ShedShell } from "./scene.ts";
+import { SKY_BLUE, SKY_EYE } from "./sky-store.ts";
 
 export type IntentResult =
   /** For a stack change the kernel chronicles a `stack.adopt` event; `view` is the data view a scan_toggle left in force. */
@@ -455,6 +456,8 @@ export interface ViewSession {
   /** GH6: the tails and bridges a charted galaxy's heavy companions pulled out (kernel `galaxy_tails`), read once to play
    * time. Null when the kernel cannot say. */
   galaxyTails?(chart: import("./galaxy.ts").GalaxyChart, over_msun: number, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyTails | null>;
+  /** AM1: a charted galaxy's books of turning (kernel `galaxy_spin`). Null when the kernel cannot say. */
+  galaxySpin?(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxySpin | null>;
   /** UR2: a charted galaxy's light as a scene node (kernel `scene_node`), at the chart's time and with its edits, for True;
    * a chart asked with `light: false` takes it here once True is shown. Null when the kernel cannot give it. */
   galaxyLight?(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"], background?: boolean): Promise<import("./galaxy.ts").GalaxyLight | null>;
@@ -603,6 +606,9 @@ export interface ViewSession {
    * world's ground (`#picture`), so a press made meanwhile waits for one read at most, never for a whole sky.
    */
   skyFromHere(ask: SkyAsk & { behind?: boolean; cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean; galaxy_light?: boolean; min_halo_msun?: number; galaxy_reach_mpc?: number; points?: boolean }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
+  /** GZ7: one part of the stars seen from any place in our galaxy (parsecs from its centre), in the drawing form, kept by
+   * the node store: the Grand Zoom's stars on the way in to a system. */
+  skyAt?(ask: { position_pc: readonly [number, number, number]; limit_mag: number; part: number }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
   /** Y3: the light of every star the sky draw leaves out, as a HEALPix map per band (kernel `sky_glow`); read only. */
   skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }>;
   weather(ask: WeatherAsk): Promise<{ ok: true; want: string; world: string; provenance: Json; data: Json } | { ok: false; code: string; message: string }>;
@@ -2081,6 +2087,10 @@ export class Session implements ViewSession {
     return r.type === "sky" ? { ok: true, sky: (r as unknown as { sky: Json }).sky } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  async skyAt(ask: { position_pc: readonly [number, number, number]; limit_mag: number; part: number }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }> {
+    return this.#node("sky_from_here", { ...ask, points: true, galaxies: false, band: SKY_EYE, bands: [SKY_BLUE, SKY_EYE] }, ["sky", "system"], (r) => (r.type === "sky" ? { ok: true as const, sky: (r as unknown as { sky: Json }).sky } : { ok: false as const, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) }));
+  }
+
   async nearby(o: { light?: boolean } = {}): Promise<{ ok: true; nearby: import("./galaxies-nearby.ts").NearbyRead } | { ok: false; code: string; message: string }> {
     // Every galaxy's light and place at the campaign's date: it rests on the whole state, so it is filed by its hash.
     const lit = { stars: false, galaxies: true, limit_mag: 30, satellite_paths: true };
@@ -2250,6 +2260,12 @@ export class Session implements ViewSession {
     if (!this.#mayChart()) return null;
     const r = await this.#node("galaxy_tails", { address: chart.halo, over_msun, ...(edits ? { edits } : {}) }, ["sky", "system"], (r) => ({ ok: r.type === "galaxy_tails_read", tails: (r as unknown as { tails?: import("./galaxy.ts").GalaxyTails }).tails ?? null }), true);
     return r.tails;
+  }
+
+  async galaxySpin(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxySpin | null> {
+    if (!this.#mayChart()) return null;
+    const r = await this.#node("galaxy_spin", { address: chart.halo, ...(edits ? { edits } : {}) }, ["sky", "system"], (r) => ({ ok: r.type === "galaxy_spin_read", spin: (r as unknown as { spin?: import("./galaxy.ts").GalaxySpin }).spin ?? null }), true);
+    return r.spin;
   }
 
   async galaxyLight(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"], background = false): Promise<import("./galaxy.ts").GalaxyLight | null> {

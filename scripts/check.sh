@@ -21,6 +21,7 @@ python3 scripts/build-coorbital-blocks.py --check
 python3 scripts/build-shade-blocks.py --check
 # The cosmic web's strand and gas blocks are written by their builder (V9w6).
 python3 scripts/build-web-blocks.py --check
+python3 scripts/build-galaxy-light-blocks.py --check
 python3 scripts/build-sound-blocks.py --check
 python3 scripts/build-base-names.py --check
 # The class atlas reads the sheet and base-sol (its builder is what the MP22 audit reads).
@@ -44,6 +45,7 @@ python3 -I scripts/build-another-bug-hunt-pack.py --check
 # The starship parts pack, and the Mothership ships fan pack built from it, are written by their scripts.
 python3 -I scripts/build-starship-parts.py --check
 python3 -I scripts/build-mothership-ships.py --check
+python3 -I scripts/build-longburn-fleet.py --check
 # The For All Mankind fan packs: the rockets on their pads, the craft, then the timeline.
 node scripts/for-all-mankind/stacks.mjs --check
 python3 -I scripts/for-all-mankind/build_craft.py --check

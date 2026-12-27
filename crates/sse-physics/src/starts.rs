@@ -39,6 +39,7 @@ pub const WORLD_RESOLVED: &str = "world.resolved";
 pub const LIGHT_ASKED: &str = "light.asked";
 pub const MAKEUP_ASKED: &str = "makeup.asked";
 pub const SHIP_SUMMED: &str = "ship.summed";
+pub const GALAXY_DRAWN: &str = "galaxy.drawn";
 pub const PAGE_BUILT: &str = "page.built";
 pub const PICTURE_DRAWN: &str = "picture.drawn";
 /// A flow that declares no start point: it runs only when somebody asks.
@@ -65,8 +66,8 @@ impl StartPoint {
     }
 }
 
-/// Every start point, in the order things happen to a world.
-pub const TABLE: [StartPoint; 9] = [
+/// Every start point, in the order things happen to a world, then the galaxy's, then the screen's.
+pub const TABLE: [StartPoint; 10] = [
     row(
         SYSTEM_FORMED,
         "When a system is formed",
@@ -108,6 +109,13 @@ pub const TABLE: [StartPoint; 9] = [
     )
     .not_own(),
     row(
+        GALAXY_DRAWN,
+        "When a galaxy's turning is read",
+        "each galaxy charted",
+        false,
+    )
+    .not_own(),
+    row(
         PAGE_BUILT,
         "Each time a system's page is built",
         "each star and planet",
@@ -121,6 +129,98 @@ pub const TABLE: [StartPoint; 9] = [
     ),
     row(ASKED, "Runs only here", "the world on the bench", true).not_own(),
 ];
+
+/// One engine: a chain of stages worked in kernel code, declared beside the
+/// flows so a reader, a screen or a test can see what starts it and what it
+/// runs (RB6; Alex 26 Dec 2026: an engine says what starts it). The row is a
+/// declaration, never physics: the engine runs its stages itself, and a test
+/// in its own crate holds the row to what it runs.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Engine {
+    /// `sse.engine.<name>`.
+    pub id: &'static str,
+    /// Its name in plain words.
+    pub words: &'static str,
+    /// The start points it runs at: ids of [`TABLE`], the list flows use.
+    pub starts: &'static [&'static str],
+    /// Its stages, in the order they run.
+    pub stages: &'static [Stage],
+}
+
+/// One stage of an engine.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stage {
+    /// The code block's or flow's id where the stage is one, else the
+    /// stage's own name (`disc`), unique within its engine.
+    pub id: &'static str,
+    /// What it works out, in plain words.
+    pub words: &'static str,
+}
+
+const fn stage(id: &'static str, words: &'static str) -> Stage {
+    Stage { id, words }
+}
+
+pub const FORMATION: &str = "sse.engine.formation";
+pub const GALAXY: &str = "sse.engine.galaxy";
+
+/// Every engine that declares itself, in id order. An engine adds its row
+/// here and its test in its own crate.
+pub const ENGINES: &[Engine] = &[
+    Engine {
+        id: FORMATION,
+        words: "How a star system forms",
+        starts: &[SYSTEM_FORMED],
+        stages: &[
+            stage(
+                "inheritance",
+                "What the system is given: gas, dust and spin",
+            ),
+            stage("stars", "Its stars, and their lives"),
+            stage("disc", "The disc round them, and where each ice freezes"),
+            stage("growth", "Planets grow and drift in the disc"),
+            stage(
+                "upheaval",
+                "The violent years: collisions and planets thrown out",
+            ),
+            stage("leftovers", "Belts, comets and what still falls"),
+            stage(
+                "early-life",
+                "Each world's first ages: magma, air and water",
+            ),
+            stage("sse.base.planet-heat", "The heat each solid world makes"),
+        ],
+    },
+    Engine {
+        id: GALAXY,
+        words: "How a galaxy grows",
+        starts: &[GALAXY_DRAWN],
+        stages: &[
+            stage("supply", "What the web round it brings, and when"),
+            stage("tree", "Which smaller galaxies fall in, and when"),
+            stage(
+                "companions",
+                "Each one's orbit, what it loses and when it arrives",
+            ),
+            stage(
+                "growth",
+                "Gas cools, stars form and collisions stir the disc",
+            ),
+            stage("books", "Where all the matter and turning went"),
+            stage("sse.base.galaxy-turning", "How fast its halo turns"),
+        ],
+    },
+];
+
+/// The engine `id`, if it declares itself.
+pub fn engine(id: &str) -> Option<&'static Engine> {
+    ENGINES.iter().find(|e| e.id == id)
+}
+
+/// The engines that run at the start point `at`.
+pub fn engines_at(at: &str) -> impl Iterator<Item = &'static Engine> + '_ {
+    ENGINES.iter().filter(move |e| e.starts.contains(&at))
+}
 
 /// What the kernel itself asks a flow for while it works out a world's facts
 /// (CT4b): a flow of its own that starts at [`WORLD_RESOLVED`] and publishes
@@ -570,4 +670,30 @@ pub fn all_ran(p: &Physics) -> BTreeSet<(String, String)> {
         .keys()
         .map(|(f, at, _)| (at.to_string(), f.clone()))
         .collect()
+}
+
+#[cfg(test)]
+mod engine_tests {
+    use super::*;
+
+    /// Every engine's row: a start point of the one list, stages with words,
+    /// and no name used twice.
+    #[test]
+    fn engines_declare_what_starts_them() {
+        assert!(ENGINES.windows(2).all(|w| w[0].id < w[1].id), "in id order");
+        for e in ENGINES {
+            assert!(e.id.starts_with("sse.engine."), "{}", e.id);
+            assert!(!e.words.is_empty() && !e.starts.is_empty(), "{}", e.id);
+            for at in e.starts {
+                let p = point(at).unwrap_or_else(|| panic!("{}: no start point {at}", e.id));
+                assert!(p.id != ASKED, "{}: asked is no start", e.id);
+                assert!(engines_at(at).any(|x| x == e));
+            }
+            let ids: BTreeSet<&str> = e.stages.iter().map(|s| s.id).collect();
+            assert!(!ids.is_empty() && ids.len() == e.stages.len(), "{}", e.id);
+            assert!(e.stages.iter().all(|s| !s.words.is_empty()), "{}", e.id);
+            assert_eq!(engine(e.id), Some(e));
+        }
+        assert_eq!(engine(FORMATION).map(|e| e.stages.len()), Some(8));
+    }
 }

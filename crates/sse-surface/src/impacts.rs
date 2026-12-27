@@ -724,6 +724,13 @@ impl CraterField {
         bg + sp * self.shape(d_km)
     }
 
+    /// Craters at least `d_km` across dug on each km² each second now: the
+    /// history's own production over its last million years, before anything
+    /// wears them.
+    pub fn made_now_km2_s(&self, d_km: f64) -> f64 {
+        self.n_prod(d_km, self.epoch - 1.0, self.epoch) / crate::creep::MYR_S
+    }
+
     fn n_sat(&self, d_km: f64) -> f64 {
         self.s.saturation_n1 / (d_km * d_km)
     }

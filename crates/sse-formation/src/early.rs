@@ -9,6 +9,7 @@
 
 use crate::disc::{Group, GROUPS};
 use crate::hurley::Fits;
+use crate::laws::EarlyLaws;
 use crate::lifeline::LifeLine;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -258,10 +259,9 @@ pub fn rocky_radius(mass_earth: f64, cmf: f64, wf: f64) -> f64 {
 /// Lopez and Fortney 2014 envelope thickness, Earth radii (solar metallicity,
 /// enhanced opacity), at `age_gyr` and insolation `flux` (Earth units).
 pub fn envelope_thickness(core_earth: f64, fenv: f64, flux: f64, age_gyr: f64) -> f64 {
-    2.06 * m::pow(core_earth, -0.21)
-        * m::pow(fenv / 0.05, 0.59)
-        * m::pow(flux, 0.044)
-        * m::pow(age_gyr / 5.0, -0.18)
+    EarlyLaws::held()
+        .envelope_thickness
+        .one(&[core_earth, fenv, flux, age_gyr])
 }
 
 /// XUV energy (J/m^2) received at `a_au` over the first `t_myr` Myr: saturated at
@@ -290,25 +290,29 @@ fn xuv_fluence(fits: &Fits, host: &LifeLine, a_au: f64, t0: f64, t_myr: f64) -> 
 
 /// Gas above this fraction of the total makes a giant (the envelope is the planet).
 pub const GIANT_GAS_FRACTION: f64 = 0.5;
-/// Fraction of CO2 that stays in a solidifying mantle (Elkins-Tanton 2008: a
-/// few to tens of percent). Water no longer uses it: its share comes from
-/// solubility, `sse.formation.mantle_water` (HF7.0b).
-pub const MANTLE_RETAINED: f64 = 0.3;
-/// Fraction of a rocky world's carbon taken into the core (Dasgupta 2013, Rev.
-/// Mineral. Geochem. 75, 183: most of Earth's carbon may be in the core; sketch).
-pub const CARBON_TO_CORE: f64 = 0.9;
+
+/// Share of a rocky world's carbon taken into its core, and of the rest that
+/// stays in a solidifying mantle (`sse.early.carbon_dioxide`'s settings).
+/// Water no longer uses the second here: its share comes from solubility,
+/// `sse.formation.mantle_water` (HF7.0b).
+pub fn carbon_to_core() -> f64 {
+    sse_physics::setting("sse.early.carbon_dioxide", "core_share").expect("the carbon block")
+}
+pub fn mantle_retained() -> f64 {
+    sse_physics::setting("sse.early.carbon_dioxide", "kept_share").expect("the carbon block")
+}
 
 /// Stage 8 for one world around `host` (its life line and fits).
 pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
+    let laws = EarlyLaws::held();
     let g = |grp: Group| p.by_group[GROUPS.iter().position(|x| *x == grp).expect("group")];
     let solids: f64 = p.by_group.iter().sum();
     let rockmetal = g(Group::Metal) + g(Group::Rock);
     let water = g(Group::Water);
     // Core: the metal, less what water oxidises (iron into the mantle as FeO):
     // first order, a water-rich body loses up to half its core (sketch).
-    let ox = (water / (water + rockmetal)).min(0.5);
     let cmf = if rockmetal > 0.0 {
-        g(Group::Metal) / rockmetal * (1.0 - ox)
+        laws.core_share.one(&[g(Group::Metal), rockmetal, water])
     } else {
         0.0
     };
@@ -355,29 +359,16 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
     // Magma ocean: Hamano 2013 type I (a few Myr) beyond the runaway limit, type
     // II (about 100 Myr, water lost to space) inside it. Bodies below 0.1 Earth
     // masses keep no global magma ocean beyond formation.
-    // Runaway limit by planet mass, Kopparapu et al. 2014 table 1 (Sun-like star),
-    // straight between its three masses in log mass, held flat outside them.
-    let runaway = {
-        let lm = m::log10(solids.clamp(0.1, 5.0));
-        if lm < 0.0 {
-            1.107 + (1.107 - 0.99) * lm
-        } else {
-            1.107 + (1.188 - 1.107) * lm / m::log10(5.0)
-        }
-    };
-    let desiccated = solids >= 0.1
-        && flux > runaway
-        && envelope != Envelope::Kept
-        && envelope != Envelope::Giant;
-    let mo_years = if solids < 0.1 {
-        0.0
-    } else if desiccated {
-        100.0
-    } else {
-        4.0
-    };
-    let magma_ocean_end = p.formed_myr + mo_years;
-    let outgassed = 1.0 - MANTLE_RETAINED;
+    // The runaway limit goes by planet mass (`REF_KOPPARAPU`).
+    let keeps_gas = matches!(envelope, Envelope::Kept | Envelope::Giant);
+    let [dries_out, molten] = laws.magma_ocean.get(&[
+        solids,
+        flux,
+        laws.runaway_limit.one(&[solids]),
+        if keeps_gas { 1.0 } else { 0.0 },
+    ]);
+    let desiccated = dries_out > 0.0;
+    let magma_ocean_end = p.formed_myr + molten;
     let r_m = solid_radius * R_EARTH_M;
     let grav = G * solids * M_EARTH_KG / (r_m * r_m);
     // HF7.0b: the water the freezing magma ocean leaves in its rock, by
@@ -390,18 +381,19 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
         4.0 * m::PI * r_m * r_m,
         desiccated,
     );
-    // CO2 from the carbon carriers: most carbon follows iron into the core
-    // (CARBON_TO_CORE), the rest outgasses as CO2 like the water; column mass
-    // times gravity is pressure.
-    let carbon = g(Group::Carbon) + g(Group::Co2) * (12.0 / 44.0) + g(Group::Co) * (12.0 / 28.0);
-    let co2_kg = carbon * M_EARTH_KG * (1.0 - CARBON_TO_CORE) * outgassed * (44.0 / 12.0);
+    // CO2 from the carbon carriers: most carbon follows iron into the core,
+    // the rest outgasses as CO2 like the water; column mass times gravity is
+    // pressure.
+    let co2_kg = laws
+        .carbon_dioxide
+        .one(&[g(Group::Carbon), g(Group::Co2), g(Group::Co)]);
     let co2_pa = co2_kg * grav / (4.0 * m::PI * r_m * r_m);
     // F-redox: how oxidised the mantle is (the iron the core did not take,
     // less what free carbon smelts back to metal), and the outgassed H and
     // C split by gas equilibrium at that oxygen fugacity. Pressure is the
     // outgassed mass's weight as water and CO2.
     let free_carbon = if rockmetal > 0.0 {
-        g(Group::Carbon) * (1.0 - CARBON_TO_CORE) / rockmetal
+        g(Group::Carbon) * (1.0 - carbon_to_core()) / rockmetal
     } else {
         0.0
     };

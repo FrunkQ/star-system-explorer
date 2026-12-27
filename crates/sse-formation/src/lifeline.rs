@@ -6,13 +6,12 @@
 //! Remnants: published initial-final mass relation and cooling laws.
 
 use crate::hurley::Fits;
+use crate::laws::StarLaws;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 
 /// Solar effective temperature, K (IAU 2015 B3 nominal).
 pub const TEFF_SUN: f64 = sse_core::sheet::T_SUN;
-/// Chandrasekhar mass used by the white-dwarf radius law (HPT00).
-pub const M_CH: f64 = sse_core::sheet::M_CH;
 /// Stars: the hydrogen-burning limit (about 0.075, Chabrier et al. 2000) to
 /// 100. HPT00 fit 0.1 to 100; 0.08 to 0.1 is a short, labelled extrapolation.
 pub const MASS_RANGE: (f64, f64) = (0.08, 100.0);
@@ -106,38 +105,20 @@ pub struct LifeLine {
     pub l_tip: f64,
 }
 
-/// Sketch: giant phases (red giant branch, helium burning, asymptotic giant
-/// branch) last this fraction of the main-sequence life (HPT00 figure 4 gives
-/// about 0.06 for 1 solar mass to about 0.1 for massive stars).
-pub const GIANT_FRACTION: f64 = 0.1;
-/// Sketch: luminosity at the tip of the red giant branch for stars with a
-/// degenerate helium core (helium flash at a core of about 0.47 M_sun, about
-/// 2500 L_sun). A star too small to grow that core stops below it (see
-/// `LifeLine::new`).
-pub const L_TIP_LOW_MASS: f64 = 2500.0;
-/// Fully convective stars below this mass never become red giants: they mix
-/// their whole hydrogen supply, brighten and heat as "blue dwarfs" and end as
-/// helium white dwarfs of almost their whole mass (Laughlin, Bodenheimer and
-/// Adams 1997, ApJ 482, 420; figure from memory, not yet checked).
-pub const NO_GIANT_BELOW: f64 = 0.25;
-/// Paczynski 1970 (Acta Astron. 20, 47) core mass-luminosity relation of the
-/// asymptotic giant branch, L = A (Mc - B) in L_sun and M_sun: the tip
-/// luminosity of a star that ends as a white dwarf of core mass Mc.
-pub const PACZYNSKI_A: f64 = 59250.0;
-pub const PACZYNSKI_B: f64 = 0.522;
-/// Sketch: a massive star (no white dwarf) brightens by this factor from the
-/// end of the main sequence to the end of core burning; the luminosity of a
-/// massive star crossing to the red follows its core, which grows modestly
-/// (Geneva tracks, Ekstrom et al. 2012, A&A 537, A146, give about 1.5 to 2.5
-/// for 12 to 25 M_sun; from memory, not yet checked). The old sketch used 10,
-/// which put a 25 M_sun star at 2 x 10^6 L_sun and 7,000 R_sun.
-pub const MASSIVE_BRIGHTENING: f64 = 2.0;
-/// Humphreys-Davidson limit (Humphreys and Davidson 1979, ApJ 232, 409,
-/// doi:10.1086/157301): no cool supergiant is brighter than log L about 5.8.
-/// A star brighter than this sheds its envelope (eruptions and winds) and
-/// burns on as a hot helium (Wolf-Rayet) star. Same value as the night sky's
+/// The brightest a cool supergiant can be, Suns (block
+/// `sse.star.envelope_stripping`; Humphreys and Davidson 1979, ApJ 232, 409,
+/// doi:10.1086/157301): a star brighter than this sheds its envelope and burns
+/// on as a hot helium (Wolf-Rayet) star. Same value as the night sky's
 /// `cool_limit_lsun` (sse-cosmos), which reads it from its pack.
-pub const L_HD: f64 = 6.3e5;
+pub fn brightest_cool_star() -> f64 {
+    sse_physics::setting("sse.star.envelope_stripping", "brightest_cool_star")
+        .expect("the stripping block")
+}
+/// Light of a giant whose burnt-out core weighs `core` solar masses, Suns
+/// (block `sse.star.core_luminosity`, Paczynski 1970).
+pub fn core_luminosity(core: f64) -> f64 {
+    StarLaws::held().core_luminosity.one(&[core])
+}
 /// Sirius B check and older callers: the white dwarf a lone star of
 /// `mi` solar masses leaves, through the remnant blocks (no Rust copy).
 pub fn white_dwarf_mass(mi: f64) -> f64 {
@@ -160,19 +141,11 @@ impl LifeLine {
             )));
         }
         let (l_zams, r_zams) = (fits.l_zams(mass), fits.r_zams(mass));
-        // Kelvin-Helmholtz time G M^2 / (R L) = 31.4 Myr M^2 / (R L) in solar units.
-        let t_zams = 31.4 * mass * mass / (r_zams * l_zams);
+        let laws = StarLaws::held();
+        let t_zams = laws.contraction_time.one(&[mass, r_zams, l_zams]);
         let t_ms = fits.t_ms(mass);
-        let t_bgb_ms = fits.t_bgb(mass).max(t_ms);
-        let t_tms = t_zams + t_ms;
-        let t_bgb = t_zams + t_bgb_ms;
-        let no_giant = mass < NO_GIANT_BELOW;
-        let (t_bgb, t_end) = if no_giant {
-            // Straight from the main sequence to a helium white dwarf.
-            (t_tms, t_tms)
-        } else {
-            (t_bgb, t_bgb + GIANT_FRACTION * t_ms)
-        };
+        let [t_tms, t_bgb, t_end, giant] =
+            laws.life_dates.get(&[mass, t_zams, t_ms, fits.t_bgb(mass)]);
         let low = mass <= fits.zpars[3];
         let l_tms = fits.l_tms(mass);
         let l_bgb = if low {
@@ -189,32 +162,19 @@ impl LifeLine {
             sse_cosmos::death::Kind::BlackHole => (Phase::BlackHole, end.mass_msun),
         };
         // The giant phase ends where the core it has grown says it must.
-        let l_tip = if no_giant {
-            l_tms
-        } else if mass <= fits.zpars[2] {
-            // Degenerate helium core: the red giant branch tip, or lower when
-            // the whole star is smaller than the flash core and the envelope
-            // runs out first (HPT00 eq. 37, L = D Mc^6 at the final core).
-            let d = m::pow(10.0, fits.zpars[6]);
-            L_TIP_LOW_MASS.min(d * m::pow(remnant_mass, 6.0)).max(l_bgb)
-        } else if remnant == Phase::WhiteDwarf {
-            // Non-degenerate helium core, white dwarf end: the asymptotic
-            // giant branch tip at the white dwarf's core mass.
-            (PACZYNSKI_A * (remnant_mass - PACZYNSKI_B)).max(l_bgb)
-        } else {
-            MASSIVE_BRIGHTENING * l_bgb
-        };
+        let l_tip = laws.giant_tip.one(&[
+            mass,
+            giant,
+            fits.zpars[2],
+            fits.zpars[6],
+            remnant_mass,
+            f64::from(u8::from(remnant == Phase::WhiteDwarf)),
+            core_luminosity(remnant_mass),
+            l_tms,
+            l_bgb,
+        ]);
         // A giant passing the Humphreys-Davidson limit is stripped there.
-        let t_strip = if l_tip > L_HD && t_end > t_bgb {
-            let tau = if l_bgb >= L_HD {
-                0.0
-            } else {
-                m::ln(L_HD / l_bgb) / m::ln(l_tip / l_bgb)
-            };
-            t_bgb + tau * (t_end - t_bgb)
-        } else {
-            t_end
-        };
+        let [t_strip, _] = laws.envelope_stripping.get(&[t_bgb, t_end, l_bgb, l_tip]);
         Ok(LifeLine {
             initial_mass: mass,
             z: fits.z,
@@ -287,6 +247,7 @@ impl LifeLine {
     pub fn state_at(&self, fits: &Fits, t: f64) -> StarState {
         let mass = self.initial_mass;
         let phase = self.phase_at(t);
+        let laws = StarLaws::held();
         let (l, r, level, mm) = match phase {
             Phase::PreMainSequence => (self.l_zams, self.r_zams, Level::Sketch, mass),
             Phase::MainSequence => {
@@ -299,14 +260,18 @@ impl LifeLine {
                 // HPT00 eqs. 26-27: geometric from TMS to BGB. A star already
                 // past the Humphreys-Davidson limit never crosses to the red:
                 // it stays near its main-sequence size until it is stripped.
-                let tau = (t - self.t_tms) / (self.t_bgb - self.t_tms);
-                let l = self.l_tms * m::pow(self.l_bgb / self.l_tms, tau);
-                let rg = if self.l_bgb >= L_HD {
-                    self.r_tms
-                } else {
-                    fits.r_gb(mass, self.l_bgb).max(self.r_tms)
+                let climb = |from: f64, to: f64| {
+                    laws.even_climb.one(&[from, to, self.t_tms, self.t_bgb, t])
                 };
-                let r = self.r_tms * m::pow(rg / self.r_tms, tau);
+                let ends = [self.t_bgb, self.t_end, self.l_bgb, self.l_tip];
+                let [_, crosses_to_red] = laws.envelope_stripping.get(&ends);
+                let rg = if crosses_to_red > 0.0 {
+                    fits.r_gb(mass, self.l_bgb).max(self.r_tms)
+                } else {
+                    self.r_tms
+                };
+                let l = climb(self.l_tms, self.l_bgb);
+                let r = climb(self.r_tms, rg);
                 (l, r, Level::Sketch, mass)
             }
             Phase::Giant => {
@@ -342,14 +307,10 @@ impl LifeLine {
             }
             Phase::NeutronStar => {
                 // HPT00 eq. 93, radius 10 km.
-                let age = (t - self.t_end).max(0.1);
+                let age = t - self.t_end;
                 let mr = self.remnant_mass;
-                (
-                    0.02 * m::pow(mr, 2.0 / 3.0) / (age * age),
-                    1.4e-5,
-                    Level::Sketch,
-                    mr,
-                )
+                let [l, r] = laws.neutron_star_glow.get(&[mr, age]);
+                (l, r, Level::Sketch, mr)
             }
             Phase::BlackHole => {
                 let mr = self.remnant_mass;
@@ -372,29 +333,31 @@ impl LifeLine {
     /// Luminosity through the giant phases: geometric from the base of the
     /// giant branch to the tip.
     fn giant_luminosity(&self, t: f64) -> f64 {
-        let tau = ((t - self.t_bgb) / (self.t_end - self.t_bgb)).clamp(0.0, 1.0);
-        self.l_bgb * m::pow(self.l_tip / self.l_bgb, tau)
+        StarLaws::held()
+            .even_climb
+            .one(&[self.l_bgb, self.l_tip, self.t_bgb, self.t_end, t])
     }
 }
 
 /// Zero-age helium star luminosity, L_sun (HPT00 eq. 77).
 pub fn helium_star_luminosity(mhe: f64) -> f64 {
-    15262.0 * m::pow(mhe, 10.25)
-        / (m::pow(mhe, 9.0) + 29.54 * m::pow(mhe, 7.5) + 31.18 * m::pow(mhe, 6.0) + 0.0469)
+    StarLaws::held().helium_star_luminosity.one(&[mhe])
 }
 
 /// Zero-age helium star radius, R_sun (HPT00 eq. 78).
 pub fn helium_star_radius(mhe: f64) -> f64 {
-    0.2391 * m::pow(mhe, 4.6) / (m::pow(mhe, 4.0) + 0.162 * m::pow(mhe, 3.0) + 0.0065)
+    StarLaws::held().helium_star_radius.one(&[mhe])
 }
 
 /// The helium star mass that shines at `l` (eq. 77 inverted by bisection in
 /// log mass, fixed 60 steps; the luminosity rises with mass throughout).
+// plumbing: a bisection; the luminosity is the block's
 pub fn helium_star_mass(l: f64) -> f64 {
+    let laws = StarLaws::held();
     let (mut lo, mut hi) = (m::ln(0.3), m::ln(300.0));
     for _ in 0..60 {
         let mid = 0.5 * (lo + hi);
-        if helium_star_luminosity(m::exp(mid)) < l {
+        if laws.helium_star_luminosity.one(&[m::exp(mid)]) < l {
             lo = mid;
         } else {
             hi = mid;
@@ -415,8 +378,6 @@ pub fn teff(l: f64, r: f64) -> f64 {
     sse_physics::run(id, &x).unwrap_or_else(|e| panic!("{id}: {e}"))[0]
 }
 
-/// A white dwarf's radius (solar radii) from its mass (solar): the
-/// Nauenberg-type law, floored at a neutron star's.
 /// Solar luminosities of a white dwarf of `mr` solar masses `age_myr` after it
 /// was born: the core's ion mass, then Mestel cooling (both blocks, run with
 /// the settings in force).
@@ -431,7 +392,9 @@ pub fn white_dwarf_luminosity(mr: f64, age_myr: f64) -> f64 {
     run("sse.remnant.mestel_cooling", &[mass, age_myr * 1e6 * yr, a])[0] / l_sun
 }
 
+/// A white dwarf's radius (solar radii) from its mass (solar): the
+/// Nauenberg-type law, floored at a neutron star's (block
+/// `sse.remnant.white_dwarf_radius`).
 pub fn white_dwarf_radius_rsun(mr: f64) -> f64 {
-    let x = m::pow(M_CH / mr, 2.0 / 3.0) - m::pow(mr / M_CH, 2.0 / 3.0);
-    (0.0115 * m::sqrt(x.max(0.0))).max(1.4e-5)
+    StarLaws::held().white_dwarf_radius.one(&[mr])
 }

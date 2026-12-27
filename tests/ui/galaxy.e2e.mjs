@@ -36,11 +36,11 @@ try {
     await gm.waitForSelector(".gal [data-ring]", { timeout: 30000 });
     {
       const p = await gm.evaluate(() => window.__places.at(-1));
-      assert.deepEqual(p, { scale: "galaxy", id: "home", name: "Our galaxy" }, "the galaxy chart says where it is: our own galaxy first (GZ12)");
+      assert.deepEqual(p, { scale: "galaxy", id: "home", name: "Milky Way" }, "the galaxy chart says where it is: our own galaxy first (GZ12)");
     }
     const gal = gm.locator(".gal");
     // GZ12: home is one of the web's own catalogued haloes, never the median stand-in.
-    assert.match(await gal.getAttribute("data-galaxy"), /\/cell:-?\d+\.-?\d+\.-?\d+\/halo:\d+$/);
+    assert.match(await gal.getAttribute("data-galaxy"), /\/cell:-?\d+\.-?\d+\.-?\d+\/halo:[\w-]+$/);
     // The one frame (UF1): the rail's fixed group, the scale bar in kiloparsecs, the card, the words line, the time bar.
     await gm.locator("[data-framed] [data-frame-rail]").waitFor();
     assert.deepEqual(await gm.locator("[data-rail-fixed] button").evaluateAll((bs) => bs.map((b) => b.getAttribute("aria-label")?.split(":")[0])), ["Measure", "Home", "Postcards"], "the fixed group, in its order");
@@ -96,6 +96,10 @@ try {
     // GH3's read-out: what other galaxies brought, and every mark they left.
     await gal.locator("[data-assembly] [data-exsitu]").waitFor({ timeout: 30000 });
     assert.match(await gal.locator("[data-assembly] [data-exsitu]").innerText(), /M☉/, "stars not born here");
+    // AM1: where its turning is, and how its disc lies to its halo.
+    await gal.locator("[data-assembly] [data-turning]").waitFor({ timeout: 30000 });
+    assert.match(await gal.locator("[data-turning] .v").innerText(), /^\d+% in its dark halo and hot gas, .*% in its stars and cold gas/, "the angular momentum row");
+    assert.match(await gal.locator("[data-leans] .v").innerText(), /^(with|against) its halo, \d+°/, "how the disc lies");
     assert.ok((await gal.locator("[data-assembly] [data-mark]").count()) > 0, "the marks listed");
     if (screens) {
       await gal.locator("[data-mark-list] summary").click();
@@ -165,7 +169,7 @@ try {
     // On the Edit desk our own galaxy's history is one authored fact: inked into the campaign, and undone like any edit.
     await desk(gm, "Edit");
     await gal.locator("[data-halo]").selectOption("home");
-    await gm.waitForFunction(() => /\/cell:[^/]+\/halo:\d+$/.test(document.querySelector(".gal")?.getAttribute("data-galaxy") ?? ""), null, { timeout: 60000 });
+    await gm.waitForFunction(() => /\/cell:[^/]+\/halo:[\w-]+$/.test(document.querySelector(".gal")?.getAttribute("data-galaxy") ?? ""), null, { timeout: 60000 });
     assert.equal(await gal.locator("[data-ink-keeps]").getAttribute("data-ink-keeps"), "campaign");
     await gal.locator("[data-ink-kind]").selectOption("starburst");
     await gal.locator("[data-ink-t]").fill("9");
@@ -185,7 +189,7 @@ try {
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(phone, "galaxy");
     // Its card is a tab on a phone until pressed (UF5), named once the galaxy is read.
-    await phone.locator("[data-panel-tab]").filter({ hasText: "Our galaxy" }).waitFor({ timeout: 30000 });
+    await phone.locator("[data-panel-tab]").filter({ hasText: "Milky Way" }).waitFor({ timeout: 30000 });
     const over = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(over <= 1, `no sideways scroll on a phone (${over}px over)`);
     // The frame on a phone (UF5): the whole screen and no page to scroll; the picture takes most of it, and the tools,
@@ -202,7 +206,7 @@ try {
     assert.ok(sheet && sheet.width >= 388, "the tools are a sheet across the picture's foot");
     await phone.keyboard.press("Escape");
     await phone.locator("[data-frame-rail]").waitFor({ state: "detached" });
-    assert.equal(await phone.locator(".place h1.title").innerText(), "Our galaxy", "Escape closed the sheet and stayed at the level");
+    assert.equal(await phone.locator(".place h1.title").innerText(), "Milky Way", "Escape closed the sheet and stayed at the level");
     await openCard(phone);
     const card = await phone.locator("[data-info-panel]").boundingBox();
     await phone.locator("[data-info-panel] [data-ring]").waitFor({ timeout: 30000 }); // the ring's ledger is in the card

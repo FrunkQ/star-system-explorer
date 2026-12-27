@@ -1,0 +1,169 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.galaxy-turning",
+  "version": "0.1.0",
+  "hook": "galaxy.turning",
+  "starts": [
+    "galaxy.drawn"
+  ],
+  "inputs": [
+    {
+      "name": "halo_turning",
+      "kind": "galaxy.halo_turning"
+    },
+    {
+      "name": "halo_mass",
+      "kind": "web.halo_mass"
+    },
+    {
+      "name": "halo_edge",
+      "kind": "galaxy.halo_edge"
+    },
+    {
+      "name": "circular_speed",
+      "kind": "galaxy.circular_speed"
+    },
+    {
+      "name": "disc_turning",
+      "kind": "galaxy.disc_turning"
+    },
+    {
+      "name": "disc_star_mass",
+      "kind": "galaxy.disc_star_mass"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "spin",
+      "atom": "sse.galaxy.halo_spin"
+    },
+    {
+      "id": "disc",
+      "atom": "sse.galaxy.disc_size_from_turning"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.halo_turning",
+      "to": "spin.galaxy.halo_turning"
+    },
+    {
+      "from": "in.halo_mass",
+      "to": "spin.web.halo_mass"
+    },
+    {
+      "from": "in.halo_edge",
+      "to": "spin.galaxy.halo_edge"
+    },
+    {
+      "from": "in.circular_speed",
+      "to": "spin.galaxy.circular_speed"
+    },
+    {
+      "from": "in.disc_turning",
+      "to": "disc.galaxy.disc_turning"
+    },
+    {
+      "from": "in.disc_star_mass",
+      "to": "disc.galaxy.disc_star_mass"
+    },
+    {
+      "from": "in.circular_speed",
+      "to": "disc.galaxy.circular_speed"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "galaxy.halo_spin",
+      "from": "spin.galaxy.halo_spin"
+    },
+    {
+      "kind": "galaxy.disc_scale_length",
+      "from": "disc.galaxy.disc_scale_length"
+    }
+  ],
+  "tests": [
+    {
+      "name": "a galaxy like the Milky Way: a halo turning at the middle spin of simulated ones holds its disc open to about 2.6 kpc",
+      "inputs": {
+        "halo_turning": {
+          "value": 9.07e+67,
+          "unit": "kg_m2_s"
+        },
+        "halo_mass": {
+          "value": 1.98840987e+42,
+          "unit": "kg"
+        },
+        "halo_edge": {
+          "value": 6.356495817872216e+18,
+          "unit": "km"
+        },
+        "circular_speed": {
+          "value": 145.0,
+          "unit": "km_s"
+        },
+        "disc_turning": {
+          "value": 2.325e+66,
+          "unit": "kg_m2_s"
+        },
+        "disc_star_mass": {
+          "value": 9.94204935e+40,
+          "unit": "kg"
+        }
+      },
+      "expect": {
+        "galaxy.halo_spin": {
+          "value": 0.034995,
+          "unit": "one",
+          "tol": 0.0001
+        },
+        "galaxy.disc_scale_length": {
+          "value": 8.064e+16,
+          "unit": "km",
+          "tol": 10000000000000.0
+        }
+      }
+    },
+    {
+      "name": "twice the turning, twice the spin and twice the disc",
+      "inputs": {
+        "halo_turning": {
+          "value": 1.814e+68,
+          "unit": "kg_m2_s"
+        },
+        "halo_mass": {
+          "value": 1.98840987e+42,
+          "unit": "kg"
+        },
+        "halo_edge": {
+          "value": 6.356495817872216e+18,
+          "unit": "km"
+        },
+        "circular_speed": {
+          "value": 145.0,
+          "unit": "km_s"
+        },
+        "disc_turning": {
+          "value": 4.65e+66,
+          "unit": "kg_m2_s"
+        },
+        "disc_star_mass": {
+          "value": 9.94204935e+40,
+          "unit": "kg"
+        }
+      },
+      "expect": {
+        "galaxy.halo_spin": {
+          "value": 0.069989,
+          "unit": "one",
+          "tol": 0.0001
+        },
+        "galaxy.disc_scale_length": {
+          "value": 1.6128e+17,
+          "unit": "km",
+          "tol": 10000000000000.0
+        }
+      }
+    }
+  ]
+}

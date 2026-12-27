@@ -7,6 +7,8 @@
 // step up has to be taken back, it waits twice as long before trying again.
 // Pure and clock-free: the runtime feeds it frame times.
 
+import type { Tier } from "../../ui-contract/src/index.ts";
+
 export interface GovernorOptions {
   budget_ms: number;
   /** Frames over budget in a row before stepping down. */
@@ -19,7 +21,20 @@ export interface GovernorOptions {
   alpha?: number;
   /** Frames ignored after any change, while the new level settles. */
   settle?: number;
+  /** This device was measured quick enough for what it draws: slow frames must keep coming (`SURE_FRAMES`, `SURE_MS`)
+   * before a step down. Set by `sureOf`. */
+  sure?: boolean;
 }
+
+/** On a device measured quick, a spell of slow frames is believed after this many frames and this long. While Earth's
+ * ground was read, both of Alex's cards had runs of frames of 0.1 to 0.5 s between stalls, took five steps and were held
+ * at Light within 14 s of landing, then ran at 60 a second for the rest of the visit (27 Dec 2026). */
+const SURE_FRAMES = 24;
+const SURE_MS = 1000;
+
+/** Whether a placement at this tier says the device was measured quick: Light is also where slow and unmeasured devices
+ * start, and those still give way after two long frames, so a press never waits on them. */
+export const sureOf = (tier: Tier): boolean => tier === "gpu-high" || tier === "gpu-ultra";
 
 export type GovernorMove = "down" | "up" | null;
 
@@ -34,7 +49,12 @@ export class Governor {
   /** The first frame since the average began again (null from the second on). */
   #first: number | null = null;
   #over = 0;
+  /** Of those, the frames over budget themselves, and how many of them came one straight after another. */
+  #slow = 0;
+  #slowRun = 0;
   #overMs = 0;
+  /** How long the average has been over budget, ms. */
+  #spellMs = 0;
   #under = 0;
   #settle = 0;
   #settleMs = 0;
@@ -46,7 +66,7 @@ export class Governor {
   constructor(max: number, o: GovernorOptions, start = 0) {
     this.max = max;
     this.level = Math.max(0, Math.min(max, start));
-    this.#o = { down_after: 10, up_after: 90, up_margin: 0.6, alpha: 0.2, settle: 4, ...o };
+    this.#o = { down_after: 10, up_after: 90, up_margin: 0.6, alpha: 0.2, settle: 4, sure: false, ...o };
     this.budget_ms = o.budget_ms;
     this.#upAfter = this.#o.up_after;
   }
@@ -78,16 +98,30 @@ export class Governor {
     }
     this.peak = Math.max(this.peak, ms);
     if (this.ewma > this.budget_ms) {
+      const slow = ms > this.budget_ms;
       this.#over++;
-      this.#overMs += ms;
+      this.#spellMs += ms;
+      this.#slow += slow ? 1 : 0;
+      this.#slowRun = slow ? this.#slowRun + 1 : 0;
+      this.#overMs = slow ? this.#overMs + ms : 0;
       this.#under = 0;
     } else {
       this.#over = 0;
+      this.#spellMs = 0;
+      this.#slow = 0;
+      this.#slowRun = 0;
       this.#overMs = 0;
       this.#under = this.ewma < this.budget_ms * this.#o.up_margin ? this.#under + 1 : 0;
     }
-    const longOver = this.#over >= 2 && this.#overMs >= this.#o.down_after * this.budget_ms;
-    if ((this.#over >= this.#o.down_after || longOver) && this.level < this.max) {
+    // One long frame (ground baked, a base set down, a shader built) lifts the average over budget for a dozen frames that
+    // are themselves quick. That is no slow device, so the frames themselves must be slow, not only their average.
+    const { sure, down_after } = this.#o;
+    const enough = sure ? SURE_FRAMES : down_after;
+    const longOver = !sure && this.#slowRun >= 2 && this.#overMs >= down_after * this.budget_ms;
+    // Half of the frames slow, or over a longer spell a quarter of them.
+    const slowEnough = this.#slow * 2 >= this.#over || (this.#over >= 3 * enough && this.#slow * 4 >= this.#over);
+    const steady = this.#over >= enough && slowEnough && (!sure || this.#spellMs >= SURE_MS);
+    if ((steady || longOver) && this.level < this.max) {
       // A step up taken back soon after: be slower to try again.
       if (this.#lastUp >= 0 && this.#frames - this.#lastUp < this.#upAfter * 2) this.#upAfter = Math.min(this.#upAfter * 2, 3600);
       this.level++;
@@ -117,6 +151,9 @@ export class Governor {
 
   #reset() {
     this.#over = 0;
+    this.#spellMs = 0;
+    this.#slow = 0;
+    this.#slowRun = 0;
     this.#overMs = 0;
     this.#under = 0;
     this.#settle = this.#o.settle;
@@ -146,7 +183,12 @@ export class FrameTimes {
   took(now: number, work: number, follows: boolean): number {
     const gap = this.#last === null ? null : now - this.#last;
     this.#last = follows ? now : null;
-    if (gap === null) return work;
+    return gap === null ? work : this.pace(gap, work);
+  }
+
+  /** The same from a gap already measured (0: this frame did not follow straight on another). */
+  pace(gap: number, work: number): number {
+    if (!(gap > 0)) return work;
     this.#since++;
     if (gap >= PAUSE_MS) {
       const again = this.#since <= PAUSE_AGAIN;

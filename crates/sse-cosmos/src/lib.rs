@@ -4,6 +4,7 @@
 //! populations and events above it.
 #![forbid(unsafe_code)]
 
+pub mod accounts;
 pub mod aftermath;
 pub mod arms;
 pub mod assembly;
@@ -12,6 +13,7 @@ pub mod cosmology;
 pub mod death;
 pub mod envelope;
 pub mod epochs;
+pub mod estimate;
 pub mod event_tree;
 pub mod events;
 pub mod feed;
@@ -22,7 +24,9 @@ pub mod haloes;
 pub mod home;
 pub mod infall;
 pub mod ledger;
+pub mod measured;
 pub mod model;
+pub mod near;
 pub mod nucleus;
 pub mod origin;
 pub mod pairs;
@@ -36,8 +40,10 @@ pub mod star_tree;
 pub mod stars;
 pub mod strands;
 pub mod structure;
+pub mod supply;
 pub mod tail_dwarfs;
 pub mod tails;
+pub mod turning;
 pub mod web;
 pub mod web_light;
 pub mod web_route;
@@ -136,6 +142,8 @@ mod aftermath_tests;
 #[cfg(test)]
 mod arms_tests;
 #[cfg(test)]
+mod estimate_tests;
+#[cfg(test)]
 mod pairs_tests;
 #[cfg(test)]
 mod spin_survey_tests;
@@ -147,6 +155,8 @@ mod tail_dwarfs_tests;
 mod tails_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod turning_tests;
 
 #[cfg(test)]
 pub(crate) mod golden {
@@ -200,6 +210,8 @@ mod web_light_tests;
 #[cfg(test)]
 mod y1_tests;
 
+#[cfg(test)]
+mod measured_tests;
 #[cfg(test)]
 mod nucleus_tests;
 #[cfg(test)]

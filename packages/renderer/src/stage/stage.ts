@@ -19,6 +19,7 @@ import type { Gpu, GpuDraw } from "../gpu.ts";
 import type { Device, DeviceAsk } from "./device.ts";
 import type { RecipeDoc } from "../recipe.ts";
 import { REST_FRAMES, RestClock, RestLayer, type RestState } from "../still.ts";
+import { FrameTimes } from "../governor.ts";
 import { TrueRun, type TrueSettings, type TrueStatus } from "../true-run.ts";
 import { quality as qualityChoice } from "../device.ts";
 import { LIBRARY } from "../passes.ts";
@@ -506,6 +507,7 @@ export function createStage(o: StageOptions): Stage {
   // The last frame drawn while moving that asked for the next one straight away: the time to the next is the frame's
   // whole period as the person sees it, GPU included.
   let runningSince: number | null = null;
+  const pauses = new FrameTimes();
   // Time left idle on purpose before the next moving frame (below), not part of the frame's period.
   let rested = 0;
   let slowTimer: ReturnType<typeof setTimeout> | null = null;
@@ -537,7 +539,9 @@ export function createStage(o: StageOptions): Stage {
       if (run && afterRest) run.rest.moved(wall);
       else if (run) {
         const took = gpu?.gpuMs ?? workMs;
-        run.frame(period > 2 * run.budget_ms ? Math.max(took, period) : took, wall);
+        // One long gap is a pause of the page (ground being read, a base set down); gaps that keep coming are the frames.
+        const pace = pauses.pace(period, took);
+        run.frame(pace > 2 * run.budget_ms ? Math.max(took, pace) : took, wall);
       }
       ownRest.moved(wall);
       stopRest();

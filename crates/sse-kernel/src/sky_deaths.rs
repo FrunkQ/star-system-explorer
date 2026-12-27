@@ -533,10 +533,7 @@ fn from_rates(
     // planetary nebula builder takes. Its radius, m.
     let core = |envelope_msun: f64| -> f64 {
         let (_, mc) = sse_cosmos::death::white_dwarf_for_envelope(envelope_msun, 0.0);
-        let l = (sse_formation::lifeline::PACZYNSKI_A
-            * (mc - sse_formation::lifeline::PACZYNSKI_B))
-            .max(1.0)
-            * ctx.l_sun;
+        let l = sse_formation::lifeline::core_luminosity(mc).max(1.0) * ctx.l_sun;
         let t4 = m::pow(sse_nebula::CORE_TEFF_K, 4.0);
         m::sqrt(l * sse_light_door::dilution(1.0) / (sse_light::SIGMA * t4))
     };
