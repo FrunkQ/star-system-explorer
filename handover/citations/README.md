@@ -112,6 +112,9 @@ Consensus plan reached 100% of its month. **The plan resets on 1 December 2026: 
 
 ### The papers Consensus cannot check (the "not found" rows)
 
+State on 27 Dec 2026: nothing is unchecked. What is left is reading, not looking up: papers whose note says "the figure (...) was
+not seen", and books that need a page. New papers added by builders arrive as `unchecked` as before.
+
 Most "not found" rows exist and match, but are books, reports, standards or data notes that Consensus does not
 index, or the number sits in a paywalled text. Do not spend Consensus on them again. Route instead:
 
