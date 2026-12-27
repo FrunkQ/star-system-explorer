@@ -34,7 +34,7 @@ Every changed line of `contract.jsonl` (25 of 380) and five area files was compa
 
 The contraction change shows larger where a value is read on a steep slope or a rounding edge, and all of these go when the old constant is put back:
 
-- A close pair's line writes a row when something has changed by a set share. One row in each of two pairs now lands on the next step: 379.32 to 379.80 and 11,109 to 11,054 million years, so the row's star is 28 and 3 per cent different. Every other row agrees to 6e-6 or better.
+- A close pair's line writes a row when something has changed by a set share. One row in each of two pairs now lands on a neighbouring step (one later, one earlier): 379.32 to 379.80 and 11,109 to 11,054 million years, so the row's star is 28 and 3 per cent different. This is a printed row landing on another time step, not a change in the physics: every other row of the two pairs agrees to 6e-6 or better.
 - A gas stream's gravity map has one cell beside its balance point, where the value is 2e-8 of the peak: it reads 28 per cent different.
 - A neutron star read 1,900 years after its birth is 1.7 years older (0.09 per cent), and its spin-down 0.14 per cent weaker.
 - A star just stripped to a white dwarf, in a close pair, is read 450 years later as it cools: its light differs by 0.7 per cent.
