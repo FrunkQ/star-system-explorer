@@ -60,6 +60,11 @@ Saved answers: no line of `tests/golden/contract.jsonl` moves. `areas/ground.jso
 The laws of `atlas.rs`, `rivers.rs`, `site.rs` and `stamps.rs` (PR 1374 owns those files) and `rocks.rs` (PR 1378), and the
 four below.
 
+For the second PR, not the first (coordinator, 27 Dec 2026): bases, the "Outside" verdict and `ground.rs::airless_swing` read
+the mean of day and night on airless worlds (about 15 °C on the Moon), while PR 1384 adds `sse_climate::airless::ground_day`
+for the real daytime ground. Make them one block that both read, and tell the coordinator which answers move (it may need a
+core golden turn). "Outside" also still says radiation dose is not counted, though a dose now exists.
+
 ## What starts it
 
 `sse_physics::starts::ENGINES` has the surface engine's row: it starts when True draws a world, and its stages are the ones a
