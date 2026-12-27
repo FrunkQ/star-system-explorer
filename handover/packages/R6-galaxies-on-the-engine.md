@@ -239,5 +239,19 @@ Both checks were held at one home, whose count swings by a third with where its 
 wrong way round, and is now 0.89 against 0.82. The line of sight through the centre still crosses about 190 mag of V, too
 much: the home has too much gas, the same fault as its bright stars. AM2 and the rings fix.
 
+## AM2, measured before it is built
+`am2_report`, 20 galaxies each. Measured discs: log j = 0.55 (log M* - 11) + 3.34, scatter 0.17 dex (Posti et al. 2018).
+
+| Middle | 1e11 | 2e11 | 1e12 | 3e12 M☉ |
+|---|---|---|---|---|
+| Disc's turning per star from the books, over measured | 3.0 | 1.9 | 1.16 | 1.48 |
+| The same for the disc drawn today | 1.44 | 0.94 | 0.82 | 1.73 |
+| Hot gas's turning per mass, over the dark halo's | 2.2 | 2.4 | 2.2 | 1.7 |
+
+- For galaxies like ours and bigger the books are as near as today's rule or nearer, with no factor set. **Small ones turn two to
+  three times too much.**
+- Why: gas cools with an even share of all the hot gas's turning. Real gas cools from the inside, where it turns least, and
+  what fell in last stays out. So AM2 needs a published law for which hot gas cools first, before a disc is drawn from this.
+
 ## Found on the way, owed
 - The infall orbits' flat ranges: Jiang's spreads go in with AM2, or sooner.

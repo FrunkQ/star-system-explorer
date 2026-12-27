@@ -175,3 +175,56 @@ fn haloes_turn_as_simulated_ones() {
     spins.sort_by(f64::total_cmp);
     assert!((0.02..0.07).contains(&spins[7]), "{spins:?}");
 }
+
+/// AM2's first question, read by hand: how a galaxy's disc turns for its
+/// stars, beside those measured (Posti et al. 2018, doi:10.1051/0004-6361/201833091).
+#[test]
+#[ignore]
+fn am2_report() {
+    let w = world();
+    for mass in [1.0e11, 2.0e11, 1.0e12, 3.0e12] {
+        let mut each: Vec<Vec<f64>> = vec![];
+        for i in 0..20 {
+            let (f, t, _) = kept(&w, "am1", mass, &format!("s{i}"));
+            let r = t.rows.last().unwrap();
+            let n = &f.galaxy.now;
+            let (edge, v) = GalaxyParams::default().virial(&w.c, n.halo, 1.0 / (1.0 + n.z));
+            let vr = n.v_c.max(v);
+            let per = |p: usize| {
+                turn_of(&r.pools[p]) * UNIT_TURN / (r.pools[p][0].max(1) as f64 * UNIT_MSUN)
+            };
+            let disc = r.disc_gross * UNIT_TURN / (r.pools[4][0].max(1) as f64 * UNIT_MSUN);
+            let seen = 10f64.powf(0.55 * (n.stars.log10() - 11.0) + 3.34);
+            each.push(vec![
+                n.stars.log10(),
+                disc / seen,
+                2.0 * n.disc_kpc * vr / seen,
+                per(1) / (edge * v),
+                per(2) / (edge * v),
+                per(3) / (edge * v),
+                disc / (edge * v),
+                turn_of(&r.pools[4]) / r.disc_gross,
+                r.pools[2][0] as f64 / r.pools[1][0] as f64,
+            ]);
+        }
+        println!("{mass:.0e}");
+        for (q, n) in [
+            "log stars",
+            "disc j / seen",
+            "today's j / seen",
+            "halo j/RV",
+            "hot j/RV",
+            "gas j/RV",
+            "disc j/RV",
+            "one way",
+            "hot/halo",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let mut v: Vec<f64> = each.iter().map(|e| e[q]).collect();
+            v.sort_by(f64::total_cmp);
+            println!("  {n:18} {:.4} {:.4} {:.4}", v[3], v[10], v[16]);
+        }
+    }
+}
