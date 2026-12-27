@@ -274,7 +274,7 @@
   function followClock(now: number, clock_s: number | null) {
     if (clock_s === null) return;
     const runs = !!clock && clock.rate > 0;
-    const per_s = visited?.model?.pose?.spin || visited?.tie || visited?.heading?.turn ? SPIN_PICTURES_PER_S : PICTURES_PER_S;
+    const per_s = visited?.model?.pose?.spin || visited?.model?.pose?.sections.length || visited?.tie || visited?.heading?.turn ? SPIN_PICTURES_PER_S : PICTURES_PER_S;
     // A gap (the page was away) is not caught up on.
     if (runs && now - pictureAt >= 1000 / per_s - 1 && !reducedMotion()) turned_s += Math.min(0.5, Math.max(0, now - pictureAt) / 1000);
     if (!runs || now - pictureAt >= 1000 / per_s - 1) ((pictureAt = now), pictureT !== clock_s && (pictureT = clock_s));
@@ -2229,7 +2229,8 @@
   data-frame={centreId}
   data-visiting={visited?.id}
   data-visiting-spin={visited?.model?.pose?.spin?.rpm}
-  data-visiting-turn={visited?.model?.pose?.spin ? turned_s : undefined}
+  data-visiting-sections={visited?.model?.pose?.sections.map((x) => sayNumber(x.rpm, 3)).join(" ") || undefined}
+  data-visiting-turn={visited?.model?.pose?.spin || visited?.model?.pose?.sections.length ? turned_s : undefined}
   data-course={courseLocal?.length || undefined}
   data-selection={selection ?? undefined}
   data-look={isTrue && using === "gpu" ? "true" : "plain"}

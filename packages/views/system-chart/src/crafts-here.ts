@@ -1,7 +1,7 @@
 // The campaign's own craft in orbit, each with what it is built as, for the True picture to draw beside its world (UR8).
 // Where each is comes from the kernel (`ships_at` `near`); its build from the design kept with it or the one it names.
 import { buildOf, changeProgress, craftStateOf, designById, designRefOf, DESIGN_FIELD, factOf, STATE_FIELD, readPartsFile, readShipsFile, stackPalette, type Json, type PlayerSubject, type ShipsAt, type ShipState, type ViewSession } from "../../../ui-contract/src/index.ts";
-import { readLooks, spaceModel, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel } from "../../../renderer/src/index.ts";
+import { readLooks, placeBuild, spaceModel, turnsSummed, withFloors, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel } from "../../../renderer/src/index.ts";
 import type { CraftHere } from "../../system-3d/src/index.ts";
 
 /** The most of them read and placed; only those near enough to have a shape are built. */
@@ -72,11 +72,10 @@ export class CraftModels {
     const palette = stackPalette(file.palette, [...st.base, ...(st.campaign ? [st.campaign] : [])]);
     const plain = JSON.parse(JSON.stringify(build)) as BuildRecipe;
     // A craft never put in a state is in its design's first; the point a spin turns about is the kernel's sum.
-    const states = JSON.parse(JSON.stringify(named?.design.states ?? [])) as ShipState[];
+    const states = withFloors(JSON.parse(JSON.stringify(named?.design.states ?? [])) as ShipState[], placeBuild(plain, palette).placed);
     const now = states.find((s) => s.id === state) ?? states[0];
-    const sums = now?.spin ? await session.shipSums({ build: plain, states }).catch(() => null) : null;
-    const about = sums?.ok ? sums.sums.states?.find((s) => s.id === now!.id)?.spin?.about : null;
-    const m = spaceModel(plain, palette, w.skin, [w.looks], now ? { state: now, about } : null);
+    const sums = now?.spin || now?.sections?.length ? await session.shipSums({ build: plain, states }).catch(() => null) : null;
+    const m = spaceModel(plain, palette, w.skin, [w.looks], now ? { state: now, turns: turnsSummed(sums?.ok ? sums.sums.states : [])[now.id] } : null);
     if (m) this.#from.set(m, plain);
     return m;
   }

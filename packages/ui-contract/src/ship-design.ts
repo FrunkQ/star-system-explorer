@@ -42,6 +42,30 @@ export interface ShipDesign {
 }
 
 /** One named state of a ship (YD19, Shipyard design section 21). Mirrors sse-nav `states::State`. */
+/** A turn about `axis`, set by its rate or by the gravity wanted at the floor (then the kernel works the rate out). */
+export interface ShipSpin {
+  rpm?: number;
+  felt_g?: number;
+  axis?: [number, number, number];
+  /** One distance from the axis for every deck, where a design states it. */
+  radius_m?: number;
+  /** Each crew room's own floor from the axis, m, by build key, as the builder measures it (`withFloors`). */
+  floors_m?: Record<string, number>;
+}
+/** Parts turning together, each with what it carries (renderer `carriedBy`), about the line of what the first is clipped to. */
+export interface ShipSection {
+  parts: string[];
+  spin: ShipSpin;
+}
+/** Weights people know, one press each: surface gravity in standard gravities (Williams, NASA Planetary Fact Sheets). */
+export const GRAVITIES: readonly { name: string; g: number }[] = [
+  { name: "Moon", g: 0.166 },
+  { name: "Mars", g: 0.379 },
+  { name: "Earth", g: 1 },
+];
+/** Whether a spin turns at all. */
+export const turns = (s: ShipSpin | null | undefined): boolean => (s?.rpm ?? 0) > 0 || (s?.felt_g ?? 0) > 0;
+
 export interface ShipState {
   id: string;
   name?: string;
@@ -49,8 +73,10 @@ export interface ShipState {
   mounts?: Record<string, "joined" | "released" | { let_out_m: number }>;
   /** Poses of moving parts, by build key: a pose name on the part's `motion`. */
   poses?: Record<string, string>;
-  /** Turns a minute about `axis`; `radius_m` where the parts do not give the decks' distance. */
-  spin?: { rpm: number; axis?: [number, number, number]; radius_m?: number };
+  /** The whole ship turning. */
+  spin?: ShipSpin;
+  /** Parts that turn while the rest of the ship does not: crew wheels on arms, a drum, a dish. */
+  sections?: ShipSection[];
   /** The states it can change to, and how long each change takes (seconds). */
   to?: { state: string; s: number }[];
 }
@@ -174,6 +200,12 @@ export function letsGo(a: ShipState | undefined, b: ShipState | undefined): stri
   return Object.entries(b?.mounts ?? {}).flatMap(([k, m]) => (m === "released" && a?.mounts?.[k] !== "released" ? [k] : []));
 }
 
+/** A state with these parts turning by themselves, at a weight to start from, and in no other section. */
+export function spinSection(s: ShipState, parts: readonly string[]): ShipState {
+  const others = (s.sections ?? []).map((x) => ({ ...x, parts: x.parts.filter((k) => !parts.includes(k)) })).filter((x) => x.parts.length);
+  return { ...s, sections: [...others, { parts: [...parts], spin: { felt_g: GRAVITIES[1]!.g } }] };
+}
+
 /** A new state's id from its name, unlike any already used. */
 export function stateIdOf(name: string, taken: readonly string[]): string {
   const base = designIdOf(name) || "state";
@@ -190,9 +222,10 @@ export function statesFor(states: readonly ShipState[], parts: readonly { key: s
   return states.map((s) => {
     const mounts = Object.fromEntries(Object.entries(s.mounts ?? {}).filter(([k]) => keys.get(k)?.on !== undefined));
     const poses = Object.fromEntries(Object.entries(s.poses ?? {}).filter(([k]) => keys.has(k)));
-    const { mounts: _m, poses: _p, to, ...rest } = s;
+    const sections = (s.sections ?? []).map((x) => ({ ...x, parts: x.parts.filter((k) => keys.has(k)) })).filter((x) => x.parts.length);
+    const { mounts: _m, poses: _p, sections: _s, to, ...rest } = s;
     const next = to?.filter((t) => ids.has(t.state));
-    return { ...rest, ...(Object.keys(mounts).length ? { mounts } : {}), ...(Object.keys(poses).length ? { poses } : {}), ...(next?.length ? { to: next } : {}) };
+    return { ...rest, ...(Object.keys(mounts).length ? { mounts } : {}), ...(Object.keys(poses).length ? { poses } : {}), ...(sections.length ? { sections } : {}), ...(next?.length ? { to: next } : {}) };
   });
 }
 

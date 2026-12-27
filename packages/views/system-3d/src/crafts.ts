@@ -96,6 +96,7 @@ export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; 
     sun: o.sun,
     down: [-r_m[0], -r_m[1], -r_m[2]],
     t_s: o.t_s,
+    turned_s: o.turned_s,
     tie: c.tie,
     line: c.line && c.axes ? { from: own(c.line.ends[1]), to: own(c.line.ends[0]) } : undefined,
   };

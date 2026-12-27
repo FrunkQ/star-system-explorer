@@ -10,7 +10,7 @@ import type { Looks } from "./materials/library.ts";
 import { lightsSetting, partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
 import { buildPieces, placeBuild, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, type SkinSpec } from "./ship-mesh.ts";
-import { MAX_DRAWN_RPM, shipPose, type ShipPose, type SpinAbout } from "./ship-states.ts";
+import { MAX_DRAWN_RPM, shipPose, swept, type ShipPose, type StateTurns } from "./ship-states.ts";
 import { cross, dot, unit, type Heading, type V3 } from "./space-stand.ts";
 
 const scaled = (a: Readonly<V3>, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
@@ -33,10 +33,10 @@ export interface SpaceModel {
   across_m: V3;
 }
 
-/** `stand` is the state it is in, with the kernel's centre for its spin; none is the build as it was put together. */
-export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: SkinSpec, looks: readonly Looks[] = [], stand: { state: ShipState; about?: SpinAbout | null | undefined } | null = null): SpaceModel | null {
+/** `stand` is the state it is in, with what the kernel's sums say of its turns; none is the build as it was put together. */
+export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: SkinSpec, looks: readonly Looks[] = [], stand: { state: ShipState; turns?: StateTurns | undefined } | null = null): SpaceModel | null {
   const { placed: all } = placeBuild(recipe, palette);
-  const pose = stand ? shipPose(all, stand.state, stand.state, 1, { [stand.state.id]: stand.about }) : null;
+  const pose = stand ? shipPose(all, stand.state, stand.state, 1, { [stand.state.id]: stand.turns }) : null;
   const placed = pose ? all.filter((q) => !pose.gone.has(q.key)) : all;
   if (!placed.length) return null;
   // Each part's box where it stands, and the box round them all.
@@ -46,14 +46,15 @@ export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: Ski
     const [a, b] = shipMesh({ pieces: ps }, { segments: 8, panel_m: 1 }).bounds;
     const box = new Box3(new Vector3(...a), new Vector3(...b));
     const m = pose?.moved.get(key);
-    return m ? box.applyMatrix4(m) : box;
+    if (m) box.applyMatrix4(m);
+    return pose ? swept(box, pose, key) : box;
   });
   const { min: lo, max: hi } = boxes.reduce((a, b) => a.union(b), new Box3());
   const across_m: V3 = [hi.x - lo.x, hi.y - lo.y, hi.z - lo.z];
   const about = pose?.spin?.centre;
   const reach = (c: V3) => Math.max(...boxes.map((b) => Math.hypot(Math.max(b.max.x - c[0], c[0] - b.min.x), Math.max(b.max.y - c[1], c[1] - b.min.y), Math.max(b.max.z - c[2], c[2] - b.min.z))));
   return {
-    key: JSON.stringify([recipe.parts, recipe.looks ?? null, stand?.state ?? null, stand?.about ?? null]),
+    key: JSON.stringify([recipe.parts, recipe.looks ?? null, stand?.state ?? null, stand?.turns ?? null]),
     placed,
     paints: Object.fromEntries(recipe.parts.flatMap((p) => (p.paint ? [[p.key, p.paint]] : []))),
     skin,

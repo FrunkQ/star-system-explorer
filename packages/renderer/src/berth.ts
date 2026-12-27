@@ -67,7 +67,8 @@ const where = (f: Readonly<V3>): string => {
 
 export function dockPlaces(m: SpaceModel): DockPlace[] {
   const recipe = { parts: m.placed.map((q) => q.built) } as unknown as BuildRecipe;
-  const door = new Map(m.placed.filter((q) => q.part.shape.look === "port").map((q) => [q.key, q]));
+  // A door on a section that turns by itself is not offered: what docks there would have to go round with it.
+  const door = new Map(m.placed.filter((q) => q.part.shape.look === "port" && !m.pose?.turnsWith.has(q.key)).map((q) => [q.key, q]));
   const doors = freePoints(recipe, m.placed)
     .filter((f) => !f.flip && f.facing && door.has(f.key) && (f.lines ?? []).includes("people"))
     .map((f): DockPlace => {
