@@ -259,8 +259,6 @@ jobs:
       - run: node tests/ui/ladder-gpu.e2e.mjs
       - run: node tests/ui/grey-card.e2e.mjs
       - run: node tests/ui/settle-kit.e2e.mjs
-      # True's shaders stay within the 16 textures a real graphics card's stage may read (HZ3).
-      - run: node tests/ui/texture-room.e2e.mjs
       - run: node tests/ui/deck-folds.e2e.mjs
       - run: node tests/ui/hazard.e2e.mjs --screens ui-screens
       # The Formation screen (F10a): how a grown system was made, read from its record; the slice moves the ruler.

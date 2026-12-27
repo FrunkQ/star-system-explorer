@@ -6,7 +6,7 @@
 
 **Fix.** The three small air tables every lit surface reads (sunlight through the air, the sky's light on level ground, the air under a cloud deck) are one 64 by 42 picture (`air-tables.ts`). The ground reads 15 again. In WebGL2 the stand-in ground's picture is the same as before to 1 of 255, under a clear, a part cloudy and a closed sky.
 
-**Check.** `tests/ui/texture-room.e2e.mjs`, in the wasm job: headless Chromium's software WebGPU keeps the 16 limit, so True's stand-in scenes (`stage/warm-scenes.ts`) are built there and their textures counted. Without the fix it fails on all three ground tiers with the PC's own error. It takes about 15 seconds and fails, not skips, where WebGPU is missing.
+**Check.** `tests/ui/texture-room.e2e.mjs`, run online as the last part of `ladder-gpu.e2e.mjs` (no new step in `ci.yml`): headless Chromium's software WebGPU keeps the 16 limit, so True's stand-in scenes (`stage/warm-scenes.ts`) are built there and their textures counted. Without the fix it fails on all three ground tiers with the PC's own error. It takes about 15 seconds and fails, not skips, where WebGPU is missing.
 
 **Adding a texture to the ground.** There is room for one more. Put a small table into `air-tables.ts`, or join it to a texture of its own kind, before adding a new one.
 
