@@ -12,7 +12,7 @@ import type { FlashAsk } from "../../ui-contract/src/index.ts";
 import { createFlash } from "./gpu-flash.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { PATCH_N, type CloudPatch } from "./ground-cloud-patch.ts";
-import { cloudLetsThrough, SOAK_PER_DEPTH, DECK_N, deckPattern, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather } from "./ground-weather.ts";
+import { cloudLetsThrough, SOAK_PER_DEPTH, DECK_N, UNDER_N, deckPattern, FILM_INDEX_UNKNOWN, landing, shellsAt, SHELLS, splashLasts, STREAK_S, wetness, type GroundWeather, type UnderDeck } from "./ground-weather.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -57,6 +57,8 @@ export interface WeatherFrame {
   /** One pixel's angle, radians. */
   pixel: number;
   exposure: number;
+  /** What the air under the deck does to its light (ground-weather.ts `airUnderDeck`); absent: nothing. */
+  under?: UnderDeck | null;
   /** The light on level ground under a clear sky here, red, green, blue (the drawing's units). */
   daylight: readonly [number, number, number];
   ground_albedo: number;
@@ -74,8 +76,8 @@ export interface WeatherGpu {
   sunShare(p: Node<"vec3">): Node<"float">;
   /** The sky's light on level ground at height z (camera-relative) given the clear sky's: under a deck, what soaks through it. */
   skyUnder(clear: Node<"vec3">, z: Node<"float">): Node<"vec3">;
-  /** The clear air's own glow, dimmed under the deck. */
-  airShare(): Node<"float">;
+  /** The air's glow before a thing `trans` of whose light comes through, given the clear air's: under the deck, lit by what soaks through. */
+  airGlow(clear: Node<"vec3">, trans: Node<"vec3">): Node<"vec3">;
   /** Light `c` from distance `dist` along the unit direction `d`, through the drops and the cloud between. */
   through(c: Node<"vec3">, d: Node<"vec3">, dist: Node<"float">): Node<"vec3">;
   /** How much of a far thing along `d` the deck leaves to be seen (the stars). */
@@ -126,6 +128,15 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">): Weather
   const uTop = uniform(2e3);
   const uDepth = uniform(0); // optical depth straight up through the deck
   const uSoaks = uniform(1); // the share of light that comes out below it
+  // The air under it (ground-weather.ts `airUnderDeck`), each per unit of uDay.
+  const uBelow = uniform(new Vector3(1, 1, 1)); // light down out of the deck's underside
+  const uGround = uniform(new Vector3(1, 1, 1)); // light on level ground
+  const uHere = uniform(new Vector3(0, 0, 0)); // the air's glow at the eye
+  // For looks up, by sqrt(d.z): what the air lets through of the deck (row 0), and its own glow (row 1).
+  const underHalf = new Uint16Array(UNDER_N * 2 * 4);
+  const underTex = new DataTexture(underHalf, UNDER_N, 2, RGBAFormat, HalfFloatType);
+  underTex.magFilter = underTex.minFilter = LinearFilter;
+  underTex.wrapS = underTex.wrapT = ClampToEdgeWrapping;
   const uPer = uniform(1e-4); // pattern repeats a metre
   const uDrift = uniform(new Vector2(0, 0));
   const uFine = uniform(new Vector3(1e-3, 0, 0)); // the underside's own lumps: repeats a metre, and their drift
@@ -171,9 +182,9 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">): Weather
   };
   const skyUnder = (clear: N, z: N): N => {
     const c = uCover.mul(under(z));
-    return mix(clear, uDay.mul(uSoaks), c).add(flashOn(vec3(0, 0, z.sub(uEyeZ))));
+    return mix(clear, uDay.mul(uGround), c).add(flashOn(vec3(0, 0, z.sub(uEyeZ))));
   };
-  const airShare = (): N => float(1).sub(uCover.mul(under(uEyeZ)).mul(float(1).sub(uSoaks)));
+  const airGlow = (clear: N, trans: N): N => mix(clear, uDay.mul(uHere).mul(vec3(1, 1, 1).sub(trans)), uCover.mul(under(uEyeZ)));
 
   /** The length of a ray from the eye, out to `dist`, that lies between two heights; and where it enters. */
   const between = (dz: N, dist: N, lo: N, hi: N): { len: N; from: N } => {
@@ -195,7 +206,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">): Weather
     // Overcast skies are three times as bright overhead as at the horizon (Moon and Spencer 1942), whatever the cloud is
     // made of; from above, the deck returns what it does not let through.
     const thick: N = texture(deckTex, xy.mul(uFine.x).add(vec2(uFine.y, uFine.z))).x;
-    const below = uDay.mul(uSoaks).mul(9 / (7 * Math.PI)).mul(abs(d.z).mul(2).add(1).div(3)).mul(mix(float(1.3), float(0.66), mix(float(0.5), thick, smoothstep(float(0.02), float(0.2), abs(d.z)))));
+    const below = uDay.mul(uBelow).mul(9 / (7 * Math.PI)).mul(abs(d.z).mul(2).add(1).div(3)).mul(mix(float(1.3), float(0.66), mix(float(0.5), thick, smoothstep(float(0.02), float(0.2), abs(d.z)))));
     // Tops stand to different heights: the tall ones bright, the gaps between them in shade (fudge register, WX1-deck).
     // A broad pattern laid across the fine one at an angle, so no repeat shows from orbit; lost toward the horizon.
     const fineHeads: N = texture(deckTex, xy.mul(uPer.mul(TOPS_FINER)).add(uDrift.mul(TOPS_FINER))).x;
@@ -206,7 +217,12 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">): Weather
     const tops = mix(float(1), mix(float(0.65), float(1.25), heads), near);
     const above = uDay.mul(float(1).sub(mix(uSoaks, float(1).div(round.y.mul(SOAK_PER_DEPTH).add(1)), uPatched))).div(Math.PI).mul(tops);
     const lit = flashOn(d.mul(min(from, float(4e5)))).div(Math.PI);
-    return { hides, light: mix(below.add(uHot.mul(float(1).sub(uSoaks)).mul(mix(float(0.75), float(0.35), smoothstep(float(0.02), float(0.2), abs(d.z)).mul(thick)))), above, smoothstep(uBase, uTop, uEyeZ)).add(lit) };
+    // Seen through the air under it, which glows with the same light.
+    const u = sqrt(clamp(d.z, 0, 1)).mul((UNDER_N - 1) / UNDER_N).add(0.5 / UNDER_N);
+    const air: N = texture(underTex, vec2(u, 0.25)).level(float(0)).xyz;
+    const glow: N = texture(underTex, vec2(u, 0.75)).level(float(0)).xyz;
+    const risen = smoothstep(uBase, uTop, uEyeZ);
+    return { hides, light: mix(below.add(uHot.mul(float(1).sub(uSoaks)).mul(mix(float(0.75), float(0.35), smoothstep(float(0.02), float(0.2), abs(d.z)).mul(thick)))).add(lit).mul(air).add(uDay.mul(glow)), above.add(lit), risen) };
   };
   const through = (c: N, d: N, dist: N): N => {
     const deck = deckOn(d, dist);
@@ -231,7 +247,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">): Weather
     const up: N = normalize(n.add(vec3(0, 0, 0.6)));
     const cosV = max(dot(v.negate(), up), float(0.02));
     const r: N = v.sub(up.mul(dot(v, up).mul(2)));
-    const sky = uDay.mul(airShare()).mul(9 / (7 * Math.PI)).mul(max(r.z, float(0)).mul(2).add(1).div(3));
+    const sky = uDay.mul(mix(vec3(1, 1, 1), uGround, uCover.mul(under(uEyeZ)))).mul(9 / (7 * Math.PI)).mul(max(r.z, float(0)).mul(2).add(1).div(3));
     return sky.mul(fresnelNode(uFilm, cosV)).mul(uWet).mul(FILM_MIRRORS).mul(smoothstep(float(0.2), float(0.8), n.z));
   };
 
@@ -367,7 +383,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">): Weather
     group: all,
     sunShare,
     skyUnder,
-    airShare,
+    airGlow,
     through,
     clearAlong,
     farEdge,
@@ -408,12 +424,24 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">): Weather
       }
       uDay.value.set(...f.daylight);
       uHot.value.set(...((isTrue && f.ground_glow) || [0, 0, 0]));
+      const lets = uSoaks.value;
+      const ground: [number, number, number] = d && f.under ? f.under.ground : [lets, lets, lets];
+      uBelow.value.set(...(d && f.under ? f.under.base : ([lets, lets, lets] as const)));
+      uGround.value.set(...ground);
+      const here: [number, number, number] = d && f.under ? f.under.here : [0, 0, 0];
+      uHere.value.set(...here);
+      for (let i = 0; i < UNDER_N; i++)
+        for (let c = 0; c < 3; c++) {
+          underHalf[i * 4 + c] = DataUtils.toHalfFloat(d && f.under ? f.under.through[i * 3 + c]! : 1);
+          underHalf[(UNDER_N + i) * 4 + c] = DataUtils.toHalfFloat(d && f.under ? f.under.glow[i * 3 + c]! : 0);
+        }
+      underTex.needsUpdate = true;
       const drops = w?.falls ?? null;
       uRain.value = isTrue ? (drops?.extinction_m ?? 0) : 0;
-      const dim = d ? 1 - d.cover * (1 - uSoaks.value) : 1;
       // Inside the murk light comes from every side: the sky's half over the ground's.
-      const k = (dim * (1 + f.ground_albedo)) / (2 * Math.PI);
-      uMurk.value.set(f.daylight[0] * k, f.daylight[1] * k, f.daylight[2] * k);
+      const k = (1 + f.ground_albedo) / (2 * Math.PI);
+      const lit3 = f.daylight.map((v, c) => v * k * (d ? 1 - d.cover * (1 - ground[c]!) : 1)) as [number, number, number];
+      uMurk.value.set(...lit3);
       uWet.value = isTrue ? wetness(drops) : 0;
       uFilm.value = drops?.refractive_index ?? FILM_INDEX_UNKNOWN;
       const l = f.lightning;
@@ -459,7 +487,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">): Weather
       flash.dispose();
       for (const g of [streakGeom, splashGeom] as BufferGeometry[]) g.dispose();
       for (const m of [streakMat, splashMat]) m.dispose();
-      for (const t of [deckTex, heightTex, patchTex]) t.dispose();
+      for (const t of [deckTex, heightTex, underTex, patchTex]) t.dispose();
     },
   };
 }

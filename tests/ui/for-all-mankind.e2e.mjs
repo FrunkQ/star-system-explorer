@@ -63,10 +63,20 @@ try {
     await dated(day);
     await go(page, "system");
     await page.locator(`.area-chart .body[aria-label^="${world}"]`).first().locator(".hit").click({ timeout: 30000 });
+    // Picked in the page the moment the list is there: a pick made before the world was read used to do nothing.
+    await page.evaluate((base) => {
+      const seen = new MutationObserver(() => {
+        const list = document.querySelector("[data-held-here]");
+        const it = [...(list?.options ?? [])].find((o) => o.textContent === base);
+        if (!it) return;
+        seen.disconnect();
+        list.value = it.value;
+        list.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      seen.observe(document.body, { childList: true, subtree: true });
+    }, base);
     await go(page, "surface");
-    const pick = page.locator("[data-held-here]");
-    await pick.waitFor({ timeout: 90000 });
-    await pick.selectOption({ label: base });
+    await page.locator("[data-held-here]").waitFor({ timeout: 90000 });
     await page.waitForSelector(`${surface}:not([data-verdict=''])`, { timeout: 60000 });
     await page.locator("[data-land]").click();
     await page.waitForSelector(`${surface}[data-phase='flying'], ${surface}[data-phase='down']`, { timeout: 60000 });

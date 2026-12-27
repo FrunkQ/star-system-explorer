@@ -39,7 +39,7 @@ import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
 import { createFire, type Flame } from "./gpu-fire.ts";
 import { makeLightClouds, type LightClouds } from "./gpu-light-cloud.ts";
 import { SHELL_CUBE, type ShellSky } from "./star-nebula.ts";
-import { cloudLetsThrough, lightAt, type GroundWeather } from "./ground-weather.ts";
+import { airUnderDeck, lightAt, type GroundWeather } from "./ground-weather.ts";
 import { discRadiance, faceDim, groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
 
 export interface SurfaceMesh {
@@ -270,6 +270,8 @@ export function starFaceTexels(face: { width: number; data: Uint8ClampedArray; d
 export interface SurfaceGpu {
   readonly backend: "webgpu" | "webgl2";
   setMeshes(meshes: SurfaceMesh[]): void;
+  /** Put these meshes in place of the ones of the same keys (one with no cells: taken away), leaving the rest alone. */
+  swapMeshes(meshes: SurfaceMesh[]): void;
   /** The lander standing on the ground (LR6, surface-lander.ts); null: none. */
   setLander(l: LanderPose | null): void;
   /** What else is built here (GC1, ground-built.ts): bases, pads, parked ships and wrecks, each as it stands on the drawn ground. */
@@ -470,7 +472,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const pick = (t: DataTexture) => mix(read(t, k0), read(t, k1), f).mul(k);
     const light = varying(pick(vGas).mul(uPeak.x).mul(ray).add(pick(vGrain).mul(uPeak.y).mul(ph)).add(pick(vMulti).mul(uPeak.z)));
     const trans = varying(exp(pick(vDepth).negate()));
-    return weather.through(lit.mul(trans).add(uSunRgb.mul(light).mul(weather.airShare())), d, dist);
+    return weather.through(lit.mul(trans).add(weather.airGlow(uSunRgb.mul(light), trans)), d, dist);
   };
 
   // The lamps (lights.ts, gpu-lights.ts): their light on every surface here, and their beams in the air.
@@ -580,7 +582,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // Below the horizon of a flat eye the dome is ground the meshes did not reach: the last light of the air.
     // The lamps' glow in the air: rays well below the horizon end on the near ground, which adds the same glow in its
     // own shading (the log depth buffer shades the dome under it too), so the dome adds it only above that.
-    const c = weather.through(sky.mul(select(d.z.lessThan(0), weather.airShare(), float(1))).add(sunL).add(farSky(d).mul(pastStar(d))).add(shellSky(d)), weather.farEdge(d), float(1e7)).add(lamps.glowAlong(positionWorld, d.z.greaterThan(DOME_GLOW_BELOW))).mul(uExp);
+    const c = weather.through(select(d.z.lessThan(0), weather.airGlow(sky, transAt(uEyeZ, max(d.z, float(0)))), sky).add(sunL).add(farSky(d).mul(pastStar(d))).add(shellSky(d)), weather.farEdge(d), float(1e7)).add(lamps.glowAlong(positionWorld, d.z.greaterThan(DOME_GLOW_BELOW))).mul(uExp);
     return vec4(c, 1);
   })();
   const dome = new Mesh(new SphereGeometry(3e6, 64, 32), skyMat);
@@ -837,14 +839,65 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // Each mesh's grid lines for Wireframe: the same vertices (so the tide moves them too), their own index.
   const edges = new Map<string, LineSegments>();
   let order: SurfaceMesh[] = [];
-  const dropAll = () => {
-    for (const m of meshes.values()) {
-      site.remove(m);
-      m.geometry.dispose();
+  const drop = (key: string) => {
+    for (const m of [meshes.get(key), edges.get(key)]) if (m) (site.remove(m), m.geometry.dispose());
+    meshes.delete(key);
+    edges.delete(key);
+  };
+  const dropAll = () => [...meshes.keys()].forEach(drop);
+  const addMeshes = (list: readonly SurfaceMesh[]) => {
+    for (const s of list) {
+      const g = new BufferGeometry();
+      g.setAttribute("position", new BufferAttribute(s.positions, 3));
+      // Everything but the position (and the normals made from it) rides in ONE interleaved buffer: WebGPU allows 8
+      // vertex buffers a pipeline, and one buffer an attribute here made 12, so the land's pipeline failed and
+      // nothing drew on WebGPU (found on the RTX 4070, 11 Dec 2026). WebGL2 never minded.
+      const nv = s.kernel_z.length;
+      const parts: [string, number, ArrayLike<number> | null, number][] = [
+        ["albedo", 3, s.albedo, 0],
+        ["chart", 3, s.chart, 0],
+        ["kernel_z", 1, s.kernel_z, 0],
+        ["wet", 1, s.wet ?? null, 0],
+        ["depth", 1, s.depth ?? null, 1e4],
+        ["floor", 1, s.floor ?? null, Number.NaN],
+        ["flow", 3, s.flow ?? null, 0],
+        ["froth", 1, s.froth ?? null, 0],
+        ["cave", 4, s.cave ?? null, 0],
+        ["caveSide", 3, s.caveSide ?? null, 0],
+      ];
+      const stride = parts.reduce((a, p) => a + p[1], 0);
+      const packed = new Float32Array(nv * stride);
+      const ib = new InterleavedBuffer(packed, stride);
+      let off = 0;
+      for (const [name, size, src, fill] of parts) {
+        for (let i = 0; i < nv; i++)
+          for (let k = 0; k < size; k++) {
+            // A missing floor reads the albedo's green, as before.
+            const v = src ? src[i * size + k]! : Number.isNaN(fill) ? s.albedo[i * 3 + 1]! : fill;
+            packed[i * stride + off + k] = v;
+          }
+        g.setAttribute(name, new InterleavedBufferAttribute(ib, size, off));
+        off += size;
+      }
+      g.setIndex(new BufferAttribute(s.indices, 1));
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      const m = new Mesh(g, matsFor(s.layer).true);
+      m.frustumCulled = false;
+      m.renderOrder = s.layer;
+      meshes.set(s.key, m);
+      site.add(m);
+      const eg = new BufferGeometry();
+      for (const name of ["position", "wet"]) eg.setAttribute(name, g.getAttribute(name));
+      eg.setIndex(new BufferAttribute(wireQuadEdges(s.positions, s.indices), 1));
+      eg.boundingSphere = g.boundingSphere;
+      const ls = new LineSegments(eg, matsFor(s.layer).line);
+      ls.frustumCulled = false;
+      ls.renderOrder = s.layer;
+      ls.visible = false;
+      edges.set(s.key, ls);
+      site.add(ls);
     }
-    for (const e of edges.values()) (site.remove(e), e.geometry.dispose());
-    meshes.clear();
-    edges.clear();
   };
   const bg = new Color();
   const ink = new Color();
@@ -860,58 +913,14 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     setMeshes(list) {
       dropAll();
       order = list;
-      for (const s of list) {
-        const g = new BufferGeometry();
-        g.setAttribute("position", new BufferAttribute(s.positions, 3));
-        // Everything but the position (and the normals made from it) rides in ONE interleaved buffer: WebGPU allows 8
-        // vertex buffers a pipeline, and one buffer an attribute here made 12, so the land's pipeline failed and
-        // nothing drew on WebGPU (found on the RTX 4070, 11 Dec 2026). WebGL2 never minded.
-        const nv = s.kernel_z.length;
-        const parts: [string, number, ArrayLike<number> | null, number][] = [
-          ["albedo", 3, s.albedo, 0],
-          ["chart", 3, s.chart, 0],
-          ["kernel_z", 1, s.kernel_z, 0],
-          ["wet", 1, s.wet ?? null, 0],
-          ["depth", 1, s.depth ?? null, 1e4],
-          ["floor", 1, s.floor ?? null, Number.NaN],
-          ["flow", 3, s.flow ?? null, 0],
-          ["froth", 1, s.froth ?? null, 0],
-          ["cave", 4, s.cave ?? null, 0],
-          ["caveSide", 3, s.caveSide ?? null, 0],
-        ];
-        const stride = parts.reduce((a, p) => a + p[1], 0);
-        const packed = new Float32Array(nv * stride);
-        const ib = new InterleavedBuffer(packed, stride);
-        let off = 0;
-        for (const [name, size, src, fill] of parts) {
-          for (let i = 0; i < nv; i++)
-            for (let k = 0; k < size; k++) {
-              // A missing floor reads the albedo's green, as before.
-              const v = src ? src[i * size + k]! : Number.isNaN(fill) ? s.albedo[i * 3 + 1]! : fill;
-              packed[i * stride + off + k] = v;
-            }
-          g.setAttribute(name, new InterleavedBufferAttribute(ib, size, off));
-          off += size;
-        }
-        g.setIndex(new BufferAttribute(s.indices, 1));
-        g.computeVertexNormals();
-        g.computeBoundingSphere();
-        const m = new Mesh(g, matsFor(s.layer).true);
-        m.frustumCulled = false;
-        m.renderOrder = s.layer;
-        meshes.set(s.key, m);
-        site.add(m);
-        const eg = new BufferGeometry();
-        for (const name of ["position", "wet"]) eg.setAttribute(name, g.getAttribute(name));
-        eg.setIndex(new BufferAttribute(wireQuadEdges(s.positions, s.indices), 1));
-        eg.boundingSphere = g.boundingSphere;
-        const ls = new LineSegments(eg, matsFor(s.layer).line);
-        ls.frustumCulled = false;
-        ls.renderOrder = s.layer;
-        ls.visible = false;
-        edges.set(s.key, ls);
-        site.add(ls);
-      }
+      addMeshes(list);
+    },
+    swapMeshes(list) {
+      const now = new Map(list.map((s) => [s.key, s]));
+      for (const k of now.keys()) drop(k);
+      const drawn = list.filter((s) => s.indices.length);
+      order = [...order.filter((s) => !now.has(s.key)), ...drawn];
+      addMeshes(drawn);
     },
     setLander(l) {
       lander.set(l);
@@ -1153,8 +1162,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       camera.updateMatrixWorld();
       // Aboard, under the deck: what soaks through it.
       const roof = f.weather?.here.deck;
-      const dim = roof && f.eye[2] < roof.base_m ? 1 - roof.cover + roof.cover * cloudLetsThrough(roof.optical_depth) : 1;
-      pane.set(f.window ? { ...f.window, daylight: daylight.map((v) => v * dim) as [number, number, number] } : null, camera, f.look, f.exposure);
+      const under = isTrue && roof ? airUnderDeck(ga, roof, f.eye[2]) : null;
+      const dim = (c: number) => (roof && under && f.eye[2] < roof.base_m ? 1 - roof.cover + roof.cover * under.ground[c]! : 1);
+      pane.set(f.window ? { ...f.window, daylight: daylight.map((v, c) => v * dim(c)) as [number, number, number] } : null, camera, f.look, f.exposure);
       if (f.fire && isTrue && !fire) ((fire = createFire()), site.add(fire.mesh));
       fire?.set(isTrue ? (f.fire ?? null) : null, { eye: asked.eye, exposure: f.exposure, time_s: f.fire?.time_s ?? 0 });
       weather.set(
@@ -1168,6 +1178,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
           pixel: pxAngle / rs,
           exposure: f.exposure,
           daylight,
+          under,
           ground_albedo: f.groundAlbedo ?? 0.18,
           ...(f.ground_glow ? { ground_glow: f.ground_glow } : {}),
           ...(f.weather?.lightning ? { lightning: f.weather.lightning } : {}),
