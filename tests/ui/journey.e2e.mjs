@@ -202,6 +202,15 @@ try {
     await p3.waitForSelector("[data-motion]", { timeout: 120000 });
     const sys = decodeURIComponent((await p3.evaluate(() => location.hash)).split("/")[2] ?? "");
     if (slotted) assert.equal((await kernelAsk(workers, { op: "set_star_slot", system: sys })).type, "star_slot_set");
+    // The campaign's other system put at the brightest star 10 to 19 pc away, hidden from the table the first time and known the
+    // second: only then is it pointed at by name, though its star is drawn both times (Alex, 27 Dec 2026).
+    const other = "u:kestrel/sys:1";
+    const mine = slotted ? (await kernelAsk(workers, { op: "star_slot", system: sys })).slot.star : null;
+    const about = (await kernelAsk(workers, { op: "local_stars", radius_pc: 19, limit: 5000, ...(mine ? { centre: mine } : {}) })).local.stars;
+    const beside = about.filter((x) => x.distance_pc > 10 && !x.system).sort((a, b) => b.luminosity_lsun - a.luminosity_lsun)[0].address;
+    assert.equal((await kernelAsk(workers, { op: "set_star_slot", system: other, star: beside })).type, "star_slot_set");
+    const now = (await kernelAsk(workers, { op: "known_to", address: other })).value.at_s;
+    assert.equal((await kernelAsk(workers, { op: "set_known", address: other, audience: "everyone", landmark: slotted ? "known" : "gm_only", at_s: now })).type, "known_set");
     await more(p3, "Grand Zoom");
     const pl = p3.locator("[data-journey-player]");
     await pl.waitFor();
@@ -217,7 +226,7 @@ try {
     // own screen showed. (The chart room's screen is behind the player, not a layer: while it shows, the player is
     // marked roomy.)
     await p3.evaluate(() => {
-      const seen = (window.__zoom = { least: Infinity, galaxyLeast: Infinity, starsLeast: Infinity, starsMost: -Infinity, stars: 0, goals: [], galaxyWhole: -Infinity, roomSeen: false, square: 0, soft: 0, names: 0, shown: 0, without: 0, light: [], pointed: 0, late: 0 });
+      const seen = (window.__zoom = { least: Infinity, galaxyLeast: Infinity, starsLeast: Infinity, starsMost: -Infinity, stars: 0, goals: [], galaxyWhole: -Infinity, roomSeen: false, square: 0, soft: 0, names: 0, shown: 0, without: 0, light: [], pointed: [], late: 0 });
       const note = () => {
         const p = document.querySelector("[data-journey-player]");
         if (!p) return;
@@ -231,7 +240,7 @@ try {
         // What it says sets the exposure, in order (Alex, 26 Dec 2026: "say so ... in a few words"), and the stars pointed at.
         const light = p.querySelector("[data-journey-light]")?.getAttribute("data-journey-light");
         if (light && seen.light.at(-1) !== light) seen.light.push(light);
-        seen.pointed = Math.max(seen.pointed, p.querySelectorAll("[data-journey-star]").length);
+        for (const q of p.querySelectorAll("[data-journey-star]")) if (!seen.pointed.includes(q.textContent)) seen.pointed.push(q.textContent);
         const goal = p.querySelector("[data-journey-mark]")?.getAttribute("data-journey-mark");
         if (goal && seen.goals.at(-1) !== goal) seen.goals.push(goal);
         // Our galaxy wholly drawn as itself among its neighbours: how wide the picture then was (Alex, 26 Dec 2026).
@@ -273,9 +282,10 @@ try {
     assert.ok(galaxyLeast <= 20 && galaxyLeast >= 18, `closed in to 1e${galaxyLeast} m`);
     assert.ok(stars > 1000, `${stars} real stars on the way`);
     assert.ok(starsMost - starsLeast >= 3, `among the stars from 1e${starsMost} to 1e${starsLeast} m`);
-    // The gas sets the exposure until the star flown to is the brighter, once; and stars passed are pointed at.
+    // The gas sets the exposure until the star flown to is the brighter, once; and no star is pointed at but a named system.
     assert.deepEqual(light, ["gas", "stars"]);
-    assert.ok(pointed > 0 && pointed <= 4, `${pointed} stars pointed at`);
+    if (slotted) assert.ok(pointed.length === 1 && /^\s*Kestrel.* away$/.test(pointed[0]), `pointed at: ${pointed.join(", ")}`);
+    else assert.deepEqual(pointed, [], "a hidden system is not named");
     // The mark is on the galaxy, then on the system (Alex, 26 Dec 2026).
     assert.equal(goals.length, 2, `the mark's names: ${goals.join(", ")}`);
     // It was there among its neighbours while still a point of light, on a picture over ten million light years across (1e23 m),

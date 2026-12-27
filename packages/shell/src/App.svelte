@@ -43,7 +43,7 @@
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
-  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
+  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystems, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
@@ -627,15 +627,23 @@
   /**
    * The view in front at Real scale, for a zoom to end on (Alex, 26 Dec 2026: "a realistic dive means the bottom level should
    * probably be real scale"). A camera about a world stands as well there; one about a star at Readable frames orbits drawn
-   * nowhere near their places, so the journey frames the system itself, from the same side.
+   * nowhere near their places, so the journey frames the system itself, from the same side. The flat Chart has no Real scale,
+   * so from there it ends in True, as the zoom has been all the way.
    */
   function inRealScale(rec: ViewRecord): Card {
     if (rec.instrument !== SYSTEM_SCREEN_ID || (rec.view?.scale ?? "readable") === "real") return rec as Card;
-    const real = { ...rec, view: { ...(rec.view ?? DEFAULT_VIEW), scale: "real" as const } } as Card;
+    const real = { ...rec, view: { ...(rec.view ?? DEFAULT_VIEW), ...((rec.view ?? DEFAULT_VIEW).style === "chart" ? { style: "true" as const } : {}), scale: "real" as const } } as Card;
     const about = rec.pose && scene.subjects.find((s) => s.address === rec.pose!.about);
     if (!about || about.parent) return real;
     const { pose, ...rest } = real;
     return { ...rest, frames: { eye_dir: pose!.eye_dir, up: pose!.up } } as Card;
+  }
+  /** The campaign's other systems that a zoom may name as it passes: those the table has at least heard of ("Known to"). The
+   * star of a hidden one is still drawn, with nothing said of it (Alex, 27 Dec 2026). */
+  async function namedBeside(system: string): Promise<{ system: string; name: string }[]> {
+    const all = [{ system: base.system, title: base.title }, ...adoptedSystems].filter((x) => x.system !== system && x.title);
+    const told = await tableLandmarks(session!, all.map((x) => x.system), BigInt(knownAt(ws).at_s));
+    return all.filter((x) => (told.get(x.system) ?? "gm_only") !== "gm_only").map((x) => ({ system: x.system, name: x.title }));
   }
   function openJourney() {
     // Down to a place inside a system (GZB1): the same journey a postcard of this very view would play, so the levels
@@ -1919,7 +1927,8 @@
       return { name: w.label, within: title === w.label ? "" : title, star: suns.length === 1 ? suns[0]!.label : title, size_m: typeof r === "number" ? 2 * r : null };
     }
     const far = Math.max(0, ...(here?.subjects.filter((x) => x.orbit && !x.band_au).map((x) => x.orbit!.a_au) ?? []));
-    return { name: title || j.card?.name || "The system", size_m: far > 0 ? 2 * far * AU_M : null };
+    const suns = here?.subjects.filter((x) => x.kind === "star") ?? [];
+    return { name: title || j.card?.name || "The system", ...(suns.length === 1 ? { star: suns[0]!.label } : {}), size_m: far > 0 ? 2 * far * AU_M : null };
   });
   // The viewed system's real-sky anchor (its J2000.0 as a universe second).
   let viewAnchor = $state<bigint | null>(null);
@@ -3233,7 +3242,7 @@
 
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
-{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={j.end ?? (j.card ? cardEnd(j.card.pose) : undefined)} goes={journeyDest} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
+{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={j.end ?? (j.card ? cardEnd(j.card.pose) : undefined)} goes={journeyDest} named={() => namedBeside(j.system)} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}

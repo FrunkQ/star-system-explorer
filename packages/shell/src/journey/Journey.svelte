@@ -53,6 +53,7 @@
     film = false,
     room = null,
     end: ends = undefined,
+    named = null,
     play = undefined,
     onready = undefined,
     goes = null,
@@ -69,6 +70,8 @@
     /** The chart room's own screens for the levels below the galaxy (GZ3): the journey travels on down through them. */
     room?: JourneyRoom | null;
     /** Where it ends: the card's camera as a width and a line of sight. */
+    /** The systems it may point at by name as it passes them (the GM's side says which; a players' screen is given none). */
+    named?: (() => Promise<{ system: string; name: string }[]>) | null;
     end?: { /** Left out: the level's own. */ width_m?: number; eye_dir?: [number, number, number]; up?: [number, number, number] };
     /** A players' screen (TL5): the GM's Play, by its number. The journey waits at its start until it comes, then goes as Zoom in would. */
     play?: number;
@@ -434,7 +437,7 @@
   const lightLine = $derived.by(() => {
     if (!way || !frame || !layerShown(discAt) || (shown(galaxyAt) && galaxyAt > 0 && shown(galaxyAt - 1)) || roomShows) return null;
     if (way.starlight <= 0.5) return "Telescope view: a long exposure, to show the faint gas and dust";
-    return `${goes?.star || "The star"} is bright now: a shorter exposure, so the gas and dust fade`;
+    return `${goes?.star === "Sun" ? "The Sun" : goes?.star || "The star"} is bright now: a shorter exposure, so the gas and dust fade`;
   });
   const markAt = $derived.by(() => {
     if (!frame || !marked || dipping) return null;
@@ -574,7 +577,7 @@
       <div class="space" style:background={SPACE_CSS} class:hidden={!layerShown(discAt) || roomShows} style:clip-path={shutter}></div>
       <div class="layer" class:hidden={!layerShown(discAt)} style:opacity={layerOpacity(discAt)} style:z-index={layerZ(discAt)} style:clip-path={shutter} data-journey-layer={shown(starsAt) && !shown(galaxyAt) ? "stars" : e.rung} data-ready={proper(discAt) ? "" : undefined} data-picture={pic ?? undefined}>
         {#if mayRead(discAt)}
-          <JourneyGalaxy {session} {system} fov_deg={discFov} centre={[laid.x / Math.max(1, box), laid.y / Math.max(1, boxH)]} toward={mayRead(starsAt) ? (w) => towardAt(plan, w, swingNow) : null} onplace={(at) => (place = at)} onstars={(r) => discReady("stars", r)} onway={(f) => (way = f)} names={marked && shown(starsAt) && !roomShows} cam={galaxyCam(discAt) ?? { entry: discAt, rung: e.rung, width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={(r) => discReady("picture", r)} />
+          <JourneyGalaxy {session} {system} fov_deg={discFov} centre={[laid.x / Math.max(1, box), laid.y / Math.max(1, boxH)]} toward={mayRead(starsAt) ? (w) => towardAt(plan, w, swingNow) : null} onplace={(at) => (place = at)} onstars={(r) => discReady("stars", r)} onway={(f) => (way = f)} {named} names={marked && shown(starsAt) && !roomShows} cam={galaxyCam(discAt) ?? { entry: discAt, rung: e.rung, width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={(r) => discReady("picture", r)} />
         {/if}
       </div>
     {/if}
@@ -751,7 +754,12 @@
   }
   .width span {
     display: block;
-    font-size: 14px;
+    width: fit-content;
+    margin: 0 0 4px -8px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    background: rgb(0 0 0 / 0.55);
+    font-size: 15px;
   }
   .width,
   .reading {

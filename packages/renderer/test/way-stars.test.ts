@@ -2,7 +2,7 @@
 // lists' axes agree, the target brightens as it nears without beating, and the exposure ends as System True's does.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TARGET_CLIP, WAY_STARS, wayClouds, wayExposure, wayMeter, wayPlace, wayPointers, wayStars, wayStarWords, type SeenFromPlace, type WayReader } from "../src/way-stars.ts";
+import { TARGET_CLIP, WAY_STARS, wayClouds, wayExposure, wayLeast, wayMeter, wayPlace, wayPointers, wayStars, type SeenFromPlace, type WayReader } from "../src/way-stars.ts";
 import { glareLadder, glareTotal } from "../src/finish-glare.ts";
 import { luxOfStar } from "../src/lights.ts";
 import { LONG_STARS } from "../src/stars-behind.ts";
@@ -36,32 +36,49 @@ test("the meter reads the stars in the frame, and near the target its light alon
   const w = wayStars("k", [0, 8000, 0], [], [local("sun", [0, 0, 0], { centre: true }), local("in", [7, 0, 0]), local("behind", [-40, 0, 0])], [{ luminosity_lsun: 1, teff_k: 5772 }]);
   // From 20 pc on the far side of the centre's direction, looking back at the target: "in" is ahead of it, "behind" beyond.
   const view = { forward: [0, 1, 0] as Vec3, up: [0, 0, 1] as Vec3, fovY: Math.PI / 4, aspect: 1 };
-  const at = (d: number) => wayMeter(w, [0, -d, 0], view);
+  const at = (d: number) => wayMeter(w, [0, -d, 0], view).target;
   const omega = 4 * Math.asin(Math.sin(Math.PI / 8) ** 2);
   const sun1 = luxOfStar() / (PC_AU * PC_AU);
   // Absolute: the Sun from 0.01 pc over the frame's solid angle.
   near(at(0.01) * omega, sun1 / 1e-4, 0.1, "the target's light");
   near(at(0.001) / at(0.01), 100, 0.01, "inverse square");
   // Looking away from everything there is nothing to read.
-  assert.equal(wayMeter(w, [0, -20, 0], { ...view, forward: [0, -1, 0] }), 0);
+  assert.deepEqual(wayMeter(w, [0, -20, 0], { ...view, forward: [0, -1, 0] }), { stars: 0, target: 0 });
+  // A star flown past a thousandth of a parsec off is thousands of times brighter than the gas, and still counts for little.
+  const gas = 1e-4;
+  const past: Vec3 = [0, w.at_pc[3 * w.address.indexOf("behind") + 1]! - 1e-3, 0];
+  assert.ok(wayMeter(w, past, view).stars > 1000 * gas);
+  assert.ok(wayMeter(w, past, view, gas).stars <= 0.0201 * gas, "no flash");
 });
 
-test("pointers: the brightest few that show, apart from each other and from the target, and steady", () => {
+test("a star too faint to be listed everywhere is drawn only from close in, so none make a ball about the target", () => {
+  const v = (pc: number) => -26.76 - 2.5 * Math.log10(wayLeast(pc) / luxOfStar());
+  for (const pc of [5000, 1000, 80]) near(v(pc), 5.5, 1e-9, `from ${pc} pc`);
+  assert.ok(v(30) > 7 && v(30) < 13);
+  near(v(1), 14, 1e-9, "all of them close in");
+});
+
+test("pointers: only named stars, the closest few to the target, where they show; the rest are drawn without a word", () => {
   const w = wayStars("k", [0, 8000, 0], [], [
     local("sun", [0, 0, 0], { centre: true }),
-    local("bright", [-10, 5, 0], { luminosity_lsun: 500, teff_k: 12000 }),
-    local("beside", [-10, 5.2, 0], { luminosity_lsun: 100 }),
-    local("on it", [-10, 0.1, 0], { luminosity_lsun: 900 }),
-    local("giant", [-10, -5, 0], { luminosity_lsun: 60, teff_k: 4000 }),
-    local("dim", [-10, 0, 5], { luminosity_lsun: 0.001, teff_k: 3000 }),
+    local("a", [-1, 2, 2]),
+    local("b", [-1, -2, -1]),
+    local("c", [-3, 3, -4]),
+    local("d", [-4, -4, 4]),
+    local("e", [-9, 5, 0]),
+    local("bright", [-10, 0, 5], { luminosity_lsun: 1e4 }),
   ]);
+  const named = ["e", "d", "c", "b", "a"].map((address) => ({ address, name: address.toUpperCase() }));
   const view = { forward: [0, 1, 0] as Vec3, up: [0, 0, 1] as Vec3, fovY: Math.PI / 4, aspect: 1.5 };
-  const names = (kept: string[] = [], seen = 0) => wayPointers(w, [0, -10, 0], view, new Set(kept), seen).map((p) => p.address);
-  assert.deepEqual(names(), ["bright", "giant", "dim"]);
-  assert.deepEqual(names([], luxOfStar() / (PC_AU * PC_AU) / 400), ["bright", "giant"], "one too faint to show is not pointed at");
-  assert.deepEqual(names(["giant"]).slice(0, 2), ["bright", "giant"]);
-  assert.equal(names(["beside"])[0], "beside", "one pointed at keeps its place from one not much brighter");
-  assert.deepEqual(["bright", "giant", "dim"].map((a) => wayStarWords(w, w.address.indexOf(a))), ["Blue star", "Orange giant", "Red star"]);
+  const names = (of = named, seen = 0) => wayPointers(w, of, [0, -12, 0], view, seen).map((p) => p.name);
+  assert.deepEqual(names(), ["B", "A", "C", "D"], "the closest four, never the bright one with no name");
+  // One the GM hides is not in the list: its pointer goes, and its star is drawn as it was.
+  assert.ok(!names(named.filter((n) => n.address !== "a")).includes("A"));
+  assert.ok(w.address.includes("a"));
+  assert.deepEqual(names([]), []);
+  assert.deepEqual(names([{ address: "elsewhere", name: "Far off" }]), [], "one too far to be among the stars read");
+  assert.deepEqual(names(named, 1), [], "nothing pointed at where nothing shows");
+  near(wayPointers(w, named, [0, -12, 0], view)[1]!.far_pc, 3, 1e-6);
 });
 
 test("the list of nearby stars is laid with its x toward the galaxy's centre, and names the target's own star once", () => {

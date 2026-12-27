@@ -30,10 +30,14 @@ nothing is stored, so when the field changes this follows it.
   hold steady down to about half a light year; then the target's inverse square shortens the exposure and the gas fades. The
   picture says which of the two sets it. (LT6's `meteredAt` still gets the one reading, so the camera's own numbers follow.)
 - **Pointers.** The circle goes as its object fills a third to two thirds of it, by size or by glare; the line and the name stay.
-  Up to four of the brightest stars in the picture get a line and what they are (made stars have no names), and the planets
+  The closest four of the campaign's other systems get one too, by name, where the table has at least heard of them ("no need
+  for random blue star", "only highlight a named star system the GM is not hiding"). A hidden one's star is still drawn, with
+  nothing said of it. A players' screen is not sent these names yet, so it points at none. The planets
   keep their names on the system's screen while the marks are on.
+- **Found on the PC's graphics card** (27 Dec): two one-frame dark flashes as a star passed very close (one star now counts for at
+  most a fiftieth of the gas); pointers at unnamed stars swapping several times a second (gone); a ball of faint stars about the Sun from 3,000 light years (`wayLeast`).
 - **It ends at Real scale** ("a realistic dive means the bottom level should probably be real scale"): a zoom from a Readable
-  system view arrives at Real, on the level's own framing from the same side, and stays there. A camera about a world is kept.
+  system view (or from the flat Chart, which has no Real scale: then in True) arrives at Real, on the level's own framing from the same side, and stays there. A camera about a world is kept.
 
 The exposure's floor, the clips and the soft spot are drawing choices: fudge row GZ7-local-stars.
 

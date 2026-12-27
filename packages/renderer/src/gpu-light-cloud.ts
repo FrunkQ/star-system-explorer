@@ -126,6 +126,9 @@ export interface LightCloud {
   /** The brightest a point's pixel may be, in the scene's linear units (none by default): one the eye is nearly on would
    * otherwise fill the picture with its glare. Its colour is kept. */
   points_most?: number;
+  /** What a point must be brighter than to be drawn, in the same units (0 by default): it comes up from nothing there, and the
+   * fainter ones are the smooth light's. */
+  points_least?: number;
   /** Where the eye is, in the cloud's units (the scene's origin is the eye). */
   origin: Vec3;
   /** How far the cloud is turned about its own z axis, radians (0 by default): a disc turns whole, with nothing written
@@ -177,6 +180,7 @@ interface Built {
   uPoint: { value: number };
   uNear2: { value: number };
   uMost: { value: number };
+  uLeast: { value: number };
   uPix: { value: number };
   uFadeAt: { value: Vector3 };
   uFadeR: { value: number };
@@ -284,6 +288,7 @@ export function makeLightClouds(): LightClouds {
     const uPoint = uniform(1);
     const uNear2 = uniform(0);
     const uMost = uniform(1e30);
+    const uLeast = uniform(0);
     // One pixel's angle, radians: an emitter narrower than about a pixel is drawn a pixel wide with the same whole
     // light (its middle dimmed by the square of the widening), so a glow and a point are the same object at any size.
     const uPix = uniform(1e-3);
@@ -539,11 +544,12 @@ export function makeLightClouds(): LightClouds {
       // Illuminance falls as the square of the distance; spread over one pixel it is that pixel's luminance.
       const keep = varying(select(length(positionLocal.sub(uFadeAt)).lessThan(uFadeR), uFadeIn, float(1)));
       const seen = varying(attribute("cloudLux", "vec3").div(dot(positionView, positionView).add(uNear2)).mul(keep).mul(uPoint));
-      m.colorNode = vec4(seen.mul(min(float(1), uMost.div(max(max(seen.x, seen.y), max(seen.z, float(1e-20)))))), float(1));
+      const top = max(max(seen.x, seen.y), max(seen.z, float(1e-20)));
+      m.colorNode = vec4(seen.mul(min(float(1), uMost.div(top))).mul(max(float(0), float(1).sub(uLeast.div(top)))), float(1));
       stars = new Points(geo, m);
       stars.frustumCulled = false;
     }
-    return { key: c.key, glow, dust, stars, uScale, uPoint, uNear2, uMost, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha, uSlabAt, uSlabTo, uSlabS, uEye, uGone, uEase, uEaseDark, stamp: c.live?.stamp ?? 0, rewrite: rewrites.length ? () => rewrites.forEach((f) => f()) : null };
+    return { key: c.key, glow, dust, stars, uScale, uPoint, uNear2, uMost, uLeast, uPix, uFadeAt, uFadeR, uFadeIn, uSize, uToward, uHalf, uAlpha, uSlabAt, uSlabTo, uSlabS, uEye, uGone, uEase, uEaseDark, stamp: c.live?.stamp ?? 0, rewrite: rewrites.length ? () => rewrites.forEach((f) => f()) : null };
   };
   const drop = (b: Built) => {
     for (const o of [b.glow[0], b.dust[0], b.stars]) {
@@ -565,6 +571,7 @@ export function makeLightClouds(): LightClouds {
         b.uPoint.value = (c.scale * a) / Math.max(1e-30, c.pixel_sr);
         b.uNear2.value = ((c.points_near ?? 0) * (c.size ?? 1)) ** 2;
         b.uMost.value = c.points_most ?? 1e30;
+        b.uLeast.value = c.points_least ?? 0;
         b.uPix.value = Math.sqrt(Math.max(0, c.pixel_sr));
         b.uFadeAt.value.set(c.fade?.centre[0] ?? 0, c.fade?.centre[1] ?? 0, c.fade?.centre[2] ?? 0);
         b.uFadeR.value = c.fade ? c.fade.radius : 0;

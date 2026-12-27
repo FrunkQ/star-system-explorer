@@ -30,7 +30,7 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import Galaxy3D from "../../../views/galaxy-3d/src/Galaxy3D.svelte";
-  import { wayStarWords, type WayFrame, type WayPointer } from "../../../renderer/src/index.ts";
+  import { type WayFrame, type WayNamed, type WayPointer } from "../../../renderer/src/index.ts";
   import { constant, journeyPose, say, type JourneyCamera, type ViewPort, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -45,6 +45,7 @@
     onstars,
     onway,
     names = false,
+    named = null,
   }: {
     session: ViewSession;
     system: string;
@@ -62,8 +63,10 @@
     onstars?: (r: { ok: boolean; note: string }) => void;
     /** Told of each picture in among the stars: what sets its exposure. */
     onway?: (f: WayFrame) => void;
-    /** The brightest stars passed pointed at, with what they are. */
+    /** The closest few of `named` pointed at. */
     names?: boolean;
+    /** The campaign's other systems with a name that the GM is not hiding. */
+    named?: (() => Promise<{ system: string; name: string }[]>) | null;
   } = $props();
 
   /** A kiloparsec in metres (IAU 2015 B2). */
@@ -83,8 +86,19 @@
     pointers = f.pointers;
     onway?.(f);
   }
+  /** Each one's star: the one its system stands at, or the system's own (a system of the galaxy's own is its star). */
+  let stood = $state.raw<WayNamed[]>([]);
+  $effect(() => {
+    if (!stars || !named) return;
+    void untrack(() => named())
+      .then((list) => Promise.all(list.map(async (n) => {
+        const slot = await session.starSlot(n.system);
+        return { address: (slot.ok && slot.slot.star) || n.system, name: n.name };
+      })))
+      .then((list) => (stood = list), () => undefined);
+  });
   /** How far a star is from the place flown to, in words. */
-  const farOf = (i: number) => say(Math.hypot(stars!.at_pc[3 * i]!, stars!.at_pc[3 * i + 1]!, stars!.at_pc[3 * i + 2]!) * constant("pc"), "length", { class: "galaxy" }, { depth: "curious", sig: 2 }).text;
+  const farOf = (pc: number) => say(pc * constant("pc"), "length", { class: "galaxy" }, { depth: "curious", sig: 2 }).text;
   let note = $state("");
   $effect(() => {
     void readGalaxy(session, system).then((r) => {
@@ -139,13 +153,13 @@
 {#if chart && read}
   <!-- Where the zoom closes in: the system's address and place in kpc, or why it has none; and how many stars it passes among. -->
   <div class="g" bind:clientWidth={wide} bind:clientHeight={high} data-journey-galaxy={place ? `${place.address} ${place.kpc.map((x) => Math.round(x * 100) / 100).join(" ")}` : `none: ${note}`} data-journey-from={way?.from} data-journey-stars={stars?.n}>
-  <Galaxy3D {chart} {place} motion={pulled?.motion ?? null} tails={pulled?.tails ?? null} moment={pulled ? Number(PRESENT_S) : null} look="true" seen="free" hud={false} near_kpc={0.005} journey {stars} {fov_deg} {centre} onway={way1} onport={(p) => (port = p)} />
+  <Galaxy3D {chart} {place} motion={pulled?.motion ?? null} tails={pulled?.tails ?? null} moment={pulled ? Number(PRESENT_S) : null} look="true" seen="free" hud={false} near_kpc={0.005} journey {stars} {fov_deg} {centre} named={stood} onway={way1} onport={(p) => (port = p)} />
   {#if names && stars}
     {#each pointers as p (p.address)}
-      <!-- A star passed: a short line to it and what it is (no star of a made galaxy has a name). -->
+      <!-- A named system passed: a short line to its star. -->
       <div class="star" class:flip={p.at[0] > 0} style:left="{(centre?.[0] ?? 0.5) * wide + p.at[0] * high}px" style:top="{(centre?.[1] ?? 0.5) * high - p.at[1] * high}px" data-journey-star={p.address}>
         <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="19" x2="23" y2="1" /></svg>
-        <p>{wayStarWords(stars, p.i)}<span>{farOf(p.i)} away</span></p>
+        <p>{p.name}<span>{farOf(p.far_pc)} away</span></p>
       </div>
     {/each}
   {/if}
@@ -184,7 +198,7 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1.25;
     white-space: nowrap;
     text-shadow:
@@ -192,7 +206,8 @@
       0 0 3px #000;
   }
   .star span {
-    opacity: 0.8;
+    font-size: 12px;
+    opacity: 0.9;
   }
   .flip svg {
     left: auto;
