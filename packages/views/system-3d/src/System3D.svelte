@@ -1835,10 +1835,10 @@
           ...(craftsShow && !mag ? { builts: craftsDrawn() } : {}),
           // The shared finish (VP1). While the star draws its own glow (SG1's sprite) the eye's glare stays off, so
           // the star is not glared twice; the glow moves onto the finish when the star is drawn at its real brightness.
-          // Beside a craft it stays off as well for a player who is not told the star's size (no sprite is drawn then),
-          // so its engines and lamps look on their screen as they do on the game master's.
+          // Beside a craft it stays off as well where the star has not been read, as on a player's screen (no sprite is
+          // drawn then), in the bands where it would be: its engines and lamps look there as on the game master's.
           finish: {
-            glare: halo === null && !(visited && !byId(root)?.radius_m),
+            glare: halo === null && !(visited && !star && !mag && !["xray", "infrared", "whole"].includes(trueBand)),
             ...(exposure !== 1 ? { exposure } : {}),
           },
           ...(sky && trueBand === "visible" && !mag ? { stars: starsDrawn(sky, skyLight === "lifted" ? longGain(sky.share, cam.fovY / h) : 1) } : {}),
