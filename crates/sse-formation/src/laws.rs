@@ -178,3 +178,15 @@ laws!(
     cloud_size: 3 = held("sse.accrete.cloud_size"),
     run_length: 1 = held("sse.accrete.run_length"),
 });
+
+laws!(
+    /// Secular change: orbits slowly turning each other.
+    SecularLaws, "sse-formation.laws.secular", {
+    stretch: 1 = held("sse.secular.stretch_amplitude"),
+    stretch_of: 1 = held("sse.secular.stretch_of_amplitude"),
+    tilt: 1 = held("sse.secular.tilt_amplitude"),
+    tilt_of: 2 = held("sse.secular.tilt_of_amplitude"),
+    weight: 1 = held("sse.secular.weight"),
+    pull: 3 = held("sse.secular.pull_on_neighbour"),
+    line_up: 1 = held("sse.secular.line_up_time"),
+});
