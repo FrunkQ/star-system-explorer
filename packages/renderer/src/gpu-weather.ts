@@ -285,10 +285,8 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
   const uPixel = uniform(0.001);
   const uFlake = uniform(0);
   const uClock = uniform(0);
-  const uInk = uniform(new Vector3(1, 1, 1));
-  const uPlain = uniform(0); // 1 in the diagram looks: the look's own ink
   const uExp = uniform(1);
-  const dropLight = (): N => mix(uMurk.mul(1.5).mul(uExp), vec3(uInk), uPlain);
+  const dropLight = (): N => uMurk.mul(1.5).mul(uExp);
 
   const streakMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
   const seen = varying(float(0), "vRainSeen") as N;
@@ -320,7 +318,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const line = float(1).sub(s.x.mul(s.x)).mul(float(1).sub(s.y.mul(s.y)));
     const flake = float(1).sub(smoothstep(float(0.3), float(1), length(s)));
     const a = mix(line.mul(STREAK_SHOWS), flake.mul(FLAKE_SHOWS), uFlake).mul(seen);
-    return vec4(dropLight(), a.mul(mix(float(1), float(1.6), uPlain)));
+    return vec4(dropLight(), a);
   })();
   const streakGeom = quads(DROPS_DRAWN.streaks);
   const streaks = new Mesh(streakGeom, streakMat);
@@ -475,12 +473,10 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
       const held = 1 / (1 + near / DAZZLE);
       uFlashPower.value.set(...((lit?.power.map((x) => x * held) ?? [0, 0, 0]) as [number, number, number]));
       if (lit) uFlashAt.value.set(...lit.at);
-      // Nothing falls above the cloud it falls from, in any look.
-      group.visible = !!drops && (!w?.deck || f.eye[2] < w.deck.base_m);
+      // Nothing falls above the cloud it falls from. Only True draws it: the diagrams say it (the page's own word or sign).
+      group.visible = isTrue && !!drops && (!w?.deck || f.eye[2] < w.deck.base_m);
       if (!drops || !group.visible) return;
       uExp.value = f.exposure;
-      uInk.value.copy(ink);
-      uPlain.value = isTrue ? 0 : 1;
       uPixel.value = f.pixel;
       uFlake.value = drops.kind === "snow" ? 1 : 0;
       uClock.value = f.time_s % 4096;

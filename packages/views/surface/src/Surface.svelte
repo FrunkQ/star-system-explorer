@@ -1495,6 +1495,13 @@
   const siteZ = $derived(near ? groundHeightAt(near, 0, 0) : 0);
   /** The cloud and the falling drops as the picture draws them (WX1). */
   const skyHere = $derived(steamOver(siteZ) ?? groundWeather(weatherHere, siteZ, cloudPatch));
+  /** What is falling here, for the looks that say it instead of drawing it (Alex, 27 Dec 2026: "crt or diagram view would not
+   * show rain - rather an [TEXT] or icon respectively"); null above the cloud it falls from. */
+  const fallingHere = $derived.by(() => {
+    const now = weatherHere?.now;
+    if (!skyHere?.falls || !now || (tel && skyHere.deck && tel.altitude_m > skyHere.deck.lift_m)) return null;
+    return { name: fallingName(now.falling, now.falling_of), flakes: skyHere.falls.kind === "snow" };
+  });
   const lightningHere = $derived(lightningAsk(weatherHere, skyHere, siteZ, subject?.address ?? ""));
   const calm = reducedMotion();
   const roughness = $derived(plan?.site.roughness_m ?? 1);
@@ -2876,7 +2883,7 @@
   function moving(): boolean {
     // A film steps the clocks itself: between its pictures nothing moves, so each comes to rest and its edges are smoothed.
     if (phase === "down" && clockFilmed !== null && (starFilmed !== null || !starStirs)) return bakingNow;
-    const on = phase === "flying" || (phase === "down" && ((starStirs && pictureWhole) || WALK_KEYS.some((k) => held.has(k)) || !!seaNow || !!skyHere?.falls || !!lightningHere || (landerLit && !calm && !stopped() && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && !stopped() && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
+    const on = phase === "flying" || (phase === "down" && ((starStirs && pictureWhole) || WALK_KEYS.some((k) => held.has(k)) || !!seaNow || (look === "true" && !!skyHere?.falls) || !!lightningHere || (landerLit && !calm && !stopped() && look === "true" && (landerShip?.belly?.lamps ?? landerShip?.lamps ?? []).some((l) => l.flash_s)) || (builtLit && !calm && !stopped() && look === "true" && stands.some((s) => !s.thing.wrecked && s.thing.model.lamps.some((l) => l.flash_s))) || (look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing")) || bakingNow));
     if (!on) last = 0;
     return on;
   }
@@ -2890,7 +2897,7 @@
   });
   // What the picture is drawn from: any change draws it again (frames that run on read the rest themselves).
   $effect(() => {
-    void [phase, look, shown.ev, shown.wire, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, starLive, site, near, mid, far, plan, track, clockOfFilm, filmChoice, pace, flightS, openings, siteStars, siteDome, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, roughness, w, h, carry, placed, lightParts, ctx?.workspace.clock?.rate];
+    void [phase, look, shown.ev, shown.wire, shown.wireDetail, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, starLive, site, near, mid, far, plan, track, clockOfFilm, filmChoice, pace, flightS, openings, siteStars, siteDome, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, roughness, w, h, carry, placed, lightParts, ctx?.workspace.clock?.rate];
     untrack(() => groundStage)?.invalidate();
   });
   // All read and laid for the date after the last frame of it was drawn: one more, so the page can say it is whole.
@@ -3269,6 +3276,7 @@
       ...(q ? { quality: { ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}), ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}), render_scale: q.render_scale, ...(step ? { accumulate: step.k, jitter: step.jitter } : {}) } } : {}),
       look: lookNow,
       wire: wireNow,
+      ...(shown.wireDetail !== undefined ? { wire_detail: shown.wireDetail } : {}),
       ...(lampClock !== null ? { lamp_time_s: lampClock } : {}),
       eye,
       forward: fwd,
@@ -3757,6 +3765,13 @@
       <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
       <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
       {#if phase === "flying" && shotOn.screen}<div class="feed" data-film-screen={screenWire}><FilterChain layers={SCREEN_FEED} within /></div>{/if}
+      {#if fallingHere && (look !== "true" || (phase === "flying" && shotOn.screen))}
+        {#if look === "wireframe" || (phase === "flying" && shotOn.screen)}
+          <span class="falling said" class:in-frame={phase === "flying" && shotOn.screen} class:on-dark={shown.wire === "vector"} role="status" style:color={phase === "flying" && shotOn.screen ? SHIP_SCREEN.ink : undefined} data-falling="text">[{fallingHere.name.toUpperCase()}]</span>
+        {:else}
+          <span class="falling" role="img" aria-label={fallingHere.name} title={fallingHere.name} data-falling="icon"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19.5a5.5 5.5 0 0 1 .6-11A7.5 7.5 0 0 1 24 10.6a4.5 4.5 0 0 1-.6 8.9z" />{#if fallingHere.flakes}<path d="M10 23v4M8.3 24l3.4 2M11.7 24l-3.4 2M16.5 25v4M14.8 26l3.4 2M18.2 26l-3.4 2M23 23v4M21.3 24l3.4 2M24.7 24l-3.4 2" />{:else}<path d="M11 23l-1.6 4M17 23l-2.4 6M23 23l-1.6 4" />{/if}</svg></span>
+        {/if}
+      {/if}
       {#if phase === "flying" && filmLens && world && (el("trajectory") || el("horizon"))}
         <FilmHud lens={filmLens} {w} {h} radius_m={world.radius_m} colour={shotOn.screen ? SHIP_SCREEN.ink : undefined} gates={el("trajectory") && (shotOn.camera === "window" || shotOn.camera === "chase") ? gatesAhead(track, clockOfFilm, flyU, flightS, pace) : []} horizon={el("horizon") && shotOn.camera === "window"} />
       {/if}
@@ -4130,6 +4145,33 @@
     font-size: 0.85em;
     background: color-mix(in srgb, var(--sse-ground) 75%, transparent);
     padding: 6px 8px;
+  }
+  /* What falls, at the head of the picture in the middle: clear of the readings at one side and the log at the other. */
+  .falling {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 8px;
+    color: var(--sse-ink);
+    pointer-events: none;
+  }
+  .falling:not(.said) {
+    display: flex;
+    background: color-mix(in srgb, var(--sse-ground) 75%, transparent);
+    border-radius: var(--sse-radius);
+  }
+  /* Inside the ship's screen, under its rim. */
+  .falling.in-frame {
+    top: 38px;
+  }
+  /* Vector's screen is dark whatever the theme. */
+  .falling.on-dark {
+    color: color-mix(in srgb, var(--sse-ink) 25%, white);
+  }
+  .falling.said {
+    font: 600 16px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    letter-spacing: 0.08em;
   }
   .feed {
     position: absolute;

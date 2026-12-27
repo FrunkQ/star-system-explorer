@@ -357,7 +357,7 @@ export function groundColours(g: GroundPoint): { albedo: [number, number, number
  * leaving out the cells wholly inside ±hole_m (where a finer ring lies). `at` gives the ground at a point. A higher
  * `layer` is drawn over lower ones where rings overlap. `without` names cells (row times n plus column) drawn elsewhere.
  */
-export function groundMesh(key: string, n: number, half_m: number, hole_m: number, radius_m: number, at: (x: number, y: number) => GroundPoint, layer = 0, without?: ReadonlySet<number>): { key: string; positions: Float32Array; albedo: Float32Array; chart: Float32Array; kernel_z: Float32Array; wet: Float32Array; depth: Float32Array; floor: Float32Array; indices: Uint32Array; layer: number } {
+export function groundMesh(key: string, n: number, half_m: number, hole_m: number, radius_m: number, at: (x: number, y: number) => GroundPoint, layer = 0, without?: ReadonlySet<number>): { key: string; positions: Float32Array; albedo: Float32Array; chart: Float32Array; kernel_z: Float32Array; wet: Float32Array; depth: Float32Array; floor: Float32Array; indices: Uint32Array; layer: number; grid?: number } {
   const N = n * n;
   const positions = new Float32Array(N * 3);
   const kernel_z = new Float32Array(N);
@@ -395,7 +395,7 @@ export function groundMesh(key: string, n: number, half_m: number, hole_m: numbe
       const a = j * n + i;
       idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n);
     }
-  return { key, positions, albedo, chart, kernel_z, wet, depth, floor, indices: new Uint32Array(idx), layer };
+  return { key, positions, albedo, chart, kernel_z, wet, depth, floor, indices: new Uint32Array(idx), layer, grid: n };
 }
 
 /**

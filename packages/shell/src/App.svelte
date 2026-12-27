@@ -175,7 +175,7 @@
   }
   syncBlends();
   // Wireframe's look (WF1) is one per device too: every Wireframe everywhere draws the look last chosen.
-  ws.view = withDeviceWire(readViewChoice(loadPref("view"), firstView()), loadPref("wire"));
+  ws.view = withDeviceWire(readViewChoice(loadPref("view"), firstView()), loadPref("wire"), loadPref("wire-detail"));
   function setView(c: ViewChoice) {
     const level = deskLevelOf(railScale);
     const lens = JSON.stringify(deviceLens(c));
@@ -187,6 +187,7 @@
     // Kept for this desk at this level (TM6), and as the latest choice anywhere, which a desk's first visit starts from.
     for (const k of keepForDesk(desk, "view", level)) savePref(k, JSON.stringify(c));
     if (c.wire) savePref("wire", c.wire);
+    if (c.wireDetail !== undefined) savePref("wire-detail", String(c.wireDetail));
   }
   ws.turned = () => {
     if (ws.view?.seen !== "free") setView({ ...ws.view!, seen: "free" });
@@ -1436,7 +1437,7 @@
     untrack(() => {
       if (at === viewAt) return;
       viewAt = at;
-      const v = withDeviceWire(withLevelHud(withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens(level)), loadPref, level), loadPref("wire"));
+      const v = withDeviceWire(withLevelHud(withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens(level)), loadPref, level), loadPref("wire"), loadPref("wire-detail"));
       // A view that opens on its own scale keeps it; the recalled scale is what comes back when it is left.
       const opens = viewSpec?.opens?.scale;
       if (opens && keptScale !== null) {

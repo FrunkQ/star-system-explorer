@@ -7,7 +7,7 @@ import { SHEET_BANDS } from "./sheet.ts";
 import { deviceMaxLayers, fitMix, type CompositeLayer } from "./composite.ts";
 import { STEP_WORDS, type LensStep } from "./whole-body.ts";
 import { HONESTY_WORDS } from "./light.ts";
-import { DEFAULT_WIRE_LOOK, nextWireLook, readWireLook, wireframeLabel, WIRE_LOOK_SAYS, WIRE_LOOKS, type WireLook } from "./wire-look.ts";
+import { DEFAULT_WIRE_LOOK, nextWireLook, readWireDetail, readWireLook, WIRE_DETAILS, wireframeLabel, WIRE_LOOK_SAYS, WIRE_LOOKS, type WireLook } from "./wire-look.ts";
 import { CAMERA_MODE_WORDS, COMP_STEPS, SHUTTER_STEPS, compWords, shutterWords, type CameraMode, type CameraSetting } from "./camera.ts";
 import { DEFAULT_LENS, EYE_LENS, MAG_LENS, SYMBOLS_LENS, LEVEL_LENSES, checkViewLens, lensBand, lensHonesty, lensFromOld, lensLayers, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
 
@@ -146,6 +146,8 @@ export interface ViewControlsSpec {
   /** Whether its Wireframe draws the four looks (WF1, wire-look.ts). Left out: it does wherever it draws Wireframe. A
    * string: it draws Lines only, and why; the button neither cycles nor names a look there. */
   wireLooks?: Can;
+  /** Whether how many cells its Wireframe draws can be chosen (the ground's grid, wire-look.ts WIRE_DETAILS). */
+  wireDetail?: boolean;
 }
 
 /** One element of the HUD: a tick box under the HUD chip. `can` is true, or why it is not drawn here yet. */
@@ -210,6 +212,8 @@ export interface ViewChoice {
   /** Wireframe's look (WF1, wire-look.ts): Lines when left out. One device preference, laid over every recalled view
    * like the lens, so every Wireframe everywhere draws the same look. */
   wire?: WireLook;
+  /** How many cells Wireframe draws, a step of WIRE_DETAILS. One device preference, as the look is. */
+  wireDetail?: number;
   /** A postcard's only: the day's weather that was on the globe when it was taken, by its date (days, and seconds where
    * the campaign has a date), so its front is drawn with it again. A live view's weather is its own switch. */
   weather?: ShownWeather;
@@ -255,7 +259,7 @@ export const WHY_NOT_SENSED = "Your sensors do not see this band";
 
 /** What a view shows: every choice settled, the band as one band (for Composite, the bottom layer that a view
  * not yet drawing layers shows), plus the layers to draw (one for a single band). */
-export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "plain" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire" | "camera" | "hidden" | "shutter_s" | "weather">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook } & { camera: CameraSetting } & { exposure: ViewExposure; skyLight: SkyLight };
+export type ShownView = Required<Omit<ViewChoice, "band" | "blend" | "lens" | "plain" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire" | "wireDetail" | "camera" | "hidden" | "shutter_s" | "weather">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook; wireDetail?: number } & { camera: CameraSetting } & { exposure: ViewExposure; skyLight: SkyLight };
 
 /** The lens a choice names: its own, else the one its old band meant, else the chart's own colours. */
 export function chosenLens(choice: ViewChoice | undefined): ViewLens {
@@ -375,7 +379,7 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const reliefs: ViewOption<string>[] = RELIEF_TIMES.map((x) => ({ value: String(x), label: x === 1 ? "True" : `\u00d7${x}` }));
   const extras = [camera.mode === "manual" ? `Manual ${shutterWords(camera.shutter_s)}` : camera.mode === "eye" || camera.mode === "multi" ? CAMERA_MODE_WORDS[camera.mode] : ev !== 0 ? evWords(ev) : null, relief > 1 ? `${reliefWords(relief)}, shading only` : null].filter(Boolean);
   const lineAll = [line, ...(line ? extras : [])].filter(Boolean).join(" \u00b7 ");
-  return { styles, seen, scales, huds, skies, bands, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, skyLight: skyLightOf(camera.mode), ev, relief, wire, camera }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, reliefs, reliefOn };
+  return { styles, seen, scales, huds, skies, bands, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, skyLight: skyLightOf(camera.mode), ev, relief, wire, ...(spec.wireDetail ? { wireDetail: readWireDetail(choice.wireDetail) } : {}), camera }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, reliefs, reliefOn };
 }
 
 const NOT_TO_SCALE = "Not drawn to scale here yet";
@@ -472,8 +476,9 @@ export function pickStyle(choice: ViewChoice, style: ViewStyle, shown?: ViewStyl
   if (style === "chart" && shown === "chart" && spec?.chartTurns && choice.style === "3d") return choice;
   return { ...choice, style };
 }
-/** A recalled view choice with the device's Wireframe look laid over it (one look everywhere, like the lens). */
-export function withDeviceWire(c: ViewChoice, kept: string | null | undefined): ViewChoice {
+/** A recalled view choice with the device's Wireframe look and detail laid over it (one look everywhere, like the lens). */
+export function withDeviceWire(c: ViewChoice, kept: string | null | undefined, detail?: string | null): ViewChoice {
+  if (detail) c = { ...c, wireDetail: readWireDetail(detail) };
   if (!kept) return c;
   const l = readWireLook(kept);
   return l === DEFAULT_WIRE_LOOK && !c.wire ? c : { ...c, wire: l };
@@ -519,6 +524,7 @@ export function readViewChoice(json: string | null, first: ViewChoice = DEFAULT_
       ...(v?.camera === "manual" && onStep(SHUTTER_STEPS, v?.shutter_s) !== undefined ? { camera: "manual" as const, shutter_s: onStep(SHUTTER_STEPS, v?.shutter_s)! } : {}),
       ...(typeof v?.relief === "number" && RELIEF_TIMES.includes(v.relief) ? { relief: v.relief } : {}),
       ...((WIRE_LOOKS as readonly unknown[]).includes(v?.wire) ? { wire: v!.wire as WireLook } : {}),
+      ...(typeof v?.wireDetail === "number" && v.wireDetail in WIRE_DETAILS ? { wireDetail: v.wireDetail } : {}),
       ...(readShownWeather(v?.weather) ? { weather: readShownWeather(v?.weather)! } : {}),
     };
   } catch {

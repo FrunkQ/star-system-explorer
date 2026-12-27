@@ -35,6 +35,11 @@ lines and interference; every Wireframe look must work.
 - Aboard, the ship's own bow wave and flames are the window's to draw, and the green screen draws none of the ship.
 - A grid's lines fade before they fill in (`WIRE_COVERS`), and the two filled Wireframe looks fill the near ground, or
   the far ground's sunken edges show through it as solid slabs.
+- Only True draws what falls. Wireframe and the ship's screen say it (`[RAIN]`, `[METHANE RAIN]`), the Chart shows a sign
+  (Alex, 27 Dec, `data-falling` in `Surface.svelte`). Wireframe draws fewer cells, with a slider beside its looks
+  (`WIRE_DETAILS`): the baked ground on nodes that stay put as the eye moves (`uStep` in `gpu-ground.ts`), the other
+  grids through `coarserGrid`. The craft and what is built show feature edges, filled in the filled looks
+  (`gpu-wire-shapes.ts`); before, every triangle was drawn see-through in the chart's ink, which was most of the clutter.
 - Once down on a pad the eye stands on the pad (`standOnDeck`): a low craft is hidden from the ground below it.
 - Film at Quality Full: Light draws no plants. `scripts/trailer/landing-film.mjs` says the quality of every picture.
 
