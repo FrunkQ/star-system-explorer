@@ -23,6 +23,8 @@ export interface Shot {
   world?: { down: V3; half_deg: number };
   /** Hull wear over the design's own, 0 to 1. */
   wear?: number;
+  /** How long to go on timing it, ms. */
+  time_ms: number;
 }
 interface Packs {
   parts: { provides: { other: { palette: PartsPalette } } };
@@ -79,12 +81,17 @@ w.__open = async (width, height, packs) => {
     const down = new Vector3(...(s.world?.down ?? [0, 0, -1])).normalize().toArray() as V3;
     const far = 1e5;
     built.set([{ id: s.design, model: m, rel: [-eye.x, -eye.y, -eye.z], per_m: 1, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], light: { star: 1, world: [0.11, 0.12, 0.145] }, lux: 1e5, sun: s.sun, down, t_s: null }], camera.near, height / (s.fov * RAD), camera, s.world ? { rel: down.map((v, i) => v * far + [-eye.x, -eye.y, -eye.z][i]!) as V3, radius: far * Math.sin(s.world.half_deg * RAD) } : null);
-    for (let i = 0; i < 2; i++) await d.renderer.renderAsync(scene, camera);
+    for (let i = 0; i < 4; i++) await d.renderer.renderAsync(scene, camera);
     await done();
-    const t = performance.now();
-    for (let i = 0; i < 8; i++) await d.renderer.renderAsync(scene, camera);
-    await done();
-    return { ms: (performance.now() - t) / 8, radius_m: m.radius_m };
+    // Each frame is waited for, and the middling one taken: a card still waking up, or a queue, tells nothing of the shader.
+    const times: number[] = [];
+    for (const t0 = performance.now(); times.length < 5 || (performance.now() - t0 < s.time_ms && times.length < 1000); ) {
+      const t = performance.now();
+      await d.renderer.renderAsync(scene, camera);
+      await done();
+      times.push(performance.now() - t);
+    }
+    return { ms: times.sort((x, y) => x - y)[times.length >> 1]!, radius_m: m.radius_m };
   };
   return d.backend;
 };

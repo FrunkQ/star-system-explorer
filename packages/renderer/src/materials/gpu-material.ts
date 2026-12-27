@@ -17,7 +17,7 @@
 // exposure. The lamp set stays the layer's; a material only reads it.
 import { Color, DoubleSide, FrontSide, Vector3, type Side } from "three";
 import { MeshPhysicalNodeMaterial, type Node } from "three/webgpu";
-import { abs, cameraPosition, cameraViewMatrix, clamp, cross, dot, faceDirection, float, floor, fwidth, length, max, min, mix, normalView, normalize, positionView, positionWorld, sqrt, step, uniform, uv, vec3, cos, sin, normalWorld, pow, reflect, sign, smoothstep, exp, log } from "three/tsl";
+import { abs, cameraPosition, cameraViewMatrix, clamp, cross, dot, faceDirection, float, floor, fwidth, length, max, min, mix, normalView, normalize, positionView, positionWorld, sqrt, step, uniform, uv, vec3, vec4, cos, sin, normalWorld, pow, reflect, sign, smoothstep, exp, log } from "three/tsl";
 import type { Library } from "./library.ts";
 import type { Material, Resolved } from "./material.ts";
 import { BARE, platingAt, USUAL_WEAR, type HullState, type Plated } from "./plating.ts";
@@ -224,6 +224,16 @@ export function materialLook(library: Library, m: Material | string, paint: N, c
 }
 
 /**
+ * A colour with nothing see-through in it. three asks a material's colour for its alpha at every pixel of a shadow map
+ * (Renderer `_getShadowNodes`), and would work the whole surface out again there to learn that it is 1.
+ */
+function solid(colour: N): N {
+  const c = vec4(colour, 1);
+  Object.defineProperty(c, "a", { value: float(1) });
+  return c;
+}
+
+/**
  * One maker per drawing: materials with the same resolved look are made once and shared, so a ship is a handful of
  * materials and draw calls. `white` is the light a white surface sends back under the view's star in the drawing's
  * units, which a material's glow is measured against (design: glow 1 is as bright as a white surface in sunlight).
@@ -245,7 +255,7 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
     if (over) colour = over(colour);
     // A shimmer on a phone: a slight cool tint where WebGPU would draw the thin film.
     if (phone && r.shimmer > 0) colour = colour.mul(vec3(1 - 0.06 * r.shimmer, 1 + 0.02 * r.shimmer, 1 + 0.12 * r.shimmer));
-    mat.colorNode = colour;
+    mat.colorNode = solid(colour);
     mat.roughnessNode = rough;
     mat.metalnessNode = metal;
     if (height) mat.normalNode = perturbed(height, o.per_m ?? float(1), p ? { lean: p.lean, coord } : null);
@@ -257,7 +267,7 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
       if (phone) {
         mat.transparent = true;
         mat.opacity = 1 - 0.85 * r.see_through;
-        mat.colorNode = colour.mul(vec3(...r.tint));
+        mat.colorNode = solid(colour.mul(vec3(...r.tint)));
         mat.depthWrite = false;
       } else {
         mat.transmission = r.see_through;

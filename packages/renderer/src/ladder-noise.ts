@@ -107,6 +107,14 @@ export function hash2<S>(o: Ops<S>, i: S, j: S, seed: number): S {
   return o.mul(hash3(o, i, j, o.k(((seed % PERIOD) + PERIOD) % PERIOD)), o.k(1 / PERIOD));
 }
 
+/** `hash2` at the four corners of a lattice square, (i, j), (i+1, j), (i, j+1), (i+1, j+1), sharing the steps they have in common. */
+export function hash2Square<S>(o: Ops<S>, i: S, j: S, seed: number): [S, S, S, S] {
+  const [mi, mj] = [mod289(o, i), o.add(mod289(o, j), o.k(permute(NUM, ((seed % PERIOD) + PERIOD) % PERIOD)))];
+  const at = (row: S, a: number) => o.mul(permute(o, o.add(row, a ? o.add(mi, o.k(a)) : mi)), o.k(1 / PERIOD));
+  const [near, far] = [permute(o, mj), permute(o, o.add(mj, o.k(1)))];
+  return [at(near, 0), at(near, 1), at(far, 0), at(far, 1)];
+}
+
 /**
  * The gradient at a lattice point of hash h, turned by `alpha`: a point of a Fibonacci spiral on the unit sphere
  * (an even spread of directions) swung by alpha towards the spiral's eastward tangent. Unit length.

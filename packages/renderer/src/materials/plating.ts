@@ -8,7 +8,7 @@
 // textures (texture-recipe.ts), so the processor (tests, swatches) and the graphics card agree. No pictures. What is
 // smaller than a pixel fades by its own size: fixings first, then seams, and a panel's own tone and shine last, so a hull
 // seen whole still shows it is made of pieces. A look only: nothing here is read by a sum.
-import { hash2, permute } from "../ladder-noise.ts";
+import { hash2, hash2Square, permute } from "../ladder-noise.ts";
 import type { TOps } from "./texture-recipe.ts";
 
 /** How a material is plated. */
@@ -85,8 +85,8 @@ export function platingAt<S>(o: TOps<S>, p: Plating, x: S, y: S, px: S, hull: Hu
     const [i, j] = [o.floor(u), o.floor(v)];
     const s = (t: S) => o.mul(o.mul(t, t), o.sub(k(3), o.mul(t, k(2))));
     const [fx, fy] = [s(o.sub(u, i)), s(o.sub(v, j))];
-    const at = (a: number, b: number) => hash2(o, o.add(o.add(i, k(a)), hull.seed), o.add(j, k(b)), seed);
-    return mix(mix(at(0, 0), at(1, 0), fx), mix(at(0, 1), at(1, 1), fx), fy);
+    const [a, b, c, d] = hash2Square(o, o.add(i, hull.seed), j, seed);
+    return mix(mix(a, b, fx), mix(c, d, fx), fy);
   };
   const plate = p.kind !== "blanket";
   const P = p.panel_m;
@@ -141,10 +141,13 @@ export function platingAt<S>(o: TOps<S>, p: Plating, x: S, y: S, px: S, hull: Hu
   let height = o.mul(o.mul(bow, o.mul(o.sub(own(97), k(plate ? 0.35 : -0.6)), k((plate ? 0.006 : 0.02) * P))), o.mul(vary, whole));
 
   // Where hands, hoses and sunlight have been: slow patches over many panels, and a fine unevenness in the finish.
-  const broad = o.sub(light ? noise(P * 1.9, 101) : o.add(o.mul(noise(P * 2.7, 101), k(0.65)), o.mul(noise(P * 0.9, 103), k(0.35))), half);
+  // Each lookup is dear at a hull's full size, so the smaller ones serve again below, where the paint is worn.
+  const runs = noise(P * 0.8, 157);
+  const broad = o.sub(o.add(o.mul(noise(P * 2.7, 101), k(0.65)), o.mul(runs, k(0.35))), half);
   tone = o.mul(tone, o.add(one, o.mul(broad, o.add(k(0.08), o.mul(hull.wear, k(0.16))))));
   rough = o.add(rough, o.mul(broad, o.add(k(0.16), o.mul(hull.wear, k(0.2)))));
-  const fine = light ? zero : o.add(o.mul(o.sub(noise(0.05, 107, 5), half), clear(0.025)), o.mul(o.sub(noise(0.31, 109, 2), half), clear(0.12)));
+  const [brush, dimple] = light ? [half, half] : [noise(0.05, 107, 5), noise(0.31, 109, 2)];
+  const fine = o.add(o.mul(o.sub(brush, half), clear(0.025)), o.mul(o.sub(dimple, half), clear(0.12)));
   rough = o.add(rough, o.mul(fine, k(0.11)));
 
   // Seams, and the wider joints between the big pieces.
@@ -209,15 +212,14 @@ export function platingAt<S>(o: TOps<S>, p: Plating, x: S, y: S, px: S, hull: Hu
     height = o.add(height, o.mul(inLid, k(0.008)));
     // Paint worn off outward from the seams and round a hatch, in ragged runs that come and go; on a battered hull the
     // runs join up, and knocks out on the panels show metal too.
-    const rag = light ? noise(0.09, 149) : o.add(o.mul(noise(0.11, 149), k(0.6)), o.mul(noise(0.035, 151), k(0.4)));
-    const runs = noise(P * 0.8, 157);
+    const rag = light ? noise(0.09, 149) : o.add(o.mul(noise(0.11, 149), k(0.6)), o.mul(brush, k(0.4)));
     const reach = o.mul(k(0.03 + 0.03 * P), o.add(k(0.35), hull.wear));
     const near = o.max(not(sat(o.div(o.sub(edge, k(gap)), reach))), o.mul(hatch, not(sat(o.div(o.abs(door), k(0.05))))));
     const give = o.add(o.mul(near, k(0.42)), o.add(o.mul(runs, k(0.4)), o.mul(rag, k(0.5))));
     const holds = o.sub(k(1.17), o.mul(hull.wear, k(0.32)));
     const worn = o.mul(soft(holds, o.add(holds, k(0.05)), give), o.step(k(0.001), near));
     const dents = o.sub(k(0.86), o.mul(hull.wear, k(0.14)));
-    const knock = light ? zero : soft(dents, o.add(dents, k(0.02)), o.add(o.add(o.mul(noise(0.13, 163), k(0.35)), o.mul(rag, k(0.4))), o.mul(runs, k(0.25))));
+    const knock = light ? zero : soft(dents, o.add(dents, k(0.02)), o.add(o.add(o.mul(dimple, k(0.35)), o.mul(rag, k(0.4))), o.mul(runs, k(0.25))));
     bare = o.mul(o.mul(o.max(worn, knock), o.step(k(0.02), hull.wear)), o.mul(clear(0.05), not(line)));
   }
   return { tone, warmth, rough, bare, height_m: height, lean };

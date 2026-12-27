@@ -1,5 +1,5 @@
 // Craft from the packs, each alone in sunlight, as True draws them beside a world: stills to judge a hull by, and how long
-// a frame takes. No app and no kernel, so a change to the look is seen in seconds.
+// a frame takes (the middling one of two seconds'). No app and no kernel, so a change to the look is seen in seconds.
 //   node scripts/trailer/craft.mjs --out DIR --shots SHOTS.json [--only NAME] [--size 1920x1080] [--gpu] [--root OTHER_CHECKOUT]
 // A design is a pack's own id, "rocket:falcon-9-ft5" or "assembly:iss:2011-05-30" (as it stood that day).
 // SHOTS.json: { "name": { "design": "dunlin", "yaw": 45, "pitch": 15, "dist": -1.8, "sun": [0.4, 0.7, 0.5], "wear": 0.3,
@@ -23,7 +23,7 @@ const FLOWN = "store-packs/spaceflight-parts/builds";
 const packs = {
   parts: json("packs/base-parts/pack.json"),
   ships: json("packs/base-ships/pack.json"),
-  stack: readdirSync(join(root, "store-packs")).filter((p) => existsSync(join(root, "store-packs", p, "pack.json"))).map((p) => json(`store-packs/${p}/pack.json`)).filter((p) => p.provides?.other?.designs || p.provides?.other?.palette),
+  stack: [json("packs/base-parts/pack.json"), ...readdirSync(join(root, "store-packs")).filter((p) => existsSync(join(root, "store-packs", p, "pack.json"))).map((p) => json(`store-packs/${p}/pack.json`)).filter((p) => p.provides?.other?.designs || p.provides?.other?.palette)],
   held: ["craft-parts.json", "parts.json", "rockets.json", "studies.json"].flatMap((f) => json(`${FLOWN}/${f}`).parts ?? []),
   rockets: json(`${FLOWN}/rockets.json`).rockets,
   assemblies: ["iss.json", "mir.json", "tiangong.json"].map((f) => json(`${FLOWN}/${f}`)),
@@ -45,7 +45,7 @@ try {
       const t = frames > 1 ? i / (frames - 1) : 0;
       const mix = (k, or) => (from[k] ?? or) + ((to[k] ?? from[k] ?? or) - (from[k] ?? or)) * t;
       const at = from.at && to.at ? from.at.map((v, k) => v + (to.at[k] - v) * t) : from.at;
-      const r = await page.evaluate((s) => window.__shot(s), { ...from, yaw: mix("yaw", 45), pitch: mix("pitch", 15), dist: mix("dist", -1.8), fov: mix("fov", 35), ...(at ? { at } : {}) });
+      const r = await page.evaluate((s) => window.__shot(s), { ...from, yaw: mix("yaw", 45), pitch: mix("pitch", 15), dist: mix("dist", -1.8), fov: mix("fov", 35), time_ms: frames > 1 ? 0 : 2000, ...(at ? { at } : {}) });
       times.push(r.ms);
       const file = frames > 1 ? join(out, name, `${String(i + 1).padStart(2, "0")}.png`) : join(out, `${name}.png`);
       mkdirSync(join(file, ".."), { recursive: true });
