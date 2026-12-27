@@ -155,6 +155,9 @@ export interface Workspace {
   zoom?: { mm: number } | null;
   /** The camera bar asks the view in front for a focal length, mm; the view takes it once (by `n`) and clears it. */
   zoomAsk?: { mm: number; n: number } | null;
+  /** UR8: something afloat in a world's air to be seen from beside it there: the ground view goes down into the air to
+   * it, on a world with ground too. Null or absent: the ground. */
+  airAsk?: { id: string; body: string } | null;
   /** The sensor panel asks the Workshop's Sensors maker (CB3) to open on a new blend started from a lens (`from`), or on
    * a blend of the viewer's own to edit; each ask is new (`n`). Null or absent: the maker opens on its own list. */
   blendAsk?: { from: string; edit: boolean; n: number } | null;
@@ -270,6 +273,8 @@ export interface ViewContext {
   changeStarts?(a: import("./own-chains.ts").StartsAsk): void;
   /** Go to a place, as a link or a step on the place line does (DN5: `groundPlace`, the zoom down onto the ground). */
   goPlace?(place: import("./place.ts").Place): void;
+  /** UR8: see a craft in orbit where it is, beside its world, in the system's True picture. Absent where none can be shown. */
+  goBeside?(construct: string): void;
   /** Put a ship, station or site on a world's ground at a spot (CP1, the `add_construct` command). */
   putOnGround?(at: { world: string; lat_deg: number; lon_deg: number }): void;
   /** Open a system in the chart (Y5e: Go there on a star in the sky, once it has grown into a system). */

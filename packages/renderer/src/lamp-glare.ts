@@ -80,7 +80,7 @@ export function lampGlares(): LampGlares {
         to.copy((cam as Camera).position).sub(at);
         const far = to.length();
         const size = far * tall * glareOf(l.flux_lm);
-        s.position.copy(at).addScaledVector(to, Math.min(0.5, (0.3 * size) / far));
+        s.position.copy(at).addScaledVector(to, Math.min(0.5, (0.55 * size) / far));
         s.scale.set(size, size, 1);
       }
     },

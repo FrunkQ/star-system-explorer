@@ -55,6 +55,7 @@ export function createWorkspace(age_yr: number): Workspace {
     metered: null,
     zoom: null,
     zoomAsk: null,
+    airAsk: null,
     blendAsk: null,
     requests: [],
     changes: { adopted: [], draft: null },

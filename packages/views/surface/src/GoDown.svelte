@@ -15,7 +15,7 @@
 
   // `depth`: the one HUD's Depth element (design 21.5, UF4), the station's pressure, temperature and height from the one
   // bar level over the picture, by its own tick.
-  let { session, system, body, label, day, since_present_s, first, sunRadius = 0.001, depth = true }: { session: ViewSession; system: string; body: string; label: string; day: number; /** The same moment on the flight logs' axis, for what floats there. */ since_present_s?: number; first?: unknown; sunRadius?: number; depth?: boolean } = $props();
+  let { session, system, body, label, day, since_present_s, first, sunRadius = 0.001, depth = true, startAt = null, onground }: { session: ViewSession; system: string; body: string; label: string; day: number; /** The same moment on the flight logs' axis, for what floats there. */ since_present_s?: number; first?: unknown; sunRadius?: number; depth?: boolean; /** UR8: something afloat to start beside. */ startAt?: string | null; /** Back to the ground, on a world that has one. */ onground?: () => void } = $props();
 
   let fh = $state<FromHere | null>(null);
   let failed = $state<string | null>(null);
@@ -63,8 +63,20 @@
       if (!on) return;
       palette = file?.palette ?? null;
       afloat = list;
+      asked = untrack(() => startAt);
     });
     return () => (on = false);
+  });
+  /** The one asked for, until the air is read and the eye has gone to it. */
+  let asked = $state<string | null>(null);
+  $effect(() => {
+    const x = asked && fh ? afloat.find((q) => q.id === asked) : undefined;
+    if (!x) return;
+    untrack(() => {
+      asked = null;
+      station = Math.min(Math.max(x.p_bar, fh!.levels[0]!.p_bar), fh!.ends_bar);
+      goBeside(x);
+    });
   });
   const besideOne = $derived(afloat.find((x) => x.id === beside) ?? null);
   function modelOf(x: Afloat): BuiltModel | null {
@@ -253,6 +265,7 @@
   const fmtP = (p: number) => sayNumber(p, 3);
   const fmtZ = (z: number) => say(z, "length", { class: "planet", what: "height" }).text;
   const fmtT = (t: number) => `${say(t, "temperature", { class: "planet" }, { reading: "kelvin" }).text} (${say(t, "temperature", { class: "planet" }, { reading: "celsius" }).text})`;
+  const overGround = $derived(!!fh?.named.some((n) => n.id === "ground"));
   const beyondMeasured = $derived(fh && station !== null && fh.stretched_bar !== null && station > fh.stretched_bar);
 </script>
 
@@ -266,7 +279,7 @@
       <div class="view" bind:this={viewEl}>
         <canvas bind:this={canvas} aria-label="The view from {fmtP(station)} bar inside {label}; drag to look about" data-godown-canvas></canvas>
         <div class="hud">
-          {#if depth}<p data-godown-depth><strong>{fmtP(station)} bar</strong> · {here ? fmtT(here.t_k) : ""} · {here ? fmtZ(here.z_m) : ""} from the 1 bar level</p>{/if}
+          {#if depth}<p data-godown-depth><strong>{fmtP(station)} bar</strong> · {here ? fmtT(here.t_k) : ""} · {here ? fmtZ(here.z_m) : ""} {overGround ? "above the ground" : "from the 1 bar level"}</p>{/if}
           <p data-godown-light>{mu0 > 0 ? lightWords(light) : "Night: only the air's own glow"}{inDeck ? ` · inside the ${inDeck.condensate} cloud` : ""}</p>
           {#if flying}<p class="sped" data-godown-sped>Sinking, sped up</p>{/if}
           {#if beyondMeasured}<p class="mark" title={fh.stretched_why.join("; ")} data-godown-stretched>Below measured data</p>{/if}
@@ -289,7 +302,7 @@
             <rect x="10" width="20" y={yOf(d.top_bar)} height={Math.max(2, yOf(d.base_bar) - yOf(d.top_bar))} fill="url(#deck-hatch)" class="deck"><title>{d.condensate} cloud, {fmtP(d.top_bar)} to {fmtP(d.base_bar)} bar</title></rect>
           {/each}
           {#each named as n, i (n.id + n.p_bar)}
-            <g class="tick" class:end={n.id === "checked-ends"} role="button" tabindex="-1" onpointerdown={(e) => e.stopPropagation()} onclick={() => flyTo(n.p_bar)} onkeydown={() => {}} data-level={n.id}>
+            <g class="tick" class:end={n.id === "checked-ends" || n.id === "ground"} role="button" tabindex="-1" onpointerdown={(e) => e.stopPropagation()} onclick={() => flyTo(n.p_bar)} onkeydown={() => {}} data-level={n.id}>
               <line x1="14" x2="26" y1={yOf(n.p_bar)} y2={yOf(n.p_bar)} />
               <polyline points="26,{yOf(n.p_bar)} 30,{labelY[i]} 31,{labelY[i]}" class="leader" />
               <text x="32" y={(labelY[i] ?? 0) + 3}>{n.label}</text>
@@ -308,6 +321,7 @@
       </div>
     </div>
     <div class="controls">
+      {#if onground}<button type="button" onclick={onground} data-godown-ground>‹ The ground</button>{/if}
       <span class="seg" role="group" aria-label="Exposure">
         <button type="button" aria-pressed={exposure === "long"} onclick={() => (exposure = "long")} data-exposure-stop="long">Long exposure</button>
         <button type="button" aria-pressed={exposure === "as-lit"} onclick={() => (exposure = "as-lit")} data-exposure-stop="as-lit">As lit</button>

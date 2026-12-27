@@ -65,6 +65,24 @@ try {
   assert.ok(Math.abs(Math.log(eye / at)) < 0.05, `the eye is at ${eye} bar, it floats at ${at}`);
   await shot(gm, "3-beside-it");
 
+  // Venus has ground, and what floats over it is seen from its air all the same: its card goes down to it there (UR8).
+  await go(gm, "system");
+  const venus = address.replace(/saturn$/, "venus");
+  await drive("select", { address: venus });
+  assert.equal((await drive("add_construct", { at: venus })).status, "done");
+  await gm.locator("[data-construct-make]").click();
+  await maker.locator("[data-base-afloat]").click({ timeout: 60000 });
+  await level.waitFor({ timeout: 60000 });
+  await maker.locator("[data-base-name]").fill("High Garden");
+  await maker.locator("[data-base-put]").click();
+  await maker.waitFor({ state: "hidden", timeout: 60000 }).catch(async () => assert.fail(await maker.innerText()));
+  await gm.locator("[data-go-beside]").click({ timeout: 60000 });
+  await gm.waitForFunction(() => Number(document.querySelector("[data-godown-canvas]")?.getAttribute("data-afloat-pixels")) > 8000, undefined, { timeout: 90000 });
+  assert.match(await gm.locator("[data-godown-depth]").innerText(), /above the ground/);
+  await shot(gm, "4-venus");
+  await gm.locator("[data-godown-ground]").click();
+  await gm.locator("[data-godown]").waitFor({ state: "detached", timeout: 60000 });
+
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
   await browser.close();
   console.log("base-afloat.e2e: ok");

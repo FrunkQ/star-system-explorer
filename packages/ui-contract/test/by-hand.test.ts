@@ -8,7 +8,7 @@ import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import { commitFields, undoEdit } from "../src/edit.ts";
 import { poisFromPlaces } from "../src/points-of-interest.ts";
-import { bearingTo, drawAt, firstHeightKm, mapPointAt, nearestPlaced, parkPiece, placedFormation, placeWords, pointNear, positionEdits, putConstructs, SCATTER_MOST, scatterSpots, spotBeside, starAloneSave, templatesFor, type ConstructPlace } from "../src/by-hand.ts";
+import { bearingTo, drawAt, firstHeightKm, freeBerth, mapPointAt, nearestPlaced, parkPiece, placedFormation, placeWords, pointNear, positionEdits, putConstructs, SCATTER_MOST, scatterSpots, spotBeside, starAloneSave, templatesFor, type ConstructPlace } from "../src/by-hand.ts";
 import { layoutSystems, readCampaignSystems } from "../src/your-systems.ts";
 import { constant } from "../src/sheet.ts";
 import type { ConstructTemplate } from "../src/constructs.ts";
@@ -233,4 +233,16 @@ test("a pack's own sets of designs are read by id, a later pack's winning, and a
   const thing = { design: "landing-pad", name: "pad", east_m: 0, north_m: 0 };
   const got = packGroups([p("a", [{ id: "x", name: "old", things: [thing] }, { id: "none", name: "none", things: [] }]), { id: "bare" }, p("b", [{ id: "x", name: "new", things: [thing] }])]);
   assert.deepEqual(got.map((g) => [g.pack, g.group.name]), [["b", "new"]]);
+});
+
+test("a second craft on one orbit is parked beside the first, not in it", () => {
+  const a = 1.07e8;
+  const at = (deg: number): [number, number, number] => [a * Math.cos((deg * Math.PI) / 180), a * Math.sin((deg * Math.PI) / 180), 0];
+  assert.equal(freeBerth(30, a, []), 30);
+  assert.equal(freeBerth(30, a, [at(200)]), 30);
+  const second = freeBerth(30, a, [at(30)]);
+  const third = freeBerth(30, a, [at(30), at(second)]);
+  const apart = (p: number, q: number) => Math.hypot(...at(p).map((x, i) => x - at(q)[i]!));
+  assert.ok(apart(30, second) > 2900 && apart(30, second) < 4000, `${apart(30, second)} m`);
+  assert.ok(apart(second, third) > 2900 && apart(30, third) > 5000);
 });

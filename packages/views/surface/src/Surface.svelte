@@ -122,7 +122,7 @@
   /** The day in view, as the weather counts days: the same day the world was drawn for from orbit (FE3). */
   const campaignDay = (): number => weatherDay(seenSecond(ctx!.workspace));
   /** A world with no ground: the view goes down into its air instead of landing. */
-  let inside = $state<{ system: string; body: string; label: string; day: number; first: Json } | null>(null);
+  let inside = $state<{ system: string; body: string; label: string; day: number; first: Json; at?: string } | null>(null);
   let gen = 0;
   /** The world's map as it is today: what a date's map is laid from. */
   let tilesNow: SurfaceTile[] | null = null;
@@ -131,10 +131,13 @@
    * every write (a place marked, a name typed, a flight logged), so keying on the subject object itself threw the GM
    * off the ground at each one.
    */
+  // Gone from this view, the next visit starts on the ground again.
+  $effect(() => () => untrack(() => ctx && (ctx.workspace.airAsk = null)));
   const subjectKey = $derived(subject ? `${subject.address}\n${subject.kind}` : "");
   $effect(() => {
     void subjectKey;
     const sub = untrack(() => subject);
+    const asked = watching ? null : (ctx?.workspace.airAsk?.body === sub?.address ? (ctx?.workspace.airAsk?.id ?? null) : null);
     const sys = system;
     const fw = followWorld;
     const g = ++gen;
@@ -155,6 +158,13 @@
       const key = `${sys}|${sub.address}|${(watching ? undefined : await ctx?.session.pictureKey?.(sys, sub.address)) ?? ""}`;
       if (g !== gen) return;
       const hit = globes.get(key);
+      // Something afloat asked for (UR8): into the air to it, whatever is under that air.
+      if (asked) {
+        const day = campaignDay();
+        const air = await ctx!.session.weather({ want: "from_here", system: sys, body: sub.address, day, lat: 5, lon: 0 });
+        if (g !== gen) return;
+        if (air.ok) return void (inside = { system: sys, body: sub.address, label: sub.label, day, first: air.data, at: asked });
+      }
       const t = hit ? { ok: true as const, tiles: hit } : await reads.surfaceTiles(sys, sub.address);
       if (g !== gen) return;
       // No ground under the air (a giant's outermost layer is its cloud deck): go down into it instead ("From here").
@@ -2852,6 +2862,7 @@
   });
   const frameWords = $derived.by(() => {
     if (!subject || subject.kind === "star") return "Choose a world to land on: the World cell opens the system's list.";
+    if (inside?.at) return `In the air of ${subject.label}, beside what floats there. The ground is far below.`;
     if (inside) return `${subject.label} has no ground to stand on: going down into its air from the cloud tops, as deep as its physics is checked.`;
     if (failed) return failed;
     if (arriving) return `Coming down over ${fmtLat(arriving.lat)}, ${fmtLon(arriving.lon)} at ${fmtM(arriving.height_m)}: reading the ground there.`;
@@ -3002,7 +3013,7 @@
   {:else if !subject || subject.kind === "star"}
     <p class="quiet">Choose a world to land on.</p>
   {:else if inside}
-    <div class="godown-at"><GoDown session={ctx!.session} system={inside.system} body={inside.body} label={inside.label} day={inside.day} since_present_s={goneDownAt} first={inside.first} depth={el("depth")} /></div>
+    <div class="godown-at"><GoDown session={ctx!.session} system={inside.system} body={inside.body} label={inside.label} day={inside.day} since_present_s={goneDownAt} first={inside.first} depth={el("depth")} startAt={inside.at ?? null} onground={inside.at ? () => (ctx!.workspace.airAsk = null) : undefined} /></div>
   {:else if failed}
     <p class="quiet" data-surface-failed>{failed}</p>
   {:else if arriving}
