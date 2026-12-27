@@ -94,3 +94,12 @@ fn the_shipped_table_reads() {
     .unwrap();
     assert!(parts.jets.exhausts.len() > 5 && parts.jets.beam_half_deg > 0.0);
 }
+
+#[test]
+fn a_flat_sided_engine_is_measured_at_its_own_nozzle() {
+    let parts = ship_parts();
+    let p = &parts.palette.parts["engine-particle-bed"];
+    let (r, rt, long) = bell(p);
+    assert!(r < 0.9 * p.shape.radius_m && rt < r / 2.0, "{r} {rt}");
+    assert!(long < p.shape.length_m / 2.0, "{long}");
+}

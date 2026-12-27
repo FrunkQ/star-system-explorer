@@ -138,6 +138,8 @@ export interface Piece {
   /** A body with its own outline in place of a round one: the corners of its foot (at x0) and its head (at x1), as many of
    * each, convex and anticlockwise in (y, z) from the piece's own line. What draws only round bodies draws its box. */
   prism?: { foot: [number, number][]; head: [number, number][] };
+  /** A prism with no lids and an inside wall: an engine's nozzle, seen into from behind. */
+  hollow?: boolean;
   /** A small asteroid in place of a round body: its own lump, with what was cut from it (mined-rock.ts). */
   rock?: RockShape;
   /** One band of a taller turned shape: no lids where the next band covers them, its slope at each end (metres in for

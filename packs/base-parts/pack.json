@@ -1413,7 +1413,6 @@
       "carries": [
        "water"
       ],
-      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -1499,7 +1498,6 @@
       },
       "maker": "AJGC",
       "mix": "aerozine-nto",
-      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -1593,7 +1591,6 @@
       },
       "maker": "AJGC",
       "mix": "mmh-nto",
-      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -1686,7 +1683,6 @@
       },
       "maker": "RDYNE",
       "mix": "kerosene-oxygen",
-      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -1779,7 +1775,6 @@
       },
       "maker": "RDYNE",
       "mix": "hydrogen-oxygen",
-      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -1872,7 +1867,6 @@
       },
       "maker": "AJGC",
       "mix": "aerozine-nto",
-      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -1965,7 +1959,6 @@
       },
       "maker": "AJGC",
       "mix": "aerozine-nto",
-      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -2050,6 +2043,7 @@
       },
       "maker": "RPEW",
       "mix": "hydrazine-nto",
+      "cooled": false,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -2143,7 +2137,6 @@
       },
       "maker": "SPXTX",
       "mix": "kerosene-oxygen",
-      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -2228,6 +2221,7 @@
       },
       "maker": "SPXTX",
       "mix": "kerosene-oxygen",
+      "cooled": false,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -2393,6 +2387,7 @@
       },
       "maker": "PRIMX",
       "mix": "mmh-nto",
+      "cooled": false,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -2486,7 +2481,6 @@
       },
       "maker": "PWFL",
       "mix": "hydrogen-oxygen",
-      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -2571,7 +2565,6 @@
       },
       "maker": "THKU",
       "mix": "solid-pban",
-      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -2665,7 +2658,6 @@
       },
       "maker": "RDYNE",
       "mix": "hydrogen-oxygen",
-      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "thrust_sl_n",
@@ -2744,7 +2736,6 @@
       },
       "maker": "THKE",
       "mix": "solid-htpb",
-      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -2830,7 +2821,6 @@
       },
       "maker": "UTC",
       "mix": "solid-htpb",
-      "cooled": true,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",

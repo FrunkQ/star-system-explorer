@@ -8,7 +8,7 @@
 // - gas lit in its own lines (an ion drive's xenon);
 // - for a drive that throws light itself, that light: seen from inside its beam, and otherwise only the little its
 //   mirror scatters. A beam in empty space cannot be seen from the side, so nothing is drawn there.
-import { constant, planck, type DriveJet } from "../../ui-contract/src/index.ts";
+import { constant, nozzleOf, planck, type DriveJet } from "../../ui-contract/src/index.ts";
 import { KM_LM_PER_W, lampRgb, luminousEfficacy, type Rgb } from "./lights.ts";
 import { cieXyz, linesRgb } from "./line-colour.ts";
 import { frameOf, type PlacedPart } from "./ship-build.ts";
@@ -30,6 +30,9 @@ export interface Burner {
   r_m: number;
   throat_m: number;
   bell_m: number;
+  /** A flat-sided nozzle: its rings from the lip in, each this far ahead of it and this wide to its corners (metres), how many
+   * sides round, and the way to its first corner. None is a round bell. */
+  flat?: { rings: [ahead_m: number, r_m: number][]; sides: number; corner: V3 };
 }
 
 /** The bell as builder-shapes.ts draws it: its throat as a share of its exit, and its length as a share of the part's. */
@@ -51,9 +54,11 @@ export function burners(placed: readonly PlacedPart[], jets: readonly DriveJet[]
     const [middle, x] = [new Vector3(...c), new Vector3(m[0], m[1], m[2])];
     const moved: Matrix4 | undefined = pose?.moved.get(q.key);
     if (moved) (middle.applyMatrix4(moved), x.transformDirection(moved));
-    return { q, middle, x };
+    const [y, z] = [new Vector3(m[3], m[4], m[5]), new Vector3(m[6], m[7], m[8])];
+    if (moved) (y.transformDirection(moved), z.transformDirection(moved));
+    return { q, middle, x, y, z };
   });
-  return stands.flatMap(({ q, middle, x }) => {
+  return stands.flatMap(({ q, middle, x, y, z }) => {
     const jet = q.part.kind === "engine" ? by.get(q.key) : undefined;
     if (!jet || x.x < 0.7) return [];
     const [R, L] = [q.part.shape.radius_m, q.part.shape.length_m];
@@ -66,8 +71,17 @@ export function burners(placed: readonly PlacedPart[], jets: readonly DriveJet[]
       return along > 0 && off < R * 0.5;
     });
     if (blocked) return [];
+    const stand = { jet, exit: exit.toArray() as V3, out: x.clone().negate().toArray() as V3 };
+    const nozzle = nozzleOf(q.part.shape.solids)?.stations;
+    if (nozzle) {
+      const rings = nozzle.map((s): [number, number] => [s.at * L, Math.max(...s.corners.map((c) => Math.hypot(...c))) * R]);
+      const [cy, cz] = nozzle[0]!.corners[0]!;
+      const corner = y.clone().multiplyScalar(cy).addScaledVector(z, cz).normalize().toArray() as V3;
+      const [long, narrow] = rings[rings.length - 1]!;
+      return [{ ...stand, r_m: rings[0]![1], throat_m: narrow, bell_m: long, flat: { rings, sides: nozzle[0]!.corners.length, corner } }];
+    }
     const b = bellOf(q.part.shape.profile);
-    return [{ jet, exit: exit.toArray() as V3, out: x.clone().negate().toArray() as V3, r_m: R, throat_m: R * b.throat, bell_m: L * b.long }];
+    return [{ ...stand, r_m: R, throat_m: R * b.throat, bell_m: L * b.long }];
   });
 }
 
@@ -193,7 +207,9 @@ export function burnLight(b: Burner, throttle: number, by: Seeing = BY_EYE): Bur
   // The heat on the wall goes with the thrust, and what it glows at with its fourth root.
   const wall = on > 0 && jet.wall_k ? jet.wall_k * on ** 0.25 : 0;
   const bell: [Rgb, Rgb] = wall ? [by.heat(bellHeat(wall, rt, rt, R), 1), by.heat(bellHeat(wall, R, rt, R), 1)] : [dark(), dark()];
-  const throat = on > 0 && jet.throat ? by.heat(jet.throat.k, jet.throat.share) : dark();
+  // Through the throat its gas shows over the hot wall beyond it.
+  const gas = jet.throat ? jet.throat.share : 0;
+  const throat = on > 0 && jet.throat ? plus(by.heat(jet.throat.k, gas), scale(bell[0], 1 - gas)) : dark();
   let aft = scale(throat, Math.PI * rt * rt);
   let side = dark();
   if (wall) {

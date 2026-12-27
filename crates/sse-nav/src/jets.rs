@@ -141,14 +141,29 @@ fn good(x: f64) -> Option<f64> {
     (x.is_finite() && x > 0.0).then_some(x)
 }
 
-/// The bell as the picture draws it: the throat's radius as a share of the
-/// lip's, and the bell's share of the part's length (builder-shapes.ts).
-fn bell(p: &Part) -> (f64, f64) {
-    match p.shape.profile.as_deref() {
+/// The bell as the picture draws it (builder-shapes.ts, `nozzleOf`): its
+/// lip's and throat's radii, and its length, metres.
+fn bell(p: &Part) -> (f64, f64, f64) {
+    let (r, l) = (p.shape.radius_m, p.shape.length_m);
+    // A flat-sided nozzle: the body with its mouth at the stern.
+    let wide = |s: &crate::part::Station| {
+        s.corners.iter().fold(0.0, |a: f64, c| {
+            a.max(crate::kepler::norm([c[0], c[1], 0.0]))
+        })
+    };
+    for b in p.shape.solids.iter().flatten() {
+        if let (Some(lip), Some(end)) = (b.stations.first(), b.stations.last()) {
+            if lip.at == 0.0 && wide(end) < wide(lip) {
+                return (r * wide(lip), r * wide(end), l * end.at);
+            }
+        }
+    }
+    let (throat, long) = match p.shape.profile.as_deref() {
         Some(f) if f.len() > 2 => (f[f.len() - 2][1] * 0.75, f[f.len() - 2][0]),
         Some(f) if f.len() == 2 => (0.3, 0.7),
         _ => (0.45 * 0.75, 0.7),
-    }
+    };
+    (r, r * throat, l * long)
 }
 
 /// The light of one engine of this thrust and exhaust speed, or none where
@@ -183,9 +198,7 @@ pub fn shine(
     if v >= 0.999 * c {
         return None;
     }
-    let r = p.shape.radius_m;
-    let (throat, long) = bell(p);
-    let rt = r * throat;
+    let (r, rt, long) = bell(p);
     // What comes out is what it carries past its reactor, else what it burns.
     let of = |m: &String| rules.exhausts.iter().find(|e| e.mixes.contains(m));
     let gas = p
@@ -194,9 +207,12 @@ pub fn shine(
         .find_map(of)
         .or(p.mix.as_ref().and_then(of));
     let glows = gas.is_some_and(|g| !g.lines.is_empty());
-    if !p.cooled && !glows {
+    // An engine that burns its fuel cools its bell with it, or lines it,
+    // unless its part says it doesn't.
+    let cooled = p.cooled.unwrap_or(gas.is_some_and(|g| g.burns_k.is_some()));
+    if !cooled && !glows {
         // It sheds heat out of its mouth and off its outside, each side its share.
-        let slope = sse_core::math::hypot(r - rt, p.shape.length_m * long);
+        let slope = sse_core::math::hypot(r - rt, long);
         let side = std::f64::consts::PI * (r + rt) * slope;
         let [t] = run(WALL_TEMPERATURE, &[f, v, side]);
         out.wall_k = good(t);

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { AS_HEAT, bellHeat, burners, burning, burnLight, inInfrared, jetWidths, litMost, luminance, starGrey, towards, type Burner } from "../src/drive-light.ts";
 import type { DriveJet, PartsPalette } from "../../ui-contract/src/index.ts";
 import { readFileSync } from "node:fs";
+import { partShapes } from "../src/builder-shapes.ts";
 import { placeBuild, type BuildRecipe } from "../src/ship-build.ts";
 
 type V3 = [number, number, number];
@@ -88,4 +89,23 @@ test("air holds a jet to the widths it is given; without them it spreads as in a
   assert.deepEqual(w.slice(0, 3), [[0, 1], [1, 1.5], [5, 2]]);
   assert.equal(w.length, 6);
   assert.ok(w.every(([z, r], i) => !i || (z > w[i - 1]![0] && r >= w[i - 1]![1])), "and it goes on as it was");
+});
+
+test("a flat-sided engine burns in its own nozzle, which is open behind", () => {
+  const placed = placeBuild({ format: "sse.build/1", name: "Pod", parts: [{ key: "t", part: "tank-2m" }, { key: "e", part: "engine-particle-bed", on: "t", place: "behind" }] } as BuildRecipe, palette).placed;
+  const [b] = burners(placed, [{ key: "e", wall_k: 1200 }]);
+  const pod = placed.find((q) => q.key === "e")!;
+  assert.ok(b!.r_m < 0.9 * pod.part.shape.radius_m && b!.throat_m < b!.r_m / 2 && b!.bell_m < pod.part.shape.length_m / 2, JSON.stringify(b));
+  assert.equal(b!.flat!.sides, 8);
+  const g = partShapes(pod, 16).find((p) => p.finish === "drive")!.geometry;
+  const [at, n] = [g.getAttribute("position"), g.getAttribute("normal")];
+  let [lids, inside, corner] = [0, 0, 0];
+  for (let i = 0; i < at.count; i++) {
+    if (Math.abs(n.getX(i)) > 0.999) lids++;
+    if (at.getY(i) * n.getY(i) + at.getZ(i) * n.getZ(i) < 0) inside++;
+    if (Math.abs(at.getX(i) - b!.exit[0]) < 1e-4) corner = Math.max(corner, (at.getY(i) * b!.flat!.corner[1] + at.getZ(i) * b!.flat!.corner[2]) / b!.r_m);
+  }
+  assert.equal(lids, 0);
+  assert.equal(inside, at.count / 2);
+  assert.ok(Math.abs(corner - 1) < 1e-3, `its glow's corner is the nozzle's own: ${corner}`);
 });

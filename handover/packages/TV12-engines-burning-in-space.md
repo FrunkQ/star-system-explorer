@@ -15,6 +15,8 @@ leave the scene and closeout".
   `beam_um` figure. What is not known gives nothing, so nothing is drawn.
 - **The drawing** (`drive-light.ts` numbers, `gpu-drive-light.ts` picture, two calls in `gpu-space-built.ts`): bell, throat, face, a plume only
   where grains or lines shine, a point once small, and light on its own hull and its neighbours. A beam is seen only from inside it.
+- **A flat-sided engine** (the Kittiwake's pod) is measured at its own nozzle (`nozzleOf`, and `bell` in `jets.rs`), which is drawn hollow, so
+  its glow lies inside it. The first look on the PC found a ring of light round a closed plate.
 - **Air**: `JetInAir` holds a jet to widths given in metres, for the takeoff film's thread. None given is a vacuum.
 - **Infrared** (`gpu-space-heat.ts`): hulls glow by the heat they take in, on the worlds' own grey scale.
 - While it burns a craft's nose points where it is pushed, whatever heading it was told; worked out as it is drawn, never written.

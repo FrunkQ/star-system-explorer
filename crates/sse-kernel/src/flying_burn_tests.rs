@@ -132,3 +132,51 @@ fn a_chemical_ship_burns_for_as_long_as_its_thrust_takes_and_no_longer() {
     let mut bare = flown(None, "hohmann", go - 20 * D, go + 259 * D, 0.3);
     assert!(at(&mut bare, go)["burn"].is_null());
 }
+
+/// A historic craft's parts are in files its pack holds, not in the parts
+/// palette: its engines are found there too.
+#[test]
+fn a_historic_crafts_engine_is_found_in_the_files_its_pack_holds() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |p: &str| -> J {
+        serde_json::from_str(&std::fs::read_to_string(root.join(p)).unwrap()).unwrap()
+    };
+    let dir = "store-packs/spaceflight-parts";
+    let mut pack = read(&format!("{dir}/pack.json"));
+    let other = &mut pack["provides"]["other"];
+    let files = other["builds"]["parts"].as_array().unwrap().clone();
+    let held: serde_json::Map<String, J> = files
+        .iter()
+        .map(|f| f.as_str().unwrap())
+        .map(|f| (f.to_string(), read(&format!("{dir}/{f}"))))
+        .collect();
+    other["contents"] = J::Object(held);
+    let build = other["designs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["id"] == "apollo-csm")
+        .unwrap()["made"]["build"]
+        .clone();
+    let mut k = Kernel::new();
+    let packs = json!([read("packs/base-parts/pack.json"), pack]);
+    done(
+        &mut k,
+        json!({"op": "load_stack", "packs": packs}),
+        "stack_loaded",
+    );
+    let r = ask(&mut k, json!({"op": "ship_sums", "build": build}));
+    let jets = r["sums"]["jets"].as_array().expect("Apollo's engine");
+    assert_eq!(jets[0]["key"], "engine", "{r}");
+    let hot = jets[0]["wall_k"].as_f64().unwrap();
+    assert!((700.0..1800.0).contains(&hot), "its thin bell, {hot} K");
+    // A big launcher engine burning hydrogen keeps its bell cold; a solid's is lined.
+    for part in ["lv-engine-ssme", "lv-engine-srm"] {
+        let one =
+            json!({"format": "sse.build/1", "name": "T", "parts": [{"key": "e", "part": part}]});
+        let r = ask(&mut k, json!({"op": "ship_sums", "build": one}));
+        let j = &r["sums"]["jets"][0];
+        assert!(j["wall_k"].is_null(), "{part}: {r}");
+        assert!(!j["throat"].is_null(), "{part}: {r}");
+    }
+}

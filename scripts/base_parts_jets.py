@@ -38,5 +38,6 @@ JETS = {
     "beam_half_deg": 1.0,
 }
 
-# Bells their own cold fuel, or a lining that burns away, keeps from glowing (from memory, unverified).
-COOLED = {"A-4", "AJ10-137", "AJ10-190", "F-1", "J-2", "LR87AJ11", "LR91AJ11", "Merlin 1D-5", "RL10A-3", "SRM", "SSME", "Star 37E", "UA1205"}
+# Engines that burn their fuel and still let their bells glow: thin metal that sheds its heat to space (from memory, unverified).
+# The rest are cooled by their own cold fuel or by a lining that burns away.
+UNCOOLED = {"Merlin 1D-Vac", "R-4D-11", "LEROS 1b"}

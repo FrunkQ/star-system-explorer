@@ -92,15 +92,19 @@ function fire(b: Burner, mapped: boolean): Fire {
   const group = new Group();
   const [R, rt, L] = [b.r_m, b.throat_m, b.bell_m];
   // Both faces of the wall, a hair off the hull's own so neither flickers through the other.
-  const wall = (k: number) => Array.from({ length: RINGS + 1 }, (_, i) => new Vector2((rt + (R - rt) * (1 - i / RINGS) ** 1.6) * k, -(i / RINGS) * L));
-  const bellGeom = new LatheGeometry([...wall(1.02), ...wall(0.975).reverse()], SIDES).rotateX(Math.PI / 2);
+  const wall = (k: number) =>
+    b.flat ? b.flat.rings.map(([ahead, r]) => new Vector2(r * k, -ahead)) : Array.from({ length: RINGS + 1 }, (_, i) => new Vector2((rt + (R - rt) * (1 - i / RINGS) ** 1.6) * k, -(i / RINGS) * L));
+  const sides = b.flat?.sides ?? SIDES;
+  // How far a flat side's middle is from the axis, as a share of its corners' distance.
+  const within = b.flat ? Math.cos(Math.PI / sides) : 1;
+  const bellGeom = new LatheGeometry([...wall(1.02), ...wall(0.975).reverse()], sides).rotateX(Math.PI / 2);
   bellGeom.setAttribute("heat", new BufferAttribute(new Float32Array(bellGeom.attributes.position!.count * 3), 3));
   const bellGain = uniform(0);
   const bell = new Mesh(bellGeom, glowing(vec4(min(attribute<"vec3">("heat", "vec3").mul(bellGain), float(MOST)), 1), DoubleSide, mapped));
   const throat = uniform(new Vector3());
-  const throatMesh = new Mesh(new CircleGeometry(rt * 0.97, SIDES).translate(0, 0, -L * 0.98), glowing(vec4(throat, 1), DoubleSide, mapped));
+  const throatMesh = new Mesh(new CircleGeometry(rt * 0.97 * within, SIDES).translate(0, 0, -L * 0.98), glowing(vec4(throat, 1), DoubleSide, mapped));
   const face = uniform(new Vector3());
-  const faceMesh = new Mesh(new CircleGeometry(R * 0.97, SIDES), glowing(vec4(face, 1), DoubleSide, mapped));
+  const faceMesh = new Mesh(new CircleGeometry(R * 0.97 * within, SIDES), glowing(vec4(face, 1), DoubleSide, mapped));
 
   // The plume, in its exit's radii: light along the sight, summed close together near the exit and further apart away from it.
   const [glow, fade, meets, thrown, eye] = [uniform(new Vector3()), uniform(1), uniform(1), uniform(0), uniform(new Vector3())];
@@ -189,7 +193,13 @@ export function driveLight(burners: readonly Burner[], star_k: number | null = n
       const unit = STAR_LIGHT / o.lux;
       for (const f of fires) {
         const { b, light: l } = f;
-        own.compose(exit.set(...b.exit), turn.setFromUnitVectors(Z, to.set(...b.out)), size.setScalar(1)).premultiply(o.stand);
+        turn.setFromUnitVectors(Z, to.set(...b.out));
+        if (b.flat) {
+          // The turned shape starts at its own −y: its corners go where the nozzle's are.
+          const down = away.set(...b.flat.corner).negate();
+          turn.setFromRotationMatrix(own.makeBasis(size.crossVectors(down, to), down, to));
+        }
+        own.compose(exit.set(...b.exit), turn, size.setScalar(1)).premultiply(o.stand);
         f.group.matrixAutoUpdate = false;
         f.group.matrix.copy(own);
         f.group.matrixWorldNeedsUpdate = true;

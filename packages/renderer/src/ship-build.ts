@@ -567,7 +567,7 @@ export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
       continue;
     }
     if (s.solids) {
-      out.push(...solidPieces({ key: q.key, shape: s, x0: q.x0, y: q.y, z: q.z }, system, label));
+      out.push(...solidPieces({ key: q.key, shape: s, x0: q.x0, y: q.y, z: q.z, engine: q.part.kind === "engine" }, system, label));
       continue;
     }
     if (isRoom(s)) {

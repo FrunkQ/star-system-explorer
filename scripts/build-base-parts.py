@@ -38,7 +38,7 @@ import re
 import sys
 from pathlib import Path
 
-from base_parts_jets import COOLED, JETS
+from base_parts_jets import JETS, UNCOOLED
 
 ROOT = Path(__file__).resolve().parent.parent
 SOL = ROOT / "store-packs/sol-today"
@@ -374,7 +374,7 @@ def real_parts():
             "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "real hardware comes in the size it flew"},
             "maker": e["maker"],
             **mix_of(e),
-            **({"cooled": True} if slug(e["id"]) in {slug(x) for x in COOLED} else {}),
+            **({"cooled": False} if slug(e["id"]) in {slug(x) for x in UNCOOLED} else {}),
             "energy_from": e["energy_from"],
             "to_read": to_read,
             "credit": GCAT,
