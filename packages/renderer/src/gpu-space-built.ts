@@ -11,8 +11,12 @@ import type { WebGPURenderer } from "three/webgpu";
 import { lights, positionWorld, uniform } from "three/tsl";
 import { partShapes, type Finish } from "./builder-shapes.ts";
 import { lampGlares, type LampGlares } from "./lamp-glare.ts";
-import { FINISH_MATERIAL, Library, paintedMaterial, skinMaterial } from "./materials/library.ts";
+import { dressFor, finishOf, type Coat, type Dress } from "./dress.ts";
+import { Library } from "./materials/library.ts";
+import { sidesFor } from "./ship-mesh.ts";
 import { materialMaker, type MaterialMaker } from "./materials/gpu-material.ts";
+import { filledBy, shadowFit, type Filled } from "./shadow-fit.ts";
+import { tentShadow } from "./shadow-soft.ts";
 import { drawnShares, type SpaceLight, type SpaceModel } from "./space-built.ts";
 import { lampCandela, lampRgb } from "./lights.ts";
 import { beatAt, type ShipLamp } from "./running-lights.ts";
@@ -52,7 +56,7 @@ export interface GpuBuilt {
 const LINE_M = 0.2;
 
 /** Round pieces' sides: they are seen from close. */
-const SEGMENTS = 24;
+const SEGMENTS = 40;
 /** The shadow picture's side, texels. */
 const SHADOW_PX = 2048;
 
@@ -87,6 +91,8 @@ interface Held {
   /** The line it hangs on, put between the doors each frame. */
   line: Mesh | null;
   lineOf: () => Mesh;
+  worn: Dress;
+  filled: Filled;
 }
 
 export interface SpaceBuilt {
@@ -107,6 +113,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     const star = new DirectionalLight(0xffffff, STAR_LIGHT);
     star.castShadow = true;
     star.shadow.mapSize.set(SHADOW_PX, SHADOW_PX);
+    (star.shadow as unknown as { filterNode: unknown }).filterNode = tentShadow;
     const world = new HemisphereLight(0xffffff, 0x000000, 0);
     const glow = [...model.lamps]
       .sort((a, b) => b.flux_lm - a.flux_lm)
@@ -123,29 +130,23 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         return { l, section: model.pose?.turnsWith.get(l.key), light, at: (stood ? lens.applyMatrix4(stood) : lens).toArray() as V3, cd, place };
       });
     const own = lights([star, world, ...glow.map((x) => x.light)]);
-    const lib = maker.library;
-    const look = (f: Finish, paint: string | undefined) => {
-      if (f === "cells" || f === "window" || f === "dark" || f === "rock") {
-        const own = lib.material(FINISH_MATERIAL[f]) ?? { id: FINISH_MATERIAL[f] };
-        return f === "rock" ? paintedMaterial(lib, own, paint) : own;
-      }
-      const s = skinMaterial(lib, `skin.${f}`, model.skin.surfaces[f] ?? model.skin.surfaces.hull, model.skin);
-      return f === "hull" || f === "tanks" ? paintedMaterial(lib, s, paint) : s;
-    };
+    const worn = dressFor(maker, { name: model.name, placed: model.placed, livery: model.livery });
     // One mesh to a material: a big works is hundreds of parts in a dozen paints.
-    const by = new Map<string, { f: Finish; paint: string | undefined; section?: number | undefined; geoms: BufferGeometry[] }>();
+    const by = new Map<string, { f: Finish; paint: string | undefined; section?: number | undefined; coat: Coat | null; geoms: BufferGeometry[] }>();
     const { moved, cables } = model.pose ?? { moved: new Map<string, Matrix4>(), cables: [] };
     for (const q of model.placed)
-      for (const p of partShapes(q, SEGMENTS)) {
-        const stood = moved.get(q.key);
-        if (stood) p.geometry.applyMatrix4(stood);
+      for (const p of partShapes(q, sidesFor(SEGMENTS, q.part.shape.radius_m))) {
         const paint = p.finish === "hull" || p.finish === "tanks" || p.finish === "rock" ? model.paints[q.key] : undefined;
         const section = model.pose?.turnsWith.get(q.key);
-        const k = `${p.finish}|${paint ?? ""}${section === undefined ? "" : `|${section}`}`;
-        const had = by.get(k) ?? { f: p.finish, paint, section, geoms: [] };
-        by.set(k, had);
         const plain = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
         for (const name of Object.keys(plain.attributes)) if (name !== "position" && name !== "normal" && name !== "uv") plain.deleteAttribute(name);
+        const coat = worn.coat(plain, p.finish, paint);
+        const stood = moved.get(q.key);
+        if (stood) plain.applyMatrix4(stood);
+        // A livery's colours are in the geometry, so all it covers is one mesh.
+        const k = `${coat ? `livery|${coat.cover}` : `${p.finish}|${paint ?? ""}`}${section === undefined ? "" : `|${section}`}`;
+        const had = by.get(k) ?? { f: p.finish, paint, section, coat, geoms: [] };
+        by.set(k, had);
         had.geoms.push(plain);
         if (plain !== p.geometry) p.geometry.dispose();
       }
@@ -156,7 +157,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       if (!(long > 0)) continue;
       const rod = new CylinderGeometry(c.radius_m, c.radius_m, long, 8, 1, true);
       rod.applyMatrix4(new Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), b.sub(a).divideScalar(long)), new Vector3(1, 1, 1)));
-      const had = by.get("spine|") ?? { f: "spine" as Finish, paint: undefined, geoms: [] };
+      const had = by.get("spine|") ?? { f: "spine" as Finish, paint: undefined, coat: null, geoms: [] };
       by.set("spine|", had);
       had.geoms.push(rod.toNonIndexed());
       rod.dispose();
@@ -173,12 +174,13 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       }
       return x;
     };
-    for (const { f, paint, section, geoms: gs } of by.values()) {
+    for (const { f, paint, section, coat, geoms: gs } of by.values()) {
       const one = mergeGeometries(gs, false);
       for (const x of gs) x.dispose();
       if (!one) continue;
       geoms.push(one);
-      const m = maker.make(look(f, paint), { side: f === "window" ? "front" : "double" }).material;
+      const plain = finishOf(maker, model.skin, f, paint);
+      const m = (coat ? maker.make(coat.m, { side: "double", ...worn.painted(coat.cover) }) : maker.make(plain.m, { side: plain.side })).material;
       m.lightsNode = own;
       m.shadowSide = DoubleSide;
       const mesh = new Mesh(one, m);
@@ -193,7 +195,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     const lineOf = () => {
       const rod = new CylinderGeometry(1, 1, 1, 8, 1, true);
       geoms.push(rod);
-      const m = maker.make(look("spine", undefined), { side: "double" }).material;
+      const m = maker.make(finishOf(maker, model.skin, "spine", undefined).m, { side: "double" }).material;
       m.lightsNode = own;
       const mesh = new Mesh(rod, m);
       mesh.frustumCulled = false;
@@ -201,10 +203,11 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       g.add(mesh);
       return mesh;
     };
-    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, geoms, sections, line: null, lineOf };
+    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, geoms, worn, filled: filledBy(model.boxes, model.radius_m), sections, line: null, lineOf };
   }
   const drop = (h: Held) => {
     h.maker.dispose();
+    h.worn.dispose();
     h.lamps.dispose();
     h.star.dispose();
     for (const x of h.geoms) x.dispose();
@@ -255,19 +258,20 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
             h.line.matrixWorldNeedsUpdate = true;
           }
         } else if (h.line) h.line.visible = false;
-        // Its star, near enough that the shadow picture just holds the ball round it.
+        // Its star, near enough that the shadow picture holds the ball round it from front to back, and what is in view from side to side.
         const R = r * k;
         s.set(...t.sun).normalize();
-        h.star.position.copy(at).addScaledVector(s, 2 * R);
-        h.star.target.position.copy(at);
+        const { off, half } = shadowFit(h.filled, stand, per, at, R, s, camera, SHADOW_PX);
+        h.star.target.position.copy(at).add(off);
+        h.star.position.copy(h.star.target.position).addScaledVector(s, 2 * R);
         h.star.updateMatrixWorld();
         h.star.target.updateMatrixWorld();
         h.star.intensity = STAR_LIGHT * t.light.star;
         const c = h.star.shadow.camera;
-        [c.left, c.right, c.top, c.bottom, c.near, c.far] = [-R, R, R, -R, R * 0.5, R * 3.5];
+        [c.left, c.right, c.top, c.bottom, c.near, c.far] = [-half, half, half, -half, R * 0.5, R * 3.5];
         c.updateProjectionMatrix();
-        h.star.shadow.normalBias = (2.5 * R) / SHADOW_PX;
-        h.star.shadow.bias = -5e-4;
+        h.star.shadow.normalBias = (6 * half) / SHADOW_PX;
+        h.star.shadow.bias = -5e-4 * Math.max(0.1, half / R);
         h.world.position.set(...t.down);
         h.world.updateMatrixWorld();
         const w = t.light.world;

@@ -12,7 +12,7 @@ import { lineRgb } from "./line-colour.ts";
 import { lightsSetting, runningLights } from "./running-lights.ts";
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, SphereGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
-import { attribute, distance, float, select, uniform, vec3 } from "three/tsl";
+import { attribute, distance, float, select, uniform, vec2, vec3 } from "three/tsl";
 import { keyedShare, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { chunkLevels, floorsOf, liftOf, type Floors } from "./ground-levels.ts";
 import { settle, shipFooting } from "./lander-rest.ts";
@@ -624,7 +624,7 @@ export function lifted(m: BuiltModel, levels: readonly number[]): { positions: F
 export interface BuiltOnGround {
   readonly group: Group;
   /** The things to draw and how each stands; `lit` lights their lamps at `lamp_rgb` radiance for a lamp `lamp_r_m` in radius.
-   * `library` gives the plates and grime over their paint (absent: plain). `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
+   * `library` gives the wall panels over their paint (absent: plain). `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
   set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }, soil?: V3 | null, library?: Library | null): void;
   /** `t_s` is the lamps' clock, for those that flash; null: steady. */
   place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null): void;
@@ -639,8 +639,12 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const authored = attribute("albedo", "vec3") as Node<"vec3">;
   const albedo = select(distance(authored, vec3(...TONES.soil)).lessThan(float(1e-4)), uSoil, authored) as Node<"vec3">;
   let dressedBy: Library | null = null;
-  /** Plates and grime over the paint, at their own size in metres: what tells the eye how big a wall is. */
-  const walled = (c: Node<"vec3">) => (dressedBy?.material(WALL) ? (materialColour(dressedBy, WALL, c, attribute("uv", "vec2")) as Node<"vec3">) : c);
+  /** Wall panels over the paint, at their own size in metres: what tells the eye how big a wall is. */
+  const walled = (c: Node<"vec3">) => {
+    if (!dressedBy?.material(WALL)) return c;
+    const at = attribute("uv", "vec2") as Node<"vec2">;
+    return select(distance(at, vec2(SMOOTH_AT, SMOOTH_AT)).lessThan(float(1e-5)), c, materialColour(dressedBy, WALL, c, at)) as Node<"vec3">;
+  };
   const uShade = (s: number) => {
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
     m.colorNode = paint.lit(walled(albedo).mul(s) as Node<"vec3">);

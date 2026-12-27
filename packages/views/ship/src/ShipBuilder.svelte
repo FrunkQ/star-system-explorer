@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { modelOfPose, poseOfModel, type OrbitCam } from "../../../renderer/src/index.ts";
-  import { PAINT_SWATCHES, SIMPLE_LIGHTS, lightsSetting, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, turnsSummed, withFloors, sectionAxis, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily } from "../../../renderer/src/index.ts";
+  import { PAINT_SWATCHES, SIMPLE_LIGHTS, lightsSetting, assemblyAt, assemblySteps, heldBuilds, rocketLine, rocketRecipe, type CraftDesign, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildTotals, drawUp, placeBuild, readFuelRecipes, freePoints, fromLayout, designShip, builderLayer, createStage, SHIP_DEVICE, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type ShipStyle, ShipStand, turnsSummed, withFloors, sectionAxis, type ShipFrame, buildShape, needsFrom, FINISH_MATERIAL, Library, readLooks, swatch, texturize, texturizedLayers, surprise, TEXTURIZER_DEFAULTS, TEXTURE_FAMILIES, TEXTURE_FAMILY_WORDS, type Looks, type TexturizerSettings, type TextureFamily, hullIs } from "../../../renderer/src/index.ts";
   import { pictureFrame, pictureNow, nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, readPartsFile, type PartsFile, rangeRings, sayNumber, shipRecordOf, stackPalette, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck, type ShipNeeds, type ShipSums, type Words as SaidWords, sensorWords, seenFromPresent, statesFor, spinSection, stateName, type ShipState } from "../../../ui-contract/src/index.ts";
   import Words from "../../../chart-grammar/src/Words.svelte";
   import ShipStates from "./ShipStates.svelte";
@@ -540,6 +540,13 @@
     recipe = { ...recipe, looks: { ...own, materials: [...(own.materials ?? []), m], textures: [...(own.textures ?? []), t] } };
     edit(keys, (b) => ({ ...b, paint: m.id }));
     toast(`Made ${m.name} and painted it on. It is kept with this build.`);
+  }
+  // One drag of the slider is one step back.
+  let wearing = false;
+  function wearHull(wear: number) {
+    if (!wearing) push();
+    wearing = true;
+    recipe = { ...recipe, looks: { ...recipe.looks, livery: { ...recipe.looks?.livery, wear } } };
   }
   const hexColour = (h: string): [number, number, number] => {
     const n = parseInt(h.slice(1), 16);
@@ -1315,6 +1322,11 @@
             <button type="button" class="btn small" disabled={!chosen?.built.paint} onclick={() => { const c = chosen?.built.paint; if (c) paint(recipe.parts.filter((b) => { const k = partOf(b.part)?.kind; return k !== "solar" && k !== "radiator" && k !== "engine"; }).map((b) => b.key), c); toast("Painted the hull. Solar wings, radiators and engines keep their own surfaces."); }}>Paint the whole hull</button>
             <p class="note">A colour keeps the surface's plating; a finish is a whole material. Lettering and badges come later; the name is kept with the build.</p>
           </div>
+          <div class="sect">
+            <label class="lbl" for="b-wear">Hull wear</label>
+            <div class="row wear"><span>New</span><input id="b-wear" type="range" min="0" max="1" step="0.05" value={hullIs(recipe.name, recipe.looks?.livery).wear} oninput={(e) => wearHull(+e.currentTarget.value)} onchange={() => (wearing = false)} data-hull-wear /><span>Battered</span></div>
+            <p class="note">Only how it looks. The ship's name sets its panels, so it always looks the same.</p>
+          </div>
           <div class="sect texturizer" data-texturizer>
             <button type="button" class="btn small" aria-expanded={tzOpen} onclick={() => (tzOpen = !tzOpen)} data-texturizer-open>{tzOpen ? "Close the texture maker" : "Make a texture"}</button>
             {#if tzOpen}
@@ -1593,6 +1605,8 @@
   .tzset select { width: 100%; min-width: 0; }
   .tzset .row { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 8px; align-items: center; }
   .tzset .row input[type="range"] { width: 100%; min-width: 0; }
+  .row.wear { display: flex; gap: 8px; align-items: center; font-size: 12px; }
+  .row.wear input { flex: 1; min-width: 0; }
   .tzset .row.btns { grid-template-columns: auto auto; justify-content: start; }
   .inp.num { width: 6em; }
   .budgets { border-top: 1px solid var(--b-line); padding: 8px 16px; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-items: start; }

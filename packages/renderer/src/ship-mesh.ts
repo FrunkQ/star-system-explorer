@@ -134,8 +134,20 @@ function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: 
     const [m0, m1] = [between(walls[i]!, walls[(i + n - 1) % n]!), between(walls[i]!, walls[(i + 1) % n]!)];
     const wide = Math.hypot(c[1] - a[1], c[2] - a[2]);
     const k = (i + 1) % n;
-    const vert = (q: [number, number, number], u: number, v: number, m: readonly number[]) => b.vert(q[0], q[1], q[2], m[0]!, m[1]!, m[2]!, u / panel, v / panel);
-    const v = [vert(a, 0, run, o.skin?.foot[i] ?? m0), vert(c, 0, run + wide, o.skin?.foot[k] ?? m1), vert(e, p.x1 - p.x0, run + wide, o.skin?.head[k] ?? m1), vert(d, p.x1 - p.x0, run, o.skin?.head[i] ?? m0)];
+    const vert = (q: [number, number, number], m: readonly number[], u: number, v: number) => b.vert(q[0], q[1], q[2], m[0]!, m[1]!, m[2]!, u / panel, v / panel);
+    // A flat wall is laid out as it lies, or one that tapers has its two halves drawn out differently and a brushed metal
+    // shines on one alone. Walls that are one curve, or facets of a skin that is, run on from each other.
+    const w = walls[i]!;
+    const side = Math.hypot(w[1]!, w[2]!);
+    const round = !!o.skin || side < 1e-6 || m0 !== w || m1 !== w;
+    type Lie = [number, number];
+    const lie = (q: [number, number, number]): Lie => {
+      const [y, z] = [q[1] - a[1], q[2] - a[2]];
+      const out = (y * w[1]! + z * w[2]!) / side;
+      return [(q[0] - a[0]) * side - out * w[0]!, run + (z * w[1]! - y * w[2]!) / side];
+    };
+    const [ua, uc, ue, ud]: [Lie, Lie, Lie, Lie] = round ? [[0, run], [0, run + wide], [p.x1 - p.x0, run + wide], [p.x1 - p.x0, run]] : [lie(a), lie(c), lie(e), lie(d)];
+    const v = [vert(a, o.skin?.foot[i] ?? m0, ...ua), vert(c, o.skin?.foot[k] ?? m1, ...uc), vert(e, o.skin?.head[k] ?? m1, ...ue), vert(d, o.skin?.head[i] ?? m0, ...ud)];
     b.i.push(v[0]!, v[1]!, v[2]!, v[0]!, v[2]!, v[3]!);
     run += wide;
   }
