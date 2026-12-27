@@ -94,6 +94,12 @@ try {
   await later(laterH);
   await view(page, "View style", "True", page.locator(surface));
   await page.waitForFunction(() => document.querySelector("[data-surface] [data-lander]")?.value === "design:kittiwake", null, { timeout: 60000 });
+  // --ship ID: another ship flies it (any design the page offers to land).
+  if (arg("--ship")) {
+    const lander = page.locator("[data-surface] select[data-lander]");
+    log("ships", (await lander.locator("option").evaluateAll((all) => all.map((o) => o.value))).join(" "));
+    await lander.selectOption(`design:${arg("--ship")}`);
+  }
   await page.waitForTimeout(3000);
   log("date", /(Year \d+, day \d+, \d\d:\d\d)/.exec(await page.locator("body").innerText())?.[1]);
   await page.screenshot({ path: join(out, "before.jpg"), type: "jpeg", quality: 90 });

@@ -33,7 +33,7 @@
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead } from "./built-here.ts";
-  import { heldPlaces, heldRound } from "./held-here.ts";
+  import { heldPlaces, heldRound, packParts } from "./held-here.ts";
   import { Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, footprint, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
   import { epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, roughAir, type RoughAir, type RideSample, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
@@ -1091,7 +1091,7 @@
   // and stations does), the kernel's ship_sums needs of it (SS1) and the build kept with the construct (CM14b: a ship is its parts),
   // and sends them with the landing; every screen builds it from the parts pack (a ship with no kept build opens as
   // parts, as the ship builder opens it) and stands it on its tail where it came down. A stock lander keeps the stock shape.
-  let ownModel = $state<{ ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json } | null>(null);
+  let ownModel = $state<{ ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json; parts?: Json } | null>(null);
   let mgen = 0;
   $effect(() => {
     const ph = landerPick === "party" ? partyHere : null;
@@ -1099,7 +1099,12 @@
     if (watching) return;
     const g = ++mgen;
     ownModel = null;
-    if (design && "build" in design.made) return void (ownModel = { ship: {}, needs: null, style: "", build: design.made.build as Json, ...(design.states ? { states: design.states as unknown as Json } : {}), ...(design.look ? { look: design.look as Json } : {}) });
+    // A pack's own parts go with the ship, as with what is built on the ground: a seat has only the app's parts pack.
+    const own = async (m: typeof ownModel, packs: readonly unknown[]) => {
+      const parts = m?.build ? ((await packParts(packs))?.(m.build as unknown as BuildRecipe) ?? []) : [];
+      if (g === mgen) ownModel = m && parts.length ? { ...m, parts: parts as unknown as Json } : m;
+    };
+    if (design && "build" in design.made) return void own({ ship: {}, needs: null, style: "", build: design.made.build as Json, ...(design.states ? { states: design.states as unknown as Json } : {}), ...(design.look ? { look: design.look as Json } : {}) }, ctx?.session.stack().base ?? []);
     if (!ph || !ctx) return;
     const session = ctx.session;
     // The design kept with the construct, from the GM's own scene (where its facts are).
@@ -1107,7 +1112,7 @@
       .scene(untrack(() => system))
       .catch(() => null)
       .then((sc) => builtFrom(session, sc?.ok ? sc.scene.subjects.find((x) => x.address === ph.ship) : undefined, ph.nav))
-      .then((m) => g === mgen && m?.ship && (ownModel = m as typeof ownModel));
+      .then((m) => (g === mgen && m?.ship ? own(m as typeof ownModel, session.stack().base) : undefined));
   });
   // What else stands on the ground round the site (GC1): the campaign's landed constructs, read again when the campaign
   // changes; a seat draws the ones the GM's screen sent.
@@ -1168,6 +1173,8 @@
   /** It came down through air that heated it: it wears the livery of every craft that does (renderer livery.ts), and its soot. */
   const throughAir = $derived((plan?.descent?.outcome.peak_heat_w_cm2 ?? 0) >= 0.5);
   const craftName = $derived(`${plan?.lander.name ?? ""}`);
+  /** The app's parts with those a pack's build brought along. */
+  const withParts = (pal: PartsPalette, own?: PartsPalette["parts"]): PartsPalette => (own?.length ? { ...pal, parts: [...pal.parts, ...own] } : pal);
   type ShipsPack = { rules: DesignRules; styles: Record<string, ShipStyle>; palette: PartsPalette; library: Library };
   const SHIPS_PACK = "packs/base-ships.json";
   let shipsPack = $state.raw<ShipsPack | null>(null);
@@ -1201,28 +1208,29 @@
   /** The stock craft's paint after the same way down, named by where it stands so it keeps its number. */
   const stockDress = $derived(throughAir && shipsPack ? { library: shipsPack.library, name: craftName } : null);
   const landerShip = $derived.by<LanderShip | null>(() => {
-    const m = JSON.parse(modelText) as { ship: DesignShip; needs: ShipNeeds | null; style: string; seed?: number; overrides?: DesignOverrides; build?: BuildRecipe; states?: ShipState[]; look?: Livery } | null;
+    const m = JSON.parse(modelText) as { ship: DesignShip; needs: ShipNeeds | null; style: string; seed?: number; overrides?: DesignOverrides; build?: BuildRecipe; states?: ShipState[]; look?: Livery; parts?: PartsPalette["parts"] } | null;
     const pk = shipsPack;
     if (!m || !pk) return null;
+    const palette = withParts(pk.palette, m.parts);
     const id = m.style && pk.styles[m.style] ? m.style : Object.keys(pk.styles)[0];
     const style = id ? pk.styles[id] : undefined;
     if (!id || !style) return null;
     try {
       if (!m.build && !m.needs) return null;
-      const build = m.build ?? fromLayout(designShip(m.ship, needsFrom(m.needs!, m.overrides ?? {}), id, style, m.seed ?? 1), m.ship, pk.palette).recipe;
-      const mesh = shipMesh(buildShape(build, pk.palette), { segments: 16, panel_m: 1 });
+      const build = m.build ?? fromLayout(designShip(m.ship, needsFrom(m.needs!, m.overrides ?? {}), id, style, m.seed ?? 1), m.ship, palette).recipe;
+      const mesh = shipMesh(buildShape(build, palette), { segments: 16, panel_m: 1 });
       // On the ground the drive is off and its radiators are stowed (fudge register, "The lander on the ground").
       const { radiators: _stowed, ...surfaces } = mesh.surfaces;
       void _stowed;
       const albedo: LanderShip["albedo"] = {};
       for (const [k, v] of Object.entries(style.skin?.surfaces ?? {})) albedo[k as keyof LanderShip["albedo"]] = v.albedo as [number, number, number];
-      const belly = bellyDown ? bellyShip(build, m.states ?? [], pk.palette) : null;
+      const belly = bellyDown ? bellyShip(build, m.states ?? [], palette) : null;
       const plate = belly
         ? { positions: belly.landed.places, normals: belly.landed.normals, indices: belly.landed.faces.plate }
         : { ...joined([surfaces.hull, surfaces.tanks]), albedo: albedo.hull?.[1] ?? LANDER_HULL_ALBEDO };
       const livery = throughAir ? standardLivery(craftName, plate, belly ? "belly" : "tail", m.look) : m.look;
       const recipe = build as unknown as BuildRecipe;
-      const { placed: laid } = placeBuild(recipe, pk.palette);
+      const { placed: laid } = placeBuild(recipe, palette);
       const own = belly ? [] : [...partLamps(laid), ...runningLights(laid, lightsSetting(recipe, laid))];
       return { ...(own.length ? { lamps: own } : {}), mesh: { ...mesh, surfaces }, albedo, library: pk.library, ...(belly ? { belly } : {}), ...(livery ? { livery } : {}) };
     } catch {
@@ -1246,7 +1254,7 @@
         const recipe = (m.build as unknown as BuildRecipe | undefined) ?? (m.ship && m.needs ? fromLayout(designShip(m.ship as unknown as DesignShip, needsFrom(m.needs as unknown as ShipNeeds, (m.overrides ?? {}) as DesignOverrides), id, style, m.seed ?? 1), m.ship as unknown as DesignShip, pk.palette).recipe : null);
         const albedo = Object.fromEntries(Object.entries(style.skin?.surfaces ?? {}).map(([k, v]) => [k, v.albedo]));
         const own = m.parts as unknown as PartsPalette["parts"] | undefined;
-        if (recipe) made = builtModel(recipe, own?.length ? { ...pk.palette, parts: [...pk.palette.parts, ...own] } : pk.palette, albedo);
+        if (recipe) made = builtModel(recipe, withParts(pk.palette, own), albedo);
       } catch {
         made = null;
       }

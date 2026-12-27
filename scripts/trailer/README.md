@@ -85,3 +85,5 @@ scripts/build-shell.sh
 node scripts/trailer/landing-film.mjs --out /tmp/look --width 960 --height 540 --every 100 --takes film,outside   # a quick look, 6 minutes on a software GPU
 node scripts/trailer/landing-film.mjs --gpu --channel chrome --out <project files>/sse4/trailer-library/landing-1 --width 3840 --height 2160
 ```
+
+`--ship sse.starship-parts.dunlin` flies another ship than the scene's own; the log lists the ships on offer.

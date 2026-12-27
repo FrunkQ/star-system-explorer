@@ -27,6 +27,12 @@ lines and interference; every Wireframe look must work.
 - Heights along the flight are round the curve, never over the site's level plane: 1,000 km out the two differ by 80 km.
 - Glowing meshes cast no shadow: mark them `userData.glows`.
 
+- A ship from a pack is built from that pack's own parts, which a seat does not have: `packParts` sends them with the
+  ship (`ship_model.parts`). Without them the 17 m Dunlin came down as one plate standing on its tail (27 Dec).
+- A tree whose crown holds the eye is not drawn (`crownHoldsEye`), or a camera that sinks with a craft into a jungle
+  sees one leaf.
+- Film at Quality Full: Light draws no plants. `scripts/trailer/landing-film.mjs` says the quality of every picture.
+
 ## Not done
 
 - The film plays on watching time. On the campaign's clock it waits for a landing to be a committed flight.

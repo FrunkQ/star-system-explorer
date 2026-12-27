@@ -315,10 +315,11 @@ export interface LandingShow {
   /**
    * The party's ship's own model on the ground (LR6b), when it is the lander: its numbers, the kernel's `ship_sums`
    * needs of it (SS1, asked by the GM, since a seat does not read the data sheet) and the design kept with the
-   * construct (`construct.design`: its base-ships style, remix seed and overrides, or its build). A seat draws the
+   * construct (`construct.design`: its base-ships style, remix seed and overrides, or its build), with the
+   * parts that build uses from a pack. A seat draws the
    * same ship from these.
    */
-  ship_model?: { ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json };
+  ship_model?: { ship: Json; needs: Json; style: string; seed?: number; overrides?: Json; build?: Json; states?: Json; look?: Json; parts?: Json };
 }
 
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
