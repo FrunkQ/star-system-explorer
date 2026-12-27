@@ -22,7 +22,7 @@
 
 ## Owed
 
-- USS Bradford's two crew wheels turn while its hull does not: needs a state that turns named parts (the attach thread builds it). Roots: `arm-1-1`, `arm-1-5`, `arm-2-3`, `arm-2-7`; the pods' floor is about 24 m out.
+- USS Bradford's crew wheels turn while its hull does not: add this once the attach thread's spinning sections are in main (its words, tried on the Bradford): `{"id":"turning","name":"Crew wheels turning","sections":[{"parts":["arm-1-1","arm-1-5"],"spin":{"felt_g":0.38,"axis":[1,0,0]}},{"parts":["arm-2-3","arm-2-7"],"spin":{"felt_g":0.38,"axis":[-1,0,0]}}]}` and a "still" state. Then drop `radius_m` from Phoenix, Polaris and the port: each room's own floor is measured.
 - A grown craft (`sse.assembly/1`) carries no states, so the history pack's own pictures of Phoenix and the port do not turn.
 - Goldilocks is our own hand-made rock. Alex, 26 December: use the app's generated asteroids, mined out, and nothing goes on the store until then. Waits for the digging tools (DG1) and for parts that wear a generated figure (the base maker's thread).
 - True on a real graphics card.
