@@ -63,6 +63,8 @@ export interface WeatherFrame {
   /** The light on level ground under a clear sky here, red, green, blue (the drawing's units). */
   daylight: readonly [number, number, number];
   ground_albedo: number;
+  /** The ground's own light where it is hot enough to glow, in the drawing's units: it lights the deck from below. */
+  ground_glow?: readonly [number, number, number] | null;
   /** Lightning here, and what drawing it takes (gpu-flash.ts); absent: none. */
   lightning?: { ask: FlashAsk; site_z: number; lux_per_unit: number; colour: readonly [number, number, number]; calm: boolean; time_s: number };
   /** The drawn ground's height (the site's frame), for the splashes; NaN where none is drawn. */
@@ -81,6 +83,8 @@ export interface WeatherGpu {
   through(c: Node<"vec3">, d: Node<"vec3">, dist: Node<"float">): Node<"vec3">;
   /** How much of a far thing along `d` the deck leaves to be seen (the stars). */
   clearAlong(d: Node<"vec3">): Node<"float">;
+  /** `d`, or the deck's far edge where `d` passes under it beyond the last of the ground. */
+  farEdge(d: N): N;
   /** The reflectance of wetted ground, and the light its film mirrors. */
   wetted(alb: Node<"vec3">): Node<"vec3">;
   /** How wet the ground lies, 0 to 1. */
@@ -137,6 +141,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
   const uFine = uniform(new Vector3(1e-3, 0, 0)); // the underside's own lumps: repeats a metre, and their drift
   const uBroad = uniform(new Vector3(1e-5, 0, 0)); // the tops' broad pattern: repeats a metre, and its drift
   const uDay = uniform(new Vector3(0, 0, 0)); // light on level ground under a clear sky
+  const uHot = uniform(new Vector3(0, 0, 0)); // the light of ground hot enough to glow
   const uRain = uniform(0); // extinction by drops, per m
   const uMurk = uniform(new Vector3(0, 0, 0)); // the light the drops scatter to the eye
   const uWet = uniform(0);
@@ -216,7 +221,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const air: N = texture(tables.texture, vec2(u, underUv.offset[1])).level(float(0)).xyz;
     const glow: N = texture(tables.texture, vec2(u, underUv.offset[1] + underUv.scale[1])).level(float(0)).xyz;
     const risen = smoothstep(uBase, uTop, uEyeZ);
-    return { hides, light: mix(below.add(lit).mul(air).add(uDay.mul(glow)), above.add(lit), risen) };
+    return { hides, light: mix(below.add(uHot.mul(float(1).sub(uSoaks)).mul(mix(float(0.75), float(0.35), smoothstep(float(0.02), float(0.2), abs(d.z)).mul(thick)))).add(lit).mul(air).add(uDay.mul(glow)), above.add(lit), risen) };
   };
   const through = (c: N, d: N, dist: N): N => {
     const deck = deckOn(d, dist);
@@ -227,6 +232,8 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     const high = mix(mix(c, glow, murk), deck.light, deck.hides);
     return select(uEyeZ.lessThan(uBase), low, high);
   };
+  /** A look past the last of the drawn ground from under the deck, as the deck's own far edge: nothing clear shows between the two. */
+  const farEdge = (d: N): N => select(uEyeZ.lessThan(uBase), vec3(d.x, d.y, max(d.z, float(2e-3))), d);
   const clearAlong = (d: N): N => {
     const deck = deckOn(d, float(1e7));
     return float(1).sub(deck.hides).mul(exp(uRain.negate().mul(between(slope(d), float(1e7), float(-1e6), uBase).len)));
@@ -378,6 +385,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
     airGlow,
     through,
     clearAlong,
+    farEdge,
     wetted,
     wet: uWet as unknown as Node<"float">,
     sheen,
@@ -414,6 +422,7 @@ export function createWeather(uEyeZ: Node<"float">, uSun: Node<"vec3">, tables: 
         uFine.value.set(per * Math.max(1, Math.round(fine / per)), w1(w!.wind[0], fine), w1(w!.wind[1], fine));
       }
       uDay.value.set(...f.daylight);
+      uHot.value.set(...((isTrue && f.ground_glow) || [0, 0, 0]));
       const lets = uSoaks.value;
       const ground: [number, number, number] = d && f.under ? f.under.ground : [lets, lets, lets];
       uBelow.value.set(...(d && f.under ? f.under.base : ([lets, lets, lets] as const)));

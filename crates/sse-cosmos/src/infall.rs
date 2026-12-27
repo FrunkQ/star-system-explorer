@@ -60,17 +60,28 @@ pub fn kms() -> f64 {
 /// Seconds in a billion years: the unit the orbits are followed in.
 pub const GYR: f64 = 1.0e9 * sse_core::sheet::YR_JULIAN;
 
+/// How companions of one range of mass fall in (Jiang, Cole, Sawala and Frenk
+/// 2015, doi:10.1093/mnras/stv053, table 2, their hosts of 10¹² M☉): what the
+/// blocks `sse.galaxy.infall_headlong_share` and `infall_speed_share` take.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Fall {
+    /// For companions under this share of the host's mass.
+    pub under: f64,
+    /// How strongly they lean to head-on falls (their B).
+    pub headlong: f64,
+    /// The spread of speeds, over the host's: its wings (γ), its round hump
+    /// (σ) and its middle (μ).
+    pub speed_wings: f64,
+    pub speed_round: f64,
+    pub speed: f64,
+}
+
 /// The processes' settings (in `SkyParams.satellites`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct OrbitParams {
-    /// Infall speed over the host's virial speed at infall, drawn uniformly
-    /// (Jiang, Cole, Sawala and Frenk 2015, MNRAS 448, 1674: the
-    /// distribution peaks near 1.2 with most between 0.9 and 1.4).
-    pub speed_range: [f64; 2],
-    /// Radial share of the infall velocity (v_r / v), drawn uniformly
-    /// (same source: infall orbits are mostly radial, few are circular).
-    pub radial_range: [f64; 2],
+    /// How companions fall in, lightest first.
+    pub falls: Vec<Fall>,
     /// Steps taken over the time a body spends near closest approach
     /// (pericentre distance over speed there). About 25 keeps leapfrog's
     /// energy error under a thousandth over a Hubble time (tested).
@@ -127,8 +138,19 @@ pub struct OrbitParams {
 impl Default for OrbitParams {
     fn default() -> Self {
         OrbitParams {
-            speed_range: [0.9, 1.4],
-            radial_range: [0.3, 1.0],
+            falls: [
+                (0.005, 0.049, 0.109, 0.077, 1.220),
+                (0.05, 1.044, 0.098, 0.073, 1.181),
+                (1.0e9, 2.878, 0.071, 0.091, 1.100),
+            ]
+            .map(|(under, headlong, speed_wings, speed_round, speed)| Fall {
+                under,
+                headlong,
+                speed_wings,
+                speed_round,
+                speed,
+            })
+            .to_vec(),
             steps_near_peri: 25.0,
             step_range_gyr: [1.0e-4, 0.01],
             slice_gyr: 0.25,
@@ -606,6 +628,63 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
+/// Where a rising law reaches the share `u` of the way from `lo` to `hi`.
+// plumbing: finds the place by halving.
+fn where_share(below: impl Fn(f64) -> f64, lo: f64, hi: f64, u: f64) -> f64 {
+    let (a, b) = (below(lo), below(hi));
+    let (mut lo, mut hi) = (lo, hi);
+    for _ in 0..40 {
+        let mid = 0.5 * (lo + hi);
+        if below(mid) < a + u * (b - a) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    0.5 * (lo + hi)
+}
+
+/// One law of the fall with everything but its first input fixed.
+fn of_first(law: Result<sse_physics::Law, String>, rest: &[f64]) -> impl Fn(f64) -> f64 {
+    let ins: Vec<Option<f64>> = core::iter::once(None)
+        .chain(rest.iter().map(|x| Some(*x)))
+        .collect();
+    let held = law
+        .and_then(|l| l.fixed(&ins))
+        .unwrap_or_else(|e| panic!("{e}"));
+    move |x| {
+        let mut out = [0.0];
+        held.run_into(&[x], &mut out)
+            .unwrap_or_else(|e| panic!("{e}"));
+        out[0]
+    }
+}
+
+/// A body's speed over the host's and the share of it that points at the
+/// middle, from two unit draws, for its mass over the host's.
+fn drawn(op: &OrbitParams, ratio: f64, u: [f64; 2]) -> [f64; 2] {
+    let row = op
+        .falls
+        .iter()
+        .find(|r| ratio < r.under)
+        .or(op.falls.last())
+        .expect("the pack lists how companions fall in");
+    let width = sse_physics::run("sse.gas.voigt_width", &[row.speed_round, row.speed_wings])
+        .unwrap_or_else(|e| panic!("{e}"));
+    let slower = of_first(
+        sse_physics::law("sse.galaxy.infall_speed_share"),
+        &[row.speed, width[0], width[1]],
+    );
+    let gentler = of_first(
+        sse_physics::law("sse.galaxy.infall_headlong_share"),
+        &[row.headlong],
+    );
+    [
+        where_share(slower, 0.5, 2.0, u[0]),
+        where_share(gentler, 0.0, 1.0, u[1]),
+    ]
+}
+
 /// Place a body at infall: on the host's r200 at that time, in the
 /// direction (`u_cos`, `u_phi`), moving inward at `u_speed` of the host's
 /// virial speed with `u_radial` choosing the radial share and `u_turn` the
@@ -631,8 +710,8 @@ pub fn infall(
     let phi = 2.0 * m::PI * u[1];
     let n = [sin_t * m::cos(phi), sin_t * m::sin(phi), cos_t];
     let pos = [n[0] * r200, n[1] * r200, n[2] * r200];
-    let v = v200 * kms() * (op.speed_range[0] + (op.speed_range[1] - op.speed_range[0]) * u[2]);
-    let rad = op.radial_range[0] + (op.radial_range[1] - op.radial_range[0]) * u[3];
+    let [speed, rad] = drawn(op, mass_msun / host_mass_at_infall.max(1.0), [u[2], u[3]]);
+    let v = v200 * kms() * speed;
     let side = m::sqrt((1.0 - rad * rad).max(0.0));
     // Two directions at right angles to n.
     let e1 = if n[2].abs() < 0.9 {

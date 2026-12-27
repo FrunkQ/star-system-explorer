@@ -163,7 +163,7 @@ export function typeLight(f: GalaxyTypeFacts, x: number, y: number, sc: DiscScar
   }
   // GE7: a splash's ring and its emptied middle, and a side left heavier.
   const gather = sc ? ringsAt(sc, r) : 1;
-  if (sc) disc *= brightnessAt(sc, r, Math.atan2(Y, X));
+  if (sc) disc *= brightnessAt(sc, r, Math.atan2(Y, X), true);
   // Young stars: knots where the gas is, on the arms of a spiral, anywhere in the disc of a lumpy galaxy.
   const share = youngShare(f.stellar_mass_msun, f.sfr_msun_yr);
   let young = 0;

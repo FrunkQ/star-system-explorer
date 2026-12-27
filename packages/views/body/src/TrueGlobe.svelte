@@ -10,9 +10,10 @@
   import { untrack } from "svelte";
   import { trueRoughAirs } from "./true-store.ts";
   import { trueLook, starsBehind, skyDome, domeFor, longGain, createStage, type Stage, type StageCamera, type StageScene, type SmallFigure, type Vec3 } from "../../../renderer/src/index.ts";
-  import { skyStore, type KeptSky, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { faceUnder, skyStore, type KeptSky, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { fromSystemScene, placedBodies } from "../../system-3d/src/bodies.ts";
   import { onTrue, trueAirs, trueRough, trueSurfaces } from "./true-store.ts";
+  import { thenLook, wantThen } from "./true-then.ts";
   import { cameraFrom, globeAxes } from "./true-globe-camera.ts";
 
   let {
@@ -51,12 +52,19 @@
     const k = key;
     return onTrue(k, () => version++);
   });
+  // At a look ahead's date it wears that date's face (true-then.ts), read as the slider comes to rest.
+  $effect(() => {
+    const [at, a] = [scene, address];
+    untrack(() => wantThen(ctx, at, a));
+  });
   const look = $derived.by(() => {
     void version;
+    const then = thenLook(scene, address);
+    if (then) return { surface: then.surface, air: then.air, date: then.date };
     const t = trueSurfaces.get(key);
     // The full face once it has come; until then the quick coarse one (readRoughWorld), bare of air.
-    if (t && typeof t !== "string") return { surface: t, air: trueAirs.get(key) ?? null };
-    return { surface: trueRough.get(key) ?? null, air: null };
+    if (t && typeof t !== "string") return { surface: t, air: trueAirs.get(key) ?? null, date: undefined };
+    return { surface: trueRough.get(key) ?? null, air: null, date: undefined };
   });
 
   // The world's axes and where its star is, in the system's frame (the scene's `orbit.axes`, else its tilt as the main
@@ -182,7 +190,7 @@
   });
 </script>
 
-<canvas class="true-globe" bind:this={canvas} data-true-globe={look.surface ? "drawn" : "waiting"} style:width="{size}px" style:height="{size}px"></canvas>
+<canvas class="true-globe" bind:this={canvas} data-true-globe={look.surface ? "drawn" : "waiting"} data-true-date={look.date ?? "now"} data-true-wanted={faceUnder(scene.worlds_then?.[address])?.key ?? "now"} style:width="{size}px" style:height="{size}px"></canvas>
 
 <style>
   /* A square of black space with its sky's stars, as the Body screen draws it (Alex, 2 Dec): cut round, the space a

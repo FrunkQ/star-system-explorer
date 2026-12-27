@@ -20,6 +20,7 @@ use sse_core::cbor::Value;
 use sse_core::math as m;
 use sse_core::quantity::consts::AU;
 use sse_core::{Address, ContentHash};
+use sse_resolve::books::BOOKS_PAGE;
 use std::collections::BTreeMap;
 
 pub const REQUEST: &str = "time.request";
@@ -106,6 +107,24 @@ fn derived(
     }
     for e in &run.events {
         out.push((e.age_myr_time(sp), 0, named(e, sp, request_id)?));
+    }
+    if !run.books.is_empty() {
+        let at = req.now();
+        out.push((
+            at,
+            2,
+            EventBody {
+                kind: BOOKS_PAGE.into(),
+                subject: vec![addr(&sp.system)?],
+                occurred_at: at,
+                activated_at: at,
+                recognised_at: SessionStamp(0),
+                causes: vec![request_id],
+                payload: run.books.payload(),
+                evidence: Evidence::Derived,
+                publisher: publisher(),
+            },
+        ));
     }
     // Named transitions before the snapshot at the same instant; stable otherwise.
     out.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
@@ -196,6 +215,13 @@ fn moons_of<'s>(sp: &'s SystemSpec, planet: &'s str) -> impl Iterator<Item = &'s
         .flat_map(|p| p.moons.iter())
 }
 
+impl Request {
+    /// The date the look-ahead starts from.
+    fn now(&self) -> UniverseTime {
+        universe_time(&self.system, self.system.age_myr)
+    }
+}
+
 impl TimeEvent {
     fn age_myr_time(&self, sp: &SystemSpec) -> UniverseTime {
         universe_time(sp, self.age_myr)
@@ -280,7 +306,7 @@ pub fn look_ahead(
     let label = format!("age {} to {:.0} Myr", req.system.name, req.target_myr);
     let branch = ch.branch(&label);
     let first = ch.next_stamp().0;
-    let now = universe_time(&req.system, req.system.age_myr);
+    let now = req.now();
     let r = request_event(ch, &req, first, now)?;
     let rid = ch.branch_append(&branch, r).map_err(|e| format!("{e:?}"))?;
     for e in derived(&req, &run, rid, first + 1)? {
@@ -298,7 +324,7 @@ pub fn look_ahead(
 /// not a per-system fact.
 pub fn commit(ch: &mut Chronicle, la: &LookAhead) -> Result<ContentHash, String> {
     let sp = &la.request.system;
-    let now = universe_time(sp, sp.age_myr);
+    let now = la.request.now();
     ch.commit(
         &la.branch,
         now,

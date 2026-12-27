@@ -3144,9 +3144,10 @@ pub enum Request {
     /// reasons. A world with no land life answers so at once, with no tiles,
     /// before any survey. `suppose` true asks what would grow if life had
     /// reached the land (a what-if, marked as one; a fixture has no history,
-    /// so it answers only so). `starlight` and `sea_left` ask for another
-    /// date of its star's life: the same plants under that light, with the
-    /// world's temperature there (`then`). Read only.
+    /// so it answers only so). `starlight`, `sea_left`, `air_left` and
+    /// `steam_pa` ask for another date of its star's life: the same plants
+    /// under that light and sky, with the world's temperature there (`then`).
+    /// Read only.
     #[op(
         heavy,
         reads,
@@ -3189,6 +3190,15 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         sea_left: Option<f64>,
+        /// The share of its air still there at that date, 0 to 1, steam not
+        /// counted. Left out: all.
+        #[serde(default)]
+        #[ts(optional)]
+        air_left: Option<f64>,
+        /// The weight of the steam overhead at that date, Pa. Left out: none.
+        #[serde(default)]
+        #[ts(optional)]
+        steam_pa: Option<f64>,
     },
     /// GU3's ground character (Site level): survey a world as
     /// `survey_surface` does (a `fixture`, or a `body` of an adopted `system`
@@ -3397,6 +3407,21 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         register: Option<bool>,
+        /// The climate (its zones, winds and warmth) as it is at another date
+        /// of its star's life; the four are `read_living_cover`'s. The ground
+        /// is today's, a dried sea's floor bare. Left out: as now.
+        #[serde(default)]
+        #[ts(optional)]
+        starlight: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        sea_left: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        air_left: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        steam_pa: Option<f64>,
     },
     /// The open universe's systems: every `<root>/sys:*` with facts, where it
     /// came from (`v3`, `formation` or `facts`), its name and adopt event.
@@ -7013,6 +7038,11 @@ pub enum Response {
         horizon_myr: f64,
         events: Vec<FateEvent>,
         snapshots: Vec<FateSnapshot>,
+        /// TP11: every world of the system at each snapshot, its light, warmth
+        /// and air; absent when the universe holds no record of them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(as = "Option<Vec<FateClimate>>", optional)]
+        climates: Vec<FateClimate>,
         work_units: u32,
     },
     /// `import_v3`: `facts` maps address to field to `{value, evidence}`;
@@ -8681,6 +8711,7 @@ pub struct FateEvent {
 
 /// BV4: a look-ahead's star, planets and steps are the time crate's own
 /// shapes, one type from the ageing run to the screen.
+pub use crate::world_date::FateClimate;
 pub use sse_time::epoch::{PlanetNow as FatePlanet, Snapshot as FateSnapshot, StarNow as FateStar};
 
 /// A pack stack change recorded in the open universe.

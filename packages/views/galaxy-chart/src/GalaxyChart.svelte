@@ -134,18 +134,18 @@
   });
   // A chart read without its light reads it once, for this chart and its edits: at once when True shows, and behind
   // the drawn chart when the galaxy has taken others in, whose torn stars the chart marks (GE3b).
-  let lightFor = "";
+  // Asked by the chart itself: a ring picked on arrival asks for the chart again, and that second one needs its own.
+  let lightFor: { chart: GalaxyChart; lit: boolean } | null = null;
   $effect(() => {
     const c = chart;
     const lit = shownView.style === "true";
     if (!c || c.light || !ctx.session.galaxyLight || !(lit || (!turned && (c.assembly?.stellar_halo_msun ?? 0) > 0))) return;
     const g = gen;
-    const key = `${g}|${c.halo}|${c.at_gyr}|${lit}`;
-    if (lightFor === key) return;
-    lightFor = key;
+    if (lightFor?.chart === c && lightFor.lit === lit) return;
+    lightFor = { chart: c, lit };
     const ed = untrack(() => preview);
     void ctx.session.galaxyLight(c, ed ?? undefined, !lit).then((l) => {
-      if (g !== gen || chart !== c) return;
+      if (!l || g !== gen || chart !== c) return;
       chart = { ...c, light: l };
     });
   });
@@ -413,11 +413,11 @@
               <circle class="green" cx={f.cx} cy={f.cy} r={((green.habitable[0] + green.habitable[1]) / 2) * f.k} stroke-width={(green.habitable[1] - green.habitable[0]) * f.k} />
               {#each green.habitable as edge, i (i)}<circle class="greenedge" cx={f.cx} cy={f.cy} r={edge * f.k} />{/each}
             {/if}
-            {#each chart.arms as a, i (i)}<path class="arm" d={armPath(a, f)} style="stroke-width: {1 + chart.arm_contrast * 4}" />{/each}
+            {#each chart.arms as a, i (i)}<path class="arm" d={armPath(a, f)} style="stroke-width: {1 + (chart.arm_strengths?.[i] ?? chart.arm_contrast) * 4}" />{/each}
             <GalaxyScars {chart} frame={f} />
             {#if torn}<TornStars marks={tornOnDisc!} />{/if}
             {#if chart.barred}<line class="barline" x1={f.cx - chart.disc_kpc * f.k} y1={f.cy} x2={f.cx + chart.disc_kpc * f.k} y2={f.cy} />{/if}
-            {#if edgesOn}{#each chart.rings.filter((_, i) => i % 4 === 3) as g, i (i)}<circle class="hud-edge" cx={f.cx} cy={f.cy} r={g.outer_kpc * f.k} data-hud-edge />{/each}{/if}
+            {#if edgesOn}{#each chart.rings.filter((g, i) => i % 4 === 3 && g.inner_kpc < f.outer_kpc) as g, i (i)}<circle class="hud-edge" cx={f.cx} cy={f.cy} r={g.outer_kpc * f.k} data-hud-edge />{/each}{/if}
             {#if sunPathOn && chart.sun_radius_kpc > 0}<circle class="hud-sun" cx={f.cx} cy={f.cy} r={chart.sun_radius_kpc * f.k} data-hud-sun><title>The Sun's orbit round the centre, {chart.sun_radius_kpc.toFixed(1)} kpc</title></circle>{/if}
             <circle class="sun" cx={f.cx + chart.sun_radius_kpc * f.k} cy={f.cy} r="4"><title>Where the disc's stars and dust are most like the Sun's surroundings</title></circle>
             {#if ring}<circle class="pick" cx={f.cx} cy={f.cy} r={ring.radius_kpc * f.k} />{/if}

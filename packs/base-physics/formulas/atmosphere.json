@@ -1082,6 +1082,402 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.atmosphere.energy_limited_loss",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "xuv_flux",
+     "letter": "F"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "loss",
+     "letter": "q"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "params": [
+    {
+     "param": "efficiency",
+     "letter": "eps",
+     "default": 0.3,
+     "range": [
+      0.01,
+      1.0
+     ],
+     "description": "share of the absorbed energy that lifts gas out (Luger and Barnes 2015: 0.15 to 0.30, the high end for hydrogen from water)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "checks": [
+    {
+     "port": "xuv_flux",
+     "min": 0,
+     "says": "XUV light is negative"
+    }
+   ],
+   "references": [
+    "Luger, R. and Barnes, R. 2015, Astrobiology 15, 119: eqs. 2 and 5: energy-limited escape; section 3.2: the efficiency. https://arxiv.org/abs/1411.7412"
+   ],
+   "shown": "q = ε π F R³ / (G M)",
+   "equation": {
+    "name": "How fast a star's harshest light can drive a world's hydrogen off",
+    "formula": "q = eps * pi * F * R ^ 3 / (G * M)",
+    "inputs": {
+     "F": {
+      "kind": "planet.xuv_flux",
+      "unit": "W m-2",
+      "name": "X-ray and far-ultraviolet light on the world"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius"
+     },
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "eps": {
+      "kind": "model.escape_efficiency",
+      "unit": "1",
+      "name": "share of the energy that lifts gas out"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "atmosphere.escape_rate",
+      "unit": "kg s-1",
+      "name": "hydrogen lost to space a second, at most"
+     }
+    },
+    "source": {
+     "text": "Luger, R. and Barnes, R. 2015, Astrobiology 15, 119",
+     "url": "https://arxiv.org/abs/1411.7412",
+     "where": "eqs. 2 and 5: energy-limited escape; section 3.2: the efficiency"
+    },
+    "explain": {
+     "curious": "Harsh starlight splits steam high in the sky, and the hydrogen boils away into space. It takes a world like Earth a billion years or more to lose an ocean this way.",
+     "science": "Energy-limited escape: the XUV power the world's disc takes in, times an efficiency, over the depth of its gravity well. An upper bound; diffusion may slow it. Oxygen stays behind below 40 times the XUV that Earth gets (their eq. 9)."
+    },
+    "examples": [
+     {
+      "F": 0.0046,
+      "R": 6400000.0,
+      "M": 6e+24,
+      "eps": 0.3,
+      "q": 2837.996836432402
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.wind_stripped",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wind_mass",
+     "letter": "dM"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "distance",
+     "letter": "a"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "stripped",
+     "letter": "m"
+    }
+   ],
+   "params": [
+    {
+     "param": "entrainment",
+     "letter": "alpha",
+     "default": 0.03,
+     "range": [
+      0.001,
+      1.0
+     ],
+     "description": "how much air the passing wind drags off for each kilogram that meets the world (Cantó and Raga 1991, in the laboratory: 0.03; Zendejas et al. 2010 try 0.01 to 0.3)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "distance",
+     "says": "distance"
+    }
+   ],
+   "checks": [
+    {
+     "port": "wind_mass",
+     "min": 0,
+     "says": "the mass shed is negative"
+    }
+   ],
+   "references": [
+    "Zendejas, J., Segura, A. and Raga, A. C. 2010, Icarus 210, 539: eqs. 2 and 3, integrated over the mass the star sheds. https://arxiv.org/abs/1006.0021"
+   ],
+   "shown": "m = α ΔM (R/a)² / 2",
+   "equation": {
+    "name": "How much air a star's wind drags off a world as it blows past",
+    "formula": "m = alpha * dM * (R / a) ^ 2 / 2",
+    "inputs": {
+     "dM": {
+      "kind": "star.mass_shed",
+      "unit": "kg",
+      "name": "mass the star sheds in its wind"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius"
+     },
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "distance from the star"
+     },
+     "alpha": {
+      "kind": "model.wind_entrainment",
+      "unit": "1",
+      "name": "air dragged off for each kilogram of wind"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "atmosphere.stripped_mass",
+      "unit": "kg",
+      "name": "air dragged off"
+     }
+    },
+    "source": {
+     "text": "Zendejas, J., Segura, A. and Raga, A. C. 2010, Icarus 210, 539",
+     "url": "https://arxiv.org/abs/1006.0021",
+     "where": "eqs. 2 and 3, integrated over the mass the star sheds"
+    },
+    "explain": {
+     "curious": "A dying star blows half of itself away as wind. A world close by stands in that gale for a hundred million years, and it scours the sky down to bare rock.",
+     "science": "A turbulent mixing layer over the leading face takes up α ρ v of air per unit area (Cantó and Raga 1991); with the wind's own mass flux that is α ΔM R²/2a², whatever its speed. No magnetic field is counted."
+    },
+    "examples": [
+     {
+      "dM": 9e+29,
+      "R": 6400000.0,
+      "a": 240000000000.0,
+      "alpha": 0.03,
+      "m": 9.6e+18
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.light_driven_loss",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "xuv_flux",
+     "letter": "F"
+    },
+    {
+     "port": "escape_velocity",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "loss",
+     "letter": "q"
+    }
+   ],
+   "params": [
+    {
+     "param": "earth_escape",
+     "letter": "vE",
+     "default": 11186.0,
+     "range": [
+      1000.0,
+      100000.0
+     ],
+     "description": "escape speed of the world the light is measured against, m/s: Earth's"
+    },
+    {
+     "param": "onset",
+     "letter": "F0",
+     "default": 0.587,
+     "range": [
+      0.001,
+      100.0
+     ],
+     "description": "the harsh light at which such a world's air starts to pour away, W/m²: 126.5 times Earth's 0.00464 today (Ji et al. 2025, table 1)"
+    },
+    {
+     "param": "onset_slope",
+     "letter": "n",
+     "default": 4.2,
+     "range": [
+      0.0,
+      10.0
+     ],
+     "description": "how the onset climbs with the escape speed: the line through Ji et al. 2025's four worlds, 0.11 to 5.9 Earth masses"
+    },
+    {
+     "param": "onset_loss",
+     "letter": "q0",
+     "default": 2.8e-10,
+     "range": [
+      1e-13,
+      1e-06
+     ],
+     "description": "what leaves each square metre a second at the onset, kg: the middle of their four worlds, 1.6 to 6.3e-10"
+    },
+    {
+     "param": "most",
+     "letter": "top",
+     "default": 10.0,
+     "range": [
+      1.0,
+      1000.0
+     ],
+     "description": "how many times the onset's loss it grows to before the air's own glow carries the rest of the heat away (their range: 10 for Earth, or 100 at the outside)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "escape_velocity",
+     "says": "escape velocity"
+    }
+   ],
+   "checks": [
+    {
+     "port": "xuv_flux",
+     "min": 0,
+     "says": "XUV light is negative"
+    }
+   ],
+   "references": [
+    "Ji, X., Chatterjee, R. D., Coy, B. P. and Kite, E. S. 2025, The Cosmic Shoreline Revisited, ApJ: table 1 and section II.3.3: loss of nitrogen airs in three regimes. https://arxiv.org/abs/2504.19872",
+    "Chatterjee, R. D. and Pierrehumbert, R. T. 2024, Novel physics of escaping secondary atmospheres may shape the cosmic shoreline: the onset and the glow that caps it. https://arxiv.org/abs/2412.05188"
+   ],
+   "shown": "q = 0 below F_on, else q₀ min(F/F_on, 10); F_on = F₀ (v/v⊕)^4.2",
+   "equation": {
+    "name": "How fast a star's harsh light drives off a world's air",
+    "formula": "Fon = F0 * (v / vE) ^ n\nq = if F < Fon then 0 * q0 else q0 * min(F / Fon, top)",
+    "inputs": {
+     "F": {
+      "kind": "planet.xuv_flux",
+      "unit": "W m-2",
+      "name": "X-ray and far-ultraviolet light on the world"
+     },
+     "v": {
+      "kind": "body.escape_velocity",
+      "unit": "m s-1",
+      "name": "escape velocity"
+     },
+     "vE": {
+      "kind": "model.earth_escape",
+      "unit": "m s-1",
+      "name": "Earth's escape speed"
+     },
+     "F0": {
+      "kind": "model.air_loss_onset",
+      "unit": "W m-2",
+      "name": "light at which Earth's air would start to go"
+     },
+     "n": {
+      "kind": "model.air_loss_onset_slope",
+      "unit": "1",
+      "name": "slope with the escape speed"
+     },
+     "q0": {
+      "kind": "model.air_loss_at_onset",
+      "unit": "kg m-2 s-1",
+      "name": "loss at the onset"
+     },
+     "top": {
+      "kind": "model.air_loss_most",
+      "unit": "1",
+      "name": "most times the onset's loss"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "atmosphere.air_loss_rate",
+      "unit": "kg m-2 s-1",
+      "name": "air lost to space a second from each square metre"
+     }
+    },
+    "source": {
+     "text": "Ji, X. et al. 2025, The Cosmic Shoreline Revisited",
+     "url": "https://arxiv.org/abs/2504.19872",
+     "where": "table 1: nitrogen airs of 0.11, 1, 1.76 and 5.9 Earth masses"
+    },
+    "explain": {
+     "curious": "Air is safe under gentle starlight. Turn up the X-rays far enough and it stops leaking and starts to pour: small worlds go first, and an air like Earth's lasts under a million years.",
+     "science": "Heavy airs (nitrogen, carbon dioxide) stay hydrostatic until the XUV passes an onset set by how deeply the world holds them, then flow out in proportion to it until atomic line cooling caps the flow. Hydrostatic leaking below the onset, some 1e-13 kg/m²/s or less, is taken as none. The line passes within a factor 2.5 of each of the four modelled worlds."
+    },
+    "examples": [
+     {
+      "F": 1.856,
+      "v": 11186.0,
+      "vE": 11186.0,
+      "F0": 0.587,
+      "n": 4.2,
+      "q0": 2.8e-10,
+      "top": 10.0,
+      "q": 8.853151618398639e-10
+     },
+     {
+      "F": 0.0046,
+      "v": 11186.0,
+      "vE": 11186.0,
+      "F0": 0.587,
+      "n": 4.2,
+      "q0": 2.8e-10,
+      "top": 10.0,
+      "q": 0.0
+     }
+    ]
+   }
   }
  ]
 }

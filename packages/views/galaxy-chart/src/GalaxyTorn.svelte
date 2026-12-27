@@ -4,12 +4,12 @@
 -->
 <script lang="ts">
   import { tornPaths, tornReach, type TornStars as Torn } from "../../../renderer/src/index.ts";
-  import { sayNumber, sci, type GalaxyChart } from "../../../ui-contract/src/index.ts";
+  import { discEdge, sayNumber, sci, type GalaxyChart } from "../../../ui-contract/src/index.ts";
   import TornStars from "./TornStars.svelte";
 
   let { chart, torn }: { chart: GalaxyChart; torn: Torn } = $props();
   const W = 250;
-  const outer = $derived(chart.rings.at(-1)?.outer_kpc ?? chart.disc_kpc * 5);
+  const outer = $derived(discEdge(chart.rings) ?? chart.disc_kpc * 5);
   const reach = $derived(tornReach(torn, outer));
   const f = $derived({ cx: W / 2, cy: W / 2, k: W / 2 / reach, outer_kpc: reach });
   const from = $derived(new Set(torn.of.map((s) => s.from)).size);

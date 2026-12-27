@@ -6,6 +6,7 @@
 // only looks a direction up and paints. Shared by the Body screen's map and the globe's climate-zone layer.
 
 import { COVERS, direction, faceOf, naturalDirection, sampleColour, sampleNatural, type Globe } from "./globe.ts";
+import type { Landmark } from "./landing.ts";
 
 /** One climate area as the survey lists it: its id, plain label, the rule it met, and its share of the land. */
 export interface ZoneArea {
@@ -35,6 +36,19 @@ export interface ZoneMap {
   codes: string;
   areas: ZoneArea[];
   extremes: ClimateExtreme[];
+}
+
+/**
+ * The map's places at another date: the ground's own keep their names, and the climate's extremes are that date's
+ * (`zones`), not the ones the register was read with.
+ */
+export function placesThen(places: readonly Landmark[], zones: Pick<ZoneMap, "extremes"> | null | undefined): Landmark[] {
+  const now = new Map(places.map((p) => [p.id, p]));
+  const then = (zones?.extremes ?? []).map((x): Landmark => {
+    const was = now.get(x.id);
+    return { address: "", kind: "climate", extent_km: 0, original_name: x.name, remarkable: [x.name.toLowerCase()], ...was, id: x.id, lat_deg: x.lat_deg, lon_deg: x.lon_deg, cause: x.because, ...(x.height_m === undefined ? {} : { height_m: x.height_m }) };
+  });
+  return [...places.filter((p) => !p.id.startsWith("climate@")), ...then];
 }
 
 /** The overlays the planet map can lay on, in the order its switches show. */

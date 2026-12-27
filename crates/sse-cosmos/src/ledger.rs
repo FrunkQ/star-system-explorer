@@ -90,12 +90,12 @@ pub struct Ledger {
 /// What a halo of `mass` holds today, as shares of its mass: its galaxy by
 /// the quick estimate, the rest of its share of ordinary matter hot.
 // plumbing: a subtraction, so that each halo closes.
-fn held(es: &Estimates, c: &Cosmology, mass: f64, z_half: f64) -> Ordinary {
+fn held(es: &Estimates, c: &Cosmology, mass: f64, z_half: f64, spin: f64) -> Ordinary {
     let fb = c.p.omega_b / c.p.omega_m;
     let half = 1.0 / (1.0 + z_half);
-    let g = es.at(mass, half, 1.0);
+    let g = es.at(mass, half, spin, 1.0);
     let inside = g.stars + g.gas + g.black_hole;
-    let thrown_out = es.thrown_out(mass, half).min((fb - inside).max(0.0));
+    let thrown_out = es.thrown_out(mass, half, spin).min((fb - inside).max(0.0));
     Ordinary {
         stars: g.stars,
         cold_gas: g.gas,
@@ -138,7 +138,7 @@ pub fn cell(hs: &Haloes, es: &Estimates, lp: &LedgerParams, idx: [i64; 3]) -> Le
     let fb = c.p.omega_b / c.p.omega_m;
     let mut ord = Ordinary::default();
     for h in &cell.haloes {
-        ord.add(&held(es, c, h.mass, h.z_half), h.mass);
+        ord.add(&held(es, c, h.mass, h.z_half, h.spin), h.mass);
     }
     // Below the catalogue floor, by the same conditional mass function.
     let lo = m::ln(lp.floor_low_msun);
@@ -168,9 +168,9 @@ pub fn cell(hs: &Haloes, es: &Estimates, lp: &LedgerParams, idx: [i64; 3]) -> Le
             let x = gal + (f64::from(k) + 0.5) * dx;
             let mm = m::exp(x);
             let mass_in = conditional_dn_dlnm(c, mm, 0.0, cell.delta_l) * mm * dx * volume * scale;
-            // One of the usual age for its mass.
+            // One of the usual age for its mass, turning as most do.
             let z_half = Supply::average(c, mm).z_when(0.5);
-            ord.add(&held(es, c, mm, z_half), mass_in);
+            ord.add(&held(es, c, mm, z_half, hs.params.spin_median), mass_in);
         }
     }
     let halo_baryons = ord.stars + ord.cold_gas + ord.hot_gas + ord.thrown_out + ord.black_holes;
