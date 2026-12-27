@@ -79,12 +79,12 @@
     ahead = r.result;
     at = showEnd ? Math.max(0, r.result.snapshots.length - 1) : 0;
   }
-  /** For a film (scripts/trailer/ground-ages.mjs, the event `sse-film-between`): the same run with so many more dates between each two of these steps. */
+  /** For a film (scripts/trailer/ground-ages.mjs, the event `sse-film-between`): the same run with so many more dates between each two of these steps; `ease` over 1 crowds them to the span's start. */
   function between(e: Event) {
     const steps = ahead?.snapshots ?? [];
-    const spans = (e as CustomEvent<readonly (readonly [number, number, number])[]>).detail;
+    const spans = (e as CustomEvent<readonly (readonly [number, number, number, number?])[]>).detail;
     const age = (i: number) => steps[i]!.age_myr * 1e6 * constant("yr_julian");
-    void run(false, spans.flatMap(([from, to, more]) => Array.from({ length: Math.max(0, Math.min(to, steps.length - 1) - from) }, (_, k) => from + k).flatMap((i) => Array.from({ length: more }, (_, n) => age(i) + ((age(i + 1) - age(i)) * (n + 1)) / (more + 1)))));
+    void run(false, spans.flatMap(([from, to, more, ease = 1]) => Array.from({ length: Math.max(0, Math.min(to, steps.length - 1) - from) }, (_, k) => from + k).flatMap((i) => Array.from({ length: more }, (_, n) => age(i) + (age(i + 1) - age(i)) * ((n + 1) / (more + 1)) ** ease))));
   }
   let panel = $state<HTMLElement | null>(null);
   $effect(() => {

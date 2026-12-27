@@ -59,6 +59,12 @@ them moves every grown world and the core golden, so it goes with "air that ages
 `diffusion_limited_escape` is one block that life and this both call. `atmos.rs` `escape_flux` keeps a limit of its own, with
 a number no paper read supports (the reference check, 26 Dec); it goes the same way.
 
+**The film from the ground, 27 Dec.** A moving sea kept the picture from ever coming to rest, so no film picture had its edges
+smoothed: while a film steps the clocks nothing moves between its pictures, and each rests (`ground-ages.mjs --sharp`). The
+ground was laid again only for a thousandth of the sea, metres of depth, so a beach lost its sea in one jump: it is now a few
+centimetres. The stars and a dying star's cloud stopped at the level line while the land's far edge stands below it, a dark
+strip: all the sky now ends where the star's disc does (`overLand`).
+
 **What the next package needs.** One kernel answer to "this world at this date" (Alex, 21:26: "yes to all", question 5): the
 accounts' sea, air, gases and warmth, which today only `read_living_cover` gives, read by the card, the globe, the climate
 and the ground alike.

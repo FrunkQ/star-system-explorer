@@ -60,6 +60,8 @@ test("what a world still holds is its accounts', and the page says where it has 
 
 test("the ground is laid again only when it could differ", () => {
   const at = (w: object) => growsKey({ starlight: 1, sea_left: 1, air_left: 1, steam_pa: 0, ...w });
+  // Somebody on a shore sees a sea fall by a few centimetres: a ten-thousandth of it is a new ground.
+  assert.notEqual(at({ sea_left: 0.9999 }), at({ sea_left: 0.9998 }));
   assert.equal(growsKey(null), "");
   assert.equal(at({ starlight: 1.003 }), "", "a hair more light is today");
   assert.equal(at({ starlight: 5, sea_left: 0 }), "dry");
@@ -69,5 +71,5 @@ test("the ground is laid again only when it could differ", () => {
   assert.deepEqual(growsUnder("dry"), { starlight: 1, sea_left: 0, air_left: 1, steam_pa: 0 });
   const back = growsUnder(at({ starlight: 1.31, sea_left: 0.8512, air_left: 0.9, steam_pa: 123456 }))!;
   assert.ok(Math.abs(back.starlight / 1.31 - 1) < 0.011, JSON.stringify(back));
-  assert.deepEqual([back.sea_left, back.air_left, back.steam_pa], [0.851, 0.9, 120000]);
+  assert.deepEqual([back.sea_left, back.air_left, back.steam_pa], [0.8512, 0.9, 120000]);
 });

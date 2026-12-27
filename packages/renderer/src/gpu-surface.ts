@@ -426,7 +426,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uReach = uniform(20e3); // the view tables' slices reach this far, m
   const uRate = uniform(0); // the slices are kept over this extinction, per m (ViewTables.rate)
   const uSkyK = uniform(0); // and the sky over this
-  const uSkyLow = uniform(-0.01); // the sine of the lowest line the star's disc shows on
+  const uSkyLow = uniform(-0.01); // the sine of the lowest line anything in the sky shows on
+  // The land's far edge stands below the level line (the world curves away), so the sky reaches down to it: cut at the
+  // level line, the stars and a dying star's cloud left a dark strip along the horizon.
+  const overLand = (d: Node<"vec3">): Node<"float"> => select(d.z.lessThan(uSkyLow), float(0), float(1));
   const uPeak = uniform(new Vector3(1, 1, 1)); // and each light table over its largest entry (gas, grain, many times)
   /** A shared table (air-tables.ts) read at a share, 0 to 1, across and up it. */
   const tableAt = (t: AirTable, x: Node<"float">, y: Node<"float">) => {
@@ -543,7 +546,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // As three.js's sphere lays its UVs (sky-dome.ts `domeDir`).
     const uv = vec2(fract(atan(z, x.negate()).div(2 * Math.PI)), float(1).sub(acos(clamp(y, -1, 1)).div(Math.PI)));
     const T = transAt(uEyeZ, max(d.z, float(0.02)));
-    return farNode.sample(uv).level(float(0)).xyz.mul(T).mul(uFarK).mul(select(d.z.lessThan(0), float(0), float(1)));
+    return farNode.sample(uv).level(float(0)).xyz.mul(T).mul(uFarK).mul(overLand(d));
   };
   // The shell a dying star threw off (GpuDraw.shell): the Light mechanism's own picture of it, taken from where the world
   // stands into two cubes, in the space view's frame.
@@ -593,7 +596,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     });
     const [p, q] = [seen[0]!, seen[1]!];
     const T = transAt(uEyeZ, max(d.z, float(0.02)));
-    return p.light.mul(p.weight).add(q.light.mul(q.weight)).div(p.weight.add(q.weight)).mul(T).mul(uShellK).mul(select(d.z.lessThan(0), float(0), float(1)));
+    return p.light.mul(p.weight).add(q.light.mul(q.weight)).div(p.weight.add(q.weight)).mul(T).mul(uShellK).mul(overLand(d));
   };
   const blankFace = () => {
     const t = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat);
@@ -613,7 +616,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     // is the sine of its angle from the middle over the disc's own, which holds for a giant that fills the sky too.
     const off = d.sub(uSun.mul(dot(d, uSun))).div(uDiscS);
     const out2 = dot(off, off);
-    const disc = smoothstep(float(1).add(uDiscE), float(1).sub(uDiscE), out2).mul(select(dot(d, uSun).greaterThan(0), float(1), float(0))).mul(select(d.z.lessThan(uSkyLow), float(0), float(1)));
+    const disc = smoothstep(float(1).add(uDiscE), float(1).sub(uDiscE), out2).mul(select(dot(d, uSun).greaterThan(0), float(1), float(0))).mul(overLand(d));
     // Darker toward its limb (Eddington's grey law over its mean), or its own live face.
     const limb = float(2).add(sqrt(max(float(1).sub(out2), float(0))).mul(3)).div(4);
     const faceAt = vec2(dot(off, uFaceSide), dot(off, uFaceUp).negate()).mul(uFaceDisc).mul(0.5).add(0.5);
@@ -637,7 +640,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   starMat.colorNode = Fn(() => {
     const d = normalize(positionWorld);
     const T = transAt(uEyeZ, max(d.z, float(0.02)));
-    const c = attribute("light", "vec3").mul(T).mul(uStarScale).mul(uExp).mul(weather.clearAlong(d)).mul(pastStar(d)).mul(select(d.z.lessThan(0), float(0), float(1)));
+    const c = attribute("light", "vec3").mul(T).mul(uStarScale).mul(uExp).mul(weather.clearAlong(d)).mul(pastStar(d)).mul(overLand(d));
     return vec4(c, 1);
   })();
   const starGeom = new BufferGeometry();

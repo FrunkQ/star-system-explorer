@@ -93,8 +93,14 @@ export function worldAtDate(scene: Pick<SystemScene, "star_then" | "worlds_then"
 /** Light steps finer than this change nothing anybody could see grow, so the plants are not read again between them. */
 const LIGHT_STEP = 1.02;
 
-/** The world's sea, air and steam to the fineness anybody could see: a step of these is a new ground. */
+/** The world's sea, air and steam to the fineness anybody could see from space: a step of these is a new face. */
 const seen = (share: number) => (share <= 0 ? 0 : Math.max(0.001, Math.round(share * 1000) / 1000));
+
+/**
+ * The sea to the fineness somebody on its shore could see: a thousandth of an ocean is metres of depth, which left a
+ * beach in one jump; a hundred-thousandth is a few centimetres.
+ */
+const seenAshore = (share: number) => (share <= 0 ? 0 : Math.max(1e-5, Math.round(share * 1e5) / 1e5));
 
 /** And its steam, to two figures. */
 const seenPa = (pa: number) => {
@@ -108,7 +114,7 @@ export function growsKey(w: Pick<WorldAtDate, "starlight" | "sea_left" | "air_le
   // With no sea nothing grows, whatever the light.
   if (w.sea_left <= 0) return "dry";
   const step = Math.round(Math.log(w.starlight) / Math.log(LIGHT_STEP));
-  const [sea, air, steam] = [seen(w.sea_left), seen(w.air_left), seenPa(w.steam_pa)];
+  const [sea, air, steam] = [seenAshore(w.sea_left), seen(w.air_left), seenPa(w.steam_pa)];
   return step === 0 && sea === 1 && air === 1 && steam === 0 ? "" : `${step}/${sea}/${air}/${steam}`;
 }
 
