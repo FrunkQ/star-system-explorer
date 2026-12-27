@@ -44,8 +44,9 @@
   import PerfReadout from "./PerfReadout.svelte";
   import { perf } from "../../ui-contract/src/index.ts";
   import { EmbedBridge, embedAsked, embedMode, framingOrigin } from "../../ui-contract/src/index.ts";
-  import { STATE_FIELD, craftStateOf, type Intent, groundGrant, landingShowOf, type LandingGround, type PartyShip } from "../../ui-contract/src/index.ts";
+  import { STATE_FIELD, craftStateOf, type Intent, groundGrant, landingShowOf, type LandingGround, type PartyShip, type TableClock } from "../../ui-contract/src/index.ts";
   import { kitLookOf } from "./atlas/kitlook.ts";
+  import { SeatSystem } from "./players/seat-system.svelte.ts";
   import { DEFAULT_JOIN, joinLine, joinWordsOf, seatKeyOf, type JoinWords, type SeatBrand } from "../../ui-contract/src/index.ts";
 
   // A theme names its vocabulary layer (H8.4); the screen's is the fallback.
@@ -168,6 +169,17 @@
     const sh = shown && "scope" in shown ? shown : null;
     const known = new Set((scene?.subjects ?? []).map((x) => x.address));
     session.grantLanding?.(w ? { system: w.system, body: w.body } : groundGrant(sh, (a) => known.has(a)));
+  });
+  // The system in 3D and True as the game master's chart draws it, from this screen's own kernel, which answers for its
+  // own audience: where every world and ship is at the campaign's date (none on a sealed screen, which has no kernel).
+  const seatSystem = isSealed ? null : new SeatSystem();
+  let told = $state.raw<TableClock | null>(null);
+  $effect(() => {
+    const [t, sc] = [told, scene];
+    if (sessionReady && session && t) untrack(() => seatSystem?.follow(session!, sc, t));
+  });
+  $effect(() => {
+    if (seatSystem) seatSystem.light = perfEdge?.tier === "basic";
   });
   const landingNow = () => watching;
   const shownNow = () => shown ?? null;
@@ -333,6 +345,7 @@
         shown = shownFor(replica);
         party = partyOf(replica.party());
         clockWords = replica.clockWords();
+        told = replica.clockTold();
         perfEdge = s.device();
         layoutKey = layoutNow();
         void useScreen(s).then(refresh).catch((e) => (sceneErrors = [String(e)]));
@@ -351,6 +364,8 @@
         if (mine && mine.palette !== seatPalette) seatPalette = mine.palette;
         if (JSON.stringify(mine?.live ?? null) !== JSON.stringify(live ?? null)) live = mine?.live;
         clockWords = replica.clockWords();
+        const clock = replica.clockTold();
+        if (JSON.stringify(clock) !== JSON.stringify(told)) told = clock;
         const ship = partyOf(replica.party());
         if (JSON.stringify(ship) !== JSON.stringify(party)) party = ship;
         const sent = shownFor(replica);
@@ -692,7 +707,7 @@
     <main class="problem" aria-busy="true"><p data-join-words>{say(words.waiting)}</p><p class="alpha" data-alpha>An alpha preview of what is coming. To use Star System Explorer for real today, use <a href={V3_URL} target="_blank" rel="noopener">version 3 ›</a></p></main>
   {:else}
     {#key vocabId}
-      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} {ground} shown={shownNow} {controlSet} still={clean} {freedom} {places} {...bare ? {} : { frame: (f: SeatFill | null) => (fill = f), ownView: () => seatView, panel: panelHead, ...(canAsk ? { foot: askGm } : {}) }} bind:panelOpen bind:selection /></main>
+      <main class="grid" use:deliver={arrival} out:deliverOut|global={powerOff()} class:read-only={readOnly} data-read-only={readOnly ? "" : undefined} data-freedom={freedom}><ScreenRuntime screen={checked.screen} {scene} {vocab} {mark} {live} landing={landingNow} picture={seatSystem ? () => seatSystem.picture : undefined} {ground} shown={shownNow} {controlSet} still={clean} {freedom} {places} {...bare ? {} : { frame: (f: SeatFill | null) => (fill = f), ownView: () => seatView, panel: panelHead, ...(canAsk ? { foot: askGm } : {}) }} bind:panelOpen bind:selection /></main>
       {#if bare}{@render steeredNotes()}{/if}
     {/key}
     {#if sayWords && sayHidden !== sayWords}

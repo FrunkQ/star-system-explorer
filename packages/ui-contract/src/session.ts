@@ -3,6 +3,7 @@
 // Only this file and host-browser.ts may import the kernel client (checked by
 // tests/ui/boundary.test.ts).
 import type { OrbitPlaced } from "./orbits.ts";
+import { facesOpen, systemKnown } from "./player-system.ts";
 import { shipsFrom } from "./ships.ts";
 /** One orbital stability check (kernel `orbit_stability`): level 0 lasts, 1 watch, 2 will not last, 3 the orbits cross. */
 export interface StabilityCheck {
@@ -340,6 +341,11 @@ export interface ViewSession {
   surfaceTilesAt(system: string, body: string, keys: readonly { face: number; level: number; x: number; y: number }[]): Promise<{ ok: true; tiles: SurfaceTile[]; refused: { face: number; level: number; x: number; y: number; why: string }[] } | { ok: false; code: string; message: string }>;
   /** A world's landmarks (SL1): its named landscape from a quick survey (`survey_surface`'s register, the same world the globe shows); GM only. */
   surfaceLandmarks(system: string, body: string, limit?: number): Promise<{ ok: true; landmarks: import("./landing.ts").Landmark[]; total: number } | { ok: false; code: string; message: string }>;
+  /**
+   * Read which worlds of a system this seat's audience knows the face of, and let the seat draw them (their tiles from
+   * orbit, not their ground from a landing). Asked again when what it knows changes. The game master's needs no asking.
+   */
+  openFaces?(system: string): Promise<string[]>;
   /**
    * Let this seat read one world's ground while the table watches its landing (the landing run-through): its tiles
    * and a descent planned to a site, on this seat's own kernel, for that body only. Null ends it. A GM needs none.
@@ -1705,6 +1711,26 @@ export class Session implements ViewSession {
   #mayChart(): boolean {
     return this.seat.authority === "gm" || this.#journey;
   }
+  // The worlds whose faces this seat's own audience knows (`openFaces`), as `system|body`.
+  #faces = new Set<string>();
+  async openFaces(system: string): Promise<string[]> {
+    if (this.seat.authority === "gm") return [];
+    const scene = async (audience: string) => {
+      const r = await this.#call({ op: "scene", audience, scope: system, at_s: 9_223_372_036_854_775_807n });
+      return r.type === "scene" ? (r.scene as PlayerScene) : null;
+    };
+    // Compared here and never handed out: a world with anything its face would show kept back stays plain, unsaid.
+    const [own, all] = await Promise.all([scene(audienceOf(this.seat)), scene("gm")]);
+    if (!own || !all) return [];
+    const open = facesOpen(own, all);
+    for (const k of [...this.#faces]) if (k.startsWith(`${system}|`)) this.#faces.delete(k);
+    for (const a of open) this.#faces.add(`${system}|${a}`);
+    return open;
+  }
+  /** The face of a world: its landing's, or one its audience knows. Going down to its ground needs the landing. */
+  #maySeeFace(system: string, body: string): boolean {
+    return this.#mayLand(system, body) || this.#faces.has(`${system}|${body}`);
+  }
   #mayLand(system: string, body: string): boolean {
     return this.seat.authority === "gm" || (this.#landing !== null && this.#landing.system === system && this.#landing.body === body);
   }
@@ -1725,7 +1751,7 @@ export class Session implements ViewSession {
    * under the state hash as before.
    */
   async surfaceTiles(system: string, body: string, branch?: string, season?: string): Promise<SurfaceAnswer> {
-    if (branch !== undefined ? this.seat.authority !== "gm" : !this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
+    if (branch !== undefined ? this.seat.authority !== "gm" : !this.#maySeeFace(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
     const picture = branch === undefined ? await this.pictureKey(system, body) : undefined;
     const when = picture === undefined ? "" : (season ?? (await this.campaignNow().then((n) => (n.ok ? String(n.at_s ?? "present") : ""))));
     const state = picture !== undefined ? `picture|${picture}|${when}` : `${this.#stackHash}|${branch !== undefined ? await this.branchStateHash(branch) : await this.stateHash()}`;
@@ -1755,7 +1781,7 @@ export class Session implements ViewSession {
    * the session already holds. Not kept: the full read follows it.
    */
   async coarseGround(system: string, body: string, samples = 32): Promise<SurfaceAnswer> {
-    if (!this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
+    if (!this.#maySeeFace(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
     const face = (f: number) => ({ body, face: f, level: 0, x: 0, y: 0, samples });
     const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [0, 1, 2, 3, 4, 5].map(face), packed: true }, true)), true);
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
@@ -1828,7 +1854,7 @@ export class Session implements ViewSession {
   }
 
   async surfaceTilesAt(system: string, body: string, keys: readonly { face: number; level: number; x: number; y: number }[]): Promise<{ ok: true; tiles: SurfaceTile[]; refused: { face: number; level: number; x: number; y: number; why: string }[] } | { ok: false; code: string; message: string }> {
-    if (!this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
+    if (!this.#maySeeFace(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
     // Tiles alone (PQ0): the full answer rebuilt every world's surface record and sent about 7 MB with each batch.
     const r = await this.#track(() => this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: keys.map((k) => ({ body, face: k.face, level: k.level, x: k.x, y: k.y })), packed: true }, true)), true);
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
@@ -2569,7 +2595,9 @@ export class Session implements ViewSession {
   }
 
   async orbitsAt(system: string, at_s: readonly bigint[], bodies?: { address: string; facts: Record<string, number | string | bigint> }[]): Promise<{ ok: true; bodies: OrbitPlaced[] } | { ok: false; code: string; message: string }> {
-    const r = await this.#call({ op: "orbits_at", system, at_s: [...at_s], ...(bodies ? { bodies } : {}) });
+    // A player seat is told only of the orbits its own audience knows.
+    const audience = this.seat.authority === "gm" ? undefined : this.seat.audience;
+    const r = await this.#call({ op: "orbits_at", system, at_s: [...at_s], ...(bodies ? { bodies } : {}), ...(audience ? { audience } : {}) });
     return r.type === "orbits_placed" ? { ok: true, bodies: (r as unknown as { bodies: OrbitPlaced[] }).bodies } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -2699,7 +2727,12 @@ export class Session implements ViewSession {
   }
 
   async resolvedSystem(system: string, at_s?: bigint, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }> {
-    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master reads resolved systems" };
+    if (this.seat.authority !== "gm") {
+      // A player's seat gets the system as its own audience knows it: the facts its scene shows, and nothing worked out from the rest.
+      if (branch !== undefined) return { ok: false, code: "not_gm", message: "only the game master reads resolved systems" };
+      const r = await this.scene(system);
+      return r.ok ? { ok: true, result: systemKnown(r.scene) } : { ok: false, code: "unexpected", message: r.message };
+    }
     const era = `${this.#era}|${this.#stackHash}`;
     const key = `${branch ?? ""}|${system}|${at_s ?? ""}`;
     const hashNow = () => (branch !== undefined ? this.branchStateHash(branch) : this.stateHash());

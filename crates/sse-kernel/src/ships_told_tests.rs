@@ -1,0 +1,272 @@
+//! What each audience is told of ships and orbits: two roles at one table who
+//! know different things get different answers from `ships_at` and
+//! `orbits_at`, and nothing in either answer says that something was left out.
+
+use crate::sol_tests::{open_sol_with, root, send, SOL};
+use crate::Kernel;
+use serde_json::{json, Value as J};
+
+const FERRY: &str = "u:home/sys:sol/construct:ferry";
+const LURK: &str = "u:home/sys:sol/construct:lurk";
+const CREW: &str = "crew";
+const SPIES: &str = "spies";
+
+/// The worlds' addresses by name, as this sheet enters them.
+fn world(k: &mut Kernel, name: &str) -> String {
+    let r = send(k, json!({"op":"resolved_system","system":SOL}));
+    r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == name)
+        .map(|(a, _)| a.clone())
+        .unwrap_or_else(|| panic!("no {name}"))
+}
+
+fn done(k: &mut Kernel, v: J, kind: &str) -> J {
+    let r = send(k, v);
+    assert_eq!(r["type"], kind, "{r}");
+    r
+}
+
+fn now() -> i64 {
+    crate::clock::present_s()
+}
+
+/// Earth with a ferry known to both roles, docked at a station (`LURK`) that only the spies know of.
+fn table() -> (Kernel, String) {
+    let views: J = serde_json::from_str(
+        &std::fs::read_to_string(
+            root().join("packages/shell/src/documents/kestrel.player-data.pack.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let nav: J = serde_json::from_str(
+        &std::fs::read_to_string(root().join("packs/base-nav/pack.json")).unwrap(),
+    )
+    .unwrap();
+    let mut k = open_sol_with(&[nav, views], &[]);
+    let earth = world(&mut k, "Earth");
+    assert!(earth.starts_with(SOL));
+    let t = now();
+    done(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":t,"edits":[
+            {"address":FERRY,"field":"name","value":"Ferry"},
+            {"address":FERRY,"field":"construct.mass","value":1.1e5},
+            {"address":FERRY,"field":"construct.design","value":{"design":"kittiwake"}},
+            {"address":LURK,"field":"name","value":"Lurking Station"},
+            {"address":LURK,"field":"construct.mass","value":4.0e6}]}),
+        "authored",
+    );
+    orbit(&mut k, LURK, &earth, t);
+    orbit(&mut k, FERRY, &earth, t);
+    done(
+        &mut k,
+        json!({"op":"mount_construct","address":FERRY,"on":LURK,"place":"outside","port":"lock",
+            "own_port":"tail","authored":true,"system":SOL,"at_s":t+100,
+            "berth":{"at_m":[76.0,0.0,14.0],"x":[0.0,0.0,1.0],"y":[0.0,1.0,0.0],"out":[0.0,0.0,1.0]}}),
+        "construct_mounted",
+    );
+    for who in [CREW, SPIES] {
+        knows(&mut k, who, &earth, "known");
+        knows(&mut k, who, FERRY, "known");
+    }
+    knows(&mut k, CREW, LURK, "gm_only");
+    knows(&mut k, SPIES, LURK, "known");
+    (k, earth)
+}
+
+fn orbit(k: &mut Kernel, c: &str, around: &str, t: i64) {
+    done(
+        k,
+        json!({"op":"log_flight","construct":c,"at_s":t,"piece":{"from_s":t,"mark":"authored",
+            "state":{"kind":"orbit","around":around,"elements":{"a_m":6.778e6,"e":0.0,"epoch_s":t}}}}),
+        "flight_logged",
+    );
+}
+
+fn knows(k: &mut Kernel, who: &str, what: &str, landmark: &str) {
+    done(
+        k,
+        json!({"op":"set_known","audience":who,"address":what,"landmark":landmark,"at_s":now()}),
+        "known_set",
+    );
+}
+
+fn told(k: &mut Kernel, who: &str, t: i64) -> J {
+    done(
+        k,
+        json!({"op":"ships_at","system":SOL,"audience":who,"at_s":t}),
+        "ships_are",
+    )
+}
+
+fn ship<'a>(r: &'a J, c: &str) -> &'a J {
+    r["ships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["construct"] == c)
+        .unwrap_or_else(|| panic!("no {c}: {r}"))
+}
+
+/// The names of what an answer says of each ship, to compare two answers by.
+fn keys(v: &J) -> Vec<String> {
+    let mut k: Vec<String> = v.as_object().unwrap().keys().cloned().collect();
+    k.sort();
+    k
+}
+
+#[test]
+fn a_ship_docked_at_a_secret_station_is_told_as_a_ship_on_that_orbit() {
+    let (mut k, earth) = table();
+    let t = now() + 500;
+    let (gm, crew, spies) = (
+        told(&mut k, "gm", t),
+        told(&mut k, CREW, t),
+        told(&mut k, SPIES, t),
+    );
+    assert_eq!(ship(&spies, FERRY)["held"]["on"], LURK, "{spies}");
+    assert_eq!(spies["ships"].as_array().unwrap().len(), 2);
+    let f = ship(&crew, FERRY);
+    assert_eq!(crew["ships"].as_array().unwrap().len(), 1, "{crew}");
+    assert_eq!(f["kind"], "orbit", "{f}");
+    assert_eq!(f["with"], earth.as_str(), "{f}");
+    assert_eq!(f["words"], "in orbit around Earth", "{f}");
+    // It is truly where the station is.
+    assert_eq!(f["near"]["r_m"], ship(&gm, LURK)["near"]["r_m"]);
+    assert_eq!(f["r_m"], ship(&gm, FERRY)["r_m"]);
+    // Not one byte says a station, a dock or a refusal.
+    let w = crew.to_string().to_lowercase();
+    for hint in [
+        "lurk", "dock", "mount", "held\"", "hidden", "secret", "berth",
+    ] {
+        assert!(!w.contains(hint), "{hint}: {w}");
+    }
+    assert_eq!(crew["notes"], json!([]));
+    assert_eq!(crew["held_elsewhere"], 0);
+    assert_eq!(crew["elsewhere"], json!([]));
+    // It looks the same as a ship that really is alone, told to the same crew.
+    let before = told(&mut k, CREW, now() + 50);
+    let b = ship(&before, FERRY);
+    assert_eq!(keys(b), keys(f));
+    assert_eq!(keys(&b["near"]), keys(&f["near"]));
+}
+
+#[test]
+fn a_secret_station_filed_under_a_world_they_know_is_as_secret() {
+    // The screens file what is put at a world under that world's address.
+    let (mut k, earth) = table();
+    let (dock, tug) = (format!("{earth}/ship:1"), format!("{earth}/ship:2"));
+    let t = now();
+    done(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":t,"edits":[
+            {"address":dock,"field":"name","value":"Lurking Dock"},
+            {"address":dock,"field":"construct.mass","value":4.0e6},
+            {"address":tug,"field":"name","value":"Tug"},
+            {"address":tug,"field":"construct.mass","value":1.1e5}]}),
+        "authored",
+    );
+    orbit(&mut k, &dock, &earth, t);
+    orbit(&mut k, &tug, &earth, t);
+    done(
+        &mut k,
+        json!({"op":"mount_construct","address":tug,"on":dock,"place":"outside","port":"lock",
+            "own_port":"tail","authored":true,"system":SOL,"at_s":t+100,
+            "berth":{"at_m":[76.0,0.0,14.0],"x":[0.0,0.0,1.0],"y":[0.0,1.0,0.0],"out":[0.0,0.0,1.0]}}),
+        "construct_mounted",
+    );
+    knows(&mut k, CREW, &tug, "known");
+    knows(&mut k, CREW, &dock, "gm_only");
+    let crew = told(&mut k, CREW, t + 500);
+    assert_eq!(ship(&crew, &tug)["words"], "in orbit around Earth");
+    assert!(ship(&crew, &tug)["held"].is_null());
+    assert!(!crew.to_string().contains("ship:1"), "{crew}");
+}
+
+#[test]
+fn a_ship_at_a_secret_world_is_told_by_what_is_known_round_it() {
+    let (mut k, earth) = table();
+    let t = now() + 50; // Before it docked.
+    knows(&mut k, CREW, &earth, "gm_only");
+    let crew = told(&mut k, CREW, t);
+    let f = ship(&crew, FERRY);
+    assert_eq!(f["with"], "star", "{f}");
+    assert_eq!(f["words"], "in orbit around the star", "{f}");
+    assert_eq!(f["near"]["r_m"], f["r_m"], "{f}");
+    let w = crew.to_string();
+    assert!(!w.contains("Earth") && !w.contains(&earth), "{w}");
+}
+
+#[test]
+fn orbits_are_told_only_to_those_who_know_them() {
+    let (mut k, earth) = table();
+    let mars = world(&mut k, "Mars");
+    knows(&mut k, CREW, &mars, "gm_only");
+    let t = now();
+    let ask = |k: &mut Kernel, who: Option<&str>| {
+        let mut q = json!({"op":"orbits_at","system":SOL,"at_s":[t]});
+        if let Some(w) = who {
+            q["audience"] = w.into();
+        }
+        done(k, q, "orbits_placed")["bodies"]
+            .as_array()
+            .unwrap()
+            .clone()
+    };
+    let (gm, crew) = (ask(&mut k, None), ask(&mut k, Some(CREW)));
+    let place = |v: &[J], a: &str| v.iter().find(|b| b["address"] == a).cloned();
+    let (g, c) = (place(&gm, &earth).unwrap(), place(&crew, &earth).unwrap());
+    // Worked out from what they know, it is the same place to well within the world's own width.
+    let off = (0..3)
+        .map(|i| {
+            let d = g["at"][0]["r_m"][i].as_f64().unwrap() - c["at"][0]["r_m"][i].as_f64().unwrap();
+            d * d
+        })
+        .sum::<f64>()
+        .sqrt();
+    assert!(off < 6.0e6, "{off} m");
+    assert!(place(&gm, &mars).is_some());
+    assert!(
+        !serde_json::to_string(&crew).unwrap().contains(&mars),
+        "a world they have not been shown is not named"
+    );
+    // A world only heard of (its orbit not known) is left out with no word of it.
+    assert!(crew.iter().all(|b| b["placed"] == true), "{crew:?}");
+    assert!(crew.len() < gm.len());
+}
+
+#[test]
+fn a_known_ships_look_reaches_those_who_know_it_and_no_one_else() {
+    let (mut k, _) = table();
+    let look = |k: &mut Kernel, who: &str| {
+        let r = done(
+            k,
+            json!({"op":"scene","audience":who,"scope":SOL,"at_s":now()}),
+            "scene",
+        );
+        r["scene"]["subjects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["address"] == FERRY)
+            .and_then(|s| {
+                s["facts"]
+                    .as_array()?
+                    .iter()
+                    .find(|f| f["field"] == "construct.design")
+                    .cloned()
+            })
+    };
+    assert_eq!(
+        look(&mut k, CREW).expect("known")["value"]["design"],
+        "kittiwake"
+    );
+    knows(&mut k, CREW, FERRY, "heard_of");
+    assert!(look(&mut k, CREW).is_none_or(|f| f["value"].is_null()));
+    // It is still heard of, and so still a mark in its place.
+    assert_eq!(told(&mut k, CREW, now())["ships"][0]["construct"], FERRY);
+}

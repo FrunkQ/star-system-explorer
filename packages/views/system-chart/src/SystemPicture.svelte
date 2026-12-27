@@ -47,6 +47,7 @@
     names: namesOn = true,
     orbits: orbitsOn = true,
     cameraTools = true,
+    faces = null,
     marks = $bindable({}),
   }: {
     ctx: ViewContext;
@@ -67,10 +68,14 @@
     names?: boolean;
     orbits?: boolean;
     cameraTools?: boolean;
+    /** The worlds whose faces this seat may draw (`openFaces`); null: every world (the game master's). */
+    faces?: ReadonlySet<string> | null;
     /** What the picture has read so far, as attributes for its host's box (the page's checks read them). */
     marks?: Record<string, string | number | undefined>;
   } = $props();
 
+  /** Whether this seat reads a world's face; asked of none (null), whether it reads any. */
+  const reads = (address: string | null) => faces === null || (address === null ? faces.size > 0 : faces.has(address));
   const star = $derived(primaryOf(scene));
   const label = (s: SceneSubject) => s.label;
   const viewed = $derived(viewOptions(SYSTEM_CHART_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW));
@@ -82,7 +87,7 @@
   // UR8: the campaign's craft in orbit and what each is built as, for True to draw beside its world.
   const craftModels = new CraftModels();
   let craftsBuilt = $state.raw<ReadonlyMap<string, SpaceModel | null>>(new Map());
-  const craftsPlaced = $derived(looksTrue && ctx.session.seat.authority === "gm" ? CraftModels.placed(shipsHere?.now ?? null) : []);
+  const craftsPlaced = $derived(looksTrue ? CraftModels.placed(shipsHere?.now ?? null) : []);
   // Their places move with the clock; what they are built as is read again only when others are there, the campaign
   // changes, or one of them has finished changing its state.
   const craftIds = $derived(craftsPlaced.map((c) => c.id).join(" "));
@@ -117,7 +122,7 @@
   // The sky waits behind the worlds in view: on the GM's seat nothing is asked of the kernel for it until their faces
   // are read (the speed assessment, 2 Dec: a first visit's sky reads take about 33 s on the one kernel thread), then it
   // fills in brightest first. A place already kept shows at once whatever is reading.
-  const skyWaits = $derived.by(() => ctx.session.seat.authority === "gm" && (!reading || reading.inView));
+  const skyWaits = $derived.by(() => reads(null) && (!reading || reading.inView));
   $effect(() => {
     const sys = scene.system;
     const waits = skyWaits;
@@ -194,8 +199,8 @@
     // Held (the start sheet covers the stage, or a door is entering a system): no faces read for a system nobody can
     // see yet, so the door's own kernel calls are not queued behind them (AF3: the Solar System took 13.6 s to open in
     // True on a Radeon 890M, 0.27 s on Chart, while the hidden base system's faces were read).
-    if (!looksTrue || ctx.session.seat.authority !== "gm" || ctx.workspace.held) return void (reading = null);
-    const worlds = scene.subjects.filter((s) => s.orbit && s.kind !== "star" && s.kind !== "belt");
+    if (!looksTrue || !reads(null) || ctx.workspace.held) return void (reading = null);
+    const worlds = scene.subjects.filter((s) => s.orbit && s.kind !== "star" && s.kind !== "belt" && reads(s.address));
     // The chosen world first, then the most chosen, then planets nearest the star (views/body warm-worlds.ts): the
     // same order the background pictures use, so worlds off screen come in most used first.
     const ordered = warmOrder(scene.subjects, sys, sel, worldUses());
@@ -363,7 +368,7 @@
   $effect(() => {
     const sys = scene.system;
     const sel = ctx.workspace.selection;
-    if (!looksTrue || ctx.session.seat.authority !== "gm" || ctx.workspace.held || !sel) return;
+    if (!looksTrue || ctx.workspace.held || !sel || !reads(sel)) return;
     const key = `${sys}|${sel}`;
     const session = untrack(() => ctx.session) as unknown as FaceReader;
     const keys = new Map<number, CloudDecks | null | "reading">();
@@ -447,8 +452,8 @@
   let focussing = $state<string[]>([]);
   $effect(() => {
     const sys = scene.system;
-    if (!looksTrue || ctx.session.seat.authority !== "gm" || ctx.workspace.held) return;
-    const addresses = new Set(scene.subjects.filter((s) => s.orbit && s.kind !== "star" && s.kind !== "belt").map((s) => s.address));
+    if (!looksTrue || !reads(null) || ctx.workspace.held) return;
+    const addresses = new Set(scene.subjects.filter((s) => s.orbit && s.kind !== "star" && s.kind !== "belt" && reads(s.address)).map((s) => s.address));
     const hasFaces = (address: string) => {
       const t = trueSurfaces.get(`${sys}|${address}`);
       return !!t && typeof t !== "string" && !!(t.faces || trueAirs.get(`${sys}|${address}`)?.ground?.faces);
@@ -544,7 +549,7 @@
     void surfaces;
     untrack(() => {
       // The world under the camera, chosen or not (looking at Earth from over the Moon, the Moon's ground is the picture).
-      const on = looksTrue && ctx.session.seat.authority === "gm" && below;
+      const on = looksTrue && below && reads(below.body);
       if (!on || !below) return stacker?.r.aim(null);
       const radius_m = bodies3d.find((b) => b.id === below.body)?.radius_m;
       // Only a world whose ground True already wears (faces read from its tiles), as for the finer tiles: a world the
@@ -592,7 +597,7 @@
   $effect(() => {
     const key = mainStarKey;
     void agesRead;
-    if (!looksTrue || !key || ctx.session.seat.authority !== "gm") return;
+    if (!looksTrue || !key) return;
     const { sys, a, given } = untrack(() => ({ sys: scene.system, a: star!.address, given: starGiven(scene, star!.address) }));
     const kept = keptStar(key);
     const show = (r: LiveStar | string) => ((liveStar = typeof r === "string" ? null : r), (liveStarWhy = typeof r === "string" ? r : ""));
@@ -618,7 +623,7 @@
   let agesRead = $state(0);
   $effect(() => {
     const ages = scene.star_ages;
-    if (!looksTrue || !ages || ctx.session.seat.authority !== "gm") return;
+    if (!looksTrue || !ages) return;
     let on = true;
     void readStarAges(ctx.session as unknown as StarReader, untrack(() => scene.system), ages, untrack(() => scene.star_then?.age_myr ?? 0), () => agesRead++, () => !on);
     return () => void (on = false);
@@ -652,10 +657,10 @@
     return Number.isFinite(t) && t > 0 ? starCss(t) : "";
   });
   // Reading surfaces is live work, so it is status beside "About this picture" while it runs, not a note (7 Dec 2026).
-  const surfaceProgress = $derived(ctx.session.seat.authority === "gm" && reading && (reading.inView || !chosenRead) ? `Reading surfaces: ${reading.done} of ${reading.of} worlds…` : "");
+  const surfaceProgress = $derived(reading && (reading.inView || !chosenRead) ? `Reading surfaces: ${reading.done} of ${reading.of} worlds…` : "");
   const surfaceNote = $derived(
-    ctx.session.seat.authority !== "gm"
-      ? "Worlds are drawn plain: their surfaces are read on the GM's seat."
+    faces && scene.subjects.some((s) => s.orbit && s.kind !== "star" && s.kind !== "belt" && !faces.has(s.address))
+      ? "A world whose surface is not known here is drawn plain."
       : !reading || reading.inView || !chosenRead || reading.done < reading.of
         ? ""
         : reading.none
@@ -709,21 +714,22 @@
     );
   });
   // Aurorae in True: each world's plan read once per system (renderer true-aurora.ts: one field read, then the air of
-  // each world that has an aurora; a few requests, so not held back for the surfaces), GM seat only, so system True
+  // each world that has an aurora; a few requests, so not held back for the surfaces), so system True
   // draws the shells the Body globe and Land draw.
   let aurorae = $state.raw<{ key: string; map: Map<string, { plan: AuroraPlan; radius_m: number }> } | null>(null);
   let auroraeAsking = "";
   $effect(() => {
     const sys = scene.system;
-    if (!looksTrue || ctx.session.seat.authority !== "gm" || aurorae?.key === sys || auroraeAsking === sys) return;
-    const worlds = untrack(() => bodies3d).filter((b) => b.parent !== null && !b.small).map((b) => ({ address: b.id, label: b.name, radius_m: b.radius_m ?? 0 }));
-    auroraeAsking = sys;
+    const key = `${sys}|${faces ? [...faces].join(" ") : ""}`;
+    if (!looksTrue || !reads(null) || aurorae?.key === key || auroraeAsking === key) return;
+    const worlds = untrack(() => bodies3d).filter((b) => b.parent !== null && !b.small && reads(b.id)).map((b) => ({ address: b.id, label: b.name, radius_m: b.radius_m ?? 0 }));
+    auroraeAsking = key;
     untrack(() =>
       void (async () => {
         const map = await loadSystemAurorae(ctx.session as unknown as AuroraSystemReader, sys, worlds, () => scene.system === sys && looksTrue);
         auroraeAsking = "";
         if (scene.system !== sys || !looksTrue) return;
-        aurorae = { key: sys, map };
+        aurorae = { key, map };
       })(),
     );
   });
@@ -786,7 +792,7 @@
   const companionsAsked = new Set<string>();
   $effect(() => {
     const sys = scene.system;
-    if (!looksTrue || ctx.session.seat.authority !== "gm") return;
+    if (!looksTrue) return;
     const top = primaryOf(scene);
     const others = scene.subjects.filter((x) => x.kind === "star" && x !== top);
     const have = new Map<string, LiveStar>();
@@ -854,7 +860,7 @@
   let umbras = $state.raw<Map<string, [number, number, number]>>(new Map());
   let umbrasFor = "";
   $effect(() => {
-    if (!looksTrue || ctx.session.seat.authority !== "gm" || !bodies3d.length) return;
+    if (!looksTrue || !bodies3d.length) return;
     const sys = scene.system;
     const top = bodies3d.find((b) => b.parent === null);
     const teff = top?.t_k;
@@ -962,7 +968,7 @@
 {/if}
 {#if dims === "3d"}
   {#snippet in3d(band: string, base: boolean)}
-    <System3D labels={!shownView.hud || namesOn} orbitLines={orbitsOn} wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} heldOrbits={heldOrbits} shed={scene.shed ?? null} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} pairs={pairFlows.flows} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} starStands={scene.star_then?.stands_s ?? 0} {companionStars} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} skyLight={shownView.skyLight} exposure={looksTrue ? exposureScale(shownView.camera, metered3d?.auto_s, metered3d?.eye_scale) : 1} onmetered={(m) => ((metered3d = m), (ctx.workspace.metered = m))} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} {course} {crafts} {craftsAt_s} onship={(c) => ctx.workspace.select(c)} pressFrames={framesOnPress ?? pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} zoomAsk={ctx.workspace.zoomAsk ?? null} onzoomask={() => (ctx.workspace.zoomAsk = null)} onzoom={(z) => (ctx.workspace.zoom = z)} onframing={(f) => (ctx.workspace.framing = f)} {cameraTools} covered={cover} />
+    <System3D labels={!shownView.hud || namesOn} orbitLines={orbitsOn} wire={shownView.style === "wireframe" ? shownView.wire : null} bodies={bodies3d} bands={bands3d} heldOrbits={heldOrbits} shed={scene.shed ?? null} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} pairs={pairFlows.flows} aurorae={aurorae?.key.startsWith(`${scene.system}|`) ? aurorae.map : undefined} {starColour} {trueNote} progress={surfaceProgress} star={liveStar} starStands={scene.star_then?.stands_s ?? 0} {companionStars} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = ctx.session.seat.authority === "gm" ? hit : null)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} skyLight={shownView.skyLight} exposure={looksTrue ? exposureScale(shownView.camera, metered3d?.auto_s, metered3d?.eye_scale) : 1} onmetered={(m) => ((metered3d = m), (ctx.workspace.metered = m))} onground={(g) => (groundView = g)} {groundDown} ondown={goDown} onport={onport3d} busy={() => !!reading?.inView} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} {course} {crafts} {craftsAt_s} onship={(c) => ctx.workspace.select(c)} pressFrames={framesOnPress ?? pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} zoomAsk={ctx.workspace.zoomAsk ?? null} onzoomask={() => (ctx.workspace.zoomAsk = null)} onzoom={(z) => (ctx.workspace.zoom = z)} onframing={(f) => (ctx.workspace.framing = f)} {cameraTools} covered={cover} />
   {/snippet}
   {#if viewed.composite}
     <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->

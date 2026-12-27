@@ -435,6 +435,27 @@ impl Kernel {
         Ok(Response::FlightTrackIs { track })
     }
 
+    /// What an audience's own scene of a system shows it at `at_s`: the
+    /// addresses of the subjects that pass `with` (each as the scene has it).
+    pub(crate) fn shown_to(
+        &mut self,
+        audience: &str,
+        system: &str,
+        at_s: i64,
+        with: impl Fn(&serde_json::Value) -> bool,
+    ) -> Result<Vec<String>, Response> {
+        match self.scene_op(audience.into(), system.into(), None, at_s, None)? {
+            Response::Scene { scene, .. } => Ok(scene["subjects"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|x| with(x))
+                .filter_map(|x| x["address"].as_str().map(str::to_string))
+                .collect()),
+            other => Err(other),
+        }
+    }
+
     pub(crate) fn ships_at(
         &mut self,
         args::ShipsAt {
@@ -449,19 +470,7 @@ impl Kernel {
         // What the audience's scene of the system shows (players see only constructs they have been shown).
         let shown: Option<Vec<String>> = match (audience.as_deref(), system.as_deref()) {
             (None | Some("gm"), _) => None,
-            (Some(a), Some(sys)) => match self.scene_op(a.into(), sys.into(), None, at_s, None)? {
-                Response::Scene { scene, .. } => Some(
-                    scene["subjects"]
-                        .as_array()
-                        .map(|v| {
-                            v.iter()
-                                .filter_map(|x| x["address"].as_str().map(str::to_string))
-                                .collect()
-                        })
-                        .unwrap_or_default(),
-                ),
-                other => return Err(other),
-            },
+            (Some(a), Some(sys)) => Some(self.shown_to(a, sys, at_s, |_| true)?),
             (Some(_), None) => Some(vec![]),
         };
         let u = self.universe()?;

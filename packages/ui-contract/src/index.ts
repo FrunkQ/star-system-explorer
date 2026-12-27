@@ -76,6 +76,7 @@ export * from "./whole-body.ts";
 export * from "./picture-clock.ts";
 export * from "./picture-time.ts";
 export * from "./clock.ts";
+export * from "./player-system.ts";
 export * from "./present.ts";
 export * from "./settle.ts";
 export * from "./sky-store.ts";

@@ -1,0 +1,45 @@
+# P3D1: players see ships live in their own 3D view
+
+Thread "Show ships in players' 3D view", 27 Dec 2026. Built on PR 1403 (TV12). Alex, 27 Dec: "100% the players need 'em. How do they not - is
+it just the same code surely".
+
+## Built
+
+- **One picture for both** (`packages/views/system-chart/src/SystemPicture.svelte`): everything the 3D and True picture is fed from, moved out
+  of `SystemChart.svelte` in one commit that only moves lines. The chart mounts it; so does a player's screen (`PlayerSystem3D.svelte`).
+- **What a player's screen has to draw from** (`packages/shell/src/players/seat-system.svelte.ts`): the system from its own audience's scene
+  (`ui-contract/player-system.ts`), every world and ship where its own kernel says, on the campaign's date. The GM's machine sends one small
+  fact, `TableClock` (the date and how fast it runs), with the state it sends already. `OrbitsFeed` is App's own, taken out to be shared.
+- **A ship is told as each audience knows it** (kernel `flights.rs` `Told`): a known ship at a station they have not been shown is a ship on that
+  orbit; at a world they have not been shown, one in orbit of the nearest thing they do know. No name, count, note or refusal says otherwise.
+  `orbits_at` takes an `audience` and leaves out, unsaid, every body whose distance they do not have. A player's session always asks as itself.
+- **Faces**: a world is drawn in full only when its audience has been given everything its face shows (`openFaces`); any other stays plain.
+- **Told at `scanned`** in the stock data views, or a ship could only be a mark: a craft's design and state (Kestrel, Traveller) and a world's
+  size (Kestrel; Traveller tells it already).
+- "Go beside" on a player's screen for a chosen ship near a world. A device on its lightest settings keeps the plain 3D with ships as marks.
+
+## Found on the way, and mended
+
+- **Flights were dated from the Big Bang on every player's machine.** A player's screen replays the GM's change inside `replay`, and the flight
+  door (`present.ts` `flightIntentOut`) did not look inside it, so a ship under way was drawn as one long arrived. The state hash did not
+  notice: it does not cover a flight's dates.
+- A secret dock filed under a known world (`.../body:earth/ship:1`, as the screens file them) was taken for the world itself and named.
+
+## Checks
+
+`ships_told_tests.rs` (two roles, a secret station, a secret world, orbits, a craft's look); `ui-contract/test/players-ships.test.ts` (a GM and
+two players on kernels of their own: orbit, dock, let go, hide); `player-system.test.ts`; `players-ships.e2e.mjs` in the browser, its True part on
+the PC's list. `tests/golden/contract.jsonl` did not move.
+
+## Not done, and known
+
+- **Next: sealed seats.** They have no kernel, so they keep the plain picture. They are the seats where secrets matter most: the GM's machine
+  would have to send each what it may draw.
+- Ordinary player screens replay the campaign's record, so what is hidden there is hidden, not secret (as before). Nothing drawn or asked for
+  reads past the audience.
+- Only the table as a whole can be shown or not shown a ship from the screens today: the Known to list has no row for a role made on the
+  Switchboard, and the role's Discoveries list worlds of the opening system only. The kernel answers each role; the tests set it there.
+- A thing's address counts what was put at a world before it (`ship:2`). It is in a player's data, not on the screen.
+- Tracks and planned courses are not given to players.
+- Small worlds of a belt are drawn on the GM's screen only.
+- A ship carried by a craft that is itself on a course has no `near`, so it is not drawn beside anything (as on the GM's screen).

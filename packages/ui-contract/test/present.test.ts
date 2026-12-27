@@ -90,4 +90,8 @@ test("a flight write carried by an intent crosses the same door; the intent itse
   // Any other write, or any other request, is not a flight's.
   assert.equal(flightIntentOut({ op: "send_intent", intent: { kind: "write", op: "set_kept", ask: { at_s: 0 } } }), null);
   assert.equal(flightIntentOut({ op: "commit_flight", at_s: 1 }), null);
+  // A player's screen replays the same intent: its dates cross the same door, to the same seconds.
+  const again = flightIntentOut({ op: "replay", request: { op: "send_intent", seat: "gm", intent, at_s: 100n } }) as { op: string; request: unknown };
+  assert.equal(again.op, "replay");
+  assert.deepEqual(again.request, out);
 });
