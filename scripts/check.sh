@@ -88,7 +88,8 @@ fi
 python3 scripts/audit-block-copies.py --unnamed
 # Rust laws (Alex 15 Dec 2026, question 2 of sse4/designs/SSE4-physics-debt-and-repeat-blocks.md): no new
 # physics maths in Rust that runs no block; the ledger may only shrink. Write the law as a block (or mark
-# true plumbing `// plumbing: <why>`), then `audit-rust-laws.py --shrink`.
+# true plumbing `// plumbing: <why>`), then `audit-rust-laws.py --shrink`. Plumbing marks are counted per file too
+# (Alex 26 Dec 2026); a new one needs a ledger line with its reason.
 python3 scripts/test-audit-rust-laws.py >/dev/null
 if git rev-parse -q --verify origin/main >/dev/null; then
   python3 scripts/audit-rust-laws.py --check --base origin/main
