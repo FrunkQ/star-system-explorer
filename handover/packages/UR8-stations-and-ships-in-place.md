@@ -20,6 +20,9 @@ lights?", "should be possible with existing ship system".
   where that makes it bigger, and the Shipyard's running lights. No beacon sits on the name. The eye stands a little over it, so the
   cloud is behind it. Left unnamed, one is called after its world with a number.
 - Soil heaped on a room or banked under it takes the bare ground's own reflectance where it stands (it was one brown, on Europa's ice too).
+- From the first blind critics on the True ground photographs (`fresh-eyes.md`): a dome has panes that mirror the sky and the sun
+  (it was ribs alone), its ring is one mitred wall with an airlock on each side, and round tanks, towers and chimneys are lit as
+  curves instead of flats. They also asked for a camera at a person's height, which is the photographer's to do.
 - Two constructs put round one world by hand get their own berths, 3 km apart.
 
 The rest of UR8 as designed (craft as nodes of the one tree, drawn from every level) is still to do: `design/SSE4-one-render-engine-design.md`, 21.11.

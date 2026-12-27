@@ -16,6 +16,7 @@ import { attribute, distance, float, select, uniform, vec3 } from "three/tsl";
 import { keyedShare, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { chunkLevels, floorsOf, liftOf, type Floors } from "./ground-levels.ts";
 import { settle, shipFooting } from "./lander-rest.ts";
+import { domePanes } from "./works-pieces.ts";
 import { doorOf, isRoom, roomSkirt } from "./room-pieces.ts";
 import { buildPieces, frameOf, isEnvelope, placeBuild, roomAt, type BuildRecipe, type BuiltWay, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, SURFACE_OF, type ShipMesh, type Surface } from "./ship-mesh.ts";
@@ -79,6 +80,8 @@ export interface BuiltModel {
   /** The deck a craft may land on, when a part of it is one and nothing stands on that part but its marking. */
   deck?: BuiltDeck;
   lamps: BuiltLamp[];
+  /** Its clear roofs' panes, each three corners, with the way out of each. */
+  glass?: { positions: Float32Array; normals: Float32Array };
   /** The envelope it hangs from, for its name (name-paint.ts), and that part's own colour. */
   lettered?: { host: PlacedPart; name: string; on: V3 };
   /** Ways laid out with it, metres east and north of its middle (ground-tracks.ts). */
@@ -164,7 +167,7 @@ function pointsOver(o: readonly [number, number][], edge: boolean): [number, num
 }
 
 /** A build as a thing to stand on the ground; null when none of its parts is on the palette. */
-export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: Partial<Record<Surface, readonly number[]>> = {}, segments = 20): BuiltModel | null {
+export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: Partial<Record<Surface, readonly number[]>> = {}, segments = 28): BuiltModel | null {
   const { placed } = placeBuild(recipe, palette);
   // Radiators are stowed on a craft with a drive (as the lander's are); a plant's cooling panels stay out.
   const flies = placed.some((q) => q.part.kind === "engine");
@@ -206,6 +209,11 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     }
   }
   const held = placed.find(isEnvelope);
+  const panes = placed.flatMap((q) => {
+    if (q.part.shape.roof !== "dome") return [];
+    const at = roomAt(q);
+    return domePanes(q.part.shape).map((p) => p.map(([x, y, z]): V3 => [at.x0 + x, at.y + y, at.z + z]));
+  });
   // A gas bag is one smooth skin, however few faces it is drawn with.
   if (held) {
     const { length_m: L, radius_m: r } = held.part.shape;
@@ -246,6 +254,19 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     ...(placed.some((q) => q.part.kind === "wing") && !placed.some((q) => q.part.kind === "stage" && q.built.place === "hull") ? { winged: true } : {}),
     doors: rooms.map(doorOf).filter((d) => d !== null),
     lamps: [...lampsOf(placed, plan ? floorOf : null), ...runningLights(placed, lightsSetting(recipe, placed)).map(({ key: _on, ...l }): BuiltLamp => ({ ...l, aim: [1, 0, 0] }))],
+    ...(panes.length
+      ? {
+          glass: {
+            positions: new Float32Array(panes.flat(2)),
+            normals: new Float32Array(panes.flatMap(([a, b, c]) => {
+              const n = norm(cross([b![0] - a![0], b![1] - a![1], b![2] - a![2]], [c![0] - a![0], c![1] - a![1], c![2] - a![2]]));
+              // Out: up, or away from its middle where a pane stands upright.
+              const out = n[0] < 0 ? n.map((v) => -v) : n;
+              return [...out, ...out, ...out];
+            })),
+          },
+        }
+      : {}),
     ...(held && recipe.name ? { lettered: { host: held, name: recipe.name, on: paint.get(held.key) ?? HULL } } : {}),
     ...(recipe.ways?.length ? { ways: recipe.ways } : {}),
   };
@@ -558,6 +579,10 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const burnt = uShade(SCORCHED);
   const footing = new MeshBasicNodeMaterial({ side: DoubleSide });
   footing.colorNode = paint.lit(albedo);
+  // Clear panes: all that shows of them is what they send back, more the flatter the look along them. They cast no shadow.
+  const pane = new MeshBasicNodeMaterial({ side: DoubleSide, transparent: true, depthWrite: false });
+  if (paint.glass) pane.colorNode = paint.glass;
+  let glazed: Mesh[] = [];
   const lampMat = new MeshBasicNodeMaterial();
   lampMat.colorNode = paint.glow(uLamp);
   // One more material for each colour and each beat a marker flashes at.
@@ -646,6 +671,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       banks = [];
       bulbs = [];
       parts = [];
+      glazed = [];
       at = [];
       look = "";
       uLamp.value.set(lamp.rgb[0] ?? 0, lamp.rgb[1] ?? 0, lamp.rgb[2] ?? 0);
@@ -657,6 +683,18 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
         const [x, y, z] = stand.axes;
         root.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
         put(root, g.body, thing.wrecked ? burnt : whole);
+        const clear = thing.model.glass;
+        if (clear && paint.glass && !thing.wrecked) {
+          const panes = new BufferGeometry();
+          panes.setAttribute("position", new BufferAttribute(clear.positions, 3));
+          panes.setAttribute("normal", new BufferAttribute(clear.normals, 3));
+          banks.push(panes);
+          const m = new Mesh(panes, pane);
+          m.frustumCulled = false;
+          m.userData["glows"] = true;
+          root.add(m);
+          glazed.push(m);
+        }
         if (stand.bank) {
           const made = new BufferGeometry();
           made.setAttribute("position", new BufferAttribute(new Float32Array(stand.bank.positions), 3));
@@ -699,12 +737,13 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
       }
       if (l !== look) {
         look = l;
+        for (const g of glazed) g.visible = l === "true";
         for (const p of parts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : ink;
       }
     },
     dispose() {
       for (const g of geoms.values()) (g.body.dispose(), g.foot?.dispose());
-      for (const m of [whole, burnt, footing, lampMat, ink, inkWire, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
+      for (const m of [whole, burnt, footing, pane, lampMat, ink, inkWire, ...[...beats.values()].map((b) => b.mat)]) m.dispose();
       ball.dispose();
     },
   };
