@@ -2,9 +2,10 @@
 // metal, a real craft has no fittings, and what cannot be seen from far off averages out instead of glittering.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LatheGeometry, Vector2 } from "three";
+import { BufferAttribute, BufferGeometry, LatheGeometry, Vector2 } from "three";
 import { asDesigned, lookOf } from "../src/assembly.ts";
 import { metreUVs } from "../src/builder-shapes.ts";
+import { shipMesh } from "../src/ship-mesh.ts";
 import { hash2, hash2Square, NUM } from "../src/ladder-noise.ts";
 import { hullIs } from "../src/livery.ts";
 import { platingAt, USUAL_WEAR, type Plating } from "../src/materials/plating.ts";
@@ -72,6 +73,7 @@ test("a tank's flat end is plated across in metres, not in gores crowding to its
     const at = [0, 1, 2].map((k) => index.getX(f + k));
     if (new Set(at.map((i) => pos.getY(i))).size > 1) continue;
     ends++;
+    for (const i of at) assert.ok(Math.abs(g.getAttribute("normal").getY(i)) > 0.999, "a flat end faces one way all over");
     for (const [a, b] of [[0, 1], [1, 2], [2, 0]] as const) {
       const [i, j] = [at[a]!, at[b]!];
       const real = Math.hypot(pos.getX(i) - pos.getX(j), pos.getZ(i) - pos.getZ(j));
@@ -86,4 +88,37 @@ test("a lattice square's four hashes are the ones its corners have alone", () =>
     const [i, j] = [n, 3 * n - 11];
     assert.deepEqual(hash2Square(NUM, i, j, n), [hash2(NUM, i, j, n), hash2(NUM, i + 1, j, n), hash2(NUM, i, j + 1, n), hash2(NUM, i + 1, j + 1, n)]);
   }
+});
+
+test("a facet half way between two planes is plated in one of them, whatever its corners round to", () => {
+  const g = new BufferGeometry();
+  const [a, b] = [Math.SQRT1_2, Math.SQRT1_2 * (1 + 1e-6)];
+  g.setAttribute("position", new BufferAttribute(new Float32Array([0, 0, 0, 0, 0, 1, 1, -1, 0, 1, -1, 1]), 3));
+  g.setAttribute("normal", new BufferAttribute(new Float32Array([a, b, 0, b, a, 0, a, b, 0, b, a, 0]), 3));
+  g.setIndex([0, 1, 2, 2, 1, 3]);
+  metreUVs(g);
+  const [pos, uv, index] = [g.getAttribute("position"), g.getAttribute("uv"), g.index!];
+  for (let f = 0; f < index.count; f += 3) {
+    const at = [0, 1, 2].map((k) => index.getX(f + k));
+    const along = [0, 1].map((ax) => at.every((i) => Math.abs(uv.getX(i) - pos.getComponent(i, ax)) < 1e-6));
+    assert.ok(along[0] || along[1]);
+    for (const i of at) assert.equal(uv.getY(i), pos.getZ(i));
+  }
+});
+
+test("a tapering flat wall is laid out in true metres, both halves alike", () => {
+  const ring = (y: number, z: number): [number, number][] => [[-y, -z], [y, -z], [y, z], [-y, z]];
+  const m = shipMesh({ pieces: [{ system: "crew", shape: "body", x0: 0, x1: 1.1, r0: 0.5, r1: 0.5, y: 2, z: 1, sides: 4, prism: { foot: ring(0.4, 0.13), head: ring(0.15, 0.08) }, label: "" }] } as never, { segments: 8, panel_m: 1 });
+  let walls = 0;
+  for (const s of Object.values(m.surfaces ?? {}) as { positions: ArrayLike<number>; uvs: ArrayLike<number>; indices: ArrayLike<number> }[])
+    for (let f = 0; f < s.indices.length; f += 3) {
+      const at = [0, 1, 2].map((k) => s.indices[f + k]!);
+      for (const [a, b] of [[0, 1], [1, 2], [2, 0]] as const) {
+        const [i, j] = [at[a]!, at[b]!];
+        const real = Math.hypot(...[0, 1, 2].map((k) => s.positions[3 * i + k]! - s.positions[3 * j + k]!));
+        assert.ok(Math.abs(Math.hypot(s.uvs[2 * i]! - s.uvs[2 * j]!, s.uvs[2 * i + 1]! - s.uvs[2 * j + 1]!) - real) < 1e-5);
+        walls++;
+      }
+    }
+  assert.ok(walls >= 24);
 });

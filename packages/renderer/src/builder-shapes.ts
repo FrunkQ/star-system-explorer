@@ -72,6 +72,7 @@ export function metreUVs(g: BufferGeometry): BufferGeometry {
   const uv = g.getAttribute("uv") as BufferAttribute;
   const run = uv ? turned(g) : null;
   const can = g instanceof CylinderGeometry ? 2 * Math.PI * Math.max(g.parameters.radiusTop, g.parameters.radiusBottom) : 0;
+  if (!run && !can && nrm) return byFacet(g);
   const out = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
     const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
@@ -90,8 +91,60 @@ export function metreUVs(g: BufferGeometry): BufferGeometry {
   return g;
 }
 
+/**
+ * Metres for a flat-sided piece, each facet in the one plane it lies nearest. Asked corner by corner, a facet half way between
+ * two planes is torn across both by rounding, and its plating with it (the Rock Hopper's claw). A corner two facets share in
+ * different planes is doubled.
+ */
+function byFacet(g: BufferGeometry): BufferGeometry {
+  const [pos, nrm] = [g.getAttribute("position"), g.getAttribute("normal")];
+  const ids = g.index ? Array.from(g.index.array) : Array.from({ length: pos.count }, (_, i) => i);
+  const plane = new Int8Array(pos.count).fill(-1);
+  const uv = new Array<number>(2 * pos.count).fill(0);
+  const from: number[] = [];
+  const twin = new Map<string, number>();
+  for (let f = 0; f + 2 < ids.length; f += 3) {
+    const n = [0, 0, 0];
+    for (let k = f; k < f + 3; k++) for (const a of [0, 1, 2]) n[a]! += nrm.getComponent(ids[k]!, a);
+    const [nx, ny, nz] = n.map(Math.abs) as [number, number, number];
+    const way = nx >= ny && nx >= nz ? 0 : ny >= nz ? 1 : 2;
+    for (let k = f; k < f + 3; k++) {
+      const i = ids[k]!;
+      let to = i;
+      if (plane[i] === -1) plane[i] = way;
+      else if (plane[i] !== way) {
+        const key = `${i}|${way}`;
+        to = twin.get(key) ?? pos.count + from.length;
+        if (!twin.has(key)) twin.set(key, to), from.push(i);
+        ids[k] = to;
+      }
+      uv[2 * to] = way === 0 ? pos.getY(i) : pos.getX(i);
+      uv[2 * to + 1] = way === 2 ? pos.getY(i) : pos.getZ(i);
+    }
+  }
+  if (from.length) {
+    for (const [name, a] of Object.entries(g.attributes)) {
+      if (name === "uv") continue;
+      const list = Array.from(a.array);
+      for (const i of from) for (let c = 0; c < a.itemSize; c++) list.push(a.getComponent(i, c));
+      g.setAttribute(name, new BufferAttribute(new Float32Array(list), a.itemSize));
+    }
+    g.setIndex(ids);
+  }
+  g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
+  g.userData.metres = true;
+  return g;
+}
+
 /** A ring of a turned piece that rises less than this for its run is its end: plated across, where gores would crowd to a point. */
 const END_SLOPE = 0.35;
+
+/** The way out of a facet, from its corners; null: it has no area. */
+function facing(pos: readonly number[], i: number, j: number, k: number): [number, number, number] | null {
+  const at = (n: number) => new Vector3(pos[3 * n], pos[3 * n + 1], pos[3 * n + 2]);
+  const n = at(j).sub(at(i)).cross(at(k).sub(at(i)));
+  return n.lengthSq() > 1e-16 ? n.normalize().toArray() : null;
+}
 
 function flatEnds(g: LatheGeometry): void {
   const { points, segments, phiStart, phiLength } = g.parameters;
@@ -107,12 +160,15 @@ function flatEnds(g: LatheGeometry): void {
   for (let f = 0; f < index.length; f += 3) {
     const ring = Math.min(...[0, 1, 2].map((k) => index[f + k]! % points.length));
     if (!flat[ring]) continue;
+    const level = Math.abs(points[ring + 1]!.y - points[ring]!.y) < 1e-6 ? facing(pos, index[f]!, index[f + 1]!, index[f + 2]!) : null;
     for (let k = f; k < f + 3; k++) {
       const i = index[k]!;
       let to = own.get(i);
       if (to === undefined) {
         own.set(i, (to = pos.length / 3));
         for (const list of [pos, nrm]) list.push(list[3 * i]!, list[3 * i + 1]!, list[3 * i + 2]!);
+        // A truly flat end faces one way all over, not half round its rim's corner.
+        if (level) for (const a of [0, 1, 2]) nrm[nrm.length - 3 + a] = level[a]!;
         const phi = phiStart + (Math.floor(i / points.length) / segments) * phiLength;
         const out = points[i % points.length]!.x;
         uv.push(out * Math.cos(phi), out * Math.sin(phi));

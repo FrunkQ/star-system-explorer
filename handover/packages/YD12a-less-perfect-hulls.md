@@ -45,6 +45,16 @@ gold bands, the truss's shadow and the camera. Both named, and now done:
 Left: the empty black sky and nothing to judge size by are the script's, which draws a ship alone. Lamps like glass balls
 (`lamp-glare.ts`) and a solar wing with nothing to reflect are not this package's.
 
+## Slivers on the Rock Hopper's claw
+
+Found by "Give ships faces driven by physics": bright and black triangles on the claw's tip. A brushed metal shines along the way its
+surface is laid out, and three things laid a flat face out in pieces:
+- `prismBody`: a tapering wall's two halves were drawn out differently (the claw). A flat wall now lies in true metres;
+- `metreUVs`: a facet half way between two planes was torn across both by rounding. `byFacet` gives each facet one plane;
+- `flatEnds`: a flat end took its light half round the rim's corner. It now faces one way.
+All pack designs were then searched for corners whose light disagrees with their facet: what is left is softly turned shoulders on
+lathe work, and the inside skins of open shells, drawn from both sides.
+
 ## Owed
 
 - The savings and the changes after round 1 timed on the PC; a second round of critics.
