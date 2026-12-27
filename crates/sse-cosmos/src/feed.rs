@@ -22,6 +22,7 @@ use crate::cosmology::Cosmology;
 use crate::galaxy::{Galaxy, GalaxyParams, GalaxyState};
 use crate::haloes::{Halo, Haloes};
 use crate::infall::{self, Fate, Grip, Host, OrbitParams, Pass};
+use crate::turning::Way;
 use serde::{Deserialize, Serialize};
 use sse_core::{Address, Draws, Stream};
 use std::collections::BTreeMap;
@@ -290,7 +291,12 @@ pub fn members(
         ];
         let m0 = crate::assembly::mass_today_for(c, p.mass_at_infall_msun, p.z_infall);
         let paddr: Address = p.address.parse().map_err(|e| format!("{e:?}"))?;
-        let halo = hs.median_at(m0, &paddr);
+        let mut halo = hs.median_at(m0, &paddr);
+        // Caught by a bigger halo, it is fed no more: from here it lives on
+        // what it holds (AM1's books found it growing on out of nothing).
+        halo.supply.end(p.z_infall);
+        halo.mass = p.mass_at_infall_msun;
+        halo.mergers.retain(|x| x.z >= p.z_infall);
         let g = crate::galaxy::evolve(c, gp, &halo);
         let at = state_at(&g, p.t_infall_gyr);
         let grip = Grip {
@@ -354,18 +360,20 @@ pub enum Arrival {
     },
     /// A closest approach or a pass through the disc.
     Pass { from: String, pass: Pass },
-    /// It falls in: the halo's growth already counted its baryons as smooth
-    /// inflow, so the part already in its galaxy (which arrives later, as
-    /// above) is taken back from the host's inflow (budget closure).
+    /// It falls in: its share of the host's mass did not fall in loose. What
+    /// its own galaxy holds arrives later, as above; the rest of its gas,
+    /// never cooled or thrown out, joins the host's as loose gas does.
     Infall {
         t_gyr: f64,
         from: String,
-        baryons: f64,
+        share: f64,
+        gas: f64,
     },
 }
 
 impl Arrival {
-    pub fn t_gyr(&self) -> f64 {
+    /// When it happened, on the galaxy's clock.
+    pub fn date(&self) -> f64 {
         match self {
             Arrival::Halo { t_gyr, .. }
             | Arrival::Hot { t_gyr, .. }
@@ -395,7 +403,8 @@ fn star_metals(g: &Galaxy, t_gyr: f64) -> f64 {
 }
 
 /// What each member brings, read off its orbit.
-pub fn arrivals(members: &[Member]) -> Vec<Arrival> {
+pub fn arrivals(c: &Cosmology, members: &[Member]) -> Vec<Arrival> {
+    let cosmic = c.p.omega_b / c.p.omega_m;
     let mut out = vec![];
     for mb in members {
         let f = &mb.fate;
@@ -409,7 +418,8 @@ pub fn arrivals(members: &[Member]) -> Vec<Arrival> {
         out.push(Arrival::Infall {
             t_gyr: mb.progenitor.t_infall_gyr,
             from: from.clone(),
-            baryons: fell.stars + fell.gas,
+            share: mb.progenitor.psi,
+            gas: (cosmic * mb.progenitor.mass_at_infall_msun - fell.stars - fell.gas).max(0.0),
         });
         for (i, stars) in mb.stars_lost() {
             out.push(Arrival::Halo {
@@ -454,7 +464,7 @@ pub fn arrivals(members: &[Member]) -> Vec<Arrival> {
             });
         }
     }
-    out.sort_by(|a, b| a.t_gyr().total_cmp(&b.t_gyr()));
+    out.sort_by(|a, b| a.date().total_cmp(&b.date()));
     out
 }
 
@@ -489,6 +499,12 @@ pub struct Assembled {
     /// sent).
     #[serde(skip)]
     pub pull: Option<crate::tails::Pull>,
+    /// AM1: what moved between the galaxy's own pools, and the books of
+    /// turning kept from them (not sent; `galaxy_spin` reads the books).
+    #[serde(skip)]
+    pub moves: crate::turning::Moves,
+    #[serde(skip)]
+    pub turning: Option<Arc<crate::turning::Turning>>,
 }
 
 /// The host's running state the feed acts on (galaxy.rs steps it).
@@ -500,9 +516,22 @@ pub(crate) struct Feeding<'a> {
     pub halo_metals: f64,
     pub exsitu_metals: f64,
     pub by_member: BTreeMap<String, f64>,
-    /// Baryons owed back from the inflow (Infall), carried until paid.
-    pub owed: f64,
     pub next_infall: usize,
+}
+
+/// The share of a halo's growth that falls in loose: all but what came as
+/// haloes. Their dates follow the host's growth, so the loose share does not
+/// change with time, and over its life the two make up its mass exactly.
+// plumbing: one less a sum.
+pub(crate) fn loose_share(arrivals: &[Arrival]) -> f64 {
+    let lumps: f64 = arrivals
+        .iter()
+        .map(|a| match a {
+            Arrival::Infall { share, .. } => *share,
+            _ => 0.0,
+        })
+        .sum();
+    (1.0 - lumps).max(0.0)
 }
 
 /// The host's reservoirs one feed event can touch.
@@ -516,6 +545,7 @@ pub(crate) struct Pools<'a> {
     pub ejected_metals: &'a mut f64,
     pub inflow: &'a mut f64,
     pub agn: &'a mut Vec<(f64, f64)>,
+    pub moves: &'a mut crate::turning::Moves,
 }
 
 /// How far a disc's stars swing after a companion fell through it.
@@ -552,19 +582,18 @@ impl Feeding<'_> {
         moved
     }
 
-    /// The inflow this step after paying what infalls owe up to `t_end`.
-    pub fn pay(&mut self, t_end: f64, inflow: f64) -> f64 {
+    /// The loose gas the haloes falling in before `t_end` bring with them.
+    pub fn brought(&mut self, t_end: f64) -> f64 {
+        let mut sum = 0.0;
         while self.next_infall < self.arrivals.len()
-            && self.arrivals[self.next_infall].t_gyr() < t_end
+            && self.arrivals[self.next_infall].date() < t_end
         {
-            if let Arrival::Infall { baryons, .. } = self.arrivals[self.next_infall] {
-                self.owed += baryons;
+            if let Arrival::Infall { gas, .. } = self.arrivals[self.next_infall] {
+                sum += gas;
             }
             self.next_infall += 1;
         }
-        let paid = self.owed.min(inflow);
-        self.owed -= paid;
-        inflow - paid
+        sum
     }
 
     /// Apply every event before `t_end`.
@@ -577,8 +606,9 @@ impl Feeding<'_> {
         quiet: &dyn Fn(f64) -> bool,
         pl: &mut Pools,
     ) {
-        while self.next < self.arrivals.len() && self.arrivals[self.next].t_gyr() < t_end {
+        while self.next < self.arrivals.len() && self.arrivals[self.next].date() < t_end {
             let a = self.arrivals[self.next].clone();
+            let when = a.date();
             self.next += 1;
             match a {
                 Arrival::Halo { from, stars, z, .. } => {
@@ -644,6 +674,14 @@ impl Feeding<'_> {
                     let born = (1.0 - gp.return_fraction) * burst;
                     *pl.stars += born;
                     *pl.bulge += born;
+                    pl.moves.at(
+                        when,
+                        &[
+                            (Way::Stirred, moved),
+                            (Way::Bursts, born),
+                            (Way::Spent, burst - born),
+                        ],
+                    );
                     *pl.bh += black_hole;
                     if !quiet(t_gyr) {
                         let feed = gp.black_hole_feed * burst;
@@ -705,7 +743,10 @@ impl Feeding<'_> {
                                 *pl.metals -= *pl.metals * burst / *pl.gas;
                             }
                             *pl.gas -= burst;
-                            *pl.stars += (1.0 - gp.return_fraction) * burst;
+                            let born = (1.0 - gp.return_fraction) * burst;
+                            *pl.stars += born;
+                            pl.moves
+                                .at(when, &[(Way::Forms, born), (Way::Spent, burst - born)]);
                             self.mark(
                                 "burst_knots",
                                 &from,
@@ -769,20 +810,17 @@ pub fn evolve_fed(
         crate::assembly::Level::Chart,
     )?;
     let (pot, mut members) = members(c, hs, gp, op, host, &unfed, &tree, now)?;
-    // A removed G2 merger takes its pin out of the tree.
-    let removed: Vec<usize> = edits
+    // A merger taken out takes its member out of the tree.
+    let removed: Vec<&str> = edits
         .iter()
         .filter_map(|e| match e {
-            crate::galaxy::Edit::RemoveMerger { index } => Some(*index),
+            crate::galaxy::Edit::RemoveMerger { index } => host.mergers.get(*index),
             _ => None,
         })
+        .map(|mg| mg.from.as_str())
         .collect();
-    members.retain(|mb| {
-        !removed
-            .iter()
-            .any(|i| mb.progenitor.address.ends_with(&format!("/prog:m{i}")))
-    });
-    let arr = arrivals(&members);
+    members.retain(|mb| !removed.contains(&mb.progenitor.address.as_str()));
+    let arr = arrivals(c, &members);
     let mut galaxy = crate::galaxy::evolve_feeding(c, gp, host, edits, Some((rp, &arr)));
     if let Some(a) = galaxy.assembled.as_mut() {
         a.members = members.len() as u32;

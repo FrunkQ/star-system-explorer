@@ -2915,6 +2915,29 @@ pub enum Request {
         #[ts(optional, type = "unknown[]")]
         edits: Option<Vec<serde_json::Value>>,
     },
+    /// AM1 (angular momentum account design): a galaxy's books of turning,
+    /// for all its time: how its angular momentum is shared between its dark
+    /// halo, hot gas, cold gas, disc, bulge, torn-off remains, the gas it
+    /// threw out and the companions still on their orbits, with how fast its
+    /// halo turns and how wide a disc that turning would hold open. Every
+    /// line has two ends, so the shares always add up to what fell in.
+    /// `companions` lists the heavy ones, the turning each came in with and
+    /// where it went. The figures only say what is there: no galaxy is drawn
+    /// from them yet. Read only.
+    #[op(
+        medium,
+        reads,
+        answers = "galaxy_spin_read",
+        edge = "the galaxy's growth as its chart has it, kept once grown, then one short flow for each date told"
+    )]
+    GalaxySpin {
+        /// `home`, or a galaxy's halo address.
+        address: String,
+        /// History edits to preview, as `galaxy_chart` takes them.
+        #[serde(default)]
+        #[ts(optional, type = "unknown[]")]
+        edits: Option<Vec<serde_json::Value>>,
+    },
     /// UR2 (one render engine design, section 6): one node of the one scene,
     /// for the picture. Today a galaxy (`home`, or a halo address from
     /// `halo_cell` or a named halo): its light in physical units as the sum
@@ -7305,6 +7328,14 @@ pub enum Response {
     GalaxyTailsRead {
         #[ts(type = "unknown")]
         tails: serde_json::Value,
+    },
+    /// `galaxy_spin`: `{address, turning_unit, history: [{at_s, halo_spin?,
+    /// disc_kpc?, against?, halo_axis, disc_axis, turning: {halo, hot, gas,
+    /// disc, bulge, remains, out, orbits}}], companions: [{from, fell_s, share,
+    /// brought, axis, arrived}]}` (AM1, galaxy_spin.rs), the last row now.
+    GalaxySpinRead {
+        #[ts(type = "unknown")]
+        spin: serde_json::Value,
     },
     /// `scene_node`: `{address, kind, home, at_s, extent_kpc, summary,
     /// shape_kpc, dust, dark, closure, units, references, children?, paths?}`

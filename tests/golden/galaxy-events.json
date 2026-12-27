@@ -1,69 +1,71 @@
 {
   "after": {
-    "black_hole": 42181815.546306476,
-    "bulge_fraction": 0.4949465922046178,
-    "exposure_digest": "40d86c2966ed03b0d3c30f58443e6e61d0de0388b12ed85ef65d59ca53fc7a4f",
-    "galaxy_digest": "e67c525d5dc7b77b3aea1209aafc4c2636d413c45d00fa0dca82c5433918f30c",
-    "harmful": 5,
+    "black_hole": 38939433.713076696,
+    "bulge_fraction": 0.44911863877491,
+    "exposure_digest": "7c42f970f046c5ddd0f94b10870ed7da6e0002b33f1d7493ee3e2387630fbdf4",
+    "galaxy_digest": "4b509c2647b733d42359c1cd3cd61fb39698ee6089165f0205b6002a20360482",
+    "harmful": 9,
     "hits": {
       "active_nucleus": 1,
       "arm_entry": 2,
       "arm_exit": 2,
-      "core_collapse": 256,
-      "encounter": 201,
+      "core_collapse": 246,
+      "encounter": 196,
+      "gamma_ray_burst": 2,
       "merger": 1,
-      "type_ia": 14
-    },
-    "morphology": "disc",
-    "sfr": 2.331969737488325,
-    "showers": 61,
-    "stars": 30591015430.317024
-  },
-  "before": {
-    "black_hole": 31315684.993900683,
-    "bulge_fraction": 0.18179003695160165,
-    "exposure_digest": "389b8f773c1299c11a03743841a81b8ade6af8c04d1baa43c6ae95e1be9492b7",
-    "galaxy_digest": "9add599d8856809f2f5c91dfa6607a4a1e9a55017c5d4b72438ed1fffdc5762b",
-    "harmful": 4,
-    "hits": {
-      "arm_entry": 3,
-      "arm_exit": 2,
-      "core_collapse": 277,
-      "encounter": 201,
       "type_ia": 16
     },
     "morphology": "barred",
-    "sfr": 2.728842517512415,
-    "showers": 61,
-    "stars": 30004226692.877983
+    "sfr": 2.45763749306134,
+    "showers": 59,
+    "stars": 30869591161.846764
+  },
+  "before": {
+    "black_hole": 27458761.502733205,
+    "bulge_fraction": 0.09942548937110639,
+    "exposure_digest": "2a959ff902344c71d5c7b1b4e8a50666e646e656e9b6c7d828156cb558ae0436",
+    "galaxy_digest": "8fc6655b78558e6f607d95322f045f2071468b1dba0c35d24a0ac0be1cee99e7",
+    "harmful": 9,
+    "hits": {
+      "arm_entry": 3,
+      "arm_exit": 2,
+      "core_collapse": 273,
+      "encounter": 198,
+      "gamma_ray_burst": 2,
+      "type_ia": 20
+    },
+    "morphology": "barred",
+    "sfr": 2.9236185835338895,
+    "showers": 60,
+    "stars": 30490874115.74378
   },
   "changes": [
     {
       "curve": "stars",
-      "max_change": 0.10316720690832301
+      "max_change": 0.1064930297294279
     },
     {
       "curve": "bulge_fraction",
-      "max_change": 1.8624686111541215
+      "max_change": 4.67973580645906
     },
     {
       "curve": "gas",
-      "max_change": 0.24091181881304916
+      "max_change": 0.24229030658393524
     },
     {
       "curve": "sfr",
-      "max_change": 0.24091181881304927
+      "max_change": 0.2422903065839352
     },
     {
       "curve": "z_gas",
-      "max_change": 0.03033258597970187
+      "max_change": 0.033713151879359096
     },
     {
       "curve": "black_hole",
-      "max_change": 0.533122086863607
+      "max_change": 0.7087767708058524
     }
   ],
-  "chronicle_head": "94d54d4f5d78d23295ea37e55cb12b87d3d3f6c6e423b727f4e4b4baa04d49f2",
+  "chronicle_head": "5196d01fdfe8eb2a634a530d79301e063e7b97a9572e118fa631982bd62d8e8c",
   "edit_from_gyr": 9.0,
   "edits": [
     {
@@ -79,7 +81,7 @@
   "history_unchanged_before_edit": true,
   "morphology": [
     "barred",
-    "disc"
+    "barred"
   ],
   "site": "u:g6/halo:milky-way-like/site:watch",
   "window_myr": [

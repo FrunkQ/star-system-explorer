@@ -6,6 +6,9 @@
 //! same seed and settings give the same home on every device, so it is
 //! worked out once and kept, never stored as a second source of truth.
 //!
+//! A pack may instead name a fixed halo (`fixed`, our Milky Way): then home
+//! has the same address in every universe and nothing is searched.
+//!
 //! The wish is plain data (`provides.other.cosmology.home`). By default it
 //! is "Like the Milky Way", the wish the Find a home screen already uses
 //! and cites: a halo of 0.5 to 2 x 10^12 solar masses, no major merger in
@@ -22,6 +25,10 @@ use sse_core::math as m;
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct HomeWish {
+    /// The key of a fixed halo (`HaloParams::fixed`) that is home in every
+    /// universe. Where there is none, the rest of the wish finds one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fixed: Option<String>,
     /// Dark-matter halo mass today, solar masses.
     pub mass_min: f64,
     pub mass_max: f64,
@@ -47,6 +54,7 @@ pub struct HomeWish {
 impl Default for HomeWish {
     fn default() -> Self {
         HomeWish {
+            fixed: None,
             mass_min: 5.0e11,
             mass_max: 2.0e12,
             quiet_gyr: 8.0,
@@ -69,6 +77,8 @@ pub struct HomeChoice {
     /// True when it meets every wish; false when no halo in the searched
     /// cells did and the one nearest the wished mass was taken instead.
     pub fits_wish: bool,
+    /// It is the pack's fixed home, not one found by a search.
+    pub fixed: bool,
     /// One line per wish, in words.
     pub why: Vec<String>,
     /// Cells read before the search stopped.
@@ -190,6 +200,23 @@ pub fn choose(
     if !matches!(wish.neighbour.as_str(), "bound" | "alone" | "any") {
         return Err("home wish: neighbour is bound, alone or any".into());
     }
+    let always = |x: &&crate::haloes::Fixed| wish.fixed.as_ref() == Some(&x.key);
+    if let Some(x) = hs.params.fixed.iter().find(always) {
+        let cell = hs.cell_index(x.start_mpc);
+        let address = format!("{}/halo:{}", hs.cell_address(cell), x.key);
+        let (halo, cell) = halo_at(hs, &address)?;
+        return Ok(HomeChoice {
+            why: vec![
+                format!("a halo of {:.2e} suns, as measured", halo.mass),
+                "the same place in every universe".to_string(),
+            ],
+            halo,
+            cell,
+            fits_wish: true,
+            cells_read: 1,
+            fixed: true,
+        });
+    }
     // How far a halo is from the middle of each wished range, in units of
     // the range's half width in decades, added in quadrature: mass, and the
     // disc's scale length when one is wished for.
@@ -219,15 +246,18 @@ pub fn choose(
     let mut nearest: Option<(Halo, [i64; 3])> = None;
     let mut cells_read = 0;
     // Only haloes in the wished range can fit, and a neighbour is always
-    // bigger, so the cells are read from the bottom of the range up.
+    // bigger, so the cells are read from the smallest that could have been a
+    // major merger for the bottom of the range up.
+    let major = hs.params.major_ratio / (1.0 + hs.params.major_ratio);
+    let floor = wish.mass_min * major.min(1.0);
     let bins = hs.bin_table();
     let mut best: Option<(Halo, [i64; 3], Vec<String>)> = None;
     for d in 0..=i64::from(wish.search_shells) {
         for idx in shell(d) {
             cells_read += 1;
-            let cell = hs.cell_above_full(idx, &bins, wish.mass_min);
+            let cell = hs.cell_above_full(idx, &bins, floor);
             let mass_of = |a: &str| cell.iter().find(|x| x.address == a).map(|x| x.mass);
-            for h in cell.iter().cloned() {
+            for h in cell.iter().filter(|h| h.mass >= wish.mass_min).cloned() {
                 let nm = h.neighbour.as_ref().and_then(|n| mass_of(&n.address));
                 if nearest
                     .as_ref()
@@ -253,16 +283,21 @@ pub fn choose(
             }
         }
     }
-    if let Some((halo, cell, why)) = best {
+    // The search read only the big ones; the home is read whole, with the
+    // small ones it took.
+    if let Some((halo, _, why)) = best {
+        let (halo, cell) = halo_at(hs, &halo.address)?;
         return Ok(HomeChoice {
             halo,
             cell,
             fits_wish: true,
             why,
             cells_read,
+            fixed: false,
         });
     }
-    let (halo, cell) = nearest.ok_or("home: no catalogued halo in the searched cells")?;
+    let (halo, _) = nearest.ok_or("home: no catalogued halo in the searched cells")?;
+    let (halo, cell) = halo_at(hs, &halo.address)?;
     Ok(HomeChoice {
         why: vec![
             format!("a halo of {:.2e} suns", halo.mass),
@@ -273,6 +308,7 @@ pub fn choose(
         cell,
         fits_wish: false,
         cells_read,
+        fixed: false,
     })
 }
 
