@@ -4,6 +4,7 @@
 // columns, compressors, a vent stack, pipe racks, a well head, a crusher with its belt, and a furnace hall; and a space
 // centre's assembly hall, hangar and control centre (LS1). Sizes are for the picture (fudge register, BM2-works); what a store holds is the kernel's figure. Pure numbers.
 import type { RoomTone } from "../../ui-contract/src/index.ts";
+import { isLaunch, LAUNCH, launchPieces, type Oblong } from "./launch-pieces.ts";
 import { plainRock } from "./mined-rock.ts";
 import { sharesOf, type MassRoom } from "./room-masses.ts";
 import type { Piece } from "./ship-design.ts";
@@ -11,7 +12,7 @@ import type { Piece } from "./ship-design.ts";
 type P2 = [number, number];
 
 /** The parts this file draws, by their shape's `roof`. */
-export const WORKS = ["ball", "silo", "columns", "compressors", "flare", "rack", "wellhead", "crusher", "furnace", "tower", "terrace", "dome", "rock", "hoop", "lift", "assembly", "hangar", "hall", "control"] as const;
+export const WORKS = ["ball", "silo", "columns", "compressors", "flare", "rack", "wellhead", "crusher", "furnace", "tower", "terrace", "dome", "rock", "hoop", "lift", "assembly", "hangar", "hall", "control", ...LAUNCH] as const;
 export const isWorks = (roof: string | undefined): boolean => (WORKS as readonly string[]).includes(roof ?? "");
 
 /** Metres from one floor of a tower to the next, at the least, and the most bands of windows drawn up one. */
@@ -81,6 +82,13 @@ export function worksPieces(r: MassRoom): Piece[] {
     const half = Math.max(Math.abs(y1 - y0), Math.abs(z1 - z0)) / 2;
     out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0: half, r1: half, y: r.y, z: r.z, sides: 4, prism: { foot: quad([0, 0]), head: quad(slope) }, ...r.toned(tone) });
   };
+  /** A block whose top is another oblong than its foot, each [y0, y1, z0, z1]. */
+  const taper = (foot: Oblong, head: Oblong, x0: number, x1: number, tone?: RoomTone) => {
+    box(foot[0], foot[1], foot[2], foot[3], x0, x1, tone);
+    const last = out.at(-1)!;
+    box(head[0], head[1], head[2], head[3], x0, x1, tone);
+    last.prism!.head = out.pop()!.prism!.foot;
+  };
   /** A round thing on its side: along the span (`"z"`) or across it (`"y"`), from `a` to `b`, its middle at (`off`, `up`). */
   const pipe = (along: "y" | "z", a: number, b: number, off: number, up: number, ra: number, tone?: RoomTone, rb = ra) => {
     const [p, t] = along === "z" ? [put(off, a), put(off, b)] : [put(a, off), put(b, off)];
@@ -104,6 +112,7 @@ export function worksPieces(r: MassRoom): Piece[] {
     for (const x of floors) box(y0 - thick, y1 + thick, z0 - thick, z1 + thick, x - 0.12, x, "trim");
   };
 
+  if (isLaunch(s.roof)) return launchPieces(s.roof!, w, h, T, { can, box, pipe, taper }), out;
   if (s.roof === "ball") {
     // High pressure asks for a ball: the same wall holds most, evenly. On legs, with a stair and its valves on top.
     const mid = T - w;

@@ -14385,6 +14385,1366 @@
       ]
      },
      {
+      "id": "launch-mound",
+      "name": "raised pad with a flame trench",
+      "kind": "bay",
+      "alone": true,
+      "figures": {},
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         14.6,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.3,
+         0.0,
+         49.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.3,
+         49.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.3,
+         0.0,
+         -49.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.3,
+         -49.5,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 14.6,
+       "radius_m": 49.5,
+       "span_m": 119.0,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "launch-mound"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from the load it carries and what it is made of"
+      ]
+     },
+     {
+      "id": "launch-mount",
+      "name": "launch mount over a flame hole",
+      "kind": "bay",
+      "alone": true,
+      "figures": {},
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         14.3,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.15,
+         0.0,
+         20.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.15,
+         20.5,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.15,
+         0.0,
+         -20.5
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.15,
+         -20.5,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 14.3,
+       "radius_m": 20.5,
+       "span_m": 49.0,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "launch-mount"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from the load it carries and what it is made of"
+      ]
+     },
+     {
+      "id": "launch-clamp",
+      "name": "hold-down clamp",
+      "kind": "truss",
+      "alone": true,
+      "figures": {},
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.7,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.85,
+         0.0,
+         1.2
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.85,
+         1.2,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.85,
+         0.0,
+         -1.2
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.85,
+         -1.2,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 3.7,
+       "radius_m": 1.2,
+       "span_m": 4.0,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "launch-clamp"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from the load it carries and what it is made of"
+      ]
+     },
+     {
+      "id": "launch-tower",
+      "name": "launch tower, open frame",
+      "kind": "truss",
+      "alone": true,
+      "figures": {},
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         116.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         58.0,
+         0.0,
+         6.1
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         58.0,
+         6.1,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         58.0,
+         0.0,
+         -6.1
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         58.0,
+         -6.1,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 116.0,
+       "radius_m": 6.1,
+       "span_m": 12.2,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "launch-tower"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from the load it carries and what it is made of"
+      ]
+     },
+     {
+      "id": "launch-clad",
+      "name": "launch tower, walled",
+      "kind": "truss",
+      "alone": true,
+      "figures": {},
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         80.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         40.0,
+         0.0,
+         6.1
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         40.0,
+         6.1,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         40.0,
+         0.0,
+         -6.1
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         40.0,
+         -6.1,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 80.0,
+       "radius_m": 6.1,
+       "span_m": 12.2,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "launch-clad"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from the load it carries and what it is made of"
+      ]
+     },
+     {
+      "id": "launch-crane",
+      "name": "hammerhead crane",
+      "kind": "truss",
+      "alone": true,
+      "figures": {},
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         9.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.5,
+         0.0,
+         3.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.5,
+         3.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.5,
+         0.0,
+         -3.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         4.5,
+         -3.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 9.0,
+       "radius_m": 3.0,
+       "span_m": 24.0,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "launch-crane"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from the load it carries and what it is made of"
+      ]
+     },
+     {
+      "id": "launch-arm",
+      "name": "launch tower arm",
+      "kind": "truss",
+      "alone": true,
+      "figures": {},
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         2.6,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.3,
+         0.0,
+         5.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.3,
+         5.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.3,
+         0.0,
+         -5.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.3,
+         -5.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 2.6,
+       "radius_m": 5.0,
+       "span_m": 10.0,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "launch-arm"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from the load it carries and what it is made of"
+      ]
+     },
+     {
+      "id": "launch-mast",
+      "name": "lightning mast",
+      "kind": "truss",
+      "alone": true,
+      "figures": {},
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         60.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         30.0,
+         0.0,
+         3.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         30.0,
+         3.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         30.0,
+         0.0,
+         -3.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         30.0,
+         -3.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 60.0,
+       "radius_m": 3.0,
+       "span_m": 6.0,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "launch-mast"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from the load it carries and what it is made of"
+      ]
+     },
+     {
+      "id": "launch-ramp",
+      "name": "crawler ramp",
+      "kind": "bay",
+      "alone": true,
+      "figures": {},
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         14.6,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.3,
+         0.0,
+         20.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.3,
+         20.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.3,
+         0.0,
+         -20.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         7.3,
+         -20.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 14.6,
+       "radius_m": 20.0,
+       "span_m": 292.0,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "launch-ramp"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from the load it carries and what it is made of"
+      ]
+     },
+     {
+      "id": "launch-ring",
+      "name": "launch ring on legs",
+      "kind": "truss",
+      "alone": true,
+      "figures": {},
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         5.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         2.5,
+         0.0,
+         4.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         2.5,
+         4.0,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         2.5,
+         0.0,
+         -4.0
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 2.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         2.5,
+         -4.0,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 5.0,
+       "radius_m": 4.0,
+       "span_m": 8.0,
+       "look": "room",
+       "cell_m": 3.6,
+       "opening": "blind",
+       "roof": "launch-ring"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from the load it carries and what it is made of"
+      ]
+     },
+     {
       "id": "room-hulk",
       "name": "wrecked ship to live in, 3 by 8 cells",
       "kind": "habitat",

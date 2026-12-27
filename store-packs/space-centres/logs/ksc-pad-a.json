@@ -1,7 +1,7 @@
 {
  "construct": "ksc-pad-a",
  "name": "Launch Pad 39A",
- "about": "Pad 39A's raised deck, 12 m above the marsh so a flame trench can run through it.",
+ "about": "Pad 39A: a mound over a flame trench, and on it the mount and tower of whichever rocket flew from here at the time.",
  "gcat": "ksc-pad-a",
  "pieces": [
   {

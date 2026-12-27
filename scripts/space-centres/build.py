@@ -67,6 +67,9 @@ def beside(a, east, north):
     return round(a[0] + north / k, 6), round(a[1] + east / k / math.cos(math.radians(a[0])), 6)
 
 
+# The pads, set out by the launch pad's own builder (pad_recipes.mjs).
+PAD = json.loads((Path(__file__).resolve().parent / "pad-recipes.json").read_text(encoding="utf-8"))
+
 ALL = []
 SITE = ""
 
@@ -119,6 +122,14 @@ class Thing:
             self.ways.append({"kind": "road", "half_m": half, "points": out, "from": day or self.day})
         return self
 
+    def recipe(self, parts, day=None, until=None, mark=None, why=None):
+        """Parts of a build set out elsewhere (pad_recipes.mjs), each as it stands there, from one day to another."""
+        for p in parts:
+            row = {"from": day or self.day, **{k: v for k, v in p.items() if k not in ("key", "part")}}
+            assert p["part"] in PARTS, p["part"]
+            self.elements.append({"key": p["key"], "part": p["part"], "placements": [row], **({"until": until} if until else {}), "src": self.src, "mark": mark or self.mark, **({"why": why} if why else {})})
+        return self
+
     def assembly(self):
         return {"format": "sse.assembly/1", "id": self.id, "name": self.name, "about": self.about, "sources": {k: SOURCES[k] for k in dict.fromkeys(e["src"] for e in self.elements)}, "elements": self.elements, **({"ways": self.ways} if self.ways else {})}
 
@@ -147,8 +158,8 @@ def kennedy():
                  why="finished in 1966; the day is ours")
     hall.put("high-bays", "works-assembly", 525 * foot, 518 * foot, paint=WHITE, src="nasa-vab")
     hall.put("low-bays", "works-hall", 210 * foot, 274 * foot, 0, -(442 + 274) / 2 * foot, turn=90, paint=PALE, src="nasa-vab")
-    hall.lanes([out, fork, south_a, beside(pad_a, 0, -75)], 6.1, 27.4)
-    hall.lanes([fork, south_b, beside(pad_b, 0, -75)], 6.1, 27.4, "1967-04-01")
+    hall.lanes([out, fork, south_a, beside(pad_a, 0, -346)], 6.1, 27.4)
+    hall.lanes([fork, south_b, beside(pad_b, 0, -346)], 6.1, 27.4, "1967-04-01")
 
     Thing("ksc-lcc", "Launch Control Center", lcc, "1965-09-01", "Where every launch from the two pads is run from, behind a wall of windows that looks at them.", "nasa-lcc", why="the day is ours").put(
         "house", "works-control", 23.5, 55.1, paint=WHITE)
@@ -161,9 +172,23 @@ def kennedy():
         "bay-3", "works-hangar", 95 * foot, 150 * foot, turn=180, mark=KNOWN)
 
     for key, name, at, day, why in (("a", "39A", pad_a, "1965-10-01", "the day is ours"), ("b", "39B", pad_b, "1967-04-01", None)):
-        # The launch mount, trench and tower come from the launch pad's own builder (launch-pad.ts) when it is in.
-        Thing(f"ksc-pad-{key}", f"Launch Pad {name}", at, day, f"Pad {name}'s raised deck, 12 m above the marsh so a flame trench can run through it.", "nasa-39a" if key == "a" else "nsf-39b", why=why).put(
-            "deck", "slab", 39.4 * foot, 120.0, paint=CONCRETE, mark=GUESS, why="stands in for the pad itself; its height is published")
+        pad = Thing(f"ksc-pad-{key}", f"Launch Pad {name}", at, day, f"Pad {name}: a mound over a flame trench, and on it the mount and tower of whichever rocket flew from here at the time.", "nasa-39a" if key == "a" else "nsf-39b", why=why)
+        pad.reach = 230.0
+        shape = "after the pad's published shape; the sizes of its smaller parts are ours"
+        saturn = {p["key"]: p for p in PAD["kennedy"]["apollo"]}
+        lasting = [p for k, p in saturn.items() if k in ("slab", "mound", "ramp", "water") or k.startswith(("light-", "lamp-"))]
+        pad.recipe(lasting, mark=GUESS, why=shape)
+        mount_gone, red_gone, fixed, fixed_gone = ("2014-04-14", "1976-01-01", "1978-01-01", None) if key == "a" else ("2011-09-01", "1978-01-01", "1983-01-01", "2011-09-01")
+        pad.recipe([saturn["mount"]], until=mount_gone, mark=GUESS, why=shape)
+        pad.recipe([p for p in saturn.values() if p["key"] in ("tower", "crane", "rod") or p["key"].startswith(("arm-", "clamp-"))], until=red_gone, mark=GUESS, why="the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours")
+        # The Shuttle's tower stood on the pad itself, west of the mount: 75 m of it, with a mast on its head.
+        pad.recipe([{"key": "fixed-tower", "part": "launch-tower", "on": "mound", "place": "front", "ring_m": 29.0, "clock_deg": 270, "length_m": 75.3, "radius_m": 6.1, "paint": "#7A7F80"},
+                    {"key": "fixed-mast", "part": "launch-mast", "on": "fixed-tower", "place": "front", "length_m": 24.4, "radius_m": 0.9, "paint": "#DAD8D0"}], fixed, fixed_gone, GUESS, "the Shuttle's fixed tower, 247 ft with an 80 ft mast; its distance and its days are ours")
+        if key == "a":
+            pad.recipe(PAD["kennedy"]["falcon"], "2015-09-01", mark=GUESS, why="the low mount Falcon stands on; its size and day are ours")
+        else:
+            # Three masts with wires between them guard the clean pad.
+            pad.recipe([{"key": f"guard-{i + 1}", "part": "launch-mast", "on": "slab", "place": "front", "ring_m": 100.0, "clock_deg": c, "length_m": 181.0, "radius_m": 3.0, "paint": "#DAD8D0"} for i, c in enumerate((60, 180 + 45, 300))], "2009-03-01", mark=GUESS, why="three lightning towers, 594 ft with their masts; how far out they stand and the day are ours")
         for k, kind, side, gallons in (("lox", "liquid oxygen", -1, 900_000), ("lh2", "liquid hydrogen", 1, 850_000)):
             # The hydrogen ball is 21.3 m across; the oxygen one's inside gives 18.7 m, and its jacket the rest.
             wide = 21.34 if k == "lh2" else 20.4
@@ -177,8 +202,6 @@ def kennedy():
 # --- every other pad, from the table ---------------------------------------------------------------------------------
 
 PADS = json.loads((Path(__file__).resolve().parent / "pads.json").read_text(encoding="utf-8"))["pads"]
-# A pad is laid out for the tallest rocket it held, to the next of these, metres: pads of one kind and size share a model.
-SIZES = (20, 30, 40, 50, 60, 75, 110, 125)
 SILO = ("R-36O", "Dnepr", "Strela")
 LORRY = ("Kuaizhou", "Gushenxing", "Chang Zheng 11", "Start-1", "Shavit", "Pegasus")
 WELL_KNOWN = {"Baikonur LC1": "Gagarin's Start (pad 1)", "Baikonur LC110L": "Pad 110 left", "Baikonur LC110R": "Pad 110 right", "Baikonur LC250": "Pad 250", "Plesetsk LC35/1": "Pad 35",
@@ -203,19 +226,24 @@ def pad_name(p):
     return code if code.startswith("Pad ") else f"{p['site']} pad {code}"
 
 
-def pad_model(kind, size):
-    """The model that pads of a kind and size share. A plain deck until the launch pad's own builder makes them."""
-    key = f"pad-{kind}-{size}"
+def pad_model(kind, recipe=None):
+    """The model that pads of a kind and size share. `closed`: the slab and mound nobody carried away."""
+    key = {"silo": "pad-silo", "apron": "pad-apron"}.get(kind) or (f"{recipe}-closed" if kind == "closed" else recipe)
     if key not in MODELS:
         t = Thing.__new__(Thing)
-        t.id, t.name, t.day, t.src, t.mark, t.why = key, f"Launch pad for a {size} m rocket", "1950-01-01", "gcat", GUESS, "a pad's usual shape; its size is ours, from the rockets that flew from it"
+        t.id, t.day, t.src, t.mark, t.why = key, "1950-01-01", "gcat", GUESS, "a pad's usual shape, sized from the rockets that flew from it"
         t.about, t.elements, t.ways, t.root, t.reach = "One model for every pad of this kind and size.", [], [], None, 0.0
         if kind == "silo":
+            t.name = "Launch silo"
             t.put("collar", "slab", 1.0, 24.0, paint=CONCRETE)
         elif kind == "apron":
+            t.name = "Concrete apron, for a rocket launched from its lorry"
             t.put("apron", "slab", 0.6, 40.0, paint=GREY)
         else:
-            t.put("deck", "slab", max(2.0, round(size * 0.06, 1)), max(36.0, size * 1.1), paint=CONCRETE)
+            m = PAD["models"][recipe]
+            t.name = f"Launch pad for a rocket of up to {m['length_m']} m" + (", closed" if kind == "closed" else "")
+            t.recipe([p for p in m["parts"] if kind != "closed" or p["key"] in ("slab", "mound")])
+            t.reach = m["radius_m"] + (0 if kind == "closed" else m["length_m"])
         MODELS[key] = t
     return MODELS[key]
 
@@ -228,18 +256,19 @@ def pads():
         name = pad_name(p)
         tid = re.sub(r"[^a-z0-9]+", "-", f"{p['site']}-{p['names'][0]}".lower()).strip("-")
         kind = "silo" if all(r.startswith(SILO) for r in p["rockets"]) else "apron" if all(r.startswith(LORRY) for r in p["rockets"]) else "stand"
-        size = next(s for s in SIZES if s >= p["height_m"])
+        recipe = PAD["held"][f"{p['site']} {p['names'][0]}"]
         n, src = p["launches"], p.get("src", "gcat")
         about = f"{n} launch{'es' if n > 1 else ''} toward orbit from here by late 2026, most of them {p['rockets'][0]}."
         far = f"placed to about {max(10, round(p['error_deg'] * 111_000, -1)):,.0f} m"
         t = Thing(tid, name, (p["lat"], p["lon"]), p["from"], about, src, KNOWN if p["from_known"] else GUESS, far + ("" if p["from_known"] else "; it stands from half a year before its first launch, which is our guess"))
-        t.model = pad_model(kind, size)
-        t.reach = 2 * size
+        t.model = pad_model(kind, recipe)
+        t.reach = t.model.reach
         if p["until"]:
-            # Closed: what is left is the bare deck, which nobody carried away.
+            # Closed: what is left is the bare concrete, which nobody carried away.
             t.until = p["until"]
-            old = Thing(f"{tid}-closed", f"{name} (closed)", (p["lat"], p["lon"]), p["until"], about, src, GUESS, f"{far}; that its deck was left standing is our guess")
-            old.model, old.reach = pad_model("deck", size), 2 * size
+            old = Thing(f"{tid}-closed", f"{name} (closed)", (p["lat"], p["lon"]), p["until"], about, src, GUESS, f"{far}; that its concrete was left standing is our guess")
+            old.model = pad_model("closed" if kind == "stand" else kind, recipe)
+            old.reach = old.model.reach
 
 
 # --- the best known halls, by the pads they serve ---------------------------------------------------------------------

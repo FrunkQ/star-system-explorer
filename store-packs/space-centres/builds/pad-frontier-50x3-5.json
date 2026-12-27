@@ -1,0 +1,147 @@
+{
+ "format": "sse.assembly/1",
+ "id": "pad-frontier-50x3-5",
+ "name": "Launch pad for a rocket of up to 50 m",
+ "about": "One model for every pad of this kind and size.",
+ "sources": {
+  "gcat": "J. McDowell, General Catalog of Artificial Space Objects (GCAT), launch points and launch vehicles, CC-BY 4.0: https://planet4589.org/space/gcat"
+ },
+ "elements": [
+  {
+   "key": "slab",
+   "part": "slab",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "length_m": 0.6,
+     "radius_m": 9.1,
+     "paint": "#7C7A72"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "ring",
+   "part": "launch-ring",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "length_m": 1.925,
+     "radius_m": 2.625,
+     "paint": "#6E7377"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "tower",
+   "part": "launch-tower",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 3.775,
+     "clock_deg": 0,
+     "length_m": 37.925,
+     "radius_m": 0.8,
+     "paint": "#6E7377"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "arm-1",
+   "part": "launch-arm",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "tower",
+     "place": "hull",
+     "along": 0.9473,
+     "clock_deg": 180,
+     "length_m": 1.6,
+     "radius_m": 0.6125,
+     "paint": "#6E7377"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "light",
+   "part": "launch-mast",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 7.775,
+     "clock_deg": 249.444,
+     "length_m": 25,
+     "radius_m": 0.8,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "lamp",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "light",
+     "place": "hull",
+     "along": 0.8,
+     "clock_deg": 69.444,
+     "out_m": -0.6552
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "tank-1",
+   "part": "room-tank",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 7.7264,
+     "clock_deg": 57.9946,
+     "length_m": 8.5249,
+     "radius_m": 2.5073,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  },
+  {
+   "key": "tank-2",
+   "part": "room-tank",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 7.098,
+     "clock_deg": 112.6199,
+     "length_m": 7.1902,
+     "radius_m": 2.1148,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  }
+ ]
+}

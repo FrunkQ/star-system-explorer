@@ -1,21 +1,21 @@
 {
  "format": "sse.assembly/1",
- "id": "pad-stand-75",
- "name": "Launch pad for a 75 m rocket",
+ "id": "pad-apron",
+ "name": "Concrete apron, for a rocket launched from its lorry",
  "about": "One model for every pad of this kind and size.",
  "sources": {
   "gcat": "J. McDowell, General Catalog of Artificial Space Objects (GCAT), launch points and launch vehicles, CC-BY 4.0: https://planet4589.org/space/gcat"
  },
  "elements": [
   {
-   "key": "deck",
+   "key": "apron",
    "part": "slab",
    "placements": [
     {
      "from": "1950-01-01",
-     "length_m": 4.5,
-     "radius_m": 41.25,
-     "paint": "#9B978C"
+     "length_m": 0.6,
+     "radius_m": 20.0,
+     "paint": "#9A9E9D"
     }
    ],
    "src": "gcat",

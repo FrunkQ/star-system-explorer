@@ -529,7 +529,7 @@
    "from_s": -1080864000,
    "to_s": null,
    "site": "Kennedy Space Center",
-   "beside_m": 220
+   "beside_m": 230
   },
   {
    "construct": "ksc-pad-a-lh2",
@@ -659,7 +659,7 @@
    "from_s": -1033603200,
    "to_s": null,
    "site": "Kennedy Space Center",
-   "beside_m": 220
+   "beside_m": 230
   },
   {
    "construct": "ksc-pad-b-lh2",
@@ -779,7 +779,7 @@
    "from_s": -989625600,
    "to_s": null,
    "site": "Baikonur",
-   "beside_m": 220
+   "beside_m": 240
   },
   {
    "construct": "vandenberg-75-3-5-closed",
@@ -889,7 +889,7 @@
    "from_s": -915753600,
    "to_s": null,
    "site": "Baikonur",
-   "beside_m": 220
+   "beside_m": 240
   },
   {
    "construct": "kourou-cecles",
@@ -1749,7 +1749,7 @@
    "from_s": 755136000,
    "to_s": null,
    "site": "Starbase",
-   "beside_m": 250
+   "beside_m": 220
   },
   {
    "construct": "cape-canaveral-lc36",
@@ -1869,7 +1869,7 @@
    "from_s": 816912000,
    "to_s": null,
    "site": "Starbase",
-   "beside_m": 250
+   "beside_m": 220
   },
   {
    "construct": "jiuquan-lc-p1",

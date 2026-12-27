@@ -2,25 +2,700 @@
  "format": "sse.assembly/1",
  "id": "ksc-pad-a",
  "name": "Launch Pad 39A",
- "about": "Pad 39A's raised deck, 12 m above the marsh so a flame trench can run through it.",
+ "about": "Pad 39A: a mound over a flame trench, and on it the mount and tower of whichever rocket flew from here at the time.",
  "sources": {
   "nasa-39a": "NASA Kennedy, Launch Complex 39-A: https://science.ksc.nasa.gov/facilities/lc39a.html"
  },
  "elements": [
   {
-   "key": "deck",
+   "key": "slab",
    "part": "slab",
    "placements": [
     {
      "from": "1965-10-01",
-     "length_m": 12.00912,
-     "radius_m": 60.0,
-     "paint": "#9B978C"
+     "length_m": 0.6,
+     "radius_m": 122,
+     "paint": "#7C7A72"
     }
    ],
    "src": "nasa-39a",
    "mark": "estimated",
-   "why": "stands in for the pad itself; its height is published"
+   "why": "after the pad's published shape; the sizes of its smaller parts are ours"
+  },
+  {
+   "key": "mound",
+   "part": "launch-mound",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "slab",
+     "place": "front",
+     "length_m": 14.6,
+     "radius_m": 49.5,
+     "paint": "#A09C92"
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "after the pad's published shape; the sizes of its smaller parts are ours"
+  },
+  {
+   "key": "light-1",
+   "part": "launch-mast",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "mound",
+     "place": "front",
+     "ring_m": 61.6095,
+     "clock_deg": 217.6344,
+     "length_m": 38,
+     "radius_m": 1.5,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "after the pad's published shape; the sizes of its smaller parts are ours"
+  },
+  {
+   "key": "lamp-1",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "light-1",
+     "place": "hull",
+     "along": 0.84,
+     "clock_deg": 37.6344,
+     "out_m": -1.29
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "after the pad's published shape; the sizes of its smaller parts are ours"
+  },
+  {
+   "key": "light-2",
+   "part": "launch-mast",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "mound",
+     "place": "front",
+     "ring_m": 61.6095,
+     "clock_deg": 142.3656,
+     "length_m": 38,
+     "radius_m": 1.5,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "after the pad's published shape; the sizes of its smaller parts are ours"
+  },
+  {
+   "key": "lamp-2",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "light-2",
+     "place": "hull",
+     "along": 0.84,
+     "clock_deg": 322.3656,
+     "out_m": -1.29
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "after the pad's published shape; the sizes of its smaller parts are ours"
+  },
+  {
+   "key": "light-3",
+   "part": "launch-mast",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "mound",
+     "place": "front",
+     "ring_m": 61.6095,
+     "clock_deg": 37.6344,
+     "length_m": 38,
+     "radius_m": 1.5,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "after the pad's published shape; the sizes of its smaller parts are ours"
+  },
+  {
+   "key": "lamp-3",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "light-3",
+     "place": "hull",
+     "along": 0.84,
+     "clock_deg": 217.6344,
+     "out_m": -1.29
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "after the pad's published shape; the sizes of its smaller parts are ours"
+  },
+  {
+   "key": "light-4",
+   "part": "launch-mast",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "mound",
+     "place": "front",
+     "ring_m": 61.6095,
+     "clock_deg": 322.3656,
+     "length_m": 38,
+     "radius_m": 1.5,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "after the pad's published shape; the sizes of its smaller parts are ours"
+  },
+  {
+   "key": "lamp-4",
+   "part": "area-light",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "light-4",
+     "place": "hull",
+     "along": 0.84,
+     "clock_deg": 142.3656,
+     "out_m": -1.29
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "after the pad's published shape; the sizes of its smaller parts are ours"
+  },
+  {
+   "key": "ramp",
+   "part": "launch-ramp",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 201.93,
+     "clock_deg": 180,
+     "length_m": 14.6,
+     "radius_m": 20,
+     "paint": "#A09C92"
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "after the pad's published shape; the sizes of its smaller parts are ours"
+  },
+  {
+   "key": "water",
+   "part": "room-tank",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "slab",
+     "place": "front",
+     "ring_m": 89.7177,
+     "clock_deg": 112.3801,
+     "length_m": 30,
+     "radius_m": 4,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "after the pad's published shape; the sizes of its smaller parts are ours"
+  },
+  {
+   "key": "mount",
+   "part": "launch-mount",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "mound",
+     "place": "front",
+     "ring_m": 7.84,
+     "clock_deg": 0,
+     "length_m": 14.3,
+     "radius_m": 20.5,
+     "paint": "#8E9294"
+    }
+   ],
+   "until": "2014-04-14",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "after the pad's published shape; the sizes of its smaller parts are ours"
+  },
+  {
+   "key": "clamp-1",
+   "part": "launch-clamp",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "mount",
+     "place": "front",
+     "ring_m": 1.57,
+     "clock_deg": 180,
+     "length_m": 3.7,
+     "radius_m": 1.2,
+     "paint": "#B4432C",
+     "turn_deg": 0
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "clamp-2",
+   "part": "launch-clamp",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "mount",
+     "place": "front",
+     "ring_m": 10.0388,
+     "clock_deg": 141.3491,
+     "length_m": 3.7,
+     "radius_m": 1.2,
+     "paint": "#B4432C",
+     "turn_deg": 90
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "clamp-3",
+   "part": "launch-clamp",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "mount",
+     "place": "front",
+     "ring_m": 14.11,
+     "clock_deg": 180,
+     "length_m": 3.7,
+     "radius_m": 1.2,
+     "paint": "#B4432C",
+     "turn_deg": 180
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "clamp-4",
+   "part": "launch-clamp",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "mount",
+     "place": "front",
+     "ring_m": 10.0388,
+     "clock_deg": 218.6509,
+     "length_m": 3.7,
+     "radius_m": 1.2,
+     "paint": "#B4432C",
+     "turn_deg": 270
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "tower",
+   "part": "launch-tower",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "mount",
+     "place": "front",
+     "ring_m": 13.475,
+     "clock_deg": 0,
+     "length_m": 116.13,
+     "radius_m": 6.1,
+     "paint": "#B4432C"
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "crane",
+   "part": "launch-crane",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "tower",
+     "place": "front",
+     "length_m": 9,
+     "radius_m": 3,
+     "paint": "#B4432C",
+     "turn_deg": 90
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "rod",
+   "part": "launch-mast",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "crane",
+     "place": "front",
+     "length_m": 12,
+     "radius_m": 0.8,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "arm-1",
+   "part": "launch-arm",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "tower",
+     "place": "hull",
+     "along": 0.1238,
+     "clock_deg": 180,
+     "length_m": 2.6544,
+     "radius_m": 5.0925,
+     "paint": "#B4432C"
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "arm-2",
+   "part": "launch-arm",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "tower",
+     "place": "hull",
+     "along": 0.2571,
+     "clock_deg": 180,
+     "length_m": 2.6544,
+     "radius_m": 5.0925,
+     "paint": "#B4432C"
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "arm-3",
+   "part": "launch-arm",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "tower",
+     "place": "hull",
+     "along": 0.3619,
+     "clock_deg": 180,
+     "length_m": 2.6544,
+     "radius_m": 5.0925,
+     "paint": "#B4432C"
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "arm-4",
+   "part": "launch-arm",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "tower",
+     "place": "hull",
+     "along": 0.4476,
+     "clock_deg": 180,
+     "length_m": 2.6544,
+     "radius_m": 5.0925,
+     "paint": "#B4432C"
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "arm-5",
+   "part": "launch-arm",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "tower",
+     "place": "hull",
+     "along": 0.5333,
+     "clock_deg": 180,
+     "length_m": 2.6544,
+     "radius_m": 5.0925,
+     "paint": "#B4432C"
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "arm-6",
+   "part": "launch-arm",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "tower",
+     "place": "hull",
+     "along": 0.619,
+     "clock_deg": 180,
+     "length_m": 2.6544,
+     "radius_m": 5.9575,
+     "paint": "#B4432C"
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "arm-7",
+   "part": "launch-arm",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "tower",
+     "place": "hull",
+     "along": 0.6952,
+     "clock_deg": 180,
+     "length_m": 2.6544,
+     "radius_m": 5.9575,
+     "paint": "#B4432C"
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "arm-8",
+   "part": "launch-arm",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "tower",
+     "place": "hull",
+     "along": 0.781,
+     "clock_deg": 180,
+     "length_m": 2.6544,
+     "radius_m": 5.9575,
+     "paint": "#B4432C"
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "arm-9",
+   "part": "launch-arm",
+   "placements": [
+    {
+     "from": "1965-10-01",
+     "on": "tower",
+     "place": "hull",
+     "along": 0.8571,
+     "clock_deg": 180,
+     "length_m": 2.6544,
+     "radius_m": 6.6325,
+     "paint": "#B4432C"
+    }
+   ],
+   "until": "1976-01-01",
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Saturn V's tower; it went when the pad was changed for the Shuttle, and the day is ours"
+  },
+  {
+   "key": "fixed-tower",
+   "part": "launch-tower",
+   "placements": [
+    {
+     "from": "1978-01-01",
+     "on": "mound",
+     "place": "front",
+     "ring_m": 29.0,
+     "clock_deg": 270,
+     "length_m": 75.3,
+     "radius_m": 6.1,
+     "paint": "#7A7F80"
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Shuttle's fixed tower, 247 ft with an 80 ft mast; its distance and its days are ours"
+  },
+  {
+   "key": "fixed-mast",
+   "part": "launch-mast",
+   "placements": [
+    {
+     "from": "1978-01-01",
+     "on": "fixed-tower",
+     "place": "front",
+     "length_m": 24.4,
+     "radius_m": 0.9,
+     "paint": "#DAD8D0"
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the Shuttle's fixed tower, 247 ft with an 80 ft mast; its distance and its days are ours"
+  },
+  {
+   "key": "mount-falcon",
+   "part": "launch-mount",
+   "placements": [
+    {
+     "from": "2015-09-01",
+     "on": "mound",
+     "place": "front",
+     "ring_m": 6.9986,
+     "clock_deg": 0,
+     "length_m": 9.76,
+     "radius_m": 18.3,
+     "paint": "#3E4245"
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the low mount Falcon stands on; its size and day are ours"
+  },
+  {
+   "key": "clamp-1-falcon",
+   "part": "launch-clamp",
+   "placements": [
+    {
+     "from": "2015-09-01",
+     "on": "mount-falcon",
+     "place": "front",
+     "ring_m": 0.5654,
+     "clock_deg": 0,
+     "length_m": 4.0667,
+     "radius_m": 1.464,
+     "paint": "#6E7377",
+     "turn_deg": 0
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the low mount Falcon stands on; its size and day are ours"
+  },
+  {
+   "key": "clamp-2-falcon",
+   "part": "launch-clamp",
+   "placements": [
+    {
+     "from": "2015-09-01",
+     "on": "mount-falcon",
+     "place": "front",
+     "ring_m": 10.3051,
+     "clock_deg": 132.7767,
+     "length_m": 4.0667,
+     "radius_m": 1.464,
+     "paint": "#6E7377",
+     "turn_deg": 90
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the low mount Falcon stands on; its size and day are ours"
+  },
+  {
+   "key": "clamp-3-falcon",
+   "part": "launch-clamp",
+   "placements": [
+    {
+     "from": "2015-09-01",
+     "on": "mount-falcon",
+     "place": "front",
+     "ring_m": 14.5626,
+     "clock_deg": 180,
+     "length_m": 4.0667,
+     "radius_m": 1.464,
+     "paint": "#6E7377",
+     "turn_deg": 180
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the low mount Falcon stands on; its size and day are ours"
+  },
+  {
+   "key": "clamp-4-falcon",
+   "part": "launch-clamp",
+   "placements": [
+    {
+     "from": "2015-09-01",
+     "on": "mount-falcon",
+     "place": "front",
+     "ring_m": 10.3051,
+     "clock_deg": 227.2233,
+     "length_m": 4.0667,
+     "radius_m": 1.464,
+     "paint": "#6E7377",
+     "turn_deg": 270
+    }
+   ],
+   "src": "nasa-39a",
+   "mark": "estimated",
+   "why": "the low mount Falcon stands on; its size and day are ours"
   }
  ]
 }

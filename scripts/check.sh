@@ -51,6 +51,7 @@ node scripts/for-all-mankind/stacks.mjs --check
 python3 -I scripts/for-all-mankind/build_craft.py --check
 python3 -I scripts/for-all-mankind/build_timeline.py --check
 # The space centres pack: the real launch sites, from their table of pads.
+node scripts/space-centres/pad_recipes.mjs --check
 python3 -I scripts/space-centres/build.py --check
 # The History of spaceflight pack's Missions set has a card for every log worth riding (TL6; made in the shell).
 node scripts/build-missions-set.mjs --check

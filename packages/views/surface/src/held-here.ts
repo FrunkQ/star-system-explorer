@@ -69,11 +69,18 @@ const standingOn = (packs: readonly unknown[], body: string, t_s: number): Stay[
 /** The most of them marked on a world's map: the ones that came last. */
 export const MARKED_MOST = 60;
 
+/** How near a big thing's middle something counts as standing on it, degrees: 110 m on Earth. */
+const ON_PAD_DEG = 0.001;
+
 /** What stands on a world at a time (seconds from the present), as places to go to: the ones that came last first. */
 export function heldPlaces(packs: readonly unknown[], body: string, t_s: number): HeldPlace[] {
-  return standingOn(packs, body, t_s)
+  const all = standingOn(packs, body, t_s);
+  // What stands on a pad is seen from beyond the pad, not from halfway up its mound.
+  const big = all.filter((s) => s.beside_m);
+  const over = (s: Stay) => s.beside_m ?? big.reduce((m, b) => (Math.hypot(b.lat_deg - s.lat_deg, (b.lon_deg - s.lon_deg) * Math.cos((s.lat_deg * Math.PI) / 180)) < ON_PAD_DEG ? Math.max(m, b.beside_m!) : m), 0);
+  return all
     .sort((a, b) => b.from_s - a.from_s)
-    .map((s) => ({ id: `held:${s.id}`, kind: s.wrecked !== undefined ? "wreck" : "landing", name: s.name, lat_deg: s.lat_deg, lon_deg: s.lon_deg, size_m: 0, notable: true, from: "place", ...(s.site ? { site: s.site } : {}), ...(s.beside_m ? { beside_m: s.beside_m } : {}) }));
+    .map((s) => ({ id: `held:${s.id}`, kind: s.wrecked !== undefined ? "wreck" : "landing", name: s.name, lat_deg: s.lat_deg, lon_deg: s.lon_deg, size_m: 0, notable: true, from: "place", ...(s.site ? { site: s.site } : {}), ...(over(s) ? { beside_m: over(s) } : {}) }));
 }
 
 /** Those places as pins for the world's map: one for each site, on the biggest thing there and under the site's name. */

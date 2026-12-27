@@ -770,6 +770,20 @@ def generic_parts():
     out[-1]["kind"] = "truss"
     out[-1]["figures"] = {}
     out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "src": "geometry"}
+    # What a rocket leaves from (LP2; Alex, 27 Dec 2026: "maybe even add a launch padmso we can see a takeoff vodeo"):
+    # renderer launch-pieces.ts draws them, launch-pad.ts sets them out for a rocket. Each stretches to the rocket's size.
+    for lid, name, w, d, h, kind in (("mound", "raised pad with a flame trench", 99.0, 119.0, 14.6, "bay"), ("mount", "launch mount over a flame hole", 41.0, 49.0, 14.3, "bay"),
+                                     ("clamp", "hold-down clamp", 2.4, 4.0, 3.7, "truss"), ("tower", "launch tower, open frame", 12.2, 12.2, 116.0, "truss"),
+                                     ("clad", "launch tower, walled", 12.2, 12.2, 80.0, "truss"), ("crane", "hammerhead crane", 6.0, 24.0, 9.0, "truss"),
+                                     ("arm", "launch tower arm", 10.0, 10.0, 2.6, "truss"), ("mast", "lightning mast", 6.0, 6.0, 60.0, "truss"),
+                                     ("ramp", "crawler ramp", 40.0, 292.0, 14.6, "bay"), ("ring", "launch ring on legs", 8.0, 8.0, 5.0, "truss")):
+        room(f"launch-{lid}", name, 1, 1, opening="blind", roof=f"launch-{lid}", height=h)
+        out[-1]["kind"] = kind
+        out[-1]["shape"] |= {"radius_m": w / 2, "span_m": d}
+        out[-1]["figures"] = {}
+        out[-1]["points"] = axial(4.0, ["power"], h) + hull_ports(2.0, ["power"], h, w / 2, 4)
+        out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "src": "geometry"}
+        out[-1]["to_read"] = ["its mass, from the load it carries and what it is made of"]
     # Not rooms anyone built: what a hideout grows round (Alex, 26 Dec 2026: "pirate/scavenger base").
     room("room-hulk", "wrecked ship to live in, 3 by 8 cells", 3, 8, opening="blind", roof="hulk")
     room("room-scrap", "scrap yard, 4 by 4 cells", 4, 4, opening="blind", roof="scrap")
