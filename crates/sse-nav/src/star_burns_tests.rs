@@ -219,13 +219,13 @@ fn a_drift_brakes_with_its_reserve_when_it_must() {
         v_km_s: [0.3 * C_KM_S, 0.0, 0.0],
     };
     let full = ship();
-    let ratio = (0.3f64.atanh() * C_KM_S / full.exhaust_km_s).exp();
+    let ratio = sse_core::math::exp(sse_core::math::atanh(0.3) * C_KM_S / full.exhaust_km_s);
     let with = |reserve: f64, spare: f64| Ship {
         reserve,
         propellant_t: Some(full.dry_t * ratio * spare - full.dry_t),
         ..full.clone()
     };
-    let v = go(&with(0.05, 1.05), d, "away").unwrap();
+    let v = go(&with(0.05, 1.02), d, "away").unwrap();
     let leg = &v.legs[0];
     let l = leg.leaves.as_ref().unwrap();
     assert!(l.stops.is_none(), "{leg:?}");
