@@ -399,7 +399,24 @@ def saturn(d):
     return d
 
 
+def volumes():
+    """Each cabin whose drawn hull holds more than a tenth more or less than its stated volume, for someone to look into: nothing is changed."""
+    for f in ("parts", "craft-parts", "rockets"):
+        for p in json.load(open(os.path.join(BUILDS, f + ".json"), encoding="utf-8"))["parts"]:
+            said = p["figures"].get("volume_m3", {}).get("v")
+            st = p["form"]["bodies"][0].get("stations") if "form" in p else None
+            if not said or not st:
+                continue
+            size = [(q["x"], *(q["r"] if isinstance(q["r"], list) else (q["r"], q["r"]))) for q in st]
+            holds = sum(math.pi * (b[0] - a[0]) * (a[1] * a[2] + b[1] * b[2] + (a[1] * b[2] + a[2] * b[1]) / 2) / 3 for a, b in zip(size, size[1:]))
+            if abs(holds / said - 1) > 0.1:
+                print(f"{p['id']}: drawn {holds:.1f} m3, stated {said:.1f} m3")
+
+
 if __name__ == "__main__":
+    if "--volumes" in sys.argv:
+        volumes()
+        sys.exit()
     path = os.path.join(BUILDS, "rockets.json")
     d = saturn(json.load(open(path, encoding="utf-8")))
     dress(d["parts"])

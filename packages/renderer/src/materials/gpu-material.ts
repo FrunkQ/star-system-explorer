@@ -103,10 +103,11 @@ export function surround(): Surround {
 function mirrored(s: Surround, colour: N, metal: N, rough: N): N {
   const eye = normalize(positionWorld.sub(cameraPosition));
   const at = dot(reflect(eye, normalWorld), s.down as N);
-  const soft = rough.mul(rough).add(0.01);
+  // Creased film turns its bounce a long way from one pixel to the next, so the edge is never sharper than that.
+  const soft = rough.mul(rough).add(0.01).add(min(fwidth(at), 0.5));
   // How much of what the pixel gathers the disc can fill: nearly all for a world close by, next to none for one far off.
   const disc = float(1).sub(s.cos as N);
-  const share = clamp(disc.div(disc.add(soft)), 0, 1);
+  const share = clamp(disc.div(disc.add(rough.mul(rough).add(0.01))), 0, 1);
   const seen = smoothstep((s.cos as N).sub(soft), (s.cos as N).add(soft), at);
   // Schlick's rise to a mirror at a glancing angle, less on a rough surface.
   const edge = pow(clamp(float(1).add(dot(eye, normalWorld)), 0, 1), 5).mul(float(1).sub(rough));
