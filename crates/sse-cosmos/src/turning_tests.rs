@@ -218,7 +218,18 @@ fn am2_report() {
             let disc = r.disc_gross * UNIT_TURN / (r.pools[4][0].max(1) as f64 * UNIT_MSUN);
             let seen =
                 sse_core::math::pow(10.0, 0.55 * (sse_core::math::log10(n.stars) - 11.0) + 3.34);
+            // Stars, gas and both: Mancera Piña et al. 2021, table 2.
+            let law = |a: f64, b: f64, p: &[usize]| {
+                let msun = p.iter().map(|p| r.pools[*p][0]).sum::<i64>() as f64 * UNIT_MSUN;
+                let j = p.iter().map(|p| turn_of(&r.pools[*p])).sum::<f64>() * UNIT_TURN;
+                let want = a * (sse_core::math::log10(msun) - 10.0) + b;
+                j / msun / sse_core::math::pow(10.0, want)
+            };
             each.push(vec![
+                law(0.53, 2.71, &[4]),
+                law(1.02, 3.64, &[3]),
+                law(0.60, 2.77, &[3, 4]),
+                r.pools[3][0] as f64 / r.pools[4][0] as f64,
                 sse_core::math::log10(n.stars),
                 disc / seen,
                 2.0 * n.disc_kpc * vr / seen,
@@ -232,6 +243,10 @@ fn am2_report() {
         }
         println!("{mass:.0e}");
         for (q, n) in [
+            "stars / measured",
+            "gas / measured",
+            "both / measured",
+            "gas over stars",
             "log stars",
             "disc j / seen",
             "today's j / seen",

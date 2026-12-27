@@ -256,5 +256,19 @@ much: the home has too much gas, the same fault as its bright stars. AM2 and the
   the innermost gas first, with the turning spread through the hot gas as Pezzulli, Fraternali and Binney 2017 take it
   (doi:10.1093/mnras/stx029), from Bullock et al. 2001's profile.
 
+**Second look: it is mostly stars against gas.** Beside stars, cold gas and both together in 157 measured discs (Mancera Piña et
+al. 2021, table 2, doi:10.1051/0004-6361/202039340), the middle galaxy's turning per mass over the measured one:
+
+| | 1e11 | 2e11 | 1e12 | 3e12 M☉ |
+|---|---|---|---|---|
+| Stars | 3.4 | 2.2 | 1.10 | 1.9 |
+| Cold gas | 1.24 | 0.54 | 0.80 | 4.8 |
+| Both together | 2.2 | 1.43 | 0.88 | 1.57 |
+
+- At 2e11 and 1e12 what the disc holds in all is right to about the measured scatter (a factor of 1.4). It is shared out wrongly:
+  the books give new stars an even share of the gas's turning, while real stars form in the dense, inner, slowly turning gas.
+- So the gas and stars apart (AM4) come WITH disc sizes (AM2), not after them. The place stars form is the rings' own law already.
+- Left over after that: the smallest (2.2) and the biggest, where the inside-first cooling above is the lead.
+
 ## Found on the way, owed
 - The infall orbits' flat ranges: Jiang's spreads go in with AM2, or sooner.
