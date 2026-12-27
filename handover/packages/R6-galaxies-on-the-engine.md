@@ -320,6 +320,17 @@ stars' turning says.
 **The fixed Milky Way** in six universes: disc 2.60 to 2.73 kpc (2.6 +- 0.5 measured), bulge 0.15 to 0.18 of the stars, 2.8 to
 3.0e10 M☉ of stars, 2.5 to 2.65 M☉ a year. Its row's spin is now the usual one, 0.035; 0.028 had been picked to give the disc.
 
+**Old against new**, 54 galaxies of one universe drawn both ways (middle values; half is the radius that holds half the stars):
+
+| Halo, M☉ | How many | Disc scale, kpc | Half, kpc | Bulge share | Gas, M☉ |
+|---|---|---|---|---|---|
+| 3e10 to 1e11 | 18 | 0.87 to 0.90 | 1.46 to 1.11 | 0.01 to 0.02 | 3.7e8 to 4.1e8 |
+| 1e11 to 3e11 | 13 | 1.64 to 1.57 | 3.0 to 1.9 | 0.00 to 0.02 | 3.0e9 to 3.3e9 |
+| 3e11 to 1e12 | 12 | 2.41 to 1.57 | 4.6 to 1.5 | 0.00 to 0.25 | 5.7e9 to 5.7e9 |
+| 1e12 to 3e12 | 9 | 4.17 to 2.11 | 8.2 to 2.0 | 0.01 to 0.25 | 2.7e9 to 7.1e9 |
+
+Pictures: project files `sse4/handover-screens/AM2-screens/`.
+
 **Honest faults.**
 - Discs of galaxies like ours, on drawn pasts, turn 0.6 of what is measured: a factor of 1.7, just outside the scatter. Not tuned.
 - The smallest galaxies hold too much turning in all, because they keep too much gas.
@@ -342,6 +353,9 @@ the hot gas on their way back. A factor of 5/3 on the hot gas. No inward drift.
   light to hold a pattern.
 - The table a played picture reads a star stream's fading from had even steps, and missed one that faded fast by 4%. It now
   puts more rows where a straight line between two would miss.
+- The rings now reach the thinnest gas, up to sixty scale lengths out. Pictures framed on the last ring were twice too wide, and
+  a galaxy's light was laid as finely there as in its middle: up to 1.6 million parts and a minute's work. Pictures now go out
+  to the edge of the stars, and parts widen past four scale lengths: under a second.
 - `sse.galaxy.splash` was looked up once a session, so an edit to it never reached a galaxy.
 
 ## Found on the way, owed

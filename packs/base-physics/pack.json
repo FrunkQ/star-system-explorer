@@ -71429,7 +71429,7 @@
               ],
               "explain": {
                 "curious": "Stars form where gas can gather into cold, thick clouds. Twice the gas makes more than twice the stars, because it also gathers faster. Where the gas is spread too thin, in a galaxy's outskirts, almost none form.",
-                "science": "The Kennicutt-Schmidt law, n = 1.4 ± 0.15, holds over discs and starbursts. Below about 4 M☉ pc⁻² the measured rate drops quickly; the extra power b there is a round figure, not a fit."
+                "science": "The Kennicutt-Schmidt law, n = 1.4 ± 0.15, holds over discs and starbursts. Where the gas is too thin the measured rate drops quickly (Martin and Kennicutt 2001 see it in 32 discs), here from 4 M☉ pc⁻²; the extra power b there is a round figure, not a fit."
               },
               "formula": "s = A * (S / P1) ^ n * min(1, S / S0) ^ b",
               "inputs": {
@@ -71521,6 +71521,7 @@
             ],
             "references": [
               "Kennicutt, R. C. 1998, ApJ 498, 541: the global Schmidt law in star-forming galaxies; stars form as gas density to the power 1.4 ± 0.15. doi:10.1086/305588",
+              "Martin, C. L. and Kennicutt, R. C. 2001, ApJ 555, 301: star formation thresholds in galactic disks; star formation drops sharply where the gas is too thin to gather. doi:10.1086/321452",
               "Leroy, A. K. et al. 2008, AJ 136, 2782: the star formation efficiency in nearby galaxies; cold gas moves at about 11 km/s. doi:10.1088/0004-6256/136/6/2782"
             ],
             "shown": "Σ_SFR = A (Σ / 1 M☉ pc⁻²)ⁿ × min(1, Σ/Σ₀)ᵇ",
@@ -71533,9 +71534,9 @@
                 {
                   "R": 7.714193953728418e+21,
                   "k": 2.0,
-                  "r": 3.085677581491367e+19,
+                  "r": 6.171355162982734e+19,
                   "tolerance": 1e-9,
-                  "w": 0.15333987469908858
+                  "w": 0.171576213133451
                 },
                 {
                   "R": 7.714193953728418e+21,

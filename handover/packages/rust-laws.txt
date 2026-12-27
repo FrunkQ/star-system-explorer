@@ -877,7 +877,7 @@ crates/sse-cosmos/src/measured.rs plumbing 3 grew 2026-12-27: stencil weights, l
 crates/sse-cosmos/src/near.rs plumbing 3 grew 2026-12-27: solves the orbit law for its phase and date; pairs haloes off; the laws are blocks
 crates/sse-cosmos/src/origin.rs plumbing 4 grew 2026-12-27: a place and a date from the ask; drift weighed by the stars made; the laws are blocks
 crates/sse-cosmos/src/pairs.rs plumbing 5
-crates/sse-cosmos/src/remains.rs plumbing 17
+crates/sse-cosmos/src/remains.rs plumbing 18 grew 2026-12-27: a strand's table given more rows where a straight line would miss
 crates/sse-cosmos/src/sky.rs plumbing 1 grew 2026-12-27: turns a place back by a speed over a radius times a time; the laws are blocks
 crates/sse-cosmos/src/star_tree.rs plumbing 2
 crates/sse-cosmos/src/stars.rs plumbing 5 grew 2026-12-27: how far and how long since the frame in force began; the laws are blocks

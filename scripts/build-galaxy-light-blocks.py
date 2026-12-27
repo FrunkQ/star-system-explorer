@@ -951,7 +951,7 @@ atoms.append(atom(
 def eases(r, R, k):
     return (1 + math.log(max(1.0, R / r))) ** (-k / 2)
 
-ex = [dict(r=r * KPC, R=R * KPC, k=2.0, w=eases(r * KPC, R * KPC, 2.0)) for r, R in [(1.0, 250.0), (8.0, 250.0), (300.0, 250.0)]]
+ex = [dict(r=r * KPC, R=R * KPC, k=2.0, w=eases(r * KPC, R * KPC, 2.0)) for r, R in [(2.0, 250.0), (8.0, 250.0), (300.0, 250.0)]]
 atoms.append(atom(
     "sse.galaxy.wind_ease",
     [("galaxy.radius", "r"), ("galaxy.halo_edge", "R"), ("galaxy.wind_speed_power", "k")],
