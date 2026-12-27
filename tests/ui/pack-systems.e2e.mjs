@@ -1,6 +1,7 @@
 // A pack's own star systems and ships, in a real browser against the built shell (scripts/build-shell.sh first): the
 // Hail Mary fan pack is added as a file, Make a system offers its systems, Tau Ceti opens with Adrian on the chart,
-// Adrian's globe and air are read, and the Shipyard lists and opens both ships.
+// Adrian's globe and air are read, and the Shipyard lists and opens both ships, and
+// the story's postcards are on the wall.
 // Usage: node tests/ui/pack-systems.e2e.mjs [--screens DIR]
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
@@ -79,6 +80,16 @@ try {
     await page.waitForTimeout(1500);
     await shot(page, id.split(".").at(-1));
   }
+
+  // The story's postcards are on the wall in order, each with its picture, and a ship's is drawn live from the pack.
+  await go(page, "postcards");
+  const cards = page.locator('[data-postcard-row="set:fan.hail-mary.postcards"] [data-postcard-tile]');
+  await cards.first().waitFor({ timeout: 60000 });
+  assert.equal(await cards.count(), 10);
+  assert.equal(await cards.locator("img").count(), 10, "each with its picture");
+  await cards.filter({ hasText: "Turning together" }).click();
+  await page.locator("[data-postcard-drawn]").first().waitFor({ timeout: 90000 });
+  await shot(page, "postcards");
   assert.deepEqual(errors, [], "no page errors");
   await browser.close();
   console.log("pack systems: ok");
