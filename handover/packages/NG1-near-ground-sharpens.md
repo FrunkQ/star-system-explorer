@@ -51,10 +51,15 @@ renderer; the kernel's rock draw reads its sample as the renderer's now does (a 
   shape is `positionGeometry`.
 - A moon needs its planet in its address (`body:saturn/body:titan`), or the film script waits in vain at "Choose a world".
 - A picture laid along a face by the face's own normal, at places measured from the site's middle, draws contour lines: a
-  hair's turn of the normal moves the picture by metres. Walls use a few fixed directions (`wallAlong`); a rock measures
-  from its own middle.
+  hair's turn of the normal moves the picture by metres. Walls and rocks use a few fixed directions (`wallAlong`); a rock
+  measures from its own middle. Axes in the face itself also fail close to: on a curved face they turn with it and the
+  place along them stays near 0, so one line of the picture is stretched into bent bands.
 - Stepping between the high and ultra tiers builds the ground's mesh and shaders anew, 0.75 to 1 s on the RTX 4070. The
   ground no longer steps back up to ultra; the step down near 2 km on a dive that starts there is still such a freeze.
+- A rock's bump was its whole profile added to the ground, so on a slope the uphill side stood out over the upright shape
+  as a ragged fin. The bump now stops at the rock's own top (`rockLift`, a test), and the shape's sides go straight down
+  1.5 heights, so its downhill side reaches the ground. Skewing the shape with the slope hid the fins too, but the stones
+  looked like fish scales (filmed on the PC): do not.
 
 ## Left
 

@@ -8,7 +8,7 @@ import { GroundClipmap, GROUND_MARCH, rockRoundness, type ClipmapSetup } from ".
 import { cellAside, CELL_HI, CELL_LO, ROCK_MIN_M, ROCK_SALT, coveredShare, golombekQ, rockAt, rockProfile, rockShareAbove, rocksIn, rocksPerCell, stampWeight, type RockGround } from "../src/ground-rocks.ts";
 import type { GroundCharacterTile } from "../src/ground-landforms.ts";
 import type { InstancedMesh } from "three";
-import { createRocksGpu } from "../src/gpu-rocks.ts";
+import { createRocksGpu, ROCK_FOOT } from "../src/gpu-rocks.ts";
 import { NONE16 } from "../src/ground-landforms.ts";
 import { faceOf, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { siteFrame } from "../src/surface-patch.ts";
@@ -222,4 +222,29 @@ test("rocks are placed over frames, the old ones kept until the new are ready, a
   gpu.place(c, eye, sun, true);
   assert.equal(gpu.version, v);
   gpu.dispose();
+});
+
+test("on a slope the ground's own bump never stands out over the upright rock drawn there, and the rock's foot reaches the ground", () => {
+  const s = setup();
+  const tiles = s.tiles.map((t) => ({ ...t, elevation_dm: t.elevation_dm.map((z) => z * 150) }));
+  const c = new GroundClipmap({ ...s, tiles, n: 255, character: rocky(s, 60, 400) });
+  c.update(0, 0);
+  const near = c.rocksNear(0, 0, 4000).filter((r) => stampWeight(r.rock.d, c.spacing(c.levelAt(r.x, r.y))) === 1);
+  assert.ok(near.length > 10, `${near.length}`);
+  // The ground over the shape at the edges all round, and under its foot, as shares of the rock's height.
+  const [out, under]: [number[], number[]] = [[], []];
+  for (const r of near) {
+    let [most, least] = [-9, 9];
+    for (let t = 0; t < 2 * Math.PI; t += 0.4) {
+      const [a, b] = [(0.8 * Math.cos(t) * r.rock.a) / 2, (0.8 * Math.sin(t) * r.rock.b) / 2];
+      const over = (c.heightAt(r.x + r.rock.cos * a - r.rock.sin * b, r.y + r.rock.sin * a + r.rock.cos * b) - r.z) / r.rock.h;
+      most = Math.max(most, over - rockProfile(r.rock, a, b) / r.rock.h);
+      least = Math.min(least, over);
+    }
+    out.push(most);
+    under.push(least);
+  }
+  const middle = (x: number[]) => x.sort((p, q) => p - q)[x.length >> 1]!;
+  assert.ok(middle(out) < 0.05, `the ground over the rock: ${middle(out)}`);
+  assert.ok(under.sort((p, q) => p - q)[Math.floor(under.length * 0.02)]! > -ROCK_FOOT, `the ground under the foot: ${under[0]}`);
 });

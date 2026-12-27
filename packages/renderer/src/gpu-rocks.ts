@@ -19,10 +19,10 @@
 // where rocks are bumps in the ground only.
 import { BufferAttribute, BufferGeometry, Group, IcosahedronGeometry, InstancedInterleavedBuffer, InstancedMesh, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Fn, dot, float, fract, instancedBufferAttribute, int, length, max, mix, normalWorld, normalize, positionGeometry, positionWorld, select, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, dot, float, fract, instancedBufferAttribute, int, max, mix, normalWorld, normalize, positionGeometry, positionWorld, select, sin, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { bounceOf, MID_VARY, sunVisOf, type GroundLight } from "./gpu-ground.ts";
-import { FACE_HURST, FACE_PIXELS, FACE_SLOPE, groundCover, type Relief } from "./gpu-relief.ts";
+import { FACE_HURST, FACE_PIXELS, FACE_SLOPE, groundCover, wallAlong, type Relief } from "./gpu-relief.ts";
 import type { GroundClipmap, NearRock } from "./ground-clipmap.ts";
 import { STRUCTURE } from "./ground-materials.ts";
 import { ROCK_SHAPES } from "./ground-rocks.ts";
@@ -34,8 +34,8 @@ type N = any;
 
 /** A rock shape is drawn this much larger than its stamp, so the shape hides the bump it stands on. */
 export const SHAPE_OVER_STAMP = 1.05;
-/** How far a unit rock's foot reaches below the ground, as a share of its height (buried, so it never floats). */
-export const ROCK_FOOT = 0.35;
+/** How far a unit rock's foot reaches below its middle's ground, as a share of its height (buried; a flat rock on a steep slope needs it all, or its downhill side floats). */
+export const ROCK_FOOT = 1.5;
 /** Rocks narrower than this are not drawn as shapes, m (they stay bumps in the ground). */
 export const SHAPE_FROM_M = 0.1;
 /** A rock is drawn as a shape out to this many times its width from the eye. */
@@ -123,7 +123,12 @@ export function rockShapes(detail = ROCK_DETAIL): RockShape[] {
     let grow = 1;
     for (let v = 0; v < pos.count; v++) {
       const l = Math.hypot(pos.getX(v), pos.getY(v), pos.getZ(v)) || 1;
-      const d = [pos.getX(v) / l, pos.getY(v) / l, pos.getZ(v) / l] as const;
+      const dz = pos.getZ(v) / l;
+      const flat = Math.hypot(pos.getX(v), pos.getY(v));
+      // Under the ground's level the sides go straight down from the outline there to the foot, closed underneath.
+      const under = dz < 0 && flat > 0;
+      const by = under ? flat : l;
+      const d = [pos.getX(v) / by, pos.getY(v) / by, under ? 0 : dz] as const;
       // Out along d to the nearest plane, the planes blended by a power mean where two are about as near.
       let sum = 0;
       const n = [0, 0, 0];
@@ -135,7 +140,8 @@ export function rockShapes(detail = ROCK_DETAIL): RockShape[] {
       }
       // Below every plane (straight down) the foot closes it.
       const r = Math.min(1.6, sum > 0 ? sum ** (-1 / k) : 1.6);
-      out1.push(d[0] * r, d[1] * r, d[2] * r);
+      const close = under ? Math.min(1, (1 + dz) * 4) : 1;
+      out1.push(d[0] * r * close, d[1] * r * close, under ? Math.max(-ROCK_FOOT, dz * 2 * ROCK_FOOT) : d[2] * r);
       if (d[2] > 0) {
         const across = Math.abs(d[0]) ** p + Math.abs(d[1]) ** p;
         let [lo, hi] = [0, 2];
@@ -220,15 +226,17 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       const placed: N = instancedBufferAttribute(sun, "vec4");
       const shade = placed.w as Node<"float">;
       const face: N = normalize(normalWorld);
-      // The grain on the face: laid flat on what faces up, along and up what stands (fixed to the place, as the ground's).
-      const up = face.z.greaterThan(0.6);
-      const across = vec2(face.y.negate(), face.x).div(max(length(face.xy), float(1e-4)));
-      const ax = select(up, vec3(1, 0, 0), vec3(across.x, across.y, 0));
-      const ay = select(up, vec3(0, 1, 0), normalize(vec3(0, 0, 1).sub(face.mul(face.z))));
-      // Measured from the rock's own middle, each rock on its own part of the picture: the face's axes turn with it, and
-      // over the kilometres from the site's middle a hair's turn moved the picture by metres (contour lines on the faces).
+      // The grain on the face, measured from the rock's own middle, each rock on its own part of the picture: laid flat on
+      // what faces up, upright on what stands, along the nearest of a few fixed directions. Axes that lie in the face
+      // itself turn as it curves and keep the place on them near 0 all the way round, which stretched one line of the
+      // picture into bent bands (RTX 4070, 27 Dec 2026). The change from one to the next is a wavy line.
       const at = positionWorld.add(uEye).sub(placed.xyz);
-      const part = fract(placed.xy.mul(vec2(0.618034, 0.754878))).mul(64);
+      const part: N = fract(placed.xy.mul(vec2(0.618034, 0.754878))).mul(64);
+      const wave: N = sin(dot(at, vec3(5.1, 3.7, 8.3)).add(part.x)).add(sin(dot(at, vec3(-11.3, 13.9, 17.1)).add(part.y))).mul(0.3);
+      const up = face.z.add(wave.mul(0.1)).greaterThan(0.6);
+      const along = wallAlong(face.xy, wave);
+      const ax = select(up, vec3(1, 0, 0), vec3(along.x, along.y, 0));
+      const ay = select(up, vec3(0, 1, 0), vec3(0, 0, 1));
       const near = relief.pixel();
       const px = { ...near, foot: near.foot.mul(FACE_PIXELS) };
       const grain: N = relief.at(vec2(dot(at, ax), dot(at, ay)).add(part), ax, ay, px, float(FACE_SLOPE), float(FACE_HURST));

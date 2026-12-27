@@ -221,6 +221,13 @@ export interface NearRock {
   rank: number;
 }
 
+/**
+ * How much a rock lifts the ground at a node, where it rises `profile` over its foot and its top is `over` above the bare
+ * ground there. A rock stands upright, so on a slope the uphill ground buries part of it: lifted by the whole profile,
+ * that ground stood out over the drawn stone as a ragged fin. Downhill it is filled to the profile, no more.
+ */
+const rockLift = (profile: number, over: number): number => Math.max(0, Math.min(profile, over));
+
 /** One level: its origin node, its nodes (toroidal by node number mod n), and whether it changed since last drawn. */
 export interface Level {
   k: number;
@@ -900,6 +907,7 @@ export class GroundClipmap {
       const unit = Math.min(Math.hypot(J[0], J[2]), Math.hypot(J[1], J[3]));
       // The rock's reach in level-k nodes (its long half-axis, with room for the face's stretch).
       const reach = ((r.a / 2) / unit) * sc * 1.1 + 1;
+      const foot = this.rockFoot(r, k);
       const ci = r.px * sc;
       const cj = r.py * sc;
       const i0 = Math.max(x0, Math.floor(ci - reach));
@@ -916,7 +924,7 @@ export class GroundClipmap {
           const z = rockProfile(r, r.cos * ex + r.sin * ny, -r.sin * ex + r.cos * ny);
           if (z > 0) {
             const q = row + mod(i, n);
-            L.lf[q] = L.lf[q]! + w * z;
+            L.lf[q] = L.lf[q]! + w * rockLift(z, foot + z - L.h[q]!);
           }
         }
       }
@@ -949,6 +957,11 @@ export class GroundClipmap {
     return out;
   }
 
+  /** The bare ground a rock drawn at level k stands on: at its middle, one level coarser, which every level-k node round it can read. */
+  private rockFoot(r: Rock, k: number): number {
+    return this.heightAtNode(r.px, r.py, Math.max(0, k - 1), Number.NaN, Number.NaN, true);
+  }
+
   /** `rocksNearIn` a row of cells at a time (the array is used again for the next row), so a frame can stop between rows. */
   *rocksNearRows(c: number, eye_x: number, eye_y: number, min_m = 0.1, per_m = 120, above_m = 0): Generator<NearRock[], void, void> {
     const cell = this.s.spacing_m / 2 ** c;
@@ -975,7 +988,11 @@ export class GroundClipmap {
         if ((cut && cut.at(x, y) > 0) || this.cleared(x, y, r.d / 2)) continue;
         const k = this.levelAtNode(r.px, r.py);
         if (k < 0) continue;
-        const z = this.heightAtNode(r.px, r.py, this.levels.length - 1, x, y) - r.h * stampWeight(r.d, this.spacing(k));
+        // It stands on its foot, and on whatever other rock lies under its middle.
+        const foot = this.rockFoot(r, k);
+        const bare = this.heightAtNode(r.px, r.py, k, x, y, true);
+        const own = stampWeight(r.d, this.spacing(k)) * rockLift(r.h, foot + r.h - bare);
+        const z = foot + this.heightAtNode(r.px, r.py, k, x, y) - bare - own;
         if (!Number.isFinite(z)) continue;
         const q0 = mod(Math.round(r.py), n) * n + mod(Math.round(r.px), n);
         out.push({ rock: r, x, y, z, q0, rank: dist / r.d });
@@ -1040,12 +1057,12 @@ export class GroundClipmap {
   }
 
   /** The drawn ground's height at a point in level-0 node units (its local point, for the cuts, if known). */
-  heightAtNode(p0x: number, p0y: number, finest = this.levels.length - 1, x = Number.NaN, y = Number.NaN): number {
-    if (this.s.cut && !Number.isFinite(x)) [x, y] = this.localOfNode(p0x, p0y);
+  heightAtNode(p0x: number, p0y: number, finest = this.levels.length - 1, x = Number.NaN, y = Number.NaN, bare = false): number {
+    if (!bare && this.s.cut && !Number.isFinite(x)) [x, y] = this.localOfNode(p0x, p0y);
     for (let k = Math.min(finest, this.levels.length - 1); k >= 0; k--) {
       const px = p0x * 2 ** k;
       const py = p0y * 2 ** k;
-      if (this.holds(k, px, py)) return bilinear(this.levels[k]!.h, this.s.n, px, py) + (this.onTop ? bilinear(this.levels[k]!.lf, this.s.n, px, py) : 0) - (this.s.cut?.at(x, y) ?? 0);
+      if (this.holds(k, px, py)) return bilinear(this.levels[k]!.h, this.s.n, px, py) + (this.onTop && !bare ? bilinear(this.levels[k]!.lf, this.s.n, px, py) : 0) - (bare ? 0 : (this.s.cut?.at(x, y) ?? 0));
     }
     return Number.NaN;
   }
