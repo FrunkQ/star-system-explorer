@@ -27,7 +27,7 @@
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { rangeRingLines } from "./range-rings.ts";
-  import { craftDrawn, NO_CRAFTS, VISIT_FAR, VISIT_NEAR, type CraftHere } from "./crafts.ts";
+  import { besideOf, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere } from "./crafts.ts";
   import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D } from "./bodies.ts";
 
   let {
@@ -274,7 +274,7 @@
   function followClock(now: number, clock_s: number | null) {
     if (clock_s === null) return;
     const runs = !!clock && clock.rate > 0;
-    const per_s = visited?.model?.pose?.spin ? SPIN_PICTURES_PER_S : PICTURES_PER_S;
+    const per_s = visited?.model?.pose?.spin || visited?.model?.pose?.sections.length || visited?.tie || visited?.heading?.turn ? SPIN_PICTURES_PER_S : PICTURES_PER_S;
     // A gap (the page was away) is not caught up on.
     if (runs && now - pictureAt >= 1000 / per_s - 1 && !reducedMotion()) turned_s += Math.min(0.5, Math.max(0, now - pictureAt) / 1000);
     if (!runs || now - pictureAt >= 1000 / per_s - 1) ((pictureAt = now), pictureT !== clock_s && (pictureT = clock_s));
@@ -361,11 +361,19 @@
   const centreR = $derived(!centreBody ? 0 : realScale ? (lay ? lay.dist(centreBody.radius_m ?? 0) : 0) : 0.55);
   /** The drawing's units in a metre, round the world at the centre. */
   const perM = $derived(centreBody?.radius_m && centreR > 0 ? centreR / centreBody.radius_m : 0);
-  const crafts = $derived(craftsAt_s === undefined || !(clock && clock.rate > 0) || !craftsRead.length ? craftsRead : craftsRead.map((c) => ({ ...c, near: carriedOn(c.near.r_m, c.near.v_m_s, pictureT - craftsAt_s) })));
+  const crafts = $derived(craftsRead.length ? standing(craftsAt_s === undefined || !(clock && clock.rate > 0) || !craftsRead.length ? craftsRead : craftsRead.map((c) => ({ ...c, near: carriedOn(c.near.r_m, c.near.v_m_s, pictureT - craftsAt_s), after_s: pictureT - craftsAt_s })), turned_s, clock?.rate ?? 0) : craftsRead);
   // The craft visited, once its build is here, and where it is.
   const visited = $derived(visiting && isTrue && perM > 0 ? (crafts.find((c) => c.id === visiting && c.with === centreId && c.model) ?? null) : null);
-  const visitAt = $derived<Vec3 | null>(visited ? [visited.near.r_m[0] * perM, visited.near.r_m[1] * perM, visited.near.r_m[2] * perM] : null);
-  const visitR = $derived(visited ? visited.model!.radius_m * perM : 0);
+  const beside = $derived(visited ? besideOf(visited, crafts) : null);
+  const visitAt = $derived<Vec3 | null>(beside ? [beside.at_m[0] * perM, beside.at_m[1] * perM, beside.at_m[2] * perM] : null);
+  const visitR = $derived(beside ? beside.reach_m * perM : 0);
+  // Two on a line that is let out (AT2): the camera draws back with them, so both stay as they were in the frame.
+  let framed: { id: string; r: number } | null = null;
+  $effect(() => {
+    const now = visited && visitR > 0 ? { id: visited.id, r: visitR } : null;
+    if (now && framed?.id === now.id && Math.abs(now.r / framed.r - 1) > 1e-6) dist = untrack(() => dist) * (now.r / framed.r);
+    framed = now;
+  });
   const pivot = $derived<Vec3>(visitAt ? [visitAt[0] + pan[0], visitAt[1] + pan[1], visitAt[2]] : [pan[0], pan[1], 0]);
   const FOV_NARROW = fovOfMm(ZOOM_MM_MAX);
   const FOV_WIDE = fovOfMm(ZOOM_MM_MIN);
@@ -2221,7 +2229,8 @@
   data-frame={centreId}
   data-visiting={visited?.id}
   data-visiting-spin={visited?.model?.pose?.spin?.rpm}
-  data-visiting-turn={visited?.model?.pose?.spin ? turned_s : undefined}
+  data-visiting-sections={visited?.model?.pose?.sections.map((x) => sayNumber(x.rpm, 3)).join(" ") || undefined}
+  data-visiting-turn={visited?.model?.pose?.spin || visited?.model?.pose?.sections.length ? turned_s : undefined}
   data-course={courseLocal?.length || undefined}
   data-selection={selection ?? undefined}
   data-look={isTrue && using === "gpu" ? "true" : "plain"}

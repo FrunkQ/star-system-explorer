@@ -13,9 +13,10 @@ import { partShapes, type Finish } from "./builder-shapes.ts";
 import { lampGlares, type LampGlares } from "./lamp-glare.ts";
 import { FINISH_MATERIAL, Library, paintedMaterial, skinMaterial } from "./materials/library.ts";
 import { materialMaker, type MaterialMaker } from "./materials/gpu-material.ts";
-import { drawnShare, type SpaceLight, type SpaceModel } from "./space-built.ts";
+import { drawnShares, type SpaceLight, type SpaceModel } from "./space-built.ts";
 import { lampCandela, lampRgb } from "./lights.ts";
 import { beatAt, type ShipLamp } from "./running-lights.ts";
+import { sectionTurns, steadyTurns } from "./ship-states.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 
 type V3 = [number, number, number];
@@ -39,7 +40,16 @@ export interface GpuBuilt {
   down: V3;
   /** The moment its lamps are drawn at, seconds; null: all lit, steadily. */
   t_s: number | null;
+  /** How long the picture has run, seconds: what its turning sections go round by. */
+  turned_s: number;
+  /** On one line with another (AT2): alike for both, so they are drawn at one scale. */
+  tie?: string | undefined;
+  /** The line it hangs on, from its own door to the other's, metres from its middle in its own build's frame. */
+  line?: { from: V3; to: V3 } | undefined;
 }
+
+/** How thick a line is drawn, metres: a real one is a few centimetres, and would not be seen. */
+const LINE_M = 0.2;
 
 /** Round pieces' sides: they are seen from close. */
 const SEGMENTS = 24;
@@ -54,6 +64,8 @@ const STANDOFF_M = 1.2;
 /** A lamp's light on the hull. three.js fades a point light by no less than a tenth of a unit, which here is a world's radius, so the fall-off is worked in metres. */
 interface HullLamp {
   l: ShipLamp;
+  /** The section it goes round with. */
+  section: number | undefined;
   light: PointLight;
   at: V3;
   cd: { value: number };
@@ -70,6 +82,11 @@ interface Held {
   lamps: LampGlares;
   glow: HullLamp[];
   geoms: BufferGeometry[];
+  /** What turns by itself on it, by its section. */
+  sections: Map<number, Group>;
+  /** The line it hangs on, put between the doors each frame. */
+  line: Mesh | null;
+  lineOf: () => Mesh;
 }
 
 export interface SpaceBuilt {
@@ -103,7 +120,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         const k = out > 0.1 ? STANDOFF_M / out : 0;
         const lens = new Vector3(...(k ? ([l.at[0], l.at[1] * (1 + k), l.at[2] * (1 + k)] as V3) : ([l.at[0] + STANDOFF_M, l.at[1], l.at[2]] as V3)));
         const stood = model.pose?.moved.get(l.key);
-        return { l, light, at: (stood ? lens.applyMatrix4(stood) : lens).toArray() as V3, cd, place };
+        return { l, section: model.pose?.turnsWith.get(l.key), light, at: (stood ? lens.applyMatrix4(stood) : lens).toArray() as V3, cd, place };
       });
     const own = lights([star, world, ...glow.map((x) => x.light)]);
     const lib = maker.library;
@@ -116,15 +133,16 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       return f === "hull" || f === "tanks" ? paintedMaterial(lib, s, paint) : s;
     };
     // One mesh to a material: a big works is hundreds of parts in a dozen paints.
-    const by = new Map<string, { f: Finish; paint: string | undefined; geoms: BufferGeometry[] }>();
+    const by = new Map<string, { f: Finish; paint: string | undefined; section?: number | undefined; geoms: BufferGeometry[] }>();
     const { moved, cables } = model.pose ?? { moved: new Map<string, Matrix4>(), cables: [] };
     for (const q of model.placed)
       for (const p of partShapes(q, SEGMENTS)) {
         const stood = moved.get(q.key);
         if (stood) p.geometry.applyMatrix4(stood);
         const paint = p.finish === "hull" || p.finish === "tanks" || p.finish === "rock" ? model.paints[q.key] : undefined;
-        const k = `${p.finish}|${paint ?? ""}`;
-        const had = by.get(k) ?? { f: p.finish, paint, geoms: [] };
+        const section = model.pose?.turnsWith.get(q.key);
+        const k = `${p.finish}|${paint ?? ""}${section === undefined ? "" : `|${section}`}`;
+        const had = by.get(k) ?? { f: p.finish, paint, section, geoms: [] };
         by.set(k, had);
         const plain = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
         for (const name of Object.keys(plain.attributes)) if (name !== "position" && name !== "normal" && name !== "uv") plain.deleteAttribute(name);
@@ -144,7 +162,18 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       rod.dispose();
     }
     const geoms: BufferGeometry[] = [];
-    for (const { f, paint, geoms: gs } of by.values()) {
+    const sections = new Map<number, Group>();
+    const groupOf = (i: number | undefined): Group => {
+      if (i === undefined) return g;
+      let x = sections.get(i);
+      if (!x) {
+        sections.set(i, (x = new Group()));
+        x.matrixAutoUpdate = false;
+        g.add(x);
+      }
+      return x;
+    };
+    for (const { f, paint, section, geoms: gs } of by.values()) {
       const one = mergeGeometries(gs, false);
       for (const x of gs) x.dispose();
       if (!one) continue;
@@ -156,11 +185,23 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       mesh.frustumCulled = false;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      g.add(mesh);
+      groupOf(section).add(mesh);
     }
     const lamps = lampGlares();
     lamps.set(model.lamps);
-    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, geoms };
+    // Made when it is first on one, in the bare metal the cables of a ship are.
+    const lineOf = () => {
+      const rod = new CylinderGeometry(1, 1, 1, 8, 1, true);
+      geoms.push(rod);
+      const m = maker.make(look("spine", undefined), { side: "double" }).material;
+      m.lightsNode = own;
+      const mesh = new Mesh(rod, m);
+      mesh.frustumCulled = false;
+      mesh.matrixAutoUpdate = false;
+      g.add(mesh);
+      return mesh;
+    };
+    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, geoms, sections, line: null, lineOf };
   }
   const drop = (h: Held) => {
     h.maker.dispose();
@@ -177,12 +218,13 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       const ids = new Set(things.map((t) => t.id));
       for (const [id, h] of held) if (!ids.has(id)) (drop(h), held.delete(id));
       let drawn = 0;
-      for (const t of things) {
+      const shares = drawnShares(things.map((t) => ({ rel: t.rel, radius: t.model.radius_m * t.per_m, tie: t.tie })), near, world);
+      for (const [i, t] of things.entries()) {
         const r = t.model.radius_m * t.per_m;
         const d = Math.hypot(...t.rel);
         // Under a pixel or two across it is its mark, and its shapes would only shimmer.
         if (!(d > 0) || ((2 * r) / d) * px_per_rad < 1.5) continue;
-        const k = drawnShare(t.rel, r, near, world);
+        const k = shares[i] ?? null;
         if (k === null) continue;
         let h = held.get(t.id);
         if (h && h.key !== t.model.key) (drop(h), (h = undefined));
@@ -199,6 +241,20 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         h.group.matrix.copy(stand);
         h.group.matrixWorldNeedsUpdate = true;
         h.per_m.value = per;
+        const pose = t.model.pose;
+        const round = pose?.sections.length ? sectionTurns(pose, (x) => steadyTurns(x, t.turned_s)) : [];
+        for (const [n, x] of h.sections) if (round[n]) x.matrix.copy(round[n]!), (x.matrixWorldNeedsUpdate = true);
+        if (t.line) {
+          h.line ??= h.lineOf();
+          const [a, b] = [from.set(...t.line.from), s.set(...t.line.to)];
+          const long = a.distanceTo(b);
+          h.line.visible = long > 0.01;
+          if (h.line.visible) {
+            const mid = a.clone().add(b).multiplyScalar(0.5).add(size.set(...t.model.centre_m));
+            h.line.matrix.compose(mid, turn.setFromUnitVectors(size.set(0, 1, 0), b.sub(a).divideScalar(long)), size.set(LINE_M / 2, long, LINE_M / 2));
+            h.line.matrixWorldNeedsUpdate = true;
+          }
+        } else if (h.line) h.line.visible = false;
         // Its star, near enough that the shadow picture just holds the ball round it.
         const R = r * k;
         s.set(...t.sun).normalize();
@@ -219,16 +275,20 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         h.world.intensity = STAR_LIGHT * top;
         if (top > 0) h.world.color.setRGB(w[0] / top, w[1] / top, w[2] / top);
         for (const g of h.glow) {
-          g.place.value.set(...g.at).applyMatrix4(stand);
+          g.place.value.set(...g.at);
+          if (g.section !== undefined && round[g.section]) g.place.value.applyMatrix4(round[g.section]!);
+          g.place.value.applyMatrix4(stand);
           g.light.position.copy(g.place.value);
           g.light.updateMatrixWorld();
           g.cd.value = t.lux > 0 && beatAt(g.l, t.t_s).on ? (STAR_LIGHT * lampCandela(g.l)) / t.lux : 0;
         }
         h.lamps.beat(t.t_s);
-        const stood = t.model.pose?.moved;
         h.lamps.place(camera, (key) => {
-          const m = stood?.get(key);
-          return m ? lamp.multiplyMatrices(stand, m) : stand;
+          const [c, m] = [round[pose?.turnsWith.get(key) ?? -1], pose?.moved.get(key)];
+          if (!c && !m) return stand;
+          lamp.copy(stand);
+          if (c) lamp.multiply(c);
+          return m ? lamp.multiply(m) : lamp;
         });
         group.add(h.group, h.lamps.group);
         drawn++;

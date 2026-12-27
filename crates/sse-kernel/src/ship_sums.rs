@@ -613,15 +613,20 @@ impl crate::Kernel {
     /// that draws from them.
     pub(crate) fn settings_in_force(
         &self,
-        crate::protocol::args::SettingsInForce { keys }: crate::protocol::args::SettingsInForce,
+        crate::protocol::args::SettingsInForce { keys, every }: crate::protocol::args::SettingsInForce,
     ) -> Result<Response, Response> {
         let p = sse_physics::now().ok_or_else(|| err("no_stack", "no packs are in force"))?;
         Ok(Response::SettingsAre {
             settings: keys
                 .into_iter()
                 .filter_map(|k| {
-                    let v = serde_json::to_value(p.settings(&k)?).ok()?;
-                    Some((k, v))
+                    let v = if every == Some(true) {
+                        let all: Vec<_> = p.settings_all(&k).iter().map(|(_, v)| v).collect();
+                        serde_json::to_value((!all.is_empty()).then_some(all)?)
+                    } else {
+                        serde_json::to_value(p.settings(&k)?)
+                    };
+                    Some((k, v.ok()?))
                 })
                 .collect(),
         })

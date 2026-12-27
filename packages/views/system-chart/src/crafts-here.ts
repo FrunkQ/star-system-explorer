@@ -1,11 +1,11 @@
 // The campaign's own craft in orbit, each with what it is built as, for the True picture to draw beside its world (UR8).
 // Where each is comes from the kernel (`ships_at` `near`); its build from the design kept with it or the one it names.
 import { buildOf, changeProgress, craftStateOf, designById, designRefOf, DESIGN_FIELD, factOf, STATE_FIELD, readPartsFile, readShipsFile, stackPalette, type Json, type PlayerSubject, type ShipsAt, type ShipState, type ViewSession } from "../../../ui-contract/src/index.ts";
-import { readLooks, spaceModel, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel } from "../../../renderer/src/index.ts";
+import { readLooks, placeBuild, spaceModel, turnsSummed, withFloors, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel } from "../../../renderer/src/index.ts";
 import type { CraftHere } from "../../system-3d/src/index.ts";
 
-/** The most of them drawn: each is a build's worth of shapes to hold. */
-export const CRAFTS_MOST = 24;
+/** The most of them read and placed; only those near enough to have a shape are built. */
+export const CRAFTS_MOST = 96;
 
 interface Wear {
   skin: SkinSpec;
@@ -22,13 +22,22 @@ async function readWear(): Promise<Wear | null> {
 /** Builds as models, kept while they are drawn: the same words are the same build. */
 export class CraftModels {
   #held = new Map<string, Promise<SpaceModel | null>>();
+  /** What each model was built from, for the sums of its mass. */
+  #from = new WeakMap<SpaceModel, BuildRecipe>();
   #wear: Promise<Wear | null> | null = null;
   /** When the next change of state under way among those last read ends, seconds from the present: they are read again then. */
   due_s = Infinity;
 
   /** The craft in orbit at the date shown, their builds still to come. */
   static placed(now: ShipsAt | null): CraftHere[] {
-    return (now?.ships ?? []).flatMap((s) => (s.near && s.with && s.source === "record" ? [{ id: s.construct, name: s.name || s.construct, words: s.words, with: s.with, near: s.near, model: null }] : [])).slice(0, CRAFTS_MOST);
+    // Those that hold others and those held come first, so that a crowded dock is drawn whole.
+    const ships = now?.ships ?? [];
+    const holds = new Set(ships.flatMap((s) => (s.held ? [s.held.on, s.construct] : [])));
+    return [...ships.filter((s) => holds.has(s.construct)), ...ships.filter((s) => !holds.has(s.construct))].flatMap((s) => {
+      const world = s.near?.with ?? s.with;
+      if (!s.near || !world || s.source !== "record") return [];
+      return [{ id: s.construct, name: s.name || s.construct, words: s.words, with: world, near: s.near, sun: [-s.r_m[0], -s.r_m[1], -s.r_m[2]] as [number, number, number], heading: s.heading, held: s.held, model: null }];
+    }).slice(0, CRAFTS_MOST);
   }
 
   /** What each of these is built as and the state it stands in at `now_s` (seconds from the present); the chart's own
@@ -63,10 +72,18 @@ export class CraftModels {
     const palette = stackPalette(file.palette, [...st.base, ...(st.campaign ? [st.campaign] : [])]);
     const plain = JSON.parse(JSON.stringify(build)) as BuildRecipe;
     // A craft never put in a state is in its design's first; the point a spin turns about is the kernel's sum.
-    const states = JSON.parse(JSON.stringify(named?.design.states ?? [])) as ShipState[];
+    const states = withFloors(JSON.parse(JSON.stringify(named?.design.states ?? [])) as ShipState[], placeBuild(plain, palette).placed);
     const now = states.find((s) => s.id === state) ?? states[0];
-    const sums = now?.spin ? await session.shipSums({ build: plain, states }).catch(() => null) : null;
-    const about = sums?.ok ? sums.sums.states?.find((s) => s.id === now!.id)?.spin?.about : null;
-    return spaceModel(plain, palette, w.skin, [w.looks], now ? { state: now, about } : null);
+    const sums = now?.spin || now?.sections?.length ? await session.shipSums({ build: plain, states }).catch(() => null) : null;
+    const m = spaceModel(plain, palette, w.skin, [w.looks], now ? { state: now, turns: turnsSummed(sums?.ok ? sums.sums.states : [])[now.id] } : null);
+    if (m) this.#from.set(m, plain);
+    return m;
+  }
+
+  /** The build as it stands: a part its state has let go is not in it. */
+  recipeOf(m: SpaceModel): BuildRecipe | null {
+    const r = this.#from.get(m);
+    const here = new Set(m.placed.map((q) => q.key));
+    return r ? { ...r, parts: r.parts.filter((p) => here.has(p.key)) } : null;
   }
 }

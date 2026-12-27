@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-AT2-line-stiff | Two craft on one line, `pair.rs` `stands` | The line is always straight and as long as was let out, the ships never swing or bounce on it, and letting it out or in is smooth. Between docked and one door swing's worth of line, both turn from how they were docked to hanging straight from their doors | Swings and stretch die away on real lines with dampers, and the scene is told in minutes | A springy line with its own damping, and each craft free to rock about its door | Open |

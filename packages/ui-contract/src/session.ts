@@ -425,6 +425,15 @@ export interface ViewSession {
   /** V8 flight log: a construct's log as written, and with `where_at` and a system, where the craft was then (GM only). */
   flightLog(ask: { construct: string; at_s?: number; where_at?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; log: Json; entries: Json[]; at?: Json } | { ok: false; code: string; message: string }>;
   shipAtWorld(ask: import("./ship-at-world.ts").ShipAtWorldAsk): Promise<{ ok: true; report: import("./ship-at-world.ts").ShipAtWorldReport } | { ok: false; code: string; message: string }>;
+  /** AT1: `address` held by `on` at the place its berth says (renderer berth.ts), and let go again; both in the flight logs. GM only. */
+  attachCraft(ask: { address: string; on: string; place: "front" | "behind" | "inside" | "hull" | "outside"; port?: string; own_port?: string; berth: NonNullable<NonNullable<import("./ships.ts").ShipNow["held"]>["berth"]> & { come?: { at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; clear_m: number; over_s: number } }; heading?: import("./ships.ts").HeadingSaid; ends?: import("./ships.ts").LineEnds; made?: import("./ships.ts").LineMade; system: string; at_s: number }): Promise<{ ok: true; notes: string[] } | { ok: false; code: string; message: string }>;
+  /** AT3: which way a free craft points and how fast it turns, from an exact second (kernel `point_construct`). GM only. */
+  pointCraft(ask: { address: string; heading?: Pick<import("./ships.ts").HeadingSaid, "of" | "x" | "y">; rpm?: number; from_rpm?: number; axis?: [number, number, number]; over_s?: number; at_s: number }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
+  /** AT2: a word to the line between a held craft and its carrier (kernel `line_construct`): so much out, or turning so fast, `over_s` seconds on. */
+  lineCraft(ask: { address: string; let_out_m?: number; rpm?: number; over_s: number; ends?: import("./ships.ts").LineEnds; made?: import("./ships.ts").LineMade; system: string; at_s: number }): Promise<{ ok: true; figures: import("./ships.ts").PairFigures; notes: string[] } | { ok: false; code: string; message: string }>;
+  /** AT3: propellant from one craft to another it is held with (kernel `transfer_propellant`), on the game master's word that a hose was run; `*_held_t` is what a tank never set holds. */
+  movePropellant(ask: { from: string; to: string; t: number; from_held_t?: number; to_held_t?: number; at_s: number }): Promise<{ ok: true; from_t: number; to_t: number } | { ok: false; code: string; message: string }>;
+  detachCraft(ask: { address: string; push_m_s?: number; system: string; at_s: number }): Promise<{ ok: true; notes: string[] } | { ok: false; code: string; message: string }>;
   /** TV1: a planned flight-log piece (a voyage leg) solved into the pieces that place the ship at any second, to write with `logFlight`. Writes nothing. */
   solveFlight?(ask: { piece: Json; accel_g?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; pieces: Json[]; notes: string[] } | { ok: false; code: string; message: string }>;
   /** TV15: whether a ship can make some stops from where it is (kernel `can_fly`), with the way out where it cannot. Writes nothing. */
@@ -537,6 +546,8 @@ export interface ViewSession {
   /** SD5: settings blocks by key as the packs in force have them, the topmost pack's first (`settings_in_force`); a key no
    * pack carries is missing. A screen reads its rules here, never from a built-in pack file. */
   settings(keys: readonly string[]): Promise<Record<string, unknown>>;
+  /** The same for what packs add to rather than replace: every pack's block under a key, the built-in one first. */
+  settingsOfEach(keys: readonly string[]): Promise<Record<string, unknown[]>>;
   /** BM1: what a base needs of its people and its spot (`base_sums`): ask once for what it is laid out from, then with
    * the `shell_m2` its layout drew for the heat it loses. */
   baseSums(ask: import("./base-sums.ts").BaseSumsAsk): Promise<{ ok: true; sums: import("./base-sums.ts").BaseSums } | { ok: false; code: string; message: string }>;
@@ -1954,6 +1965,43 @@ export class Session implements ViewSession {
     return r.type === "flight_logged" ? { ok: true, event_id: String(r.event_id), seeded: (r.seeded as string[]) ?? [], notes: (r.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(r) };
   }
 
+  async attachCraft(ask: Parameters<ViewSession["attachCraft"]>[0]): ReturnType<ViewSession["attachCraft"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "craft are joined on the game master's machine" };
+    // The game master's word that they are together: the record says so, however far apart their logs had them.
+    const w = await this.#write("mount_construct", { ...ask, authored: true, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "construct_mounted" ? { ok: true, notes: (w.reply.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async pointCraft(ask: Parameters<ViewSession["pointCraft"]>[0]): ReturnType<ViewSession["pointCraft"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "craft are pointed on the game master's machine" };
+    const w = await this.#write("point_construct", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "construct_pointed" ? { ok: true } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async lineCraft(ask: Parameters<ViewSession["lineCraft"]>[0]): ReturnType<ViewSession["lineCraft"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "lines are let out on the game master's machine" };
+    const w = await this.#write("line_construct", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "line_worked" ? { ok: true, figures: w.reply.figures as unknown as import("./ships.ts").PairFigures, notes: (w.reply.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async movePropellant(ask: Parameters<ViewSession["movePropellant"]>[0]): ReturnType<ViewSession["movePropellant"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "propellant is moved on the game master's machine" };
+    const w = await this.#write("transfer_propellant", { ...ask, authored: true, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    const left = (x: unknown) => Number((x as { t?: number } | undefined)?.t);
+    return w.reply.type === "propellant_transferred" ? { ok: true, from_t: left(w.reply.from), to_t: left(w.reply.to) } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  async detachCraft(ask: Parameters<ViewSession["detachCraft"]>[0]): ReturnType<ViewSession["detachCraft"]> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "craft are let go on the game master's machine" };
+    const w = await this.#write("release_construct", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "construct_released" ? { ok: true, notes: (w.reply.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
   async flightLog(ask: { construct: string; at_s?: number; where_at?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; log: Json; entries: Json[]; at?: Json } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "flight logs are read on the game master's machine" };
     const r = await this.#call({ op: "flight_log", ...ask } as Json);
@@ -2367,6 +2415,11 @@ export class Session implements ViewSession {
   async stationSums(ask: import("./station-sums.ts").StationSumsAsk): Promise<{ ok: true; sums: import("./station-sums.ts").StationSums } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "station_sums", ...ask } as unknown as Json);
     return r.type === "station_sums_are" ? { ok: true, sums: (r as unknown as { sums: import("./station-sums.ts").StationSums }).sums } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async settingsOfEach(keys: readonly string[]): Promise<Record<string, unknown[]>> {
+    const r = await this.#call({ op: "settings_in_force", keys: [...keys], every: true } as unknown as Json);
+    return r.type === "settings_are" ? (r.settings as Record<string, unknown[]>) : {};
   }
 
   /** Settings blocks as the packs in force have them (`settings_in_force`). */

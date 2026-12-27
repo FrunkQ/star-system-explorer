@@ -13,7 +13,12 @@
 //! Spin, worked in the kernel's blocks: the felt gravity at a deck from the
 //! spin rate and its distance from the axis (`sse.ship.spin_gravity`); for two
 //! bodies let out on a cable, each one's distance from the shared centre of
-//! mass (`sse.ship.spin_lever`).
+//! mass (`sse.ship.spin_lever`). A spin is given as a rate or as the gravity
+//! wanted at the decks, and the rate follows from their distance
+//! (`sse.station.spin_rate`, the law a station's hull is spun by).
+//!
+//! A section is some of the parts turning while the rest of the ship stays as
+//! it is: crew wheels on arms, a drum, a dish.
 
 use crate::build::{BuiltPart, Palette, Recipe};
 use crate::sums::run;
@@ -25,6 +30,15 @@ pub const SPIN_GRAVITY: &str = "sse.ship.spin_gravity";
 /// A body's distance from the centre of mass of two on a line.
 pub const SPIN_LEVER: &str = "sse.ship.spin_lever";
 
+/// The spin that makes a gravity at a radius, a station's law.
+pub const SPIN_RATE: &str = crate::station::SPIN_RATE;
+/// Angular momentum; here of one section by itself.
+pub const TURN_MOMENTUM: &str = "sse.ship.join_momentum";
+
+/// At most this many turning sections in one state.
+pub const MAX_SECTIONS: usize = 32;
+/// Most gravity a spin can be set by, in standard gravities.
+pub const MAX_FELT_G: f64 = 1.0e3;
 /// At most this many states on one design.
 pub const MAX_STATES: usize = 16;
 /// At most this many changes out of one state.
@@ -49,6 +63,10 @@ pub struct State {
     pub poses: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spin: Option<Spin>,
+    /// Parts that turn while the rest of the ship does not (or turns with
+    /// `spin`, and these on top of it).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sections: Vec<Section>,
     /// The states it can change to, and how long each change takes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub to: Vec<Change>,
@@ -76,12 +94,34 @@ impl Mount {
     }
 }
 
-/// A spin about the ship's axis.
+/// Some of the parts, turning together.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Section {
+    /// The parts that turn, by build key; each takes with it what `carried`
+    /// says.
+    pub parts: Vec<String>,
+    /// How they turn: about the line of the part the first is clipped to,
+    /// unless `axis` says another way. An axis the other way round turns them
+    /// the other way.
+    pub spin: Spin,
+}
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
+}
+
+/// A spin about the ship's axis, by its rate or by the gravity wanted.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Spin {
     /// Turns per minute; zero for none.
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub rpm: f64,
+    /// The gravity wanted at the decks, in standard gravities, in place of a
+    /// rate: the rate follows from how far out they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub felt_g: Option<f64>,
     /// The axis, in the ship's frame (default along its length).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub axis: Option<[f64; 3]>,
@@ -90,6 +130,53 @@ pub struct Spin {
     /// when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radius_m: Option<f64>,
+    /// Each crew room's own floor, metres from the axis, by build key: the
+    /// builder measures them on the build. A room not here is at `radius_m`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub floors_m: BTreeMap<String, f64>,
+}
+
+impl Spin {
+    /// Is it asked to turn at all?
+    pub fn turns(&self) -> bool {
+        self.rpm > 0.0 || self.felt_g.is_some_and(|g| g > 0.0)
+    }
+
+    /// Turns a minute, with the decks `reach_m` from the axis; none where it
+    /// is set by gravity and nothing says how far out they are.
+    pub fn rpm_at(&self, reach_m: Option<f64>, g0: f64) -> Option<f64> {
+        match self.felt_g {
+            None => Some(self.rpm),
+            Some(g) => reach_m.filter(|r| *r > 0.0).map(|r| {
+                let [hz] = run(SPIN_RATE, &[g * g0, r]);
+                hz * 60.0
+            }),
+        }
+    }
+
+    fn check(&self, what: &str) -> Result<(), String> {
+        finite_in(&format!("{what} spin rpm"), self.rpm, 1.0e4)?;
+        if let Some(g) = self.felt_g {
+            finite_in(&format!("{what} spin felt_g"), g, MAX_FELT_G)?;
+            if self.rpm > 0.0 {
+                return Err(format!(
+                    "{what}: a spin is set by rpm or by felt_g, not both"
+                ));
+            }
+        }
+        if let Some(r) = self.radius_m {
+            finite_in(&format!("{what} spin radius_m"), r, MAX_LET_OUT_M)?;
+        }
+        for (k, r) in &self.floors_m {
+            finite_in(&format!("{what} spin floors_m {k}"), *r, MAX_LET_OUT_M)?;
+        }
+        if let Some(a) = self.axis {
+            if a.iter().any(|x| !x.is_finite()) || a.iter().all(|x| *x == 0.0) {
+                return Err(format!("{what}: spin axis must be a direction"));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// A change to another state.
@@ -146,15 +233,25 @@ pub fn check(states: &[State]) -> Result<(), String> {
             }
         }
         if let Some(sp) = &s.spin {
-            finite_in(&format!("state {} spin rpm", s.id), sp.rpm, 1.0e4)?;
-            if let Some(r) = sp.radius_m {
-                finite_in(&format!("state {} spin radius_m", s.id), r, MAX_LET_OUT_M)?;
+            sp.check(&format!("state {}", s.id))?;
+        }
+        if s.sections.len() > MAX_SECTIONS {
+            return Err(format!(
+                "state {}: at most {MAX_SECTIONS} turning sections",
+                s.id
+            ));
+        }
+        for (n, x) in s.sections.iter().enumerate() {
+            if x.parts.is_empty() {
+                return Err(format!("state {}: a turning section names no part", s.id));
             }
-            if let Some(a) = sp.axis {
-                if a.iter().any(|x| !x.is_finite()) || a.iter().all(|x| *x == 0.0) {
-                    return Err(format!("state {}: spin axis must be a direction", s.id));
+            for (i, k) in x.parts.iter().enumerate() {
+                if x.parts[..i].contains(k) || s.sections[..n].iter().any(|y| y.parts.contains(k)) {
+                    return Err(format!("state {}: {k} is in a turning section twice", s.id));
                 }
             }
+            x.spin
+                .check(&format!("state {} section {}", s.id, x.parts[0]))?;
         }
         if s.to.len() > MAX_CHANGES {
             return Err(format!("state {}: at most {MAX_CHANGES} changes", s.id));
@@ -195,6 +292,14 @@ pub fn check_against(states: &[State], r: &Recipe, palette: &Palette) -> Result<
                 ));
             }
         }
+        if let Some(k) = s
+            .sections
+            .iter()
+            .flat_map(|x| &x.parts)
+            .find(|k| !by_key.contains_key(k.as_str()))
+        {
+            return Err(format!("state {}: no part {k:?} in the build", s.id));
+        }
         for (k, pose) in &s.poses {
             let b = by_key
                 .get(k.as_str())
@@ -230,6 +335,57 @@ pub fn subtree(r: &Recipe, root: &str) -> Vec<String> {
         i += 1;
     }
     out
+}
+
+fn in_line(b: &BuiltPart) -> bool {
+    matches!(b.place.as_deref(), None | Some("front" | "behind"))
+}
+
+/// The keys that turn when `root` does, itself first: what is clipped to it,
+/// directly or through others. A part in the ship's own line (a drum between
+/// two hulls) turns with what is on its sides and not with the hull that goes
+/// on from its ends, which runs in bearings there. The renderer's
+/// `ship-states.ts` keeps the same rule.
+pub fn carried(r: &Recipe, root: &str) -> Vec<String> {
+    let line = r
+        .parts
+        .iter()
+        .find(|b| b.key == root)
+        .is_some_and(|b| b.on.is_none() || in_line(b));
+    let mut out = vec![root.to_string()];
+    for b in &r.parts {
+        if b.on.as_deref() == Some(root) && !(line && in_line(b)) {
+            out.extend(subtree(r, &b.key));
+        }
+    }
+    out
+}
+
+/// The section each part turns with, by its place in `sections`: of two that
+/// carry it, the one it is clipped nearer to.
+pub fn turning_with(r: &Recipe, sections: &[Section]) -> BTreeMap<String, usize> {
+    let mut out: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    for (i, s) in sections.iter().enumerate() {
+        for root in &s.parts {
+            let all = carried(r, root);
+            for k in &all {
+                // Fewer parts carried is further out.
+                if out.get(k).is_none_or(|(_, n)| all.len() < *n) {
+                    out.insert(k.clone(), (i, all.len()));
+                }
+            }
+        }
+    }
+    out.into_iter().map(|(k, (i, _))| (k, i)).collect()
+}
+
+/// The angular momentum, kg m²/s, of `kg` going round `radius_m` out at `rpm`.
+pub fn turn_momentum(kg: f64, radius_m: f64, rpm: f64) -> f64 {
+    let [h] = run(
+        TURN_MOMENTUM,
+        &[kg, radius_m, rpm / 60.0, kg, 0.0, 0.0, 0.0, 0.0],
+    );
+    h
 }
 
 /// The build as it stands in a state: released mounts and what hangs off

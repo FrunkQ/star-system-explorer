@@ -1134,3 +1134,97 @@ fn settings_are_read_from_the_packs_in_force() {
     let r = ask(&mut k, q);
     assert_eq!(r["settings"]["base_design"], own, "{r}");
 }
+
+/// Spinning sections: crew wheels on a still hull. Each room's own distance
+/// gives what is felt there, a gravity asked for sets the rate, two wheels
+/// going opposite ways cancel, and a drum in the ship's line leaves the hull
+/// ahead of it still.
+#[test]
+fn a_section_turns_by_itself_and_can_be_set_by_the_gravity_wanted() {
+    let mut k = campaign();
+    let build = json!({"name": "warship", "parts": [
+        {"key": "hull", "part": "tank-4m"},
+        {"key": "drum", "part": "habitat-4m", "on": "hull", "place": "front"},
+        {"key": "bridge", "part": "habitat-4m", "on": "drum", "place": "front"},
+        {"key": "arm-1", "part": "tank-4m", "on": "hull", "place": "hull"},
+        {"key": "pod-1", "part": "habitat-4m", "on": "arm-1", "place": "front"},
+        {"key": "arm-2", "part": "tank-4m", "on": "hull", "place": "hull"},
+        {"key": "pod-2", "part": "habitat-4m", "on": "arm-2", "place": "front"}
+    ]});
+    let wheel = |arm: &str, pod: &str, way: f64, spin: J| {
+        let mut s = spin;
+        s["axis"] = json!([way, 0.0, 0.0]);
+        s["floors_m"] = json!({ pod: 24.0 });
+        json!({"parts": [arm], "spin": s})
+    };
+    let mut sums = |state: J| {
+        let r = ask(
+            &mut k,
+            json!({"op": "ship_sums", "build": build, "year": 2080, "states": [state]}),
+        );
+        assert_eq!(r["type"], "ship_sums_are", "{r}");
+        r["sums"]["states"][0].clone()
+    };
+    let near = |v: &J, want: f64| {
+        let v = v.as_f64().unwrap();
+        assert!(
+            (v - want).abs() < 1e-3 * want.abs().max(1e-3),
+            "{v} is not {want}"
+        );
+    };
+    // 0.38 g 24 m out: sqrt(0.38 x 9.80665 / 24) x 60 / 2 pi = 3.763 turns a minute.
+    let g = json!({"felt_g": 0.38});
+    let two = sums(json!({"id": "a", "sections": [
+        wheel("arm-1", "pod-1", 1.0, g.clone()), wheel("arm-2", "pod-2", -1.0, g.clone())]}));
+    for (i, pod) in ["pod-1", "pod-2"].iter().enumerate() {
+        let s = &two["sections"][i];
+        near(&s["rpm"], 3.7628);
+        assert_eq!(s["turns_with_it"], 2, "the arm and its pod");
+        assert_eq!(s["decks"].as_array().unwrap().len(), 1, "{s}");
+        assert_eq!(s["decks"][0]["part"], *pod);
+        near(&s["decks"][0]["felt_g"], 0.38);
+    }
+    assert!(two["turning_left"].as_f64().unwrap() < 1e-9, "{two}");
+    assert!(two.get("spin").is_none(), "the ship itself is still");
+    let one = sums(json!({"id": "a", "sections": [wheel("arm-1", "pod-1", 1.0, g.clone())]}));
+    near(&one["turning_left"], 1.0);
+    // By its turns a minute: four times the weight at twice the rate.
+    let fast = sums(json!({"id": "a", "sections": [
+        wheel("arm-1", "pod-1", 1.0, json!({"rpm": 2.0 * 3.7628}))]}));
+    near(&fast["sections"][0]["decks"][0]["felt_g"], 4.0 * 0.38);
+    // On a ship that turns the same way, the wheel needs only the rest of the rate.
+    let on = sums(
+        json!({"id": "a", "spin": {"rpm": 1.0, "axis": [1, 0, 0], "radius_m": 2.0},
+        "sections": [wheel("arm-1", "pod-1", 1.0, g.clone())]}),
+    );
+    near(&on["sections"][0]["rpm"], 2.7628);
+    near(&on["sections"][0]["decks"][0]["felt_g"], 0.38);
+    assert_eq!(
+        on["spin"]["decks"].as_array().unwrap().len(),
+        3,
+        "the rooms not on the wheel"
+    );
+    // A drum in the ship's line: the bridge ahead of it stays still.
+    let drum = sums(json!({"id": "a", "sections": [
+        {"parts": ["drum"], "spin": {"felt_g": 0.1, "floors_m": {"drum": 2.0}}}]}));
+    assert_eq!(drum["sections"][0]["turns_with_it"], 1);
+    // Nothing says how far out the floor is: said, not refused.
+    let lost = sums(json!({"id": "a", "sections": [{"parts": ["drum"], "spin": {"felt_g": 0.1}}]}));
+    assert!(lost["sections"][0]["rpm"].is_null());
+    assert!(lost["sections"][0]["why"]
+        .as_str()
+        .unwrap()
+        .contains("how far out"));
+    // Both ways of setting it at once, or a part that is not there, is a mistake in the design.
+    for bad in [
+        json!([{"parts": ["drum"], "spin": {"felt_g": 0.1, "rpm": 1.0}}]),
+        json!([{"parts": ["ring"], "spin": {"rpm": 1.0}}]),
+        json!([{"parts": ["drum", "drum"], "spin": {"rpm": 1.0}}]),
+    ] {
+        let r = ask(
+            &mut k,
+            json!({"op": "ship_sums", "build": build, "year": 2080, "states": [{"id": "a", "sections": bad}]}),
+        );
+        assert_eq!(r["code"], "bad_design", "{r}");
+    }
+}

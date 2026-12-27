@@ -498,7 +498,7 @@ state?: string, } | { "op": "station_sums", population: number, living?: string,
 /**
  * A port (shipyard, dock, refined fuel): the rules' bonus berths.
  */
-port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "settings_in_force", keys: Array<string>, } | { "op": "base_sums", population: number, 
+port?: boolean, berths?: number, flux_w_m2?: number, frame?: { spin_radius_m?: number, height_m?: number, pyramid?: boolean, reach_m: number, size_m: number }, } | { "op": "settings_in_force", keys: Array<string>, every?: boolean, } | { "op": "base_sums", population: number, 
 /**
  * The world it stands on: its air, warmth, sunlight, day and radiation
  * in the open are read from it wherever they are not given below.
@@ -611,6 +611,27 @@ dry_run?: boolean, writer?: string, at_s: bigint, fixture?: string, nav?: unknow
  */
 count_from?: string, } | { "op": "orbit_stability", system: string, bodies?: unknown[], add?: unknown[], at_s?: bigint, } | { "op": "set_campaign_now", at_s: bigint, } | { "op": "campaign_now" } | { "op": "calendar" } | { "op": "set_calendars", calendars: unknown[], shown?: string, } | { "op": "intents" } | { "op": "set_seats", seats: unknown[], at_s: bigint, } | { "op": "send_intent", seat: string, intent: unknown, at_s: bigint, check_only?: boolean, for_seat?: unknown, } | { "op": "templates" } | { "op": "create", template?: string, design?: BuiltTo, under: string, key?: string, name?: string, at_s: bigint, } | { "op": "retire", address: string, reason?: string, at_s: bigint, } | { "op": "rehost", address: string, to: string, keep?: "tidy" | "motion", at_s: bigint, } | { "op": "preview_tree", system: string, at_s: bigint, edits: unknown[], } | { "op": "split_construct", address: string, key?: string, name?: string, parts?: Array<string>, mass_kg?: number, at_s: bigint, } | { "op": "join_constructs", address: string, with: string, how?: "dock" | "undock" | "merge", at_s: bigint, } | { "op": "mount_construct", address: string, on: string, place: "front" | "behind" | "inside" | "hull" | "outside", port?: string, own_port?: string, bay?: string, along_m?: number, clock_deg?: number, stand_off_m?: number, bond?: "fixed" | "latch" | "rest", lines?: Array<string>, push_m_s?: number, 
 /**
+ * Where it sits on the carrier, measured from the two builds: its
+ * middle from the carrier's middle (`at_m`) and its axes `x`, `y` in the carrier's
+ * frame, and the way `out`. It is drawn there, and leaves from there.
+ * With `come` it is not there at once (AT3): it comes in over
+ * `over_s` from where it stood, in the carrier's frame as that stood
+ * then, lines up `clear_m` before the port and goes straight in, and
+ * takes up the carrier's own `turn` on the way.
+ */
+berth?: { at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; out: [number, number, number]; come?: { at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; clear_m: number; over_s: number; turn?: { hz: number; axis: [number, number, number] } } }, 
+/**
+ * The heading the compound's root takes if it holds none, or if this one turns and its own does not.
+ */
+heading?: { of: "orbit" | "star" | "sky"; x: [number, number, number]; y: [number, number, number]; turn?: { hz: number; axis: [number, number, number]; from_s: number; from_hz?: number; over_s?: number } }, 
+/**
+ * AT3: how both are built and what a line between them would be made
+ * of (as `line_construct` takes them). With these, one held by a
+ * carrier that turns joins its turn: from the second it is there the
+ * two go round the mass they share, with the turning they brought.
+ */
+ends?: Record<"on" | "held", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number; rooms_m?: [number, number, number][] }>, made?: { name: string; strength_j_kg: number; kg_m: number }, 
+/**
  * CM2: write it `authored` when the flight logs have the two craft
  * further apart than a capture allows (it is then made, with a note).
  */
@@ -626,7 +647,21 @@ fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "rel
  * is worked out in (as for `mount_construct`); without one the
  * carrier's orbit is copied and the push only noted.
  */
-fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "transfer_propellant", from: string, to: string, t: number, tank?: "propellant" | "jump", writer?: string, reason?: string, at_s: bigint, } | { "op": "staging_dv", stages: { construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean, thrust_n?: number, beside?: { construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean, thrust_n?: number }[] }[], payload?: Array<string>, payload_kg?: number, at_s: bigint, } | { "op": "intent_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "programs", at_s?: bigint, } | { "op": "attach_program", address: string, program: string, seat: string, at_s: bigint, } | { "op": "detach_program", address: string, at_s: bigint, } | { "op": "programs_step", at_s: bigint, } | { "op": "codes", scope: string, sheet?: string, at_s: bigint, } | { "op": "import_sector", text: string, format?: string, sheet?: string, apply: boolean, 
+fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "point_construct", address: string, heading?: { of: "orbit" | "star" | "sky"; x: [number, number, number]; y: [number, number, number] }, rpm?: number, from_rpm?: number, axis?: [number, number, number], over_s?: number, at_s: bigint, } | { "op": "line_construct", address: string, let_out_m?: number, rpm?: number, over_s?: number, ends?: Record<"on" | "held", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number; rooms_m?: [number, number, number][] }>, made?: { name: string; strength_j_kg: number; kg_m: number }, fixture?: string, nav?: unknown, system?: string, at_s: bigint, } | { "op": "transfer_propellant", from: string, to: string, t: number, tank?: "propellant" | "jump", writer?: string, reason?: string, 
+/**
+ * What `from` holds, in tonnes, where its record keeps no level yet
+ * (a tank never set is full, and only its build says how much that is).
+ */
+from_held_t?: number, 
+/**
+ * The same for `to`.
+ */
+to_held_t?: number, 
+/**
+ * The game master's word that a hose was run (AT3): the two must be
+ * held together, but a mount on the way need not name the line.
+ */
+authored?: boolean, at_s: bigint, } | { "op": "staging_dv", stages: { construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean, thrust_n?: number, beside?: { construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean, thrust_n?: number }[] }[], payload?: Array<string>, payload_kg?: number, at_s: bigint, } | { "op": "intent_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "programs", at_s?: bigint, } | { "op": "attach_program", address: string, program: string, seat: string, at_s: bigint, } | { "op": "detach_program", address: string, at_s: bigint, } | { "op": "programs_step", at_s: bigint, } | { "op": "codes", scope: string, sheet?: string, at_s: bigint, } | { "op": "import_sector", text: string, format?: string, sheet?: string, apply: boolean, 
 /**
  * With `apply`: grow each world's whole system first (formation
  * pinned to the coded main world, giant and belt counts searched),

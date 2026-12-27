@@ -2197,7 +2197,7 @@ SS2: the one set of station sums. Ask once with the record's figures for what a 
 
 ## `settings_in_force`
 
-SD5: settings blocks by key as the packs in force have them (a pack's `provides.other.<key>`): the topmost loaded pack's, else the built-in one, so a campaign's pack reaches the screens. A key no pack carries is left out of the answer.
+SD5: settings blocks by key as the packs in force have them (a pack's `provides.other.<key>`): the topmost loaded pack's, else the built-in one, so a campaign's pack reaches the screens. A key no pack carries is left out of the answer. With `every` each key answers with a list instead, the built-in block and then each pack's, bottom first, for what packs add to rather than replace (a tech ladder's advances).
 
 - trivial, reads; needs seat; settling
 - Answers: `settings_are`
@@ -2206,6 +2206,7 @@ SD5: settings blocks by key as the packs in force have them (a pack's `provides.
 | argument | type | | what |
 |---|---|---|---|
 | `keys` | list of text | required |  |
+| `every` | true or false | optional |  |
 
 ## `base_sums`
 
@@ -2699,6 +2700,10 @@ CM1: capture. `address` is mounted on `on` at `at_s`, at one of the five places 
 | `bond` | Bond | optional |  |
 | `lines` | list of text | optional |  |
 | `push_m_s` | number (m/s) | optional |  |
+| `berth` | Berth | optional | Where it sits on the carrier, measured from the two builds: its middle from the carrier's middle (`at_m`) and its axes `x`, `y` in the carrier's frame, and the way `out`. It is drawn there, and leaves from there. With `come` it is not there at once (AT3): it comes in over `over_s` from where it stood, in the carrier's frame as that stood then, lines up `clear_m` before the port and goes straight in, and takes up the carrier's own `turn` on the way. |
+| `heading` | Heading | optional | The heading the compound's root takes if it holds none, or if this one turns and its own does not. |
+| `ends` | Ends | optional | AT3: how both are built and what a line between them would be made of (as `line_construct` takes them). With these, one held by a carrier that turns joins its turn: from the second it is there the two go round the mass they share, with the turning they brought. |
+| `made` | Made | optional |  |
 | `authored` | true or false | optional | CM2: write it `authored` when the flight logs have the two craft further apart than a capture allows (it is then made, with a note). |
 | `fixture` | text | optional | CM2: the system the flight logs are read in (a NAV `fixture`, an inline `nav` system or an adopted universe `system`), to check the capture's reach; without one it is not checked. |
 | `nav` | NavSystem | optional |  |
@@ -2723,9 +2728,48 @@ CM1: release. `address` leaves what carries it at `at_s` (`from`, when named, mu
 | `system` | address | optional |  |
 | `at_s` | date (universe seconds) | required |  |
 
+## `point_construct`
+
+AT3: which way a free craft points, and how it turns. With `heading` it points so, and does not turn unless `rpm` says; without it the craft goes on from how it stands. `rpm` has it turning that fast `over_s` seconds after `at_s`, about the line it turns about already, or `axis` in its own frame, or else what is its orbit's pole as it stands; `from_rpm` is what it turns at now where the record does not say (a state of its design that turns).
+
+- trivial, writes (shared); touches system, flights, record; needs gm; settling
+- Answers: `construct_pointed`
+- Edge: one universe event
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required |  |
+| `heading` | Heading | optional |  |
+| `rpm` | number | optional |  |
+| `from_rpm` | number | optional |  |
+| `axis` | list of number | optional |  |
+| `over_s` | number (seconds) | optional |  |
+| `at_s` | date (universe seconds) | required |  |
+
+## `line_construct`
+
+AT2: a word to the line between `address` and what carries it: `let_out_m` of line out, or turning together at `rpm`, `over_s` seconds after `at_s`. The two turn about the centre of mass they share, about the pole of their orbit, and line let out while they turn slows them (`sse.ship.pair_inertia` and its neighbours). `ends` gives both craft as their builds have them, and is needed the first time; masses kept on the record win over it. `made` is the line itself.
+
+- trivial, writes (shared); touches system, flights, record; needs gm; settling
+- Answers: `line_worked`
+- Edge: one universe event
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required |  |
+| `let_out_m` | number (metres) | optional |  |
+| `rpm` | number | optional |  |
+| `over_s` | number (seconds) | optional |  |
+| `ends` | Ends | optional |  |
+| `made` | Made | optional |  |
+| `fixture` | text | optional |  |
+| `nav` | NavSystem | optional |  |
+| `system` | address | optional |  |
+| `at_s` | date (universe seconds) | required |  |
+
 ## `transfer_propellant`
 
-CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`, across mounts that carry a `propellant` line (the two in one compound at that second). Moves the kept `fuel.propellant` (or `fuel.jump` with `tank: "jump"`) on both and, where both have one, their `construct.mass`. Both tanks must have a kept level: a level never set reads "full", which the kernel cannot put a number on.
+CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`, across mounts that carry a `propellant` line (the two in one compound at that second). Moves the kept `fuel.propellant` (or `fuel.jump` with `tank: "jump"`) on both and, where both have one, their `construct.mass`. Each tank needs a kept level, or `from_held_t`/`to_held_t`: a level never set reads "full", which the kernel cannot put a number on by itself.
 
 - trivial, writes (shared); touches system, flights, record; needs gm; settling
 - Answers: `propellant_transferred`
@@ -2739,6 +2783,9 @@ CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`, across mounts 
 | `tank` | text | optional |  |
 | `writer` | text | optional |  |
 | `reason` | text | optional |  |
+| `from_held_t` | number (tonnes) | optional | What `from` holds, in tonnes, where its record keeps no level yet (a tank never set is full, and only its build says how much that is). |
+| `to_held_t` | number (tonnes) | optional | The same for `to`. |
+| `authored` | true or false | optional | The game master's word that a hose was run (AT3): the two must be held together, but a mount on the way need not name the line. |
 | `at_s` | date (universe seconds) | required |  |
 
 ## `staging_dv`
