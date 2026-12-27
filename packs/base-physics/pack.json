@@ -27349,6 +27349,659 @@
             ],
             "shown": "c = e^(−((T−288)/15)²)",
             "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.03,
+                  "Q": 100.0,
+                  "a": 4.63,
+                  "c": 0.382,
+                  "g": 9.8,
+                  "h": 1.5194748433891594,
+                  "p": 0.0667,
+                  "r": -0.0004,
+                  "w": 41.84257632805425
+                }
+              ],
+              "explain": {
+                "curious": "Give a river ten times the water and it gets about three times wider, not ten. Rivers all over Earth follow the same rule.",
+                "science": "Width and depth made free of units by the flow and gravity, then a weak power of the flow counted in grains."
+              },
+              "formula": "x = Q / (sqrt(g * D) * D * D)\nb = (Q / o) ^ (2 / 5) * (g / e) ^ (-1 / 5)\nw = a * b * x ^ p * m\nh = c * b * x ^ r * m",
+              "inputs": {
+                "D": {
+                  "kind": "river.bed_grain",
+                  "name": "how big the typical stone on its bed is",
+                  "unit": "m"
+                },
+                "Q": {
+                  "kind": "surface.river_flow",
+                  "name": "how much water it carries when it is brim full",
+                  "unit": "m3 s-1"
+                },
+                "a": {
+                  "kind": "river.size_coefficient",
+                  "name": "how wide rivers are",
+                  "unit": "1"
+                },
+                "c": {
+                  "kind": "river.size_coefficient",
+                  "name": "how deep rivers are",
+                  "unit": "1"
+                },
+                "e": {
+                  "kind": "body.surface_gravity",
+                  "name": "one metre a second squared, to take a power against",
+                  "unit": "m s-2"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "how hard the world pulls",
+                  "unit": "m s-2"
+                },
+                "m": {
+                  "kind": "model.one_metre",
+                  "name": "one metre, which gives the answer its unit",
+                  "unit": "m"
+                },
+                "o": {
+                  "kind": "surface.river_flow",
+                  "name": "one cubic metre a second, to take a power against",
+                  "unit": "m3 s-1"
+                },
+                "p": {
+                  "kind": "river.size_power",
+                  "name": "how much wider on finer stones",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "river.size_power",
+                  "name": "how much deeper on finer stones",
+                  "unit": "1"
+                }
+              },
+              "name": "How wide and deep a river cuts its channel",
+              "outputs": {
+                "h": {
+                  "kind": "river.channel_depth",
+                  "name": "how deep the full channel is",
+                  "unit": "m"
+                },
+                "w": {
+                  "kind": "river.channel_width",
+                  "name": "how wide the full channel is",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2006JF000549",
+                "text": "Parker, G., Wilcock, P. R., Paola, C., Dietrich, W. E. and Pitlick, J. 2007, Journal of Geophysical Research 112, F04005: physical basis for quasi-universal relations describing bankfull hydraulic geometry of single-thread gravel bed rivers",
+                "where": "fitted to gravel rivers in Britain, Canada and America; gravity is in the relation, so it is carried to other worlds"
+              }
+            },
+            "id": "sse.surface.bankfull_channel",
+            "inputs": [
+              {
+                "letter": "Q",
+                "port": "flow"
+              },
+              {
+                "letter": "D",
+                "port": "grain"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "a",
+                "port": "width_coefficient"
+              },
+              {
+                "letter": "p",
+                "port": "width_power"
+              },
+              {
+                "letter": "c",
+                "port": "depth_coefficient"
+              },
+              {
+                "letter": "r",
+                "port": "depth_power"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "width"
+              },
+              {
+                "letter": "h",
+                "port": "depth"
+              }
+            ],
+            "params": [
+              {
+                "default": 1,
+                "description": "one cubic metre a second, to take a power against",
+                "letter": "o",
+                "param": "one_flow",
+                "range": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "default": 1,
+                "description": "one metre a second squared, to take a power against",
+                "letter": "e",
+                "param": "one_gravity",
+                "range": [
+                  1,
+                  1
+                ]
+              },
+              {
+                "default": 1,
+                "description": "one metre, which gives the answer its unit",
+                "letter": "m",
+                "param": "one_metre",
+                "range": [
+                  1,
+                  1
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "flow",
+                "says": "the flow"
+              },
+              {
+                "port": "grain",
+                "says": "the stones' size"
+              },
+              {
+                "port": "gravity",
+                "says": "the gravity"
+              }
+            ],
+            "references": [
+              "Parker, G., Wilcock, P. R., Paola, C., Dietrich, W. E. and Pitlick, J. 2007, Journal of Geophysical Research 112, F04005: physical basis for quasi-universal relations describing bankfull hydraulic geometry of single-thread gravel bed rivers. doi:10.1029/2006JF000549"
+            ],
+            "shown": "w = a Q^0.4 g^−0.2 Q̂^p, Q̂ = Q/(√(gD) D²)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 1.5,
+                  "Q": 100.0,
+                  "W": 40.0,
+                  "a": 0.26,
+                  "b": 0.4,
+                  "h": 0.8615237662477762,
+                  "q": 25.0,
+                  "w": 27.894873327008106
+                }
+              ],
+              "explain": {
+                "curious": "When a river drops in a dry summer it gets shallower faster than it gets narrower.",
+                "science": "Power laws in the share of the full flow, measured at gauging stations in America."
+              },
+              "formula": "k = min(q / Q, 1)\nw = W * k ^ a\nh = H * k ^ b",
+              "inputs": {
+                "H": {
+                  "kind": "river.channel_depth",
+                  "name": "how deep the full channel is",
+                  "unit": "m"
+                },
+                "Q": {
+                  "kind": "surface.river_flow",
+                  "name": "how much it carries when it is brim full",
+                  "unit": "m3 s-1"
+                },
+                "W": {
+                  "kind": "river.channel_width",
+                  "name": "how wide the full channel is",
+                  "unit": "m"
+                },
+                "a": {
+                  "kind": "river.size_power",
+                  "name": "how fast it narrows as it falls",
+                  "unit": "1"
+                },
+                "b": {
+                  "kind": "river.size_power",
+                  "name": "how fast it gets shallower as it falls",
+                  "unit": "1"
+                },
+                "q": {
+                  "kind": "surface.river_flow",
+                  "name": "how much water it carries now",
+                  "unit": "m3 s-1"
+                }
+              },
+              "name": "How wide and deep a river runs when it is not full",
+              "outputs": {
+                "h": {
+                  "kind": "river.channel_depth",
+                  "name": "how deep the water is now",
+                  "unit": "m"
+                },
+                "w": {
+                  "kind": "river.channel_width",
+                  "name": "how wide the water is now",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.3133/pp252",
+                "text": "Leopold, L. B. and Maddock, T. 1953, USGS Professional Paper 252: the hydraulic geometry of stream channels and some physiographic implications",
+                "where": "at one place width grows as about the 0.26 power of the flow and depth as the 0.40 power"
+              }
+            },
+            "id": "sse.surface.water_below_bankfull",
+            "inputs": [
+              {
+                "letter": "W",
+                "port": "channel_width"
+              },
+              {
+                "letter": "H",
+                "port": "channel_depth"
+              },
+              {
+                "letter": "q",
+                "port": "flow"
+              },
+              {
+                "letter": "Q",
+                "port": "full_flow"
+              },
+              {
+                "letter": "a",
+                "port": "width_power"
+              },
+              {
+                "letter": "b",
+                "port": "depth_power"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "w",
+                "port": "width"
+              },
+              {
+                "letter": "h",
+                "port": "depth"
+              }
+            ],
+            "positive": [
+              {
+                "port": "full_flow",
+                "says": "the full flow"
+              }
+            ],
+            "references": [
+              "Leopold, L. B. and Maddock, T. 1953, USGS Professional Paper 252: the hydraulic geometry of stream channels and some physiographic implications. doi:10.3133/pp252"
+            ],
+            "shown": "w = W (q/Q)^a, h = H (q/Q)^b",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "Q": 100.0,
+                  "S": 0.0015819080862676884,
+                  "c": 0.012,
+                  "p": -0.44
+                }
+              ],
+              "explain": {
+                "curious": "Steep, strong rivers cannot settle on one path. They split and join again and again, like a plait.",
+                "science": "A line drawn between braided and meandering rivers on a plot of slope against flow. It is Earth's line, used on every world."
+              },
+              "formula": "S = c * (max(Q, m) / o) ^ p",
+              "inputs": {
+                "Q": {
+                  "kind": "surface.river_flow",
+                  "name": "how much water it carries when it is brim full",
+                  "unit": "m3 s-1"
+                },
+                "c": {
+                  "kind": "river.braid_coefficient",
+                  "name": "how steep for one cubic metre a second",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "model.least_flow",
+                  "name": "the smallest flow counted",
+                  "unit": "m3 s-1"
+                },
+                "o": {
+                  "kind": "surface.river_flow",
+                  "name": "one cubic metre a second, to take a power against",
+                  "unit": "m3 s-1"
+                },
+                "p": {
+                  "kind": "river.size_power",
+                  "name": "how much less steep for a bigger river",
+                  "unit": "1"
+                }
+              },
+              "name": "How steep a river must be to split into many",
+              "outputs": {
+                "S": {
+                  "kind": "river.slope",
+                  "name": "how far it falls for each metre, at the line",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.3133/pp282B",
+                "text": "Leopold, L. B. and Wolman, M. G. 1957, USGS Professional Paper 282-B: river channel patterns, braided, meandering and straight",
+                "where": "braided rivers lie above S = 0.012 Q^-0.44 and meandering ones below it; fitted to Earth's rivers"
+              }
+            },
+            "id": "sse.surface.braid_slope",
+            "inputs": [
+              {
+                "letter": "Q",
+                "port": "flow"
+              },
+              {
+                "letter": "c",
+                "port": "coefficient"
+              },
+              {
+                "letter": "p",
+                "port": "power"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "S",
+                "port": "slope"
+              }
+            ],
+            "params": [
+              {
+                "default": 1e-6,
+                "description": "the smallest flow counted",
+                "letter": "m",
+                "param": "least",
+                "range": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "default": 1,
+                "description": "one cubic metre a second, to take a power against",
+                "letter": "o",
+                "param": "one",
+                "range": [
+                  1,
+                  1
+                ]
+              }
+            ],
+            "references": [
+              "Leopold, L. B. and Wolman, M. G. 1957, USGS Professional Paper 282-B: river channel patterns, braided, meandering and straight. doi:10.3133/pp282B"
+            ],
+            "shown": "S = c Q^p",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.03,
+                  "S": 0.002,
+                  "h": 1.5,
+                  "l": 998.0,
+                  "s": 2650.0,
+                  "t": 0.06041162227602905
+                }
+              ],
+              "explain": {
+                "curious": "On Titan rivers of liquid methane roll pebbles of ice along. Ice is so light there that a gentle stream will do it.",
+                "science": "The Shields stress: drag on the bed over the weight of the stones in the liquid. Gravity cancels."
+              },
+              "formula": "R = max(s / l - 1, f)\nt = h * S / (R * D)",
+              "inputs": {
+                "D": {
+                  "kind": "river.bed_grain",
+                  "name": "how big the stones are",
+                  "unit": "m"
+                },
+                "S": {
+                  "kind": "river.slope",
+                  "name": "how far it falls for each metre",
+                  "unit": "1"
+                },
+                "f": {
+                  "kind": "model.least",
+                  "name": "the least the stones may outweigh the liquid by",
+                  "unit": "1"
+                },
+                "h": {
+                  "kind": "river.channel_depth",
+                  "name": "how deep the full river is",
+                  "unit": "m"
+                },
+                "l": {
+                  "kind": "river.density",
+                  "name": "how dense the liquid is",
+                  "unit": "kg m-3"
+                },
+                "s": {
+                  "kind": "river.density",
+                  "name": "how dense the stones are",
+                  "unit": "kg m-3"
+                }
+              },
+              "name": "Whether a river can move the stones on its bed",
+              "outputs": {
+                "t": {
+                  "kind": "river.shields",
+                  "name": "how hard the water drags, against the stones' weight; about 0.045 moves them",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1016/j.icarus.2005.11.012",
+                "text": "Burr, D. M., Emery, J. P., Lorenz, R. D., Collins, G. C. and Carling, P. A. 2006, Icarus 181, 235: sediment transport by liquid surficial flow, application to Titan",
+                "where": "the same rule for rock in water and ice in methane, through how much heavier the stones are than the liquid"
+              }
+            },
+            "id": "sse.surface.bed_drag",
+            "inputs": [
+              {
+                "letter": "h",
+                "port": "depth"
+              },
+              {
+                "letter": "S",
+                "port": "slope"
+              },
+              {
+                "letter": "D",
+                "port": "grain"
+              },
+              {
+                "letter": "s",
+                "port": "grain_density"
+              },
+              {
+                "letter": "l",
+                "port": "liquid_density"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "drag"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.001,
+                "description": "the least the stones may outweigh the liquid by",
+                "letter": "f",
+                "param": "least",
+                "range": [
+                  1e-6,
+                  1
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "grain",
+                "says": "the stones' size"
+              },
+              {
+                "port": "liquid_density",
+                "says": "the liquid's density"
+              }
+            ],
+            "references": [
+              "Burr, D. M., Emery, J. P., Lorenz, R. D., Collins, G. C. and Carling, P. A. 2006, Icarus 181, 235: sediment transport by liquid surficial flow, application to Titan. doi:10.1016/j.icarus.2005.11.012"
+            ],
+            "shown": "τ* = h S/(R D), R = ρ_s/ρ_l − 1",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "D": 0.03,
+                  "D0": 0.02,
+                  "r": 2.0,
+                  "s": 3.0
+                }
+              ],
+              "explain": {
+                "curious": "Fast mountain streams are full of boulders because everything smaller has been washed away.",
+                "science": "Straight in the slope, between a tenth and ten times the reference. No sorting along the river is worked out."
+              },
+              "formula": "D = D0 * clamp(s / max(r, m), lo, hi)",
+              "inputs": {
+                "D0": {
+                  "kind": "river.bed_grain",
+                  "name": "how big the stones are at the reference slope",
+                  "unit": "m"
+                },
+                "hi": {
+                  "kind": "model.coarsest",
+                  "name": "the coarsest, against the reference",
+                  "unit": "1"
+                },
+                "lo": {
+                  "kind": "model.finest",
+                  "name": "the finest, against the reference",
+                  "unit": "1"
+                },
+                "m": {
+                  "kind": "model.least_slope",
+                  "name": "the least reference slope, degrees",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "surface.slope_degrees",
+                  "name": "that slope",
+                  "unit": "1"
+                },
+                "s": {
+                  "kind": "surface.slope_degrees",
+                  "name": "how steep the ground is",
+                  "unit": "1"
+                }
+              },
+              "name": "How big the stones on a river's bed are",
+              "outputs": {
+                "D": {
+                  "kind": "river.bed_grain",
+                  "name": "how big the typical stone is",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1029/2006JF000549",
+                "text": "Parker, G., Wilcock, P. R., Paola, C., Dietrich, W. E. and Pitlick, J. 2007, Journal of Geophysical Research 112, F04005: physical basis for quasi-universal relations describing bankfull hydraulic geometry of single-thread gravel bed rivers",
+                "where": "gravel beds of 2 mm to 20 cm; growing in step with the slope is a stand-in (fudge GU3c-bed-grain)"
+              }
+            },
+            "id": "sse.surface.river_gravel",
+            "inputs": [
+              {
+                "letter": "s",
+                "port": "slope"
+              },
+              {
+                "letter": "D0",
+                "port": "reference_grain"
+              },
+              {
+                "letter": "r",
+                "port": "reference_slope"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "D",
+                "port": "grain"
+              }
+            ],
+            "params": [
+              {
+                "default": 1e-6,
+                "description": "the least reference slope, degrees",
+                "letter": "m",
+                "param": "least_slope",
+                "range": [
+                  1e-9,
+                  1
+                ]
+              },
+              {
+                "default": 0.1,
+                "description": "the finest, against the reference",
+                "letter": "lo",
+                "param": "finest",
+                "range": [
+                  0.001,
+                  1
+                ]
+              },
+              {
+                "default": 10,
+                "description": "the coarsest, against the reference",
+                "letter": "hi",
+                "param": "coarsest",
+                "range": [
+                  1,
+                  1000
+                ]
+              }
+            ],
+            "references": [
+              "Parker, G., Wilcock, P. R., Paola, C., Dietrich, W. E. and Pitlick, J. 2007, Journal of Geophysical Research 112, F04005: physical basis for quasi-universal relations describing bankfull hydraulic geometry of single-thread gravel bed rivers. doi:10.1029/2006JF000549"
+            ],
+            "shown": "D = D₀ s/s₀, held within limits",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.surface",
@@ -102876,6 +103529,62 @@
         "range": null
       },
       {
+        "description": "how big the typical stone on a river's bed is",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "river.bed_grain",
+        "range": null
+      },
+      {
+        "description": "the steepness at which a river of one cubic metre a second splits into many",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "river.braid_coefficient",
+        "range": null
+      },
+      {
+        "description": "how deep a river or its channel is",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "river.channel_depth",
+        "range": null
+      },
+      {
+        "description": "how wide a river or its channel is",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "river.channel_width",
+        "range": null
+      },
+      {
         "description": "how hard a river cuts in this step, against the drop to the next cell",
         "dim": [
           0,
@@ -102887,6 +103596,20 @@
           0
         ],
         "id": "river.cut",
+        "range": null
+      },
+      {
+        "description": "how dense the liquid or the stones of a river are",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "river.density",
         "range": null
       },
       {
@@ -102943,6 +103666,62 @@
           0
         ],
         "id": "river.ice_factor",
+        "range": null
+      },
+      {
+        "description": "how hard the water drags at the bed against the weight of its stones",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "river.shields",
+        "range": null
+      },
+      {
+        "description": "a number fitted to how wide or deep real rivers are",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "river.size_coefficient",
+        "range": null
+      },
+      {
+        "description": "how strongly a river's size follows its flow",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "river.size_power",
+        "range": null
+      },
+      {
+        "description": "how far a river falls for each metre it runs",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "river.slope",
         "range": null
       },
       {

@@ -14,6 +14,7 @@
 use crate::atlas::Atlas;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::sphere::{from_lat_lon, slope_deg};
 
 /// The site limits a lander is judged against (pack data, `nav.descent`).
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -46,12 +47,8 @@ pub struct SiteReport {
     pub why: Vec<String>,
 }
 
-fn from_lat_lon(lat_deg: f64, lon_deg: f64) -> [f64; 3] {
-    let (la, lo) = (lat_deg.to_radians(), lon_deg.to_radians());
-    [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)]
-}
-
 /// Direction `x` m east and `y` m north of the site on a sphere of radius `r`.
+// plumbing: a step on the map in degrees, geometry
 fn offset(lat_deg: f64, lon_deg: f64, x: f64, y: f64, r: f64) -> [f64; 3] {
     let la = lat_deg + (y / r).to_degrees();
     let c = m::cos(lat_deg.to_radians()).max(1e-6);
@@ -71,6 +68,7 @@ pub fn site(a: &Atlas, lat_deg: f64, lon_deg: f64, lim: &SiteLimits) -> SiteRepo
 
 /// Judge a landing site on the ground as it stands: `over` gives the height
 /// at a direction from the world's own there (what was dug out or filled in).
+// plumbing: a plane fitted to 25 heights and the steepest step between them, statistics of the site
 pub fn site_over(
     a: &Atlas,
     lat_deg: f64,
@@ -111,7 +109,7 @@ pub fn site_over(
         })
         .sum();
     let roughness = m::sqrt(resid2 / n);
-    let slope = m::atan(m::sqrt(bx * bx + by * by)).to_degrees();
+    let slope = slope_deg(m::sqrt(bx * bx + by * by));
     // Steepest step at the finest spacing around the centre.
     let fine = spacing.max(1.0);
     let h0 = pts[0].2;
@@ -119,7 +117,7 @@ pub fn site_over(
     for k in 0..SPOKES {
         let th = m::TAU * k as f64 / SPOKES as f64;
         let h = h_at(fine * m::cos(th), fine * m::sin(th));
-        local = local.max(m::atan((h - h0).abs() / fine).to_degrees());
+        local = local.max(slope_deg((h - h0).abs() / fine));
     }
     let (lo, hi) = pts
         .iter()

@@ -774,7 +774,7 @@ impl<'a> GroundWorld<'a> {
         } else if !self.airless && dust >= 0.5 {
             g.dust_m
         } else if !self.airless && s.flow > 0 && self.liquid.is_some() {
-            g.gravel_m * (slope / g.gravel_slope_deg.max(1e-6)).clamp(0.1, 10.0)
+            self.laws.gravel(g, slope)
         } else if c.bedform == 1 || c.bedform == 2 {
             b.grain_m
         } else {

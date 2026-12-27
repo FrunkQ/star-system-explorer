@@ -550,28 +550,6 @@ crates/sse-surface/src/atlas.rs::tile_landforms_in
 crates/sse-surface/src/atlas.rs::with_layers
 crates/sse-surface/src/atlas.rs::youngest_crater_at
 crates/sse-surface/src/atlas.rs::youngest_crater_of
-crates/sse-surface/src/rivers.rs::along
-crates/sse-surface/src/rivers.rs::angle
-crates/sse-surface/src/rivers.rs::at_site
-crates/sse-surface/src/rivers.rs::bankfull
-crates/sse-surface/src/rivers.rs::dir
-crates/sse-surface/src/rivers.rs::lat_lon
-crates/sse-surface/src/rivers.rs::style
-crates/sse-surface/src/rivers.rs::unit
-crates/sse-surface/src/site.rs::from_lat_lon
-crates/sse-surface/src/site.rs::offset
-crates/sse-surface/src/site.rs::site_over
-crates/sse-surface/src/stamps.rs::candidate
-crates/sse-surface/src/stamps.rs::cell_level
-crates/sse-surface/src/stamps.rs::frame
-crates/sse-surface/src/stamps.rs::height_at
-crates/sse-surface/src/stamps.rs::offset
-crates/sse-surface/src/stamps.rs::point
-crates/sse-surface/src/stamps.rs::scan_work
-crates/sse-surface/src/stamps.rs::stamps_for
-crates/sse-surface/src/stamps.rs::stamps_in
-crates/sse-surface/src/stamps.rs::stamps_over
-crates/sse-surface/src/stamps.rs::tolerance_m
 crates/sse-surface/src/survey.rs::day_hours
 crates/sse-survey/src/lib.rs::cos_inclination
 crates/sse-survey/src/lib.rs::photometric_noise_ppm
@@ -681,8 +659,11 @@ crates/sse-surface/src/ocean_cover.rs plumbing 1 grew 2026-12-27: draws each gyr
 crates/sse-surface/src/plates.rs plumbing 5 grew 2026-12-27: the grid of cells, a random first pattern, plates turned about their poles and their edges found; the laws are blocks
 crates/sse-surface/src/rays.rs plumbing 1 grew 2026-12-27: lays a crater's rays out at random bearings; how far and how thick are blocks
 crates/sse-surface/src/regimes.rs plumbing 5 grew 2026-12-27: edges as cosines, where a place lies from a line or a band, places counted; the shapes are code blocks
+crates/sse-surface/src/rivers.rs plumbing 2 grew 2026-12-27: a point along a great circle, and the walk down the drainage lines near a site; the laws are blocks
 crates/sse-surface/src/rocks.rs plumbing 1
+crates/sse-surface/src/site.rs plumbing 2 grew 2026-12-27: a plane fitted to 25 heights and the steepest step, statistics of a landing site
 crates/sse-surface/src/sketch.rs plumbing 11 grew 2026-12-27: the quick sketch's random bumps, grids, statistics and drawing grammar
+crates/sse-surface/src/stamps.rs plumbing 6 grew 2026-12-27: the grid of cells that holds large landforms, and the ones near a tile gathered; the laws are blocks
 crates/sse-surface/src/streaks.rs plumbing 1
 crates/sse-surface/src/survey.rs plumbing 1 grew 2026-12-27: gathers the cells one plume erupted through into a disc
 crates/sse-surface/src/top_layer.rs plumbing 2 grew 2026-12-27: fills a table from the blocks and reads it between its rows

@@ -35,6 +35,7 @@ use crate::place_hash::{fold, unit};
 use crate::SurfaceSettings;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::sphere::{angle, dot, east_north_rad, lat_lon_rad, latitude, offset, slope_deg};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -102,6 +103,7 @@ const REACH: f64 = 0.75;
 
 impl Stamp {
     /// Its height at `d` on a world of radius `r` m.
+    // plumbing: turns a place into the stamp's own frame and reads its shape
     pub fn height_at(&self, d: [f64; 3], r: f64) -> f64 {
         if dot(d, self.dir) < self.reach_cos {
             return 0.0;
@@ -115,32 +117,10 @@ impl Stamp {
     }
 }
 
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
 /// East and north at a direction.
 fn frame(d: [f64; 3]) -> ([f64; 3], [f64; 3]) {
-    let lat = m::asin(d[2].clamp(-1.0, 1.0));
-    let lon = m::atan2(d[1], d[0]);
-    (
-        [-m::sin(lon), m::cos(lon), 0.0],
-        [
-            -m::sin(lat) * m::cos(lon),
-            -m::sin(lat) * m::sin(lon),
-            m::cos(lat),
-        ],
-    )
-}
-
-fn offset(d: [f64; 3], e: [f64; 3], n: [f64; 3], x: f64, y: f64) -> [f64; 3] {
-    let q = [
-        d[0] + x * e[0] + y * n[0],
-        d[1] + x * e[1] + y * n[1],
-        d[2] + x * e[2] + y * n[2],
-    ];
-    let l = m::sqrt(dot(q, q)).max(1e-300);
-    [q[0] / l, q[1] / l, q[2] / l]
+    let (lat, lon) = lat_lon_rad(d);
+    east_north_rad(lat, lon)
 }
 
 /// What a level holds round one tile (no stamps), gathered once.
@@ -283,8 +263,7 @@ impl<'a> Run<'a> {
         for j in (self.first_class(key.level)..self.classes).rev() {
             for (f, i, jj) in self.cells_near(j, centre, half) {
                 if let Some(st) = self.cell(j, f, i, jj) {
-                    if m::acos(dot(st.dir, centre).clamp(-1.0, 1.0)) <= half + REACH * st.size_m / r
-                    {
+                    if angle(st.dir, centre) <= half + REACH * st.size_m / r {
                         out.push(st);
                     }
                 }
@@ -305,9 +284,7 @@ impl<'a> Run<'a> {
             }
             for (f, i, jj) in self.cells_near(j, centre, ang) {
                 if let Some(st) = self.cell(j, f, i, jj) {
-                    if m::acos(dot(st.dir, centre).clamp(-1.0, 1.0)) <= ang
-                        && st.size_m >= min_size_m
-                    {
+                    if angle(st.dir, centre) <= ang && st.size_m >= min_size_m {
                         out.push(st);
                     }
                 }
@@ -320,6 +297,7 @@ impl<'a> Run<'a> {
     /// the whole world, over the classes `stamps_in` visits for
     /// `min_size_m`. Whole numbers, so a device turns them into its own
     /// time estimate (a chart of the world is many region scans).
+    // plumbing: counts cells, to judge how much work a look would be
     pub(crate) fn scan_work(&self, ang: f64, min_size_m: f64) -> (u64, u64) {
         let r = self.atlas.radius_m;
         let (mut region, mut world) = (0u64, 0u64);
@@ -348,6 +326,7 @@ impl<'a> Run<'a> {
     }
 
     /// The cell level of a class whose largest size is `hi`, and a cell's edge, m.
+    // plumbing: which cube-face level a cell size falls in
     fn cell_level(&self, hi: f64) -> (u32, f64) {
         let edge0 = m::PI / 2.0 * self.atlas.radius_m;
         let cell_m = self.kit.table.classes.cell_sizes * hi;
@@ -389,7 +368,7 @@ impl<'a> Run<'a> {
                 let Some(p) = self.cell(jl, fl, il, jjl) else {
                     continue;
                 };
-                let dist = m::acos(dot(d, p.dir).clamp(-1.0, 1.0)) * r;
+                let dist = angle(d, p.dir) * r;
                 if let Some(pr) = t.rows.iter().position(|x| x.id == p.row) {
                     for th in &t.rows[pr].then {
                         if dist <= th.within * p.size_m {
@@ -463,6 +442,7 @@ impl<'a> Run<'a> {
     /// One cell's candidate, if it is kept: it reads the land as the level
     /// just too coarse to carry its class holds it, with the larger classes'
     /// stamps on it (their height and slope, and the rows they switch on).
+    // plumbing: reads the land at one keyed place and hands it to the landform table
     fn candidate(&mut self, j: u32, f: u8, i: u32, jj: u32) -> Option<Stamp> {
         let (lo, hi) = self.sizes(j);
         let (cl, edge_m) = self.cell_level(hi);
@@ -503,8 +483,8 @@ impl<'a> Run<'a> {
                     / (2.0 * k * r);
             }
         }
-        sample.slope_deg = m::atan(m::sqrt(gx * gx + gy * gy)).to_degrees();
-        let band = self.world.band(m::asin(d[2].clamp(-1.0, 1.0)).to_degrees());
+        sample.slope_deg = slope_deg(m::sqrt(gx * gx + gy * gy));
+        let band = self.world.band(latitude(d).to_degrees());
         let ch = self.world.character(&sample, &band);
         // Under a liquid there is no ground for a landform.
         if !ch.roughness_m.is_finite() {
@@ -538,7 +518,7 @@ impl<'a> Run<'a> {
         Some(Stamp {
             row: row.id.clone(),
             shape: row.shape.clone(),
-            lat_deg: m::asin(d[2].clamp(-1.0, 1.0)).to_degrees(),
+            lat_deg: latitude(d).to_degrees(),
             lon_deg: m::atan2(d[1], d[0]).to_degrees(),
             size_m: dc.size_m,
             height_m: row.aspect * dc.size_m * dc.softness,
@@ -594,6 +574,7 @@ impl<'a> Run<'a> {
     }
 
     /// The land at `d` as `level` holds it, before any stamp.
+    // plumbing: reads a point of a coarser level: a slope from four heights and the cell under it
     fn point(&mut self, d: [f64; 3], level: u8) -> Option<Point> {
         let a = self.atlas;
         let (f, u, v) = face_of(d);
@@ -620,7 +601,7 @@ impl<'a> Run<'a> {
             (h_at(offset(d, e, nn, k, 0.0)).0 - h_at(offset(d, e, nn, -k, 0.0)).0) / (2.0 * sp);
         let gy =
             (h_at(offset(d, e, nn, 0.0, k)).0 - h_at(offset(d, e, nn, 0.0, -k)).0) / (2.0 * sp);
-        let slope = m::atan(m::sqrt(gx * gx + gy * gy)).to_degrees();
+        let slope = slope_deg(m::sqrt(gx * gx + gy * gy));
         let g = a.ground_base(d, h0, p0.liquid, &ctx.feats, ctx.lands.regions.iter());
         let (cover, wet, dust) = match (a.layers.as_ref(), ctx.tl.as_ref()) {
             (Some(ly), Some(tl)) => {
@@ -668,6 +649,7 @@ pub(crate) fn blocks(key: TileKey, s: i64, stamps: &[Stamp]) -> super::NearBlock
 /// steepest profile (a tower's wall, a scarp's face: about 8 heights per
 /// half-size) or the sharpest (a dome's rim, as the square root of the
 /// spacing over the size); twice each, for overlapping features.
+// plumbing: how closely a drawn level must follow the stamps, a drawing limit
 pub(crate) fn tolerance_m(atlas: &Atlas, child_level: u8) -> f64 {
     let Some(run) = Run::new(atlas) else {
         return 0.0;

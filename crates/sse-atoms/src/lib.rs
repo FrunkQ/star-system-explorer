@@ -1457,6 +1457,16 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     // RB6 surface: stains, cores, plumes, air and ground temperatures, seas.
     ("weather.band_count", "how many bands there are"),
     ("weather.spin_hours", "how long a day lasts, in hours"),
+    // RB6 surface: rivers.
+    ("river.bed_grain", "how big the typical stone on a river's bed is"),
+    ("river.braid_coefficient", "the steepness at which a river of one cubic metre a second splits into many"),
+    ("river.channel_depth", "how deep a river or its channel is"),
+    ("river.channel_width", "how wide a river or its channel is"),
+    ("river.density", "how dense the liquid or the stones of a river are"),
+    ("river.shields", "how hard the water drags at the bed against the weight of its stones"),
+    ("river.size_coefficient", "a number fitted to how wide or deep real rivers are"),
+    ("river.size_power", "how strongly a river's size follows its flow"),
+    ("river.slope", "how far a river falls for each metre it runs"),
     // RB5: laws moved out of Rust (rays, streaks, overhangs, vents, vortices, star pairs).
     ("material.tensile_strength", "the rock's tensile strength at the scale of a landform"),
     ("orbit.closest_separation", "the nearest two stars of a pair may ever come"),

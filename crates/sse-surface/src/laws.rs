@@ -233,6 +233,7 @@ pub(crate) struct LandLaws {
     abundance: Law,
     softening: Law,
     relief: Law,
+    gravel: Law,
 }
 
 impl LandLaws {
@@ -243,7 +244,13 @@ impl LandLaws {
             abundance: held("sse.landform.abundance_factor"),
             softening: held("sse.landform.softening"),
             relief: held("sse.landform.relief_at_size"),
+            gravel: held("sse.surface.river_gravel"),
         }
+    }
+
+    /// The typical stone on a river's bed where the ground slopes `deg`, m.
+    pub(crate) fn gravel(&self, g: &crate::ground::Grains, deg: f64) -> f64 {
+        ask(&self.gravel, &[deg, g.gravel_m, g.gravel_slope_deg])
     }
 
     /// The share of sizes from `least` to `most` that falls in [lo, hi).

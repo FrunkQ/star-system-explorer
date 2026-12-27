@@ -130,6 +130,12 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.surface.vent_gas_speed", Reach::Follows(&[])),
     // RB6 surface: stains, cores, plumes, air and ground temperatures, seas.
     ("sse.weather.sketch_bands", Reach::Follows(&[])),
+    // RB6 surface: rivers.
+    ("sse.surface.bankfull_channel", Reach::Follows(&[])),
+    ("sse.surface.bed_drag", Reach::Follows(&[])),
+    ("sse.surface.braid_slope", Reach::Follows(&[])),
+    ("sse.surface.river_gravel", Reach::Follows(&[])),
+    ("sse.surface.water_below_bankfull", Reach::Follows(&[])),
     // RB5: laws that had slipped into Rust, held in force where the engine runs them.
     ("sse.orbit.pair_eccentricity", Reach::Follows(&[])),
     ("sse.orbit.separation_after_drain", Reach::Follows(&[])),
