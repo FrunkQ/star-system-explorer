@@ -8,7 +8,8 @@ use crate::protocol::Response;
 use crate::survey::{surveyed, From};
 use sse_core::math as m;
 use sse_nav::descent::{
-    hazards, level, plan_down, ride, Deck, EntryState, Hazard, Lander, RoughAir, World,
+    hazards, level, plan_down, plan_from_orbit, ride, Deck, EntryState, Hazard, Lander, RoughAir,
+    World,
 };
 use sse_surface::site::{site_over, SiteLimits};
 
@@ -121,8 +122,8 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         sutton_graves_k: k,
         surface_wind_m_s: 0.0,
     };
-    let entry = match a.entry {
-        Some(e) => e.clone(),
+    let (entry, out) = match a.entry {
+        Some(e) => (e.clone(), plan_down(&d.run, &w, &lander, e)),
         None => {
             // The top of the air, else a low orbit over the site.
             let mut z = rep.height_m.max(0.0);
@@ -134,14 +135,14 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
                 z += AIRLESS_ENTRY_M;
             }
             let mu = g * radius * radius;
-            EntryState {
+            let usual = EntryState {
                 altitude_m: z,
                 speed_m_s: m::sqrt(mu / (radius + z)),
                 flight_path_deg: if has_air { d.entry_fpa_deg } else { 0.0 },
-            }
+            };
+            plan_from_orbit(&d.run, &w, &lander, usual)
         }
     };
-    let out = plan_down(&d.run, &w, &lander, &entry);
     let landed = matches!(out.outcome.result.as_str(), "landed");
     let (rho_g, a_g) = air_fn(rep.height_m);
     let site_h = |kind: &str, lv: &str, why: String| Hazard {

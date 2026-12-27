@@ -488,6 +488,47 @@ pub fn plan_down(s: &DescentSettings, w: &World, v: &Lander, entry: &EntryState)
     powered
 }
 
+/// The way down when nobody has said how it comes in, and the entry it was
+/// flown from. `entry` is the usual one: a few degrees below the horizon at
+/// the speed of a circular orbit. On a small world whose thin air reaches far
+/// up, that path's low point is still high above the ground, in air too thin
+/// to brake anything, so the craft goes round and round. It then leaves its
+/// orbit with a bigger burn, as a crew would: the same speed, steep enough
+/// that the path's low point is the ground. A craft with neither air nor
+/// engines to stop it stays up, as before.
+pub fn plan_from_orbit(
+    s: &DescentSettings,
+    w: &World,
+    v: &Lander,
+    entry: EntryState,
+) -> (EntryState, Descent) {
+    let first = plan_down(s, w, v, &entry);
+    let airless = (w.air)(w.ground_m).0 <= 0.0;
+    if first.outcome.result != "still-descending" || (airless && v.engine.is_none()) {
+        return (entry, first);
+    }
+    // At circular speed the distance is the orbit's own half length a, and the sine of the path's angle its
+    // eccentricity e; its low point a (1 - e) is the ground (`sse.orbit.apsides`).
+    let a = w.radius_m + entry.altitude_m;
+    let e = ((entry.altitude_m - w.ground_m) / a).clamp(0.0, 1.0);
+    let steep = EntryState {
+        flight_path_deg: -m::atan2(e, m::sqrt(1.0 - e * e)).to_degrees(),
+        ..entry.clone()
+    };
+    let mut down = plan_down(s, w, v, &steep);
+    if down.outcome.result == "still-descending" {
+        return (entry, first);
+    }
+    down.outcome.why.insert(
+        0,
+        format!(
+            "it comes in {:.1}° below the horizon: at {:.1}° it would pass over the ground and stay in orbit, as the air up there is too thin to slow it",
+            -steep.flight_path_deg, -entry.flight_path_deg
+        ),
+    );
+    (steep, down)
+}
+
 /// How far a craft goes while it brakes from `speed`, m: a steady push `a`
 /// (m/s²) and air drag that starts at `drag` and falls with the square of the
 /// speed (`sse.flight.braking_in_air`). Endless without a push.
