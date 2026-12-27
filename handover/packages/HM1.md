@@ -38,7 +38,7 @@ Alex asked for the Hail Mary and the Blip-A as the film has them, the centre of 
 - A ship told to change state drew one frame and stopped on a slow GPU: the stage asked whether anything was moving only before it drew (`tick`, `stage.ts`).
 - A postcard taken after a state made the ship longer or set it turning stood as near as the state before, and cut the ship off. The builder now reports its camera again when the framed size changes. Seen by eye on the cards; no automatic test covers it.
 
-**Known.** In the docked turn the line is drawn straight along the Hail Mary, though the pair's centre of mass sits to one side, so a real one would hang about ten degrees over.
+**Known.** In the docked turn the line is drawn straight along the Hail Mary, though the pair's centre of mass sits to one side, so a real one would hang about ten degrees over. Since AT2 the two ships can be joined, let out and turned as two craft, and then they do hang that way; the docked design stays as it was.
 
 ## Third pass, 27 Dec 2026: whole systems, the beetle, and the story as postcards
 
@@ -48,7 +48,7 @@ Alex: no running lights on the Blip-A ("Rocky was blind"); "at least 3 developpe
 - **What is invented has to be possible.** No invented world pulls its star by more than 0.8 m/s, and `orbit_stability` finds each system lasts, with one pair to watch in each, as Mercury is at home (`the_systems_enter_and_last`).
 - **Adrian had 1 % nitrogen; it now has none.** Nitrogen kills Taumoeba, in the book.
 - **Beetle.** 125 kg of fuel and 0.93 of light speed, with a stop, leave 4.7 kg for everything else.
-- Lights: `running_lights: 0` on the Blip-A and on the docked pair, with lamps as parts for the Hail Mary. "Attach and detach ships on screen" has a mark for each part (`unlit`) that will replace this.
+- Lights: `running_lights: 0` on the Blip-A and on the docked pair, with lamps as parts for the Hail Mary. Since AT1 the mark for each part (`unlit`) replaces this.
 
 **Found, not mended here.**
 

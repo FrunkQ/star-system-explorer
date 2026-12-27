@@ -372,6 +372,10 @@
     "default": [
      { "id": "percent", "family": "scientific", "rungs": [{ "unit": "ppm" }, { "unit": "percent", "from": 1 }] },
      { "id": "fraction", "family": "si", "rungs": [{ "unit": "one", "exponent": true }] }
+    ],
+    "*.load": [
+     { "id": "percent", "family": "scientific", "rungs": [{ "unit": "percent" }] },
+     { "id": "fraction", "family": "si", "rungs": [{ "unit": "one", "exponent": true }] }
     ]
    }
   }

@@ -321,7 +321,21 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.flight.braking_distance", Reach::Follows(&[])),
     ("sse.flight.braking_in_air", Reach::Follows(&[])),
     ("sse.flight.burn_time", Reach::Follows(&[])),
+    ("sse.flight.air_spring", Reach::Follows(&[])),
+    ("sse.flight.shaking_followed", Reach::Follows(&[])),
+    ("sse.flight.hull_load", Reach::Follows(&[])),
+    ("sse.flight.rough_ride", Reach::Follows(&[])),
     ("sse.flight.slowed_by_air", Reach::Follows(&[])),
+    // The climb to orbit (track LP): closed forms, run step by step.
+    ("sse.launch.thrust_in_air", Reach::Follows(&["atm"])),
+    ("sse.launch.sound_speed", Reach::Follows(&["R_gas"])),
+    ("sse.launch.air_push", Reach::Follows(&[])),
+    ("sse.launch.nose_shape", Reach::Follows(&[])),
+    ("sse.launch.rocket_drag", Reach::Follows(&[])),
+    ("sse.launch.climb_rates", Reach::Follows(&[])),
+    ("sse.launch.steer_to_orbit", Reach::Follows(&[])),
+    ("sse.launch.orbit_reached", Reach::Follows(&[])),
+    ("sse.launch.jet_width", Reach::Follows(&[])),
 ];
 
 /// The cosmos chain's stages (DM1, galaxy histories design section 3.3).

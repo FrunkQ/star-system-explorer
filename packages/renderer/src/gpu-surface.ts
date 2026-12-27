@@ -15,11 +15,12 @@ import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, Cub
 import { startFinish, type Finish } from "./finish.ts";
 import { CubeRenderTarget, LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
-import { flatLitFill, FLAT_LIT_AMBIENT, wireColour, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
+import { flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
 import type { AuroraSky } from "./aurora.ts";
 import type { SkyDome } from "./sky-dome.ts";
 import { fresnelNode } from "./sea-node.ts";
+import type { SurfaceLook } from "./materials/gpu-material.ts";
 import { createLander, type LanderPaint, type LanderPose } from "./surface-lander.ts";
 import { createBuilt, type BuiltOnGround } from "./ground-built.ts";
 import type { PlantsDrawn } from "./gpu-plants.ts";
@@ -798,6 +799,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
 
   // Diagram looks: the chart colours, shaded, with contour lines every uC metres.
   const uInk = uniform(new Vector3(0.13, 0.13, 0.13));
+  const uPaper = uniform(new Vector3(0.9, 0.9, 0.9));
   const uC = uniform(50);
   const uLow = uniform(0);
   const chartNode = Fn(() => {
@@ -837,6 +839,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uWireInk = uniform(new Vector3(0.13, 0.13, 0.13));
   const uWireGround = uniform(new Vector3(1, 1, 1));
   const uWireFill = uniform(new Vector3(0.6, 0.6, 0.6));
+  const uPixel = uniform(1e-3); // one pixel's angle, radians
+  const wireShows = (p: Node<"vec3">, n: Node<"vec3">, cell_m: Node<"float">) => {
+    const far = max(length(p), float(1e-3));
+    const across = cell_m.div(far.mul(uPixel));
+    const along = across.mul(max(abs(dot(p, n)).div(far), float(1e-3)));
+    return pow(min(float(WIRE_COVERS).div(float(1).div(across).add(float(1).div(along))), float(1)), float(1.5));
+  };
   const flatShade = Fn(() => {
     const nw = normalize(cross(dFdx(positionWorld), dFdy(positionWorld)));
     const up = select(nw.z.lessThan(0), nw.negate(), nw);
@@ -858,8 +867,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       };
       // Wireframe's lines (the grid's rows, wireQuadEdges) and fills, the sea's tide on them as on the ground.
       const line = (add: boolean) => {
-        const m = new LineBasicNodeMaterial(add ? { transparent: true, blending: AdditiveBlending, depthWrite: false } : {});
-        m.colorNode = vec4(vec3(uWireInk), add ? 0.85 : 1);
+        const m = new LineBasicNodeMaterial({ transparent: true, depthWrite: false, ...(add ? { blending: AdditiveBlending } : {}) });
+        m.colorNode = vec4(vec3(uWireInk), wireShows(positionWorld, normalWorld, attribute("cell", "float") as Node<"float">).mul(add ? 0.85 : 1));
         m.positionNode = positionLocal.add(vec3(0, 0, attribute("wet", "float").mul(uTide)));
         return m;
       };
@@ -881,20 +890,61 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   let landerKey = "";
   let keyShip: unknown = null;
   let shipN = 0;
+  /** How tightly a dome's pane throws the sun: about 3 degrees across (fudge register, BM2-town). */
+  const GLASS_TIGHT = 900;
   // The ground's reflectance round the site for the bounce (GpuDraw.groundAlbedo; fudge row LT2-bounce-albedo).
   const uGroundAlb = uniform(new Vector3(0.18, 0.18, 0.18));
   const bounce = (p: Node<"vec3">, n: Node<"vec3">) => uGroundAlb.mul(sunLightOn(vec3(0, 0, 1), p)).mul(float(1).sub(n.z).mul(0.5));
   // The lander on the ground (LR6): lit as the ground is, by the sun through the air and by the sky; its lamps glow.
+  /** A surface that shines: paint's scattered light as below, and a mirror's share of the sun, the sky and the lit ground where
+   * the look bounces to them (Cook and Torrance's form with GGX and Schlick's Fresnel, as three.js's own lights have it). */
+  const shining = (alb: Node<"vec3">, s: SurfaceLook, n: Node<"vec3">, p: Node<"vec3">): Node<"vec3"> => {
+    const [metal, rough] = [s.metal as Node<"float">, clamp(s.rough as Node<"float">, 0.08, 1)];
+    const look = normalize(p);
+    const sun = sunLightOn(n).mul(shadow.sunVis(p, n)).mul(landVis);
+    const scattered = weather.wetted(alb).mul(float(1).sub(metal)).mul(sun.add(skyLightOn(n)).add(bounce(p, n)).add(lamps.lightOn(n, p))).div(Math.PI);
+    const f0 = mix(vec3(0.04), alb, metal);
+    const nv = clamp(dot(n, look).negate(), 0.02, 1);
+    const half = normalize(uSun.sub(look));
+    const nh = clamp(dot(n, half), 0, 1);
+    const a2 = pow(rough, 4);
+    const d = nh.mul(nh).mul(a2.sub(1)).add(1);
+    const nl = max(dot(n, uSun), 0.02);
+    const hides = float(0.5).div(max(mix(nl.mul(nv).mul(2), nl.add(nv), rough.mul(rough)), 1e-3));
+    const glint = sun.mul(a2.div(d.mul(d).mul(Math.PI))).mul(hides).mul(f0.add(vec3(1).sub(f0).mul(pow(float(1).sub(clamp(dot(half, look).negate(), 0, 1)), 5))));
+    const way = look.sub(n.mul(dot(n, look).mul(2)));
+    const soft = rough.mul(rough).add(0.03);
+    const sky = skyLightOn(vec3(0, 0, 1)).div(Math.PI);
+    const land = uGroundAlb.mul(sunLightOn(vec3(0, 0, 1)).add(skyLightOn(vec3(0, 0, 1)))).div(Math.PI);
+    const back = mix(land, sky, smoothstep(soft.negate(), soft, way.z)).mul(f0.add(vec3(1).sub(f0).mul(pow(float(1).sub(nv), 5)).mul(float(1).sub(rough))));
+    return scattered.add(glint).add(back).add(weather.sheen(n, p)) as Node<"vec3">;
+  };
   const hullPaint: LanderPaint = {
-    lit: (alb) =>
+    lit: (alb, look) =>
       Fn(() => {
-        const n = normalize(normalWorld);
+        const n = (look ? look.normal : normalize(normalWorld)) as Node<"vec3">;
         const p = positionWorld;
+        if (look) return vec4(weather.through(shining(alb, look, n, p), normalize(p), length(p)).mul(uExp), 1);
         const lit = weather.wetted(alb).mul(sunLightOn(n).mul(shadow.sunVis(p, n)).mul(landVis).add(skyLightOn(n)).add(bounce(p, n)).add(lamps.lightOn(n, p))).div(Math.PI).add(weather.sheen(n, p));
         return vec4(weather.through(lit, normalize(p), length(p)).mul(uExp), 1);
       })(),
     glow: (radiance) => vec4(radiance.mul(uExp), 1),
     ink: vec4(vec3(uInk), 1),
+    // A drawing's own shade: the less a face looks up, the more ink in it.
+    paper: vec4(mix(vec3(uPaper), vec3(uInk), float(1).sub(clamp(normalize(normalWorld).z, 0, 1)).mul(0.22)), 1),
+    // Clear panes (Schlick's fit to Fresnel's law for glass of index 1.5, both faces): the sky along the mirrored look, and
+    // the sun where the pane throws it at the eye, spread as a pane that is not quite flat spreads it.
+    glass: Fn(() => {
+      const look = normalize(positionWorld);
+      const out = normalize(normalWorld);
+      const n = out.mul(select(dot(out, look).greaterThan(0), float(-1), float(1)));
+      const share = float(0.04).add(float(0.96).mul(pow(float(1).sub(clamp(dot(n, look).negate(), 0, 1)), 5)));
+      const back = share.mul(2).div(share.add(1));
+      const way = look.sub(n.mul(dot(n, look).mul(2)));
+      const sky = skyLightOn(vec3(0, 0, 1)).div(Math.PI).mul(smoothstep(-0.1, 0.15, way.z));
+      const glint = sunLightOn(uSun).mul(pow(max(dot(way, uSun), 0), GLASS_TIGHT)).mul((GLASS_TIGHT + 1) / (2 * Math.PI));
+      return vec4(weather.through(sky.add(glint), look, length(positionWorld)).mul(uExp), back);
+    })(),
   };
   const lander = createLander(hullPaint);
   site.add(lander.group);
@@ -920,6 +970,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     wet: weather.wet,
     // The near ground's Wireframe lines are drawn only in Wireframe: in the look's ink (wire-look.ts).
     ink: vec3(uWireInk),
+    wireShows,
+    faces: { flat: () => vec4(vec3(uWireGround), 1), "flat-lit": () => vec4(vec3(uWireFill).mul(flatShade()), 1) },
   };
 
   const meshes = new Map<string, Mesh>();
@@ -976,8 +1028,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       meshes.set(s.key, m);
       site.add(m);
       const eg = new BufferGeometry();
-      for (const name of ["position", "wet"]) eg.setAttribute(name, g.getAttribute(name));
-      eg.setIndex(new BufferAttribute(wireQuadEdges(s.positions, s.indices), 1));
+      for (const name of ["position", "normal", "wet"]) eg.setAttribute(name, g.getAttribute(name));
+      const rows = wireQuadEdges(s.positions, s.indices);
+      eg.setIndex(new BufferAttribute(rows, 1));
+      eg.setAttribute("cell", new BufferAttribute(cellsOf(s.positions, rows), 1));
       eg.boundingSphere = g.boundingSphere;
       const ls = new LineSegments(eg, matsFor(s.layer).line);
       ls.frustumCulled = false;
@@ -1017,8 +1071,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       if (l?.ship && l.ship !== keyShip) (keyShip = l.ship), shipN++;
       landerKey = l ? `${l.at_m}|${Math.round(l.ground_m * 1000)}|${l.slope?.map((v) => Math.round(v * 1e4)) ?? ""}|${l.legs_m?.map((v) => Math.round(v * 1000)) ?? ""}|${l.height_m}|${l.ship ? shipN : 0}|${l.heading_deg}|${l.flight ? `${l.flight.up.map((v) => Math.round(v * 1e3))}|${l.flight.legs_out}|${l.flight.chute_m > 0}` : ""}` : "";
     },
-    setBuilt(things, lamp) {
-      builtHere.set(things, lamp);
+    setBuilt(things, lamp, soil, library) {
+      builtHere.set(things, lamp, soil, library);
       castShadows(builtHere.group);
       builtN++;
     },
@@ -1205,6 +1259,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       bg.setStyle(wl ? wireGround(wl, f.ground) : f.ground, LinearSRGBColorSpace);
       ink.setStyle(f.ink, LinearSRGBColorSpace);
       uInk.value.set(ink.r, ink.g, ink.b);
+      uPaper.value.set(bg.r, bg.g, bg.b);
       if (wl) {
         const wc = new Color().setStyle(wireColour(wl, f.ink), LinearSRGBColorSpace);
         uWireInk.value.set(wc.r, wc.g, wc.b);
@@ -1292,6 +1347,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
           eye: f.eye,
           ...(over ? { over: along(asked.eye, over.angle * asked.radius_m) } : {}),
           gravity_m_s2: f.weather?.gravity_m_s2 ?? 1,
+          radius_m: asked.radius_m,
           time_s: f.weather?.time_s ?? 0,
           pixel: pxAngle / rs,
           exposure: f.exposure,
@@ -1306,6 +1362,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         uInk.value,
       );
       // Drawn smaller than the view (the tier's render scale), each pixel spans more sky: a star's light spreads over it.
+      uPixel.value = pxAngle / rs;
       uStarScale.value = (rs * rs) / (pxAngle * pxAngle);
       stars.position.set(0, 0, 0);
       renderer.setClearColor(isTrue ? 0x000000 : bg, 1);
@@ -1324,7 +1381,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         }
 
       }
-      lander.place(asked.eye, f.look, f.lamp_time_s ?? null);
+      lander.place(asked.eye, f.look, f.lamp_time_s ?? null, !!f.window);
       builtHere.place(asked.eye, f.look, f.lamp_time_s ?? null);
       if (ground && groundMap) {
         groundLast = ground.place(groundMap, { look: f.look, ...(f.wire ? { wire: f.wire } : {}), eye: asked.eye, sun: asked.sun, sun_radius: f.sun_radius, radius_m: f.radius_m });

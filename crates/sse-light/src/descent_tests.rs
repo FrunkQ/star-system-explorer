@@ -21,6 +21,7 @@ fn light(star: f64, deep_t_k: f64) -> Lighting {
         star: vec![star; 3],
         mu0: 1.0,
         deep_t_k,
+        ground: None,
     }
 }
 
@@ -104,4 +105,22 @@ fn a_deck_shades_what_lies_under_it() {
     decked[4].particles.as_mut().unwrap().cover = 0.5;
     let c = solve(&decked, &light(1000.0, 150.0)).unwrap();
     assert!((c.direct[6][1] / a.direct[6][1] - 0.5).abs() < 0.01);
+}
+
+#[test]
+fn ground_sends_back_its_share_and_keeps_the_rest() {
+    let mut l = light(1.0, 0.0);
+    l.ground = Some(0.1);
+    // Clear air over ground: what comes up is a tenth of what comes down.
+    let clear = Layer {
+        t_k: 300.0,
+        gas_tau: vec![0.0; l.wavelengths_m.len()],
+        gas_omega: vec![1.0; l.wavelengths_m.len()],
+        particles: None,
+    };
+    let f = solve(&[clear], &l).unwrap();
+    for w in 0..l.wavelengths_m.len() {
+        let down = f.direct[1][w] + f.down[1][w];
+        assert!((f.up[1][w] / down - 0.1).abs() < 1e-9, "{}", f.up[1][w]);
+    }
 }

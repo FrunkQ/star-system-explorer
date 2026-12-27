@@ -80,6 +80,15 @@ export function makeNow(c: SessionClock, now_s: bigint): SessionClock {
   return { ...c, now_s };
 }
 
+/**
+ * The same for a date handed over as the star's age in years. A year count is only good to a few seconds at these ages,
+ * so when it is the date being looked at, that date's own second is taken: a second out, and a thing done now has not
+ * happened yet at the date shown.
+ */
+export function makeNowAt(c: SessionClock, birth_s: bigint, yr: number): SessionClock {
+  return makeNow(c, ageYears(c.view_s, birth_s) === yr ? c.view_s : atAge(birth_s, yr));
+}
+
 /** Move the campaign's now by a span and look at it there (a step, a jump or a tick of Run on the Play desk's clock). */
 export function stepBy(c: SessionClock, span_s: bigint): SessionClock {
   const now_s = c.now_s + span_s;
