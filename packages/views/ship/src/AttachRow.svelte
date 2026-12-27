@@ -50,6 +50,11 @@
   };
   const near = $derived(!ship.near || ship.held ? [] : ships.filter((s) => s.construct !== ship.construct && s.source === "record" && s.near && world(s) === world(ship) && !under(s)));
 
+  /** What each is built as, in the state it stands in now. */
+  const builds = async (ids: string[]) => {
+    const c = await session.campaignNow();
+    return models.of(session, system, ids, c.ok ? Number(sincePresent(c.at_s)) : 0);
+  };
   let to = $state("");
   let onId = $state("");
   let byId = $state("");
@@ -64,7 +69,7 @@
     unbuilt = null;
     if (!b) return;
     let on = true;
-    void models.of(session, system, [a, b]).then((all) => {
+    void builds([a, b]).then((all) => {
       if (!on) return;
       const [own, carrier] = [all.get(a), all.get(b)];
       if (!own || !carrier) return void (unbuilt = named(own ? b : a));
@@ -107,7 +112,7 @@
     write(async (now) => {
       let value = HEADINGS.find((h) => h.id === id)?.heading;
       if (id === "hangs") {
-        const m = (await models.of(session, system, [ship.construct])).get(ship.construct);
+        const m = (await builds([ship.construct])).get(ship.construct);
         value = hangingHeading(m?.across_m ?? [3, 2, 1]);
       }
       if (!value) return null;

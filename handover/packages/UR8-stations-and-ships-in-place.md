@@ -23,6 +23,10 @@ lights?", "should be possible with existing ship system".
 - From the first blind critics on the True ground photographs (`fresh-eyes.md`): a dome has panes that mirror the sky and the sun
   (it was ribs alone), its ring is one mitred wall with an airlock on each side, and round tanks, towers and chimneys are lit as
   curves instead of flats. They also asked for a camera at a person's height, which is the photographer's to do.
+- A craft is drawn in the state it is in (`ship-states.ts`, as the Shipyard draws it): parts let go are gone, a part let out stands off on
+  its cables, a fold is folded. One that spins turns about the kernel's own centre of mass with its line at the pole of its orbit, at its
+  own rate while the clock runs, and holds while it is stopped. Part way through a timed change it is drawn in the state it is leaving.
+  Asked for by Alex for the film, 27 Dec: the Hail Mary and the Blip-A on a long tether, turning together.
 - Two constructs put round one world by hand get their own berths, 3 km apart.
 
 The rest of UR8 as designed (craft as nodes of the one tree, drawn from every level) is still to do: `design/SSE4-one-render-engine-design.md`, 21.11.
@@ -39,5 +43,6 @@ The rest of UR8 as designed (craft as nodes of the one tree, drawn from every le
 - Venus's cloud tops come out paler and greyer than they are: what takes the blue and ultraviolet out of its light is unknown, and has no row on
   the data sheet. Not tinted.
 - At night a long exposure at Venus shows the deep air's near infrared glow in full red; "As lit" is what an eye would see.
+- A timed change of state is not animated in orbit: it goes from one to the next when it is due.
 - Names on ships and stations seen in orbit.
 - True photographs on a real graphics card.

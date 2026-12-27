@@ -302,7 +302,7 @@ export { boostAt, darkeningExponent, discRings, hotSpotGlow, DISC_RINGS, frameAx
 export { coastsOnMap, findShore, standOnShore, type FoundShore, type Shore } from "./find-shore.ts";
 export { berthOf, dockPlaces, usualBerth, usualPlace, type Berthed, type DockPlace } from "./berth.ts";
 export { HEADINGS, headingId, stood, type Berth, type Heading, type Standing, type Triad } from "./space-stand.ts";
-export { carriedOn, drawnShares, firstLook, hangingHeading, hangs, spaceLight, spaceModel, type SpaceLight, type SpaceModel } from "./space-built.ts";
+export { carriedOn, drawnShares, firstLook, hangingHeading, hangs, spaceLight, spaceModel, turning, type SpaceLight, type SpaceModel } from "./space-built.ts";
 export type { GpuBuilt } from "./gpu-space-built.ts";
 export { linear255 } from "./srgb.ts";
 export { nameInk, nameLines, type NameInk } from "./name-paint.ts";

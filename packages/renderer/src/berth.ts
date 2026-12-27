@@ -4,6 +4,7 @@
 //
 // A build offers its doors first, then its nose, stern, top, underside and sides. The held one is brought in along the
 // way the carrier's place faces until its door meets the other, or until the two hulls would touch, whichever is first.
+import { Matrix4, Vector3 } from "three";
 import { buildPieces, freePoints, type BuildRecipe } from "./ship-build.ts";
 import { shipMesh } from "./ship-mesh.ts";
 import type { SpaceModel } from "./space-built.ts";
@@ -32,7 +33,20 @@ function skinOf(m: SpaceModel): Skin {
   let s = skins.get(m);
   if (!s) {
     const all: number[] = [];
-    for (const b of Object.values(shipMesh({ pieces: buildPieces(m.placed) }, { segments: 12, panel_m: 1 }).surfaces)) for (const i of b?.indices ?? []) all.push(b!.positions[3 * i]!, b!.positions[3 * i + 1]!, b!.positions[3 * i + 2]!);
+    // Its parts where its state has them: those that have not moved together, each that has by itself.
+    const by = new Map<Matrix4 | undefined, ReturnType<typeof buildPieces>>();
+    for (const p of buildPieces(m.placed)) {
+      const to = m.pose?.moved.get(p.part ?? "");
+      by.set(to, [...(by.get(to) ?? []), p]);
+    }
+    const v = new Vector3();
+    for (const [to, pieces] of by)
+      for (const b of Object.values(shipMesh({ pieces }, { segments: 12, panel_m: 1 }).surfaces))
+        for (const i of b?.indices ?? []) {
+          v.set(b!.positions[3 * i]!, b!.positions[3 * i + 1]!, b!.positions[3 * i + 2]!);
+          if (to) v.applyMatrix4(to);
+          all.push(v.x, v.y, v.z);
+        }
     skins.set(m, (s = { tri: Float64Array.from(all) }));
   }
   return s;
@@ -58,13 +72,18 @@ export function dockPlaces(m: SpaceModel): DockPlace[] {
     .filter((f) => !f.flip && f.facing && door.has(f.key) && (f.lines ?? []).includes("people"))
     .map((f): DockPlace => {
       const name = door.get(f.key)!.part.name;
-      return { id: `${f.key}-${f.point ?? f.place}`.toLowerCase().replace(/[^a-z0-9_-]/g, "_"), label: `${name[0]!.toUpperCase()}${name.slice(1)}, ${where(f.facing!)}`, at: f.at, facing: unit(f.facing!), door_m: f.size_m, place: "outside" };
+      const to = m.pose?.moved.get(f.key);
+      const at = to ? (new Vector3(...f.at).applyMatrix4(to).toArray() as V3) : f.at;
+      const facing = to ? (new Vector3(...f.facing!).transformDirection(to).toArray() as V3) : unit(f.facing!);
+      return { id: `${f.key}-${f.point ?? f.place}`.toLowerCase().replace(/[^a-z0-9_-]/g, "_"), label: `${name[0]!.toUpperCase()}${name.slice(1)}, ${where(facing)}`, at, facing, door_m: f.size_m, place: "outside" };
     });
   // Two doors that read the same are told apart by how far along they are.
   const twice = new Set(doors.map((d) => d.label).filter((l, i, a) => a.indexOf(l) !== i));
   for (const d of doors) if (twice.has(d.label)) d.label += `, ${Math.round(d.at[0])} m along`;
-  const half: V3 = [m.across_m[0] / 2, m.across_m[1] / 2, m.across_m[2] / 2];
-  const sides = SIDES.map(([id, label, f, place]): DockPlace => ({ id, label, facing: f, place, at: [m.centre_m[0] + f[0] * half[0], m.centre_m[1] + f[1] * half[1], m.centre_m[2] + f[2] * half[2]] }));
+  // The box round it as it stands: a turning one's middle is what it turns about, not the middle of its size.
+  const [lo, hi]: V3[] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+  skinOf(m).tri.forEach((x, i) => ((lo![i % 3] = Math.min(lo![i % 3]!, x)), (hi![i % 3] = Math.max(hi![i % 3]!, x))));
+  const sides = SIDES.map(([id, label, f, place]): DockPlace => ({ id, label, facing: f, place, at: f.map((x, i) => (lo![i]! + hi![i]!) / 2 + (x * (hi![i]! - lo![i]!)) / 2) as V3 }));
   return [...doors, ...sides];
 }
 

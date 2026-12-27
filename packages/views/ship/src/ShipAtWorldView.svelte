@@ -7,8 +7,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { designShip, readLooks, type Looks, fitAbilities, needsFrom, passGlow, type AbilityRules, type DesignRules, type DesignShip, type FitResult, type ShipStyle } from "../../../renderer/src/index.ts";
-  import { readShipsFile } from "../../../ui-contract/src/built-in-designs.ts";
-  import type { ShipAtWorld, ShipAtWorldAsk, ShipNeeds, ViewContext } from "../../../ui-contract/src/index.ts";
+  import { readShipsFile, type ShipAtWorld, type ShipAtWorldAsk, type ShipNeeds, type ViewContext } from "../../../ui-contract/src/index.ts";
   import ShipPlans from "./ShipPlans.svelte";
   import ShipBuilder from "./ShipBuilder.svelte";
 

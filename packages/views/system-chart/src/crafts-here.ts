@@ -1,6 +1,6 @@
 // The campaign's own craft in orbit, each with what it is built as, for the True picture to draw beside its world (UR8).
 // Where each is comes from the kernel (`ships_at` `near`); its build from the design kept with it or the one it names.
-import { buildOf, designById, designRefOf, DESIGN_FIELD, factOf, readPartsFile, readShipsFile, stackPalette, type Json, type PlayerSubject, type ShipsAt, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { buildOf, changeProgress, craftStateOf, designById, designRefOf, DESIGN_FIELD, factOf, STATE_FIELD, readPartsFile, readShipsFile, stackPalette, type Json, type PlayerSubject, type ShipsAt, type ShipState, type ViewSession } from "../../../ui-contract/src/index.ts";
 import { readLooks, spaceModel, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel } from "../../../renderer/src/index.ts";
 import type { CraftHere } from "../../system-3d/src/index.ts";
 
@@ -23,6 +23,8 @@ async function readWear(): Promise<Wear | null> {
 export class CraftModels {
   #held = new Map<string, Promise<SpaceModel | null>>();
   #wear: Promise<Wear | null> | null = null;
+  /** When the next change of state under way among those last read ends, seconds from the present: they are read again then. */
+  due_s = Infinity;
 
   /** The craft in orbit at the date shown, their builds still to come. */
   static placed(now: ShipsAt | null): CraftHere[] {
@@ -33,29 +35,42 @@ export class CraftModels {
     }).slice(0, CRAFTS_MOST);
   }
 
-  /** What each of these is built as; the chart's own scene holds the worlds alone, so their facts are read. */
-  async of(session: ViewSession, system: string, ids: readonly string[]): Promise<Map<string, SpaceModel | null>> {
+  /** What each of these is built as and the state it stands in at `now_s` (seconds from the present); the chart's own
+   * scene holds the worlds alone, so their facts are read. */
+  async of(session: ViewSession, system: string, ids: readonly string[], now_s: number): Promise<Map<string, SpaceModel | null>> {
     const r = await session.scene(system).catch(() => null);
     const subjects = r?.ok ? r.scene.subjects : [];
-    return new Map(await Promise.all(ids.map(async (id) => [id, await this.#model(session, subjects.find((s) => s.address === id))] as const)));
+    this.due_s = Infinity;
+    return new Map(await Promise.all(ids.map(async (id) => [id, await this.#model(session, subjects.find((s) => s.address === id), now_s)] as const)));
   }
 
-  #model(session: ViewSession, subject: PlayerSubject | undefined): Promise<SpaceModel | null> {
+  #model(session: ViewSession, subject: PlayerSubject | undefined, now_s: number): Promise<SpaceModel | null> {
     const fact = subject ? factOf(subject, DESIGN_FIELD) : undefined;
     const [own, ref] = [buildOf(fact), designRefOf(fact)];
     if (!own && !ref) return Promise.resolve(null);
-    const key = JSON.stringify(own ?? ref);
+    // On its way from one state to the next it is drawn in the one it is leaving until it is there.
+    const kept = craftStateOf(subject ? factOf(subject, STATE_FIELD) : undefined);
+    const under = changeProgress(kept, now_s) < 1;
+    if (under && kept) this.due_s = Math.min(this.due_s, kept.since_s! + kept.s!);
+    const state = (under ? kept?.from : kept?.state) ?? null;
+    const key = JSON.stringify([own ?? ref, state]);
     let m = this.#held.get(key);
-    if (!m) this.#held.set(key, (m = this.#make(session, own, ref)));
+    if (!m) this.#held.set(key, (m = this.#make(session, own, ref, state)));
     return m;
   }
 
-  async #make(session: ViewSession, own: unknown, ref: string | null): Promise<SpaceModel | null> {
+  async #make(session: ViewSession, own: unknown, ref: string | null, state: string | null): Promise<SpaceModel | null> {
     const [w, file, named] = await Promise.all([(this.#wear ??= readWear()), readPartsFile(), own || !ref ? null : designById(session as Parameters<typeof designById>[0], ref)]);
     const build = (own ?? (named?.design.made as { build?: Json } | undefined)?.build) as BuildRecipe | undefined;
     if (!w || !file || !build?.parts) return null;
     const st = session.stack();
     const palette = stackPalette(file.palette, [...st.base, ...(st.campaign ? [st.campaign] : [])]);
-    return spaceModel(JSON.parse(JSON.stringify(build)) as BuildRecipe, palette, w.skin, [w.looks]);
+    const plain = JSON.parse(JSON.stringify(build)) as BuildRecipe;
+    // A craft never put in a state is in its design's first; the point a spin turns about is the kernel's sum.
+    const states = JSON.parse(JSON.stringify(named?.design.states ?? [])) as ShipState[];
+    const now = states.find((s) => s.id === state) ?? states[0];
+    const sums = now?.spin ? await session.shipSums({ build: plain, states }).catch(() => null) : null;
+    const about = sums?.ok ? sums.sums.states?.find((s) => s.id === now!.id)?.spin?.about : null;
+    return spaceModel(plain, palette, w.skin, [w.looks], now ? { state: now, about } : null);
   }
 }
