@@ -2,6 +2,7 @@
 // ahead's own steps, in True with the interface hidden.
 // Usage (after scripts/build-shell.sh): node scripts/trailer/ground-ages.mjs --out <dir> [--starter varrow] [--world ixora]
 //   [--gyr 45] [--steps 0,20,40-60,121*90 (those steps, 90 pictures of the last; all of them once when left out)]
+//   [--quality full|ultra (held there: on Auto a busy computer drops to Light and the trees go)]
 //   [--seed lantern (a campaign of its own from this seed, as New campaign makes; the sample when left out)]
 //   [--between 2-12*20,70-121*3 (first give the look ahead so many more dates between each two of those steps, evenly; --steps then counts the longer list, printed with --list)]
 //   [--clock 0.016667 (the waves, the cloud and the flames move on by this many seconds from each picture to the next; they run on the computer's own clock when left out)]
@@ -21,7 +22,7 @@ const { values: v } = parseArgs({
     out: { type: "string" }, starter: { type: "string", default: "varrow" }, world: { type: "string", default: "ixora" }, gyr: { type: "string", default: "45" },
     steps: { type: "string" }, list: { type: "boolean", default: false }, at: { type: "string" }, time: { type: "string", default: "dusk" }, pitch: { type: "string", default: "4" }, eye: { type: "string", default: "1.7" },
     look: { type: "string", default: "true" }, width: { type: "string", default: "1280" }, height: { type: "string", default: "800" }, gpu: { type: "boolean", default: false }, lives: { type: "string", default: "0" },
-    seed: { type: "string" }, between: { type: "string" }, clock: { type: "string", default: "0" },
+    seed: { type: "string" }, quality: { type: "string", default: "full" }, between: { type: "string" }, clock: { type: "string", default: "0" },
   },
 });
 if (!v.out) throw new Error("--out <dir> is needed");
@@ -35,6 +36,7 @@ const browser = await chromium.launch(v.gpu ? { channel: "chrome", args: ["--for
 try {
   const page = await (await browser.newContext({ viewport, reducedMotion: "reduce" })).newPage();
   page.on("pageerror", (e) => say("page error", e.message));
+  await page.addInitScript((q) => localStorage.setItem("sse4.render.quality", q), v.quality);
   if (v.seed) await page.addInitScript((u) => localStorage.setItem("sse4.campaign.next-universe", u), JSON.stringify(mintUniverse(v.seed)));
   await startAt(page, server.base);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
