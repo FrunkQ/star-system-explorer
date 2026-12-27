@@ -64,6 +64,49 @@ test("a device slower than four frames a second is judged by its frames, not by 
   assert.ok(frames > 20, `it kept drawing: ${frames} frames`);
 });
 
+test("a device measured quick keeps what it draws through a burst of slow frames, and gives way when they keep coming", () => {
+  // What both of Alex's cards did while Earth's ground was read: runs of long frames between long stalls (27 Dec 2026).
+  const times = new FrameTimes();
+  const g = new Governor(3, { budget_ms: 16.9, sure: true });
+  const run = (gaps: number[]) => gaps.forEach((gap) => g.sample(times.pace(gap, 5)));
+  const quick = (n: number) => run(Array.from({ length: n }, () => 16.7));
+  for (const burst of [[299, 551, 430, 480, 479, 488], [3808, 47, 33, 67, 123, 125], [2901, 5087, 113, 40, 107], [2080, 26, 23, 47, 1613, 26], [254, 128, 346, 39, 4654]]) {
+    run(burst);
+    quick(30);
+  }
+  assert.equal(g.level, 0);
+  // Without being measured quick, two long frames are enough: a press must not wait on them.
+  const slow = new Governor(3, { budget_ms: 16.9 });
+  [430, 480, 479].forEach((ms) => slow.sample(ms));
+  assert.equal(slow.level, 1);
+  // Slow for good: down within two seconds, at 25 ms a frame and at every other frame missing the screen's refresh.
+  for (const gaps of [[25], [16.7, 33.4]]) {
+    const h = new Governor(3, { budget_ms: 16.9, sure: true });
+    let t = 0;
+    for (let i = 0; h.level === 0 && t < 5000; i++) (h.sample(gaps[i % gaps.length]!), (t += gaps[i % gaps.length]!));
+    assert.equal(h.level, 1);
+    assert.ok(t < 2000, `${t} ms`);
+  }
+});
+
+test("one hitch in quick frames is no step down; frames slow half the time are", () => {
+  for (const hitch of [60, 120, 240]) {
+    const g = new Governor(3, { budget_ms: 16.7 });
+    for (let i = 0; i < 200; i++) g.sample(12);
+    g.sample(hitch);
+    // Now and then a frame just over the budget, as any screen has.
+    for (let i = 0; i < 60; i++) g.sample(i % 9 === 4 ? 17.5 : 12);
+    assert.equal(g.level, 0, `${hitch} ms`);
+  }
+  const half = new Governor(3, { budget_ms: 16.7 });
+  for (let i = 0; i < 40; i++) half.sample(i % 2 ? 30 : 12);
+  assert.ok(half.level >= 1);
+  // One frame in four very long: the average never comes back under, so it steps, only later.
+  const jerky = new Governor(3, { budget_ms: 16.7 });
+  for (let i = 0; i < 60; i++) jerky.sample(i % 4 ? 12 : 60);
+  assert.ok(jerky.level >= 1);
+});
+
 test("one long pause is not a slow frame, and frames that do not run on have only their own work", () => {
   const t = new FrameTimes();
   assert.equal(t.took(0, 5, true), 5);
