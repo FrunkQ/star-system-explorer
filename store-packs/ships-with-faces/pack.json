@@ -989,11 +989,19 @@
     "nodes": [
      {
       "id": "heat",
-      "atom": "fan.faces.heat_fright"
+      "atom": "fan.faces.heat_fright",
+      "params": {
+       "starts": 50000.0,
+       "full": 800000.0
+      }
      },
      {
       "id": "ground",
-      "atom": "fan.faces.ground_fright"
+      "atom": "fan.faces.ground_fright",
+      "params": {
+       "warning": 45.0,
+       "gentle": 60.0
+      }
      },
      {
       "id": "fright",
@@ -1001,11 +1009,18 @@
      },
      {
       "id": "strain",
-      "atom": "fan.faces.strain"
+      "atom": "fan.faces.strain",
+      "params": {
+       "starts": 1.8,
+       "full": 7.0
+      }
      },
      {
       "id": "tired",
-      "atom": "fan.faces.weariness"
+      "atom": "fan.faces.weariness",
+      "params": {
+       "below": 0.3
+      }
      },
      {
       "id": "glad",
@@ -1017,7 +1032,10 @@
      },
      {
       "id": "sleep",
-      "atom": "fan.faces.sleep"
+      "atom": "fan.faces.sleep",
+      "params": {
+       "quiet": 0.1
+      }
      }
     ],
     "wires": [
@@ -1444,6 +1462,143 @@
     "text": "Eyes on your ships, and faces that follow what is happening to them. Falling into air frightens them, hard braking makes them grit their teeth, empty tanks wear them out, and a safe landing makes their day. Between the planets they sleep.\n\nIt is also a gentle first look at a physics flow. Open \"How a ship feels\" in the flow editor: a few readings of the ship go in, one plain rule each says how it feels, and the strongest feeling picks the face. Turn a number, or change a rule, and watch it react.\n\nA face never changes where a ship goes or what it weighs. Pick one of three styles for any ship you build in the Shipyard, under Paint and name.",
     "fictional": true,
     "note": "Written by scripts/build-ships-with-faces-pack.py."
+   },
+   "introduction": {
+    "headline": "Ships with faces: your first physics flow",
+    "what": "Eyes on your ships, and faces that follow what is really happening to them. Press a face to open the few plain rules behind it.",
+    "how": [
+     "Land any ship and watch its face on the way down.",
+     "Press its face to see the rule that gave it, with the numbers of that moment.",
+     "Change a number, and the face beside the rules changes at once.",
+     "In the Shipyard, Paint and name puts a face on a ship of your own."
+    ],
+    "walk": {
+     "schema": "sse.guide/1",
+     "id": "why-this-face",
+     "title": "Ask a ship why it is frightened",
+     "summary": "Land a ship with a face, open the rules behind the face, and change one",
+     "opens": {
+      "door": "sol"
+     },
+     "needs": [
+      "sol"
+     ],
+     "steps": [
+      {
+       "id": "menu",
+       "caption": "Ships here have feelings. Take one down to Mars and see what it makes of it.",
+       "target": {
+        "css": "[data-address$=\"sys:sol/body:mars\"]"
+       },
+       "turn": "Your turn: right-click Mars.",
+       "done": {
+        "shows": "[data-action=\"land\"]"
+       },
+       "gesture": "menu"
+      },
+      {
+       "id": "land",
+       "caption": "Land picks a spot to go down to.",
+       "target": {
+        "css": "[data-action=\"land\"]"
+       },
+       "turn": "Your turn: press Land on Mars.",
+       "done": {
+        "screen": "surface"
+       }
+      },
+      {
+       "id": "open-card",
+       "caption": "On a phone the landmarks wait behind this name, so the map has the screen.",
+       "target": {
+        "css": "[data-panel-tab]"
+       },
+       "turn": "Your turn: press Where to land.",
+       "done": {
+        "shows": "[data-info-panel]"
+       },
+       "size": "phone"
+      },
+      {
+       "id": "site",
+       "caption": "Any spot will do.",
+       "target": {
+        "css": "[data-landmark-row]"
+       },
+       "turn": "Your turn: pick a landmark.",
+       "done": {
+        "shows": "[data-land]"
+       }
+      },
+      {
+       "id": "go",
+       "caption": "Then go down. Its face follows its real readings: heat, height, speed, weight and propellant.",
+       "target": {
+        "css": "[data-land]"
+       },
+       "turn": "Your turn: press Land.",
+       "done": {
+        "shows": "[data-face-why]"
+       }
+      },
+      {
+       "id": "outside",
+       "caption": "The film cuts between views. Outside looks back at the ship, so you can see its eyes.",
+       "target": {
+        "css": "[data-film-view=\"outside\"]"
+       },
+       "turn": "Your turn: press Outside.",
+       "done": {
+        "pressed": true
+       }
+      },
+      {
+       "id": "why",
+       "caption": "This is how it feels right now. Behind the face is a flow: readings go in, a rule each says how it feels, and the strongest feeling wins.",
+       "target": {
+        "css": "[data-face-why]"
+       },
+       "turn": "Your turn: press its face.",
+       "done": {
+        "screen": "physics"
+       }
+      },
+      {
+       "id": "moment",
+       "caption": "The same rules can be tried on any moment. The worst of a fall from orbit is a good one.",
+       "target": {
+        "css": "[data-flow-example]"
+       },
+       "turn": "Your turn: choose \"the worst of a fall from orbit, 80 W/cm² and 4 g: terrified\".",
+       "done": {
+        "shows": "[data-flow-face=\"terrified\"]"
+       }
+      },
+      {
+       "id": "change",
+       "caption": "Every number in a rule is yours to change. The Edit desk is where that is done.",
+       "target": {
+        "css": "[data-change-rules]"
+       },
+       "turn": "Your turn: press Change its numbers.",
+       "done": {
+        "shows": "input#p-heat-full"
+       }
+      },
+      {
+       "id": "brave",
+       "caption": "This is the heat at which it is terrified. Make it a braver ship.",
+       "target": {
+        "css": "input#p-heat-full"
+       },
+       "turn": "Your turn: type 8000000 and press Enter.",
+       "done": {
+        "shows": "[data-face-changed]"
+       }
+      }
+     ],
+     "end": "One number, and it grits its teeth instead. Say you mean it and adopt the draft, and every ship with a face is that brave; the climate, the stars and the weather are flows just like this one."
+    }
    },
    "credits": [
     "Inspired by u/tengam15's Big Chart O' Expressions on Reddit. The faces here are our own, drawn from numbers; nothing of the chart is copied."

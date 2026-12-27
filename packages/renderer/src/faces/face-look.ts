@@ -5,7 +5,7 @@
 //
 // Presentation only: nothing here is ever read by a sum. The expressions are our own; a chart of cartoon expressions by
 // u/tengam15 on Reddit was the inspiration.
-import type { TOps } from "../materials/texture-recipe.ts";
+import { NUM_T, type TOps } from "../materials/texture-recipe.ts";
 
 export const FACE_STYLES = ["cartoon", "between", "real"] as const;
 export type FaceStyle = (typeof FACE_STYLES)[number];
@@ -301,4 +301,21 @@ export function eyePaint<S>(o: TOps<S>, style: FaceStyle, x: S, y: S, px: S, e: 
   const all = max(had, cheek);
   c = mix3(rgb(0.85, 0.16, 0.16), c, div(had, max(all, k(1e-3))));
   return { colour: c, cover: all, wet, lean };
+}
+
+/** The whole face as a small picture, worked out on the processor: straight (not premultiplied) sRGB with its cover as
+ * alpha, for a canvas. `width` by `height` pixels show `FACE_REACH` either way. */
+export function facePicture(p: FacePose, style: FaceStyle, ink: FaceInk<number>, width: number, height: number): Uint8ClampedArray<ArrayBuffer> {
+  const out = new Uint8ClampedArray(4 * width * height);
+  const [rx, ry] = FACE_REACH;
+  const px = (2 * rx) / width;
+  const srgb = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  const how = { cross: +(p.stroke === "cross"), tight: +(p.stroke === "tight"), rings: p.rings, tremble: p.tremble, blush: p.blush };
+  for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
+    const x = ((i + 0.5) / width) * 2 * rx - rx;
+    const side = x < 0 ? -1 : 1;
+    const f = eyePaint(NUM_T, style, Math.abs(x), ry - ((j + 0.5) / height) * 2 * ry, px, side < 0 ? p.left : p.right, { ...how, look: [side * p.look[0], p.look[1]] }, ink);
+    out.set([srgb(f.colour[0]), srgb(f.colour[1]), srgb(f.colour[2]), 255 * f.cover], 4 * (j * width + i));
+  }
+  return out;
 }

@@ -19,6 +19,17 @@ demo intro. we need the eyes as cartoon or maybe slightly realistic versions and
 - Falling base first, the face is on the heat shield, where the fire would hide any other; on a belly lander, on its belly while that glows.
 - **Shipyard**, Paint and name: None, Cartoon, Storybook, Lifelike; on its sides or its nose; the colour of its eyes; try an expression.
 
+- **From the face to its rule**: on the way down and once landed, the GM sees the name of the face ("Terrified. Why this face?"). One
+  press opens the flow at the rule its strongest feeling comes from, with the readings of that moment (`whyFace`). Beside the rules
+  is the face they give (`FlowFace.svelte`), drawn on the processor by the same few lines as on the hull. Change a number and the
+  face changes at once, before anything is adopted. The numbers are written on the flow's nodes, so they can be typed where drawn.
+- **Any flow can be tried on its own worked examples** (its tests), where no body here uses it: it used to say only "No body uses this
+  flow yet". "Change its numbers" goes to the Edit desk (`ViewContext.toEdit`).
+- **The walk**, "Ask a ship why it is frightened", is carried by the pack's `introduction`, so the start sheet offers it at the top
+  once the pack is added: land on Mars, look from outside, press the face, try the worst of a fall from orbit, make it braver.
+- The draft says "Follows" for a flow that starts at `craft.drawn` (`block_maker.rs`): the picture does read it. It said "Does not
+  reach yet", which is true of the flows the kernel works directly.
+
 A capsule's landing on the sample Earth: asleep, uneasy, startled, scared, terrified, gritted teeth, straining, asleep under its
 parachute, uneasy, overjoyed.
 

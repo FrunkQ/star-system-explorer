@@ -20,6 +20,8 @@ export interface CraftReadings {
 }
 /** How far each must move before the flow is asked again; past ten times that, an eighth of itself. */
 const STIRS: CraftReadings = { "craft.heating": 2e4, "craft.height": 5, "craft.falling_speed": 1, "craft.felt_g": 0.15, "craft.propellant_left": 0.03, "craft.arrived": 0.5, "craft.damage": 0.1 };
+/** The unit each is given in, as the kernel's units are named: what a person reads beside the number. */
+const READ_IN: Record<keyof CraftReadings, string> = { "craft.heating": "w_m2", "craft.height": "m", "craft.falling_speed": "m_s", "craft.felt_g": "one", "craft.propellant_left": "one", "craft.arrived": "one", "craft.damage": "one" };
 const READINGS = Object.keys(STIRS) as (keyof CraftReadings)[];
 
 /** Whether a craft's readings have moved enough to ask how it feels again. */
@@ -64,20 +66,21 @@ export function facesHere(packs: readonly unknown[]): FacesHere | null {
   return any && Object.keys(out.expressions).length ? out : null;
 }
 
-/** The strongest feeling's face; of two as strong, the one listed first. Null: nothing is felt enough to show. */
-export function faceFor(feelings: Readonly<Record<string, number>>, faces: Pick<FacesHere, "ladders" | "expressions">): string | null {
-  let best: { face: string; level: number } | null = null;
+/** The strongest feeling, how strong it is and its face; of two as strong, the one listed first. Null: nothing is felt enough to show. */
+export function strongest(feelings: Readonly<Record<string, number>>, faces: Pick<FacesHere, "ladders" | "expressions">): { feeling: string; level: number; face: string } | null {
+  let best: { feeling: string; level: number; face: string } | null = null;
   for (const l of faces.ladders) {
     const level = feelings[l.feeling] ?? 0;
     const step = l.steps.filter(([from, face]) => level >= from && faces.expressions[face]).at(-1);
-    if (step && level > (best?.level ?? 0)) best = { face: step[1], level };
+    if (step && level > (best?.level ?? 0)) best = { feeling: l.feeling, level, face: step[1] };
   }
-  return best?.face ?? null;
+  return best;
 }
+export const faceFor = (feelings: Readonly<Record<string, number>>, faces: Pick<FacesHere, "ladders" | "expressions">): string | null => strongest(feelings, faces)?.face ?? null;
 
 /** The kernel doors this needs (a ViewSession has them). */
 export interface MoodReader {
-  flows(): string[];
+  flows(): readonly string[];
   flowDoc(flow: string): { doc: FlowDoc } | undefined;
   derive(ref: { flow: string; inputs: Record<string, { value: number }>; start?: string; thing?: string }): Promise<{ ok: true; values: Record<string, { value: number }> } | { ok: false; message: string }>;
 }
@@ -154,10 +157,20 @@ export async function landingSpells(k: MoodReader, faces: FacesHere, readings: r
   return heldSpells(asked.map((x, i) => ({ from_s: x.t_s, face: faceFor(felt[i]!, faces) })), LANDING_HOLD_S);
 }
 
-/** The face at a second of the flight. */
-export function spellAt(spells: readonly FaceSpell[], t_s: number): string | null {
-  const on = spells.filter((s) => s.from_s <= t_s).at(-1) ?? spells[0];
-  return on?.face ?? null;
+/** The face at a second of the flight, and since when. */
+export const spellOn = (spells: readonly FaceSpell[], t_s: number): FaceSpell | null => spells.filter((s) => s.from_s <= t_s).at(-1) ?? spells[0] ?? null;
+export const spellAt = (spells: readonly FaceSpell[], t_s: number): string | null => spellOn(spells, t_s)?.face ?? null;
+
+/** The flow behind a face, asked for one moment's readings, and the rule its strongest feeling comes from: what the
+ * flow editor opens on when somebody presses the face. Null when no flow gives one. */
+export function whyFace(k: Pick<MoodReader, "flows" | "flowDoc">, faces: FacesHere, face: string | null, r: CraftReadings): { flow: string; node?: string; ref: { flow: string; inputs: Record<string, { value: number; unit: string }>; start: string } } | null {
+  const feeling = faces.ladders.find((l) => l.steps.some(([, f]) => f === face))?.feeling;
+  const flows = moodFlows(k);
+  const doc = flows.find((f) => f.publishes.some((p) => p.kind === feeling)) ?? flows[0];
+  if (!doc) return null;
+  const node = doc.publishes.find((p) => p.kind === feeling)?.from.split(".")[0];
+  const inputs = Object.fromEntries(doc.inputs.map((i) => [i.name, { value: r[i.kind as keyof CraftReadings], unit: READ_IN[i.kind as keyof CraftReadings] }]));
+  return { flow: doc.id, ...(node ? { node } : {}), ref: { flow: doc.id, inputs, start: CRAFT_DRAWN } };
 }
 
 /** What a craft in space tells: its height and how fast it nears its world, and whether something holds it. Nothing heats it there, and the campaign keeps no count of its propellant yet, so its tanks read full. */

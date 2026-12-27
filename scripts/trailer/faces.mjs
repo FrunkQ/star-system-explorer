@@ -1,0 +1,99 @@
+// Film a landing with a face (SF1): the pack added, a lander flown down to the sample Earth in True, and its face seen
+// from outside all the way, each picture a set moment of the flight so a slow computer films the same thing.
+//   node scripts/trailer/faces.mjs --out DIR [--gpu --channel chrome] [--lander capsule] [--site 0] [--size 1920x1200] [--every 1]
+// Needs the built shell (scripts/build-shell.sh). Writes DIR/frames/*.jpg, DIR/faces.json (the face, camera and figures
+// of each picture), DIR/faces.mp4 where ffmpeg is on PATH, and says what drew it.
+import "../../tests/ui/chart-first.mjs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { go, more, view } from "../../tests/ui/nav.mjs";
+import { chromium, collectErrors, serve, startAt } from "../../tests/ui/harness.mjs";
+
+const arg = (k, d) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : d);
+const out = arg("--out", null);
+if (!out) throw new Error("say where: --out DIR");
+const every = Number(arg("--every", 1));
+const [width, height] = arg("--size", "1920x1200").split("x").map(Number);
+const gpu = process.argv.includes("--gpu");
+const surface = "[data-surface]";
+const FPS = 30;
+/** The camera, from and to (shares of the film), and how many pictures. */
+const SHOTS = [["outside", 0, 0.055, 60], ["outside", 0.07, 0.36, 130], ["outside", 0.37, 0.44, 40], ["outside", 0.6, 0.66, 40], ["ground", 0.955, 0.998, 60]];
+const DOWN = 60;
+
+mkdirSync(join(out, "frames"), { recursive: true });
+const server = await serve();
+const browser = await chromium.launch({ headless: !gpu, ...(arg("--channel") ? { channel: arg("--channel") } : {}), args: gpu ? ["--force_high_performance_gpu", "--enable-unsafe-webgpu"] : [] });
+try {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+  const errors = collectErrors(page);
+  await startAt(page, server.base);
+  await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
+  await more(page, "Campaign…");
+  const od = page.getByRole("dialog", { name: "Campaign" });
+  await od.getByLabel("File", { exact: true }).setInputFiles("store-packs/ships-with-faces/pack.json");
+  await od.locator("[data-pack-check]").waitFor({ timeout: 120000 });
+  await od.getByRole("button", { name: "Add it to this campaign" }).click();
+  await od.getByText(/^Added\./).waitFor({ timeout: 120000 });
+  await od.getByRole("button", { name: "Close", exact: true }).click();
+  await go(page, "system");
+  await more(page, "Make a system");
+  const dlg = page.getByRole("dialog", { name: "Make a system" });
+  await dlg.getByRole("tab", { name: "Import a V3 save" }).click();
+  await dlg.getByRole("button", { name: "Try a sample save" }).click();
+  await dlg.getByLabel("Import report").waitFor({ timeout: 30000 });
+  await dlg.getByRole("button", { name: "Add this system to the campaign" }).click();
+  const earth = page.locator('.area-chart .body[aria-label^="Earth"]').first();
+  await earth.waitFor({ timeout: 30000 });
+  await earth.locator(".hit").click();
+  await go(page, "surface");
+  await page.locator(`${surface} [data-landmark-row^='continent']`).nth(Number(arg("--site", 0))).click({ timeout: 60000 });
+  await page.waitForSelector(`${surface}:not([data-verdict=''])`, { timeout: 30000 });
+  await page.locator(`${surface} [data-lander]`).selectOption(arg("--lander", "capsule"));
+  await page.locator("[data-land]").click();
+  await page.waitForSelector(`${surface}[data-phase='flying'][data-face]`, { timeout: 60000 });
+  const slide = (which, v) => page.locator(which).evaluate((el, x) => ((el.value = String(x)), el.dispatchEvent(new Event("input", { bubbles: true }))), v);
+  await slide("[data-film-pace]", 0);
+  await view(page, "View style", "True");
+  await page.waitForSelector(`${surface}[data-look='true']`);
+  const drawn = await page.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const x = gl?.getExtension("WEBGL_debug_renderer_info");
+    return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : null;
+  });
+  console.log("drawn by", drawn);
+  // The face's own name stays; the figures and the film's controls go.
+  await page.addStyleTag({ content: "[data-film-bar], [data-descent-log], [data-face-why] span { visibility: hidden !important }" });
+  const box = await page.locator(`${surface} canvas`).first().boundingBox();
+  const clip = { x: Math.ceil(box.x), y: Math.ceil(box.y), width: 2 * Math.floor(Math.min(box.width, width - box.x) / 2), height: 2 * Math.floor(Math.min(box.height, height - box.y) / 2) };
+  const list = [];
+  const take = async (camera) => {
+    const s = await page.locator(surface).evaluate((e) => ({ face: e.getAttribute("data-face"), now: e.getAttribute("data-film-now") ?? e.querySelector("[data-film-now]")?.getAttribute("data-film-now") ?? null }));
+    await page.screenshot({ path: join(out, "frames", `${String(list.length).padStart(5, "0")}.jpg`), type: "jpeg", quality: 95, clip, timeout: 60000 });
+    list.push({ camera, face: s.face, now: s.now && JSON.parse(s.now) });
+  };
+  for (const [camera, a, b, n] of SHOTS) {
+    await page.locator(`[data-film-view=${camera}]`).evaluate((e) => e.click());
+    for (let i = 0; i < n; i += every) {
+      await slide("[data-film-at]", a + ((b - a) * i) / n);
+      await page.waitForTimeout(i ? 60 * every : 2500);
+      await take(camera);
+    }
+  }
+  await page.locator("[data-skip]").evaluate((e) => e.click());
+  await page.waitForSelector(`${surface}[data-phase='down']`, { timeout: 60000 });
+  await page.waitForTimeout(4000);
+  for (let i = 0; i < DOWN; i += every) (await page.waitForTimeout(40 * every), await take("down"));
+  writeFileSync(join(out, "faces.json"), JSON.stringify({ drawn, errors, frames: list }, null, 1));
+  console.log(`${list.length} pictures: ${list.map((x) => x.face).filter((f, i, a) => f !== a[i - 1]).join(", ")}`);
+  if (errors.length) console.log("page errors:", errors.join(" | "));
+} finally {
+  await browser.close();
+  server.kill();
+}
+try {
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(FPS / every), "-i", join(out, "frames", "%05d.jpg"), "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "-movflags", "+faststart", join(out, "faces.mp4")]);
+} catch (e) {
+  console.log("no film cut, the pictures are there:", String(e).slice(0, 120));
+}

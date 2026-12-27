@@ -189,6 +189,7 @@ glad.joy sleep.joy
 in.damage hurt.damage
 hurt.hurt sleep.hurt"""
     nodes = {"heat": "heat_fright", "ground": "ground_fright", "fright": "worst_fright", "strain": "strain", "tired": "weariness", "glad": "joy", "hurt": "hurt", "sleep": "sleep"}
+    settings = {b["id"].split(".")[-1]: {p["param"]: p["default"] for p in b["params"]} for b in BLOCKS}
     out = {"fright": "fright.fright", "strain": "strain.strain", "weariness": "tired.weariness", "joy": "glad.joy", "sleep": "sleep.sleep", "hurt": "hurt.hurt"}
     return {
         "format": "sse.flow/1",
@@ -197,7 +198,8 @@ hurt.hurt sleep.hurt"""
         "hook": "craft.mood",
         "starts": ["craft.drawn"],
         "inputs": [{"name": k.split(".")[1], "kind": k} for k in READINGS],
-        "nodes": [{"id": k, "atom": f"{FAMILY}.{v}"} for k, v in nodes.items()],
+        # Its settings are written on the flow, so each can be turned right where the flow is drawn.
+        "nodes": [{"id": k, "atom": f"{FAMILY}.{v}", **({"params": settings[v]} if settings[v] else {})} for k, v in nodes.items()],
         "wires": [dict(zip(("from", "to"), w.split())) for w in wires.splitlines()],
         "publishes": [{"kind": f"feeling.{k}", "from": v} for k, v in out.items()],
         "tests": [
@@ -229,6 +231,56 @@ It is also a gentle first look at a physics flow. Open "How a ship feels" in the
 A face never changes where a ship goes or what it weighs. Pick one of three styles for any ship you build in the Shipyard, under Paint and name."""
 
 
+def walk():
+    """The first look at a flow, on the real app: from a landing, through the face, to the rule behind it and one number of it."""
+
+    def step(id, caption, css, turn, done, **more):
+        return {"id": id, "caption": caption, "target": {"css": css}, "turn": f"Your turn: {turn}", "done": done, **more}
+
+    worst = next(t["name"] for t in flow()["tests"] if "terrified" in t["name"])
+    return {
+        "schema": "sse.guide/1",
+        "id": "why-this-face",
+        "title": "Ask a ship why it is frightened",
+        "summary": "Land a ship with a face, open the rules behind the face, and change one",
+        "opens": {"door": "sol"},
+        "needs": ["sol"],
+        "steps": [
+            step("menu", "Ships here have feelings. Take one down to Mars and see what it makes of it.", "[data-address$=\"sys:sol/body:mars\"]",
+                 "right-click Mars.", {"shows": "[data-action=\"land\"]"}, gesture="menu"),
+            step("land", "Land picks a spot to go down to.", "[data-action=\"land\"]", "press Land on Mars.", {"screen": "surface"}),
+            step("open-card", "On a phone the landmarks wait behind this name, so the map has the screen.", "[data-panel-tab]",
+                 "press Where to land.", {"shows": "[data-info-panel]"}, size="phone"),
+            step("site", "Any spot will do.", "[data-landmark-row]", "pick a landmark.", {"shows": "[data-land]"}),
+            step("go", "Then go down. Its face follows its real readings: heat, height, speed, weight and propellant.", "[data-land]",
+                 "press Land.", {"shows": "[data-face-why]"}),
+            step("outside", "The film cuts between views. Outside looks back at the ship, so you can see its eyes.", "[data-film-view=\"outside\"]",
+                 "press Outside.", {"pressed": True}),
+            step("why", "This is how it feels right now. Behind the face is a flow: readings go in, a rule each says how it feels, and the strongest feeling wins.",
+                 "[data-face-why]", "press its face.", {"screen": "physics"}),
+            step("moment", "The same rules can be tried on any moment. The worst of a fall from orbit is a good one.", "[data-flow-example]",
+                 f"choose \"{worst}\".", {"shows": "[data-flow-face=\"terrified\"]"}),
+            step("change", "Every number in a rule is yours to change. The Edit desk is where that is done.", "[data-change-rules]",
+                 "press Change its numbers.", {"shows": "input#p-heat-full"}),
+            step("brave", "This is the heat at which it is terrified. Make it a braver ship.", "input#p-heat-full",
+                 "type 8000000 and press Enter.", {"shows": "[data-face-changed]"}),
+        ],
+        "end": "One number, and it grits its teeth instead. Say you mean it and adopt the draft, and every ship with a face is that brave; the climate, the stars and the weather are flows just like this one.",
+    }
+
+
+INTRODUCTION = {
+    "headline": "Ships with faces: your first physics flow",
+    "what": "Eyes on your ships, and faces that follow what is really happening to them. Press a face to open the few plain rules behind it.",
+    "how": [
+        "Land any ship and watch its face on the way down.",
+        "Press its face to see the rule that gave it, with the numbers of that moment.",
+        "Change a number, and the face beside the rules changes at once.",
+        "In the Shipyard, Paint and name puts a face on a ship of your own.",
+    ],
+}
+
+
 def front(style, **more):
     return {"style": style, "where": "front", **more}
 
@@ -251,6 +303,7 @@ def pack():
             "flows": [flow()],
             "other": {
                 "about": {"label": "Ships with faces", "title": "Ships with faces", "text": ABOUT, "fictional": True, "note": "Written by scripts/build-ships-with-faces-pack.py."},
+                "introduction": {**INTRODUCTION, "walk": walk()},
                 "credits": [
                     "Inspired by u/tengam15's Big Chart O' Expressions on Reddit. The faces here are our own, drawn from numbers; nothing of the chart is copied.",
                 ],

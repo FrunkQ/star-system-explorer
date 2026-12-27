@@ -2198,7 +2198,8 @@ impl Kernel {
                 })
             };
             let before = below.map(|b| compile(b, &base_boxes, &cx)).transpose()?;
-            let after = compile(flows.get(&flow).unwrap_or(b), &all, &cx_after)?;
+            let after_doc = flows.get(&flow).unwrap_or(b);
+            let after = compile(after_doc, &all, &cx_after)?;
             if wants(&after, Some(spec), given) {
                 continue;
             }
@@ -2221,6 +2222,13 @@ impl Kernel {
             let reach = |k: &str| {
                 if below.is_none() {
                     "Your own quantity: shown on the card of each thing it starts for".into()
+                } else if after_doc
+                    .starts
+                    .iter()
+                    .any(|s| s.at == sse_physics::starts::CRAFT_DRAWN)
+                {
+                    // SF1: the picture reads this flow itself, each time.
+                    "Follows: every craft with a face is drawn from it".into()
                 } else if edited || through.is_empty() {
                     reach_of(k)
                 } else {

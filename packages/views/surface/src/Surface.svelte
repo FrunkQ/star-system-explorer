@@ -26,7 +26,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { designRefOf, facesHere, landingReadings, landingSpells, spellAt, type LandingFace, type MoodReader } from "../../../ui-contract/src/index.ts";
+  import { designRefOf, facesHere, landingReadings, landingSpells, spellOn, whyFace, type FaceSpell, type LandingFace, type MoodReader } from "../../../ui-contract/src/index.ts";
   import { CALM, facePlaces, FacePlay, faceWorn, poseOf, type FaceWear, type LanderFace, type PoseData } from "../../../renderer/src/index.ts";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
   import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, showerOver, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, lookOf, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf } from "../../../renderer/src/index.ts";
@@ -1237,12 +1237,23 @@
   });
   let facePlay = new FacePlay("lander");
   let faceShown = $state("");
+  /** The stretch of the way down the face now worn belongs to. */
+  let faceSpell: FaceSpell | null = null;
   /** The expression it wears now, on its hull; the last of the flight once it is down. */
   function feelNow(now: number) {
     if (!faceOn || !gpu) return void (faceShown && (faceShown = ""));
-    const on = spellAt(landerFace!.spells, phase === "down" ? Infinity : flyT);
+    const on = (faceSpell = spellOn(landerFace!.spells, phase === "down" ? Infinity : flyT))?.face ?? null;
     if ((on ?? "calm") !== faceShown) faceShown = on ?? "calm";
     gpu.feelLander(facePlay.at((on ? facePoses.get(on) : undefined) ?? CALM, now / 1000, reducedMotion()));
+  }
+  /** From the face to the flow behind it, with the readings that gave it. */
+  function openFace() {
+    const ask = plan && ctx && facePack;
+    if (!ask) return;
+    const from_s = faceSpell?.from_s ?? 0;
+    const at = landingReadings(plan!, flightTel).reduce((a, b) => (Math.abs(b.t_s - from_s) < Math.abs(a.t_s - from_s) ? b : a));
+    const why = whyFace(ctx!.session, facePack!, faceSpell?.face ?? null, at.r);
+    if (why) ctx!.workspace.openFlow(why.flow, { node: why.node, ref: why.ref, label: `your ship, ${fmtT(at.t_s)} into its landing` });
   }
   const landerShip = $derived.by<LanderShip | null>(() => {
     const m = JSON.parse(modelText) as { ship: DesignShip; needs: ShipNeeds | null; style: string; seed?: number; overrides?: DesignOverrides; build?: BuildRecipe; states?: ShipState[]; look?: Livery } | null;
@@ -3567,6 +3578,9 @@
           <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPlacesHere, ...madeHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
         </div>
       {/if}
+      {#if faceShown && facePack && !watching && (phase === "flying" || phase === "down") && el("landing")}
+        <button class="feels" onclick={openFace} title="Open the rules that give your ship this face" data-face-why={faceShown}>{facePack.expressions[faceShown]?.label ?? "Calm"}<span>Why this face?</span></button>
+      {/if}
       {#if phase === "flying" && plan}
         {#if el("landing")}
           <!-- The figures of this moment and the last thing that happened; the whole log is in the card. -->
@@ -3888,6 +3902,27 @@
   }
   .map-layer :global([data-surface-map]) {
     pointer-events: auto;
+  }
+  .feels {
+    position: absolute;
+    left: 50%;
+    top: 8px;
+    transform: translateX(-50%);
+    display: grid;
+    min-height: 44px;
+    padding: 4px 16px;
+    border: var(--sse-line) solid var(--sse-ink);
+    background: color-mix(in srgb, var(--sse-ground) 80%, transparent);
+    color: var(--sse-ink);
+    font-family: var(--sse-font-display);
+    font-size: 1.2em;
+    line-height: 1.15;
+    cursor: pointer;
+  }
+  .feels span {
+    font-family: var(--sse-font-body, inherit);
+    font-size: 0.65em;
+    text-decoration: underline;
   }
   .log {
     position: absolute;

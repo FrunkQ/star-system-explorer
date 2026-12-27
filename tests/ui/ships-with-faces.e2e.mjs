@@ -1,8 +1,10 @@
 // SF1: ships that wear a face, in a real browser against the built shell (scripts/build-shell.sh first). The pack is
 // added as a file; a capsule is landed on the sample Earth and its face follows its readings all the way down, on the
-// GM's own seat, and is gone when the pack is not there. Usage: node tests/ui/ships-with-faces.e2e.mjs [--screens DIR]
+// GM's own seat. Then the pack's own walk is played to its end: from the face, in one press, to the rule behind it, where
+// changing one number changes the face. Usage: node tests/ui/ships-with-faces.e2e.mjs [--screens DIR]
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { go, more } from "./nav.mjs";
 import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness.mjs";
 
@@ -63,6 +65,28 @@ try {
   await page.waitForSelector(`${surface}[data-phase='down']`, { timeout: 60000 });
   await page.waitForFunction(() => ["content", "happy", "overjoyed", "dizzy", "dead"].includes(document.querySelector("[data-surface]")?.getAttribute("data-face") ?? ""), null, { timeout: 30000 });
   await shot(page, "down");
+
+  // The pack's walk, which this campaign now offers: each step's control is the one the walk points at.
+  const { walk } = JSON.parse(readFileSync("store-packs/ships-with-faces/pack.json", "utf8")).provides.other.introduction;
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.locator("[data-more-start]").click();
+  await shot(page, "offered");
+  await page.locator(`[data-pack-walk="${walk.id}"]`).click();
+  for (const s of walk.steps.filter((x) => x.size !== "phone")) {
+    await page.waitForSelector(`[data-walk-step="${s.id}"]`, { timeout: 60000 }).catch(() => assert.fail(`the walk never reached step ${s.id}`));
+    const t = page.locator("[data-walk-target]").first();
+    await t.waitFor({ timeout: 60000 }).catch(() => assert.fail(`step ${s.id} found no control on the page`));
+    await shot(page, `walk-${s.id}`);
+    if (s.id === "moment") await t.selectOption({ label: /"(.*)"/.exec(s.turn)[1] });
+    else if (s.id === "brave") (await t.fill(/type (\d+)/.exec(s.turn)[1]), await t.press("Enter"));
+    else await t.click({ button: s.gesture === "menu" ? "right" : "left" });
+  }
+  await page.waitForSelector('[data-walk-step="end"]', { timeout: 60000 }).catch(() => assert.fail("the last step never finished"));
+  const face = await page.locator("[data-flow-face]").getAttribute("data-flow-face");
+  console.log(`terrified, until one number is changed: ${face}`);
+  assert.notEqual(face, "terrified", "the braver ship is no longer terrified");
+  await shot(page, "walk-end");
+  assert.match(await page.locator('[aria-label="Before and with it"] [data-kind="feeling.fright"]').innerText(), /Follows/i, "the draft says the faces follow it");
   assert.deepEqual(errors, []);
   await browser.close();
   console.log("ships with faces: ok");
