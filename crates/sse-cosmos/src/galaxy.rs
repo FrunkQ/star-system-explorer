@@ -6,8 +6,9 @@
 //! - Gas supply = baryon fraction x halo growth x an efficiency that is zero
 //!   below the reionisation filtering mass after reionisation (Gnedin 2000)
 //!   and falls in hot haloes above about 1e12 solar masses.
-//! - Star formation = gas / depletion time, t_dep = t0 (1+z)^-k (Tacconi et
-//!   al. 2018 find depletion times fall towards the past).
+//! - Star formation where the disc's gas is dense: gas lands where its own
+//!   turning holds it and makes stars by the rings' law (`landing`, AM2), so
+//!   how fast a galaxy uses its gas up, and how wide its disc is, follow.
 //! - Preventive feedback: small haloes heat their surroundings so less gas
 //!   falls in at all (Dave, Finlator and Oppenheimer 2012), which lets small
 //!   galaxies stay metal-rich enough while staying small.
@@ -46,12 +47,6 @@ pub struct GalaxyParams {
     /// Hot-halo suppression of cooling: 1 / (1 + (M_h / M_hot)^k).
     pub hot_mass: f64,
     pub hot_slope: f64,
-    pub depletion_gyr: f64,
-    pub depletion_z_slope: f64,
-    /// Small galaxies are atomic-gas dominated and slow to form stars:
-    /// t_dep times (v_c / v_dep)^-k below v_dep (Leroy et al. 2008; Huang et al. 2012).
-    pub depletion_v: f64,
-    pub depletion_v_slope: f64,
     /// Preventive feedback: inflow times 1 / (1 + (v_c / v_prev)^-k) (Dave, Finlator and Oppenheimer 2012).
     pub prevent_v: f64,
     pub prevent_slope: f64,
@@ -96,8 +91,6 @@ pub struct GalaxyParams {
     pub quench_black_hole: f64,
     /// A galaxy counts as quenched below this specific star formation rate, per year.
     pub quenched_ssfr: f64,
-    /// Disc scale length = f (spin / sqrt 2) R_vir.
-    pub disc_factor: f64,
     /// Bar instability below this Efstathiou-Lake-Negroponte value.
     pub bar_threshold: f64,
     /// Steps between stored history points.
@@ -124,10 +117,6 @@ impl Default for GalaxyParams {
             filtering_mass: 1.0e9,
             hot_mass: 5.0e11,
             hot_slope: 2.0,
-            depletion_gyr: 1.5,
-            depletion_z_slope: 1.0,
-            depletion_v: 150.0,
-            depletion_v_slope: 1.5,
             prevent_v: 60.0,
             prevent_slope: 3.0,
             eta_v: 200.0,
@@ -148,7 +137,6 @@ impl Default for GalaxyParams {
             quench_halo_slope: 2.0,
             quench_black_hole: 3.0e7,
             quenched_ssfr: 1.0e-11,
-            disc_factor: 0.6,
             bar_threshold: 1.1,
             history_every: 5,
             structure: Default::default(),
@@ -202,6 +190,13 @@ pub struct Galaxy {
     /// that is earlier wind material falling back (enriched).
     pub inflow: Vec<f64>,
     pub returned: Vec<f64>,
+    /// AM2: how wide the disc is (scale length, kpc) that each step's new gas
+    /// lands in, and what falls back; and the rings' unit of length, which is
+    /// the halo's and so no edit's.
+    #[serde(default, skip_serializing)]
+    pub landed_kpc: Vec<[f64; 2]>,
+    #[serde(default, skip_serializing)]
+    pub ring_unit_kpc: f64,
     pub step_gyr: f64,
     pub t_start_gyr: f64,
     /// DM4: the circular speed now, (r kpc, v km/s) on log-spaced radii
@@ -386,6 +381,8 @@ pub fn evolve_feeding(
     let mut arm_discs = vec![];
     let mut inflow_steps = vec![];
     let mut returned_steps = vec![];
+    let mut landed = vec![];
+    let mut ring_unit = 0.0;
     let mut agn = vec![];
     let mergers = if feed.is_some() {
         let mut inked: Vec<(f64, f64)> = edits
@@ -440,7 +437,9 @@ pub fn evolve_feeding(
         let mh = halo.mass_at(z);
         let dmh = (halo.mass_at(1.0 / a1 - 1.0) - mh).max(0.0);
         let (r_vir, v_c) = p.virial(c, mh, a);
-        let each = turns.map_or(m::sqrt(2.0) * halo.spin * r_vir * v_c, |f| f(t));
+        // Grown on its own: a halo of one spin holds turning as its mass to the
+        // 5/3, so what falls in last turns 5/3 of what the whole does.
+        let each = turns.map_or(5.0 / 3.0 * m::sqrt(2.0) * halo.spin * r_vir * v_c, |f| f(t));
         let hot = 1.0 / (1.0 + m::pow(mh / p.hot_mass, p.hot_slope));
         let mut eps = hot;
         eps /= 1.0 + m::pow(v_c / p.prevent_v, -p.prevent_slope);
@@ -605,6 +604,12 @@ pub fn evolve_feeding(
         let quenched = stars > 0.0 && sfr_gyr / 1.0e9 < p.quenched_ssfr * stars;
         inflow_steps.push(inflow + fed_inflow);
         returned_steps.push(back);
+        let wide = |each: f64| (each / (2.0 * v_c.max(1.0))).max(1.0e-3);
+        landed.push([
+            wide(each),
+            wide(if back > 0.0 { back_turn / back } else { each }),
+        ]);
+        ring_unit = halo.spin * r_vir / m::sqrt(2.0);
         // The state is the galaxy at the END of the step, after this step's
         // mergers and bursts, so it carries the end's time, redshift and halo
         // (re-roll fault F3: it was stamped with the step's start, so an
@@ -668,6 +673,8 @@ pub fn evolve_feeding(
         active_nuclei: agn,
         inflow: inflow_steps,
         returned: returned_steps,
+        landed_kpc: landed,
+        ring_unit_kpc: ring_unit,
         step_gyr: dt,
         t_start_gyr: t0,
         rotation,

@@ -45,23 +45,8 @@ fn setup() -> Setup {
 
 fn grow(s: &Setup, edits: &[Edit]) -> (Galaxy, Disc) {
     let g = galaxy::evolve_with(&s.c, &s.cp.galaxy, &s.halo, edits);
-    let base = galaxy::evolve(&s.c, &s.cp.galaxy, &s.halo);
-    let clock = crate::rings::inflow_clock(&base, &s.cp.rings);
     let addr: Address = s.halo.address.parse().unwrap();
-    let d = crate::rings::evolve_clocked(
-        &g,
-        &s.cp.galaxy,
-        &s.cp.rings,
-        Seed::from_text("g6"),
-        &addr,
-        Some(clock),
-    );
-    if edits.is_empty() {
-        assert_eq!(
-            d,
-            crate::rings::evolve(&g, &s.cp.galaxy, &s.cp.rings, Seed::from_text("g6"), &addr)
-        );
-    }
+    let d = crate::rings::evolve(&g, &s.cp.galaxy, &s.cp.rings, Seed::from_text("g6"), &addr);
     (g, d)
 }
 

@@ -4,9 +4,9 @@
 //! disc scale length), classic multi-zone chemical evolution with no
 //! particles (Matteucci and Francois 1989; Chiappini et al. 1997, 2001).
 //! Per ring, per step (default 50 Myr, five galaxy steps):
-//! - infall: the galaxy's inflow shared out with weights
-//!   area x exp(-R/R_d) x exp(-t/tau(R)) / tau(R), tau growing with radius
-//!   (inside-out; Chiappini et al. 2001 use tau = 1.033 R/kpc - 1.267 Gyr);
+//! - infall: each step's gas lands as an exponential disc as wide as its own
+//!   turning holds it (`landing`, AM2), so discs grow inside out because later
+//!   gas turns more;
 //!   infall is primordial except for the share that is earlier wind
 //!   material falling back, which carries the disc's mean abundances;
 //! - star formation: Kennicutt-Schmidt, Sigma_SFR = A Sigma_gas^1.4
@@ -49,15 +49,12 @@ pub const K40: usize = 5;
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct RingParams {
     pub rings: u32,
-    /// Inner and outer ring edges, in disc scale lengths.
+    /// Inner and outer ring edges, in the scale length a disc holding its
+    /// halo's spin would have.
     pub inner_rd: f64,
     pub outer_rd: f64,
     /// Galaxy steps per ring step.
     pub every: u32,
-    /// Inside-out infall: tau = tau0 + tau1 (R / R_d), floored at tau_min (Gyr).
-    pub tau0_gyr: f64,
-    pub tau1_gyr: f64,
-    pub tau_min_gyr: f64,
     /// Kennicutt-Schmidt: A (solar masses per year per kpc^2 at 1 solar mass per pc^2) and n.
     pub ks_a: f64,
     pub ks_n: f64,
@@ -102,13 +99,9 @@ impl Default for RingParams {
     fn default() -> Self {
         RingParams {
             rings: 24,
-            inner_rd: 0.1,
+            inner_rd: 0.06,
             outer_rd: 8.0,
             every: 5,
-            // Chiappini et al. 2001 in units of the Milky Way's R_d = 2.6 kpc.
-            tau0_gyr: -1.267,
-            tau1_gyr: 2.686,
-            tau_min_gyr: 0.5,
             ks_a: 2.5e-4,
             ks_n: 1.4,
             threshold: 4.0,
@@ -266,44 +259,18 @@ pub fn evolve(
     seed: Seed,
     address: &Address,
 ) -> Disc {
-    evolve_clocked(gal, gp, p, seed, address, None)
-}
-
-/// The inside-out clock's total: all the gas a galaxy takes in over its life.
-/// An edited history keeps the unedited galaxy's clock (`evolve_clocked`), so
-/// the rings before an edit are bit-identical; with its own total, a later
-/// change in inflow would reshape the whole inside-out profile back to the start.
-pub fn inflow_clock(gal: &Galaxy, p: &RingParams) -> f64 {
-    let every = p.every.max(1) as usize;
-    let n = gal.inflow.len() / every;
-    gal.inflow[..n * every].iter().sum::<f64>().max(1.0e-30)
-}
-
-/// `evolve` with the inside-out clock's total given (None: the galaxy's own).
-pub fn evolve_clocked(
-    gal: &Galaxy,
-    gp: &GalaxyParams,
-    p: &RingParams,
-    seed: Seed,
-    address: &Address,
-    clock_total: Option<f64>,
-) -> Disc {
     let every = p.every.max(1) as usize;
     let n = gal.inflow.len() / every;
     let dt = gal.step_gyr * every as f64;
-    let rd = gal.now.disc_kpc.max(0.1);
+    let unit = gal.ring_unit_kpc.max(0.1);
     let nr = p.rings.max(1) as usize;
     let edges: Vec<f64> = (0..=nr)
-        .map(|i| rd * p.inner_rd * m::pow(p.outer_rd / p.inner_rd, i as f64 / nr as f64))
+        .map(|i| unit * p.inner_rd * m::pow(p.outer_rd / p.inner_rd, i as f64 / nr as f64))
         .collect();
     let mid: Vec<f64> = (0..nr).map(|i| m::sqrt(edges[i] * edges[i + 1])).collect();
     // Area in pc^2 (for densities) and the infall profile weights.
     let area: Vec<f64> = (0..nr)
         .map(|i| m::PI * (edges[i + 1] * edges[i + 1] - edges[i] * edges[i]) * 1.0e6)
-        .collect();
-    let tau: Vec<f64> = mid
-        .iter()
-        .map(|r| (p.tau0_gyr + p.tau1_gyr * r / rd).max(p.tau_min_gyr))
         .collect();
     let ia_w = dtd_weights(p.ia_min_gyr, 13.8, dt, n);
     let agb_w = dtd_weights(p.agb_min_gyr, 13.8, dt, n);
@@ -325,9 +292,6 @@ pub fn evolve_clocked(
     let mut feh_hist = vec![vec![]; nr];
     let mut states: Vec<Vec<RingState>> = vec![Vec::with_capacity(n); nr];
     let mut stars_so_far = vec![0.0f64; nr];
-    let total: f64 = clock_total.unwrap_or_else(|| inflow_clock(gal, p));
-    let span = dt * n as f64;
-    let mut cum = 0.0;
     for k in 0..n {
         let hist =
             &gal.history[(k * every / gp.history_every.max(1) as usize).min(gal.history.len() - 1)];
@@ -342,25 +306,33 @@ pub fn evolve_clocked(
                 mean[g] = units.iter().map(|u| u[g]).sum::<f64>() / gsum;
             }
         }
-        // Inside-out in the galaxy's own clock: x = share of all inflow so far, so a
-        // ring with tau has received (1 - e^(-x/x_i)) / (1 - e^(-1/x_i)) of its total.
-        let x0 = cum / total;
-        cum += inflow;
-        let x1 = cum / total;
-        let wts: Vec<f64> = (0..nr)
-            .map(|i| {
-                let xi = tau[i] / span;
-                let f = |x: f64| (1.0 - m::exp(-x / xi)) / (1.0 - m::exp(-1.0 / xi));
-                area[i] * m::exp(-mid[i] / rd) * (f(x1) - f(x0))
-            })
-            .collect();
-        let wsum: f64 = wts.iter().sum();
+        // Each step's gas lies as wide as its own turning holds it (`landing`).
+        let mut adds = vec![0.0f64; nr];
+        for q in k * every..(k + 1) * every {
+            let [new, back] = gal.landed_kpc[q];
+            for (msun, wide) in [
+                (gal.inflow[q] - gal.returned[q], new),
+                (gal.returned[q], back),
+            ] {
+                if msun <= 0.0 {
+                    continue;
+                }
+                let inside = |r: f64| 1.0 - (1.0 + r / wide) * m::exp(-r / wide);
+                let mut low = 0.0;
+                for (i, a) in adds.iter_mut().enumerate() {
+                    let high = if i + 1 == nr {
+                        1.0
+                    } else {
+                        inside(edges[i + 1])
+                    };
+                    *a += msun * (high - low);
+                    low = high;
+                }
+            }
+        }
+        let rd = hist.disc_kpc.max(0.1);
         for i in 0..nr {
-            let add = if wsum > 0.0 {
-                inflow * wts[i] / wsum
-            } else {
-                0.0
-            };
+            let add = adds[i];
             gas[i] += add;
             if inflow > 0.0 {
                 for g in 0..6 {
