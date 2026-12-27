@@ -3132,7 +3132,7 @@ impl Kernel {
         check_fact(facts, &edit.field, &v)?;
         let set = BTreeMap::from([(a, BTreeMap::from([(edit.field.clone(), v)]))]);
         let t = UniverseTime::seconds(edit.occurred_at_s);
-        author::seal(EventBody {
+        let mut body = EventBody {
             evidence: author::evidence(edit.impossible),
             ..author_event(
                 kinds::AUTHORED_SET,
@@ -3141,7 +3141,9 @@ impl Kernel {
                 set,
                 Publisher::new("gm", "edit", "1"),
             )
-        })
+        };
+        motion::hand_over(&u.chronicle, &mut body, edit.occurred_at_s);
+        author::seal(body)
     }
 
     /// `withdraw` and `restore`: the authored `withdrawn` mark on one
@@ -3275,13 +3277,15 @@ impl Kernel {
         hosts_ok(&latest.facts, &set).map_err(|m| err("bad_host", m))?;
         let t = UniverseTime::seconds(at_s);
         let subject: Vec<Address> = set.keys().cloned().collect();
-        let ev = author::seal(author_event(
+        let mut body = author_event(
             kinds::AUTHORED_SET,
             t,
             u.chronicle.next_stamp(),
             set,
             Publisher::new("gm", "withdraw", "1"),
-        ))?;
+        );
+        motion::hand_over(&u.chronicle, &mut body, at_s);
+        let ev = author::seal(body)?;
         let id = u
             .chronicle
             .append(ev)

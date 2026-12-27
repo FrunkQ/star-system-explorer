@@ -1071,6 +1071,7 @@ impl Kernel {
         } else {
             author::evidence(impossible)
         };
+        motion::hand_over(&u.chronicle, &mut body, occurred_at_s);
         let ev = author::seal(body)?;
         let id = u
             .chronicle

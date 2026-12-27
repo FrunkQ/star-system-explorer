@@ -796,6 +796,7 @@ crates/sse-kernel/src/features.rs plumbing 3
 crates/sse-kernel/src/galaxy_light.rs plumbing 10
 crates/sse-kernel/src/galaxy_spin.rs plumbing 1 grew 2026-12-27: reads the kept books and runs their flow; the laws are blocks
 crates/sse-kernel/src/living.rs plumbing 1
+crates/sse-kernel/src/orbits.rs plumbing 1 grew 2026-12-27: the direction of a place on an ellipse, read off its two axes (geometry)
 crates/sse-kernel/src/survey.rs plumbing 1
 crates/sse-nav/src/build.rs plumbing 1
 crates/sse-nav/src/descent.rs plumbing 1

@@ -346,6 +346,121 @@ fn catalogued_sol_reads_its_measured_fields() {
     assert_eq!(earth["glance"]["field"], "measured", "{earth}");
 }
 
+/// A measured planet's orbit set by hand (27 Dec 2026). Mars follows its
+/// published series, so an edit was stored and never seen. Now each orbit
+/// value set by hand ends the series on its date: before it Mars is where the
+/// series has it, to the metre; from it on Mars keeps the values set, and the
+/// rest of its orbit as the series had it that day; Undo (the old value put
+/// back) gives the series back at every date.
+#[test]
+fn an_orbit_set_by_hand_takes_over_from_the_measured_one() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let facts = r["facts"].as_object().unwrap();
+    let mars = facts
+        .iter()
+        .find(|(_, f)| f["name"] == "Mars")
+        .map(|(a, _)| a.clone())
+        .unwrap();
+    let year = 31_557_600_i64;
+    let t = crate::clock::present_s() + 27 * year;
+    let times = [t - year, t - 1, t, t + year];
+    let later = t + 3600;
+    let place_at = |k: &mut crate::Kernel, times: [i64; 4]| {
+        let p = send(
+            k,
+            serde_json::json!({"op":"orbits_at","system":SOL,"at_s":times}),
+        );
+        p["bodies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|b| b["address"] == mars.as_str())
+            .unwrap()
+            .clone()
+    };
+    let place = |k: &mut crate::Kernel| place_at(k, times);
+    let r_of = |b: &serde_json::Value, i: usize| -> [f64; 3] {
+        [0, 1, 2].map(|j| b["at"][i]["r_m"][j].as_f64().unwrap())
+    };
+    let gap = |a: [f64; 3], b: [f64; 3]| {
+        let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+        sse_core::math::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+    };
+    let published = place(&mut k);
+    assert_eq!(published["phase_source"], "measured");
+    let au = sse_core::quantity::consts::AU;
+    let set = |k: &mut crate::Kernel, field: &str, v: &serde_json::Value, at: i64| {
+        let r = send(
+            k,
+            serde_json::json!({"op":"set_authored","edit":{"address":mars,"field":field,"value":v,"occurred_at_s":at}}),
+        );
+        assert_eq!(r["type"], "authored", "{r}");
+    };
+    for (field, v) in [
+        ("orbit.semi_major_axis", serde_json::json!(1.8 * au)),
+        ("orbit.eccentricity", serde_json::json!(0.4)),
+        ("orbit.inclination", serde_json::json!(1.0)),
+        ("orbit.ascending_node", serde_json::json!(3.0)),
+        ("orbit.argument_of_periapsis", serde_json::json!(1.0)),
+        ("orbit.mean_anomaly_at_epoch", serde_json::json!(1.0)),
+    ] {
+        let was = facts[&mars].get(field).cloned().unwrap_or_default();
+        set(&mut k, field, &v, t);
+        let by_hand = place(&mut k);
+        for i in [0, 1] {
+            assert_eq!(by_hand["at"][i], published["at"][i], "{field}, before");
+        }
+        assert!(
+            gap(r_of(&by_hand, 2), r_of(&published, 2)) > 0.02 * au,
+            "{field}: Mars is still where the series has it"
+        );
+        assert!(by_hand["at"][2]["motion"].is_null(), "{field}");
+        set(&mut k, field, &was, t + 60);
+        assert_eq!(place(&mut k), published, "{field}: Undo");
+    }
+    // What was not set carries on: a lean changed by a hair's breadth leaves
+    // Mars on its way (its stated size and stretch are means, so within 1%).
+    set(
+        &mut k,
+        "orbit.inclination",
+        &serde_json::json!(0.032_28),
+        later,
+    );
+    let from_later = [later - year, later - 1, later, later + year];
+    let nudged = place_at(&mut k, from_later);
+    assert!(nudged["at"][2]["motion"].is_null(), "{nudged}");
+    assert!(gap(r_of(&nudged, 2), r_of(&published, 2)) < 0.02 * au);
+    let past = |b: &serde_json::Value| b["at"][2]["past_closest_rad"].as_f64().unwrap();
+    assert!((past(&nudged) - past(&published)).abs() < 0.03);
+    // The dial's own edit: half way round is the farthest point.
+    let n = sse_core::math::TAU / nudged["period_s"].as_f64().unwrap();
+    let m0 = (sse_core::math::PI - n * later as f64).rem_euclid(sse_core::math::TAU);
+    set(
+        &mut k,
+        "orbit.mean_anomaly_at_epoch",
+        &serde_json::json!(m0),
+        later,
+    );
+    let far = place_at(&mut k, from_later);
+    // (A phase from the universe's beginning is good to about 1e-5.)
+    assert!(
+        (past(&far) - sse_core::math::PI).abs() < 1e-4,
+        "{}",
+        past(&far)
+    );
+    let r = gap(r_of(&far, 2), [0.0; 3]);
+    let (a, e) = (
+        facts[&mars]["orbit.semi_major_axis"].as_f64().unwrap(),
+        facts[&mars]["orbit.eccentricity"].as_f64().unwrap(),
+    );
+    // (It goes round the barycentre of the Sun and the inner planets.)
+    assert!((r / (a * (1.0 + e)) - 1.0).abs() < 1e-5, "{r}");
+}
+
 /// A world with no catalogued temperature (the Moon: NSSDCA prints only a
 /// range) sits at its equilibrium temperature from its own Bond albedo.
 #[test]
