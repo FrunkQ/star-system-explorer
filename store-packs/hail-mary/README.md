@@ -6,6 +6,7 @@ Free fan content (Alex, 19 and 20 Dec 2026; ruling row `handover/decisions/0020-
 - **Star systems** (`systems`, opened from Make a system, "From your packs"): Tau Ceti with Adrian, the three other worlds once claimed there, ALMA's belt of debris, and an ice giant of ours, Shepherd, that would keep the belt's inner edge clean; 40 Eridani with Erid, the book's Threeworld, and Planet Two and Planet Four, ours. An invented world is light enough, and far enough out, not to have been seen, and the kernel's own checks say each system lasts. Earth's home is the Solar System pack (`requires`: `sse.base-sol`). A figure the book does not give is worked out from the ones it does, or is ours and says so in its source.
 - **Living layers** (`weather_blooms`): Taumoeba (green) and Astrophage (dark red) hang in Adrian's air as coloured, patchy layers. Any pack can add its own.
 - **Ships**: the Hail Mary, the Blip-A, the two docked, and the beetle (one design, flown four times as John, Paul, George and Ringo), each a build of Shipyard parts with its weight and thrust from the kernel's sums. The Hail Mary's centre slides out on its cables, swings across them and turns for one g. Docked, the two turn together with the line out. The Blip-A shows no running lights, alone or docked: her crew are blind. Docked, the Hail Mary keeps four lamps of her own.
+- **Sets in orbit**: "The two ships, met" and "The Hail Mary and her four beetles", put up in one press at a world, for a scene of your own.
 - **Postcards** (`postcards.json`, made by `node scripts/build-hail-mary-postcards.mjs` in the built shell, never by hand): "Hail Mary, in order", ten cards. What they cannot show yet is below.
 - **Shape**: after the film. The Blip-A's rods are about 300 m, the film's look beside the Hail Mary; the book gives 139 m.
 - **Where we part from the book**: the flights keep the book's times and carry the fuel relativity asks for, about 41,500 t for the Hail Mary against the book's 2,000 t. The Blip-A's is about 998,000 t against 31,000 t. The breeding layer's height is set by its pressure; the book's height does not fit its own gravity.
@@ -29,7 +30,7 @@ Nothing here is staged. A beat SSE4 cannot do truly has no card until it can; it
 | 9 | Adrian | `adrian` | |
 | 10 | The sampler let down on its chain | none | the line let out into air (LN1); the living part, ND9 |
 | 11 | The two part, each for home | none | parting on screen, and the flights of beat 2 |
-| 12 | The beetles go; the Hail Mary stops and turns back | `beetle`, the ship alone | four ships let go from one, and a flight that changes its mind on the way |
+| 12 | The beetles leave the speeding Hail Mary, engines firing; she turns, burns and is gone (Alex, 27 Dec: the close) | `beetle`, the ship alone | four ships let go from one, engines drawn burning in space, and a new burn from a drift |
 | 13 | 40 Eridani, and Erid | `forty-eridani`, `erid` | |
 
 A ship's card is drawn in the Shipyard, because a postcard cannot yet draw a craft standing in space.

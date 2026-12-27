@@ -50,12 +50,18 @@ Alex: no running lights on the Blip-A ("Rocky was blind"); "at least 3 developpe
 - **Beetle.** 125 kg of fuel and 0.93 of light speed, with a stop, leave 4.7 kg for everything else.
 - Lights: `running_lights: 0` on the Blip-A and on the docked pair, with lamps as parts for the Hail Mary. "Attach and detach ships on screen" has a mark for each part (`unlit`) that will replace this.
 
-**Found, not mended here.**
+**Found, and mended in the pass after.** The coordinator asked this track to own them.
 
-- The camera bar's shutter (`take_postcard`) leaves the day's weather off a world's card; the world's own "Take a postcard" keeps it. Adrian by the shutter comes out blue.
-- The blueprint behind a ship half a metre long has its lettering at full size, one line over another (the beetle's card).
-- A set of designs put down together always stands its first one on the ground, so a set of ships in orbit cannot be made.
+- The camera bar's shutter left the day's weather off a world's card, so Adrian came out blue. There is now one way a view becomes a postcard, `postcardHere` (shell), used by the shutter and by a world's own "Take a postcard"; the globe says what weather it draws in `weatherOn`.
+- A ship under ten metres has a blueprint of its own size, lettering and all (`blueprint-room.ts`). Ten metres and over is drawn as before.
+- A pack's set of designs that all have a `height_km` goes into orbit: no spot on the ground is asked for, `east_m` is metres ahead along the orbit, and each keeps its own name (`orbitSet`). The pack has two: the ships met, and the Hail Mary with her four beetles.
+- `scripts/build-postcard-set.mjs` followed screens that had changed. It runs again, and the base set's three cards are remade: their old pictures showed worlds as the app drew them in November.
+- `scripts/citations.py --check` looked for "from memory" and the like through a whole file again for every citation in it. It looks once, in 20 seconds beside a built kernel instead of over ten minutes, with the same results to the letter.
+
+**Found, and left.**
+
 - A habitat always draws its rows of windows, so the Blip-A's hub has some.
-- `scripts/build-postcard-set.mjs` waits for a button, `data-keep-postcard`, that is gone.
-- Flights between stars take only generated stars, and a ship between stars has no place to be drawn.
-- `scripts/citations.py --check` looks for "from memory" and the like through the whole file again for every citation in it, so beside a built kernel it runs for over ten minutes; looking once a file takes it 12 seconds.
+- Flights between stars take only generated stars, and a ship between stars has no place to be drawn ("Plan voyages between placed systems").
+- A pack's tech advance needs the future tech pack below it, which a campaign in the app does not have, so a pack that brings one is refused. A xenonite line for the joined ships waits for that.
+
+**From the film** (Alex, 27 Dec, 13:36): "in the film after they first meet... so hm can extend and spin and blip-a matches it", "and reconnects the tube". The Blip-A has a turning state at the Hail Mary's own rate, about a line that lies the same way.

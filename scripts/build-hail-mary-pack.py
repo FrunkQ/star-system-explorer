@@ -368,6 +368,20 @@ def spin_drive(pid, name, length, radius, thrust, mass_t, credit, profile, push=
 CREDIT = "Project Hail Mary (Andy Weir); figures as marked"
 
 
+def groups():
+    """Ships put in orbit together, each under its own name: `height_km` up, `east_m` metres ahead along the orbit."""
+    def up(design, name, ahead_m):
+        return {"design": f"{NS}.{design}", "name": name, "height_km": 1500, "east_m": ahead_m, "north_m": 0}
+    return [
+        {"id": f"{NS}.meeting", "name": "The two ships, met",
+         "about": "The Hail Mary and the Blip-A in the same orbit, 1,500 km up",
+         "things": [up("hail-mary", "Hail Mary", 0), up("blip-a", "Blip-A", 5000)]},
+        {"id": f"{NS}.beetles", "name": "The Hail Mary and her four beetles",
+         "about": "John, Paul, George and Ringo strung out ahead of her, 1,500 km up",
+         "things": [up("hail-mary", "Hail Mary", 0), *(up("beetle", n, 4000 * (i + 1)) for i, n in enumerate(["John", "Paul", "George", "Ringo"]))]},
+    ]
+
+
 def ratio(dist_ly, g):
     """Mass at the start over mass at the end for constant push to halfway and back again on an exhaust of light, with
     the ship's own years: the relativistic rocket (Forward 1995), as the kernel's `sse-nav/voyage.rs` flies it."""
@@ -629,6 +643,7 @@ def build():
                 "weather_blooms": BLOOMS,
                 "palette": {"parts": PARTS},
                 "designs": [hail_mary(), blip_a(), docked(), beetle()],
+                "groups": groups(),
                 "postcard_sets": [json.loads(CARDS.read_text(encoding="utf-8"))] if CARDS.exists() else [],
             },
         },

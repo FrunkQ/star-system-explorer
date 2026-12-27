@@ -9,7 +9,7 @@ import { gmSeat } from "../src/seat.ts";
 import { commitFields, undoEdit } from "../src/edit.ts";
 import { poisFromPlaces } from "../src/points-of-interest.ts";
 import { tableOf } from "../src/known.ts";
-import { bearingTo, drawAt, firstHeightKm, mapPointAt, nearestPlaced, parkPiece, placedFormation, placeWords, pointNear, positionEdits, putConstructs, SCATTER_MOST, scatterSpots, spotBeside, starAloneSave, templatesFor, type ConstructPlace } from "../src/by-hand.ts";
+import { bearingTo, drawAt, firstHeightKm, mapPointAt, nearestPlaced, parkPiece, placedFormation, placeWords, pointNear, positionEdits, putConstructs, SCATTER_MOST, scatterSpots, orbitSet, spotBeside, starAloneSave, templatesFor, type ConstructPlace } from "../src/by-hand.ts";
 import { layoutSystems, readCampaignSystems } from "../src/your-systems.ts";
 import { constant } from "../src/sheet.ts";
 import type { ConstructTemplate } from "../src/constructs.ts";
@@ -234,6 +234,16 @@ test("through the kernel: a system placed on the map, its star alone placed besi
   } finally {
     await k.close();
   }
+});
+
+test("a set that is all in orbit goes up as it says, spaced along the orbit, and touches no ground", () => {
+  const at = { around: "world" as const, world: "u:t/sys:a/w:1", label: "Adrian", radius_m: 9_000_000, height_km: 40, angle_deg: 10, ground: { lat_deg: 1, lon_deg: 2 } };
+  const up = orbitSet([{ height_km: 1000, east_m: 0 }, { height_km: 1000, east_m: 10_000 }], at)!;
+  assert.ok(up.every((p) => p.ground === undefined && p.height_km === 1000));
+  assert.equal(up[0]!.angle_deg, 10);
+  // 10 km along a circle of 10,000 km is a thousandth of a radian.
+  assert.ok(near(up[1]!.angle_deg - 10, 0.05729577951, 1e-6), String(up[1]!.angle_deg));
+  assert.equal(orbitSet([{ height_km: 1000, east_m: 0 }, { east_m: 0 }], at), null, "one thing on the ground, and the set goes to the ground");
 });
 
 test("a pack's own sets of designs are read by id, a later pack's winning, and an empty one is left out", async () => {

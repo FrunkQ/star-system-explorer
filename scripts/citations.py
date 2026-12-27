@@ -290,6 +290,8 @@ def gather(roots, exts):
     for path in files_under(roots, exts):
         for where, text in pieces(path):
             found = list(find_citations(text))
+            # Looked for once a piece: one string can hold a whole pack and hundreds of citations.
+            marks = list(dict.fromkeys(m.lower() for m in MARK_RE.findall(text)))
             if not found:
                 # A bare DOI or arXiv id still names a paper.
                 for d in DOI_RE.findall(text):
@@ -298,7 +300,7 @@ def gather(roots, exts):
                     if d.startswith("10.0000/"):
                         continue
                     key = "doi:" + d
-                    add(papers, key, d, None, where, text, 0, len(text), [d], [])
+                    add(papers, key, d, None, where, text, 0, len(text), [d], [], marks)
                 continue
             dois = [clean_doi(d) for d in DOI_RE.findall(text)]
             arx = [a.lower() for a in ARXIV_RE.findall(text)]
@@ -309,7 +311,7 @@ def gather(roots, exts):
                 clause = tail[: nxt.start()] if nxt else tail
                 my_dois = [clean_doi(d) for d in DOI_RE.findall(clause)] if len(found) > 1 else dois
                 my_arx = [a.lower() for a in ARXIV_RE.findall(clause)] if len(found) > 1 else arx
-                add(papers, key, written_form(text, s), int(re.search(YEAR, written).group("year")), where, text, s, e, my_dois, my_arx)
+                add(papers, key, written_form(text, s), int(re.search(YEAR, written).group("year")), where, text, s, e, my_dois, my_arx, marks)
     return merge_dois(papers)
 
 
@@ -331,7 +333,7 @@ def merge_dois(papers):
     return papers
 
 
-def add(papers, key, written, year, where, text, s, e, dois, arx):
+def add(papers, key, written, year, where, text, s, e, dois, arx, marks):
     p = papers.setdefault(
         key,
         {"key": key, "written": [], "dois": [], "arxiv": [], "places": [], "claims": [], "marks": []},
@@ -349,8 +351,7 @@ def add(papers, key, written, year, where, text, s, e, dois, arx):
     c = snippet(text, s, e)
     if c not in p["claims"]:
         p["claims"].append(c)
-    for m in MARK_RE.findall(text):
-        m = m.lower()
+    for m in marks:
         if m not in p["marks"]:
             p["marks"].append(m)
 

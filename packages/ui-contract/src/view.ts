@@ -144,6 +144,12 @@ export interface Workspace {
   bookmarks?: import("./bookmark.ts").Card[];
   /** A card of where the GM is now, without adding it to the list (Keep on Live, Update from live). Set by the shell. */
   markHere?: () => import("./bookmark.ts").Card;
+  /** The one way a view becomes a postcard: `markHere` with its date fixed to now, and with the weather drawn on it
+   * (`weatherOn`). The camera bar's shutter and a world's "Take a postcard" both use it. Set by the shell. */
+  postcardHere?: () => import("./bookmark.ts").Card & { at_yr: number };
+  /** The day's weather drawn on the view in front, by its date; kept current by a view that draws one. Null or absent:
+   * none is drawn. */
+  weatherOn?: import("./view-controls.ts").ShownWeather | null;
   /** The camera of the view in front (PC1), kept current by a view that has one (the globe, a True view); the shell
    * puts it on a bookmark made here. Null or absent: the view has no camera of its own to keep. */
   camera?: import("./pose.ts").Pose | null;

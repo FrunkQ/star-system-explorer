@@ -193,6 +193,13 @@ export function spotBeside(at: GroundSpot, radius_m: number, east_m: number, nor
   return { lat_deg: lat, lon_deg: ((((lon + 180) % 360) + 360) % 360) - 180 };
 }
 
+/** Where each of a set goes when all of it is in orbit: its own height, and so far ahead of `at` along the orbit. Null when any of it stands on the ground. */
+export function orbitSet(things: readonly { height_km?: number; east_m: number }[], at: Extract<ConstructPlace, { around: "world" }>): Extract<ConstructPlace, { around: "world" }>[] | null {
+  if (!things.length || things.some((t) => t.height_km === undefined)) return null;
+  const { ground: _ground, aloft: _aloft, ...world } = at;
+  return things.map((t) => ({ ...world, height_km: t.height_km!, angle_deg: at.angle_deg + (t.east_m / (at.radius_m + t.height_km! * 1000)) * (180 / Math.PI) }));
+}
+
 /** A number from 0 up to 1 kept by its key: the same key gives the same draw on every device (FNV-1a, mixed once more). */
 export function keyedShare(key: string): number {
   let h = 0x811c9dc5;

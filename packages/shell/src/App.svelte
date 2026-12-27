@@ -18,7 +18,7 @@
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, latestProblem, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { SAMPLE_UNIVERSE, mintUniverse, reroot, listAssets, keepAsset, assetId, type Asset, checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, takeMade, forgetMade, onMade, readMade, writeMade, campaignId, newCampaignId, takeAssetsSection, creditsFrom, type SeatPlan } from "../../ui-contract/src/index.ts";
-  import { clockFromSave, clockSaved, type SessionClock, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
+  import { clockFromSave, clockSaved, type SessionClock, ageYears, fromYears, lookAt, reopenAt, atAge, PRESENT_S, sincePresent } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, NEEDS_CHOICE_KEY, askNeeds, choicePlan, unmetNeeds, fileText, checkPackDoc, fetchPlanned, needRowWords, readNeedsChoice, stackWith, type NeedRow, type NeedsChoice, type NeedsSheet, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
@@ -429,6 +429,14 @@
     return makeCard(ws.bookmarks ?? [], at, ship ?? (railScale === "world" || railScale === "system" ? (selName ?? scene.title) : scene.title), String(words));
   }
   ws.markHere = markHere;
+  /** This view as a postcard: its date fixed, and the weather drawn on it now (never one left on the view by a card opened before). */
+  function postcardHere(): Card & { at_yr: number } {
+    const b = fixDate(markHere(), ageYears(seenSecond(ws), ws.birth_s ?? PRESENT_S));
+    const { weather: _was, ...look } = b.view ?? DEFAULT_VIEW;
+    const view = ws.weatherOn ? { ...look, weather: ws.weatherOn } : look;
+    return b.view || ws.weatherOn ? { ...b, view } : b;
+  }
+  ws.postcardHere = postcardHere;
   /**
    * The one way to a record of where and how (DR3b, drive API design 4.4): a bookmark, a postcard's bookmark, a place
    * link, a walk's place step. The system first (a bookmark of another system opens it), then the scale and world, the
@@ -3087,14 +3095,12 @@
     go,
     openBookmarks: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
     takePostcard: (then = "wall") => {
-      // makePostcard fixes the new bookmark's date to now, as for any bookmark made a postcard.
-      const b = markHere();
+      const b = postcardHere();
       ws.bookmarks = addCard(ws.bookmarks ?? [], b);
       if (then === "stay") {
         // The camera bar's shutter (CB1): the card is kept with its date fixed and the view stays in front; the bar
         // says it was kept, and why its front cannot be drawn where that is so (the card keeps the view all the same).
         takenNote = postcardBlocker(b);
-        fixItsDate(b);
         return;
       }
       const why = makePostcard(b);

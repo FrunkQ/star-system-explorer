@@ -20,6 +20,7 @@ import { lampGlares } from "./lamp-glare.ts";
 import { partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
 import { namePaint } from "./name-paint.ts";
 import type { Cover } from "./belly-lander.ts";
+import { roomSizes } from "./blueprint-room.ts";
 import { nameCarrier, partShapes, type Finish } from "./builder-shapes.ts";
 import { sayNumber } from "../../ui-contract/src/index.ts";
 import { disposeWireEdges, wireMesh, type WireLook } from "./wire-look.ts";
@@ -92,7 +93,7 @@ const ACCENT = new Color("#7FB2FF");
 const WIRE_STAGE = "#10294d";
 const WIRE_PICKED = "#ffc86b";
 const MARK: Record<BuilderMarker["kind"], number> = { end: 0x7fb2ff, hull: 0x6fd39a, outside: 0xf2b35b, bay: 0xc3a6ff };
-const fmt = (n: number) => sayNumber(n, 0, { decimals: n >= 100 ? 0 : 1 });
+const fmt = (n: number) => sayNumber(n, 0, { decimals: n >= 100 ? 0 : n < 1 ? 2 : 1 });
 const niceStep = (x: number) => {
   const p = 10 ** Math.floor(Math.log10(x));
   const n = x / p;
@@ -235,8 +236,7 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
     const hy = hi.y - lo.y;
     const hz = hi.z - lo.z;
     const cx = (lo.x + hi.x) / 2;
-    const R = Math.max(hy, hz) / 2 + Math.max(2, len * 0.22);
-    const pad = Math.max(2, len * 0.2);
+    const { pad, half: R, letter: th, off: stand } = roomSizes(len, hy, hz);
     const X0 = lo.x - pad;
     const X1 = hi.x + pad;
     const Y1 = R;
@@ -276,7 +276,6 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       }
       return g;
     };
-    const th = Math.max(0.6, len * 0.036);
     // A label lying on a wall, facing `face`, its letters' up along `up`; centred on `at` when asked.
     const label = (t: string, at: Vector3, face: Vector3, up: Vector3, o: { h?: number; centre?: boolean; bold?: boolean; fade?: number } = {}) => {
       const m = textPlane(t, o.h ?? th, ink.label, o.bold ? 700 : 500);
@@ -329,10 +328,10 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
       return g;
     };
     const clutter = new Group();
-    const ys = Y1 - 0.04;
+    const ys = Y1 - 0.04 * stand;
     const sideAt = (u: number, v: number) => [u, ys, v];
-    const floorAt = (u: number, v: number) => [u, v, Z0 + 0.04];
-    const endAt = (u: number, v: number) => [X0 + 0.04, u, v];
+    const floorAt = (u: number, v: number) => [u, v, Z0 + 0.04 * stand];
+    const endAt = (u: number, v: number) => [X0 + 0.04 * stand, u, v];
     const gap = Math.max(th * 1.6, step * 1.2);
     const cz = (lo.z + hi.z) / 2;
     const cy = (lo.y + hi.y) / 2;
@@ -395,21 +394,21 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
     // The far wall: the side drawing (y flattened).
     const side = flat();
     side.scale.y = 0.0005;
-    side.position.y = Y1 - 0.05;
+    side.position.y = Y1 - 0.05 * stand;
     const sg = grid(X0, X1, Z0, R, (u, v) => [u, Y1, v]);
-    const sl = label(`SIDE · ${fmt(len)} m long · ${fmt(hz)} m high`, new Vector3(X0 + th, Y1 - 0.1, R - th * 1.2), toWall, Z);
+    const sl = label(`SIDE · ${fmt(len)} m long · ${fmt(hz)} m high`, new Vector3(X0 + th, Y1 - 0.1 * stand, R - th * 1.2), toWall, Z);
     // The floor: the top drawing (z flattened).
     const top = flat();
     top.scale.z = 0.0005;
-    top.position.z = Z0 + 0.05;
+    top.position.z = Z0 + 0.05 * stand;
     const tg = grid(X0, X1, Y0, Y1, (u, v) => [u, v, Z0]);
-    const tl = label(`TOP · ${fmt(len)} m long · ${fmt(hy)} m across`, new Vector3(X0 + th, Y1 - th * 1.6, Z0 + 0.1), Z, Y);
+    const tl = label(`TOP · ${fmt(len)} m long · ${fmt(hy)} m across`, new Vector3(X0 + th, Y1 - th * 1.6, Z0 + 0.1 * stand), Z, Y);
     // The end wall: the front drawing (x flattened), at the far end from the viewer.
     const end = flat();
     end.scale.x = 0.0005;
-    end.position.x = X0 + 0.05;
+    end.position.x = X0 + 0.05 * stand;
     const eg = grid(Y0, Y1, Z0, R, (u, v) => [X0, u, v]);
-    const el = label(`FRONT · ${fmt(Math.max(hy, hz))} m across`, new Vector3(X0 + 0.1, Y0 + th, R - th * 1.2), X, Z);
+    const el = label(`FRONT · ${fmt(Math.max(hy, hz))} m across`, new Vector3(X0 + 0.1 * stand, Y0 + th, R - th * 1.2), X, Z);
     room.add(side, sg, sl, top, tg, tl, end, eg, el, clutter);
     // The fixed three-quarter camera that frames the room's corner from the viewer's side (the -y side, past the nose).
     const c = new Vector3(cx, 0, 0);

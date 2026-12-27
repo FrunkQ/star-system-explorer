@@ -18,6 +18,15 @@ try {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 });
   const errors = collectErrors(page);
+  /** The mean colour of a picture, 0 to 255 for red, green and blue. */
+  const colour = (png) =>
+    page.evaluate(async (d) => {
+      const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${d}`)).blob());
+      const c = Object.assign(document.createElement("canvas"), { width: im.width, height: im.height }).getContext("2d");
+      c.drawImage(im, 0, 0);
+      const px = c.getImageData(0, 0, im.width, im.height).data;
+      return [0, 1, 2].map((k) => px.reduce((s, x, i) => (i % 4 === k ? s + x : s), 0) / (px.length / 4));
+    }, png.toString("base64"));
   await startAt(page, server.base);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 60000 });
   await more(page, "Campaign…");
@@ -57,15 +66,29 @@ try {
   await page.waitForTimeout(1000);
   const box = await page.locator("[data-body] [data-tier]").first().boundingBox();
   const png = await page.screenshot({ clip: { x: box.x + box.width * 0.45, y: box.y + box.height * 0.55, width: 24, height: 24 } });
-  const [r, g, b] = await page.evaluate(async (d) => {
-    const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${d}`)).blob());
-    const c = Object.assign(document.createElement("canvas"), { width: im.width, height: im.height }).getContext("2d");
-    c.drawImage(im, 0, 0);
-    const px = c.getImageData(0, 0, im.width, im.height).data;
-    return [0, 1, 2].map((k) => px.reduce((s, x, i) => (i % 4 === k ? s + x : s), 0) / (px.length / 4));
-  }, png.toString("base64"));
+  const [r, g, b] = await colour(png);
   assert.ok(g > 1.2 * r && g > 1.2 * b, `Adrian is green under its Taumoeba: ${[r, g, b].map(Math.round)}`);
   await shot(page, "adrian");
+  // The shutter keeps that weather too, as the world's own "Take a postcard" does: the card's front is drawn green.
+  assert.equal((await page.evaluate(() => window.sse.drive("take_postcard", {}))).status, "done");
+  const front = page.locator("[data-postcard-drawn]").first();
+  await front.waitFor({ timeout: 90000 });
+  await page.waitForFunction(() => !document.querySelector("[data-postcard-progress]"), null, { timeout: 90000 });
+  const drawn = await front.boundingBox();
+  const card = await colour(await page.screenshot({ clip: { x: drawn.x + drawn.width * 0.45, y: drawn.y + drawn.height * 0.55, width: 24, height: 24 } }));
+  assert.ok(card[1] > 1.2 * card[0] && card[1] > 1.2 * card[2], `and so is the card the shutter took: ${card.map(Math.round)}`);
+
+  // The pack's set of two ships goes into orbit in one press, each under its own name, with nothing on the ground.
+  await go(page, "system");
+  await adrian.locator(".hit").click();
+  await page.evaluate(() => window.sse.drive("add_construct", {}));
+  const form = page.locator("[data-construct-dialog] [data-add-construct]");
+  await form.locator('[data-construct-group="fan.hail-mary.meeting"]').click({ timeout: 30000 });
+  assert.equal(await form.locator("[data-construct-spot]").count(), 0, "no spot on the ground is asked for");
+  await form.locator("[data-construct-add]").click();
+  await page.locator("[data-clip-note]", { hasText: "1500 km above Adrian" }).waitFor({ timeout: 60000 });
+  await page.waitForFunction(() => Number(document.querySelector(".ships")?.getAttribute("data-ships")) >= 2, null, { timeout: 30000 });
+  await shot(page, "met-in-orbit");
 
   // Both ships are in the Shipyard's list, and each opens as its parts.
   await desk(page, "Edit");
