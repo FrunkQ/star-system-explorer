@@ -118,6 +118,37 @@ export class Governor {
   }
 }
 
+/** A gap between two running frames this long or longer is one pause of the page, until another follows it. */
+const PAUSE_MS = 250;
+/** Another gap that long within this many frames: the frames themselves are that slow. */
+const PAUSE_AGAIN = 10;
+
+/**
+ * How long a frame took, for the governor, from when frames came and the work the page did for each. While frames run on
+ * the time between two is what the person sees, the GPU's share included; a lone frame has only its own work. One long
+ * gap is a pause (a hidden tab, a busy page) and says nothing of the frame. Long gaps that keep coming are the frames:
+ * counted as pauses, a GPU taking a second a frame was judged by the page's 10 ms of work, read as well within
+ * budget, and never drew more simply (26 Dec 2026: 17 frames in 15 s on an emulated phone).
+ */
+export class FrameTimes {
+  #last: number | null = null;
+  #since = Number.POSITIVE_INFINITY;
+
+  /** `follows`: the next frame is asked for straight after this one, so the time to it is its own. */
+  took(now: number, work: number, follows: boolean): number {
+    const gap = this.#last === null ? null : now - this.#last;
+    this.#last = follows ? now : null;
+    if (gap === null) return work;
+    this.#since++;
+    if (gap >= PAUSE_MS) {
+      const again = this.#since <= PAUSE_AGAIN;
+      this.#since = 0;
+      if (!again) return work;
+    }
+    return Math.max(work, gap);
+  }
+}
+
 /** What the quality badge shows: nothing at full quality, else the reductions and why. */
 export interface Badge {
   reduced: boolean;

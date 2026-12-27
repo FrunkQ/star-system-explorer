@@ -141,6 +141,29 @@ In his words: "try and do everything in the physics chain blocks... other than B
 - Each block or Big Block has a UI element that makes sense to visualise what it does.
 - Logic hidden in Rust that could be a flow is listed in `docs/fudges.md` (section "Candidates to move into flows") until it moves.
 
+## Standing rule: one engine, nothing built twice (Alex, 26 Dec 2026)
+In his words: "DO NOT LET US HAVE repetition. Build one system to support all", and "yes to all - get the core engine
+fixed and lets inform future [agents] about it". Ruling row:
+`decisions/0020-rulings-during-the-build/2026-12-26-one-engine-nothing-twice.md`.
+
+1. **Look before you build.** Search the status tables below, the design notes and the code for a system that already does
+   the job, and use or extend it. Ask the coordinator before building anything that runs beside an existing one, and
+   whenever you are unsure.
+2. **Stay on your job.** A fault found outside it is reported to the coordinator, not fixed.
+3. **New physics arrives only as a block in a flow, or in a declared engine stage.** A flow says where it starts (its
+   `starts` line); an engine declares what starts it through `sse_physics::starts` as its laws move into blocks. New
+   physics never sits in a Rust loop that nothing declares. See `status/chain-triggers.md`.
+4. **The Rust laws still to move go in this order:** formation, air and sea, the kernel's own, navigation, weather,
+   surface, cosmos last. See `status/physics-debt.md`, which also says how `// plumbing:` marks are counted.
+5. **Air that ages (AG) is the one system for air and sea loss.** Escape, the date the seas go and the loss of a young
+   world's envelope are terms on its store, on the collapse engine's dated books. Build no other. See `status/air-ages.md`
+   and `design/SSE4-air-that-ages-design.md`; its recommendations are accepted.
+6. **The kernel answers "this world at this date" once, for every view.** Card, globe, climate, ground and sky read that
+   one answer (TP11 in `status/time-scales.md`); no screen works out a world's state at a date for itself. It comes
+   before the next step of the star's death from the ground.
+
+These say what is to be built, not that it is built: each track's status file says how far it has got.
+
 ## Banked ideas (not accepted, nothing queued)
 
 Design notes kept for the future. They are **not** rulings and no builder starts on them without Alex's own yes.
@@ -175,7 +198,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/edits-reach.md` | ER: an edit reaches every result that depends on it |
 | `status/physics-debt.md` | RB: physics written in Rust moved into blocks; the repeat box |
 | `status/headline-blocks.md` | BE6: ten headline relations, one block each |
-| `status/chain-triggers.md` | CT: what starts a physics chain; chains of one's own |
+| `status/chain-triggers.md` | CT: what starts a physics chain or an engine; chains of one's own |
 | `status/conserved-chain.md` | CC: mass and elements carried from the web to a crater |
 | `status/light-door.md` | LD: one door for the light arriving at a place |
 | `status/phase-unification.md` | PU: one substance door for every phase and mixture |
@@ -218,7 +241,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/climate-zones.md` | Climate zones and extremes |
 | `status/ocean-currents.md` | OC: heat carried by seas |
 | `status/shade.md` | SH: shadows on climate |
-| `status/air-ages.md` | AG: air that ages (design) |
+| `status/air-ages.md` | AG: air that ages, the one system for air and sea loss |
 | `status/plasma.md` | PL: plasma and radiation onto moons |
 | `status/shrinking-worlds-and-thin-air.md` | TX: shrinking worlds and exospheres (design) |
 | `status/world-histories.md` | WH: writing a world's history by hand (design) |
