@@ -433,7 +433,20 @@ steam_pa?: number, } | { "op": "read_ground_character", system?: string, body?: 
 /**
  * GC2: a built deck at the site, judged in place of the bare ground.
  */
-deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number }, } | { "op": "survey_surface", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, tiles?: Array<SurfaceTile>, quick?: boolean, limit?: number, register?: boolean, 
+deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number }, } | { "op": "plan_ascent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, rocket: unknown, lat_deg: number, lon_deg: number, 
+/**
+ * The way it heads, degrees east of north (default 90, east).
+ */
+heading_deg?: number, 
+/**
+ * The orbit's height above the world's mean radius, m (default the
+ * lowest clear of the air).
+ */
+orbit_m?: number, 
+/**
+ * Height of the pad's table above the ground, m.
+ */
+pad_height_m?: number, } | { "op": "survey_surface", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, tiles?: Array<SurfaceTile>, quick?: boolean, limit?: number, register?: boolean, 
 /**
  * The climate (its zones, winds and warmth) as it is at another date
  * of its star's life; the four are `read_living_cover`'s. The ground
