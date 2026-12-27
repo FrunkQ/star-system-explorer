@@ -1,0 +1,313 @@
+{
+  "format": "sse.pack/2",
+  "id": "sse.base-formation",
+  "version": "0.1.0",
+  "kind": [
+    "base-physics"
+  ],
+  "kernel_range": "^0.1",
+  "licence": "Apache-2.0",
+  "provides": {
+    "flows": [
+      {
+        "format": "sse.flow/1",
+        "id": "sse.base.system-formation",
+        "version": "1.0.0",
+        "hook": "system.formation",
+        "inputs": [
+          {
+            "name": "manifest",
+            "kind": "formation.manifest",
+            "shape": "record"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "given",
+            "atom": "sse.formation.inheritance"
+          },
+          {
+            "id": "stars",
+            "atom": "sse.formation.stars"
+          },
+          {
+            "id": "disc",
+            "atom": "sse.formation.disc"
+          },
+          {
+            "id": "growth",
+            "atom": "sse.formation.growth"
+          },
+          {
+            "id": "upheaval",
+            "atom": "sse.formation.upheaval"
+          },
+          {
+            "id": "leftovers",
+            "atom": "sse.formation.leftovers"
+          },
+          {
+            "id": "handed",
+            "atom": "sse.formation.hand_on"
+          },
+          {
+            "id": "early",
+            "atom": "sse.formation.early_life"
+          },
+          {
+            "id": "heat",
+            "atom": "sse.formation.heat"
+          },
+          {
+            "id": "whole",
+            "atom": "sse.formation.gather"
+          },
+          {
+            "id": "numbers",
+            "atom": "sse.formation.read_system"
+          }
+        ],
+        "wires": [
+          {
+            "from": "in.manifest",
+            "to": "given.manifest"
+          },
+          {
+            "from": "in.manifest",
+            "to": "stars.manifest"
+          },
+          {
+            "from": "given.inheritance",
+            "to": "stars.inheritance"
+          },
+          {
+            "from": "in.manifest",
+            "to": "disc.manifest"
+          },
+          {
+            "from": "given.inheritance",
+            "to": "disc.inheritance"
+          },
+          {
+            "from": "stars.stars",
+            "to": "disc.stars"
+          },
+          {
+            "from": "disc.history",
+            "to": "growth.history"
+          },
+          {
+            "from": "disc.history",
+            "to": "upheaval.history"
+          },
+          {
+            "from": "growth.growths",
+            "to": "upheaval.growths"
+          },
+          {
+            "from": "disc.history",
+            "to": "leftovers.history"
+          },
+          {
+            "from": "upheaval.upheavals",
+            "to": "leftovers.upheavals"
+          },
+          {
+            "from": "disc.history",
+            "to": "handed.history"
+          },
+          {
+            "from": "leftovers.leftovers",
+            "to": "handed.leftovers"
+          },
+          {
+            "from": "disc.history",
+            "to": "early.history"
+          },
+          {
+            "from": "handed.handed_on",
+            "to": "early.handed_on"
+          },
+          {
+            "from": "disc.history",
+            "to": "heat.history"
+          },
+          {
+            "from": "handed.handed_on",
+            "to": "heat.handed_on"
+          },
+          {
+            "from": "early.worlds",
+            "to": "heat.worlds"
+          },
+          {
+            "from": "disc.history",
+            "to": "whole.history"
+          },
+          {
+            "from": "growth.growths",
+            "to": "whole.growths"
+          },
+          {
+            "from": "upheaval.upheavals",
+            "to": "whole.upheavals"
+          },
+          {
+            "from": "upheaval.notes",
+            "to": "whole.notes"
+          },
+          {
+            "from": "leftovers.leftovers",
+            "to": "whole.leftovers"
+          },
+          {
+            "from": "early.worlds",
+            "to": "whole.worlds"
+          },
+          {
+            "from": "heat.heat",
+            "to": "whole.heat"
+          },
+          {
+            "from": "heat.events",
+            "to": "whole.events"
+          },
+          {
+            "from": "whole.system",
+            "to": "numbers.system"
+          }
+        ],
+        "publishes": [
+          {
+            "kind": "formation.star_count",
+            "from": "numbers.stars"
+          },
+          {
+            "kind": "formation.world_count",
+            "from": "numbers.worlds"
+          },
+          {
+            "kind": "formation.giant_count",
+            "from": "numbers.giants"
+          },
+          {
+            "kind": "formation.moon_count",
+            "from": "numbers.moons"
+          },
+          {
+            "kind": "formation.thrown_out_count",
+            "from": "numbers.rogues"
+          },
+          {
+            "kind": "formation.heaviest_world_mass",
+            "from": "numbers.heaviest"
+          },
+          {
+            "kind": "formation.widest_orbit",
+            "from": "numbers.widest"
+          }
+        ]
+      }
+    ],
+    "quantity_kinds": [
+      {
+        "id": "formation.star_count",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "range": null,
+        "description": "how many stars the system formed with"
+      },
+      {
+        "id": "formation.world_count",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "range": null,
+        "description": "how many worlds the system kept"
+      },
+      {
+        "id": "formation.giant_count",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "range": null,
+        "description": "how many of the system's worlds are giants"
+      },
+      {
+        "id": "formation.moon_count",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "range": null,
+        "description": "how many moons its worlds were left with"
+      },
+      {
+        "id": "formation.thrown_out_count",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "range": null,
+        "description": "how many worlds were thrown out for good"
+      },
+      {
+        "id": "formation.heaviest_world_mass",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "range": null,
+        "description": "the mass of the system's heaviest world"
+      },
+      {
+        "id": "formation.widest_orbit",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "range": null,
+        "description": "the size of the widest orbit of any of its worlds"
+      }
+    ]
+  }
+}

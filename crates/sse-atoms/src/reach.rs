@@ -218,7 +218,7 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.secular.stretch_of_amplitude", Reach::Follows(&[])),
     ("sse.secular.tilt_amplitude", Reach::Follows(&[])),
     ("sse.secular.tilt_of_amplitude", Reach::Follows(&[])),
-    ("sse.secular.weight", Reach::Follows(&[])),
+    ("sse.secular.mode_weight", Reach::Follows(&[])),
     // RB2b: the climate's cold laws, held in force where the climate runs.
     ("sse.air.knudsen", Reach::Follows(&[])),
     ("sse.air.lennard_jones_viscosity", Reach::Follows(&[])),
