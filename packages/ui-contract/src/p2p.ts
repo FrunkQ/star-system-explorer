@@ -487,14 +487,14 @@ export class GmHost {
   /** A screen said how ready it is for the travelogue it was sent (TL5): the Switchboard's lights. */
   onReady: (r: { screen: string; key: string; state: "getting" | "ready" | "failed" }) => void = () => {};
 
-  constructor(session: Session, hub: Hub | null, base: { run: string; kernel: string; epoch?: number; app: string; universe: { id: string; seed: string }; packs: unknown[]; opening_export?: Json; opening_hash: string; clock_yr: number; data_views?: string[]; seats?: Seat[]; shown?: Shown }) {
+  constructor(session: Session, hub: Hub | null, base: { run: string; kernel: string; epoch?: number; app: string; universe: { id: string; seed: string }; packs: unknown[]; opening_export?: Json; opening_hash: string; clock_yr?: number; data_views?: string[]; seats?: Seat[]; shown?: Shown }) {
     this.#session = session;
     this.#shown = base.shown ? structuredClone(base.shown) : undefined;
     this.#seats = structuredClone(base.seats ?? []);
     this.#hub = hub;
     this.#base = { protocol: P2P_PROTOCOL, run: base.run, kernel: base.kernel, ...(typeof base.epoch === "number" ? { epoch: base.epoch } : {}), app: base.app, universe: base.universe, packs: base.packs, ...(base.opening_export !== undefined ? { opening_export: publicExport(base.opening_export) } : {}) };
     this.#opening_hash = base.opening_hash;
-    this.#clock = base.clock_yr;
+    this.#clock = base.clock_yr ?? 0;
     this.#views = [...(base.data_views ?? [])];
     this.#off.push(
       session[APPLIED]((intent, r) => {

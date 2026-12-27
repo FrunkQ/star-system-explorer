@@ -43,8 +43,13 @@
   // Before anything is sent or chosen the stage is turned freely: the chips say so.
   const FREE: ViewChoice = { style: "3d", seen: "free", scale: "readable", hud: true };
   const spread = $derived(!picture || picture.scene.subjects.some((s) => s.orbit?.spread) ? "; positions round each ring are spread for display" : "");
+  // True lights things by the star's own size, which this audience may not have been told.
+  const lit = $derived.by(() => {
+    const sun = viewed?.shown.style === "true" ? picture?.scene.subjects.find((s) => s.kind === "star" && !s.orbit) : undefined;
+    return sun && !sun.facts.some((f) => f.field === "body.radius") ? "; its light is taken as the Sun's, as its size is not known to you" : "";
+  });
   $effect(() => {
-    ctx.frame?.({ words: `${star ? subjectName(star) : "The system"} in 3D, by the distances you know${spread}.`, controls, view: sent?.view ?? FREE });
+    ctx.frame?.({ words: `${star ? subjectName(star) : "The system"} in 3D, by the distances you know${spread}${lit}.`, controls, view: sent?.view ?? FREE });
   });
   const shownView = $derived(viewed?.shown ?? null);
   // A lens other than the eye's: only True draws it.

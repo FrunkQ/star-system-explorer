@@ -55,7 +55,7 @@ test("two players who know different things each see the game master's ships as 
     const gk = kernel();
     const gm = await Session.open(gk.client, gmSeat(), universe, packs, gk.scratch);
     const version = await gm.kernelVersion();
-    const host = new GmHost(gm, room.hub("gm"), { run: "r", kernel: version, app: "a", universe, packs, opening_hash: await gm.stateHash(), clock_yr: 0 });
+    const host = new GmHost(gm, room.hub("gm"), { run: "r", kernel: version, app: "a", universe, packs, opening_hash: await gm.stateHash() });
     const join = (id: string) => {
       const seat: Seat = { ...tableSeat(), id, label: id, audience: id };
       const open = async (m: Manifest) => {

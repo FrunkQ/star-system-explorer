@@ -24,12 +24,15 @@ it just the same code surely".
   door (`present.ts` `flightIntentOut`) did not look inside it, so a ship under way was drawn as one long arrived. The state hash did not
   notice: it does not cover a flight's dates.
 - A secret dock filed under a known world (`.../body:earth/ship:1`, as the screens file them) was taken for the world itself and named.
+- **A burning engine stayed dark on a player's screen** when the table had not been told the star's size: how bright a drive looks is set against
+  the star's own light, which came out as none. The star's light is then taken as the Sun's, and the frame's words say so.
 
 ## Checks
 
 `ships_told_tests.rs` (two roles, a secret station, a secret world, orbits, a craft's look); `ui-contract/test/players-ships.test.ts` (a GM and
-two players on kernels of their own: orbit, dock, let go, hide); `player-system.test.ts`; `players-ships.e2e.mjs` in the browser, its True part on
-the PC's list. `tests/golden/contract.jsonl` did not move.
+two players on kernels of their own: orbit, dock, let go, hide); `player-system.test.ts`; `players-ships.e2e.mjs` in the browser (a desk and a phone:
+docked at a secret ship, then that ship revealed), its True part on the PC's list (beside the docked pair; the engines lit, laid beside the GM's own
+screen; the course there is written to both kernels, as no screen yet flies a craft placed from a pack's design). `tests/golden/contract.jsonl` did not move.
 
 ## Not done, and known
 
@@ -41,5 +44,6 @@ the PC's list. `tests/golden/contract.jsonl` did not move.
   Switchboard, and the role's Discoveries list worlds of the opening system only. The kernel answers each role; the tests set it there.
 - A thing's address counts what was put at a world before it (`ship:2`). It is in a player's data, not on the screen.
 - Tracks and planned courses are not given to players.
+- `view-controls.e2e` stays red at its galaxy part, as on main; its system part passes.
 - Small worlds of a belt are drawn on the GM's screen only.
 - A ship carried by a craft that is itself on a course has no `near`, so it is not drawn beside anything (as on the GM's screen).
