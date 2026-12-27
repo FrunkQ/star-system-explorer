@@ -819,17 +819,27 @@ impl GalaxyEnvelope<'_> {
         let then = self.surface(r0, now - 4.57).feh;
         let start = self.disc.t_start_gyr;
         let want = m::pow(10.0, then - s_now.feh);
-        let ratio = |tau: f64| {
-            (1.0 - m::exp(-(now - 4.57 - start) / tau)) / (1.0 - m::exp(-(now - start) / tau))
+        // The clock's rate, 1/tau: how fast the rise slows, or quickens where
+        // the Sun's part of the disc is still filling out (below nothing).
+        let tau = |rate: f64| {
+            if rate.abs() < 1.0e-6 {
+                1.0e6
+            } else {
+                1.0 / rate
+            }
         };
-        // ratio falls as tau grows: bisect on log tau over 0.1 to 100 Gyr.
-        let (mut lo, mut hi) = (m::ln(0.1), m::ln(100.0));
+        let ratio = |rate: f64| {
+            let f = |t: f64| 1.0 - m::exp(-t / tau(rate));
+            f(now - 4.57 - start) / f(now - start)
+        };
+        // The ratio grows with the rate: bisect it.
+        let (mut lo, mut hi) = (-1.0, 10.0);
         for _ in 0..60 {
             let mid = 0.5 * (lo + hi);
-            if ratio(m::exp(mid)) > want {
-                lo = mid;
-            } else {
+            if ratio(mid) > want {
                 hi = mid;
+            } else {
+                lo = mid;
             }
         }
         pm.id = format!("{}+galaxy", base.id);
@@ -838,7 +848,7 @@ impl GalaxyEnvelope<'_> {
         pm.sun_radius_kpc = crate::patch::tidy(r0);
         pm.enrichment.feh_now_at_sun = crate::patch::tidy(s_now.feh);
         pm.enrichment.gradient_dex_per_kpc = crate::patch::tidy(self.gradient(now));
-        pm.enrichment.tau_gyr = crate::patch::tidy(m::exp(0.5 * (lo + hi)));
+        pm.enrichment.tau_gyr = crate::patch::tidy(tau(0.5 * (lo + hi)));
         pm.alpha_fe.now = crate::patch::tidy(s_now.alpha_h - s_now.feh);
         pm.sfr.galaxy_msun_per_yr = crate::patch::tidy(self.galaxy.now.sfr);
         pm.sfr.scale_length_kpc = crate::patch::tidy(self.galaxy.now.disc_kpc);
