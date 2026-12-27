@@ -1344,7 +1344,8 @@ fn a_ship_adrift_between_the_stars_plans_its_way_back() {
         json!({"op": "change_flight", "construct": SHIP, "change": "cancel", "when_s": t, "at_s": 0, "ship": ship}),
     );
     // At rest after shedding 0.3 of light's speed: the rocket law by hand.
-    let want = 5.0e6 * (-(0.3f64.atanh()) * 299_792.458 / 2.9e5).exp() - 1.0e5;
+    let want =
+        5.0e6 * sse_core::math::exp(-sse_core::math::atanh(0.3) * 299_792.458 / 2.9e5) - 1.0e5;
     let kept = r["result"]["tanks"]["fuel.propellant"].as_f64().unwrap();
     assert!((kept / want - 1.0).abs() < 1e-3, "{kept} {want}");
 }
