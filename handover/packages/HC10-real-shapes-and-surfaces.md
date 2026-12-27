@@ -48,6 +48,12 @@ Alex, 27 Dec: "the ship improver needs to go over the for all mankind pack with 
 - Sea Dragon's stages and engines have forms too (`forms_flown.py`), so it is dressed in the spaceflight pack as well.
 - Lettering and patches are lifted over any hoop they cross (`hoopsBetween`, `part-form.ts`): the ribs cut names in half.
 
+## Bare stainless steel
+
+`steel-bare` in `packs/base-ships`: ring welds every 1.8 m, slack sheet between them, for Starship (its thread's packs) and any other
+unpainted steel hull. Fully metal it was black wherever it did not catch the Sun; at 0.72 metal it is lit as rolled sheet is and still
+mirrors the world. In space only: the landing film's hulls are matt until that thread adds a glint there.
+
 ## Checks
 
 - Two fresh critics on twelve of the For All Mankind ships: "obviously computer made", awe 3 and 3, interest 5 and 5. Named by both

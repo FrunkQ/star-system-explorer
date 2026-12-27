@@ -3000,6 +3000,29 @@
           ]
         },
         {
+          "id": "steel-bare",
+          "name": "Bare stainless steel",
+          "why": "cold-rolled stainless sheet, unpainted: rings of it welded one on another, a little slack between the welds. Part metal, since its dull rolled face scatters sunlight as well as mirrors it",
+          "colour": [0.66, 0.65, 0.63],
+          "metallic": 0.72,
+          "roughness": 0.34,
+          "layers": [
+            {
+              "texture": "ring-welds",
+              "scale": 0.7,
+              "strength": 0.4,
+              "drives": ["colour", "rough", "relief"],
+              "relief_m": 0.006
+            },
+            {
+              "texture": "slack-sheet",
+              "strength": 0.3,
+              "drives": ["relief", "rough"],
+              "relief_m": 0.005
+            }
+          ]
+        },
+        {
           "id": "film-silver",
           "name": "Aluminised film",
           "why": "bright aluminised plastic film laid on in strips, as on a capsule bound for the Moon",
