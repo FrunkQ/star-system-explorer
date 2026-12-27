@@ -3,17 +3,32 @@
 // Grow a system and add it to the campaign: the state hash moves, the chart
 // switches to it, read back from the universe, with the same worlds as the
 // preview. Add the sample V3 save too, look ahead on it and keep with "move
-// now": the star read back has aged (luminosity up). Back to Kestrel Reach,
+// now": the star read back is the one looked ahead to, once the page is at rest. Back to Kestrel Reach,
 // Tarn is on the chart again. Adding the same system twice is refused.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
-import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
+import { chromium, firefox, webkit, cli, collectErrors, settled, startAt, serve, shooter } from "./harness.mjs";
 
 const { screens, engines } = cli();
 const server = await serve();
 const base = server.base;
 const shot = shooter(screens);
+
+/** The page settled and the campaign's state the same for two seconds together. */
+async function atRest(page) {
+  const read = () => page.locator("[data-state-hash]").getAttribute("data-state-hash");
+  let was = null;
+  let since = Date.now();
+  for (const end = since + 60000; Date.now() < end; ) {
+    await settled(page);
+    const h = await read();
+    if (h !== was) (was = h), (since = Date.now());
+    else if (Date.now() - since >= 2000) return;
+    await page.waitForTimeout(100);
+  }
+  throw new Error("the campaign's state kept changing for a minute");
+}
 
 try {
   for (const name of engines) {
@@ -85,7 +100,9 @@ try {
     const sunLum = async () => {
       await gm.locator('.area-chart .body[aria-label^="Sun"]').first().dispatchEvent("pointerdown");
       const t = await gm.locator(".area-card").innerText();
-      return Number(/LUMINOSITY[^\d]*([\d.]+)/i.exec(t)?.[1] ?? "1");
+      // Its own line, "LUMINOSITY · derived … 1.76 Suns", never the sentence that ends "the Sun's luminosity" (the next
+      // number there is the mass). A measured Sun has no such line: it is 1 Sun.
+      return Number(/LUMINOSITY\s*·[^\d]*([\d.]+)/i.exec(t)?.[1] ?? "1");
     };
     const l0 = await sunLum();
     await gm.getByRole("button", { name: "Look ahead…" }).click();
@@ -98,6 +115,9 @@ try {
     const max = Number(await scrub.getAttribute("max"));
     await scrub.fill(String(max));
     const h1 = await hash();
+    // The Sun as the look ahead shows it at that age: what it must be once kept.
+    const lAhead = await sunLum();
+    assert.ok(lAhead > l0 * 1.2, `the Sun looked ahead to: ${l0} -> ${lAhead}`);
     // On Explore a look-ahead is only looked at; keeping is a Build act (three desks design 7.1): "Keep on Edit…"
     // switches desk with the look-ahead still open, and Build offers the keeps.
     assert.equal(await panel.getByRole("button", { name: /^Keep and move now/ }).count(), 0, "no keeps on Explore");
@@ -108,13 +128,11 @@ try {
     await gm.waitForSelector(".ahead:not([data-ahead])", { timeout: 15000 });
     await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, h1);
     assert.match(await gm.locator(".ruler-side [role=status]").innerText(), /written back/);
-    // The card reads the written-back star asynchronously; a slow runner can show the old value for a while.
-    let l1 = await sunLum();
-    for (let i = 0; i < 30 && !(l1 > l0 * 1.2); i++) {
-      await gm.waitForTimeout(500);
-      l1 = await sunLum();
-    }
-    assert.ok(l1 > l0 * 1.2, `the Sun read back has aged: ${l0} -> ${l1}`);
+    // Read once the campaign has come to rest: the kernel is told the clock's new date a moment after the keep, and the
+    // Sun read before that hid one aged twice over (a white dwarf, 27 Dec 2026).
+    await atRest(gm);
+    const l1 = await sunLum();
+    assert.ok(Math.abs(l1 / lAhead - 1) < 0.02, `the Sun kept is the Sun looked ahead to: ${lAhead} -> ${l1} (${l0} before)`);
     const card = await gm.locator(".area-card").innerText();
     assert.match(card, /aged by a kept look-ahead/);
     assert.match(card, /LUMINOSITY\s*·\s*DERIVED/i, "a written-back value is marked derived, by the kernel's evidence");
