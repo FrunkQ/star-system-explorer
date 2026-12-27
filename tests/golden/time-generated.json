@@ -238,7 +238,7 @@
     "system": "u:g0/patch:9:solar/cohort:1/sys:1"
   },
   {
-    "digest": "7f16b63a9f1afa6a4d05f1a057009604565c091b81169dc482cb9b059d3003cb",
+    "digest": "965b06479fa7af009f081d8f9e5a4fb4a21d9d46ab5c8686c72eafa73ff1ad5f",
     "story": [
       {
         "age_myr": 0.0,
@@ -291,7 +291,7 @@
         "kind": "geology-quiet"
       },
       {
-        "age_myr": 8486.730192783367,
+        "age_myr": 8709.798232850804,
         "from": "ageing",
         "kind": "oceans_lost"
       },
@@ -321,17 +321,17 @@
         "kind": "red_giant"
       },
       {
-        "age_myr": 10849.729577453409,
+        "age_myr": 10875.333065530138,
         "from": "ageing",
         "kind": "oceans_lost"
       },
       {
-        "age_myr": 11161.629111829327,
+        "age_myr": 11163.537977477337,
         "from": "ageing",
         "kind": "oceans_lost"
       },
       {
-        "age_myr": 11220.65709513717,
+        "age_myr": 11218.470800291754,
         "from": "ageing",
         "kind": "oceans_lost"
       },
@@ -346,7 +346,7 @@
         "kind": "engulfed"
       },
       {
-        "age_myr": 11241.631174854921,
+        "age_myr": 11241.184552212146,
         "from": "ageing",
         "kind": "oceans_lost"
       },

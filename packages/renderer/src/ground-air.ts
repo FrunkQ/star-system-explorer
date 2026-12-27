@@ -584,7 +584,7 @@ export { adaptedKey };
  * level ground (0.18) under a 45° sun mapped to `day` (`dayCard`). Without the star's illuminance (`lux`, per unit sunlight) the
  * key stays at day. `skyAt` is the night sky's own light along a look, before the air, per unit sunlight. Capped at a camera's range (camera.ts AUTO_RANGE).
  */
-export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number, skyAt?: (d: readonly number[]) => number, cloudAt?: (d: readonly number[]) => { hides: number; L: number }): number {
+export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly number[], z0: number, looks: readonly ViewSample[], lux = 0, lampAt?: (l: ViewSample) => number, starSky = 0, pools: readonly { L: number; share: number }[] = [], glowAt?: (l: ViewSample) => number, skyAt?: (d: readonly number[]) => number, cloudAt?: (d: readonly number[]) => { hides: number; L: number }, groundGlow = 0): number {
   const T = [0, 0, 0];
   const E = [0, 0, 0];
   const S = [0, 0, 0];
@@ -625,7 +625,7 @@ export function adaptedExposureView(ga: GroundAir, day: number, sun: readonly nu
       scatterAlong(ga, z0, l.d, sun, h.dist_m, S, 8, tr);
       // A lamp's light on the ground here (one light system), in the same units, reflected as the sun's is.
       const lamp = lampAt ? (h.albedo * lampAt(l)) / Math.PI : 0;
-      L = (lit + mirror + lamp) * tr[1]! + S[1]!;
+      L = (lit + mirror + lamp + (h.wet ? 0 : groundGlow)) * tr[1]! + S[1]!;
     }
     // A lamp's beam lit in the air along the look (lights.ts `lampGlow`), as the picture draws it: in dusty or thick
     // air at night it can be the brightest thing in view (Mars at night, 11 Dec).
@@ -716,9 +716,18 @@ export const GROUND_AIR_REFS = [
  */
 export const DISC_MOST = 0.02 / (Math.PI * 0.0047 * 0.0047);
 
-/** Radiance of a star's disc of angular radius `r` (radians), its light at the eye 1, as it is drawn. */
-export function discRadiance(r: number): number {
-  return Math.min(DISC_MOST, 1 / (Math.PI * Math.sin(r) ** 2));
+/** The least share of a star's light its disc is drawn with, so that the smallest is still a bright point (fudge register, as above). */
+const POINT_LEAST = 1e-5;
+
+/**
+ * Radiance of a star's disc of angular radius `r` (radians), its light at the eye 1, as it is drawn. A star narrower
+ * than a pixel is drawn wider, at `drawn`: the light its own disc is held to is spread over that, so its glare is that
+ * of the star and not of the pixel, and a white dwarf is a point at every size of picture. `beside` is the brightest of
+ * the night's stars drawn with it, whose light is not held: a world's own star is never drawn fainter than one of them.
+ */
+export function discRadiance(r: number, drawn = r, beside = 0): number {
+  const share = Math.max(POINT_LEAST, Math.min(1, beside), Math.min(1, DISC_MOST * Math.PI * Math.sin(r) ** 2));
+  return Math.min(DISC_MOST, share / (Math.PI * Math.sin(Math.max(r, drawn)) ** 2));
 }
 
 /** A star's disc this wide (its angular radius, radians) begins to be something to look at, and at the second fills the eye: 2 and 9 degrees. */
@@ -734,8 +743,24 @@ const DISC_HOLD = 1 / 4;
  * drawn, after the air. The Sun from Earth, a quarter of a degree, is left to burn as it does in any picture.
  */
 export function holdDisc(exposure: number, radiance: number, r: number): number {
-  const u = Math.min(1, Math.max(0, (r - DISC_COUNTS[0]) / (DISC_COUNTS[1] - DISC_COUNTS[0])));
   const most = Math.max(DISC_HOLD * exposure, DISC_WHITE / Math.max(1e-9, radiance));
-  if (!u || exposure <= most) return exposure;
-  return exposure * (most / exposure) ** (u * u * (3 - 2 * u));
+  return exposure <= most ? exposure : exposure * (most / exposure) ** fills(r);
+}
+
+/** How far a disc this wide is the thing looked at, 0 to 1. */
+function fills(r: number): number {
+  const u = Math.min(1, Math.max(0, (r - DISC_COUNTS[0]) / (DISC_COUNTS[1] - DISC_COUNTS[0])));
+  return u * u * (3 - 2 * u);
+}
+
+/** A star's face is drawn with its middling part here against white, so that its brighter cells show too. */
+const FACE_WHITE = 0.75;
+
+/**
+ * What a wide star's face is dimmed by where the ground's exposure would still burn it out: the space views draw a star's
+ * face at white whatever they are exposed for, and this is that same face over the ground (fudge register,
+ * GD1-star-disc-held). `brightest` is the exposed radiance of its strongest colour. 1: not dimmed.
+ */
+export function faceDim(brightest: number, r: number): number {
+  return brightest <= FACE_WHITE ? 1 : (FACE_WHITE / brightest) ** fills(r);
 }

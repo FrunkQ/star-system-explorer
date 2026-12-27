@@ -420,11 +420,26 @@ starlight?: number,
  * The share of the world's sea still there at that date, 0 to 1.
  * With none left no rain falls and nothing grows. Left out: all.
  */
-sea_left?: number, } | { "op": "read_ground_character", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, site?: GroundSite, } | { "op": "read_dams", system?: string, body?: string, fixture?: string, at_s?: number, quick?: boolean, wall?: Array<[number, number]>, crest_m?: number, through?: [number, number], height_m?: number, freeboard_m?: number, most?: number, near?: Array<[number, number]>, within_m?: number, storm?: DamStorm, } | { "op": "plan_descent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lander: unknown, lat_deg: number, lon_deg: number, entry?: unknown, 
+sea_left?: number, 
+/**
+ * The share of its air still there at that date, 0 to 1, steam not
+ * counted. Left out: all.
+ */
+air_left?: number, 
+/**
+ * The weight of the steam overhead at that date, Pa. Left out: none.
+ */
+steam_pa?: number, } | { "op": "read_ground_character", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, site?: GroundSite, } | { "op": "read_dams", system?: string, body?: string, fixture?: string, at_s?: number, quick?: boolean, wall?: Array<[number, number]>, crest_m?: number, through?: [number, number], height_m?: number, freeboard_m?: number, most?: number, near?: Array<[number, number]>, within_m?: number, storm?: DamStorm, } | { "op": "plan_descent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lander: unknown, lat_deg: number, lon_deg: number, entry?: unknown, 
 /**
  * GC2: a built deck at the site, judged in place of the bare ground.
  */
-deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number }, } | { "op": "survey_surface", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, tiles?: Array<SurfaceTile>, quick?: boolean, limit?: number, register?: boolean, } | { "op": "systems" } | { "op": "life_view", body?: string, fixture?: string, } | { "op": "export_chronicle" } | { "op": "import_chronicle", export: unknown, } | { "op": "add_note", address: string, links?: Array<string>, text: string, tags?: Array<string>, 
+deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number }, } | { "op": "survey_surface", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, tiles?: Array<SurfaceTile>, quick?: boolean, limit?: number, register?: boolean, 
+/**
+ * The climate (its zones, winds and warmth) as it is at another date
+ * of its star's life; the four are `read_living_cover`'s. The ground
+ * is today's, a dried sea's floor bare. Left out: as now.
+ */
+starlight?: number, sea_left?: number, air_left?: number, steam_pa?: number, } | { "op": "systems" } | { "op": "life_view", body?: string, fixture?: string, } | { "op": "export_chronicle" } | { "op": "import_chronicle", export: unknown, } | { "op": "add_note", address: string, links?: Array<string>, text: string, tags?: Array<string>, 
 /**
  * The writing seat (default `gm`).
  */

@@ -455,19 +455,28 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
     const y = t0.y.add(J.z.mul(d.x)).add(J.w.mul(d.y)).add(t2.w.mul(ii).add(t3.x.mul(ij).mul(2)).add(t3.y.mul(jj)).mul(0.5));
     return vec2(x, y);
   };
-  /** Ground height relative to the eye at a local point, read from level k (nearest node; the linear part of its expansion inverted). */
-  const groundAtLevel = (k: N, qx: N, qy: N): N => {
+  /** A local point as a node offset from level k's centre (the linear part of its expansion inverted). */
+  const offsetIn = (k: N, qx: N, qy: N): N => {
     const t0 = P(k, 0);
-    const t3 = P(k, 3);
     const Ji = P(k, 6);
     const rx = qx.sub(t0.x);
     const ry = qy.sub(t0.y);
-    const di = Ji.x.mul(rx).add(Ji.y.mul(ry));
-    const dj = Ji.z.mul(rx).add(Ji.w.mul(ry));
-    const tx = wrap(floor(di.add(half + 0.5)).add(t3.z));
-    const ty = wrap(floor(dj.add(half + 0.5)).add(t3.w));
-    // Past the level's own square there is no node to read (its texture wraps to the far side's): nothing stands there.
-    return select(max(abs(di), abs(dj)).lessThan(half), hAt(k, int(tx), int(ty)).add(t0.z).sub(drop(vec2(qx, qy))), float(-1e6));
+    return vec2(Ji.x.mul(rx).add(Ji.y.mul(ry)), Ji.z.mul(rx).add(Ji.w.mul(ry)));
+  };
+  /**
+   * Ground height relative to the eye at a local point, read from level k (nearest node). A level's square follows the
+   * eye in whole steps and its spacing is not quite even, so a point `levelFor` puts just inside can lie just past its
+   * edge: that one is read a level coarser, and past the coarsest the edge's own ground stands. Read as it lay, the
+   * texture's wrap gave the ground of the square's far side: straight dark bars across flat ground under a low sun.
+   */
+  const groundAtLevel = (asked: N, qx: N, qy: N): N => {
+    const at = offsetIn(asked, qx, qy);
+    const k = select(max(abs(at.x), abs(at.y)).greaterThan(half - 0.5), int(max(float(asked).sub(1), float(0))), asked).toVar();
+    const d: N = clamp(offsetIn(k, qx, qy), float(-half), float(half));
+    const t3 = P(k, 3);
+    const tx = wrap(floor(d.x.add(half + 0.5)).add(t3.z));
+    const ty = wrap(floor(d.y.add(half + 0.5)).add(t3.w));
+    return hAt(k, int(tx), int(ty)).add(P(k, 0).z).sub(drop(vec2(qx, qy)));
   };
   /** The finest level (≤ k) whose square holds a point at distance r from the eye. */
   const levelFor = (k: N, r: N, s0: N): N => clamp(floor(log2(float(half).mul(s0).div(max(r, 1e-3)))), float(0), k);

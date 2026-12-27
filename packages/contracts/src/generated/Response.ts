@@ -4,6 +4,7 @@ import type { CheckMove } from "./CheckMove";
 import type { Cost } from "./Cost";
 import type { DerivedValue } from "./DerivedValue";
 import type { EventSummary } from "./EventSummary";
+import type { FateClimate } from "./FateClimate";
 import type { FateEvent } from "./FateEvent";
 import type { FateSnapshot } from "./FateSnapshot";
 import type { FigureGroup } from "./FigureGroup";
@@ -99,7 +100,12 @@ birth_s: bigint,
 /**
  * Beyond this star age, futures are "one plausible future".
  */
-horizon_myr: number, events: Array<FateEvent>, snapshots: Array<FateSnapshot>, work_units: number, } | { "type": "v3_imported", universe: string, facts: unknown, report: unknown, 
+horizon_myr: number, events: Array<FateEvent>, snapshots: Array<FateSnapshot>, 
+/**
+ * TP11: every world of the system at each snapshot, its light, warmth
+ * and air; absent when the universe holds no record of them.
+ */
+climates?: Array<FateClimate>, work_units: number, } | { "type": "v3_imported", universe: string, facts: unknown, report: unknown, 
 /**
  * What adopt would put in the campaign record: GM notes, routes,
  * tags to declare, things hidden from players, credits.

@@ -31,6 +31,20 @@ test("the chart's system as the ageing model reads it", () => {
   assert.deepEqual(specFromScene({ ...kestrel, subjects: [] }), { error: "no star in this system" });
 });
 
+test("TP11: a world and its moon wear the warmth the kernel gives them at each date, and nothing else", () => {
+  const [tarn, moon] = [kestrel.subjects.find((s) => s.label === "Tarn")!, kestrel.subjects.find((s) => s.label === "Tarn a")!];
+  const k = (value: number) => ({ field: "surface_k", label: "Surface", value, unit: "K", display: `${value} K`, editable: true, source: "derived" as const });
+  const scene = { ...kestrel, subjects: kestrel.subjects.map((s) => (s === tarn || s === moon ? { ...s, facts: [...s.facts.filter((f) => f.field !== "surface_k"), k(290)] } : s)) };
+  const star = { phase: "main sequence", luminosity: 1, radius_rsun: 1, teff: 5800, mass: 0.8, colour: "yellow", rgb: [255, 255, 255] as [number, number, number] };
+  const planets = [{ name: "Tarn", address: tarn.address, a_au: 1, e: 0, i_deg: 0, engulfed: false }];
+  const climates = [tarn, moon].map((s, i) => ({ address: s.address, starlight: [1, 2], t_surface_k: [290, 345 + i], pressure_bar: [1, 1] }));
+  const run = { type: "looked_ahead", now_myr: 4610, target_myr: 9000, horizon_myr: 1e4, events: [], snapshots: [4610, 9000].map((age_myr) => ({ age_myr, at_s: 0, star, planets })), climates } as unknown as LookedAhead;
+  const warm = (r: LookedAhead) => [tarn, moon].map((s) => sceneAt(scene, r, r.snapshots[1]!).subjects.find((x) => x.address === s.address)!.facts.find((f) => f.field === "surface_k")!);
+  assert.deepEqual(warm(run).map((f) => [f.value, f.editable]), [[345, false], [346, false]]);
+  assert.match(warm(run)[0]!.display, /345|72/);
+  assert.deepEqual(warm({ ...run, climates: undefined }).map((f) => f.value), [290, 290], "a system with no record keeps today's");
+});
+
 test("Kestrel aged to 40 Gyr on a branch: events, snapshots, plausible futures, keep", async () => {
   const k = nodeKernel();
   try {

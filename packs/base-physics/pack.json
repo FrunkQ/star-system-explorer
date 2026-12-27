@@ -9385,6 +9385,395 @@
             ],
             "shown": "C = f c_w h + (1 − f) C_skin + c_p column",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "min": 0,
+                "port": "flux",
+                "says": "starlight is negative"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 291.0,
+                  "L": 2468000.0,
+                  "S": 1.111,
+                  "S0": 1.1,
+                  "r": 1.1790923824959492e-6
+                }
+              ],
+              "explain": {
+                "curious": "A world with a sea can only shed so much heat, however hot it gets: its own steam holds the rest in. Once its star passes that, the extra has nowhere to go but into boiling the sea.",
+                "science": "Above the runaway limit the outgoing infrared of a water-rich air is fixed at F, so what is absorbed beyond it, F (S/S₀ − 1), goes into latent heat. The warming of the steam and of the sea itself is left out, so this is the quickest it can go. Below the limit the shortfall is made up by condensing: steam rains out at the same law."
+              },
+              "formula": "r = F * (S / S0 - 1) / L",
+              "inputs": {
+                "F": {
+                  "kind": "model.wet_air_heat_limit",
+                  "name": "most heat a wet air can shed",
+                  "unit": "W m-2"
+                },
+                "L": {
+                  "kind": "material.latent_heat",
+                  "name": "heat that turns a kilogram of the sea to steam",
+                  "unit": "J kg-1"
+                },
+                "S": {
+                  "kind": "planet.insolation_earths",
+                  "name": "starlight on the world, over Earth's today",
+                  "unit": "1"
+                },
+                "S0": {
+                  "kind": "planet.insolation_earths",
+                  "name": "starlight that matches it, over Earth's",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast a sea boils off under more light than its air can shed",
+              "outputs": {
+                "r": {
+                  "kind": "ocean.boil_rate",
+                  "name": "sea turned to steam a second on each square metre of the world; below zero, steam raining back out",
+                  "unit": "kg m-2 s-1"
+                }
+              },
+              "source": {
+                "doi": "10.1088/0004-637X/765/2/131",
+                "text": "Kopparapu, R. K. et al. 2013, ApJ 765, 131",
+                "where": "section 3.1 and Fig. 3a: the outgoing heat of a wet air levels out at 291 W/m²"
+              }
+            },
+            "id": "sse.climate.sea_boil_rate",
+            "inputs": [
+              {
+                "letter": "S",
+                "port": "flux"
+              },
+              {
+                "letter": "L",
+                "port": "latent_heat"
+              },
+              {
+                "letter": "S0",
+                "port": "runaway_flux"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "r",
+                "port": "rate"
+              }
+            ],
+            "params": [
+              {
+                "default": 291.0,
+                "description": "the most heat a wet air can shed to space, W/m² (Kopparapu et al. 2013: 291)",
+                "letter": "F",
+                "param": "shed_most",
+                "range": [
+                  100.0,
+                  500.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "latent_heat",
+                "says": "latent heat of vaporisation"
+              },
+              {
+                "port": "runaway_flux",
+                "says": "runaway starlight"
+              }
+            ],
+            "references": [
+              "Kopparapu, R. K. et al. 2013, ApJ 765, 131: section 3.1 and Fig. 3a: the outgoing heat of a wet air levels out at 291 W/m². doi:10.1088/0004-637X/765/2/131"
+            ],
+            "shown": "r = F (S/S₀ − 1) / L",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "S": 1.2,
+                  "T": 1732.6778510968904,
+                  "g": 9.8,
+                  "p": 27000000.0
+                }
+              ],
+              "explain": {
+                "curious": "An ocean turned to steam is a blanket hundreds of times heavier than our air. Under it the ground glows red: rock melts.",
+                "science": "Turbet et al. 2020's polynomial through a grid of 1D steam atmospheres, good to about 10%, from 2.7 bar to 27 kbar, 0.2 to 6 Earth gravities and 1 to 30 times Earth's sunlight."
+              },
+              "formula": "x = (log10(p / p0) - k1) / k2\ny = (log10(g / g0) - k3) / k4\nz = (log10(S) - k5) / k6\nT = one_k * 10 ^ (c1 + c2 * x + c3 * y + c4 * z + c5 * x ^ 2 + c6 * x * y + c7 * y ^ 2 + c8 * z ^ 2 + c9 * y ^ 3 + c10 * z ^ 3)",
+              "inputs": {
+                "S": {
+                  "kind": "planet.insolation_earths",
+                  "name": "starlight on the world, over Earth's today",
+                  "unit": "1"
+                },
+                "c1": {
+                  "kind": "model.steam_fit_c1",
+                  "name": "fit number c1",
+                  "unit": "1"
+                },
+                "c10": {
+                  "kind": "model.steam_fit_c10",
+                  "name": "fit number c10",
+                  "unit": "1"
+                },
+                "c2": {
+                  "kind": "model.steam_fit_c2",
+                  "name": "fit number c2",
+                  "unit": "1"
+                },
+                "c3": {
+                  "kind": "model.steam_fit_c3",
+                  "name": "fit number c3",
+                  "unit": "1"
+                },
+                "c4": {
+                  "kind": "model.steam_fit_c4",
+                  "name": "fit number c4",
+                  "unit": "1"
+                },
+                "c5": {
+                  "kind": "model.steam_fit_c5",
+                  "name": "fit number c5",
+                  "unit": "1"
+                },
+                "c6": {
+                  "kind": "model.steam_fit_c6",
+                  "name": "fit number c6",
+                  "unit": "1"
+                },
+                "c7": {
+                  "kind": "model.steam_fit_c7",
+                  "name": "fit number c7",
+                  "unit": "1"
+                },
+                "c8": {
+                  "kind": "model.steam_fit_c8",
+                  "name": "fit number c8",
+                  "unit": "1"
+                },
+                "c9": {
+                  "kind": "model.steam_fit_c9",
+                  "name": "fit number c9",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "surface gravity",
+                  "unit": "m s-2"
+                },
+                "g0": {
+                  "kind": "model.unit_gravity",
+                  "name": "1 m/s², the gravity the fit is quoted in",
+                  "unit": "m s-2"
+                },
+                "k1": {
+                  "kind": "model.steam_fit_k1",
+                  "name": "fit number k1",
+                  "unit": "1"
+                },
+                "k2": {
+                  "kind": "model.steam_fit_k2",
+                  "name": "fit number k2",
+                  "unit": "1"
+                },
+                "k3": {
+                  "kind": "model.steam_fit_k3",
+                  "name": "fit number k3",
+                  "unit": "1"
+                },
+                "k4": {
+                  "kind": "model.steam_fit_k4",
+                  "name": "fit number k4",
+                  "unit": "1"
+                },
+                "k5": {
+                  "kind": "model.steam_fit_k5",
+                  "name": "fit number k5",
+                  "unit": "1"
+                },
+                "k6": {
+                  "kind": "model.steam_fit_k6",
+                  "name": "fit number k6",
+                  "unit": "1"
+                },
+                "one_k": {
+                  "kind": "model.one_kelvin",
+                  "name": "1 K, what the fit gives",
+                  "unit": "K"
+                },
+                "p": {
+                  "kind": "atmosphere.steam_pressure",
+                  "name": "weight of the steam overhead",
+                  "unit": "Pa"
+                },
+                "p0": {
+                  "kind": "model.reference_pressure",
+                  "name": "1 bar, the pressure the fit is quoted in",
+                  "unit": "Pa"
+                }
+              },
+              "name": "How hot the ground is under a sea turned to steam",
+              "outputs": {
+                "T": {
+                  "kind": "planet.surface_temperature",
+                  "name": "temperature of the ground under the steam",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "text": "Turbet, M., Bolmont, E., Ehrenreich, D., et al. 2020, A&A 638, A41",
+                "url": "https://arxiv.org/abs/1911.08878",
+                "where": "eq. 1 and table 1"
+              }
+            },
+            "id": "sse.climate.steam_ground_temperature",
+            "inputs": [
+              {
+                "letter": "p",
+                "port": "steam_pressure"
+              },
+              {
+                "letter": "g",
+                "port": "g"
+              },
+              {
+                "letter": "S",
+                "port": "flux"
+              }
+            ],
+            "models": {
+              "c1": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": 3.401
+              },
+              "c10": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": 0.008348
+              },
+              "c2": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": 0.1501
+              },
+              "c3": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": -0.03146
+              },
+              "c4": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": 0.04702
+              },
+              "c5": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": -0.004911
+              },
+              "c6": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": 0.008519
+              },
+              "c7": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": -0.01467
+              },
+              "c8": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": -0.007091
+              },
+              "c9": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": -0.007627
+              },
+              "g0": {
+                "grade": "derived",
+                "source": "definition: the fit takes gravity in m/s²",
+                "value": 1.0
+              },
+              "k1": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": 2.688
+              },
+              "k2": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": 1.019
+              },
+              "k3": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": 1.099
+              },
+              "k4": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": 0.4683
+              },
+              "k5": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": 0.7664
+              },
+              "k6": {
+                "grade": "fitted",
+                "source": "Turbet et al. 2020, table 1",
+                "value": 0.4224
+              },
+              "one_k": {
+                "grade": "derived",
+                "source": "definition: the fit gives kelvin",
+                "value": 1.0
+              },
+              "p0": {
+                "grade": "derived",
+                "source": "definition: 1 bar",
+                "value": 100000.0
+              }
+            },
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "ground_temperature"
+              }
+            ],
+            "positive": [
+              {
+                "port": "steam_pressure",
+                "says": "steam pressure"
+              },
+              {
+                "port": "g",
+                "says": "gravity"
+              },
+              {
+                "port": "flux",
+                "says": "starlight"
+              }
+            ],
+            "references": [
+              "Turbet, M., Bolmont, E., Ehrenreich, D., et al. 2020, A&A 638, A41: eq. 1 and table 1. https://arxiv.org/abs/1911.08878"
+            ],
+            "shown": "log₁₀ T = a ten-term fit in log p, log g and log S",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.climate",
@@ -10471,6 +10860,402 @@
               "Watson, A. J., Donahue, T. M. and Walker, J. C. G. 1981, Icarus 48, 150: the dynamics of a rapidly escaping atmosphere (the energy limit). doi:10.1016/0019-1035(81)90101-9"
             ],
             "shown": "kept = max(0, 1 − ε F π R² / (G M_c M_env / R))",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "min": 0,
+                "port": "xuv_flux",
+                "says": "XUV light is negative"
+              }
+            ],
+            "constants": {
+              "G": "constants/G"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 0.0046,
+                  "M": 6e+24,
+                  "R": 6400000.0,
+                  "eps": 0.3,
+                  "q": 2837.996836432402
+                }
+              ],
+              "explain": {
+                "curious": "Harsh starlight splits steam high in the sky, and the hydrogen boils away into space. It takes a world like Earth a billion years or more to lose an ocean this way.",
+                "science": "Energy-limited escape: the XUV power the world's disc takes in, times an efficiency, over the depth of its gravity well. An upper bound; diffusion may slow it. Oxygen stays behind below 40 times the XUV that Earth gets (their eq. 9)."
+              },
+              "formula": "q = eps * pi * F * R ^ 3 / (G * M)",
+              "inputs": {
+                "F": {
+                  "kind": "planet.xuv_flux",
+                  "name": "X-ray and far-ultraviolet light on the world",
+                  "unit": "W m-2"
+                },
+                "G": {
+                  "kind": "constant.G",
+                  "name": "gravitational constant",
+                  "unit": "m3 kg-1 s-2"
+                },
+                "M": {
+                  "kind": "body.mass",
+                  "name": "mass",
+                  "unit": "kg"
+                },
+                "R": {
+                  "kind": "body.radius",
+                  "name": "radius",
+                  "unit": "m"
+                },
+                "eps": {
+                  "kind": "model.escape_efficiency",
+                  "name": "share of the energy that lifts gas out",
+                  "unit": "1"
+                }
+              },
+              "name": "How fast a star's harshest light can drive a world's hydrogen off",
+              "outputs": {
+                "q": {
+                  "kind": "atmosphere.escape_rate",
+                  "name": "hydrogen lost to space a second, at most",
+                  "unit": "kg s-1"
+                }
+              },
+              "source": {
+                "text": "Luger, R. and Barnes, R. 2015, Astrobiology 15, 119",
+                "url": "https://arxiv.org/abs/1411.7412",
+                "where": "eqs. 2 and 5: energy-limited escape; section 3.2: the efficiency"
+              }
+            },
+            "id": "sse.atmosphere.energy_limited_loss",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "xuv_flux"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "M",
+                "port": "mass"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "q",
+                "port": "loss"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.3,
+                "description": "share of the absorbed energy that lifts gas out (Luger and Barnes 2015: 0.15 to 0.30, the high end for hydrogen from water)",
+                "letter": "eps",
+                "param": "efficiency",
+                "range": [
+                  0.01,
+                  1.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "radius"
+              },
+              {
+                "port": "mass",
+                "says": "mass"
+              }
+            ],
+            "references": [
+              "Luger, R. and Barnes, R. 2015, Astrobiology 15, 119: eqs. 2 and 5: energy-limited escape; section 3.2: the efficiency. https://arxiv.org/abs/1411.7412"
+            ],
+            "shown": "q = ε π F R³ / (G M)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "min": 0,
+                "port": "wind_mass",
+                "says": "the mass shed is negative"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "R": 6400000.0,
+                  "a": 240000000000.0,
+                  "alpha": 0.03,
+                  "dM": 9e+29,
+                  "m": 9.6e+18
+                }
+              ],
+              "explain": {
+                "curious": "A dying star blows half of itself away as wind. A world close by stands in that gale for a hundred million years, and it scours the sky down to bare rock.",
+                "science": "A turbulent mixing layer over the leading face takes up α ρ v of air per unit area (Cantó and Raga 1991); with the wind's own mass flux that is α ΔM R²/2a², whatever its speed. No magnetic field is counted."
+              },
+              "formula": "m = alpha * dM * (R / a) ^ 2 / 2",
+              "inputs": {
+                "R": {
+                  "kind": "body.radius",
+                  "name": "radius",
+                  "unit": "m"
+                },
+                "a": {
+                  "kind": "orbit.semi_major_axis",
+                  "name": "distance from the star",
+                  "unit": "m"
+                },
+                "alpha": {
+                  "kind": "model.wind_entrainment",
+                  "name": "air dragged off for each kilogram of wind",
+                  "unit": "1"
+                },
+                "dM": {
+                  "kind": "star.mass_shed",
+                  "name": "mass the star sheds in its wind",
+                  "unit": "kg"
+                }
+              },
+              "name": "How much air a star's wind drags off a world as it blows past",
+              "outputs": {
+                "m": {
+                  "kind": "atmosphere.stripped_mass",
+                  "name": "air dragged off",
+                  "unit": "kg"
+                }
+              },
+              "source": {
+                "text": "Zendejas, J., Segura, A. and Raga, A. C. 2010, Icarus 210, 539",
+                "url": "https://arxiv.org/abs/1006.0021",
+                "where": "eqs. 2 and 3, integrated over the mass the star sheds"
+              }
+            },
+            "id": "sse.atmosphere.wind_stripped",
+            "inputs": [
+              {
+                "letter": "dM",
+                "port": "wind_mass"
+              },
+              {
+                "letter": "R",
+                "port": "radius"
+              },
+              {
+                "letter": "a",
+                "port": "distance"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "m",
+                "port": "stripped"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.03,
+                "description": "how much air the passing wind drags off for each kilogram that meets the world (Cantó and Raga 1991, in the laboratory: 0.03; Zendejas et al. 2010 try 0.01 to 0.3)",
+                "letter": "alpha",
+                "param": "entrainment",
+                "range": [
+                  0.001,
+                  1.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "radius",
+                "says": "radius"
+              },
+              {
+                "port": "distance",
+                "says": "distance"
+              }
+            ],
+            "references": [
+              "Zendejas, J., Segura, A. and Raga, A. C. 2010, Icarus 210, 539: eqs. 2 and 3, integrated over the mass the star sheds. https://arxiv.org/abs/1006.0021"
+            ],
+            "shown": "m = α ΔM (R/a)² / 2",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "min": 0,
+                "port": "xuv_flux",
+                "says": "XUV light is negative"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 1.856,
+                  "F0": 0.587,
+                  "n": 4.2,
+                  "q": 8.853151618398639e-10,
+                  "q0": 2.8e-10,
+                  "top": 10.0,
+                  "v": 11186.0,
+                  "vE": 11186.0
+                },
+                {
+                  "F": 0.0046,
+                  "F0": 0.587,
+                  "n": 4.2,
+                  "q": 0.0,
+                  "q0": 2.8e-10,
+                  "top": 10.0,
+                  "v": 11186.0,
+                  "vE": 11186.0
+                }
+              ],
+              "explain": {
+                "curious": "Air is safe under gentle starlight. Turn up the X-rays far enough and it stops leaking and starts to pour: small worlds go first, and an air like Earth's lasts under a million years.",
+                "science": "Heavy airs (nitrogen, carbon dioxide) stay hydrostatic until the XUV passes an onset set by how deeply the world holds them, then flow out in proportion to it until atomic line cooling caps the flow. Hydrostatic leaking below the onset, some 1e-13 kg/m²/s or less, is taken as none. The line passes within a factor 2.5 of each of the four modelled worlds."
+              },
+              "formula": "Fon = F0 * (v / vE) ^ n\nq = if F < Fon then 0 * q0 else q0 * min(F / Fon, top)",
+              "inputs": {
+                "F": {
+                  "kind": "planet.xuv_flux",
+                  "name": "X-ray and far-ultraviolet light on the world",
+                  "unit": "W m-2"
+                },
+                "F0": {
+                  "kind": "model.air_loss_onset",
+                  "name": "light at which Earth's air would start to go",
+                  "unit": "W m-2"
+                },
+                "n": {
+                  "kind": "model.air_loss_onset_slope",
+                  "name": "slope with the escape speed",
+                  "unit": "1"
+                },
+                "q0": {
+                  "kind": "model.air_loss_at_onset",
+                  "name": "loss at the onset",
+                  "unit": "kg m-2 s-1"
+                },
+                "top": {
+                  "kind": "model.air_loss_most",
+                  "name": "most times the onset's loss",
+                  "unit": "1"
+                },
+                "v": {
+                  "kind": "body.escape_velocity",
+                  "name": "escape velocity",
+                  "unit": "m s-1"
+                },
+                "vE": {
+                  "kind": "model.earth_escape",
+                  "name": "Earth's escape speed",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How fast a star's harsh light drives off a world's air",
+              "outputs": {
+                "q": {
+                  "kind": "atmosphere.air_loss_rate",
+                  "name": "air lost to space a second from each square metre",
+                  "unit": "kg m-2 s-1"
+                }
+              },
+              "source": {
+                "text": "Ji, X. et al. 2025, The Cosmic Shoreline Revisited",
+                "url": "https://arxiv.org/abs/2504.19872",
+                "where": "table 1: nitrogen airs of 0.11, 1, 1.76 and 5.9 Earth masses"
+              }
+            },
+            "id": "sse.atmosphere.light_driven_loss",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "xuv_flux"
+              },
+              {
+                "letter": "v",
+                "port": "escape_velocity"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "q",
+                "port": "loss"
+              }
+            ],
+            "params": [
+              {
+                "default": 11186.0,
+                "description": "escape speed of the world the light is measured against, m/s: Earth's",
+                "letter": "vE",
+                "param": "earth_escape",
+                "range": [
+                  1000.0,
+                  100000.0
+                ]
+              },
+              {
+                "default": 0.587,
+                "description": "the harsh light at which such a world's air starts to pour away, W/m²: 126.5 times Earth's 0.00464 today (Ji et al. 2025, table 1)",
+                "letter": "F0",
+                "param": "onset",
+                "range": [
+                  0.001,
+                  100.0
+                ]
+              },
+              {
+                "default": 4.2,
+                "description": "how the onset climbs with the escape speed: the line through Ji et al. 2025's four worlds, 0.11 to 5.9 Earth masses",
+                "letter": "n",
+                "param": "onset_slope",
+                "range": [
+                  0.0,
+                  10.0
+                ]
+              },
+              {
+                "default": 2.8e-10,
+                "description": "what leaves each square metre a second at the onset, kg: the middle of their four worlds, 1.6 to 6.3e-10",
+                "letter": "q0",
+                "param": "onset_loss",
+                "range": [
+                  1e-13,
+                  1e-6
+                ]
+              },
+              {
+                "default": 10.0,
+                "description": "how many times the onset's loss it grows to before the air's own glow carries the rest of the heat away (their range: 10 for Earth, or 100 at the outside)",
+                "letter": "top",
+                "param": "most",
+                "range": [
+                  1.0,
+                  1000.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "escape_velocity",
+                "says": "escape velocity"
+              }
+            ],
+            "references": [
+              "Ji, X., Chatterjee, R. D., Coy, B. P. and Kite, E. S. 2025, The Cosmic Shoreline Revisited, ApJ: table 1 and section II.3.3: loss of nitrogen airs in three regimes. https://arxiv.org/abs/2504.19872",
+              "Chatterjee, R. D. and Pierrehumbert, R. T. 2024, Novel physics of escaping secondary atmospheres may shape the cosmic shoreline: the onset and the glow that caps it. https://arxiv.org/abs/2412.05188"
+            ],
+            "shown": "q = 0 below F_on, else q₀ min(F/F_on, 10); F_on = F₀ (v/v⊕)^4.2",
             "version": "1.0.0"
           }
         ],
@@ -12509,6 +13294,214 @@
               "Petrovay, K. and van Driel-Gesztelyi, L. 1997, Making sense of sunspot decay. I. Parabolic decay law and Gnevyshev-Waldmeier relation, Solar Physics 176, 249: a group's lifetime is about its peak area over W ≈ 10 millionths of a hemisphere a day. doi:10.1023/A:1004988123265"
             ],
             "shown": "T = A / W, W ≈ 10 millionths of a hemisphere a day",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "min": 0,
+                "port": "glow_share",
+                "says": "the surface's own share is negative"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "b": -1.23,
+                  "f": 3.3255814831544393e-6,
+                  "f1": 0.00002173,
+                  "fm": 0.001,
+                  "g": 274.0,
+                  "gs": 274.0,
+                  "n": 1.4,
+                  "own": 3.1e-7,
+                  "t": 1.4516496e+17
+                },
+                {
+                  "b": -1.23,
+                  "f": 4.333888858550196e-10,
+                  "f1": 0.00002173,
+                  "fm": 0.001,
+                  "g": 0.46,
+                  "gs": 274.0,
+                  "n": 1.4,
+                  "own": 1e-12,
+                  "t": 1.4516496e+17
+                },
+                {
+                  "b": -1.23,
+                  "f": 0.945,
+                  "f1": 0.00002173,
+                  "fm": 0.001,
+                  "g": 1000000.0,
+                  "gs": 274.0,
+                  "n": 1.4,
+                  "own": 0.945,
+                  "t": 1.4516496e+17
+                }
+              ],
+              "explain": {
+                "curious": "The harsh light that eats at a world's sky fades as its star slows down. A giant hardly makes any. But the white dwarf left at the end is born so hot that most of its light is of this kind.",
+                "science": "Ribas et al. 2005's fit to Sun-like stars, less for a star whose surface pull is weaker than the Sun's (one anchor, Arcturus, so a rough line); or, where it is more, what the surface gives by its own heat, which is what counts for hot stars and young white dwarfs."
+              },
+              "formula": "crown = min(fm, f1 * (t / Gyr) ^ b) * min(g / gs, 1) ^ n\nf = max(crown, own)",
+              "inputs": {
+                "Gyr": {
+                  "kind": "model.gyr",
+                  "name": "a billion years",
+                  "unit": "s"
+                },
+                "b": {
+                  "kind": "model.xuv_age_slope",
+                  "name": "slope with age",
+                  "unit": "1"
+                },
+                "f1": {
+                  "kind": "model.xuv_share_at_one_gyr",
+                  "name": "share at 1 billion years",
+                  "unit": "1"
+                },
+                "fm": {
+                  "kind": "model.xuv_share_most",
+                  "name": "the most it can be",
+                  "unit": "1"
+                },
+                "g": {
+                  "kind": "body.surface_gravity",
+                  "name": "pull at the star's surface",
+                  "unit": "m s-2"
+                },
+                "gs": {
+                  "kind": "model.sun_gravity",
+                  "name": "pull at a surface like the Sun's",
+                  "unit": "m s-2"
+                },
+                "n": {
+                  "kind": "model.xuv_gravity_slope",
+                  "name": "slope with the pull",
+                  "unit": "1"
+                },
+                "own": {
+                  "kind": "light.share",
+                  "name": "share the surface gives by its own heat",
+                  "unit": "1"
+                },
+                "t": {
+                  "kind": "star.age",
+                  "name": "age of the star",
+                  "unit": "s"
+                }
+              },
+              "name": "How much of a star's light is X-rays and far ultraviolet",
+              "outputs": {
+                "f": {
+                  "kind": "star.xuv_share",
+                  "name": "share of the star's light in X-rays and far ultraviolet, 1 to 1200 Å",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Ribas, I., Guinan, E. F., Güdel, M. and Audard, M. 2005, ApJ 622, 680",
+                "url": "https://arxiv.org/abs/astro-ph/0412253",
+                "where": "section 4: 29.7 erg/cm²/s at 1 au times age^-1.23 from 1 to 1200 Å; the fall with gravity through Arcturus (Ayres 2018)"
+              }
+            },
+            "id": "sse.activity.xuv_share",
+            "inputs": [
+              {
+                "letter": "t",
+                "port": "age"
+              },
+              {
+                "letter": "g",
+                "port": "gravity"
+              },
+              {
+                "letter": "own",
+                "port": "glow_share"
+              }
+            ],
+            "models": {
+              "Gyr": {
+                "grade": "derived",
+                "source": "1e9 Julian years",
+                "value": 3.15576e+16
+              }
+            },
+            "outputs": [
+              {
+                "letter": "f",
+                "port": "share"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.00002173,
+                "description": "XUV share of the light of a star of 1 billion years: 29.7 erg/cm²/s at 1 au (Ribas et al. 2005) over the Sun's 1361 W/m²",
+                "letter": "f1",
+                "param": "at_one_gyr",
+                "range": [
+                  1e-7,
+                  0.001
+                ]
+              },
+              {
+                "default": -1.23,
+                "description": "how it falls with age (Ribas et al. 2005)",
+                "letter": "b",
+                "param": "slope",
+                "range": [
+                  -3.0,
+                  0.0
+                ]
+              },
+              {
+                "default": 0.001,
+                "description": "the most a young, fast-spinning star gives",
+                "letter": "fm",
+                "param": "most",
+                "range": [
+                  0.00001,
+                  0.01
+                ]
+              },
+              {
+                "default": 274.0,
+                "description": "the pull at a surface like the Sun's, m/s², whose share by age is the measured one",
+                "letter": "gs",
+                "param": "sun_gravity",
+                "range": [
+                  1.0,
+                  10000.0
+                ]
+              },
+              {
+                "default": 1.4,
+                "description": "how the share falls as a star swells and its surface pull weakens: through Arcturus (0.46 m/s²), whose X-ray share is nearly four powers of ten under the Sun's average (Ayres 2018)",
+                "letter": "n",
+                "param": "gravity_slope",
+                "range": [
+                  0.0,
+                  4.0
+                ]
+              }
+            ],
+            "positive": [
+              {
+                "port": "age",
+                "says": "age"
+              },
+              {
+                "port": "gravity",
+                "says": "surface gravity"
+              }
+            ],
+            "references": [
+              "Ribas, I., Guinan, E. F., Güdel, M. and Audard, M. 2005, ApJ 622, 680: section 4: 29.7 erg/cm²/s at 1 au times age^-1.23 from 1 to 1200 Å. https://arxiv.org/abs/astro-ph/0412253",
+              "Ayres, T. R. 2018, AJ 156, 163, Beyond the Coronal Graveyard: Arcturus's X-ray share. https://arxiv.org/abs/1808.06092"
+            ],
+            "shown": "f = max(min(f_max, f₁ t^−1.23) (g/g☉)^1.4, the surface's own share)",
             "version": "1.0.0"
           }
         ],
@@ -28590,6 +29583,110 @@
               "de Jong, J. A., van Paradijs, J. and Augusteijn, T. 1996, Reprocessing of X rays in low-mass X-ray binaries, A&A 314, 484: a surface lit by a neighbour reaches the temperature of its own flux and the share of the neighbour's it absorbs. https://ui.adsabs.harvard.edu/abs/1996A&A...314..484D"
             ],
             "shown": "T⁴ = T_e⁴ + (1 − A) L μ / (4π d² σ)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "c": "sheet/c",
+              "h": "sheet/h",
+              "k": "sheet/k_B"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 5800.0,
+                  "f": 1.6606290798854147e-6,
+                  "lam": 1.2e-7
+                },
+                {
+                  "T": 100000.0,
+                  "f": 0.9450560836578417,
+                  "lam": 1.2e-7
+                },
+                {
+                  "T": 5800.0,
+                  "f": 0.2505601105423025,
+                  "lam": 5e-7
+                }
+              ],
+              "explain": {
+                "curious": "The hotter a thing is, the more of its light is of the harsh, short kind. The Sun gives hardly any. A newborn white dwarf gives almost nothing else.",
+                "science": "Planck's law summed from zero wavelength up: a power series where hc/λkT is under 2, and the first three terms of the exponential series above it."
+              },
+              "formula": "x = h * c / (lam * k * T)\ne = exp(-x)\nhot = 1 - 15 / pi ^ 4 * x * x * x * (1 / 3 - x / 8 + x * x / (30 * 2) - x ^ 4 / (30 * 24 * 7))\ncool = 15 / pi ^ 4 * e * (((x + 3) * x + 6) * x + 6 + e * (((x / 2 + 3 / 4) * x + 3 / 4) * x + 3 / 8) + e * e * (((x / 3 + 1 / 3) * x + 2 / 9) * x + 2 / 27))\nf = if x < 2 then hot else cool",
+              "inputs": {
+                "T": {
+                  "kind": "star.effective_temperature",
+                  "name": "temperature of the surface",
+                  "unit": "K"
+                },
+                "c": {
+                  "kind": "constant.c",
+                  "name": "speed of light",
+                  "unit": "m s-1"
+                },
+                "h": {
+                  "kind": "constant.h",
+                  "name": "Planck constant",
+                  "unit": "J s"
+                },
+                "k": {
+                  "kind": "constant.k_B",
+                  "name": "Boltzmann constant",
+                  "unit": "J K-1"
+                },
+                "lam": {
+                  "kind": "light.wavelength",
+                  "name": "wavelength",
+                  "unit": "m"
+                }
+              },
+              "name": "How much of a hot surface's light is shorter than a wavelength",
+              "outputs": {
+                "f": {
+                  "kind": "light.share",
+                  "name": "share of its light at shorter wavelengths",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Planck, M. 1901, Annalen der Physik 309, 553",
+                "url": "https://doi.org/10.1002/andp.19013090310",
+                "where": "the radiation law, summed over the shorter wavelengths as a series, to 1 part in 1,000"
+              }
+            },
+            "id": "sse.light.share_below",
+            "inputs": [
+              {
+                "letter": "lam",
+                "port": "wavelength"
+              },
+              {
+                "letter": "T",
+                "port": "temperature"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "f",
+                "port": "share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "wavelength",
+                "says": "wavelength"
+              },
+              {
+                "port": "temperature",
+                "says": "temperature"
+              }
+            ],
+            "references": [
+              "Planck, M. 1901, Über das Gesetz der Energieverteilung im Normalspektrum, Annalen der Physik 309, 553. doi:10.1002/andp.19013090310"
+            ],
+            "shown": "f = (15/π⁴) ∫ₓ^∞ u³/(eᵘ − 1) du, x = hc/(λ k T)",
             "version": "1.0.0"
           }
         ],
@@ -79958,6 +81055,107 @@
             ],
             "shown": "U = 1 - e^-(ln²(g/g₀)/w_g² + ln²(a/a₁)/w_a² + ln²(n/n₁)/w_n² + ln²(r/r₁)/w_r² + k)",
             "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "min": 0,
+                "port": "o2_share",
+                "says": "the share of oxygen is negative"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "hi": 0.22,
+                  "lo": 0.16,
+                  "r": 0.21,
+                  "s": 0.8333333333333331
+                },
+                {
+                  "hi": 0.22,
+                  "lo": 0.16,
+                  "r": 0.1,
+                  "s": 0.0
+                }
+              ],
+              "explain": {
+                "curious": "Dead forest needs more than a spark: in air with less than about a sixth oxygen, no fire keeps going.",
+                "science": "A straight line between the two ends burning experiments found. Says nothing of how long a fire lasts or how much it eats."
+              },
+              "formula": "s = clamp((r - lo) / (hi - lo), 0, 1)",
+              "inputs": {
+                "hi": {
+                  "kind": "model.fire_free_o2",
+                  "name": "oxygen it runs freely in",
+                  "unit": "1"
+                },
+                "lo": {
+                  "kind": "model.fire_least_o2",
+                  "name": "least oxygen a fire spreads in",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "air.o2_mixing_ratio",
+                  "name": "oxygen's share of the air",
+                  "unit": "1"
+                }
+              },
+              "name": "Whether a fire spreads through dead dry plants in this air",
+              "outputs": {
+                "s": {
+                  "kind": "life.fire_spread",
+                  "name": "how readily it spreads, 0 to 1",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1073/pnas.1011974107",
+                "text": "Belcher, C. M. et al. 2010, PNAS 107, 22448",
+                "where": "the abstract: suppressed below 18.5%, none below 16%, rising fast to 22%"
+              }
+            },
+            "id": "sse.life.fire_spread",
+            "inputs": [
+              {
+                "letter": "r",
+                "port": "o2_share"
+              }
+            ],
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "spread"
+              }
+            ],
+            "params": [
+              {
+                "default": 0.16,
+                "description": "share of oxygen under which a fire goes out (Belcher et al. 2010: about 16%)",
+                "letter": "lo",
+                "param": "least",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              },
+              {
+                "default": 0.22,
+                "description": "share at which it runs freely (they find a steep rise up to 22%)",
+                "letter": "hi",
+                "param": "free",
+                "range": [
+                  0.0,
+                  1.0
+                ]
+              }
+            ],
+            "references": [
+              "Belcher, C. M., Yearsley, J. M., Hadden, R. M., McElwain, J. C. and Rein, G. 2010, PNAS 107, 22448: Baseline intrinsic flammability of Earth's ecosystems. doi:10.1073/pnas.1011974107"
+            ],
+            "shown": "s = clamp((r − 0.16) / (0.22 − 0.16), 0, 1)",
+            "version": "1.0.0"
           }
         ],
         "family": "sse.life",
@@ -81330,6 +82528,20 @@
         "range": null
       },
       {
+        "description": "air a star's harsh light drives off each square metre of a world a second",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.air_loss_rate",
+        "range": null
+      },
+      {
         "description": "carbon atoms per helium atom at the surface",
         "dim": [
           0,
@@ -81425,6 +82637,20 @@
           0
         ],
         "id": "atmosphere.escape_oxygen_left",
+        "range": null
+      },
+      {
+        "description": "hydrogen lost to space a second, at most",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.escape_rate",
         "range": null
       },
       {
@@ -81719,6 +82945,34 @@
           0
         ],
         "id": "atmosphere.skin_temperature",
+        "range": null
+      },
+      {
+        "description": "weight of the steam over a world whose sea has boiled",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.steam_pressure",
+        "range": null
+      },
+      {
+        "description": "air a star's wind drags off a world",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.stripped_mass",
         "range": null
       },
       {
@@ -90282,6 +91536,20 @@
         "range": null
       },
       {
+        "description": "how readily a fire spreads through dead dry plants, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "life.fire_spread",
+        "range": null
+      },
+      {
         "description": "steepness of the light where it takes it, over the mean",
         "dim": [
           0,
@@ -91161,6 +92429,20 @@
           0
         ],
         "id": "light.seen_temperature",
+        "range": null
+      },
+      {
+        "description": "share of a surface's light in a band of wavelengths",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.share",
         "range": null
       },
       {
@@ -93023,6 +94305,20 @@
           0
         ],
         "id": "ocean.beta",
+        "range": null
+      },
+      {
+        "description": "sea turned to steam a second on each square metre of a world with more light than its air can shed",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.boil_rate",
         "range": null
       },
       {
@@ -95054,6 +96350,20 @@
           0
         ],
         "id": "planet.surface_temperature",
+        "range": null
+      },
+      {
+        "description": "X-ray and far-ultraviolet light on a world",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "planet.xuv_flux",
         "range": null
       },
       {
@@ -98454,6 +99764,20 @@
         "range": null
       },
       {
+        "description": "mass a star sheds in its wind over a span of time",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.mass_shed",
+        "range": null
+      },
+      {
         "description": "everything heavier than helium, share of the star by mass",
         "dim": [
           0,
@@ -98997,6 +100321,20 @@
           0
         ],
         "id": "star.xuv_fluence",
+        "range": null
+      },
+      {
+        "description": "share of a star's light in X-rays and far ultraviolet",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.xuv_share",
         "range": null
       },
       {
