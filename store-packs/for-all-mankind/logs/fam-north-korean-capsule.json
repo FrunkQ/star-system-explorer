@@ -1,0 +1,94 @@
+{
+ "construct": "fam-north-korean-capsule",
+ "name": "North Korean Mars capsule",
+ "about": "Everyone took it for a robot. It left weeks before the others and landed first, on 8 February 1995, with two aboard. Where it stands, near Happy Valley, is ours.",
+ "gcat": "FAM-north-korean-capsule",
+ "pieces": [
+  {
+   "from_s": -167529600,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "ascent",
+   "to_s": -167529000
+  },
+  {
+   "from_s": -167529000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth",
+    "elements": {
+     "a_m": 6628137.0,
+     "e": 0.0,
+     "i_deg": 41.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -167529000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -167515200
+  },
+  {
+   "from_s": -167515200,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:mars",
+     "arrive_s": -154485000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -154483200
+  },
+  {
+   "from_s": -154483200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.2,
+    "lon_deg": -71.7
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "the day is the show's, the place is ours"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -167529600,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -154484400,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -154483200,
+   "kind": "landing",
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  }
+ ]
+}

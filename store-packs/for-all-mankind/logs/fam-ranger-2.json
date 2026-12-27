@@ -1,0 +1,91 @@
+{
+ "construct": "fam-ranger-2",
+ "name": "Ranger-2",
+ "about": "Turned Goldilocks into orbit round Mars in October 2003, against its orders. The real push that would take is far beyond any ship this size; the story has it, so the log does.",
+ "gcat": "FAM-ranger-2",
+ "pieces": [
+  {
+   "from_s": 111974400,
+   "state": {
+    "kind": "docked",
+    "to": "fam-phoenix"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "being fitted at Phoenix",
+   "to_s": 117331200
+  },
+  {
+   "from_s": 117331200,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun",
+    "elements": {
+     "a_m": 492924983956,
+     "e": 0.578,
+     "i_deg": 1.85,
+     "node_deg": 49.56,
+     "peri_deg": 310.4,
+     "m0_deg": 357.199,
+     "epoch_s": 117331200
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "out with the rock, turning it",
+   "to_s": 118800000
+  },
+  {
+   "from_s": 118800000,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 18146200.0,
+     "e": 0.041331,
+     "i_deg": 20.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 118800000
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "alongside the rock",
+   "to_s": 119923200
+  },
+  {
+   "from_s": 119923200,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 3916200.0,
+     "e": 0.0,
+     "i_deg": 25.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 119923200
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 111974400,
+   "kind": "join",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "with": "fam-phoenix"
+  }
+ ]
+}
