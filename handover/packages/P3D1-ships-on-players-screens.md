@@ -41,6 +41,20 @@ What the players were given to see could not be started at the table. Mended, jo
 - **The line at the foot.** The time tools can need a second line (True's Colours); the row was a fixed 96 px, so they covered "Send this view". It grows.
 - **The flight computer's line** called a carrier by its address. It now says the drawn ship's own words. It is the game master's alone: a player's
   screen follows no ship and never asks for `flight_figures`.
+- **Engines glowed bigger on a player's screen.** The finish's own glare is off while the star draws its glow; a player not told the star's size has
+  no such glow, so theirs came on. Beside a craft it now stays off for both.
+- **Earth has no bright edge on a player's screen until they know its air** (`facesOpen`): the plain world says nothing of what is kept back. Meant.
+- **The look at another state** (`StateRow.svelte`) was dropped whenever the same facts were read afresh, not only when the craft changed state.
+- **`scripts/build-shell.sh`** did not rebuild the kernel for a changed `.json` that is compiled into it (`pack-contents.json`).
+
+## Joining with "placed things start as the game master's own secret" (PR 1408)
+
+Tried 27 Dec against its 2b7d5bc6; the kernel's tests of both pass together (17). What the real join needs:
+- `flights.rs`: keep `Told`, drop `keep_back` (it does part of what `Told` does; its own ships test passes on `Told` alone).
+- `PartyButton.svelte`: take over their `tellOfParty` from `Constructs.svelte` (a hidden ship made the party's becomes "heard of").
+- `Constructs.svelte`: this branch's imports plus `WhoKnows` and `PLACED_IS_KNOWN`.
+- `players-ships.test.ts` and `players-ships.e2e.mjs` put ships down: they now start hidden, so each shows the ones it wants known.
+- The other conflicts are the base maker's and the ground's, from the branches under this one.
 
 ## Checks
 
