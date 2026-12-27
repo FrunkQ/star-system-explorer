@@ -101,3 +101,17 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   they stood as discs and used up the near clouds' budget. They are now as wide as measured, and the budget goes to the
   gas. The pale ones were clusters still in their dust, which now break up into nebulae sooner (0.004 of their distance).
   Before and after, drawn in software: `star-clusters-before-after.png` in the package's screens.
+
+## What the PC's film of the merged ending showed (fourth pull request)
+
+- **Still black from 23 to 27 s.** The wash was put at 0.008 of white, but the finish's tone curve (Khronos PBR Neutral)
+  shows light under 0.08 as 6.25 times its square, so it came out 1 of 255. It is now at 0.02, which shows as about 8. The
+  test puts it through that curve.
+- **Blue balls (13.5 to 14.4 s).** Young clusters again: 2 pc wide and right for their size, but one round bell holding all
+  of a cluster's light burns out to a hard ball, and it stayed whole until 6 times nearer than it should, then went to seven
+  balls. A cluster now goes to 16 points while it is about a pixel wide (`GALAXY_CLOUDS.cluster`), a point takes 0.15 of a
+  cloud's room (`SplitLook.room`), and its stars stop at 4 times white as every other star in the picture does
+  (`LightCloud.most`, `LONG_CLIP`).
+- **Pale and brown discs (19 to 21 s).** Blue nebulae waiting for their detail: the picture asked for three times the 1,200
+  near clouds there is room for, so every kind waited until it was three times larger. Gas now starts at 0.2 of its distance
+  and nebulae split 3 and 2 times, not 4. The wait at the end of the zoom is about 2.8 times; one or two faint discs are left.

@@ -148,6 +148,9 @@ test("the place: the system's own, or the star it was put at, else the Sun's, as
 });
 
 test("the galaxy's gas never fades to black on the way in: it stays about as bright as the band on the system's own screen", () => {
-  for (const cd of [1e-6, 1e-4]) assert.ok(Math.abs(cd * wayGasScale(cd) - 0.008) < 1e-9, "the middling part of the frame a fifth of the band's brightest");
+  // As the finish shows it: Khronos PBR Neutral takes light under 0.08 to 6.25 times its square, then the screen's curve.
+  const shown = (v: number) => 255 * (1.055 * (6.25 * v * v) ** (1 / 2.4) - 0.055);
+  assert.ok(shown(0.04 / 5) < 2, "a fifth of the band's brightest reads as black");
+  for (const cd of [1e-6, 1e-4]) assert.ok(shown(cd * wayGasScale(cd)) > 6 && cd * wayGasScale(cd) < 0.04, "seen, and fainter than the band's brightest");
   assert.equal(wayGasScale(0), 0);
 });
