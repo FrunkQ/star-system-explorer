@@ -139,27 +139,28 @@ test("Y5n2: a region too small for a texel still keeps its light", () => {
   assert.ok(Math.abs((domeLight(d) - domeLight(plain)) / want - 1) < 0.01);
 });
 
-test("Y5n2: a dusty shell dims the band behind it, most at its rim", () => {
+test("Y5n2: a region's swept dust dims the band behind it, thick on one side and open on the other", () => {
   const { plain, d, dir } = withNebula({ glow_radius_deg: 0, shell_radius_deg: 10, shell_a_v: 1 });
   assert.ok(domeLight(d) < domeLight(plain));
-  // What is left of the band in rings round the centre: less at the rim (a longer path through the wall), though its
-  // outline wanders inside the region's own radius, and nothing dimmed beyond that radius.
-  const left = (lo: number, hi: number) => {
+  // What is left of the band between two distances from the middle, over one quarter of the way round.
+  const east = [-dir[1]!, dir[0]!, 0];
+  const left = (lo: number, hi: number, quarter?: number) => {
     let sum = 0;
     let n = 0;
     for (let q = 0; q < d.width * d.height; q++) {
       const u = domeDir(((q % d.width) + 0.5) / d.width, (Math.floor(q / d.width) + 0.5) / d.height);
       const a = (Math.acos(Math.min(1, u[0] * dir[0]! + u[1] * dir[1]! + u[2] * dir[2]!)) * 180) / Math.PI;
-      if (a >= lo && a < hi) ((sum += d.data[q * 4 + 1]! / plain.data[q * 4 + 1]!), n++);
+      const round = Math.atan2(u[2]!, u[0] * east[0]! + u[1] * east[1]!) + Math.PI;
+      if (a >= lo && a < hi && (quarter === undefined || Math.floor((round * 4) / (2 * Math.PI)) % 4 === quarter)) ((sum += d.data[q * 4 + 1]! / plain.data[q * 4 + 1]!), n++);
     }
     return sum / n;
   };
-  const centre = left(0, 2.5);
-  const rim = left(6, 8);
   // Through both walls at the centre: 2 magnitudes, a sixth of the light, give or take its wisps.
-  assert.ok(Math.abs(centre - 10 ** -0.8) < 0.08, `${centre}`);
-  assert.ok(rim < centre, `${rim} ${centre}`);
-  assert.equal(left(10.5, 15), 1);
+  const centre = left(0, 2.5);
+  assert.ok(Math.abs(centre - 10 ** -0.8) < 0.1, `${centre}`);
+  const sides = [0, 1, 2, 3].map((k) => left(4, 7, k));
+  assert.ok(Math.max(...sides) - Math.min(...sides) > 0.25, `a cloud, not a ball: ${sides}`);
+  assert.equal(left(10.5, 15), 1, "nothing beyond the kernel's radius");
 });
 
 test("a long exposure takes the sky's level off what lies behind a nebula, never off its own light", () => {

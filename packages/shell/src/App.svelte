@@ -736,15 +736,16 @@
     let port: ViewPort | null = null;
     let screen = "";
     let about = "";
-    // On the card's own screen: how wide it opened, and the lens it opened with (it goes over to the card's on the way).
-    let opened_m = 0;
+    // On the card's own screen: how wide it is once seen on its own, and the lens it opened with (it goes over to the card's
+    // from there on).
+    let alone_m = 0;
     let lens = 45;
     const trueView = { ...(ws.view ?? DEFAULT_VIEW), style: "true" as const, seen: "free" as const, scale: "real" as const, hud: false };
     const fovOf = (p: ViewPort | null) => p?.pose()?.fov_deg ?? 45;
     const poseFor = (cam: JourneyCamera) => {
       if (screen === "card") {
         const p = journeyPose(cam, { about, fov_deg: lens });
-        return card.pose && !framesItself(card) ? endingOn(p, card.pose, cam.width_m, opened_m) : p;
+        return card.pose && !framesItself(card) ? endingOn(p, card.pose, cam.width_m, alone_m || cam.width_m) : p;
       }
       // The system: about the star, aimed at the world where the view draws it (the view slides its centre there).
       if (screen === "system" && world && port) {
@@ -791,13 +792,13 @@
           about = world ?? "";
         }
         if (!port) return { ok: false, note: "the view did not open" };
-        opened_m = cam.width_m;
         lens = fovOf(port);
         port.set(poseFor(cam));
         await port.settled("proper");
         return { ok: true };
       },
-      set(cam) {
+      set(cam, alone) {
+        alone_m = alone;
         if (port && about) port.set(poseFor(cam));
       },
       finish() {
@@ -3266,7 +3267,7 @@
 
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
-{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={journeyEndOf(j)} goes={journeyDest} named={() => namedBeside(j.system)} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
+{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={journeyEndOf(j)} goes={journeyDest} named={() => namedBeside(j.system)} changes={ws.revision} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}
