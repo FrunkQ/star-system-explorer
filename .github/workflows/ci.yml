@@ -279,6 +279,8 @@ jobs:
       - run: SSE_SHOTS=ui-screens/manifest node tests/ui/manifest.e2e.mjs
       # A ship's states (YD19): the Hail Mary splits, lets out and turns in the Shipyard; a craft's State row on each desk.
       - run: node tests/ui/ship-states.e2e.mjs --screens ui-screens/ship-states
+      # Ships attached to one another and let go (AT1), from a ship's card.
+      - run: node tests/ui/attach-ships.e2e.mjs --screens ui-screens/attach-ships
       # The star chooser (PR 615): pick a star for a new system.
       - run: node tests/ui/star-chooser.e2e.mjs --screens ui-screens/star-chooser
       # Guided walks (GW1): a walk plays on the real app, caption beside the control, pointer, your turn, desktop and phone.

@@ -1,6 +1,6 @@
 <!-- Time ruler view: scene events plus the kernel's history of this system, and the campaign's clock (U11). -->
 <script lang="ts">
-  import { KIND_WORDS, YEAR_SECONDS, type HistoryEvent, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { happensTo, KIND_WORDS, YEAR_SECONDS, type HistoryEvent, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { TimeRuler, defaultCalendar, defaultCalendarAt, fromPackCalendar, type RulerEvent } from "../../../chart-grammar/src/index.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -14,13 +14,13 @@
   const events = $derived<RulerEvent[]>([
     ...(params.scene_events ? scene.events : []),
     ...(params.edits === false ? [] : history).flatMap((e): RulerEvent[] => {
-      // A kept look-ahead's named transitions read as themselves; its epoch steps and bookkeeping stay off the ruler.
-      if (e.kind === "evolve.transition" || e.kind === "commit.branch") return [];
+      // A kept look-ahead's named transitions read as themselves; its epoch steps, worlds' accounts and bookkeeping stay off the ruler.
+      if (e.kind === "evolve.transition" || e.kind === "books.page" || e.kind === "commit.branch") return [];
       if (e.kind === "time.request") return [{ id: e.id, at_yr: e.at_yr, label: "Look-ahead kept", tone: "authored" }];
       if (e.kind.startsWith("time.")) {
         const k = e.kind.slice(5);
         const who = e.subject.map(name).filter((n) => n !== scene.title);
-        return [{ id: e.id, at_yr: e.at_yr, label: `${KIND_WORDS[k] ?? k}${who.length && (k === "engulfed" || k === "oceans_lost") ? `: ${who.join(", ")}` : ""}`, tone: e.at_yr > ctx.workspace.now_yr ? "future" : "past" }];
+        return [{ id: e.id, at_yr: e.at_yr, label: `${KIND_WORDS[k] ?? k}${who.length && happensTo(k) ? `: ${who.join(", ")}` : ""}`, tone: e.at_yr > ctx.workspace.now_yr ? "future" : "past" }];
       }
       return [{ id: e.id, at_yr: e.at_yr, label: `Authored edit (${e.subject.map(name).join(", ")})`, tone: "authored" }];
     }),

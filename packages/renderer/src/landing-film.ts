@@ -4,7 +4,7 @@
 // on any world: a shot whose mark never comes (heating with no air) is simply not in that film. A cut never skips time;
 // a shot only sets how fast the flight's clock runs while it is on. Pure: positions in the site's frame in metres,
 // seconds of the flight; nothing here draws.
-import type { DescentPlan, DescentSample } from "../../ui-contract/src/index.ts";
+import type { DescentPlan, DescentSample, RideSample } from "../../ui-contract/src/index.ts";
 import { hotGlow, type Daylight } from "./hot-glow.ts";
 import { passGlow } from "./ship-abilities.ts";
 import { curveDrop, playbackKeys } from "./surface-patch.ts";
@@ -354,18 +354,56 @@ export function filmView(camera: FilmCamera, p: FilmPlace, share: number): FilmV
   return { eye, forward, up: camera === "above" ? ahead : up, fov_deg: 50 };
 }
 
+/** How the craft rides at a second of the flight, between the kernel's lines (one for each of its telemetry's); still where it was never asked. */
+export function rideAt(ride: readonly RideSample[] | undefined, tel: readonly DescentSample[], t_s: number): RideSample {
+  const n = Math.min(ride?.length ?? 0, tel.length);
+  if (!ride || !n) return { gust_m_s: 0, rock_deg: 0, swing_s: 0, jolt_g: 0, load: 0, load_jolt: 0 };
+  const i = tel.findIndex((s) => s.t_s >= t_s);
+  if (i === 0) return ride[0]!;
+  if (i < 0 || i >= n) return ride[n - 1]!;
+  const [a, b] = [ride[i - 1]!, ride[i]!];
+  const [from, to] = [tel[i - 1]!.t_s, tel[i]!.t_s];
+  const f = to > from ? (t_s - from) / (to - from) : 1;
+  const mix = (p: number, q: number) => p + (q - p) * f;
+  return { gust_m_s: mix(a.gust_m_s, b.gust_m_s), rock_deg: mix(a.rock_deg, b.rock_deg), swing_s: mix(a.swing_s, b.swing_s), jolt_g: mix(a.jolt_g, b.jolt_g), load: mix(a.load, b.load), load_jolt: mix(a.load_jolt, b.load_jolt) };
+}
+
+/** An uneven swing about nothing, its root mean square 1: three sines that never line up again. */
+const uneven = (x: number, ph: number): number => Math.sqrt(2 / 3) * (Math.sin(x + ph) + Math.sin(0.618 * x + 2.4 * ph) + Math.sin(1.414 * x + 4.1 * ph));
+
 /**
- * The shake of the ride, radians: how far the view swings for a load of so many g beyond the craft's weight there, two
- * swings a second and faster. Keyed by the flight's own second, so every seat shakes alike. A picture choice (fudge register, FILM-shake).
+ * The craft's pitch and roll now, radians, from how it rides and how far through its swings it is (`swung`, radians,
+ * summed by the caller as `watched / swing_s`, so a swing keeps its pace however fast the film plays).
  */
-export function filmShake(load_g: number, t_s: number): [number, number] {
-  const a = SHAKE_A_G * Math.min(4, Math.max(0, load_g));
+export function rockNow(r: RideSample, swung: number): { pitch: number; roll: number } {
+  const a = ((r.rock_deg * Math.PI) / 180) * Math.SQRT1_2;
+  return { pitch: a * uneven(swung, 0.7), roll: a * uneven(0.87 * swung, 2.9) };
+}
+
+/** A direction carried round with a craft pitched (nose up) and rolled (right side down) by small angles. */
+export function rocked(v: V3, heading: V3, top: V3, rock: { pitch: number; roll: number }): V3 {
+  const right = norm(cross(heading, top));
+  const nose = cross(top, right);
+  const turn = (p: V3, axis: V3, a: number): V3 => {
+    const [c, s, d] = [Math.cos(a), Math.sin(a), axis[0] * p[0] + axis[1] * p[1] + axis[2] * p[2]];
+    const x = cross(axis, p);
+    return [0, 1, 2].map((k) => p[k]! * c + x[k]! * s + axis[k]! * d * (1 - c)) as V3;
+  };
+  return turn(turn(v, right, rock.pitch), nose, rock.roll);
+}
+
+/** The hull's load at this second of watching: the steady share of its limits and the jolts about it. */
+export const loadNow = (r: RideSample, watched_s: number): number => Math.max(0, r.load + r.load_jolt * uneven(2 * Math.PI * 1.3 * watched_s, 1.9));
+
+/** The jolts as a rattle of the view, radians right and up, at a second of watching. */
+export function filmShake(jolt_g: number, watched_s: number): [number, number] {
+  const a = SHAKE_A_G * Math.min(3, Math.max(0, jolt_g));
   if (!(a > 0)) return [0, 0];
-  const w = (f: number, ph: number) => Math.sin(2 * Math.PI * f * t_s + ph);
+  const w = (f: number, ph: number) => Math.sin(2 * Math.PI * f * watched_s + ph);
   return [a * (0.5 * w(2.3, 0.4) + 0.3 * w(5.9, 2.1) + 0.2 * w(11.3, 4.2)), a * (0.5 * w(1.9, 1.3) + 0.3 * w(6.7, 0.2) + 0.2 * w(12.7, 3.3))];
 }
-/** Radians of shake for each g beyond its weight. */
-export const SHAKE_A_G = 0.0022;
+/** Radians the view swings for each g of jolt: how a seat and a mount give (fudge register, FILM-shake). */
+export const SHAKE_A_G = 0.015;
 
 /** Diamond gates ahead on the plan (TV11), one about every two seconds of watching: where each is and how far off in watching. */
 export function gatesAhead(track: readonly FlownPoint[], c: FilmClock, u: number, length_s: number, pace: number, n = 7): { at: V3; in_s: number }[] {

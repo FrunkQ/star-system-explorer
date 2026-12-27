@@ -4,4 +4,4 @@ export { default as AddConstruct } from "./AddConstruct.svelte";
 export { default as FloorPlan } from "./FloorPlan.svelte";
 export { default as BasePicture } from "./BasePicture.svelte";
 export { fuelled, POWER_CHOICES } from "./power-choice.ts";
-export { plainJson, putBase } from "./put-base.ts";
+export { movedApart, plainJson, putBase, standsApart } from "./put-base.ts";

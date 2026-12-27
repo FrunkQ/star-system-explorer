@@ -141,6 +141,33 @@ fn a_place_goes_with_the_thing_it_was_made_for() {
     assert!(scene(&mut k) && !told(&sent_to(&mut k, "everyone", &a), &a));
 }
 
+/// A piece that comes off a hidden thing lies beside it, under the known
+/// world, and is as hidden as what it came from.
+#[test]
+fn what_comes_off_a_hidden_thing_is_hidden_too() {
+    let mut k = kernel();
+    set(&mut k, json!({"address": TARN, "landmark": "known"}));
+    let split = |k: &mut crate::Kernel, a: &str| {
+        let r = send(
+            k,
+            json!({"op": "split_construct", "address": a, "name": "Loose Hull", "mass_kg": 10.0, "at_s": 5}),
+        );
+        r["address"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{r}"))
+            .to_string()
+    };
+    let hull = |k: &mut crate::Kernel| {
+        let q = json!({"op": "scene", "audience": "everyone", "scope": "u:kestrel", "at_s": 10});
+        send(k, q).to_string().contains("Loose Hull")
+    };
+    let a = place(&mut k, Some("gm_only"));
+    let piece = split(&mut k, &a);
+    assert!(!hull(&mut k));
+    set(&mut k, json!({"address": piece, "landmark": "known"}));
+    assert!(hull(&mut k), "and is told of by itself");
+}
+
 /// What everyone may read about a world they know (a note, a route, a light,
 /// who holds what) never names a hidden thing filed under it.
 #[test]
@@ -235,6 +262,7 @@ fn a_known_ship_does_not_name_the_hidden_place_it_stands_at() {
         let out = at(&mut k, "everyone");
         assert!(out.contains(&ship), "{out}");
         assert!(!out.contains(secret) && !out.contains(SECRET), "{out}");
+        assert!(!out.contains("docked"), "nor says it is held: {out}");
     }
 }
 

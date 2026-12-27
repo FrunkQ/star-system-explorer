@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { placeBuild } from "../src/ship-build.ts";
 import { nameCarrier } from "../src/builder-shapes.ts";
-import { nameLay } from "../src/name-paint.ts";
+import { nameLay, nameLines, roundAt } from "../src/name-paint.ts";
 import { packDesigns } from "../src/assembly.ts";
 import type { PartsPalette } from "../../ui-contract/src/index.ts";
 
@@ -44,4 +44,19 @@ test("on a deck the name hangs clear of the windows along its middle", () => {
 test("a deck inside a hull gives its name to the hull", () => {
   assert.equal(carrier("gauss-fac-grendel").key, "armour");
   assert.equal(carrier("aava-s5").key, "drum");
+});
+
+test("what floats is named round its envelope, reading left to right from either side", () => {
+  const { placed } = placeBuild({ format: "sse.build/1", name: "x", parts: [{ key: "hub", part: "truss", length_m: 10, radius_m: 1 }, { key: "ball", part: "envelope", length_m: 40, radius_m: 20, on: "hub", place: "front" }] }, PALETTE);
+  const host = nameCarrier(placed)!;
+  assert.equal(host.key, "ball");
+  const lay = nameLay(host, 4);
+  assert.ok(lay.round && lay.wide_m === 40 && lay.high_m === 10);
+  // Seen from where z is less than nothing, y goes to the right; from the other side, to the left. x is up.
+  const on = (y: number, up: number, side: number) => roundAt(lay, lay.at[0] + up, y, side * Math.sqrt(400 - y * y - up * up))!;
+  assert.ok(on(5, 0, -1)[0] > 0.5 && on(5, 0, 1)[0] < 0.5);
+  assert.ok(on(0, 3, -1)[1] > 0.5 && on(0, -3, 1)[1] < 0.5);
+  assert.equal(roundAt(lay, lay.at[0], 0, -10), null, "inside the ball there is no paint");
+  assert.deepEqual(nameLines("Venus aerostat 15", true), ["VENUS", "AEROSTAT 15"]);
+  assert.deepEqual(nameLines("Venus aerostat 15", false), ["VENUS AEROSTAT 15"]);
 });

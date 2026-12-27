@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| LP1-climb-settings. `nav.ascent` in `packs/base-nav`: `clear_lengths`, `nose_swing_m_s`, `side_load_pa`, `steer_q_pa`, `shed_heat_w_m2`, `gap_s` | How far it rises before it tips, how much side wind on its nose it will bear, when it may begin to steer for its orbit, when its nose cover goes and how long between stages, are one set of numbers for every rocket | They are choices a rocket's makers fly it by, not laws, and most rockets' are not on record | Each rocket's own flight plan, given in its record; a stage's own gap and an engine's own stop already are | stand-in, editable |

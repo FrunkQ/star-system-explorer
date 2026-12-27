@@ -1,4 +1,4 @@
-use crate::descent::{descend, plan_down, EntryState, World};
+use crate::descent::{descend, plan_down, plan_from_orbit, EntryState, World};
 use crate::scenario::settings;
 use sse_core::math as m;
 
@@ -242,4 +242,64 @@ fn an_armoured_drop_ship_lands_on_its_engines_and_can_leave_again() {
         up.figures,
         d.outcome
     );
+}
+
+/// On a small world whose air reaches far up, the usual entry's low point is over a hundred kilometres high and in air far
+/// too thin to brake: every craft went round until its time ran out, and one with a strong engine never lit it (its
+/// stopping distance is short). It comes in steeper instead, down to the ground.
+#[test]
+fn small_worlds_with_almost_no_air_are_landed_on() {
+    let pack: serde_json::Value =
+        serde_json::from_str(include_str!("../../../packs/base-parts/pack.json")).unwrap();
+    let designs = pack["provides"]["other"]["designs"].as_array().unwrap();
+    let design = designs.iter().find(|d| d["id"] == "kittiwake").unwrap();
+    let ship: crate::descent::Lander = serde_json::from_value(design["lander"].clone()).unwrap();
+    assert!(ship.lift_to_drag > 0.0);
+    let mut plain = ship.clone();
+    plain.lift_to_drag = 0.0;
+    let s = settings();
+    let d = &s.descent;
+    // Radius (km), pull, temperature and pressure: Triton, and a world as small with a hundred times the air, and Ceres.
+    for (name, r_km, g, t_k, pa) in [
+        ("Triton", 1353.4, 0.779, 38.0, 1.4),
+        ("More air", 1353.4, 0.779, 38.0, 140.0),
+        ("Ceres", 469.7, 0.284, 168.0, 0.0),
+    ] {
+        let air = iso(pa * 0.028 / (8.314 * t_k), t_k, 0.028, 1.4, g);
+        let w = world(name, r_km, g, &air, d.sutton_graves["N2-CH4"]);
+        let mut z = if pa > 0.0 { 0.0 } else { 15_000.0 };
+        while air(z).0 > d.run.top_density {
+            z += 1000.0;
+        }
+        let r = r_km * 1000.0;
+        let usual = EntryState {
+            altitude_m: z,
+            speed_m_s: m::sqrt(g * r * r / (r + z)),
+            flight_path_deg: if pa > 0.0 { d.entry_fpa_deg } else { 0.0 },
+        };
+        assert_eq!(
+            plan_down(&d.run, &w, &ship, &usual).outcome.result,
+            "still-descending",
+            "{name}"
+        );
+        for v in [&ship, &plain] {
+            let (e, out) = plan_from_orbit(&d.run, &w, v, usual.clone());
+            let o = &out.outcome;
+            assert_eq!(o.result, "landed", "{name}: {o:?}");
+            assert!(e.flight_path_deg < usual.flight_path_deg, "{name}: {e:?}");
+            assert!(o.duration_s < 3600.0, "{name}: {o:?}");
+            let engine = v.engine.as_ref().unwrap();
+            assert!(o.propellant_used_kg < 0.4 * engine.propellant_kg, "{o:?}");
+        }
+        // Without engines the air alone cannot stop it: it hits the ground, or with no air at all stays up.
+        let mut glider = ship.clone();
+        glider.engine = None;
+        let (_, out) = plan_from_orbit(&d.run, &w, &glider, usual.clone());
+        let ends = if pa > 0.0 {
+            "crash"
+        } else {
+            "still-descending"
+        };
+        assert_eq!(out.outcome.result, ends, "{name}");
+    }
 }

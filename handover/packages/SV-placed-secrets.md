@@ -14,6 +14,7 @@ secrets design (section 9). `PLACED_IS_KNOWN` in `ui-contract/src/by-hand.ts` is
   the construct it was made for, and the rest of a base with its first piece, so one press shows or hides them all.
 - Order at each level: the audience's own grant, a tag grant, the players' start, then the thing it goes with, else its
   parent. "This and what is in it" reaches things that carry a start of their own.
+- What splits off a thing with a standing of its own goes with it (`observe.with`), so a piece of a hidden wreck is hidden.
 - Making a hidden ship the party's ship lets the table hear of it; its details stay the GM's to tell.
 
 ## What reaches a player

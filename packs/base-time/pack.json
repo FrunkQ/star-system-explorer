@@ -330,6 +330,8 @@
        "join_constructs",
      "mount_construct",
      "release_construct",
+     "line_construct",
+     "point_construct",
        "transfer_propellant",
        "staging_dv",
        "intent_decide",
@@ -374,7 +376,8 @@
        "fly",
        "change_flight",
        "can_fly",
-       "places_for"
+       "places_for",
+       "plan_ascent"
       ],
       "how": "The plan is the state (ship flight design, TV1): each piece of a flight log keeps the numbers that place the ship at any second of its span (a coast's elements, a torch flight's line and burn, a spiral's ends and sweep), so where a ship is at any date is one closed-form read from its piece's own start, never stepped, and the same whether it was watched or not."
      },
@@ -416,7 +419,6 @@
     "window_steps_per_orbit": 120.0,
     "window_rewrite_da": 0.02,
     "horizon_myr": 60.0,
-    "runaway_greenhouse_flux": 1.1,
     "colours": [
      [30000.0, "blue"],
      [10000.0, "blue-white"],
@@ -588,19 +590,28 @@
       "thinnest_log_q": "A very late pulse leaves only traces of hydrogen (Herwig et al. 1999, A&A 349, L5), and a white dwarf that always shows helium keeps less than 1e-10 to 1e-11 of its mass (Bédard, Bergeron and Brassard 2023, arXiv:2302.05424, section 4.1). How far below is not known: 1e-17 is a stand-in (fudge F-WD1)"
      }
     },
+    "worlds": {
+     "unit_kg": 1000000000000.0,
+     "step_share": 0.02,
+     "sea_left": [0.95, 0.85, 0.7, 0.55, 0.4, 0.25, 0.1, 0.0],
+     "steam_left": [0.75, 0.5, 0.25, 0.1, 0.0],
+     "warm_sea_k": [320.0, 340.0, 373.0],
+     "air_kg_mol": 0.029,
+     "hard_light_m": 1.2e-7
+    },
     "sources": {
      "reimers_eta": "Reimers 1975; eta near 0.5 fits the red giant branch mass loss implied by horizontal branch stars in globular clusters (McDonald and Zijlstra 2015 give 0.477)",
      "window_hill": "2 sqrt(3) mutual Hill radii: Gladman 1993's stability limit for two planets on circular orbits",
      "window_rewrite_da": "above the short-period swing of osculating semi-major axes in the Solar System (Saturn about 0.4 percent across a window), so only real changes such as scattering are written back",
      "window_steps_per_orbit": "fourth-order steps per innermost orbit; the integrator's own precession, about (2 pi / steps)^4 rad per orbit, stays below secular rates",
      "horizon_myr": "Laskar 1989 and 1994: the inner Solar System's Lyapunov time is about 5 Myr, so individual orbits are unpredictable beyond some tens of Myr",
-     "runaway_greenhouse_flux": "Kopparapu et al. 2014 (ApJL 787, L29, table 1): runaway greenhouse at 1.107 times Earth's insolation for an Earth-mass planet round a Sun-like star (the 2013 paper's 1.06 was corrected there); 1.1 used as the point oceans are lost (Wolf and Toon 2015, doi:10.1002/2015JD023302, find a moist greenhouse from 1.125, fast water loss from 1.19 and a stable climate to 1.21)",
      "colours": "blackbody colour names by effective temperature (pack data, change freely)",
      "outflow_s": "0.05 to 30,000 years: what a dying star sheds is seen for some 10,000 to 30,000 years (planetary nebulae: Kwok, Purton and Fitzgerald 1978, doi:10.1086/182621), and crosses its planets' orbits within the first few: steps of the drawing's own, not a physical limit",
      "pollution_delay_myr": "Mustill et al. 2018 and Veras 2016: scattering onto white dwarfs begins within about 100 Myr of the planetary nebula and continues for Gyr",
      "pairs": "GP3, the pair stepper (crates/sse-time/src/pair.rs, track BX): step sizes are numerics; kick_sigma_kms from Hobbs et al. 2005 (MNRAS 360, 974), a Maxwellian of 265 km/s in each direction, and a black hole's kick the neutron star's spread times kick_reference_msun over its own mass (the same momentum, a stand-in for fallback); the overflow rate's cap, the thermal timescale's share, gravitational waves' 64/5 and magnetic braking's strength are the blocks' own numbers (sse.orbit.overflow_rate, sse.star.thermal_timescale, sse.orbit.gw_decay, sse.star.magnetic_braking), changed there; braking's mass range is left to the stepper's own defaults (pair.rs: Hurley, Tout and Pols 2002 eq. 50, after Rappaport, Verbunt and Joss 1983) until the matter sheet carries them; type_ia_msun just below the Chandrasekhar mass; each field's meaning is in pair.rs. Stand-ins are in the fudge register rows on sse-time pair.rs (BX1 to BX4)",
      "pair_rules": "GP3, the rule table at first contact (crates/sse-time/src/binary.rs): critical mass ratios from Hurley, Tout and Pols 2002 (MNRAS 329, 897, section 2.6.1 and eq. 57: 3 for main-sequence donors as BSE, 0.695 below 0.7 solar masses, 4 in the Hertzsprung gap, giant_x 0.3); 1.0 for a main-sequence donor below low_mass_main_sequence_msun (0.7 solar masses) onto a compact star (Claeys et al. 2014, A&A 563, A83, arXiv:1401.2895, table 2, read in full 24 Dec 2026; it defines no limit above 0.7, so a heavier donor keeps the 3 it has onto any star); common envelope alpha 1 and lambda 0.5 (Webbink 1984; de Kool 1990)",
-     "white_dwarf": "B3a white dwarf surfaces (crates/sse-time/src/white_dwarf.rs): each value's source is in white_dwarf.sources"
+     "white_dwarf": "B3a white dwarf surfaces (crates/sse-time/src/white_dwarf.rs): each value's source is in white_dwarf.sources",
+     "worlds": "GD2, the accounts of the worlds' seas and air (crates/sse-time/src/worlds.rs): unit_kg is what one whole unit of the books stands for; step_share the most of a store that may move in one step of the sum (numerics: half of it lands on the same dates to 1%); sea_left, steam_left and warm_sea_k are the moments that get a step of their own, for the picture; air_kg_mol is dry air's mean mole, 0.029 kg, for the air under the steam; hard_light_m is the end of the band Ribas et al. 2005 sum stars' hard light over, 1 to 1200 angstrom. The laws are blocks: sse.climate.runaway_flux, sse.climate.sea_boil_rate, sse.light.share_below, sse.activity.xuv_share, sse.atmosphere.energy_limited_loss, sse.atmosphere.diffusion_limited_escape, sse.atmosphere.light_driven_loss, sse.atmosphere.wind_stripped"
     }
    }
   }

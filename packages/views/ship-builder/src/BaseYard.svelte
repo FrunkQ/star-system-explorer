@@ -7,9 +7,9 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { buildOfPlan, isSized, loadsOf, makeBase, planOfBuild, powerWords, shipsFuelled, storeWords, groundReach, restyled, shellOf, withPiece, withPower, type BasePlan, type BuildRecipe, type MadeBase, type SetPiece } from "../../../renderer/src/index.ts";
+  import { buildOfPlan, isSized, linkWords, linksOf, loadsOf, makeBase, planOfBuild, powerWords, shipsFuelled, storeWords, groundReach, restyled, shellOf, withPiece, withPower, type BasePlan, type BuildRecipe, type MadeBase, type SetPiece } from "../../../renderer/src/index.ts";
   import { designIdOf, designOfSet, findSite, PLACED_IS_KNOWN, firstHeightKm, keptSet, kindOfDesign, packDesigns, readBaseSpot, readPartsFile, say, sayNumber, worldRadiusM, type BaseDesignRules, type BaseSpot, type BaseSums, type PartsFile, type RoomStyle, type ShipDesign, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { BasePicture, FloorPlan, fuelled, POWER_CHOICES, putBase } from "../../constructs/src/index.ts";
+  import { BasePicture, FloorPlan, fuelled, POWER_CHOICES, movedApart, putBase, standsApart } from "../../constructs/src/index.ts";
 
   let { ctx, scene = null }: { ctx: ViewContext; scene?: SystemScene | null } = $props();
   const session = untrack(() => ctx.session);
@@ -71,7 +71,7 @@
   let name = $state("");
   let wizard = $state(false);
   let opened = $state<string | null>(null);
-  let made = $state.raw<Pick<MadeBase, "plan" | "pieces" | "style"> | null>(null);
+  let made = $state.raw<Pick<MadeBase, "plan" | "pieces" | "style" | "digs"> | null>(null);
   let sums = $state.raw<BaseSums | null>(null);
   let note = $state<string | null>(null);
   let busy = $state(false);
@@ -108,7 +108,7 @@
     }, designs);
     if (g !== gen) return;
     remember();
-    made = { plan: got.plan, pieces: got.pieces, style: got.style };
+    made = { plan: got.plan, pieces: got.pieces, style: got.style, ...(got.digs ? { digs: got.digs } : {}) };
     sums = last;
     note = null;
   }
@@ -118,7 +118,7 @@
     if (!now || !pal || !at) return;
     const g = ++gen;
     const { shell_m2 } = shellOf(now.plan, pal);
-    const a = await session.baseSums({ population: crowd(), ...at.ask, power: fuelled(power), shell_m2, loads: loadsOf(now.plan, now.pieces), ships_fuelled: shipsFuelled(rules?.purposes.find((p) => p.id === purpose), now.pieces.filter((p) => p.design === "landing-pad").length), wares: rules?.purposes.find((p) => p.id === purpose)?.wares ?? [] });
+    const a = await session.baseSums({ population: crowd(), ...at.ask, power: fuelled(power), shell_m2, loads: loadsOf(now.plan, now.pieces), ships_fuelled: shipsFuelled(rules?.purposes.find((p) => p.id === purpose), now.pieces.filter((p) => p.design === "landing-pad").length), wares: rules?.purposes.find((p) => p.id === purpose)?.wares ?? [], links: rules ? linksOf(rules, rules.purposes.find((p) => p.id === purpose)) : [] });
     if (g !== gen || made !== now) return;
     if (!a.ok) return void (note = a.message);
     sums = a.sums;
@@ -147,7 +147,7 @@
   function moved(id: string, east_m: number, north_m: number) {
     if (!made) return;
     handOn();
-    changed({ ...made, pieces: made.pieces.map((p) => (p.id === id ? { ...p, east_m, north_m } : p)) });
+    changed({ ...made, ...movedApart(made, id, east_m, north_m) });
   }
   function add(t: Thing) {
     if (!made || !palette) return;
@@ -157,7 +157,7 @@
   function drop(id: string) {
     if (!made) return;
     remember();
-    changed({ ...made, pieces: made.pieces.filter((p) => p.id !== id) });
+    changed({ ...made, pieces: made.pieces.filter((p) => p.id !== id), ...(made.digs ? { digs: made.digs.filter((d) => d.id !== id) } : {}) });
   }
   function dress(id: string) {
     look = id;
@@ -172,7 +172,7 @@
     remember();
     const plan: BasePlan = { ...made.plan, rooms: made.plan.rooms.slice(0, 1), rest: [], ways: [] };
     ((opened = null), (name = ""));
-    changed({ ...made, plan, pieces: [{ ...made.pieces[0]!, recipe: buildOfPlan(plan, palette) }] });
+    changed({ ...made, plan, pieces: [{ ...made.pieces[0]!, recipe: buildOfPlan(plan, palette) }], digs: [] });
   }
 
   // ── Keep it, open it again, put it down ──
@@ -215,12 +215,12 @@
     busy = true;
     const at = { address: world.address, radius_m: worldRadiusM(world), label: world.label };
     const site = await findSite(session, at, rules?.purposes.find((p) => p.id === purpose)?.sites, seed);
-    const r = await putBase(session, ctx.workspace, { label, pieces: made.pieces, world: { around: "world", world: at.address, label: at.label, radius_m: at.radius_m, height_km: firstHeightKm(at.radius_m), angle_deg: 0 }, middle: site.spot, palette: palette! });
+    const r = await putBase(session, ctx.workspace, { label, pieces: made.pieces, ...(made.digs ? { digs: made.digs } : {}), world: { around: "world", world: at.address, label: at.label, radius_m: at.radius_m, height_km: firstHeightKm(at.radius_m), angle_deg: 0 }, middle: site.spot, palette: palette! });
     busy = false;
     note = r.ok ? `${label} stands ${site.words}${site.by ? ` on ${at.label}` : ""}.${PLACED_IS_KNOWN ? "" : " Only you know of it."}` : r.made.length ? `Not all of it was put there: ${r.message}. Undo takes back what was.` : r.message;
   }
 
-  const beyond = $derived(made && palette ? made.pieces.slice(1).map((p) => ({ id: p.id, name: titled(p.name), east_m: p.east_m, north_m: p.north_m, r_m: groundReach(p.recipe, palette) })) : []);
+  const beyond = $derived(made && palette ? standsApart(made, palette) : []);
   const beds = $derived.by(() => {
     const rule = rules?.rooms.find((r) => r.id === "quarters");
     return rule ? (made?.plan.rooms.filter((r) => r.part === rule.part).length ?? 0) * rule.people_each : 0;
@@ -298,7 +298,7 @@
             {#if sums.cover_m}<dt>Soil over it</dt><dd>{sayNumber(sums.cover_m)} m{sums.dug_in ? ", and dug in" : ""}</dd>{/if}
             {#each sums.stores as x (x.id)}<dt>{x.id.charAt(0).toUpperCase() + x.id.slice(1)} kept</dt><dd>{say(x.mass_kg, "mass").text}{x.days !== undefined ? `, ${sayNumber(x.days)} days` : ""}</dd>{/each}
           </dl>
-          <p class="muted" data-yard-why>{[...powerWords(sums), ...storeWords(sums)].join(" ")}</p>
+          <p class="muted" data-yard-why>{[...powerWords(sums), ...storeWords(sums), ...linkWords(sums)].join(" ")}</p>
         {/if}
         {#if made.pieces.length > 1}
           <span class="lbl">Standing by it</span>

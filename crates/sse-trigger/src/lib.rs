@@ -29,6 +29,7 @@ pub mod intents;
 pub mod mount;
 pub mod programs;
 pub mod split;
+pub mod stand;
 pub mod templates;
 
 use serde::{Deserialize, Serialize};

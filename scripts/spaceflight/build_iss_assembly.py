@@ -1,7 +1,9 @@
 # Writes the ISS's historic parts and its assembly (track HC2): store-packs/spaceflight-parts/builds/parts.json and
 # builds/iss.json. Run from the repo root: python3 -I scripts/spaceflight/build_iss_assembly.py. Sizes and dates are
 # from the agencies' pages (named in each row's src), unverified until the paper search; edit here, not in the JSON.
-import json
+import json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import forms
 # (id, name, kind, L, D, year, src, ports{id:(share_along, dir)}, extra)
 CBM=1.27; RUS=0.8
 def can(id,name,kind,L,D,year,src,ports={},size=CBM,look=None,profile=None,sides=None,front=True,behind=True,why=None):
@@ -170,7 +172,7 @@ MASS={"iss-zarya":19323,"iss-pma":1589,"iss-unity":11612,"iss-zvezda":19051,"iss
 for p in parts:
     m=MASS.get(p["id"])
     if m: p["figures"]["dry_t"]={"v":m/1000,"unit":"t","src":p["credit"],"mark":"cited","check":"unverified","why":"its mass as launched, from the agency's element page"}
-open('store-packs/spaceflight-parts/builds/parts.json','w').write(json.dumps({"about":"Historic craft parts (track HC): station modules, trusses and arrays at the size they flew, drawn as plain shapes. Sizes from the agencies' pages, marked unverified until the paper search (1 Dec 2026). Masses as launched for the modules and trusses; arrays and radiators weighed per square metre by their kind.","sources":sources,"parts":parts},indent=1))
+open('store-packs/spaceflight-parts/builds/parts.json','w').write(json.dumps({"about":"Historic craft parts (track HC): station modules, trusses and arrays at the size they flew, drawn as plain shapes. Sizes from the agencies' pages, marked unverified until the paper search (1 Dec 2026). Masses as launched for the modules and trusses; arrays and radiators weighed per square metre by their kind.","sources":sources,"parts":forms.dress(parts)},indent=1))
 # Every array and radiator went up on the module or truss it is on, whose launch mass counts it.
 for e in els:
     if e["part"] in ("iss-saw","iss-radiator","iss-zarya-wing","iss-zvezda-wing"):

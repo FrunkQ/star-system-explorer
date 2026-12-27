@@ -172,7 +172,7 @@ export function parkPiece(place: ConstructPlace, at_s: number, wrecked?: string)
   if (place.around === "world" && place.aloft) return { from_s: at_s, mark: "authored", why, state: { kind: "aloft", body: place.world, epoch_s: at_s, ...place.aloft } };
   const around = place.around === "world" ? place.world : place.system;
   const a_m = place.around === "world" ? place.radius_m + place.height_km * 1000 : place.a_au * constant("au");
-  return { from_s: at_s, mark: "authored", why, state: { kind: "orbit", around, elements: { a_m, e: 0, mean_longitude_deg: Math.round(place.angle_deg * 100) / 100, epoch_s: at_s } } };
+  return { from_s: at_s, mark: "authored", why, state: { kind: "orbit", around, elements: { a_m, e: 0, mean_longitude_deg: Math.round(place.angle_deg * 1e6) / 1e6, epoch_s: at_s } } };
 }
 
 /** Where it went, in words: "round the star at 1.2 AU", "400 km above Mars", "on the ground of Europa". */
@@ -244,6 +244,20 @@ export function kindOfDesign(cls: string | undefined): string {
   return cls === "ship" || cls === "station" ? cls : "site";
 }
 
+/** Two things put on one orbit stand no nearer than this, m: room for the largest station made. */
+const BERTH_M = 3000;
+
+/** The angle to park at on a circle of `a_m`, the one asked for where nothing is near it, else the next free berth along. `there`: what already circles the world, from its middle, m. */
+export function freeBerth(angle_deg: number, a_m: number, there: readonly (readonly [number, number, number])[]): number {
+  const step = (BERTH_M / a_m) * (180 / Math.PI) * 1.001;
+  for (let i = 0; i <= there.length; i++) {
+    const deg = angle_deg + i * step;
+    const [x, y] = [a_m * Math.cos((deg * Math.PI) / 180), a_m * Math.sin((deg * Math.PI) / 180)];
+    if (there.every((r) => Math.hypot(r[0] - x, r[1] - y, r[2]) >= BERTH_M)) return deg;
+  }
+  return angle_deg;
+}
+
 /**
  * Whether players know of a thing from the moment the game master puts it somewhere, when nothing else is said. False:
  * only the game master knows of it, until its eye is pressed (Alex, 27 Dec 2026). True: it is as known as its place, as
@@ -300,6 +314,11 @@ export async function putConstructs(
   for (const { from, at, name, wrecked = ask.wrecked, gm_only } of things) {
     let here = at;
     if (ask.one_place && places[0] && here.around === "world" && here.ground && !here.ground.place) here = { ...here, ground: { ...here.ground, place: places[0] } };
+    if (here.around === "world" && !here.ground && !here.aloft && session.shipsAt) {
+      const world = here.world;
+      const now = await session.shipsAt({ at_s: ask.since_present_s, system: world.split("/").slice(0, 2).join("/") });
+      if (now.ok) here = { ...here, angle_deg: freeBerth(here.angle_deg, here.radius_m + here.height_km * 1000, now.ships.ships.flatMap((s) => (s.near && s.with === world ? [s.near.r_m] : []))) };
+    }
     // One marked as the game master's own is told by its own press; the rest of a set at one place, by the first's.
     const known = gm_only ? "gm_only" : !secret ? undefined : ask.one_place && made[0] ? made[0] : "gm_only";
     const c = "adopt" in from ? ((await session.adoptDressing?.(from.adopt, name, made_at_s, known)) ?? { ok: false as const, message: "ports and bases are made on the game master's machine" }) : await session.createFrom({ ...from, under: constructUnder(here), name, ...(known ? { known } : {}), at_s: made_at_s });

@@ -88,10 +88,27 @@ try {
   // A state of one's own, kept with the design.
   await b.locator("[data-state-add]").click();
   await b.locator("[data-state-name]").fill("Coasting");
-  await b.locator("[data-rpm]").fill("0");
+  await b.locator("[data-state-spin] [data-rpm]").fill("0");
   await page.waitForFunction(() => document.querySelectorAll(".states [data-state]").length === 5);
   await b.locator('.states button', { hasText: "Coasting" }).waitFor();
   await shot("yard-states-tab");
+  // One of its parts turning by itself, set by the weight wanted and then by its turns a minute.
+  await b.locator("[data-tab=tree]").click();
+  await b.locator("[data-tree] button", { hasText: /radiator/i }).first().click();
+  await b.locator("[data-tab=states]").click();
+  await b.locator("[data-spin-section]").click();
+  const part = b.locator("[data-state-sections] [data-section]");
+  await part.locator("[data-weight=Moon]").click();
+  await page.waitForFunction(() => Math.abs(Number(document.querySelector("[data-section] [data-felt]")?.dataset.felt) - 0.166) < 1e-6, null, { timeout: 20000 });
+  assert.ok(Number(await part.locator("[data-rpm]").inputValue()) > 0, "the rate follows from the weight");
+  assert.ok(Number(await b.locator("[data-turning-left]").getAttribute("data-turning-left")) > 0.9, "nothing cancels it");
+  assert.notEqual(await look(10000), "quiet", "it turns by itself");
+  await part.locator("[data-rpm]").fill("0.5");
+  await page.waitForFunction(() => Number(document.querySelector("[data-section] [data-felt-g]")?.value) !== 0.166, null, { timeout: 20000 });
+  await shot("yard-section");
+  await part.locator("[data-section-remove]").click();
+  assert.equal(await part.count(), 0);
+  step("a section turns by itself");
   await b.locator("[data-keep-build]").click();
   await page.getByText(/is kept as a design/).waitFor({ timeout: 20000 });
   await page.waitForFunction(() => document.querySelectorAll(".states [data-state]").length === 5, null, { timeout: 20000 });

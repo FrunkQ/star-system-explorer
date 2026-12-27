@@ -20,7 +20,8 @@ mean and finest feature, which the GPU uses to fold far detail to its mean (no s
 
 `sse.material/1` (`material.ts`): base (another material, chain up to 6, loops stopped), colour (linear), metallic,
 roughness, clearcoat, sheen, shimmer (thin-film, with its thickness), brushed (anisotropy), see_through with tint,
-thickness and ior, glow with colour and `glow_is` ("light": only when the part is lit or working; "always"), and up to
+thickness and ior, glow with colour, `glow_is` ("light": only when the part is lit or working; "always") and `rooms_m`
+(the glow is lit rooms this wide, high and deep seen through it: `rooms.ts`), and up to
 four layers {texture, scale, strength, drives colour/relief/rough/metal/glow/cut, tint, relief_m}.
 
 `coating` is the only field that may feed physics (heat sums read it; the renderer never does). Looks never change a
@@ -35,7 +36,20 @@ Pack keys `built_textures` and `built_materials` (pack-contents rows: by_id, phy
 `BuildRecipe.looks`; a later pack's record of the same id wins (one `Library` over many sources).
 
 Skins name a library material per surface; the style's albedo, roughness and metalness override it, and the skin's
-panel size, patchiness and wear become a panels layer and a grime layer (`skinMaterial`).
+panel size, patchiness and wear become a panels layer and a grime layer (`skinMaterial`), or, on a material laid in
+plates, the size and variety of its plating.
+
+## Plating (YD12a)
+
+`plating` {panel_m, vary, seam_m, kind plate/blanket/foil} on a material lays it in panels no two quite alike (`plating.ts`): each its
+own tone, shine and lean, seams and fixings round it, on some a hatch, a vent or a cap, and paint worn to metal at the edges. It
+is worked out per pixel from one hash, on the processor and the GPU alike, and uses no texture. What a pixel cannot show
+fades by its own size, so panels still tell at film distance after their seams are gone. The craft's name seeds it.
+
+A livery's `wear` (0 new to 1 battered) and `fittings` set a hull's state (`hullIs`); the Shipyard's Paint tab writes `wear`. A real
+craft (flown by 2025) is drawn as new and is given no fittings. WebGL2 leaves out the finest unevenness and the knocks.
+
+`dress.ts` is the one place a build's skin, paint and livery become materials, for the Shipyard and for craft in space.
 
 ## GPU
 

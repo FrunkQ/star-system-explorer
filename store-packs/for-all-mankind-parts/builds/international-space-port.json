@@ -9,13 +9,12 @@
  "elements": [
   {
    "key": "hub",
-   "part": "fan.for-all-mankind-parts.wheel-hub",
+   "part": "fan.for-all-mankind-parts.international-space-port-hub",
    "placements": [
     {
      "from": "1996-06-01",
      "length_m": 10.0,
-     "radius_m": 5.4,
-     "paint": "#D3D0C6"
+     "radius_m": 5.4
     }
    ],
    "src": "show",
@@ -24,15 +23,14 @@
   },
   {
    "key": "shaft",
-   "part": "tunnel",
+   "part": "fan.for-all-mankind-parts.tunnel-3",
    "placements": [
     {
      "from": "1996-06-01",
      "on": "hub",
      "place": "behind",
      "length_m": 18.0,
-     "radius_m": 2.6,
-     "paint": "#8A8E8D"
+     "radius_m": 2.6
     }
    ],
    "src": "show",
@@ -57,7 +55,7 @@
   },
   {
    "key": "array-1",
-   "part": "solar-panel",
+   "part": "fan.for-all-mankind-parts.solar-panel-8",
    "placements": [
     {
      "from": "1996-06-01",
@@ -76,7 +74,7 @@
   },
   {
    "key": "array-2",
-   "part": "solar-panel",
+   "part": "fan.for-all-mankind-parts.solar-panel-8",
    "placements": [
     {
      "from": "1996-06-01",
@@ -95,7 +93,7 @@
   },
   {
    "key": "array-3",
-   "part": "solar-panel",
+   "part": "fan.for-all-mankind-parts.solar-panel-8",
    "placements": [
     {
      "from": "1996-06-01",
@@ -114,7 +112,7 @@
   },
   {
    "key": "array-4",
-   "part": "solar-panel",
+   "part": "fan.for-all-mankind-parts.solar-panel-8",
    "placements": [
     {
      "from": "1996-06-01",
@@ -133,7 +131,7 @@
   },
   {
    "key": "wheel-spoke-1",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-3",
    "placements": [
     {
      "from": "1997-06-01",
@@ -142,8 +140,7 @@
      "length_m": 36.4,
      "radius_m": 1.12,
      "point": "port1",
-     "sym": "wheel-spoke",
-     "paint": "#8A8E8D"
+     "sym": "wheel-spoke"
     }
    ],
    "src": "show",
@@ -152,7 +149,7 @@
   },
   {
    "key": "wheel-1",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.international-space-port-wheel",
    "placements": [
     {
      "from": "1997-06-01",
@@ -162,8 +159,7 @@
      "radius_m": 3.2,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -172,7 +168,7 @@
   },
   {
    "key": "wheel-spoke-2",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-3",
    "placements": [
     {
      "from": "1997-06-01",
@@ -182,8 +178,7 @@
      "radius_m": 1.12,
      "point": "port2",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -192,7 +187,7 @@
   },
   {
    "key": "wheel-2",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.international-space-port-wheel",
    "placements": [
     {
      "from": "1997-06-01",
@@ -202,8 +197,7 @@
      "radius_m": 3.2,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -212,7 +206,7 @@
   },
   {
    "key": "wheel-spoke-3",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-3",
    "placements": [
     {
      "from": "1997-06-01",
@@ -222,8 +216,7 @@
      "radius_m": 1.12,
      "point": "port3",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -232,7 +225,7 @@
   },
   {
    "key": "wheel-3",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.international-space-port-wheel",
    "placements": [
     {
      "from": "1997-06-01",
@@ -242,8 +235,7 @@
      "radius_m": 3.2,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -252,7 +244,7 @@
   },
   {
    "key": "wheel-spoke-4",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-3",
    "placements": [
     {
      "from": "1997-06-01",
@@ -262,8 +254,7 @@
      "radius_m": 1.12,
      "point": "port4",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -272,7 +263,7 @@
   },
   {
    "key": "wheel-4",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.international-space-port-wheel",
    "placements": [
     {
      "from": "1997-06-01",
@@ -282,8 +273,7 @@
      "radius_m": 3.2,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -292,7 +282,7 @@
   },
   {
    "key": "wheel-spoke-5",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-3",
    "placements": [
     {
      "from": "1997-06-01",
@@ -302,8 +292,7 @@
      "radius_m": 1.12,
      "point": "port5",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -312,7 +301,7 @@
   },
   {
    "key": "wheel-5",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.international-space-port-wheel",
    "placements": [
     {
      "from": "1997-06-01",
@@ -322,8 +311,7 @@
      "radius_m": 3.2,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -332,7 +320,7 @@
   },
   {
    "key": "wheel-spoke-6",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-3",
    "placements": [
     {
      "from": "1997-06-01",
@@ -342,8 +330,7 @@
      "radius_m": 1.12,
      "point": "port6",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -352,7 +339,7 @@
   },
   {
    "key": "wheel-6",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.international-space-port-wheel",
    "placements": [
     {
      "from": "1997-06-01",
@@ -362,8 +349,7 @@
      "radius_m": 3.2,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -372,7 +358,7 @@
   },
   {
    "key": "wheel-spoke-7",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-3",
    "placements": [
     {
      "from": "1997-06-01",
@@ -381,8 +367,7 @@
      "length_m": 36.4,
      "radius_m": 1.12,
      "point": "port7",
-     "sym": "wheel-spoke",
-     "paint": "#8A8E8D"
+     "sym": "wheel-spoke"
     }
    ],
    "src": "show",
@@ -391,7 +376,7 @@
   },
   {
    "key": "wheel-7",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.international-space-port-wheel",
    "placements": [
     {
      "from": "1997-06-01",
@@ -401,8 +386,7 @@
      "radius_m": 3.2,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -411,7 +395,7 @@
   },
   {
    "key": "wheel-spoke-8",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-3",
    "placements": [
     {
      "from": "1997-06-01",
@@ -421,8 +405,7 @@
      "radius_m": 1.12,
      "point": "port8",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -431,7 +414,7 @@
   },
   {
    "key": "wheel-8",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.international-space-port-wheel",
    "placements": [
     {
      "from": "1997-06-01",
@@ -441,8 +424,7 @@
      "radius_m": 3.2,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -451,7 +433,7 @@
   },
   {
    "key": "wheel-spoke-9",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-3",
    "placements": [
     {
      "from": "1997-06-01",
@@ -461,8 +443,7 @@
      "radius_m": 1.12,
      "point": "port9",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -471,7 +452,7 @@
   },
   {
    "key": "wheel-9",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.international-space-port-wheel",
    "placements": [
     {
      "from": "1997-06-01",
@@ -481,8 +462,7 @@
      "radius_m": 3.2,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -491,7 +471,7 @@
   },
   {
    "key": "wheel-spoke-10",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-3",
    "placements": [
     {
      "from": "1997-06-01",
@@ -501,8 +481,7 @@
      "radius_m": 1.12,
      "point": "port10",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -511,7 +490,7 @@
   },
   {
    "key": "wheel-10",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.international-space-port-wheel",
    "placements": [
     {
      "from": "1997-06-01",
@@ -521,8 +500,7 @@
      "radius_m": 3.2,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -531,7 +509,7 @@
   },
   {
    "key": "wheel-spoke-11",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-3",
    "placements": [
     {
      "from": "1997-06-01",
@@ -541,8 +519,7 @@
      "radius_m": 1.12,
      "point": "port11",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -551,7 +528,7 @@
   },
   {
    "key": "wheel-11",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.international-space-port-wheel",
    "placements": [
     {
      "from": "1997-06-01",
@@ -561,8 +538,7 @@
      "radius_m": 3.2,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -571,7 +547,7 @@
   },
   {
    "key": "wheel-spoke-12",
-   "part": "spoke",
+   "part": "fan.for-all-mankind-parts.spoke-3",
    "placements": [
     {
      "from": "1997-06-01",
@@ -581,8 +557,7 @@
      "radius_m": 1.12,
      "point": "port12",
      "sym": "wheel-spoke",
-     "turn_deg": 90,
-     "paint": "#8A8E8D"
+     "turn_deg": 90
     }
    ],
    "src": "show",
@@ -591,7 +566,7 @@
   },
   {
    "key": "wheel-12",
-   "part": "ring-section",
+   "part": "fan.for-all-mankind-parts.international-space-port-wheel",
    "placements": [
     {
      "from": "1997-06-01",
@@ -601,8 +576,7 @@
      "radius_m": 3.2,
      "point": "tip",
      "across": true,
-     "sym": "wheel",
-     "paint": "#D3D0C6"
+     "sym": "wheel"
     }
    ],
    "src": "show",
@@ -611,15 +585,14 @@
   },
   {
    "key": "dock-1",
-   "part": "tunnel",
+   "part": "fan.for-all-mankind-parts.tunnel-4",
    "placements": [
     {
      "from": "1998-06-01",
      "on": "hub",
      "place": "front",
      "length_m": 26.0,
-     "radius_m": 3.0,
-     "paint": "#8A8E8D"
+     "radius_m": 3.0
     }
    ],
    "src": "show",
@@ -628,7 +601,7 @@
   },
   {
    "key": "hold-1",
-   "part": "cargo-hold-round",
+   "part": "fan.for-all-mankind-parts.international-space-port-hold",
    "placements": [
     {
      "from": "1998-06-01",
@@ -638,8 +611,7 @@
      "radius_m": 4.0,
      "clock_deg": 0.0,
      "sym": "hold",
-     "along": 0.3,
-     "paint": "#D3D0C6"
+     "along": 0.3
     }
    ],
    "src": "show",
@@ -648,7 +620,7 @@
   },
   {
    "key": "hold-2",
-   "part": "cargo-hold-round",
+   "part": "fan.for-all-mankind-parts.international-space-port-hold",
    "placements": [
     {
      "from": "1998-06-01",
@@ -658,8 +630,7 @@
      "radius_m": 4.0,
      "clock_deg": 180.0,
      "sym": "hold",
-     "along": 0.3,
-     "paint": "#D3D0C6"
+     "along": 0.3
     }
    ],
    "src": "show",
@@ -668,15 +639,14 @@
   },
   {
    "key": "berth",
-   "part": "fan.for-all-mankind-parts.wheel-hub",
+   "part": "fan.for-all-mankind-parts.international-space-port-berth",
    "placements": [
     {
      "from": "1999-03-01",
      "on": "dock-1",
      "place": "front",
      "length_m": 8.0,
-     "radius_m": 4.6,
-     "paint": "#D3D0C6"
+     "radius_m": 4.6
     }
    ],
    "src": "show",
@@ -685,15 +655,14 @@
   },
   {
    "key": "berth-end",
-   "part": "airlock",
+   "part": "fan.for-all-mankind-parts.airlock-3",
    "placements": [
     {
      "from": "1999-03-01",
      "on": "berth",
      "place": "front",
      "length_m": 3.0,
-     "radius_m": 1.6,
-     "paint": "#686D72"
+     "radius_m": 1.6
     }
    ],
    "src": "show",
@@ -702,7 +671,7 @@
   },
   {
    "key": "cooler-1",
-   "part": "radiator-panel",
+   "part": "fan.for-all-mankind-parts.radiator-panel-7",
    "placements": [
     {
      "from": "1999-03-01",
@@ -712,8 +681,7 @@
      "radius_m": 0.09,
      "clock_deg": 45.0,
      "sym": "cooler",
-     "along": 0.2,
-     "paint": "#D3D0C6"
+     "along": 0.2
     }
    ],
    "src": "show",
@@ -722,7 +690,7 @@
   },
   {
    "key": "cooler-2",
-   "part": "radiator-panel",
+   "part": "fan.for-all-mankind-parts.radiator-panel-7",
    "placements": [
     {
      "from": "1999-03-01",
@@ -732,8 +700,7 @@
      "radius_m": 0.09,
      "clock_deg": 135.0,
      "sym": "cooler",
-     "along": 0.2,
-     "paint": "#D3D0C6"
+     "along": 0.2
     }
    ],
    "src": "show",
@@ -742,7 +709,7 @@
   },
   {
    "key": "cooler-3",
-   "part": "radiator-panel",
+   "part": "fan.for-all-mankind-parts.radiator-panel-7",
    "placements": [
     {
      "from": "1999-03-01",
@@ -752,8 +719,7 @@
      "radius_m": 0.09,
      "clock_deg": 225.0,
      "sym": "cooler",
-     "along": 0.2,
-     "paint": "#D3D0C6"
+     "along": 0.2
     }
    ],
    "src": "show",
@@ -762,7 +728,7 @@
   },
   {
    "key": "cooler-4",
-   "part": "radiator-panel",
+   "part": "fan.for-all-mankind-parts.radiator-panel-7",
    "placements": [
     {
      "from": "1999-03-01",
@@ -772,8 +738,7 @@
      "radius_m": 0.09,
      "clock_deg": 315.0,
      "sym": "cooler",
-     "along": 0.2,
-     "paint": "#D3D0C6"
+     "along": 0.2
     }
    ],
    "src": "show",
