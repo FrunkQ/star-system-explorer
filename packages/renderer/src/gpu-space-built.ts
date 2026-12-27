@@ -5,7 +5,7 @@
 // Each has lights of its own, held by its materials alone: the star at the share it gets here, casting the thing's own
 // shadows on itself, and its world's light from below. The scene's star lamp has no shadows and would light it in its
 // world's shadow too.
-import { BufferGeometry, Color, DirectionalLight, DoubleSide, Group, HemisphereLight, Matrix4, Mesh, PointLight, Quaternion, Vector3, type PerspectiveCamera } from "three";
+import { BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Matrix4, Mesh, PointLight, Quaternion, Vector3, type PerspectiveCamera } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { WebGPURenderer } from "three/webgpu";
 import { lights, positionWorld, uniform } from "three/tsl";
@@ -101,7 +101,9 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         light.colorNode = uniform(new Color(...lampRgb(l.colour_k, l.colour_nm))).mul(cd).div(off_m.mul(off_m).max(0.25));
         const out = Math.hypot(l.at[1], l.at[2]);
         const k = out > 0.1 ? STANDOFF_M / out : 0;
-        return { l, light, at: k ? [l.at[0], l.at[1] * (1 + k), l.at[2] * (1 + k)] : [l.at[0] + STANDOFF_M, l.at[1], l.at[2]], cd, place };
+        const lens = new Vector3(...(k ? ([l.at[0], l.at[1] * (1 + k), l.at[2] * (1 + k)] as V3) : ([l.at[0] + STANDOFF_M, l.at[1], l.at[2]] as V3)));
+        const stood = model.pose?.moved.get(l.key);
+        return { l, light, at: (stood ? lens.applyMatrix4(stood) : lens).toArray() as V3, cd, place };
       });
     const own = lights([star, world, ...glow.map((x) => x.light)]);
     const lib = maker.library;
@@ -115,8 +117,11 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     };
     // One mesh to a material: a big works is hundreds of parts in a dozen paints.
     const by = new Map<string, { f: Finish; paint: string | undefined; geoms: BufferGeometry[] }>();
+    const { moved, cables } = model.pose ?? { moved: new Map<string, Matrix4>(), cables: [] };
     for (const q of model.placed)
       for (const p of partShapes(q, SEGMENTS)) {
+        const stood = moved.get(q.key);
+        if (stood) p.geometry.applyMatrix4(stood);
         const paint = p.finish === "hull" || p.finish === "tanks" || p.finish === "rock" ? model.paints[q.key] : undefined;
         const k = `${p.finish}|${paint ?? ""}`;
         const had = by.get(k) ?? { f: p.finish, paint, geoms: [] };
@@ -126,6 +131,18 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         had.geoms.push(plain);
         if (plain !== p.geometry) p.geometry.dispose();
       }
+    // The cables it is let out on, in the bare metal its trusses are.
+    for (const c of cables) {
+      const [a, b] = [new Vector3(...c.from), new Vector3(...c.to)];
+      const long = a.distanceTo(b);
+      if (!(long > 0)) continue;
+      const rod = new CylinderGeometry(c.radius_m, c.radius_m, long, 8, 1, true);
+      rod.applyMatrix4(new Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), b.sub(a).divideScalar(long)), new Vector3(1, 1, 1)));
+      const had = by.get("spine|") ?? { f: "spine" as Finish, paint: undefined, geoms: [] };
+      by.set("spine|", had);
+      had.geoms.push(rod.toNonIndexed());
+      rod.dispose();
+    }
     const geoms: BufferGeometry[] = [];
     for (const { f, paint, geoms: gs } of by.values()) {
       const one = mergeGeometries(gs, false);
@@ -152,7 +169,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     for (const x of h.geoms) x.dispose();
   };
   const [at, turn, size, s, from] = [new Vector3(), new Quaternion(), new Vector3(), new Vector3(), new Vector3()];
-  const [basis, stand] = [new Matrix4(), new Matrix4()];
+  const [basis, stand, lamp] = [new Matrix4(), new Matrix4(), new Matrix4()];
   return {
     group,
     set(things, near, px_per_rad, camera, world) {
@@ -208,7 +225,11 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
           g.cd.value = t.lux > 0 && beatAt(g.l, t.t_s).on ? (STAR_LIGHT * lampCandela(g.l)) / t.lux : 0;
         }
         h.lamps.beat(t.t_s);
-        h.lamps.place(camera, () => stand);
+        const stood = t.model.pose?.moved;
+        h.lamps.place(camera, (key) => {
+          const m = stood?.get(key);
+          return m ? lamp.multiplyMatrices(stand, m) : stand;
+        });
         group.add(h.group, h.lamps.group);
         drawn++;
       }

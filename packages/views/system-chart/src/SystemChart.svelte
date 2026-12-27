@@ -579,15 +579,19 @@
   const craftModels = new CraftModels();
   let craftsBuilt = $state.raw<ReadonlyMap<string, SpaceModel | null>>(new Map());
   const craftsPlaced = $derived(looksTrue && ctx.session.seat.authority === "gm" ? CraftModels.placed(shipsHere?.now ?? null) : []);
-  // Their places move with the clock; what they are built as is read again only when others are there.
+  // Their places move with the clock; what they are built as is read again only when others are there, the campaign
+  // changes, or one of them has finished changing its state.
   const craftIds = $derived(craftsPlaced.map((c) => c.id).join(" "));
   const crafts = $derived(craftsPlaced.map((c) => ({ ...c, model: craftsBuilt.get(c.id) ?? null })));
   const craftsAt_s = $derived(shipsHere && ctx.workspace.time ? shipsHere.now.at_s - sincePresent(ctx.workspace.time.epoch_s) : undefined);
+  let craftsDue_s = $state(Infinity);
+  const craftsChanged = $derived((shipsHere?.now.at_s ?? -Infinity) >= craftsDue_s);
   $effect(() => {
-    void ctx.workspace.revision;
+    void [ctx.workspace.revision, craftsChanged];
     const ids = craftIds;
+    const now_s = untrack(() => shipsHere?.now.at_s ?? 0);
     let on = true;
-    if (ids) void craftModels.of(ctx.session, scene.system, ids.split(" ")).then((all) => on && (craftsBuilt = all));
+    if (ids) void craftModels.of(ctx.session, scene.system, ids.split(" "), now_s).then((all) => on && ((craftsBuilt = all), (craftsDue_s = craftModels.due_s)));
     return () => (on = false);
   });
   // The camera's meter reading from System 3D (camera.ts), for the camera's brightness and the dials.

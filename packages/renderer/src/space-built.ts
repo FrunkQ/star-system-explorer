@@ -4,11 +4,13 @@
 // Three things are worked out: how it hangs in its orbit, what lights it, and where it is drawn. A station is a hundred
 // metres across beside a world of tens of thousands of kilometres, which no depth buffer holds both ends of, so it is
 // drawn nearer than it is and smaller in the same share: from the eye that is the same picture exactly.
-import type { PartsPalette } from "../../ui-contract/src/index.ts";
+import { Box3, Vector3 } from "three";
+import type { PartsPalette, ShipState } from "../../ui-contract/src/index.ts";
 import type { Looks } from "./materials/library.ts";
 import { lightsSetting, partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
 import { buildPieces, placeBuild, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, type SkinSpec } from "./ship-mesh.ts";
+import { MAX_DRAWN_RPM, shipPose, type ShipPose, type SpinAbout } from "./ship-states.ts";
 
 type V3 = [number, number, number];
 const dot = (a: Readonly<V3>, b: Readonly<V3>) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -16,36 +18,53 @@ const cross = (a: Readonly<V3>, b: Readonly<V3>): V3 => [a[1] * b[2] - a[2] * b[
 const scaled = (a: Readonly<V3>, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 const unit = (a: Readonly<V3>): V3 => scaled(a, 1 / (Math.hypot(...a) || 1));
 
-/** A build ready to be drawn in space: its parts where they are, their paint, and its size. */
+/** A build ready to be drawn in space: its parts where its state has them, their paint, and its size. */
 export interface SpaceModel {
-  /** The build's own words: the same build is drawn from the same geometry. */
+  /** The build's own words and its state's: the same of both is drawn from the same geometry. */
   key: string;
   placed: readonly PlacedPart[];
   paints: Readonly<Record<string, string>>;
   skin: SkinSpec;
   looks: readonly Looks[];
   lamps: readonly ShipLamp[];
-  /** Its middle in the build's frame, and the ball round it, metres. */
+  /** Where its state has each part, and the cables between them; null: as built. */
+  pose: ShipPose | null;
+  /** Its middle in the build's frame (for one that turns, the point it turns about), and the ball round it, metres. */
   centre_m: V3;
   radius_m: number;
   /** Its size along the build's x, y and z, metres. */
   across_m: V3;
 }
 
-export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: SkinSpec, looks: readonly Looks[] = []): SpaceModel | null {
-  const { placed } = placeBuild(recipe, palette);
+/** `stand` is the state it is in, with the kernel's centre for its spin; none is the build as it was put together. */
+export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: SkinSpec, looks: readonly Looks[] = [], stand: { state: ShipState; about?: SpinAbout | null | undefined } | null = null): SpaceModel | null {
+  const { placed: all } = placeBuild(recipe, palette);
+  const pose = stand ? shipPose(all, stand.state, stand.state, 1, { [stand.state.id]: stand.about }) : null;
+  const placed = pose ? all.filter((q) => !pose.gone.has(q.key)) : all;
   if (!placed.length) return null;
-  const [lo, hi] = shipMesh({ pieces: buildPieces(placed) }, { segments: 8, panel_m: 1 }).bounds;
-  const across_m: V3 = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+  // Each part's box where it stands, and the box round them all.
+  const pieces = new Map<string, ReturnType<typeof buildPieces>>();
+  for (const p of buildPieces(placed)) pieces.set(p.part ?? "", [...(pieces.get(p.part ?? "") ?? []), p]);
+  const boxes = [...pieces].map(([key, ps]) => {
+    const [a, b] = shipMesh({ pieces: ps }, { segments: 8, panel_m: 1 }).bounds;
+    const box = new Box3(new Vector3(...a), new Vector3(...b));
+    const m = pose?.moved.get(key);
+    return m ? box.applyMatrix4(m) : box;
+  });
+  const { min: lo, max: hi } = boxes.reduce((a, b) => a.union(b), new Box3());
+  const across_m: V3 = [hi.x - lo.x, hi.y - lo.y, hi.z - lo.z];
+  const about = pose?.spin?.centre;
+  const reach = (c: V3) => Math.max(...boxes.map((b) => Math.hypot(Math.max(b.max.x - c[0], c[0] - b.min.x), Math.max(b.max.y - c[1], c[1] - b.min.y), Math.max(b.max.z - c[2], c[2] - b.min.z))));
   return {
-    key: JSON.stringify([recipe.parts, recipe.looks ?? null]),
+    key: JSON.stringify([recipe.parts, recipe.looks ?? null, stand?.state ?? null, stand?.about ?? null]),
     placed,
     paints: Object.fromEntries(recipe.parts.flatMap((p) => (p.paint ? [[p.key, p.paint]] : []))),
     skin,
     looks: [...looks, ...(recipe.looks ? [recipe.looks] : [])],
     lamps: [...partLamps(placed), ...runningLights(placed, lightsSetting(recipe, placed))],
-    centre_m: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2],
-    radius_m: Math.hypot(...across_m) / 2,
+    pose,
+    centre_m: about ?? [(lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2],
+    radius_m: about ? reach(about) : Math.hypot(...across_m) / 2,
     across_m,
   };
 }
@@ -69,6 +88,27 @@ export function hangs(across_m: Readonly<V3>, r: Readonly<V3>, v: Readonly<V3>):
   const m = order[1]!;
   out[m] = cross(out[(m + 1) % 3]!, out[(m + 2) % 3]!);
   return out as [V3, V3, V3];
+}
+
+/**
+ * How one that turns is held: the line it turns about stays at the pole of its orbit, the one way a spin keeps in a
+ * round orbit without being pushed (Hughes 1986, ch. 10), and the rest goes round it at its own rate, `t_s` seconds on.
+ */
+export function turning(spin: NonNullable<ShipPose["spin"]>, r: Readonly<V3>, v: Readonly<V3>, t_s: number): [V3, V3, V3] {
+  const [, , pole] = hangs([3, 2, 1], r, v);
+  const up = unit(r);
+  const on = cross(pole, up);
+  const a = (Math.min(MAX_DRAWN_RPM, spin.rpm) / 60) * t_s * 2 * Math.PI;
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  const [u, w]: [V3, V3] = [
+    [up[0] * c + on[0] * s, up[1] * c + on[1] * s, up[2] * c + on[2] * s],
+    [on[0] * c - up[0] * s, on[1] * c - up[1] * s, on[2] * c - up[2] * s],
+  ];
+  // The build's own directions square to its line, sent to the two that go round.
+  const k = unit(spin.axis);
+  const i = unit(cross(k, Math.abs(k[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+  const j = cross(k, i);
+  return [0, 1, 2].map((n) => [0, 1, 2].map((m) => i[n]! * u[m]! + j[n]! * w[m]! + k[n]! * pole[m]!) as V3) as [V3, V3, V3];
 }
 
 /** What falls on it: the share of its star it sees (0 in its world's shadow), and the light its world throws back. */

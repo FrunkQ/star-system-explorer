@@ -252,6 +252,11 @@
   // on; stopped, it sits at the time in view and nothing moves. Positions follow every frame (at most thirty a
   // second); the star's face, drawn on the CPU, ten times a second.
   const PICTURES_PER_S = 30;
+  /** Beside a craft that spins, its turn is the thing watched. */
+  const SPIN_PICTURES_PER_S = 60;
+  /** How long the picture has run, seconds: a spinning craft turns at its own rate while the clock runs, whatever the
+   * clock's rate, and holds where it is while the clock is stopped, as its lamps do. */
+  let turned_s = $state(0);
   /**
    * JB7: how far a giant's face is rolled by its jets from its own date (renderer gpu-face-roll.ts); past it the picture
    * waits for the fresh face the chart reads every couple of days of clock, rather than shearing its belts apart.
@@ -269,7 +274,10 @@
   function followClock(now: number, clock_s: number | null) {
     if (clock_s === null) return;
     const runs = !!clock && clock.rate > 0;
-    if (!runs || now - pictureAt >= 1000 / PICTURES_PER_S - 1) ((pictureAt = now), pictureT !== clock_s && (pictureT = clock_s));
+    const per_s = visited?.model?.pose?.spin ? SPIN_PICTURES_PER_S : PICTURES_PER_S;
+    // A gap (the page was away) is not caught up on.
+    if (runs && now - pictureAt >= 1000 / per_s - 1 && !reducedMotion()) turned_s += Math.min(0.5, Math.max(0, now - pictureAt) / 1000);
+    if (!runs || now - pictureAt >= 1000 / per_s - 1) ((pictureAt = now), pictureT !== clock_s && (pictureT = clock_s));
     if (!runs || now - starAt >= 1000 / STAR_PICTURES_PER_S - 1) ((starAt = now), starClockT !== clock_s && (starClockT = clock_s));
   }
   $effect(() => {
@@ -1855,7 +1863,7 @@
     // Lamps flash at their own rate while the clock runs, however fast it runs, and burn steady while it is stopped
     // (Alex, 26 Dec 2026). The picture's time is read so that they are drawn again as it moves on.
     const t_s = !reducedMotion() && clock && clock.rate > 0 && Number.isFinite(pictureT) ? pictureNow() / 1000 : null;
-    const things = here.flatMap((c) => craftDrawn(c, { eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: l, star_rad, albedo, lux: luxAt(b), t_s }) ?? []);
+    const things = here.flatMap((c) => craftDrawn(c, { eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: l, star_rad, albedo, lux: luxAt(b), t_s, turned_s }) ?? []);
     return { things, world: { rel: relOf(b.id), radius: centreR } };
   }
 
@@ -2212,6 +2220,8 @@
   data-tier={using}
   data-frame={centreId}
   data-visiting={visited?.id}
+  data-visiting-spin={visited?.model?.pose?.spin?.rpm}
+  data-visiting-turn={visited?.model?.pose?.spin ? turned_s : undefined}
   data-course={courseLocal?.length || undefined}
   data-selection={selection ?? undefined}
   data-look={isTrue && using === "gpu" ? "true" : "plain"}

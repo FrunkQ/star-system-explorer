@@ -1,7 +1,10 @@
 // A station in the same picture as its world (UR8): how it hangs, what lights it, where it is drawn.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { carriedOn, drawnShare, firstLook, hangs, spaceLight } from "../src/space-built.ts";
+import { readFileSync } from "node:fs";
+import { carriedOn, drawnShare, firstLook, hangs, spaceLight, spaceModel, turning } from "../src/space-built.ts";
+import type { BuildRecipe } from "../src/ship-build.ts";
+import type { PartsPalette } from "../../ui-contract/src/index.ts";
 
 type V3 = [number, number, number];
 const R = 71492e3;
@@ -20,6 +23,39 @@ test("its longest side points at the world and its thinnest to the poles of its 
       near(dot(y, z), 0);
       near(x[0] * (y[1] * z[2] - y[2] * z[1]) + x[1] * (y[2] * z[0] - y[0] * z[2]) + x[2] * (y[0] * z[1] - y[1] * z[0]), 1);
     }
+});
+
+test("one that turns keeps its line at the pole of its orbit and goes round it at its own rate", () => {
+  const [r, v]: [V3, V3] = [[R, 0, 0], [0, 4e4, 0]];
+  const spin = { rpm: 3, axis: [0, 1, 0] as V3, centre: [0, 0, 0] as V3 };
+  const [a, b] = [turning(spin, r, v, 0), turning(spin, r, v, 5)];
+  // Its y is the line: at the pole, and unmoved. Five seconds at three turns a minute is a quarter turn.
+  for (const x of [a, b]) near(x[1][2], 1);
+  near(dot(a[0], b[0]), 0);
+  near(dot(a[0], turning(spin, r, v, 20)[0]), 1);
+  for (const [x, y, z] of [a, b]) {
+    near(dot(x, y), 0);
+    near(x[0] * (y[1] * z[2] - y[2] * z[1]) + x[1] * (y[2] * z[0] - y[0] * z[2]) + x[2] * (y[0] * z[1] - y[1] * z[0]), 1);
+  }
+});
+
+test("a craft is drawn in the state it is in: let out on its cables, turning about the kernel's point, without what it let go", () => {
+  const palette = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8")).provides.other.palette as PartsPalette;
+  const id = (kind: string) => palette.parts.find((p) => p.kind === kind)!.id;
+  const build: BuildRecipe = { format: "sse.build/1", name: "Test", parts: [{ key: "tank", part: id("tank") }, { key: "hab", part: id("habitat"), on: "tank", place: "front" }] };
+  const skin = { surfaces: {} } as Parameters<typeof spaceModel>[2];
+  const of = (state?: object, about?: object) => spaceModel(build, palette, skin, [], state ? ({ state, about } as Parameters<typeof spaceModel>[4]) : null)!;
+  const built = of();
+  const out = of({ id: "out", mounts: { hab: { let_out_m: 50 } } });
+  near(out.across_m[0], built.across_m[0] + 50, 1e-3);
+  assert.equal(out.pose!.cables.length, 4);
+  assert.equal(out.pose!.spin, null);
+  assert.notEqual(out.key, built.key);
+  const near_ = of({ id: "t", mounts: { hab: { let_out_m: 50 } }, spin: { rpm: 3 } }, { mount: "hab", near_m: 10, far_m: 90 });
+  const mid = of({ id: "t", mounts: { hab: { let_out_m: 50 } }, spin: { rpm: 3 } }, { mount: "hab", near_m: 50, far_m: 50 });
+  assert.ok(near_.centre_m[0] < mid.centre_m[0], "it turns nearer the heavier half");
+  assert.ok(near_.radius_m > mid.radius_m, "and the ball round it holds the far end");
+  assert.deepEqual(of({ id: "gone", mounts: { hab: "released" } }).placed.map((q) => q.key), ["tank"]);
 });
 
 test("the star is out behind the world, and the world lights it from below", () => {

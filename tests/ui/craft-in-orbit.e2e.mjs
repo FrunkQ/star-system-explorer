@@ -1,9 +1,10 @@
 // A station and a ship in orbit seen in True beside their planet (UR8), against the built shell (scripts/build-shell.sh
 // first). Usage: node tests/ui/craft-in-orbit.e2e.mjs [--screens <dir>]. At Jupiter the game master puts a gas station
-// and a ship, goes to each from its card, and comes back to the planet.
+// and a ship, goes to each from its card, and comes back to the planet. Two ships docked on a tether (the Hail Mary fan
+// pack's) are drawn in the state they are put in, and turn while the clock runs.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
-import { go, more } from "./nav.mjs";
+import { desk, go, more } from "./nav.mjs";
 import { trueOnly } from "./true.mjs";
 import { chromium, cli, collectErrors, startAt, serve, shooter } from "./harness.mjs";
 
@@ -77,6 +78,42 @@ try {
   await form.locator("[data-construct-add]").click();
   await form.waitFor({ state: "hidden", timeout: 30000 }).catch(async () => assert.fail(await form.innerText()));
   await visit("Long Haul", "2-ship");
+
+  // Two docked ships, set turning on their tether: the picture is of that state, and it moves only while the clock runs.
+  await more(gm, "Campaign…");
+  const od = gm.getByRole("dialog", { name: "Campaign" });
+  await od.getByLabel("File", { exact: true }).setInputFiles("store-packs/hail-mary/pack.json");
+  await od.locator("[data-pack-check]").waitFor({ timeout: 60000 });
+  await od.getByRole("button", { name: "Add it to this campaign" }).click();
+  await od.getByText(/^Added\./).waitFor({ timeout: 60000 });
+  await od.getByRole("button", { name: "Close", exact: true }).click();
+  assert.equal((await drive("add_construct", { at: address })).status, "done");
+  await form.locator('[data-construct-design="fan.hail-mary.docked-pair"]').click({ timeout: 60000 });
+  await form.locator("[data-construct-name]").fill("The Pair");
+  await form.locator("[data-construct-add]").click();
+  await form.waitFor({ state: "hidden", timeout: 30000 }).catch(async () => assert.fail(await form.innerText()));
+  await visit("The Pair", "3-docked");
+  assert.equal(await view.getAttribute("data-visiting-spin"), null, "docked, it hangs still");
+  await desk(gm, "Edit");
+  await gm.locator('[data-craft-state] [data-to-state="turning"]').click({ timeout: 30000 });
+  await gm.waitForSelector(".s3d[data-visiting-spin]", { timeout: 60000 });
+  await shot(gm, "4-turning");
+  await desk(gm, "Explore");
+  await gm.waitForSelector(".s3d[data-visiting-spin]", { timeout: 60000 });
+  const turn = () => view.getAttribute("data-visiting-turn").then(Number);
+  const still = await turn();
+  await gm.waitForTimeout(600);
+  assert.equal(await turn(), still, "stopped, it holds where it is");
+  await gm.locator('button[aria-label="Play"]').click();
+  await gm.waitForFunction((t) => Number(document.querySelector(".s3d")?.getAttribute("data-visiting-turn")) > t, still, { timeout: 20000 });
+  // Held for filming, a step of a quarter of a second turns it by exactly that.
+  await gm.evaluate(() => globalThis.ssePictureTime.hold());
+  await gm.evaluate(() => globalThis.ssePictureTime.step(0));
+  const held = await turn();
+  for (let i = 0; i < 4; i++) await gm.evaluate(() => globalThis.ssePictureTime.step(250));
+  await gm.waitForFunction((t) => Math.abs(Number(document.querySelector(".s3d")?.getAttribute("data-visiting-turn")) - t - 1) < 0.01, held, { timeout: 10000 }).catch(async () => assert.fail(`${held} to ${await turn()}`));
+  await shot(gm, "5-a-second-on");
+  await gm.evaluate(() => globalThis.ssePictureTime.release());
 
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
   await browser.close();
