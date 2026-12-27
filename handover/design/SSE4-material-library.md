@@ -40,7 +40,7 @@ plates, the size and variety of its plating.
 
 ## Plating (YD12a)
 
-`plating` {panel_m, vary, seam_m, kind plate/blanket} on a material lays it in panels no two quite alike (`plating.ts`): each its
+`plating` {panel_m, vary, seam_m, kind plate/blanket/foil} on a material lays it in panels no two quite alike (`plating.ts`): each its
 own tone, shine and lean, seams and fixings round it, on some a hatch, a vent or a cap, and paint worn to metal at the edges. It
 is worked out per pixel from one hash, on the processor and the GPU alike, and uses no texture. What a pixel cannot show
 fades by its own size, so panels still tell at film distance after their seams are gone. The craft's name seeds it.

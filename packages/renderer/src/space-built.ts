@@ -35,6 +35,8 @@ export interface SpaceModel {
   radius_m: number;
   /** Its size along the build's x, y and z, metres. */
   across_m: V3;
+  /** The box round each part where it stands, metres. */
+  boxes: readonly Box3[];
 }
 
 /** `stand` is the state it is in, with the kernel's centre for its spin; none is the build as it was put together. */
@@ -69,6 +71,7 @@ export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: Ski
     centre_m: about ?? [(lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2],
     radius_m: about ? reach(about) : Math.hypot(...across_m) / 2,
     across_m,
+    boxes,
   };
 }
 

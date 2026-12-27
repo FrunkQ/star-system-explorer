@@ -375,11 +375,21 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
       for (let x = -L / 2 + rib; x < L / 2 - rib * 0.5; x += rib) pts.push(V2(R, x - R * 0.06), V2(R * 1.025, x - R * 0.03), V2(R * 1.025, x + R * 0.03), V2(R, x + R * 0.06));
       pts.push(V2(R, L / 2 - Math.min(0.3, L * 0.08)), V2(R * 0.86, L / 2), V2(0, L / 2));
       add(lathe(pts, seg), "hull");
-      const w: BufferGeometry[] = [];
+      const [w, frames]: [BufferGeometry[], BufferGeometry[]] = [[], []];
       const step = Math.max(0.9, R * 0.9);
+      // Each a pane let into a rounded frame, facing straight out of the wall.
+      const [port, tilt] = [Math.min(0.32, R * 0.11), Math.asin(0.25)];
       for (let x = -L / 2 + step; x < L / 2 - step * 0.6; x += step)
-        for (const side of [1, -1]) w.push(new BoxGeometry(R * 0.28, R * 0.16, R * 0.06).translate(x, side * R * 0.97, R * 0.25));
-      if (w.length) add(merge(w), "window");
+        for (const side of [1, -1]) {
+          const out = (g: BufferGeometry, off: number) => g.scale(1.3, 1, 1).translate(0, off, 0).rotateX(side > 0 ? tilt : Math.PI - tilt).translate(x, 0, 0);
+          // It stands clear of the ribs, on a collar.
+          const pane = metreUVs(new CylinderGeometry(port, port, 0.02, 20));
+          const collar = metreUVs(new CylinderGeometry(port * 1.12, port * 1.12, R * 0.06, 20, 1, true));
+          const frame = metreUVs(new TorusGeometry(port * 1.12, port * 0.16, 6, 20).rotateX(Math.PI / 2));
+          w.push(out(pane, R * 1.03));
+          frames.push(out(frame, R * 1.03), out(collar, R));
+        }
+      if (w.length) add(merge(w), "window"), add(merge(frames), "spine");
       break;
     }
     case "pod": {

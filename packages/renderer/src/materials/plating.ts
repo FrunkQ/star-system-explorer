@@ -19,8 +19,8 @@ export interface Plating {
   vary?: number;
   /** The gap between two panels, metres (default: from the panel's size). */
   seam_m?: number;
-  /** "plate" (default) is metal or composite, held by fixings, with hatches and vents; "blanket" is sewn cloth, soft and bare of both. */
-  kind?: "plate" | "blanket";
+  /** "plate" (default) is metal or composite, held by fixings, with hatches and vents; "blanket" is quilted cloth, soft, with snaps; "foil" is laid in sheets, with nothing on them. */
+  kind?: "plate" | "blanket" | "foil";
 }
 
 /** What is one craft's own: which of all the hulls it is, and how worn. Uniforms on the graphics card, so a slider builds no shader. */
@@ -58,6 +58,9 @@ const CUTS = [0.92, 0.75, 0.55, 0.35];
 /** Fixings: how far in from the edge, how far apart, and a head's radius, metres. */
 const FIX = { in_m: 0.045, every_m: 0.14, r_m: 0.011 };
 
+/** A blanket: how far apart its rows of stitches are, a row's half width, how wide its hem, and its snaps' spacing and radius, metres. */
+const QUILT = { every_m: 0.3, thread_m: 0.004, hem_m: 0.05, snap_m: 0.3, r_m: 0.011 };
+
 /** The plating at (x, y) metres on a surface; `px` is a pixel's size there, metres. `light`: without the finest
  * unevenness and the knocks, for a phone; the panels, and what is on them, are the same. */
 export function platingAt<S>(o: TOps<S>, p: Plating, x: S, y: S, px: S, hull: HullState<S>, light = false): Plated<S> {
@@ -88,7 +91,7 @@ export function platingAt<S>(o: TOps<S>, p: Plating, x: S, y: S, px: S, hull: Hu
     const [a, b, c, d] = hash2Square(o, o.add(i, hull.seed), j, seed);
     return mix(mix(a, b, fx), mix(c, d, fx), fy);
   };
-  const plate = p.kind !== "blanket";
+  const plate = (p.kind ?? "plate") === "plate";
   const P = p.panel_m;
   const vary = o.mul(k(p.vary ?? 0.6), o.add(k(0.65), hull.wear));
 
@@ -221,6 +224,24 @@ export function platingAt<S>(o: TOps<S>, p: Plating, x: S, y: S, px: S, hull: Hu
     const dents = o.sub(k(0.86), o.mul(hull.wear, k(0.14)));
     const knock = light ? zero : soft(dents, o.add(dents, k(0.02)), o.add(o.add(o.mul(dimple, k(0.35)), o.mul(rag, k(0.4))), o.mul(runs, k(0.25))));
     bare = o.mul(o.mul(o.max(worn, knock), o.step(k(0.02), hull.wear)), o.mul(clear(0.05), not(line)));
+  } else if (p.kind === "blanket") {
+    // A blanket is quilted, puffed up between its stitches, with a stitched hem and snaps that hold it down.
+    const quilt = (d: S, across: S): [S, S] => {
+      const n = o.max(one, o.floor(o.add(o.mul(across, k(1 / QUILT.every_m)), half)));
+      const t = o.mul(o.div(d, across), n);
+      const mid = o.sub(o.sub(t, o.floor(t)), half);
+      return [mid, o.mul(o.sub(half, o.abs(mid)), o.div(across, n))];
+    };
+    const [[qu, du], [qv, dv]] = [quilt(u, w), quilt(v, h)];
+    const puff = o.mul(o.sub(one, o.mul(o.mul(qu, qu), k(4))), o.sub(one, o.mul(o.mul(qv, qv), k(4))));
+    const sewn = o.mul(o.mul(within(k(QUILT.thread_m), o.min(du, dv)), seen(2 * QUILT.thread_m)), o.step(k(QUILT.hem_m), edge));
+    const hem = o.mul(within(k(QUILT.thread_m), o.abs(o.sub(edge, k(QUILT.hem_m)))), seen(2 * QUILT.thread_m));
+    const beat = o.sub(o.mul(mix(u, v, o.step(eu, ev)), k(1 / QUILT.snap_m)), o.floor(o.mul(mix(u, v, o.step(eu, ev)), k(1 / QUILT.snap_m))));
+    const [aside, inset] = [o.mul(o.sub(beat, half), k(QUILT.snap_m)), o.sub(edge, k(QUILT.hem_m / 2))];
+    const snap = o.mul(o.mul(within(k(QUILT.r_m), o.sqrt(o.add(o.mul(aside, aside), o.mul(inset, inset)))), seen(2 * QUILT.r_m)), clear(QUILT.r_m * 4));
+    tone = o.mul(tone, not(o.mul(o.max(sewn, hem), k(0.24))));
+    tone = o.mul(tone, not(o.mul(snap, k(0.5))));
+    height = o.add(height, o.mul(o.add(o.mul(puff, k(0.005)), o.mul(o.sub(dimple, half), k(0.016))), o.mul(whole, clear(QUILT.every_m / 2))));
   }
   return { tone, warmth, rough, bare, height_m: height, lean };
 }
@@ -240,6 +261,6 @@ export function checkPlating(p: unknown): string[] {
   if (!isNum(t.panel_m) || t.panel_m < 0.05 || t.panel_m > 1000) why.push("plating: panel_m must be from 0.05 to 1000");
   if (t.vary !== undefined && (!isNum(t.vary) || t.vary < 0 || t.vary > 1)) why.push("plating: vary must be from 0 to 1");
   if (t.seam_m !== undefined && (!isNum(t.seam_m) || t.seam_m < 0 || t.seam_m > 10)) why.push("plating: seam_m must be from 0 to 10");
-  if (t.kind !== undefined && t.kind !== "plate" && t.kind !== "blanket") why.push('plating: kind must be "plate" or "blanket"');
+  if (t.kind !== undefined && !["plate", "blanket", "foil"].includes(t.kind as string)) why.push('plating: kind must be "plate", "blanket" or "foil"');
   return why;
 }

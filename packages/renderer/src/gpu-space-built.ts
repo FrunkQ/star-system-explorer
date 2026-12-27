@@ -15,6 +15,7 @@ import { dressFor, finishOf, type Coat, type Dress } from "./dress.ts";
 import { Library } from "./materials/library.ts";
 import { sidesFor } from "./ship-mesh.ts";
 import { materialMaker, type MaterialMaker } from "./materials/gpu-material.ts";
+import { filledBy, shadowFit, type Filled } from "./shadow-fit.ts";
 import { drawnShares, type SpaceLight, type SpaceModel } from "./space-built.ts";
 import { lampCandela, lampRgb } from "./lights.ts";
 import { beatAt, type ShipLamp } from "./running-lights.ts";
@@ -44,7 +45,7 @@ export interface GpuBuilt {
 }
 
 /** Round pieces' sides: they are seen from close. */
-const SEGMENTS = 24;
+const SEGMENTS = 40;
 /** The shadow picture's side, texels. */
 const SHADOW_PX = 2048;
 
@@ -73,6 +74,7 @@ interface Held {
   glow: HullLamp[];
   geoms: BufferGeometry[];
   worn: Dress;
+  filled: Filled;
 }
 
 export interface SpaceBuilt {
@@ -158,7 +160,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     }
     const lamps = lampGlares();
     lamps.set(model.lamps);
-    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, geoms, worn };
+    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, geoms, worn, filled: filledBy(model.boxes, model.radius_m) };
   }
   const drop = (h: Held) => {
     h.maker.dispose();
@@ -199,19 +201,20 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         h.group.matrix.copy(stand);
         h.group.matrixWorldNeedsUpdate = true;
         h.per_m.value = per;
-        // Its star, near enough that the shadow picture just holds the ball round it.
+        // Its star, near enough that the shadow picture holds the ball round it from front to back, and what is in view from side to side.
         const R = r * k;
         s.set(...t.sun).normalize();
-        h.star.position.copy(at).addScaledVector(s, 2 * R);
-        h.star.target.position.copy(at);
+        const { off, half } = shadowFit(h.filled, stand, per, at, R, s, camera, SHADOW_PX);
+        h.star.target.position.copy(at).add(off);
+        h.star.position.copy(h.star.target.position).addScaledVector(s, 2 * R);
         h.star.updateMatrixWorld();
         h.star.target.updateMatrixWorld();
         h.star.intensity = STAR_LIGHT * t.light.star;
         const c = h.star.shadow.camera;
-        [c.left, c.right, c.top, c.bottom, c.near, c.far] = [-R, R, R, -R, R * 0.5, R * 3.5];
+        [c.left, c.right, c.top, c.bottom, c.near, c.far] = [-half, half, half, -half, R * 0.5, R * 3.5];
         c.updateProjectionMatrix();
-        h.star.shadow.normalBias = (2.5 * R) / SHADOW_PX;
-        h.star.shadow.bias = -5e-4;
+        h.star.shadow.normalBias = (2.5 * half) / SHADOW_PX;
+        h.star.shadow.bias = -5e-4 * Math.max(0.1, half / R);
         h.world.position.set(...t.down);
         h.world.updateMatrixWorld();
         const w = t.light.world;

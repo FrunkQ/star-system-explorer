@@ -20,7 +20,7 @@ texture maybe". Built on PR 1397; merges after it.
   state moves it.
 - `metreUVs`: turned pieces run along their outline and round their widest, so plates on a ball narrow to its poles as gores do.
   Each part starts at its own place in the plating. A turned piece's flat ends are plated across.
-- Foil is laid in blankets, so a stock ship's bare tanks show panels.
+- Foil is laid in sheets, so a stock ship's bare tanks show panels.
 - `scripts/trailer/craft.mjs`: any pack craft drawn alone and timed, with no app and no kernel.
 - Shipyard, Paint tab: "Hull wear", New to Battered, kept in the build's `looks.livery.wear`. "Make a texture" no longer drops the livery.
 - Real craft and assemblies are drawn as new, with no hatch or vent made up (`lookOf`, `AS_NEW`).
@@ -34,6 +34,16 @@ never drew. Two savings came after those figures: five noise lookups a pixel for
 `gpu-material.ts`, since three worked a hull's whole paint out again at every pixel of its shadow map. No texture is added by
 plating; a livery's number uses one.
 
+## Critics
+
+Round 1, two blind critics on twelve PC frames of a pass along the Hail Mary (29eed1a8): awe 3 and 3, interest 4 and 4. Both liked the
+gold bands, the truss's shadow and the camera. Both named, and now done:
+- a shadow's edge in steps: `shadow-fit.ts` points the shadow picture at what is in view, not at the whole ship;
+- close modules like plastic drums: a blanket is quilted, with a stitched hem and snaps; windows are round panes in frames, not bars;
+- rims showing their flats: 40 sides for 24 in space.
+Left: the empty black sky and nothing to judge size by are the script's, which draws a ship alone. Lamps like glass balls
+(`lamp-glare.ts`) and a solar wing with nothing to reflect are not this package's.
+
 ## Owed
 
-- True on the PC's graphics card; two fresh critics on pictures from it.
+- The savings and the changes after round 1 timed on the PC; a second round of critics.
