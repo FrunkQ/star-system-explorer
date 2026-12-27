@@ -60,6 +60,10 @@ renderer; the kernel's rock draw reads its sample as the renderer's now does (a 
   as a ragged fin. The bump now stops at the rock's own top (`rockLift`, a test), and the shape's sides go straight down
   1.5 heights, so its downhill side reaches the ground. Skewing the shape with the slope hid the fins too, but the stones
   looked like fish scales (filmed on the PC): do not.
+- The ground asked for 17 textures once main's light under a cloud deck joined it (HZ2), one over what WebGPU promises:
+  nothing of it was drawn, while the quality label said all was well. The online checks do not draw True, so only
+  `surface.e2e` run by hand or on the PC counts them. The caves' three pictures are now one, and the count is 15. Run that
+  test after any merge that adds a texture to the ground, its air or its weather.
 
 ## Left
 

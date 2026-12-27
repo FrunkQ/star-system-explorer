@@ -241,20 +241,15 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const uSunR = uniform(0.0047);
   // The holes true 3D pieces make in the ground (ground-solids.ts), every one of them, as two texels each
   // (`holeTexels`), and a grid over the box round them listing in each cell the holes that reach it (`holeGridOf`), so
-  // a pixel tests only those. (The 48 nearest the eye, as uniforms, left farther openings uncut, or cut only by their
+  // a pixel tests only those. All in one picture, for a device need let the ground read only 16: the grid's cells (first
+  // entry, count), the list's entries in the same texels' blue, and the holes in the rows under them. (The 48 nearest the eye, as uniforms, left farther openings uncut, or cut only by their
   // few nearest pieces: ragged ends and flat ground across them, RTX 4070, 15 and 16 Dec 2026.)
   const uHoleBox = uniform(new Vector4(0, 0, -1, -1));
-  const holeData = new Float32Array(2 * HOLE_ROW * (MAX_GROUND_HOLES / HOLE_ROW) * 4);
-  const holeTex = new DataTexture(holeData, 2 * HOLE_ROW, MAX_GROUND_HOLES / HOLE_ROW, RGBAFormat, FloatType);
-  const cellData = new Float32Array(HOLE_GRID * HOLE_GRID * 4);
-  const cellTex = new DataTexture(cellData, HOLE_GRID, HOLE_GRID, RGBAFormat, FloatType);
-  const listData = new Float32Array(MAX_HOLE_LIST);
-  const listTex = new DataTexture(listData, LIST_ROW, MAX_HOLE_LIST / LIST_ROW, RedFormat, FloatType);
-  for (const t of [holeTex, cellTex, listTex]) {
-    t.minFilter = t.magFilter = NearestFilter;
-    t.wrapS = t.wrapT = ClampToEdgeWrapping;
-    t.needsUpdate = true;
-  }
+  const holeData = new Float32Array(HOLE_GRID * (HOLE_GRID + MAX_GROUND_HOLES / HOLE_ROW) * 4);
+  const holeTex = new DataTexture(holeData, HOLE_GRID, HOLE_GRID + MAX_GROUND_HOLES / HOLE_ROW, RGBAFormat, FloatType);
+  holeTex.minFilter = holeTex.magFilter = NearestFilter;
+  holeTex.wrapS = holeTex.wrapT = ClampToEdgeWrapping;
+  holeTex.needsUpdate = true;
   let holeKey = "";
   /**
    * The one reflectance model (ground-materials.ts sunRatio): the sun's light off reflectance `alb` with structure
@@ -598,16 +593,16 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const muv = site.sub(uHoleBox.xy).div(max(span, vec2(1e-6, 1e-6)));
       const inBox = muv.x.greaterThanEqual(0).and(muv.x.lessThan(1)).and(muv.y.greaterThanEqual(0)).and(muv.y.lessThan(1));
       If(inBox, () => {
-        const cell: N = textureLoad(cellTex, ivec2(floor(muv.mul(HOLE_GRID))));
+        const cell: N = textureLoad(holeTex, ivec2(floor(muv.mul(HOLE_GRID))));
         const first: N = int(cell.x.add(0.5));
         Loop({ start: int(0), end: int(cell.y.add(0.5)), type: "int", condition: "<" }, ({ i }: { i: N }) => {
           const li: N = first.add(i);
-          const row: N = li.div(int(LIST_ROW));
-          const n: N = int(textureLoad(listTex, ivec2(li.sub(row.mul(int(LIST_ROW))), row)).x.add(0.5));
+          const row: N = li.div(int(HOLE_GRID));
+          const n: N = int(textureLoad(holeTex, ivec2(li.sub(row.mul(int(HOLE_GRID))), row)).z.add(0.5));
           const hr: N = n.div(int(HOLE_ROW));
           const hc: N = n.sub(hr.mul(int(HOLE_ROW))).mul(2);
-          const a: N = textureLoad(holeTex, ivec2(hc, hr));
-          const b: N = textureLoad(holeTex, ivec2(hc.add(1), hr));
+          const a: N = textureLoad(holeTex, ivec2(hc, hr.add(int(HOLE_GRID))));
+          const b: N = textureLoad(holeTex, ivec2(hc.add(1), hr.add(int(HOLE_GRID))));
           If(length(site.sub(a.xy.add(a.zw).mul(0.5))).lessThan(b.z), () => {
             const ab = a.zw.sub(a.xy);
             const l2 = max(dot(ab, ab), 1e-9);
@@ -808,21 +803,21 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         const holes = all.slice(0, MAX_GROUND_HOLES);
         holes.forEach((h, n) => {
           const [a, b] = holeTexels(h);
-          holeData.set(a, n * 8);
-          holeData.set(b, n * 8 + 4);
+          holeData.set(a, HOLES_AT + n * 8);
+          holeData.set(b, HOLES_AT + n * 8 + 4);
         });
         const g = holeGridOf(holes);
         // A list past the texture's room keeps its first entries (never seen: a few thousand for nine caves).
         const L = Math.min(g.list.length, MAX_HOLE_LIST);
-        cellData.fill(0);
+        holeData.fill(0, 0, HOLES_AT);
         for (let k = 0; k < HOLE_GRID * HOLE_GRID; k++) {
           const f = g.cells[k * 2]!;
-          cellData[k * 4] = f;
-          cellData[k * 4 + 1] = Math.max(0, Math.min(g.cells[k * 2 + 1]!, L - f));
+          holeData[k * 4] = f;
+          holeData[k * 4 + 1] = Math.max(0, Math.min(g.cells[k * 2 + 1]!, L - f));
         }
-        listData.set(g.list.slice(0, L));
+        for (let k = 0; k < L; k++) holeData[k * 4 + 2] = g.list[k]!;
         uHoleBox.value.set(g.box[0], g.box[1], g.box[2], g.box[3]);
-        holeTex.needsUpdate = cellTex.needsUpdate = listTex.needsUpdate = true;
+        holeTex.needsUpdate = true;
       }
       const L0 = c.levels[0]!;
       if (L0.version !== lookVersion && L0.filled) {
@@ -942,8 +937,6 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       hzTex.dispose();
       reflTex.dispose();
       holeTex.dispose();
-      cellTex.dispose();
-      listTex.dispose();
       geom.dispose();
       heights.dispose();
       look.dispose();
@@ -956,12 +949,13 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
 
 /** Cells on a side of the hole grid (gpu-ground's "which holes may be here" lookup). */
 const HOLE_GRID = 512;
-/** Holes a row of the holes' texture holds (two texels each), and entries a row of the grid's lists holds. */
-const HOLE_ROW = 1024;
-const LIST_ROW = 2048;
+/** Holes a row of the holes' texels holds (two texels each). */
+const HOLE_ROW = HOLE_GRID / 2;
 /** The most holes, and list entries, the ground draws (far more than a site has: 9 caves made about 540, 16 Dec 2026). */
-export const MAX_GROUND_HOLES = 8 * HOLE_ROW;
-const MAX_HOLE_LIST = 64 * LIST_ROW;
+export const MAX_GROUND_HOLES = 32 * HOLE_ROW;
+const MAX_HOLE_LIST = HOLE_GRID * HOLE_GRID;
+/** Where the holes' own texels begin in the picture's numbers, under the grid. */
+const HOLES_AT = HOLE_GRID * HOLE_GRID * 4;
 
 /** A hole's two texels for the shader: (ax, ay, bx, by) and (half, shape, bounding radius, arch). */
 export function holeTexels(h: { ax: number; ay: number; bx: number; by: number; half: number; arch?: number }): [number[], number[]] {
