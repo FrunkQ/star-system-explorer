@@ -9,7 +9,7 @@ import "./chart-first.mjs";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { cameraBox, go, pinClock, orbitsInALine, view } from "./nav.mjs";
-import { chromium, cli, collectErrors, startAt, serve } from "./harness.mjs";
+import { chromium, cli, collectErrors, drive, startAt, serve } from "./harness.mjs";
 
 const { screens } = cli();
 const server = await serve();
@@ -136,15 +136,34 @@ try {
   while (await ins.locator("[data-stop] .x").count()) await ins.locator("[data-stop] .x").first().click();
   await ins.locator("[data-next]").click();
   await ins.locator("[data-flight]").waitFor({ timeout: 30000 });
-  const stage = await ins.getAttribute("data-flight-stage");
   assert.equal(await ins.locator("[data-change-note]").count(), 0, "Fly clears the last change's note");
+  // The Play desk's clock carries it out from its leaving second, an hour at a time, until it is under way.
+  await drive(gm, "desk", { desk: "run" });
+  await go(gm, "voyages");
+  const stageNow = () => ins.getAttribute("data-flight-stage");
+  for (let i = 0; i < 40 && (await stageNow()) !== "flying"; i++) {
+    await gm.locator('[data-clock-step="hour"]').click();
+    await gm.waitForTimeout(200);
+  }
+  assert.equal(await stageNow(), "flying");
   await ins.locator("[data-cancel]").click();
   await ins.locator("[data-change-note]").waitFor({ timeout: 15000 });
-  const note = await ins.locator("[data-change-note]").innerText();
   // The kernel words a cancel (FL1): left on its course round the star, with the risk said.
-  if (stage === "flying") assert.match(note, /round the star \(High risk\)/);
-  else assert.match(note, /stays at Earth/);
+  assert.match(await ins.locator("[data-change-note]").innerText(), /round the star.* \(High risk\)/);
+  assert.equal(await stageNow(), "drifting");
   await shot(gm, "tv10-cancelled");
+  // VP1: adrift, the computer charts from the drift itself, and a coasting course from there is flown like any other.
+  await ins.locator("[data-adrift]").waitFor({ timeout: 15000 });
+  const course = ins.locator('[data-fly-this^="cheapest"]').first();
+  await ins.locator("[data-fly-this]").first().waitFor({ timeout: 60000 });
+  console.log("from the drift:", await ins.locator("[data-course]").evaluateAll((r) => r.map((e) => `${e.dataset.course}:${e.dataset.offered}`).join(" ")));
+  await shot(gm, "vp1-adrift-courses");
+  await course.click();
+  await ins.locator("[data-flight]").waitFor({ timeout: 30000 });
+  assert.equal(await ins.locator("[data-fly-note]").count(), 0);
+  assert.match(await ins.locator("[data-flight-words]").innerText(), /^(Drifting until its burn: leaves for Mars|Leaving its drift now for Mars|On its way to Mars)/);
+  await shot(gm, "vp1-flown-from-drift");
+  await drive(gm, "desk", { desk: "build" });
 
   // And a flight flown to the end: Skip to arrival is a jump of the campaign's clock; fuel comes off at the arrival.
   await go(gm, "constructs");

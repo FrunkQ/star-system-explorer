@@ -158,7 +158,8 @@ export interface FlightNow {
  */
 export function flightNow(f: Flight, now_s: number): FlightNow {
   const end = f.ended;
-  if (end && end.how === "put_back") return { stage: "stayed", at: f.from, leg: 0, share: 0, next: null };
+  // A flight that left a drift (no place of its own) goes back to drifting.
+  if (end && end.how === "put_back") return { stage: f.from ? "stayed" : "drifting", at: f.from, leg: 0, share: 0, next: null };
   if (end && now_s >= end.at_s) return { stage: end.at ? "stayed" : "drifting", at: end.at, leg: legIndex(f, end.at_s), share: 0, next: null };
   if (now_s >= f.arrive_s) return { stage: "arrived", at: f.legs[f.legs.length - 1]!.to, leg: f.legs.length - 1, share: 1, next: null };
   const i = legIndex(f, now_s);
@@ -190,9 +191,10 @@ export function stageWords(f: Flight, now: FlightNow, now_s: number, name: (a: s
   const via = n && n.place !== stop.to ? `, by way of ${name(n.place)}` : "";
   // At its leaving second the ship is still where it leaves from, but it goes now: say so, with its arrival.
   if ((now.stage === "waiting" || now.stage === "stopped") && n && n.at_s <= now_s)
-    return `Leaving ${name(now.at)} now for ${name(stop.to)}${via}: arrives in ${spanWords(stop.to_s - now_s)}.`;
+    return `${now.at ? `Leaving ${name(now.at)} now` : "Leaving its drift now"} for ${name(stop.to)}${via}: arrives in ${spanWords(stop.to_s - now_s)}.`;
   switch (now.stage) {
     case "waiting":
+      if (!now.at) return `Drifting until its burn: leaves for ${name(stop.to)}${via} in ${spanWords(n!.at_s - now_s)}.`;
       return `Waiting at ${name(now.at)} for the window: leaves for ${name(stop.to)}${via} in ${spanWords(n!.at_s - now_s)}.`;
     case "stopped":
       return `At ${name(now.at)}: leaves for ${name(stop.to)}${via} in ${spanWords(n!.at_s - now_s)}.`;

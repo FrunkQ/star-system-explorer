@@ -79,6 +79,15 @@ test("where the ship is reads from the dates alone: waiting, flying, at a stop, 
   assert.deepEqual([flightNow(f, T0 + 900 * DAY).stage, flightNow(f, T0 + 900 * DAY).at], ["stayed", "body:mars"]);
 });
 
+test("a flight that leaves a drift says so, and put back it drifts again", () => {
+  const f = flightOf({ ...reply, legs: [{ ...reply.legs[0]!, from: "" }] }, "ship")!;
+  const words = (t: number) => stageWords(f, flightNow(f, t), t, name);
+  assert.match(words(T0), /^Drifting until its burn: leaves for mars in /);
+  assert.match(words(T0 + 40 * DAY), /^Leaving its drift now for mars: arrives in /);
+  const back: Flight = { ...f, ended: { at_s: T0 + DAY, how: "put_back", words: "back", at: "" } };
+  assert.equal(flightNow(back, T0 + 2 * DAY).stage, "drifting");
+});
+
 test("one now: every flight screen reads the campaign's second from the same place", () => {
   // The campaign's now is a universe second (TP2); the flight ops count from the universe's present.
   const ws = { time: { now_s: PRESENT_S + 3_150_000_000n } };
