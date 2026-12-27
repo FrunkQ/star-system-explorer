@@ -255,7 +255,7 @@ pub fn sound(
         gustiness: cell.layers[0].turbulence,
         precip_kind: cell.precip_kind.clone(),
         precip_mm_day: cell.precip_mm_day,
-        thunder_per_hour: thunder_per_hour(cell),
+        thunder_per_hour: thunder_per_hour(&cell),
         pressure_bar: c.pressure_bar,
         main_gas,
         silent,
