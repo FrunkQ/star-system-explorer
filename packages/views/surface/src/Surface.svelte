@@ -1265,7 +1265,7 @@
     const glass = 0.25;
     const L = lit && fl && unit > 0 ? fl / (Math.PI * Math.PI * glass * glass) / unit : 0;
     const c = linear(thermalColour(LAMP_K));
-    gpu.setBuilt([...stands, ...walls], { lit: L > 0, rgb: [c[0] * L, c[1] * L, c[2] * L], r_m: (lm) => glass * Math.sqrt(lm / Math.max(1, fl)) }, soil);
+    gpu.setBuilt([...stands, ...walls], { lit: L > 0, rgb: [c[0] * L, c[1] * L, c[2] * L], r_m: (lm) => glass * Math.sqrt(lm / Math.max(1, fl)) }, soil, shipsPack?.library);
     touchedKey = "";
     builtShown = stands.length;
     builtAt = stands[0]?.thing.at_m.map((v) => Math.round(v)).join() ?? "";

@@ -22,6 +22,8 @@ import { buildPieces, frameOf, isEnvelope, placeBuild, roomAt, type BuildRecipe,
 import { shipMesh, SURFACE_OF, type ShipMesh, type Surface } from "./ship-mesh.ts";
 import type { Piece } from "./ship-design.ts";
 import { beamShare } from "./lights.ts";
+import { materialColour } from "./materials/gpu-material.ts";
+import type { Library } from "./materials/library.ts";
 import { linear255 } from "./srgb.ts";
 import type { LanderPaint } from "./surface-lander.ts";
 
@@ -57,6 +59,9 @@ export interface BuiltModel {
   positions: Float32Array;
   normals: Float32Array;
   colours: Float32Array;
+  /** Where each corner is on its own wall, metres up it and along it: what its plates and grime are drawn by. One point
+   * all over where the wall has no joints. */
+  uvs: Float32Array;
   indices: Uint32Array;
   /** Its corners in metres, x from the stern. */
   bounds: [V3, V3];
@@ -88,6 +93,10 @@ export interface BuiltModel {
   ways?: readonly BuiltWay[];
 }
 
+/** The middle of a plate: a wall with no joints is all at this one point of the pattern. */
+export const SMOOTH_AT = 1.2;
+/** The library material whose plates and grime go over a built thing's own paint (base-ships `built_materials`). */
+const WALL = "base-wall";
 const HULL: V3 = [0.6, 0.58, 0.54];
 /** Glass and openings, and frames and legs, whatever the part is painted: authored for the picture (fudge register, JD3-rooms). */
 export const TONES: Record<NonNullable<Piece["tone"]>, V3> = { dark: [0.025, 0.028, 0.03], trim: [0.16, 0.155, 0.145], glass: [0.07, 0.13, 0.12], light: [0.6, 0.6, 0.56], soil: [0.2, 0.175, 0.145] };
@@ -185,25 +194,31 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     for (let k = key; k !== undefined; k = carriers.get(k)) if (plan?.of.has(k)) return plan.of.get(k)!;
     return 0;
   };
+  // Cloth, foam and what was grown or heaped has no plates to join.
+  const seamless = new Set(placed.filter((q) => isEnvelope(q) || (isRoom(q.part.shape) && roomAt(q).style?.seams === false)).map((q) => q.key));
+  const plated = (p: Piece) => p.tone !== "soil" && p.tone !== "dark" && p.tone !== "glass" && !seamless.has(p.part ?? "");
   const byColour = new Map<string, typeof pieces>();
   for (const p of pieces) {
-    const k = (plan ? `${floorOf(p.part)}|` : "|") + (p.tone ? (paintOf(p.hue) ?? TONES[p.tone]).join() : p.part ? (paint.get(p.part)?.join() ?? "") : "");
+    const k = `${plan ? floorOf(p.part) : ""}${plated(p) ? "+" : ""}|` + (p.tone ? (paintOf(p.hue) ?? TONES[p.tone]).join() : p.part ? (paint.get(p.part)?.join() ?? "") : "");
     (byColour.get(k) ?? (byColour.set(k, []), byColour.get(k)!)).push(p);
   }
   const pos: number[] = [];
   const nor: number[] = [];
   const col: number[] = [];
+  const uvs: number[] = [];
   const idx: number[] = [];
   const of: number[] = [];
   for (const [both, list] of byColour) {
     const k = both.slice(both.indexOf("|") + 1);
     const on = Number.parseInt(both, 10) || 0;
+    const joints = both[both.indexOf("|") - 1] === "+";
     const m = shipMesh({ pieces: list }, { segments, panel_m: 1 });
     for (const [surface, b] of Object.entries(m.surfaces) as [Surface, NonNullable<ShipMesh["surfaces"][Surface]>][]) {
       const c = k ? k.split(",").map(Number) : (albedo[surface] ?? HULL);
       const base = pos.length / 3;
       for (const v of b.positions) pos.push(v);
       for (const v of b.normals) nor.push(v);
+      for (const v of b.uvs) uvs.push(joints ? v : SMOOTH_AT);
       for (let i = 0; i < b.positions.length / 3; i++) (col.push(c[0]!, c[1]!, c[2]!), plan && of.push(on));
       for (const i of b.indices) idx.push(base + i);
     }
@@ -241,6 +256,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     positions: new Float32Array(pos),
     normals: new Float32Array(nor),
     colours: new Float32Array(col),
+    uvs: new Float32Array(uvs),
     indices: new Uint32Array(idx),
     bounds: mesh.bounds,
     mesh,
@@ -556,8 +572,8 @@ export function lifted(m: BuiltModel, levels: readonly number[]): { positions: F
 export interface BuiltOnGround {
   readonly group: Group;
   /** The things to draw and how each stands; `lit` lights their lamps at `lamp_rgb` radiance for a lamp `lamp_r_m` in radius.
-   * `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
-  set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }, soil?: V3 | null): void;
+   * `library` gives the plates and grime over their paint (absent: plain). `soil` is the bare ground's own reflectance there, for what is heaped up from it; absent: a plain brown. */
+  set(things: readonly { thing: BuiltThing; stand: BuiltStand }[], lamp: { lit: boolean; rgb: readonly number[]; r_m: (flux_lm: number) => number }, soil?: V3 | null, library?: Library | null): void;
   /** `t_s` is the lamps' clock, for those that flash; null: steady. */
   place(eye: readonly [number, number, number], look: "true" | "3d" | "wireframe", t_s?: number | null): void;
   dispose(): void;
@@ -570,13 +586,16 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   const uSoil = uniform(new Vector3(...TONES.soil));
   const authored = attribute("albedo", "vec3") as Node<"vec3">;
   const albedo = select(distance(authored, vec3(...TONES.soil)).lessThan(float(1e-4)), uSoil, authored) as Node<"vec3">;
+  let dressedBy: Library | null = null;
+  /** Plates and grime over the paint, at their own size in metres: what tells the eye how big a wall is. */
+  const walled = (c: Node<"vec3">) => (dressedBy?.material(WALL) ? (materialColour(dressedBy, WALL, c, attribute("uv", "vec2")) as Node<"vec3">) : c);
   const uShade = (s: number) => {
     const m = new MeshBasicNodeMaterial({ side: DoubleSide });
-    m.colorNode = paint.lit(albedo.mul(s));
+    m.colorNode = paint.lit(walled(albedo).mul(s) as Node<"vec3">);
     return m;
   };
-  const whole = uShade(1);
-  const burnt = uShade(SCORCHED);
+  let whole = uShade(1);
+  let burnt = uShade(SCORCHED);
   const footing = new MeshBasicNodeMaterial({ side: DoubleSide });
   footing.colorNode = paint.lit(albedo);
   // Clear panes: all that shows of them is what they send back, more the flatter the look along them. They cast no shadow.
@@ -620,6 +639,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     body.setAttribute("position", new BufferAttribute(positions, 3));
     body.setAttribute("normal", new BufferAttribute(normals, 3));
     body.setAttribute("albedo", new BufferAttribute(m.colours, 3));
+    body.setAttribute("uv", new BufferAttribute(m.uvs, 2));
     body.setIndex(new BufferAttribute(m.indices, 1));
     const f = legsDown(posts.map((p) => p.at), 0);
     // Four sides of four corners to a leg, the first two of each at its top.
@@ -637,6 +657,7 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
     body.setAttribute("position", new BufferAttribute(m.positions, 3));
     body.setAttribute("normal", new BufferAttribute(m.normals, 3));
     body.setAttribute("albedo", new BufferAttribute(m.colours, 3));
+    body.setAttribute("uv", new BufferAttribute(m.uvs, 2));
     body.setIndex(new BufferAttribute(m.indices, 1));
     let foot: BufferGeometry | null = null;
     if (m.slab || m.legs) {
@@ -664,7 +685,13 @@ export function createBuilt(paint: LanderPaint): BuiltOnGround {
   };
   return {
     group,
-    set(things, lamp, soil) {
+    set(things, lamp, soil, library) {
+      if (library && library !== dressedBy) {
+        dressedBy = library;
+        whole.dispose();
+        burnt.dispose();
+        [whole, burnt] = [uShade(1), uShade(SCORCHED)];
+      }
       uSoil.value.set(...(soil ?? TONES.soil));
       group.clear();
       for (const b of banks) b.dispose();

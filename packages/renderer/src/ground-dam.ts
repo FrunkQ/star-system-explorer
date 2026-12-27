@@ -6,6 +6,7 @@
 import { groundColours, curveDrop } from "./surface-patch.ts";
 import { keyedShare, type DamLake, type LiquidOptics } from "../../ui-contract/src/index.ts";
 import type { BuiltLamp, BuiltModel, BuiltStand } from "./ground-built.ts";
+import { SMOOTH_AT } from "./ground-built.ts";
 import type { RiverMesh } from "./ground-rivers.ts";
 
 type V3 = [number, number, number];
@@ -176,7 +177,7 @@ export function damModel(id: string, line: readonly P2[], crest_m: number, half_
   }
   const bounds: [V3, V3] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
   for (let i = 0; i < pos.length; i++) ((bounds[0][i % 3] = Math.min(bounds[0][i % 3]!, pos[i]!)), (bounds[1][i % 3] = Math.max(bounds[1][i % 3]!, pos[i]!)));
-  return { positions: Float32Array.from(pos), normals: Float32Array.from(nor), colours: Float32Array.from(col), indices: Uint32Array.from(idx), bounds, mesh: { surfaces: {}, bounds } as unknown as BuiltModel["mesh"], doors: [], lamps };
+  return { positions: Float32Array.from(pos), normals: Float32Array.from(nor), colours: Float32Array.from(col), uvs: new Float32Array((pos.length / 3) * 2).fill(SMOOTH_AT), indices: Uint32Array.from(idx), bounds, mesh: { surfaces: {}, bounds } as unknown as BuiltModel["mesh"], doors: [], lamps };
 }
 
 /** How a dam's own frame (up, east, north from its first point's top) stands in the site's. */

@@ -42,6 +42,10 @@ const WINDOW = { half: 0.85, lo: 0.52, hi: 0.76, proud: 0.03 } as const;
 const DOOR = { half: 0.75, lo: 0.06, hi: 0.72 } as const;
 const GATE_HALF_CELLS = 0.92;
 const ARC = 10;
+/** Steps round half a tank: a drum many metres across is looked at from its foot, where ten flats would show. */
+const TANK_ARC = 24;
+/** A rung's rise, m, and the most rungs drawn (a taller tank's stand further apart); the rail round its roof: how high, and how far apart its posts. */
+const TANK_FITTINGS = { rung_m: 0.4, rungs: 60, rail_m: 1.1, post_m: 2.5 } as const;
 /** A soil heap's run for each metre of its height (about 63 degrees: bagged or blocked, not tipped). */
 const HEAP_RUN = 0.5;
 
@@ -50,10 +54,11 @@ export function roomOutline(s: Part["shape"], turn_deg = 0): P2[] {
   const w = s.radius_m;
   const h = (s.span_m ?? 2 * w) / 2;
   const ends = s.round_ends ?? 0;
+  const steps = s.roof === "tank" ? TANK_ARC : ARC;
   const out: P2[] = [];
   const arc = (from: number, cz: number) => {
-    for (let i = 0; i <= ARC; i++) {
-      const a = from + (i * Math.PI) / ARC;
+    for (let i = 0; i <= steps; i++) {
+      const a = from + (i * Math.PI) / steps;
       out.push([w * Math.cos(a), cz + w * Math.sin(a)]);
     }
   };
@@ -277,6 +282,19 @@ export function roomPieces(at: RoomAt, all: readonly RoomAt[], system: SystemKin
       const d = w - Math.min(...[0.2, 0.5, 0.8].map(lean)) + r;
       out.push({ ...own, shape: "body", x0: at.x0 + 0.05, x1: lo + 0.86 * tall, r0: r, r1: r, y: at.y + d * Math.cos(a), z: at.z + d * Math.sin(a), sides: 6, ...toned("trim") });
     }
+    // The ladder's rungs, and a hatch at its foot: the two things on a tank that are a person's size.
+    const stand = w - Math.min(...[0.2, 0.5, 0.8].map(lean)) + 0.07;
+    const mid = 3.9 + 0.25 / w;
+    /** A small box on the wall at `a` round, `half` each way along it, from `r0` out to `r1`. */
+    const onWall = (a: number, half: number, r0: number, r1: number, x0: number, x1: number, tone?: RoomTone) => {
+      const quad = ([[r0, -half], [r1, -half], [r1, half], [r0, half]] as const).map(([r, t]): P2 => [at.y + r * Math.cos(a) - t * Math.sin(a), at.z + r * Math.sin(a) + t * Math.cos(a)]);
+      prism(x0, x1, quad, quad, tone);
+    };
+    const rungs = Math.min(TANK_FITTINGS.rungs, Math.floor((0.86 * tall) / TANK_FITTINGS.rung_m));
+    for (let i = 1; i <= rungs; i++) onWall(mid, 0.25, stand - 0.02, stand + 0.02, lo + (i * 0.86 * tall) / (rungs + 1) - 0.02, lo + (i * 0.86 * tall) / (rungs + 1) + 0.02, "trim");
+    const foot = w - lean(0.08);
+    onWall(mid + 2.2 / w, 0.75, foot - 0.4, foot + 0.12, at.x0 + 0.05, at.x0 + 2.35, "trim");
+    onWall(mid + 2.2 / w, 0.55, foot - 0.4, foot + 0.16, at.x0 + 0.15, at.x0 + 2.2, "dark");
   }
 
   // The roof's plates, one to a cell, cut to the outline.
@@ -419,6 +437,7 @@ function roofKit(at: RoomAt, x: number, own: Pick<Piece, "system" | "label" | "p
     };
     out.push({ ...own, shape: "body", x0: x + x0, x1: x + x1, r0: hy, r1: hy, y: at.y, z: at.z, sides: 4, prism: { foot: quad(0), head: quad(lean) }, ...toned(tone) });
   };
+  const x0At = (share: number) => x + share * TANK_FITTINGS.rail_m;
   const r = Math.min(w, h);
   if (s.roof === "cupola") {
     const c = 0.42 * r;
@@ -483,7 +502,18 @@ function roofKit(at: RoomAt, x: number, own: Pick<Piece, "system" | "label" | "p
   } else if (s.roof === "tank") {
     // A domed head, a rail round it and the valves on top.
     const c = Math.max(0.2, w - inset);
-    for (const [a, b, p, k] of [[0, 0.16, 1, 0.86], [0.16, 0.28, 0.86, 0.58], [0.28, 0.33, 0.58, 0.2]] as const) can(0, 0, a * c, b * c, p * c, k * c, undefined, 20);
+    for (const [a, b, p, k] of [[0, 0.16, 1, 0.86], [0.16, 0.28, 0.86, 0.58], [0.28, 0.33, 0.58, 0.2]] as const) can(0, 0, a * c, b * c, p * c, k * c, undefined, 2 * TANK_ARC);
+    const posts = Math.max(8, Math.min(48, Math.round((2 * Math.PI * c) / TANK_FITTINGS.post_m)));
+    for (let i = 0; i < posts; i++) {
+      const [a, b] = [(2 * Math.PI * i) / posts, (2 * Math.PI * (i + 1)) / posts];
+      const R = 0.97 * c;
+      can(R * Math.cos(a), R * Math.sin(a), 0, TANK_FITTINGS.rail_m, 0.03, 0.03, "trim", 4);
+      // Its two rails, a length from post to post.
+      for (const x of [0.5, 1]) {
+        const quad = [[R - 0.03, a], [R + 0.03, a], [R + 0.03, b], [R - 0.03, b]].map(([r, t]) => put(r! * Math.cos(t!), r! * Math.sin(t!)));
+        out.push({ ...own, shape: "body", x0: x0At(x) - 0.05, x1: x0At(x), r0: R, r1: R, y: at.y, z: at.z, sides: 4, prism: { foot: areaOf(quad) > 0 ? quad : quad.reverse(), head: quad }, ...toned("trim") });
+      }
+    }
     can(0, 0, 0.3 * c, 0.33 * c + 0.7, 0.28, 0.22, "trim", 8);
     can(0.3 * c, 0, 0.2 * c, 0.3 * c + 0.4, 0.14, 0.14, "trim", 6);
   } else if (s.roof === "crane") {

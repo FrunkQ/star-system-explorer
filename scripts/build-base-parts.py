@@ -589,10 +589,11 @@ def generic_parts():
                 "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
     # What holds a base up in a world's air (BM4): a ball of coated fabric, sized by the kernel's `sse.base.float`. Its
     # inside is no room and no tank, so it is weighed by its skin.
+    skin = [[round((1 - math.cos(i * PI / 40)) / 2, 6), round(math.sin(i * PI / 40), 6)] for i in range(41)]
     out.append({"id": "envelope", "name": "lifting envelope", "kind": "shell", "alone": False,
                 "figures": {"area_m2": fig(round(4 * PI * 2.0 ** 2, 6), "m2", "geometry", "derived", why="the skin of the ball")},
                 "points": axial(4.0, ["air", "power"], 4.0),
-                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "profile": ball, "look": "outline"},
+                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 2.0, "profile": skin, "look": "outline"},
                 "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"}})
     tank = next(x for x in out if x["id"] == "tank-4m")
     out.append({"id": "tank-round", "name": "propellant tank, round", "kind": "tank", "alone": False,
@@ -898,6 +899,10 @@ ROOM_STYLES = [
      "wall": [[0, 0.35, "trim"], [0.1, 0.35], [0.16, 0.0], [0.42, 0.0], [0.42, 0.06, "dark"], [0.62, 0.06], [0.62, 0.0, "light"], [0.67, 0.0], [0.8, 0.12], [0.92, 0.55], [1, 1.15]], "legs": False, "posts": False, "plates": False,
      "corner": {"cut_m": 2.0, "steps": 5}, "tones": {"light": "#D8542E", "dark": "#142029"}, "paints": ["#F0EEE6", "#E3DCC8", "#8FB7BD"], "suits": ["even", "rich", "port", "settled"]},
 ]
+# Walls of one stuff, with no plates to joint: blown, printed, poured or grown.
+for style in ROOM_STYLES:
+    if style["id"] in ("printed", "bunker", "inflatable", "monolith") or (style.get("masses") and style["id"] != "salvage"):
+        style["seams"] = False
 
 
 # A prefabricated room's cell and height, m: what goes on a lorry or in a drop ship's hold, authored for play.

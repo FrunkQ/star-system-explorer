@@ -2680,6 +2680,17 @@
           "roughness": 0.8
         },
         {
+          "id": "base-wall",
+          "name": "Base wall",
+          "why": "panels as wide as a person is tall and a half more, a dark joint round each, weathered: laid over a built thing's own paint",
+          "colour": [0.6, 0.58, 0.54],
+          "roughness": 0.8,
+          "layers": [
+            { "texture": "panels", "scale": 2.4, "strength": 0.45 },
+            { "texture": "grime", "scale": 2, "strength": 0.4 }
+          ]
+        },
+        {
           "id": "asteroid",
           "name": "Asteroid",
           "why": "bare rock and rubble with no air over it, rough at every size from a house down to a boulder",

@@ -315,6 +315,8 @@ export interface RoomStyle {
   /** Posts at each cell, and roof plates. */
   posts?: boolean;
   plates?: boolean;
+  /** False: its walls are one stuff with no joints (fabric, foam, anything grown or printed), so none are drawn on them. */
+  seams?: boolean;
   /** Colours for its tones, and the paints a base in it is given: the first for most rooms, then those set apart. */
   tones?: Partial<Record<RoomTone, string>>;
   paints: string[];

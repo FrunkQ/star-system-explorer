@@ -212,6 +212,28 @@ export function worksPieces(r: MassRoom): Piece[] {
     box(-0.5 * w, 0.5 * w, -0.35 * h, 0.05 * h, 0, up);
     box(-0.55 * w, 0.55 * w, -0.38 * h, 0.08 * h, up, up + 0.4, "trim");
     for (const k of [0.3, 0.6]) for (const y of [-0.25, 0.25]) box(y * w - 0.7, y * w + 0.7, -0.35 * h - 0.06, -0.35 * h, k * up, k * up + 1.2, "dark");
+    // What a person uses, at a person's size: doors at its foot, and landings up both sides with a rail and stairs between.
+    const [a0, a1] = [-0.35 * h, 0.05 * h];
+    for (const y of [-0.5 * w, 0.5 * w]) {
+      const out = Math.sign(y);
+      const side = (d0: number, d1: number, za: number, zb: number, x0: number, x1: number, tone: RoomTone, slope: P2 = [0, 0]) => box(Math.min(y + out * d0, y + out * d1), Math.max(y + out * d0, y + out * d1), za, zb, x0, x1, tone, slope);
+      side(-0.05, 0.1, a0 + 0.9, a0 + 2.5, 0, 2.5, "trim");
+      side(-0.05, 0.14, a0 + 1.1, a0 + 2.3, 0.1, 2.3, "dark");
+      const floors = Math.max(1, Math.floor(up / 3.6));
+      const each = up / (floors + 0.35);
+      for (let k = 1; k <= floors; k++) {
+        const x = k * each;
+        side(0, 1.3, a0, a1, x - 0.12, x, "trim");
+        for (const t of [0.55, 1.1]) side(1.22, 1.28, a0, a1, x + t - 0.05, x + t, "trim");
+        const posts = Math.max(2, Math.round((a1 - a0) / 1.8));
+        for (let i = 0; i <= posts; i++) side(1.22, 1.28, a0 + (i / posts) * (a1 - a0 - 0.06), a0 + (i / posts) * (a1 - a0 - 0.06) + 0.06, x, x + 1.1, "trim");
+        // A flight up from the floor below, the other way about on each.
+        const run = Math.min(a1 - a0 - 1.2, 0.9 * each);
+        const from = k % 2 ? a1 - 0.6 : a0;
+        side(0.35, 1.15, from, from + 0.35, x - each, x - 0.12, "trim", [0, k % 2 ? -run : run]);
+        side(-0.05, 0.06, a0 + 0.3 * (a1 - a0), a0 + 0.3 * (a1 - a0) + 1.2, x + 0.9, x + 1.9, "dark");
+      }
+    }
     box(-0.14 * w, 0.14 * w, -0.62 * h, -0.62 * h + 2.2, 2.4, 0.9 * up, "trim", [0, 0.27 * h]);
     // The belt out: a long climb on trestles to the tower at the far end.
     const [z0, z1, t0, t1] = [0.02 * h, 0.8 * h, 0.3 * up, 0.92 * T];

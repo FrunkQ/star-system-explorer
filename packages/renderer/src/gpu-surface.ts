@@ -879,8 +879,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       if (l?.ship && l.ship !== keyShip) (keyShip = l.ship), shipN++;
       landerKey = l ? `${l.at_m}|${Math.round(l.ground_m * 1000)}|${l.slope?.map((v) => Math.round(v * 1e4)) ?? ""}|${l.legs_m?.map((v) => Math.round(v * 1000)) ?? ""}|${l.height_m}|${l.ship ? shipN : 0}|${l.heading_deg}|${l.flight ? `${l.flight.up.map((v) => Math.round(v * 1e3))}|${l.flight.legs_out}|${l.flight.chute_m > 0}` : ""}` : "";
     },
-    setBuilt(things, lamp, soil) {
-      builtHere.set(things, lamp, soil);
+    setBuilt(things, lamp, soil, library) {
+      builtHere.set(things, lamp, soil, library);
       castShadows(builtHere.group);
       builtN++;
     },

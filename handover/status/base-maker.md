@@ -11,6 +11,7 @@ Owner thread: "Build a procedural base maker" (opened 25 Dec 2026).
 | UR8 stations and ships seen in orbit in True, floating bases seen from the air of any world, named and lit | done; True photographs owed | `packages/UR8-stations-and-ships-in-place.md` |
 | BM3 mine pits and spoil tips dug with the dig records (DG1), made ground marked on the map | done; a True look owed | `packages/BM3-mines.md` |
 | BM5 a mined-out asteroid: the small bodies' own lump, a stepped pit cut in one end, lifts on trusses down it | done; a True look on the PC owed | `packages/BM5-mined-out-asteroid.md` |
+| BM6 walls with joints and grime, truly round tanks, doors, ladders, rails and stairs at a person's size | done; a True look on the PC owed | `packages/BM6-walls-and-human-size.md` |
 
 ## Queued
 

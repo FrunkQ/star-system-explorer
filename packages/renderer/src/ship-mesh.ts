@@ -153,9 +153,18 @@ function rockBody(b: Builder, p: Piece, rock: RockShape, segments: number, panel
   for (let i = 0; i < m.positions.length / 3; i++) b.i.push(b.vert(mid + k * m.positions[3 * i]!, p.y + m.positions[3 * i + 1]!, p.z + m.positions[3 * i + 2]!, m.normals[3 * i]!, m.normals[3 * i + 1]!, m.normals[3 * i + 2]!, m.uvs[2 * i]! / panel, m.uvs[2 * i + 1]! / panel));
 }
 
+/** How far a big round wall drawn in flats may stray from its curve, m, and the most flats that buys. */
+const ROUND = { off_m: 0.03, most: 72 } as const;
+/** Sides for a round body: what the drawing asks for, and more for one so wide that its flats would show from beside it.
+ * A coarse drawing (a small picture) stays coarse. */
+export function sidesFor(asked: number, r_m: number): number {
+  return asked < 24 || r_m <= 0 ? asked : Math.max(asked, Math.min(ROUND.most, Math.ceil(Math.PI / Math.sqrt((2 * ROUND.off_m) / r_m))));
+}
+
 /** A frustum about a line parallel to x through (y, z), radius r0 at x0 and r1 at x1, with flat ends. */
 function body(b: Builder, p: Piece, all: number, panel: number): void {
-  const segments = p.band ? Math.min(all, p.band.round) : all;
+  const round = p.band && p.band.round < 24 ? Math.min(all, p.band.round) : p.band ? Math.min(Math.max(all, 24), p.band.round) : all;
+  const segments = p.rock ? round : sidesFor(all < 24 ? Math.min(all, round) : round, Math.max(p.r0, p.r1));
   if (p.rock) return rockBody(b, p, p.rock, segments, panel);
   if (p.prism) return prismBody(b, p, p.prism, panel);
   if (p.axis) return acrossBody(b, p, segments, panel);
