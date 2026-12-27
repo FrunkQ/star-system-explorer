@@ -53,6 +53,21 @@ test("every request through the worker matches the native golden responses", asy
   });
 });
 
+// The browser kernel reads its ops' descriptions from a built-in file, not from its own code; the contract masks
+// hello's op list, so this holds the kernel's words to the reference written natively from the same table.
+test("hello describes every op and argument in the words of the op table", async () => {
+  await withWorker(async (client) => {
+    const hello = (await client.call({ op: "hello" })) as { ops: { op: string; doc: string; args?: { name: string; doc: string }[] }[] };
+    const said: Record<string, string> = {};
+    for (const o of hello.ops) {
+      said[o.op] = o.doc;
+      for (const a of o.args ?? []) if (a.doc) said[`${o.op}.${a.name}`] = a.doc;
+    }
+    assert.ok(hello.ops.length > 100 && hello.ops.every((o) => o.doc.length > 0), "every op is described");
+    assert.deepEqual(said, JSON.parse(read("packages/contracts/src/generated/op-notes.json")));
+  });
+});
+
 // Each contract area runs on a fresh kernel, as natively (tests/contract/areas/, tests/golden/areas/).
 test("every contract area through a fresh worker matches its native golden", async () => {
   const packs = fixturePacks();
