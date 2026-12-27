@@ -43,7 +43,7 @@
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import Ride from "./journey/Ride.svelte";
-  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
+  import { galaxyLabel, isGalaxy, splitApproach, factOfSceneField, rungOfPlace, rungRank, type LadderRung, type Approach, type JourneyCamera, type JourneyRoom, type ViewPort, type Pose, tableLandmarks, cardRung, cardEnd, ZOOM_IN_FROM, travelFrom, isCardFrom, journeyPose, routeFrom, routeHere, ridesRoute, fromPresent, VOYAGES_INSTRUMENT, SYSTEM_INSTRUMENT as SYSTEM_SCREEN_ID, type RouteRef, doorSettled, SETTLE_LEVELS, type SettleLevel, type SettledResult, type DoorWhere } from "../../ui-contract/src/index.ts";
   import { enterSol, packSystems, readSol, unverifiedRows, SOL_TITLE, type SheetEntered, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, runFlowNow, sceneAt, sceneFromResolved, reachStart, thingsOf, draftChain, draftStarts, PAGE_BUILT, WORLD_RESOLVED, SYSTEM_FORMED, type LookedAhead, type OwnFrom, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { viewOptions, describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, levelLens, levelLensKey, withLevelHud, levelHudKey, deviceHud, hudChosen, LENS_PICKED, withDeviceLens, withDeviceWire, readBlends, blendsFromPack, savedBlend, withViewLenses, withoutViewLenses, type Mark } from "../../ui-contract/src/index.ts";
@@ -609,7 +609,7 @@
   // below the levels the player draws, the journey fades onto it at the end (the hand-over).
   let journeyOpen = $state(typeof location !== "undefined" && splitApproach(location.hash).approach?.from === "web");
   /** Where a journey opened now goes: the place in the link (or in front), its rung, and its system. */
-  type JourneyGoes = { /** The world it goes to, else the system. */ world?: string | null; to: LadderRung; system: string; handover: boolean; card?: Card; approach?: Approach; room?: JourneyRoom };
+  type JourneyGoes = { /** The world it goes to, else the system. */ world?: string | null; to: LadderRung; system: string; handover: boolean; card?: Card; approach?: Approach; room?: JourneyRoom; end?: { eye_dir: Pose["eye_dir"]; up: Pose["up"] } };
   function journeyFor(hash: string, system: string): JourneyGoes {
     const pl = parsePlaceHash(splitApproach(hash).hash);
     const sys = pl?.system || system;
@@ -624,13 +624,34 @@
   // Worked out once when the journey opens (a link's place, or the place in front for More), not followed after. A
   // postcard's journey (TL4) carries the card, its way of arriving and the chart room's levels below the galaxy.
   let journeyGoes = $state.raw<JourneyGoes | null>(null);
+  /**
+   * The view in front at Real scale, for a zoom to end on (Alex, 26 Dec 2026: "a realistic dive means the bottom level should
+   * probably be real scale"). A camera about a world stands as well there; one about a star at Readable frames orbits drawn
+   * nowhere near their places, so the journey frames the system itself, from the same side. The flat Chart has no Real scale,
+   * so from there it ends in True, as the zoom has been all the way.
+   */
+  function inRealScale(rec: ViewRecord): Card {
+    if (rec.instrument !== SYSTEM_SCREEN_ID || (rec.view?.scale ?? "readable") === "real") return rec as Card;
+    const real = { ...rec, view: { ...(rec.view ?? DEFAULT_VIEW), ...((rec.view ?? DEFAULT_VIEW).style === "chart" ? { style: "true" as const } : {}), scale: "real" as const } } as Card;
+    const about = rec.pose && scene.subjects.find((s) => s.address === rec.pose!.about);
+    if (!about || about.parent) return real;
+    const { pose, ...rest } = real;
+    return { ...rest, frames: { eye_dir: pose!.eye_dir, up: pose!.up } } as Card;
+  }
+  /** The campaign's other systems that a zoom may name as it passes: those the table has at least heard of ("Known to"). The
+   * star of a hidden one is still drawn, with nothing said of it (Alex, 27 Dec 2026). */
+  async function namedBeside(system: string): Promise<{ system: string; name: string }[]> {
+    const all = [{ system: base.system, title: base.title }, ...adoptedSystems].filter((x) => x.system !== system && x.title);
+    const told = await tableLandmarks(session!, all.map((x) => x.system), BigInt(knownAt(ws).at_s));
+    return all.filter((x) => (told.get(x.system) ?? "gm_only") !== "gm_only").map((x) => ({ system: x.system, name: x.title }));
+  }
   function openJourney() {
     // Down to a place inside a system (GZB1): the same journey a postcard of this very view would play, so the levels
     // below the galaxy are the chart room's own screens carried by their camera ports and it ends exactly on the view
     // in front, instead of fading from the whole galaxy straight onto the system (eight factors of ten in one fade).
     // Only when the place in front is below the galaxy (the link's place, as before); above it the journey ends there.
     const goes = journeyFor(location.hash, viewing?.system || scene.system || "");
-    if (goes.handover && !travel({ ...recNow(), travel: { ...ZOOM_IN_FROM, ...myZoom(), from: "web" } })) return;
+    if (goes.handover && !travel({ ...inRealScale(recNow()), travel: { ...ZOOM_IN_FROM, ...myZoom(), from: "web" } })) return;
     journeyGoes = goes;
     journeyOpen = true;
   }
@@ -664,7 +685,7 @@
       from = other.scope === card.scope && rungRank(r) < rungRank(end) ? r : "system";
     } else from = t.from;
     if (rungRank(from) >= rungRank(end)) return cut();
-    journeyGoes = { to: end, system: card.scope, world: rungRank(end) >= rungRank("world") ? (card.world ?? card.pose?.about ?? card.selected ?? null) : null, handover: false, card, approach: { ...t, from }, room: cardRoom(card) };
+    journeyGoes = { to: end, system: card.scope, world: rungRank(end) >= rungRank("world") ? (card.world ?? card.pose?.about ?? card.selected ?? null) : null, handover: false, card, approach: { ...t, from }, room: cardRoom(card), ...(framesItself(card) ? { end: framesItself(card)! } : {}) };
     rideAfter = rides ? card : null;
     journeyOpen = true;
   }
@@ -702,6 +723,7 @@
    * the card's own level is the card's own screen, carried by its port to the card's exact camera. Each is a screen of
    * its own to the player, so a change between them dips through the page's ground (GZ-F1b).
    */
+  const framesItself = (card: Card) => (card as Card & { frames?: { eye_dir: Pose["eye_dir"]; up: Pose["up"] } }).frames;
   function cardRoom(card: Card): JourneyRoom {
     const end = cardRung(card);
     const world = card.world ?? card.pose?.about ?? card.selected ?? null;
@@ -730,14 +752,19 @@
           const why = go(card);
           if (why) return { ok: false, note: why };
           // A card kept no camera (the Land screen keeps none): its own screen opens as kept, and the journey ends there.
-          if (!card.pose) {
+          if (framesItself(card)) {
+            port = await portReady();
+            about = port?.pose()?.about ?? "";
+          } else if (!card.pose) {
             port = null;
             about = "";
             return { ok: true };
           }
-          const want = card.pose.about;
-          port = await portReady((p) => p.pose()?.about === want);
-          about = want;
+          else {
+            const want = card.pose.about;
+            port = await portReady((p) => p.pose()?.about === want);
+            about = want;
+          }
         } else if (screen === "system") {
           const why = go({ scope: card.scope, scale: "system", instrument: SYSTEM_SCREEN_ID, view: trueView, selected: null, at_yr: card.at_yr });
           if (why) return { ok: false, note: why };
@@ -762,7 +789,8 @@
         if (port && about) port.set(poseFor(cam));
       },
       finish() {
-        // The card exactly: its own record, camera and all, as Go there without a journey.
+        // The card exactly: its own record, camera and all, as Go there without a journey. One the journey framed is there.
+        if (framesItself(card)) return;
         go(card);
       },
       box() {
@@ -1894,10 +1922,13 @@
     const w = j.world ? here?.subjects.find((x) => x.address === j.world) : undefined;
     if (w) {
       const r = w.facts.map((f) => (f.kernel ? { field: f.kernel.field, value: typeof f.value === "number" ? f.value * f.kernel.per_unit : f.value } : factOfSceneField(f.field, f.value))).find((f) => f.field === "body.radius")?.value;
-      return { name: w.label, within: title === w.label ? "" : title, size_m: typeof r === "number" ? 2 * r : null };
+      // The star the zoom falls to before the world: its own, or the system's name where several share it.
+      const suns = here?.subjects.filter((x) => x.kind === "star") ?? [];
+      return { name: w.label, within: title === w.label ? "" : title, star: suns.length === 1 ? suns[0]!.label : title, size_m: typeof r === "number" ? 2 * r : null };
     }
     const far = Math.max(0, ...(here?.subjects.filter((x) => x.orbit && !x.band_au).map((x) => x.orbit!.a_au) ?? []));
-    return { name: title || j.card?.name || "The system", size_m: far > 0 ? 2 * far * AU_M : null };
+    const suns = here?.subjects.filter((x) => x.kind === "star") ?? [];
+    return { name: title || j.card?.name || "The system", ...(suns.length === 1 ? { star: suns[0]!.label } : {}), size_m: far > 0 ? 2 * far * AU_M : null };
   });
   // The viewed system's real-sky anchor (its J2000.0 as a universe second).
   let viewAnchor = $state<bigint | null>(null);
@@ -3224,7 +3255,7 @@
 
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
-{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={j.card ? cardEnd(j.card.pose) : undefined} goes={journeyDest} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
+{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={j.end ?? (j.card ? cardEnd(j.card.pose) : undefined)} goes={journeyDest} named={() => namedBeside(j.system)} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}

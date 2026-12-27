@@ -2050,9 +2050,28 @@
   }
   // A click picks the body nearest the pointer, not whichever pin happens to lie on top (at Real scale the inner worlds'
   // pins overlap) and not only a 26 px pin: anywhere on a body's drawn disc, or a little round a point of light.
+  /** A name's letters, about how wide, and its line, px. */
+  const NAME_CHAR_PX = 8;
+  const NAME_LINE_PX = 18;
   const radiusPx = (b: Body3D, depth: number) => (sizeOf(b, b === lay?.centre) * (b.mark?.ring ? 1.9 : 1) * (h / 2 / Math.tan(cam.fovY / 2))) / depth;
   // A press on a world's name is that world's unless it is right on another's dot (3 Dec 2026, a phone in True: a press
   // on Venus's name went to Earth). The buttons keep one order: moving them while the camera turns loses a press.
+  /** At Real scale the inner worlds crowd about their sun: a name that would lie on another's waits for room (or a pointer on
+   * it), the centre's and the chosen world's first, then the larger world's. */
+  const crowded = $derived.by(() => {
+    const out = new Set<string>();
+    if (!realScale || !labels) return out;
+    const kept: [number, number, number][] = [];
+    const rank = (b: Body3D): number => (b.id === centreId ? Infinity : b.id === selection ? Number.MAX_VALUE : (b.radius_m ?? 0));
+    for (const { b, p } of [...pins].sort((x, y) => rank(y.b) - rank(x.b))) {
+      if (!p) continue;
+      const left = p.x + Math.max(7, radiusPx(b, p.depth)) + 6;
+      const box: [number, number, number] = [left, left + NAME_CHAR_PX * b.name.length + 8, p.y];
+      if (kept.some((k) => box[0] < k[1] && box[1] > k[0] && Math.abs(box[2] - k[2]) < NAME_LINE_PX)) out.add(b.id);
+      else kept.push(box);
+    }
+    return out;
+  });
   /** The world whose centre is nearest a press, within reach of it. On a name (`onName`) only a press on a world's own
    * dot is taken from the name's world: a name is generous to press, and a neighbour's reach must not steal it. */
   function nearestAt(clientX: number, clientY: number, onName = false): string | null {
@@ -2258,7 +2277,7 @@
         onclick={(e) => press(e.detail ? (nearestAt(e.clientX, e.clientY, !!(e.target as Element).closest(".name")) ?? b.id) : b.id)}
         ondblclick={(e) => (e.stopPropagation(), dbl(e))}
         data-known={pencil ? (pencil(b.id) ? "no" : "yes") : undefined}
-      ><span class="dot"></span>{#if labels}<span class="name" class:hover={!hud} class:pencil={pencil?.(b.id)}>{b.name}{#if pencil?.(b.id)}<span class="sr"> (not known to the table)</span>{/if}</span>{/if}</button>
+      ><span class="dot"></span>{#if labels}<span class="name" class:hover={!hud} class:crowded={crowded.has(b.id)} class:pencil={pencil?.(b.id)}>{b.name}{#if pencil?.(b.id)}<span class="sr"> (not known to the table)</span>{/if}</span>{/if}</button>
     {/if}
   {/each}
   {#each shipPins as { m, p } (m.id)}
@@ -2603,6 +2622,11 @@
   .pin .name.hover {
     visibility: hidden;
   }
+  .pin .name.crowded {
+    visibility: hidden;
+  }
+  .pin:hover .name.crowded,
+  .pin:focus-visible .name.crowded,
   .pin:hover .name.hover,
   .pin:focus-visible .name.hover {
     visibility: visible;

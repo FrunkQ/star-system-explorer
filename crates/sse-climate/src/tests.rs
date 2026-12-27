@@ -10,7 +10,7 @@ struct Fxs {
     worlds: Vec<Fx>,
 }
 
-fn world(label: &str) -> Conditions {
+pub(crate) fn world(label: &str) -> Conditions {
     let f: Fxs =
         serde_json::from_str(include_str!("../../../tests/fixtures/weather/worlds.json")).unwrap();
     f.worlds
