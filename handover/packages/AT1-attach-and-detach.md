@@ -24,6 +24,9 @@ undocking from teh metamorphosis before doing the glowing jungle planetfall".
 - **Blip-A has no running lights** (Alex: "no running lights on Blip-A - Rocky was blind"): `unlit` on a built part, so the docked pair keeps
   the Hail Mary's.
 
+- **"Make this now" takes the very second looked at** (`makeNowAt` in ui-contract `clock.ts`). It was handed over in years, which at these ages
+  are a few seconds out, so a ship let go on the Play desk went on reading "Attached to" until the clock moved (found by the show-off film).
+
 ## Checks
 
 `stand_tests.rs`, `stand.rs`, four cases at the end of the `compound` contract area, `berth.test.ts`, `attach-ships.e2e.mjs` (its True part
