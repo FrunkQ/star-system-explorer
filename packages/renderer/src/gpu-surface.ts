@@ -232,6 +232,18 @@ export function standInTrains(wave_m: number, period_s: number, dir_rad: number,
  */
 export const FOAM_FILL = 0.35;
 
+/** The light of the brightest of the night's stars over the horizon, green, per unit of the home star's. */
+const brightestOf = new WeakMap<object, number>();
+function brightest(stars: { dirs: ArrayLike<number>; light: ArrayLike<number> }): number {
+  let most = brightestOf.get(stars);
+  if (most === undefined) {
+    most = 0;
+    for (let i = 0; i + 2 < stars.dirs.length; i += 3) if (stars.dirs[i + 2]! > 0) most = Math.max(most, stars.light[i + 1]!);
+    brightestOf.set(stars, most);
+  }
+  return most;
+}
+
 /** A live face as linear half floats, and what brings its disc's mean to 1 in each colour: the star's colour and light are the drawing's own. */
 export function starFaceTexels(face: { width: number; data: Uint8ClampedArray; disc: number }): { texels: Uint16Array<ArrayBuffer>; over_mean: [number, number, number] } {
   const { width: w, data } = face;
@@ -1013,7 +1025,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         const pixel = f.fovY / Math.max(1, f.height * (f.quality?.render_scale ?? 1));
         const drawn = Math.min(Math.PI / 2 - 0.01, Math.max(f.sun_radius, 0.7 * pixel));
         uDiscS.value = Math.sin(drawn);
-        const L = discRadiance(f.sun_radius, drawn);
+        const L = discRadiance(f.sun_radius, drawn, isTrue && f.stars ? brightest(f.stars) : 0);
         const through = [0, 0, 0];
         sunThrough(ga, Math.max(0, f.eye[2]), Math.max(0, f.sun[2]), through);
         uDiscL.value = L * (isTrue ? faceDim(f.exposure * L * Math.max(...through.map((T, c) => T * f.sunRgb[c]!)), drawn) : 1);

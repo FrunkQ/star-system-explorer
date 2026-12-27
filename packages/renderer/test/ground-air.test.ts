@@ -33,6 +33,7 @@ test("a star's disc keeps its light as it swells, and only one that fills the ey
   const drawnLight = (px: number) => discRadiance(3.1e-5, px) * Math.PI * Math.sin(px) ** 2;
   assert.ok(Math.abs(drawnLight(3.4e-4) / drawnLight(1.36e-3) - 1) < 1e-9, "a point's light does not hang on the size of the picture");
   assert.ok(drawnLight(1.36e-3) < 1e-3 * discRadiance(0.0047) * Math.PI * 0.0047 ** 2, "and its glare is far less than the Sun's");
+  assert.ok(Math.abs(discRadiance(3.1e-5, 1.36e-3, 4e-4) * Math.PI * Math.sin(1.36e-3) ** 2 - 4e-4) < 1e-12, "never fainter than the brightest star of its night");
   assert.equal(holdDisc(8, discRadiance(0.0047), 0.0047), 8, "the Sun from Earth burns as in any picture");
   const L = discRadiance(0.29) * 0.4;
   assert.ok(Math.abs(holdDisc(2, L, 0.29) * L - 1.5) < 1e-9);
