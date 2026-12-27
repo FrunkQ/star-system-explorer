@@ -12,8 +12,8 @@
 //! that, new stars and cold gas      -> how strong the arms are    sse.galaxy.arm_contrast
 //! ```
 //!
-//! The rings give the shape of the stars and gas over the disc and the galaxy
-//! gives how much of each there is: the rings keep a gas budget of their own
+//! The rings give the shape of the gas over the disc and the galaxy gives how
+//! much of it there is: the rings keep a gas budget of their own
 //! that never hears of a galaxy's gas being stripped or used up (fudge row
 //! GA1-ring-gas).
 
@@ -271,13 +271,16 @@ impl GalaxyEnvelope<'_> {
         let (kpc, year) = (1000.0 * sse_core::sheet::PC, sse_core::sheet::YR_JULIAN);
         let sun = sse_physics::constant_or_base("M_sun").expect("the sheet has M_sun");
         let per_pc2 = sun / (sse_core::sheet::PC * sse_core::sheet::PC);
-        // The rings' shape, filled with what the galaxy has.
+        // The disc's stars lie as its own turning spreads them; the gas has the
+        // rings' shape, filled with what the galaxy has.
         let here = self.surface(r_kpc, g.t_gyr);
         let held = self.held(g.t_gyr);
         let disc_stars = (g.stars - g.bulge).max(0.0);
         let fill = |has: f64, held: f64| if held > 0.0 { has / held } else { 0.0 };
-        let stars = here.stars * fill(disc_stars, held.0) * per_pc2;
-        let gas = here.gas * fill(g.gas.max(0.0), held.1) * per_pc2;
+        let wide = 1000.0 * g.disc_kpc.max(1.0e-3);
+        let stars =
+            disc_stars / (m::TAU * wide * wide) * m::exp(-r_kpc / g.disc_kpc.max(1.0e-3)) * per_pc2;
+        let gas = here.gas * fill(g.gas.max(0.0), held) * per_pc2;
         let all = stars + gas;
         if r_kpc <= 0.0 || v_kms <= 0.0 || stars <= 0.0 {
             return NONE;
@@ -324,21 +327,19 @@ impl GalaxyEnvelope<'_> {
         m::TAU * r_kpc * sin_pitch / f64::from(a.count)
     }
 
-    /// Stars and gas in all the rings at `t`, solar masses.
-    fn held(&self, t: f64) -> (f64, f64) {
+    /// Gas in all the rings at `t`, solar masses.
+    fn held(&self, t: f64) -> f64 {
         let d = self.disc;
         let n = d.states.first().map_or(0, Vec::len);
         if n == 0 {
-            return (0.0, 0.0);
+            return 0.0;
         }
         let x = ((t - d.t_start_gyr) / d.step_gyr - 1.0).clamp(0.0, (n - 1) as f64);
         let k = m::floor(x) as usize;
         let (k1, w) = ((k + 1).min(n - 1), x - k as f64);
-        d.states.iter().fold((0.0, 0.0), |(s, g), st| {
-            (
-                s + st[k].stars * (1.0 - w) + st[k1].stars * w,
-                g + st[k].gas * (1.0 - w) + st[k1].gas * w,
-            )
-        })
+        d.states
+            .iter()
+            .map(|st| st[k].gas * (1.0 - w) + st[k1].gas * w)
+            .sum()
     }
 }
