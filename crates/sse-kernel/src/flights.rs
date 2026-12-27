@@ -21,7 +21,7 @@ use sse_nav::flightplan::{solve_leg, Lenient};
 use sse_nav::kepler::{add, cross, dot, lambert, norm, scale, sub, V3};
 use sse_nav::pair::{End, Made, Pair, Ramp, Stands};
 use sse_record::flights::{self, Entry, FlightDraft, FlightEntry};
-use sse_trigger::stand::{Axes, Heading, HeldTo, Stood, Swung};
+use sse_trigger::stand::{Axes, Berth, Heading, HeldTo, Spin, Stood, Swung};
 use std::collections::BTreeMap;
 
 fn bad(m: impl Into<String>) -> Response {
@@ -571,6 +571,90 @@ pub(crate) fn line_of(st: &ChronicleState, held: &Address) -> Option<Pair> {
     serde_json::from_value(serde_json::to_value(v).ok()?).ok()
 }
 
+/// The same, once the two are together: one coming in to a carrier that turns
+/// has its line on the record before it is there.
+pub(crate) fn line_now(st: &ChronicleState, held: &Address, t: i64) -> Option<Pair> {
+    let b = sse_trigger::mount::mount_of(st.facts.get(held)?)?.berth;
+    line_of(st, held).filter(|_| b.is_none_or(|b| b.left_s(t as f64) <= 0.0))
+}
+
+/// Two craft as a pair at their berth, not turning. The masses on the record
+/// win over the builds'.
+fn paired(b: &Berth, ends: Ends, made: Made, on: Option<f64>, held: Option<f64>, t: i64) -> Pair {
+    let with = |e: End, kg: Option<f64>| End {
+        mass_kg: kg.unwrap_or(e.mass_kg),
+        ..e
+    };
+    Pair {
+        on: with(ends.on, on),
+        held: with(ends.held, held),
+        at_m: b.at_m,
+        x: b.x,
+        y: b.y,
+        made,
+        line: Ramp::still(0.0, t),
+        momentum: Ramp::still(0.0, t),
+        axis: None,
+        turns: 0.0,
+        from_s: t,
+    }
+}
+
+/// The turn a carrier already makes with another on it: what one more coming in has to match.
+pub(crate) fn turned_with(st: &ChronicleState, on: &Address, t: i64) -> Option<Spin> {
+    sse_trigger::mount::carried_by(st, on)
+        .into_iter()
+        .find_map(|(c, _)| {
+            let p = line_now(st, &c, t)?;
+            let hz = p.hz(t as f64);
+            p.axis.filter(|_| hz > 0.0).map(|axis| Spin { hz, axis })
+        })
+}
+
+/// How two turn once the one is held by the other, when the carrier turns by
+/// itself: from the second it is there. None for a carrier that does not turn
+/// or is itself held; `heading` is then the one it takes at once, if it does.
+pub(crate) fn joins(
+    st: &ChronicleState,
+    held: &Address,
+    on: &Address,
+    berth: Option<&Berth>,
+    given: Option<Heading>,
+    how: Option<(Ends, Made)>,
+    at_s: i64,
+) -> Result<Option<Pair>, String> {
+    let (Some(b), Some((ends, made))) = (berth, how) else {
+        return Ok(None);
+    };
+    if st
+        .facts
+        .get(on)
+        .is_some_and(|r| sse_trigger::mount::mount_of(r).is_some())
+        || turned_with(st, on, at_s).is_some()
+    {
+        return Ok(None);
+    }
+    let there = b.come.map_or(at_s, |c| {
+        sse_trigger::stand::Coming { from_s: at_s, ..c }.there_s()
+    });
+    let Some(s) =
+        sse_trigger::mount::heading_given(st, on, given, at_s).and_then(|h| h.spin(there))
+    else {
+        return Ok(None);
+    };
+    let p = paired(
+        b,
+        ends,
+        made,
+        mass_under(st, on),
+        mass_under(st, held),
+        there,
+    )
+    .joined(there, s.hz, s.axis);
+    p.check()?;
+    Ok(Some(p))
+}
+
 /// How the two stand at `t`, the held one first, for a release.
 pub(crate) fn swung(p: &Pair, t: f64) -> [Swung; 2] {
     let (on, held) = p.stands(t);
@@ -631,38 +715,37 @@ pub(crate) fn line_told(
             "{on} is held by another craft; a line is let out from one that is free"
         ));
     }
+    let left_s = m.berth.map_or(0.0, |b| b.left_s(t as f64));
+    if left_s > 0.0 {
+        return Err(format!(
+            "{held} is still coming in to {on}, {left_s:.0} s to go; let line out once it is there"
+        ));
+    }
     let mut notes = vec![];
     let had = line_of(st, held);
+    let mut heading = None;
     let mut pair = match (had, m.berth) {
         (Some(p), _) => p,
         (None, Some(b)) => {
             let ends = ask.ends.ok_or_else(|| {
                 "ends: how both craft are built is needed when line is first let out".to_string()
             })?;
-            let mut p = Pair {
-                on: ends.on,
-                held: ends.held,
-                at_m: b.at_m,
-                x: b.x,
-                y: b.y,
-                made: ask
-                    .made
-                    .clone()
-                    .ok_or_else(|| "made: what the line is made of is needed".to_string())?,
-                line: Ramp::still(0.0, t),
-                momentum: Ramp::still(0.0, t),
-                axis: None,
-                turns: 0.0,
-                from_s: t,
-            };
+            let made = ask
+                .made
+                .clone()
+                .ok_or_else(|| "made: what the line is made of is needed".to_string())?;
             let mine = mass_under(st, held);
-            if let Some(kg) = mine {
-                p.held.mass_kg = kg;
+            let rest = mass_under(st, &on).zip(mine).map(|(all, k)| all - k);
+            let p = paired(&b, ends, made, rest, mine, t);
+            // A carrier that turned by itself carries the other round with it already.
+            match sse_trigger::mount::heading_now(st, &on, t).filter(|h| h.turn.is_some()) {
+                Some(h) => {
+                    let s = h.spin(t).ok_or("the carrier's turn is no turn")?;
+                    heading = Some(h.still(t));
+                    p.joined(t, s.hz, s.axis)
+                }
+                None => p,
             }
-            if let Some(kg) = mass_under(st, &on).zip(mine).map(|(all, k)| all - k) {
-                p.on.mass_kg = kg;
-            }
-            p
         }
         (None, None) => {
             return Err(format!(
@@ -677,12 +760,11 @@ pub(crate) fn line_told(
     if let Some(to) = ask.let_out_m {
         pair = pair.let_out(t, to, ask.over_s);
     }
-    let mut heading = None;
     if let Some(rpm) = ask.rpm {
         if !(rpm.is_finite() && rpm >= 0.0) {
             return Err("rpm must be zero or more".into());
         }
-        let now = up.and_then(Heading::read).map(|h| h.at(t));
+        let now = sse_trigger::mount::heading_now(st, &on, t);
         let mut pole = [0.0, 0.0, 1.0];
         if let (Some(h), Some(e)) = (now.filter(|_| pair.axis.is_none()), eph) {
             if let Some((r, v, at_body)) = about(record, root, &on, t, e) {
@@ -1397,16 +1479,38 @@ pub(crate) fn ships_at(
             }
             let row = then.as_ref().and_then(|st| st.facts.get(&c));
             if let Some(m) = row.and_then(sse_trigger::mount::mount_of) {
-                v["held"] = serde_json::json!({ "on": m.on, "port": m.port, "own_port": m.own_port, "berth": m.berth });
-                if let Some(p) = then.as_ref().and_then(|st| line_of(st, &c)) {
+                v["held"] = serde_json::json!({ "on": m.on, "port": m.port, "own_port": m.own_port, "berth": m.berth.map(|b| b.made()) });
+                let left_s = m.berth.map_or(0.0, |b| b.left_s(at_s as f64));
+                if let Some((b, way)) = m
+                    .berth
+                    .zip(m.berth.and_then(|b| b.come))
+                    .filter(|_| left_s > 0.0)
+                {
+                    v["held"]["come"] = serde_json::json!({
+                        "motion": b.motion(at_s as f64, LINE_ROWS),
+                        "axis": way.turn.map_or([0.0, 0.0, 1.0], |t| t.axis),
+                        "left_s": left_s,
+                    });
+                    // What the two will turn about once it is there.
+                    if let Some(p) = then.as_ref().and_then(|st| line_of(st, &c)) {
+                        v["held"]["come"]["about_m"] = serde_json::json!(p.centre_m());
+                    }
+                }
+                if let Some(p) = then.as_ref().and_then(|st| line_now(st, &c, at_s)) {
                     v["held"]["line"] = line_json(&p, at_s as f64);
                 }
-            } else if let Some(h) = row.and_then(Heading::read) {
-                let h = h.at(at_s);
+            } else if let Some(h) = then
+                .as_ref()
+                .and_then(|st| sse_trigger::mount::heading_now(st, &c, at_s))
+            {
                 v["heading"] = serde_json::to_value(h).expect("plain");
                 if let Some(t) = &h.turn {
                     // As it stands at the moment asked, so no date goes with it.
                     v["heading"]["turn"] = serde_json::json!({ "hz": t.hz, "axis": t.axis });
+                    if t.over_s > 0.0 {
+                        v["heading"]["turn"]["from_hz"] = t.from_hz.into();
+                        v["heading"]["turn"]["over_s"] = t.over_s.into();
+                    }
                 }
             }
             ships.push(v);

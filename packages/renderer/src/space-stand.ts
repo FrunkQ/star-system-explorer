@@ -12,7 +12,7 @@ export interface Heading {
   x: V3;
   y: V3;
   /** It goes round a line of its own, turns a second (AT2: let go while it turned with another); x and y are as it stood when read. */
-  turn?: { hz: number; axis: V3 } | undefined;
+  turn?: { hz: number; axis: V3; from_hz?: number; over_s?: number } | undefined;
 }
 /** `mount.berth`: its middle from its carrier's middle, its x and y, and the way it leaves, in the carrier's frame. */
 export interface Berth {
@@ -20,6 +20,16 @@ export interface Berth {
   x: V3;
   y: V3;
   out: V3;
+}
+
+/** `held.come` as `ships_at` gives it (AT3): the rest of its way in to its berth. In its carrier's frame, before `turns` about `axis` is put on. */
+export interface HeldCome {
+  motion: readonly { after_s: number; at_m: V3; x: V3; y: V3; turns: number; hz: number }[];
+  /** The line its carrier turns about, which it takes up on the way. */
+  axis: V3;
+  left_s: number;
+  /** What the two will turn about once it is there, from its carrier, when they will. */
+  about_m?: V3;
 }
 
 export const dot = (a: Readonly<V3>, b: Readonly<V3>) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -39,6 +49,14 @@ export function turnedAbout(k: Readonly<V3>, turns: number, p: Readonly<V3>): V3
   const x = cross(k, p);
   const along = dot(k, p) * (1 - c);
   return [p[0] * c + x[0] * s + k[0] * along, p[1] * c + x[1] * s + k[1] * along, p[2] * c + x[2] * s + k[2] * along];
+}
+
+/** How far round one goes in `dt` seconds that comes to its rate at an even pace over `over_s`. */
+function roundIn(t: NonNullable<Heading["turn"]>, dt: number): number {
+  const over = t.over_s ?? 0;
+  const up = Math.min(dt, over);
+  const now = t.from_hz ?? 0;
+  return (up > 0 ? (now + (now + ((t.hz - now) * up) / over)) / 2 : 0) * Math.max(0, up) + t.hz * (dt - Math.max(0, up));
 }
 
 /** From x and y, y made square to x; null where they are no two directions. */
@@ -83,6 +101,23 @@ export function berthed(on: { r_m: Readonly<V3>; axes: Readonly<Triad> }, b: Ber
   return { r_m: [on.r_m[0] + p[0], on.r_m[1] + p[1], on.r_m[2] + p[2]], axes: own.map((a) => turnedBy(on.axes, a)) as Triad };
 }
 
+/** One coming in, as its berth would have it `after_s` on from when its way was read; null once it is there. */
+export function comingNow(c: HeldCome, after_s: number): Berth | null {
+  const rows = c.motion;
+  if (after_s >= c.left_s || !rows.length) return null;
+  let i = 0;
+  while (i + 2 < rows.length && rows[i + 1]!.after_s <= after_s) i++;
+  const a = rows[i]!;
+  const b = rows[i + 1] ?? a;
+  const h = b.after_s - a.after_s;
+  const k = h > 0 ? Math.min(1, Math.max(0, (after_s - a.after_s) / h)) : 0;
+  const mix = (p: Readonly<V3>, q: Readonly<V3>) => p.map((x, n) => x + (q[n]! - x) * k) as V3;
+  // How far round: a curve through both rows at both their rates.
+  const turns = a.turns + (b.turns - a.turns) * k * k * (3 - 2 * k) + h * k * (1 - k) * (a.hz * (1 - k) - b.hz * k);
+  const turn = (p: Readonly<V3>) => turnedAbout(unit(c.axis), turns, p);
+  return { at_m: turn(mix(a.at_m, b.at_m)), x: turn(mix(a.x, b.x)), y: turn(mix(a.y, b.y)), out: c.axis };
+}
+
 /** A craft to be stood: what the kernel says of it. */
 export interface Standing {
   id: string;
@@ -90,7 +125,7 @@ export interface Standing {
   /** The way to its star. */
   sun: V3;
   heading?: Heading | undefined;
-  held?: { on: string; berth: Berth | null; line?: HeldLine | undefined } | undefined;
+  held?: { on: string; berth: Berth | null; line?: HeldLine | undefined; come?: HeldCome | undefined } | undefined;
   /** How long after it was read this moment is, seconds. */
   after_s?: number | undefined;
 }
@@ -100,6 +135,8 @@ export interface Stands {
   r_m: V3;
   axes: Triad;
   line?: { ends: [V3, V3]; about: V3; hz: number };
+  /** For one still on its way in: the carrier, and what the two will turn about. */
+  joins?: { on: string; about: V3 };
 }
 
 /**
@@ -113,7 +150,7 @@ export function stood<C extends Standing>(crafts: readonly C[], free: (c: C) => 
   const swings = new Map<string, C>();
   for (const c of crafts) if (c.held?.line && by.has(c.held.on) && !swings.has(c.held.on)) swings.set(c.held.on, c);
   const out = new Map<string, Stands>();
-  const alone = (c: C): Stands => ({ r_m: c.near.r_m, axes: (c.heading && headed(c.heading, c.near.r_m, c.near.v_m_s, c.sun, c.heading.turn ? (turns(c.heading.turn.hz) ?? c.heading.turn.hz * (c.after_s ?? 0)) : 0)) || free(c) });
+  const alone = (c: C): Stands => ({ r_m: c.near.r_m, axes: (c.heading && headed(c.heading, c.near.r_m, c.near.v_m_s, c.sun, c.heading.turn ? (turns(c.heading.turn.hz) ?? roundIn(c.heading.turn, c.after_s ?? 0)) : 0)) || free(c) });
   const stand = (c: C, above: readonly string[]): Stands => {
     const had = out.get(c.id);
     if (had) return had;
@@ -129,8 +166,11 @@ export function stood<C extends Standing>(crafts: readonly C[], free: (c: C) => 
       s = { r_m: from(mine.at_m), axes: mine.axes.map((a) => turnedBy(root.axes, a)) as Triad };
       if (other === c) s.line = { ends: [from(now.ends[0]), from(now.ends[1])], about: from(now.centre_m), hz: now.hz };
     } else if (on) {
-      const b = c.held!.berth ?? berth(on, c);
-      if (b) s = berthed(stand(on, [...above, c.id]), b);
+      const b = (c.held!.come && comingNow(c.held!.come, c.after_s ?? 0)) || (c.held!.berth ?? berth(on, c));
+      const root = b && stand(on, [...above, c.id]);
+      if (root) s = berthed(root, b);
+      const about = c.held!.come?.about_m;
+      if (s && root && about && (c.after_s ?? 0) < c.held!.come!.left_s) s.joins = { on: on.id, about: plus(root.r_m, turnedBy(root.axes, about)) };
     }
     s ??= alone(c);
     out.set(c.id, s);

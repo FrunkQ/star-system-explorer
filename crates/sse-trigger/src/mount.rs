@@ -49,7 +49,7 @@
 //! says what was not checked (steer, never stop).
 
 use crate::split::{DOCKED, MASS, PART};
-use crate::stand::{self, Berth, Heading, Stood, Swung, BERTH, HEADING};
+use crate::stand::{self, Berth, Coming, Heading, Stood, Swung, Turning, BERTH, HEADING};
 use crate::templates::fields;
 use sse_chronicle::UniverseTime;
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, State};
@@ -62,6 +62,8 @@ pub mod kinds {
     pub const RELEASE: &str = "construct.release";
     /// The line between two mounted craft, or their turn, is told something new (AT2).
     pub const LINE: &str = "construct.line";
+    /// A free craft is told which way to point, or to turn (AT3).
+    pub const POINT: &str = "construct.point";
 }
 
 pub const ON: &str = "mount.on";
@@ -442,7 +444,39 @@ pub struct MountAsk<'a> {
     /// The heading the compound's root is to hold, when it holds none: what is
     /// joined to it needs it steady.
     pub heading: Option<Heading>,
+    /// How the two turn on from when it is there, when its carrier turns (sse-nav `pair`).
+    pub line: Option<Value>,
     pub at: UniverseTime,
+}
+
+/// The heading a carrier is to hold when something is mounted on it: its own,
+/// unless it has none, or the one given turns and its own does not.
+pub fn heading_given(
+    st: &State,
+    top: &Address,
+    given: Option<Heading>,
+    at_s: i64,
+) -> Option<Heading> {
+    match (heading_now(st, top, at_s), given) {
+        (Some(own), Some(g)) if own.turn.is_none() && g.turn.is_some() => Some(g),
+        (Some(own), _) => Some(own),
+        (None, g) => g,
+    }
+}
+
+/// The heading `who` holds as it stands at `at_s`. One that turned by itself
+/// while another came in to it does so until that one is there; from then the
+/// two turn as a pair, and this is how it stood at that second.
+pub fn heading_now(st: &State, who: &Address, at_s: i64) -> Option<Heading> {
+    let h = st.facts.get(who).and_then(Heading::read)?;
+    let joined = carried_by(st, who).into_iter().find_map(|(c, m)| {
+        let there = m.berth?.come?.there_s();
+        (there <= at_s && st.facts.get(&c)?.contains_key(LINE)).then_some(there)
+    });
+    Some(match joined {
+        Some(t) => h.still(t),
+        None => h.at(at_s),
+    })
 }
 
 /// What a mount or a release did.
@@ -641,6 +675,14 @@ pub fn mount(
         ));
     }
     let above = carriers_of(&st, h);
+    // A turn it is given counts from now, and only what is joined to a craft that turns needs it to have one.
+    let given = ask.heading.map(|h| Heading {
+        turn: h.turn.map(|t| Turning {
+            from_s: ask.at.s,
+            ..t
+        }),
+        ..h
+    });
     if above.contains(c) {
         return Err(format!(
             "{c} already carries {h}; a construct cannot carry what carries it"
@@ -855,7 +897,20 @@ pub fn mount(
         bond,
         lines,
         push_m_s: ask.push_m_s,
-        berth: ask.berth,
+        berth: ask.berth.map(|b| Berth {
+            come: b.come.filter(|c| c.over_s > 0.0).map(|c| Coming {
+                from_s: ask.at.s,
+                // A carrier that turns by itself is matched on the way.
+                turn: match above.is_empty() {
+                    true => heading_given(&st, h, given, ask.at.s)
+                        .and_then(|h| h.spin(ask.at.s))
+                        .or(c.turn),
+                    false => None,
+                },
+                ..c
+            }),
+            ..b
+        }),
         docked: false,
     };
     let mut set_row: BTreeMap<String, Value> = BTreeMap::new();
@@ -884,11 +939,21 @@ pub fn mount(
     if let Some(b) = &m.berth {
         set_row.insert(BERTH.into(), b.value());
     }
+    if let Some(l) = &ask.line {
+        set_row.insert(LINE.into(), l.clone());
+    }
     let mut set: BTreeMap<Address, BTreeMap<String, Value>> = [(c.clone(), set_row)].into();
-    if let Some(d) = &ask.heading {
+    if let Some(d) = &given {
         let top = above.last().unwrap_or(h);
-        if st.facts.get(top).and_then(Heading::read).is_none() {
+        if heading_given(&st, top, Some(*d), ask.at.s) == Some(*d) {
             set.insert(top.clone(), [(HEADING.to_string(), d.value())].into());
+        }
+    }
+    // Joined at once, the two turn as a pair from now; else from when the one is there (`heading_now`).
+    if ask.line.is_some() && m.berth.is_some_and(|b| b.come.is_none()) {
+        if let Some(d) = heading_given(&st, h, given, ask.at.s) {
+            let still = d.still(ask.at.s).value();
+            set.insert(h.clone(), [(HEADING.to_string(), still)].into());
         }
     }
     let mut data = BTreeMap::new();
@@ -916,6 +981,41 @@ pub fn mount(
         stood: None,
         carrier_stood: None,
     })
+}
+
+/// A free craft told which way to point and how to turn. Answers the heading
+/// it then holds.
+pub fn point(
+    universe: &mut Chronicle,
+    root: &Address,
+    who: &Address,
+    told: &stand::Told,
+    at: UniverseTime,
+    publisher: &Publisher,
+) -> Result<(Heading, ContentHash), String> {
+    in_root(root, who)?;
+    let st = universe.state_at(at);
+    if let Some(m) = mount_of(live(&st, who)?) {
+        return Err(format!(
+            "{who} is held by {}, and points as that does; tell that one",
+            m.on
+        ));
+    }
+    let h = told.made(heading_now(&st, who, at.s), at.s)?;
+    let e = event(
+        kinds::POINT,
+        vec![who.clone()],
+        at,
+        Payload {
+            set: [(who.clone(), [(HEADING.to_string(), h.value())].into())].into(),
+            unset: BTreeMap::new(),
+            data: None,
+        },
+        universe,
+        publisher,
+    )?;
+    let id = universe.append(e).map_err(|e| e.to_string())?;
+    Ok((h, id))
 }
 
 /// A word to the line between two mounted craft: `line` is its new
@@ -1002,18 +1102,23 @@ pub fn release(
             .map_err(|_| format!("{carried} is carried by {:?}, not an address", m.on))?;
     // It keeps the way it was turned: its heading is its berth's, on the heading its carriers hold.
     let mut berths = vec![];
-    let mut at_row = Some(row);
+    let mut at_row = Some((carried.clone(), row));
     let mut top = None;
-    while let Some(r) = at_row {
+    while let Some((who, r)) = at_row {
         let Some(up) = mount_of(r) else {
-            top = Heading::read(r).map(|h| h.at(at.s));
+            top = heading_now(&st, &who, at.s);
             break;
         };
-        berths.extend(up.berth);
+        // One still on its way in leaves from where it has got to.
+        berths.extend(up.berth.map(|b| b.at(at.s)));
         if up.berth.is_none() || berths.len() > 32 {
             break;
         }
-        at_row = up.on.parse().ok().and_then(|a: Address| st.facts.get(&a));
+        at_row = up
+            .on
+            .parse()
+            .ok()
+            .and_then(|a: Address| Some((a.clone(), st.facts.get(&a)?)));
     }
     // On a line, its carrier has swung too.
     let line = swung.filter(|_| berths.len() == 1).zip(top);
@@ -1022,6 +1127,12 @@ pub fn release(
         Some((s, h)) => s[0].stood(&h),
         None => top.and_then(|h| stand::stood(&berths, &h)),
     };
+    // Not at its port yet, there is nothing to push on.
+    let coming = m.berth.is_some_and(|b| b.left_s(at.s as f64) > 0.0);
+    let stood = stood.map(|s| stand::Stood {
+        push_share: if coming { 0.0 } else { s.push_share },
+        ..s
+    });
     let kept: BTreeMap<Address, BTreeMap<String, Value>> =
         [(carried, &stood), (&h, &carrier_stood)]
             .into_iter()
@@ -1040,6 +1151,9 @@ pub fn release(
     };
     if push_m_s.is_some() {
         m.push_m_s = push_m_s;
+    }
+    if coming {
+        m.push_m_s = Some(0.0);
     }
     let mut data = BTreeMap::new();
     data.insert("place".to_string(), Value::Text(m.place.word().into()));

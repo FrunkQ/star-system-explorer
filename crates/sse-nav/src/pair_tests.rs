@@ -201,3 +201,24 @@ fn spun_down_they_stop_and_a_free_end_flies_off_at_its_own_speed() {
     let (a, b) = still.stands((T0 + 560) as f64);
     assert_eq!((a.v_m_s, b.v_m_s), ([0.0; 3], [0.0; 3]));
 }
+
+#[test]
+fn two_that_join_matched_keep_the_turn_and_slow_as_the_line_runs_out() {
+    let p = pair().joined(T0 + 60, 0.05, [0.0, 0.0, -2.0]);
+    let t = (T0 + 60) as f64;
+    // Nothing jerks: the same rate, the carrier's own line, and both where they stood.
+    assert!((p.hz(t) - 0.05).abs() < 1e-12, "{}", p.hz(t));
+    assert_eq!((p.axis, p.turns_at(t)), (Some([0.0, 0.0, -1.0]), 0.0));
+    let (on, held) = p.stands(t);
+    near(on.middle_m, [0.0; 3], 1e-9);
+    near(held.middle_m, p.at_m, 1e-9);
+    // The mass they share stays put, and they carry each other round it.
+    let (mass, going) = both(&p, t + 7.0);
+    near(mass, p.centre_m(), 1e-6);
+    assert!(norm(going) < 1.0, "{going:?}");
+    let q = p.let_out(T0 + 100, 100.0, 60.0);
+    assert!(q.hz(t + 200.0) < 0.02, "{}", q.hz(t + 200.0));
+    // The other way round is the same turn about the line turned over.
+    let r = pair().joined(T0 + 60, -0.05, [0.0, 0.0, 1.0]);
+    assert_eq!((r.axis, r.momentum), (p.axis, p.momentum));
+}

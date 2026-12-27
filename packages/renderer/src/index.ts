@@ -300,7 +300,7 @@ export { bedAt, bedHeight, bedHere, type Bed, type Layers } from "./ground-beds.
 // GP5: a close pair of stars in True: shapes drawn out by the partner, the stream and the disc it feeds.
 export { boostAt, darkeningExponent, discRings, hotSpotGlow, DISC_RINGS, frameAxes, JET_SEGMENTS, jetBeams, jetKey, jetLights, pairFrame, rocheMesh, streamLine, visibleOver, windGlow, type DiscRead, type JetRead, type PairFlowRead, type PairFrame, type RocheShapeRead, type StreamRead, type ThickRead } from "./pair-look.ts";
 export { coastsOnMap, findShore, standOnShore, type FoundShore, type Shore } from "./find-shore.ts";
-export { berthOf, dockPlaces, usualBerth, usualPlace, type Berthed, type DockPlace } from "./berth.ts";
+export { berthOf, comeFrom, dockPlaces, spotsAlong, usualBerth, usualPlace, type Berthed, type Come, type DockPlace } from "./berth.ts";
 export { HEADINGS, headingId, stood, type Berth, type Heading, type Standing, type Stands, type Triad } from "./space-stand.ts";
 export { lineEnd, pairNow, type HeldLine, type LineEnd } from "./pair.ts";
 export { carriedOn, drawnShares, firstLook, hangingHeading, hangs, spaceLight, spaceModel, turning, type SpaceLight, type SpaceModel } from "./space-built.ts";

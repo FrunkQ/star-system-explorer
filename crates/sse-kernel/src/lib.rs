@@ -553,9 +553,21 @@ fn load_observe(ms: &[sse_pack::PackManifest]) -> Result<Observe, Vec<String>> {
             territory::Layers::default()
         }
     };
-    // FT2: the setting's technology, bottom to top.
+    // FT2: the setting's technology, bottom to top. A pack that brings advances and no ladder of its own adds them
+    // to the built-in one, which it need not carry. A setting with its own ladder has that alone; a stack with neither, none.
     let mut found = Vec::new();
-    for p in ms {
+    let own: Vec<_> = ms
+        .iter()
+        .filter_map(|p| p.provides.other.get("tech"))
+        .filter_map(|v| serde_json::to_value(v).ok())
+        .collect();
+    let adds = !own.is_empty() && own.iter().all(|t| t.get("ladder").is_none());
+    let under = if adds {
+        sse_physics::with_floor(ms)
+    } else {
+        ms.to_vec()
+    };
+    for p in &under {
         if let Some(v) = p.provides.other.get("tech") {
             let j = serde_json::to_value(v).map_err(|e| vec![format!("{}: tech: {e}", p.id)])?;
             found.push((p.id.clone(), j));

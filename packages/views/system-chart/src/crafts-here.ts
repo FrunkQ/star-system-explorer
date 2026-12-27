@@ -4,8 +4,8 @@ import { buildOf, changeProgress, craftStateOf, designById, designRefOf, DESIGN_
 import { readLooks, spaceModel, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel } from "../../../renderer/src/index.ts";
 import type { CraftHere } from "../../system-3d/src/index.ts";
 
-/** The most of them drawn: each is a build's worth of shapes to hold. */
-export const CRAFTS_MOST = 24;
+/** The most of them read and placed; only those near enough to have a shape are built. */
+export const CRAFTS_MOST = 96;
 
 interface Wear {
   skin: SkinSpec;
@@ -30,7 +30,10 @@ export class CraftModels {
 
   /** The craft in orbit at the date shown, their builds still to come. */
   static placed(now: ShipsAt | null): CraftHere[] {
-    return (now?.ships ?? []).flatMap((s) => {
+    // Those that hold others and those held come first, so that a crowded dock is drawn whole.
+    const ships = now?.ships ?? [];
+    const holds = new Set(ships.flatMap((s) => (s.held ? [s.held.on, s.construct] : [])));
+    return [...ships.filter((s) => holds.has(s.construct)), ...ships.filter((s) => !holds.has(s.construct))].flatMap((s) => {
       const world = s.near?.with ?? s.with;
       if (!s.near || !world || s.source !== "record") return [];
       return [{ id: s.construct, name: s.name || s.construct, words: s.words, with: world, near: s.near, sun: [-s.r_m[0], -s.r_m[1], -s.r_m[2]] as [number, number, number], heading: s.heading, held: s.held, model: null }];

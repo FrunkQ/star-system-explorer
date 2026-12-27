@@ -1205,6 +1205,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ship.gyration_radius", "radius of gyration of a body about its own centre of mass"),
     ("ship.turn_inertia", "moment of inertia about the axis a ship or a pair turns about"),
     ("ship.turn_momentum", "angular momentum of a turning ship or pair"),
+    ("ship.passing_speed", "how fast one ship goes sideways past another as they join"),
     ("ship.line_density", "mass of a metre of line"),
     ("ship.line_force", "pull in a line, or the most it can hold"),
     // One set of station sums (SS2).

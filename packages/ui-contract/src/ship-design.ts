@@ -3,7 +3,7 @@
 // placed on a craft or not; a craft points at one by `construct.design` `{ design: <id> }` and keeps its own crew,
 // cargo and propellant, which `ship_sums` takes as `aboard`. A design says only what its parts do: nothing rides beside
 // them as notes (Alex 7 Dec, on V3 ships).
-import { FUEL_FIELDS } from "./manifest.ts";
+import { FUEL_FIELDS, KG_PER_T } from "./manifest.ts";
 import { readPartsFile, type DesignGroup } from "./built-in-designs.ts";
 import { deskDoc, type Desk } from "./desk.ts";
 
@@ -98,15 +98,15 @@ export function designRefOf(v: unknown): string | null {
   return typeof d === "string" && d ? d : null;
 }
 
-/** What a craft has aboard, from its kept values: crew (`construct.crew`) and propellant (`fuel.propellant`). */
+/** What a craft has aboard, from its kept values: crew (`construct.crew`) and propellant (`fuel.propellant`, kept in kg). */
 export function aboardOf(facts: readonly { field: string; value?: unknown }[]): ShipAboard {
   const num = (field: string) => {
     const v = facts.find((f) => f.field === field)?.value;
     return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined;
   };
   const crew = num("construct.crew");
-  const propellant_t = num(FUEL_FIELDS.propellant);
-  return { ...(crew !== undefined ? { crew: Math.round(crew) } : {}), ...(propellant_t !== undefined ? { propellant_t } : {}) };
+  const kg = num(FUEL_FIELDS.propellant);
+  return { ...(crew !== undefined ? { crew: Math.round(crew) } : {}), ...(kg !== undefined ? { propellant_t: kg / KG_PER_T } : {}) };
 }
 
 /** A design id from a name: lower case words joined by hyphens. */

@@ -30,6 +30,7 @@ use std::f64::consts::PI;
 
 pub const PAIR_INERTIA: &str = "sse.ship.pair_inertia";
 pub const TURN_MOMENTUM: &str = "sse.ship.turn_momentum";
+pub const JOIN_MOMENTUM: &str = "sse.ship.join_momentum";
 pub const TURN_RATE: &str = "sse.ship.turn_rate";
 pub const LINE_PULL: &str = "sse.ship.line_pull";
 pub const LINE_STRENGTH: &str = "sse.ship.line_strength";
@@ -519,6 +520,36 @@ impl Pair {
             turns: self.turns_at(t as f64),
             from_s: t,
             ..self.clone()
+        }
+    }
+    /// The two joined at `t` while the carrier turned `hz` times a second about
+    /// `axis` in its own frame, the held one having matched it: going round
+    /// with the carrier's port, and turning with it. What they brought is what
+    /// they keep, so from then they turn about the mass they share.
+    pub fn joined(&self, t: i64, hz: f64, axis: V3) -> Pair {
+        let (axis, hz) = match unit(axis) {
+            Some(k) if hz < 0.0 => (scale(k, -1.0), -hz),
+            Some(k) => (k, hz),
+            None => ([0.0, 0.0, 1.0], 0.0),
+        };
+        let (_, _, _, apart) = self.hang(self.line.at(t as f64));
+        let [h] = run(
+            JOIN_MOMENTUM,
+            &[
+                self.on.mass_kg,
+                self.on.gyration_m,
+                hz,
+                self.held.mass_kg,
+                self.held.gyration_m,
+                hz,
+                apart,
+                2.0 * PI * hz * apart,
+            ],
+        );
+        Pair {
+            momentum: Ramp::still(h, t),
+            axis: Some(axis),
+            ..self.from(t)
         }
     }
     /// Told at `t` to have `to_m` of line out `over_s` seconds on.

@@ -111,7 +111,8 @@ pub struct Heading {
     pub turn: Option<Turning>,
 }
 
-/// A steady turn about a line of the craft's own, its x and y as given at `from_s`.
+/// A turn about a line of the craft's own, its x and y as given at `from_s`:
+/// steady, or on its way over `over_s` from `from_hz` to `hz` at an even pace.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Turning {
@@ -119,7 +120,97 @@ pub struct Turning {
     pub hz: f64,
     /// The line, in the craft's own frame; it goes round it right-handed.
     pub axis: V3,
+    #[serde(default)]
     pub from_s: i64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub from_hz: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub over_s: f64,
+}
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(x: &f64) -> bool {
+    *x == 0.0
+}
+impl Turning {
+    /// How fast it turns `dt` seconds on.
+    fn hz_at(&self, dt: f64) -> f64 {
+        if self.over_s > 0.0 && dt < self.over_s {
+            self.from_hz + (self.hz - self.from_hz) * dt / self.over_s
+        } else {
+            self.hz
+        }
+    }
+    /// How far round it goes in `dt` seconds.
+    fn turns(&self, dt: f64) -> f64 {
+        let up = dt.min(self.over_s.max(0.0));
+        let mean = if up > 0.0 {
+            (self.from_hz + self.hz_at(up)) / 2.0
+        } else {
+            0.0
+        };
+        mean * up + self.hz * (dt - up)
+    }
+}
+
+/// What a free craft is told of the way it points and turns.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Told {
+    pub heading: Option<Heading>,
+    pub hz: Option<f64>,
+    /// What it turns at now, where its heading does not say.
+    pub from_hz: Option<f64>,
+    pub axis: Option<V3>,
+    pub over_s: f64,
+}
+impl Told {
+    /// The heading it then holds, from the one it held.
+    pub fn made(&self, had: Option<Heading>, at_s: i64) -> Result<Heading, String> {
+        let base = self
+            .heading
+            .or(had.map(|h| h.at(at_s)))
+            .ok_or("heading: it holds none yet, so say how it stands")?;
+        let own = base
+            .axes()
+            .ok_or("heading: x and y are directions, not along one line")?;
+        for (what, x) in [
+            ("rpm", self.hz.unwrap_or(0.0)),
+            ("from_rpm", self.from_hz.unwrap_or(0.0)),
+            ("over_s", self.over_s),
+        ] {
+            if !(x.is_finite() && x >= 0.0) {
+                return Err(format!("{what} must be zero or more"));
+            }
+        }
+        let Some(hz) = self.hz else {
+            return Ok(Heading {
+                turn: if self.heading.is_some() {
+                    None
+                } else {
+                    base.turn
+                },
+                ..base
+            });
+        };
+        let now = had.and_then(|h| h.spin(at_s));
+        let from_hz = now.map(|s| s.hz).or(self.from_hz).unwrap_or(0.0);
+        // A spin keeps by itself about the third way of the frame: its orbit's pole.
+        let axis = now
+            .map(|s| s.axis)
+            .or(self.axis)
+            .unwrap_or(own.0.map(|a| a[2]));
+        unit(axis).ok_or("axis is a direction")?;
+        let still = hz == 0.0 && (self.over_s == 0.0 || from_hz == 0.0);
+        Ok(Heading {
+            turn: (!still).then_some(Turning {
+                hz,
+                axis,
+                from_s: at_s,
+                from_hz: if self.over_s > 0.0 { from_hz } else { 0.0 },
+                over_s: self.over_s,
+            }),
+            ..base
+        })
+    }
 }
 
 /// `p` turned about the unit way `k` by `turns` whole turns.
@@ -140,6 +231,75 @@ pub struct Berth {
     pub y: V3,
     /// The way it leaves when it is let go.
     pub out: V3,
+    /// How it comes in to it, when it was not there at once (AT3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub come: Option<Coming>,
+}
+
+/// An approach: from where the craft stood when it was told to come in, to its
+/// berth, over a time. Round its carrier first, to stand clear before the
+/// port and the right way up, then straight in. A carrier that turns is
+/// matched on the way: at first the craft does not turn at all, and before it
+/// starts in it turns with it.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Coming {
+    /// Where its middle was and how its x and y pointed, in the carrier's frame as that stood then.
+    pub at_m: V3,
+    pub x: V3,
+    pub y: V3,
+    /// How far before the port it lines up.
+    pub clear_m: f64,
+    pub over_s: f64,
+    /// The carrier's own turn: turns a second, about a line in its frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn: Option<Spin>,
+    /// When it set out; the word that attaches it says.
+    #[serde(default)]
+    pub from_s: i64,
+}
+impl Coming {
+    /// The second it is there.
+    pub fn there_s(&self) -> i64 {
+        self.from_s + m::ceil(self.over_s) as i64
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Spin {
+    pub hz: f64,
+    pub axis: V3,
+}
+/// Where one coming in is at a moment, in its carrier's frame, before `turns`
+/// about the carrier's line is put on; `hz` is how fast that changes.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+pub struct Come {
+    pub after_s: f64,
+    pub at_m: V3,
+    pub x: V3,
+    pub y: V3,
+    pub turns: f64,
+    pub hz: f64,
+}
+/// The share of an approach that goes on lining up; the rest is the way straight in.
+const LINING_UP: f64 = 0.7;
+
+fn smooth(u: f64) -> f64 {
+    let u = u.clamp(0.0, 1.0);
+    u * u * (3.0 - 2.0 * u)
+}
+/// The line and the whole turns (no more than half) that take the way `a` to the way `b`.
+fn between(a: V3, b: V3) -> (V3, f64) {
+    let c = cross(a, b);
+    let s = dot(c, c).sqrt();
+    let turns = m::atan2(s, dot(a, b)) / (2.0 * std::f64::consts::PI);
+    let k = unit(c).filter(|_| s > 1e-9).or_else(|| {
+        // Along one line: any line square to it does.
+        unit(cross(a, [0.0, 0.0, 1.0]))
+            .filter(|_| a[2].abs() < 0.9 * dot(a, a).sqrt())
+            .or_else(|| unit(cross(a, [1.0, 0.0, 0.0])))
+    });
+    (k.unwrap_or([0.0, 0.0, 1.0]), turns)
 }
 
 fn list(v: V3) -> Value {
@@ -165,19 +325,41 @@ impl Heading {
     /// The line it turns about and how fast, in the frame it holds to.
     fn turning(&self) -> Option<(V3, f64)> {
         let t = self.turn?;
-        Some((self.axes()?.turn(unit(t.axis)?), t.hz))
+        Some((self.axes()?.turn(unit(t.axis)?), t.hz_at(0.0)))
     }
     /// The same heading as it stands at `at_s`, however far it has turned.
     pub fn at(&self, at_s: i64) -> Heading {
-        let (Some(t), Some((k, hz))) = (self.turn, self.turning()) else {
+        let (Some(t), Some((k, _))) = (self.turn, self.turning()) else {
             return *self;
         };
-        let turns = hz * (at_s - t.from_s) as f64;
+        let dt = (at_s - t.from_s) as f64;
+        let turns = t.turns(dt);
+        let left = (t.over_s - dt).max(0.0);
         Heading {
             x: about(k, turns, self.x),
             y: about(k, turns, self.y),
-            turn: Some(Turning { from_s: at_s, ..t }),
+            turn: Some(Turning {
+                from_s: at_s,
+                from_hz: if left > 0.0 { t.hz_at(dt) } else { 0.0 },
+                over_s: left,
+                ..t
+            }),
             ..*self
+        }
+    }
+    /// The turn it has at `at_s`, about a line in its own frame.
+    pub fn spin(&self, at_s: i64) -> Option<Spin> {
+        let t = self.at(at_s).turn?;
+        Some(Spin {
+            hz: t.hz_at(0.0),
+            axis: t.axis,
+        })
+    }
+    /// As it stands at `at_s`, and not turning from then on.
+    pub fn still(&self, at_s: i64) -> Heading {
+        Heading {
+            turn: None,
+            ..self.at(at_s)
         }
     }
     pub fn value(&self) -> Value {
@@ -188,17 +370,17 @@ impl Heading {
         ]
         .into();
         if let Some(t) = &self.turn {
-            v.insert(
-                "turn".into(),
-                Value::Map(
-                    [
-                        ("hz".into(), Value::Float(t.hz)),
-                        ("axis".into(), list(t.axis)),
-                        ("from_s".into(), Value::Int(t.from_s.into())),
-                    ]
-                    .into(),
-                ),
-            );
+            let mut w: BTreeMap<String, Value> = [
+                ("hz".into(), Value::Float(t.hz)),
+                ("axis".into(), list(t.axis)),
+                ("from_s".into(), Value::Int(t.from_s.into())),
+            ]
+            .into();
+            if t.over_s > 0.0 {
+                w.insert("from_hz".into(), Value::Float(t.from_hz));
+                w.insert("over_s".into(), Value::Float(t.over_s));
+            }
+            v.insert("turn".into(), Value::Map(w));
         }
         Value::Map(v)
     }
@@ -239,6 +421,37 @@ impl Turning {
             hz,
             axis,
             from_s: i64::try_from(*from).ok()?,
+            from_hz: number(m, "from_hz").unwrap_or(0.0),
+            over_s: number(m, "over_s").unwrap_or(0.0),
+        })
+    }
+}
+
+fn number(m: &BTreeMap<String, Value>, k: &str) -> Option<f64> {
+    match m.get(k)? {
+        Value::Float(x) if x.is_finite() => Some(*x),
+        Value::Int(x) => Some(*x as f64),
+        _ => None,
+    }
+}
+impl Coming {
+    fn read(m: &BTreeMap<String, Value>) -> Option<Coming> {
+        let Some(Value::Int(from)) = m.get("from_s") else {
+            return None;
+        };
+        Some(Coming {
+            at_m: three(m, "at_m")?,
+            x: three(m, "x")?,
+            y: three(m, "y")?,
+            clear_m: number(m, "clear_m")?,
+            over_s: number(m, "over_s")?,
+            turn: match m.get("turn") {
+                Some(Value::Map(t)) => number(t, "hz")
+                    .zip(three(t, "axis"))
+                    .map(|(hz, axis)| Spin { hz, axis }),
+                _ => None,
+            },
+            from_s: i64::try_from(*from).ok()?,
         })
     }
 }
@@ -247,7 +460,123 @@ impl Berth {
     pub fn axes(&self) -> Option<Axes> {
         Axes::of(self.x, self.y)
     }
+    /// As it is once it has come in.
+    pub fn made(&self) -> Berth {
+        Berth {
+            come: None,
+            ..*self
+        }
+    }
+    /// How long it still has to come at `at_s`.
+    pub fn left_s(&self, at_s: f64) -> f64 {
+        self.come
+            .map_or(0.0, |c| (c.from_s as f64 + c.over_s - at_s).max(0.0))
+    }
+    /// Where it is at `at_s`, on its way in or there.
+    fn on_the_way(&self, at_s: f64) -> Option<Come> {
+        let c = self.come?;
+        let (own, there) = (Axes::of(c.x, c.y)?, self.axes()?);
+        let t = (at_s - c.from_s as f64).clamp(0.0, c.over_s);
+        let lining = LINING_UP * c.over_s;
+        let u = if lining > 0.0 {
+            (t / lining).min(1.0)
+        } else {
+            1.0
+        };
+        // The carrier's turn it has not taken up yet: all of it at first, none once it has lined up.
+        let spin = c.turn.and_then(|s| Some((unit(s.axis)?, s.hz)));
+        let behind = |u: f64| 0.5 - (u - u * u * u + u * u * u * u / 2.0);
+        let (axis, hz) = spin.unwrap_or(([0.0, 0.0, 1.0], 0.0));
+        let turns = hz * lining * behind(u);
+        let back = |p: V3| about(axis, -hz * lining * 0.5, p);
+        let (from, x, y) = (back(c.at_m), back(own.0[0]), back(own.0[1]));
+        let out = unit(self.out)?;
+        let stop: V3 = [0, 1, 2].map(|i| self.at_m[i] + out[i] * c.clear_m);
+        let size = |p: V3| dot(p, p).sqrt();
+        let k = smooth(u);
+        let at_m = if u < 1.0 {
+            // Round the carrier, never through it.
+            let (line, arc) = match (unit(from), unit(stop)) {
+                (Some(a), Some(b)) => between(a, b),
+                _ => ([0.0, 0.0, 1.0], 0.0),
+            };
+            let way = about(line, arc * k, unit(from).or(unit(stop)).unwrap_or(out));
+            let r = size(from) + (size(stop) - size(from)) * k;
+            way.map(|w| w * r)
+        } else {
+            let k = smooth((t - lining) / (c.over_s - lining));
+            [0, 1, 2].map(|i| stop[i] + (self.at_m[i] - stop[i]) * k)
+        };
+        // Its nose round to where it is to point, then rolled about it.
+        let (line, arc) = between(x, there.0[0]);
+        let nose = about(line, arc * k, x);
+        let up = about(line, arc, y);
+        let (_, roll) = between(up, there.0[1]);
+        let roll = if dot(cross(up, there.0[1]), there.0[0]) < 0.0 {
+            -roll
+        } else {
+            roll
+        };
+        let y = about(nose, roll * k, about(line, arc * k, y));
+        Some(Come {
+            after_s: 0.0,
+            at_m,
+            x: nose,
+            y,
+            turns,
+            hz: if t < lining { -hz * (1.0 - k) } else { 0.0 },
+        })
+    }
+    /// The berth as it stands at `at_s`: the craft where it has got to.
+    pub fn at(&self, at_s: i64) -> Berth {
+        if self.left_s(at_s as f64) <= 0.0 {
+            return self.made();
+        }
+        let Some((p, c)) = self.on_the_way(at_s as f64).zip(self.come) else {
+            return self.made();
+        };
+        let axis = c.turn.and_then(|s| unit(s.axis)).unwrap_or([0.0, 0.0, 1.0]);
+        Berth {
+            at_m: about(axis, p.turns, p.at_m),
+            x: about(axis, p.turns, p.x),
+            y: about(axis, p.turns, p.y),
+            ..self.made()
+        }
+    }
+    /// The rest of its way in from `at_s`, for a picture to go by; empty once there.
+    pub fn motion(&self, at_s: f64, rows: usize) -> Vec<Come> {
+        let left = self.left_s(at_s);
+        if left <= 0.0 {
+            return vec![];
+        }
+        (0..=rows)
+            .filter_map(|i| {
+                let after_s = left * i as f64 / rows as f64;
+                Some(Come {
+                    after_s,
+                    ..self.on_the_way(at_s + after_s)?
+                })
+            })
+            .collect()
+    }
     pub fn check(&self) -> Result<(), String> {
+        if let Some(c) = &self.come {
+            let long = |x: f64| x.is_finite() && x >= 0.0;
+            if !c.at_m.iter().all(|x| x.is_finite()) || !long(c.clear_m) || !long(c.over_s) {
+                return Err(
+                    "come: at_m is three numbers of metres, clear_m and over_s none below nothing"
+                        .into(),
+                );
+            }
+            if Axes::of(c.x, c.y).is_none()
+                || c.turn
+                    .is_some_and(|s| !s.hz.is_finite() || unit(s.axis).is_none())
+            {
+                return Err(
+                    "come: x, y and turn.axis are directions, x and y not along one line".into(),
+                );
+            }
+        }
         if !self.at_m.iter().all(|x| x.is_finite()) {
             return Err("berth: at_m is three numbers of metres".into());
         }
@@ -257,15 +586,38 @@ impl Berth {
         Ok(())
     }
     pub fn value(&self) -> Value {
-        Value::Map(
-            [
-                ("at_m".into(), list(self.at_m)),
-                ("x".into(), list(self.x)),
-                ("y".into(), list(self.y)),
-                ("out".into(), list(self.out)),
+        let mut v: BTreeMap<String, Value> = [
+            ("at_m".into(), list(self.at_m)),
+            ("x".into(), list(self.x)),
+            ("y".into(), list(self.y)),
+            ("out".into(), list(self.out)),
+        ]
+        .into();
+        if let Some(c) = &self.come {
+            let mut w: BTreeMap<String, Value> = [
+                ("at_m".into(), list(c.at_m)),
+                ("x".into(), list(c.x)),
+                ("y".into(), list(c.y)),
+                ("clear_m".into(), Value::Float(c.clear_m)),
+                ("over_s".into(), Value::Float(c.over_s)),
+                ("from_s".into(), Value::Int(c.from_s.into())),
             ]
-            .into(),
-        )
+            .into();
+            if let Some(s) = &c.turn {
+                w.insert(
+                    "turn".into(),
+                    Value::Map(
+                        [
+                            ("hz".into(), Value::Float(s.hz)),
+                            ("axis".into(), list(s.axis)),
+                        ]
+                        .into(),
+                    ),
+                );
+            }
+            v.insert("come".into(), Value::Map(w));
+        }
+        Value::Map(v)
     }
     pub fn read(row: &BTreeMap<String, Value>) -> Option<Berth> {
         let Some(Value::Map(m)) = row.get(BERTH) else {
@@ -276,6 +628,10 @@ impl Berth {
             x: three(m, "x")?,
             y: three(m, "y")?,
             out: three(m, "out")?,
+            come: match m.get("come") {
+                Some(Value::Map(c)) => Coming::read(c),
+                _ => None,
+            },
         };
         b.check().ok().map(|_| b)
     }
@@ -310,6 +666,8 @@ impl Stood {
                 hz,
                 axis: a.map(|own| dot(own, k)),
                 from_s: at_s,
+                from_hz: 0.0,
+                over_s: 0.0,
             }),
         }
     }
@@ -391,12 +749,14 @@ mod tests {
             x: [0.0, 0.0, -2.0],
             y: [0.0, 1.0, 0.0],
             out: [0.0, 0.0, 3.0],
+            come: None,
         };
         let carrier = Berth {
             at_m: [0.0, 7.0, 0.0],
             x: [0.0, 1.0, 0.0],
             y: [-1.0, 0.0, 0.0],
             out: [0.0, 1.0, 0.0],
+            come: None,
         };
         let h = Heading {
             of: HeldTo::Orbit,
@@ -421,6 +781,7 @@ mod tests {
             x: [1.0, 0.0, 0.0],
             y: [0.0, 1.0, 0.0],
             out: [0.0, 0.0, 1.0],
+            come: None,
         };
         let row: BTreeMap<String, Value> = [(BERTH.to_string(), b.value())].into();
         assert_eq!(Berth::read(&row), Some(b));
@@ -445,6 +806,8 @@ mod tests {
                 hz: 1.0 / 60.0,
                 axis: [0.0, 0.0, 1.0],
                 from_s: 100,
+                from_hz: 0.0,
+                over_s: 0.0,
             }),
         };
         let row: BTreeMap<String, Value> = [(HEADING.to_string(), h.value())].into();
@@ -454,6 +817,7 @@ mod tests {
             x: [0.0, 1.0, 0.0],
             y: [-1.0, 0.0, 0.0],
             out: [1.0, 0.0, 0.0],
+            come: None,
         };
         let s = stood(&[b], &h.at(115)).unwrap();
         near(s.at_m, [0.0, 60.0, 0.0]);
@@ -465,5 +829,106 @@ mod tests {
         near(kept.turn.unwrap().axis, [0.0, 0.0, 1.0]);
         // Half a minute on it faces the other way.
         near(kept.at(145).x, [1.0, 0.0, 0.0]);
+    }
+
+    /// A berth on top of a carrier 40 m long, come in to from behind and below over a thousand seconds.
+    fn coming(turn: Option<Spin>) -> Berth {
+        Berth {
+            at_m: [10.0, 0.0, 9.0],
+            x: [1.0, 0.0, 0.0],
+            y: [0.0, -1.0, 0.0],
+            out: [0.0, 0.0, 1.0],
+            come: Some(Coming {
+                at_m: [-300.0, 20.0, -100.0],
+                x: [0.0, 1.0, 0.0],
+                y: [1.0, 0.0, 0.0],
+                clear_m: 40.0,
+                over_s: 1000.0,
+                turn,
+                from_s: 500,
+            }),
+        }
+    }
+
+    #[test]
+    fn it_comes_in_round_its_carrier_from_where_it_was_and_ends_at_the_port() {
+        let b = coming(None);
+        let row: BTreeMap<String, Value> = [(BERTH.to_string(), b.value())].into();
+        assert_eq!(Berth::read(&row), Some(b));
+        let near6 =
+            |a: V3, b: V3| assert!((0..3).all(|i| (a[i] - b[i]).abs() < 1e-6), "{a:?} {b:?}");
+        near6(b.at(500).at_m, [-300.0, 20.0, -100.0]);
+        near6(b.at(500).x, [0.0, 1.0, 0.0]);
+        near6(b.at(500).y, [1.0, 0.0, 0.0]);
+        // Lined up: over the port, the right way up, and from there straight in.
+        near6(b.at(1200).at_m, [10.0, 0.0, 49.0]);
+        for t in 1200..=1500 {
+            let s = b.at(t);
+            near6([s.at_m[0], s.at_m[1], 0.0], [10.0, 0.0, 0.0]);
+            near6(s.x, b.x);
+            near6(s.y, b.y);
+        }
+        near6(b.at(1500).at_m, b.at_m);
+        assert_eq!(b.at(9999), b.made());
+        // It never cuts the corner through the carrier, and never jumps.
+        for t in 500..1500 {
+            let (p, q) = (b.at(t), b.at(t + 1));
+            if t < 1200 {
+                assert!(dot(p.at_m, p.at_m).sqrt() > 45.0, "{t}: {:?}", p.at_m);
+            }
+            let d = [0, 1, 2].map(|i| q.at_m[i] - p.at_m[i]);
+            assert!(dot(d, d).sqrt() < 1.5, "{t}: {d:?}");
+        }
+    }
+
+    #[test]
+    fn a_turning_carrier_is_matched_on_the_way_in() {
+        // Three turns a minute about its own y.
+        let hz = 0.05;
+        let b = coming(Some(Spin {
+            hz,
+            axis: [0.0, 1.0, 0.0],
+        }));
+        // Seen from outside, where the carrier's frame has gone round: at first the craft stands still, at last it goes round with it.
+        let seen = |t: i64, p: V3| about([0.0, 1.0, 0.0], hz * (t - 500) as f64, p);
+        let gone = |t: i64| {
+            let (p, q) = (b.at(t), b.at(t + 1));
+            let (a, c) = (seen(t, p.x), seen(t + 1, q.x));
+            between(a, c).1
+        };
+        assert!((0..3).all(|i| (b.at(500).at_m[i] - [-300.0, 20.0, -100.0][i]).abs() < 1e-6));
+        assert!(gone(500) < 1e-4, "{}", gone(500));
+        assert!((gone(1199) - hz).abs() < 1e-4, "{}", gone(1199));
+        assert!((gone(1400) - hz).abs() < 1e-9);
+        // The rows a picture goes by say the same.
+        let rows = b.motion(700.0, 80);
+        assert_eq!((rows.len(), rows[80].turns), (81, 0.0));
+        let at = b.at(700).at_m;
+        near(about([0.0, 1.0, 0.0], rows[0].turns, rows[0].at_m), at);
+    }
+
+    #[test]
+    fn a_craft_spun_up_over_a_time_has_gone_half_as_far_round() {
+        let h = Heading {
+            of: HeldTo::Orbit,
+            x: [1.0, 0.0, 0.0],
+            y: [0.0, 1.0, 0.0],
+            turn: Some(Turning {
+                hz: 0.01,
+                axis: [0.0, 0.0, 1.0],
+                from_s: 0,
+                from_hz: 0.0,
+                over_s: 50.0,
+            }),
+        };
+        // A quarter of a turn by the end of 50 s, and a hundredth a second from there.
+        near(h.at(50).x, [0.0, 1.0, 0.0]);
+        near(h.at(75).x, [-1.0, 0.0, 0.0]);
+        assert_eq!(h.spin(25).unwrap().hz, 0.005);
+        // Read half way and again, it says the same as read once.
+        near(h.at(20).at(60).x, h.at(60).x);
+        assert_eq!(h.still(75).turn, None);
+        let row: BTreeMap<String, Value> = [(HEADING.to_string(), h.value())].into();
+        assert_eq!(Heading::read(&row), Some(h));
     }
 }

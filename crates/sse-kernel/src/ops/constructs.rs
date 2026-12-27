@@ -312,6 +312,8 @@ impl Kernel {
             push_m_s,
             berth,
             heading,
+            ends,
+            made,
             authored,
             fixture,
             nav,
@@ -336,6 +338,28 @@ impl Kernel {
             authored.unwrap_or(false),
             &mut log_notes,
         )?;
+        let berth = berth.map(|b| *b).map(|b| sse_trigger::stand::Berth {
+            come: b.come.map(|c| sse_trigger::stand::Coming {
+                turn: flights::turned_with(&u.chronicle.state_at(at), &h, at_s).or(c.turn),
+                ..c
+            }),
+            ..b
+        });
+        // One with no berth, or whose carrier does not turn, is only held.
+        let line = flights::joins(
+            &u.chronicle.state_at(at),
+            &a,
+            &h,
+            berth.as_ref(),
+            heading,
+            ends.zip(made),
+            at_s,
+        )
+        .and_then(|p| {
+            p.map(|p| json_to_value(&serde_json::to_value(&p).expect("plain")))
+                .transpose()
+        })
+        .map_err(|e| err("mount_refused", e))?;
         let d = sse_trigger::mount::mount(
             &mut u.chronicle,
             &u.root,
@@ -354,6 +378,7 @@ impl Kernel {
                 push_m_s,
                 berth,
                 heading,
+                line,
                 at,
             },
             &Publisher::new("gm", "mount", "1"),
@@ -381,6 +406,52 @@ impl Kernel {
             notes,
             logged,
             event_id: d.event.hex(),
+            state_hash: latest_hash(&u.chronicle),
+        })
+    }
+
+    pub(crate) fn point_construct(
+        &mut self,
+        args::PointConstruct {
+            address,
+            heading,
+            rpm,
+            from_rpm,
+            axis,
+            over_s,
+            at_s,
+        }: args::PointConstruct,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let a = in_universe(&u.root, &address)?;
+        let at = UniverseTime::seconds(at_s);
+        if let Some(rpm) = rpm {
+            if flights::turned_with(&u.chronicle.state_at(at), &a, at_s).is_some() {
+                return Err(err(
+                    "point_refused",
+                    format!("{a} turns with another at {rpm} turns a minute only as a pair: tell the two (`line_construct`)"),
+                ));
+            }
+        }
+        let told = sse_trigger::mount::point(
+            &mut u.chronicle,
+            &u.root,
+            &a,
+            &sse_trigger::stand::Told {
+                heading,
+                hz: rpm.map(|r| r / 60.0),
+                from_hz: from_rpm.map(|r| r / 60.0),
+                axis,
+                over_s: over_s.unwrap_or(0.0),
+            },
+            at,
+            &Publisher::new("gm", "point", "1"),
+        )
+        .map_err(|e| err("point_refused", e))?;
+        Ok(Response::ConstructPointed {
+            address: a.to_string(),
+            heading: serde_json::to_value(told.0).expect("plain"),
+            event_id: told.1.hex(),
             state_hash: latest_hash(&u.chronicle),
         })
     }
@@ -462,7 +533,7 @@ impl Kernel {
         let a = in_universe(&u.root, &address)?;
         let from = from.map(|f| in_universe(&u.root, &f)).transpose()?;
         let at = UniverseTime::seconds(at_s);
-        let swung = flights::line_of(&u.chronicle.state_at(at), &a)
+        let swung = flights::line_now(&u.chronicle.state_at(at), &a, at_s)
             .map(|p| flights::swung(&p, at_s as f64));
         let d = sse_trigger::mount::release(
             &mut u.chronicle,
@@ -535,6 +606,9 @@ impl Kernel {
             tank,
             writer,
             reason,
+            from_held_t,
+            to_held_t,
+            authored,
             at_s,
         }: args::TransferPropellant,
     ) -> Result<Response, Response> {
@@ -542,6 +616,20 @@ impl Kernel {
         let u = self.universe()?;
         let a = in_universe(&u.root, &from)?;
         let b = in_universe(&u.root, &to)?;
-        budgets::transfer_propellant(u, &reg, &a, &b, t, tank.as_deref(), writer, reason, at_s)
+        budgets::transfer_propellant(
+            u,
+            &reg,
+            &a,
+            &b,
+            &budgets::Pumped {
+                t,
+                tank: tank.as_deref(),
+                held_t: [from_held_t, to_held_t],
+                authored: authored.unwrap_or(false),
+            },
+            writer,
+            reason,
+            at_s,
+        )
     }
 }

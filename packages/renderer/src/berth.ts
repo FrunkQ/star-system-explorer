@@ -8,7 +8,7 @@ import { Matrix4, Vector3 } from "three";
 import { buildPieces, freePoints, type BuildRecipe } from "./ship-build.ts";
 import { shipMesh } from "./ship-mesh.ts";
 import type { SpaceModel } from "./space-built.ts";
-import { dot, squared, turnedBy, unit, type Berth, type Triad, type V3 } from "./space-stand.ts";
+import { dot, squared, turnedBy, unit, type Berth, type Stands, type Triad, type V3 } from "./space-stand.ts";
 import type { MountPlace } from "./compound-layout.ts";
 
 /** A place on a build where another can be held, in the build's own frame (x from its stern), metres. */
@@ -85,6 +85,32 @@ export function dockPlaces(m: SpaceModel): DockPlace[] {
   skinOf(m).tri.forEach((x, i) => ((lo![i % 3] = Math.min(lo![i % 3]!, x)), (hi![i % 3] = Math.max(hi![i % 3]!, x))));
   const sides = SIDES.map(([id, label, f, place]): DockPlace => ({ id, label, facing: f, place, at: f.map((x, i) => (lo![i]! + hi![i]!) / 2 + (x * (hi![i]! - lo![i]!)) / 2) as V3 }));
   return [...doors, ...sides];
+}
+
+/**
+ * More places along a long hull, for one held by its `by`: a side takes as many side by side as fit clear of one
+ * another, so a depot is not held to its doors. The middle of each side is `dockPlaces`' own.
+ */
+export function spotsAlong(m: SpaceModel, held: SpaceModel, by: DockPlace): DockPlace[] {
+  const size = (s: SpaceModel) => {
+    const [lo, hi]: V3[] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+    skinOf(s).tri.forEach((x, i) => ((lo![i % 3] = Math.min(lo![i % 3]!, x)), (hi![i % 3] = Math.max(hi![i % 3]!, x))));
+    return { lo: lo!, hi: hi! };
+  };
+  const [on, own] = [size(m), size(held)];
+  // The noses are laid the same way (`berthOf`), so along the hull it takes its length, or its width when held by its end.
+  const wide = 1.15 * (Math.abs(by.facing[0]) > 0.9 ? Math.max(own.hi[1] - own.lo[1], own.hi[2] - own.lo[2]) : own.hi[0] - own.lo[0]);
+  const long = on.hi[0] - on.lo[0];
+  const each = wide > 0 ? Math.min(20, Math.floor((long / wide - 1) / 2)) : 0;
+  const mid = (on.lo[0] + on.hi[0]) / 2;
+  return dockPlaces(m)
+    .filter((p) => ["top", "underside", "starboard", "port-side"].includes(p.id))
+    .flatMap((p) =>
+      Array.from({ length: Math.max(0, each) * 2 }, (_, i) => {
+        const x = mid + (i % 2 ? -1 : 1) * (Math.floor(i / 2) + 1) * wide;
+        return { ...p, id: `${p.id}-${i + 1}`, label: `${p.label}, ${Math.round(x)} m along`, at: [x, p.at[1], p.at[2]] as V3 };
+      }),
+    );
 }
 
 /** The place a build holds or is held by unless another is chosen: its first door, or its back, as a craft that lands on its belly is carried. */
@@ -173,4 +199,22 @@ export function usualBerth(carrier: SpaceModel, held: SpaceModel): Berth {
   let b = by.get(held);
   if (!b) by.set(held, (b = berthOf(carrier, usualPlace(dockPlaces(carrier)), held, usualPlace(dockPlaces(held))).berth));
   return b;
+}
+
+/** How a craft is told to come in (kernel `mount_construct` `berth.come`): from where it stands now, seen from its carrier. */
+export interface Come {
+  at_m: V3;
+  x: V3;
+  y: V3;
+  clear_m: number;
+  over_s: number;
+}
+/** Both stood about the same world. It lines up far enough before the port that the balls round the two are clear of each other. */
+export function comeFrom(on: Pick<Stands, "r_m" | "axes">, own: Pick<Stands, "r_m" | "axes">, berth: Berth, reach_m: number, over_s: number): Come {
+  const into = (p: Readonly<V3>): V3 => on.axes.map((a) => dot(a, p)) as V3;
+  const o = unit(berth.out);
+  // |berth + out * clear| = reach, the further of the two.
+  const along = dot(berth.at_m, o);
+  const clear = Math.sqrt(Math.max(0, along * along - dot(berth.at_m, berth.at_m) + reach_m * reach_m)) - along;
+  return { at_m: into([own.r_m[0] - on.r_m[0], own.r_m[1] - on.r_m[1], own.r_m[2] - on.r_m[2]]), x: into(own.axes[0]), y: into(own.axes[1]), clear_m: Math.max(0, clear), over_s };
 }

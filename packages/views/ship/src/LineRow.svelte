@@ -5,8 +5,9 @@
   would part is said, never refused. With both at nothing it is the plain mount it was.
 -->
 <script lang="ts">
-  import { sayNumber, sayText, sincePresent, type ShipNow, type ViewSession } from "../../../ui-contract/src/index.ts";
-  import { dockPlaces, lineEnd, usualPlace, type BuildRecipe, type SpaceModel } from "../../../renderer/src/index.ts";
+  import { sayNumber, sayText, type ShipNow, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import type { BuildRecipe, SpaceModel } from "../../../renderer/src/index.ts";
+  import { cablesOf, endsOf, secondsNow, USUAL_CABLE, USUAL_KG_M, type Cable } from "./join.ts";
 
   let {
     session,
@@ -31,19 +32,16 @@
   const line = $derived(held.held?.line);
   const f = $derived(line?.figures);
   const id = $props.id();
-  /** What a line can be made of: the tech ladder's materials that say their strength for their weight, J/kg. */
-  interface Advance { id: string; name: string; mark?: string; sets?: Record<string, number> }
-  let cables = $state.raw<{ id: string; name: string; strength_j_kg: number; mark: string }[]>([]);
+  let cables = $state.raw<Cable[]>([]);
   $effect(() => {
-    if (!writes) return;
-    void session.settings(["tech"]).then((r) => (cables = ((r.tech as { advances?: Advance[] } | undefined)?.advances ?? []).flatMap((a) => (a.sets?.strength_for_weight ? [{ id: a.id, name: a.name, strength_j_kg: a.sets.strength_for_weight, mark: a.mark === "built" ? "" : a.mark === "not yet built" ? " (not yet made)" : ` (${a.mark ?? "unsourced"})` }] : []))));
+    if (writes) void cablesOf(session).then((all) => (cables = all));
   });
   let out_m = $state(100);
   let out_min = $state(10);
   let rpm = $state(1);
   let rpm_min = $state(10);
-  let made = $state("aramid");
-  let kg_m = $state(20);
+  let made = $state(USUAL_CABLE);
+  let kg_m = $state(USUAL_KG_M);
   let busy = $state(false);
   let note = $state<string | null>(null);
   // What it is made of already is where the choice starts.
@@ -54,21 +52,11 @@
     made = cables.find((c) => c.name === m.name)?.id ?? made;
   });
 
-  /** Both as the sums take them: each one's weight, where it is, and the door it is held by. */
   async function ends() {
     if (!on) return null;
     const all = await builds([held.construct, on.construct]);
-    const one = async (s: ShipNow, door: string | null | undefined) => {
-      const m = all.get(s.construct);
-      const build = m ? recipeOf(m) : null;
-      if (!m || !build) return null;
-      const r = await session.shipSums({ build });
-      const places = dockPlaces(m);
-      const at = places.find((p) => p.id === door) ?? usualPlace(places);
-      return r.ok && r.sums.totals ? lineEnd(m, r.sums.totals, at.at, at.facing) : null;
-    };
-    const [a, b] = await Promise.all([one(on, held.held?.port), one(held, held.held?.own_port)]);
-    return a && b ? { on: a, held: b } : null;
+    const [h, o] = [all.get(held.construct), all.get(on.construct)];
+    return h && o ? endsOf(session, o, h, recipeOf, { on: held.held?.port, held: held.held?.own_port }) : null;
   }
   async function tell(what: { let_out_m?: number; rpm?: number }, minutes: number) {
     busy = true;
@@ -78,7 +66,7 @@
     if (!c.ok) note = c.message;
     else if (!line && !e) note = "One of the two has no build to weigh. Give it a design first.";
     else {
-      const r = await session.lineCraft({ address: held.construct, ...what, over_s: Math.max(0, minutes) * 60, ...(e ? { ends: e } : {}), ...(cable ? { made: { name: cable.name, strength_j_kg: cable.strength_j_kg, kg_m } } : {}), system, at_s: Number(sincePresent(c.at_s)) });
+      const r = await session.lineCraft({ address: held.construct, ...what, over_s: Math.max(0, minutes) * 60, ...(e ? { ends: e } : {}), ...(cable ? { made: { name: cable.name, strength_j_kg: cable.strength_j_kg, kg_m } } : {}), system, at_s: secondsNow(c.at_s) });
       if (!r.ok) note = r.message;
       else if (r.figures.pull_n > r.figures.strength_n) note = `At that rate the line would part: it is asked to hold ${sayNumber(r.figures.pull_n / r.figures.strength_n, 2)} times what it can.`;
     }
@@ -89,7 +77,7 @@
 
 {#if f && (f.line_m > 0 || f.rpm > 0 || (line?.to.left_s ?? 0) > 0)}
   <p data-line-now={f.line_m} data-line-rpm={f.rpm} data-line-share={share}>
-    {sayText(f.line_m, "length", { class: "construct" })} of line out{#if f.rpm > 0}, turning {sayNumber(f.rpm, 3)} times a minute. {sayText(f.held_m_s2, "gravity")} is felt aboard {held.name} and {sayText(f.on_m_s2, "gravity")} aboard {on?.name ?? "its carrier"}. The line carries {sayText(share, "share", { class: "construct", what: "load" })} of what it can hold{/if}.
+    {f.line_m > 0 ? `${sayText(f.line_m, "length", { class: "construct" })} of line out` : ""}{#if f.rpm > 0}{f.line_m > 0 ? ", turning" : "Turning together"} {Math.abs(f.rpm - 1) < 5e-4 ? "once" : `${sayNumber(f.rpm, 3)} times`} a minute. {sayText(f.held_m_s2, "gravity")} is felt aboard {held.name} and {sayText(f.on_m_s2, "gravity")} aboard {on?.name ?? "its carrier"}.{#if f.line_m > 0} The line carries {sayText(share, "share", { class: "construct", what: "load" })} of what it can hold.{/if}{:else if f.line_m > 0}.{/if}
     {#if (line?.to.left_s ?? 0) > 0}<span class="muted">Changing for another {sayText(line!.to.left_s, "time")}.</span>{/if}
   </p>
 {/if}

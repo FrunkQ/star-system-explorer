@@ -158,3 +158,298 @@ fn a_heading_already_held_is_kept_and_a_crooked_berth_is_refused() {
     attach(&mut k);
     assert_eq!(ship(&mut k, BIG, T0 + 200)["heading"]["of"], "star");
 }
+
+/// Told to come in over 1,000 s, from 400 m behind and 100 m below.
+fn come_in(k: &mut Kernel) {
+    done(
+        k,
+        json!({"op":"mount_construct","address":DROP,"on":BIG,"place":"outside",
+            "port":"lock-front","own_port":"tail","authored":true,"fixture":"sol","at_s":T0+100,
+            "berth":{"at_m":[76.0,0.0,14.0],"x":[0.0,0.0,1.0],"y":[0.0,1.0,0.0],"out":[0.0,0.0,1.0],
+                "come":{"at_m":[-400.0,0.0,-100.0],"x":[1.0,0.0,0.0],"y":[0.0,1.0,0.0],
+                    "clear_m":60.0,"over_s":1000.0}},
+            "heading":{"of":"orbit","x":[0.0,1.0,0.0],"y":[0.0,0.0,1.0]}}),
+        "construct_mounted",
+    );
+}
+
+#[test]
+fn one_told_to_come_in_is_on_its_way_until_it_is_there() {
+    let mut k = open();
+    come_in(&mut k);
+    let h = ship(&mut k, DROP, T0 + 100)["held"].clone();
+    assert_eq!(h["come"]["left_s"], json!(1000.0), "{h}");
+    // Where it is to stand is said plainly beside it.
+    assert_eq!(h["berth"]["at_m"], json!([76.0, 0.0, 14.0]));
+    assert_eq!(h["berth"]["come"], J::Null);
+    let first = v3(&h["come"]["motion"][0]["at_m"]);
+    let off = sub(first, [-400.0, 0.0, -100.0]);
+    assert!(dot(off, off) < 1e-12, "{first:?}");
+    // Half way through the last stretch it is straight out from its port.
+    let h = ship(&mut k, DROP, T0 + 950)["held"].clone();
+    let at = v3(&h["come"]["motion"][0]["at_m"]);
+    assert!(
+        (at[0] - 76.0).abs() < 1e-9 && (at[2] - 44.0).abs() < 1e-9,
+        "{at:?}"
+    );
+    // There: held as if it had been put there.
+    assert_eq!(ship(&mut k, DROP, T0 + 1100)["held"]["come"], J::Null);
+}
+
+#[test]
+fn one_let_go_on_its_way_in_leaves_from_where_it_had_got_to_and_unpushed() {
+    let mut k = open();
+    come_in(&mut k);
+    let t = T0 + 950;
+    let r = ask(
+        &mut k,
+        json!({"op":"line_construct","address":DROP,"let_out_m":10.0,"at_s":t}),
+    );
+    assert!(
+        r["message"].as_str().unwrap().contains("still coming in"),
+        "{r}"
+    );
+    done(
+        &mut k,
+        json!({"op":"release_construct","address":DROP,"push_m_s":0.5,"fixture":"sol","at_s":t}),
+        "construct_released",
+    );
+    let (b, d) = (ship(&mut k, BIG, t), ship(&mut k, DROP, t));
+    let (r0, v0) = (v3(&b["near"]["r_m"]), v3(&b["near"]["v_m_s"]));
+    let off = sub(v3(&d["near"]["r_m"]), r0);
+    assert!((along(off, r0) - 44.0).abs() < 0.01, "{off:?}");
+    let dv = sub(v3(&d["near"]["v_m_s"]), v0);
+    let turn = dot(v0, v0).sqrt() / A_M;
+    assert!((along(dv, r0) + 76.0 * turn).abs() < 1e-4, "{dv:?}");
+}
+
+/// The carrier turns three times a minute; the small one is told to match it and join, over `over_s`.
+fn match_and_join(k: &mut Kernel, over_s: f64) {
+    let end = |kg: f64, door: [f64; 3]| json!({"mass_kg":kg,"mass_at_m":[0.0,0.0,0.0],"door_m":door,"gyration_m":12.0});
+    done(
+        k,
+        json!({"op":"mount_construct","address":DROP,"on":BIG,"place":"outside",
+            "port":"lock-front","own_port":"tail","authored":true,"fixture":"sol","at_s":T0+100,
+            "berth":{"at_m":[76.0,0.0,0.0],"x":[0.0,0.0,1.0],"y":[0.0,1.0,0.0],"out":[1.0,0.0,0.0],
+                "come":{"at_m":[-400.0,0.0,-100.0],"x":[1.0,0.0,0.0],"y":[0.0,1.0,0.0],
+                    "clear_m":60.0,"over_s":over_s}},
+            "ends":{"on":end(1.0, [70.0,0.0,0.0]),"held":end(1.0, [0.0,0.0,6.0])},
+            "made":{"name":"aramid","strength_j_kg":2.0e6,"kg_m":10.0},
+            "heading":{"of":"orbit","x":[0.0,1.0,0.0],"y":[0.0,0.0,1.0],
+                "turn":{"hz":0.05,"axis":[0.0,0.0,1.0],"from_s":T0+100}}}),
+        "construct_mounted",
+    );
+}
+/// A craft's middle and nose in the frame its orbit turns with, from the big one's place, at `t`.
+fn stands_at(k: &mut Kernel, t: i64) -> ([f64; 3], [f64; 3]) {
+    let (b, d) = (ship(k, BIG, t), ship(k, DROP, t));
+    let h = &b["heading"];
+    let (x, y) = (v3(&h["x"]), v3(&h["y"]));
+    let z = [
+        x[1] * y[2] - x[2] * y[1],
+        x[2] * y[0] - x[0] * y[2],
+        x[0] * y[1] - x[1] * y[0],
+    ];
+    let out = |p: [f64; 3]| [0, 1, 2].map(|i| x[i] * p[0] + y[i] * p[1] + z[i] * p[2]);
+    // About the line of the turn, which both tests keep to the frame's third way.
+    let round = |p: [f64; 3], turns: f64| {
+        let (s, c) = (turns * std::f64::consts::TAU).sin_cos();
+        [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]]
+    };
+    let held = &d["held"];
+    if let Some(row) = held["come"]["motion"].get(0) {
+        let n = row["turns"].as_f64().unwrap();
+        return (
+            out(round(v3(&row["at_m"]), n)),
+            out(round(v3(&row["x"]), n)),
+        );
+    }
+    let l = &held["line"];
+    let row = &l["motion"][0];
+    let n = row["turns"].as_f64().unwrap();
+    let c = v3(&l["centre_m"]);
+    let at = round(v3(&row["held"]["middle_m"]), n);
+    (
+        out([c[0] + at[0], c[1] + at[1], c[2] + at[2]]),
+        out(round(v3(&row["held"]["x"]), n)),
+    )
+}
+
+#[test]
+fn one_that_matches_a_turning_carrier_joins_its_turn_without_a_jerk() {
+    let mut k = open();
+    match_and_join(&mut k, 1000.0);
+    // The carrier turns by itself until the other is there.
+    assert_eq!(ship(&mut k, BIG, T0 + 600)["heading"]["turn"]["hz"], 0.05);
+    assert_eq!(ship(&mut k, DROP, T0 + 1099)["held"]["line"], J::Null);
+    let (b, d) = (ship(&mut k, BIG, T0 + 1100), ship(&mut k, DROP, T0 + 1100));
+    assert_eq!(b["heading"]["turn"], J::Null, "{b}");
+    // It goes on at the same rate, now about the mass they share: the records' own, not the builds'.
+    let rpm = d["held"]["line"]["figures"]["rpm"].as_f64().unwrap();
+    assert!((rpm - 3.0).abs() < 1e-9, "{rpm}");
+    let c = v3(&d["held"]["line"]["centre_m"]);
+    assert!((c[0] - 76.0 * 1.1e5 / 4.11e6).abs() < 1e-9, "{c:?}");
+    // The same point is told on the way in, so that a picture can draw back to it.
+    let way = ship(&mut k, DROP, T0 + 600);
+    assert_eq!(v3(&way["held"]["come"]["about_m"]), c, "{way}");
+    // A second is a twentieth of a turn, the same before it is there and after.
+    let mut last = stands_at(&mut k, T0 + 1097);
+    for t in 1098..1104 {
+        let now = stands_at(&mut k, T0 + t);
+        let turned = dot(last.0, now.0) / (dot(last.0, last.0) * dot(now.0, now.0)).sqrt();
+        assert!(
+            turned > sse_core::math::cos(0.055 * std::f64::consts::TAU),
+            "{t}: {last:?} {now:?}"
+        );
+        last = now;
+    }
+    // Let go, both keep the turn, and it leaves at the speed it was going round at.
+    let t = T0 + 1200;
+    done(
+        &mut k,
+        json!({"op":"release_construct","address":DROP,"push_m_s":0.0,"fixture":"sol","at_s":t}),
+        "construct_released",
+    );
+    let (b, d) = (ship(&mut k, BIG, t), ship(&mut k, DROP, t));
+    for s in [&b, &d] {
+        assert!(
+            (s["heading"]["turn"]["hz"].as_f64().unwrap() - 0.05).abs() < 1e-12,
+            "{s}"
+        );
+    }
+    let dv = sub(v3(&d["near"]["v_m_s"]), v3(&b["near"]["v_m_s"]));
+    let v = 0.05 * std::f64::consts::TAU * 76.0;
+    assert!((dot(dv, dv).sqrt() - v).abs() < 0.1, "{dv:?} {v}");
+}
+
+#[test]
+fn one_joined_at_once_to_a_turning_carrier_turns_with_it_from_there() {
+    let mut k = open();
+    match_and_join(&mut k, 0.0);
+    let (b, d) = (ship(&mut k, BIG, T0 + 100), ship(&mut k, DROP, T0 + 100));
+    assert_eq!(b["heading"]["turn"], J::Null, "{b}");
+    assert_eq!(d["held"]["come"], J::Null);
+    let rpm = d["held"]["line"]["figures"]["rpm"].as_f64().unwrap();
+    assert!((rpm - 3.0).abs() < 1e-9, "{rpm}");
+    // One more matches the turn the two now make.
+    let third = "u:sol/construct:third";
+    done(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":T0+110,"edits":[{"address":third,"field":"construct.mass","value":1.0e4}]}),
+        "authored",
+    );
+    done(
+        &mut k,
+        json!({"op":"mount_construct","address":third,"on":BIG,"place":"outside","port":"lock-top",
+            "authored":true,"fixture":"sol","at_s":T0+120,
+            "berth":{"at_m":[0.0,0.0,20.0],"x":[1.0,0.0,0.0],"y":[0.0,1.0,0.0],"out":[0.0,0.0,1.0],
+                "come":{"at_m":[0.0,300.0,90.0],"x":[1.0,0.0,0.0],"y":[0.0,1.0,0.0],
+                    "clear_m":60.0,"over_s":600.0}}}),
+        "construct_mounted",
+    );
+    let c = ship(&mut k, third, T0 + 130)["held"]["come"].clone();
+    assert!(
+        (c["motion"][0]["hz"].as_f64().unwrap() + 0.05).abs() < 1e-3,
+        "{c}"
+    );
+}
+
+#[test]
+fn a_dozen_are_held_at_once_each_at_its_own_berth_and_let_go_one_by_one() {
+    let mut k = open();
+    let name = |i: i64| format!("u:sol/construct:tanker-{i}");
+    let berth = |i: i64| {
+        json!([
+            (i % 6 * 30 - 75) as f64,
+            0.0,
+            if i < 6 { 20.0 } else { -20.0 }
+        ])
+    };
+    for i in 0..12 {
+        done(
+            &mut k,
+            json!({"op":"set_authored_batch","occurred_at_s":T0,"edits":[{"address":name(i),"field":"construct.mass","value":1.0e5}]}),
+            "authored",
+        );
+        done(
+            &mut k,
+            json!({"op":"mount_construct","address":name(i),"on":BIG,"place":"outside","port":format!("berth-{i}"),
+                "authored":true,"fixture":"sol","at_s":T0+100+i,
+                "berth":{"at_m":berth(i),"x":[1.0,0.0,0.0],"y":[0.0,1.0,0.0],
+                    "out":[0.0,0.0,if i < 6 { 1.0 } else { -1.0 }]},
+                "heading":{"of":"orbit","x":[0.0,1.0,0.0],"y":[0.0,0.0,1.0]}}),
+            "construct_mounted",
+        );
+    }
+    let t = T0 + 500;
+    for i in 0..12 {
+        let s = ship(&mut k, &name(i), t);
+        assert_eq!(
+            (&s["held"]["on"], &s["held"]["berth"]["at_m"]),
+            (&json!(BIG), &berth(i)),
+            "{s}"
+        );
+    }
+    for i in [4, 9] {
+        done(
+            &mut k,
+            json!({"op":"release_construct","address":name(i),"push_m_s":0.5,"fixture":"sol","at_s":t}),
+            "construct_released",
+        );
+    }
+    let held = (0..12)
+        .filter(|i| ship(&mut k, &name(*i), t + 60)["held"] != J::Null)
+        .count();
+    assert_eq!(held, 10);
+}
+
+#[test]
+fn a_free_craft_is_told_to_point_and_to_turn_and_goes_on_from_how_it_stands() {
+    let mut k = open();
+    let t = T0 + 200;
+    let r = ask(
+        &mut k,
+        json!({"op":"point_construct","address":BIG,"rpm":2.0,"at_s":t}),
+    );
+    assert_eq!(r["code"], "point_refused", "{r}");
+    // Told to point and, that very second, to turn: about its orbit's pole, which is its own second way here.
+    done(
+        &mut k,
+        json!({"op":"point_construct","address":BIG,"at_s":t,"heading":{"of":"orbit","x":[0.0,1.0,0.0],"y":[0.0,0.0,1.0]}}),
+        "construct_pointed",
+    );
+    let r = done(
+        &mut k,
+        json!({"op":"point_construct","address":BIG,"rpm":2.0,"over_s":60.0,"at_s":t}),
+        "construct_pointed",
+    );
+    assert_eq!(r["heading"]["turn"]["axis"], json!([0.0, 1.0, 0.0]), "{r}");
+    // Half way up it turns at half the rate; from the end, at all of it.
+    let h = ship(&mut k, BIG, t + 30)["heading"].clone();
+    assert_eq!(h["turn"]["from_hz"], json!(1.0 / 60.0), "{h}");
+    let h = ship(&mut k, BIG, t + 60)["heading"].clone();
+    assert_eq!(
+        (&h["turn"]["hz"], &h["turn"]["over_s"]),
+        (&json!(2.0 / 60.0), &J::Null),
+        "{h}"
+    );
+    // One whole turn on the way up, so its nose is back along its flight.
+    assert!((v3(&h["x"])[1] - 1.0).abs() < 1e-9, "{h}");
+    done(
+        &mut k,
+        json!({"op":"point_construct","address":BIG,"rpm":0.0,"at_s":t+90}),
+        "construct_pointed",
+    );
+    assert_eq!(ship(&mut k, BIG, t + 90)["heading"]["turn"], J::Null);
+    // One that is held points as its carrier does.
+    done(
+        &mut k,
+        json!({"op":"mount_construct","address":DROP,"on":BIG,"place":"outside","authored":true,"fixture":"sol","at_s":t+100}),
+        "construct_mounted",
+    );
+    let r = ask(
+        &mut k,
+        json!({"op":"point_construct","address":DROP,"rpm":1.0,"at_s":t+110}),
+    );
+    assert!(r["message"].as_str().unwrap().contains("is held by"), "{r}");
+}

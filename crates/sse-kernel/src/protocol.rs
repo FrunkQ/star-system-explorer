@@ -4263,14 +4263,21 @@ pub enum Request {
     /// SD5: settings blocks by key as the packs in force have them (a pack's
     /// `provides.other.<key>`): the topmost loaded pack's, else the built-in
     /// one, so a campaign's pack reaches the screens. A key no pack carries is
-    /// left out of the answer.
+    /// left out of the answer. With `every` each key answers with a list
+    /// instead, the built-in block and then each pack's, bottom first, for
+    /// what packs add to rather than replace (a tech ladder's advances).
     #[op(
         trivial,
         reads,
         answers = "settings_are",
         edge = "copies the named blocks out of the loaded packs"
     )]
-    SettingsInForce { keys: Vec<String> },
+    SettingsInForce {
+        keys: Vec<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        every: Option<bool>,
+    },
     /// BM1: what a base on the ground needs of its people and its spot: the
     /// wall that holds its air, soil over the roof against radiation, power
     /// (sun or a reactor, and why), panels, night store, radiators and the
@@ -5193,19 +5200,39 @@ pub enum Request {
         /// Where it sits on the carrier, measured from the two builds: its
         /// middle from the carrier's middle (`at_m`) and its axes `x`, `y` in the carrier's
         /// frame, and the way `out`. It is drawn there, and leaves from there.
+        /// With `come` it is not there at once (AT3): it comes in over
+        /// `over_s` from where it stood, in the carrier's frame as that stood
+        /// then, lines up `clear_m` before the port and goes straight in, and
+        /// takes up the carrier's own `turn` on the way.
         #[serde(default)]
         #[ts(
             optional,
-            type = "{ at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; out: [number, number, number] }"
+            type = "{ at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; out: [number, number, number]; come?: { at_m: [number, number, number]; x: [number, number, number]; y: [number, number, number]; clear_m: number; over_s: number; turn?: { hz: number; axis: [number, number, number] } } }"
         )]
-        berth: Option<sse_trigger::stand::Berth>,
-        /// The heading the compound's root takes if it holds none.
+        berth: Option<Box<sse_trigger::stand::Berth>>,
+        /// The heading the compound's root takes if it holds none, or if this one turns and its own does not.
         #[serde(default)]
         #[ts(
             optional,
-            type = "{ of: \"orbit\" | \"star\" | \"sky\"; x: [number, number, number]; y: [number, number, number] }"
+            type = "{ of: \"orbit\" | \"star\" | \"sky\"; x: [number, number, number]; y: [number, number, number]; turn?: { hz: number; axis: [number, number, number]; from_s: number; from_hz?: number; over_s?: number } }"
         )]
         heading: Option<sse_trigger::stand::Heading>,
+        /// AT3: how both are built and what a line between them would be made
+        /// of (as `line_construct` takes them). With these, one held by a
+        /// carrier that turns joins its turn: from the second it is there the
+        /// two go round the mass they share, with the turning they brought.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "Record<\"on\" | \"held\", { mass_kg: number; mass_at_m: [number, number, number]; door_m: [number, number, number]; gyration_m: number }>"
+        )]
+        ends: Option<crate::flights::Ends>,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ name: string; strength_j_kg: number; kg_m: number }"
+        )]
+        made: Option<sse_nav::pair::Made>,
         /// CM2: write it `authored` when the flight logs have the two craft
         /// further apart than a capture allows (it is then made, with a note).
         #[serde(default)]
@@ -5256,6 +5283,43 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
+        at_s: i64,
+    },
+    /// AT3: which way a free craft points, and how it turns. With `heading`
+    /// it points so, and does not turn unless `rpm` says; without it the
+    /// craft goes on from how it stands. `rpm` has it turning that fast
+    /// `over_s` seconds after `at_s`, about the line it turns about already,
+    /// or `axis` in its own frame, or else what is its orbit's pole as it
+    /// stands; `from_rpm` is what it turns at now where the record does not
+    /// say (a state of its design that turns).
+    #[op(
+        trivial,
+        writes,
+        door = "shared",
+        touches = "system flights record",
+        answers = "construct_pointed",
+        edge = "one universe event"
+    )]
+    PointConstruct {
+        address: String,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ of: \"orbit\" | \"star\" | \"sky\"; x: [number, number, number]; y: [number, number, number] }"
+        )]
+        heading: Option<sse_trigger::stand::Heading>,
+        #[serde(default)]
+        #[ts(optional)]
+        rpm: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        from_rpm: Option<f64>,
+        #[serde(default)]
+        #[ts(optional, type = "[number, number, number]")]
+        axis: Option<[f64; 3]>,
+        #[serde(default)]
+        #[ts(optional)]
+        over_s: Option<f64>,
         at_s: i64,
     },
     /// AT2: a word to the line between `address` and what carries it: `let_out_m`
@@ -5311,8 +5375,9 @@ pub enum Request {
     /// across mounts that carry a `propellant` line (the two in one
     /// compound at that second). Moves the kept `fuel.propellant` (or
     /// `fuel.jump` with `tank: "jump"`) on both and, where both have one,
-    /// their `construct.mass`. Both tanks must have a kept level: a
-    /// level never set reads "full", which the kernel cannot put a number on.
+    /// their `construct.mass`. Each tank needs a kept level, or
+    /// `from_held_t`/`to_held_t`: a level never set reads "full", which the
+    /// kernel cannot put a number on by itself.
     #[op(
         trivial,
         writes,
@@ -5334,6 +5399,20 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         reason: Option<String>,
+        /// What `from` holds, in tonnes, where its record keeps no level yet
+        /// (a tank never set is full, and only its build says how much that is).
+        #[serde(default)]
+        #[ts(optional)]
+        from_held_t: Option<f64>,
+        /// The same for `to`.
+        #[serde(default)]
+        #[ts(optional)]
+        to_held_t: Option<f64>,
+        /// The game master's word that a hose was run (AT3): the two must be
+        /// held together, but a mount on the way need not name the line.
+        #[serde(default)]
+        #[ts(optional)]
+        authored: Option<bool>,
         at_s: i64,
     },
     /// CM5 part 2: the delta-v of a stack that drops each stage as it
@@ -7820,6 +7899,14 @@ pub enum Response {
         notes: Vec<String>,
         /// CM2: the flight-log entries written (the carrier's split or join event, the carried construct's piece).
         logged: Vec<String>,
+        event_id: String,
+        state_hash: String,
+    },
+    /// `point_construct`: the heading it now holds.
+    ConstructPointed {
+        address: String,
+        #[ts(type = "unknown")]
+        heading: serde_json::Value,
         event_id: String,
         state_hash: String,
     },

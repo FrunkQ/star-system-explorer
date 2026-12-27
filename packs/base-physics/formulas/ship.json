@@ -2132,6 +2132,151 @@
    }
   },
   {
+   "id": "sse.ship.join_momentum",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass_on",
+     "letter": "m"
+    },
+    {
+     "port": "gyration_on",
+     "letter": "k"
+    },
+    {
+     "port": "spin_on",
+     "letter": "n"
+    },
+    {
+     "port": "mass_held",
+     "letter": "q"
+    },
+    {
+     "port": "gyration_held",
+     "letter": "g"
+    },
+    {
+     "port": "spin_held",
+     "letter": "w"
+    },
+    {
+     "port": "apart",
+     "letter": "d"
+    },
+    {
+     "port": "sideways_speed",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "momentum",
+     "letter": "H"
+    }
+   ],
+   "checks": [
+    {
+     "port": "mass_on",
+     "min": 0,
+     "finite": true,
+     "says": "a mass must be above zero, got {}"
+    },
+    {
+     "port": "mass_held",
+     "min": 0,
+     "finite": true,
+     "says": "a mass must be above zero, got {}"
+    },
+    {
+     "port": "apart",
+     "min": 0,
+     "finite": true,
+     "says": "the distance between them must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley. chapter 11: angular momentum of a system of particles, and its conservation. https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718"
+   ],
+   "shown": "H = 2π (n m k² + w q g²) + (m q / (m + q)) d v",
+   "equation": {
+    "name": "The angular momentum two ships bring to the moment they join",
+    "formula": "H = 2 * pi * (n * m * k^2 + w * q * g^2) + (if m + q <= 0 then 0 else m * q / (m + q)) * d * v",
+    "inputs": {
+     "m": {
+      "kind": "ship.body_mass",
+      "unit": "kg",
+      "name": "mass of the first ship"
+     },
+     "k": {
+      "kind": "ship.gyration_radius",
+      "unit": "m",
+      "name": "the first ship's radius of gyration about the axis"
+     },
+     "n": {
+      "kind": "station.spin_rate",
+      "unit": "Hz",
+      "name": "the first ship's turns a second"
+     },
+     "q": {
+      "kind": "ship.body_mass",
+      "unit": "kg",
+      "name": "mass of the second ship"
+     },
+     "g": {
+      "kind": "ship.gyration_radius",
+      "unit": "m",
+      "name": "the second ship's radius of gyration about the axis"
+     },
+     "w": {
+      "kind": "station.spin_rate",
+      "unit": "Hz",
+      "name": "the second ship's turns a second, the same way round"
+     },
+     "d": {
+      "kind": "ship.cable_length",
+      "unit": "m",
+      "name": "distance between their centres of mass"
+     },
+     "v": {
+      "kind": "ship.passing_speed",
+      "unit": "m s-1",
+      "name": "how fast the second goes sideways past the first, the way of the turn"
+     }
+    },
+    "outputs": {
+     "H": {
+      "kind": "ship.turn_momentum",
+      "unit": "kg m2 s-1",
+      "name": "angular momentum of the two about their shared centre of mass"
+     }
+    },
+    "source": {
+     "text": "Halliday, D., Resnick, R. and Walker, J. 2013, Fundamentals of Physics, 10th edn, Wiley",
+     "url": "https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+10th+Edition-p-9781118230718",
+     "where": "chapter 11 (angular momentum of a system of particles)"
+    },
+    "explain": {
+     "curious": "Two ships that touch while turning keep all the turning they brought. If the second has matched the first, going round with it, nothing jerks and they carry on at the same rate. If it has not, the pair ends up slower.",
+     "science": "Each ship's own spin adds to the way they pass each other, which counts as the reduced mass at their distance. Divided by the pair's moment of inertia it gives the rate they turn at once joined."
+    },
+    "examples": [
+     {
+      "m": 300000.0,
+      "k": 15.0,
+      "n": 0.05,
+      "q": 100000.0,
+      "g": 5.0,
+      "w": 0.05,
+      "d": 40.0,
+      "v": 12.566370614359172,
+      "H": 59690260.418206066,
+      "tolerance": 1e-09
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.ship.turn_rate",
    "version": "1.0.0",
    "cost": "trivial",

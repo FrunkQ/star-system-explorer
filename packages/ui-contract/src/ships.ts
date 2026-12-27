@@ -36,9 +36,24 @@ export interface PairLine {
   axis: V3;
   motion: { after_s: number; on: HungNow; held: HungNow; line_m: number; turns: number; hz: number }[];
   figures: PairFigures;
-  made: { name: string; strength_j_kg: number; kg_m: number };
+  made: LineMade;
   /** What it was last told, and how long that has left to run. */
   to: { line_m: number; left_s: number };
+}
+
+/** A heading as it is told: a turn counts from a second of the campaign, and may take a time to come to its rate (AT3). */
+export interface HeadingSaid {
+  of: "orbit" | "star" | "sky";
+  x: V3;
+  y: V3;
+  turn?: { hz: number; axis: V3; from_s: number; from_hz?: number; over_s?: number };
+}
+/** How two joined craft are built, for the sums of their turn (renderer pair.ts `lineEnd`), and what the line between them is made of. */
+export type LineEnds = Record<"on" | "held", { mass_kg: number; mass_at_m: V3; door_m: V3; gyration_m: number }>;
+export interface LineMade {
+  name: string;
+  strength_j_kg: number;
+  kg_m: number;
 }
 
 /** One ship placed in the system, as `ships_at` gives it. */
@@ -55,10 +70,10 @@ export interface ShipNow {
   /** Something of the campaign's own in orbit: where it is about the world it circles, and how it moves about it (UR8). A held one goes
    * round with its carrier, and `with` names that world, since its own "with" is the carrier. */
   near?: { r_m: V3; v_m_s: V3; with?: string };
-  /** Held by another craft (AT1): which, and where on it, when that was measured (renderer space-stand.ts Berth). */
-  held?: { on: string; port?: string | null; own_port?: string | null; berth: { at_m: V3; x: V3; y: V3; out: V3 } | null; line?: PairLine };
+  /** Held by another craft (AT1): which, and where on it, when that was measured (renderer space-stand.ts Berth); `come` while it is still on its way in (AT3). */
+  held?: { on: string; port?: string | null; own_port?: string | null; berth: { at_m: V3; x: V3; y: V3; out: V3 } | null; line?: PairLine; come?: { motion: { after_s: number; at_m: V3; x: V3; y: V3; turns: number; hz: number }[]; axis: V3; left_s: number; about_m?: V3 } };
   /** The way it is told to point (AT1; renderer space-stand.ts Heading). None: it hangs as its shape settles. */
-  heading?: { of: "orbit" | "star" | "sky"; x: V3; y: V3; turn?: { hz: number; axis: V3 } };
+  heading?: { of: "orbit" | "star" | "sky"; x: V3; y: V3; turn?: { hz: number; axis: V3; from_hz?: number; over_s?: number } };
   /** Round a moon this system's flight figures do not hold: drawn at its planet. */
   stood_in?: boolean;
   /** Past its end of mission (a `stop` of type `end_of_mission` in its log): drifting, drawn greyed. */
