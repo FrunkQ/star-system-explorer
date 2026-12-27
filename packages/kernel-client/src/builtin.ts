@@ -14,7 +14,17 @@ export interface OnDemandGlue {
   provide_on_demand(path: string, bytes: Uint8Array): string;
 }
 
-interface BuiltinIndex {
+/** A site's kernel, named by its hash (scripts/hash-kernel.mjs); paths are from the kernel folder. */
+export interface KernelFiles {
+  glue: string;
+  wasm: string;
+  sha256: string;
+  bytes: number;
+}
+
+export interface BuiltinIndex {
+  /** Left out where the kernel is not hashed (tests, the local check page): then it is the pair at `jsUrl`. */
+  kernel?: KernelFiles;
   /** A start-up file names its bundle (KS1: a JSON object of path to text); an on-demand file its own url. */
   files: Record<string, { bundle?: string; url?: string; sha256: string; bytes: number; on_demand?: boolean }>;
 }
@@ -24,6 +34,11 @@ export interface Builtin {
   texts: Map<string, string>;
   /** On-demand path to its URL. */
   onDemand: Map<string, URL>;
+}
+
+/** The index beside the glue at `jsUrl`: which kernel this site runs, and where its built-in files are. */
+export function readIndex(jsUrl: string): Promise<BuiltinIndex> {
+  return readText(new URL("builtin/index.json", jsUrl), true).then((text) => JSON.parse(text) as BuiltinIndex);
 }
 
 async function readText(url: URL, fresh: boolean): Promise<string> {
@@ -41,10 +56,9 @@ async function readText(url: URL, fresh: boolean): Promise<string> {
  * Start reading every built-in file listed beside the glue at `jsUrl`. Call it as early as possible: the files
  * download while the kernel compiles.
  */
-export function readBuiltin(jsUrl: string): Promise<Builtin> {
+export function readBuiltin(jsUrl: string, listed: Promise<BuiltinIndex> = readIndex(jsUrl)): Promise<Builtin> {
   const indexUrl = new URL("builtin/index.json", jsUrl);
-  return readText(indexUrl, true).then(async (text) => {
-    const index = JSON.parse(text) as BuiltinIndex;
+  return listed.then(async (index) => {
     const all = Object.entries(index.files);
     // KS1: start-up files come in a few bundles; each is fetched once, however many files it holds.
     const bundles = [...new Set(all.filter(([, f]) => !f.on_demand).map(([, f]) => f.bundle ?? ""))];
