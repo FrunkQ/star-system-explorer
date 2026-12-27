@@ -162,6 +162,40 @@ test("Auto that lost its plants to a busy landing gets them back once frames are
   }
 });
 
+/** A stand-in for Alex's cards, by the frames they took on 27 Dec 2026: every change of tier freezes the page, then frames
+ * run slow for a while, then at what the tier really costs. */
+async function played(cost: (tier: Tier) => number, seconds: number) {
+  const d = { ...stub(0.1), caps: async () => ({ backend: "webgpu", compute: true }) as Capabilities };
+  const r = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, backend: "webgpu", source: "render.land", device: d });
+  await r.place();
+  let [t, tail, tier, changes] = [0, 0, r.settings().tier, [] as { at: number; to: Tier }[]];
+  r.frame(6, 0);
+  while (t < seconds * 1000) {
+    // The landing: 12 s of stalls with slow frames between.
+    if (t < 12_000 && tail === 0) (r.frame(6, (t += 1500)), (tail = 30));
+    const ms = tail > 0 ? (t < 12_000 ? 40 : 20) : cost(tier);
+    tail = Math.max(0, tail - 1);
+    r.frame(ms, (t += Math.max(ms, 16.7)));
+    const now = r.settings().tier;
+    if (now === tier) continue;
+    changes.push({ at: t, to: (tier = now) });
+    r.frame(5, (t += 4300));
+    tail = 60;
+  }
+  return { r, changes };
+}
+
+test("the frames after a freeze are not judged: a landing costs quick cards nothing, and a tier too dear is not tried for ever", async () => {
+  const quick = await played(() => 5, 150);
+  assert.deepEqual(quick.changes, [], "no change of tier at all");
+  // Full truly too dear here: Light, after at most two climbs, and no see-saw of freezes after them.
+  const slow = await played((t) => (t === "gpu-basic" ? 5 : 30), 600);
+  assert.equal(slow.r.settings().tier, "gpu-basic");
+  assert.ok(slow.changes.filter((c) => c.to === "gpu-high").length <= 3, JSON.stringify(slow.changes));
+  assert.ok(slow.changes.every((c) => c.at < 200_000), JSON.stringify(slow.changes));
+  assert.match(slow.r.status().lowered ?? "", /plants/);
+});
+
 test("placed by speed: a quick WebGL2 device at High, a slow one at Light", async () => {
   const fast = new TrueRun({ recipe: SYSTEM_TRUE, library: LIBRARY, pixels: PIXELS, backend: "webgl2", source: "render.system", device: stub(0.5) });
   await fast.place();
@@ -253,7 +287,7 @@ test("a 55 Hz screen: frames paced by the screen are not over budget; missed ref
   assert.equal(r.status().level, top);
   // Every other refresh missed: really slow, stepped down as before.
   let changed = 0;
-  for (let i = 0; i < 40; i++) if (r.frame(36.4, 4000 + i * 36.4)) changed++;
+  for (let i = 0; i < 40; i++) if (r.frame(36.4, 200 * 18.2 + i * 36.4)) changed++;
   assert.ok(changed >= 1);
   // Without the screen measured, the same paced frames do step down (the old reading), so the test sees the fix.
   const old = new TrueRun({ recipe: SYSTEM_TRUE, library: LIBRARY, pixels: PIXELS, backend: "webgl2", source: "render.system", device: stub(0.5) });

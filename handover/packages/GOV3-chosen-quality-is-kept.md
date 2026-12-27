@@ -34,6 +34,11 @@ Runs of the merged code on the PC with its processor busy: Full kept its trees; 
   level's did not, so on a quick card the richer one read about three times too dear. Both now use it (`#estimate`).
 - **Heat was judged from the first frame.** A step now counts towards it only once the view has kept its budget for a minute
   in all (`WARM_MS`). The three heat tests warm the device first.
+- **The frames after a freeze were judged.** Live on the PC with the two fixes above, Auto climbed back but see-sawed: each
+  change of tier froze the page 3 to 4.6 s (the ground and plants are built again), the next second of frames ran at about
+  20 ms, and Auto dropped again, four and five times in 150 s. On a device measured quick, the four seconds after a gap of
+  250 ms or a change of tier are now left out (`TAIL_MS`), up to 30 s of them in a row, after which it is judged slow
+  after all. Two climbs that do not last 15 s and Auto stays put, so a tier that is truly too dear is not tried for ever.
 - **A step was taken on a quick frame**, with only the average still high. It is now taken only on a slow one.
 
 ## Checks

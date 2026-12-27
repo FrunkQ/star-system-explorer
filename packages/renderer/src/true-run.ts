@@ -91,6 +91,16 @@ const EASY_FRAMES = 10;
  * With the processor busy, both of Alex's cards took three steps while Earth's ground was read and lost Ultra for the
  * visit within 18 s of landing (27 Dec 2026). */
 const WARM_MS = 60_000;
+/** A gap this long between frames is the page at work (ground read, a tier's ground and plants built). The frames after it
+ * are the tail of that work: on Alex's PC they ran at about 20 ms for a second or two, then fell to 5. Judged at once,
+ * each climb back to the plants was undone a second after it, at 4 s of freeze each way (27 Dec 2026). */
+const STALL_MS = 250;
+const TAIL_MS = 4000;
+/** Frames left out this way without one in budget between: the device is that slow after all, and is judged. */
+const TAILS_MS = 30_000;
+/** Climbs back to a richer tier that did not last this long; after `CLIMBS` of them this placement stays where it is. */
+const HELD_MS = 15_000;
+const CLIMBS = 2;
 
 export class TrueRun {
   #o: TrueRunOptions;
@@ -110,6 +120,13 @@ export class TrueRun {
   #easy = 0;
   /** How long frames have kept the budget in this view, ms. */
   #kept = 0;
+  /** The clock at the last frame, when the tail of the last stall ends, and how much has been left out for tails in a row. */
+  #last: number | null = null;
+  #tailTo = Number.NEGATIVE_INFINITY;
+  #tails = 0;
+  /** When the last step up to a richer tier was taken, and how many of those had to be taken back. */
+  #climbed: number | null = null;
+  #lost = 0;
   /** This device's measured speed, as it was placed by. */
   #speed: ProbeResult | null = null;
   readonly rest = new RestClock({ frames: 0 });
@@ -157,6 +174,7 @@ export class TrueRun {
     this.#tier = tier;
     if (changed || this.#gov.max !== maxLevel(o.recipe, tier, this.#held)) this.#gov = this.#newGovernor(changed && this.#lowered ? this.#noLarger(this.#plan.render_scale) : 0);
     this.#lowered = false;
+    if (changed) this.#lost = 0;
     this.#replan();
     this.rest.aim(REST_FRAMES[tier], 0);
     o.onChange?.();
@@ -234,23 +252,47 @@ export class TrueRun {
   frame(ms: number, now: number): boolean {
     perf.record(this.#o.source, ms, { detail: this.#plan.tier });
     this.rest.moved(now);
+    const gap = this.#last === null ? 0 : now - this.#last;
+    this.#last = now;
+    if (sureOf(this.#tier) && this.#inTail(gap, now, ms)) return false;
     // The time between frames cannot fall below one refresh: judged against the screen once it is measured.
     this.#gov.budget_ms = this.#judged(this.#tier);
     const est = this.#estimate(this.#plan);
     const ratio = est > 0 && Number.isFinite(this.#gov.ewma) ? this.#gov.ewma / est : null;
-    const move = this.#gov.sample(ms, (lv) => (ratio === null ? null : this.#estimate(this.#at(lv)) * ratio));
+    const move = this.#gov.sample(ms, (lv) => {
+      const up = this.#at(lv);
+      if (this.#lost >= CLIMBS && up.tier !== this.#plan.tier) return Number.POSITIVE_INFINITY;
+      return ratio === null ? null : this.#estimate(up) * ratio;
+    });
     if (ms < EASY * this.#gov.budget_ms) this.#easy++;
-    if (ms <= this.#gov.budget_ms) this.#kept += ms;
+    if (ms <= this.#gov.budget_ms) this.#kept += Math.max(ms, Math.min(gap, STALL_MS));
     if (!move) return false;
     if (this.#easy >= EASY_FRAMES) this.#dev.heatCool?.();
     this.#easy = 0;
+    const was = this.#plan.tier;
     this.#replan();
+    if (this.#plan.tier !== was) {
+      if (move === "up") this.#climbed = now;
+      else if (this.#climbed !== null && now - this.#climbed < HELD_MS) this.#lost++;
+      this.#tailTo = now + TAIL_MS;
+    }
     if (move === "down" && !this.#o.tier && this.#kept >= WARM_MS && this.#dev.heatDown(now, this.#tier)) {
       this.#lowered = true;
       void this.place();
     }
     this.#o.onChange?.();
     return true;
+  }
+
+  /** Whether this frame is the tail of a stall, and so says nothing of what the device can draw. */
+  #inTail(gap: number, now: number, ms: number): boolean {
+    if (gap >= STALL_MS) this.#tailTo = now + TAIL_MS;
+    if (now >= this.#tailTo) {
+      if (ms <= this.#gov.budget_ms) this.#tails = 0;
+      return false;
+    }
+    this.#tails += Math.min(gap, 4 * STALL_MS); // An idle view's wait is not work.
+    return this.#tails < TAILS_MS;
   }
 
   #loweredSays(): string | null {
