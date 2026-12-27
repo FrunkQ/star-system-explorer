@@ -59,7 +59,7 @@
     "lasting": {
      "value": 10.0,
      "grade": "fitted",
-     "source": "Pu, B. and Wu, Y. 2015, Spacing of Kepler planets: sculpting by dynamical instability, ApJ 807, 44: Kepler multis sit at about 10 mutual Hill radii and closer systems do not last. doi:10.1088/0004-637X/807/1/44"
+     "source": "Pu, B. and Wu, Y. 2015, Spacing of Kepler planets: sculpting by dynamical instability, ApJ 807, 44: Kepler systems showing four or more planets sit at about 12 mutual Hill radii, and about 10 is the least that lasts a billion years on circular, level orbits. doi:10.1088/0004-637X/807/1/44"
     }
    },
    "positive": [
@@ -87,7 +87,7 @@
    "references": [
     "Gladman, B. 1993, Dynamics of systems of two close planets, Icarus 106, 247. doi:10.1006/icar.1993.1169",
     "Chambers, J. E., Wetherill, G. W. and Boss, A. P. 1996, The stability of multi-planet systems, Icarus 119, 261. doi:10.1006/icar.1996.0019",
-    "Pu, B. and Wu, Y. 2015, Spacing of Kepler planets: sculpting by dynamical instability, ApJ 807, 44: Kepler multis sit at about 10 mutual Hill radii and closer systems do not last. doi:10.1088/0004-637X/807/1/44"
+    "Pu, B. and Wu, Y. 2015, Spacing of Kepler planets: sculpting by dynamical instability, ApJ 807, 44: Kepler systems showing four or more planets sit at about 12 mutual Hill radii, and about 10 is the least that lasts a billion years on circular, level orbits. doi:10.1088/0004-637X/807/1/44"
    ],
    "shown": "Δ = (a₂ − a₁) / R_H,  R_H = ((m₁ + m₂) / 3M)^⅓ (a₁ + a₂)/2",
    "equation": {
@@ -1665,7 +1665,7 @@
     "ce": {
      "value": 1.8,
      "grade": "fitted",
-     "source": "Mustill, A. J. and Wyatt, M. C. 2012, A general model of planetary chaotic zones, MNRAS 419, 3074: for stretched orbits the overlap zone is 1.8 (mu e)^(1/5). doi:10.1111/j.1365-2966.2011.19951.x"
+     "source": "Mustill, A. J. and Wyatt, M. C. 2012, Dependence of a planet's chaotic zone on particle eccentricity: the shape of debris disc inner edges, MNRAS 419, 3074: for stretched orbits the overlap zone is 1.8 (mu e)^(1/5). doi:10.1111/j.1365-2966.2011.19948.x"
     }
    },
    "positive": [
@@ -1702,7 +1702,7 @@
     "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press: section 8.7, the width of a mean motion resonance (eq. 8.76 and its large-eccentricity limit; Table 8.5 for the strengths alpha f_d). doi:10.1017/CBO9781139174817",
     "Dermott, S. F. and Murray, C. D. 1981, The dynamics of tadpole and horseshoe orbits I. Theory, Icarus 48, 1: tadpoles within (8 mu / 3)^(1/2) of the shared orbit, horseshoes out to about the Hill scale. doi:10.1016/0019-1035(81)90147-0",
     "Wisdom, J. 1980, The resonance overlap criterion and the onset of stochastic behavior in the restricted three-body problem, AJ 85, 1122: first-order resonances overlap within 1.3 mu^(2/7) of a planet's orbit. doi:10.1086/112778",
-    "Mustill, A. J. and Wyatt, M. C. 2012, A general model of planetary chaotic zones, MNRAS 419, 3074: for stretched orbits the overlap zone is 1.8 (mu e)^(1/5). doi:10.1111/j.1365-2966.2011.19951.x"
+    "Mustill, A. J. and Wyatt, M. C. 2012, Dependence of a planet's chaotic zone on particle eccentricity: the shape of debris disc inner edges, MNRAS 419, 3074: for stretched orbits the overlap zone is 1.8 (mu e)^(1/5). doi:10.1111/j.1365-2966.2011.19948.x"
    ],
    "shown": "|P₂/P₁ · q/p − 1| < (3/2) δa/a,  δa/a = (16/3 f μ e^(p−q))^½,  or (μ/3)^⅓ for a shared orbit",
    "equation": {

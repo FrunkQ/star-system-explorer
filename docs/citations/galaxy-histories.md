@@ -30,7 +30,7 @@ on them is built. That package's row then goes into the area file it belongs to,
 
 | As written | DOI | Status | Checked |
 |---|---|---|---|
-| Nagamine and Loeb 2003 | doi:10.1016/S1384-1076(03)00072-2 | unverified | Crossref fetch refused twice (the DOI has parentheses); left as written |
+| Nagamine and Loeb 2003 | doi:10.1016/S1384-1076(02)00234-8 | verified (record) | New Astronomy 8, 439; record found 27 Dec 2026, the DOI here before had none (CR14) |
 | Tulin and Yu 2018 | doi:10.1016/j.physrep.2017.11.004 | verified (metadata) | Crossref: Tulin 2018 PhysRep 730 1 |
 | Ibata, Gilmore and Irwin 1994 | doi:10.1038/370194a0 | verified (metadata) | Crossref: Ibata 1994 Nature 370 194 |
 | Bond, Kofman and Pogosyan 1996 | doi:10.1038/380603a0 | verified (metadata) | Crossref: Bond 1996 Nature 380 603 |

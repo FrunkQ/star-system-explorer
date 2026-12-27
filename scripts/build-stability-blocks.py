@@ -23,7 +23,7 @@ AU = 1.5e11
 
 GLADMAN = "Gladman, B. 1993, Dynamics of systems of two close planets, Icarus 106, 247. doi:10.1006/icar.1993.1169"
 CHAMBERS = "Chambers, J. E., Wetherill, G. W. and Boss, A. P. 1996, The stability of multi-planet systems, Icarus 119, 261. doi:10.1006/icar.1996.0019"
-PU_WU = "Pu, B. and Wu, Y. 2015, Spacing of Kepler planets: sculpting by dynamical instability, ApJ 807, 44: Kepler multis sit at about 10 mutual Hill radii and closer systems do not last. doi:10.1088/0004-637X/807/1/44"
+PU_WU = "Pu, B. and Wu, Y. 2015, Spacing of Kepler planets: sculpting by dynamical instability, ApJ 807, 44: Kepler systems showing four or more planets sit at about 12 mutual Hill radii, and about 10 is the least that lasts a billion years on circular, level orbits. doi:10.1088/0004-637X/807/1/44"
 LASKAR97 = "Laskar, J. 1997, Large scale chaos and the spacing of the inner planets, A&A 317, L75: the angular momentum deficit"
 LP17 = "Laskar, J. and Petit, A. C. 2017, AMD-stability and the classification of planetary systems, A&A 605, A72: eqs. 26 to 39 (collision condition, relative AMD C/Λ', critical AMD), eq. 58 (β). doi:10.1051/0004-6361/201630022"
 PLB17 = "Petit, A. C., Laskar, J. and Boué, G. 2017, AMD-stability in the presence of first-order mean motion resonances, A&A 607, A35: eq. 29 (r), eq. 89 (g), eq. 97 (critical AMD where resonances overlap), eqs. 100 and 101 (where it applies). doi:10.1051/0004-6361/201731196"
@@ -34,7 +34,7 @@ KEM98 = "Kiseleva, L. G., Eggleton, P. P. and Mikkola, S. 1998, Tidal friction i
 MD99 = "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press: section 8.7, the width of a mean motion resonance (eq. 8.76 and its large-eccentricity limit; Table 8.5 for the strengths alpha f_d). doi:10.1017/CBO9781139174817"
 DM81 = "Dermott, S. F. and Murray, C. D. 1981, The dynamics of tadpole and horseshoe orbits I. Theory, Icarus 48, 1: tadpoles within (8 mu / 3)^(1/2) of the shared orbit, horseshoes out to about the Hill scale. doi:10.1016/0019-1035(81)90147-0"
 WISDOM80 = "Wisdom, J. 1980, The resonance overlap criterion and the onset of stochastic behavior in the restricted three-body problem, AJ 85, 1122: first-order resonances overlap within 1.3 mu^(2/7) of a planet's orbit. doi:10.1086/112778"
-MW12 = "Mustill, A. J. and Wyatt, M. C. 2012, A general model of planetary chaotic zones, MNRAS 419, 3074: for stretched orbits the overlap zone is 1.8 (mu e)^(1/5). doi:10.1111/j.1365-2966.2011.19951.x"
+MW12 = "Mustill, A. J. and Wyatt, M. C. 2012, Dependence of a planet's chaotic zone on particle eccentricity: the shape of debris disc inner edges, MNRAS 419, 3074: for stretched orbits the overlap zone is 1.8 (mu e)^(1/5). doi:10.1111/j.1365-2966.2011.19948.x"
 HW99 = "Holman, M. J. and Wiegert, P. A. 1999, Long-term stability of planets in binary systems, AJ 117, 621: eqs. 3 (around one star) and 4 (around both), fitted for 0.1 <= mu <= 0.9 and 0 <= e <= 0.8. doi:10.1086/300695"
 
 

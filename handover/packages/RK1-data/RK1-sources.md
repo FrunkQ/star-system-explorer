@@ -33,7 +33,7 @@ Neither source gives density at the normal boiling point, so the densities above
 | Normal boiling point | 364. K | 1 atm | "Tboil 364. K" (Majer and Svoboda, 1985) | same page | read |
 | Normal boiling point (alt.) | 360.1 K (188.52 °F) | 1 atm | "360.1 K (188.52° F) - the normal MMH boiling point" | Smith, I.D.; Dhooge, P.M., "Triple Point Determinations of Monomethylhydrazine and Nitrogen Tetroxide (2.2 Percent by Weight Nitric Oxide)", NASA RP-1013 (JSC-12876), Nov. 1977, https://ntrs.nasa.gov/api/citations/19780005291/downloads/19780005291.pdf | read |
 | Freezing point | 220.7 K (-62.5 °F) | 1 atm | "normal freezing point of 220.7 K (-62.5° F)" | NASA RP-1013 (above) | read |
-| Triple point | 220.79 K | – | "Ttriple 220.79 K" (Aston, Finke, et al., 1951) | NIST WebBook MMH | read |
+| Triple point | 220.79 K | – | "Ttriple 220.79 K" (Aston, Fink, et al., 1951) | NIST WebBook MMH | read |
 | ΔfH° liquid | 54.14 kJ/mol | 298.15 K, liquid | "ΔfH°liquid 54.14 kJ/mol" (Cole and Gilbert, J. Am. Chem. Soc. 73 (1951) 5423-5427) | NIST WebBook MMH | read |
 | Specific gravity | 0.874 | 25 °C | "Specific gravity 0.874 at 25°C" (citing Trochimowicz et al. 1994) | National Research Council, Acute Exposure Guideline Levels for Selected Airborne Chemicals, Vol. 1, National Academies Press (2000), Ch. 3 "Monomethylhydrazine", Table 3-2, https://www.nationalacademies.org/read/10043/chapter/6 | read |
 | Boiling / freezing (NRC) | 87.5 °C / -52.4 °C | – | "87.5°C/–52.4°C/–8.33°C" (bp/fp/flash) | same | read |

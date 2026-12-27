@@ -472,7 +472,7 @@
     }
    ],
    "references": [
-    "Wagner, D. and Neuhäuser, R. 2019, Variation of the auroral oval size and offset for different magnetic activity levels described by the Kp-index, Astron. Nachr. 340, 516: the centre of the oval's brightest ring is shifted about 4.5 degrees toward midnight, nearly the same at every Kp. doi:10.1002/asna.201913601",
+    "Wagner, D. and Neuhäuser, R. 2019, Variation of the auroral oval size and offset for different magnetic activity levels described by the Kp-index, Astron. Nachr. 340, 483: the centre of the oval's brightest ring is shifted about 4.5 degrees toward midnight, nearly the same at every Kp. doi:10.1002/asna.201913601",
     "Newell, P. T., Sotirelis, T. and Wing, S. 2009, Diffuse, monoenergetic, and broadband aurora: the global precipitation budget, J. Geophys. Res. 114, A09207: although number flux peaks on the dayside, the energy flux into the air peaks on the night side. doi:10.1029/2009JA014326"
    ],
    "shown": "δ = f (π/2 − λ);  b",
@@ -509,7 +509,7 @@
      }
     },
     "source": {
-     "text": "Wagner, D. and Neuhäuser, R. 2019, Astron. Nachr. 340, 516",
+     "text": "Wagner, D. and Neuhäuser, R. 2019, Astron. Nachr. 340, 483",
      "doi": "10.1002/asna.201913601",
      "where": "abstract and section 4"
     },

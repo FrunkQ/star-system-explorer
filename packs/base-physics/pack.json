@@ -587,7 +587,7 @@
                 "value": 421700
               }
             },
-            "name": "Io (Thomas et al. 1998, Galileo: 1829.4 by 1819.4 by 1815.7 km; C 0.37685, Anderson et al. 2001)"
+            "name": "Io (Archinal et al. 2011, the IAU's figure: 1829.4 by 1819.4 by 1815.7 km; C 0.37685, Anderson et al. 2001)"
           },
           {
             "expect": {
@@ -14616,7 +14616,7 @@
                 }
               },
               "source": {
-                "doi": "10.1007/978-3-642-86775-6",
+                "doi": "10.1007/978-3-642-86475-9",
                 "text": "Link, F. 1969, Eclipse Phenomena in Astronomy",
                 "where": "chapter 2"
               }
@@ -14643,7 +14643,7 @@
               }
             ],
             "references": [
-              "Link, F. 1969, Eclipse Phenomena in Astronomy, Springer: the light in a planet's shadow is sunlight bent through its limb, reddened along the grazing path; the column along a grazing ray in an exponential atmosphere is n √(2π r H). doi:10.1007/978-3-642-86775-6"
+              "Link, F. 1969, Eclipse Phenomena in Astronomy, Springer: the light in a planet's shadow is sunlight bent through its limb, reddened along the grazing path; the column along a grazing ray in an exponential atmosphere is n √(2π r H). doi:10.1007/978-3-642-86475-9"
             ],
             "shown": "N = n √(2π r H)",
             "version": "1.0.0"
@@ -19831,7 +19831,7 @@
                 }
               },
               "source": {
-                "doi": "10.1016/0019-1035(87)90107-8",
+                "doi": "10.1016/0019-1035(87)90107-2",
                 "text": "Spencer, J. R. 1987, Icarus 69, 297",
                 "where": "the dark lag left on icy ground"
               }
@@ -19889,7 +19889,7 @@
             ],
             "references": [
               "Moore, J. M. et al. 1999, Icarus 140, 294: mass movement and landform degradation on the icy Galilean satellites; sublimation leaves a dark lag of rock and dust over Callisto's ice, which shows bright in fresh craters. doi:10.1006/icar.1999.6132",
-              "Spencer, J. R. 1987, Icarus 69, 297: thermal segregation of water ice on the Galilean satellites; sublimed ice leaves a dark lag on the warm ground and frosts the cold. doi:10.1016/0019-1035(87)90107-8",
+              "Spencer, J. R. 1987, Icarus 69, 297: thermal segregation of water ice on the Galilean satellites; sublimed ice leaves a dark lag on the warm ground and frosts the cold. doi:10.1016/0019-1035(87)90107-2",
               "Verbiscer, A., French, R., Showalter, M. and Helfenstein, P. 2007, Science 315, 815: Saturn's moons inside the E ring are as bright as fresh snow (geometric albedos near or above 1), coated by Enceladus's plume grains, and their brightness follows the ring's density with distance. doi:10.1126/science.1134681",
               "Le Gall, A., West, R. D. and Bonnefoy, L. 2019, Geophysical Research Letters 46, 11747: radar brightness of Mimas, Enceladus and Tethys needs a snow cover of clean E-ring ice at least decimetres thick; Phoebe's ring coats Iapetus's leading side dark. doi:10.1029/2019GL084218",
               "Kempf, S. et al. 2023, Science Advances 9, eadf8537: Cassini's dust analyser measures the micrometeoroid mass flux into the Saturn system, 6.9e-17 to 2.7e-16 kg m⁻² s⁻¹, mostly slow grains from the Kuiper belt; the non-ice pollution they bring darkens the rings with exposure time. doi:10.1126/sciadv.adf8537"
@@ -20671,7 +20671,7 @@
                 }
               },
               "source": {
-                "doi": "10.1175/1520-0442(1993)006<1077:EOCPRA>2.0.CO;2",
+                "doi": "10.1175/1520-0442(1993)006<1077:EOCPR>2.0.CO;2",
                 "text": "Brubaker, K. L., Entekhabi, D. and Eagleson, P. S. 1993, Journal of Climate 6, 1077",
                 "where": "the one-dimensional moisture budget along the wind: u dW/dx = E - P"
               }
@@ -20716,7 +20716,7 @@
               }
             ],
             "references": [
-              "Brubaker, K. L., Entekhabi, D. and Eagleson, P. S. 1993, Journal of Climate 6, 1077: Estimation of continental precipitation recycling; a one-dimensional moisture budget along the wind, water carried in from the sea topped up by the land's own evaporation. doi:10.1175/1520-0442(1993)006<1077:EOCPRA>2.0.CO;2",
+              "Brubaker, K. L., Entekhabi, D. and Eagleson, P. S. 1993, Journal of Climate 6, 1077: Estimation of continental precipitation recycling; a one-dimensional moisture budget along the wind, water carried in from the sea topped up by the land's own evaporation. doi:10.1175/1520-0442(1993)006<1077:EOCPR>2.0.CO;2",
               "van der Ent, R. J. and Savenije, H. H. G. 2011, Atmospheric Chemistry and Physics 11, 1853: Length and time scales of atmospheric moisture recycling; continental recycling length scales of thousands of kilometres. doi:10.5194/acp-11-1853-2011",
               "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: The residence time of water in the atmosphere revisited; 8 to 10 days. doi:10.5194/hess-21-779-2017",
               "Oki, T. and Kanae, S. 2006, Science 313, 1068: Global hydrological cycles and world water resources; land precipitation 111,000 km3 a year, land evapotranspiration 65,500. doi:10.1126/science.1128845"
@@ -22074,7 +22074,7 @@
                 }
               },
               "source": {
-                "doi": "10.1038/s41567-020-1035-5",
+                "doi": "10.1073/pnas.2012386118",
                 "text": "Andreotti, B. et al. 2021, Nature Physics 17, 81",
                 "where": "the threshold Shields number at low Galileo number"
               }
@@ -22165,7 +22165,7 @@
               }
             ],
             "references": [
-              "Andreotti, B., Claudin, P., Iversen, J. J., Merrison, J. P. and Rasmussen, K. R. 2021, Nature Physics 17, 81: a lower-than-expected saltation threshold at Martian pressure and below. doi:10.1038/s41567-020-1035-5"
+              "Andreotti, B., Claudin, P., Iversen, J. J., Merrison, J. P. and Rasmussen, K. R. 2021, PNAS 118, e2012386118: a lower-than-expected saltation threshold at Martian pressure and below. doi:10.1073/pnas.2012386118"
             ],
             "shown": "R = min(√(Θ_low / Θ_inertial), 1)^(1/(1 + (G/G_c)^n)), Θ_low D = 8.8",
             "version": "1.0.0"
@@ -27280,8 +27280,8 @@
               },
               "source": {
                 "doi": "10.1016/j.visres.2020.11.010",
-                "text": "The solar illuminance constant (Johnson 1954) and the full-field threshold of a dark-adapted eye (Dey et al. 2020)",
-                "where": "Johnson 1954 abstract; Dey et al. 2020 Table 3"
+                "text": "The solar illuminance constant (Johnson 1954) and the full-field threshold of a dark-adapted eye (Dey et al. 2021)",
+                "where": "Johnson 1954 abstract; Dey et al. 2021 Table 3"
               }
             },
             "id": "sse.light.seen_in_the_dark",
@@ -27294,7 +27294,7 @@
             "models": {
               "dark_lux": {
                 "grade": "derived",
-                "source": "Dey, A., Zele, A. J. et al. 2020, Vision Research 179, 75, Table 3 (full text): full-field scotopic threshold 10^6.34 quanta cm^-2 s^-1 at the cornea at 499 nm after 30 min in the dark; at 3.98e-19 J a quantum that is 8.7e-9 W m^-2, about 1.5e-5 lux by the scotopic efficacy 1700 lm/W. doi:10.1016/j.visres.2020.11.010",
+                "source": "Dey, A., Zele, A. J. et al. 2021, Vision Research 180, 1, Table 3 (full text): full-field scotopic threshold 10^6.34 quanta cm^-2 s^-1 at the cornea at 499 nm after 30 min in the dark; at 3.98e-19 J a quantum that is 8.7e-9 W m^-2, about 1.5e-5 lux by the scotopic efficacy 1700 lm/W. doi:10.1016/j.visres.2020.11.010",
                 "value": 0.000015
               },
               "sun_lux": {
@@ -27315,7 +27315,7 @@
             ],
             "references": [
               "Johnson, F. S. 1954, The solar constant, J. Meteorol. 11, 431. doi:10.1175/1520-0469(1954)011<0431:TSC>2.0.CO;2",
-              "Dey, A., Zele, A. J., Feigl, B. and Adhikari, P. 2020, Threshold vision under full-field stimulation: revisiting the minimum number of quanta necessary to evoke a visual sensation, Vision Research 179, 75. doi:10.1016/j.visres.2020.11.010"
+              "Dey, A., Zele, A. J., Feigl, B. and Adhikari, P. 2021, Threshold vision under full-field stimulation: revisiting the minimum number of quanta necessary to evoke a visual sensation, Vision Research 180, 1. doi:10.1016/j.visres.2020.11.010"
             ],
             "shown": "E = F × E☉;  seen when E ≥ E_dark",
             "version": "1.0.0"
@@ -35357,7 +35357,7 @@
               },
               "source": {
                 "doi": "10.1002/asna.201913601",
-                "text": "Wagner, D. and Neuhäuser, R. 2019, Astron. Nachr. 340, 516",
+                "text": "Wagner, D. and Neuhäuser, R. 2019, Astron. Nachr. 340, 483",
                 "where": "abstract and section 4"
               }
             },
@@ -35391,7 +35391,7 @@
               }
             ],
             "references": [
-              "Wagner, D. and Neuhäuser, R. 2019, Variation of the auroral oval size and offset for different magnetic activity levels described by the Kp-index, Astron. Nachr. 340, 516: the centre of the oval's brightest ring is shifted about 4.5 degrees toward midnight, nearly the same at every Kp. doi:10.1002/asna.201913601",
+              "Wagner, D. and Neuhäuser, R. 2019, Variation of the auroral oval size and offset for different magnetic activity levels described by the Kp-index, Astron. Nachr. 340, 483: the centre of the oval's brightest ring is shifted about 4.5 degrees toward midnight, nearly the same at every Kp. doi:10.1002/asna.201913601",
               "Newell, P. T., Sotirelis, T. and Wing, S. 2009, Diffuse, monoenergetic, and broadband aurora: the global precipitation budget, J. Geophys. Res. 114, A09207: although number flux peaks on the dayside, the energy flux into the air peaks on the night side. doi:10.1029/2009JA014326"
             ],
             "shown": "δ = f (π/2 − λ);  b",
@@ -37314,7 +37314,7 @@
             "models": {
               "lasting": {
                 "grade": "fitted",
-                "source": "Pu, B. and Wu, Y. 2015, Spacing of Kepler planets: sculpting by dynamical instability, ApJ 807, 44: Kepler multis sit at about 10 mutual Hill radii and closer systems do not last. doi:10.1088/0004-637X/807/1/44",
+                "source": "Pu, B. and Wu, Y. 2015, Spacing of Kepler planets: sculpting by dynamical instability, ApJ 807, 44: Kepler systems showing four or more planets sit at about 12 mutual Hill radii, and about 10 is the least that lasts a billion years on circular, level orbits. doi:10.1088/0004-637X/807/1/44",
                 "value": 10.0
               }
             },
@@ -37361,7 +37361,7 @@
             "references": [
               "Gladman, B. 1993, Dynamics of systems of two close planets, Icarus 106, 247. doi:10.1006/icar.1993.1169",
               "Chambers, J. E., Wetherill, G. W. and Boss, A. P. 1996, The stability of multi-planet systems, Icarus 119, 261. doi:10.1006/icar.1996.0019",
-              "Pu, B. and Wu, Y. 2015, Spacing of Kepler planets: sculpting by dynamical instability, ApJ 807, 44: Kepler multis sit at about 10 mutual Hill radii and closer systems do not last. doi:10.1088/0004-637X/807/1/44"
+              "Pu, B. and Wu, Y. 2015, Spacing of Kepler planets: sculpting by dynamical instability, ApJ 807, 44: Kepler systems showing four or more planets sit at about 12 mutual Hill radii, and about 10 is the least that lasts a billion years on circular, level orbits. doi:10.1088/0004-637X/807/1/44"
             ],
             "shown": "Δ = (a₂ − a₁) / R_H,  R_H = ((m₁ + m₂) / 3M)^⅓ (a₁ + a₂)/2",
             "version": "1.0.0"
@@ -38951,7 +38951,7 @@
               },
               "ce": {
                 "grade": "fitted",
-                "source": "Mustill, A. J. and Wyatt, M. C. 2012, A general model of planetary chaotic zones, MNRAS 419, 3074: for stretched orbits the overlap zone is 1.8 (mu e)^(1/5). doi:10.1111/j.1365-2966.2011.19951.x",
+                "source": "Mustill, A. J. and Wyatt, M. C. 2012, Dependence of a planet's chaotic zone on particle eccentricity: the shape of debris disc inner edges, MNRAS 419, 3074: for stretched orbits the overlap zone is 1.8 (mu e)^(1/5). doi:10.1111/j.1365-2966.2011.19948.x",
                 "value": 1.8
               },
               "f": {
@@ -39004,7 +39004,7 @@
               "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press: section 8.7, the width of a mean motion resonance (eq. 8.76 and its large-eccentricity limit; Table 8.5 for the strengths alpha f_d). doi:10.1017/CBO9781139174817",
               "Dermott, S. F. and Murray, C. D. 1981, The dynamics of tadpole and horseshoe orbits I. Theory, Icarus 48, 1: tadpoles within (8 mu / 3)^(1/2) of the shared orbit, horseshoes out to about the Hill scale. doi:10.1016/0019-1035(81)90147-0",
               "Wisdom, J. 1980, The resonance overlap criterion and the onset of stochastic behavior in the restricted three-body problem, AJ 85, 1122: first-order resonances overlap within 1.3 mu^(2/7) of a planet's orbit. doi:10.1086/112778",
-              "Mustill, A. J. and Wyatt, M. C. 2012, A general model of planetary chaotic zones, MNRAS 419, 3074: for stretched orbits the overlap zone is 1.8 (mu e)^(1/5). doi:10.1111/j.1365-2966.2011.19951.x"
+              "Mustill, A. J. and Wyatt, M. C. 2012, Dependence of a planet's chaotic zone on particle eccentricity: the shape of debris disc inner edges, MNRAS 419, 3074: for stretched orbits the overlap zone is 1.8 (mu e)^(1/5). doi:10.1111/j.1365-2966.2011.19948.x"
             ],
             "shown": "|P₂/P₁ · q/p − 1| < (3/2) δa/a,  δa/a = (16/3 f μ e^(p−q))^½,  or (μ/3)^⅓ for a shared orbit",
             "version": "1.0.0"
@@ -51558,7 +51558,7 @@
             "params": [
               {
                 "default": 0.7,
-                "description": "share of the core-mantle boundary's pressure where metal last met molten rock (Rubie et al. 2015: 0.70 to 0.73)",
+                "description": "share of the core-mantle boundary's pressure where metal last met molten rock (Rubie et al. 2015: 0.6 to 0.7 on average, 0.72 in the best fit)",
                 "letter": "f",
                 "param": "equilibration_share",
                 "range": [
@@ -51606,7 +51606,7 @@
               }
             ],
             "references": [
-              "Rubie, D. C. et al. 2015, Icarus 248, 89: accretion and differentiation of the terrestrial planets (metal-silicate equilibration at 70 to 73 per cent of the core-mantle boundary's pressure). doi:10.1016/j.icarus.2014.10.015",
+              "Rubie, D. C. et al. 2015, Icarus 248, 89: accretion and differentiation of the terrestrial planets (metal-silicate equilibration at 60 to 70 per cent of the core-mantle boundary's pressure on average, 72 in the best fit). doi:10.1016/j.icarus.2014.10.015",
               "Zhou, Y., Driscoll, P. E., Zhang, M., Reinhardt, C. and Meier, T. 2024, JGR Planets 129, e2023JE008163: a scaling relation for core heating by giant impacts (the canonical Moon-forming impact leaves the core about 500 K hotter than the mantle). doi:10.1029/2023JE008163",
               "Kong, Z. et al. 2026, Astronomy and Astrophysics: coupling dynamical accretion and chemical differentiation for Earth and Mars (impacts bringing 10 per cent or more of the mass melt a global magma ocean). doi:10.1051/0004-6361/202659434"
             ],
@@ -54992,7 +54992,7 @@
               ],
               "explain": {
                 "curious": "Cloud is not forever: its ice crystals slowly fall out and new ones form. Small crystals in thin air drift down for weeks to months, and that is how long the winds have to stir the cloud.",
-                "science": "Stokes drag on a sphere, corrected for slip when the gas's mean free path is not small beside the particle (Cunningham, with Allen and Raabe's constants). The deck lasts as long as its particles take to fall through it."
+                "science": "Stokes drag on a sphere, corrected for slip when the gas's mean free path is not small beside the particle (Cunningham, with Davies's constants). The deck lasts as long as its particles take to fall through it."
               },
               "formula": "mu = mu3 * (T / T3) ^ mun\nlam = mu / p * sqrt(pi * R * T / (2 * M))\nkn = lam / r\ncc = 1 + kn * (A1 + A2 * exp(-A3 / kn))\nv = 2 * r * r * rho * g / (9 * mu) * cc\ntau = dz / v",
               "inputs": {
@@ -55081,8 +55081,8 @@
                 }
               },
               "source": {
-                "doi": "10.1080/02786828508959055",
-                "text": "Stokes 1851; Allen and Raabe 1985",
+                "doi": "10.1088/0959-5309/57/4/301",
+                "text": "Stokes 1851; Davies 1945",
                 "where": "the slip-corrected fall of a small sphere"
               }
             },
@@ -55120,17 +55120,17 @@
             "models": {
               "A1": {
                 "grade": "measured",
-                "source": "Allen and Raabe 1985, the slip correction's constants (unverified)",
+                "source": "Davies 1945, the slip correction's constants: 1 + (l/a)(1.257 + 0.400 exp(-1.10 a/l))",
                 "value": 1.257
               },
               "A2": {
                 "grade": "measured",
-                "source": "Allen and Raabe 1985 (unverified)",
+                "source": "Davies 1945",
                 "value": 0.4
               },
               "A3": {
                 "grade": "measured",
-                "source": "Allen and Raabe 1985 (unverified)",
+                "source": "Davies 1945",
                 "value": 1.1
               },
               "T3": {
@@ -55173,7 +55173,7 @@
             ],
             "references": [
               "Stokes, G. G. 1851, On the effect of the internal friction of fluids on the motion of pendulums, Trans. Camb. Phil. Soc. 9, 8: the drag on a small sphere (unverified)",
-              "Allen, M. D. and Raabe, O. G. 1985, Slip correction measurements of spherical solid aerosol particles in an improved Millikan apparatus, Aerosol Sci. Technol. 4, 269 (unverified). doi:10.1080/02786828508959055",
+              "Davies, C. N. 1945, Definitive equations for the fluid resistance of spheres, Proc. Phys. Soc. 57, 259. doi:10.1088/0959-5309/57/4/301",
               "Ackerman, A. S. and Marley, M. S. 2001, Precipitating condensation clouds in substellar atmospheres, ApJ 556, 872: cloud as a balance of mixing and fall-out (unverified). doi:10.1086/321540"
             ],
             "shown": "v = 2 r² ρ_p g / (9 μ) × (1 + Kn (A₁ + A₂ e^(−A₃/Kn))), Kn = λ / r, λ = (μ / p) √(π R T / 2M); τ = Δz / v",
@@ -61557,7 +61557,7 @@
             ],
             "references": [
               "Frank, J., King, A. and Raine, D. 2002, Accretion Power in Astrophysics, 3rd edn, Cambridge University Press, section 5.8 https://ui.adsabs.harvard.edu/abs/2002apa..book.....F",
-              "Smak, J. 1970, Light variability of cataclysmic binaries, Acta Astron. 20, 311 https://ui.adsabs.harvard.edu/abs/1970AcA....20..311S"
+              "Smak, J. 1970, Eruptive Binaries. I. Hot Spots and Distorsions of the Radial Velocity Curves, Acta Astron. 20, 311 https://ui.adsabs.harvard.edu/abs/1970AcA....20..311S"
             ],
             "shown": "L_spot = ½ Ṁ Δv²",
             "version": "1.0.0"
