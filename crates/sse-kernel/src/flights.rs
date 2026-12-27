@@ -1375,11 +1375,12 @@ fn aloft_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
 /// scale the rest of the system is drawn to.
 fn near_json(
     at: &sse_nav::flightlog::At,
+    with: Option<&str>,
     at_s: i64,
     eph: &dyn Ephemeris,
 ) -> Option<serde_json::Value> {
     let (r, v) = (at.r_m?, at.v_m_s?);
-    let (rb, vb, _) = eph.body(at.with.as_deref()?, Instant::seconds(at_s))?;
+    let (rb, vb, _) = eph.body(with?, Instant::seconds(at_s))?;
     Some(serde_json::json!({ "r_m": sub(r, rb), "v_m_s": sub(v, vb) }))
 }
 
@@ -1398,6 +1399,39 @@ fn line_json(p: &Pair, at_s: f64) -> serde_json::Value {
         "made": p.made,
         "to": { "line_m": p.line.to, "left_s": (p.settled_s() - at_s).max(0.0) },
     })
+}
+
+/// How long a burn the log keeps as an instant may take, each side of it, for its engines to be looked at.
+const KICK_LOOK_S: i64 = 3 * 3600;
+
+/// What a picture of a craft under way is made from (TV12): the world it is
+/// still beside, or the star (`near`, by `sse_nav::push::beside`), and
+/// whether its engines burn (`burn`: how hard, as a share of full, and the
+/// way they push it). A burn between two arcs is given as `kick`, for the
+/// caller to time by the ship's own thrust.
+fn flying_json(
+    v: &mut serde_json::Value,
+    log: &FlightLog,
+    at: &sse_nav::flightlog::At,
+    at_s: i64,
+    eph: &dyn Ephemeris,
+) {
+    use sse_nav::push;
+    let Some((i, p)) = log.piece_at(at_s) else {
+        return;
+    };
+    if at.kind == "course" {
+        let w = push::beside(log, i, at.r_m.unwrap_or_default(), at_s, eph);
+        if let Some(mut n) = near_json(at, Some(&w), at_s, eph) {
+            n["with"] = w.into();
+            v["near"] = n;
+        }
+    }
+    if let Some(b) = push::push_at(p, at_s, eph) {
+        v["burn"] = serde_json::json!({ "throttle": 1.0, "along": b.along });
+    } else if let Some(k) = log.kick_near(at_s, KICK_LOOK_S, eph) {
+        v["kick"] = serde_json::json!({ "at_s": k.at_s, "dv_m_s": k.dv_m_s, "along": k.along });
+    }
 }
 
 /// Whether a read says the craft is somewhere in its log's span (not before it, gone or unlogged).
@@ -1473,14 +1507,15 @@ pub(crate) fn ships_at(
                 v["aloft"] = a;
             }
             if at.kind == "orbit" && !stood {
-                if let Some(n) = near_json(&at, at_s, &eph) {
+                if let Some(n) = near_json(&at, at.with.as_deref(), at_s, &eph) {
                     v["near"] = n;
                 }
             }
+            flying_json(&mut v, &log, &at, at_s, &eph);
             if let Some(there) = round.filter(|t| {
                 t.kind == "orbit" && !t.with.as_deref().is_some_and(|w| eph.stood_in(w))
             }) {
-                if let Some(mut n) = near_json(&there, at_s, &eph) {
+                if let Some(mut n) = near_json(&there, there.with.as_deref(), at_s, &eph) {
                     n["with"] = there.with.clone().into();
                     v["near"] = n;
                 }
@@ -1683,7 +1718,7 @@ impl crate::Kernel {
 /// The stage a piece puts a craft in, for the flight computer: parked,
 /// landed, docked or mounted at a place; coasting, burning or falling in
 /// for its capture between places; between the stars; gone.
-fn stage(p: &Piece, t_s: i64) -> &'static str {
+fn stage(p: &Piece, t_s: i64, eph: &dyn Ephemeris) -> &'static str {
     match &p.state {
         State::Orbit { .. } => {
             if stage_of_orbit(p) == Some(true) {
@@ -1698,16 +1733,7 @@ fn stage(p: &Piece, t_s: i64) -> &'static str {
             {
                 "before_capture"
             }
-            Course::Torch { burn_s, .. } => {
-                let into = (t_s - p.from_s) as f64;
-                let left = p.to_s.map_or(f64::INFINITY, |e| (e - t_s) as f64);
-                if into < *burn_s || left < *burn_s {
-                    "burning"
-                } else {
-                    "coasting"
-                }
-            }
-            Course::Spiral { .. } => "burning",
+            _ if sse_nav::push::push_at(p, t_s, eph).is_some() => "burning",
             _ => "coasting",
         },
         State::Landed { .. } => "landed",
@@ -1759,7 +1785,7 @@ pub(crate) fn now(
         }
     }
     let stage: String = match piece {
-        Some((_, p)) => stage(p, at_s).into(),
+        Some((_, p)) => stage(p, at_s, &eph).into(),
         None => at.kind.clone(),
     };
     let mut v = serde_json::to_value(&at).expect("plain");

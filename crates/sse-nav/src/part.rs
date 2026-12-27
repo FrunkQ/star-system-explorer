@@ -472,6 +472,10 @@ pub struct Part {
     /// How it moves, and its poses (YD19).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub motion: Option<Motion>,
+    /// Whether an engine's own fuel or a lining keeps its bell cool, so that
+    /// it does not glow (TV12). Unsaid, one that burns its fuel is cooled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cooled: Option<bool>,
     /// `fuel`, `electric`, or a named source for a fictional drive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub energy_from: Option<String>,

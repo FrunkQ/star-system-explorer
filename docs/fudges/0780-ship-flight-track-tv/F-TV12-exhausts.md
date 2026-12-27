@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-TV12-exhausts | `scripts/base_parts_jets.py` (parts pack `palette.jets`) | Each mix's exhaust has one particle mass, heat ratio, burning temperature and grain size, round figures of its class; how brightly clear gas glows in a throat is a set share of a black body (0.2 to 1 percent, 80 percent where a reactor's hot core is seen through it); an ion drive's lines have round shares from memory | An engine's own mixture ratio and pressure are not in the parts data, and the line list site was out of reach | The burning worked out from the mix at the engine's own pressure and ratio, and measured line strengths for each gas | stand-in |

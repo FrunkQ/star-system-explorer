@@ -28,7 +28,7 @@ export class CraftModels {
   /** When the next change of state under way among those last read ends, seconds from the present: they are read again then. */
   due_s = Infinity;
 
-  /** The craft in orbit at the date shown, their builds still to come. */
+  /** The craft in orbit or under way at the date shown, their builds still to come. */
   static placed(now: ShipsAt | null): CraftHere[] {
     // Those that hold others and those held come first, so that a crowded dock is drawn whole.
     const ships = now?.ships ?? [];
@@ -36,7 +36,7 @@ export class CraftModels {
     return [...ships.filter((s) => holds.has(s.construct)), ...ships.filter((s) => !holds.has(s.construct))].flatMap((s) => {
       const world = s.near?.with ?? s.with;
       if (!s.near || !world || s.source !== "record") return [];
-      return [{ id: s.construct, name: s.name || s.construct, words: s.words, with: world, near: s.near, sun: [-s.r_m[0], -s.r_m[1], -s.r_m[2]] as [number, number, number], heading: s.heading, held: s.held, model: null }];
+      return [{ id: s.construct, name: s.name || s.construct, words: s.words, with: world, near: s.near, sun: [-s.r_m[0], -s.r_m[1], -s.r_m[2]] as [number, number, number], heading: s.heading, held: s.held, burn: s.burn, course: s.kind === "course", model: null }];
     }).slice(0, CRAFTS_MOST);
   }
 
@@ -74,8 +74,12 @@ export class CraftModels {
     // A craft never put in a state is in its design's first; the point a spin turns about is the kernel's sum.
     const states = withFloors(JSON.parse(JSON.stringify(named?.design.states ?? [])) as ShipState[], placeBuild(plain, palette).placed);
     const now = states.find((s) => s.id === state) ?? states[0];
-    const sums = now?.spin || now?.sections?.length ? await session.shipSums({ build: plain, states }).catch(() => null) : null;
-    const m = spaceModel(named ? asDesigned(plain, named.design) : plain, palette, w.skin, [w.looks], now ? { state: now, turns: turnsSummed(sums?.ok ? sums.sums.states : [])[now.id] } : null);
+    // Its engines' light is the kernel's too, from what each throws out.
+    const burns = plain.parts.some((p) => palette.parts.find((q) => q.id === p.part)?.kind === "engine");
+    const sums = now?.spin || now?.sections?.length || burns ? await session.shipSums({ build: plain, ...(states.length ? { states } : {}) }).catch(() => null) : null;
+    const model = spaceModel(named ? asDesigned(plain, named.design) : plain, palette, w.skin, [w.looks], now ? { state: now, turns: turnsSummed(sums?.ok ? sums.sums.states : [])[now.id] } : null);
+    const jets = sums?.ok ? sums.sums.jets : undefined;
+    const m = model && jets?.length ? { ...model, jets } : model;
     if (m) this.#from.set(m, plain);
     return m;
   }

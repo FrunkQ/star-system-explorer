@@ -36526,6 +36526,823 @@
         "format": "sse.formulas/1"
       },
       {
+        "about": "The light of a ship's engines in a vacuum (TV12): how hot the chamber, the bell and the exhaust are, how thick the exhaust is with glowing grains and how far they glow, and what a drive of light lets stray.",
+        "atoms": [
+          {
+            "constants": {
+              "k": "constants/k_B"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 2443.2171464406633,
+                  "gam": 1.3,
+                  "mp": 3.34764676512e-27,
+                  "tolerance": 1e-6,
+                  "v": 8093.0
+                }
+              ],
+              "explain": {
+                "curious": "A nuclear rocket burns nothing: it heats a light gas and lets it rush out. How fast it leaves tells how hot it was.",
+                "science": "Energy balance of a nozzle: η c_p T_c = v²/2, c_p = γ k / ((γ − 1) m)."
+              },
+              "formula": "T = (gam - 1) * mp * v * v / (2 * gam * k * eta)",
+              "inputs": {
+                "eta": {
+                  "kind": "jet.nozzle_share",
+                  "name": "share of the heat the nozzle turns to speed",
+                  "unit": "1"
+                },
+                "gam": {
+                  "kind": "jet.heat_ratio",
+                  "name": "heat capacity ratio of the exhaust gas",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "constant.k_B",
+                  "name": "Boltzmann constant",
+                  "unit": "J K-1"
+                },
+                "mp": {
+                  "kind": "fog.particle_mass",
+                  "name": "mass of one exhaust particle",
+                  "unit": "kg"
+                },
+                "v": {
+                  "kind": "fog.exhaust_speed",
+                  "name": "speed the exhaust leaves at",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How hot a heater must make its gas to throw it this fast",
+              "outputs": {
+                "T": {
+                  "kind": "jet.chamber_temperature",
+                  "name": "temperature of the gas in the chamber",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "text": "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
+                "where": "chapter 3 (ideal nozzle)"
+              }
+            },
+            "id": "sse.jet.heated_chamber",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "mp",
+                "port": "particle_mass"
+              },
+              {
+                "letter": "gam",
+                "port": "heat_ratio"
+              }
+            ],
+            "models": {
+              "eta": {
+                "grade": "assumed",
+                "source": "the share of the chamber's heat a wide nozzle in a vacuum turns to speed; NERVA's 2,360 K and 8.1 km/s give 0.78 with hydrogen at a heat capacity ratio of 1.3",
+                "value": 0.75
+              }
+            },
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "chamber_temperature"
+              }
+            ],
+            "positive": [
+              {
+                "port": "exhaust_speed",
+                "says": "speed the exhaust leaves at"
+              },
+              {
+                "port": "particle_mass",
+                "says": "mass of one exhaust particle"
+              },
+              {
+                "port": "heat_ratio",
+                "says": "heat capacity ratio of the exhaust gas"
+              }
+            ],
+            "references": [
+              "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley, chapter 3: an ideal nozzle turns the chamber's heat into exhaust speed, v² = 2 c_p (T_c − T_e) with c_p = γ k / ((γ − 1) m). https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+            ],
+            "shown": "T_c = (γ − 1) m v² / (2 γ k η)",
+            "version": "1.0.0"
+          },
+          {
+            "constants": {
+              "k": "constants/k_B"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "T": 961.2793052186762,
+                  "Tc": 3600.0,
+                  "gam": 1.2,
+                  "mp": 3.8192398610000005e-26,
+                  "tolerance": 1e-6,
+                  "v": 3383.3
+                }
+              ],
+              "explain": {
+                "curious": "The faster an exhaust leaves, the more of its heat has been spent on speed, so a good vacuum engine's exhaust comes out nearly dark.",
+                "science": "Energy balance of a nozzle: c_p (T_c − T_e) = v²/2."
+              },
+              "formula": "T = max(Tc - (gam - 1) * mp * v * v / (2 * gam * k), least * Tc)",
+              "inputs": {
+                "Tc": {
+                  "kind": "jet.chamber_temperature",
+                  "name": "temperature of the gas in the chamber",
+                  "unit": "K"
+                },
+                "gam": {
+                  "kind": "jet.heat_ratio",
+                  "name": "heat capacity ratio of the exhaust gas",
+                  "unit": "1"
+                },
+                "k": {
+                  "kind": "constant.k_B",
+                  "name": "Boltzmann constant",
+                  "unit": "J K-1"
+                },
+                "least": {
+                  "kind": "jet.least_share",
+                  "name": "the coldest the gas leaves at, as a share of the chamber's temperature",
+                  "unit": "1"
+                },
+                "mp": {
+                  "kind": "fog.particle_mass",
+                  "name": "mass of one exhaust particle",
+                  "unit": "kg"
+                },
+                "v": {
+                  "kind": "fog.exhaust_speed",
+                  "name": "speed the exhaust leaves at",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How hot the exhaust still is as it leaves the bell",
+              "outputs": {
+                "T": {
+                  "kind": "jet.exit_temperature",
+                  "name": "temperature of the exhaust at the bell's lip",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "text": "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
+                "where": "chapter 3 (ideal nozzle)"
+              }
+            },
+            "id": "sse.jet.exit_temperature",
+            "inputs": [
+              {
+                "letter": "Tc",
+                "port": "chamber_temperature"
+              },
+              {
+                "letter": "v",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "mp",
+                "port": "particle_mass"
+              },
+              {
+                "letter": "gam",
+                "port": "heat_ratio"
+              }
+            ],
+            "models": {
+              "least": {
+                "grade": "assumed",
+                "source": "no real bell cools its gas past about a tenth of the chamber's heat: it would have to be hundreds of times wider than its throat",
+                "value": 0.1
+              }
+            },
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "exit_temperature"
+              }
+            ],
+            "positive": [
+              {
+                "port": "chamber_temperature",
+                "says": "temperature of the gas in the chamber"
+              },
+              {
+                "port": "exhaust_speed",
+                "says": "speed the exhaust leaves at"
+              },
+              {
+                "port": "particle_mass",
+                "says": "mass of one exhaust particle"
+              },
+              {
+                "port": "heat_ratio",
+                "says": "heat capacity ratio of the exhaust gas"
+              }
+            ],
+            "references": [
+              "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley, chapter 3: an ideal nozzle turns the chamber's heat into exhaust speed, v² = 2 c_p (T_c − T_e) with c_p = γ k / ((γ − 1) m). https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+            ],
+            "shown": "T_e = T_c − (γ − 1) m v² / (2 γ k)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "thrust",
+                "says": "the engine's thrust must be zero or more, got {}"
+              }
+            ],
+            "constants": {
+              "sigma": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "A": 15.0,
+                  "F": 801000.0,
+                  "T": 1224.6178585806942,
+                  "tolerance": 1e-6,
+                  "v": 3383.3
+                }
+              ],
+              "explain": {
+                "curious": "Behind a big vacuum engine the bell itself glows. It has no other way to lose the heat the exhaust gives it.",
+                "science": "The share St of the jet power F v / 2 absorbed by the wall equals ε σ T⁴ A."
+              },
+              "formula": "T = min(limit, (St * F * v / (2 * eps * sigma * A)) ^ (1 / 4))",
+              "inputs": {
+                "A": {
+                  "kind": "jet.bell_area",
+                  "name": "area the bell sheds heat from",
+                  "unit": "m2"
+                },
+                "F": {
+                  "kind": "jet.thrust",
+                  "name": "the engine's thrust",
+                  "unit": "N"
+                },
+                "St": {
+                  "kind": "jet.heat_share",
+                  "name": "share of the jet's power the wall takes in",
+                  "unit": "1"
+                },
+                "eps": {
+                  "kind": "jet.wall_emissivity",
+                  "name": "how well the wall glows (1 is a perfect black body)",
+                  "unit": "1"
+                },
+                "limit": {
+                  "kind": "jet.wall_limit",
+                  "name": "the hottest a bell can be run",
+                  "unit": "K"
+                },
+                "sigma": {
+                  "kind": "constant.sigma_SB",
+                  "name": "Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                },
+                "v": {
+                  "kind": "fog.exhaust_speed",
+                  "name": "speed the exhaust leaves at",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How hot a bell gets that cools only by glowing",
+              "outputs": {
+                "T": {
+                  "kind": "jet.wall_temperature",
+                  "name": "temperature of the bell's wall",
+                  "unit": "K"
+                }
+              },
+              "source": {
+                "doi": "10.1002/9783527618170",
+                "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics",
+                "where": "the Stefan-Boltzmann law"
+              }
+            },
+            "id": "sse.jet.wall_temperature",
+            "inputs": [
+              {
+                "letter": "F",
+                "port": "thrust"
+              },
+              {
+                "letter": "v",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "A",
+                "port": "bell_area"
+              }
+            ],
+            "models": {
+              "St": {
+                "grade": "assumed",
+                "source": "the share of the jet's power that reaches the bell past its cooled throat, about a thousandth: a stand-in set so that a kerosene vacuum engine's bell runs near 1,200 K, a dull red",
+                "value": 0.0012
+              },
+              "eps": {
+                "grade": "assumed",
+                "source": "a coated refractory wall's emissivity",
+                "value": 0.85
+              },
+              "limit": {
+                "grade": "assumed",
+                "source": "the hottest tungsten or rhenium is run at before it loses its strength; an engine that would be hotter must be cooled some other way down to this",
+                "value": 2700.0
+              }
+            },
+            "outputs": [
+              {
+                "letter": "T",
+                "port": "wall_temperature"
+              }
+            ],
+            "positive": [
+              {
+                "port": "exhaust_speed",
+                "says": "speed the exhaust leaves at"
+              },
+              {
+                "port": "bell_area",
+                "says": "area the bell sheds heat from"
+              }
+            ],
+            "references": [
+              "Stefan-Boltzmann law: a surface of emissivity ε at temperature T sheds ε σ T⁴ per square metre (Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley). doi:10.1002/9783527618170",
+              "Back, L. H., Massier, P. F. and Gier, H. L. 1964, Convective heat transfer in a convergent-divergent nozzle, International Journal of Heat and Mass Transfer 7(5), 549-568: the heat reaching a bell is most at the throat and falls quickly past it. doi:10.1016/0017-9310(64)90052-3"
+            ],
+            "shown": "T = (St F v / (2 ε σ A))^¼",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "grain_share",
+                "says": "share of the exhaust's mass that is grains must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "grain_blocking",
+                "says": "light a grain stops, as a share of its own outline must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "thrust",
+                "says": "the engine's thrust must be zero or more, got {}"
+              }
+            ],
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "F": 801000.0,
+                  "Q": 1.2,
+                  "R": 1.46,
+                  "a": 9.2e-8,
+                  "f": 0.0017,
+                  "r": 0.49,
+                  "rho": 1900.0,
+                  "s": 0.8922719889194384,
+                  "t": 0.2670722518879562,
+                  "tolerance": 1e-6,
+                  "v": 3383.3
+                }
+              ],
+              "explain": {
+                "curious": "Clear gas gives off little light. Soot and molten metal in it give off a great deal, which is why some exhausts blaze and others can hardly be seen.",
+                "science": "Column of grains across a uniform jet of mass flow F/v: τ = Q π a² n 2R, n = f (F/v) / (π R² v) / (4/3 π a³ ρ)."
+              },
+              "formula": "t = 3 * Q * f * F / (2 * pi * rho * a * v * v * R)\ns = 1 - exp(0 - t * slower * R / r)",
+              "inputs": {
+                "F": {
+                  "kind": "jet.thrust",
+                  "name": "the engine's thrust",
+                  "unit": "N"
+                },
+                "Q": {
+                  "kind": "jet.grain_blocking",
+                  "name": "light a grain stops, as a share of its own outline",
+                  "unit": "1"
+                },
+                "R": {
+                  "kind": "jet.exit_radius",
+                  "name": "radius of the bell's lip",
+                  "unit": "m"
+                },
+                "a": {
+                  "kind": "jet.grain_radius",
+                  "name": "radius of a grain",
+                  "unit": "m"
+                },
+                "f": {
+                  "kind": "jet.grain_share",
+                  "name": "share of the exhaust's mass that is grains",
+                  "unit": "1"
+                },
+                "r": {
+                  "kind": "jet.throat_radius",
+                  "name": "radius of the throat",
+                  "unit": "m"
+                },
+                "rho": {
+                  "kind": "jet.grain_density",
+                  "name": "density of a grain",
+                  "unit": "kg m-3"
+                },
+                "slower": {
+                  "kind": "jet.speed_ratio",
+                  "name": "speed at the lip over speed at the throat",
+                  "unit": "1"
+                },
+                "v": {
+                  "kind": "fog.exhaust_speed",
+                  "name": "speed the exhaust leaves at",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How thick with grains an exhaust is, across the lip and in the throat",
+              "outputs": {
+                "s": {
+                  "kind": "jet.throat_share",
+                  "name": "light of the throat as a share of a black body's",
+                  "unit": "1"
+                },
+                "t": {
+                  "kind": "jet.exit_depth",
+                  "name": "optical depth looking across the lip",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "text": "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley",
+                "url": "https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
+                "where": "exhaust plumes, with mass flow F / v spread over the lip"
+              }
+            },
+            "id": "sse.jet.grain_depth",
+            "inputs": [
+              {
+                "letter": "f",
+                "port": "grain_share"
+              },
+              {
+                "letter": "a",
+                "port": "grain_radius"
+              },
+              {
+                "letter": "rho",
+                "port": "grain_density"
+              },
+              {
+                "letter": "Q",
+                "port": "grain_blocking"
+              },
+              {
+                "letter": "F",
+                "port": "thrust"
+              },
+              {
+                "letter": "v",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "R",
+                "port": "exit_radius"
+              },
+              {
+                "letter": "r",
+                "port": "throat_radius"
+              }
+            ],
+            "models": {
+              "slower": {
+                "grade": "assumed",
+                "source": "how much slower the gas goes at the throat than at the lip, for a gas with a heat capacity ratio near 1.2 and a wide bell",
+                "value": 2.8
+              }
+            },
+            "outputs": [
+              {
+                "letter": "t",
+                "port": "exit_depth"
+              },
+              {
+                "letter": "s",
+                "port": "throat_share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "grain_radius",
+                "says": "radius of a grain"
+              },
+              {
+                "port": "grain_density",
+                "says": "density of a grain"
+              },
+              {
+                "port": "exhaust_speed",
+                "says": "speed the exhaust leaves at"
+              },
+              {
+                "port": "exit_radius",
+                "says": "radius of the bell's lip"
+              },
+              {
+                "port": "throat_radius",
+                "says": "radius of the throat"
+              }
+            ],
+            "references": [
+              "Plastinin, Y. et al. 2004, Atlas-III booster plume radiation (ESA SP-557, 39): soot at the nozzle exit about 0.17% of the exhaust's mass, grains about 92 nm in radius. https://ui.adsabs.harvard.edu/abs/2004ESASP.557E..39P/abstract",
+              "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley, chapter 3: an ideal nozzle turns the chamber's heat into exhaust speed, v² = 2 c_p (T_c − T_e) with c_p = γ k / ((γ − 1) m). https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+            ],
+            "shown": "τ = 3 Q f F / (2 π ρ a v² R), s = 1 − exp(−τ (v / v_t) R / r)",
+            "version": "1.0.0"
+          },
+          {
+            "checks": [
+              {
+                "finite": true,
+                "min": 0,
+                "port": "grain_heat",
+                "says": "heat to warm a kilogram of grains by a degree must be zero or more, got {}"
+              },
+              {
+                "finite": true,
+                "min": 0,
+                "port": "grain_freezing",
+                "says": "heat a kilogram of grains gives up as it freezes must be zero or more, got {}"
+              }
+            ],
+            "constants": {
+              "sigma": "constants/sigma_SB"
+            },
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "H": 1070000.0,
+                  "T": 2327.0,
+                  "a": 4.5e-6,
+                  "cg": 1800.0,
+                  "e": 0.3,
+                  "rho": 3000.0,
+                  "tolerance": 1e-6,
+                  "v": 2621.0,
+                  "x": 34.59237874546234
+                }
+              ],
+              "explain": {
+                "curious": "A grain thrown into space cools only by glowing, so the fire behind a rocket is as long as the time its grains take to go dark.",
+                "science": "m c_g dT/dt = −4 π a² ε σ T⁴; in Wien's tail the seen light falls by e when T falls by T² λ k / (h c). Freezing holds T until the latent heat is gone."
+              },
+              "formula": "x = v * rho * a * (H + cg * T * T * lam / c2) / (3 * e * sigma * T * T * T * T)",
+              "inputs": {
+                "H": {
+                  "kind": "jet.grain_freezing",
+                  "name": "heat a kilogram of grains gives up as it freezes",
+                  "unit": "J kg-1"
+                },
+                "T": {
+                  "kind": "jet.grain_temperature",
+                  "name": "temperature the grains leave at",
+                  "unit": "K"
+                },
+                "a": {
+                  "kind": "jet.grain_radius",
+                  "name": "radius of a grain",
+                  "unit": "m"
+                },
+                "c2": {
+                  "kind": "jet.radiation_constant",
+                  "name": "second radiation constant",
+                  "unit": "m K"
+                },
+                "cg": {
+                  "kind": "jet.grain_heat",
+                  "name": "heat to warm a kilogram of grains by a degree",
+                  "unit": "J kg-1 K-1"
+                },
+                "e": {
+                  "kind": "jet.grain_emissivity",
+                  "name": "how well a grain glows (1 is a perfect black body)",
+                  "unit": "1"
+                },
+                "lam": {
+                  "kind": "jet.seen_wavelength",
+                  "name": "wavelength the glow is watched at",
+                  "unit": "m"
+                },
+                "rho": {
+                  "kind": "jet.grain_density",
+                  "name": "density of a grain",
+                  "unit": "kg m-3"
+                },
+                "sigma": {
+                  "kind": "constant.sigma_SB",
+                  "name": "Stefan-Boltzmann constant",
+                  "unit": "W m-2 K-4"
+                },
+                "v": {
+                  "kind": "fog.exhaust_speed",
+                  "name": "speed the exhaust leaves at",
+                  "unit": "m s-1"
+                }
+              },
+              "name": "How far grains fly before their glow has faded",
+              "outputs": {
+                "x": {
+                  "kind": "jet.fade_length",
+                  "name": "distance flown before the glow is down to about a third",
+                  "unit": "m"
+                }
+              },
+              "source": {
+                "doi": "10.1002/9783527618170",
+                "text": "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics",
+                "where": "the Stefan-Boltzmann law and Wien's tail of the Planck function"
+              }
+            },
+            "id": "sse.jet.grain_fade",
+            "inputs": [
+              {
+                "letter": "v",
+                "port": "exhaust_speed"
+              },
+              {
+                "letter": "a",
+                "port": "grain_radius"
+              },
+              {
+                "letter": "rho",
+                "port": "grain_density"
+              },
+              {
+                "letter": "cg",
+                "port": "grain_heat"
+              },
+              {
+                "letter": "H",
+                "port": "grain_freezing"
+              },
+              {
+                "letter": "e",
+                "port": "grain_emissivity"
+              },
+              {
+                "letter": "T",
+                "port": "grain_temperature"
+              }
+            ],
+            "models": {
+              "c2": {
+                "grade": "derived",
+                "source": "the second radiation constant, h c / k, from the exact SI values",
+                "value": 0.01438776877
+              },
+              "lam": {
+                "grade": "assumed",
+                "source": "the middle of the light the eye sees of a dull-hot body",
+                "value": 5.8e-7
+              }
+            },
+            "outputs": [
+              {
+                "letter": "x",
+                "port": "fade_length"
+              }
+            ],
+            "positive": [
+              {
+                "port": "exhaust_speed",
+                "says": "speed the exhaust leaves at"
+              },
+              {
+                "port": "grain_radius",
+                "says": "radius of a grain"
+              },
+              {
+                "port": "grain_density",
+                "says": "density of a grain"
+              },
+              {
+                "port": "grain_emissivity",
+                "says": "how well a grain glows (1 is a perfect black body)"
+              },
+              {
+                "port": "grain_temperature",
+                "says": "temperature the grains leave at"
+              }
+            ],
+            "references": [
+              "Rybicki, G. B. and Lightman, A. P. 1979, Radiative Processes in Astrophysics, Wiley: the Stefan-Boltzmann law and the Planck function. doi:10.1002/9783527618170"
+            ],
+            "shown": "x = v ρ a (H + c_g T² λ k / (h c)) / (3 ε σ T⁴)",
+            "version": "1.0.0"
+          },
+          {
+            "cost": "trivial",
+            "equation": {
+              "examples": [
+                {
+                  "s": 0.0000233887877598069,
+                  "tolerance": 1e-6,
+                  "w": 0.000025984
+                }
+              ],
+              "explain": {
+                "curious": "A beam of light in empty space cannot be seen from the side. What gives the drive away is the little its mirror throws wide.",
+                "science": "Total integrated scatter of a smooth mirror of rms roughness σ at normal incidence."
+              },
+              "formula": "s = min(1, (4 * pi * rough / w) ^ 2)",
+              "inputs": {
+                "rough": {
+                  "kind": "jet.mirror_roughness",
+                  "name": "how rough the mirror is",
+                  "unit": "m"
+                },
+                "w": {
+                  "kind": "range.wavelength",
+                  "name": "wavelength of the drive's light",
+                  "unit": "m"
+                }
+              },
+              "name": "How much of a light drive's beam its own mirror scatters aside",
+              "outputs": {
+                "s": {
+                  "kind": "jet.stray_share",
+                  "name": "share of the light sent aside, out of the beam",
+                  "unit": "1"
+                }
+              },
+              "source": {
+                "doi": "10.1364/JOSA.51.000123",
+                "text": "Bennett, H. E. and Porteus, J. O. 1961, Relation between surface roughness and specular reflectance at normal incidence, Journal of the Optical Society of America 51(2), 123",
+                "where": "the total light scattered by a slightly rough mirror"
+              }
+            },
+            "id": "sse.jet.mirror_stray",
+            "inputs": [
+              {
+                "letter": "w",
+                "port": "wavelength"
+              }
+            ],
+            "models": {
+              "rough": {
+                "grade": "assumed",
+                "source": "a well-kept large mirror's roughness, 10 nm: telescope mirrors are a few nanometres when new",
+                "value": 1e-8
+              }
+            },
+            "outputs": [
+              {
+                "letter": "s",
+                "port": "stray_share"
+              }
+            ],
+            "positive": [
+              {
+                "port": "wavelength",
+                "says": "wavelength of the drive's light"
+              }
+            ],
+            "references": [
+              "Bennett, H. E. and Porteus, J. O. 1961, Relation between surface roughness and specular reflectance at normal incidence, Journal of the Optical Society of America 51(2), 123. doi:10.1364/JOSA.51.000123"
+            ],
+            "shown": "s = (4 π σ / λ)²",
+            "version": "1.0.0"
+          }
+        ],
+        "family": "sse.jet",
+        "format": "sse.formulas/1"
+      },
+      {
         "about": "How aurorae shine (MF9 part 2b): the power that comes down from the star's wind or the planet's spin, how deep the electrons reach, and which lines get out before collisions put them out.",
         "atoms": [
           {
@@ -90380,6 +91197,286 @@
           0
         ],
         "id": "ionosphere.pedersen_conductance",
+        "range": null
+      },
+      {
+        "description": "area the bell sheds heat from",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.bell_area",
+        "range": null
+      },
+      {
+        "description": "temperature of the gas in the chamber",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "jet.chamber_temperature",
+        "range": null
+      },
+      {
+        "description": "optical depth looking across the lip",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.exit_depth",
+        "range": null
+      },
+      {
+        "description": "radius of the bell's lip",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.exit_radius",
+        "range": null
+      },
+      {
+        "description": "temperature of the exhaust at the bell's lip",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "jet.exit_temperature",
+        "range": null
+      },
+      {
+        "description": "distance flown before the glow is down to about a third",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.fade_length",
+        "range": null
+      },
+      {
+        "description": "light a grain stops, as a share of its own outline",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.grain_blocking",
+        "range": null
+      },
+      {
+        "description": "density of a grain",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.grain_density",
+        "range": null
+      },
+      {
+        "description": "how well a grain glows (1 is a perfect black body)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.grain_emissivity",
+        "range": null
+      },
+      {
+        "description": "heat a kilogram of grains gives up as it freezes",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.grain_freezing",
+        "range": null
+      },
+      {
+        "description": "heat to warm a kilogram of grains by a degree",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "jet.grain_heat",
+        "range": null
+      },
+      {
+        "description": "radius of a grain",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.grain_radius",
+        "range": null
+      },
+      {
+        "description": "share of the exhaust's mass that is grains",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.grain_share",
+        "range": null
+      },
+      {
+        "description": "temperature the grains leave at",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "jet.grain_temperature",
+        "range": null
+      },
+      {
+        "description": "heat capacity ratio of the exhaust gas",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.heat_ratio",
+        "range": null
+      },
+      {
+        "description": "share of the light sent aside, out of the beam",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.stray_share",
+        "range": null
+      },
+      {
+        "description": "radius of the throat",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.throat_radius",
+        "range": null
+      },
+      {
+        "description": "light of the throat as a share of a black body's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.throat_share",
+        "range": null
+      },
+      {
+        "description": "the engine's thrust",
+        "dim": [
+          1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "jet.thrust",
+        "range": null
+      },
+      {
+        "description": "temperature of the bell's wall",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "jet.wall_temperature",
         "range": null
       },
       {

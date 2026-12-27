@@ -27,7 +27,7 @@
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import PictureNotes from "../../../chart-grammar/src/PictureNotes.svelte";
   import { rangeRingLines } from "./range-rings.ts";
-  import { besideOf, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere } from "./crafts.ts";
+  import { besideOf, craftDrawn, NO_CRAFTS, standing, VISIT_FAR, VISIT_NEAR, type CraftHere, flownOn } from "./crafts.ts";
   import { bandLines, CENTRE_DRAWN, hasChildren, layout, layoutReal, placedBodies, restOfSystem, shellDots, type Band3D, type Body3D } from "./bodies.ts";
 
   let {
@@ -83,7 +83,7 @@
     ships = null,
     tracks = true,
     course = null,
-    crafts: craftsRead = NO_CRAFTS,
+    crafts: craftsGiven = NO_CRAFTS,
     craftsAt_s,
     onship,
     pressFrames = true,
@@ -226,6 +226,9 @@
     cameraTools?: boolean;
   } = $props();
   const trueBand = $derived(band === "xray" || band === "infrared" ? band : glow && band !== "visible" && band !== "mag" ? "whole" : "visible");
+  /** By the heat of things: hulls and worlds alike. */
+  const hot = $derived(trueBand === "infrared");
+  const craftsShow = $derived(hot || trueBand === "visible");
   const overlay = $derived(hud);
   // Mag (V10e): the picture gives way to the fields, in 3D and True alike: each world's lines and the wind's bubble.
   const mag = $derived(band === "mag");
@@ -361,7 +364,11 @@
   const centreR = $derived(!centreBody ? 0 : realScale ? (lay ? lay.dist(centreBody.radius_m ?? 0) : 0) : 0.55);
   /** The drawing's units in a metre, round the world at the centre. */
   const perM = $derived(centreBody?.radius_m && centreR > 0 ? centreR / centreBody.radius_m : 0);
-  const crafts = $derived(craftsRead.length ? standing(craftsAt_s === undefined || !(clock && clock.rate > 0) || !craftsRead.length ? craftsRead : craftsRead.map((c) => ({ ...c, near: carriedOn(c.near.r_m, c.near.v_m_s, pictureT - craftsAt_s), after_s: pictureT - craftsAt_s })), turned_s, clock?.rate ?? 0) : craftsRead);
+  // One clear of every world is placed by its star (TV12), which the log knows only as that.
+  // A flight's log names its worlds by their names or their addresses, and what it is clear of them all beside is the star.
+  const worldOf = (w: string) => (w === "star" ? root : bodies.some((b) => b.id === w) ? w : bodies.find((b) => b.name === w)?.id) || w;
+  const craftsRead = $derived(craftsGiven.some((c) => worldOf(c.with) !== c.with) ? craftsGiven.map((c) => ({ ...c, with: worldOf(c.with) })) : craftsGiven);
+  const crafts = $derived(craftsRead.length ? standing(craftsAt_s === undefined || !(clock && clock.rate > 0) || !craftsRead.length ? craftsRead : craftsRead.map((c) => ({ ...c, near: (c.course ? flownOn : carriedOn)(c.near.r_m, c.near.v_m_s, pictureT - craftsAt_s), after_s: pictureT - craftsAt_s })), turned_s, clock?.rate ?? 0) : craftsRead);
   // The craft visited, once its build is here, and where it is.
   const visited = $derived(visiting && isTrue && perM > 0 ? (crafts.find((c) => c.id === visiting && c.with === centreId && c.model) ?? null) : null);
   const beside = $derived(visited ? besideOf(visited, crafts) : null);
@@ -1440,7 +1447,7 @@
       : trueBand === "xray"
         ? "X-rays, in mapped colour: the star's corona on a log scale, brighter over its spots and flares. Worlds give off almost none, so they are dark."
         : trueBand === "infrared"
-          ? `Thermal infrared (10 µm), in mapped grey on a log scale ${THERMAL_DECADES} decades deep from the star: each body glows by its own temperature, the same over its whole disc (the Light panel's near-infrared recipes paint the flat chart).`
+          ? `Thermal infrared (10 µm), in mapped grey on a log scale ${THERMAL_DECADES} decades deep from the star: each body glows by its own temperature, the same over its whole disc; a ship by what its star, its world and any engine near by warm each side of it to, and a drive of light at its own wavelength (the Light panel's near-infrared recipes paint the flat chart).`
           : trueBand === "whole"
             ? `Each body as one brightness in this band, in mapped grey, from its own light here as the light model gives it (the starlight it reflects and its own glow), spread over its disc, on a log scale ${WHOLE_BODY_DECADES} decades deep from the brightest. A body drawn dark gives off almost none here; nothing is mapped across a disc yet.`
             : band !== "visible" && band !== "mag"
@@ -1826,7 +1833,7 @@
           lightClouds: [...[...pairLooks.hot, ...(trueBand === "visible" && !mag ? cometLooks.map((c) => comaSpot(c.coma.key, rel(c.coma.at), c.coma.radius, c.coma.rgb, c.coma.strength)) : [])].map((g) => spotCloud(g, pixel_sr)), ...(shell ? [shell] : [])],
           ground,
           light: lightFor(),
-          ...(trueBand === "visible" && !mag ? { builts: craftsDrawn() } : {}),
+          ...(craftsShow && !mag ? { builts: craftsDrawn() } : {}),
           // The shared finish (VP1). While the star draws its own glow (SG1's sprite) the eye's glare stays off, so
           // the star is not glared twice; the glow moves onto the finish when the star is drawn at its real brightness.
           finish: {
@@ -1871,7 +1878,16 @@
     // Lamps flash at their own rate while the clock runs, however fast it runs, and burn steady while it is stopped
     // (Alex, 26 Dec 2026). The picture's time is read so that they are drawn again as it moves on.
     const t_s = !reducedMotion() && clock && clock.rate > 0 && Number.isFinite(pictureT) ? pictureNow() / 1000 : null;
-    const things = here.flatMap((c) => craftDrawn(c, { eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: l, star_rad, albedo, lux: luxAt(b), t_s, turned_s }) ?? []);
+    // Beside its star the light comes from the thing at the centre, as strong as it is out there, and nothing else lights it.
+    const own = b.parent === null;
+    const luxOut = (r: Vec3) => starLuxAtTop(daylightFlux({ t_k: starK, r_m: b.radius_m!, d_m: Math.hypot(...r) }), starK);
+    // In infrared each is as warm as the light it takes in makes it, and its world's own heat is part of that.
+    const heatAt = (r: Vec3) => {
+      if (!hot || !star?.radius_m) return null;
+      const d_m = own ? Math.hypot(...r) : away;
+      return d_m > 0 ? { star_k: starK, full_w_m2: daylightFlux({ t_k: starK, r_m: star.radius_m, d_m }), world_w_m2: constant("sigma_SB") * (b.t_k ?? 0) ** 4 } : null;
+    };
+    const things = here.flatMap((c) => craftDrawn(c, { heat: heatAt(c.near.r_m), eye: cam.eye, per_m: perM, radius_m: b.radius_m!, sun: own ? null : l, star_rad, albedo, lux: own ? luxOut(c.near.r_m) : luxAt(b), t_s, turned_s }) ?? []);
     return { things, world: { rel: relOf(b.id), radius: centreR } };
   }
 
@@ -2228,6 +2244,7 @@
   data-tier={using}
   data-frame={centreId}
   data-visiting={visited?.id}
+  data-visiting-burn={visited?.burn?.throttle}
   data-visiting-spin={visited?.model?.pose?.spin?.rpm}
   data-visiting-sections={visited?.model?.pose?.sections.map((x) => sayNumber(x.rpm, 3)).join(" ") || undefined}
   data-visiting-turn={visited?.model?.pose?.spin || visited?.model?.pose?.sections.length ? turned_s : undefined}

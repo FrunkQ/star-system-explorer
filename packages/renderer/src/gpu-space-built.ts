@@ -17,6 +17,9 @@ import { sidesFor } from "./ship-mesh.ts";
 import { materialMaker, type MaterialMaker } from "./materials/gpu-material.ts";
 import { filledBy, shadowFit, type Filled } from "./shadow-fit.ts";
 import { tentShadow } from "./shadow-soft.ts";
+import { burners, burning, litMost } from "./drive-light.ts";
+import { BURNS_NEAR, burnLamps, driveLight, type BurnLamps, type DriveLight } from "./gpu-drive-light.ts";
+import { heatSkin, type BuiltHeat } from "./gpu-space-heat.ts";
 import { drawnShares, type SpaceLight, type SpaceModel } from "./space-built.ts";
 import { lampCandela, lampRgb } from "./lights.ts";
 import { beatAt, type ShipLamp } from "./running-lights.ts";
@@ -50,6 +53,10 @@ export interface GpuBuilt {
   tie?: string | undefined;
   /** The line it hangs on, from its own door to the other's, metres from its middle in its own build's frame. */
   line?: { from: V3; to: V3 } | undefined;
+  /** How hard its engines burn, as a share of their full thrust; absent or 0: it coasts (TV12). */
+  burn?: number | undefined;
+  /** In True's infrared: what it is warmed by. Absent: as the eye sees it. */
+  heat?: BuiltHeat | undefined;
 }
 
 /** How thick a line is drawn, metres: a real one is a few centimetres, and would not be seen. */
@@ -85,6 +92,10 @@ interface Held {
   per_m: { value: number };
   lamps: LampGlares;
   glow: HullLamp[];
+  /** Its own engines' light, and the lamps that put burning engines' light, its own and its neighbours', on its hull. */
+  drive: DriveLight;
+  heat: ReturnType<typeof heatSkin> | null;
+  burns: BurnLamps;
   geoms: BufferGeometry[];
   /** What turns by itself on it, by its section. */
   sections: Map<number, Group>;
@@ -106,7 +117,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
   const group = new Group();
   const held = new Map<string, Held>();
 
-  function make(model: SpaceModel): Held {
+  function make(model: SpaceModel, key: string, star_k: number | null): Held {
     const g = new Group();
     const per_m = uniform(1);
     const maker = materialMaker(new Library(...model.looks), { backend, white: STAR_LIGHT / Math.PI, per_m });
@@ -129,7 +140,10 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         const stood = model.pose?.moved.get(l.key);
         return { l, section: model.pose?.turnsWith.get(l.key), light, at: (stood ? lens.applyMatrix4(stood) : lens).toArray() as V3, cd, place };
       });
-    const own = lights([star, world, ...glow.map((x) => x.light)]);
+    const drive = driveLight(burners(model.placed, model.jets ?? [], model.pose), star_k);
+    const heat = star_k === null ? null : heatSkin();
+    const burns = burnLamps(BURNS_NEAR[backend]);
+    const own = lights([star, world, ...glow.map((x) => x.light), ...burns.lights]);
     const worn = dressFor(maker, { name: model.name, placed: model.placed, livery: model.livery });
     // One mesh to a material: a big works is hundreds of parts in a dozen paints.
     const by = new Map<string, { f: Finish; paint: string | undefined; section?: number | undefined; coat: Coat | null; geoms: BufferGeometry[] }>();
@@ -180,7 +194,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       if (!one) continue;
       geoms.push(one);
       const plain = finishOf(maker, model.skin, f, paint);
-      const m = (coat ? maker.make(coat.m, { side: "double", ...worn.painted(coat.cover) }) : maker.make(plain.m, { side: plain.side })).material;
+      const m = heat?.material ?? (coat ? maker.make(coat.m, { side: "double", ...worn.painted(coat.cover) }) : maker.make(plain.m, { side: plain.side })).material;
       m.lightsNode = own;
       m.shadowSide = DoubleSide;
       const mesh = new Mesh(one, m);
@@ -195,7 +209,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     const lineOf = () => {
       const rod = new CylinderGeometry(1, 1, 1, 8, 1, true);
       geoms.push(rod);
-      const m = maker.make(finishOf(maker, model.skin, "spine", undefined).m, { side: "double" }).material;
+      const m = heat?.material ?? maker.make(finishOf(maker, model.skin, "spine", undefined).m, { side: "double" }).material;
       m.lightsNode = own;
       const mesh = new Mesh(rod, m);
       mesh.frustumCulled = false;
@@ -203,12 +217,14 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       g.add(mesh);
       return mesh;
     };
-    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, geoms, worn, filled: filledBy(model.boxes, model.radius_m), sections, line: null, lineOf };
+    return { key, group: g, maker, star, world, per_m, lamps, glow, drive, heat, burns, geoms, worn, filled: filledBy(model.boxes, model.radius_m), sections, line: null, lineOf };
   }
   const drop = (h: Held) => {
     h.maker.dispose();
     h.worn.dispose();
     h.lamps.dispose();
+    h.drive.dispose();
+    h.heat?.material.dispose();
     h.star.dispose();
     for (const x of h.geoms) x.dispose();
   };
@@ -221,17 +237,23 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       const ids = new Set(things.map((t) => t.id));
       for (const [id, h] of held) if (!ids.has(id)) (drop(h), held.delete(id));
       let drawn = 0;
+      const lit = burning(things, things.some((t) => t.heat) ? "heat" : "eye");
       const shares = drawnShares(things.map((t) => ({ rel: t.rel, radius: t.model.radius_m * t.per_m, tie: t.tie })), near, world);
       for (const [i, t] of things.entries()) {
         const r = t.model.radius_m * t.per_m;
         const d = Math.hypot(...t.rel);
-        // Under a pixel or two across it is its mark, and its shapes would only shimmer.
-        if (!(d > 0) || ((2 * r) / d) * px_per_rad < 1.5) continue;
+        // Under a pixel or two across it is its mark, and its shapes would only shimmer; its engines still show while they burn.
+        const small = ((2 * r) / d) * px_per_rad < 1.5;
+        if (!(d > 0) || (small && !(t.burn! > 0 && t.model.jets?.length))) continue;
         const k = shares[i] ?? null;
         if (k === null) continue;
         let h = held.get(t.id);
-        if (h && h.key !== t.model.key) (drop(h), (h = undefined));
-        if (!h) held.set(t.id, (h = make(t.model)));
+        const key = `${t.model.key}|${t.heat?.star_k ?? ""}`;
+        if (h && h.key !== key) (drop(h), (h = undefined));
+        if (!h) held.set(t.id, (h = make(t.model, key, t.heat?.star_k ?? null)));
+        if (t.heat) h.heat?.set(t.heat);
+        // One lux, or one watt a square metre, in the picture's light.
+        const unit = t.heat ? (t.heat.full_w_m2 > 0 ? STAR_LIGHT / t.heat.full_w_m2 : 0) : t.lux > 0 ? STAR_LIGHT / t.lux : 0;
         const per = t.per_m * k;
         const [x, y, z] = t.axes;
         at.set(t.rel[0] * k, t.rel[1] * k, t.rel[2] * k);
@@ -284,7 +306,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
           g.place.value.applyMatrix4(stand);
           g.light.position.copy(g.place.value);
           g.light.updateMatrixWorld();
-          g.cd.value = t.lux > 0 && beatAt(g.l, t.t_s).on ? (STAR_LIGHT * lampCandela(g.l)) / t.lux : 0;
+          g.cd.value = !t.heat && t.lux > 0 && beatAt(g.l, t.t_s).on ? (STAR_LIGHT * lampCandela(g.l)) / t.lux : 0;
         }
         h.lamps.beat(t.t_s);
         h.lamps.place(camera, (key) => {
@@ -294,7 +316,13 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
           if (c) lamp.multiply(c);
           return m ? lamp.multiply(m) : lamp;
         });
-        group.add(h.group, h.lamps.group);
+        const burn = t.burn ?? 0;
+        h.drive.place(camera, { throttle: burn, stand, per_m: per, away_m: d / t.per_m, lux: t.lux, star: t.light.star, sun: t.sun, px_per_rad });
+        h.burns.set(litMost(lit, t).map((l) => ({ lamp: l.lamp, at: new Vector3(...l.at).multiplyScalar(k), out: new Vector3(...l.out) })), per, unit);
+        h.group.visible = !small;
+        // Its lamps are cold lights, and give next to none of this.
+        h.lamps.group.visible = !small && !t.heat;
+        group.add(h.group, h.lamps.group, h.drive.group);
         drawn++;
       }
       renderer.shadowMap.enabled = drawn > 0 || renderer.shadowMap.enabled;

@@ -104,7 +104,10 @@ function flatSides(b: Builder, n: number, t0: number, t1: number, r0: number, r1
   }
 }
 
-/** A body between two outlines (Piece.prism), each wall flat with its own normal, closed at both ends. */
+/** A hollow body's inside wall, as a share of its outside's width. */
+const INSIDE = 0.985;
+
+/** A body between two outlines (Piece.prism), each wall flat with its own normal, closed at both ends unless it is hollow. */
 function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: number): void {
   const n = o.foot.length;
   const at = (x: number, q: readonly number[]): [number, number, number] => [x, p.y + q[0]!, p.z + q[1]!];
@@ -149,8 +152,15 @@ function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: 
     const [ua, uc, ue, ud]: [Lie, Lie, Lie, Lie] = round ? [[0, run], [0, run + wide], [p.x1 - p.x0, run + wide], [p.x1 - p.x0, run]] : [lie(a), lie(c), lie(e), lie(d)];
     const v = [vert(a, o.skin?.foot[i] ?? m0, ...ua), vert(c, o.skin?.foot[k] ?? m1, ...uc), vert(e, o.skin?.head[k] ?? m1, ...ue), vert(d, o.skin?.head[i] ?? m0, ...ud)];
     b.i.push(v[0]!, v[1]!, v[2]!, v[0]!, v[2]!, v[3]!);
+    if (p.hollow) {
+      const within = (q: [number, number, number]): [number, number, number] => [q[0], p.y + (q[1] - p.y) * INSIDE, p.z + (q[2] - p.z) * INSIDE];
+      const back = (m: readonly number[]) => m.map((x) => -x);
+      const w = [vert(within(a), back(m0), 0, run), vert(within(c), back(m1), 0, run + wide), vert(within(e), back(m1), p.x1 - p.x0, run + wide), vert(within(d), back(m0), p.x1 - p.x0, run)];
+      b.i.push(w[0]!, w[2]!, w[1]!, w[0]!, w[3]!, w[2]!);
+    }
     run += wide;
   }
+  if (p.hollow) return;
   for (const [x, ring, nx] of [[p.x0, o.foot, -1], [p.x1, o.head, 1]] as const) {
     const ends = p.band ?? o.skin;
     if (ends && !(nx < 0 ? ends.lid0 : ends.lid1)) continue;

@@ -40,6 +40,8 @@ pub const FAMILIES: &[&str] = &[
     "gas",
     "range",
     "fog",
+    // The light of a ship's engines (TV12).
+    "jet",
     "glow",
     "outflow",
     "composition",

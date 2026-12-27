@@ -126,6 +126,12 @@ export interface PartSolid {
   stations: { at: number; corners: [number, number][] }[];
 }
 
+/** A flat-sided engine's nozzle: the body whose mouth is at the part's stern and narrows ahead of it. None where the part has no such body. */
+export function nozzleOf(solids?: readonly PartSolid[] | null): PartSolid | null {
+  const wide = (s: { corners: readonly [number, number][] }) => Math.max(...s.corners.map((c) => Math.hypot(...c)));
+  return solids?.find((b) => b.stations[0]!.at === 0 && wide(b.stations[b.stations.length - 1]!) < wide(b.stations[0]!)) ?? null;
+}
+
 /** A flat-sided body's volume and outer area, as the kernel works them (build.rs `solid_size`). */
 function solidSize(b: PartSolid, length_m: number, radius_m: number): [number, number] {
   const area = (c: readonly [number, number][]) => (0.5 * c.reduce((a, p, i) => a + p[0] * c[(i + 1) % c.length]![1] - c[(i + 1) % c.length]![0] * p[1], 0)) * radius_m * radius_m;
@@ -237,6 +243,8 @@ export interface Part {
   looks?: Record<string, Record<string, unknown>>;
   check?: "unverified";
   size_src?: string;
+  /** Whether its bell is kept cool by its own fuel or a lining, so it does not glow (TV12). Unsaid, one that burns its fuel is cooled. */
+  cooled?: boolean;
   energy_from?: string;
   /** A stage's engine, by part id. */
   engine?: string;
