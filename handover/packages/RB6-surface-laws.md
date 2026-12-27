@@ -59,19 +59,19 @@ real survey says it ran (`survey_tests.rs::every_fixture_surveys` holds the two 
 
 ## Speed
 
-In the browser's kernel in Node, best of two runs taken turn about with the old kernel, seconds before and after:
+In the browser's kernel in Node, best of two runs taken turn about with the old kernel, seconds before and after, with the
+formation work's faster runner:
 
 | World | Map tiles | Landmarks | Ground close up |
 |---|---|---|---|
-| Mars | 3.9, 4.5 | 1.3, 1.5 | 1.8, 2.8 |
-| Io | 1.1, 1.4 | 0.35, 0.33 | 0.48, 0.62 |
-| Titan | 1.4, 1.6 | 0.30, 0.32 | 0.42, 0.59 |
-| Moon | 2.1, 1.9 | 1.2, 1.2 | 0.63, 0.69 |
-| Venus | 2.0, 2.3 | 0.30, 0.28 | 0.66, 0.93 |
-| Earth | 2.4, 2.6 | 1.2, 1.4 | 1.5, 1.7 |
+| Mars | 3.90, 4.01 | 1.57, 1.45 | 1.79, 1.84 |
+| Io | 1.24, 1.26 | 0.31, 0.34 | 0.47, 0.54 |
+| Titan | 1.37, 1.33 | 0.32, 0.33 | 0.44, 0.48 |
+| Venus | 2.00, 2.00 | 0.29, 0.29 | 0.66, 0.65 |
 
-About 15% more in all. Nearly all of it is the search for each crater's date, which asks `sse.crater.moon_count` some 50
-times a crater with only the date changing: the case the formation work's `Law::fixed` is for. Use it here once it is on main.
+About 1% more in all. Before that runner it was 15%, and 55% for Mars close up: the search for each crater's date asks how
+many craters the Moon's clock gives some 50 times a crater with only the date changing. `Law::fixed` works the rest out once
+(`laws.rs`: `Fixed`), which is the thing to reach for in any loop like it.
 
 Two repeat asks went, with no answer changed: the renewals of the ground in each span of a world's past are worked out once
 for the world and not once for each crater, and the search for a crater's date stops when no number is left between its ends.

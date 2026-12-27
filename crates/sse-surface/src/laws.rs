@@ -3,7 +3,8 @@
 //! and names their answers, so an edit to a block reaches the ground.
 
 use crate::impacts::ImpactSettings;
-use sse_physics::Law;
+use sse_physics::{FixedLaw, Law};
+use std::sync::Arc;
 
 /// A block held for a loop. The base pack carries every block named here, so
 /// a missing one is a fault in the build, not in anyone's physics.
@@ -32,14 +33,48 @@ pub(crate) fn run(id: &str, x: &[f64]) -> f64 {
     ask(&held(id), x)
 }
 
+/// A held block with the inputs a loop never changes fixed, one answer a time.
+#[derive(Clone)]
+pub(crate) struct Fixed(Arc<FixedLaw>);
+
+impl Fixed {
+    fn new(id: &str, inputs: &[Option<f64>]) -> Self {
+        let law = held(id).fixed(inputs);
+        Fixed(Arc::new(law.unwrap_or_else(|e| panic!("{e}"))))
+    }
+
+    /// Its answer at the inputs left free, in port order (0 where the block
+    /// refuses them, as [`ask`]).
+    pub(crate) fn ask(&self, free: &[f64]) -> f64 {
+        let mut out = [0.0];
+        match self.0.run_into(free, &mut out) {
+            Ok(()) => out[0],
+            Err(_) => 0.0,
+        }
+    }
+}
+
+impl std::fmt::Debug for Fixed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Fixed")
+    }
+}
+
+/// N(>1 km) per km² a burst has made by a date in Myr: when it starts, all it
+/// makes and how fast it fades are the burst's own.
+pub(crate) fn burst_count(start: f64, total: f64, efold: f64) -> Fixed {
+    let x = [None, Some(start), Some(total), Some(efold)];
+    Fixed::new("sse.crater.burst_count", &x)
+}
+
 /// The laws every crater draw asks, held together. They belong to the
 /// physics they were taken under, as the crater field that keeps them does
 /// (its cache is named by that physics).
 #[derive(Clone, Debug)]
 pub(crate) struct CraterLaws {
-    pub(crate) moon: Law,
-    size: Law,
-    burst: Law,
+    /// The Moon's N(>1 km) per km² by a date, Gyr.
+    pub(crate) moon: Fixed,
+    size: Fixed,
     saturation: Law,
     survivor: Law,
     draw: Law,
@@ -52,11 +87,14 @@ pub(crate) struct CraterLaws {
 }
 
 impl CraterLaws {
-    pub(crate) fn take() -> Self {
+    pub(crate) fn take(s: &ImpactSettings) -> Self {
+        let (small, large) = (Some(s.sfd_slope_small), Some(s.sfd_slope_large));
         CraterLaws {
-            moon: held("sse.crater.moon_count"),
-            size: held("sse.crater.size_law"),
-            burst: held("sse.crater.burst_count"),
+            moon: Fixed::new("sse.crater.moon_count", &s.moon_clock()),
+            size: Fixed::new(
+                "sse.crater.size_law",
+                &[None, small, large, Some(s.sfd_break_km)],
+            ),
             saturation: held("sse.crater.saturation"),
             survivor: held("sse.chance.survivor_time"),
             draw: held("sse.chance.power_law_size"),
@@ -70,14 +108,8 @@ impl CraterLaws {
     }
 
     /// N(>D) / N(>1 km) of what is made.
-    pub(crate) fn size_law(&self, s: &ImpactSettings, d_km: f64) -> f64 {
-        let x = [d_km, s.sfd_slope_small, s.sfd_slope_large, s.sfd_break_km];
-        ask(&self.size, &x)
-    }
-
-    /// N(>1 km) per km² a burst has made by `t` Myr.
-    pub(crate) fn burst_count(&self, t: f64, start: f64, total: f64, efold: f64) -> f64 {
-        ask(&self.burst, &[t, start, total, efold])
+    pub(crate) fn size_law(&self, d_km: f64) -> f64 {
+        self.size.ask(&[d_km])
     }
 
     /// Crowded ground's (kept, spared, fill) for `made` craters per km² at

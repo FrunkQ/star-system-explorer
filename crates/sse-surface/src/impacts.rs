@@ -497,8 +497,9 @@ pub struct CraterField {
     g: f64,
     gscale: f64,
     flux: f64,
-    /// (t_myr, N(>1 km) per km² on this world, efold, event).
-    spikes: Vec<(f64, f64, f64, String)>,
+    /// Each burst's N(>1 km) per km² on this world by a date in Myr, and the
+    /// event that sent it.
+    spikes: Vec<(crate::laws::Fixed, String)>,
     t_from: f64,
     epoch: f64,
     atm_cut_km: f64,
@@ -582,11 +583,19 @@ pub fn shield_height(sh: &Shield, v: [f64; 3], radius_km: f64) -> f64 {
     profiles::shield(r, sh.height_m)
 }
 
+impl ImpactSettings {
+    /// What `sse.crater.moon_count` takes, its date left free.
+    pub(crate) fn moon_clock(&self) -> [Option<f64>; 5] {
+        let s = self;
+        let set = [s.chron_a, s.chron_b, s.chron_c, s.chron_ref_gyr].map(Some);
+        [None, set[0], set[1], set[2], set[3]]
+    }
+}
+
 impl CraterLaws {
     /// The Moon's N(>1 km) per km², from its making to `t` Myr.
-    pub(crate) fn moon_count(&self, s: &ImpactSettings, t: f64) -> f64 {
-        let x = [t / 1000.0, s.chron_a, s.chron_b, s.chron_c, s.chron_ref_gyr];
-        crate::laws::ask(&self.moon, &x)
+    fn moon_count(&self, t: f64) -> f64 {
+        self.moon.ask(&[t / 1000.0])
     }
 }
 
@@ -617,27 +626,19 @@ impl CraterField {
     /// the size law and the count at the start are worked out once.
     fn production_from(&self, d_km: f64, t0: f64) -> impl Fn(f64) -> f64 + '_ {
         let l = &self.laws;
-        let (here, burst) = (
-            l.size_law(&self.s, d_km * self.gscale),
-            l.size_law(&self.s, d_km),
-        );
-        let start = l.moon_count(&self.s, t0);
-        let before: Vec<f64> = self.spikes.iter().map(|x| self.spike_by(x, t0)).collect();
+        let (here, burst) = (l.size_law(d_km * self.gscale), l.size_law(d_km));
+        let start = l.moon_count(t0);
+        let before: Vec<f64> = self.spikes.iter().map(|x| x.0.ask(&[t0])).collect();
         move |t1| {
-            let bg = self.flux * (l.moon_count(&self.s, t1) - start) * here;
+            let bg = self.flux * (l.moon_count(t1) - start) * here;
             let sp: f64 = self
                 .spikes
                 .iter()
                 .zip(&before)
-                .map(|(x, b)| self.spike_by(x, t1) - b)
+                .map(|(x, b)| x.0.ask(&[t1]) - b)
                 .sum();
             bg + sp * burst
         }
-    }
-
-    /// Spike part of N(>1 km) by a date, one spike.
-    fn spike_by(&self, sp: &(f64, f64, f64, String), t: f64) -> f64 {
-        self.laws.burst_count(t, sp.0, sp.1, sp.2)
     }
 
     /// What the ground shows of the craters at least `d_km` across it took.
@@ -707,11 +708,11 @@ impl CraterField {
     fn attribution(&self, t: f64, u: f64) -> Option<usize> {
         let dt = 0.5;
         let (a, b) = ((t - dt).max(0.0), t + dt);
-        let bg = self.flux * (self.laws.moon_count(&self.s, b) - self.laws.moon_count(&self.s, a));
+        let bg = self.flux * (self.laws.moon_count(b) - self.laws.moon_count(a));
         let sp: Vec<f64> = self
             .spikes
             .iter()
-            .map(|x| self.spike_by(x, b) - self.spike_by(x, a))
+            .map(|x| x.0.ask(&[b]) - x.0.ask(&[a]))
             .collect();
         let total = bg + sp.iter().sum::<f64>();
         if total <= 0.0 {
@@ -819,7 +820,7 @@ impl CraterField {
         let (lat, lon) = sphere::lat_lon(v);
         let by = match self.attribution(t, u_attr) {
             None => "the declining background bombardment (lunar-type chronology)".to_string(),
-            Some(k) => format!("a bombardment spike from {}", self.spikes[k].3),
+            Some(k) => format!("a bombardment spike from {}", self.spikes[k].1),
         };
         let mut cause = format!(
             "Impact {:.2} Gyr ago from {by}. {:.0} km across under {:.2} m/s² gravity, so {}. ",
@@ -1143,7 +1144,8 @@ pub fn impacts(
                 is.impactor_max_km,
             ];
             let n = run("sse.crater.burst_total", &x);
-            (sp.t_myr, n / area_km2, sp.efold_myr, sp.event.clone())
+            let made = crate::laws::burst_count(sp.t_myr, n / area_km2, sp.efold_myr);
+            (made, sp.event.clone())
         })
         .collect();
     let pressure = inputs.pressure_bar.max(0.0);
@@ -1179,7 +1181,7 @@ pub fn impacts(
         crust,
         plains: vec![],
         plains_cut: vec![],
-        laws: CraterLaws::take(),
+        laws: CraterLaws::take(is),
     };
     field.span_renewals = (0..field.spans.len())
         .map(|i| field.renewals_in(i, f64::NEG_INFINITY))
