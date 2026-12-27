@@ -4,7 +4,7 @@
 // run on. No drop is simulated: how fast, how thick, how slanted and how high it splashes is the kernel's, where each
 // streak is drawn is the shader's.
 import type { FlashAsk, PlaceWeather } from "../../ui-contract/src/index.ts";
-import { skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
+import { meanG, skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
 import { patchMean, type CloudPatch } from "./ground-cloud-patch.ts";
 
 /** The cloud over the site as one deck: heights in the site's frame, metres. */
@@ -120,11 +120,96 @@ export function lightAt(ga: GroundAir, sun_z: number, z_m: number): [number, num
   return [T[0]! * level + E[0]!, T[1]! * level + E[1]!, T[2]! * level + E[2]!];
 }
 
-/** The light that reaches the deck's top over what the ground would have under an open sky, in green, `stars` on both. */
+/** Looks a table of the sky under a deck holds, from level to straight up. */
+export const UNDER_N = 64;
+
+/**
+ * The air between the ground and the deck (HZ2). A deck was drawn as if nothing lay in front of it and the ground were
+ * lit straight from its underside, so Venus's was plain white through forty kilometres of her air. Everything per unit
+ * light on level ground at the deck's top, red green blue.
+ */
+export interface UnderDeck {
+  /** Light coming down out of the deck's underside: what soaks through, and what the air under it sends up and gets back. */
+  base: [number, number, number];
+  /** Light on level ground below. */
+  ground: [number, number, number];
+  /** What the air at the eye glows with, for a look that meets the ground: times what that air hides. */
+  here: [number, number, number];
+  /** For looks up from the eye, the entry at sqrt(d.z) (0 to UNDER_N - 1): what the air lets through of the deck, and its own glow. */
+  through: Float32Array;
+  glow: Float32Array;
+}
+
+/**
+ * Two streams (Eddington) through that air in closed form, as air-luts.ts `deepLight` solves the open sky: the gas and
+ * haze of `ga` thin with one scale height, so one share of scattering holds all the way down. The deck above lets
+ * `cloudLetsThrough` in and sends the rest of what comes up back down; the ground sends nothing back, as there.
+ */
+export function airUnderDeck(ga: GroundAir, deck: CloudDeck, eye_z: number): UnderDeck {
+  const { beta, absorb, haze, scale_height } = ga.shape;
+  const H = scale_height * ga.radius_m;
+  const ground_z = Math.max(0, deck.base_m - deck.lift_m);
+  const base_z = Math.max(ground_z, deck.base_m);
+  const eye = Math.min(base_z, Math.max(ground_z, eye_z));
+  const gas = (lo: number, hi: number) => scale_height * (Math.exp(-lo / H) - Math.exp(-hi / H));
+  const soaks = cloudLetsThrough(deck.optical_depth);
+  // A level look leaves a curved air after sqrt(pi R H / 2), not never.
+  const level = (2 * H) / (Math.PI * ga.radius_m);
+  const out: UnderDeck = { base: [0, 0, 0], ground: [0, 0, 0], here: [0, 0, 0], through: new Float32Array(UNDER_N * 3), glow: new Float32Array(UNDER_N * 3) };
+  const steps = 24;
+  for (let c = 0; c < 3; c++) {
+    // The haze's forward share counted as not scattered at all, as in air-luts.ts.
+    const hz = haze && haze.tau > 0 ? haze.tau / scale_height : 0;
+    const g = haze?.phase ? meanG(haze.phase, c) : (haze?.g ?? 0);
+    const w = haze?.albedo[c] ?? 1;
+    const scat = beta[c]! + hz * w * (1 - g);
+    // Wavelength by wavelength where the gas absorbs in bands, for a deep air lets light through between them.
+    const bands = ga.shape.absorb_bands?.[c] ?? [absorb?.[c] ?? 0];
+    for (const band of bands) {
+      const n = 1 / bands.length;
+      const ext = beta[c]! + band + hz * (1 - w * g);
+      const all = ext * gas(ground_z, base_z);
+      const share = ext > 0 ? scat / ext : 1;
+      const k = Math.sqrt(3 * Math.max(0, 1 - share));
+      // The mean light J and its rise, at a depth t up from the ground, over e^(k all) so a deep air stays in range.
+      const at = (t: number): [number, number] => {
+        if (k < 1e-6) return [1 + 1.5 * t, 1.5];
+        const [p, m] = [Math.exp(k * (t - all)) / 2, Math.exp(-k * (t + all)) / 2];
+        return [p + m + (1.5 * (p - m)) / k, k * (p - m) + 1.5 * (p + m)];
+      };
+      const flow = (t: number, down: 1 | -1) => ((j) => Math.PI * j[0] + (down * 2 * Math.PI * j[1]) / 3)(at(t));
+      const J0 = soaks / (flow(all, 1) - (1 - soaks) * flow(all, -1));
+      out.base[c]! += n * J0 * flow(all, 1);
+      out.ground[c]! += n * J0 * flow(0, 1);
+      const from = ext * gas(ground_z, eye);
+      out.here[c]! += n * share * J0 * at(from)[0];
+      for (let i = 0; i < UNDER_N; i++) {
+        const mu = Math.hypot((i / (UNDER_N - 1)) ** 2, Math.sqrt(level));
+        let through = 1;
+        let glow = 0;
+        for (let s = 0; s < steps; s++) {
+          // Steps crowd toward the eye, where a deep air's light comes from.
+          const [a, b] = [(s / steps) ** 2, ((s + 1) / steps) ** 2].map((x) => x * (all - from)) as [number, number];
+          const past = Math.exp(-(b - a) / mu);
+          glow += through * (1 - past) * share * J0 * at(from + (a + b) / 2)[0];
+          through *= past;
+        }
+        out.through[i * 3 + c]! += n * through;
+        out.glow[i * 3 + c]! += n * glow;
+      }
+    }
+  }
+  return out;
+}
+
+/** The light on the ground under the deck over what the cloud alone would let onto it from its top, in green. */
+const airTakes = (ga: GroundAir, d: CloudDeck): number => airUnderDeck(ga, d, 0).ground[1] / cloudLetsThrough(d.optical_depth);
+
+/** The light that reaches the deck's top, less what the air under the deck takes of it, over what the ground would have under an open sky, in green, `stars` on both. */
 export function topOverClear(ga: GroundAir, w: GroundWeather | null, sun_z: number, eye_z: number, stars: number): number {
   if (!w?.deck) return 1;
   const clear = lightAt(ga, sun_z, Math.max(0, eye_z))[1] + stars;
-  return clear > 0 ? (lightAt(ga, sun_z, Math.max(0, eye_z, w.deck.top_m))[1] + stars) / clear : 1;
+  return clear > 0 ? ((lightAt(ga, sun_z, Math.max(0, eye_z, w.deck.top_m))[1] + stars) * airTakes(ga, w.deck)) / clear : 1;
 }
 
 /** The light that ground glowing by its own heat adds over it, over what a clear sky gives the ground, in green. */
@@ -151,11 +236,14 @@ export function deckSeen(ga: GroundAir, w: GroundWeather | null, sun_z: number, 
   const share = 1 - deck.cover + deck.cover * soaks * topOverClear(ga, w, sun_z, eye_z, stars) + glowOver(ga, glow, sun_z, eye_z, stars);
   const top = (day * (1 - soaks)) / Math.PI;
   const hides = (through: number, dz: number) => deck.cover * (1 - Math.exp((-deck.optical_depth * through) / Math.max(0.02, Math.abs(dz))));
+  const air = airUnderDeck(ga, deck, eye_z);
   return (d) => {
     const dz = d[2]!;
     if (dz < 0) return { hides: hides(risen, dz), L: top / WHITE_GIVEN };
     // Three times as bright overhead as at the horizon (Moon and Spencer 1942).
-    return { hides: hides(1 - risen, dz), L: ((day * soaks * 9 * (2 * dz + 1)) / (21 * Math.PI) + glow * (1 - soaks)) / (share * WHITE_GIVEN) };
+    const i = Math.round(Math.sqrt(Math.min(1, dz)) * (UNDER_N - 1)) * 3 + 1;
+    const seen = (air.base[1] * air.through[i]! * 9 * (2 * dz + 1)) / (21 * Math.PI) + air.glow[i]!;
+    return { hides: hides(1 - risen, dz), L: (day * seen + glow * (1 - soaks) * air.through[i]!) / (share * WHITE_GIVEN) };
   };
 }
 

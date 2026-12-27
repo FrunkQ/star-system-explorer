@@ -1,7 +1,7 @@
 // Public surface of the client API. Shells and views import from here only.
 // Deliberately absent: the kernel client and any kernel request shape.
 export type { Json } from "./json.ts";
-export { YEAR_S, INTENT_KINDS, checkIntent, factOfSceneField, yearsToSeconds, secondsToYears } from "./intent.ts";
+export { YEAR_S, INTENT_KINDS, checkIntent, factOfSceneField, yearsToSeconds, secondsToYears, secondsNotAfter } from "./intent.ts";
 export type { Intent, IntentKind, IntentSchema } from "./intent.ts";
 export { SHARED_WRITE_OPS, LOCAL_WRITE_OPS, OPENING_OPS, WRITE_WHEN_APPLIED, doorFor, type Door, type WriteOp } from "./writes.ts";
 export { MADE_KINDS, MADE_PREFIX, madeKey, forgetMade, readMade, writeMade, allMade, takeMade, onMade, keepComposed, handedOver, type Made, type MadeKind } from "./made.ts";
@@ -100,6 +100,7 @@ export * from "./local-map.ts";
 export * from "./chart-labels.ts";
 export * from "./overlay.ts";
 export * from "./placed-lights.ts";
+export * from "./groundworks.ts";
 export { areaShares, areasFromHoldings, insideRings, itemArea, letterArea, nearestWithin, parsecs, ringArea, traceRings, type AreasAsk } from "./areas.ts";
 export * from "./landing.ts";
 export * from "./points-of-interest.ts";

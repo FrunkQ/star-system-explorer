@@ -740,7 +740,7 @@ crates/sse-surface/src/rivers.rs::style
 crates/sse-surface/src/rivers.rs::unit
 crates/sse-surface/src/site.rs::from_lat_lon
 crates/sse-surface/src/site.rs::offset
-crates/sse-surface/src/site.rs::site
+crates/sse-surface/src/site.rs::site_over
 crates/sse-surface/src/sketch.rs::at
 crates/sse-surface/src/sketch.rs::bands_at
 crates/sse-surface/src/sketch.rs::field
@@ -943,21 +943,26 @@ crates/sse-cosmos/src/web_route.rs plumbing 3
 crates/sse-formation/src/disc.rs plumbing 1
 crates/sse-formation/src/violent.rs plumbing 1
 crates/sse-kernel/src/cosmos.rs plumbing 6
+crates/sse-kernel/src/dams.rs plumbing 1 grew 2026-12-27: a direction as a latitude and longitude
 crates/sse-kernel/src/features.rs plumbing 3
 crates/sse-kernel/src/galaxy_light.rs plumbing 10
 crates/sse-kernel/src/living.rs plumbing 1
 crates/sse-kernel/src/survey.rs plumbing 1
 crates/sse-nav/src/build.rs plumbing 1
 crates/sse-nav/src/descent.rs plumbing 1
+crates/sse-record/src/groundlay.rs plumbing 4 grew 2026-12-27: geometry of a dug or filled shape: a unit vector, a place as a direction, the cap round a line, the distance to it
 crates/sse-sky/src/glow.rs plumbing 1
+crates/sse-surface/src/atlas.rs plumbing 1 grew 2026-12-27: picks the swells a cell can hold and hands the land to the river valleys
 crates/sse-surface/src/caves.rs plumbing 1
 crates/sse-surface/src/climate.rs plumbing 1
 crates/sse-surface/src/climate_map.rs plumbing 4
 crates/sse-surface/src/core.rs plumbing 1
+crates/sse-surface/src/dam.rs plumbing 13 grew 2026-12-27: geometry on a flat sheet, and the lake filled cell by cell, lowest ground first; the dam's law is block sse.surface.dam_lake
 crates/sse-surface/src/ice_ground.rs plumbing 1
 crates/sse-surface/src/landforms.rs plumbing 3
 crates/sse-surface/src/rocks.rs plumbing 1
 crates/sse-surface/src/streaks.rs plumbing 1
+crates/sse-surface/src/valleys.rs plumbing 5 grew 2026-12-27: walks the channels and turns the cross-section between the numbers block sse.surface.river_valley gives
 crates/sse-surface/src/weathering.rs plumbing 1
 crates/sse-time/src/pair.rs plumbing 4
 crates/sse-weather/src/aloft.rs plumbing 4 grew 2026-12-26: a base afloat (PR 1367): steps up the air column, reads between its steps, halves a span, adds up a height; the laws are blocks
