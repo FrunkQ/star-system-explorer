@@ -725,7 +725,6 @@ crates/sse-time/src/earth.rs::rot2
 crates/sse-time/src/earth.rs::rot3
 crates/sse-time/src/epoch.rs::closest_pair
 crates/sse-time/src/epoch.rs::collapse
-crates/sse-time/src/epoch.rs::run_with
 crates/sse-time/src/epoch.rs::schedule
 crates/sse-time/src/epoch.rs::window
 crates/sse-time/src/flow.rs::accel

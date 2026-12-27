@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| GD2-plants-heat. `packs/base-life/pack.json` `life_living.most_ground_k`, `crates/sse-kernel/src/living.rs` | Nothing grows once the ground's mean passes 324 K, on every world, whatever its life is made of; carbon dioxide running short as rock weathers faster is not counted | 324 K is the top of the range at which leaves measured on Earth stop working | Each lineage's own limit, by its chemistry, and the air's carbon dioxide drawn down until plants starve | stand-in; it sets how late the plants go in a look ahead, never what stands today |

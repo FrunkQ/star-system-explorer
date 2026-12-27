@@ -67,9 +67,24 @@ fn a_rock_key_names_one_cell_and_the_sample_under_it() {
     let c = RockCell::of([1, 13, 4 * 300 + 1, 4 * 20], 3, 256).expect("a cell");
     assert_eq!((c.class, c.tile.x, c.tile.y), (2, 1, 0));
     assert_eq!(c.sample, 20 * 256 + (300 - 256));
-    // Two cells on is nearer the next sample (halves round up).
+    // Two cells on the middle is nearer the next sample, but this cell looks
+    // two back and one up (the renderer's test pins the same: cellAside).
     let next = RockCell::of([1, 13, 4 * 300 + 2, 4 * 20], 3, 256).expect("a cell");
-    assert_eq!(next.sample, 20 * 256 + (301 - 256));
+    assert_eq!(next.sample, 20 * 256 + (300 - 256));
+    // Between two samples' middles the cells turn evenly from one to the other.
+    let level = 11 + 6;
+    let at = |i: u32| {
+        (0..400u32)
+            .filter(|j| {
+                let c = RockCell::of([1, level, i, 9000 + j], 3, 256).expect("a cell");
+                c.sample as u32 % 256 == 301 - 256
+            })
+            .count() as f64
+            / 400.0
+    };
+    let shares = [at(64 * 300), at(64 * 300 + 32), at(64 * 301)];
+    assert!(shares[0] < 0.03 && shares[2] > 0.97, "{shares:?}");
+    assert!((shares[1] - 0.5).abs() < 0.08, "{shares:?}");
     for bad in [
         [6, 13, 0, 0],
         [1, 10, 0, 0],
