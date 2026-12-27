@@ -7,6 +7,8 @@ import { mix32, low32, seedOf, unit24 } from "../src/place-noise.ts";
 import { GroundClipmap, GROUND_MARCH, rockRoundness, type ClipmapSetup } from "../src/ground-clipmap.ts";
 import { cellAside, CELL_HI, CELL_LO, ROCK_MIN_M, ROCK_SALT, coveredShare, golombekQ, rockAt, rockProfile, rockShareAbove, rocksIn, rocksPerCell, stampWeight, type RockGround } from "../src/ground-rocks.ts";
 import type { GroundCharacterTile } from "../src/ground-landforms.ts";
+import type { InstancedMesh } from "three";
+import { createRocksGpu } from "../src/gpu-rocks.ts";
 import { NONE16 } from "../src/ground-landforms.ts";
 import { faceOf, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { siteFrame } from "../src/surface-patch.ts";
@@ -194,4 +196,30 @@ test("the kernel's character read coarser than the tiles (as Land reads it) stil
   assert.ok(c.rockShare.every((x) => Math.abs(x - 0.2) < 1e-6), `every node has the kernel share: ${[...new Set(c.rockShare)]}`);
   assert.ok(c.hurstPct.every((x) => x === 80));
   assert.ok(c.rocksNear(0, 0, 100).length > 0);
+});
+
+test("rocks are placed over frames, the old ones kept until the new are ready, and end at the same rocks", () => {
+  const s = setup();
+  const c = new GroundClipmap({ ...s, character: rocky(s, 250, 200) });
+  c.update(0, 0);
+  const cap = 400;
+  const none = {} as never;
+  const gpu = createRocksGpu(none, cap, none, none);
+  const eye: [number, number, number] = [0, 0, c.heightAt(0, 0) + 2];
+  const sun: [number, number, number] = [0.6, 0, 0.8];
+  let n = 0;
+  for (let i = 0; i < 5000 && (i === 0 || gpu.busy); i++) n = gpu.place(c, eye, sun, true);
+  assert.ok(!gpu.busy, "it comes to an end");
+  assert.equal(n, cap, "as many as the tier draws");
+  // The nearest for their size are the ones drawn: each drawn rock stands where the clipmap says one does.
+  const at = new Set(c.rockClasses.flatMap((k) => c.rocksNearIn(k, 0, 0, 0.1, 240, 2)).map((r) => `${Math.fround(r.x)},${Math.fround(r.y)}`));
+  const drawn = () => gpu.group.children.flatMap((m) => Array.from({ length: (m as InstancedMesh).count }, (_, i) => [...(m as InstancedMesh).instanceMatrix.array.slice(i * 16 + 12, i * 16 + 14)].join(",")));
+  assert.equal(drawn().length, cap);
+  assert.ok(drawn().every((p) => at.has(p)));
+  assert.equal(new Set(drawn()).size, cap, "none twice");
+  // Nothing moves and nothing is sent while the eye stands still.
+  const v = gpu.version;
+  gpu.place(c, eye, sun, true);
+  assert.equal(gpu.version, v);
+  gpu.dispose();
 });

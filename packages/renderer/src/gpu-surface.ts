@@ -40,7 +40,15 @@ import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
 import { cloudLetsThrough, lightAt, type GroundWeather } from "./ground-weather.ts";
-import { discRadiance, groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, skyFromTables, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
+import { discRadiance, groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, skyFromTables, viewTableRows, viewTables, type ViewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
+
+/** Time a frame gives to the view tables of a view that moved a little, ms, and the share of the last frame's time where
+ * frames are slow anyway. */
+const VIEW_MS = 2;
+const VIEW_SHARE = 0.1;
+/** Moved a little: by less than this share of a scale height, and this much of the sun's zenith cosine (about 1°). */
+const VIEW_NEAR_H = 0.05;
+const VIEW_NEAR_SUN = 0.02;
 
 export interface SurfaceMesh {
   key: string;
@@ -370,6 +378,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const vDepth = lutTex(noView.depth, VT_W, VT_EL);
   let airKey = noAir.key;
   let viewKey = "";
+  // The tables on their way for a view that moved a little, a few rows a frame.
+  let viewJob: { rows: Generator<void, ViewTables, void>; key: string; z: number; sun: number } | null = null;
+  let viewShown = { air: "", z: 0, sun: 0 };
+  let viewCall = Number.NaN;
   const uR = uniform(1); // the world's radius, m
   const uTop = uniform(0.01); // the top of the air over the radius, less 1
   const uHs = uniform(8000); // scale height, m
@@ -944,7 +956,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     },
     groundStats() {
       if (!groundMap || !groundLast || groundLast.finest < 0) return null;
-      return { levels: groundLast.drawn, finest_m: groundMap.spacing(groundLast.finest), triangles: groundLast.triangles, baked: groundLast.baked, rocks: groundLast.rocks, plants: groundLast.plants, busy: groundLast.busy };
+      return { levels: groundLast.drawn, finest_m: groundMap.spacing(groundLast.finest), triangles: groundLast.triangles, baked: groundLast.baked, rocks: groundLast.rocks, plants: groundLast.plants, busy: groundLast.busy || viewJob !== null };
     },
     draw(asked) {
       // The eye's own height and level, wherever along the flight it is.
@@ -997,16 +1009,16 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       uTop.value = ga.luts.top - 1;
       uHs.value = Math.max(1, ga.shape.scale_height * ga.radius_m);
       // The view tables, again only when the eye's height moves by a two-hundredth of a scale height or the sun's
-      // height by 0.03° (a few milliseconds on the processor; True looks only).
+      // height by 0.03° (True looks only). All of them take tens of milliseconds, a dropped frame at every such step of
+      // a descent, so a view that moved a little keeps the last ones while the next are worked out over some frames.
       const zq = Math.max(0, Math.round(f.eye[2] / (uHs.value / 200)) * (uHs.value / 200));
       const sq = Math.round(f.sun[2] / 5e-4) * 5e-4;
       const low = Math.min(0, f.low_m ?? 0);
       // How far under the level line the sky shows: to the horizon over the lowest ground.
       uSkyLow.value = -0.01 - Math.sqrt((2 * -low) / ga.radius_m);
-      const vk = isTrue ? [ga.key, zq, sq].join("|") : viewKey;
-      if (vk !== viewKey) {
-        viewKey = vk;
-        const vt = viewTables(ga, zq, sq);
+      const show = (vt: ViewTables, key: string, z: number, sun: number) => {
+        viewKey = key;
+        viewShown = { air: ga.key, z, sun };
         put(vGas, vt.gas);
         put(vGrain, vt.grain);
         put(vMulti, vt.multi);
@@ -1015,7 +1027,26 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         uRate.value = vt.rate;
         uSkyK.value = vt.rate * ga.shape.scale_height * ga.radius_m;
         uPeak.value.set(vt.peak.gas, vt.peak.grain, vt.peak.multi);
-        uSkyLean.value.set(...skyLean((d, sun, out) => skyFromTables(ga, vt, d, sun, out), sq));
+        uSkyLean.value.set(...skyLean((d, at, out) => skyFromTables(ga, vt, d, at, out), sun));
+      };
+      const vk = isTrue ? [ga.key, zq, sq].join("|") : viewKey;
+      const t0 = performance.now();
+      const since = t0 - viewCall || 0;
+      viewCall = t0;
+      if (vk === viewKey) viewJob = null;
+      else if (viewShown.air !== ga.key || Math.abs(zq - viewShown.z) > uHs.value * VIEW_NEAR_H || Math.abs(sq - viewShown.sun) > VIEW_NEAR_SUN) {
+        viewJob = null;
+        show(viewTables(ga, zq, sq), vk, zq, sq);
+      } else {
+        // One on its way is finished first, whatever the view has done since: begun again at every step, none would be.
+        viewJob ??= { rows: viewTableRows(ga, zq, sq), key: vk, z: zq, sun: sq };
+        const until = t0 + Math.max(VIEW_MS, VIEW_SHARE * since);
+        do {
+          const r = viewJob.rows.next();
+          if (!r.done) continue;
+          show(r.value, viewJob.key, viewJob.z, viewJob.sun);
+          viewJob = null;
+        } while (viewJob && performance.now() < until);
       }
       uFd.value.set(...ga.phase.fd);
       uGd.value.set(...ga.phase.gd);

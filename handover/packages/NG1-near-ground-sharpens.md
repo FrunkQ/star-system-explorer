@@ -40,6 +40,18 @@ renderer; the kernel's rock draw reads its sample as the renderer's now does (a 
 - A fragment stage may read 16 textures on WebGPU; the ground reads 15. The seventeenth left it undrawn on the RTX 4070
   while WebGL2 drew it. Add a layer to `look` or `rec` before a texture; `tests/ui/surface.e2e.mjs` counts them (PC run).
 - `coloursKey` in `Surface.svelte` must be the key the stains were stored under.
-- The rocks come in one size class a frame. Anything worked for every rock within reach, not only those drawn, shows as
-  slow frames, and the governor answers by drawing no rocks at all.
+- The governor answers slow frames by drawing no rocks at all. On the RTX 4070 what was slow was the page's own work, not
+  the graphics card: placing one size class of rocks (15 to 54 ms), the sky's view tables (60 ms every 55 m of height), and
+  every rock sent again each frame (4 to 13 ms; three.js sends a `DynamicDrawUsage` buffer, and up to 1,024 matrices kept
+  in a uniform buffer, on every draw). Rocks and tables are now worked out a few milliseconds a frame (`PLACE_MS`,
+  `VIEW_MS`), the old ones kept until the new are ready, and rocks are sent only when they change. Do the same with
+  anything new that is worked while the eye moves.
+- In a fragment shader `positionLocal` of an instanced mesh is its place after the instance's matrix. A rock's own unit
+  shape is `positionGeometry`.
 - A moon needs its planet in its address (`body:saturn/body:titan`), or the film script waits in vain at "Choose a world".
+
+## Left
+
+- Small stones cast no shadow of their own: the near shadow picture's texels are 9 cm. A picture closer in near the ground
+  needs either a third picture (the ground may read one more texture) or one drawn finer toward its middle.
+- For a second or two after the light changes at 3 km, the baked ground shows a pattern of dots; cause not found.

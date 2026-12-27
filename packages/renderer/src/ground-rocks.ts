@@ -219,16 +219,18 @@ export function stampWeight(d_m: number, spacing_m: number): number {
   return Math.max(0, Math.min(1, (nodes - STAMP_FROM_NODES) / STAMP_FROM_NODES));
 }
 
+/** The cells of class c over a rectangle of level-0 node units, grown by one cell (a rock may lean over its edge). */
+export function cellsOver(c: number, x0: number, y0: number, x1: number, y1: number): { i0: number; j0: number; i1: number; j1: number } {
+  const sc = 2 ** c;
+  return { i0: Math.floor(x0 * sc) - 1, j0: Math.floor(y0 * sc) - 1, i1: Math.ceil(x1 * sc) + 1, j1: Math.ceil(y1 * sc) + 1 };
+}
+
 /** The rocks of every class whose cells overlap a rectangle of level-0 node units (grown by one cell). */
 export function rocksIn(seed: number, face: number, classes: readonly number[], spacing_m: number, x0: number, y0: number, x1: number, y1: number, ground: CellAt | ((px: number, py: number) => RockGround | null), out: Rock[] = []): Rock[] {
   const cells: CellAt = ground.length >= 3 ? (ground as CellAt) : cellsOf(ground as (px: number, py: number) => RockGround | null);
   for (const c of classes) {
-    const sc = 2 ** c;
-    const cell = spacing_m / sc;
-    const i0 = Math.floor(x0 * sc) - 1;
-    const i1 = Math.ceil(x1 * sc) + 1;
-    const j0 = Math.floor(y0 * sc) - 1;
-    const j1 = Math.ceil(y1 * sc) + 1;
+    const cell = spacing_m / 2 ** c;
+    const { i0, j0, i1, j1 } = cellsOver(c, x0, y0, x1, y1);
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++) {
         const r = rockOfCell(seed, face, c, i, j, cell, cells);

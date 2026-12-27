@@ -40,7 +40,7 @@ function smooth(a: number, b: number, x: number): number {
 import { LandformStamps, NONE16, NONE8, type GroundCharacterTile, type Landform } from "./ground-landforms.ts";
 import { RiverCarves, type River } from "./ground-rivers.ts";
 import { cliffOf, packRecipe, recipeOf, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
-import { CELL_HI, cellGround, rockClasses, rockProfile, rocksIn, stampWeight, type CellAt, type CellGround, type Rock, type RockGround } from "./ground-rocks.ts";
+import { rockOfCell, cellsOver, CELL_HI, cellGround, rockClasses, rockProfile, rocksIn, stampWeight, type CellAt, type CellGround, type Rock, type RockGround } from "./ground-rocks.ts";
 
 type V3 = [number, number, number];
 
@@ -944,8 +944,15 @@ export class GroundClipmap {
 
   /** One class's rocks round an eye `above_m` over the ground, worth drawing as shapes (as `rocksNear`, unsorted; empty for a class too small, or too small to see from there). */
   rocksNearIn(c: number, eye_x: number, eye_y: number, min_m = 0.1, per_m = 120, above_m = 0): NearRock[] {
+    const out: NearRock[] = [];
+    for (const row of this.rocksNearRows(c, eye_x, eye_y, min_m, per_m, above_m)) for (const r of row) out.push(r);
+    return out;
+  }
+
+  /** `rocksNearIn` a row of cells at a time (the array is used again for the next row), so a frame can stop between rows. */
+  *rocksNearRows(c: number, eye_x: number, eye_y: number, min_m = 0.1, per_m = 120, above_m = 0): Generator<NearRock[], void, void> {
     const cell = this.s.spacing_m / 2 ** c;
-    if (!this.rockClasses.includes(c) || cell * CELL_HI < min_m || per_m * cell * CELL_HI <= above_m || !this.levels[0]!.filled) return [];
+    if (!this.rockClasses.includes(c) || cell * CELL_HI < min_m || per_m * cell * CELL_HI <= above_m || !this.levels[0]!.filled) return;
     const [ex, ey] = this.nodeOfLocal(eye_x, eye_y);
     // Local metres of a point in level-0 node units by level 0's second-order expansion round the eye (exact to
     // centimetres over its whole square: levelPlace), instead of the cube mapping for every rock.
@@ -954,22 +961,27 @@ export class GroundClipmap {
     const out: NearRock[] = [];
     const n = this.s.n;
     const span = Math.sqrt((per_m * cell * CELL_HI) ** 2 - above_m * above_m) / this.s.spacing_m;
-    for (const r of rocksIn(this.s.seed, this.face, [c], this.s.spacing_m, ex - span, ey - span, ex + span, ey + span, this.cellAt)) {
-      if (r.d < min_m) continue;
-      const [lx, ly] = placeOf(P, r.px - P.cx, r.py - P.cy);
-      const dist = Math.hypot(lx, ly, above_m);
-      if (dist > per_m * r.d) continue;
-      const x = lx + eye_x;
-      const y = ly + eye_y;
-      if ((cut && cut.at(x, y) > 0) || this.cleared(x, y, r.d / 2)) continue;
-      const k = this.levelAtNode(r.px, r.py);
-      if (k < 0) continue;
-      const z = this.heightAtNode(r.px, r.py, this.levels.length - 1, x, y) - r.h * stampWeight(r.d, this.spacing(k));
-      if (!Number.isFinite(z)) continue;
-      const q0 = mod(Math.round(r.py), n) * n + mod(Math.round(r.px), n);
-      out.push({ rock: r, x, y, z, q0, rank: dist / r.d });
+    const box = cellsOver(c, ex - span, ey - span, ex + span, ey + span);
+    for (let j = box.j0; j <= box.j1; j++) {
+      out.length = 0;
+      for (let i = box.i0; i <= box.i1; i++) {
+        const r = rockOfCell(this.s.seed, this.face, c, i, j, cell, this.cellAt);
+        if (!r || r.d < min_m) continue;
+        const [lx, ly] = placeOf(P, r.px - P.cx, r.py - P.cy);
+        const dist = Math.hypot(lx, ly, above_m);
+        if (dist > per_m * r.d) continue;
+        const x = lx + eye_x;
+        const y = ly + eye_y;
+        if ((cut && cut.at(x, y) > 0) || this.cleared(x, y, r.d / 2)) continue;
+        const k = this.levelAtNode(r.px, r.py);
+        if (k < 0) continue;
+        const z = this.heightAtNode(r.px, r.py, this.levels.length - 1, x, y) - r.h * stampWeight(r.d, this.spacing(k));
+        if (!Number.isFinite(z)) continue;
+        const q0 = mod(Math.round(r.py), n) * n + mod(Math.round(r.px), n);
+        out.push({ rock: r, x, y, z, q0, rank: dist / r.d });
+      }
+      yield out;
     }
-    return out;
   }
 
   private scratchBuf = new Float64Array(0);
