@@ -1,0 +1,270 @@
+// Engines burning in space, drawn (TV12): drive-light.ts says what shines and how brightly; this puts it on a ship's
+// bells, behind them, and on the hulls near them. gpu-space-built.ts holds one of these for each ship it draws.
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, Group, LatheGeometry, Matrix4, Mesh, PlaneGeometry, PointLight, Quaternion, Vector2, Vector3, type PerspectiveCamera } from "three";
+import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
+import { acos, attribute, dot, exp, float, Fn, frontFacing, length, Loop, max, min, normalize, positionLocal, positionWorld, select, uniform, uv, vec3, vec4 } from "three/tsl";
+import { bellHeat, burnLight, heatLight, luminance, PLUME_SPREAD, towards, type BurnLamp, type BurnLight, type Burner } from "./drive-light.ts";
+import { hgPhase, type Rgb } from "./lights.ts";
+import { STAR_LIGHT } from "./star-light.ts";
+
+type V3 = [number, number, number];
+
+/** Round a bell. */
+const SIDES = 32;
+const RINGS = 12;
+/** How long a plume is drawn, in its exit's radii: past it, it is thinner than any screen shows. */
+const PLUME_LONG = 60;
+/** Its edge, where the middle's light is 1: an even plume of the exit's width looked across gives the same. */
+const PLUME_EDGE = 1.875;
+/** Samples each way from where the sight passes nearest the exit. */
+const STEPS = 24;
+/** Grains a wavelength or so across throw light mostly onward (Henyey-Greenstein's g; fudge register, TV12-grains). */
+const GRAIN_G = 0.6;
+/** Under this many pixels across, an engine is drawn as the point it is. */
+const POINT_PX = 3;
+/** A point's own size on the screen, pixels: enough to keep still as it moves. */
+const DOT_PX = 3;
+/** What the picture's light can hold (half floats stop at 65,504). */
+const MOST = 6e4;
+
+const glowing = (colorNode: Node, side: typeof BackSide | typeof DoubleSide = DoubleSide) => {
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side });
+  m.colorNode = colorNode as never;
+  return m;
+};
+const held = (c: Readonly<Rgb>, k: number): V3 => {
+  const top = Math.max(...c) * k;
+  const s = top > MOST ? (MOST / top) * k : k;
+  return [c[0] * s, c[1] * s, c[2] * s];
+};
+
+/** One engine's drawing: its own frame has the exit's middle at 0 and its exhaust going along +z, metres. */
+interface Fire {
+  b: Burner;
+  group: Group;
+  bell: Mesh<LatheGeometry>;
+  bellGain: { value: number };
+  throat: { value: Vector3 };
+  face: { value: Vector3 };
+  faceMesh: Mesh;
+  throatMesh: Mesh;
+  plume: Mesh;
+  glow: { value: Vector3 };
+  fade: { value: number };
+  meets: { value: number };
+  thrown: { value: number };
+  eye: { value: Vector3 };
+  dot: Mesh;
+  dotRgb: { value: Vector3 };
+  light: BurnLight;
+}
+
+/** What a frame tells a ship's engines. */
+export interface BurnFrame {
+  throttle: number;
+  /** The build's place, turn and size in the picture. */
+  stand: Matrix4;
+  /** Drawing units in a metre, as it is drawn. */
+  per_m: number;
+  /** From the eye to its middle as it is, metres: a point's light goes by the true distance. */
+  away_m: number;
+  lux: number;
+  /** The share of its star's light it stands in, and the way to it. */
+  star: number;
+  sun: V3;
+  px_per_rad: number;
+}
+
+export interface DriveLight {
+  readonly group: Group;
+  place(camera: PerspectiveCamera, f: BurnFrame): void;
+  dark(): void;
+  dispose(): void;
+}
+
+function fire(b: Burner): Fire {
+  const group = new Group();
+  const [R, rt, L] = [b.r_m, b.throat_m, b.bell_m];
+  // Both faces of the wall, a hair off the hull's own so neither flickers through the other.
+  const wall = (k: number) => Array.from({ length: RINGS + 1 }, (_, i) => new Vector2((rt + (R - rt) * (1 - i / RINGS) ** 1.6) * k, -(i / RINGS) * L));
+  const bellGeom = new LatheGeometry([...wall(1.02), ...wall(0.975).reverse()], SIDES).rotateX(Math.PI / 2);
+  bellGeom.setAttribute("heat", new BufferAttribute(new Float32Array(bellGeom.attributes.position!.count * 3), 3));
+  const bellGain = uniform(0);
+  const bell = new Mesh(bellGeom, glowing(vec4(min(attribute<"vec3">("heat", "vec3").mul(bellGain), float(MOST)), 1)));
+  const throat = uniform(new Vector3());
+  const throatMesh = new Mesh(new CircleGeometry(rt * 0.97, SIDES).translate(0, 0, -L * 0.98), glowing(vec4(throat, 1)));
+  const face = uniform(new Vector3());
+  const faceMesh = new Mesh(new CircleGeometry(R * 0.97, SIDES), glowing(vec4(face, 1)));
+
+  // The plume, in its exit's radii: light along the sight, summed close together near the exit and further apart away from it.
+  const [glow, fade, meets, thrown, eye] = [uniform(new Vector3()), uniform(1), uniform(1), uniform(0), uniform(new Vector3())];
+  const long = PLUME_LONG;
+  const cone = new CylinderGeometry(PLUME_EDGE * (1 + PLUME_SPREAD * long), PLUME_EDGE, long, SIDES).translate(0, long / 2, 0).rotateX(Math.PI / 2);
+  const lit = Fn(() => {
+    const d = normalize(positionLocal.sub(eye));
+    const t0 = max(dot(eye, d).negate(), 0).toVar();
+    const near = eye.add(d.mul(t0));
+    const h = max(length(near), 1).mul(0.3).toVar();
+    const du = float(Math.log(1 + 40 / 0.3) / STEPS);
+    const sum = vec3(0).toVar();
+    Loop(STEPS * 2, ({ i }: { i: Node<"int"> }) => {
+      const n = float(i).sub(STEPS - 0.5);
+      const g = exp(n.abs().mul(du));
+      const t = t0.add(n.sign().mul(h).mul(g.sub(1)));
+      const p = eye.add(d.mul(t));
+      // Before the exit there is no plume, and its falling-off would climb without end.
+      const back = max(p.z, 0);
+      const wide = back.mul(PLUME_SPREAD).add(1);
+      const off = dot(p.xy, p.xy).div(wide.mul(wide).mul(PLUME_EDGE * PLUME_EDGE));
+      const across = max(float(1).sub(off), 0);
+      const thin = float(1).div(wide.mul(wide));
+      const end = max(float(1).sub(p.z.div(long)), 0);
+      const here = across.mul(across).mul(end).mul(h.mul(g).mul(du)).mul(p.z.greaterThan(0).and(t.greaterThan(0)).select(1, 0));
+      sum.addAssign(glow.mul(thin.pow(meets)).mul(exp(back.div(fade).negate())).add(thrown.mul(thin)).mul(here));
+    });
+    return vec4(min(sum, float(MOST)), 1);
+  });
+  const plume = new Mesh(cone, glowing(lit(), BackSide));
+  plume.scale.setScalar(R);
+
+  const dotRgb = uniform(new Vector3());
+  const round = uv().sub(0.5).length().mul(2);
+  const spot = new Mesh(new PlaneGeometry(1, 1), glowing(vec4(dotRgb.mul(max(float(1).sub(round.mul(round)), 0)), 1)));
+  group.add(bell, throatMesh, faceMesh, plume, spot);
+  for (const m of group.children) (m.frustumCulled = false), (m.renderOrder = 1040);
+  return { b, group, bell, bellGain, throat, face, faceMesh, throatMesh, plume, glow, fade, meets, thrown, eye, dot: spot, dotRgb, light: burnLight(b, 0) };
+}
+
+export function driveLight(burners: readonly Burner[]): DriveLight {
+  const group = new Group();
+  const fires = burners.map(fire);
+  for (const f of fires) group.add(f.group);
+  group.visible = false;
+  let at = 0;
+  const set = (throttle: number) => {
+    if (throttle === at) return;
+    at = throttle;
+    for (const f of fires) {
+      f.light = burnLight(f.b, throttle);
+      // The heat of the wall, ring by ring.
+      const heat = f.bell.geometry.attributes.heat as BufferAttribute;
+      const pos = f.bell.geometry.attributes.position!;
+      const wall = (f.b.jet.wall_k ?? 0) * throttle ** 0.25;
+      for (let i = 0; i < pos.count; i++) heat.setXYZ(i, ...(wall > 0 ? heatLight(bellHeat(wall, Math.hypot(pos.getX(i), pos.getY(i)), f.b.throat_m, f.b.r_m)) : ([0, 0, 0] as Rgb)));
+      heat.needsUpdate = true;
+    }
+  };
+  const [own, exit, to, turn, size, away] = [new Matrix4(), new Vector3(), new Vector3(), new Quaternion(), new Vector3(), new Vector3()];
+  const Z = new Vector3(0, 0, 1);
+  return {
+    group,
+    place(camera, o) {
+      set(o.throttle);
+      group.visible = o.throttle > 0 && o.lux > 0 && fires.length > 0;
+      if (!group.visible) return;
+      // cd/m² in the picture's light: a white face in this star's full light is STAR_LIGHT / π.
+      const unit = STAR_LIGHT / o.lux;
+      for (const f of fires) {
+        const { b, light: l } = f;
+        own.compose(exit.set(...b.exit), turn.setFromUnitVectors(Z, to.set(...b.out)), size.setScalar(1)).premultiply(o.stand);
+        f.group.matrixAutoUpdate = false;
+        f.group.matrix.copy(own);
+        f.group.matrixWorldNeedsUpdate = true;
+        // The eye in the engine's own frame, metres.
+        away.copy(camera.position).applyMatrix4(own.invert());
+        const d = away.length();
+        const v = away.toArray().map((x) => x / (d || 1)) as V3;
+        const px = ((2 * b.r_m) / d) * o.px_per_rad;
+        const far = px < POINT_PX;
+        const cd = towards(l, [0, 0, 1], v);
+        f.dot.visible = far && luminance(cd) > 0;
+        f.bell.visible = !far && !!b.jet.wall_k;
+        f.throatMesh.visible = !far && !!b.jet.throat;
+        f.faceMesh.visible = !far && !!b.jet.beam;
+        f.plume.visible = !far && !!l.plume;
+        f.bellGain.value = unit;
+        f.throat.value.set(...held(l.throat, unit));
+        if (l.beam_rad > 0) {
+          const c = Math.max(-1, Math.min(1, v[2]));
+          const k = c > 0 ? Math.exp(-((Math.acos(c) / l.beam_rad) ** 2)) : 0;
+          f.face.value.set(...held([l.face[0] + l.beam[0] * k, l.face[1] + l.beam[1] * k, l.face[2] + l.beam[2] * k], c > 0 ? unit : 0));
+        }
+        if (l.plume) {
+          f.glow.value.set(...held(l.plume.glow, unit * b.r_m));
+          f.fade.value = Math.min(1e6, l.plume.fade_m / b.r_m);
+          f.meets.value = l.plume.meets;
+          // The star's light thrown on toward the eye, by the angle it turns through.
+          to.set(...o.sun).normalize();
+          const on = away.copy(camera.position).sub(exit.setFromMatrixPosition(f.group.matrix)).normalize();
+          f.thrown.value = STAR_LIGHT * o.star * l.plume.scatter * b.r_m * hgPhase(GRAIN_G, -to.dot(on));
+          f.eye.value.set(...(v.map((x) => (x * d) / b.r_m) as V3));
+        }
+        if (f.dot.visible) {
+          // A point: all its light within its few pixels, half of them once its edge is softened.
+          const rad = DOT_PX / o.px_per_rad;
+          const w = rad * d;
+          f.dot.quaternion.setFromUnitVectors(Z, away.set(...v));
+          f.dot.scale.setScalar(w);
+          f.dot.position.set(...(v.map((x) => x * b.r_m * 0.5) as V3));
+          const solid = (Math.PI / 8) * rad * rad;
+          f.dotRgb.value.set(...held(cd, unit / (o.away_m * o.away_m * solid)));
+        }
+      }
+    },
+    dark() {
+      group.visible = false;
+    },
+    dispose() {
+      for (const f of fires)
+        for (const m of f.group.children as Mesh<BufferGeometry, MeshBasicNodeMaterial>[]) m.geometry.dispose(), m.material.dispose();
+      group.clear();
+    },
+  };
+}
+
+/** The lamps a hull keeps ready for burning engines, its own or another ship's near by. */
+export interface BurnLamps {
+  readonly lights: PointLight[];
+  /** The strongest first. `at` in the picture and `lamp`'s light at 1 lux to a unit of `unit`. */
+  set(lit: readonly { lamp: BurnLamp; at: Vector3; out: Vector3 }[], per_m: number, unit: number): void;
+}
+
+/** How many of them: each is worked out on every pixel of the hull. */
+export const BURNS_NEAR = { webgpu: 3, webgl2: 2 };
+
+export function burnLamps(n: number): BurnLamps {
+  const slots = Array.from({ length: n }, () => {
+    const u = { place: uniform(new Vector3()), out: uniform(new Vector3(0, 0, 1)), aft: uniform(new Vector3()), round: uniform(new Vector3()), beam: uniform(new Vector3()), half: uniform(1), soft: uniform(1), per_m: uniform(1) };
+    const light = new PointLight(0xffffff, 1, 0, 0) as PointLight & { colorNode?: unknown };
+    const off = positionWorld.sub(u.place);
+    const far = max(length(off), 1e-12);
+    const c = dot(off, u.out).div(far);
+    const m = far.div(u.per_m);
+    const angle = acos(c.clamp(-1, 1)).div(u.half);
+    // The far side of a closed hull, showing by a hair at its edge, is not what this light falls on.
+    light.colorNode = select(frontFacing, float(1), float(0)).mul(min(u.aft.mul(max(c, 0)).add(u.round).add(u.beam.mul(exp(angle.mul(angle).negate()))).div(max(m.mul(m), u.soft.mul(u.soft))), float(MOST)));
+    return { u, light };
+  });
+  return {
+    lights: slots.map((s) => s.light),
+    set(lit, per_m, unit) {
+      slots.forEach(({ u, light }, i) => {
+        const l = lit[i];
+        if (!l) {
+          for (const x of [u.aft, u.round, u.beam]) x.value.set(0, 0, 0);
+          return;
+        }
+        u.place.value.copy(l.at);
+        light.position.copy(l.at);
+        light.updateMatrixWorld();
+        u.out.value.copy(l.out);
+        u.aft.value.set(...l.lamp.aft).multiplyScalar(unit);
+        u.round.value.set(...l.lamp.round).multiplyScalar(unit);
+        u.beam.value.set(...l.lamp.beam).multiplyScalar(unit);
+        u.half.value = l.lamp.beam_rad || 1;
+        u.soft.value = l.lamp.soft_m;
+        u.per_m.value = per_m;
+      });
+    },
+  };
+}

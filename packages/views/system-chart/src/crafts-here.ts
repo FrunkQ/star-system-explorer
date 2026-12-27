@@ -26,12 +26,12 @@ export class CraftModels {
   /** When the next change of state under way among those last read ends, seconds from the present: they are read again then. */
   due_s = Infinity;
 
-  /** The craft in orbit at the date shown, their builds still to come. */
+  /** The craft in orbit or under way at the date shown, their builds still to come. */
   static placed(now: ShipsAt | null): CraftHere[] {
     return (now?.ships ?? []).flatMap((s) => {
       const world = s.near?.with ?? s.with;
       if (!s.near || !world || s.source !== "record") return [];
-      return [{ id: s.construct, name: s.name || s.construct, words: s.words, with: world, near: s.near, sun: [-s.r_m[0], -s.r_m[1], -s.r_m[2]] as [number, number, number], heading: s.heading, held: s.held, model: null }];
+      return [{ id: s.construct, name: s.name || s.construct, words: s.words, with: world, near: s.near, sun: [-s.r_m[0], -s.r_m[1], -s.r_m[2]] as [number, number, number], heading: s.heading, held: s.held, burn: s.burn, course: s.kind === "course", model: null }];
     }).slice(0, CRAFTS_MOST);
   }
 
@@ -69,8 +69,12 @@ export class CraftModels {
     // A craft never put in a state is in its design's first; the point a spin turns about is the kernel's sum.
     const states = JSON.parse(JSON.stringify(named?.design.states ?? [])) as ShipState[];
     const now = states.find((s) => s.id === state) ?? states[0];
-    const sums = now?.spin ? await session.shipSums({ build: plain, states }).catch(() => null) : null;
+    // Its engines' light is the kernel's too, from what each throws out.
+    const burns = plain.parts.some((p) => palette.parts.find((q) => q.id === p.part)?.kind === "engine");
+    const sums = now?.spin || burns ? await session.shipSums({ build: plain, ...(states.length ? { states } : {}) }).catch(() => null) : null;
     const about = sums?.ok ? sums.sums.states?.find((s) => s.id === now!.id)?.spin?.about : null;
-    return spaceModel(plain, palette, w.skin, [w.looks], now ? { state: now, about } : null);
+    const model = spaceModel(plain, palette, w.skin, [w.looks], now ? { state: now, about } : null);
+    const jets = sums?.ok ? sums.sums.jets : undefined;
+    return model && jets?.length ? { ...model, jets } : model;
   }
 }

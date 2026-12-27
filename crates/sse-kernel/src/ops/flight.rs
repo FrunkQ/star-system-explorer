@@ -465,7 +465,7 @@ impl Kernel {
             (Some(_), None) => Some(vec![]),
         };
         let u = self.universe()?;
-        let (ships, elsewhere, gathered, held_elsewhere, notes) = flights::ships_at(
+        let (mut ships, elsewhere, gathered, held_elsewhere, notes) = flights::ships_at(
             u,
             &s,
             key.as_deref(),
@@ -473,6 +473,9 @@ impl Kernel {
             at_s,
             shown.as_deref(),
         );
+        for s in &mut ships {
+            self.time_kick(s, at_s);
+        }
         Ok(Response::ShipsAre {
             at_s,
             ships,
@@ -481,6 +484,35 @@ impl Kernel {
             held_elsewhere,
             notes,
         })
+    }
+
+    /// A burn the log keeps as an instant (`kick`), as long as this ship's
+    /// own thrust makes it and centred on that instant, as the flight
+    /// figures time it: `burn` while it lasts. A craft with no ship to its
+    /// name has no engines to light.
+    fn time_kick(&mut self, s: &mut serde_json::Value, at_s: i64) {
+        let Some(k) = s.as_object_mut().and_then(|o| o.remove("kick")) else {
+            return;
+        };
+        let ship = s["construct"]
+            .as_str()
+            .and_then(|c| c.parse().ok())
+            .and_then(|c| self.ship_of_construct(&c, at_s).ok())
+            .and_then(|j| serde_json::from_value::<nav::ShipArg>(j).ok())
+            .and_then(|a| nav::ship(&nav::nav_settings(), &a).ok());
+        let (Some(ship), Some(g0)) = (ship, sse_physics::constant_or_shipped("g0")) else {
+            return;
+        };
+        let kg = (ship.dry_t + ship.propellant()) * 1000.0;
+        let ve = ship.exhaust_km_s * 1000.0;
+        if ship.is_sail() || !(ve > 0.0 && ship.accel_g > 0.0 && kg > 0.0) {
+            return;
+        }
+        let num = |f: &str| k[f].as_f64().unwrap_or(0.0);
+        let long = sse_nav::sums::burn_time(num("dv_m_s"), ve, kg, ship.accel_g * g0 * kg);
+        if (at_s as f64 - num("at_s")).abs() <= long / 2.0 {
+            s["burn"] = serde_json::json!({ "throttle": 1.0, "along": k["along"] });
+        }
     }
 
     pub(crate) fn hold_flights(

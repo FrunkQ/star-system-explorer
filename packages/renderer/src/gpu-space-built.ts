@@ -13,6 +13,8 @@ import { partShapes, type Finish } from "./builder-shapes.ts";
 import { lampGlares, type LampGlares } from "./lamp-glare.ts";
 import { FINISH_MATERIAL, Library, paintedMaterial, skinMaterial } from "./materials/library.ts";
 import { materialMaker, type MaterialMaker } from "./materials/gpu-material.ts";
+import { burners, burning, litMost } from "./drive-light.ts";
+import { BURNS_NEAR, burnLamps, driveLight, type BurnLamps, type DriveLight } from "./gpu-drive-light.ts";
 import { drawnShares, type SpaceLight, type SpaceModel } from "./space-built.ts";
 import { lampCandela, lampRgb } from "./lights.ts";
 import { beatAt, type ShipLamp } from "./running-lights.ts";
@@ -39,6 +41,8 @@ export interface GpuBuilt {
   down: V3;
   /** The moment its lamps are drawn at, seconds; null: all lit, steadily. */
   t_s: number | null;
+  /** How hard its engines burn, as a share of their full thrust; absent or 0: it coasts (TV12). */
+  burn?: number | undefined;
 }
 
 /** Round pieces' sides: they are seen from close. */
@@ -69,6 +73,9 @@ interface Held {
   per_m: { value: number };
   lamps: LampGlares;
   glow: HullLamp[];
+  /** Its own engines' light, and the lamps that put burning engines' light, its own and its neighbours', on its hull. */
+  drive: DriveLight;
+  burns: BurnLamps;
   geoms: BufferGeometry[];
 }
 
@@ -105,7 +112,9 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         const stood = model.pose?.moved.get(l.key);
         return { l, light, at: (stood ? lens.applyMatrix4(stood) : lens).toArray() as V3, cd, place };
       });
-    const own = lights([star, world, ...glow.map((x) => x.light)]);
+    const drive = driveLight(burners(model.placed, model.jets ?? [], model.pose));
+    const burns = burnLamps(BURNS_NEAR[backend]);
+    const own = lights([star, world, ...glow.map((x) => x.light), ...burns.lights]);
     const lib = maker.library;
     const look = (f: Finish, paint: string | undefined) => {
       if (f === "cells" || f === "window" || f === "dark" || f === "rock") {
@@ -160,11 +169,12 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     }
     const lamps = lampGlares();
     lamps.set(model.lamps);
-    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, geoms };
+    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, drive, burns, geoms };
   }
   const drop = (h: Held) => {
     h.maker.dispose();
     h.lamps.dispose();
+    h.drive.dispose();
     h.star.dispose();
     for (const x of h.geoms) x.dispose();
   };
@@ -177,12 +187,14 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       const ids = new Set(things.map((t) => t.id));
       for (const [id, h] of held) if (!ids.has(id)) (drop(h), held.delete(id));
       let drawn = 0;
+      const lit = burning(things);
       const shares = drawnShares(things.map((t) => ({ rel: t.rel, radius: t.model.radius_m * t.per_m })), near, world);
       for (const [i, t] of things.entries()) {
         const r = t.model.radius_m * t.per_m;
         const d = Math.hypot(...t.rel);
-        // Under a pixel or two across it is its mark, and its shapes would only shimmer.
-        if (!(d > 0) || ((2 * r) / d) * px_per_rad < 1.5) continue;
+        // Under a pixel or two across it is its mark, and its shapes would only shimmer; its engines still show while they burn.
+        const small = ((2 * r) / d) * px_per_rad < 1.5;
+        if (!(d > 0) || (small && !(t.burn! > 0 && t.model.jets?.length))) continue;
         const k = shares[i] ?? null;
         if (k === null) continue;
         let h = held.get(t.id);
@@ -231,7 +243,11 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
           const m = stood?.get(key);
           return m ? lamp.multiplyMatrices(stand, m) : stand;
         });
-        group.add(h.group, h.lamps.group);
+        const burn = t.burn ?? 0;
+        h.drive.place(camera, { throttle: burn, stand, per_m: per, away_m: d / t.per_m, lux: t.lux, star: t.light.star, sun: t.sun, px_per_rad });
+        h.burns.set(litMost(lit, t).map((l) => ({ lamp: l.lamp, at: new Vector3(...l.at).multiplyScalar(k), out: new Vector3(...l.out) })), per, t.lux > 0 ? STAR_LIGHT / t.lux : 0);
+        h.group.visible = h.lamps.group.visible = !small;
+        group.add(h.group, h.lamps.group, h.drive.group);
         drawn++;
       }
       renderer.shadowMap.enabled = drawn > 0 || renderer.shadowMap.enabled;

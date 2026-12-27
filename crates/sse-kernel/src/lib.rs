@@ -92,6 +92,8 @@ mod flights_tests;
 #[cfg(test)]
 mod fly_tests;
 #[cfg(test)]
+mod flying_burn_tests;
+#[cfg(test)]
 mod flying_tests;
 #[cfg(test)]
 mod for_all_mankind_tests;

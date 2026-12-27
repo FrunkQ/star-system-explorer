@@ -103,8 +103,10 @@ fn a_planned_leg_is_solved_written_and_flown_on_the_chart() {
         / 1.495978707e11;
     // A straight chord between the two worlds: inside both orbits when they are far apart round the Sun.
     assert!(d > 0.3 && d < 1.7, "{d} au");
-    // Under way it is near nothing; parked, it is so far from the world it circles, going round it (UR8).
-    assert!(s["near"].is_null(), "{s}");
+    // Under way and clear of both worlds it is placed by the star, its engines out at mid-coast (TV12); parked, it is so
+    // far from the world it circles, going round it (UR8).
+    assert_eq!(s["near"]["with"], "star", "{s}");
+    assert!(s["burn"].is_null(), "{s}");
     let r = ask(
         &mut k,
         json!({"op": "ships_at", "at_s": b + 9 * D, "fixture": "sol"}),

@@ -19,10 +19,13 @@ export interface ShipNow {
   v_m_s?: V3;
   with?: string;
   /** Something of the campaign's own in orbit: where it is about the world it circles, and how it moves about it (UR8). A held one goes
-   * round with its carrier, and `with` names that world, since its own "with" is the carrier. */
+   * round with its carrier, and `with` names that world, since its own "with" is the carrier. Under way (TV12) `with` is the
+   * world whose pull it is still in, or "star". */
   near?: { r_m: V3; v_m_s: V3; with?: string };
   /** Held by another craft (AT1): which, and where on it, when that was measured (renderer space-stand.ts Berth). */
   held?: { on: string; port?: string | null; berth: { at_m: V3; x: V3; y: V3; out: V3 } | null };
+  /** Its engines burn at this moment (TV12): how hard, as a share of full, and the way they push it, in the star's frame. */
+  burn?: { throttle: number; along: V3 };
   /** The way it is told to point (AT1; renderer space-stand.ts Heading). None: it hangs as its shape settles. */
   heading?: { of: "orbit" | "star" | "sky"; x: V3; y: V3 };
   /** Round a moon this system's flight figures do not hold: drawn at its planet. */
