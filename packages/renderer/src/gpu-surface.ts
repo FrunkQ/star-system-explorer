@@ -36,7 +36,7 @@ import { TRANS_H, TRANS_W } from "./air-luts.ts";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
-import { cloudLetsThrough, lightAt, type GroundWeather } from "./ground-weather.ts";
+import { airUnderDeck, lightAt, type GroundWeather } from "./ground-weather.ts";
 import { discRadiance, groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
 
 export interface SurfaceMesh {
@@ -447,7 +447,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const pick = (t: DataTexture) => mix(read(t, k0), read(t, k1), f).mul(k);
     const light = varying(pick(vGas).mul(uPeak.x).mul(ray).add(pick(vGrain).mul(uPeak.y).mul(ph)).add(pick(vMulti).mul(uPeak.z)));
     const trans = varying(exp(pick(vDepth).negate()));
-    return weather.through(lit.mul(trans).add(uSunRgb.mul(light).mul(weather.airShare())), d, dist);
+    return weather.through(lit.mul(trans).add(weather.airGlow(uSunRgb.mul(light), trans)), d, dist);
   };
 
   // The lamps (lights.ts, gpu-lights.ts): their light on every surface here, and their beams in the air.
@@ -1071,8 +1071,9 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       camera.updateMatrixWorld();
       // Aboard, under the deck: what soaks through it.
       const roof = f.weather?.here.deck;
-      const dim = roof && f.eye[2] < roof.base_m ? 1 - roof.cover + roof.cover * cloudLetsThrough(roof.optical_depth) : 1;
-      pane.set(f.window ? { ...f.window, daylight: daylight.map((v) => v * dim) as [number, number, number] } : null, camera, f.look, f.exposure);
+      const under = isTrue && roof ? airUnderDeck(ga, roof, f.eye[2]) : null;
+      const dim = (c: number) => (roof && under && f.eye[2] < roof.base_m ? 1 - roof.cover + roof.cover * under.ground[c]! : 1);
+      pane.set(f.window ? { ...f.window, daylight: daylight.map((v, c) => v * dim(c)) as [number, number, number] } : null, camera, f.look, f.exposure);
       weather.set(
         {
           weather: f.weather?.here ?? null,
@@ -1084,6 +1085,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
           pixel: pxAngle / rs,
           exposure: f.exposure,
           daylight,
+          under,
           ground_albedo: f.groundAlbedo ?? 0.18,
           ...(f.weather?.lightning ? { lightning: f.weather.lightning } : {}),
           ...(f.weather?.eye_m_s ? { eye_m_s: f.weather.eye_m_s } : {}),
