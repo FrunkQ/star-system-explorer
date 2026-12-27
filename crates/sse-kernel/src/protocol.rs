@@ -8026,7 +8026,8 @@ pub enum Response {
         now: serde_json::Value,
     },
     /// `ships_at`: each ship placed here (`{construct, name, source, kind,
-    /// r_m, v_m_s?, with?, stood_in?, mark, words}`; every record ship, and
+    /// r_m, v_m_s?, with?, near?, stood_in?, mark, words}`; `near`, for a record
+    /// ship in orbit, `{r_m, v_m_s}` about the world it circles; every record ship, and
     /// held craft travelling or round the star), held craft at a world
     /// gathered there, the record's ships that are not placed here
     /// (`elsewhere`, with words), how many held craft are elsewhere, and notes.

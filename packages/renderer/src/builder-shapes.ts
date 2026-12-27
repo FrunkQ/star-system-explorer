@@ -8,11 +8,11 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, LatheGe
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { roomPieces } from "./room-pieces.ts";
 import { solidPieces } from "./solid-pieces.ts";
-import { leanOf, roomAt, type PlacedPart } from "./ship-build.ts";
+import { isEnvelope, leanOf, roomAt, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, type Surface } from "./ship-mesh.ts";
 
 /** Which look a piece of a part takes: a surface of the style's skin, or one of the few the skin has no entry for yet. */
-export type Finish = Surface | "cells" | "window" | "dark";
+export type Finish = Surface | "cells" | "window" | "dark" | "rock";
 
 export interface ShapePiece {
   geometry: BufferGeometry;
@@ -113,7 +113,7 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
     // The same pieces the ground draws, this part by itself, about its own middle.
     const all = s.solids ? solidPieces({ key: q.key, shape: s, x0: -L / 2, y: 0, z: 0 }, "crew", q.part.name) : roomPieces({ ...roomAt(q), x0: -L / 2, y: 0, z: 0 }, [], "crew", q.part.name);
     const own: Finish = q.part.kind === "shield" ? "shield" : q.part.kind === "tank" ? "tanks" : "hull";
-    for (const [tone, finish] of [[undefined, own], ["trim", q.part.kind === "engine" ? "drive" : "spine"], ["dark", "window"], ["glass", "window"], ["light", own], ["soil", own]] as const) {
+    for (const [tone, finish] of [[undefined, own], ["trim", q.part.kind === "engine" ? "drive" : "spine"], ["dark", "window"], ["glass", "window"], ["light", own], ["soil", s.roof === "rock" ? "rock" : own]] as const) {
       const m = Object.values(shipMesh({ pieces: all.filter((p) => p.tone === tone) }, { segments: seg, panel_m: 1 }).surfaces)[0];
       if (!m) continue;
       const g = new BufferGeometry();
@@ -515,8 +515,10 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
 }
 
 /** The part a ship's name is lettered on: its biggest crew or tank part, one on the axis or the viewer's side first;
- * or the hull round it, when it is inside one. */
+ * or the hull round it, when it is inside one. What floats has it on the envelope that holds it up. */
 export function nameCarrier(placed: readonly PlacedPart[]): PlacedPart | null {
+  const held = placed.find(isEnvelope);
+  if (held) return held;
   let best: PlacedPart | null = null;
   let score = 0;
   for (const q of placed) {

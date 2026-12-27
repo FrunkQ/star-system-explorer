@@ -18,6 +18,8 @@ export interface ShipNow {
   r_m: V3;
   v_m_s?: V3;
   with?: string;
+  /** Something of the campaign's own in orbit: where it is about the world it circles, and how it moves about it (UR8). */
+  near?: { r_m: V3; v_m_s: V3 };
   /** Round a moon this system's flight figures do not hold: drawn at its planet. */
   stood_in?: boolean;
   /** Past its end of mission (a `stop` of type `end_of_mission` in its log): drifting, drawn greyed. */

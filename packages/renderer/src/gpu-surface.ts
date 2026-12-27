@@ -881,6 +881,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   let landerKey = "";
   let keyShip: unknown = null;
   let shipN = 0;
+  /** How tightly a dome's pane throws the sun: about 3 degrees across (fudge register, BM2-town). */
+  const GLASS_TIGHT = 900;
   // The ground's reflectance round the site for the bounce (GpuDraw.groundAlbedo; fudge row LT2-bounce-albedo).
   const uGroundAlb = uniform(new Vector3(0.18, 0.18, 0.18));
   const bounce = (p: Node<"vec3">, n: Node<"vec3">) => uGroundAlb.mul(sunLightOn(vec3(0, 0, 1), p)).mul(float(1).sub(n.z).mul(0.5));
@@ -895,6 +897,19 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       })(),
     glow: (radiance) => vec4(radiance.mul(uExp), 1),
     ink: vec4(vec3(uInk), 1),
+    // Clear panes (Schlick's fit to Fresnel's law for glass of index 1.5, both faces): the sky along the mirrored look, and
+    // the sun where the pane throws it at the eye, spread as a pane that is not quite flat spreads it.
+    glass: Fn(() => {
+      const look = normalize(positionWorld);
+      const out = normalize(normalWorld);
+      const n = out.mul(select(dot(out, look).greaterThan(0), float(-1), float(1)));
+      const share = float(0.04).add(float(0.96).mul(pow(float(1).sub(clamp(dot(n, look).negate(), 0, 1)), 5)));
+      const back = share.mul(2).div(share.add(1));
+      const way = look.sub(n.mul(dot(n, look).mul(2)));
+      const sky = skyLightOn(vec3(0, 0, 1)).div(Math.PI).mul(smoothstep(-0.1, 0.15, way.z));
+      const glint = sunLightOn(uSun).mul(pow(max(dot(way, uSun), 0), GLASS_TIGHT)).mul((GLASS_TIGHT + 1) / (2 * Math.PI));
+      return vec4(weather.through(sky.add(glint), look, length(positionWorld)).mul(uExp), back);
+    })(),
   };
   const lander = createLander(hullPaint);
   site.add(lander.group);
@@ -1017,8 +1032,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       if (l?.ship && l.ship !== keyShip) (keyShip = l.ship), shipN++;
       landerKey = l ? `${l.at_m}|${Math.round(l.ground_m * 1000)}|${l.slope?.map((v) => Math.round(v * 1e4)) ?? ""}|${l.legs_m?.map((v) => Math.round(v * 1000)) ?? ""}|${l.height_m}|${l.ship ? shipN : 0}|${l.heading_deg}|${l.flight ? `${l.flight.up.map((v) => Math.round(v * 1e3))}|${l.flight.legs_out}|${l.flight.chute_m > 0}` : ""}` : "";
     },
-    setBuilt(things, lamp) {
-      builtHere.set(things, lamp);
+    setBuilt(things, lamp, soil, library) {
+      builtHere.set(things, lamp, soil, library);
       castShadows(builtHere.group);
       builtN++;
     },

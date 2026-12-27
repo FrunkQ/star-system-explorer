@@ -31,6 +31,8 @@
   // A ship chosen on the chart (TV5): what the kernel's `ships_at` says of it at the date shown, in words. Nothing
   // here works out where it is; the figures are the kernel's, said by the units engine.
   const shipNow = $derived(subject ? null : (ctx.ships?.()?.now.ships.find((x) => x.construct === ws.selection) ?? null));
+  /** UR8: see it where it is, beside the world it circles. */
+  const beside = $derived((shipNow?.near || shipNow?.aloft) && ctx.goBeside ? () => ctx.goBeside!(shipNow!.construct) : undefined);
   const shipFacts = $derived.by(() => {
     const x = shipNow;
     if (!x) return [];
@@ -338,9 +340,10 @@
             </dd>
           {/if}
         </dl>
+        {#if beside}<p><button type="button" class="names-open" onclick={beside} data-go-beside>{shipNow?.aloft ? "See it in the air" : "See it in orbit"} ›</button></p>{/if}
         {#if craft}
           {#key craft.address}<StateRow session={ctx.session} construct={craft} way={stateWay(ws.desk, ctx.session.seat.authority === "gm")} now_s={ws.time?.now_s} tick={ws.revision} bind:standing={craftStanding} bind:design={craftDesign} />{/key}
-          {#if craftDesign}{#key craftDesign}<div class="craft-model" data-craft-model={craft.address}><ShipBuilder {ctx} saved={craftDesign.build} states={craftDesign.states} standing={craftStanding} readonly /></div>{/key}{/if}
+          {#if craftDesign}{#key craftDesign}<div class="craft-model" data-craft-model={craft.address}><ShipBuilder {ctx} saved={craftDesign.build} states={craftDesign.states} standing={craftStanding} ontrue={beside} readonly /></div>{/key}{/if}
         {/if}
         {#if model}
           {#key modelKey}<div class="craft-model" data-craft-model={model.design ?? model.assembly}><ShipBuilder {ctx} saved={model.build} readonly /></div>{/key}

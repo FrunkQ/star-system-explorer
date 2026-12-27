@@ -4,6 +4,7 @@
 // views pass 1, so they are plain metres, as the material library reads them), so panels are the same real size on a
 // 30 m courier and a 5 km torch. Pure data here; three.js only in
 // gpu-ship.ts.
+import { rockLength, rockMesh, type RockShape } from "./mined-rock.ts";
 import { ringPoints, type PortMark } from "./compound-layout.ts";
 import type { Piece, ShipLayout, SystemKind } from "./ship-design.ts";
 
@@ -107,8 +108,9 @@ function flatSides(b: Builder, n: number, t0: number, t1: number, r0: number, r1
 function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: number): void {
   const n = o.foot.length;
   const at = (x: number, q: readonly number[]): [number, number, number] => [x, p.y + q[0]!, p.z + q[1]!];
-  let run = 0;
-  for (let i = 0; i < n; i++) {
+  // Walls that meet at less than this turn are one curve, so light runs over the corner; heaped soil has no true corner.
+  const crease = Math.cos(((p.tone === "soil" ? 80 : 26) * Math.PI) / 180);
+  const walls = o.foot.map((_, i) => {
     const [a, c] = [at(p.x0, o.foot[i]!), at(p.x0, o.foot[(i + 1) % n]!)];
     const [d, e] = [at(p.x1, o.head[i]!), at(p.x1, o.head[(i + 1) % n]!)];
     // Along the wall and up it; anticlockwise corners put along x up to the outside.
@@ -116,11 +118,24 @@ function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: 
     const up = [d[0] - a[0], (d[1] + e[1] - a[1] - c[1]) / 2, (d[2] + e[2] - a[2] - c[2]) / 2];
     const m = [along[1]! * up[2]! - along[2]! * up[1]!, along[2]! * up[0]! - along[0]! * up[2]!, along[0]! * up[1]! - along[1]! * up[0]!];
     const l = Math.hypot(m[0]!, m[1]!, m[2]!) || 1;
+    return m.map((v) => v / l);
+  });
+  /** The way out at the corner between two walls, for the first of them. */
+  const between = (m: readonly number[], w: readonly number[]) => {
+    if (m[0]! * w[0]! + m[1]! * w[1]! + m[2]! * w[2]! < crease) return m;
+    const s = m.map((v, k) => v + w[k]!);
+    const l = Math.hypot(s[0]!, s[1]!, s[2]!) || 1;
+    return s.map((v) => v / l);
+  };
+  let run = 0;
+  for (let i = 0; i < n; i++) {
+    const [a, c] = [at(p.x0, o.foot[i]!), at(p.x0, o.foot[(i + 1) % n]!)];
+    const [d, e] = [at(p.x1, o.head[i]!), at(p.x1, o.head[(i + 1) % n]!)];
+    const [m0, m1] = [between(walls[i]!, walls[(i + n - 1) % n]!), between(walls[i]!, walls[(i + 1) % n]!)];
     const wide = Math.hypot(c[1] - a[1], c[2] - a[2]);
-    const flat = m.map((x) => x / l);
     const k = (i + 1) % n;
-    const vert = (q: [number, number, number], u: number, v: number, nn: readonly number[] = flat) => b.vert(q[0], q[1], q[2], nn[0]!, nn[1]!, nn[2]!, u / panel, v / panel);
-    const v = [vert(a, 0, run, o.skin?.foot[i]), vert(c, 0, run + wide, o.skin?.foot[k]), vert(e, p.x1 - p.x0, run + wide, o.skin?.head[k]), vert(d, p.x1 - p.x0, run, o.skin?.head[i])];
+    const vert = (q: [number, number, number], u: number, v: number, m: readonly number[]) => b.vert(q[0], q[1], q[2], m[0]!, m[1]!, m[2]!, u / panel, v / panel);
+    const v = [vert(a, 0, run, o.skin?.foot[i] ?? m0), vert(c, 0, run + wide, o.skin?.foot[k] ?? m1), vert(e, p.x1 - p.x0, run + wide, o.skin?.head[k] ?? m1), vert(d, p.x1 - p.x0, run, o.skin?.head[i] ?? m0)];
     b.i.push(v[0]!, v[1]!, v[2]!, v[0]!, v[2]!, v[3]!);
     run += wide;
   }
@@ -132,9 +147,27 @@ function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: 
   }
 }
 
+/** Points round a rock for each side a round body gets. */
+const ROCK_FINE = 7;
+function rockBody(b: Builder, p: Piece, rock: RockShape, segments: number, panel: number): void {
+  const m = rockMesh(rock, ROCK_FINE * segments);
+  const [mid, k] = [(p.x0 + p.x1) / 2, (p.x1 - p.x0) / rockLength(rock)];
+  for (let i = 0; i < m.positions.length / 3; i++) b.i.push(b.vert(mid + k * m.positions[3 * i]!, p.y + m.positions[3 * i + 1]!, p.z + m.positions[3 * i + 2]!, m.normals[3 * i]!, m.normals[3 * i + 1]!, m.normals[3 * i + 2]!, m.uvs[2 * i]! / panel, m.uvs[2 * i + 1]! / panel));
+}
+
+/** How far a big round wall drawn in flats may stray from its curve, m, and the most flats that buys. */
+const ROUND = { off_m: 0.03, most: 72 } as const;
+/** Sides for a round body: what the drawing asks for, and more for one so wide that its flats would show from beside it.
+ * A coarse drawing (a small picture) stays coarse. */
+export function sidesFor(asked: number, r_m: number): number {
+  return asked < 24 || r_m <= 0 ? asked : Math.max(asked, Math.min(ROUND.most, Math.ceil(Math.PI / Math.sqrt((2 * ROUND.off_m) / r_m))));
+}
+
 /** A frustum about a line parallel to x through (y, z), radius r0 at x0 and r1 at x1, with flat ends. */
 function body(b: Builder, p: Piece, all: number, panel: number): void {
-  const segments = p.band ? Math.min(all, p.band.round) : all;
+  const round = p.band && p.band.round < 24 ? Math.min(all, p.band.round) : p.band ? Math.min(Math.max(all, 24), p.band.round) : all;
+  const segments = p.rock ? round : sidesFor(all < 24 ? Math.min(all, round) : round, Math.max(p.r0, p.r1));
+  if (p.rock) return rockBody(b, p, p.rock, segments, panel);
   if (p.prism) return prismBody(b, p, p.prism, panel);
   if (p.axis) return acrossBody(b, p, segments, panel);
   if (p.sides && p.sides >= 3) return flatSides(b, p.sides, p.x0, p.x1, p.r0, p.r1, 1, (t, u, w) => [t, p.y + u, p.z + w], (t, u, w) => [t, u, w], panel);

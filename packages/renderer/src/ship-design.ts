@@ -3,6 +3,7 @@
 // rules from the base-ships pack. A style (also pack data) only arranges the parts and sets the look; it never
 // changes a size. A design is kept as a recipe (ship, style, seed, hand overrides), never as a mesh, and is drawn
 // from that recipe on any machine: a side view and a top view with call-outs here, a 3D model in the next stage.
+import type { RockShape } from "./mined-rock.ts";
 import type { RoomTone, ShipNeeds } from "../../ui-contract/src/index.ts";
 import type { Abilities, Fitted } from "./ship-abilities.ts";
 import type { SkinSpec } from "./ship-mesh.ts";
@@ -137,6 +138,8 @@ export interface Piece {
   /** A body with its own outline in place of a round one: the corners of its foot (at x0) and its head (at x1), as many of
    * each, convex and anticlockwise in (y, z) from the piece's own line. What draws only round bodies draws its box. */
   prism?: { foot: [number, number][]; head: [number, number][]; /** Lit as one rounded skin: which way it faces at each corner, and which ends are closed. */ skin?: { foot: [number, number, number][]; head: [number, number, number][]; lid0: boolean; lid1: boolean } };
+  /** A small asteroid in place of a round body: its own lump, with what was cut from it (mined-rock.ts). */
+  rock?: RockShape;
   /** One band of a taller turned shape: no lids where the next band covers them, its slope at each end (metres in for
    * each metre up) so that light runs over the joins, and how many sides round are enough for its size. */
   band?: { slope0: number; slope1: number; lid0: boolean; lid1: boolean; round: number };

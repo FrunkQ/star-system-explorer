@@ -99,7 +99,7 @@ export function materialColour(library: Library, m: Material | string, paint: N,
  * materials and draw calls. `white` is the light a white surface sends back under the view's star in the drawing's
  * units, which a material's glow is measured against (design: glow 1 is as bright as a white surface in sunlight).
  */
-export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2"; white?: number; extraLight?: (n: N, p: N) => N }): MaterialMaker {
+export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2"; white?: number; extraLight?: (n: N, p: N) => N; /** The drawing's units in a metre, where it is not drawn in metres. */ per_m?: N }): MaterialMaker {
   const shared = new Map<string, LibMaterial>();
   const owned = new Set<LibMaterial>();
   const uLights = uniform(1);
@@ -137,7 +137,7 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
     mat.colorNode = colour;
     mat.roughnessNode = rough;
     mat.metalnessNode = metal;
-    if (height) mat.normalNode = perturbed(height);
+    if (height) mat.normalNode = perturbed(o.per_m ? height.mul(o.per_m) : height);
     if (r.clearcoat > 0) (mat.clearcoat = r.clearcoat), (mat.clearcoatRoughness = r.clearcoat_roughness);
     if (r.sheen > 0) (mat.sheen = r.sheen), (mat.sheenColor = new Color(...r.sheen_colour)), (mat.sheenRoughness = 0.6);
     if (r.shimmer > 0 && !phone) (mat.iridescence = r.shimmer), (mat.iridescenceIOR = 1.3), (mat.iridescenceThicknessMinimum = r.shimmer_nm[0]), (mat.iridescenceThicknessMaximum = r.shimmer_nm[1]);
@@ -217,7 +217,7 @@ function perturbed(h: N): Node {
   const r1 = cross(sy, n);
   const r2 = cross(n, sx);
   const det = dot(sx, r1).mul(faceDirection);
-  // Heights are in metres and so are positions: scale the derivatives by the pixel's size so the tilt is the slope.
+  // Heights are in the same units as positions (metres, or the drawing's by `per_m`): scale the derivatives by the pixel's size so the tilt is the slope.
   const px = max(length(positionView.dFdx()), 1e-9);
   const py = max(length(positionView.dFdy()), 1e-9);
   const grad = sign(det).mul(r1.mul(h.dFdx().div(px)).add(r2.mul(h.dFdy().div(py))));

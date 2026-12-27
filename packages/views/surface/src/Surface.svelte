@@ -53,7 +53,7 @@
   import { hudOn } from "../../../ui-contract/src/index.ts";
   import { findLand, LAND_GROUPS, readLand, landShare, type Land, type LandKind } from "../../../ui-contract/src/index.ts";
   import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
-  import { spotBeside, commitGroundwork, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
+  import { bowed, madeGround, oneWork, spotBeside, commitGroundwork, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
   import { damModel, damStand, tilesNear, GroundWorks, lakeAt, lakeMesh, floodMesh, type FloodHere, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
@@ -135,7 +135,7 @@
   /** The day in view, as the weather counts days: the same day the world was drawn for from orbit (FE3). */
   const campaignDay = (): number => weatherDay(seenSecond(ctx!.workspace));
   /** A world with no ground: the view goes down into its air instead of landing. */
-  let inside = $state<{ system: string; body: string; label: string; day: number; first: Json } | null>(null);
+  let inside = $state<{ system: string; body: string; label: string; day: number; first: Json; at?: string } | null>(null);
   let gen = 0;
   /** The key this world's colours are kept under (`stainsOf`, `opticsOf`, `globes`): its picture key with it, so the finer ground must ask by the same one. */
   let coloursKey = "";
@@ -146,10 +146,13 @@
    * every write (a place marked, a name typed, a flight logged), so keying on the subject object itself threw the GM
    * off the ground at each one.
    */
+  // Gone from this view, the next visit starts on the ground again.
+  $effect(() => () => untrack(() => ctx && (ctx.workspace.airAsk = null)));
   const subjectKey = $derived(subject ? `${subject.address}\n${subject.kind}` : "");
   $effect(() => {
     void subjectKey;
     const sub = untrack(() => subject);
+    const asked = watching ? null : (ctx?.workspace.airAsk?.body === sub?.address ? (ctx?.workspace.airAsk?.id ?? null) : null);
     const sys = system;
     const fw = followWorld;
     const g = ++gen;
@@ -170,6 +173,13 @@
       const key = `${sys}|${sub.address}|${(watching ? undefined : await ctx?.session.pictureKey?.(sys, sub.address)) ?? ""}`;
       if (g !== gen) return;
       const hit = globes.get(key);
+      // Something afloat asked for (UR8): into the air to it, whatever is under that air.
+      if (asked) {
+        const day = campaignDay();
+        const air = await ctx!.session.weather({ want: "from_here", system: sys, body: sub.address, day, lat: 5, lon: 0 });
+        if (g !== gen) return;
+        if (air.ok) return void (inside = { system: sys, body: sub.address, label: sub.label, day, first: air.data, at: asked });
+      }
       const t = hit ? { ok: true as const, tiles: hit } : await reads.surfaceTiles(sys, sub.address);
       if (g !== gen) return;
       // No ground under the air (a giant's outermost layer is its cloud deck): go down into it instead ("From here").
@@ -452,10 +462,10 @@
   };
   /** Beside something a pack has standing here: far enough off that nobody lands on its roof, near enough to walk. */
   const BESIDE_M = 220;
-  const pickHeld = (p: PointOfInterest) => {
+  const pickHeld = (p: PointOfInterest, off_m = BESIDE_M) => {
     if (watching || !world) return;
     // Towards the equator, so that beside a pole it stays on the map.
-    const off = ((BESIDE_M / world.radius_m) * 180) / Math.PI;
+    const off = ((off_m / world.radius_m) * 180) / Math.PI;
     site = { lat: p.lat_deg + (p.lat_deg > 0 ? -off : off), lon: p.lon_deg, label: `Beside ${p.name}`, see: { lat: p.lat_deg, lon: p.lon_deg } };
     cardOpen = true;
   };
@@ -1348,7 +1358,10 @@
   /** Set them on the ground as drawn now, again whenever it sharpens under one of them, and light their lamps at dusk. */
   function placeThings(lit: boolean) {
     if (!gpu || !near) return;
-    const key = `${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${d.dam.water === "break"}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}`)}|${lightParts["floodlight"] ? 1 : 0}`;
+    // What is heaped over their rooms was dug there: the bare ground's own colour, whatever grows or lies on it.
+    const under = things[0] ? patchPoint(near, ...things[0].at_m) : null;
+    const soil = under && !wetCover(under.cover, under.depth) ? groundColours({ ...under, plants: undefined }).albedo : null;
+    const key = `${damsHere.map((d) => `${d.id}:${d.dam.crest_m}:${d.dam.water === "break"}:${clip ? clip.levelAt(...d.line[d.line.length >> 1]!) : -1}`)}|${builtText.length}|${things.length}|${lit}|${things.map((t) => `${t.id}:${clip ? clip.levelAt(...t.at_m) : -1}`)}|${lightParts["floodlight"] ? 1 : 0}|${soil?.map((v) => Math.round(1e3 * v)) ?? ""}`;
     if (key === standsKey) return;
     standsKey = key;
     const half = near.half_m * 0.98;
@@ -1363,7 +1376,7 @@
     const glass = 0.25;
     const L = lit && fl && unit > 0 ? fl / (Math.PI * Math.PI * glass * glass) / unit : 0;
     const c = linear(thermalColour(LAMP_K));
-    gpu.setBuilt([...stands, ...walls], { lit: L > 0, rgb: [c[0] * L, c[1] * L, c[2] * L], r_m: (lm) => glass * Math.sqrt(lm / Math.max(1, fl)) });
+    gpu.setBuilt([...stands, ...walls], { lit: L > 0, rgb: [c[0] * L, c[1] * L, c[2] * L], r_m: (lm) => glass * Math.sqrt(lm / Math.max(1, fl)) }, soil, shipsPack?.library);
     touchedKey = "";
     builtShown = stands.length;
     builtAt = stands[0]?.thing.at_m.map((v) => Math.round(v)).join() ?? "";
@@ -1685,6 +1698,8 @@
     void [subject?.address, ctx?.workspace.revision, worksHour];
     void untrack(readWorks);
   });
+  /** What people have made of this world's ground, for its maps. */
+  const madeHere = $derived(madeGround(works));
   let toolsOut = $state(false);
   let tool = $state<GroundTool>("dig");
   let toolWide = $state(40);
@@ -2011,11 +2026,11 @@
     spot = null;
     worksRefused = "";
   }
-  async function writeWork(was: Groundwork | null, now: GroundworkDraft | null): Promise<boolean> {
+  async function writeWork(was: Groundwork | null, now: GroundworkDraft | null, joined = false): Promise<boolean> {
     if (!ctx || worksBusy) return false;
     worksBusy = true;
     worksRefused = "";
-    const r = await commitGroundwork(ctx.session, ctx.workspace, was, now, worksAt()).finally(() => (worksBusy = false));
+    const r = await commitGroundwork(ctx.session, ctx.workspace, was, now, worksAt(), joined).finally(() => (worksBusy = false));
     if (r.status !== "applied") worksRefused = r.status === "refused" ? r.reason : r.status === "error" ? r.message : "It waits for the game master's screen.";
     else {
       // On screen at once as the record now has it; the record's own list follows.
@@ -2032,10 +2047,14 @@
     const name = toolName.trim();
     if (await writeWork(null, { world: subject.address, id: nextGroundworkId(works), shape: draftShape, ...(name ? { name } : {}), ...(tool === "dam" ? { kind: "dam" } : {}) })) ((toolPoints = []), (toolName = ""));
   }
-  const passOff = (natural: string | null) => {
+  /** The same change to every part of the work pressed on: a pit's benches go, or are passed off, as one. */
+  async function toAllOfIt(change: (k: Groundwork) => GroundworkDraft | null) {
     const k = spotWork;
-    if (k) void writeWork(k, { world: k.world, id: k.id, shape: k.shape, ...(k.name ? { name: k.name } : {}), ...(k.made_by ? { made_by: k.made_by } : {}), ...(k.kind ? { kind: k.kind } : {}), ...(k.reason ? { reason: k.reason } : {}), ...(natural === null ? {} : { natural }) });
-  };
+    const parts = k ? works.filter((o) => oneWork(o, k)) : [];
+    for (const [i, part] of parts.entries()) if (!(await writeWork(part, change(part), i > 0))) return;
+  }
+  const passOff = (natural: string | null) =>
+    toAllOfIt((k) => ({ world: k.world, id: k.id, shape: k.shape, ...(k.name ? { name: k.name } : {}), ...(k.made_by ? { made_by: k.made_by } : {}), ...(k.kind ? { kind: k.kind } : {}), ...(k.reason ? { reason: k.reason } : {}), ...(natural === null ? {} : { natural }) }));
 
   /** A placed light on the ground in the site's frame, metres; null off the walk's patch (beyond 25 km). */
   function placedLamp(l: PlacedLight): LampLight | null {
@@ -3483,6 +3502,7 @@
   });
   const frameWords = $derived.by(() => {
     if (!subject || subject.kind === "star") return "Choose a world to land on: the World cell opens the system's list.";
+    if (inside?.at) return `In the air of ${subject.label}, beside what floats there. The ground is far below.`;
     if (inside) return `${subject.label} has no ground to stand on: going down into its air from the cloud tops, as deep as its physics is checked.`;
     if (failed) return failed;
     if (arriving) return `Coming down over ${fmtLat(arriving.lat)}, ${fmtLon(arriving.lon)} at ${fmtM(arriving.height_m)}: reading the ground there.`;
@@ -3633,7 +3653,7 @@
   {:else if !subject || subject.kind === "star"}
     <p class="quiet">Choose a world to land on.</p>
   {:else if inside}
-    <div class="godown-at"><GoDown session={ctx!.session} system={inside.system} body={inside.body} label={inside.label} day={inside.day} since_present_s={goneDownAt} first={inside.first} depth={el("depth")} /></div>
+    <div class="godown-at"><GoDown session={ctx!.session} system={inside.system} body={inside.body} label={inside.label} day={inside.day} since_present_s={goneDownAt} first={inside.first} depth={el("depth")} startAt={inside.at ?? null} flashing={!stopped()} onground={inside.at ? () => (ctx!.workspace.airAsk = null) : undefined} /></div>
   {:else if failed}
     <p class="quiet" data-surface-failed>{failed}</p>
   {:else if arriving}
@@ -3657,6 +3677,10 @@
         {#each pins as l (l.id)}
           {@const p = toMap(l.lat_deg, l.lon_deg)}
           <button class="pin" class:remarkable={l.remarkable.length > 0} style:left="{p.x}%" style:top="{p.y}%" title="{l.name ?? l.original_name}: {l.kind}" onclick={(e) => (e.stopPropagation(), pickLandmark(l))} data-landmark={l.id}></button>
+        {/each}
+        {#each madeHere as g (g.id)}
+          {@const p = toMap(g.lat_deg, g.lon_deg)}
+          <button class="pin made" style:left="{p.x}%" style:top="{p.y}%" title="{g.name}: {g.kind}" aria-label="{g.name}: {g.kind}" onclick={(e) => (e.stopPropagation(), pickHeld(g, g.size_m / 2 + 25))} data-made-ground={g.id}></button>
         {/each}
         {#if site}
           {@const p = toMap(site.lat, site.lon)}
@@ -3699,7 +3723,7 @@
         {#if spotNow && spotAt && !toolsOut}
           <span class="peg" style:transform="translate({spotAt[0]}px, {spotAt[1]}px)" data-spot-peg></span>
           <div class="spot-at" use:opensFrom={() => document.querySelector("[data-spot-peg]")} style:left="{Math.max(8, Math.min(spotAt[0] + 12, w - 316))}px" style:top={spotAt[1] < h / 2 ? `${Math.max(8, spotAt[1] + 12)}px` : undefined} style:bottom={spotAt[1] < h / 2 ? undefined : `${Math.max(8, h - spotAt[1] + 12)}px`}>
-            <GroundSpot says={spotNow} work={spotWork} busy={worksBusy} refused={worksRefused} onnatural={passOff} onaway={() => spotWork && void writeWork(spotWork, null)} onclose={() => (spot = null)} dam={spotWork ? (ownDams[spotWork.id] ?? null) : null} storm={damStorm} places={placeNames} rain_now={damRain} onstorm={(v) => (damStorm = v)} />
+            <GroundSpot says={spotNow} work={spotWork} busy={worksBusy} refused={worksRefused} onnatural={passOff} onaway={() => void toAllOfIt(() => null)} onclose={() => (spot = null)} dam={spotWork ? (ownDams[spotWork.id] ?? null) : null} storm={damStorm} places={placeNames} rain_now={damRain} onstorm={(v) => (damStorm = v)} />
           </div>
         {/if}
       {/if}
@@ -3707,7 +3731,7 @@
         <!-- The map on the ground opens in the picture's place, beside the card (as the World level's planet map does). -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPlacesHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
+          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPlacesHere, ...madeHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
         </div>
       {/if}
       {#if phase === "flying" && plan}
@@ -3918,6 +3942,10 @@
     background: var(--sse-ink);
     padding: 0;
     cursor: pointer;
+  }
+  .pin.made {
+    border-radius: 0;
+    background: var(--sse-accent);
   }
   .pin.remarkable {
     background: var(--sse-accent);

@@ -88,6 +88,8 @@ export interface LanderPaint {
   lit(albedo: Node<"vec3">): Node<"vec4">;
   glow(radiance: Node<"vec3">): Node<"vec4">;
   ink: Node<"vec4">;
+  /** What a clear pane sends back, its share as the opacity. */
+  glass?: Node<"vec4">;
 }
 
 export interface LanderOnGround {

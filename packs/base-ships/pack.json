@@ -1946,6 +1946,24 @@
       },
       "built_textures": [
         {
+          "id": "rubble",
+          "name": "Rubble",
+          "why": "broken ground, each roughness on a larger one; for a unit across",
+          "steps": [
+            { "op": "noise", "size_m": 1, "octaves": 4, "gain": 0.62, "seed": 61, "lo": 0.2, "hi": 0.8 }
+          ]
+        },
+        {
+          "id": "boulders",
+          "name": "Boulders",
+          "why": "boulders a few metres across lying about in drifts; high on their tops",
+          "steps": [
+            { "op": "noise", "size_m": 6, "octaves": 2, "gain": 0.4, "seed": 71, "lo": 0.58, "hi": 0.72 },
+            { "op": "noise", "size_m": 14, "octaves": 3, "seed": 67, "lo": 0.45, "hi": 0.6 },
+            { "op": "multiply", "a": 0, "b": 1 }
+          ]
+        },
+        {
           "id": "panels",
           "name": "Panels",
           "why": "square plates 1 m across with dark seams, each a little different in shade; a layer's scale sets the plate size",
@@ -2660,6 +2678,29 @@
             0.11
           ],
           "roughness": 0.8
+        },
+        {
+          "id": "base-wall",
+          "name": "Base wall",
+          "why": "panels as wide as a person is tall and a half more, a dark joint round each, weathered: laid over a built thing's own paint",
+          "colour": [0.6, 0.58, 0.54],
+          "roughness": 0.8,
+          "layers": [
+            { "texture": "panels", "scale": 2.4, "strength": 0.45 },
+            { "texture": "grime", "scale": 2, "strength": 0.4 }
+          ]
+        },
+        {
+          "id": "asteroid",
+          "name": "Asteroid",
+          "why": "bare rock and rubble with no air over it, rough at every size from a house down to a boulder",
+          "colour": [0.12, 0.11, 0.1],
+          "roughness": 1,
+          "layers": [
+            { "texture": "rubble", "scale": 40, "strength": 0.3, "drives": ["colour", "relief"], "relief_m": 5 },
+            { "texture": "rubble", "scale": 7, "strength": 0.25, "drives": ["colour", "relief"], "relief_m": 0.9 },
+            { "texture": "boulders", "scale": 1, "strength": 0.2, "drives": ["colour", "relief"], "relief_m": 1.2 }
+          ]
         },
         {
           "id": "rock",

@@ -127,6 +127,31 @@ try {
   const left = await kernelAsk(own, { op: "dressing", scope: mars });
   assert.deepEqual(left.candidates.map((c) => c.template).filter((t) => /_base$/.test(t)), [], "all of them stand");
 
+  // A mine digs (BM3): its pit goes down in benches with the tip heaped by it, both on the world's map as made ground, and one
+  // Undo takes the ground and all that stood on it back together.
+  const stood = await gm.locator(surface).getAttribute("data-built");
+  const dug = async () => (await kernelAsk(own, { op: "groundworks_on", world: mars })).groundworks;
+  await gm.locator("[data-put-here]").click();
+  await gm.locator("[data-construct-make]").click();
+  await maker.locator("[data-base-people]").fill("60", { timeout: 30000 });
+  await maker.locator("[data-base-purpose]").selectOption("mining");
+  await gm.waitForFunction(() => /out of a pit/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
+  await maker.locator("[data-base-name]").fill("Deep Cut");
+  await maker.locator("[data-base-put]").click();
+  await maker.waitFor({ state: "hidden", timeout: 120000 }).catch(async () => assert.fail(await maker.innerText()));
+  const works = await dug();
+  const pit = works.filter((g) => g.kind === "mine pit");
+  assert.ok(pit.length > 1 && pit.every((g) => g.name === "Deep Cut mine pit" && g.shape.change.by_m < 0 && String(g.shape.line) === String(pit[0].shape.line)), JSON.stringify(works));
+  assert.equal(works.filter((g) => g.kind === "spoil tip" && g.shape.change.by_m > 0).length, 1);
+  await gm.waitForFunction((n) => document.querySelector("[data-surface]")?.getAttribute("data-built") !== n, stood, { timeout: 60000 });
+  await shot(gm, "5b-a-pit");
+  await gm.locator("[data-map-open]").click();
+  await gm.locator("[data-surface-map] [data-poi-row]", { hasText: "Deep Cut mine pit" }).first().waitFor({ timeout: 60000 });
+  await gm.locator("[data-map-open]").click();
+  await gm.keyboard.press("Control+z");
+  await gm.waitForFunction((n) => document.querySelector("[data-surface]")?.getAttribute("data-built") === n, stood, { timeout: 60000 });
+  assert.deepEqual(await dug(), [], "the ground is as it was");
+
   // Its blocks open again from its card, on the desk that edits.
   await go(gm, "constructs");
   await gm.locator("[data-construct]", { has: gm.locator("b", { hasText: /^Ares Deep$/ }) }).click();

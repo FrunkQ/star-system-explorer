@@ -103,6 +103,28 @@ fn a_planned_leg_is_solved_written_and_flown_on_the_chart() {
         / 1.495978707e11;
     // A straight chord between the two worlds: inside both orbits when they are far apart round the Sun.
     assert!(d > 0.3 && d < 1.7, "{d} au");
+    // Under way it is near nothing; parked, it is so far from the world it circles, going round it (UR8).
+    assert!(s["near"].is_null(), "{s}");
+    let r = ask(
+        &mut k,
+        json!({"op": "ships_at", "at_s": b + 9 * D, "fixture": "sol"}),
+    );
+    let parked = &r["ships"][0];
+    assert_eq!(parked["kind"], "orbit", "{parked}");
+    let v3 = |v: &J| [0, 1, 2].map(|i| v[i].as_f64().unwrap());
+    let (r_m, v_m_s) = (v3(&parked["near"]["r_m"]), v3(&parked["near"]["v_m_s"]));
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let (far, fast) = (dot(r_m, r_m).sqrt(), dot(v_m_s, v_m_s).sqrt());
+    assert!(
+        far > 3.3895e6 && far < 1e8,
+        "outside Mars and close to it: {far} m"
+    );
+    // A circle: v² r is Mars's own pull (4.2828e13 m³ s⁻²), and the speed is across the radius.
+    assert!(
+        (fast * fast * far / 4.2828e13 - 1.0).abs() < 0.02,
+        "{fast} m/s at {far} m"
+    );
+    assert!(dot(r_m, v_m_s).abs() < 1e-3 * far * fast, "{parked}");
     // flight_log's where_at says the same.
     let w = ask(
         &mut k,
