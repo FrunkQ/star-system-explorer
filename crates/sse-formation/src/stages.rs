@@ -1,6 +1,6 @@
 //! Formation's stages as code blocks (RB6c; the pattern is CB2's, for the
 //! climate): each runs the very function [`crate::pipeline::run`] calls, its
-//! records carried through a flow, so the flow `sse.base.system-formation`
+//! records handed on whole ([`Val::held`]), so the flow `sse.base.system-formation`
 //! gives the engine's system bit for bit (held by
 //! `system_formation_flow_is_the_engine` in `stages_tests.rs`). The laws
 //! inside each stage are formula blocks (RB6a, RB6b), so an edit to one
@@ -21,7 +21,7 @@ use crate::stars::Star;
 use crate::violent::Upheaval;
 use sse_core::quantity::consts::AU;
 use sse_core::{Dimension, QuantityKind};
-use sse_flow::code::{number, read, read_number, rec, recs, stage, Stage};
+use sse_flow::code::{number, open, read, read_number, rec, recs, stage, Stage};
 use sse_flow::{AtomRegistry, Param, Val};
 use std::collections::BTreeMap;
 
@@ -74,26 +74,26 @@ fn put<T: serde::Serialize>(t: &T) -> Result<Val, String> {
 /// can take the place of growth to leftovers.
 fn chain() -> Vec<Stage> {
     let history = || rec("history", "formation.history");
-    let growths = || recs("growths", "formation.growths");
-    let upheavals = || recs("upheavals", "formation.upheavals");
-    let leftovers = || recs("leftovers", "formation.leftovers");
-    let protos = || recs("handed_on", "formation.handed_on");
-    let worlds = || recs("worlds", "formation.worlds");
+    let growths = || rec("growths", "formation.growths");
+    let upheavals = || rec("upheavals", "formation.upheavals");
+    let leftovers = || rec("leftovers", "formation.leftovers");
+    let protos = || rec("handed_on", "formation.handed_on");
+    let worlds = || rec("worlds", "formation.worlds");
     let count = Dimension::NONE;
     let mut classic = stage(
         "sse.formation.classic_accretion",
         "crates/sse-formation/src/pipeline.rs::accreted",
         vec![history()],
-        vec![recs("run", "formation.accrete"), protos(), sse_flow::code::texts("notes", "formation.notes")],
+        vec![rec("run", "formation.accrete"), protos(), sse_flow::code::texts("notes", "formation.notes")],
         &[DOLE, FOGG],
         "Grows planets the way the classic Star System Explorer did: seeds dropped into a cloud of dust sweep up what they can reach.",
         "Accrete (Dole 1970, Fogg 1985) in the main disc: nuclei on random orbits sweep dust, and gas past a critical mass, and merge where their reaches cross. It takes the place of growth, the violent years and the leftovers. Set `corrected` to 1 for the repaired rules and the star's own dust; 0 runs it as version 3 did.",
         |v, p| {
-            let h: FormationHistory = read(v, 0, "history")?;
+            let h: &FormationHistory = open(v, 0, "history")?;
             let block = if p[0] > 0.5 { Block::ClassicCorrected } else { Block::Classic };
             let mut notes = vec![];
-            let (run, protos) = pipeline::accreted(&h, block, &mut notes);
-            Ok(vec![sse_flow::code::maybe(&run)?, put(&protos)?, put(&notes)?])
+            let (run, protos) = pipeline::accreted(h, block, &mut notes);
+            Ok(vec![Val::held(run), Val::held(protos), put(&notes)?])
         },
     );
     classic.decl.params = vec![Param {
@@ -112,20 +112,20 @@ fn chain() -> Vec<Stage> {
             &[KROUPA],
             "Settles what a star system is given at birth: how much gas, how rich in metals, which radioactive elements, and how long ago.",
             "Draws the system's mass, age, metals, short-lived and long-lived radioactive elements and surroundings inside the ranges its patch of the galaxy allows, by the system's own seed; or takes them straight from the birth recorded for it where the galaxy has already said.",
-            |v, _| Ok(vec![put(&history::inherited(&read::<Manifest>(v, 0, "manifest")?))?]),
+            |v, _| Ok(vec![Val::held(history::inherited(open::<Manifest>(v, 0, "manifest")?))]),
         ),
         stage(
             "sse.formation.stars",
             "crates/sse-formation/src/history.rs::stars_of",
             vec![rec("manifest", MANIFEST_KIND), rec("inheritance", "formation.inheritance")],
-            vec![recs("stars", "formation.stars")],
+            vec![rec("stars", "formation.stars")],
             &[KROUPA, MD17],
             "Makes the system's stars: how many, how heavy, how far apart they circle, and how each will live and die.",
             "Splits the system's mass into a primary from the initial mass function (Kroupa) and companions by the observed multiplicity for its mass (Moe and Di Stefano 2017), sets a stable nest of orbits, and gives each star its life from the stellar fits at the system's metals.",
             |v, _| {
-                let m: Manifest = read(v, 0, "manifest")?;
-                let inh: Inheritance = read(v, 1, "inheritance")?;
-                Ok(vec![put(&history::stars_of(&m, &inh).map_err(|e| e.0)?)?])
+                let m: &Manifest = open(v, 0, "manifest")?;
+                let inh: &Inheritance = open(v, 1, "inheritance")?;
+                Ok(vec![Val::held(history::stars_of(m, inh).map_err(|e| e.0)?)])
             },
         ),
         stage(
@@ -134,17 +134,17 @@ fn chain() -> Vec<Stage> {
             vec![
                 rec("manifest", MANIFEST_KIND),
                 rec("inheritance", "formation.inheritance"),
-                recs("stars", "formation.stars"),
+                rec("stars", "formation.stars"),
             ],
             vec![history()],
             &[HARTMANN, CG97, OBERG, HW99],
             "Lays out the disc of gas and dust round each star: how heavy, how hot, where each ice freezes, and when it blows away.",
             "A disc round each host that can keep one, its mass and size from the star's, thinning as it drains on to the star (Hartmann et al. 1998), warmed by starlight (Chiang and Goldreich 1997) and by its own draining; the freeze-out line of each ice through time; cut where a companion star would strip it (Holman and Wiegert 1999). It opens the system's history and its books of matter.",
             |v, _| {
-                let m: Manifest = read(v, 0, "manifest")?;
-                let inh: Inheritance = read(v, 1, "inheritance")?;
-                let stars: Vec<Star> = read(v, 2, "stars")?;
-                Ok(vec![put(&history::with_disc(m, inh, stars))?])
+                let m: &Manifest = open(v, 0, "manifest")?;
+                let inh: &Inheritance = open(v, 1, "inheritance")?;
+                let stars: &Vec<Star> = open(v, 2, "stars")?;
+                Ok(vec![Val::held(history::with_disc(m.clone(), inh.clone(), stars.clone()))])
             },
         ),
         stage(
@@ -155,7 +155,7 @@ fn chain() -> Vec<Stage> {
             &[LJ14, LC15, KANAGAWA18],
             "Grows planets in each disc: seeds sweep up drifting pebbles, the heavy ones pull in gas, and all of them drift.",
             "Steps each disc through its life: planetesimal seeds, pebble accretion against the inward drift (Lambrechts and Johansen 2014) up to the pebble isolation mass, gas captured by cooling and then runaway (Lee and Chiang 2015), and migration set by the gap each planet opens (Kanagawa et al. 2018). Every kilogram is booked from the disc to the body that took it.",
-            |v, _| Ok(vec![put(&pipeline::grown(&read(v, 0, "history")?))?]),
+            |v, _| Ok(vec![Val::held(pipeline::grown(open(v, 0, "history")?))]),
         ),
         stage(
             "sse.formation.upheaval",
@@ -166,10 +166,10 @@ fn chain() -> Vec<Stage> {
             "Plays the violent years after the gas has gone: orbits cross, worlds hit and merge, and some are thrown out for good.",
             "Judges each neighbouring pair by its spacing (Obertas et al. 2017) and by how far slow orbit changes stretch it, then settles crossings by collision, merging or scattering (Leinhardt and Stewart 2012; Chatterjee et al. 2008), stirs and empties the belts, and in a multiple system throws out worlds where orbits do not last. Mass and orbital angular momentum are booked.",
             |v, _| {
-                let h: FormationHistory = read(v, 0, "history")?;
-                let g: Vec<Growth> = read(v, 1, "growths")?;
-                let (u, notes) = pipeline::upheaved(&h, &g);
-                Ok(vec![put(&u)?, put(&notes)?])
+                let h: &FormationHistory = open(v, 0, "history")?;
+                let g: &Vec<Growth> = open(v, 1, "growths")?;
+                let (u, notes) = pipeline::upheaved(h, g);
+                Ok(vec![Val::held(u), put(&notes)?])
             },
         ),
         stage(
@@ -181,9 +181,9 @@ fn chain() -> Vec<Stage> {
             "Gathers what the planets did not use: asteroid belts, comet clouds, trojans, and the moons and spins each world keeps.",
             "Turns each disc's remaining solids into belts and clouds with sizes from a collisional cascade (Dohnanyi 1969), gives giants regular moons holding about a ten-thousandth of their mass (Canup and Ward 2006) and captured irregular ones, and settles spins; clouds where orbits do not last beside a companion star are cut away.",
             |v, _| {
-                let h: FormationHistory = read(v, 0, "history")?;
-                let u: Vec<Upheaval> = read(v, 1, "upheavals")?;
-                Ok(vec![put(&pipeline::left_over(&h, &u))?])
+                let h: &FormationHistory = open(v, 0, "history")?;
+                let u: &Vec<Upheaval> = open(v, 1, "upheavals")?;
+                Ok(vec![Val::held(pipeline::left_over(h, u))])
             },
         ),
         stage(
@@ -195,9 +195,9 @@ fn chain() -> Vec<Stage> {
             "Lists the finished worlds of every disc, each with its address, its orbit, what it is made of and when it formed.",
             "Reads the worlds out of each disc's leftovers, the main disc's first, as the bare bodies early life starts from. It works nothing out again.",
             |v, _| {
-                let h: FormationHistory = read(v, 0, "history")?;
-                let l: Vec<Leftovers> = read(v, 1, "leftovers")?;
-                Ok(vec![put(&pipeline::handed_on(&h, &l))?])
+                let h: &FormationHistory = open(v, 0, "history")?;
+                let l: &Vec<Leftovers> = open(v, 1, "leftovers")?;
+                Ok(vec![Val::held(pipeline::handed_on(h, l))])
             },
         ),
         stage(
@@ -209,16 +209,16 @@ fn chain() -> Vec<Stage> {
             "Takes each new world through its first ages: a molten surface, a first air, and what its young star strips away.",
             "For each world under its own star's light: how much of a captured hydrogen envelope survives the star's X-rays (Owen and Wu 2017), whether its magma ocean sets quickly or loses its water first (Hamano et al. 2013), and what air, water and metal core it starts with.",
             |v, _| {
-                let h: FormationHistory = read(v, 0, "history")?;
-                let p: Vec<Protoplanet> = read(v, 1, "handed_on")?;
-                Ok(vec![put(&pipeline::early_worlds(&h, &p))?])
+                let h: &FormationHistory = open(v, 0, "history")?;
+                let p: &Vec<Protoplanet> = open(v, 1, "handed_on")?;
+                Ok(vec![Val::held(pipeline::early_worlds(h, p))])
             },
         ),
         stage(
             "sse.formation.heat",
             "crates/sse-formation/src/pipeline.rs::heat_and_events",
             vec![history(), protos(), worlds()],
-            vec![recs("heat", "formation.heat"), recs("events", "formation.events")],
+            vec![rec("heat", "formation.heat"), rec("events", "formation.events")],
             &[(
                 "Turcotte, D. L. and Schubert, G. 2014, Geodynamics, 3rd edn, Cambridge University Press",
                 None,
@@ -226,11 +226,11 @@ fn chain() -> Vec<Stage> {
             "Works out the heat each solid world makes from radioactive elements, and when its volcanoes will fall quiet.",
             "Runs the flow in force that starts when a system has formed (as shipped, `sse.base.planet-heat`) for every solid world, at its own age and with the system's own share of potassium, thorium and uranium, and dates the end of its active geology.",
             |v, _| {
-                let h: FormationHistory = read(v, 0, "history")?;
-                let p: Vec<Protoplanet> = read(v, 1, "handed_on")?;
-                let w: Vec<WorldStart> = read(v, 2, "worlds")?;
-                let (heat, events) = pipeline::heat_and_events(&h, &p, &w);
-                Ok(vec![put(&heat)?, put(&events)?])
+                let h: &FormationHistory = open(v, 0, "history")?;
+                let p: &Vec<Protoplanet> = open(v, 1, "handed_on")?;
+                let w: &Vec<WorldStart> = open(v, 2, "worlds")?;
+                let (heat, events) = pipeline::heat_and_events(h, p, w);
+                Ok(vec![Val::held(heat), Val::held(events)])
             },
         ),
         stage(
@@ -243,8 +243,8 @@ fn chain() -> Vec<Stage> {
                 sse_flow::code::texts("notes", "formation.notes"),
                 leftovers(),
                 worlds(),
-                recs("heat", "formation.heat"),
-                recs("events", "formation.events"),
+                rec("heat", "formation.heat"),
+                rec("events", "formation.events"),
             ],
             vec![rec("system", "formation.system")],
             &[HW99],
@@ -252,16 +252,17 @@ fn chain() -> Vec<Stage> {
             "Puts the main disc's stages first and each other star's disc beside them, with the worlds, their heat, the dated events and the notes. It works nothing out again.",
             |v, _| {
                 let made = Made {
-                    growths: read(v, 1, "growths")?,
-                    upheavals: read(v, 2, "upheavals")?,
+                    growths: open::<Vec<Growth>>(v, 1, "growths")?.clone(),
+                    upheavals: open::<Vec<Upheaval>>(v, 2, "upheavals")?.clone(),
                     notes: read(v, 3, "notes")?,
-                    leftovers: read(v, 4, "leftovers")?,
+                    leftovers: open::<Vec<Leftovers>>(v, 4, "leftovers")?.clone(),
                 };
-                let worlds: Vec<WorldStart> = read(v, 5, "worlds")?;
-                let heat: Vec<WorldHeat> = read(v, 6, "heat")?;
-                let events: Vec<HistoryEvent> = read(v, 7, "events")?;
-                let s = pipeline::gathered(read(v, 0, "history")?, made, worlds, heat, events);
-                Ok(vec![put(&s)?])
+                let h: &FormationHistory = open(v, 0, "history")?;
+                let worlds: &Vec<WorldStart> = open(v, 5, "worlds")?;
+                let heat: &Vec<WorldHeat> = open(v, 6, "heat")?;
+                let events: &Vec<HistoryEvent> = open(v, 7, "events")?;
+                let s = pipeline::gathered(h.clone(), made, worlds.clone(), heat.clone(), events.clone());
+                Ok(vec![Val::held(s)])
             },
         ),
         stage(
@@ -280,7 +281,7 @@ fn chain() -> Vec<Stage> {
             &[HW99],
             "Reads a finished system as a few numbers: how many stars, worlds, giants and moons it has, and how many worlds it lost.",
             "Counts what the finished system holds over every disc, and takes the heaviest world's mass and the widest world's orbit. It works nothing out again.",
-            |v, _| Ok(system_numbers(&read::<SystemRun>(v, 0, "system")?)),
+            |v, _| Ok(system_numbers(open::<SystemRun>(v, 0, "system")?)),
         ),
         classic,
     ]
@@ -404,7 +405,7 @@ fn slow_change() -> Vec<Stage> {
             |v, _| {
                 let ps: Vec<Planet> = read(v, 1, "planets")?;
                 let star = read_number(v, 0, "star mass")? / row("M_sun");
-                Ok(vec![put(&Secular::new(star, &ps))?])
+                Ok(vec![Val::held(Secular::new(star, &ps))])
             },
         ),
         stage(
@@ -416,7 +417,7 @@ fn slow_change() -> Vec<Stage> {
             "Carries a set of planets forward by any length of time in one step, stretching, tilting and turning their orbits.",
             "Each mode turns by its own rate times the time, so one step is as good as many. Sizes of orbits and masses do not change. A world the theory would carry past a radial orbit is given eccentricity 1: it falls to its star.",
             |v, _| {
-                let s: Secular = read(v, 0, "modes")?;
+                let s: &Secular = open(v, 0, "modes")?;
                 let ps: Vec<Planet> = read(v, 1, "planets")?;
                 let dt = read_number(v, 2, "time")? / row("yr_julian");
                 Ok(vec![put(&s.advance(&ps, dt))?])
@@ -435,7 +436,7 @@ fn slow_change() -> Vec<Stage> {
             "Says how far slow change can ever stretch and tilt each orbit, and so whether two neighbours could one day cross.",
             "Adds each world's share of every mode in size, which motion with several rhythms comes to in time: the largest eccentricity and tilt of each world, and for each pair of neighbours the largest that the difference of their eccentricity vectors, each times its orbit's size, can grow (Laskar and Petit 2017 judge crossing by the pair the same way).",
             |v, _| {
-                let s: Secular = read(v, 0, "modes")?;
+                let s: &Secular = open(v, 0, "modes")?;
                 let ps: Vec<Planet> = read(v, 1, "planets")?;
                 Ok(vec![put(&s.reach(&ps))?, put(&s.pair_reach(&ps))?, put(&s.tilt_reach(&ps))?])
             },

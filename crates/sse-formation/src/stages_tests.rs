@@ -61,12 +61,12 @@ fn system_formation_flow_is_the_engine() {
     let flow = Flow::compile(doc, &cx).unwrap_or_else(|e| panic!("{e:?}"));
     for m in manifests() {
         let engine = pipeline::run(FormationHistory::form(m.clone()).unwrap(), Block::Modern);
-        let typed = BTreeMap::from([("manifest".to_string(), Val::from_serde(&m).unwrap())]);
+        let typed = BTreeMap::from([("manifest".to_string(), Val::held(m.clone()))]);
         let ev = flow
             .eval_with(&cx, &BTreeMap::new(), &typed, &Env::empty())
             .unwrap_or_else(|e| panic!("{e:?}"));
-        let out: SystemRun = ev.value_of("whole.system").unwrap().to_serde().unwrap();
-        same(&out, &engine);
+        let out = ev.value_of("whole.system").unwrap();
+        same(out.as_held::<SystemRun>().unwrap(), &engine);
         let said = |k: &str| ev.published(k).unwrap().value;
         assert_eq!(
             said("formation.star_count"),
@@ -92,14 +92,14 @@ fn the_classic_block_is_the_engines() {
         let h = FormationHistory::form(m).unwrap();
         let out = block
             .eval_typed(
-                &[Val::from_serde(&h).unwrap()],
+                &[Val::held(h.clone())],
                 &[corrected],
                 &mut call(&Env::empty()),
             )
             .unwrap();
         let engine = pipeline::run(h.clone(), b);
-        let protos: Vec<crate::early::Protoplanet> = out.values[1].to_serde().unwrap();
-        same(&protos, &engine.protoplanets);
+        let protos: &Vec<crate::early::Protoplanet> = out.values[1].as_held().unwrap();
+        same(protos, &engine.protoplanets);
         grown += protos.len();
     }
     assert!(grown > 0);
@@ -163,7 +163,7 @@ fn the_slow_change_blocks_are_the_engines() {
     let given = Val::from_serde(&ps).unwrap();
     let modes = run("sse.secular.modes", &[sun, given.clone()]).remove(0);
     let own = Secular::new(1.0, &ps);
-    same(&modes.to_serde::<Secular>().unwrap(), &own);
+    same(modes.as_held::<Secular>().unwrap(), &own);
     let beat = 2.0 * std::f64::consts::PI / (own.g[0] - own.g[1]).abs();
     assert!((45_000.0..75_000.0).contains(&beat), "{beat}");
     let years = 10_000.0;
