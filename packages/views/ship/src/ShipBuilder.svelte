@@ -530,7 +530,7 @@
     const colour = was?.startsWith("#") ? hexColour(was) : undefined;
     const m = { id: `own-${n}`, name: `${TEXTURE_FAMILY_WORDS[tz.family].name} finish ${n}`, base, ...(colour ? { colour } : {}), layers: texturizedLayers(tz, t.id) };
     push();
-    recipe = { ...recipe, looks: { materials: [...(own.materials ?? []), m], textures: [...(own.textures ?? []), t] } };
+    recipe = { ...recipe, looks: { ...own, materials: [...(own.materials ?? []), m], textures: [...(own.textures ?? []), t] } };
     edit(keys, (b) => ({ ...b, paint: m.id }));
     toast(`Made ${m.name} and painted it on. It is kept with this build.`);
   }

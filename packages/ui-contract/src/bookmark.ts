@@ -108,6 +108,12 @@ export interface Card extends ViewRecord {
    * record, never inside it: what stays what, how stays how.
    */
   travel?: Approach;
+  /**
+   * "Hide from store" (Alex, 26 Dec 2026): a postcard only the game master is told of. They use it and show it like any
+   * other; the store page, the pictures offered to it, the counts and the postcards that turn by themselves on a held
+   * screen leave it out. Not a lock: whoever opens the file it is saved in can find it.
+   */
+  gm_only?: true;
 }
 
 /** The most a kept stamp may be, in characters: a 160 px WebP is a few kilobytes; anything far bigger is not a stamp. */
@@ -199,7 +205,7 @@ export function moveCard(list: readonly Card[], from: number, to: number): Card[
 }
 /** "Update from live": the same bookmark, now where the GM is. Keeps its id, name and way of arriving. */
 export function updateCard(list: readonly Card[], id: string, at: Whereabouts): Card[] {
-  return list.map((b) => (b.id === id ? { ...makeCard([], at, b.name, ""), id: b.id, name: b.name, ...(b.travel ? { travel: b.travel } : {}) } : b));
+  return list.map((b) => (b.id === id ? { ...makeCard([], at, b.name, ""), id: b.id, name: b.name, ...(b.travel ? { travel: b.travel } : {}), ...(b.gm_only ? { gm_only: true as const } : {}) } : b));
 }
 /** The card's way of arriving set (TL4's Arrive by row), or taken off with null (a cut). A way in that does not check
  * or is over its size leaves the list as it was. */
@@ -210,6 +216,15 @@ export function withTravel(list: readonly Card[], id: string, travel: Approach |
     if (b.id !== id) return b;
     const { travel: _old, ...rest } = b;
     return t ? { ...rest, travel: t } : rest;
+  });
+}
+
+/** A card hidden from the store and players, or not any more. */
+export function withGmOnly(list: readonly Card[], id: string, on: boolean): Card[] {
+  return list.map((b) => {
+    if (b.id !== id) return b;
+    const { gm_only: _old, ...rest } = b;
+    return on ? { ...rest, gm_only: true } : rest;
   });
 }
 
@@ -267,6 +282,7 @@ export function cardsFrom(raw: unknown): Card[] {
     if (travel) out[out.length - 1]!.travel = travel;
     const route = o.route === undefined ? null : routeFrom(o.route);
     if (route) out[out.length - 1]!.route = route;
+    if (o.gm_only === true) out[out.length - 1]!.gm_only = true;
   }
   return out;
 }

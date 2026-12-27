@@ -314,7 +314,7 @@ impl Kernel {
                     format!("its address keeps the cell it was drawn in ({keyed}); stars go round on their own orbits, so at the date it is in {star_cell}"),
                 ));
             }
-            let fr = frame::drawn(&seed, &system)?;
+            let fr = frame::of(&seed, &system)?;
             let to_g = fr.to_galactic();
             marks.push(mark(
                 "orientation",

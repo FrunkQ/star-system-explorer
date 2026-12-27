@@ -226,6 +226,38 @@ impl Draws {
         let u2 = self.unit(2 * i + 1);
         crate::math::sqrt(-2.0 * crate::math::ln(u1)) * crate::math::cos(crate::math::TAU * u2)
     }
+    /// A direction drawn evenly over the sphere, from normals `i` to `i + 2`.
+    pub fn direction(&self, i: u64) -> [f64; 3] {
+        crate::sphere::unit([self.normal(i), self.normal(i + 1), self.normal(i + 2)])
+    }
+    /// How many of a thing there are where `mean` are expected (Poisson).
+    /// Below a mean of 30 it is read off `unit(i)` ([`poisson`], at most
+    /// 400); from 30 up it is a bell curve from `normal(i)`, rounded.
+    pub fn poisson(&self, i: u64, mean: f64) -> u64 {
+        if mean <= 0.0 {
+            0
+        } else if mean < 30.0 {
+            poisson(mean, self.unit(i), 400)
+        } else {
+            crate::math::round(mean + crate::math::sqrt(mean) * self.normal(i)).max(0.0) as u64
+        }
+    }
+}
+
+/// The Poisson count a uniform draw `u` in [0, 1) falls at where `mean` are
+/// expected, at most `cap` (the cumulative chance turned round, one step a
+/// count). For small means: past about 700 the chance of none is no longer a
+/// number, and the answer is `cap`.
+pub fn poisson(mean: f64, u: f64, cap: u64) -> u64 {
+    let mut p = crate::math::exp(-mean);
+    let mut c = p;
+    let mut k = 0;
+    while u > c && k < cap {
+        k += 1;
+        p *= mean / k as f64;
+        c += p;
+    }
+    k
 }
 
 /// The 32-bit lane: the whole-number place hash shared by the kernel and the
@@ -350,6 +382,38 @@ mod tests {
     }
     const GOLDEN_U64_0: u64 = 0x409f_0ed9_172f_bed1;
     const GOLDEN_BELOW_1_10: u64 = 9;
+
+    #[test]
+    fn counts_and_directions_are_drawn_fairly() {
+        let d = Draws::new(
+            Seed::from_text("tarn"),
+            addr(7),
+            Stream::new("counts.v1").unwrap(),
+        );
+        let n = 20_000u64;
+        // A Poisson count's mean and variance are both the mean asked for,
+        // on both sides of the change of method at 30.
+        for mean in [0.3, 4.0, 29.0, 31.0, 200.0] {
+            let xs: Vec<f64> = (0..n).map(|i| d.poisson(i, mean) as f64).collect();
+            let mu = xs.iter().sum::<f64>() / n as f64;
+            let var = xs.iter().map(|x| (x - mu) * (x - mu)).sum::<f64>() / n as f64;
+            let sd = (mean / n as f64).sqrt();
+            assert!((mu - mean).abs() < 5.0 * sd, "{mean}: {mu}");
+            assert!((var / mean - 1.0).abs() < 0.08, "{mean}: {var}");
+        }
+        assert_eq!((d.poisson(0, 0.0), d.poisson(0, -1.0)), (0, 0));
+        assert_eq!((poisson(2.0, 0.0, 9), poisson(900.0, 0.5, 9)), (0, 9));
+        // Directions favour no axis.
+        let mut s = [0.0; 3];
+        for i in 0..n {
+            let v = d.direction(3 * i);
+            assert!((crate::sphere::dot(v, v) - 1.0).abs() < 1e-14);
+            for k in 0..3 {
+                s[k] += v[k] * v[k] / n as f64;
+            }
+        }
+        assert!(s.iter().all(|x| (x - 1.0 / 3.0).abs() < 0.01), "{s:?}");
+    }
 
     #[test]
     fn the_place_lane_keeps_its_bits() {

@@ -20,12 +20,19 @@
 
 ## Postcards
 
-- Four cards, kept in `store-packs/another-bug-hunt/postcards.json`. The ground pictures were taken by software drawing with the plants forced on (the basic tier draws none), at the place "Find a place" chose in the sample universe, 8.46 S, 40.77 W, six hours before a tropical cyclone that brings 63 mm of rain a day. Nothing in them was painted in afterwards.
-- A ground card keeps the place and the time of day, not where the walker stood: "Go there" lands at the site.
+- Version 0.2.0 has eight, kept in `store-packs/another-bug-hunt/postcards.json`: Samsa VI, the radio tower and dam, Heron Station, Greta Base, the landing zone with the drop ship on it, The Metamorphosis, the drop ship, and the ship in the hills, which is hidden from the store and from players (`gm_only`).
+- The ground pictures were taken by software drawing with the plants forced on (the basic tier draws none), at the place "Find a place" chose in the sample universe, 10.81 N, 122.26 W, at midday with a tropical cyclone's rain falling. Version 0.1.0's ground is gone: the river valleys (RV1) moved it.
+- A ground card keeps the place and the time of day, not where the picture was taken from: "Go there" lands at the site.
+
+## The scene round the dam (0.2.0)
+
+- **One press** puts down the wall, its lake's basin, both ends' buildings, the turbine halls below, the base and pad on the flood plain, and the ship in the hills, turned to lie along the river (`settle-dam.ts`, `settle-set.ts`).
+- **A pack's own parts were not drawn on the ground.** Surface built every model from the base parts alone, so Heron's shaft and hangar were missing without a word. A built thing now carries the parts its packs bring (`packPartsOf`, `built-here.ts`), so a seat, which reads no packs, draws them too.
+- **A long wreck kept the woods off a disc as wide as it is long.** They now come up to its sides (`covers`, `ground-built.ts`).
+- **Known only to the game master**: a thing in a group may be `gm_only`; its place and itself are hidden as they are put down, and it is not in what players are sent.
 
 ## Owed
 
-- DM1: the dam between Heron Station and the radio tower, with its lake (Alex, 26 Dec 01:40: pack first, then the dam).
+- Cave tools, then mines (the base maker's thread).
 - True on a real graphics card.
-- A postcard of the drop ship coming down, once the armoured Kittiwake is on main.
 - Ground cards redrawn live, when the renderer can.

@@ -10,7 +10,8 @@ import type { ConstructTemplate } from "./constructs.ts";
 import type { ViewSession } from "./session.ts";
 import type { Workspace } from "./view.ts";
 import { editedAt, PRESENCE } from "./edit.ts";
-import { yearsToSeconds } from "./intent.ts";
+import { secondsNotAfter, yearsToSeconds } from "./intent.ts";
+import { groundworkIntent, nextGroundworkId, type GroundworkDraft } from "./groundworks.ts";
 import { placeKey } from "./points-of-interest.ts";
 import type { SceneSubject } from "./scene.ts";
 import { constant } from "./sheet.ts";
@@ -112,6 +113,10 @@ export interface GroundSpot {
   lat_deg: number;
   lon_deg: number;
   place?: string;
+  /** Which way what stands there is turned, degrees clockwise from north: its design's north, or a wreck's nose. */
+  faces_deg?: number;
+  /** How much of a wreck there is in the ground, 0 to 1 of its height. */
+  buried?: number;
 }
 
 /** A place in a world's air something floats at (BM4): its level by pressure and height (above the ground, or above the 1 bar
@@ -162,7 +167,7 @@ export function parkPiece(place: ConstructPlace, at_s: number, wrecked?: string)
   const why = "put there by hand";
   if (place.around === "world" && place.ground) {
     const g = place.ground;
-    return { from_s: at_s, mark: "authored", why, state: { kind: "landed", body: place.world, lat_deg: g.lat_deg, lon_deg: g.lon_deg, ...(g.place ? { place: g.place } : {}), ...(wrecked !== undefined ? { wrecked } : {}) } };
+    return { from_s: at_s, mark: "authored", why, state: { kind: "landed", body: place.world, lat_deg: g.lat_deg, lon_deg: g.lon_deg, ...(g.place ? { place: g.place } : {}), ...(wrecked !== undefined ? { wrecked } : {}), ...(g.faces_deg !== undefined ? { faces_deg: g.faces_deg } : {}), ...(g.buried !== undefined ? { buried: g.buried } : {}) } };
   }
   if (place.around === "world" && place.aloft) return { from_s: at_s, mark: "authored", why, state: { kind: "aloft", body: place.world, epoch_s: at_s, ...place.aloft } };
   const around = place.around === "world" ? place.world : place.system;
@@ -247,26 +252,46 @@ export function kindOfDesign(cls: string | undefined): string {
 export async function putConstructs(
   session: ViewSession,
   ws: Pick<Workspace, "noteApplied" | "branch"> & Parameters<typeof editedAt>[0],
-  ask: ({ from: MadeFrom; name: string; at: ConstructPlace[] } | { name: string; set: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string }[] }) & { since_present_s: number; wrecked?: string; taken?: ReadonlySet<string>; /** The set stands at one place: the first thing's marks it, the rest join it. */ one_place?: boolean },
+  ask: ({ from: MadeFrom; name: string; at: ConstructPlace[] } | { name: string; set: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string; gm_only?: boolean }[] }) & { since_present_s: number; wrecked?: string; taken?: ReadonlySet<string>; /** The set stands at one place: the first thing's marks it, the rest join it. */ one_place?: boolean; /** Ground dug, filled or walled for it, in the order given: taken back by the same Undo. */ works?: Omit<GroundworkDraft, "id" | "at_s">[] },
 ): Promise<{ ok: true; made: string[]; places: string[] } | { ok: false; message: string; made: string[] }> {
   if (ws.branch) return { ok: false, message: "a what-if takes value edits only: keep it or throw it away first", made: [] };
   if (!session.createFrom) return { ok: false, message: "ships and stations are made on the game master's machine", made: [] };
   const made: string[] = [];
   const places: string[] = [];
   const taken = new Set(ask.taken ?? []);
+  const worked: GroundworkDraft[] = [];
   let event_id = "";
   // Made at the date every edit is written at, so the Undo that withdraws them is never dated before they are there.
   const made_at_s = yearsToSeconds(editedAt(ws));
   const note = () => {
     const roots = [...made, ...places];
-    if (roots.length) ws.noteApplied({ address: roots[0]!, field: PRESENCE, before: { value: null, display: "not here" }, after: { value: roots, display: made.length > 1 ? `${made.length} of ${ask.name}` : ask.name }, event_id });
+    if (roots.length || worked.length) ws.noteApplied({ address: roots[0] ?? worked[0]!.world, field: PRESENCE, before: { value: null, display: "not here" }, after: { value: [...roots, ...worked] as unknown as Json, display: made.length > 1 ? `${made.length} of ${ask.name}` : ask.name }, event_id });
   };
   // What was put before a step failed stays, and one Undo still takes it back.
   const stop = (message: string) => (note(), { ok: false as const, message, made });
+  if (ask.works?.length) {
+    const world = ask.works[0]!.world;
+    const at_s = secondsNotAfter(made_at_s);
+    const standing = await session.groundworksOn?.({ world, at_s });
+    if (!standing?.ok) return stop(standing?.message ?? "ground is worked on the game master's machine");
+    const ids = standing.works.map((g) => ({ id: g.id }));
+    for (const w of ask.works) {
+      const draft = { ...w, id: nextGroundworkId([...ids, ...worked]), at_s };
+      const r = await session.send(groundworkIntent(`${world}/groundwork:${draft.id}`, draft, at_s));
+      if (r.status !== "applied") return stop(r.status === "refused" ? r.reason : r.status === "error" ? r.message : "the ground waits for the game master's screen");
+      worked.push(draft);
+      event_id = r.event_id;
+    }
+  }
   // The same thing at each spot, numbered, or a set of different things, each with its own name.
-  const things: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string }[] = "set" in ask ? ask.set : ask.at.map((at, i) => ({ from: ask.from, at, name: ask.at.length > 1 ? `${ask.name} ${i + 1}` : ask.name }));
-  for (const { from, at, name, wrecked = ask.wrecked } of things) {
+  const things: { from: MadeFrom | AdoptedFrom; name: string; at: ConstructPlace; wrecked?: string; gm_only?: boolean }[] = "set" in ask ? ask.set : ask.at.map((at, i) => ({ from: ask.from, at, name: ask.at.length > 1 ? `${ask.name} ${i + 1}` : ask.name }));
+  for (const { from, at, name, wrecked = ask.wrecked, gm_only } of things) {
     let here = at;
+    // Kept from the players from the moment it is there: they see nothing where it is until the game master shows it.
+    const hide = async (address: string) => {
+      const h = gm_only ? await session.send({ kind: "set_known", address, audience: "everyone", landmark: "gm_only", scope: "this", at_yr: editedAt(ws) }) : null;
+      return !h || h.status === "applied" ? null : h.status === "refused" ? h.reason : h.status === "error" ? h.message : "what players know waits for the game master's screen";
+    };
     if (ask.one_place && places[0] && here.around === "world" && here.ground && !here.ground.place) here = { ...here, ground: { ...here.ground, place: places[0] } };
     if (at.around === "world" && here.around === "world" && at.ground && !here.ground?.place) {
       const key = placeKey(name, taken);
@@ -276,6 +301,8 @@ export async function putConstructs(
       const p = await session.send({ kind: "write", op: "make_thing", ask: { address: place, level: "place", facts: { "feature.kind": kind, "place.lat": (at.ground.lat_deg * Math.PI) / 180, "place.lon": (at.ground.lon_deg * Math.PI) / 180 } } });
       if (p.status !== "applied") return stop(p.status === "refused" ? p.reason : p.status === "error" ? p.message : "the place waits for the game master's screen");
       places.push(place);
+      const seen = await hide(place);
+      if (seen) return stop(seen);
       // A made place has no date (it is there at every time the map is read), so its name is not dated either.
       const named = await session.send({ kind: "rename", address: place, layer: "common", text: name, at_yr: 0 });
       if (named.status !== "applied") return stop(named.status === "refused" ? named.reason : named.status === "error" ? named.message : "the place's name waits for the game master's screen");
@@ -289,6 +316,8 @@ export async function putConstructs(
     }
     made.push(c.result.address);
     event_id = c.result.event_id;
+    const seen = await hide(c.result.address);
+    if (seen) return stop(seen);
     const logged = await session.logFlight({ construct: c.result.address, at_s: ask.since_present_s, piece: parkPiece(here, ask.since_present_s, wrecked) });
     if (!logged.ok) return stop(logged.message);
     // Its log carries its name, so the chart and its card say it rather than its address.

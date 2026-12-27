@@ -1557,11 +1557,25 @@ impl Atlas {
             .map_or(vec![], |v| v.deep_steps(height_m))
     }
 
-    /// DM1: the mean flow of the river that runs by `d` now, m³/s.
-    pub fn river_flow_at(&self, d: [f64; 3]) -> Option<f64> {
-        let ps = self.plates.as_ref()?;
-        let v = ps.valleys.as_ref().filter(|v| v.run_now)?;
-        v.flow_at(d, ps.grid.cell_at(d))
+    /// DM1: every river's steps, the deepest valley first (see
+    /// [`valleys::Valleys::river_steps`]).
+    pub fn river_steps(&self) -> Vec<valleys::Step> {
+        self.plates
+            .as_ref()
+            .and_then(|ps| ps.valleys.as_ref())
+            .map_or(vec![], |v| v.river_steps())
+    }
+
+    /// DM1: the river that runs by `d` now, followed down for `run_m` in
+    /// steps of `step_m` (see [`valleys::Valleys::course`]).
+    pub fn river_course(&self, d: [f64; 3], run_m: f64, step_m: f64) -> Vec<valleys::Step> {
+        let Some(ps) = self.plates.as_ref() else {
+            return vec![];
+        };
+        ps.valleys
+            .as_ref()
+            .filter(|v| v.run_now)
+            .map_or(vec![], |v| v.course(d, ps.grid.cell_at(d), run_m, step_m))
     }
 
     /// RV1: the height at `d` once its river valleys are cut into `h`, as

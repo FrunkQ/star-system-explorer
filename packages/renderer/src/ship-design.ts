@@ -136,7 +136,7 @@ export interface Piece {
   sides?: number;
   /** A body with its own outline in place of a round one: the corners of its foot (at x0) and its head (at x1), as many of
    * each, convex and anticlockwise in (y, z) from the piece's own line. What draws only round bodies draws its box. */
-  prism?: { foot: [number, number][]; head: [number, number][] };
+  prism?: { foot: [number, number][]; head: [number, number][]; /** Lit as one rounded skin: which way it faces at each corner, and which ends are closed. */ skin?: { foot: [number, number, number][]; head: [number, number, number][]; lid0: boolean; lid1: boolean } };
   /** One band of a taller turned shape: no lids where the next band covers them, its slope at each end (metres in for
    * each metre up) so that light runs over the joins, and how many sides round are enough for its size. */
   band?: { slope0: number; slope1: number; lid0: boolean; lid1: boolean; round: number };

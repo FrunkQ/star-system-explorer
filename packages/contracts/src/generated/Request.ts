@@ -4,6 +4,7 @@ import type { BatchEdit } from "./BatchEdit";
 import type { BlockForm } from "./BlockForm";
 import type { BuiltTo } from "./BuiltTo";
 import type { ChangeSet } from "./ChangeSet";
+import type { DamStorm } from "./DamStorm";
 import type { FlowEdit } from "./FlowEdit";
 import type { FlowWorld } from "./FlowWorld";
 import type { FormationRequest } from "./FormationRequest";
@@ -419,7 +420,7 @@ starlight?: number,
  * The share of the world's sea still there at that date, 0 to 1.
  * With none left no rain falls and nothing grows. Left out: all.
  */
-sea_left?: number, } | { "op": "read_ground_character", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, site?: GroundSite, } | { "op": "read_dams", system?: string, body?: string, fixture?: string, at_s?: number, quick?: boolean, wall?: Array<[number, number]>, crest_m?: number, through?: [number, number], height_m?: number, freeboard_m?: number, most?: number, } | { "op": "plan_descent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lander: unknown, lat_deg: number, lon_deg: number, entry?: unknown, 
+sea_left?: number, } | { "op": "read_ground_character", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, site?: GroundSite, } | { "op": "read_dams", system?: string, body?: string, fixture?: string, at_s?: number, quick?: boolean, wall?: Array<[number, number]>, crest_m?: number, through?: [number, number], height_m?: number, freeboard_m?: number, most?: number, near?: Array<[number, number]>, within_m?: number, storm?: DamStorm, } | { "op": "plan_descent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lander: unknown, lat_deg: number, lon_deg: number, entry?: unknown, 
 /**
  * GC2: a built deck at the site, judged in place of the bare ground.
  */
