@@ -45,3 +45,5 @@ Apollo and its lunar module (spaceflight parts pack) join nose to nose and are d
 ## Dates near the age of a universe (27 Dec 2026, while joining the ship work)
 
 A craft coming in and a pair on a line were worked out from the date as a double, which steps 64 s at a time at a universe's age, so they moved in jumps there. Both now count seconds from their own start (`crates/sse-nav/src/pair.rs`, `crates/sse-trigger/src/stand.rs`), with a test at that age. Two lines of `tests/golden/areas/compound.jsonl` moved on purpose: a craft on its way in, by less than a hundredth of a millimetre, the rounding the old way made even at the campaign's young date there.
+
+The record rounded a line's dates too: a number that reaches a fact by way of JSON is a double. `line_fact` in `crates/sse-kernel/src/flights.rs` puts them in as whole seconds, with a test at a universe's age (found by the ship-destroying thread). `tests/golden/time.json` moved on purpose: only its manifest, the fingerprint of the physics blocks in force, since the joined ship work adds blocks.
