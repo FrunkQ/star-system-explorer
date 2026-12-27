@@ -17,9 +17,10 @@
 // exposure. The lamp set stays the layer's; a material only reads it.
 import { Color, DoubleSide, FrontSide, Vector3, type Side } from "three";
 import { MeshPhysicalNodeMaterial, type Node } from "three/webgpu";
-import { abs, cameraPosition, clamp, cross, dot, faceDirection, float, floor, fwidth, length, max, min, mix, normalView, normalize, positionView, positionWorld, sqrt, step, uniform, uv, vec3, cos, sin, normalWorld, sign, exp, log } from "three/tsl";
+import { abs, cameraPosition, clamp, cross, dot, faceDirection, float, floor, fwidth, length, max, min, mix, normalView, normalize, positionView, positionWorld, sqrt, step, uniform, uv, vec3, vec4, cos, sin, normalWorld, sign, exp, log } from "three/tsl";
 import type { Library } from "./library.ts";
 import type { Material, Resolved } from "./material.ts";
+import { BARE, platingAt, USUAL_WEAR, type HullState, type Plated } from "./plating.ts";
 import { textureValue, type TOps } from "./texture-recipe.ts";
 
 // TSL nodes carry their maths as methods; three's types for them are loose, so the node type stays loose here too.
@@ -53,6 +54,35 @@ export interface MaterialOptions {
   own?: boolean;
   /** Something painted on the bare colour, under the material's layers, so its seams, grime and chips run over it. */
   paint?: (colour: N) => N;
+  /** Something over all of it (an engine's soot). */
+  over?: (colour: N) => N;
+}
+
+/** Which hull this is and how it has been used (plating.ts `HullState`), as a build says it. */
+export interface HullIs {
+  /** The craft's name: the same name, the same panels. */
+  name?: string;
+  wear?: number;
+  fittings?: boolean;
+}
+
+/** A name as a whole number from 0 to 288. */
+export function hullSeed(name: string): number {
+  let key = 2166136261;
+  for (const ch of name) key = Math.imul(key ^ ch.codePointAt(0)!, 16777619) >>> 0;
+  return (key ^ (key >>> 15)) % 289;
+}
+
+/** A hull's state as uniforms, and how to set them. */
+export function hullState(is: HullIs = {}): HullState<N> & { set(is: HullIs): void } {
+  const [seed, wear, fittings] = [uniform(0), uniform(USUAL_WEAR), uniform(1)];
+  const set = (h: HullIs) => {
+    seed.value = hullSeed(h.name ?? "");
+    wear.value = Math.max(0, Math.min(1, h.wear ?? USUAL_WEAR));
+    fittings.value = h.fittings === false ? 0 : 1;
+  };
+  set(is);
+  return { seed, wear, fittings, set };
 }
 
 /** A library material as drawn, with the few things a view changes after it is made. */
@@ -69,6 +99,8 @@ export interface MaterialMaker {
   make(m: Material | string, o?: MaterialOptions): LibMaterial;
   /** The craft's power: lights (glow_is "light") go dark when off. */
   setLightsOn(on: boolean): void;
+  /** Whose hull it is and how worn: its panels, their fittings and their edges. */
+  setHull(is: HullIs): void;
   /** Let go of an `own` material. */
   release(m: LibMaterial): void;
   dispose(): void;
@@ -85,13 +117,31 @@ function layerValue(library: Library, l: Resolved["layers"][number], coord: N, f
 /** What a layer does to the colour (library.ts `applyColour` on the GPU). */
 const layered = (colour: N, l: Resolved["layers"][number], v: N): N => (l.tint ? mix(colour, vec3(...l.tint), v.mul(l.strength)) : colour.mul(v.mul(l.strength).add(1 - l.strength)));
 
+/** A pixel's side on the surface, of the footprint (its two sides together). */
+const PIXEL = 0.7;
+const platedAt = (r: Resolved, coord: N, footprint: N, hull: HullState<N>, light = false): Plated<N> | null =>
+  r.plating ? platingAt(TSL_T, r.plating, coord.x, coord.y, footprint.mul(PIXEL), hull, light) : null;
+/** What plating does to the colour. */
+const plated = (c: N, p: Plated<N> | null): N => (p ? mix(c.mul(vec3(p.warmth.add(1), 1, float(1).sub(p.warmth))).mul(p.tone), vec3(...BARE.colour), p.bare) : c);
+
 /**
  * A library material's colour alone over a paint of the caller's own, for a view that lights things itself (the ground
  * view's one sun, sky and lamps: surface-lander.ts). `coord`: the point on the surface, metres.
  */
-export function materialColour(library: Library, m: Material | string, paint: N, coord: N): N {
+export function materialColour(library: Library, m: Material | string, paint: N, coord: N, hull?: HullState<N>): N {
   const footprint = length(fwidth(coord));
-  return library.resolve(m).layers.filter((l) => l.drives.includes("colour")).reduce((c, l) => layered(c, l, layerValue(library, l, coord, footprint).v), paint);
+  const r = library.resolve(m);
+  return r.layers.filter((l) => l.drives.includes("colour")).reduce((c, l) => layered(c, l, layerValue(library, l, coord, footprint).v), plated(paint, platedAt(r, coord, footprint, hull ?? hullState())));
+}
+
+/**
+ * A colour with nothing see-through in it. three asks a material's colour for its alpha at every pixel of a shadow map
+ * (Renderer `_getShadowNodes`), and would work the whole surface out again there to learn that it is 1.
+ */
+function solid(colour: N): N {
+  const c = vec4(colour, 1);
+  Object.defineProperty(c, "a", { value: float(1) });
+  return c;
 }
 
 /**
@@ -103,10 +153,11 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
   const shared = new Map<string, LibMaterial>();
   const owned = new Set<LibMaterial>();
   const uLights = uniform(1);
+  const hull = hullState();
   const white = o.white ?? 1;
   const phone = o.backend === "webgl2";
 
-  function build(m: Material | string, side: Side, paint?: MaterialOptions["paint"]): LibMaterial {
+  function build(m: Material | string, side: Side, paint?: MaterialOptions["paint"], over?: MaterialOptions["over"]): LibMaterial {
     const r = library.resolve(m);
     const mat = new MeshPhysicalNodeMaterial({ side });
     const coord = uv();
@@ -119,6 +170,14 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
     let seams: N = float(1);
     let cut: N = null;
     const footprint = length(fwidth(coord));
+    const p = platedAt(r, coord, footprint, hull, phone);
+    if (p) {
+      colour = plated(colour, p);
+      seams = p.tone;
+      rough = mix(clamp(rough.add(p.rough), 0.12, 1), BARE.rough, p.bare);
+      metal = mix(metal, BARE.metal, p.bare);
+      height = p.height_m;
+    }
     for (const l of r.layers) {
       const { v, mean } = layerValue(library, l, coord, footprint);
       const k = l.strength;
@@ -132,12 +191,13 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
       if (l.drives.includes("glow")) glowMask = glowMask.mul(v.mul(k).add(1 - k));
       if (l.drives.includes("cut")) cut = (cut ?? float(1)).mul(v.mul(k).add(1 - k));
     }
+    if (over) colour = over(colour);
     // A shimmer on a phone: a slight cool tint where WebGPU would draw the thin film.
     if (phone && r.shimmer > 0) colour = colour.mul(vec3(1 - 0.06 * r.shimmer, 1 + 0.02 * r.shimmer, 1 + 0.12 * r.shimmer));
-    mat.colorNode = colour;
+    mat.colorNode = solid(colour);
     mat.roughnessNode = rough;
     mat.metalnessNode = metal;
-    if (height) mat.normalNode = perturbed(o.per_m ? height.mul(o.per_m) : height);
+    if (height) mat.normalNode = perturbed(height, o.per_m ?? float(1), p ? { lean: p.lean, coord } : null);
     if (r.clearcoat > 0) (mat.clearcoat = r.clearcoat), (mat.clearcoatRoughness = r.clearcoat_roughness);
     if (r.sheen > 0) (mat.sheen = r.sheen), (mat.sheenColor = new Color(...r.sheen_colour)), (mat.sheenRoughness = 0.6);
     if (r.shimmer > 0 && !phone) (mat.iridescence = r.shimmer), (mat.iridescenceIOR = 1.3), (mat.iridescenceThicknessMinimum = r.shimmer_nm[0]), (mat.iridescenceThicknessMaximum = r.shimmer_nm[1]);
@@ -146,7 +206,7 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
       if (phone) {
         mat.transparent = true;
         mat.opacity = 1 - 0.85 * r.see_through;
-        mat.colorNode = colour.mul(vec3(...r.tint));
+        mat.colorNode = solid(colour.mul(vec3(...r.tint)));
         mat.depthWrite = false;
       } else {
         mat.transmission = r.see_through;
@@ -181,8 +241,8 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
     library,
     make(m, opt = {}) {
       const side = opt.side === "double" ? DoubleSide : FrontSide;
-      if (opt.own || opt.paint) {
-        const lm = build(m, side, opt.paint);
+      if (opt.own || opt.paint || opt.over) {
+        const lm = build(m, side, opt.paint, opt.over);
         owned.add(lm);
         return lm;
       }
@@ -194,6 +254,7 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
     setLightsOn(on) {
       uLights.value = on ? 1 : 0;
     },
+    setHull: (is) => hull.set(is),
     release(m) {
       if (owned.delete(m)) m.material.dispose();
     },
@@ -208,18 +269,20 @@ export function materialMaker(library: Library, o: { backend: "webgpu" | "webgl2
 
 /**
  * The surface normal tilted by a height worked out per pixel (Mikkelsen 2010, bump mapping unparametrised surfaces:
- * the height's screen derivatives against the surface's), in view space as three's normalNode wants it.
+ * the height's screen derivatives against the surface's), in view space as three's normalNode wants it. `h` is in metres,
+ * `per_m` the drawing's units in one. `lean`: a flat slope along and round the surface, which has no edge to break on.
  */
-function perturbed(h: N): Node {
+function perturbed(h: N, per_m: N, flat: { lean: [N, N]; coord: N } | null): Node {
   const sx = normalize(positionView.dFdx());
   const sy = normalize(positionView.dFdy());
   const n = normalView;
   const r1 = cross(sy, n);
   const r2 = cross(n, sx);
   const det = dot(sx, r1).mul(faceDirection);
-  // Heights are in the same units as positions (metres, or the drawing's by `per_m`): scale the derivatives by the pixel's size so the tilt is the slope.
+  // Scale the derivatives by the pixel's size so the tilt is the slope.
   const px = max(length(positionView.dFdx()), 1e-9);
   const py = max(length(positionView.dFdy()), 1e-9);
-  const grad = sign(det).mul(r1.mul(h.dFdx().div(px)).add(r2.mul(h.dFdy().div(py))));
+  const rise = (d: "dFdx" | "dFdy"): N => (flat ? h[d]().add(flat.coord.x[d]().mul(flat.lean[0])).add(flat.coord.y[d]().mul(flat.lean[1])) : h[d]());
+  const grad = sign(det).mul(r1.mul(rise("dFdx").mul(per_m).div(px)).add(r2.mul(rise("dFdy").mul(per_m).div(py))));
   return normalize(abs(det).mul(n).sub(grad));
 }

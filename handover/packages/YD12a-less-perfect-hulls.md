@@ -1,0 +1,39 @@
+# YD12a: hulls less perfect
+
+Thread "Make ship hulls less perfect", 27 Dec 2026. Alex, that day: 13:07:11 "if we can have the hulls looking dirtier with
+more "detailing" that would be great"; 13:07:30 "not literal dirt - just less perfect"; 13:08:01 "realism - a roughness and vary of
+texture maybe". Built on PR 1397; merges after it.
+
+## What was wrong
+
+- A craft in space never wore its livery: no plate, bands, number or tiles, only bare skin and paint. The Shipyard and the
+  ground view did.
+- Panels differed only in colour, never in shine or lie, and vanished as soon as their seams were under a pixel.
+- A mottled grime layer stood in for detail, and textures ran in chevrons and streaks over balls and tapers.
+- Paint on foil stayed metal, so a painted tank looked near black.
+
+## Done
+
+- `materials/plating.ts` and `plating` on `sse.material/1` (design note: SSE4-material-library.md, Plating). Used by white paint,
+  blanket, gunmetal, armour plate and base walls in `packs/base-ships`, and heavy plate in the Mothership ships.
+- `dress.ts`: one dressing for the Shipyard and for craft in space, which now wear their livery. Paint moves with a part whose
+  state moves it.
+- `metreUVs`: turned pieces run along their outline and round their widest, so plates on a ball narrow to its poles as gores do.
+  Each part starts at its own place in the plating. A turned piece's flat ends are plated across.
+- Foil is laid in blankets, so a stock ship's bare tanks show panels.
+- `scripts/trailer/craft.mjs`: any pack craft drawn alone and timed, with no app and no kernel.
+- Shipyard, Paint tab: "Hull wear", New to Battered, kept in the build's `looks.livery.wear`. "Make a texture" no longer drops the livery.
+- Real craft and assemblies are drawn as new, with no hatch or vent made up (`lookOf`, `AS_NEW`).
+- No mass, figure, coating or kernel code changed.
+
+## Cost
+
+On the RTX 4070 (WebGPU, one ship alone, middling ms a frame, before to after): a whole ship at 1080p 0.9 to 1.1 became 1.1 to 1.8;
+a hull filling 1080p 1.8 to 2.4 became 2.4 to 3.7; a hull filling 4K 7 to 8.7 became 8.7 to 13.9. Part of it is the livery that space
+never drew. Two savings came after those figures: five noise lookups a pixel for eight, sharing their hashes, and `solid()` in
+`gpu-material.ts`, since three worked a hull's whole paint out again at every pixel of its shadow map. No texture is added by
+plating; a livery's number uses one.
+
+## Owed
+
+- True on the PC's graphics card; two fresh critics on pictures from it.

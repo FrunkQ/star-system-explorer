@@ -18,6 +18,10 @@
   "cases": [
     {"name": "the base material reads", "set": {}, "ok": true},
     {"name": "a bare id is enough", "set": {"name": null, "base": null, "colour": null, "metallic": null, "roughness": null, "clearcoat": null, "shimmer": null, "shimmer_nm": null, "glow": null, "layers": null, "why": null, "format": null}, "ok": true},
+    {"name": "plating with a size alone reads", "set": {"plating": {"panel_m": 1.2}}, "ok": true},
+    {"name": "a blanket's plating reads", "set": {"plating": {"panel_m": 1, "vary": 0.5, "seam_m": 0.01, "kind": "blanket"}}, "ok": true},
+    {"name": "plating without a size is refused", "set": {"plating": {"vary": 0.5}}, "error": "panel_m must be"},
+    {"name": "plating of an unknown kind is refused", "set": {"plating": {"panel_m": 1, "kind": "mud"}}, "error": "kind must be"},
     {"name": "a wrong format is refused", "set": {"format": "sse.material/2"}, "error": "format must be"},
     {"name": "an unknown field is refused", "set": {"shader": "void main(){}"}, "error": "unknown field"},
     {"name": "an id with capitals is refused", "set": {"id": "Acme.Blue"}, "error": "id must be"},

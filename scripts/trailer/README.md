@@ -74,3 +74,12 @@ which GPU drew; `sheet.html` and `sheet.png` lay it all out. `--poi` adds points
 (GU3d) find labelled features on Mars, the Moon, Io, Earth and Mercury, and each is shot from the ground and the
 drone, standing south and looking north; `poi/poi.json` records world, place, feature id, kind and name. Pictures go
 to project files `sse4/handover-screens/L1-screens/`, never the repo.
+
+## One craft, close
+
+`craft.mjs` draws craft from the packs alone in sunlight, as True does beside a world, with no app and no kernel: stills and
+passes to judge a hull by (`handover/fresh-eyes.md`), and how long a frame takes. `craft/shots.json` is a set to start from.
+
+```
+node scripts/trailer/craft.mjs --out ../shots/hulls --shots scripts/trailer/craft/shots.json --gpu --size 1920x1080
+```
