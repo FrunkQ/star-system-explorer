@@ -18,7 +18,7 @@ import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Fn, abs, attribute, float, floor, fwidth, int, ivec2, length, max, mix, normalWorld, normalize, positionWorld, select, smoothstep, textureLoad, vec2, vec3, vec4 } from "three/tsl";
 import type { DataTexture } from "three";
 import { bounceOf, KIT_FADE, sunVisOf, WALL_NZ, type GroundLight } from "./gpu-ground.ts";
-import { FACE_HURST, FACE_SLOPE, type Relief } from "./gpu-relief.ts";
+import { FACE_HURST, FACE_SLOPE, wallAlong, type Relief } from "./gpu-relief.ts";
 import { FADE_TEXELS } from "./ground-materials.ts";
 import { castShadows } from "./gpu-shadow.ts";
 import { followApply, followRead, followTops, readersOf } from "./ground-solids.ts";
@@ -108,7 +108,7 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
     // noise), as on the ground, so it is never one straight seam.
     const jitter: N = r.kit(site.div(23.7), int(0)).x.sub(0.5).mul(1.2);
     const nh: N = vec2(nMesh.x, nMesh.y);
-    const tW: N = vec2(nh.y.negate(), nh.x).div(max(length(nh), float(1e-4)));
+    const tW: N = wallAlong(nh, jitter);
     const wall: N = abs(nMesh.z).add(jitter.mul(0.08)).lessThan(float(WALL_NZ));
     const plane: N = select(wall, vec2(site.x.mul(tW.x).add(site.y.mul(tW.y)), z), site);
     const uA: N = plane.div(width);

@@ -2,7 +2,7 @@
 // one of its texels on about one pixel, wherever the ground is. Shared by the baked ground, its rocks, the standing rock
 // and the middle and far ground, so no edge between them shows as a change of grain.
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType } from "three";
-import { clamp, cross, dFdx, dFdy, dot, exp2, float, floor, fract, length, log2, max, min, mix, positionWorld, pow, select, smoothstep, sqrt, texture, vec2, vec3 } from "three/tsl";
+import { atan, clamp, cos, cross, dFdx, dFdy, dot, exp2, float, floor, fract, length, log2, max, min, mix, positionWorld, pow, select, sin, smoothstep, sqrt, texture, vec2, vec3 } from "three/tsl";
 import { GRIT_HURST, GRIT_M, relief, RELIEF_NODE, RELIEF_SIZE, SLOPE_RANGE, STEEPEST } from "./ground-relief.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -52,6 +52,20 @@ export const groundCover = (share: N, rank: N, edge: N, foot: N): N => {
 };
 /** What rock and mantle add to the colour the ground has as a whole, `cover` of the point mantled (ground-relief.ts `coverContrast`). */
 export const coverTint = (contrast: N, share: N, cover: N): N => contrast.mul(mix(float(1), float(1).sub(share).div(max(share, float(0.02))).negate(), cover));
+
+/** Headings a wall's picture is laid along: the nearest is off by a sixteenth of a turn at most, a squeeze of 8%. */
+const WALL_HEADINGS = 8;
+/**
+ * The level direction a steep face's picture runs along, from its normal's level part `nh`: the nearest of a few fixed
+ * ones, the change from one to the next made ragged by `jitter` (even about 0). A direction that turned with the normal
+ * itself moved the picture by metres for a hair's turn, since places are measured from the site: a face that was not
+ * quite flat drew contour lines (RTX 4070, 27 Dec 2026).
+ */
+export const wallAlong = (nh: N, jitter: N): N => {
+  const step = (2 * Math.PI) / WALL_HEADINGS;
+  const a = floor(atan(nh.x, nh.y.negate()).div(step).add(jitter.mul(0.2)).add(0.5)).mul(step);
+  return vec2(cos(a), sin(a));
+};
 
 /** A face is worn smooth up to this many pixels wide, or its grain reads as a knit rather than stone. */
 export const FACE_PIXELS = 2;

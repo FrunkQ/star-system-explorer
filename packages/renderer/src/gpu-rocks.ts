@@ -19,7 +19,7 @@
 // where rocks are bumps in the ground only.
 import { BufferAttribute, BufferGeometry, Group, IcosahedronGeometry, InstancedInterleavedBuffer, InstancedMesh, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Fn, dot, float, instancedBufferAttribute, int, length, max, mix, normalWorld, normalize, positionGeometry, positionWorld, select, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, dot, float, fract, instancedBufferAttribute, int, length, max, mix, normalWorld, normalize, positionGeometry, positionWorld, select, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
 import { bounceOf, MID_VARY, sunVisOf, type GroundLight } from "./gpu-ground.ts";
 import { FACE_HURST, FACE_PIXELS, FACE_SLOPE, groundCover, type Relief } from "./gpu-relief.ts";
@@ -198,7 +198,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
   const perShape = Math.max(UNIFORM_MATRICES + 1, Math.ceil((cap * 2) / ROCK_SHAPES));
   const shapes = [...rockShapes(), ...rockShapes(PLAIN_DETAIL)];
   const meshes: InstancedMesh[] = [];
-  // Per-rock colour and sunlight share. Given to the shader as the buffers themselves: a BufferAttribute handed to
+  // Per-rock colour, and its middle with its sunlight share. Given to the shader as the buffers themselves: a BufferAttribute handed to
   // instancedBufferAttribute is copied into a buffer of the node's own, and its needsUpdate never reaches the
   // GPU (the first values would stay for good: midday sunlight on rocks after sunset).
   const albs: InstancedInterleavedBuffer[] = [];
@@ -212,22 +212,26 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
     g.setAttribute("normal", new BufferAttribute(shapes[s]!.normals, 3));
     const mantle = new InstancedInterleavedBuffer(new Float32Array(perShape * 4), 4);
     const alb = new InstancedInterleavedBuffer(new Float32Array(perShape * 3), 3);
-    const sun = new InstancedInterleavedBuffer(new Float32Array(perShape), 1);
+    const sun = new InstancedInterleavedBuffer(new Float32Array(perShape * 4), 4);
     const m = new MeshBasicNodeMaterial();
     m.colorNode = Fn(() => {
       const own: N = instancedBufferAttribute(alb, "vec3");
       const over: N = instancedBufferAttribute(mantle, "vec4");
-      const shade = instancedBufferAttribute(sun, "float") as unknown as Node<"float">;
+      const placed: N = instancedBufferAttribute(sun, "vec4");
+      const shade = placed.w as Node<"float">;
       const face: N = normalize(normalWorld);
       // The grain on the face: laid flat on what faces up, along and up what stands (fixed to the place, as the ground's).
       const up = face.z.greaterThan(0.6);
       const across = vec2(face.y.negate(), face.x).div(max(length(face.xy), float(1e-4)));
       const ax = select(up, vec3(1, 0, 0), vec3(across.x, across.y, 0));
       const ay = select(up, vec3(0, 1, 0), normalize(vec3(0, 0, 1).sub(face.mul(face.z))));
-      const at = positionWorld.add(uEye);
+      // Measured from the rock's own middle, each rock on its own part of the picture: the face's axes turn with it, and
+      // over the kilometres from the site's middle a hair's turn moved the picture by metres (contour lines on the faces).
+      const at = positionWorld.add(uEye).sub(placed.xyz);
+      const part = fract(placed.xy.mul(vec2(0.618034, 0.754878))).mul(64);
       const near = relief.pixel();
       const px = { ...near, foot: near.foot.mul(FACE_PIXELS) };
-      const grain: N = relief.at(vec2(dot(at, ax), dot(at, ay)), ax, ay, px, float(FACE_SLOPE), float(FACE_HURST));
+      const grain: N = relief.at(vec2(dot(at, ax), dot(at, ay)).add(part), ax, ay, px, float(FACE_SLOPE), float(FACE_HURST));
       const nrm: N = normalize(face.sub(ax.mul(grain.slope.x).add(ay.mul(grain.slope.y))));
       // What lies on the ground lies on the rock's top too, never on its sides.
       const lies = groundCover(over.w.mul(smoothstep(float(0.45), float(0.9), face.z)), grain.rank, float(0.2), px.foot);
@@ -394,13 +398,14 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       for (let b = 0; b < 16; b++) matrix[i * 16 + b] = e.kept[o + b]!;
       for (let b = 0; b < 3; b++) alb[i * 3 + b] = e.kept[o + 16 + b]!;
       for (let b = 0; b < 4; b++) mantle[i * 4 + b] = e.kept[o + 19 + b]!;
-      suns[m]!.array[i] = e.sun[q]!;
+      for (let b = 0; b < 3; b++) suns[m]!.array[i * 4 + b] = e.kept[o + 12 + b]!;
+      suns[m]!.array[i * 4 + 3] = e.sun[q]!;
     }
     version++;
     for (let m = 0; m < meshes.length; m++) {
       meshes[m]!.count = counts[m]!;
       if (!counts[m]) continue;
-      for (const [buffer, size] of [[meshes[m]!.instanceMatrix, 16], [albs[m]!, 3], [mantles[m]!, 4], [suns[m]!, 1]] as const) {
+      for (const [buffer, size] of [[meshes[m]!.instanceMatrix, 16], [albs[m]!, 3], [mantles[m]!, 4], [suns[m]!, 4]] as const) {
         buffer.clearUpdateRanges();
         buffer.addUpdateRange(0, counts[m]! * size);
         buffer.needsUpdate = true;

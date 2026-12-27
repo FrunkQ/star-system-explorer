@@ -20,7 +20,7 @@ import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, 
 import { FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
-import { coverTint, groundCover, type Relief } from "./gpu-relief.ts";
+import { coverTint, groundCover, wallAlong, type Relief } from "./gpu-relief.ts";
 import { NO_SLOPE } from "./ground-relief.ts";
 import type { FarLand } from "./gpu-far-land.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
@@ -637,7 +637,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       // pit's or a scarp's wall as one picture stretched down it, as sheets). The switch is a ragged line across the
       // slope (the dust picture as noise), so it is never one straight seam; no extra picture reads.
       const nh = vec2(nMesh.x, nMesh.y);
-      const tW = vec2(nh.y.negate(), nh.x).div(max(length(nh), float(1e-4)));
+      const tW = wallAlong(nh, jitter.y);
       const nz = abs(nMesh.z).add(jitter.x.mul(0.08));
       const wall = nz.lessThan(float(WALL_NZ));
       const ka0 = int(floor(r0.x.mul(255).add(0.5)));

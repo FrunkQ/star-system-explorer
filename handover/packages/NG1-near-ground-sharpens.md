@@ -32,6 +32,7 @@ renderer; the kernel's rock draw reads its sample as the renderer's now does (a 
 - **Rocks' shadows** were missing for an eye above a few metres: the shadow picture lay round the eye, and a low sun's picture round an eye 80 m up misses the ground. It now lies round the ground under the eye. It was also kept while the rocks changed, if their count did not; it now follows them.
 - **Rock fields thin out**: a cell reads its kernel sample up to half a sample aside (`cellAside`, and `RockCell::of` in the kernel, held to the same numbers), so a field no longer ends on a straight line. A kept rock's cell may read another sample than before.
 - **Rocks**: solids inside a few keyed planes in place of 180 equal facets, in the bare rock's colour with the mantle on top.
+- **Gravel and rubble** are stones of four sizes, few large and many small, in place of one size on an even grid, which looked like hammered metal at 2 m.
 - **Under thick haze** (Venus, Titan), where the light comes evenly from the whole sky and slopes hardly show, the ground reads by its two colours, its hollows' own shade and its stones.
 
 ## Traps
@@ -49,6 +50,11 @@ renderer; the kernel's rock draw reads its sample as the renderer's now does (a 
 - In a fragment shader `positionLocal` of an instanced mesh is its place after the instance's matrix. A rock's own unit
   shape is `positionGeometry`.
 - A moon needs its planet in its address (`body:saturn/body:titan`), or the film script waits in vain at "Choose a world".
+- A picture laid along a face by the face's own normal, at places measured from the site's middle, draws contour lines: a
+  hair's turn of the normal moves the picture by metres. Walls use a few fixed directions (`wallAlong`); a rock measures
+  from its own middle.
+- Stepping between the high and ultra tiers builds the ground's mesh and shaders anew, 0.75 to 1 s on the RTX 4070. The
+  ground no longer steps back up to ultra; the step down near 2 km on a dive that starts there is still such a freeze.
 
 ## Left
 

@@ -2525,6 +2525,9 @@
     // rocks gone until it moved (RTX 4070 trace, 12 Dec 2026). Resting sharpens the picture, never rebuilds the ground.
     const t = f.quality?.tier ?? "gpu-basic";
     tierNow = t !== "still" ? clipmapTier(t) : (clipTier ?? clipmapTier(movingTier ?? t));
+    // Nor does stepping back up to the finest: it is the same ground on a wider mesh, and the page stood still for up to a
+    // second as the eye turned (RTX 4070, 27 Dec 2026). The passes and the sharpness still go up with the controller.
+    if (tierNow === "ultra" && clipTier === "high") tierNow = "high";
     buildMeshes();
     // Lit at dusk, under a cloud that makes a dusk of its own, and for whoever is coming down.
     builtLit = sun[2] < 0.1 || phase === "flying" || deckExposed(eye[2], 1) > GLOOM;
