@@ -60,6 +60,15 @@ test("real craft and buildings are given no lights we made up, and a build's own
   assert.equal(lightsSetting(own, placeBuild(own, PALETTE).placed), 0.5);
 });
 
+test("a ship whose makers cannot see carries none, alone or docked to one that does", () => {
+  const hm = pack("store-packs/hail-mary").provides.other;
+  const palette = { ...PALETTE, parts: [...PALETTE.parts, ...hm.palette.parts] };
+  const lamps = (id: string) => runningLights(placeBuild(hm.designs.find((d: { id: string }) => d.id === `fan.hail-mary.${id}`).made.build, palette).placed, 1);
+  assert.equal(lamps("blip-a").length, 0);
+  const pair = lamps("docked-pair");
+  assert.ok(pair.length > 20 && pair.every((l) => !l.key.startsWith("blip-")), "only the Hail Mary's half is lit");
+});
+
 test("they flash slower than twice a second, and burn steadily where motion is reduced", () => {
   for (const l of lightsOf("tannhauser-hosho", 1)) {
     if (!l.flash_s) continue;

@@ -389,7 +389,8 @@ def blip_a():
     parts = []
 
     def put(key, part, on=None, place=None, **k):
-        parts.append({"key": key, "part": part, **({"on": on} if on else {}), **({"place": place} if place else {}), **k})
+        # The Eridians have no sight: their ship carries no lights, alone or docked (Alex, 27 Dec 2026).
+        parts.append({"key": key, "part": part, **({"on": on} if on else {}), **({"place": place} if place else {}), "unlit": True, **k})
 
     put("hub", "habitat-10m", length_m=BA_HUB, radius_m=BA_HUB_R, paint=dark)
     put("drive", f"{NS}.eridian-drive", "hub", "behind")
