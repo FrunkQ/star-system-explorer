@@ -52,6 +52,8 @@ export interface AppliedEdit {
   before: { value: Json; display: string };
   after: { value: Json; display: string };
   event_id: string;
+  /** Made in one deed with the entry before it: Undo and Redo take the two together. */
+  joined?: true;
 }
 
 /** Shared, reactive state of one workspace: what is selected, what time it is, what mode. */

@@ -31,6 +31,18 @@ export interface PartsFile {
 
 let reading: Promise<PartsFile | null> | null = null;
 
+const SHIPS_PACK = "packs/base-ships.json";
+let ships: Promise<Record<string, unknown> | null> | null = null;
+/** The ships pack's rules, styles and materials (`provides.other`), read once for every screen that dresses a craft. The kernel holds none of the
+ * looks, so `session.settings` cannot answer for them. Null where the page cannot read it. */
+export function readShipsFile(): Promise<Record<string, unknown> | null> {
+  if (typeof document === "undefined") return Promise.resolve(null);
+  return (ships ??= fetch(new URL(SHIPS_PACK, document.baseURI))
+    .then((r) => r.json())
+    .then((q: { provides: { other: Record<string, unknown> } }) => q.provides.other)
+    .catch(() => ((ships = null), null)));
+}
+
 /** The parts pack's palette and designs; null where the page cannot read it (no page, or offline before it was kept). */
 export function readPartsFile(): Promise<PartsFile | null> {
   if (typeof document === "undefined") return Promise.resolve(null);

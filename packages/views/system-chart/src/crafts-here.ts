@@ -1,6 +1,6 @@
 // The campaign's own craft in orbit, each with what it is built as, for the True picture to draw beside its world (UR8).
 // Where each is comes from the kernel (`ships_at` `near`); its build from the design kept with it or the one it names.
-import { buildOf, designById, designRefOf, DESIGN_FIELD, factOf, readPartsFile, stackPalette, type Json, type PlayerSubject, type ShipsAt, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { buildOf, designById, designRefOf, DESIGN_FIELD, factOf, readPartsFile, readShipsFile, stackPalette, type Json, type PlayerSubject, type ShipsAt, type ViewSession } from "../../../ui-contract/src/index.ts";
 import { readLooks, spaceModel, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel } from "../../../renderer/src/index.ts";
 import type { CraftHere } from "../../system-3d/src/index.ts";
 
@@ -11,21 +11,18 @@ interface Wear {
   skin: SkinSpec;
   looks: Looks;
 }
-let wear: Promise<Wear | null> | null = null;
-/** The style and the materials the Shipyard dresses a build in (base-ships), read once. */
-const readWear = (): Promise<Wear | null> =>
-  (wear ??= fetch(new URL("packs/base-ships.json", document.baseURI))
-    .then((r) => r.json())
-    .then((p: { provides: { other: Record<string, unknown> & { ship_styles: Record<string, { skin: SkinSpec }> } } }) => {
-      const o = p.provides.other;
-      const style = o.ship_styles.spine ?? Object.values(o.ship_styles)[0];
-      return style ? { skin: style.skin, looks: readLooks(o as Parameters<typeof readLooks>[0]) } : null;
-    })
-    .catch(() => null));
+/** The style and the materials the Shipyard dresses a build in, from the ships pack. */
+async function readWear(): Promise<Wear | null> {
+  const o = await readShipsFile();
+  const styles = (o?.ship_styles ?? {}) as Record<string, { skin: SkinSpec }>;
+  const style = styles.spine ?? Object.values(styles)[0];
+  return style ? { skin: style.skin, looks: readLooks(o ?? {}) } : null;
+}
 
 /** Builds as models, kept while they are drawn: the same words are the same build. */
 export class CraftModels {
   #held = new Map<string, Promise<SpaceModel | null>>();
+  #wear: Promise<Wear | null> | null = null;
 
   /** The craft in orbit at the date shown, their builds still to come. */
   static placed(now: ShipsAt | null): CraftHere[] {
@@ -50,7 +47,7 @@ export class CraftModels {
   }
 
   async #make(session: ViewSession, own: unknown, ref: string | null): Promise<SpaceModel | null> {
-    const [w, file, named] = await Promise.all([readWear(), readPartsFile(), own || !ref ? null : designById(session as Parameters<typeof designById>[0], ref)]);
+    const [w, file, named] = await Promise.all([(this.#wear ??= readWear()), readPartsFile(), own || !ref ? null : designById(session as Parameters<typeof designById>[0], ref)]);
     const build = (own ?? (named?.design.made as { build?: Json } | undefined)?.build) as BuildRecipe | undefined;
     if (!w || !file || !build?.parts) return null;
     const st = session.stack();

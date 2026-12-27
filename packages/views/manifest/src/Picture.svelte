@@ -5,7 +5,7 @@
   // picture is the builder itself and the build is kept with the construct; on Explore and Run the look is fixed
   // (Alex, 24 Nov: play changes what is aboard, never the ship). The old style-and-remix designer is gone (Alex,
   // 28 Nov). Sites with neither take own pictures.
-  import { DESIGN_FIELD, buildOf, factOf, shipRecordOf, type Json, type NavShip, type PlayerSubject, type ShipState, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { readShipsFile, DESIGN_FIELD, buildOf, factOf, shipRecordOf, type Json, type NavShip, type PlayerSubject, type ShipState, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { type BuildRecipe, type DesignRules, type DesignShip, type ShipStyle } from "../../../renderer/src/index.ts";
   import { ShipBuilder } from "../../ship/src/index.ts";
   import StationPicture from "../../ship/src/StationPicture.svelte";
@@ -44,12 +44,8 @@
   // The base-ships pack's rules and styles, served beside the page (scripts/build-shell.sh).
   type Pack = { rules: DesignRules; styles: Record<string, ShipStyle> };
   let pack = $state<Pack | null>(null);
-  const SHIPS_PACK = "packs/base-ships.json";
   $effect(() => {
-    void fetch(new URL(SHIPS_PACK, document.baseURI))
-      .then((r) => r.json())
-      .then((p: { provides: { other: { ship_design: DesignRules; ship_styles: Record<string, ShipStyle> } } }) => (pack = { rules: p.provides.other.ship_design, styles: p.provides.other.ship_styles }))
-      .catch(() => (pack = null));
+    void readShipsFile().then((o) => (pack = o && { rules: o.ship_design as DesignRules, styles: o.ship_styles as Record<string, ShipStyle> }));
   });
 
   // The ship's full numbers from the kernel.

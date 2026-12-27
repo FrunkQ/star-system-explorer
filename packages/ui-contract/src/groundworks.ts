@@ -4,6 +4,7 @@
 import type { AppliedEdit, Workspace } from "./view.ts";
 import type { IntentResult, ViewSession } from "./session.ts";
 import type { Json } from "./json.ts";
+import type { PointOfInterest } from "./points-of-interest.ts";
 import { sayNumber } from "./figures.ts";
 import { YEAR_S } from "./intent.ts";
 
@@ -246,8 +247,12 @@ export function spotSays(works: readonly Groundwork[], did: readonly { work: num
     // A dam says it is one in the title.
     const kind = w.kind && !(dam && w === works[last]) ? w.kind : "";
     const who = [w.name && kind ? `${w.name} (${kind})` : w.name || kind.replace(/^./, (c) => c.toUpperCase()), w.made_by ? `${w.name || kind ? "made" : "Made"} by ${w.made_by}` : ""].filter(Boolean).join(", ");
-    if (who) lines.push(`${who}.`);
-    if (w.natural !== undefined) lines.push(w.natural ? `Players are told it is a natural feature, ${w.natural}.` : "Players are told it is natural.");
+    // The benches of one pit say what it is once.
+    if (who && !lines.includes(`${who}.`)) lines.push(`${who}.`);
+    if (w.natural !== undefined) {
+      const told = w.natural ? `Players are told it is a natural feature, ${w.natural}.` : "Players are told it is natural.";
+      if (!lines.includes(told)) lines.push(told);
+    }
   }
   // Only who knows of every work here can say what the ground was.
   lines.push(known.length === here.length ? `The ground here was ${up(spot.was_m)}; it is now ${spot.now_m < 0 !== spot.was_m < 0 ? up(spot.now_m) : `${metres(spot.now_m)} m`}.` : height);
@@ -283,14 +288,32 @@ export function groundworkBack(e: AppliedEdit, now_s: number): ReturnType<typeof
   return groundworkIntent(e.address, to!.shape ? to! : null, Math.max(now_s, to!.at_s ?? 0, from!.at_s ?? 0));
 }
 
-/** Make, change or take away a groundwork as one change with one Undo. `was` is the one that stands there now, if any. */
-export async function commitGroundwork(session: ViewSession, ws: Workspace, was: Groundwork | null, now: GroundworkDraft | null, at_s: number): Promise<IntentResult> {
+/** Works dug or heaped as one thing: the benches of a pit are rounds of one kind and name about one middle. */
+export function oneWork(a: Groundwork, b: Groundwork): boolean {
+  if (a === b) return true;
+  const [p, q] = [a.shape.line, b.shape.line];
+  return !!(a.name || a.kind) && a.name === b.name && a.kind === b.kind && p.length === 1 && q.length === 1 && p[0]![0] === q[0]![0] && p[0]![1] === q[0]![1];
+}
+
+/** What people have made of the ground, for a map: one mark for each work known to be somebody's, by its name or what it is. */
+export function madeGround(works: readonly Groundwork[]): PointOfInterest[] {
+  const seen: Groundwork[] = [];
+  for (const w of works) if (w.artificial && (w.name || w.kind) && !seen.some((s) => oneWork(s, w))) seen.push(w);
+  return seen.map((w) => {
+    const [lat_deg, lon_deg] = w.shape.line[w.shape.line.length >> 1]!;
+    return { id: w.groundwork, name: w.name || w.kind!.replace(/^./, (c) => c.toUpperCase()), kind: `${w.kind || "ground worked"}, artificial`, lat_deg, lon_deg, size_m: 2 * (w.shape.half_width_m + w.shape.side_m), notable: true, from: "place" };
+  });
+}
+
+/** Make, change or take away a groundwork as one change with one Undo. `was` is the one that stands there now, if any;
+ * `joined`: it is part of the deed noted just before it. */
+export async function commitGroundwork(session: ViewSession, ws: Pick<Workspace, "noteApplied">, was: Groundwork | null, now: GroundworkDraft | null, at_s: number, joined = false): Promise<IntentResult> {
   const address = was?.groundwork ?? `${now!.world}/groundwork:${now!.id}`;
   const r = await session.send(groundworkIntent(address, now, at_s));
   if (r.status === "applied") {
     // An Undo is never dated before what it takes back, wherever the clock has been moved to since.
     const side = (d: GroundworkDraft | null): AppliedEdit["before"] => ({ value: (d ? { ...d, at_s } : { at_s }) as unknown as Json, display: d ? d.name || "ground worked" : "ground as it was" });
-    ws.noteApplied({ address, field: GROUNDWORK, before: side(was ? draftOf(was) : null), after: side(now), event_id: r.event_id });
+    ws.noteApplied({ address, field: GROUNDWORK, before: side(was ? draftOf(was) : null), after: side(now), event_id: r.event_id, ...(joined ? { joined: true as const } : {}) });
   }
   return r;
 }

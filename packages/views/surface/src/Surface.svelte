@@ -48,7 +48,7 @@
   import { hudOn } from "../../../ui-contract/src/index.ts";
   import { findLand, LAND_GROUPS, readLand, landShare, type Land, type LandKind } from "../../../ui-contract/src/index.ts";
   import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
-  import { bowed, commitGroundwork, damSays, damShape, lakeSide, type Dam, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
+  import { bowed, commitGroundwork, madeGround, oneWork, damSays, damShape, lakeSide, type Dam, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
   import { damModel, damStand, GroundWorks, lakeAt, lakeMesh, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
@@ -420,10 +420,10 @@
   };
   /** Beside something a pack has standing here: far enough off that nobody lands on its roof, near enough to walk. */
   const BESIDE_M = 220;
-  const pickHeld = (p: PointOfInterest) => {
+  const pickHeld = (p: PointOfInterest, off_m = BESIDE_M) => {
     if (watching || !world) return;
     // Towards the equator, so that beside a pole it stays on the map.
-    const off = ((BESIDE_M / world.radius_m) * 180) / Math.PI;
+    const off = ((off_m / world.radius_m) * 180) / Math.PI;
     site = { lat: p.lat_deg + (p.lat_deg > 0 ? -off : off), lon: p.lon_deg, label: `Beside ${p.name}`, see: { lat: p.lat_deg, lon: p.lon_deg } };
     cardOpen = true;
   };
@@ -1587,6 +1587,8 @@
     void [subject?.address, ctx?.workspace.revision, worksHour];
     void untrack(readWorks);
   });
+  /** What people have made of this world's ground, for its maps. */
+  const madeHere = $derived(madeGround(works));
   let toolsOut = $state(false);
   let tool = $state<GroundTool>("dig");
   let toolWide = $state(40);
@@ -1869,11 +1871,11 @@
     spot = null;
     worksRefused = "";
   }
-  async function writeWork(was: Groundwork | null, now: GroundworkDraft | null): Promise<boolean> {
+  async function writeWork(was: Groundwork | null, now: GroundworkDraft | null, joined = false): Promise<boolean> {
     if (!ctx || worksBusy) return false;
     worksBusy = true;
     worksRefused = "";
-    const r = await commitGroundwork(ctx.session, ctx.workspace, was, now, worksAt()).finally(() => (worksBusy = false));
+    const r = await commitGroundwork(ctx.session, ctx.workspace, was, now, worksAt(), joined).finally(() => (worksBusy = false));
     if (r.status !== "applied") worksRefused = r.status === "refused" ? r.reason : r.status === "error" ? r.message : "It waits for the game master's screen.";
     else {
       // On screen at once as the record now has it; the record's own list follows.
@@ -1890,10 +1892,14 @@
     const name = toolName.trim();
     if (await writeWork(null, { world: subject.address, id: nextGroundworkId(works), shape: draftShape, ...(name ? { name } : {}), ...(tool === "dam" ? { kind: "dam" } : {}) })) ((toolPoints = []), (toolName = ""));
   }
-  const passOff = (natural: string | null) => {
+  /** The same change to every part of the work pressed on: a pit's benches go, or are passed off, as one. */
+  async function toAllOfIt(change: (k: Groundwork) => GroundworkDraft | null) {
     const k = spotWork;
-    if (k) void writeWork(k, { world: k.world, id: k.id, shape: k.shape, ...(k.name ? { name: k.name } : {}), ...(k.made_by ? { made_by: k.made_by } : {}), ...(k.kind ? { kind: k.kind } : {}), ...(k.reason ? { reason: k.reason } : {}), ...(natural === null ? {} : { natural }) });
-  };
+    const parts = k ? works.filter((o) => oneWork(o, k)) : [];
+    for (const [i, part] of parts.entries()) if (!(await writeWork(part, change(part), i > 0))) return;
+  }
+  const passOff = (natural: string | null) =>
+    toAllOfIt((k) => ({ world: k.world, id: k.id, shape: k.shape, ...(k.name ? { name: k.name } : {}), ...(k.made_by ? { made_by: k.made_by } : {}), ...(k.kind ? { kind: k.kind } : {}), ...(k.reason ? { reason: k.reason } : {}), ...(natural === null ? {} : { natural }) }));
 
   /** A placed light on the ground in the site's frame, metres; null off the walk's patch (beyond 25 km). */
   function placedLamp(l: PlacedLight): LampLight | null {
@@ -3408,6 +3414,10 @@
           {@const p = toMap(l.lat_deg, l.lon_deg)}
           <button class="pin" class:remarkable={l.remarkable.length > 0} style:left="{p.x}%" style:top="{p.y}%" title="{l.name ?? l.original_name}: {l.kind}" onclick={(e) => (e.stopPropagation(), pickLandmark(l))} data-landmark={l.id}></button>
         {/each}
+        {#each madeHere as g (g.id)}
+          {@const p = toMap(g.lat_deg, g.lon_deg)}
+          <button class="pin made" style:left="{p.x}%" style:top="{p.y}%" title="{g.name}: {g.kind}" aria-label="{g.name}: {g.kind}" onclick={(e) => (e.stopPropagation(), pickHeld(g, g.size_m / 2 + 25))} data-made-ground={g.id}></button>
+        {/each}
         {#if site}
           {@const p = toMap(site.lat, site.lon)}
           <span class="site" style:left="{p.x}%" style:top="{p.y}%" data-site-mark></span>
@@ -3448,7 +3458,7 @@
         {#if spotNow && spotAt && !toolsOut}
           <span class="peg" style:transform="translate({spotAt[0]}px, {spotAt[1]}px)" data-spot-peg></span>
           <div class="spot-at" use:opensFrom={() => document.querySelector("[data-spot-peg]")} style:left="{Math.max(8, Math.min(spotAt[0] + 12, w - 316))}px" style:top={spotAt[1] < h / 2 ? `${Math.max(8, spotAt[1] + 12)}px` : undefined} style:bottom={spotAt[1] < h / 2 ? undefined : `${Math.max(8, h - spotAt[1] + 12)}px`}>
-            <GroundSpot says={spotNow} work={spotWork} busy={worksBusy} refused={worksRefused} onnatural={passOff} onaway={() => spotWork && void writeWork(spotWork, null)} onclose={() => (spot = null)} />
+            <GroundSpot says={spotNow} work={spotWork} busy={worksBusy} refused={worksRefused} onnatural={passOff} onaway={() => void toAllOfIt(() => null)} onclose={() => (spot = null)} />
           </div>
         {/if}
       {/if}
@@ -3456,7 +3466,7 @@
         <!-- The map on the ground opens in the picture's place, beside the card (as the World level's planet map does). -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPlacesHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
+          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPlacesHere, ...madeHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
         </div>
       {/if}
       {#if phase === "flying" && plan}
@@ -3667,6 +3677,10 @@
     background: var(--sse-ink);
     padding: 0;
     cursor: pointer;
+  }
+  .pin.made {
+    border-radius: 0;
+    background: var(--sse-accent);
   }
   .pin.remarkable {
     background: var(--sse-accent);

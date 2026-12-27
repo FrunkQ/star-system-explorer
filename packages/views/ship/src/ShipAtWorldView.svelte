@@ -7,6 +7,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { designShip, readLooks, type Looks, fitAbilities, needsFrom, passGlow, type AbilityRules, type DesignRules, type DesignShip, type FitResult, type ShipStyle } from "../../../renderer/src/index.ts";
+  import { readShipsFile } from "../../../ui-contract/src/built-in-designs.ts";
   import type { ShipAtWorld, ShipAtWorldAsk, ShipNeeds, ViewContext } from "../../../ui-contract/src/index.ts";
   import ShipPlans from "./ShipPlans.svelte";
   import ShipBuilder from "./ShipBuilder.svelte";
@@ -23,12 +24,8 @@
   let pack = $state<Pack | null>(null);
   let missing = $state(false);
   // The shell serves the pack beside the page (scripts/build-shell.sh).
-  const SHIPS_PACK = "packs/base-ships.json";
   $effect(() => {
-    void fetch(new URL(SHIPS_PACK, document.baseURI))
-      .then((r) => r.json())
-      .then((p: { provides: { other: { ship_design: Pack["rules"]; ship_styles: Pack["styles"]; built_materials?: unknown; built_textures?: unknown } } }) => (pack = { rules: p.provides.other.ship_design, styles: p.provides.other.ship_styles, looks: readLooks(p.provides.other) }))
-      .catch(() => (missing = true));
+    void readShipsFile().then((o) => (o ? (pack = { rules: o.ship_design as Pack["rules"], styles: o.ship_styles as Pack["styles"], looks: readLooks(o) }) : (missing = true)));
   });
 
   // What this world asks of a ship: air to brake in, ground to land on.
