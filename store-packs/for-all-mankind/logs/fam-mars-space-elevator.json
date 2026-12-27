@@ -1,0 +1,36 @@
+{
+ "construct": "fam-mars-space-elevator",
+ "name": "Mars space elevator works",
+ "about": "The foot of the elevator Kuragin was hired to build in 2008. The show does not say where; Pavonis Mons, on the equator, is ours.",
+ "gcat": "FAM-mars-space-elevator",
+ "pieces": [
+  {
+   "from_s": 276134400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": 1.48,
+    "lon_deg": -112.96
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ],
+ "events": [
+  {
+   "at_s": 276133200,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 276134400,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}

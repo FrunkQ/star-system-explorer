@@ -1,0 +1,42 @@
+{
+ "construct": "fam-rocket-apollo-22-1974-jul-15",
+ "name": "Saturn V for Apollo 22",
+ "about": "The Saturn V that launches Apollo 22 on 1974 Jul 15. It stands here for three days before, and is spent on the way up.",
+ "gcat": "FAM-rocket-apollo-22-1974-jul-15",
+ "pieces": [
+  {
+   "from_s": -803865600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.608,
+    "lon_deg": -80.604
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "on its pad; three days is ours",
+   "to_s": -803605800
+  },
+  {
+   "from_s": -803605800,
+   "state": {
+    "kind": "gone",
+    "how": "reentered"
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "its stages fall away on the climb"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -803606400,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}
