@@ -471,6 +471,29 @@ const smooth = (a: number, b: number, x: number): number => {
  * front keeps its rim (decoration, from its seed). */
 const OUTLINE = 0.45;
 const SHELL_OUTLINE = 0.15;
+const SWEPT_OUTLINE = 0.4;
+/** How narrow a swept region's cloud is across its longer way, from the narrowest to the roundest. */
+const SWEPT_NARROW = [0.5, 0.8] as const;
+/**
+ * The cloud a young cluster lights is what it has swept aside: longer one way, thick on one side and open on the other
+ * (the Pleiades', M78). Drawn as round shells they looked like little balls hung in the sky (seen on the PC, 27 Dec 2026).
+ * Decoration from the region's seed: it stays within the kernel's radius and moves light and dust about, adding none.
+ * Gives the place squashed to the cloud's shape, and how thick it lies there (about 1 on average).
+ */
+function swept(x: number, y: number, seed: number, out: { x: number; y: number; thick: number }): void {
+  const a = 2 * Math.PI * hash(3, 5, seed);
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  const narrow = SWEPT_NARROW[0] + (SWEPT_NARROW[1] - SWEPT_NARROW[0]) * hash(7, 1, seed);
+  const u = x * c + y * s;
+  const v = (y * c - x * s) / narrow;
+  out.x = u;
+  out.y = v;
+  // Thick toward a side of its own and patchy, and lit most near the stars in its middle.
+  const b = 2 * Math.PI * hash(2, 9, seed);
+  const lean = 0.5 + 0.5 * Math.max(-1, Math.min(1, u * Math.cos(b) + v * Math.sin(b)));
+  const patch = noise(2.3 * u + 11.3, 2.3 * v + 4.9, seed + 71);
+  out.thick = 0.1 + 3.4 * lean * lean * (0.3 + 1.4 * patch);
+}
 /** Where a point stands in a region with a ragged outline: 1 at the edge, which lies within the region's own radius. */
 function ragged(x: number, y: number, q: number, seed: number, outline: number): number {
   const n = 0.5 * noise(x * 1.9 + 3.1, y * 1.9, seed + 41) + 0.3 * noise(x * 4.3, y * 4.3 + 5.7, seed + 42) + 0.2 * noise(x * 9.1 + 1.3, y * 9.1, seed + 43);
@@ -505,6 +528,7 @@ function splatNebulae(sky: KeptSky, f: SystemFrame, into: readonly { data: Float
   const dims: number[] = [];
   const spots: number[] = [];
   const deg = Math.PI / 180;
+  const lies = { x: 0, y: 0, thick: 1 };
   const shareOf = (mag: number) => (mag < 90 ? 10 ** (-0.4 * (mag - vSun)) : 0);
   for (let n = 0; n < nb.n; n++) {
     const dg: V3 = [nb.dir[n * 3]!, nb.dir[n * 3 + 1]!, nb.dir[n * 3 + 2]!];
@@ -558,28 +582,37 @@ function splatNebulae(sky: KeptSky, f: SystemFrame, into: readonly { data: Float
         if (glows && gq < 1) {
           gw = (1 - gShape) * spot(gq);
           if (gShape > 0) {
+            // Hot gas breaks out where the cloud round it is thin, so a region is brighter to one side; a shed shell is not.
+            if (!shellGlow) swept(x / gR, y / gR, seed + 5, lies);
+            const thick = shellGlow ? 1 : 0.4 + 0.6 * lies.thick;
             const q = ragged(x / gR, y / gR, gq, seed, shellGlow ? SHELL_OUTLINE : OUTLINE);
             // A ball glows most through its middle; a thin shell (a planetary nebula, a remnant's front) at its rim.
-            if (q < 1) gw += gShape * (shellGlow ? shellPath(q) : Math.sqrt(1 - q * q)) * (1 - smooth(shellGlow ? 0.82 : 0.15, 1, q)) * (1 - smooth(0.85, 1, gq)) * threads((x / gR) * 2.5, (y / gR) * 2.5, seed);
+            if (q < 1) gw += gShape * (shellGlow ? shellPath(q) : Math.sqrt(1 - q * q)) * (1 - smooth(shellGlow ? 0.82 : 0.15, 1, q)) * thick * (1 - smooth(0.85, 1, gq)) * threads((x / gR) * 2.5, (y / gR) * 2.5, seed);
           }
           gw *= sr;
         }
         let hw = 0;
         // Dust: the shell's optical depth along this sight line, through both walls.
         let hidden = 0;
+        let dust = 0;
         const sq = p / sR;
         if (sq < 1) {
-          const round = (1 - sShape) * spot(sq);
+          swept(x / sR, y / sR, seed, lies);
+          const lq = Math.hypot(lies.x, lies.y);
+          const small = lq < 1 ? (lies.thick * (1 - lq * lq) ** 2) / (1 + 12 * lq * lq) : 0;
+          const round = (1 - sShape) * small;
           let path = 0;
           if (sShape > 0) {
-            const q = ragged(x / sR, y / sR, sq, seed + 7, SHELL_OUTLINE);
-            if (q < 1) path = shellPath(q) * (1 - smooth(0.82, 1, q)) * (1 - smooth(0.85, 1, sq));
+            const q = ragged(lies.x, lies.y, lq, seed + 7, SWEPT_OUTLINE);
+            // Its outer edge thins away over the last of it, as a cloud's does.
+            if (q < 1) path = shellPath(q) * lies.thick * (1 - smooth(0.6, 1, q)) * (1 - smooth(0.75, 1, sq));
           }
-          if (hazes) hw = (round + (path > 0 ? sShape * path * threads((x / sR) * 3, (y / sR) * 3, seed + 11) : 0)) * sr;
+          if (hazes) hw = (round + (path > 0 ? ((sShape * path) / (0.3 + lq * lq)) * threads((x / sR) * 3, (y / sR) * 3, seed + 11) : 0)) * sr;
           if (tauWall > 0) {
             // The dust in wisps too (decoration: the mean depth is the kernel's).
             if (path > 0) hidden = sShape * (1 - Math.exp((-tauWall * path * wisps((x / sR) * 3, (y / sR) * 3, seed + 23)) / SHELL_DEPTH));
-            spotSum += spot(sq) * sr;
+            spotSum += small * sr;
+            dust = small;
           }
         }
         if (gw <= 0 && hw <= 0 && hidden <= 0 && !(tauWall > 0 && sq < 1)) continue;
@@ -587,7 +620,7 @@ function splatNebulae(sky: KeptSky, f: SystemFrame, into: readonly { data: Float
         glowW.push(gw);
         hazeW.push(hw);
         dims.push(hidden);
-        spots.push(tauWall > 0 ? spot(sq) : 0);
+        spots.push(dust);
         gSum += gw;
         hSum += hw;
       }

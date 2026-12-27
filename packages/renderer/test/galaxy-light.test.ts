@@ -73,6 +73,21 @@ test("the same chart and light give the same emitters", () => {
   assert.deepEqual(a.rgb, b.rgb);
 });
 
+test("young clusters are as wide as real ones, and those still in their dust are nebulae many times wider", () => {
+  const c = galaxyLightCloud(chartOf([]), light().light);
+  const wide = (plain: boolean, look: number) => {
+    const k = c.soft!.glow[look]!;
+    assert.equal(k.plain, plain);
+    return [...k.wide].filter((w) => w > 0).sort((a, b) => a - b);
+  };
+  const [veils, clusters] = [wide(false, 2), wide(true, 3)];
+  // Half the light within 1.18 widths (Brown and Gnedin 2021: most about 3 pc, few past 10).
+  const half = (w: number[], q: number) => 1.1774e3 * w[Math.floor(q * (w.length - 1))]!;
+  assert.ok(Math.abs(half(clusters, 0.5) - 3) < 0.3, `middling ${half(clusters, 0.5)} pc`);
+  assert.ok(half(clusters, 1) < 12, `widest ${half(clusters, 1)} pc`);
+  assert.ok(half(veils, 0.5) > 3 * half(clusters, 0.5));
+});
+
 const DUST = { visible: [0.85, 1, 1.32], infrared: 0.12, ultraviolet: 1.6 } as const;
 const dusty = () => {
   const l = light().light;
