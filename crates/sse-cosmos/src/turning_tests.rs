@@ -194,7 +194,7 @@ fn am2_report() {
                 turn_of(&r.pools[p]) * UNIT_TURN / (r.pools[p][0].max(1) as f64 * UNIT_MSUN)
             };
             let disc = r.disc_gross * UNIT_TURN / (r.pools[4][0].max(1) as f64 * UNIT_MSUN);
-            let seen = 10f64.powf(0.55 * (n.stars.log10() - 11.0) + 3.34);
+            let seen = sse_core::math::pow(10.0, 0.55 * (n.stars.log10() - 11.0) + 3.34);
             each.push(vec![
                 n.stars.log10(),
                 disc / seen,

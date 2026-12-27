@@ -251,7 +251,10 @@ much: the home has too much gas, the same fault as its bright stars. AM2 and the
 - For galaxies like ours and bigger the books are as near as today's rule or nearer, with no factor set. **Small ones turn two to
   three times too much.**
 - Why: gas cools with an even share of all the hot gas's turning. Real gas cools from the inside, where it turns least, and
-  what fell in last stays out. So AM2 needs a published law for which hot gas cools first, before a disc is drawn from this.
+  what fell in last stays out. So AM2 needs a published law for which hot gas cools first, before a disc is drawn from this. Simulated small galaxies show the same: the smaller the galaxy, the
+  slower its gas turns beside its halo, and faster gas stays outside (El-Badry et al. 2017, doi:10.1093/mnras/stx2482). Candidate:
+  the innermost gas first, with the turning spread through the hot gas as Pezzulli, Fraternali and Binney 2017 take it
+  (doi:10.1093/mnras/stx029), from Bullock et al. 2001's profile.
 
 ## Found on the way, owed
 - The infall orbits' flat ranges: Jiang's spreads go in with AM2, or sooner.
