@@ -280,6 +280,9 @@ pub struct AscentPack {
     /// The jet: Mach number at the nozzle's mouth and ratio of heat capacities.
     pub exit_mach: f64,
     pub exhaust_gamma: f64,
+    /// Least pressure at the mouth of an engine lit on the ground, over the
+    /// air's: under it the flow tears off the nozzle, so none is built wider.
+    pub exit_least: f64,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -480,11 +483,11 @@ impl AirTable {
 
 /// One kind of engine as flown.
 #[derive(Clone, Debug)]
-struct Lit {
+pub(crate) struct Lit {
     count: u32,
-    vacuum_n: f64,
-    ground_n: f64,
-    flow: f64,
+    pub(crate) vacuum_n: f64,
+    pub(crate) ground_n: f64,
+    pub(crate) flow: f64,
     exit_m: f64,
     stop_s: f64,
     ease: Option<(f64, f64, f64)>,
@@ -495,10 +498,25 @@ fn quoted_pressure() -> f64 {
     sse_physics::constant_or_base("atm").unwrap_or(f64::NAN)
 }
 
-fn lit(e: &Engines) -> Lit {
+pub(crate) fn lit(p: &AscentPack, e: &Engines) -> Lit {
     let area = core::f64::consts::PI * e.exit_width_m * e.exit_width_m / 4.0;
-    let vac = e.vacuum_thrust_n.or(e.thrust_n).unwrap_or(0.0);
-    let isp = e.vacuum_isp_s.or(e.isp_s).unwrap_or(1.0);
+    // Only the ground figures given: the outside air's push on the mouth comes
+    // back as it thins, on the same flow, up to the widest mouth that works there.
+    let widest = p.exit_least * (1.0 + p.exhaust_gamma * p.exit_mach * p.exit_mach);
+    let freed = |ground: f64| {
+        let most = if widest > 1.0 {
+            ground * widest / (widest - 1.0)
+        } else {
+            f64::INFINITY
+        };
+        (ground + quoted_pressure() * area).min(most)
+    };
+    let vac = e.vacuum_thrust_n.or(e.thrust_n.map(freed)).unwrap_or(0.0);
+    let isp = e.vacuum_isp_s.unwrap_or_else(|| {
+        e.isp_s.unwrap_or(1.0)
+            * e.thrust_n
+                .map_or(1.0, |g| if g > 0.0 { vac / g } else { 1.0 })
+    });
     // Only the vacuum figures given: what the outside air takes follows from the mouth's size.
     let ground = e
         .thrust_n
@@ -722,7 +740,7 @@ impl Flight<'_> {
             .iter()
             .map(|x| Live {
                 fuel: x.propellant_kg,
-                engines: x.engines.iter().map(lit).collect(),
+                engines: x.engines.iter().map(|e| lit(p, e)).collect(),
                 sheds: x.sheds.clone(),
                 lit_at: f64::INFINITY,
                 gone: false,

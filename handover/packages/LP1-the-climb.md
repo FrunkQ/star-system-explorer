@@ -27,6 +27,9 @@ seconds of the real one. Two honest differences, both with the same cause: our p
 the real one was flown a little steeper for reasons of its own. The hardest wind is 13% above the flown one, and the
 spent first stage falls 5% farther downrange.
 
+Most packs quote a first stage only on the ground. Its thrust with no air follows from the size of its nozzle's mouth: the
+F-1's comes within 2% of the figure in the report.
+
 ## Fudges
 
 Four rows, `docs/fudges/0340-real-spaceflight-track-rs-tests-fixtures-flightlog/LP1-*.md`: a ship's length when nobody

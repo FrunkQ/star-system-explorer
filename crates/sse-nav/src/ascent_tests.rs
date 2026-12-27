@@ -1,4 +1,4 @@
-use crate::ascent::{ascend, AirAt, Ascent, Engines, Rocket, Site, Stage};
+use crate::ascent::{ascend, lit, AirAt, Ascent, Engines, Rocket, Site, Stage};
 use crate::scenario::settings;
 use sse_core::math as m;
 
@@ -291,4 +291,28 @@ fn a_climb_is_flown_the_same_every_time() {
     let s = settings();
     let fly = || ascend(&s.ascent, &cape(), &apollo_11(), None).unwrap();
     assert_eq!(fly(), fly());
+}
+
+/// An engine quoted only on the ground still gains the air's push on its mouth
+/// as it climbs: the F-1's 6.86 MN and 264.7 s come to within 2% and 3% of the
+/// 7.88 MN and 304 s its own report gives with no air. A mouth too wide for the
+/// ground gains no more than the widest that works there.
+#[test]
+fn ground_figures_give_the_thrust_with_no_air() {
+    let s = settings();
+    let mut e = Engines {
+        count: 1,
+        thrust_n: Some(6.86e6),
+        isp_s: Some(264.7),
+        exit_width_m: 3.53,
+        ..Default::default()
+    };
+    let f1 = lit(&s.ascent, &e);
+    assert!((f1.vacuum_n / 7.88e6 - 1.0).abs() < 0.02, "{f1:?}");
+    let isp = f1.vacuum_n / (f1.flow * sse_core::sheet::G0);
+    assert!((isp / 304.0 - 1.0).abs() < 0.03, "{isp}");
+    assert_eq!(f1.ground_n, 6.86e6);
+    e.exit_width_m = 20.0;
+    let wide = lit(&s.ascent, &e).vacuum_n / 6.86e6;
+    assert!(wide > 1.2 && wide < 1.4, "{wide}");
 }

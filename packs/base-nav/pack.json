@@ -245,7 +245,8 @@
      "loft_max": 0.6,
      "tumble_cd": 0.7,
      "exit_mach": 3.5,
-     "exhaust_gamma": 1.2
+     "exhaust_gamma": 1.2,
+     "exit_least": 0.25
     },
     "descent": {
      "step_s": 0.1,
