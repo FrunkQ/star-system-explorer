@@ -91,3 +91,8 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
 - **Black for about 2.5 s before the system** (23.3 to 26 s, middle of the picture 0 of 255). The star flown to shortens the
   exposure until the gas is gone, and the system's screen then brings its band at an exposure of its own. The gas now stops
   at a faint wash about as bright as that band (`wayGasScale`).
+- **"A hidden system is not named" failed now and then** (Kestrel pointed at on the PC). Not a leak: the test read the
+  campaign's date as a plain number, up to about half a minute out at the universe's present, so "GM only" could start
+  just after the date the zoom asks at. `kernelAsk` now sends dates as bigints and gives them back exact when asked.
+- **Hidden on the way.** The names were asked for once, when the stars were ready. They are asked for again at every change
+  to the campaign, and a failed answer names nothing.

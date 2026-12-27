@@ -54,6 +54,7 @@
     room = null,
     end: ends = undefined,
     named = null,
+    changes = 0,
     play = undefined,
     onready = undefined,
     goes = null,
@@ -72,6 +73,8 @@
     /** Where it ends: the card's camera as a width and a line of sight. */
     /** The systems it may point at by name as it passes them (the GM's side says which; a players' screen is given none). */
     named?: (() => Promise<{ system: string; name: string }[]>) | null;
+    /** The campaign's count of changes, at each of which `named` is asked again. */
+    changes?: number;
     end?: { /** Left out: the level's own. */ width_m?: number; eye_dir?: [number, number, number]; up?: [number, number, number]; /** Its directions are along the system's own axes (a card of System 3D). */ in_system?: boolean };
     /** A players' screen (TL5): the GM's Play, by its number. The journey waits at its start until it comes, then goes as Zoom in would. */
     play?: number;
@@ -582,7 +585,7 @@
       <div class="space" style:background={SPACE_CSS} class:hidden={!layerShown(discAt) || roomShows} style:clip-path={shutter}></div>
       <div class="layer" class:hidden={!layerShown(discAt)} style:opacity={layerOpacity(discAt)} style:z-index={layerZ(discAt)} style:clip-path={shutter} data-journey-layer={shown(starsAt) && !shown(galaxyAt) ? "stars" : e.rung} data-ready={proper(discAt) ? "" : undefined} data-picture={pic ?? undefined}>
         {#if mayRead(discAt)}
-          <JourneyGalaxy {session} {system} fov_deg={discFov} centre={[laid.x / Math.max(1, box), laid.y / Math.max(1, boxH)]} toward={mayRead(starsAt) ? (w) => towardAt(plan, w, swingNow) : null} onplace={(at) => (place = at)} onstars={(r) => discReady("stars", r)} onway={(f) => (way = f)} {named} names={marked && shown(starsAt) && !roomShows} cam={galaxyCam(discAt) ?? { entry: discAt, rung: e.rung, width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={(r) => discReady("picture", r)} />
+          <JourneyGalaxy {session} {system} fov_deg={discFov} centre={[laid.x / Math.max(1, box), laid.y / Math.max(1, boxH)]} toward={mayRead(starsAt) ? (w) => towardAt(plan, w, swingNow) : null} onplace={(at) => (place = at)} onstars={(r) => discReady("stars", r)} onway={(f) => (way = f)} {named} {changes} names={marked && shown(starsAt) && !roomShows} cam={galaxyCam(discAt) ?? { entry: discAt, rung: e.rung, width_m: e.stop_m, eye_dir: [0.85, 0, 0.52], up: [0, 0, 1], opacity: 1 }} onready={(r) => discReady("picture", r)} />
         {/if}
       </div>
     {/if}

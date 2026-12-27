@@ -209,7 +209,7 @@ try {
     const about = (await kernelAsk(workers, { op: "local_stars", radius_pc: 19, limit: 5000, ...(mine ? { centre: mine } : {}) })).local.stars;
     const beside = about.filter((x) => x.distance_pc > 10 && !x.system).sort((a, b) => b.luminosity_lsun - a.luminosity_lsun)[0].address;
     assert.equal((await kernelAsk(workers, { op: "set_star_slot", system: other, star: beside })).type, "star_slot_set");
-    const now = (await kernelAsk(workers, { op: "known_to", address: other })).value.at_s;
+    const now = (await kernelAsk(workers, { op: "known_to", address: other }, { exact: true })).value.at_s;
     assert.equal((await kernelAsk(workers, { op: "set_known", address: other, audience: "everyone", landmark: slotted ? "known" : "gm_only", at_s: now })).type, "known_set");
     await more(p3, "Grand Zoom");
     const pl = p3.locator("[data-journey-player]");
