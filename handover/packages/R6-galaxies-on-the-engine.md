@@ -270,5 +270,23 @@ al. 2021, table 2, doi:10.1051/0004-6361/202039340), the middle galaxy's turning
 - So the gas and stars apart (AM4) come WITH disc sizes (AM2), not after them. The place stars form is the rings' own law already.
 - Left over after that: the smallest (2.2) and the biggest, where the inside-first cooling above is the lead.
 
+**Third look: let gas land where its turning puts it** (`am2_rings`). Each step's gas lands as an exponential disc whose scale is
+its own turning over twice the circular speed (Mo, Mao and White 1998), makes stars where it is dense (the rings' own law), and gas
+blown out keeps the turning of the ring it left until it falls back. Nothing new is set, and the 0.6 and the rings' inside-out
+clock are not used. Over measured, middle of 20:
+
+| | 1e11 | 2e11 | 1e12 | 3e12 M☉ |
+|---|---|---|---|---|
+| Stars | 2.0 | 1.30 | 1.21 | 1.58 |
+| Cold gas | 1.47 | 0.90 | 0.71 | 1.82 |
+| Gas over stars, by mass | 2.4 | 1.24 | 0.44 | 0.34 |
+
+- Discs grow inside out by themselves, because what falls in later turns more. So this also replaces the rings' clock that thins
+  the middle of every disc.
+- **Blown gas matters most in small galaxies**: without its own turning their stars come out at 2.6 and 1.9.
+- Still outside the scatter: the smallest and the biggest. Not tuned away.
+- How it goes in: a galaxy grows and its books are kept as now; then the disc is settled from the books (sizes through time,
+  curve, bar and arms follow); then the rings take the same landings.
+
 ## Found on the way, owed
 - The infall orbits' flat ranges: Jiang's spreads go in with AM2, or sooner.
