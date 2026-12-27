@@ -344,8 +344,38 @@ def hubble():
     ], [band(0, 0.4, 3.4, [8, 82], n=4, step_deg=90, material="film-creased", colour="#b4b5b8"), {"kind": "rib", "on": 0, "from": 0.2, "to": 3.5, "high_m": 0.03, "wide_m": 0.07, "n": 3}, {"kind": "rib", "on": 0, "from": 4.4, "to": 13.1, "high_m": 0.025, "wide_m": 0.05, "n": 6}, band(0, 13.0, 13.3, colour="#2a2b2e")], "13.2 m long, 4.2 m across its instruments")
 
 
+# --- Sea Dragon --------------------------------------------------------------------------------------------------------
+SEA = {"material": "paint-smooth", "colour": "#d9d8d0"}
+
+
+def sea_first():
+    """Built like a ship's hull in a shipyard: thick steel plate on ring frames, painted, a bare steel stern the sea has stained."""
+    R = 11.5
+    return form(80, R, [hull([(0, 10.6), (2.5, R, {"hard": True}), (80, R)], ends=["drive-metal", None], **SEA),
+                        hull([(6, [0.7, 0.45], {"square": 0.7}), (74, [0.7, 0.45], {"square": 0.7})], at=[0, 0, R], array=[around(4)], **SEA),
+                        # Tow points and the ballast's lashings round the stern, by which it is stood up in the water.
+                        hull([(0, [0.9, 0.6], {"square": 0.8}), (3.2, [0.6, 0.4], {"square": 0.8})], at=[2.6, 0, R + 0.3], material="paint-aluminium", array=[around(8, about=[1, 0, 0])])],
+                [{"kind": "rib", "on": 0, "from": 3, "to": 79, "high_m": 0.12, "wide_m": 0.45, "n": 16}, band(0, 0, 8, material="paint-smooth", colour="#7c4a3c"), band(0, 8, 8.7, material="paint-smooth", colour=BLACK), band(0, 40, 48, [0, 90], material="paint-smooth", colour=BLACK), band(0, 40, 48, [180, 270], material="paint-smooth", colour=BLACK),
+                 letters(0, 61, 292, "UNITED STATES", 2.6, 0), letters(0, 61, 68, "UNITED STATES", 2.6, 180)], "estimated: the 1963 study's outline and shipyard build; colours ours")
+
+
+def sea_second():
+    R = 11.5
+    return form(55, R, [hull([(0, R), (3, R), (42, R), (46, 10.9), (50, 9.2), (53, 7.4), (54.6, 5.4), (55, 4.6)], curved=True, ends=[None, "panel-black"], **SEA), hull([(3, [0.7, 0.45], {"square": 0.7}), (41, [0.7, 0.45], {"square": 0.7})], at=[0, 0, R], array=[around(4)], **SEA)],
+                [{"kind": "rib", "on": 0, "from": 1, "to": 41, "high_m": 0.12, "wide_m": 0.45, "n": 9}, band(0, 0, 3, material="paint-smooth", colour=BLACK), band(0, 42, 42.8, material="paint-smooth", colour=BLACK), band(0, 52.6, 56, material="paint-smooth", colour=BLACK), flag(0, 22, 45, 3.4), flag(0, 22, 225, 3.4)], "estimated: the 1963 study's outline and shipyard build; colours ours")
+
+
+def sea_engine(L, R):
+    def made():
+        b, _ = bell(L, R, R * 0.36, "drive-metal", colour="#5c534d", chamber=L * 0.22)
+        return form(L, R, [b, hull([(L * 0.76, R * 0.38), (L * 0.82, R * 0.46, {"hard": True}), (L, R * 0.46)], material="drive-metal"), rods([[[L * 0.45, 0, R * 0.62], [L, 0, R * 0.8], R * 0.03]], R * 0.03, material="truss-metal", array=[around(8)])],
+                    [{"kind": "rib", "on": 0, "from": L * 0.02, "to": L * 0.7, "high_m": R * 0.02, "wide_m": L * 0.02, "n": 11}], "estimated: one very large pressure-fed bell")
+    return made
+
+
 FORMS = {
     **FAMILIES,
+    "sd-stage-1": sea_first, "sd-stage-2": sea_second, "sd-engine-1": sea_engine(12.0, 9.0), "sd-engine-2": sea_engine(10.0, 8.0),
     "orbiter": orbiter, "lv-stage-ov": orbiter, "buran-fuselage": lambda: orbiter([]), "lv-orbiter-wing": orbiter_wing, "lv-orbiter-fin": orbiter_fin, "lv-engine-ssme": ssme, "lv-engine-aj10-190": oms_engine,
     "lv-stage-et": external_tank, "lv-stage-srm-strap-on": booster,
     "cap-vostok": vostok_sphere, "svc-vostok": vostok_service, "cap-mercury": mercury, "cap-gemini": gemini_capsule, "svc-gemini": gemini_adapter,

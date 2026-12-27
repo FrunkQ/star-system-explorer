@@ -513,13 +513,25 @@ function hull(b: FormBody, details: readonly FormDetail[], seg: number, out: Sou
     const soup = out.of(with_ ? { material: with_ } : b);
     for (let j = 0; j + 1 < cs.length; j++) soup.tri(mid, P[i]![j]!, P[i]![j + 1]!, new Vector3(way, 0, 0), (p) => [p.y, p.z]);
   }
-  for (const d of details) onSkin(skin, d, seg, b, out);
+  for (const d of details) onSkin(skin, d, seg, b, out, details);
 }
 
 /** The ways a repeated detail goes. */
 const steps = (d: FormDetail) => Array.from({ length: d.n ?? 1 }, (_, i) => [i * (d.step_m ?? 0), i * (d.step_deg ?? 0)] as const);
 
-function onSkin(skin: Skin, d: FormDetail, seg: number, b: FormBody, out: Soups): void {
+/** How high the tallest hoop stands between two places along a hull: lettering is painted over it, not cut by it. */
+function hoopsBetween(all: readonly FormDetail[], a: number, b: number): number {
+  let high = 0;
+  for (const d of all)
+    if (d.kind === "rib" && !d.along) {
+      const n = d.n ?? 1;
+      const step = d.step_m ?? (n > 1 ? (d.to - d.from) / (n - 1) : 0);
+      for (let i = 0; i < n; i++) if (d.from + i * step + d.wide_m / 2 > a && d.from + i * step - d.wide_m / 2 < b) high = Math.max(high, d.high_m);
+    }
+  return high;
+}
+
+function onSkin(skin: Skin, d: FormDetail, seg: number, b: FormBody, out: Soups, all: readonly FormDetail[]): void {
   const own: Cover = d.material || d.colour ? d : b;
   if (d.kind === "rib") {
     const soup = out.of(own);
@@ -548,7 +560,11 @@ function onSkin(skin: Skin, d: FormDetail, seg: number, b: FormBody, out: Soups)
   for (const [dx, dc] of steps(d)) {
     const [x, c] = [d.at[0] + dx, d.at[1] + dc];
     const f = skin.frame(x, c);
-    const lift = Math.max(0.004, OFF_SKIN * skin.wide);
+    const thin = Math.max(0.004, OFF_SKIN * skin.wide);
+    const turn = (d.kind === "letters" ? (d.run_deg ?? 0) : 0) * RAD;
+    const [across, up] = d.kind === "letters" ? [d.text.length * d.high_m, d.high_m] : [0, 0];
+    const reach = d.kind === "letters" ? (Math.abs(Math.cos(turn)) * (d.stacked ? up : across) + Math.abs(Math.sin(turn)) * (d.stacked ? across : up)) / 2 : 0;
+    const lift = thin + (reach ? hoopsBetween(all, x - reach, x + reach) : 0);
     // A place on the skin, a metre count along and round from the middle, a little off it.
     const lay = (a: number, r: number, off = lift): [Vector3, Vector3] => {
       const g = skin.frame(x + a * f.along.x, c + (f.r > 1e-6 ? r / f.r / RAD : 0));
