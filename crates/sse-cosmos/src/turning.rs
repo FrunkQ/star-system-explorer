@@ -319,6 +319,8 @@ enum What<'a> {
     Falls(usize),
     Slice(usize, usize),
     Arrives(usize, &'a Arrival),
+    /// One too light to follow joins the halo as it falls in.
+    Swept(&'a crate::feed::Light),
     /// Nothing holds it together any more.
     Ends(usize),
     Moves(Way, f64, f64),
@@ -410,6 +412,7 @@ fn keep(
             }
         }
     }
+    all.extend(fed.light.iter().map(|x| (x.t_gyr, 0, What::Swept(x))));
     for a in &fed.arrivals {
         let from = match a {
             Arrival::Halo { from, .. }
@@ -498,6 +501,14 @@ fn keep(
                 b.told.own = own;
                 ledger.post(t, "arrive", WEB, b.orbit, b.told.orbit);
                 ledger.post(t, "arrive", WEB, b.own, [0, own[0], own[1], own[2]]);
+            }
+            What::Swept(x) => {
+                let whole = host_mass(t).max(x.msun);
+                let j = laws.orbit(x.msun, whole - x.msun, x.motion);
+                for (to, share) in [(HOT, gas_share), (HALO, 1.0 - gas_share)] {
+                    let [a, b, c] = turn_units(j.map(|q| q * share));
+                    ledger.post(t, "arrive", WEB, to, [units(x.msun * share), a, b, c]);
+                }
             }
             What::Slice(i, k) => {
                 let b = &mut bodies[i];

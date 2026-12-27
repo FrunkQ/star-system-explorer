@@ -120,7 +120,7 @@ pub fn cube_galaxies(
                     // together early (dense places) holds a galaxy further
                     // along than one that came late (voids).
                     let half = 1.0 / (1.0 + h.z_half);
-                    let g = es.at(h.mass, half, 1.0 / (1.0 + z));
+                    let g = es.at(h.mass, half, h.spin, 1.0 / (1.0 + z));
                     let (stars, sfr) = (g.stars, g.sfr);
                     let quenched = g.quenched(gp);
                     // plumbing: solar masses and years to SI.

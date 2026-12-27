@@ -267,12 +267,7 @@ pub fn members(
     tree: &Tree,
     t_to: f64,
 ) -> Result<(Host, Vec<Member>), String> {
-    let host_addr: Address = host.address.parse().map_err(|e| format!("{e:?}"))?;
-    let d = Draws::new(
-        hs.seed,
-        host_addr,
-        Stream::new(FILL_STREAM).map_err(|e| e.to_string())?,
-    );
+    let d = fill_draws(hs, host)?;
     let first = tree
         .progenitors
         .iter()
@@ -281,14 +276,6 @@ pub fn members(
     let pot = Host::new(c, gp, host, host_galaxy, first, t_to, op);
     let mut out = vec![];
     for p in &tree.progenitors {
-        let k0 = p.draw_base;
-        let u = [
-            d.unit(k0 + 2),
-            d.unit(k0 + 3),
-            d.unit(k0 + 4),
-            d.unit(k0 + 5),
-            d.unit(k0 + 6),
-        ];
         let m0 = crate::assembly::mass_today_for(c, p.mass_at_infall_msun, p.z_infall);
         let paddr: Address = p.address.parse().map_err(|e| format!("{e:?}"))?;
         let mut halo = hs.median_at(m0, &paddr);
@@ -305,18 +292,7 @@ pub fn members(
             disc_kpc: at.disc_kpc,
             gas_scale: gp.structure.gas_scale_factor,
         };
-        let body = infall::infall(
-            c,
-            gp,
-            op,
-            host.mass_at(p.z_infall),
-            &p.address,
-            p.mass_at_infall_msun,
-            p.z_infall,
-            p.t_infall_gyr,
-            u,
-            Some(grip),
-        );
+        let body = body_of(c, gp, op, host, p, &d, Some(grip));
         let fate = infall::follow(&pot, &body, t_to, op);
         out.push(Member {
             progenitor: p.clone(),
@@ -786,6 +762,75 @@ pub struct Fed {
     pub galaxy: Galaxy,
     /// The pull every member moved in, through time.
     pub host: Arc<Host>,
+    /// Companions too light to be followed one by one (a far galaxy's).
+    pub light: Vec<Light>,
+}
+
+/// A companion told by its infall alone: when it fell in (Gyr), its mass
+/// (solar masses) and share of the host, and where it was and how it moved.
+/// All its gas is the host's at once, for it is worked out no galaxy.
+#[derive(Clone, Debug)]
+pub struct Light {
+    pub from: String,
+    pub share: f64,
+    pub t_gyr: f64,
+    pub msun: f64,
+    pub motion: infall::Motion,
+}
+
+/// The companions of a tree as they fall in, followed no further.
+// plumbing: places each on the orbit its draws give.
+pub(crate) fn light(
+    c: &Cosmology,
+    hs: &Haloes,
+    gp: &GalaxyParams,
+    op: &OrbitParams,
+    host: &Halo,
+    fell: &[crate::assembly::Progenitor],
+) -> Result<Vec<Light>, String> {
+    let d = fill_draws(hs, host)?;
+    let each = fell.iter().map(|p| {
+        let b = body_of(c, gp, op, host, p, &d, None);
+        Light {
+            from: p.address.clone(),
+            share: p.psi,
+            t_gyr: p.t_infall_gyr,
+            msun: p.mass_at_infall_msun,
+            motion: (b.pos_kpc, b.vel_kpc_gyr),
+        }
+    });
+    Ok(each.collect())
+}
+
+fn fill_draws(hs: &Haloes, host: &Halo) -> Result<Draws, String> {
+    let at: Address = host.address.parse().map_err(|e| format!("{e:?}"))?;
+    let stream = Stream::new(FILL_STREAM).map_err(|e| e.to_string())?;
+    Ok(Draws::new(hs.seed, at, stream))
+}
+
+/// A companion at the moment it falls in, on the orbit its draws give.
+// plumbing: hands its draws to `infall`.
+fn body_of(
+    c: &Cosmology,
+    gp: &GalaxyParams,
+    op: &OrbitParams,
+    host: &Halo,
+    p: &crate::assembly::Progenitor,
+    d: &Draws,
+    grip: Option<Grip>,
+) -> infall::Body {
+    infall::infall(
+        c,
+        gp,
+        op,
+        host.mass_at(p.z_infall),
+        &p.address,
+        p.mass_at_infall_msun,
+        p.z_infall,
+        p.t_infall_gyr,
+        std::array::from_fn(|k| d.unit(p.draw_base + 2 + k as u64)),
+        grip,
+    )
 }
 
 /// A host galaxy fed by its tree (Chart level), with authored edits.
@@ -820,7 +865,7 @@ pub fn evolve_fed(
         .map(|mg| mg.from.as_str())
         .collect();
     members.retain(|mb| !removed.contains(&mb.progenitor.address.as_str()));
-    let mut fed = fed_by(c, hs, gp, rp, host, edits, tree, members, pot);
+    let mut fed = fed_by(c, hs, gp, rp, host, edits, tree, members, pot, vec![]);
     if let Some(a) = fed.galaxy.assembled.as_mut() {
         a.members = fed.members.len() as u32;
         a.torn_apart = fed
@@ -846,8 +891,16 @@ pub(crate) fn fed_by(
     tree: Tree,
     members: Vec<Member>,
     pot: Host,
+    light: Vec<Light>,
 ) -> Fed {
-    let arr = arrivals(c, &members);
+    let mut arr = arrivals(c, &members);
+    arr.extend(light.iter().map(|x| Arrival::Infall {
+        t_gyr: x.t_gyr,
+        from: x.from.clone(),
+        share: x.share,
+        gas: x.msun * c.p.omega_b / c.p.omega_m,
+    }));
+    arr.sort_by(|a, b| a.date().total_cmp(&b.date()));
     let grow = |turns: Option<&dyn Fn(f64) -> f64>| {
         crate::galaxy::evolve_feeding(c, gp, host, edits, Some((rp, &arr)), turns)
     };
@@ -857,6 +910,7 @@ pub(crate) fn fed_by(
         arrivals: arr.clone(),
         galaxy: grow(None),
         host: Arc::new(pot),
+        light,
     };
     let hot = crate::turning::of(c, gp, host, &fed, hs.seed).hot_turns();
     fed.galaxy = grow(Some(&|t| {
