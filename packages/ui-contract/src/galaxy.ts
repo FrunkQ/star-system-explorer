@@ -125,6 +125,9 @@ export interface GalaxyChart {
   /** The galaxy's own spiral arms at `at_gyr` (GA1), each a crest line of [r kpc, azimuth]; empty in a disc that makes
    *  none (no cold gas, or stars too restless). */
   arms: [number, number][][];
+  /** The contrast of the set each arm belongs to: the disc's own arms first, then those a passing companion raised
+   *  (GE3b). Together the sets have `arm_contrast`. */
+  arm_strengths?: number[];
   /** Gas and new stars go as 1 + this x cos(phase) round the disc: 0 with no arms, up to about 0.7. */
   arm_contrast: number;
   /** How open the arms are, degrees; 0 with no arms. */
@@ -605,11 +608,23 @@ export const GROUP_WORDS: Record<Group, string> = {
   k40: "Potassium-40 (heat in rocks)",
 };
 
-/** The face-on chart frame: centre, pixels per kpc, out to the outermost ring. */
+/** The share of a galaxy's stars that may lie outside a picture of it. */
+const STARS_LEFT_OUT = 0.001;
+
+/** How far out a picture of a galaxy goes, kpc: the ring that all but the last thousandth of its stars lie inside. Its
+ *  thinnest gas lies a good deal further out, and shows nothing. */
+export function discEdge(rings: readonly Pick<GalaxyRing, "outer_kpc" | "stars">[]): number | undefined {
+  let spare = STARS_LEFT_OUT * rings.reduce((a, g) => a + g.stars, 0);
+  let i = rings.length - 1;
+  while (i > 0 && (spare -= rings[i]!.stars) >= 0) i--;
+  return rings[i]?.outer_kpc;
+}
+
+/** The face-on chart frame: centre, pixels per kpc, out to the edge of the stars. */
 export interface DiscFrame { cx: number; cy: number; k: number; outer_kpc: number }
 
 export function discFrame(w: number, h: number, chart: Pick<GalaxyChart, "rings">, pad = 16): DiscFrame {
-  const outer = chart.rings.at(-1)?.outer_kpc ?? 1;
+  const outer = discEdge(chart.rings) ?? 1;
   return { cx: w / 2, cy: h / 2, k: (Math.min(w, h) / 2 - pad) / outer, outer_kpc: outer };
 }
 

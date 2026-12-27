@@ -135,13 +135,40 @@ fn laplace_draw(h: f64, a: f64, b: f64, u: f64) -> f64 {
     z.clamp(a, b)
 }
 
+/// How much of a circle about the middle lies over a box's floor.
+// plumbing: cuts the circle where it crosses the box's sides.
+fn round_share(r: f64, lo: [f64; 3], hi: [f64; 3]) -> f64 {
+    let mut cuts = vec![-m::PI, m::PI];
+    for side in [lo[0], hi[0]] {
+        if side.abs() < r {
+            let at = m::atan2(m::sqrt(r * r - side * side), side);
+            cuts.extend([at, -at]);
+        }
+    }
+    for side in [lo[1], hi[1]] {
+        if side.abs() < r {
+            let along = m::sqrt(r * r - side * side);
+            cuts.extend([m::atan2(side, along), m::atan2(side, -along)]);
+        }
+    }
+    cuts.sort_by(f64::total_cmp);
+    let inside = |w: &&[f64]| {
+        let mid = 0.5 * (w[0] + w[1]);
+        let (x, y) = (r * m::cos(mid), r * m::sin(mid));
+        x >= lo[0] && x < hi[0] && y >= lo[1] && y < hi[1]
+    };
+    let arcs = cuts.windows(2).filter(inside);
+    arcs.map(|w| w[1] - w[0]).sum::<f64>() / m::TAU
+}
+
 impl Events<'_> {
-    /// The disc's box in the event grid (pc): the rings' outer edge across, eight of
-    /// the thickest vertical scale heights above and below.
-    pub fn tree_box(&self) -> ([f64; 3], [f64; 3]) {
+    /// The disc's box at a date (pc): the rings' outer edge across, eight of
+    /// the thickest vertical scale heights then above and below.
+    pub fn tree_box(&self, mid: f64) -> ([f64; 3], [f64; 3]) {
         let e = &self.env.params;
         let r = self.env.disc.rings.last().map_or(20.0, |g| g.outer_kpc) * 1000.0;
-        let z = 8.0 * e.gas_height_pc.max(e.thin_height_pc).max(e.thick_height_pc);
+        let [thin, thick] = self.env.heights_pc(mid / 1000.0);
+        let z = 8.0 * e.gas_height_pc.max(thin).max(thick);
         ([-r, -r, -z], [r, r, z])
     }
 
@@ -155,14 +182,13 @@ impl Events<'_> {
     fn box_rates(&self, lo: [f64; 3], hi: [f64; 3], t: f64) -> [f64; 3] {
         let e = &self.env.params;
         let ext = (hi[0] - lo[0]).max(hi[1] - lo[1]);
-        // A big box is sampled eight to a side, a smaller one a quarter of a
-        // kiloparsec apart.
         let big = ext > self.params.tree_arm_pc;
         // The texture's lattice is `texture_cell_pc` across: a box more than four
         // cells wide samples it too thinly to weigh it, so only smaller ones do (a
         // leaf's own places always feel it).
         let fine = ext <= 4.0 * e.texture_cell_pc;
-        // Eight a side for a big box, one per quarter kiloparsec (at most four) for a small one.
+        // A small box is looked at every quarter kiloparsec (at most four). A big
+        // one is summed ring by ring, so its looks only weigh the arms.
         let n = |k: usize| {
             if big {
                 8
@@ -177,7 +203,7 @@ impl Events<'_> {
         // one from the next; elsewhere they average away.
         let arms = self.env.arm_history().at(t / 1000.0);
         let step = dx.max(dy) / 1000.0;
-        let (mut cc, mut ia) = (0.0, 0.0);
+        let (mut cc, mut ia, mut even) = (0.0, 0.0, 0.0);
         for i in 0..nx {
             for j in 0..ny {
                 let g = [
@@ -191,16 +217,53 @@ impl Events<'_> {
                 let arm = if seen { self.env.arm(&p) } else { 1.0 };
                 let tex = if fine { self.env.texture(&p) } else { 1.0 };
                 cc += s.cc_rate * arm * tex;
+                even += s.cc_rate;
                 ia += s.ia_rate;
             }
         }
         // Per year per pc^2 summed over the lattice, times the cell area and 1e6 yr per Myr.
-        let area = dx * dy * 1.0e6;
+        let mut area = dx * dy * 1.0e6;
+        if big {
+            let whole = self.ring_sum(lo, hi, t / 1000.0);
+            cc = whole[0] * if even > 0.0 { cc / even } else { 1.0 };
+            (ia, area) = (whole[1], 1.0e6);
+        }
         let vc = laplace_share(e.gas_height_pc, lo[2], hi[2]);
-        let vi = (1.0 - e.thick_share) * laplace_share(e.thin_height_pc, lo[2], hi[2])
-            + e.thick_share * laplace_share(e.thick_height_pc, lo[2], hi[2]);
+        let [thin, thick] = self.env.heights_pc(t / 1000.0);
+        let vi = (1.0 - e.thick_share) * laplace_share(thin, lo[2], hi[2])
+            + e.thick_share * laplace_share(thick, lo[2], hi[2]);
         let (cc, ia) = (cc * area * vc, ia * area * vi);
         [cc, ia, self.params.nsm_per_ia * ia]
+    }
+
+    /// Core collapses and type Ia a year in the disc over a box's floor, summed
+    /// round every ring by how much of it lies there: true however far in the
+    /// disc's stars are gathered.
+    // plumbing: a sum over radius.
+    fn ring_sum(&self, lo: [f64; 3], hi: [f64; 3], t: f64) -> [f64; 2] {
+        /// Looks between one ring's middle and the next.
+        const LOOKS: usize = 4;
+        let rings = &self.env.disc.rings;
+        let ends = rings
+            .iter()
+            .map(|g| g.radius_kpc)
+            .chain(rings.last().map(|g| g.outer_kpc));
+        let (mut from, mut sum) = (0.0, [0.0; 2]);
+        for to in ends {
+            let wide = (to - from) / LOOKS as f64;
+            for k in 0..LOOKS {
+                let r = from + (k as f64 + 0.5) * wide;
+                let share = round_share(r * 1000.0, lo, hi);
+                if share > 0.0 {
+                    let s = self.env.surface(r, t);
+                    let area = m::TAU * r * wide * 1.0e6 * share;
+                    sum[0] += s.cc_rate * area;
+                    sum[1] += s.ia_rate * area;
+                }
+            }
+            from = to;
+        }
+        sum
     }
 
     /// A space node's expected events per Myr, its box given (the root's box halved
@@ -236,7 +299,7 @@ impl Events<'_> {
     ) -> Result<Vec<GalaxyEvent>, String> {
         let p = &self.params;
         let span = p.tree_root_myr;
-        let (blo, bhi) = self.tree_box();
+        let (blo, bhi) = self.tree_box(self.root_mid(root));
         let whole = Span4 {
             lo: [blo[0], blo[1], blo[2], root as f64 * span],
             hi: [bhi[0], bhi[1], bhi[2], (root + 1) as f64 * span],
@@ -396,13 +459,13 @@ impl Events<'_> {
                 let z = match kind {
                     Kind::CoreCollapse => laplace_draw(e.gas_height_pc, lo[2], hi[2], v(0)),
                     _ => {
-                        let thin =
-                            (1.0 - e.thick_share) * laplace_share(e.thin_height_pc, lo[2], hi[2]);
-                        let thick = e.thick_share * laplace_share(e.thick_height_pc, lo[2], hi[2]);
+                        let [low, high] = self.env.heights_pc(tg);
+                        let thin = (1.0 - e.thick_share) * laplace_share(low, lo[2], hi[2]);
+                        let thick = e.thick_share * laplace_share(high, lo[2], hi[2]);
                         let h = if v(1) * (thin + thick) < thin {
-                            e.thin_height_pc
+                            low
                         } else {
-                            e.thick_height_pc
+                            high
                         };
                         laplace_draw(h, lo[2], hi[2], v(0))
                     }
@@ -450,20 +513,20 @@ impl Events<'_> {
     pub fn tree_expected(&self, lo: [f64; 3], hi: [f64; 3], t0: f64, t1: f64) -> [f64; 3] {
         let span = self.params.tree_root_myr;
         let mut out = [0.0; 3];
-        let (blo, bhi) = self.tree_box();
-        let lo = [lo[0].max(blo[0]), lo[1].max(blo[1]), lo[2].max(blo[2])];
-        let hi = [hi[0].min(bhi[0]), hi[1].min(bhi[1]), hi[2].min(bhi[2])];
-        if (0..3).any(|k| hi[k] <= lo[k]) {
-            return out;
-        }
         let mut root = m::floor(t0 / span) as i64;
         while (root as f64) * span < t1 {
             let a = t0.max(root as f64 * span);
             let b = t1.min((root + 1) as f64 * span);
             if b > a {
-                let r = self.box_rates(lo, hi, self.root_mid(root));
-                for k in 0..3 {
-                    out[k] += r[k] * (b - a);
+                let mid = self.root_mid(root);
+                let (blo, bhi) = self.tree_box(mid);
+                let lo: [f64; 3] = std::array::from_fn(|k| lo[k].max(blo[k]));
+                let hi: [f64; 3] = std::array::from_fn(|k| hi[k].min(bhi[k]));
+                if (0..3).all(|k| hi[k] > lo[k]) {
+                    let r = self.box_rates(lo, hi, mid);
+                    for k in 0..3 {
+                        out[k] += r[k] * (b - a);
+                    }
                 }
             }
             root += 1;

@@ -36,10 +36,13 @@ use sse_core::{Address, Seed};
 /// Pack settings (`provides.other.cosmology.envelope`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct EnvelopeParams {
-    /// Scale heights, pc: gas and young stars, thin disc, thick disc.
+    /// Scale heights, pc: gas and young stars, thin disc, thick disc. The
+    /// stars' two are the Milky Way's, whose disc is `heights_disc_kpc` wide,
+    /// and every other disc's go with its own width (`thin_pc`).
     pub gas_height_pc: f64,
     pub thin_height_pc: f64,
     pub thick_height_pc: f64,
+    pub heights_disc_kpc: f64,
     /// Share of a ring's stars in the thick disc.
     pub thick_share: f64,
     /// Mean stellar mass, solar masses (turns mass density into systems).
@@ -110,6 +113,7 @@ impl Default for EnvelopeParams {
             gas_height_pc: 100.0,
             thin_height_pc: 300.0,
             thick_height_pc: 900.0,
+            heights_disc_kpc: 2.6,
             thick_share: 0.12,
             mean_star_msun: 0.5,
             arm_scale: 1.0,
@@ -244,6 +248,28 @@ fn lerp(a: f64, b: f64, w: f64) -> f64 {
     a + (b - a) * w
 }
 
+/// Between two rings' middles: what lies on the disc falls by equal shares over
+/// equal steps outwards, as a disc's does, so the rings' own totals hold;
+/// straight where one of the two has none.
+// plumbing: `mix`, with its per-area fields in logs.
+fn across(a: &RingState, b: &RingState, w: f64) -> RingState {
+    let fall = |x: f64, y: f64| {
+        if x > 0.0 && y > 0.0 {
+            x * m::exp(w * m::ln(y / x))
+        } else {
+            lerp(x, y, w)
+        }
+    };
+    RingState {
+        gas: fall(a.gas, b.gas),
+        stars: fall(a.stars, b.stars),
+        sfr: fall(a.sfr, b.sfr),
+        cc_rate: fall(a.cc_rate, b.cc_rate),
+        ia_rate: fall(a.ia_rate, b.ia_rate),
+        ..mix(a, b, w)
+    }
+}
+
 /// Interpolate two ring states field by field.
 fn mix(a: &RingState, b: &RingState, w: f64) -> RingState {
     RingState {
@@ -262,7 +288,45 @@ fn mix(a: &RingState, b: &RingState, w: f64) -> RingState {
     }
 }
 
+impl EnvelopeParams {
+    /// How thick a disc of this scale length lies, pc: discs seen edge on are
+    /// as thick, for their width, whatever their size (Kregel, van der Kruit
+    /// and de Grijs 2002, doi:10.1046/j.1365-8711.2002.05556.x: width over
+    /// height 7.3, scatter 2.2; the Milky Way's here is 8.7).
+    // plumbing: a proportion.
+    pub fn thin_pc(&self, disc_kpc: f64) -> f64 {
+        self.thin_height_pc * disc_kpc.max(0.1) / self.heights_disc_kpc
+    }
+    // plumbing: the same proportion.
+    pub fn thick_pc(&self, disc_kpc: f64) -> f64 {
+        self.thick_height_pc * disc_kpc.max(0.1) / self.heights_disc_kpc
+    }
+}
+
 impl GalaxyEnvelope<'_> {
+    /// The disc's scale length at `t` (billion years), kpc: what it was then, so nothing
+    /// that comes later moves what went before.
+    pub fn disc_kpc(&self, t: f64) -> f64 {
+        let then = crate::feed::state_at(self.galaxy, t);
+        then.disc_kpc.max(0.1)
+    }
+
+    /// The thin and thick discs' scale heights at `t` (billion years), pc.
+    // plumbing: reads the two.
+    pub fn heights_pc(&self, t: f64) -> [f64; 2] {
+        let (e, rd) = (&self.params, self.disc_kpc(t));
+        [e.thin_pc(rd), e.thick_pc(rd)]
+    }
+
+    /// Of the disc's old stars in a column, how many lie in each parsec at a
+    /// place's height.
+    // plumbing: two layers added by their shares.
+    fn layers(&self, p: &Place) -> f64 {
+        let vz = |h: f64| m::exp(-p.z_pc.abs() / h) / (2.0 * h);
+        let ([thin, thick], share) = (self.heights_pc(p.t_gyr), self.params.thick_share);
+        (1.0 - share) * vz(thin) + share * vz(thick)
+    }
+
     fn area_pc2(&self, i: usize) -> f64 {
         let r = &self.disc.rings[i];
         m::PI * (r.outer_kpc * r.outer_kpc - r.inner_kpc * r.inner_kpc) * 1.0e6
@@ -296,7 +360,7 @@ impl GalaxyEnvelope<'_> {
             return self.ring_at_time(rings.len() - 1, t);
         }
         let (a, b) = (rings[i - 1].radius_kpc, rings[i].radius_kpc);
-        mix(
+        across(
             &self.ring_at_time(i - 1, t),
             &self.ring_at_time(i, t),
             (r - a) / (b - a),
@@ -322,8 +386,9 @@ impl GalaxyEnvelope<'_> {
     /// The first arm's crest at radius r and time t: its azimuth, radians.
     // plumbing: the geometry of a log spiral; its pitch and turning are the blocks'.
     pub fn arm_crest(&self, a: &crate::arms::Arms, r_kpc: f64, t: f64) -> f64 {
-        let rd = self.galaxy.now.disc_kpc.max(0.1);
+        let rd = self.disc_kpc(t);
         self.params.arm_phase0 + self.arm_history().turned(t)
+            - a.behind
             - m::ln(r_kpc.max(0.01) / rd) / a.tan_pitch
     }
 
@@ -372,10 +437,7 @@ impl GalaxyEnvelope<'_> {
     pub fn systems_pc3(&self, p: Place) -> f64 {
         let e = &self.params;
         let s = self.surface(p.r_kpc, p.t_gyr);
-        let vz = |h: f64| m::exp(-p.z_pc.abs() / h) / (2.0 * h);
-        let stars = s.stars
-            * ((1.0 - e.thick_share) * vz(e.thin_height_pc)
-                + e.thick_share * vz(e.thick_height_pc));
+        let stars = s.stars * self.layers(&p);
         stars / e.mean_star_msun
     }
 
@@ -431,23 +493,19 @@ impl GalaxyEnvelope<'_> {
         let arm = self.arm(&p);
         let tex = self.texture(&p);
         let vz = |h: f64| m::exp(-p.z_pc.abs() / h) / (2.0 * h);
+        let layers = self.layers(&p);
         let gas = s.gas * vz(e.gas_height_pc) * arm * tex;
-        let stars = s.stars
-            * ((1.0 - e.thick_share) * vz(e.thin_height_pc)
-                + e.thick_share * vz(e.thick_height_pc));
+        let stars = s.stars * layers;
         let sfr = s.sfr * 1.0e9 * vz(e.gas_height_pc) * arm * tex;
         let cc = s.cc_rate * 1.0e9 * vz(e.gas_height_pc) * arm * tex;
-        let ia = s.ia_rate
-            * 1.0e9
-            * ((1.0 - e.thick_share) * vz(e.thin_height_pc)
-                + e.thick_share * vz(e.thick_height_pc));
+        let ia = s.ia_rate * 1.0e9 * layers;
         let d = e.sterilising_pc;
         let sterilising = (cc + ia) * 4.0 / 3.0 * m::PI * d * d * d;
-        let rd = self.galaxy.now.disc_kpc.max(0.1);
+        let rd = self.disc_kpc(p.t_gyr);
         let sigma = e.sigma_kms * m::exp(-(p.r_kpc - 3.15 * rd) / (2.0 * rd));
         let n = stars / e.mean_star_msun;
-        let v_pc_myr = m::sqrt(2.0) * sigma * 1.022_712;
-        let encounters = n * m::PI * e.encounter_pc * e.encounter_pc * v_pc_myr;
+        let meets = m::sqrt(2.0) * sigma * 1.022_712;
+        let encounters = n * m::PI * e.encounter_pc * e.encounter_pc * meets;
         // GH4: the remains here. Their stars barely turn with the disc, so
         // they meet a disc star at about the circular speed.
         let remains = self.remains_pc3(p);
@@ -761,17 +819,27 @@ impl GalaxyEnvelope<'_> {
         let then = self.surface(r0, now - 4.57).feh;
         let start = self.disc.t_start_gyr;
         let want = m::pow(10.0, then - s_now.feh);
-        let ratio = |tau: f64| {
-            (1.0 - m::exp(-(now - 4.57 - start) / tau)) / (1.0 - m::exp(-(now - start) / tau))
+        // The clock's rate, 1/tau: how fast the rise slows, or quickens where
+        // the Sun's part of the disc is still filling out (below nothing).
+        let tau = |rate: f64| {
+            if rate.abs() < 1.0e-6 {
+                1.0e6
+            } else {
+                1.0 / rate
+            }
         };
-        // ratio falls as tau grows: bisect on log tau over 0.1 to 100 Gyr.
-        let (mut lo, mut hi) = (m::ln(0.1), m::ln(100.0));
+        let ratio = |rate: f64| {
+            let f = |t: f64| 1.0 - m::exp(-t / tau(rate));
+            f(now - 4.57 - start) / f(now - start)
+        };
+        // The ratio grows with the rate: bisect it.
+        let (mut lo, mut hi) = (-1.0, 10.0);
         for _ in 0..60 {
             let mid = 0.5 * (lo + hi);
-            if ratio(m::exp(mid)) > want {
-                lo = mid;
-            } else {
+            if ratio(mid) > want {
                 hi = mid;
+            } else {
+                lo = mid;
             }
         }
         pm.id = format!("{}+galaxy", base.id);
@@ -780,7 +848,7 @@ impl GalaxyEnvelope<'_> {
         pm.sun_radius_kpc = crate::patch::tidy(r0);
         pm.enrichment.feh_now_at_sun = crate::patch::tidy(s_now.feh);
         pm.enrichment.gradient_dex_per_kpc = crate::patch::tidy(self.gradient(now));
-        pm.enrichment.tau_gyr = crate::patch::tidy(m::exp(0.5 * (lo + hi)));
+        pm.enrichment.tau_gyr = crate::patch::tidy(tau(0.5 * (lo + hi)));
         pm.alpha_fe.now = crate::patch::tidy(s_now.alpha_h - s_now.feh);
         pm.sfr.galaxy_msun_per_yr = crate::patch::tidy(self.galaxy.now.sfr);
         pm.sfr.scale_length_kpc = crate::patch::tidy(self.galaxy.now.disc_kpc);
