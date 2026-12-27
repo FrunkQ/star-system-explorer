@@ -110,11 +110,11 @@ def vostok_sphere():
 
 
 def vostok_service():
-    ball = [(0.17 - 0.17 * math.cos(math.pi * i / 8), 0.17 * math.sin(math.pi * i / 8)) for i in range(9)]
+    ball = [(0.17 - 0.17 * math.cos(math.pi * i / 5), 0.17 * math.sin(math.pi * i / 5), {"hard": False}) for i in range(6)]
     return form(2.25, 1.215, [
         hull([(0, 0.55), (0.55, 0.95, {"hard": True}), (0.75, 1.215, {"hard": True}), (1.2, 1.215, {"hard": True}), (2.05, 0.72, {"hard": True}), (2.25, 0.7)], material="paint-smooth", colour="#9c9d96"),
         # Sixteen balls of gas round its neck.
-        hull(ball, curved=True, at=[1.72, 0, 1.08], material="paint-smooth", colour="#c3c4bd", array=[around(16)]),
+        hull(ball, at=[1.72, 0, 1.08], material="paint-smooth", colour="#c3c4bd", array=[around(16)]),
         rods([[[0.9, 0.9, 0.8], [0.5, 2.0, 1.8]], [[0.9, -0.9, 0.8], [0.5, -2.0, 1.8]], [[0.9, 0.9, -0.8], [0.5, 2.0, -1.8]], [[0.9, -0.9, -0.8], [0.5, -2.0, -1.8]]], 0.012, material="truss-metal"),
     ], [band(0, 0.75, 1.2, material="radiator-white", colour="#c9cac4"), {"kind": "rib", "on": 0, "from": 0.7, "to": 1.25, "high_m": 0.03, "wide_m": 0.05, "n": 2}], "two cones base to base, 2.43 m across")
 

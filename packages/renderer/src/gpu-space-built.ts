@@ -14,6 +14,7 @@ import { lampGlares, type LampGlares } from "./lamp-glare.ts";
 import { dressFor, wornBy, type Coat, type Dress } from "./dress.ts";
 import { Library } from "./materials/library.ts";
 import { sidesFor } from "./ship-mesh.ts";
+import { formOf } from "./part-form.ts";
 import { materialMaker, surround, type MaterialMaker, type Surround } from "./materials/gpu-material.ts";
 import { drawnShares, type SpaceLight, type SpaceModel } from "./space-built.ts";
 import { lampCandela, lampRgb } from "./lights.ts";
@@ -45,6 +46,8 @@ export interface GpuBuilt {
 
 /** Round pieces' sides: they are seen from close. */
 const SEGMENTS = 24;
+/** A part with a form of its own is looked at closer than its size says: its outline must read as round. */
+const FORM_SEGMENTS = 36;
 /** The shadow picture's side, texels. */
 const SHADOW_PX = 2048;
 
@@ -116,7 +119,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     const by = new Map<string, { of: Pick<ShapePiece, "finish" | "material" | "colour">; paint: string | undefined; coat: Coat | null; geoms: BufferGeometry[] }>();
     const { moved, cables } = model.pose ?? { moved: new Map<string, Matrix4>(), cables: [] };
     for (const q of model.placed)
-      for (const p of partShapes(q, sidesFor(SEGMENTS, q.part.shape.radius_m))) {
+      for (const p of partShapes(q, formOf(q.part) ? FORM_SEGMENTS : sidesFor(SEGMENTS, q.part.shape.radius_m))) {
         const paint = p.finish === "hull" || p.finish === "tanks" || p.finish === "rock" ? model.paints[q.key] : undefined;
         const plain = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
         for (const name of Object.keys(plain.attributes)) if (name !== "position" && name !== "normal" && name !== "uv") plain.deleteAttribute(name);

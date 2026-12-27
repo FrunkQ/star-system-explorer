@@ -10,7 +10,7 @@ import { BufferAttribute, BufferGeometry, Matrix4, Quaternion, ShapeUtils, Vecto
 import { glyph, GLYPH_WIDE } from "./block-letters.ts";
 
 export const FORM_FORMAT = "sse.form/1";
-export const FORM_LIMITS = { bodies: 8, details: 8, stations: 24, outline: 24, rods: 32, arrays: 2, copies: 64, patches: 24 } as const;
+export const FORM_LIMITS = { bodies: 8, details: 8, stations: 24, outline: 24, rods: 32, arrays: 2, copies: 64, copies_in_all: 256, patches: 24 } as const;
 
 type V3 = [number, number, number];
 
@@ -162,6 +162,7 @@ export function checkForm(f: unknown): string[] {
     need(b.clock === undefined || (nums(b.clock, 2) && (b.clock as number[])[1]! > (b.clock as number[])[0]!), `${at}clock must be two angles, the smaller first`);
     if (b.array !== undefined) {
       const a = b.array as Repeat[];
+      if (Array.isArray(a)) need(a.reduce((n, r) => n * (r?.n ?? 1), b.mirror ? 2 : 1) <= FORM_LIMITS.copies_in_all, `${at}array: at most ${FORM_LIMITS.copies_in_all} copies in all`);
       if (!Array.isArray(a) || a.length > FORM_LIMITS.arrays) why.push(`${at}array must be a list of at most ${FORM_LIMITS.arrays}`);
       else
         for (const r of a) {

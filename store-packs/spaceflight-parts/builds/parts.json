@@ -6061,32 +6061,6 @@
       "colour": "#b9b8ab"
      },
      {
-      "family": "lattice",
-      "rods": [
-       [
-        [
-         2.4,
-         0.3,
-         1.72
-        ],
-        [
-         2,
-         0.3,
-         1.72
-        ]
-       ]
-      ],
-      "rod_m": 0.018,
-      "material": "truss-metal",
-      "colour": "#a08c4a",
-      "array": [
-       {
-        "n": 4,
-        "step_deg": 90
-       }
-      ]
-     },
-     {
       "family": "ring",
       "at": [
        0.02,
@@ -6113,17 +6087,6 @@
        0.05
       ],
       "material": "truss-metal"
-     }
-    ],
-    "details": [
-     {
-      "kind": "rib",
-      "on": 0,
-      "from": 2.3,
-      "to": 2.1,
-      "high_m": 0.03,
-      "wide_m": 0.06,
-      "n": 2
      }
     ],
     "why": "photo-iss"

@@ -47,7 +47,7 @@ def panel_wing():
     """A wing of solar cells on a short arm, one metre by one; it is stretched to each craft's own."""
     return {**form(1, 0.05, [
         {"family": "panel", "outline": [[0, 0.06], [1, 0.06], [1, 1], [0, 1]], "thick_m": 0.004, "material": "solar-cells", "back": {"material": "paint-smooth", "colour": "#a9a79c"}},
-        rods([[[0.5, 0, 0], [0.5, 1, -0.003]], [[0.5, 0, 0], [0.2, 0.06, 0]], [[0.5, 0, 0], [0.8, 0.06, 0]]], 0.003, material="truss-metal", colour="#b5b3a8"),
+        rods([[[0.5, 0, -0.005], [0.5, 1, -0.005]], [[0.5, 0, 0], [0.2, 0.06, 0]], [[0.5, 0, 0], [0.8, 0.06, 0]]], 0.002, material="truss-metal", colour="#b5b3a8"),
     ]), "flat": True}
 
 
@@ -77,8 +77,7 @@ def starliner():
     return form(3.0, 2.28, [
         hull([(0, 2.2), (0.12, 2.28), (0.35, 2.24), (1.9, 1.3), (2.2, 1.12, {"hard": True}), (2.55, 1.08), (3.0, 0.8)], curved=True, material="felt-white", colour="#b9bcc0", ends=["ablator", "dark-opening"]),
         port_ring(2.98, 0.72),
-    ], [band(0, 0, 0.3, material="ablator"), band(0, 2.2, 2.6, material="paint-smooth", colour="#e8e8e6"), pane(0, 1.45, 35, 0.34, n=3, step_deg=-35),
-        {"kind": "patches", "on": 0, "at": [1.0, 0], "run_deg": 270, "list": [{"box": [-0.55, -0.42, 1.1, 0.84], "colour": "#1f2226"}]}], "photo-starliner")
+    ], [band(0, 0, 0.3, material="ablator"), band(0, 2.2, 2.6, material="paint-smooth", colour="#e8e8e6"), pane(0, 1.45, 35, 0.34, n=3, step_deg=-35)], "photo-starliner")
 
 
 def cygnus_cargo():
@@ -117,7 +116,7 @@ def htv():
 def atv():
     R = 2.25
     return form(10.3, R, [hull([(0, 2.0), (0.3, R), (9.0, R, {"hard": True}), (9.7, 1.6), (10.3, 0.75)], material="felt-white", colour="#d9d8d0", ends=["foil-gold", "dark-opening"]), port_ring(10.28, 0.66), rails(3.5, 8.6, R)],
-                [band(0, 2.9, 3.2, material="paint-smooth", colour="#53554f"), ribs(0.4, 8.9, 5, 0.03, 0.08), {"kind": "letters", "on": 0, "at": [6.2, 60], "text": "ATV", "high_m": 0.8, "run_deg": 180, "colour": BLACK}], "photo-atv")
+                [band(0, 2.9, 3.2, material="paint-smooth", colour="#53554f"), ribs(0.4, 8.9, 5, 0.03, 0.08), {"kind": "letters", "on": 0, "at": [5.7, 60], "text": "ATV", "high_m": 0.8, "run_deg": 180, "colour": BLACK}], "photo-atv")
 
 
 def shenzhou_service():
@@ -178,7 +177,7 @@ def mating_adapter():
 
 
 def lk_cabin():
-    return form(2.3, 1.1, [hull([(0, 0.55), (0.35, 0.95), (0.9, 1.1), (1.5, 1.05), (2.0, 0.75), (2.3, 0.35)], curved=True, material="blanket-dark", colour="#6d6f66")], [{"kind": "window", "on": 0, "at": [1.15, 90], "wide_m": 0.5, "high_m": 0.5, "round": True, "frame_m": 0.07, "colour": "#0b0d10"}], GUESS)
+    return form(2.3, 1.1, [hull([(0, 0.55), (0.35, 0.95), (0.9, 1.1), (1.5, 1.05), (2.0, 0.75), (2.3, 0.35)], curved=True, material="blanket-dark", colour="#6d6f66")], [{"kind": "window", "on": 0, "at": [1.15, 90], "wide_m": 0.36, "high_m": 0.36, "round": True, "frame_m": 0.07, "colour": "#0b0d10"}], GUESS)
 
 
 def lifting():

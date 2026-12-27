@@ -2967,22 +2967,76 @@
         {
           "id": "paint-aluminium",
           "name": "Aluminium paint",
-          "why": "silver paint: metal flakes in a clear binder",
-          "colour": [0.8, 0.8, 0.81],
-          "metallic": 0.8,
-          "roughness": 0.33,
-          "layers": [{"texture": "slack-sheet", "strength": 0.12, "drives": ["rough"]}]
+          "why": "silver paint: metal flakes in a clear binder, so it is lit as paint is and shines a little as metal does",
+          "colour": [0.68, 0.68, 0.7],
+          "metallic": 0.45,
+          "roughness": 0.4,
+          "layers": [
+            {
+              "texture": "slack-sheet",
+              "strength": 0.3,
+              "drives": [
+                "rough",
+                "relief"
+              ],
+              "relief_m": 0.006
+            },
+            {
+              "texture": "film-strips",
+              "scale": 7,
+              "strength": 0.12,
+              "drives": [
+                "colour"
+              ]
+            },
+            {
+              "texture": "rivets",
+              "tint": [0.42, 0.42, 0.43],
+              "strength": 0.35,
+              "drives": [
+                "colour"
+              ]
+            }
+          ]
         },
         {
           "id": "film-silver",
           "name": "Aluminised film",
           "why": "bright aluminised plastic film laid on in strips, as on a capsule bound for the Moon",
-          "colour": [0.86, 0.86, 0.88],
+          "colour": [
+            0.86,
+            0.86,
+            0.88
+          ],
           "metallic": 1,
           "roughness": 0.17,
           "layers": [
-            { "texture": "film-strips", "strength": 0.16, "drives": ["colour"] },
-            { "texture": "slack-sheet", "strength": 0.5, "drives": ["relief", "rough"], "relief_m": 0.02 }
+            {
+              "texture": "film-strips",
+              "strength": 0.24,
+              "drives": [
+                "colour",
+                "rough"
+              ]
+            },
+            {
+              "texture": "slack-sheet",
+              "scale": 0.45,
+              "strength": 0.5,
+              "drives": [
+                "relief"
+              ],
+              "relief_m": 0.02
+            },
+            {
+              "texture": "crumple",
+              "scale": 0.5,
+              "strength": 0.12,
+              "drives": [
+                "relief"
+              ],
+              "relief_m": 0.02
+            }
           ]
         },
         {

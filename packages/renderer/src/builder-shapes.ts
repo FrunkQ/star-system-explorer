@@ -587,7 +587,7 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
     if (q.part.shape.look === "flat") p.geometry.rotateY(Math.PI / 2);
     if (flat) {
       // One that is not the same above and below keeps its top up on the far side too.
-      if (formed && q.roll_deg % 360 > 180) mirrored(p.geometry);
+      if (formed && ((q.roll_deg % 360) + 360) % 360 >= 180) mirrored(p.geometry);
       // Reach out along the clock: +y turned onto (sin c, cos c) in (y, z). On the axis a dish faces forward.
       if (q.part.kind === "dish" && q.built.place !== "hull" && q.built.place !== "port") p.geometry.rotateZ(-Math.PI / 2);
       else p.geometry.rotateX(((90 - q.roll_deg) * Math.PI) / 180);
