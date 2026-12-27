@@ -706,9 +706,17 @@ export const GROUND_AIR_REFS = [
  */
 export const DISC_MOST = 0.02 / (Math.PI * 0.0047 * 0.0047);
 
-/** Radiance of a star's disc of angular radius `r` (radians), its light at the eye 1, as it is drawn. */
-export function discRadiance(r: number): number {
-  return Math.min(DISC_MOST, 1 / (Math.PI * Math.sin(r) ** 2));
+/** The least share of a star's light its disc is drawn with, so that the smallest is still a bright point (fudge register, as above). */
+const POINT_LEAST = 1e-5;
+
+/**
+ * Radiance of a star's disc of angular radius `r` (radians), its light at the eye 1, as it is drawn. A star narrower
+ * than a pixel is drawn wider, at `drawn`: the light its own disc is held to is spread over that, so its glare is that
+ * of the star and not of the pixel, and a white dwarf is a point at every size of picture.
+ */
+export function discRadiance(r: number, drawn = r): number {
+  const share = Math.max(POINT_LEAST, Math.min(1, DISC_MOST * Math.PI * Math.sin(r) ** 2));
+  return Math.min(DISC_MOST, share / (Math.PI * Math.sin(Math.max(r, drawn)) ** 2));
 }
 
 /** A star's disc this wide (its angular radius, radians) begins to be something to look at, and at the second fills the eye: 2 and 9 degrees. */
