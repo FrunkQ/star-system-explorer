@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { Overlays } from "../../../chart-grammar/src/index.ts";
-  import { MINIMISE_WORDS, VOYAGE_CONTROLS, DEFAULT_VIEW, overlaysFor, overlaySpecsOf, viewOptions, VOYAGE_SHIPS, shipChoices, shipToSend, agesWords, systemShort, voyageFrame, daySpanWords, powerWords, nowhereWords, withPartyChoice, partyShipNow, systemOfPlace, tanksWords, fuelGauges, PARTY_CHOICE, campaignSecond, flightClock, flightNow, stageWords, flyParty as flyThrough, partyFlying, cancelFlying, riskWord, speedWords, constant, voyageLegs, type Flight, type FlightNowRead, type FuelShip, type NavShip, type Json, type Minimise, type StarCell, type SystemScene, type ViewContext, type VoyagePlan } from "../../../ui-contract/src/index.ts";
+  import { MINIMISE_WORDS, VOYAGE_CONTROLS, DEFAULT_VIEW, overlaysFor, overlaySpecsOf, viewOptions, VOYAGE_SHIPS, shipChoices, shipToSend, agesWords, systemShort, voyageFrame, daySpanWords, powerWords, nowhereWords, withPartyChoice, partyShipNow, systemOfPlace, tanksWords, fuelGauges, PARTY_CHOICE, campaignSecond, flightClock, flightNow, stageWords, flyParty as flyThrough, partyFlying, cancelFlying, riskWord, sayNumber, speedWords, constant, voyageLegs, type Flight, type FlightNowRead, type FuelShip, type NavShip, type Json, type Minimise, type StarCell, type SystemScene, type ViewContext, type VoyagePlan } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   // The party's ship (landing run-through): picked first when the campaign has one; it flies from the system it is in.
@@ -316,7 +316,7 @@
       {#if failed}<p class="warn" data-failed>{failed}</p>{/if}
       {#if busy && !plan}<p class="muted">Charting…</p>{/if}
       {#if arrived && arrived === from && flight && underWay}<p data-under-way>{stageWords(flight, fnow!, nowS(), name)}</p>{#if ctx.workspace.stepCampaign}<button type="button" class="go" data-skip onclick={skip}>Skip to arrival at {name(arrived)}</button>{/if}{/if}
-      {#if there?.times_light}<p data-ship-speed>{party?.name} is between the stars, going {there.times_light.toFixed(there.times_light < 10 ? 1 : 0)} times the speed of light.</p>
+      {#if there?.times_light}<p data-ship-speed>{party?.name} is between the stars, going {sayNumber(there.times_light, 0, { decimals: there.times_light < 10 ? 1 : 0 })} times the speed of light.</p>
       {:else if there?.at_pc}<p data-ship-speed>{party?.name} {beta === 0 ? "is at rest between the stars" : `${adrift ? "drifts" : "is"} between the stars at ${speedWords(beta)}`}.</p>{/if}
       {#if there?.cancel && !adrift}
         <p data-cancel-row><button type="button" class="quiet-btn" data-cancel onclick={cancelFlight}>Cancel flight</button> <span class="muted">Cancel now: {there.cancel.does}{there.cancel.risk === "safe" ? "" : ` (${riskWord(there.cancel.risk)})`}.</span></p>
@@ -356,7 +356,7 @@
           {#each v.legs as l, i (i)}
             <li data-leg={l.means}>
               <span>{l.words}.</span>
-              <span class="muted"> Left on arrival: {l.means === "jump" ? `${l.jump_fuel_left_t.toFixed(0)} t of jump fuel` : l.means === "ftl" ? `${l.jump_fuel_left_t.toFixed(0)} t of star drive fuel` : `${l.propellant_left_t.toFixed(0)} t of propellant`}.</span>
+              <span class="muted"> Left on arrival: {l.means === "jump" || l.means === "ftl" ? `${l.jump_fuel_left_t.toFixed(0)} t of ${l.means === "ftl" ? "star drive" : "jump"} fuel` : `${l.propellant_left_t.toFixed(0)} t of propellant`}.</span>
             </li>
           {/each}
         </ol>
