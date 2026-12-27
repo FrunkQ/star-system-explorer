@@ -690,7 +690,7 @@ mod tests {
     fn ordinary_matter_tracks_the_flat_speed() {
         // Baryonic Tully-Fisher: M_b = A v_f⁴, A = 47 ± 6 M☉ km⁻⁴ s⁴
         // (McGaugh 2012, doi:10.1088/0004-6256/143/2/40), slope 3.85 ± 0.09
-        // (Lelli, McGaugh and Schombert 2016). Here v_f is the speed at
+        // (Lelli et al. 2019, doi:10.1093/mnras/stz205). v_f is the speed at
         // 5 disc scale lengths and M_b the galaxy's stars and cold gas.
         let f = fixture();
         let hs = haloes(&f);

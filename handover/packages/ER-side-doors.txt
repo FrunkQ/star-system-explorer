@@ -102,7 +102,7 @@ built-in crates/sse-cosmos/src/epochs.rs 1
 built-in crates/sse-cosmos/src/events.rs 1
 built-in crates/sse-cosmos/src/feed.rs 2
 built-in crates/sse-cosmos/src/galaxy.rs 1
-built-in crates/sse-cosmos/src/haloes.rs 2
+built-in crates/sse-cosmos/src/haloes.rs 1
 built-in crates/sse-cosmos/src/infall.rs 1
 built-in crates/sse-cosmos/src/ledger.rs 1
 built-in crates/sse-cosmos/src/nucleus.rs 1

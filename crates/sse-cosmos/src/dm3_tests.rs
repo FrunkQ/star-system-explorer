@@ -1,8 +1,9 @@
 //! DM3: the matter ledger of a web cell (galaxy histories design 4.1).
 
+use crate::estimate::Estimates;
 use crate::galaxy::GalaxyParams;
 use crate::haloes::{HaloParams, Haloes};
-use crate::ledger::{cell, Ledger, LedgerParams, Reservoirs};
+use crate::ledger::{cell, Ledger, LedgerParams};
 use crate::web::Environment;
 use sse_core::{Address, Seed};
 
@@ -16,7 +17,7 @@ fn ledgers(n: i64) -> Vec<Ledger> {
         universe: Address::universe("dm3").unwrap(),
     };
     let lp = LedgerParams::default();
-    let res = Reservoirs::new(&hs, &GalaxyParams::default(), lp.galaxy_low_msun, 1.0e15);
+    let res = Estimates::new(&hs, &GalaxyParams::default(), lp.galaxy_low_msun, 1.0e15);
     let mut out = vec![];
     for k in 0..n {
         for j in 0..n {

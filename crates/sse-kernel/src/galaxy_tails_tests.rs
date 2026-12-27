@@ -11,7 +11,7 @@ fn n(v: &Value) -> f64 {
     v.as_f64().unwrap()
 }
 
-/// A near-equal pair in universe h2: both discs come as whole sheets, dated
+/// A near-equal pair in universe h2, far from the held middle of the web: both discs come as whole sheets, dated
 /// from before the pass, and the far galaxy names its tails.
 #[test]
 fn a_pair_of_galaxies_tells_its_tails() {
@@ -21,7 +21,7 @@ fn a_pair_of_galaxies_tells_its_tails() {
     let r = send(&mut k, json!({"op":"load_stack","packs":[pack]}));
     assert_eq!(r["type"], "stack_loaded");
     send(&mut k, json!({"op":"open_universe","id":"h2","seed":"h2"}));
-    let at = "u:h2/cell:-1.0.0/halo:0";
+    let at = "u:h2/cell:30.32.30/halo:0";
     let r = send(
         &mut k,
         json!({"op":"galaxy_tails","address":at,"over_msun":1e9}),
@@ -56,7 +56,7 @@ fn a_pair_of_galaxies_tells_its_tails() {
     }
     let r = send(
         &mut k,
-        json!({"op":"galaxy_aftermath","address":"u:h2/cell:2.0.-1/halo:0"}),
+        json!({"op":"galaxy_aftermath","address":"u:h2/cell:30.32.30/halo:0"}),
     );
     assert_eq!(r["aftermath"]["label"], "tails", "{r}");
     assert_eq!(
@@ -68,17 +68,50 @@ fn a_pair_of_galaxies_tells_its_tails() {
     );
 }
 
-/// A galaxy in universe a1 with a dwarf forming in a tail today.
+/// A far galaxy keeps its tails once its whole history is worked out: both
+/// are read on the galaxies' own clock, whose last moment is today.
+#[test]
+fn tails_stay_when_a_galaxy_is_opened() {
+    let mut k = Kernel::new();
+    let pack: Value =
+        serde_json::from_str(include_str!("../../../packs/base-physics/pack.json")).unwrap();
+    send(&mut k, json!({"op":"load_stack","packs":[pack]}));
+    send(&mut k, json!({"op":"open_universe","id":"h2","seed":"h2"}));
+    // The last two have a small galaxy still circling, once told as all tail.
+    for (at, is) in [
+        ("31.30.29/halo:3", "tails"),
+        ("30.32.31/halo:3", "tails"),
+        ("29.31.13/halo:0", "tails"),
+        ("31.32.14/halo:5", "quiet"),
+        ("30.33.28/halo:4", "quiet"),
+    ] {
+        let at = format!("u:h2/cell:{at}");
+        let mut label = || {
+            let r = send(&mut k, json!({"op":"galaxy_aftermath","address":at}));
+            r["aftermath"]["label"].clone()
+        };
+        let far = label();
+        assert_eq!(far, is, "{at}");
+        send(
+            &mut k,
+            json!({"op":"galaxy_tails","address":at,"over_msun":1e9}),
+        );
+        let r = send(&mut k, json!({"op":"galaxy_aftermath","address":at}));
+        assert_eq!(r["aftermath"]["label"], far, "{at}");
+    }
+}
+
+/// A galaxy with a dwarf still whole in a tail.
 #[test]
 fn a_tail_tells_its_dwarf() {
     let mut k = Kernel::new();
     let pack: Value =
         serde_json::from_str(include_str!("../../../packs/base-physics/pack.json")).unwrap();
     send(&mut k, json!({"op":"load_stack","packs":[pack]}));
-    send(&mut k, json!({"op":"open_universe","id":"a1","seed":"a1"}));
+    send(&mut k, json!({"op":"open_universe","id":"h2","seed":"h2"}));
     let r = send(
         &mut k,
-        json!({"op":"galaxy_tails","address":"u:a1/cell:-1.0.0/halo:0","over_msun":1e8}),
+        json!({"op":"galaxy_tails","address":"u:h2/cell:31.31.33/halo:1","over_msun":1e8}),
     );
     let all = r["tails"]["meetings"].as_array().unwrap().iter();
     let discs = all.flat_map(|m| m["discs"].as_array().unwrap());
