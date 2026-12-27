@@ -627,7 +627,6 @@ sse.weather.storm_flash_rate | formula | yes | strength weather.steepness [1], h
 sse.weather.thunder_heard | formula | yes | flashes weather.flashes_per_area [1] | per_hour weather.per_hour [1]
 sse.weather.torn_by_shear | formula | yes | band_vorticity weather.band_vorticity [s^-1], core_vorticity weather.core_vorticity [s^-1] | aspect weather.vortex_aspect [1], torn weather.torn [1], life weather.tear_time [s]
 sse.weather.tropical_storm_rate | formula | yes | earth_count weather.count [1], warm_share weather.share [1], earth_share weather.share [1] | rate weather.per_day [1]
-sse.weather.tropopause_temperature | formula | yes | effective_temperature atmosphere.temperature [K] | temperature atmosphere.temperature [K]
 sse.weather.vapour_pressure_aloft | formula | yes | share weather.share [1], ground_pressure weather.vapour_pressure_pa [m^-1 kg s^-2], height weather.height [m], scale_height atmosphere.scale_height [m] | vapour_pressure weather.vapour_pressure_pa [m^-1 kg s^-2]
 sse.weather.veil_load | formula | yes | time weather.time_years [1], conversion weather.time_years [1], residence weather.time_years [1] | load weather.share [1]
 sse.weather.veil_response | formula | yes | time weather.time_years [1], conversion weather.time_years [1], residence weather.time_years [1], lag weather.time_years [1] | response weather.share [1]
