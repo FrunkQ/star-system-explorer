@@ -2455,7 +2455,7 @@
     const turn = siteSkyTurn({ tilt_deg: world.tilt_deg, orbit_phase_deg: orb?.orbit?.phase_deg ?? 0, sun_hour_deg: sunHour, lat_deg: site.lat, retrograde: (world.spin_s ?? 0) < 0 });
     const sun = sunDirection(site.lat, sunHour, sunDecl);
     const star = [0, 1, 2].map((c) => turn[0][c]! * sun[0] + turn[1][c]! * sun[1] + turn[2][c]! * sun[2]) as [number, number, number];
-    const sky = shellOver(shed, world.orbit_m, star, sunLux(world.host_lsun, world.orbit_m, world.star_k));
+    const sky = shellOver(shed, world.orbit_m, star, sunLux(world.host_lsun, world.orbit_m, world.star_k), starFilmed !== null);
     return sky ? { sky, turn } : null;
   });
   /** The night sky's light on level ground, the shell's in it. */
@@ -2993,7 +2993,7 @@
     if (starSeenH !== f.height) starSeenH = f.height;
     const t = starTime(f.now);
     const px = (2 * Math.asin(world.sun_radius) * f.height) / LAND_FOV;
-    const { face } = liveFace(`land:${starLive.address}`, starLive, { px, t, clock: starRate, ...(starFilmed === null ? { span: starRate / STAR_PICTURES_PER_S, calm } : { span: 0, calm: false }), disc: 0.96 });
+    const { face } = liveFace(`land:${starLive.address}`, starLive, { px, t, clock: starRate, ...(starFilmed === null ? { span: starRate / STAR_PICTURES_PER_S, calm } : { span: 0, calm: false, fine: true }), disc: 0.96 });
     return { key: `${face.key}:${face.version}`, width: face.width, data: face.data, disc: face.disc };
   }
   /** One frame of the ground on the stage's renderer; `rest` while it sharpens (True). */

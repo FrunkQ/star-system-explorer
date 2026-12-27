@@ -520,8 +520,11 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   };
   // The shell a dying star threw off (GpuDraw.shell): the Light mechanism's own picture of it, taken from where the world
   // stands into two cubes, in the space view's frame.
+  const shellInto = (dots: number) => new CubeRenderTarget(dots, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter });
   const shellCubes = [0, 1].map(() => ({
-    into: new CubeRenderTarget(SHELL_CUBE, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter }),
+    into: shellInto(SHELL_CUBE),
+    /** The dome's reading of it. */
+    seen: null as ReturnType<typeof cubeTexture> | null,
     // The cube's axes, over the site.
     axes: [uniform(new Vector3(1, 0, 0)), uniform(new Vector3(0, 1, 0)), uniform(new Vector3(0, 0, 1))] as const,
   }));
@@ -535,8 +538,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     const [tone, space] = [renderer.toneMapping, renderer.outputColorSpace];
     renderer.toneMapping = NoToneMapping;
     renderer.outputColorSpace = LinearSRGBColorSpace;
-    shellCubes.forEach(({ into }, i) => {
-      const cam = new CubeCamera(1e-4, 1e4, into);
+    shellCubes.forEach((cube, i) => {
+      if (cube.into.width !== s.dots) {
+        cube.into.dispose();
+        cube.into = shellInto(s.dots);
+        if (cube.seen) cube.seen.value = cube.into.texture;
+      }
+      const cam = new CubeCamera(1e-4, 1e4, cube.into);
       const [x, y, z] = s.cubes[i]!.map((a) => new Vector3(...a)) as [Vector3, Vector3, Vector3];
       cam.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(x, y, z));
       cam.update(renderer, round);
@@ -545,14 +553,16 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
     renderer.outputColorSpace = space;
   };
   const shellSky = (d: Node<"vec3">): Node<"vec3"> => {
-    const seen = shellCubes.map(({ into, axes: [x, y, z] }) => {
+    const seen = shellCubes.map((cube) => {
+      const [x, y, z] = cube.axes;
       const at = vec3(dot(x, d), dot(y, d), dot(z, d)).toVar();
       // How far from the nearest edge between two sides, 0 on it.
       const a = at.abs().toVar();
       const most = max(a.x, max(a.y, a.z));
       const least = min(a.x, min(a.y, a.z));
       const next = a.x.add(a.y).add(a.z).sub(most).sub(least);
-      return { light: cubeTexture(into.texture, at).xyz, weight: smoothstep(float(0), float(0.3), most.sub(next)).add(1e-4).toVar() };
+      cube.seen = cubeTexture(cube.into.texture, at);
+      return { light: cube.seen.xyz, weight: smoothstep(float(0), float(0.3), most.sub(next)).add(1e-4).toVar() };
     });
     const [p, q] = [seen[0]!, seen[1]!];
     const T = transAt(uEyeZ, max(d.z, float(0.02)));
