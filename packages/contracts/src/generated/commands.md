@@ -1440,6 +1440,19 @@ GH6: the tails and bridges a galaxy's heavy companions pulled out of its disc an
 | `over_msun` | number | optional | Leave out discs that threw out no more stars than this, solar masses. |
 | `edits` | list of any JSON | optional | History edits to preview, as `galaxy_chart` takes them. |
 
+## `galaxy_spin`
+
+AM1 (angular momentum account design): a galaxy's books of turning, for all its time: how its angular momentum is shared between its dark halo, hot gas, cold gas, disc, bulge, torn-off remains, the gas it threw out and the companions still on their orbits, with how fast its halo turns and how wide a disc that turning would hold open. Every line has two ends, so the shares always add up to what fell in. `companions` lists the heavy ones, the turning each came in with and where it went. The figures only say what is there: no galaxy is drawn from them yet. Read only.
+
+- medium, reads; needs seat; settling
+- Answers: `galaxy_spin_read`
+- Edge: the galaxy's growth as its chart has it, kept once grown, then one short flow for each date told
+
+| argument | type | | what |
+|---|---|---|---|
+| `address` | address | required | `home`, or a galaxy's halo address. |
+| `edits` | list of any JSON | optional | History edits to preview, as `galaxy_chart` takes them. |
+
 ## `scene_node`
 
 UR2 (one render engine design, section 6): one node of the one scene, for the picture. Today a galaxy (`home`, or a halo address from `halo_cell` or a named halo): its light in physical units as the sum of its parts, each part its own stars' history through the sky's simple stellar population, behind its own dust; at `detail` 1 the parts too (rings young and old, the bulge, the streams, shells and mixed remains of what it tore apart), with the check that the parts close on the galaxy's own history. `dust` says how much more or less of each screen channel and band a depth in V takes, so a picture can lay the rings' dust in front of their light; `dark` is its dark matter: the whole, the share in satellites and the smooth halo's profile. At `at_s` (default now), with `edits` previewed as the chart does. Read only.

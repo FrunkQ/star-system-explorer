@@ -1,7 +1,7 @@
 // Galaxies' names (GZM1; Alex, 23 Dec 2026: "Allow the players to name galaxies like stars and planets"). A galaxy is
 // named as a world is: a typed common name on its address in the campaign's record, undone like any edit. This file is
-// the one place that says what a galaxy is called: its given name, else "Our galaxy" for home, else its number in the
-// catalogue. Read from the kernel in one ask (`read_names` with `kinds`), the game master's only.
+// the one place that says what a galaxy is called: its given name, else the name the catalogue has it under ("Milky
+// Way"), else "Our galaxy" for home, else its number in the catalogue. Read from the kernel in one ask (`read_names` with `kinds`), the game master's only.
 import { kindOf, lastOf } from "./address.ts";
 import { editedAt } from "./edit.ts";
 import { cellHalo } from "./galaxy.ts";
@@ -20,8 +20,15 @@ export function isGalaxy(address: string): boolean {
   return GALAXY_KINDS.includes(kindOf(address));
 }
 
+/** The name in a catalogue key: "milky-way" is Milky Way. Null for a drawn one's number ("12", "b3-1"). */
+function keyName(key: string): string | null {
+  return /^[a-z]{4,}/.test(key) ? key.split("-").map((w) => w[0]!.toUpperCase() + w.slice(1)).join(" ") : null;
+}
+
 /** What a galaxy is called when nobody has named it. */
 export function catalogueName(address: string, home: string | null = null): string {
+  const known = isGalaxy(address) && address.includes("/cell:") ? keyName(address.slice(address.lastIndexOf(":") + 1)) : null;
+  if (known) return known;
   if (home && address === home) return "Our galaxy";
   const c = cellHalo(address);
   if (c) return `Halo ${c.key}, cell ${c.cell.join(".")}`;

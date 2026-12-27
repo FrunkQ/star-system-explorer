@@ -5,7 +5,7 @@
 // streak is drawn is the shader's.
 import type { FlashAsk, PlaceWeather } from "../../ui-contract/src/index.ts";
 import { meanG, skyOnGround, sunThrough, type GroundAir } from "./ground-air.ts";
-import { patchMean, type CloudPatch } from "./ground-cloud-patch.ts";
+import { patchMean, type CloudPatch, type Shower } from "./ground-cloud-patch.ts";
 
 /** The cloud over the site as one deck: heights in the site's frame, metres. */
 export interface CloudDeck {
@@ -40,6 +40,8 @@ const DECK_DEPTH = 2;
 /** FE3: cloud within this of the site, or twice its base's height, is the sky overhead; cloud within the second is seen from a high eye. */
 const OVERHEAD_M = 5000;
 const FAR_CLOUD_M = 1e6;
+/** Rain reaches a place that is more under cloud than under open sky (fudge register, WX1-falling). */
+const UNDER_CLOUD = 0.5;
 
 /** How fast a cloud's light falls with its depth, in the sum below (gpu-weather.ts does the same sum). */
 export const SOAK_PER_DEPTH = 0.75 * (1 - CLOUD_G);
@@ -48,6 +50,16 @@ export const cloudLetsThrough = (optical_depth: number): number => 1 / (1 + SOAK
 
 /** The light on the ground under the deck over the same with a clear sky, on average. */
 export const underDeck = (d: CloudDeck | null): number => (d ? 1 - d.cover * (1 - cloudLetsThrough(d.optical_depth)) : 1);
+
+/**
+ * The cloud over a site where it rains, for the orbit view's table (FE3): that pattern is drawn apart from the rain, so
+ * a wet place can stand in one of its gaps. Only where most of the cell is under cloud, and with that cloud's own share
+ * and depth: a dry place's trace of rain comes from little cloud and fills no gap.
+ */
+export function showerOver(p: PlaceWeather | null): Shower | null {
+  const w = groundWeather(p, 0);
+  return w?.falls && w.deck && w.deck.cover >= UNDER_CLOUD ? { cover: w.deck.cover, depth: w.deck.optical_depth } : null;
+}
 
 /** The site's weather for the picture; `site_z` is the ground's height at the site in the drawing's frame. Null: nothing to draw. */
 export function groundWeather(p: PlaceWeather | null, site_z: number, patch: CloudPatch | null = null): GroundWeather | null {
@@ -73,7 +85,7 @@ export function groundWeather(p: PlaceWeather | null, site_z: number, patch: Clo
   }
   // What falls comes out of a cloud: a day's trace of rain under a sky that is clear now is not falling now, and with no
   // cloud's base to start from it was drawn as rain all the way up.
-  const falls = deck && n.falls && n.falls.fall_m_s > 0 && n.falls.width_m > 0 ? n.falls : null;
+  let falls = deck && n.falls && n.falls.fall_m_s > 0 && n.falls.width_m > 0 ? n.falls : null;
   if (patch) {
     // A clear site under a sky with cloud elsewhere in it: that cloud at the world's usual heights.
     if (!deck && patch.heights) {
@@ -82,6 +94,9 @@ export function groundWeather(p: PlaceWeather | null, site_z: number, patch: Clo
     }
     // The light and the camera's meter go by the cloud that stands over the site, not by its cell's share.
     if (deck) deck = { ...deck, around: deck.cover, cover: patchMean(patch, Math.max(OVERHEAD_M, 2 * deck.lift_m)).cover, patch };
+    // So does the rain. The day's fall is the whole cell's and comes in part of the day: a dry place's little cloud
+    // seldom stands over the site, a wet one's nearly always does, and in a gap it is not raining now.
+    if (!deck || deck.cover < UNDER_CLOUD) falls = null;
   }
   if (!deck) return null;
   // The bearing is where the wind comes from, clockwise from north.

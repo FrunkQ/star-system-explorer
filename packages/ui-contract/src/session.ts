@@ -457,6 +457,8 @@ export interface ViewSession {
   /** GH6: the tails and bridges a charted galaxy's heavy companions pulled out (kernel `galaxy_tails`), read once to play
    * time. Null when the kernel cannot say. */
   galaxyTails?(chart: import("./galaxy.ts").GalaxyChart, over_msun: number, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxyTails | null>;
+  /** AM1: a charted galaxy's books of turning (kernel `galaxy_spin`). Null when the kernel cannot say. */
+  galaxySpin?(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxySpin | null>;
   /** UR2: a charted galaxy's light as a scene node (kernel `scene_node`), at the chart's time and with its edits, for True;
    * a chart asked with `light: false` takes it here once True is shown. Null when the kernel cannot give it. */
   galaxyLight?(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"], background?: boolean): Promise<import("./galaxy.ts").GalaxyLight | null>;
@@ -2262,6 +2264,12 @@ export class Session implements ViewSession {
     if (!this.#mayChart()) return null;
     const r = await this.#node("galaxy_tails", { address: chart.halo, over_msun, ...(edits ? { edits } : {}) }, ["sky", "system"], (r) => ({ ok: r.type === "galaxy_tails_read", tails: (r as unknown as { tails?: import("./galaxy.ts").GalaxyTails }).tails ?? null }), true);
     return r.tails;
+  }
+
+  async galaxySpin(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"]): Promise<import("./galaxy.ts").GalaxySpin | null> {
+    if (!this.#mayChart()) return null;
+    const r = await this.#node("galaxy_spin", { address: chart.halo, ...(edits ? { edits } : {}) }, ["sky", "system"], (r) => ({ ok: r.type === "galaxy_spin_read", spin: (r as unknown as { spin?: import("./galaxy.ts").GalaxySpin }).spin ?? null }), true);
+    return r.spin;
   }
 
   async galaxyLight(chart: import("./galaxy.ts").GalaxyChart, edits?: import("./galaxy.ts").GalaxyAsk["edits"], background = false): Promise<import("./galaxy.ts").GalaxyLight | null> {
