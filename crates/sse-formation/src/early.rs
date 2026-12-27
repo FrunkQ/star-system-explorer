@@ -349,6 +349,9 @@ pub struct Host<'a> {
     pub fits: &'a Fits,
     pub life: &'a LifeLine,
     pub a_m: f64,
+    /// The world itself, when its rock is to trade with its air, and how rich
+    /// it is in potassium-40 and uranium and thorium, 1 as the Sun.
+    pub rock: Option<(&'a WorldStart, [f64; 2])>,
 }
 
 impl Sky for Host<'_> {
@@ -366,6 +369,12 @@ impl Sky for Host<'_> {
     fn wind_kg(&self, from: f64, to: f64) -> f64 {
         let mass = |t: f64| self.life.state_at(self.fits, t / MYR_S).mass;
         (mass(from) - mass(to)).max(0.0) * sse_core::sheet::M_SUN
+    }
+    /// From the uranium, thorium and potassium in its rock.
+    fn ground_heat(&self, t: f64) -> f64 {
+        self.rock
+            .and_then(|(w, [k40, r])| crate::pipeline::world_heat(w, t / (1000.0 * MYR_S), k40, r))
+            .map_or(0.0, |h| h.heat_flow_w_m2)
     }
 }
 
@@ -439,6 +448,7 @@ pub fn air_now(
     p: &Protoplanet,
     w: &WorldStart,
     (fits, life): (&Fits, &LifeLine),
+    warm_metals: [f64; 2],
     albedo: f64,
     age_myr: f64,
 ) -> Result<Option<AirNow>, String> {
@@ -449,6 +459,7 @@ pub fn air_now(
         fits,
         life,
         a_m: p.a_au * AU_M,
+        rock: Some((w, warm_metals)),
     };
     let world = World {
         radius_m: w.solid_radius * R_EARTH_M,
@@ -505,6 +516,7 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
             fits,
             life: host,
             a_m: p.a_au * AU_M,
+            rock: None,
         };
         let world = World {
             radius_m: solid_radius * R_EARTH_M,

@@ -122,6 +122,62 @@ fn an_earth_loses_its_first_hydrogen_and_keeps_its_nitrogen() {
     }
 }
 
+/// A star that never changes, over a world whose rock still gives off heat.
+struct WarmGround(Sun);
+
+impl Sky for WarmGround {
+    fn light(&self, t: f64) -> Result<Light, String> {
+        self.0.light(t)
+    }
+    fn distance_m(&self, t: f64) -> f64 {
+        self.0.distance_m(t)
+    }
+    fn wind_kg(&self, from: f64, to: f64) -> f64 {
+        self.0.wind_kg(from, to)
+    }
+    fn ground_heat(&self, _: f64) -> f64 {
+        0.05
+    }
+}
+
+/// Rain on bare rock takes a thick carbon dioxide sky down; a world with no
+/// sea, or drowned, or frozen keeps its own. None of it is lost.
+#[test]
+fn wet_rock_swallows_a_sky_and_dry_rock_does_not() {
+    let after = |oceans: f64, light: f64| {
+        let world = World {
+            radius_m: s::R_EARTH_MEAN,
+            mass_kg: s::M_EARTH,
+            albedo: 0.3,
+            born: Held {
+                sea: oceans * s::M_OCEAN_EARTH,
+                air: mix(&[("n2", 4.0e18), ("co2", 5.0e19)]),
+                ..Held::default()
+            },
+            settles: true,
+        };
+        let sky = WarmGround(Sun { a_m: AU, light });
+        let sum = Sum::new(&world, &sky, CARE).unwrap();
+        let h = sum.grown(GYR, 4.5 * GYR).unwrap();
+        let (h, warm) = sum.settled(4.5 * GYR, &h).unwrap();
+        let k = place_of("co2");
+        println!(
+            "{oceans} {light}: {:.3e} aloft, {:.3e} in rock, {:.0} K, land {:?}",
+            h.all_of(k),
+            h.rock,
+            warm.t_k,
+            h.sea
+        );
+        assert!(h.all_of(k) + h.rock <= world.born.all_of(k) * (1.0 + 1e-9));
+        h.all_of(k) / world.born.all_of(k)
+    };
+    assert!(after(1.0, 1.0) < 0.01);
+    assert!(after(0.0, 1.0) > 0.9);
+    assert!(after(10.0, 1.0) > 0.9);
+    // In a dimmer light more of it has to stay to keep the rain falling.
+    assert!(after(1.0, 0.7) > 3.0 * after(1.0, 1.0));
+}
+
 /// Far out, a world's gases lie frozen on it; brought in, they rise again.
 #[test]
 fn frost_comes_down_in_the_cold() {

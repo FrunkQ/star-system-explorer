@@ -1599,6 +1599,657 @@
    }
   },
   {
+   "id": "sse.atmosphere.land_runoff",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "absorbed",
+     "letter": "S"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "vapour_pressure",
+     "letter": "ps"
+    },
+    {
+     "port": "surface_pressure",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "runoff",
+     "letter": "q"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "params": [
+    {
+     "param": "evaporation_factor",
+     "letter": "a",
+     "default": 1.26,
+     "range": [
+      0.5,
+      2
+     ],
+     "description": "evaporation against its slowest (Priestley and Taylor)"
+    },
+    {
+     "param": "net_share",
+     "letter": "net",
+     "default": 0.44,
+     "range": [
+      0,
+      1
+     ],
+     "description": "share of the absorbed sunlight that is spare at the ground"
+    },
+    {
+     "param": "runoff_share",
+     "letter": "ro",
+     "default": 0.2,
+     "range": [
+      0,
+      1
+     ],
+     "description": "share of the rain that runs off the land"
+    },
+    {
+     "param": "latent_heat",
+     "letter": "L",
+     "default": 2500000.0,
+     "range": [
+      10000.0,
+      10000000.0
+     ],
+     "description": "heat that turns a kilogram of water to vapour"
+    },
+    {
+     "param": "molar_mass",
+     "letter": "mw",
+     "default": 0.018015,
+     "range": [
+      0.001,
+      0.3
+     ],
+     "description": "molar mass of water"
+    },
+    {
+     "param": "heat_capacity",
+     "letter": "cp",
+     "default": 1005.0,
+     "range": [
+      100,
+      20000
+     ],
+     "description": "the air's heat capacity"
+    },
+    {
+     "param": "mass_ratio",
+     "letter": "e",
+     "default": 0.622,
+     "range": [
+      0.01,
+      20
+     ],
+     "description": "water's molar mass over the air's"
+    },
+    {
+     "param": "density",
+     "letter": "rho",
+     "default": 1000.0,
+     "range": [
+      1,
+      20000
+     ],
+     "description": "density of water"
+    }
+   ],
+   "checks": [
+    {
+     "port": "absorbed",
+     "min": 0,
+     "says": "the light is negative"
+    }
+   ],
+   "references": [
+    "Priestley, C. H. B. and Taylor, R. J. 1972, On the assessment of surface heat flux and evaporation using large-scale parameters, Mon. Weather Rev. 100, 81. doi:10.1175/1520-0493(1972)100<0081:OTAOSH>2.3.CO;2",
+    "Graham, R. J. and Pierrehumbert, R. 2020, Thermodynamic and energetic limits on continental silicate weathering strongly impact the climate and habitability of wet, rocky worlds, ApJ 896, 115: table 1 and section 2.3: rain is held by the light there is. https://arxiv.org/abs/2004.14058"
+   ],
+   "shown": "q = Γ α (Δ / (Δ + γ)) R_n / (L ρ)",
+   "equation": {
+    "name": "How much rain runs off a world's land",
+    "formula": "de = L * mw * ps / (R * T ^ 2)\nga = cp * p / (e * L)\nq = ro * a * net * S * de / (de + ga) / (L * rho)",
+    "inputs": {
+     "S": {
+      "kind": "surface.absorbed_sunlight",
+      "unit": "W m-2",
+      "name": "sunlight the world takes in, averaged over it"
+     },
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "ground temperature"
+     },
+     "ps": {
+      "kind": "material.vapour_pressure",
+      "unit": "Pa",
+      "name": "pressure at which water vapour is full, at the ground"
+     },
+     "p": {
+      "kind": "atmosphere.surface_pressure",
+      "unit": "Pa",
+      "name": "weight of the air"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "the gas constant"
+     },
+     "a": {
+      "kind": "model.evaporation_factor",
+      "unit": "1",
+      "name": "evaporation against its slowest (Priestley and Taylor)"
+     },
+     "net": {
+      "kind": "model.net_radiation_share",
+      "unit": "1",
+      "name": "share of the absorbed sunlight that is spare at the ground"
+     },
+     "ro": {
+      "kind": "model.runoff_share",
+      "unit": "1",
+      "name": "share of the rain that runs off the land"
+     },
+     "L": {
+      "kind": "weather.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat that turns a kilogram of water to vapour"
+     },
+     "mw": {
+      "kind": "model.vapour_molar_mass",
+      "unit": "kg mol-1",
+      "name": "molar mass of water"
+     },
+     "cp": {
+      "kind": "air.specific_heat",
+      "unit": "J kg-1 K-1",
+      "name": "the air's heat capacity"
+     },
+     "e": {
+      "kind": "model.vapour_mass_ratio",
+      "unit": "1",
+      "name": "water's molar mass over the air's"
+     },
+     "rho": {
+      "kind": "material.density",
+      "unit": "kg m-3",
+      "name": "density of water"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "surface.land_runoff",
+      "unit": "m s-1",
+      "name": "water running off the land"
+     }
+    },
+    "source": {
+     "text": "Priestley, C. H. B. and Taylor, R. J. 1972, Mon. Weather Rev. 100, 81",
+     "doi": "10.1175/1520-0493(1972)100<0081:OTAOSH>2.3.CO;2",
+     "where": "evaporation from wet ground by the light it has to spare; the share that runs off is Oki et al. 2001 by way of Graham and Pierrehumbert 2020, table 1"
+    },
+    "explain": {
+     "curious": "Rain is paid for in sunlight. A dim world cannot have a downpour everywhere, however warm it is.",
+     "science": "What falls must first rise, and lifting water takes light. Warm air spends more of that light on evaporation, cold air more on warming itself, thick air more on the air."
+    },
+    "examples": [
+     {
+      "S": 238.0,
+      "T": 288.0,
+      "ps": 1700.0,
+      "p": 101300.0,
+      "a": 1.26,
+      "net": 0.44,
+      "ro": 0.2,
+      "L": 2500000.0,
+      "mw": 0.018015,
+      "cp": 1005.0,
+      "e": 0.622,
+      "rho": 1000.0,
+      "q": 6.640049247362356e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.rock_uptake",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "carbon_dioxide",
+     "letter": "p"
+    },
+    {
+     "port": "runoff",
+     "letter": "q"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "uptake",
+     "letter": "w"
+    }
+   ],
+   "params": [
+    {
+     "param": "fresh_rock",
+     "letter": "al",
+     "default": 339000.0,
+     "range": [
+      1,
+      1000000000.0
+     ],
+     "description": "how much rock surface the water meets on its way through"
+    },
+    {
+     "param": "rate",
+     "letter": "kf",
+     "default": 2.7568636398205187e-13,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how fast fresh rock dissolves at the reference"
+    },
+    {
+     "param": "warmth_scale",
+     "letter": "Te",
+     "default": 11.1,
+     "range": [
+      1,
+      100
+     ],
+     "description": "warming that speeds it by e"
+    },
+    {
+     "param": "acid_exponent",
+     "letter": "be",
+     "default": 0.2,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how it speeds with carbon dioxide"
+    },
+    {
+     "param": "worn_out",
+     "letter": "mA",
+     "default": 85205520000000.0,
+     "range": [
+      0,
+      1e+20
+     ],
+     "description": "how long old soil takes to stop answering"
+    },
+    {
+     "param": "most_dissolved",
+     "letter": "lam",
+     "default": 1.4,
+     "range": [
+      0,
+      1000
+     ],
+     "description": "carbon the water can carry at the reference pressure"
+    },
+    {
+     "param": "dissolved_exponent",
+     "letter": "nn",
+     "default": 0.316,
+     "range": [
+      0,
+      1
+     ],
+     "description": "how that grows with carbon dioxide"
+    },
+    {
+     "param": "reference_temperature",
+     "letter": "Tr",
+     "default": 288.0,
+     "range": [
+      100,
+      1000
+     ],
+     "description": "temperature the rate is quoted at"
+    },
+    {
+     "param": "reference_carbon_dioxide",
+     "letter": "pr",
+     "default": 28.0,
+     "range": [
+      0.001,
+      10000000.0
+     ],
+     "description": "carbon dioxide the rate is quoted at"
+    },
+    {
+     "param": "bar",
+     "letter": "pb",
+     "default": 100000.0,
+     "range": [
+      1,
+      10000000.0
+     ],
+     "description": "pressure the dissolved carbon is quoted at"
+    }
+   ],
+   "references": [
+    "Graham, R. J. and Pierrehumbert, R. 2020, ApJ 896, 115: eq. 40 and table 1. https://arxiv.org/abs/2004.14058",
+    "Maher, K. and Chamberlain, C. P. 2014, Hydrologic regulation of chemical weathering and the geologic carbon cycle, Science 343, 1502. doi:10.1126/science.1250770"
+   ],
+   "shown": "w = α / (1/k(T, p) + m A t + α / (q Λ pⁿ))",
+   "equation": {
+    "name": "How fast wet rock takes carbon dioxide out of the air",
+    "formula": "w = if q <= 0 or p <= 0 then 0 * kf else al / (1 / (kf * exp((T - Tr) / Te) * (p / pr) ^ be) + mA + al / (q * lam * (p / pb) ^ nn))",
+    "inputs": {
+     "T": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "ground temperature"
+     },
+     "p": {
+      "kind": "weather.vapour_pressure_pa",
+      "unit": "Pa",
+      "name": "pressure of the carbon dioxide"
+     },
+     "q": {
+      "kind": "surface.land_runoff",
+      "unit": "m s-1",
+      "name": "water running off the land"
+     },
+     "al": {
+      "kind": "model.rock_surface",
+      "unit": "1",
+      "name": "how much rock surface the water meets on its way through"
+     },
+     "kf": {
+      "kind": "atmosphere.rock_uptake",
+      "unit": "mol m-2 s-1",
+      "name": "how fast fresh rock dissolves at the reference"
+     },
+     "Te": {
+      "kind": "model.temperature_scale",
+      "unit": "K",
+      "name": "warming that speeds it by e"
+     },
+     "be": {
+      "kind": "model.acid_exponent",
+      "unit": "1",
+      "name": "how it speeds with carbon dioxide"
+     },
+     "mA": {
+      "kind": "model.soil_wear",
+      "unit": "mol-1 m2 s",
+      "name": "how long old soil takes to stop answering"
+     },
+     "lam": {
+      "kind": "model.dissolved_most",
+      "unit": "mol m-3",
+      "name": "carbon the water can carry at the reference pressure"
+     },
+     "nn": {
+      "kind": "model.dissolved_exponent",
+      "unit": "1",
+      "name": "how that grows with carbon dioxide"
+     },
+     "Tr": {
+      "kind": "model.reference_temperature",
+      "unit": "K",
+      "name": "temperature the rate is quoted at"
+     },
+     "pr": {
+      "kind": "model.reference_pressure",
+      "unit": "Pa",
+      "name": "carbon dioxide the rate is quoted at"
+     },
+     "pb": {
+      "kind": "model.reference_pressure",
+      "unit": "Pa",
+      "name": "pressure the dissolved carbon is quoted at"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "atmosphere.rock_uptake",
+      "unit": "mol m-2 s-1",
+      "name": "carbon dioxide each square metre of bare wet land takes in"
+     }
+    },
+    "source": {
+     "text": "Graham, R. J. and Pierrehumbert, R. 2020, ApJ 896, 115",
+     "url": "https://arxiv.org/abs/2004.14058",
+     "where": "eq. 40 and table 1"
+    },
+    "explain": {
+     "curious": "Rain eats rock, and rock eats air. Over millions of years it can swallow a sky.",
+     "science": "Three brakes in a row: how fast rock dissolves, how worn the soil is, and how much the water can carry off. No running water, no uptake."
+    },
+    "examples": [
+     {
+      "T": 288.0,
+      "p": 28.0,
+      "q": 6.337617562805791e-09,
+      "al": 339000.0,
+      "kf": 2.7568636398205187e-13,
+      "Te": 11.1,
+      "be": 0.2,
+      "mA": 85205520000000.0,
+      "lam": 1.4,
+      "nn": 0.316,
+      "Tr": 288.0,
+      "pr": 28.0,
+      "pb": 100000.0,
+      "w": 5.691346647931039e-10
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.atmosphere.carbonate_return",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "temperature",
+     "letter": "Ts"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "stay",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "conductivity",
+     "letter": "kc",
+     "default": 3.0,
+     "range": [
+      0.1,
+      20
+     ],
+     "description": "how well rock carries heat"
+    },
+    {
+     "param": "breakdown",
+     "letter": "Td",
+     "default": 835.5,
+     "range": [
+      300,
+      2000
+     ],
+     "description": "temperature at which carbonate rock gives its gas back"
+    },
+    {
+     "param": "density",
+     "letter": "rho",
+     "default": 3000.0,
+     "range": [
+      500,
+      10000
+     ],
+     "description": "density of the crust"
+    },
+    {
+     "param": "melt_heat",
+     "letter": "Lm",
+     "default": 400000.0,
+     "range": [
+      10000.0,
+      10000000.0
+     ],
+     "description": "heat that melts a kilogram of rock"
+    },
+    {
+     "param": "heat_capacity",
+     "letter": "cr",
+     "default": 1200.0,
+     "range": [
+      100,
+      5000
+     ],
+     "description": "rock's heat capacity"
+    },
+    {
+     "param": "lava_temperature",
+     "letter": "Tm",
+     "default": 1600.0,
+     "range": [
+      500,
+      3000
+     ],
+     "description": "temperature of the lava"
+    },
+    {
+     "param": "lava_share",
+     "letter": "x",
+     "default": 0.1,
+     "range": [
+      0.0001,
+      1
+     ],
+     "description": "share of the heat that lava carries out"
+    }
+   ],
+   "positive": [
+    {
+     "port": "heat_flow",
+     "says": "heat flow"
+    }
+   ],
+   "references": [
+    "Foley, B. J. and Smye, A. J. 2018, Carbon cycling and habitability of Earth-sized stagnant lid planets, Astrobiology 18, 873: eq. 20 and section 2.3. https://arxiv.org/abs/1712.03614"
+   ],
+   "shown": "t = (depth where carbonate breaks down) / (burial speed)",
+   "equation": {
+    "name": "How long a crust keeps its carbon",
+    "formula": "d = kc * max(Td - Ts, 0) / q\nv = x * q / (rho * (Lm + cr * max(Tm - Ts, 0)))\nt = d / v",
+    "inputs": {
+     "q": {
+      "kind": "interior.radiogenic_heat_flow",
+      "unit": "W m-2",
+      "name": "heat seeping out through the ground"
+     },
+     "Ts": {
+      "kind": "planet.surface_temperature",
+      "unit": "K",
+      "name": "ground temperature"
+     },
+     "kc": {
+      "kind": "interior.thermal_conductivity",
+      "unit": "W m-1 K-1",
+      "name": "how well rock carries heat"
+     },
+     "Td": {
+      "kind": "model.reference_temperature",
+      "unit": "K",
+      "name": "temperature at which carbonate rock gives its gas back"
+     },
+     "rho": {
+      "kind": "material.density",
+      "unit": "kg m-3",
+      "name": "density of the crust"
+     },
+     "Lm": {
+      "kind": "model.melt_heat",
+      "unit": "J kg-1",
+      "name": "heat that melts a kilogram of rock"
+     },
+     "cr": {
+      "kind": "layer.specific_heat",
+      "unit": "J kg-1 K-1",
+      "name": "rock's heat capacity"
+     },
+     "Tm": {
+      "kind": "model.reference_temperature",
+      "unit": "K",
+      "name": "temperature of the lava"
+     },
+     "x": {
+      "kind": "model.lava_heat_share",
+      "unit": "1",
+      "name": "share of the heat that lava carries out"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "atmosphere.carbonate_stay",
+      "unit": "s",
+      "name": "how long carbon stays locked in the crust"
+     }
+    },
+    "source": {
+     "text": "Foley, B. J. and Smye, A. J. 2018, Astrobiology 18, 873",
+     "url": "https://arxiv.org/abs/1712.03614",
+     "where": "eq. 20: carbonate breaks down past 835.5 K; section 2.3: buried crust gives its carbon back; the share of heat lava carries is a stand-in until volcanoes are followed through time"
+    },
+    "explain": {
+     "curious": "Rock that swallowed air can be buried, baked, and breathe it out again.",
+     "science": "New lava buries old crust. Once buried deep enough to bake, carbonate gives its carbon dioxide back. A hot young world turns its crust over fast; a cold old one hardly at all."
+    },
+    "examples": [
+     {
+      "q": 0.05,
+      "Ts": 288.0,
+      "kc": 3.0,
+      "Td": 835.5,
+      "rho": 3000.0,
+      "Lm": 400000.0,
+      "cr": 1200.0,
+      "Tm": 1600.0,
+      "x": 0.1,
+      "t": 3.891542399999999e+16
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.atmosphere.birth_nitrogen",
    "version": "1.0.0",
    "cost": "trivial",

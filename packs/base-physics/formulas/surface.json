@@ -6482,6 +6482,77 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.sea_cover",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "oceans",
+     "letter": "o"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "cover",
+     "letter": "f"
+    }
+   ],
+   "params": [
+    {
+     "param": "earth_cover",
+     "letter": "e",
+     "default": 0.71,
+     "range": [
+      0.1,
+      1
+     ],
+     "description": "the share one ocean covers on Earth"
+    }
+   ],
+   "references": [
+    "Charette, M. A. and Smith, W. H. F. 2010, Oceanography 23, 112: the volume of Earth's ocean. doi:10.5670/oceanog.2010.51"
+   ],
+   "shown": "f = 0.71 V^¼",
+   "equation": {
+    "name": "How much of a world its seas cover",
+    "formula": "f = min(e * max(o, 0) ^ (1 / 4), 1)",
+    "inputs": {
+     "o": {
+      "kind": "surface.ocean_volume",
+      "unit": "1",
+      "name": "how much sea it has, in Earth's oceans"
+     },
+     "e": {
+      "kind": "model.earth_cover",
+      "unit": "1",
+      "name": "the share one ocean covers on Earth"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "surface.sea_cover",
+      "unit": "1",
+      "name": "how much of the world is under water, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "Charette, M. A. and Smith, W. H. F. 2010, Oceanography 23, 112: the volume of Earth's ocean",
+     "doi": "10.5670/oceanog.2010.51",
+     "where": "one ocean covers about 71 % of Earth; the quarter power is a stand-in, used before the ground's own shape is known"
+    },
+    "explain": {
+     "curious": "Twice the water would not cover twice the world. Sea basins are deep bowls, and much of the extra goes into making them deeper.",
+     "science": "Extra water deepens the seas more than it widens them."
+    },
+    "examples": [
+     {
+      "o": 1.0,
+      "f": 0.71
+     }
+    ]
+   }
   }
  ]
 }

@@ -202,6 +202,7 @@ impl Course {
             steam: mix(a.steam, b.steam),
             air: std::array::from_fn(|k| mix(a.air[k], b.air[k])),
             frost: a.frost,
+            rock: 0.0,
         }
     }
 }

@@ -24,6 +24,12 @@ pub trait Sky {
     fn distance_m(&self, t: f64) -> f64;
     /// The mass it blows off between two times, kg.
     fn wind_kg(&self, from: f64, to: f64) -> f64;
+    /// Heat coming up through the world's own ground, W/m2: what buries its
+    /// crust. None where it is not known, and then its rock neither takes
+    /// nor gives.
+    fn ground_heat(&self, _t: f64) -> f64 {
+        0.0
+    }
 }
 
 /// What a world holds, kg.
@@ -38,6 +44,8 @@ pub struct Held {
     pub air: Mix,
     /// What of them has frozen or rained out onto the ground.
     pub frost: Mix,
+    /// Carbon dioxide locked in its rock as carbonate.
+    pub rock: f64,
 }
 
 impl Held {
@@ -53,7 +61,7 @@ impl Held {
         self.air[gas] + self.frost[gas]
     }
     fn nothing(&self) -> bool {
-        self.water() + self.dry() + self.frost.iter().sum::<f64>() <= 0.0
+        self.water() + self.dry() + self.frost.iter().sum::<f64>() + self.rock <= 0.0
     }
 }
 
@@ -131,8 +139,8 @@ pub struct Care {
 /// One world's sum under one star.
 pub struct Sum<'a> {
     pub world: &'a World,
-    sky: &'a dyn Sky,
-    care: Care,
+    pub(crate) sky: &'a dyn Sky,
+    pub(crate) care: Care,
     laws: Arc<Laws>,
     gases: Arc<Gases>,
     /// Starlight on Earth today, W/m2: what boiling is measured against.
@@ -343,9 +351,10 @@ impl<'a> Sum<'a> {
             sea: some(h.sea - mv.boiled),
             steam: some(h.steam + mv.boiled - mv.leaked - mv.steam_stripped),
             air: std::array::from_fn(|k| some(h.air[k] - mv.shed[k] - mv.stripped[k])),
-            frost: h.frost,
+            ..*h
         };
         if self.world.settles {
+            held = self.weathered(to, to - t, &held)?;
             held = self.settled(to, &held)?.0;
         }
         Ok(Step {
@@ -381,11 +390,12 @@ impl<'a> Sum<'a> {
             steam,
             air: as_sea.air,
             frost: std::array::from_fn(|k| all[k] - as_sea.air[k]),
+            rock: h.rock,
         };
         Ok((held, as_sea))
     }
 
-    fn ground(&self, light: f64) -> Ground {
+    pub(crate) fn ground(&self, light: f64) -> Ground {
         let w = self.world;
         Ground {
             bare_k: warmth::bare_k(light, w.albedo),
@@ -411,7 +421,7 @@ impl<'a> Sum<'a> {
     }
 }
 
-fn sphere_m2(r: f64) -> f64 {
+pub(crate) fn sphere_m2(r: f64) -> f64 {
     4.0 * m::PI * r * r
 }
 

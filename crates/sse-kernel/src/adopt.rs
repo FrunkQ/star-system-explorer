@@ -795,8 +795,10 @@ fn air_facts(
     let stars = &run.history.stars;
     let host = run.host_index(&p.address);
     let albedo = default_albedo();
+    let born = &run.history.inheritance;
+    let metals = [born.k40_rel, born.r_process_rel];
     let now = stars.get(host).and_then(|s| {
-        sse_formation::early::air_now(p, w, (fits, &s.life), albedo, age_myr)
+        sse_formation::early::air_now(p, w, (fits, &s.life), metals, albedo, age_myr)
             .unwrap_or_else(|e| panic!("{e}"))
     });
     let water = |row: &mut BTreeMap<String, Value>, kg: f64| {
