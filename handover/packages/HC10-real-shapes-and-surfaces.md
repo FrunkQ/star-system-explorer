@@ -30,6 +30,11 @@ Twist and repeat units, dock points and fittings as details, three levels of det
 a part, 7,000 at most, over the design's 4,000), Wireframe drawn from stations, volume and area read from stations, the cutaway of
 a formed cabin. Added beside it: a hull's own `outline`, `letters`, `patches`, and `flat` for wings.
 
+## Shaped parts on a hull, and the Saturn V's payload
+
+- A shaped part clipped to a hull now turns with its clock, its own top (+z) facing out (`builder-shapes.ts`). Before, Dragon 2's engine mouths floated beside it.
+- For the climb (launch pad thread): `saturn-v-apollo` carries Apollo as `cargo_t` 47.6 (Apollo 11: 28.8 command and service module, 15.1 lander, 1.8 adapter, 2.0 instrument unit; its parts carry no mass), and `lets_go` on the interstage ring (26 s after the second stage lights) and the escape tower (32 s).
+
 ## Checks
 
 - `packages/renderer/test/part-form.test.ts`: the shared cases; every shipped form well made, in surfaces the library has, within

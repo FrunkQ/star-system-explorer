@@ -591,6 +591,9 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
       // Reach out along the clock: +y turned onto (sin c, cos c) in (y, z). On the axis a dish faces forward.
       if (q.part.kind === "dish" && q.built.place !== "hull" && q.built.place !== "port") p.geometry.rotateZ(-Math.PI / 2);
       else p.geometry.rotateX(((90 - q.roll_deg) * Math.PI) / 180);
+    } else if (formed && q.built.place === "hull") {
+      // A shaped part on a hull keeps its own top (+z) facing out wherever it is clocked, so an engine's mouth meets its fairing.
+      p.geometry.rotateX((-q.roll_deg * Math.PI) / 180);
     }
     if (over) p.geometry.applyMatrix4(over);
     if (turn) p.geometry.applyMatrix4(turn);

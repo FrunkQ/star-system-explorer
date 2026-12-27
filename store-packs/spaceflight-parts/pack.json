@@ -587,7 +587,11 @@
          "key": "s2",
          "part": "lv-stage-s-ii-interstage",
          "on": "s1",
-         "place": "front"
+         "place": "front",
+         "lets_go": {
+          "after_s": 26,
+          "name": "interstage ring"
+         }
         },
         {
          "key": "s3",
@@ -703,10 +707,15 @@
          "key": "tower",
          "part": "apollo-escape-tower",
          "on": "cm",
-         "place": "front"
+         "place": "front",
+         "lets_go": {
+          "after_s": 32,
+          "name": "escape tower"
+         }
         }
        ],
-       "crew": 3
+       "crew": 3,
+       "cargo_t": 47.6
       }
      },
      "year": 1967,

@@ -80,6 +80,22 @@ test("a pair of wings keeps the same face up, and a wing across the axis faces a
   assert.deepEqual(facing("across", 45), facing("across", 225));
 });
 
+test("a formed part keeps its own top facing out wherever it is clocked on a hull", () => {
+  const [can, pod] = [PARTS.find((p) => p.id === "cap-dragon2")!, PARTS.find((p) => p.id === "sc-engine-superdraco")!];
+  const placed = placeBuild({ format: "sse.build/1", name: "t", parts: [{ key: "can", part: can.id }, ...[0, 45, 135, 270].map((clock_deg) => ({ key: `e${clock_deg}`, part: pod.id, on: "can", place: "hull" as const, along: 0.08, clock_deg }))] } as BuildRecipe, { parts: [can, pod] } as PartsPalette).placed;
+  for (const q of placed.filter((x) => x.key !== "can")) {
+    const box = new Box3();
+    for (const p of partShapes(q, 12)) {
+      p.geometry.computeBoundingBox();
+      box.union(p.geometry.boundingBox!);
+    }
+    const [y, z] = [(box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2];
+    // Its mouth is set 0.4 m in from the part's middle, which stands on the hull: 2.2 m out, so 1.8 m.
+    assert.ok(Math.abs(Math.hypot(y, z) - 1.8) < 0.03, `${q.key} sits ${Math.hypot(y, z).toFixed(2)} m out`);
+    assert.ok(Math.abs(Math.sin(Math.atan2(y, z) - (q.built.clock_deg! * Math.PI) / 180)) < 0.02, `${q.key} is on its clock`);
+  }
+});
+
 test("the ground view gives a formed part once, by material, inside the part's own bounds", () => {
   const build = { format: "sse.build/1", name: "Capsule", parts: [{ key: "c", part: "cap-mercury" }] } as BuildRecipe;
   const plain = builtModel(build, PALETTE)!;

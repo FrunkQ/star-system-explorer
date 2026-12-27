@@ -42,7 +42,7 @@ def orbiter(marks=None):
         # The windscreen's black surround, six panes, and the two that look up.
         {"kind": "patches", "on": 0, "at": [28.35, 0], "run_deg": 270, "material": TILES, "list": [{"box": [-1.95, -0.62, 3.9, 1.2], "colour": "#17181b"}]},
         {"kind": "window", "on": 0, "at": [28.3, 52], "wide_m": 0.68, "high_m": 0.68, "frame_m": 0.04, "colour": "#0b0d10", "n": 6, "step_deg": -20.8},
-    ] + (marks if marks is not None else [letters(0, 20.0, 282, "UNITED STATES", 0.62, run=0), letters(0, 20.0, 78, "UNITED STATES", 0.62, run=180)]), "photo-shuttle; 37.24 m long with its engines, 23.79 m in span")
+    ] + (marks if marks is not None else [letters(0, 21.6, 286, "UNITED STATES", 0.62, run=0), letters(0, 21.6, 74, "UNITED STATES", 0.62, run=180)]), "photo-shuttle; 37.24 m long with its engines, 23.79 m in span")
 
 
 def wing_form(L, R, outline, why, colours):
@@ -206,7 +206,7 @@ def crew_dragon():
 
 def superdraco():
     # Its mouth, in the swelling the capsule's own form has for it.
-    return form(0.6, 0.2, [hull([(0.0, 0.13), (0.1, 0.07)], at=[0.2, 0, -0.25], ends=["open", None], material="drive-metal")], None, "photo-dragon")
+    return form(0.6, 0.2, [hull([(0.0, 0.13), (0.1, 0.07)], at=[0.1, 0, -0.4], ends=["open", None], material="drive-metal")], None, "photo-dragon")
 
 
 def dragon_trunk():

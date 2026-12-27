@@ -291,7 +291,7 @@ class B:
 
 
 def design(id_, name, build, *, year, about, cls="ship", structure_t=None, crew=None):
-    r = build.recipe(structure_t=round(structure_t, 3) if structure_t else None, crew=crew)
+    r = build.recipe(structure_t=round(structure_t, 3) if structure_t else None, crew=crew, cargo_t=getattr(build, "cargo_t", None))
     d = {"format": "sse.design/1", "id": id_, "name": name, "class": cls, "about": about, "made": {"build": r}, "year": year}
     if crew:
         d["fit_out"] = {"crew": crew}
@@ -353,6 +353,11 @@ def saturn_v_apollo():
     b.add("sc-engine-sps", sm, "behind", key="engine")
     cm = b.add("cap-apollo", sm, "front", key="cm")
     b.add("apollo-escape-tower", cm, "front", key="tower")
+    # What leaves on its own after the second stage lights, in seconds, as Apollo 11 flew it (the climb reads these).
+    for key, after, name in (("s2", 26, "interstage ring"), ("tower", 32, "escape tower")):
+        next(p for p in b.parts if p["key"] == key)["lets_go"] = {"after_s": after, "name": name}
+    # Apollo's own parts carry no mass: Apollo 11's command and service module, lander, adapter and instrument unit.
+    b.cargo_t = 47.6
     return b
 
 
