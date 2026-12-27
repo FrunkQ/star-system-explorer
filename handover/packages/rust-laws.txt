@@ -428,7 +428,7 @@ crates/sse-nav/src/sky.rs::window
 crates/sse-nav/src/voyage.rs::dist
 crates/sse-nav/src/voyage.rs::escape_m_s
 crates/sse-nav/src/voyage.rs::flight
-crates/sse-nav/src/voyage.rs::jump_limit_days
+crates/sse-nav/src/voyage.rs::gravity_radius_m
 crates/sse-nav/src/voyage.rs::odds
 crates/sse-nav/src/voyage.rs::parking_m
 crates/sse-nebula/src/lib.rs::planetary_fade_radius_m
