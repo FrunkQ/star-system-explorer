@@ -77,7 +77,7 @@
 
 {#if f && (f.line_m > 0 || f.rpm > 0 || (line?.to.left_s ?? 0) > 0)}
   <p data-line-now={f.line_m} data-line-rpm={f.rpm} data-line-share={share}>
-    {f.line_m > 0 ? `${sayText(f.line_m, "length", { class: "construct" })} of line out` : ""}{#if f.rpm > 0}{f.line_m > 0 ? ", turning" : "Turning together"} {Math.abs(f.rpm - 1) < 5e-4 ? "once" : `${sayNumber(f.rpm, 3)} times`} a minute. {sayText(f.held_m_s2, "gravity")} is felt aboard {held.name} and {sayText(f.on_m_s2, "gravity")} aboard {on?.name ?? "its carrier"}.{#if f.line_m > 0} The line carries {sayText(share, "share", { class: "construct", what: "load" })} of what it can hold.{/if}{:else if f.line_m > 0}.{/if}
+    {f.line_m > 0 ? `${sayText(f.line_m, "length", { class: "construct" })} of line out` : ""}{#if f.rpm > 0}{f.line_m > 0 ? ", turning" : "Turning together"} {Math.abs(f.rpm - 1) < 5e-4 ? "once" : `${sayNumber(f.rpm, 3)} times`} a minute. {sayText(f.held_m_s2, "gravity")} is felt aboard {held.name} and {sayText(f.on_m_s2, "gravity")} aboard {on?.name ?? "its carrier"}.{#if f.line_m > 0}{" "}The line carries {sayText(share, "share", { class: "construct", what: "load" })} of what it can hold.{/if}{:else if f.line_m > 0}.{/if}
     {#if (line?.to.left_s ?? 0) > 0}<span class="muted">Changing for another {sayText(line!.to.left_s, "time")}.</span>{/if}
   </p>
 {/if}

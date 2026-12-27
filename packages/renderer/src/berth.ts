@@ -87,6 +87,8 @@ export function dockPlaces(m: SpaceModel): DockPlace[] {
   return [...doors, ...sides];
 }
 
+/** Places each way from the middle of a side, at most: eleven to a side with the middle one. */
+const MOST_EACH_WAY = 5;
 /**
  * More places along a long hull, for one held by its `by`: a side takes as many side by side as fit clear of one
  * another, so a depot is not held to its doors. The middle of each side is `dockPlaces`' own.
@@ -101,13 +103,15 @@ export function spotsAlong(m: SpaceModel, held: SpaceModel, by: DockPlace): Dock
   // The noses are laid the same way (`berthOf`), so along the hull it takes its length, or its width when held by its end.
   const wide = 1.15 * (Math.abs(by.facing[0]) > 0.9 ? Math.max(own.hi[1] - own.lo[1], own.hi[2] - own.lo[2]) : own.hi[0] - own.lo[0]);
   const long = on.hi[0] - on.lo[0];
-  const each = wide > 0 ? Math.min(20, Math.floor((long / wide - 1) / 2)) : 0;
+  // A small one on a long hull has places spread along all of it, not one at every half metre.
+  const each = wide > 0 ? Math.min(MOST_EACH_WAY, Math.floor((long / wide - 1) / 2)) : 0;
+  const step = Math.max(wide, (long - wide) / 2 / (MOST_EACH_WAY + 1));
   const mid = (on.lo[0] + on.hi[0]) / 2;
   return dockPlaces(m)
     .filter((p) => ["top", "underside", "starboard", "port-side"].includes(p.id))
     .flatMap((p) =>
       Array.from({ length: Math.max(0, each) * 2 }, (_, i) => {
-        const x = mid + (i % 2 ? -1 : 1) * (Math.floor(i / 2) + 1) * wide;
+        const x = mid + (i % 2 ? -1 : 1) * (Math.floor(i / 2) + 1) * step;
         return { ...p, id: `${p.id}-${i + 1}`, label: `${p.label}, ${Math.round(x)} m along`, at: [x, p.at[1], p.at[2]] as V3 };
       }),
     );
