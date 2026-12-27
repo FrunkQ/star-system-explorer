@@ -35,8 +35,12 @@ export interface SunShadow {
    * sets the bias that keeps a sunlit face from shading itself.
    */
   sunVis(p: Node<"vec3">, n: Node<"vec3">): Node<"float">;
-  /** Each frame: draw the picture again if the eye, the sun or the casters moved (`casters`, a key the caller keeps). */
-  update(renderer: WebGPURenderer, scene: Scene, eye: readonly [number, number, number], sun: readonly [number, number, number], sun_radius: number, casters: string): boolean;
+  /**
+   * Each frame: draw the picture again if the eye, the sun or the casters moved (`casters`, a key the caller keeps). The
+   * picture lies round the ground under the eye (`ground_z`, the site's frame): round an eye high up, a low sun's picture
+   * missed the ground altogether and nothing on it cast a shadow.
+   */
+  update(renderer: WebGPURenderer, scene: Scene, eye: readonly [number, number, number], sun: readonly [number, number, number], sun_radius: number, casters: string, ground_z?: number): boolean;
   dispose(): void;
 }
 
@@ -131,7 +135,7 @@ function level(size: number, reach_m: number): Level {
   const clearWas = new Color();
   return {
     vis: (p, n) => visFn(p, n),
-    update(renderer, scene, eye, sun, sun_radius, casters) {
+    update(renderer, scene, eye, sun, sun_radius, casters, ground_z = eye[2]) {
       if (!(sun[2] > -0.05)) {
         uOn.value = 0;
         return false;
@@ -142,20 +146,21 @@ function level(size: number, reach_m: number): Level {
       const cx = Math.round(eye[0] / step) * step;
       const cy = Math.round(eye[1] / step) * step;
       const sq = sun.map((x) => Math.round(x / 8.7e-4) * 8.7e-4);
-      const k = [cx, cy, ...sq, casters].join("|");
+      const cz = Math.round(ground_z / step) * step;
+      const k = [cx, cy, cz, ...sq, casters].join("|");
       uSunR.value = sun_radius;
       if (k === key) {
         uC.value.set(at.x - eye[0], at.y - eye[1], at.z - eye[2]);
         return false;
       }
       key = k;
-      at.set(cx, cy, Math.round(eye[2]));
+      at.set(cx, cy, cz);
       const s = new Vector3(sun[0], sun[1], sun[2]).normalize();
       const e1 = new Vector3(0, 0, 1).cross(s);
       if (e1.lengthSq() < 1e-8) e1.set(1, 0, 0);
       e1.normalize();
       const e2 = new Vector3().crossVectors(s, e1).normalize();
-      // Camera-relative centre: the snapped point at about the eye's height.
+      // Camera-relative centre: the snapped point on the ground under it.
       const c = new Vector3(at.x - eye[0], at.y - eye[1], at.z - eye[2]);
       uC.value.copy(c);
       uS.value.copy(s);
@@ -203,9 +208,9 @@ export function createSunShadow(size = SHADOW_SIZE, near_m = SHADOW_REACH_M, far
   });
   return {
     sunVis: (p, n) => both(p, n) as Node<"float">,
-    update(renderer, scene, eye, sun, sun_radius, casters) {
-      const a = near.update(renderer, scene, eye, sun, sun_radius, casters);
-      const b = far.update(renderer, scene, eye, sun, sun_radius, casters);
+    update(renderer, scene, eye, sun, sun_radius, casters, ground_z = eye[2]) {
+      const a = near.update(renderer, scene, eye, sun, sun_radius, casters, ground_z);
+      const b = far.update(renderer, scene, eye, sun, sun_radius, casters, ground_z);
       return a || b;
     },
     dispose() {
