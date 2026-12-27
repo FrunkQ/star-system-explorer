@@ -13,6 +13,7 @@
     storm = null,
     shown = null,
     follow = false,
+    hour = null,
     onclose,
   }: {
     /** The place, named or by its latitude and longitude. */
@@ -26,6 +27,8 @@
     shown?: { on: boolean; set: (on: boolean) => void } | null;
     /** A press elsewhere brings the card back to its heading (the World level, where the section leads the card). */
     follow?: boolean;
+    /** The local hour in view, 0 to 24 (the Ground level has one). */
+    hour?: number | null;
     onclose?: () => void;
   } = $props();
 
@@ -35,11 +38,11 @@
     if (follow) head?.scrollIntoView({ block: "nearest" });
   });
 
-  const w = $derived(weather ? weatherWords(weather) : null);
+  const w = $derived(weather ? weatherWords(weather, hour) : null);
 </script>
 
 <section class="weather" data-weather-card data-busy={busy || undefined} aria-label="Weather at {where}">
-  <h3 bind:this={head}>Weather <span class="where" data-weather-where>{where}</span>{#if onclose}<button type="button" class="close" aria-label="Close the weather" title="Close the weather" onclick={onclose}>✕</button>{/if}</h3>
+  <h3 bind:this={head}>{w?.title ?? "Weather"} <span class="where" data-weather-where>{where}</span>{#if onclose}<button type="button" class="close" aria-label="Close the weather" title="Close the weather" onclick={onclose}>✕</button>{/if}</h3>
   {#if storm}
     <div class="storm" data-weather-storm title={storm.why}>
       <b>{storm.name}</b> {storm.says}. {storm.track}
@@ -60,7 +63,7 @@
         <ul data-weather-coming>
           {#each w.coming as s (s.id)}<li class:here={s.here} title={s.more}><b>{s.label}</b> {s.says}</li>{/each}
         </ul>
-      {:else}<p class="quiet" data-weather-coming>No storm in the next {w.ahead}.</p>{/if}
+      {:else}<p class="quiet" data-weather-coming>{w.calm}</p>{/if}
     {/if}
     {#if w.year}
       <h4>Through the year</h4>

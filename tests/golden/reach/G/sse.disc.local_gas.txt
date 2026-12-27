@@ -1,0 +1,1 @@
+G follows {"block":"sse.disc.local_gas","reads":["G","k_B"],"uses_it":true}

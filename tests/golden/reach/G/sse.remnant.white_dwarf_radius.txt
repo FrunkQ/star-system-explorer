@@ -1,0 +1,1 @@
+G follows {"block":"sse.remnant.white_dwarf_radius","reads":[],"uses_it":false}

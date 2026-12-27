@@ -11,7 +11,7 @@ use sse_core::{Draws, Seed, Stream};
 use sse_formation::early::Envelope;
 use sse_formation::pipeline::SystemRun;
 
-pub use sse_formation::violent::INCLINATION_SCALE_DEG;
+pub use sse_formation::violent::inclination_scale_deg;
 
 /// One line of the merged story.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -100,7 +100,7 @@ pub fn planet_spec(
     let [varpi_deg, node_deg, i_deg] = p.angles.unwrap_or([
         360.0 * u(2),
         360.0 * u(1),
-        INCLINATION_SCALE_DEG * m::sqrt(-2.0 * m::ln(u(0))),
+        inclination_scale_deg() * m::sqrt(-2.0 * m::ln(u(0))),
     ]);
     let mass_me = w.mass_earth
         + if w.envelope == Envelope::Giant {

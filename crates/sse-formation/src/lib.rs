@@ -15,6 +15,7 @@ pub mod hierarchy;
 pub mod history;
 pub use sse_atoms::hurley;
 pub mod inherit;
+mod laws;
 pub mod leftovers;
 pub mod lifeline;
 pub mod multiple;
@@ -48,6 +49,8 @@ mod multiple_tests;
 mod pins_tests;
 #[cfg(test)]
 mod pipeline_tests;
+#[cfg(test)]
+mod rb6_tests;
 #[cfg(test)]
 mod spectral_tests;
 #[cfg(test)]

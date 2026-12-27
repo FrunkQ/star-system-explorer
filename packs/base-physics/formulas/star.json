@@ -1071,6 +1071,1181 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.star.birth_mass",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "draw",
+     "letter": "u"
+    },
+    {
+     "port": "lightest",
+     "letter": "lo"
+    },
+    {
+     "port": "heaviest",
+     "letter": "hi"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    }
+   ],
+   "params": [
+    {
+     "param": "light_slope",
+     "letter": "a",
+     "default": 0.3,
+     "range": [
+      0.01,
+      2
+     ],
+     "description": "slope below the break, less one"
+    },
+    {
+     "param": "heavy_slope",
+     "letter": "c",
+     "default": 1.3,
+     "range": [
+      0.01,
+      4
+     ],
+     "description": "slope above the break, less one"
+    },
+    {
+     "param": "break_mass",
+     "letter": "b",
+     "default": 0.5,
+     "range": [
+      0.1,
+      2
+     ],
+     "description": "where the slope changes, in solar masses"
+    }
+   ],
+   "positive": [
+    {
+     "port": "lightest",
+     "says": "lightest star"
+    },
+    {
+     "port": "heaviest",
+     "says": "heaviest star"
+    }
+   ],
+   "references": [
+    "Kroupa, P. 2001, MNRAS 322, 231: initial mass function, slopes 1.3 below 0.5 and 2.3 above. https://arxiv.org/abs/astro-ph/0009005"
+   ],
+   "shown": "ξ(m) ∝ m^(−1.3) below 0.5 M☉, m^(−2.3) above",
+   "equation": {
+    "name": "How heavy a newborn star is, from its own draw",
+    "formula": "n1 = (lo ^ (-a) - b ^ (-a)) / a\nn2 = b * (b ^ (-c) - hi ^ (-c)) / c\np1 = n1 / (n1 + n2)\nM = if u < p1 then (lo ^ (-a) - u * (n1 + n2) * a) ^ (-1 / a) else (b ^ (-c) - (u - p1) * (n1 + n2) * c / b) ^ (-1 / c)",
+    "inputs": {
+     "u": {
+      "kind": "star.mass_place",
+      "unit": "1",
+      "name": "the star’s place among all stars, lightest first, 0 to 1"
+     },
+     "lo": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the lightest star, in solar masses"
+     },
+     "hi": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the heaviest star, in solar masses"
+     },
+     "a": {
+      "kind": "model.imf_light_slope",
+      "unit": "1",
+      "name": "slope below the break, less one"
+     },
+     "c": {
+      "kind": "model.imf_heavy_slope",
+      "unit": "1",
+      "name": "slope above the break, less one"
+     },
+     "b": {
+      "kind": "model.imf_break_mass",
+      "unit": "1",
+      "name": "where the slope changes, in solar masses"
+     }
+    },
+    "outputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the star’s mass, in solar masses"
+     }
+    },
+    "source": {
+     "text": "Kroupa, P. 2001, MNRAS 322, 231: initial mass function, slopes 1.3 below 0.5 and 2.3 above",
+     "url": "https://arxiv.org/abs/astro-ph/0009005",
+     "where": "eq. 2"
+    },
+    "explain": {
+     "curious": "For every star like the Sun there are many dim red dwarfs.",
+     "science": "Kroupa's counts by mass, two power laws joined at half a solar mass, turned round so that an even draw gives a mass."
+    },
+    "examples": [
+     {
+      "u": 0.8,
+      "lo": 0.1,
+      "hi": 100.0,
+      "M": 0.6311608089800445
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.metal_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "metallicity",
+     "letter": "f"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "metal_share",
+     "letter": "Z"
+    }
+   ],
+   "params": [
+    {
+     "param": "solar_metals",
+     "letter": "Z0",
+     "default": 0.0142,
+     "range": [
+      0.001,
+      0.1
+     ],
+     "description": "the Sun's birth share of metals by mass (Asplund et al. 2009)"
+    }
+   ],
+   "references": [
+    "Asplund, M. et al. 2009, ARA&A 47, 481: the Sun's birth mix, Z = 0.0142. https://ui.adsabs.harvard.edu/abs/2009ARA%26A..47..481A"
+   ],
+   "shown": "Z = Z☉ 10^[Fe/H]",
+   "equation": {
+    "name": "What share of a star is metals, from its iron",
+    "formula": "Z = Z0 * 10 ^ f",
+    "inputs": {
+     "f": {
+      "kind": "star.metallicity_dex",
+      "unit": "1",
+      "name": "iron against the Sun, a power of ten"
+     },
+     "Z0": {
+      "kind": "model.solar_metals",
+      "unit": "1",
+      "name": "the Sun's birth share of metals by mass"
+     }
+    },
+    "outputs": {
+     "Z": {
+      "kind": "star.metal_mass_share",
+      "unit": "1",
+      "name": "everything heavier than helium, share of the star by mass"
+     }
+    },
+    "source": {
+     "text": "Asplund, M. et al. 2009, ARA&A 47, 481: the Sun's birth mix, Z = 0.0142",
+     "url": "https://ui.adsabs.harvard.edu/abs/2009ARA%26A..47..481A",
+     "where": "the birth mix"
+    },
+    "explain": {
+     "curious": "Astronomers call everything but hydrogen and helium a metal, even oxygen.",
+     "science": "All the metals are taken to follow iron."
+    },
+    "examples": [
+     {
+      "f": -0.3,
+      "Z": 0.0071168587175072665
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.contraction_time",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "luminosity",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "time",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "time_at_sun",
+     "letter": "k",
+     "default": 31.4,
+     "range": [
+      1,
+      1000
+     ],
+     "description": "the time for a star like the Sun, millions of years: G M²/(R L)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "luminosity",
+     "says": "luminosity"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, MNRAS 329, 897: evolution of binary stars; a star's thermal timescale is the time its light takes to carry off its gravitational binding energy (Kelvin and Helmholtz). https://arxiv.org/abs/astro-ph/0201220"
+   ],
+   "shown": "t = 31.4 Myr M² / (R L)",
+   "equation": {
+    "name": "How long a star takes to shrink and light up",
+    "formula": "t = k * M * M / (R * L)",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the star’s mass, in solar masses"
+     },
+     "R": {
+      "kind": "star.radius_suns",
+      "unit": "1",
+      "name": "its radius when it lights up, in Suns"
+     },
+     "L": {
+      "kind": "star.luminosity_suns",
+      "unit": "1",
+      "name": "its light then, in Suns"
+     },
+     "k": {
+      "kind": "model.time_at_sun",
+      "unit": "1",
+      "name": "the time for a star like the Sun, millions of years: G M²/(R L)"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "from birth to lighting up, in millions of years"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, MNRAS 329, 897: evolution of binary stars; a star's thermal timescale is the time its light takes to carry off its gravitational binding energy (Kelvin and Helmholtz)",
+     "url": "https://arxiv.org/abs/astro-ph/0201220",
+     "where": "G M² / (R L) in solar units"
+    },
+    "explain": {
+     "curious": "Before hydrogen burns, a star shines by shrinking.",
+     "science": "The Kelvin-Helmholtz time, with the light and size it has when hydrogen catches."
+    },
+    "examples": [
+     {
+      "M": 1.0,
+      "R": 0.9,
+      "L": 0.7,
+      "t": 49.84126984126984
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.life_dates",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "lights_up",
+     "letter": "tz"
+    },
+    {
+     "port": "hydrogen_life",
+     "letter": "dm"
+    },
+    {
+     "port": "giant_after",
+     "letter": "db"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "leaves_main_sequence",
+     "letter": "tm"
+    },
+    {
+     "port": "becomes_giant",
+     "letter": "tb"
+    },
+    {
+     "port": "dies",
+     "letter": "te"
+    },
+    {
+     "port": "is_giant",
+     "letter": "g"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_giant",
+     "letter": "Mg",
+     "default": 0.25,
+     "range": [
+      0.08,
+      1
+     ],
+     "description": "stars lighter than this mix all through and never become giants, solar masses (Laughlin, Bodenheimer and Adams 1997, from memory)"
+    },
+    {
+     "param": "giant_life",
+     "letter": "f",
+     "default": 0.1,
+     "range": [
+      0.001,
+      1
+     ],
+     "description": "how long the giant phases last, over the hydrogen life (a sketch: 0.06 for the Sun to 0.1 for heavy stars)"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543. https://doi.org/10.1046/j.1365-8711.2000.03426.x"
+   ],
+   "shown": "t_end = t_BGB + 0.1 t_MS",
+   "equation": {
+    "name": "When a star swells and when it dies",
+    "formula": "tm = tz + dm\ng = if M < Mg then 0 else 1\ntb = if g <= 0 then tm else tz + max(db, dm)\nte = if g <= 0 then tm else tb + f * dm",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the star’s mass, in solar masses"
+     },
+     "tz": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "when hydrogen catches, in millions of years"
+     },
+     "dm": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "how long the hydrogen in its core lasts, in millions of years"
+     },
+     "db": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "how long after lighting up it becomes a giant, in millions of years"
+     },
+     "Mg": {
+      "kind": "model.least_giant",
+      "unit": "1",
+      "name": "stars lighter than this mix all through and never become giants, solar masses"
+     },
+     "f": {
+      "kind": "model.giant_life",
+      "unit": "1",
+      "name": "how long the giant phases last, over the hydrogen life"
+     }
+    },
+    "outputs": {
+     "tm": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "when the hydrogen in its core runs out, in millions of years"
+     },
+     "tb": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "when it becomes a giant, in millions of years"
+     },
+     "te": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "when it dies, in millions of years"
+     },
+     "g": {
+      "kind": "star.becomes_giant",
+      "unit": "1",
+      "name": "1 when it ever becomes a giant, else 0"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543",
+     "url": "https://doi.org/10.1046/j.1365-8711.2000.03426.x",
+     "where": "figure 4, the giant phases’ share of a star’s life"
+    },
+    "explain": {
+     "curious": "The Sun has about five billion years before it swells; the smallest red dwarfs never swell at all.",
+     "science": "Lifetimes come from the published fits; the giant phases are a fixed share of the hydrogen life, and fully convective stars skip them."
+    },
+    "examples": [
+     {
+      "M": 1.0,
+      "tz": 40.0,
+      "dm": 10000.0,
+      "db": 11000.0,
+      "tm": 10040.0,
+      "tb": 11040.0,
+      "te": 12040.0,
+      "g": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.core_luminosity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "core_mass",
+     "letter": "Mc"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "luminosity",
+     "letter": "L"
+    }
+   ],
+   "params": [
+    {
+     "param": "slope",
+     "letter": "A",
+     "default": 59250.0,
+     "range": [
+      1000.0,
+      1000000.0
+     ],
+     "description": "Suns of light for each extra solar mass of core"
+    },
+    {
+     "param": "least_core",
+     "letter": "B",
+     "default": 0.522,
+     "range": [
+      0,
+      1.4
+     ],
+     "description": "the core mass at which the law reaches nothing, solar masses"
+    }
+   ],
+   "references": [
+    "Paczynski, B. 1970, Acta Astronomica 20, 47: core mass and luminosity of the asymptotic giant branch, L = 59250 (Mc - 0.522). https://ui.adsabs.harvard.edu/abs/1970AcA....20...47P"
+   ],
+   "shown": "L = 59250 (M_c − 0.522)",
+   "equation": {
+    "name": "How bright a dying giant gets, from its core",
+    "formula": "L = A * (Mc - B)",
+    "inputs": {
+     "Mc": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of its burnt-out core, in solar masses"
+     },
+     "A": {
+      "kind": "model.core_luminosity_slope",
+      "unit": "1",
+      "name": "Suns of light for each extra solar mass of core"
+     },
+     "B": {
+      "kind": "model.core_luminosity_zero",
+      "unit": "1",
+      "name": "the core mass at which the law reaches nothing, solar masses"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "star.luminosity_suns",
+      "unit": "1",
+      "name": "its light, in Suns"
+     }
+    },
+    "source": {
+     "text": "Paczynski, B. 1970, Acta Astronomica 20, 47: core mass and luminosity of the asymptotic giant branch, L = 59250 (Mc - 0.522)",
+     "url": "https://ui.adsabs.harvard.edu/abs/1970AcA....20...47P",
+     "where": "the core mass and luminosity law"
+    },
+    "explain": {
+     "curious": "A giant's light depends on its tiny core, hardly at all on the vast envelope round it.",
+     "science": "Shell burning is set by the pull at the core's surface, so the core's mass alone fixes the light."
+    },
+    "examples": [
+     {
+      "Mc": 0.6,
+      "L": 4621.499999999997
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.giant_tip",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "is_giant",
+     "letter": "g"
+    },
+    {
+     "port": "flash_limit",
+     "letter": "Mf"
+    },
+    {
+     "port": "core_scale",
+     "letter": "D"
+    },
+    {
+     "port": "core_mass",
+     "letter": "Mc"
+    },
+    {
+     "port": "leaves_white_dwarf",
+     "letter": "wd"
+    },
+    {
+     "port": "core_light",
+     "letter": "Lc"
+    },
+    {
+     "port": "main_sequence_light",
+     "letter": "Lm"
+    },
+    {
+     "port": "first_giant_light",
+     "letter": "Lb"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "luminosity",
+     "letter": "L"
+    }
+   ],
+   "params": [
+    {
+     "param": "flash_light",
+     "letter": "Lt",
+     "default": 2500.0,
+     "range": [
+      100,
+      100000.0
+     ],
+     "description": "light at the helium flash, in Suns (a sketch)"
+    },
+    {
+     "param": "heavy_brightening",
+     "letter": "k",
+     "default": 2.0,
+     "range": [
+      1,
+      10
+     ],
+     "description": "how much a heavy star brightens after the main sequence (a sketch, after Ekstrom et al. 2012, from memory)"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543. https://doi.org/10.1046/j.1365-8711.2000.03426.x",
+    "Paczynski, B. 1970, Acta Astronomica 20, 47: core mass and luminosity of the asymptotic giant branch, L = 59250 (Mc - 0.522). https://ui.adsabs.harvard.edu/abs/1970AcA....20...47P"
+   ],
+   "shown": "L_tip: min(2500, D M_c⁶) for light stars; 59250 (M_c − 0.522) for middling; 2 L for heavy",
+   "equation": {
+    "name": "How bright a giant gets before it dies",
+    "formula": "L = if g <= 0 then Lm else if M <= Mf then max(min(Lt, 10 ^ D * Mc ^ 6), Lb) else if wd > 0 then max(Lc, Lb) else k * Lb",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the star’s mass, in solar masses"
+     },
+     "g": {
+      "kind": "star.becomes_giant",
+      "unit": "1",
+      "name": "1 when it ever becomes a giant, else 0"
+     },
+     "Mf": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the heaviest star whose helium catches in a flash, in solar masses"
+     },
+     "D": {
+      "kind": "star.core_luminosity_scale",
+      "unit": "1",
+      "name": "the scale of light with core mass on the red giant branch, a power of ten"
+     },
+     "Mc": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "what it leaves behind, in solar masses"
+     },
+     "wd": {
+      "kind": "star.leaves_white_dwarf",
+      "unit": "1",
+      "name": "1 when it leaves a white dwarf, else 0"
+     },
+     "Lc": {
+      "kind": "star.luminosity_suns",
+      "unit": "1",
+      "name": "the light its core mass allows at the end, in Suns"
+     },
+     "Lm": {
+      "kind": "star.luminosity_suns",
+      "unit": "1",
+      "name": "its light when the hydrogen runs out, in Suns"
+     },
+     "Lb": {
+      "kind": "star.luminosity_suns",
+      "unit": "1",
+      "name": "its light when it becomes a giant, in Suns"
+     },
+     "Lt": {
+      "kind": "model.flash_light",
+      "unit": "1",
+      "name": "light at the helium flash, in Suns"
+     },
+     "k": {
+      "kind": "model.heavy_brightening",
+      "unit": "1",
+      "name": "how much a heavy star brightens after the main sequence"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "star.luminosity_suns",
+      "unit": "1",
+      "name": "the most light it gives as a giant, in Suns"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543",
+     "url": "https://doi.org/10.1046/j.1365-8711.2000.03426.x",
+     "where": "eq. 37 for light stars"
+    },
+    "explain": {
+     "curious": "The Sun will shine two thousand times brighter just before the end of its first giant phase.",
+     "science": "Light stars climb until helium catches or the envelope runs out; middling ones until the core their white dwarf will be; heavy ones cross to the red with little change in light."
+    },
+    "examples": [
+     {
+      "M": 1.0,
+      "g": 1.0,
+      "Mf": 1.99,
+      "D": 5.32,
+      "Mc": 0.54,
+      "wd": 1.0,
+      "Lc": 1066.5,
+      "Lm": 2.1,
+      "Lb": 2.4,
+      "L": 2500.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.envelope_stripping",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "becomes_giant",
+     "letter": "tb"
+    },
+    {
+     "port": "dies",
+     "letter": "te"
+    },
+    {
+     "port": "first_giant_light",
+     "letter": "Lb"
+    },
+    {
+     "port": "most_light",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "stripped",
+     "letter": "ts"
+    },
+    {
+     "port": "crosses_to_red",
+     "letter": "cool"
+    }
+   ],
+   "params": [
+    {
+     "param": "brightest_cool_star",
+     "letter": "Lx",
+     "default": 630000.0,
+     "range": [
+      10000.0,
+      10000000.0
+     ],
+     "description": "the brightest a cool supergiant can be, in Suns"
+    }
+   ],
+   "references": [
+    "Humphreys, R. M. and Davidson, K. 1979, ApJ 232, 409: no cool supergiant is brighter than about 6e5 Suns. doi:10.1086/157301"
+   ],
+   "shown": "L > 6.3 × 10⁵ L☉: no cool supergiant",
+   "equation": {
+    "name": "When a very bright star blows its own skin off",
+    "formula": "ts = if L > Lx and te > tb then tb + (if Lb >= Lx then 0 else ln(Lx / Lb) / ln(L / Lb)) * (te - tb) else te\ncool = if Lb >= Lx then 0 else 1",
+    "inputs": {
+     "tb": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "when it becomes a giant, in millions of years"
+     },
+     "te": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "when it dies, in millions of years"
+     },
+     "Lb": {
+      "kind": "star.luminosity_suns",
+      "unit": "1",
+      "name": "its light when it becomes a giant, in Suns"
+     },
+     "L": {
+      "kind": "star.luminosity_suns",
+      "unit": "1",
+      "name": "the most light it gives as a giant, in Suns"
+     },
+     "Lx": {
+      "kind": "model.brightest_cool_star",
+      "unit": "1",
+      "name": "the brightest a cool supergiant can be, in Suns"
+     }
+    },
+    "outputs": {
+     "ts": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "when its envelope goes, in millions of years; its death when it never does"
+     },
+     "cool": {
+      "kind": "star.crosses_to_red",
+      "unit": "1",
+      "name": "1 when it can become a cool supergiant at all, else 0"
+     }
+    },
+    "source": {
+     "text": "Humphreys, R. M. and Davidson, K. 1979, ApJ 232, 409: no cool supergiant is brighter than about 6e5 Suns",
+     "doi": "10.1086/157301",
+     "where": "the upper limit of cool supergiants"
+    },
+    "explain": {
+     "curious": "Wolf-Rayet stars are the bare hot hearts of giants that blew themselves apart.",
+     "science": "Above the limit eruptions and winds shed the hydrogen envelope; the star's light climbs evenly in powers of ten, which dates the moment."
+    },
+    "examples": [
+     {
+      "tb": 5.0,
+      "te": 5.5,
+      "Lb": 400000.0,
+      "L": 800000.0,
+      "ts": 5.327675914306277,
+      "cool": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.even_climb",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "from",
+     "letter": "a"
+    },
+    {
+     "port": "to",
+     "letter": "b"
+    },
+    {
+     "port": "from_age",
+     "letter": "ta"
+    },
+    {
+     "port": "to_age",
+     "letter": "tb"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "value",
+     "letter": "y"
+    }
+   ],
+   "positive": [
+    {
+     "port": "from",
+     "says": "first value"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543. https://doi.org/10.1046/j.1365-8711.2000.03426.x"
+   ],
+   "shown": "y = a (b/a)^x",
+   "equation": {
+    "name": "A star's light or size part way between two stages",
+    "formula": "x = clamp((t - ta) / (tb - ta), 0, 1)\ny = a * (b / a) ^ x",
+    "inputs": {
+     "a": {
+      "kind": "star.stage_value",
+      "unit": "1",
+      "name": "the value at the first stage"
+     },
+     "b": {
+      "kind": "star.stage_value",
+      "unit": "1",
+      "name": "the value at the next stage"
+     },
+     "ta": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "the age at the first stage, in millions of years"
+     },
+     "tb": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "the age at the next stage, in millions of years"
+     },
+     "t": {
+      "kind": "disc.age",
+      "unit": "1",
+      "name": "the star’s age, in millions of years"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "star.stage_value",
+      "unit": "1",
+      "name": "the value at this age"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543",
+     "url": "https://doi.org/10.1046/j.1365-8711.2000.03426.x",
+     "where": "eqs. 26 and 27"
+    },
+    "explain": {
+     "curious": "A dying star changes faster and faster: each step multiplies.",
+     "science": "Between two stages the light and size change by equal factors in equal times."
+    },
+    "examples": [
+     {
+      "a": 2.0,
+      "b": 2000.0,
+      "ta": 1.0,
+      "tb": 2.0,
+      "t": 1.5,
+      "y": 63.245553203367585
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.helium_star_luminosity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "luminosity",
+     "letter": "L"
+    }
+   ],
+   "params": [
+    {
+     "param": "fit_n0",
+     "letter": "n0",
+     "default": 15262.0,
+     "range": [
+      1526.2,
+      152620.0
+     ],
+     "description": "a coefficient of the published fit, n0"
+    },
+    {
+     "param": "fit_n1",
+     "letter": "n1",
+     "default": 10.25,
+     "range": [
+      1.025,
+      102.5
+     ],
+     "description": "a coefficient of the published fit, n1"
+    },
+    {
+     "param": "fit_d1",
+     "letter": "d1",
+     "default": 29.54,
+     "range": [
+      2.9539999999999997,
+      295.4
+     ],
+     "description": "a coefficient of the published fit, d1"
+    },
+    {
+     "param": "fit_d2",
+     "letter": "d2",
+     "default": 7.5,
+     "range": [
+      0.75,
+      75.0
+     ],
+     "description": "a coefficient of the published fit, d2"
+    },
+    {
+     "param": "fit_d3",
+     "letter": "d3",
+     "default": 31.18,
+     "range": [
+      3.118,
+      311.8
+     ],
+     "description": "a coefficient of the published fit, d3"
+    },
+    {
+     "param": "fit_d4",
+     "letter": "d4",
+     "default": 0.0469,
+     "range": [
+      0.00469,
+      0.469
+     ],
+     "description": "a coefficient of the published fit, d4"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543. https://doi.org/10.1046/j.1365-8711.2000.03426.x"
+   ],
+   "shown": "L = 15262 M^10.25 / (M⁹ + 29.54 M^7.5 + 31.18 M⁶ + 0.0469)",
+   "equation": {
+    "name": "How bright a star's bare helium heart is",
+    "formula": "L = n0 * M ^ n1 / (M ^ 9 + d1 * M ^ d2 + d3 * M ^ 6 + d4)",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the helium star’s mass, in solar masses"
+     },
+     "n0": {
+      "kind": "model.helium_light_n0",
+      "unit": "1",
+      "name": "a coefficient of the published fit, n0"
+     },
+     "n1": {
+      "kind": "model.helium_light_n1",
+      "unit": "1",
+      "name": "a coefficient of the published fit, n1"
+     },
+     "d1": {
+      "kind": "model.helium_light_d1",
+      "unit": "1",
+      "name": "a coefficient of the published fit, d1"
+     },
+     "d2": {
+      "kind": "model.helium_light_d2",
+      "unit": "1",
+      "name": "a coefficient of the published fit, d2"
+     },
+     "d3": {
+      "kind": "model.helium_light_d3",
+      "unit": "1",
+      "name": "a coefficient of the published fit, d3"
+     },
+     "d4": {
+      "kind": "model.helium_light_d4",
+      "unit": "1",
+      "name": "a coefficient of the published fit, d4"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "star.luminosity_suns",
+      "unit": "1",
+      "name": "its light, in Suns"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543",
+     "url": "https://doi.org/10.1046/j.1365-8711.2000.03426.x",
+     "where": "eq. 77"
+    },
+    "explain": {
+     "curious": "Strip a giant to its heart and what is left is small, blue and fierce.",
+     "science": "A fit to models of helium stars as their helium catches."
+    },
+    "examples": [
+     {
+      "M": 5.0,
+      "L": 29322.312715241278
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.helium_star_radius",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "params": [
+    {
+     "param": "fit_n0",
+     "letter": "n0",
+     "default": 0.2391,
+     "range": [
+      0.02391,
+      2.391
+     ],
+     "description": "a coefficient of the published fit, n0"
+    },
+    {
+     "param": "fit_n1",
+     "letter": "n1",
+     "default": 4.6,
+     "range": [
+      0.45999999999999996,
+      46.0
+     ],
+     "description": "a coefficient of the published fit, n1"
+    },
+    {
+     "param": "fit_d1",
+     "letter": "d1",
+     "default": 0.162,
+     "range": [
+      0.0162,
+      1.62
+     ],
+     "description": "a coefficient of the published fit, d1"
+    },
+    {
+     "param": "fit_d2",
+     "letter": "d2",
+     "default": 0.0065,
+     "range": [
+      0.00065,
+      0.065
+     ],
+     "description": "a coefficient of the published fit, d2"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543. https://doi.org/10.1046/j.1365-8711.2000.03426.x"
+   ],
+   "shown": "R = 0.2391 M^4.6 / (M⁴ + 0.162 M³ + 0.0065)",
+   "equation": {
+    "name": "How big a star's bare helium heart is",
+    "formula": "R = n0 * M ^ n1 / (M ^ 4 + d1 * M ^ 3 + d2)",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the helium star’s mass, in solar masses"
+     },
+     "n0": {
+      "kind": "model.helium_size_n0",
+      "unit": "1",
+      "name": "a coefficient of the published fit, n0"
+     },
+     "n1": {
+      "kind": "model.helium_size_n1",
+      "unit": "1",
+      "name": "a coefficient of the published fit, n1"
+     },
+     "d1": {
+      "kind": "model.helium_size_d1",
+      "unit": "1",
+      "name": "a coefficient of the published fit, d1"
+     },
+     "d2": {
+      "kind": "model.helium_size_d2",
+      "unit": "1",
+      "name": "a coefficient of the published fit, d2"
+     }
+    },
+    "outputs": {
+     "R": {
+      "kind": "star.radius_suns",
+      "unit": "1",
+      "name": "its radius, in Suns"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543",
+     "url": "https://doi.org/10.1046/j.1365-8711.2000.03426.x",
+     "where": "eq. 78"
+    },
+    "explain": {
+     "curious": "A helium star five times the Sun's mass is smaller than the Sun.",
+     "science": "A fit to models of helium stars as their helium catches."
+    },
+    "examples": [
+     {
+      "M": 5.0,
+      "R": 0.6082879425012965
+     }
+    ]
+   }
   }
  ]
 }

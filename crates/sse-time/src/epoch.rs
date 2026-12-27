@@ -598,7 +598,7 @@ impl<'a> Ageing<'a> {
                         self.spec.name, l.remnant_mass, m0 - l.remnant_mass, m0, m0 / l.remnant_mass, r_max, sn.teff, sn.colour)),
                     Phase::WolfRayet => ("stripped", format!(
                         "{} has grown brighter than any cool supergiant can be ({:.0} times the Sun, the Humphreys-Davidson limit); eruptions and winds strip its hydrogen envelope and it burns on as a small, hot Wolf-Rayet star (Humphreys and Davidson 1979)",
-                        self.spec.name, sse_formation::lifeline::L_HD)),
+                        self.spec.name, sse_formation::lifeline::brightest_cool_star())),
                     _ => ("phase", format!("{} is now a {}", self.spec.name, sn.phase)),
                 };
                 let at = match ph {

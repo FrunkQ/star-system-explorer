@@ -1,0 +1,976 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.accrete",
+ "about": "The classic 1970 recipe for growing planets from a cloud, kept as it was (package RB6).",
+ "atoms": [
+  {
+   "id": "sse.accrete.dust_reach",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "reach",
+     "letter": "q"
+    }
+   ],
+   "references": [
+    "Dole, S. H. 1970, Icarus 13, 494: computer simulation of the formation of planetary systems. https://ui.adsabs.harvard.edu/abs/1970Icar...13..494D"
+   ],
+   "shown": "q = (m/(1+m))^¼",
+   "equation": {
+    "name": "How far a classic planet seed can reach for dust",
+    "formula": "q = (m / (1 + m)) ^ (1 / 4)",
+    "inputs": {
+     "m": {
+      "kind": "accrete.mass",
+      "unit": "1",
+      "name": "its mass, in solar masses"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "accrete.reach",
+      "unit": "1",
+      "name": "its reach, share of its distance"
+     }
+    },
+    "source": {
+     "text": "Dole, S. H. 1970, Icarus 13, 494: computer simulation of the formation of planetary systems",
+     "url": "https://ui.adsabs.harvard.edu/abs/1970Icar...13..494D",
+     "where": "the width of the swept band"
+    },
+    "explain": {
+     "curious": "This rule, from 1970, was one of the first to grow planets in a computer.",
+     "science": "Dole's fit to three-body paths: how close dust must pass to be caught."
+    },
+    "examples": [
+     {
+      "m": 1e-06,
+      "q": 0.031622768695994584
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.accrete.critical_mass",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "closest_approach",
+     "letter": "r"
+    },
+    {
+     "port": "host_luminosity",
+     "letter": "L"
+    },
+    {
+     "port": "coefficient",
+     "letter": "B"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    }
+   ],
+   "positive": [
+    {
+     "port": "closest_approach",
+     "says": "closest approach"
+    },
+    {
+     "port": "host_luminosity",
+     "says": "light"
+    }
+   ],
+   "references": [
+    "Dole, S. H. 1970, Icarus 13, 494: computer simulation of the formation of planetary systems. https://ui.adsabs.harvard.edu/abs/1970Icar...13..494D",
+    "Fogg, M. J. 1985, JBIS 38, 501: extra-solar planetary systems, a microcomputer simulation. https://ui.adsabs.harvard.edu/abs/1985JBIS...38..501F"
+   ],
+   "shown": "m_c = B (r_p √L)^(−¾)",
+   "equation": {
+    "name": "How heavy a classic seed must be to hold gas",
+    "formula": "m = B * (r * sqrt(L)) ^ (-3 / 4)",
+    "inputs": {
+     "r": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "its closest approach to the star, in astronomical units"
+     },
+     "L": {
+      "kind": "star.luminosity_suns",
+      "unit": "1",
+      "name": "the star’s light, in Suns"
+     },
+     "B": {
+      "kind": "accrete.mass",
+      "unit": "1",
+      "name": "the critical mass at 1 au of the Sun"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "accrete.mass",
+      "unit": "1",
+      "name": "the mass at which it starts to hold gas, in solar masses"
+     }
+    },
+    "source": {
+     "text": "Dole, S. H. 1970, Icarus 13, 494: computer simulation of the formation of planetary systems",
+     "url": "https://ui.adsabs.harvard.edu/abs/1970Icar...13..494D",
+     "where": "the critical mass; the light is Fogg 1985"
+    },
+    "explain": {
+     "curious": "Far from the star it is cold, gas is slow, and even a small seed can hold it.",
+     "science": "A body holds gas once its escape speed beats the gas's heat, which falls with distance."
+    },
+    "examples": [
+     {
+      "r": 5.2,
+      "L": 1.0,
+      "B": 1.2e-05,
+      "m": 3.484807063142535e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.accrete.dust_density",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "centre",
+     "letter": "A"
+    },
+    {
+     "port": "gas_ratio",
+     "letter": "K"
+    },
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "critical_mass",
+     "letter": "mc"
+    },
+    {
+     "port": "takes_gas",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "dust",
+     "letter": "d"
+    },
+    {
+     "port": "taken",
+     "letter": "r"
+    }
+   ],
+   "params": [
+    {
+     "param": "fall_off",
+     "letter": "al",
+     "default": 5.0,
+     "range": [
+      0.1,
+      50
+     ],
+     "description": "how fast the cloud thins"
+    },
+    {
+     "param": "fall_root",
+     "letter": "n",
+     "default": 3.0,
+     "range": [
+      1,
+      10
+     ],
+     "description": "the root of distance it thins with"
+    }
+   ],
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Dole, S. H. 1970, Icarus 13, 494: computer simulation of the formation of planetary systems. https://ui.adsabs.harvard.edu/abs/1970Icar...13..494D"
+   ],
+   "shown": "ρ = A e^(−5 a^⅓),  × K / (1 + √(m_c/m)(K−1)) with gas",
+   "equation": {
+    "name": "How thick the classic cloud is",
+    "formula": "d = A * exp(-al * a ^ (1 / n))\nr = if g > 0 then K * d / (1 + sqrt(mc / m) * (K - 1)) else d",
+    "inputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out, in astronomical units"
+     },
+     "A": {
+      "kind": "accrete.dust_density",
+      "unit": "1",
+      "name": "the dust at the centre"
+     },
+     "K": {
+      "kind": "accrete.gas_ratio",
+      "unit": "1",
+      "name": "gas and dust together over dust"
+     },
+     "m": {
+      "kind": "accrete.mass",
+      "unit": "1",
+      "name": "the body’s mass, in solar masses"
+     },
+     "mc": {
+      "kind": "accrete.mass",
+      "unit": "1",
+      "name": "the mass at which it starts to hold gas"
+     },
+     "g": {
+      "kind": "impact.yes_no",
+      "unit": "1",
+      "name": "one if it takes gas too"
+     },
+     "al": {
+      "kind": "model.fall_off",
+      "unit": "1",
+      "name": "how fast the cloud thins"
+     },
+     "n": {
+      "kind": "model.fall_root",
+      "unit": "1",
+      "name": "the root of distance it thins with"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "accrete.dust_density",
+      "unit": "1",
+      "name": "the dust there"
+     },
+     "r": {
+      "kind": "accrete.dust_density",
+      "unit": "1",
+      "name": "what the body can take there"
+     }
+    },
+    "source": {
+     "text": "Dole, S. H. 1970, Icarus 13, 494: computer simulation of the formation of planetary systems",
+     "url": "https://ui.adsabs.harvard.edu/abs/1970Icar...13..494D",
+     "where": "the cloud and the gas share"
+    },
+    "explain": {
+     "curious": "Dole chose this cloud because it grew systems like ours.",
+     "science": "The cloud thins as the exponential of the cube root of distance; past the critical mass a body takes gas as well, more the heavier it is."
+    },
+    "examples": [
+     {
+      "a": 5.2,
+      "A": 0.0015,
+      "K": 50.0,
+      "m": 0.0001,
+      "mc": 3.5e-06,
+      "g": 1.0,
+      "d": 2.594553465022319e-07,
+      "r": 1.2759604608020933e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.accrete.swept_mass",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "eccentricity",
+     "letter": "e"
+    },
+    {
+     "port": "reach",
+     "letter": "q"
+    },
+    {
+     "port": "density",
+     "letter": "r"
+    },
+    {
+     "port": "spread",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    }
+   ],
+   "params": [
+    {
+     "param": "volume_power",
+     "letter": "n",
+     "default": 3.0,
+     "range": [
+      1,
+      5
+     ],
+     "description": "the power of distance the lane's volume grows with"
+    }
+   ],
+   "references": [
+    "Dole, S. H. 1970, Icarus 13, 494: computer simulation of the formation of planetary systems. https://ui.adsabs.harvard.edu/abs/1970Icar...13..494D"
+   ],
+   "shown": "m = 8π a³ ρ q (e + q + W + W e q)/(1 − W²)",
+   "equation": {
+    "name": "How much a classic seed sweeps up, System Lab's way",
+    "formula": "f = 8 * pi * a ^ n * r * q / (1 - w * w)\nm = f * (e + q + w + w * e * q)",
+    "inputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out, in astronomical units"
+     },
+     "e": {
+      "kind": "orbit.eccentricity_plain",
+      "unit": "1",
+      "name": "how stretched its orbit is"
+     },
+     "q": {
+      "kind": "accrete.reach",
+      "unit": "1",
+      "name": "its reach, share of its distance"
+     },
+     "r": {
+      "kind": "accrete.dust_density",
+      "unit": "1",
+      "name": "what it can take there"
+     },
+     "w": {
+      "kind": "accrete.speed_spread",
+      "unit": "1",
+      "name": "how stretched the dust’s own orbits are"
+     },
+     "n": {
+      "kind": "model.volume_power",
+      "unit": "1",
+      "name": "the power of distance the lane's volume grows with"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "accrete.mass",
+      "unit": "1",
+      "name": "what it sweeps up, in solar masses"
+     }
+    },
+    "source": {
+     "text": "Dole, S. H. 1970, Icarus 13, 494: computer simulation of the formation of planetary systems",
+     "url": "https://ui.adsabs.harvard.edu/abs/1970Icar...13..494D",
+     "where": "the swept volume"
+    },
+    "explain": {
+     "curious": "Each seed clears a doughnut-shaped lane.",
+     "science": "The volume of the ring an eccentric orbit and its reach pass through, times the density."
+    },
+    "examples": [
+     {
+      "a": 5.2,
+      "e": 0.05,
+      "q": 0.03,
+      "r": 2.6e-07,
+      "w": 0.2,
+      "m": 8.04815548368116e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.accrete.lane_mass",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "distance",
+     "letter": "a"
+    },
+    {
+     "port": "eccentricity",
+     "letter": "e"
+    },
+    {
+     "port": "reach",
+     "letter": "q"
+    },
+    {
+     "port": "lane",
+     "letter": "b"
+    },
+    {
+     "port": "missing_outer",
+     "letter": "ti"
+    },
+    {
+     "port": "missing_inner",
+     "letter": "to"
+    },
+    {
+     "port": "density",
+     "letter": "r"
+    },
+    {
+     "port": "dust",
+     "letter": "p"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "dust_mass",
+     "letter": "d"
+    }
+   ],
+   "positive": [
+    {
+     "port": "lane",
+     "says": "lane"
+    }
+   ],
+   "references": [
+    "Fogg, M. J. 1985, JBIS 38, 501: extra-solar planetary systems, a microcomputer simulation. https://ui.adsabs.harvard.edu/abs/1985JBIS...38..501F"
+   ],
+   "shown": "m = 4π a² q (1 − e(t₁−t₂)/w) (w − t₁ − t₂) ρ",
+   "equation": {
+    "name": "How much a classic seed sweeps up from one band of dust",
+    "formula": "v = 4 * pi * a * a * q * (1 - e * (ti - to) / b) * (b - ti - to)\nm = v * r\nd = v * p",
+    "inputs": {
+     "a": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far out, in astronomical units"
+     },
+     "e": {
+      "kind": "orbit.eccentricity_plain",
+      "unit": "1",
+      "name": "how stretched its orbit is"
+     },
+     "q": {
+      "kind": "accrete.reach",
+      "unit": "1",
+      "name": "its reach, share of its distance"
+     },
+     "b": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the lane’s whole width"
+     },
+     "ti": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how much of its outer side lies past the band"
+     },
+     "to": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how much of its inner side does"
+     },
+     "r": {
+      "kind": "accrete.dust_density",
+      "unit": "1",
+      "name": "what it can take there"
+     },
+     "p": {
+      "kind": "accrete.dust_density",
+      "unit": "1",
+      "name": "the dust alone"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "accrete.mass",
+      "unit": "1",
+      "name": "what it takes from the band, in solar masses"
+     },
+     "d": {
+      "kind": "accrete.mass",
+      "unit": "1",
+      "name": "the dust alone"
+     }
+    },
+    "source": {
+     "text": "Fogg, M. J. 1985, JBIS 38, 501: extra-solar planetary systems, a microcomputer simulation",
+     "url": "https://ui.adsabs.harvard.edu/abs/1985JBIS...38..501F",
+     "where": "the overlap of the lane with a band"
+    },
+    "explain": {
+     "curious": "Where a lane has been swept already there is nothing left for the next seed.",
+     "science": "The lane's volume in proportion to how much of its width the band covers, leaning to the side where an eccentric body lingers."
+    },
+    "examples": [
+     {
+      "a": 5.2,
+      "e": 0.05,
+      "q": 0.03,
+      "b": 2.0,
+      "ti": 0.0,
+      "to": 0.5,
+      "r": 1e-06,
+      "p": 2.6e-07,
+      "m": 1.5481894260596644e-05,
+      "d": 4.025292507755128e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.accrete.seed_eccentricity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "draw",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "eccentricity",
+     "letter": "e"
+    }
+   ],
+   "params": [
+    {
+     "param": "power",
+     "letter": "k",
+     "default": 0.077,
+     "range": [
+      0.001,
+      1
+     ],
+     "description": "the power; smaller makes rounder orbits"
+    }
+   ],
+   "references": [
+    "Dole, S. H. 1970, Icarus 13, 494: computer simulation of the formation of planetary systems. https://ui.adsabs.harvard.edu/abs/1970Icar...13..494D"
+   ],
+   "shown": "e = 1 − u^0.077",
+   "equation": {
+    "name": "How stretched a classic seed's orbit starts",
+    "formula": "e = 1 - u ^ k",
+    "inputs": {
+     "u": {
+      "kind": "impact.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "k": {
+      "kind": "model.seed_eccentricity_power",
+      "unit": "1",
+      "name": "the power"
+     }
+    },
+    "outputs": {
+     "e": {
+      "kind": "orbit.eccentricity_plain",
+      "unit": "1",
+      "name": "how stretched its orbit is"
+     }
+    },
+    "source": {
+     "text": "Dole, S. H. 1970, Icarus 13, 494: computer simulation of the formation of planetary systems",
+     "url": "https://ui.adsabs.harvard.edu/abs/1970Icar...13..494D",
+     "where": "the draw of eccentricities"
+    },
+    "explain": {
+     "curious": "Most seeds start on nearly round paths; a few are thrown long.",
+     "science": "An even draw raised to a small power piles up near round orbits, as planets do."
+    },
+    "examples": [
+     {
+      "u": 0.5,
+      "e": 0.05197303487135463
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.accrete.cloud_of_star",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "metallicity",
+     "letter": "f"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "centre",
+     "letter": "A"
+    },
+    {
+     "port": "gas_ratio",
+     "letter": "K"
+    }
+   ],
+   "params": [
+    {
+     "param": "sun_dust",
+     "letter": "A0",
+     "default": 0.0015,
+     "range": [
+      1e-05,
+      0.1
+     ],
+     "description": "the dust at the centre of the Sun's cloud, solar masses per cubic au"
+    },
+    {
+     "param": "sun_gas_ratio",
+     "letter": "K0",
+     "default": 50.0,
+     "range": [
+      1,
+      1000
+     ],
+     "description": "gas and dust together over dust, for the Sun"
+    }
+   ],
+   "positive": [
+    {
+     "port": "host_mass",
+     "says": "host mass"
+    }
+   ],
+   "references": [
+    "Fogg, M. J. 1985, JBIS 38, 501: extra-solar planetary systems, a microcomputer simulation. https://ui.adsabs.harvard.edu/abs/1985JBIS...38..501F",
+    "Dole, S. H. 1970, Icarus 13, 494: computer simulation of the formation of planetary systems. https://ui.adsabs.harvard.edu/abs/1970Icar...13..494D"
+   ],
+   "shown": "A = 0.0015 √M 10^[Fe/H],  K = 50 / 10^[Fe/H]",
+   "equation": {
+    "name": "How thick a star's classic cloud is",
+    "formula": "z = 10 ^ f\nA = A0 * sqrt(M) * z\nK = K0 / z",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "f": {
+      "kind": "star.metallicity_dex",
+      "unit": "1",
+      "name": "iron against the Sun, a power of ten"
+     },
+     "A0": {
+      "kind": "model.sun_dust",
+      "unit": "1",
+      "name": "the dust at the centre of the Sun's cloud, solar masses per cubic au"
+     },
+     "K0": {
+      "kind": "model.sun_gas_ratio",
+      "unit": "1",
+      "name": "gas and dust together over dust, for the Sun"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "accrete.dust_density",
+      "unit": "1",
+      "name": "the dust at the centre"
+     },
+     "K": {
+      "kind": "accrete.gas_ratio",
+      "unit": "1",
+      "name": "gas and dust together over dust"
+     }
+    },
+    "source": {
+     "text": "Fogg, M. J. 1985, JBIS 38, 501: extra-solar planetary systems, a microcomputer simulation",
+     "url": "https://ui.adsabs.harvard.edu/abs/1985JBIS...38..501F",
+     "where": "the dust scales with the root of the star’s mass"
+    },
+    "explain": {
+     "curious": "More metal in the star means more dust to build with.",
+     "science": "Dust follows the metals the star was born with; the gas does not, so its ratio to dust falls."
+    },
+    "examples": [
+     {
+      "M": 1.0,
+      "f": 0.0,
+      "A": 0.0015,
+      "K": 50.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.accrete.run_length",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "host_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "time",
+     "letter": "t"
+    }
+   ],
+   "params": [
+    {
+     "param": "sun_life",
+     "letter": "l0",
+     "default": 10.0,
+     "range": [
+      1,
+      20
+     ],
+     "description": "the Sun's life, Gyr"
+    },
+    {
+     "param": "life_power",
+     "letter": "p",
+     "default": 2.5,
+     "range": [
+      0,
+      5
+     ],
+     "description": "how lives shorten with mass"
+    },
+    {
+     "param": "used_share",
+     "letter": "k",
+     "default": 0.9,
+     "range": [
+      0,
+      1
+     ],
+     "description": "the share of the life it may use"
+    },
+    {
+     "param": "longest",
+     "letter": "tm",
+     "default": 100000000.0,
+     "range": [
+      100000.0,
+      10000000000.0
+     ],
+     "description": "the longest it runs, years"
+    }
+   ],
+   "positive": [
+    {
+     "port": "host_mass",
+     "says": "host mass"
+    }
+   ],
+   "references": [
+    "Dole, S. H. 1970, Icarus 13, 494: computer simulation of the formation of planetary systems. https://ui.adsabs.harvard.edu/abs/1970Icar...13..494D"
+   ],
+   "shown": "t = min(0.9 × 10 Gyr M^−2.5, 100 Myr)",
+   "equation": {
+    "name": "How long the classic recipe is given",
+    "formula": "l = l0 / M ^ p * 10 ^ 9\nt = min(l * k, tm)",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "l0": {
+      "kind": "model.classic_sun_life",
+      "unit": "1",
+      "name": "the Sun's life, Gyr"
+     },
+     "p": {
+      "kind": "model.life_power",
+      "unit": "1",
+      "name": "how lives shorten with mass"
+     },
+     "k": {
+      "kind": "model.used_share",
+      "unit": "1",
+      "name": "the share of the life it may use"
+     },
+     "tm": {
+      "kind": "model.longest",
+      "unit": "1",
+      "name": "the longest it runs, years"
+     }
+    },
+    "outputs": {
+     "t": {
+      "kind": "growth.step_years",
+      "unit": "1",
+      "name": "how long it runs, in years"
+     }
+    },
+    "source": {
+     "text": "Dole, S. H. 1970, Icarus 13, 494: computer simulation of the formation of planetary systems",
+     "url": "https://ui.adsabs.harvard.edu/abs/1970Icar...13..494D",
+     "where": "not given there: System Lab’s choice"
+    },
+    "explain": {
+     "curious": "Big stars burn out before slow planets can finish.",
+     "science": "A star's life goes as its fuel over its light, about M^−2.5."
+    },
+    "examples": [
+     {
+      "M": 1.0,
+      "t": 100000000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.accrete.cloud_size",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "host_mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "inner",
+     "letter": "i"
+    },
+    {
+     "port": "outer",
+     "letter": "o"
+    },
+    {
+     "port": "cloud",
+     "letter": "c"
+    }
+   ],
+   "params": [
+    {
+     "param": "sun_inner",
+     "letter": "i0",
+     "default": 0.3,
+     "range": [
+      0.01,
+      5
+     ],
+     "description": "the closest seed round the Sun, au"
+    },
+    {
+     "param": "sun_outer",
+     "letter": "o0",
+     "default": 50.0,
+     "range": [
+      5,
+      500
+     ],
+     "description": "the farthest seed round the Sun, au"
+    },
+    {
+     "param": "sun_cloud",
+     "letter": "c0",
+     "default": 200.0,
+     "range": [
+      10,
+      2000
+     ],
+     "description": "the Sun's cloud, au"
+    }
+   ],
+   "references": [
+    "Fogg, M. J. 1985, JBIS 38, 501: extra-solar planetary systems, a microcomputer simulation. https://ui.adsabs.harvard.edu/abs/1985JBIS...38..501F"
+   ],
+   "shown": "0.3 to 50 au × ∛M, in a cloud of 200 au × ∛M",
+   "equation": {
+    "name": "How far a star's classic cloud and its seeds reach",
+    "formula": "s = cbrt(M)\ni = i0 * s\no = o0 * s\nc = c0 * s",
+    "inputs": {
+     "M": {
+      "kind": "star.mass_msun",
+      "unit": "1",
+      "name": "the mass of the star or stars it goes round, in solar masses"
+     },
+     "i0": {
+      "kind": "model.classic_inner",
+      "unit": "1",
+      "name": "the closest seed round the Sun, au"
+     },
+     "o0": {
+      "kind": "model.classic_outer",
+      "unit": "1",
+      "name": "the farthest seed round the Sun, au"
+     },
+     "c0": {
+      "kind": "model.classic_cloud",
+      "unit": "1",
+      "name": "the Sun's cloud, au"
+     }
+    },
+    "outputs": {
+     "i": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the closest a seed starts, in astronomical units"
+     },
+     "o": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "the farthest, in astronomical units"
+     },
+     "c": {
+      "kind": "orbit.separation_au",
+      "unit": "1",
+      "name": "how far the dust reaches, in astronomical units"
+     }
+    },
+    "source": {
+     "text": "Fogg, M. J. 1985, JBIS 38, 501: extra-solar planetary systems, a microcomputer simulation",
+     "url": "https://ui.adsabs.harvard.edu/abs/1985JBIS...38..501F",
+     "where": "the ranges scale with the cube root of the star’s mass"
+    },
+    "explain": {
+     "curious": "Heavier stars get wider clouds to build in.",
+     "science": "Bounds keep the same share of the star's gravitational reach, which grows as the cube root of its mass."
+    },
+    "examples": [
+     {
+      "M": 1.0,
+      "i": 0.3,
+      "o": 50.0,
+      "c": 200.0
+     }
+    ]
+   }
+  }
+ ]
+}
