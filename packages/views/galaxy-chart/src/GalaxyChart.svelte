@@ -16,7 +16,7 @@
   import { CompositeStack, InfoPanel, onPhone } from "../../../chart-grammar/src/index.ts";
   import { GALAXY_CONTROLS } from "./controls.ts";
   import { markStrengthAt, MOTION, TAILS, tailsShow, tornPaths, tornStars } from "../../../renderer/src/index.ts";
-  import { PRESENT_S, constant, type GalaxyMotion, type GalaxySpin, type GalaxyTails, spinWords, discNames, frameDate, partShows, pictureTime, type FrameMark, announcePlace, canNameGalaxy, cellHalo, galaxyLabel, nameGalaxy, type GalaxyNames, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
+  import { PRESENT_S, constant, type GalaxyMotion, type GalaxySpin, type GalaxyTails, spinWords, sayNumber, discNames, frameDate, partShows, pictureTime, type FrameMark, announcePlace, canNameGalaxy, cellHalo, galaxyLabel, nameGalaxy, type GalaxyNames, leadingArmWords, LEADING_ARM_SEEN, GROUP_WORDS, LAYER_WORDS, MORPHOLOGY_WORDS, NAMED_HALOES, armPath, cosmicAxis, DEFAULT_VIEW, dex, hudOn, TELESCOPE_LENS, viewOptions, editWords, toggleRemoval, commitEdit, deskTries, exposureScale, type CameraMetered, GALAXY_EDITS, discFrame, epochTicks, greenAt, logCurve, ringAt, ringShades, sci, timesSun, type GalaxyChart, type GalaxyEdit, type GalaxyMark, type Group, type Json, type RingLayer, type SystemScene, type ViewContext, type ViewPort } from "../../../ui-contract/src/index.ts";
 
   let { ctx, params, onport }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json>; onport?: (p: ViewPort | null) => void } = $props();
   // The one set of view controls (V9t): Chart is the face-on diagram below; 3D and True turn the disc (Galaxy3D).
@@ -537,7 +537,7 @@
             <div class="row"><span>Thick disc (stars heated by the collisions)</span><span class="v">{sci(a.thick_disc_msun)} M☉</span></div>
             {#if a.biggest}<div class="row" data-biggest><span>Gave the most</span><span class="v" title={a.biggest}>{shortAddress(a.biggest)} · {(a.biggest_share * 100).toFixed(0)}% of the stars not born here</span></div>{/if}
             {#if turns}
-              <div class="row" data-turning><span>Angular momentum (how much it turns)</span><span class="v" title="Added up from every galaxy and gas cloud that fell in: what their orbits lose, this galaxy's halo gains{turns.halo === null ? "" : `. The halo's spin is ${turns.halo.toFixed(3)}; simulated haloes are mostly 0.02 to 0.06 (Bullock et al. 2001)`}">{turns.where}</span></div>
+              <div class="row" data-turning><span>Angular momentum (how much it turns)</span><span class="v" title="Added up from every galaxy and gas cloud that fell in: what their orbits lose, this galaxy's halo gains{turns.halo === null ? "" : `. The halo's spin is ${sayNumber(turns.halo, 2)}; simulated haloes are mostly 0.02 to 0.06 (Bullock et al. 2001)`}">{turns.where}</span></div>
               {#if turns.leans}<div class="row" data-leans><span>Its disc turns</span><span class="v">{turns.leans}</span></div>{/if}
             {/if}
             {#if lead}
