@@ -358,5 +358,45 @@ the hot gas on their way back. A factor of 5/3 on the hot gas. No inward drift.
   to the edge of the stars, and parts widen past four scale lengths: under a second.
 - `sse.galaxy.splash` was looked up once a session, so an edit to it never reached a galaxy.
 
+## AM2b: hot gas between the winds and the disc (own core move, epoch raised)
+Medium and big discs were 0.6 to 0.85 of their measured turning. Two causes, both the same mistake: gas skipped the hot halo.
+
+- **Wind gas joins the hot gas first.** It fell back where it left, with the slow turning it had in the middle. Now it goes out,
+  mixes, and cools again with the hot gas's turning (Grand 2019, Brook 2012 and Christensen 2016 find the same in simulations).
+- **Cooling gas keeps 0.4 of its turning** (`cooled_turning`, Stevens et al. 2017, DeFelippis et al. 2017). The rest stays hot.
+- **Landing gas lags the disc by 0.24** (`lands_among`, Hodges-Kluck et al. 2016) and so drags the disc's gas inwards
+  (`inward_flow`, Pezzulli and Fraternali 2016). This replaces a drift of 1 km/s set by hand.
+- **Winds' metals mix into all the hot gas.** What flows in is richer than that mean, 3 times in small halos and 1.5 in big ones
+  (`inflow_enrichment`, Oren et al. 2026). Without it small galaxies came out three times too poor in metals.
+
+`am2_report`, middle of 20, over measured, before and after:
+
+| | 1e11 | 2e11 | 1e12 | 3e12 M☉ |
+|---|---|---|---|---|
+| Disc stars, by the disc's size | 1.26 to 1.28 | 0.79 to 0.99 | 0.68 to 0.81 | 0.85 to 0.99 |
+| Disc stars, by the books | 1.58 to 1.29 | 0.99 to 0.95 | 0.60 to 0.68 | 0.84 to 0.73 |
+| Stars and gas together | 2.7 to 2.0 | 1.6 to 1.4 | 0.94 to 0.82 | 1.16 to 0.87 |
+
+The fixed Milky Way: disc 2.36 kpc, 2.99e10 M☉ of stars, 5.6e9 of gas, 2.6 M☉ a year. Metals thin outwards by 0.031 to 0.036 dex
+a kpc on ten galaxies.
+
+**Known misses, let through by Alex on 27 Dec 2026** (fudge row `AM2-late-iron`): iron at the Sun's birth is 0.23 dex short (check
+0.20 to 0.25), and the first band for complex life comes 4.5 billion years ago, not 5. He also let oxygen against iron near the
+Sun rise by up to 0.02 early on (ours 0.015): wind gas from older inner stars seeds the place before its own stars form.
+
+**Why the iron is short.** Too few stars, not late ones: 41% are made by 8 billion years ago, whatever is tried. Wind gas comes back
+on a time of 60 billion years here; Henriques et al. 2013 have 18, and Henriques et al. 2015 have 30.
+
+| Return time | Milky Way stars | Iron at the Sun's birth | Stars a year | Small galaxies' stars |
+|---|---|---|---|---|
+| 60 (kept) | 2.99e10 | -0.22 | 2.6 | inside the checks |
+| 30 | 4.08e10 | -0.11 | not kept | 2.7 times too many at 10^11.5 |
+| 18 | 4.91e10 | -0.02 | 3.1 | 2.7 times too many at 1e11 |
+
+So the return time cannot be put right alone. The published law parts wind gas in two, one that only warms and one that leaves;
+ours sends it all out. That law is the next package, and both checks go back with it.
+
+**The tails' sample** was picked again by its own written rule (the six longest tails): `t11` is now `t130`, `t34` is `t47`.
+
 ## Found on the way, owed
 - Nothing left from AM2 but the faults above.

@@ -196,8 +196,11 @@ pub struct Galaxy {
     /// that is earlier wind material falling back (enriched).
     pub inflow: Vec<f64>,
     pub returned: Vec<f64>,
+    /// Hot gas round the galaxy in each step, before any of it cools.
+    #[serde(default, skip_serializing)]
+    pub hot_gas: Vec<f64>,
     /// AM2: how wide the disc is (scale length, kpc) that each step's new gas
-    /// lands in (what falls back goes where it left); and the rings' unit of length, which is
+    /// lands in; and the rings' unit of length, which is
     /// the halo's and so no edit's.
     #[serde(default, skip_serializing)]
     pub landed_kpc: Vec<f64>,
@@ -378,13 +381,17 @@ pub fn evolve_feeding(
     let dt = p.step_myr / 1000.0;
     let n = m::floor((now - t0) / dt) as u32;
     let fb = c.p.omega_b / c.p.omega_m;
+    let loose = feed.map_or(1.0, |(_, arrivals)| crate::feed::loose_share(arrivals));
     let (mut gas, mut stars, mut bulge, mut metals, mut bh) =
         (0.0_f64, 0.0_f64, 0.0_f64, 0.0_f64, p.seed_black_hole);
     let (mut ejected, mut ejected_metals) = (0.0_f64, 0.0_f64);
     let mut lie = crate::landing::Gas::new();
+    let laws = crate::landing::Laws::held();
     // The hot gas of a galaxy grown on its own, and all that ever came in.
     let mut warm = crate::landing::Left::default();
     let mut warm_seen = crate::landing::Left::default();
+    let (mut halo_gas, mut halo_metals) = (fb * loose * halo.mass_at(p.z_start), 0.0);
+    let mut hot_gas = vec![];
     let mut history = vec![];
     let mut arm_discs = vec![];
     let mut inflow_steps = vec![];
@@ -417,7 +424,6 @@ pub fn evolve_feeding(
     });
     // AM1: what moved where, for the galaxy's own books (`turning`).
     let mut moves = feed.is_some().then(crate::turning::Moves::default);
-    let loose = feed.map_or(1.0, |(_, arrivals)| crate::feed::loose_share(arrivals));
     let mut next_merger = 0;
     let mut bursts: Vec<(f64, f64)> = edits
         .iter()
@@ -458,7 +464,7 @@ pub fn evolve_feeding(
                     msun: fb * loose * mh,
                     turn: whole,
                 };
-                warm.turn / warm.msun.max(1.0e-30)
+                laws.cools(warm.turn / warm.msun.max(1.0e-30))
             }
         };
         let hot = 1.0 / (1.0 + m::pow(mh / p.hot_mass, p.hot_slope));
@@ -486,15 +492,25 @@ pub fn evolve_feeding(
         };
         ejected -= back;
         ejected_metals -= back_metals;
-        metals += back_metals;
+        // What the winds threw out mixes into all the hot gas, metals and
+        // all, before any of it cools again.
         let brought = feeding.as_mut().map_or(0.0, |f| f.brought(t + dt));
         let inflow = (fb * loose * dmh + brought) * eps + back;
-        let cooled = (fb * loose * dmh * eps).min(warm.msun);
+        halo_gas += fb * loose * dmh + brought + back;
+        halo_metals += back_metals;
+        hot_gas.push(halo_gas);
+        let cools = (inflow / halo_gas.max(1.0e-30) * laws.richer(mh)).min(1.0);
+        metals += halo_metals * cools;
+        halo_metals -= halo_metals * cools;
+        halo_gas -= inflow;
+        let joins = lie.gives_back(back);
+        warm.turn += joins.turn;
+        warm.msun += joins.msun;
+        let cooled = (fb * loose * dmh * eps + back).min(warm.msun);
         warm.turn -= cooled * each;
         warm.msun -= cooled;
         let eta = p.eta(v_c, z);
-        lie.land(inflow - back, each);
-        lie.fall_back(back);
+        lie.land(inflow, each);
         let whole = lie.turn() / lie.total().max(1.0e-30);
         let [made, blown] = lie.form(p, eta, v_c, r_vir, dt * 1.0e9);
         let formed = made.msun;
@@ -531,7 +547,7 @@ pub fn evolve_feeding(
             use crate::turning::Way::*;
             mv.add(FallsBack, back);
             mv.add(Loose, loose * dmh);
-            mv.add(Cools, inflow - back);
+            mv.add(Cools, inflow);
             mv.from_disc(Forms, (1.0 - p.return_fraction) * formed, over(made));
             mv.from_disc(Blown, blown.msun, over(blown));
             if settled.msun > 0.0 {
@@ -682,11 +698,7 @@ pub fn evolve_feeding(
     );
     let rotation = crate::structure::curve_table(&structure);
     let v_max = rotation.iter().map(|e| e.1).fold(0.0, f64::max);
-    let firm = crate::landing::Laws::held().steadiness(
-        v_max,
-        disc_mass.max(1.0),
-        now_state.disc_kpc.max(1.0e-3),
-    );
+    let firm = laws.steadiness(v_max, disc_mass.max(1.0), now_state.disc_kpc.max(1.0e-3));
     let barred = firm < p.bar_threshold;
     let morphology = classify(&now_state, barred);
     Galaxy {
@@ -698,6 +710,7 @@ pub fn evolve_feeding(
         active_nuclei: agn,
         inflow: inflow_steps,
         returned: returned_steps,
+        hot_gas,
         landed_kpc: landed,
         ring_unit_kpc: ring_unit,
         step_gyr: dt,
