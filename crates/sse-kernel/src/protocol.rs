@@ -4356,6 +4356,13 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         fill: Option<String>,
+        /// What its dishes are for (BM7), ids of the rules' `radio.links`: who
+        /// it talks to and what it listens for. The answer's `links` say how
+        /// many dishes each takes and how wide; one whose distance is a share
+        /// of the world's own from its star needs the `world`.
+        #[serde(default)]
+        #[ts(optional, as = "Option<Vec<String>>")]
+        links: Vec<String>,
     },
     /// V8 flight log: write one entry of a construct's log on the record,
     /// written at `at_s` (the campaign clock). Give one of `piece` (sse-nav

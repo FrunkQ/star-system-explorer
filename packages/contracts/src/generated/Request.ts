@@ -537,7 +537,14 @@ aloft_bar?: number,
  * What its envelope is filled with, one of the rules' `float.fills`;
  * left out, the first that lifts enough.
  */
-fill?: string, } | { "op": "log_flight", construct: string, piece?: unknown, event?: unknown, name?: string, about?: string, withdraw?: string, writer?: string, reason?: string, at_s: bigint, } | { "op": "flight_log", construct: string, at_s?: bigint, where_at?: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "solve_flight", piece: unknown, accel_g?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_track", construct: string, at_s: bigint, from_s?: bigint, to_s?: bigint, all?: boolean, points?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "can_fly", ship: unknown, from: string, stops: Array<{ to: string, aim?: "hold" | "dock" | "land" | "fly_past" }>, cargo_t?: number, depart_s?: number, 
+fill?: string, 
+/**
+ * What its dishes are for (BM7), ids of the rules' `radio.links`: who
+ * it talks to and what it listens for. The answer's `links` say how
+ * many dishes each takes and how wide; one whose distance is a share
+ * of the world's own from its star needs the `world`.
+ */
+links?: Array<string>, } | { "op": "log_flight", construct: string, piece?: unknown, event?: unknown, name?: string, about?: string, withdraw?: string, writer?: string, reason?: string, at_s: bigint, } | { "op": "flight_log", construct: string, at_s?: bigint, where_at?: bigint, fixture?: string, nav?: unknown, system?: string, } | { "op": "solve_flight", piece: unknown, accel_g?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "flight_track", construct: string, at_s: bigint, from_s?: bigint, to_s?: bigint, all?: boolean, points?: number, fixture?: string, nav?: unknown, system?: string, } | { "op": "can_fly", ship: unknown, from: string, stops: Array<{ to: string, aim?: "hold" | "dock" | "land" | "fly_past" }>, cargo_t?: number, depart_s?: number, 
 /**
  * The longest each stop may wait for its window, days (default: the
  * pack's in-system window). A shorter wait is a narrower, quicker search.

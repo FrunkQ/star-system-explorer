@@ -567,6 +567,126 @@
           "why": "an upright wall's drag; about the push of a 50 m/s gust in air of 1.2 kg/m3",
           "src": "authored"
         },
+        "radio": {
+          "about": "BM7: who a base talks to and what it listens for. Each link is a job: the dish and link blocks (sse.ship.dish_gain, sse.ship.link_rate) say how wide a dish it takes from how far off the other end is and how much must get through. A purpose lists its links and its aerials; one that lists none has the usual ones.",
+          "aperture_efficiency": 0.55,
+          "bit_energy_ratio": 2.0,
+          "usual": [
+            "orbit",
+            "system"
+          ],
+          "aerials": [
+            {
+              "part": "aerial-mast",
+              "people_each": 60,
+              "most": 3
+            },
+            {
+              "part": "aerial-panels",
+              "people_each": 40,
+              "most": 3
+            }
+          ],
+          "links": [
+            {
+              "id": "orbit",
+              "says": "ships and satellites overhead",
+              "wavelength_m": 0.036,
+              "distance_m": 40000000.0,
+              "send_w": 10,
+              "far_gain": 100,
+              "noise_k": 150,
+              "bits_s": 1000000.0,
+              "bits_s_person": 4000000.0,
+              "at_once": 1,
+              "least_dish_m": 1.6,
+              "most_dish_m": 9,
+              "most": 6,
+              "why": "X band, 8.4 GHz, to a craft's half-metre dish as far up as Earth's stationary orbit; a few calls and pictures at a time for everyone"
+            },
+            {
+              "id": "system",
+              "says": "the rest of its system",
+              "wavelength_m": 0.0094,
+              "star_distances": 2,
+              "send_w": 100,
+              "far_gain": 70000000.0,
+              "noise_k": 60,
+              "bits_s": 1000000.0,
+              "bits_s_person": 2000000.0,
+              "at_once": 1,
+              "least_dish_m": 3,
+              "most_dish_m": 18,
+              "most": 6,
+              "why": "Ka band, 32 GHz, to a 34 m dish on the far side of the star; a film's worth of data a person at once"
+            },
+            {
+              "id": "instruments",
+              "says": "home, sending all that its instruments see",
+              "wavelength_m": 0.0094,
+              "star_distances": 2,
+              "send_w": 200,
+              "far_gain": 70000000.0,
+              "noise_k": 60,
+              "bits_s": 1000000000.0,
+              "bits_s_person": 1000000.0,
+              "at_once": 1,
+              "least_dish_m": 5,
+              "most_dish_m": 18,
+              "most": 4,
+              "why": "Ka band again, for a survey's worth of pictures as they are taken"
+            },
+            {
+              "id": "probes",
+              "says": "faint old probes at the edge of its system",
+              "listens": true,
+              "wavelength_m": 0.036,
+              "distance_m": 4500000000000.0,
+              "send_w": 20,
+              "far_gain": 40000.0,
+              "noise_k": 20,
+              "bits_s": 1000,
+              "at_once": 3,
+              "least_dish_m": 6,
+              "most_dish_m": 12,
+              "most": 9,
+              "why": "three probes at once, each with a 20 W transmitter and a dish of about 3 m, thirty times as far off as Earth is from the Sun; a cooled receiver"
+            },
+            {
+              "id": "overhead",
+              "says": "small radios aboard anything that passes",
+              "listens": true,
+              "wavelength_m": 0.2,
+              "distance_m": 100000000.0,
+              "send_w": 0.1,
+              "far_gain": 1,
+              "noise_k": 60,
+              "bits_s": 10000,
+              "at_once": 8,
+              "least_dish_m": 4,
+              "most_dish_m": 14,
+              "most": 8,
+              "why": "L band, 1.5 GHz: a hand radio's stray tenth of a watt, clear enough to follow the words, eight ships at once"
+            },
+            {
+              "id": "traffic",
+              "says": "ships' own radio anywhere across its system",
+              "listens": true,
+              "wavelength_m": 0.036,
+              "star_distances": 2,
+              "send_w": 20,
+              "far_gain": 1,
+              "noise_k": 20,
+              "bits_s": 10,
+              "at_once": 1,
+              "least_dish_m": 9,
+              "most_dish_m": 12,
+              "most": 24,
+              "why": "a 20 W radio that points nowhere, on the far side of the star: enough to know it is there, how it moves and whose it is, not to hear what it says"
+            }
+          ],
+          "src": "authored"
+        },
         "rooms": [
           {
             "id": "command",
@@ -779,6 +899,29 @@
             "rooms": {
               "lab": 12
             },
+            "links": [
+              "orbit",
+              "system",
+              "instruments",
+              "probes"
+            ],
+            "aerials": [
+              {
+                "part": "aerial-mast",
+                "people_each": 15,
+                "most": 4
+              },
+              {
+                "part": "aerial-panels",
+                "people_each": 20,
+                "most": 4
+              },
+              {
+                "part": "aerial-radome",
+                "people_each": 15,
+                "most": 3
+              }
+            ],
             "sites": [
               "volcano",
               "patera",
@@ -1050,6 +1193,57 @@
               "mensa",
               "rupes",
               "scopulus"
+            ]
+          },
+          {
+            "id": "surveillance",
+            "name": "Listening post",
+            "ships_fuelled": 0.1,
+            "about": "A few people and a field of dishes that hears everything for a long way round",
+            "rooms": {
+              "comms": 8,
+              "command": 30
+            },
+            "links": [
+              "orbit",
+              "system",
+              "overhead",
+              "traffic"
+            ],
+            "aerials": [
+              {
+                "part": "aerial-mast",
+                "people_each": 2,
+                "least": 4,
+                "most": 10
+              },
+              {
+                "part": "aerial-panels",
+                "people_each": 3,
+                "least": 3,
+                "most": 8
+              },
+              {
+                "part": "aerial-radome",
+                "people_each": 4,
+                "least": 3,
+                "most": 6
+              }
+            ],
+            "kit": [
+              "watch"
+            ],
+            "sites": [
+              "peak",
+              "mountain",
+              "mons",
+              "ridge",
+              "dorsum",
+              "mensa",
+              "tholus",
+              "rupes",
+              "scopulus",
+              "planum"
             ]
           },
           {

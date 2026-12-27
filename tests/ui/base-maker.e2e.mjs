@@ -72,6 +72,13 @@ try {
   await maker.locator("[data-base-purpose]").selectOption("mining");
   await gm.waitForFunction(() => /\bore\b/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
   await shot(gm, "1c-a-mine");
+  // A listening post: a few people and more dishes than anything else there, and it says what each lot is for.
+  await maker.locator("[data-base-purpose]").selectOption("surveillance");
+  await gm.waitForFunction(() => /\d+ dishes, each [^.]* listen for/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
+  assert.match(await maker.locator("[data-base-why]").innerText(), /talks? to ships and satellites overhead/);
+  await shot(gm, "1e-a-listening-post");
+  await maker.locator("[data-base-purpose]").selectOption("mining");
+  await gm.waitForFunction(() => /\bore\b/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });
   // The same mine strapped round a small asteroid in orbit, then back on the ground.
   await maker.locator("[data-base-rock]").click();
   await gm.waitForFunction(() => /wrapped round a rock/i.test(document.querySelector("[data-base-why]")?.textContent ?? ""), undefined, { timeout: 60000 });

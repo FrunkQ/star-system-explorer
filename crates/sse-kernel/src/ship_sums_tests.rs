@@ -1134,3 +1134,38 @@ fn settings_are_read_from_the_packs_in_force() {
     let r = ask(&mut k, q);
     assert_eq!(r["settings"]["base_design"], own, "{r}");
 }
+
+/// BM7: a base's dishes answer to who it talks to, what it listens for and how
+/// far off they are.
+#[test]
+fn a_bases_dishes_answer_to_what_they_must_reach() {
+    let mut k = kernel();
+    let mut dishes = |people: f64, ids: &[&str]| {
+        let r = ask(
+            &mut k,
+            json!({"op": "base_sums", "population": people, "links": ids}),
+        );
+        assert_eq!(r["type"], "base_sums_are", "{r}");
+        r["sums"]["links"].as_array().unwrap().clone()
+    };
+    let f = |s: &serde_json::Value, k: &str| s[k].as_f64().unwrap();
+    // 10 W to a dish of gain 100 forty thousand km up, at 3.6 cm: with
+    // 49 Mbit/s for twelve people wanted, 3.0 m does it.
+    let few = dishes(12.0, &["orbit"]);
+    assert_eq!(few.len(), 1);
+    assert_eq!(few[0]["count"], 1);
+    assert!((f(&few[0], "dish_m") - 3.0).abs() < 0.1, "{few:?}");
+    assert!(f(&few[0], "carries_bits_s") >= f(&few[0], "bits_s"));
+    // More people, more to say.
+    let many = dishes(200.0, &["orbit"]);
+    assert!(f(&many[0], "count") * f(&many[0], "dish_m") * f(&many[0], "dish_m") > 9.0 * 9.0);
+    // Listening for hand radios on eight ships at once takes eight dishes, and
+    // no more people make the ships' radios stronger.
+    let spy = dishes(12.0, &["overhead"]);
+    assert_eq!(spy[0]["count"], 8);
+    assert_eq!(spy, dishes(200.0, &["overhead"]));
+    // How far off the rest of a system is comes from its world, so with none
+    // said nothing is guessed; and a base asked for no dishes has none.
+    assert!(dishes(12.0, &["system", "traffic"]).is_empty());
+    assert!(dishes(12.0, &[]).is_empty());
+}
