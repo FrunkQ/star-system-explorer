@@ -452,7 +452,7 @@ def crews(by_name):
     up, down = away.events[1]["at_s"], next(e["at_s"] for e in away.events if e["kind"] == "landing")
     for i in range(12):
         k = f"STM-first-{i + 1}"
-        people.append({"id": k, "name": f"First crew, seat {i + 1} (not chosen yet)", "being": "human"})
+        people.append({"id": k, "name": f"First crew, seat {i + 1:02d} (not chosen yet)", "being": "human"})
         go(k, [(first, up, down, "crew"), (base, down, "2033-01-27 09:00", "first at Mars")] + [(first, "2033-01-27 09:00", "2033-09-02 15:00", "going home")] if i < 8 else [(first, up, down, "crew"), (base, down, None, "first at Mars, stayed on")])
     for s in (26, 27):
         name = f"Mars ship {s} (crew)"
@@ -460,7 +460,7 @@ def crews(by_name):
         up, down = c.events[1]["at_s"], next(e["at_s"] for e in c.events if e["kind"] == "landing")
         for i in range(24):
             k = f"STM-{s}-{i + 1}"
-            people.append({"id": k, "name": f"Ship {s}, seat {i + 1} (not chosen yet)", "being": "human"})
+            people.append({"id": k, "name": f"Ship {s}, seat {i + 1:02d} (not chosen yet)", "being": "human"})
             go(k, [(name, up, down, "crew"), (base, down, None, "settler")])
     aboard.sort(key=lambda x: (x["from_s"], x["person"]))
     return people, aboard
