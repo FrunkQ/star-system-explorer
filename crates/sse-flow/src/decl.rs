@@ -136,6 +136,9 @@ impl fmt::Display for AtomError {
     }
 }
 
+/// A block with some inputs fixed ([`Atom::fixed`]).
+pub type FixedAtom = Box<dyn Fn(&[f64], &mut [f64]) -> Option<()> + Send + Sync>;
+
 /// A compiled, tested operator. Inputs, params and outputs are SI values in
 /// the order of the declaration.
 pub trait Atom: Send + Sync {
@@ -157,6 +160,15 @@ pub trait Atom: Send + Sync {
         }
         out.copy_from_slice(&v);
         Ok(())
+    }
+    /// This block with some inputs fixed (`Some`, by port), for a loop that
+    /// changes only the others: what depends on the fixed ones alone is worked
+    /// out once. It takes every input still and answers the same bits as
+    /// [`Atom::eval_into`], or `None` where that is to be asked instead (to
+    /// word a refusal). `None` here when the block has no such form.
+    fn fixed(&self, inputs: &[Option<f64>], params: &[f64]) -> Option<FixedAtom> {
+        let _ = (inputs, params);
+        None
     }
     /// The first output at many places, one per place of `out`: each input is
     /// a list with a number per place, or one number for them all. The same
