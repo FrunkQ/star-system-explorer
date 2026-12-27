@@ -38,7 +38,7 @@ try {
   const address = `${decodeURIComponent(page.url()).match(/u:[^/]+\/sys:[\w@-]+/)?.[0]}/body:jupiter`;
   const drive = (c, a) => page.evaluate(([x, y]) => globalThis.sse.drive(x, y), [c, a]);
   await chooseDesk(page, "Edit");
-  for (const [design, name] of [["fan.mothership-ships.metamorphosis", "Long Haul"], ["kittiwake", "Drop One"]]) {
+  for (const [design, name] of [["fan.mothership-ships.metamorphosis", "Long Haul"], ["sse.starship-parts.dunlin", "Drop One"]]) {
     assert.equal((await drive("add_construct", { at: address })).status, "done");
     const form = page.locator("[data-add-construct]");
     await form.locator(`[data-construct-design$="${design}"]`).click({ timeout: 60000 });
