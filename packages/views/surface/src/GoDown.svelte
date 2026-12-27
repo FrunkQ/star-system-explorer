@@ -9,13 +9,13 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { builtModel, createStage, drawHung, standOff, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
+  import { builtModel, createStage, drawGlares, drawHung, nameInk, type NameInk, type SeenLamp, LOOK_DOWN, standOff, readFromHere, skyTable, drawInside, type Stage, type StageFrame, levelAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type OrbitCam, type SkyTable, type BuildRecipe, type BuiltModel } from "../../../renderer/src/index.ts";
   import { pictureNow, readPartsFile, say, sayNumber, shipChoices, type PartsPalette, type ViewSession } from "../../../ui-contract/src/index.ts";
   import { afloatIn, type Afloat } from "./built-here.ts";
 
   // `depth`: the one HUD's Depth element (design 21.5, UF4), the station's pressure, temperature and height from the one
   // bar level over the picture, by its own tick.
-  let { session, system, body, label, day, since_present_s, first, sunRadius = 0.001, depth = true, startAt = null, onground }: { session: ViewSession; system: string; body: string; label: string; day: number; /** The same moment on the flight logs' axis, for what floats there. */ since_present_s?: number; first?: unknown; sunRadius?: number; depth?: boolean; /** UR8: something afloat to start beside. */ startAt?: string | null; /** Back to the ground, on a world that has one. */ onground?: () => void } = $props();
+  let { session, system, body, label, day, since_present_s, first, sunRadius = 0.001, depth = true, startAt = null, flashing = false, onground }: { session: ViewSession; system: string; body: string; label: string; day: number; /** The same moment on the flight logs' axis, for what floats there. */ since_present_s?: number; first?: unknown; sunRadius?: number; depth?: boolean; /** The clock runs, so lamps that flash do; else they burn steady. */ flashing?: boolean; /** UR8: something afloat to start beside. */ startAt?: string | null; /** Back to the ground, on a world that has one. */ onground?: () => void } = $props();
 
   let fh = $state<FromHere | null>(null);
   let failed = $state<string | null>(null);
@@ -81,13 +81,22 @@
   const besideOne = $derived(afloat.find((x) => x.id === beside) ?? null);
   function modelOf(x: Afloat): BuiltModel | null {
     const key = `${x.id} ${JSON.stringify(x.model?.build ?? null)}`;
-    if (!models.has(key)) models.set(key, x.model?.build && palette ? builtModel(x.model.build as unknown as BuildRecipe, palette) : null);
+    if (!models.has(key)) models.set(key, x.model?.build && palette ? builtModel(x.model.build as unknown as BuildRecipe, palette, {}, 48) : null);
     return models.get(key)!;
+  }
+  const names = new Map<BuiltModel, NameInk>();
+  function nameOf(m: BuiltModel): NameInk | null {
+    const l = m.lettered;
+    if (!l) return null;
+    if (!names.has(m)) names.set(m, nameInk(l.host, l.name, l.on));
+    return names.get(m)!;
   }
   function goBeside(x: Afloat) {
     beside = x.id;
     yaw = 0;
-    pitch = 0.06;
+    pitch = 0.06 - LOOK_DOWN;
+    // A low star: it lights one side, and the clouds under it stand out.
+    hour = -60;
     lat = Math.max(-80, Math.min(80, Math.round(x.lat_deg)));
     readLat = lat;
     flyTo(x.p_bar);
@@ -157,10 +166,24 @@
   let viewEl = $state<HTMLDivElement | undefined>();
   let table: SkyTable | null = null;
   let stage = $state.raw<Stage | null>(null);
+  // Its lamps go over the picture kept from the last time it was painted, so a flash costs no march.
+  let still: ImageData | null = null;
+  let lampsSeen: SeenLamp[] = [];
+  let lampsOnly = false;
+  let beat: ReturnType<typeof setTimeout> | undefined;
+  function flash(g: CanvasRenderingContext2D, h: number) {
+    lampsOnly = false;
+    g.putImageData(still!, 0, 0);
+    const left_s = drawGlares(g, lampsSeen, h, flashing && !reduced ? pictureNow() / 1000 : null);
+    clearTimeout(beat);
+    if (Number.isFinite(left_s) && !flying) beat = setTimeout(() => ((lampsOnly = true), stage?.invalidate()), 1000 * left_s + 5);
+  }
+  $effect(() => () => clearTimeout(beat));
   function paint(g: CanvasRenderingContext2D, f: StageFrame) {
     if (flying) step(f.now);
     if (!fh || station === null) return;
     if (!table || table.p_bar !== station || table.mu0 !== mu0) table = skyTable(fh, station, mu0);
+    if (lampsOnly && still?.width === f.width && still.height === f.height && !flying) return void flash(g, f.height);
     const img = g.createImageData(f.width, f.height);
     const view = { yaw, pitch, fov: FOV, sun, sun_radius: sunRadius, exposure };
     drawInside(fh, table, view, f.width, f.height, img.data);
@@ -168,9 +191,16 @@
     if (besideOne && model) {
       // Its middle rides at its level: seen from over or under it while the eye is on its way.
       const [e, n, foot] = standOff(model);
-      canvas!.dataset.afloatPixels = String(drawHung(fh, station, mu0, view, [{ model, at: [e, n, foot + levelAt(fh, besideOne.p_bar).z_m - levelAt(fh, station).z_m] }], f.width, f.height, img.data));
-    } else delete canvas!.dataset.afloatPixels;
-    g.putImageData(img, 0, 0);
+      const drawn = drawHung(fh, station, mu0, view, [{ model, name: nameOf(model), at: [e, n, foot + levelAt(fh, besideOne.p_bar).z_m - levelAt(fh, station).z_m] }], f.width, f.height, img.data);
+      canvas!.dataset.afloatPixels = String(drawn.pixels);
+      canvas!.dataset.afloatLamps = String(drawn.lamps.length);
+      lampsSeen = drawn.lamps;
+    } else {
+      delete canvas!.dataset.afloatPixels;
+      lampsSeen = [];
+    }
+    still = img;
+    flash(g, f.height);
   }
   $effect(() => {
     if (!canvas || !viewEl) return;
@@ -202,13 +232,15 @@
     };
   });
   $effect(() => {
-    void [fh, station, mu0, exposure, sun, flying, besideOne, turning];
+    void [fh, station, mu0, exposure, sun, flying, besideOne, turning, flashing];
+    lampsOnly = false;
     untrack(() => stage)?.invalidate();
   });
   /** The view is being turned: drawn coarser until it rests. */
   let turning = $state(false);
   $effect(() => {
     void [yaw, pitch];
+    lampsOnly = false;
     untrack(() => stage)?.moved();
     turning = true;
     const rest = setTimeout(() => (turning = false), 250);

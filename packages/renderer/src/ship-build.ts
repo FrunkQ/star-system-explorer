@@ -140,6 +140,9 @@ export interface PlacedPart {
   style?: RoomStyle;
 }
 
+/** What holds a floating build up: such a build hangs with its x upwards. */
+export const isEnvelope = (q: PlacedPart) => q.built.part === "envelope";
+
 /** A connection point not yet used, where the builder offers a clip. */
 export interface FreePoint {
   key: string;

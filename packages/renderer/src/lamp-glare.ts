@@ -6,14 +6,15 @@ import { beatAt, type ShipLamp } from "./running-lights.ts";
 
 /** How wide the glare of a 2,000 lumen lamp is, as a share of the view's height, and how that goes with its light (fudge register, MS3-glare). */
 const GLARE = 0.034;
-const glareOf = (flux_lm: number) => GLARE * Math.min(1.5, Math.max(0.4, (flux_lm / 2000) ** 0.25));
+export const glareOf = (flux_lm: number) => GLARE * Math.min(1.5, Math.max(0.4, (flux_lm / 2000) ** 0.25));
 
 const css = (c: readonly number[], white: number, alpha: number) => {
   const top = Math.max(...c, 1e-6);
   const v = c.map((x) => Math.round(255 * ((x / top) * (1 - white) + white) ** (1 / 2.2)));
   return `rgba(${v.join(",")},${alpha})`;
 };
-function glareTexture(rgb: readonly number[]): CanvasTexture {
+/** A lamp's glare as a picture, its light fading out to the edge. */
+export function glarePicture(rgb: readonly number[]): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = c.height = 64;
   const x = c.getContext("2d")!;
@@ -25,7 +26,10 @@ function glareTexture(rgb: readonly number[]): CanvasTexture {
   g.addColorStop(1, css(rgb, 0, 0));
   x.fillStyle = g;
   x.fillRect(0, 0, 64, 64);
-  const t = new CanvasTexture(c);
+  return c;
+}
+function glareTexture(rgb: readonly number[]): CanvasTexture {
+  const t = new CanvasTexture(glarePicture(rgb));
   t.colorSpace = SRGBColorSpace;
   return t;
 }

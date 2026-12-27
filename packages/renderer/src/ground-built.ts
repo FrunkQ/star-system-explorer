@@ -17,7 +17,7 @@ import { keyedShare, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { chunkLevels, floorsOf, liftOf, type Floors } from "./ground-levels.ts";
 import { settle, shipFooting } from "./lander-rest.ts";
 import { doorOf, isRoom, roomSkirt } from "./room-pieces.ts";
-import { buildPieces, frameOf, placeBuild, roomAt, type BuildRecipe, type BuiltWay, type PlacedPart } from "./ship-build.ts";
+import { buildPieces, frameOf, isEnvelope, placeBuild, roomAt, type BuildRecipe, type BuiltWay, type PlacedPart } from "./ship-build.ts";
 import { shipMesh, SURFACE_OF, type ShipMesh, type Surface } from "./ship-mesh.ts";
 import type { Piece } from "./ship-design.ts";
 import { beamShare } from "./lights.ts";
@@ -79,6 +79,8 @@ export interface BuiltModel {
   /** The deck a craft may land on, when a part of it is one and nothing stands on that part but its marking. */
   deck?: BuiltDeck;
   lamps: BuiltLamp[];
+  /** The envelope it hangs from, for its name (name-paint.ts), and that part's own colour. */
+  lettered?: { host: PlacedPart; name: string; on: V3 };
   /** Ways laid out with it, metres east and north of its middle (ground-tracks.ts). */
   ways?: readonly BuiltWay[];
 }
@@ -203,6 +205,16 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
       for (const i of b.indices) idx.push(base + i);
     }
   }
+  const held = placed.find(isEnvelope);
+  // A gas bag is one smooth skin, however few faces it is drawn with.
+  if (held) {
+    const { length_m: L, radius_m: r } = held.part.shape;
+    for (let i = 0; i < pos.length; i += 3) {
+      const [x, y, z] = [pos[i]! - held.x0 - L / 2, pos[i + 1]! - held.y, pos[i + 2]! - held.z];
+      const d = Math.hypot(x, y, z);
+      if (Math.abs(d - r) < 0.01 * r) ((nor[i] = x / d), (nor[i + 1] = y / d), (nor[i + 2] = z / d));
+    }
+  }
   const slab = placed.filter((q) => q.part.kind === "deck").sort((a, b) => a.x0 - b.x0 || b.part.shape.radius_m - a.part.shape.radius_m)[0];
   const deck = deckOf(placed);
   // A leg is a room's post, or a row of panels', that starts at the ground.
@@ -234,6 +246,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     ...(placed.some((q) => q.part.kind === "wing") && !placed.some((q) => q.part.kind === "stage" && q.built.place === "hull") ? { winged: true } : {}),
     doors: rooms.map(doorOf).filter((d) => d !== null),
     lamps: [...lampsOf(placed, plan ? floorOf : null), ...runningLights(placed, lightsSetting(recipe, placed)).map(({ key: _on, ...l }): BuiltLamp => ({ ...l, aim: [1, 0, 0] }))],
+    ...(held && recipe.name ? { lettered: { host: held, name: recipe.name, on: paint.get(held.key) ?? HULL } } : {}),
     ...(recipe.ways?.length ? { ways: recipe.ways } : {}),
   };
 }

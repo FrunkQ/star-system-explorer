@@ -194,7 +194,7 @@ export { cellsOf, coveredBy, fits, joinsOf, planOfBuild, quarter, buildOfPlan, r
 export { TOWN, isSized, loadsOf, makeBase, powerWords, shipsFuelled, storeWords, programme, groundReach, ROOMS_MOST, styleFor, whyWords, withPiece, withPower, type BaseOrder, type Drawn, type MadeBase, type SetPiece } from "./base-maker.ts";
 export { routeWays, type Blocked, type WayAsked } from "./base-ways.ts";
 export { CANS_MOST, makeOrbital, type MadeOrbital, type OrbitOrder } from "./base-orbit.ts";
-export { drawHung, standOff, type Hung } from "./afloat-picture.ts";
+export { drawGlares, drawHung, LOOK_DOWN, standOff, type Hung, type SeenLamp } from "./afloat-picture.ts";
 export { makeRock } from "./base-rock.ts";
 export { aloftWords, belowTheRoof, makeFloating } from "./base-float.ts";
 export { smallPicture, type SmallScene } from "./small-picture.ts";
@@ -297,3 +297,4 @@ export { coastsOnMap, findShore, standOnShore, type FoundShore, type Shore } fro
 export { carriedOn, drawnShare, firstLook, hangs, spaceLight, spaceModel, type SpaceLight, type SpaceModel } from "./space-built.ts";
 export type { GpuBuilt } from "./gpu-space-built.ts";
 export { linear255 } from "./srgb.ts";
+export { nameInk, nameLines, type NameInk } from "./name-paint.ts";

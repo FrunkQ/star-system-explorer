@@ -98,7 +98,7 @@
     if (rules?.purposes.some((p) => p.id === row.purpose)) purpose = row.purpose;
     goTo(!downOnIt(c) ? "orbit" : hasGround ? "ground" : "afloat");
   }
-  const label = $derived(name.trim() || (order ? orderName(order.from) : `${rules?.purposes.find((p) => p.id === purpose)?.name ?? "New"} ${isOrbit ? (floats ? "platform" : rock ? "asteroid" : people > CANS_MOST ? "colony" : "station") : "base"}`));
+  const label = $derived(name.trim() || (order ? orderName(order.from) : floats ? `${world!.label} aerostat ${1 + (seed % 99)}` : `${rules?.purposes.find((p) => p.id === purpose)?.name ?? "New"} ${isOrbit ? (rock ? "asteroid" : people > CANS_MOST ? "colony" : "station") : "base"}`));
 
   // The spot: the one pressed, else a good one by something worth being near.
   let site = $state.raw<BaseSite | null>(null);
