@@ -32,6 +32,8 @@ Every changed line of `contract.jsonl` (25 of 380) and five area files was compa
 | `far_tail`'s sign | 9.4e-9 | a small body's weathering and last break-up date |
 | Order of sums (Hill radii, escape speeds) | last digits | ids and state hashes only |
 
+Joined again to main with the galaxy discs (PR 1404) and the sea and air work (PR 1380): the same lines move and no others. `traveller-codes.json` moves by one record hash, a grown system's, for the contraction time; its codes, worlds and belts are the same. Epoch `crates/sse-core/epochs/2026-12-27-one-law-one-block.md`.
+
 The contraction change shows larger where a value is read on a steep slope or a rounding edge, and all of these go when the old constant is put back:
 
 - A close pair's line writes a row when something has changed by a set share. One row in each of two pairs now lands on a neighbouring step (one later, one earlier): 379.32 to 379.80 and 11,109 to 11,054 million years, so the row's star is 28 and 3 per cent different. This is a printed row landing on another time step, not a change in the physics: every other row of the two pairs agrees to 6e-6 or better.
@@ -43,3 +45,7 @@ The contraction change shows larger where a value is read on a steep slope or a 
 ## Looked at and left: a giant's size
 
 A flat 11.2 Earth radii in `violent.rs` and `early.rs`. `sse.planet.radius_from_mass` (Chen and Kipping 2017) was tried on 315 made systems (11 giants): giants came out at 11.7 to 13.9. It is a fit to known worlds, many of them hot and swollen, and it gives Jupiter 13.8 (measured 11.2) and Saturn 11.8 (9.4), so it would make cold giants worse. A giant's size needs a law with its mass, core, age and starlight in it (Fortney, Marley and Barnes 2007 is the usual one). Not built; the fudge register's row "Giants all 11.2 R_E" keeps the comparison.
+
+Two more files move for the same cause, the star's settling time (2.3e-5 of it): `time.json` (every date about 1,167 years earlier, 1.1e-7 or less of the date) and `time-generated.json` (dates by 2.3e-5 or less, and the digests that carry them). No event is added, lost or reordered.
+
+A typed surface temperature now stands exactly as typed. It was multiplied and divided by the same light, which could miss it by the last digit (250.00000000000003 K for a typed 250 K); under the light it was measured in, the value itself is used (`Ctx::t_surface`, `crates/sse-surface/src/lib.rs`). No golden moves for this.
