@@ -344,6 +344,11 @@ pub const CARE: Care = Care {
     nothing_kg: 5.0e11,
 };
 
+/// A figure of the Sun's, off the data sheet in force.
+fn sun(id: &str) -> f64 {
+    sse_physics::constant_or_shipped(id).unwrap_or_else(|| panic!("no sheet row {id}"))
+}
+
 /// A world's star along its life line, `a_m` away.
 pub struct Host<'a> {
     pub fits: &'a Fits,
@@ -358,8 +363,8 @@ impl Sky for Host<'_> {
     fn light(&self, t: f64) -> Result<Light, String> {
         let star = self.life.state_at(self.fits, t / MYR_S);
         let all = sse_physics::warmth::starlight_w_m2(&[(star.luminosity * L_SUN_W, self.a_m)]);
-        let r = star.radius * sse_core::sheet::R_SUN;
-        let gravity = G * star.mass * sse_core::sheet::M_SUN / (r * r);
+        let r = star.radius * sun("R_sun");
+        let gravity = G * star.mass * sun("M_sun") / (r * r);
         let hard = all * sse_air::hard_share(t, star.teff, gravity)?;
         Ok(Light { all, hard })
     }
@@ -368,7 +373,7 @@ impl Sky for Host<'_> {
     }
     fn wind_kg(&self, from: f64, to: f64) -> f64 {
         let mass = |t: f64| self.life.state_at(self.fits, t / MYR_S).mass;
-        (mass(from) - mass(to)).max(0.0) * sse_core::sheet::M_SUN
+        (mass(from) - mass(to)).max(0.0) * sun("M_sun")
     }
     /// From the uranium, thorium and potassium in its rock.
     fn ground_heat(&self, t: f64) -> f64 {
@@ -441,7 +446,7 @@ pub struct AirNow {
     pub radius_m: f64,
 }
 
-/// AG2: a world's air and seas marched from its birth to `age_myr` of its
+/// AG2: a world's air and seas marched from its birth to `now` seconds of its
 /// star, warmed by its own gases all the way. None for a giant, whose gas is
 /// the planet.
 pub fn air_now(
@@ -450,7 +455,7 @@ pub fn air_now(
     (fits, life): (&Fits, &LifeLine),
     warm_metals: [f64; 2],
     albedo: f64,
-    age_myr: f64,
+    now: f64,
 ) -> Result<Option<AirNow>, String> {
     if w.envelope == Envelope::Giant {
         return Ok(None);
@@ -461,20 +466,20 @@ pub fn air_now(
         a_m: p.a_au * AU_M,
         rock: Some((w, warm_metals)),
     };
+    let radius_m = w.solid_radius * R_EARTH_M;
+    let gravity = G * p.by_group.iter().sum::<f64>() * M_EARTH_KG / (radius_m * radius_m);
     let world = World {
-        radius_m: w.solid_radius * R_EARTH_M,
-        mass_kg: p.by_group.iter().sum::<f64>() * M_EARTH_KG,
+        radius_m,
+        gravity_m_s2: gravity,
         albedo,
         born: air_at_birth(p, w, fits.z),
         settles: true,
     };
     let sum = Sum::new(&world, &star, CARE)?;
-    let now = age_myr * MYR_S;
     let held = sum.grown(p.formed_myr.max(1.0) * MYR_S, now)?;
     let (held, warm) = sum.settled(now, &held)?;
     let light = star.light(now)?.all;
     let area = 4.0 * m::PI * world.radius_m * world.radius_m;
-    let gravity = G * world.mass_kg / (world.radius_m * world.radius_m);
     Ok(Some(AirNow {
         t_k: warm.t_k,
         pressure_pa: (held.dry() + held.steam) * gravity / area,
@@ -518,9 +523,10 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
             a_m: p.a_au * AU_M,
             rock: None,
         };
+        let ground_m = solid_radius * R_EARTH_M;
         let world = World {
-            radius_m: solid_radius * R_EARTH_M,
-            mass_kg: solids * M_EARTH_KG,
+            radius_m: ground_m,
+            gravity_m_s2: G * solids * M_EARTH_KG / (ground_m * ground_m),
             albedo: YOUNG_ALBEDO,
             born: Held {
                 air: caught(p.gas, fits.z),

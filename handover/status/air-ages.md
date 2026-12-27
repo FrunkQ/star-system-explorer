@@ -1,6 +1,6 @@
 # Status: air that ages (track AG)
 
-Owner thread: "Show a star's death from the ground" (Opus, from 26 Dec 2026), which builds it. The design is by "Design air that ages" (Fable, 1 Dec 2026). Design: `handover/design/SSE4-air-that-ages-design.md` (copy in project files `sse4/designs/`).
+Owner thread: "Age every world's air and seas" (Opus, from 27 Dec 2026), which builds it; before it, "Show a star's death from the ground" (GD2, TP11). The design is by "Design air that ages" (Fable, 1 Dec 2026). Design: `handover/design/SSE4-air-that-ages-design.md` (copy in project files `sse4/designs/`).
 
 Only the owner thread edits this file. Index and standing rules: `handover/START-HERE.md`.
 
@@ -15,11 +15,11 @@ What it found on `main` (f0100e0b): a grown rocky world has no pressure in the k
 | GD2 the first of it, built from the far end: dated accounts of sea, steam and air over a star's ageing, loss by hard light and by wind, in blocks (log `packages/GD2-seas-boil-and-air-goes.md`) | built 26 Dec 2026 |
 | One kernel answer to "this world at this date" (TP11 part 3, log `packages/TP11.md`), read by the card, globe, climate and ground alike | built 27 Dec 2026 |
 | AG0 read the sources, sheet rows | accepted |
-| AG1 own air at birth (the store, birth terms, fast step, infrared depth from columns) | accepted; with AG2 and P3 this is SSE3 parity for air |
-| AG2 loss over age (the march, thermal escape, the star's own ultraviolet history, marks). Takes in formation's own hard light curve and hydrogen loss (`early.rs` `xuv_fluence`, `sse.atmosphere.envelope_loss`) and `atmos.rs` `escape_flux`, whose 2.5e13 has no paper that was read. Read 27 Dec 2026 for it: Zahnle, Gacesa and Catling 2019 (arXiv 1809.06960) eq. A.43 gives the limit as a law for any world, (m_air − m_H2) g b f / (k T), and A.44 its value for Earth through carbon dioxide, 3.0e13 f at 200 K; one block of that law replaces the 2.5e13 in `atmos.rs` and in `sse.atmosphere`'s oxygen block. Core golden lane | accepted |
+| AG1 own air at birth: each gas kept by itself, and the ground warmed by what is there (log `packages/AG1-AG2-air-and-seas-from-birth.md`) | built 27 Dec 2026 |
+| AG2 loss over age: one march (`crates/sse-air`) for formation, the look ahead and the kernel. Formation's `xuv_fluence` and `sse.atmosphere.envelope_loss`, `atmos.rs` `escape_flux` and the oxygen block's own 2.5e13 are gone (same log). Core golden lane | built 27 Dec 2026 |
 | AG3 volcanoes and decay gases through time | accepted; needs HF4b.2 and HF7.1 on main |
 | AG3b great eruptions as a stream, so short carbon dioxide spikes appear (added on Alex's question, 1 Dec 2026 13:23 UTC) | accepted |
-| AG4 rock's take of carbon dioxide and oxygen, lost seas, runaways | accepted |
+| AG4 rock's take of carbon dioxide and oxygen, lost seas, runaways | first form built 27 Dec 2026 (rain on land, buried crust gives it back; same log); left: the sea floor, drowned worlds, carbon dioxide in the sea, oxygen, catalogued worlds' rock |
 | AG5 sunlight chemistry by lifetime; closes F-ATMOS | accepted |
 | AG6 life's oxygen and methane onto the store | accepted; after L2-feed lands |
 | AG7 dated sources and events, `built.gas` (MG8's air side) | accepted; needs ER3 |

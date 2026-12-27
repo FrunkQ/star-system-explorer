@@ -102,7 +102,7 @@ impl WorldSpec {
         }
         World {
             radius_m: self.radius_m,
-            mass_kg: self.mass(),
+            gravity_m_s2: self.gravity_m_s2,
             albedo: self.albedo,
             born: Held {
                 sea: self.water_kg,

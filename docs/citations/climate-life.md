@@ -27,6 +27,22 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | atom sse.atmosphere.jeans_parameter, climate.rs:145-147 | CK; Chamberlain and Hunten 1987, Theory of Planetary Atmospheres, 2nd edn, Academic Press | λ = GMm/(kTr); "below ~1.5 pours away, above ~30 stays for Gyr"; "flux falls roughly as λ e^(−λ)" | textbook; one text slip | The Jeans flux is Φ = n v₀/(2√π) (1+λ) e^(−λ), so it goes as **(1+λ)** e^(−λ), not λ e^(−λ) (they differ at small λ). The blow-off value λ ≈ 1.5 and the retention value of a few tens are the usual rules of thumb. The book is a real 1987 2nd edition (from memory; not fetched). |
 | packs/base-physics/flows/planet-climate.json tests | "NASA fact sheet" | S 1361, 586.2, 2601.3 W/m²; T_bb 254.0, 209.8, 226.6 K | unverified (fact sheet not fetched); internally consistent | Recomputed from L_sun and a: all match within the stated tolerances. |
 
+## A2. Air that ages (AG1, AG2, AG4; `crates/sse-air`, formula files `atmosphere`, `climate`, `interior`, `surface`)
+
+| Where | Reference as written (short) | Relied on (number/relation as used in code) | Status | What was checked |
+|---|---|---|---|---|
+| `sse.atmosphere.diffusion_limited_escape` | Zahnle, Gacesa and Catling 2019, arXiv 1809.06960 | eqs. A.43 and A.44: the limit as a law, 3.0e13 per cm² per s on Earth at 200 K | verified | read in full text; the block gives A.44's figure from A.43 |
+| `sse.atmosphere.rock_uptake`, `sse.atmosphere.land_runoff` | Graham and Pierrehumbert 2020, arXiv 2004.14058 | eq. 40 and table 1 | verified | read in full text |
+| `sse.atmosphere.rock_uptake` | Maher and Chamberlain 2014 | the law Graham and Pierrehumbert start from | unverified | through Graham and Pierrehumbert only |
+| `sse.atmosphere.land_runoff` | Priestley and Taylor 1972 | evaporation factor 1.26 | unverified | known value; paper not opened |
+| `sse.atmosphere.carbonate_return` | Foley and Smye 2018, arXiv 1712.03614 | eq. 20, breakdown at 835.5 K; section 2.3 | verified | read in full text; the tenth of the heat carried by lava is ours, a stand-in |
+| `sse.climate.gas_infrared_depth` | Pierrehumbert and Gaidos 2011, arXiv 1105.0021 | hydrogen's pair absorption grows as column times pressure | verified | read in full text; the strength is ours |
+| `sse.climate.wet_air_ceiling` | Goldblatt et al. 2013; Wordsworth and Pierrehumbert 2013, arXiv 1306.3266 | a mostly steam sky sheds 282 W/m² however hot; thick CO2 does not boil a sea by itself | second verified, first unverified | the second read in full text |
+| `sse.climate.churning_ceiling` | Robinson and Catling 2014, arXiv 1312.6859 | thick airs churn from near 0.1 bar | verified | title, DOI and the 0.1 bar from the abstract |
+| `sse.interior.redox_after_gas` | Kress and Carmichael 1991 | exponent 0.196 of ferric over ferrous on oxygen fugacity | unverified | a later paper gives the refit as 0.20; the equation itself not seen |
+| `sse.atmosphere.hydrogen_wind` | Hunten, Pepin and Walker 1987 | heavier gas dragged along by hydrogen's wind | unverified | known law; paper not opened |
+| `sse.atmosphere.birth_nitrogen` | Lodders 2021; Mumma and Charnley 2011 | nitrogen over carbon in CI chondrites; ammonia in comets' ice | unverified | known values; papers not opened |
+
 ## B. Box B: budget (`crates/sse-life/src/budget.rs`, `packs/base-life` `life_budget`)
 
 | Where | Reference as written (short) | Relied on | Status | What was checked |

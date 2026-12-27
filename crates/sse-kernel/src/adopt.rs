@@ -561,10 +561,8 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
     let mut out: Facts = BTreeMap::new();
     let sys = h.manifest.system.clone();
     let mut row = BTreeMap::new();
-    row.insert(
-        "system.age".to_string(),
-        f(spec.age_myr * 1.0e6 * JULIAN_YEAR),
-    );
+    let now_s = spec.age_myr * 1.0e6 * JULIAN_YEAR;
+    row.insert("system.age".to_string(), f(now_s));
     row.insert(
         BIRTH_FIELD.to_string(),
         Value::Int(i128::from(spec.birth_s)),
@@ -600,7 +598,7 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         Err(_) => None,
     };
     for (k, star) in h.stars.iter().enumerate() {
-        let s = star.life.state_at(&fits, spec.age_myr);
+        let s = star.life.state_at(&fits, now_s);
         let together = aged
             .as_ref()
             .and_then(|a| a.stars.get(&star.address.to_string()));
@@ -718,7 +716,13 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         {
             row.insert(h.kind.clone(), f(h.value));
         }
-        air_facts(&mut row, run, (p, w), &fits, spec.age_myr);
+        air_facts(
+            &mut row,
+            run,
+            (p, w),
+            &fits,
+            spec.age_myr * 1.0e6 * JULIAN_YEAR,
+        );
         // When it finished forming, after the system's birth.
         row.insert(
             "early.formed".to_string(),
@@ -790,7 +794,7 @@ fn air_facts(
         &sse_formation::early::WorldStart,
     ),
     fits: &sse_formation::hurley::Fits,
-    age_myr: f64,
+    now_s: f64,
 ) {
     let stars = &run.history.stars;
     let host = run.host_index(&p.address);
@@ -798,7 +802,7 @@ fn air_facts(
     let born = &run.history.inheritance;
     let metals = [born.k40_rel, born.r_process_rel];
     let now = stars.get(host).and_then(|s| {
-        sse_formation::early::air_now(p, w, (fits, &s.life), metals, albedo, age_myr)
+        sse_formation::early::air_now(p, w, (fits, &s.life), metals, albedo, now_s)
             .unwrap_or_else(|e| panic!("{e}"))
     });
     let water = |row: &mut BTreeMap<String, Value>, kg: f64| {

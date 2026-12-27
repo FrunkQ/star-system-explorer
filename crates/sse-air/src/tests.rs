@@ -102,7 +102,7 @@ fn an_earth_loses_its_first_hydrogen_and_keeps_its_nitrogen() {
     };
     let world = World {
         radius_m: s::R_EARTH_MEAN,
-        mass_kg: s::M_EARTH,
+        gravity_m_s2: s::GM_EARTH / (s::R_EARTH_MEAN * s::R_EARTH_MEAN),
         albedo: 0.3,
         born,
         settles: true,
@@ -147,7 +147,7 @@ fn wet_rock_swallows_a_sky_and_dry_rock_does_not() {
     let after = |oceans: f64, light: f64| {
         let world = World {
             radius_m: s::R_EARTH_MEAN,
-            mass_kg: s::M_EARTH,
+            gravity_m_s2: s::GM_EARTH / (s::R_EARTH_MEAN * s::R_EARTH_MEAN),
             albedo: 0.3,
             born: Held {
                 sea: oceans * s::M_OCEAN_EARTH,
@@ -187,7 +187,7 @@ fn frost_comes_down_in_the_cold() {
     };
     let world = World {
         radius_m: s::R_EARTH_MEAN,
-        mass_kg: s::M_EARTH,
+        gravity_m_s2: s::GM_EARTH / (s::R_EARTH_MEAN * s::R_EARTH_MEAN),
         albedo: 0.3,
         born,
         settles: true,
@@ -220,7 +220,7 @@ fn finer_steps_say_the_same() {
     };
     let world = World {
         radius_m: s::R_EARTH_MEAN,
-        mass_kg: s::M_EARTH,
+        gravity_m_s2: s::GM_EARTH / (s::R_EARTH_MEAN * s::R_EARTH_MEAN),
         albedo: 0.3,
         born,
         settles: false,

@@ -50,6 +50,7 @@ pub struct Gases {
 /// The pressure a substance's vapour is full at, ln Pa, at each kelvin. Below
 /// where it melts, over its ice. Above, on its boiling line where the sheet
 /// draws one, else on the same curve carried on.
+// plumbing: lays the sheet's curve out by the kelvin
 fn curve(sheet: &Reference, id: &str) -> Option<Vec<f64>> {
     let phases = sheet.row("substances", id)?.get("phases")?.as_object()?;
     let triple = phases.get("triple_point_k")?.get("v")?.as_f64()?;
@@ -81,6 +82,7 @@ fn curve(sheet: &Reference, id: &str) -> Option<Vec<f64>> {
     (COLD_K..=WARM_K).map(|t| at(t as f64)).collect()
 }
 
+// plumbing: reads between two kept values
 fn read(curve: &[f64], t_k: f64) -> f64 {
     let x = t_k - COLD_K as f64;
     if x <= 0.0 {
@@ -144,6 +146,7 @@ impl Gases {
         read(&self.water_full, t_k)
     }
     /// How warm it is where water vapour is full at `pa`, K.
+    // plumbing: the kept curve read backwards
     pub fn water_full_k(&self, pa: f64) -> f64 {
         let (p, c) = (m::ln(pa), &self.water_full);
         let i = c.partition_point(|x| *x < p).max(1);

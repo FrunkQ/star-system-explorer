@@ -518,8 +518,9 @@ impl Body {
             return sse_physics::warmth::under_air_k(bare_k, pa);
         }
         let r = self.radius_earth * R_EARTH_M;
-        let mass_kg = self.mass_earth * sse_core::sheet::M_EARTH;
-        let gravity = sse_core::sheet::G * mass_kg / (r * r);
+        let of = |id| sse_physics::constant_or_shipped(id).unwrap_or(0.0);
+        let mass_kg = self.mass_earth * of("M_earth");
+        let gravity = of("G") * mass_kg / (r * r);
         let boils_in = sse_air::boils_in(light_w_m2, mass_kg);
         sse_air::ground_k(bare_k, pa, gravity, &self.air, self.oceans > 0.0, boils_in)
             .unwrap_or_else(|_| sse_physics::warmth::under_air_k(bare_k, pa))

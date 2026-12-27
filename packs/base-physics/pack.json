@@ -10348,7 +10348,7 @@
               }
             ],
             "references": [
-              "Robinson, T. D. and Catling, D. C. 2014, Common 0.1 bar tropopause in thick atmospheres set by pressure-dependent infrared transparency, Nature Geosci. 7, 12. doi:10.1038/ngeo2020 https://arxiv.org/abs/1312.6859"
+              "Robinson, T. D. and Catling, D. C. 2014, Common 0.1 bar tropopause in thick atmospheres set by pressure-dependent infrared transparency, Nature Geosci. 7, 12. doi:10.1038/ngeo2020"
             ],
             "shown": "T ≤ T_bare (p / 0.1 bar)^(R / c_p)",
             "version": "1.0.0"

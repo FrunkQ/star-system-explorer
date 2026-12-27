@@ -203,7 +203,6 @@ crates/sse-field/src/belts.rs::moon_grounds
 crates/sse-field/src/glow.rs::levels
 crates/sse-field/src/lib.rs::own_shields
 crates/sse-field/src/sol.rs::solar_system
-crates/sse-formation/src/early.rs::xuv_fluence
 crates/sse-formation/src/growth.rs::grow
 crates/sse-formation/src/leftovers.rs::leftovers
 crates/sse-formation/src/lifeline.rs::new
@@ -750,6 +749,8 @@ crates/sse-time/src/star.rs::clock_fraction
 crates/sse-time/src/star.rs::core_for
 crates/sse-time/src/star.rs::star_with
 crates/sse-trigger/src/lib.rs::watched
+crates/sse-air/src/gases.rs plumbing 3 grew 2026-12-27: a gas's pressure curve laid out by the kelvin from the data sheet, and read forwards and backwards
+crates/sse-air/src/rock.rs plumbing 1 grew 2026-12-27: halves the span where the blocks for what rock takes and gives back agree
 crates/sse-atoms/src/hurley/mod.rs plumbing 1
 crates/sse-climate/src/airless.rs plumbing 2 grew 2026-12-27: the star's height over a place (spherical trigonometry), and the stepping of heat down through bare ground until a day repeats; its glow, inertia, yearly store and still balance are blocks
 crates/sse-climate/src/ocean.rs plumbing 1
@@ -784,6 +785,7 @@ crates/sse-cosmos/src/web_light.rs plumbing 1
 crates/sse-cosmos/src/web_route.rs plumbing 3
 crates/sse-formation/src/accrete.rs plumbing 1 grew 2026-12-27: the books of a merger (mass and angular momentum)
 crates/sse-formation/src/disc.rs plumbing 3 grew 2026-12-27: a change of units, a root search on the temperature block, the books in whole units of mass
+crates/sse-formation/src/early.rs plumbing 1 grew 2026-12-27: halves the span where a melt's gas and its rust, both blocks, agree
 crates/sse-formation/src/history.rs plumbing 1 grew 2026-12-27: a straight line between two kept slices
 crates/sse-formation/src/leftovers.rs plumbing 4 grew 2026-12-27: adding up the size law's weights (the weight is a block), and one object's draws
 crates/sse-formation/src/lifeline.rs plumbing 1 grew 2026-12-27: a bisection on the luminosity block

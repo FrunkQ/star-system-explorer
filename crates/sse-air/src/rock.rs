@@ -5,7 +5,6 @@
 use crate::gases::{gases, Gases, CO2};
 use crate::march::{sphere_m2, Held, Light, Sum};
 use crate::warmth::Warm;
-use sse_core::sheet::M_OCEAN_EARTH;
 use sse_physics::Law;
 use std::sync::Arc;
 
@@ -43,7 +42,9 @@ impl Sum<'_> {
             return Ok(*h);
         }
         let (laws, g, light) = (laws()?, gases()?, self.sky.light(t)?);
-        let land = 1.0 - laws.cover.run1(&[h.sea / M_OCEAN_EARTH])?;
+        let ocean = sse_physics::constant_or_shipped("M_ocean_earth")
+            .ok_or("no sheet row M_ocean_earth")?;
+        let land = 1.0 - laws.cover.run1(&[h.sea / ocean])?;
         if h.rock <= 0.0 && (h.sea <= 0.0 || land <= 0.0) {
             return Ok(*h);
         }

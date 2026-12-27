@@ -346,7 +346,8 @@ pub struct AirParams {
 }
 
 fn earth_gravity() -> f64 {
-    sse_core::sheet::GM_EARTH / (sse_core::sheet::R_EARTH_MEAN * sse_core::sheet::R_EARTH_MEAN)
+    let of = |id| sse_physics::constant_or_base(id).expect("a sheet row");
+    of("GM_earth") / (of("R_earth_mean") * of("R_earth_mean"))
 }
 /// The middle air over Earth, K (US Standard Atmosphere 1976, 11 to 20 km).
 fn earth_upper_air() -> f64 {

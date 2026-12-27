@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| AG1-infrared-strengths. block `sse.climate.gas_infrared_depth` | Each gas's bands are one power of its column times the pressure, one exponent for all, with pair absorption by carbon dioxide and hydrogen on top. Ammonia, nitrogen pairs, carbon monoxide and sulphur gases do nothing. The strengths are set where Earth, Mars and Venus have been measured | A line-by-line sum for every step of every world is far too slow | Tables of each gas's absorption (HITRAN, as the sky already reads) summed into bands | fitted to three measured worlds, then asked of every other |

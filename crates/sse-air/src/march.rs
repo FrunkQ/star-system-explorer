@@ -82,9 +82,9 @@ pub struct Moved {
 /// A world as far as its air and seas feel it.
 #[derive(Clone, PartialEq, Debug)]
 pub struct World {
-    /// Its ground's radius, and all its mass but its air.
+    /// How far out its ground is, and how hard it pulls there.
     pub radius_m: f64,
-    pub mass_kg: f64,
+    pub gravity_m_s2: f64,
     /// The share of its star's light it throws back.
     pub albedo: f64,
     /// What it starts with: a step moves no more than a share of this.
@@ -92,6 +92,13 @@ pub struct World {
     /// Work out its warmth from its own gases at every step, and with it what
     /// of its water is sea, what steam, and what of its air is frozen.
     pub settles: bool,
+}
+
+impl World {
+    /// All its mass but its air.
+    pub fn mass_kg(&self) -> f64 {
+        self.gravity_m_s2 * self.radius_m * self.radius_m / G
+    }
 }
 
 /// One step taken: when it ended, what moved, what is left.
@@ -175,14 +182,14 @@ impl<'a> Sum<'a> {
             gases: gases()?,
             earth_light: warmth::starlight_w_m2(&[(warmth::l_sun_w(), AU)]),
             m_earth: sse_physics::constant_or_shipped("M_earth").ok_or("no sheet row M_earth")?,
-            runaway: runaway_flux(world.mass_kg)?,
+            runaway: runaway_flux(world.mass_kg())?,
         })
     }
 
     /// The share of the whole that is hydrogen and helium.
     pub fn envelope_share(&self, h: &Held) -> f64 {
         let gas = h.air[H2] + h.air[HE];
-        gas / (self.world.mass_kg + h.dry() + h.steam)
+        gas / (self.world.mass_kg() + h.dry() + h.steam)
     }
 
     /// How far out its gas reaches, m: its ground's radius with the depth of
@@ -195,7 +202,7 @@ impl<'a> Sum<'a> {
         // The fit starts at 0.1 Gyr, when the gas has shed its first heat.
         let gyr = (t / JULIAN_YEAR / 1.0e9).max(0.1);
         let depth = self.laws.thickness.run1(&[
-            self.world.mass_kg / self.m_earth,
+            self.world.mass_kg() / self.m_earth,
             share,
             light / self.earth_light,
             gyr,
@@ -245,7 +252,7 @@ impl<'a> Sum<'a> {
             g.molar_kg[HE]
         };
         let r = out.radius_m;
-        let mass = w.mass_kg + dry;
+        let mass = w.mass_kg() + dry;
         let (area, gravity) = (sphere_m2(r), G * mass / (r * r));
         let mut spare = 1.0;
         if hydrogen_mol > 0.0 {
@@ -399,7 +406,7 @@ impl<'a> Sum<'a> {
         let w = self.world;
         Ground {
             bare_k: warmth::bare_k(light, w.albedo),
-            gravity_m_s2: G * w.mass_kg / (w.radius_m * w.radius_m),
+            gravity_m_s2: w.gravity_m_s2,
             area_m2: sphere_m2(w.radius_m),
         }
     }
