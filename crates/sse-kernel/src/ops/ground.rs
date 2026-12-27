@@ -155,12 +155,17 @@ impl Kernel {
             quick,
             limit,
             register,
+            starlight,
+            sea_left,
+            air_left,
+            steam_pa,
         }: args::SurveySurface,
     ) -> Result<Response, Response> {
         let tiles = tiles.unwrap_or_default();
         let register = register.unwrap_or(true);
         let quick = quick.unwrap_or(false);
         let limit = limit.unwrap_or(200) as usize;
+        let date = crate::world_date::WorldDate::new(starlight, sea_left, air_left, steam_pa)?;
         let w = self.world_ask(fixture, system, body, at_s)?;
         let survey = survey::survey_surface(survey::Request {
             from: self.world_from(&w),
@@ -169,6 +174,7 @@ impl Kernel {
             quick,
             limit,
             register,
+            date,
             reference: &self.observe.reference,
         })?;
         Ok(Response::SurfaceSurveyed { survey })

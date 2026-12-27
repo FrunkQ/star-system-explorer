@@ -9,8 +9,9 @@ use crate::adopt::{catalogued_gases, Worlds};
 use crate::err;
 use crate::protocol::Response;
 use serde::{Deserialize, Serialize};
-use sse_climate::Conditions;
+use sse_climate::{ClimateSettings, Conditions};
 use sse_core::math as m;
+use sse_surface::cover::{ClimateModel, Layers};
 use sse_time::epoch::{Snapshot, SystemSpec};
 use std::collections::BTreeMap;
 
@@ -104,6 +105,14 @@ impl WorldDate {
         c
     }
 
+    /// A surveyed world's climate at that date, by the same climate model.
+    pub fn climate(&self, l: &Layers, cs: &ClimateSettings) -> ClimateModel {
+        let c = self.conditions(&l.climate.world.climate.conditions);
+        let mut out = l.climate.under(cs, &c, &l.air.gas);
+        out.pressure_bar = self.lies_bar(&c);
+        out
+    }
+
     /// How hot steam makes the ground, K. Over a sea, no cooler than the sea
     /// boils under that much steam. With the sea gone, the fit through steam
     /// atmospheres (`sse.climate.steam_ground_temperature`), which starts at
@@ -126,11 +135,16 @@ impl WorldDate {
         c.t_surface_k + (hot - c.t_surface_k) * share
     }
 
+    /// All that lies on the ground then, steam and air, bar.
+    fn lies_bar(&self, then: &Conditions) -> f64 {
+        then.pressure_bar + self.steam_pa / 1.0e5
+    }
+
     /// The date's air and warmth, for whoever draws it: all that lies on the
     /// ground, the steam in it, and each gas's share of that.
     pub fn said(&self, then: &Conditions) -> serde_json::Value {
-        let (dry, steam) = (then.pressure_bar, self.steam_pa / 1.0e5);
-        let all = dry + steam;
+        let all = self.lies_bar(then);
+        let (dry, steam) = (then.pressure_bar, all - then.pressure_bar);
         let mixed: f64 = then.gases.values().sum();
         let mut gases = BTreeMap::new();
         if all > 0.0 {
@@ -232,9 +246,7 @@ pub(crate) fn through(
             let c = d.conditions_over(&now, [own, heat]);
             course.starlight.push(five_figures(d.starlight));
             course.t_surface_k.push(five_figures(c.t_surface_k));
-            course
-                .pressure_bar
-                .push(five_figures(c.pressure_bar + d.steam_pa / 1.0e5));
+            course.pressure_bar.push(five_figures(d.lies_bar(&c)));
         }
         out.push(course);
     }

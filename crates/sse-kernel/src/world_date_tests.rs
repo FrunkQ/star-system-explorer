@@ -65,6 +65,58 @@ fn every_world_of_the_sun_is_told_how_warm_it_is_at_each_date() {
     assert_eq!(jupiter["starlight"].as_array().unwrap().len(), snaps.len());
 }
 
+/// The climate map asked at a date: a dried sea's floor is land with a climate
+/// of its own, hot and dry, and nothing flows; today is untouched.
+#[test]
+fn a_climate_map_is_that_of_the_date_asked_for() {
+    let mut k = crate::Kernel::new();
+    let mut map = |date: Value| {
+        let mut ask = json!({"op": "survey_surface", "fixture": "Earth", "quick": true,
+            "register": false, "limit": 1});
+        for (f, x) in date.as_object().unwrap() {
+            ask[f] = x.clone();
+        }
+        let r = send(&mut k, ask);
+        assert_eq!(r["type"], "surface_surveyed", "{r}");
+        r["survey"]["climate"].clone()
+    };
+    let now = map(json!({}));
+    let same = map(json!({"starlight": 1.0}));
+    assert_eq!(same["t_k"], now["t_k"]);
+    assert_eq!(same["currents"], now["currents"]);
+    let dry = map(json!({"starlight": 2.0, "sea_left": 0.0, "air_left": 0.5}));
+    let sea = |c: &Value| c["zones"].to_string().matches('.').count();
+    assert!(
+        sea(&now) > 1000 && sea(&dry) < sea(&now) / 10,
+        "{} {}",
+        sea(&now),
+        sea(&dry)
+    );
+    let mid = |c: &Value| {
+        c["t_k"][c["t_k"].as_array().unwrap().len() / 2]
+            .as_f64()
+            .unwrap()
+    };
+    assert!(mid(&dry) > mid(&now) + 30.0, "{} {}", mid(&dry), mid(&now));
+    assert_eq!(
+        (&dry["liquid"], &dry["water"]),
+        (&Value::Null, &json!(false))
+    );
+    assert_eq!(dry["currents"], json!([]));
+    let rain: f64 = dry["precip_m_yr"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_f64().unwrap())
+        .sum();
+    assert_eq!(rain, 0.0);
+    let half = now["pressure_bar"].as_f64().unwrap() / 2.0;
+    assert!(
+        (dry["pressure_bar"].as_f64().unwrap() - half).abs() < 0.02 * half,
+        "{dry}"
+    );
+}
+
 #[test]
 fn a_date_that_changes_nothing_gives_the_world_as_it_is() {
     let c = sse_weather::scenario::fixture("Earth");

@@ -529,10 +529,7 @@ pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
     // At another date of its star's life: the same plants, under that date's climate.
     let then = a.date.map(|d| {
         let c = d.conditions(&cl.conditions);
-        let mut model = layers.climate.clone();
-        // A climate is worked out from its conditions alone (KR2); its date only labels it, and none is given here.
-        model.world.climate = (*sse_climate::climate::orbit_kept(cs, &c, 0.0)).clone();
-        (d.said(&c), model)
+        (d.said(&c), d.climate(layers, cs))
     });
     let climate = then.as_ref().map_or(&layers.climate, |(_, m)| m);
     let world = if then.is_some() {

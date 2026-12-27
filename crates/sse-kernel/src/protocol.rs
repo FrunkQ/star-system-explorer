@@ -3288,6 +3288,21 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         register: Option<bool>,
+        /// The climate (its zones, winds and warmth) as it is at another date
+        /// of its star's life; the four are `read_living_cover`'s. The ground
+        /// is today's, a dried sea's floor bare. Left out: as now.
+        #[serde(default)]
+        #[ts(optional)]
+        starlight: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        sea_left: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        air_left: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        steam_pa: Option<f64>,
     },
     /// The open universe's systems: every `<root>/sys:*` with facts, where it
     /// came from (`v3`, `formation` or `facts`), its name and adopt event.

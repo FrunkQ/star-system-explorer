@@ -13,7 +13,7 @@ What it found on `main` (f0100e0b): a grown rocky world has no pressure in the k
 | Package | State |
 |---|---|
 | GD2 the first of it, built from the far end: dated accounts of sea, steam and air over a star's ageing, loss by hard light and by wind, in blocks (log `packages/GD2-seas-boil-and-air-goes.md`) | built 26 Dec 2026 |
-| Next: one kernel answer to "this world at this date" (TP11 in `time-scales.md`), read by the card, globe, climate and ground alike | before AG1 |
+| One kernel answer to "this world at this date" (TP11 part 3, log `packages/TP11.md`), read by the card, globe, climate and ground alike | built 27 Dec 2026 |
 | AG0 read the sources, sheet rows | accepted |
 | AG1 own air at birth (the store, birth terms, fast step, infrared depth from columns) | accepted; with AG2 and P3 this is SSE3 parity for air |
 | AG2 loss over age (the march, thermal escape, the star's own ultraviolet history, marks). Takes in formation's own hard light curve and hydrogen loss (`early.rs` `xuv_fluence`, `sse.atmosphere.envelope_loss`) and `atmos.rs` `escape_flux`, whose 2.5e13 has no paper that was read; core golden lane | accepted |

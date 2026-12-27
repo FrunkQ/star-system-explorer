@@ -2,13 +2,19 @@
 // the world answered as the kernel says it is then. The sea stands lower in the same basins, what grows is that date's,
 // the air is that date's, and steam closes the sky. So one face maker draws every date, and the globe, the card and the
 // ground wear the same world: this file draws nothing itself.
-import { constant, type DateUnder, type Json } from "../../ui-contract/src/index.ts";
+import { constant, type DateUnder, type Json, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { airFactsThen, seaStandsAt, steamSky, thawed, withSeaAt, type AirSaid } from "./ground-then.ts";
 import type { FaceReader } from "./true-air.ts";
 import type { WeatherCell, WeatherTile } from "./weather.ts";
 
 /** With the ground's mean this hot no ice lies anywhere on it, poles and all: where water boils under one atmosphere, K. */
 const NO_ICE_K = constant("T0C") + 100;
+
+/** A world's own ground tiles with that share of its sea left and its mean ground that warm: dry floors bare, no ice on hot ground. */
+export function groundThen(tiles: readonly SurfaceTile[], sea_left: number, t_surface_k?: number): SurfaceTile[] {
+  const wet = withSeaAt(tiles, seaStandsAt(tiles, sea_left));
+  return (t_surface_k ?? 0) > NO_ICE_K ? thawed(wet) : wet;
+}
 
 /**
  * A weather cell at the date. While there is a sea its own weather goes on, its low cloud giving way to the steam's
@@ -49,8 +55,7 @@ export async function readerThen<K extends FaceReader>(k: K, system: string, bod
     async surfaceTiles(sys, b) {
       const r = await k.surfaceTiles(sys, b);
       if (!r.ok || b !== body || r.kind === "cloud-deck") return r;
-      const wet = withSeaAt(r.tiles, seaStandsAt(r.tiles, under.sea_left));
-      const tiles = said && said.t_surface_k > NO_ICE_K ? thawed(wet) : wet;
+      const tiles = groundThen(r.tiles, under.sea_left, said?.t_surface_k);
       // Another ground by another name: the picture on the GPU is kept until a tile's hash moves (texture-ladder.ts), and
       // what grows on a tile changes with the date too.
       return { ...r, tiles: tiles.map((t) => ({ ...t, hash: `${t.hash}@${dated}` })) };
