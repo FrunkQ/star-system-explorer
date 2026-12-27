@@ -332,7 +332,7 @@ FORMS = [
     ("h2o.ionic_fluid", ("ionic water", "water split into ions", "a hot fluid that conducts electricity, deep inside ice giants"), "ionic fluid", "stable",
      _ev("computed", [T_IONIC, T_HI], [P_IONIC, 1e12], "redmer2011", also=["mattsson2006"], note="a gradual crossover; the 2000 K, 20 GPa edge is recalled from these papers' figures and must be checked"),
      {"sigma_elec": {"v": 1.5e4, "unit": "S m-1", "src": "millot2018", "check": "unverified", "at_place": "70 to 180 GPa, below about 5000 K (reverberating shocks)",
-                    "note": "Millot et al. 2018 quote about 150 S/cm on reverberating shocks at 70 to 180 GPa, against about 30 S/cm (3000 S/m) on the single-shock Hugoniot above 30 GPa and 2000 K, which rises from 0.1 S/cm at 10 GPa; Yakushev 1998 gives 2000 S/m at 75 GPa. Mostly ionic: the electronic part is under 100 S/cm below 200 GPa and 5000 K"}}),
+                    "note": "Millot et al. 2018 quote about 150 S/cm on reverberating shocks at 70 to 180 GPa, against about 30 S/cm (3000 S/m) on the single-shock Hugoniot above 30 GPa and 2000 K, which rises from 0.1 S/cm at 10 GPa; Yakushev et al. 2000 (doi:10.1134/1.559145) measure 1.2 to about 150 S/cm over 12 to 130 GPa in multistage shocks. Mostly ionic: the electronic part is under 100 S/cm below 200 GPa and 5000 K"}}),
     ("h2o.ice_ih", ("ice Ih", "ordinary ice", "ice"), "solid", "stable",
      _ev("measured", [72.0, 273.16], [0.0, 212.9 * MPA], "iapws2011-meltsub", also=["chaplin-lsbu"]),
      {"density": _d(916.7, "chaplin-lsbu", at_k=273.15, at_pa=101325.0, note="LSBU phase diagram page, 0.9167 g/cm3")}),

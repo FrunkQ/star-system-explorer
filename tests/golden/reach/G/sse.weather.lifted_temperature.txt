@@ -1,0 +1,1 @@
+G follows {"block":"sse.weather.lifted_temperature","reads":[],"uses_it":false}

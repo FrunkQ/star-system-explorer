@@ -23,6 +23,7 @@ Owner thread: "Move hard-coded physics into editable blocks" (Opus, from 15 Dec 
 | RB6b | `secular.rs`, 18 owed lines | next |
 | RB6c | Formation as a declared chain of stages that says what starts it (the pattern of CB2) | after RB6b |
 | RB6d | Laws formation has twice (white dwarf radius, contraction time, Hill radii, speeds) and the size law's sign | after a choice; moves worlds |
+| RB6w | The weather engine: 36 formula blocks, six locked code blocks, no unmarked law left of 106 | built (`packages/RB6w-weather-laws.md`), no answer moved |
 | RB6+ | The big engines, in the order below, then TypeScript laws onto baked tables | formation started 26 Dec (thread "Move formation physics into blocks") |
 
 ## The order for the laws that are left (Alex, 26 Dec 2026, "yes to all")
@@ -34,7 +35,7 @@ Owner thread: "Move hard-coded physics into editable blocks" (Opus, from 15 Dec 
    building air that ages (`status/air-ages.md`), so they are written once.
 3. **The kernel crate's own** (75).
 4. **Navigation** (62), the entry march as a repeat box.
-5. **Weather** (106), giants first.
+5. **Weather** (106), giants first. Done, RB6w.
 6. **Surface** (178).
 7. **Cosmos** (146) last: the collapse engine is rewriting it, and moves laws as it touches each file.
 

@@ -76,6 +76,7 @@ pub fn barrier_hold(step: f64, speed: f64, width_m: f64) -> f64 {
     .unwrap_or(0.0)
 }
 
+// plumbing: finds where the zonal wind turns, and measures the gap in degrees; the wind is its own block.
 /// Every jet core of a giant, south to north: the turning points of its eastward wind with latitude.
 pub fn jet_cores(gs: &GiantSettings, c: &Conditions, l: &GiantLayout) -> Vec<JetCore> {
     let a = c.radius_m;
@@ -154,6 +155,7 @@ pub fn eddy_holds(cores: &[JetCore], e: &Eddy, a_m: f64) -> Vec<EddyHold> {
         .collect()
 }
 
+// code block: sse.weather.giant_carry
 /// The factor a held eddy's stream function takes at `lat`, and its slope northward per metre:
 /// Π_j [1 − h_j exp(−((φ − φ_j) / w_j)²)].
 pub fn hold_factor(cores: &[JetCore], holds: &[EddyHold], lat: f64, a_m: f64) -> (f64, f64) {

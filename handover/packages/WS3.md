@@ -7,7 +7,7 @@ Design: `handover/design/SSE4-stirred-clouds-design.md` sections 3.4 and 3.5. Ac
 - **`sse.weather.plume_count`**: N = s F_i 4πa² / (F_p π r_p²), with r_p = L_d / 2.
   - F_i is the heat from below only (not absorbed sunlight), a the radius, L_d the deformation radius at 45°.
   - F_p, the heat carried inside one plume, is about 3,000 W/m² (Gierasch et al. 2000, from memory, unverified). s is a share, 1.
-- **`sse.weather.particle_fall_time`**: Stokes' fall speed with the Cunningham slip correction (Allen and Raabe 1985 constants, unverified), and τ = dz / v.
+- **`sse.weather.particle_fall_time`**: Stokes' fall speed with the Cunningham slip correction (Davies 1945 constants), and τ = dz / v.
   - The air's viscosity is hydrogen's, μ = 8.9e-6 Pa s × (T / 300 K)^0.68, held as two block parameters because the data sheet has no gas viscosities yet. Fudge row "A giant's plumes and cloud renewal".
 - New port kinds described in `sse-atoms`. Citations `gierasch2000`, `allen1985`, `stokes1851` added, unchecked.
 
