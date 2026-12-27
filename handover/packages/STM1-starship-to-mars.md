@@ -10,7 +10,7 @@
 
 ## Found by flying it
 
-- A ship with 100 t for Mars needs about 530 t in orbit, not a full tank: five or six tankers of 100 t.
+- A ship with 100 t for Mars needs about 555 t in orbit, not a full tank: five or six tankers of 100 t.
 - The spring 2033 quick road leaves at 55 degrees to the equator. From Louisiana that needs a steep orbit, which costs lift; the slow road of 274 days does not. So people take the first and cargo the second.
 - Seven depots, or ships that wait weeks in orbit, are needed to send twenty ships in ten days: one tankful fills three.
 - A ship on Mars needs about 770 t to come straight home with 20 t aboard.
