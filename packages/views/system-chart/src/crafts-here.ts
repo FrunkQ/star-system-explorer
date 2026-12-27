@@ -36,7 +36,7 @@ export class CraftModels {
     return [...ships.filter((s) => holds.has(s.construct)), ...ships.filter((s) => !holds.has(s.construct))].flatMap((s) => {
       const world = s.near?.with ?? s.with;
       if (!s.near || !world || s.source !== "record") return [];
-      return [{ id: s.construct, name: s.name || s.construct, words: s.words, with: world, near: s.near, sun: [-s.r_m[0], -s.r_m[1], -s.r_m[2]] as [number, number, number], heading: s.heading, held: s.held, burn: s.burn, course: s.kind === "course", model: null }];
+      return [{ id: s.construct, name: s.name || s.construct, words: s.words, with: world, near: s.near, sun: [-s.r_m[0], -s.r_m[1], -s.r_m[2]] as [number, number, number], heading: s.heading, held: s.held, burn: s.broken ? undefined : s.burn, course: s.kind === "course", ...(s.broken ? { broken: s.broken } : {}), model: null }];
     }).slice(0, CRAFTS_MOST);
   }
 

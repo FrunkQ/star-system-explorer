@@ -16,7 +16,7 @@
 use crate::sums;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 // The part record itself is `sse.part/1` (crate::part, YD0); the sums
 // read it as it stands.
@@ -117,6 +117,9 @@ pub struct ShipParts {
     /// YD0: the designs packs carry (`designs`, `sse.design/1`), by id, a
     /// later pack's design of the same id winning.
     pub designs: BTreeMap<String, crate::design::Design>,
+    /// Those of them that are craft which really flew: the designs of a pack
+    /// that says of itself it is not fiction (`about.fictional: false`).
+    pub real: BTreeSet<String>,
 }
 
 impl ShipParts {
@@ -177,6 +180,11 @@ impl ShipParts {
                 .flatten()
             {
                 if let Ok(d) = crate::design::Design::read(d) {
+                    if other.get("about").is_some_and(|a| a["fictional"] == false) {
+                        out.real.insert(d.id.clone());
+                    } else {
+                        out.real.remove(&d.id);
+                    }
                     out.designs.insert(d.id.clone(), d);
                 }
             }
@@ -263,6 +271,7 @@ pub fn layer_of(m: &sse_pack::PackManifest) -> BTreeMap<String, Value> {
         "tech",
         "sensors",
         "designs",
+        "about",
     ] {
         if let Some(v) = o.get(k).and_then(|v| serde_json::to_value(v).ok()) {
             out.insert(k.to_string(), v);

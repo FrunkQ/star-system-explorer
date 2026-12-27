@@ -211,6 +211,9 @@ pub struct DesignRules {
     pub radiator: RadiatorRule,
     #[serde(default)]
     pub drive_heat: Vec<DriveHeat>,
+    /// How a ship breaks up (DS1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub breakup: Option<crate::breakup::Rules>,
 }
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct CrewRule {

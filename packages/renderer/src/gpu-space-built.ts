@@ -21,6 +21,8 @@ import { burners, burning, litMost } from "./drive-light.ts";
 import { BURNS_NEAR, burnLamps, driveLight, type BurnLamps, type DriveLight } from "./gpu-drive-light.ts";
 import { heatSkin, type BuiltHeat } from "./gpu-space-heat.ts";
 import { formOf } from "./part-form.ts";
+import { breakupCloud, type BreakupCloud } from "./gpu-breakup.ts";
+import type { BrokenDrawn } from "./space-broken.ts";
 import { drawnShares, type SpaceLight, type SpaceModel } from "./space-built.ts";
 import { lampCandela, lampRgb } from "./lights.ts";
 import { beatAt, type ShipLamp } from "./running-lights.ts";
@@ -50,6 +52,8 @@ export interface GpuBuilt {
   t_s: number | null;
   /** How long the picture has run, seconds: what its turning sections go round by. */
   turned_s: number;
+  /** Broken up (DS1): where each of its pieces is, the debris and the flash. Its `model` is then a `brokenModel`. */
+  broken?: BrokenDrawn | undefined;
   /** On one line with another (AT2): alike for both, so they are drawn at one scale. */
   tie?: string | undefined;
   /** The line it hangs on, from its own door to the other's, metres from its middle in its own build's frame. */
@@ -108,6 +112,8 @@ interface Held {
   lineOf: () => Mesh;
   worn: Dress;
   filled: Filled;
+  /** Its debris, ice and flash, while it is broken up. */
+  cloud: BreakupCloud | null;
 }
 
 export interface SpaceBuilt {
@@ -223,7 +229,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       g.add(mesh);
       return mesh;
     };
-    return { key, group: g, maker, star, world, round, per_m, lamps, glow, drive, heat, burns, geoms, worn, filled: filledBy(model.boxes, model.radius_m), sections, line: null, lineOf };
+    return { key, group: g, maker, star, world, round, per_m, lamps, glow, drive, heat, burns, geoms, worn, filled: filledBy(model.boxes, model.radius_m), sections, line: null, lineOf, cloud: null };
   }
   const drop = (h: Held) => {
     h.maker.dispose();
@@ -231,6 +237,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     h.lamps.dispose();
     h.drive.dispose();
     h.heat?.material.dispose();
+    h.cloud?.dispose();
     h.star.dispose();
     for (const x of h.geoms) x.dispose();
   };
@@ -249,7 +256,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         const r = t.model.radius_m * t.per_m;
         const d = Math.hypot(...t.rel);
         // Under a pixel or two across it is its mark, and its shapes would only shimmer; its engines still show while they burn.
-        const small = ((2 * r) / d) * px_per_rad < 1.5;
+        const small = ((2 * Math.max(r, (t.broken?.reach_m ?? 0) * t.per_m)) / d) * px_per_rad < 1.5;
         if (!(d > 0) || (small && !(t.burn! > 0 && t.model.jets?.length))) continue;
         const k = shares[i] ?? null;
         if (k === null) continue;
@@ -273,7 +280,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         h.group.matrixWorldNeedsUpdate = true;
         h.per_m.value = per;
         const pose = t.model.pose;
-        const round = pose?.sections.length ? sectionTurns(pose, (x) => steadyTurns(x, t.turned_s)) : [];
+        const round = t.broken ? t.broken.pieces : pose?.sections.length ? sectionTurns(pose, (x) => steadyTurns(x, t.turned_s)) : [];
         for (const [n, x] of h.sections) if (round[n]) x.matrix.copy(round[n]!), (x.matrixWorldNeedsUpdate = true);
         if (t.line) {
           h.line ??= h.lineOf();
@@ -334,6 +341,11 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         // Its lamps are cold lights, and give next to none of this.
         h.lamps.group.visible = !small && !t.heat;
         group.add(h.group, h.lamps.group, h.drive.group);
+        if (t.broken) {
+          h.cloud ??= breakupCloud(t.broken);
+          h.cloud.set(t.broken, stand, camera, px_per_rad, t.light.star, t.sun as V3);
+          group.add(h.cloud.group);
+        }
         drawn++;
       }
       renderer.shadowMap.enabled = drawn > 0 || renderer.shadowMap.enabled;

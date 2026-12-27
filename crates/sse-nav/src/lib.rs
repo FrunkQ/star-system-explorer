@@ -15,6 +15,7 @@
 
 pub mod ascent;
 pub mod base;
+pub mod breakup;
 pub mod build;
 pub mod canfly;
 pub mod computer;

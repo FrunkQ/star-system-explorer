@@ -1,6 +1,7 @@
 // The campaign's own craft beside their world in True (UR8): what the chart hands this view of each, and what a frame
 // of the drawing needs of it (renderer space-built.ts has the sums).
-import { hangs, MAX_DRAWN_RPM, spaceLight, stood, turning, usualBerth, type GpuBuilt, type SpaceModel, type Standing, type Stands, type Triad, cross } from "../../../renderer/src/index.ts";
+import type { ShipBroken } from "../../../ui-contract/src/index.ts";
+import { brokenDrawn, brokenModel, hangs, MAX_DRAWN_RPM, spaceLight, stood, turning, usualBerth, type GpuBuilt, type SpaceModel, type Standing, type Stands, type Triad, cross } from "../../../renderer/src/index.ts";
 
 type V3 = [number, number, number];
 
@@ -23,6 +24,8 @@ export interface CraftHere extends Standing {
   line?: Stands["line"];
   /** On its way in to one it will turn with (AT3). */
   joins?: Stands["joins"];
+  /** Broken up (DS1), as it was when read. */
+  broken?: ShipBroken | undefined;
 }
 
 /** One that nothing holds and nothing points: it turns if its state does, or hangs. */
@@ -56,18 +59,22 @@ export function standing(crafts: readonly CraftHere[], turned_s: number, rate = 
   return crafts.map((c) => {
     const s = by.get(c.id)!;
     const tie = c.held?.line ? c.held.on : tied.has(c.id) ? c.id : undefined;
-    return { ...c, near: { ...c.near, r_m: s.r_m }, axes: s.axes, ...(tie ? { tie } : {}), ...(s.line ? { line: s.line } : {}), ...(s.joins ? { joins: s.joins } : {}) };
+    return { ...c, near: { ...c.near, r_m: s.r_m }, axes: c.broken ? c.broken.axes : s.axes, ...(tie ? { tie } : {}), ...(s.line ? { line: s.line } : {}), ...(s.joins ? { joins: s.joins } : {}) };
   });
 }
 const apart = (a: Readonly<V3>, b: Readonly<V3>) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 /** How many times their own two sizes apart one coming in begins to draw the camera back to hold both, and how many when it does. */
 const NEARING = [6, 1.3] as const;
+/** How far the camera draws back from one that breaks up, in its own radii. */
+const BROKEN_FAR = 25;
 /**
  * What the camera goes round beside a craft, and how far it reaches: the craft, or the two of a pair about the point
  * they turn about. One coming in to be a pair is held by itself while far, then both are, so nothing jumps as they meet.
  */
 export function besideOf(c: CraftHere, all: readonly CraftHere[]): { at_m: V3; reach_m: number } {
-  const alone = { at_m: c.near.r_m, reach_m: c.model?.radius_m ?? 1 };
+  // One broken up is held with its cloud as that grows: the camera draws back, up to a point.
+  const r = c.model?.radius_m ?? 1;
+  const alone = { at_m: c.near.r_m, reach_m: c.broken ? Math.min(BROKEN_FAR * r, r + 1.8 * c.broken.cloud.middle_m_s * (c.broken.after_s + (c.after_s ?? 0))) : r };
   const about = (o: V3, two: readonly CraftHere[]) => ({ at_m: o, reach_m: Math.max(...two.map((x) => apart(x.near.r_m, o) + x.model!.radius_m)) });
   const held = c.line ? c : all.find((x) => x.line && x.tie === c.id);
   if (held?.line) {
@@ -96,7 +103,7 @@ const toward = (r: Readonly<V3>): V3 => [-r[0], -r[1], -r[2]];
 export const flownOn = (r: V3, v: V3, dt_s: number): { r_m: V3; v_m_s: V3 } => ({ r_m: [r[0] + v[0] * dt_s, r[1] + v[1] * dt_s, r[2] + v[2] * dt_s], v_m_s: v });
 
 /** One craft for the drawing. No `sun`: the thing at the centre is its star. `turned_s`: how long the picture has run, for one that spins. `eye` is in the world's frame, in the drawing's units; `per_m` those units in a metre. */
-export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; radius_m: number; sun: V3 | null; star_rad: number; albedo: V3; lux: number; t_s: number | null; turned_s: number; heat?: { star_k: number; full_w_m2: number; world_w_m2: number; grey?: boolean } | null }): GpuBuilt | null {
+export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; radius_m: number; sun: V3 | null; star_rad: number; albedo: V3; lux: number; t_s: number | null; turned_s: number; calm?: boolean; heat?: { star_k: number; full_w_m2: number; world_w_m2: number; grey?: boolean } | null }): GpuBuilt | null {
   if (!c.model) return null;
   const { r_m } = c.near;
   // A place about its world, from its middle in its own frame.
@@ -108,9 +115,11 @@ export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; 
     const own = (o.heat.world_w_m2 / o.heat.full_w_m2) * (o.radius_m / Math.hypot(...r_m)) ** 2;
     light.world = light.world.map((x) => x + own) as V3;
   }
+  const broken = c.broken ? brokenDrawn(c.model, c.broken, c.after_s ?? 0, o.calm) : undefined;
   return {
     id: c.id,
-    model: c.model,
+    model: c.broken ? brokenModel(c.model, c.broken) : c.model,
+    broken,
     rel: [r_m[0] * o.per_m - o.eye[0], r_m[1] * o.per_m - o.eye[1], r_m[2] * o.per_m - o.eye[2]],
     per_m: o.per_m,
     axes: c.axes ?? axesFree(c, o.turned_s),

@@ -63,6 +63,7 @@
     {"id": "cohort.population", "shape": "text", "on": ["cohort"], "stability": "settling", "describes": "which stellar population the cohort belongs to"},
     {"id": "cohort.to", "shape": "number", "unit": "s", "on": ["cohort"], "stability": "settling", "describes": "youngest birth time of the cohort, as an age"},
     {"id": "cohort.velocity_dispersion", "shape": "number", "unit": "m s-1", "on": ["cohort"], "stability": "settling", "describes": "velocity dispersion"},
+    {"id": "construct.broken", "shape": "map", "on": ["ship", "station", "drone", "construct"], "stability": "settling", "describes": "it has broken up: when and why, the way it stood, its pieces and where each goes, the cloud of small ones, and whether players have been told"},
     {"id": "construct.cargo_capacity", "shape": "number", "unit": "kg", "on": ["ship", "station", "drone", "construct"], "stability": "settled", "describes": "cargo it can carry"},
     {"id": "construct.crew_max", "shape": "number", "unit": "1", "on": ["ship", "station", "drone", "construct"], "stability": "settled", "describes": "most crew it can carry"},
     {"id": "construct.design", "shape": "map", "on": ["ship", "station", "drone", "construct"], "stability": "settling", "describes": "its design: a recipe, a kept build, or a named design (an object)"},
