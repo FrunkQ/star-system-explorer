@@ -1,6 +1,6 @@
 // Film a landing with a face (SF1): the pack added, a lander flown down to the sample Earth in True, and its face seen
 // from outside all the way, each picture a set moment of the flight so a slow computer films the same thing.
-//   node scripts/trailer/faces.mjs --out DIR [--gpu --channel chrome] [--lander capsule] [--site 0] [--size 1920x1200] [--every 1]
+//   node scripts/trailer/faces.mjs --out DIR [--gpu --channel chrome] [--lander capsule] [--site 2] [--time midday] [--size 1920x1200] [--every 1]
 // Needs the built shell (scripts/build-shell.sh). Writes DIR/frames/*.jpg, DIR/faces.json (the face, camera and figures
 // of each picture), DIR/faces.mp4 where ffmpeg is on PATH, and says what drew it.
 import "../../tests/ui/chart-first.mjs";
@@ -48,9 +48,10 @@ try {
   await earth.waitFor({ timeout: 30000 });
   await earth.locator(".hit").click();
   await go(page, "surface");
-  await page.locator(`${surface} [data-landmark-row^='continent']`).nth(Number(arg("--site", 0))).click({ timeout: 60000 });
+  await page.locator(`${surface} [data-landmark-row^='continent']`).nth(Number(arg("--site", 2))).click({ timeout: 60000 });
   await page.waitForSelector(`${surface}:not([data-verdict=''])`, { timeout: 30000 });
   await page.locator(`${surface} [data-lander]`).selectOption(arg("--lander", "capsule"));
+  await page.locator(`[data-time="${arg("--time", "midday")}"]`).first().click();
   await page.locator("[data-land]").click();
   await page.waitForSelector(`${surface}[data-phase='flying'][data-face]`, { timeout: 60000 });
   const slide = (which, v) => page.locator(which).evaluate((el, x) => ((el.value = String(x)), el.dispatchEvent(new Event("input", { bubbles: true }))), v);
@@ -63,10 +64,15 @@ try {
     return x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : null;
   });
   console.log("drawn by", drawn);
-  // The face's own name stays; the figures and the film's controls go.
-  await page.addStyleTag({ content: "[data-film-bar], [data-descent-log], [data-face-why] span { visibility: hidden !important }" });
-  const box = await page.locator(`${surface} canvas`).first().boundingBox();
-  const clip = { x: Math.ceil(box.x), y: Math.ceil(box.y), width: 2 * Math.floor(Math.min(box.width, width - box.x) / 2), height: 2 * Math.floor(Math.min(box.height, height - box.y) / 2) };
+  // The face's own name stays; every other thing laid over the picture goes.
+  await page.addStyleTag({ content: "[data-face-why] ~ *, [data-surface-hud], [data-film-bar], [data-walk-pad], [data-descent-log], [data-face-why] span { visibility: hidden !important } [data-face-why] { min-height: 0 !important }" });
+  const box = await page.locator(`${surface} [data-film-view]`).first().evaluate((e) => {
+    // The picture is the sheet's own box, less the instrument rail that stands on its left.
+    const r = e.closest("[data-film-bar]").offsetParent.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  });
+  const rail = 96;
+  const clip = { x: Math.ceil(box.x + rail), y: Math.ceil(box.y), width: 2 * Math.floor((Math.min(box.width, width - box.x) - 2 * rail) / 2), height: 2 * Math.floor(Math.min(box.height, height - box.y) / 2) };
   const list = [];
   const take = async (camera) => {
     const s = await page.locator(surface).evaluate((e) => ({ face: e.getAttribute("data-face"), now: e.getAttribute("data-film-now") ?? e.querySelector("[data-film-now]")?.getAttribute("data-film-now") ?? null }));
