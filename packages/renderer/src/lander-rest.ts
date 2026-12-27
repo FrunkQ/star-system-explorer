@@ -294,7 +294,8 @@ export function restedAt(t: Touchdown, f: LanderFooting, rest: LanderRest, h_m: 
 
 /** The words for where it set down (Land's line under the walk pad), or "" when it came down where aimed on fit ground. */
 export function touchdownWords(t: Touchdown): string {
-  const deg = (v: number) => say((v * Math.PI) / 180, "angle", undefined, { sig: 2 }).text;
+  // A tenth of a degree is flat to a person: under it the sums only leave their own rounding.
+  const deg = (v: number) => say(((Math.abs(v) < 0.05 ? 0 : v) * Math.PI) / 180, "angle", undefined, { sig: 2 }).text;
   const feet = !t.legs ? "on its tail" : t.down ? "every foot down" : "a foot off the ground";
   if (t.moved_m > 0) {
     const [dx, dy] = [t.rest.at_m[0] - t.aimed.at_m[0], t.rest.at_m[1] - t.aimed.at_m[1]];

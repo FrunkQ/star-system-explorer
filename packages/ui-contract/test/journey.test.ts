@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PLACE_SCALES, parsePlaceHash, placeHash, type Place } from "../src/place.ts";
 import { RUNGS, RUNG_INFO, ZOOM_IN_FROM, approachFrom, checkApproach, fullApproach, oneSmoothZoom, rungDrawn, rungOfPlace, sharedRung, splitApproach, withApproach, SITE_SCREEN, type Approach, type LadderRung } from "../src/approach.ts";
-import { GAP_SEEN_DECADES, PACE_S_PER_DECADE, REDUCED_HOLD_S, SHORT_RUNG_S, journeyAt, journeyEnd, journeyHold, journeyPlan, poseWidthM, stopBefore, slantSeam, takenUp, broughtDown, widthAt, type JourneyAsk, type JourneyPlan, type Turn3 } from "../src/journey.ts";
+import { GAP_SEEN_DECADES, PACE_S_PER_DECADE, REDUCED_HOLD_S, SHORT_RUNG_S, journeyAt, journeyEnd, journeyHold, journeyPlan, poseWidthM, stopBefore, takenUp, broughtDown, widthAt, type JourneyAsk, type JourneyPlan, type Turn3 } from "../src/journey.ts";
 import type { Pose, Vec3 } from "../src/pose.ts";
 
 const plan = (ask: JourneyAsk): JourneyPlan => {
@@ -259,14 +259,19 @@ test("a seam between axes at a slant (GZ7): what is in the picture does not turn
   ];
   const v: Vec3 = [0.6, 0, 0.8];
   assert.ok(angle(broughtDown(m, takenUp(m, v)), v) < 1e-7, "up and down again");
-  const aims = slantSeam(m, 0.6);
   for (const path of ["straight", "cinematic"] as const) {
-    const p = plan({ to: "system", approach: { from: "galaxy", pace: "stately", path, stops: "none" }, down: { stars: aims.upper, system: aims.lower } });
-    const at = journeyAt(p, p.seams[1]!.t);
-    const [system, stars] = [at.views[0]!, at.views[1]!];
-    assert.deepEqual([system.rung, stars.rung], ["system", "stars"]);
-    assert.ok(angle(takenUp(m, system.eye_dir), stars.eye_dir) < 1e-6, `${path}: one line of sight, off by ${angle(takenUp(m, system.eye_dir), stars.eye_dir)}`);
-    assert.ok(angle(takenUp(m, system.up), stars.up) < 1e-6, `${path}: one up`);
+    const p = plan({ to: "system", approach: { from: "galaxy", pace: "stately", path, stops: "none" }, down: { system: { slant: m } } });
+    // Through the whole fade the two show the sky the same way round, or its stars would be seen double.
+    const [t0, t1] = p.seams[1]!.fade;
+    for (const u of [0.02, 0.3, 0.5, 0.8, 0.98]) {
+      const at = journeyAt(p, t0 + u * (t1 - t0));
+      const [system, stars] = [at.views[0]!, at.views[1]!];
+      assert.deepEqual([system.rung, stars.rung], ["system", "stars"]);
+      assert.ok(angle(takenUp(m, system.eye_dir), stars.eye_dir) < 1e-6, `${path}: one line of sight, off by ${angle(takenUp(m, system.eye_dir), stars.eye_dir)}`);
+      assert.ok(angle(takenUp(m, system.up), stars.up) < 1e-6, `${path}: one up`);
+    }
+    // And it ends on the system's own good view, as it began on the galaxy's.
+    assert.ok(angle(journeyAt(p, p.total_s, 0).views[0]!.eye_dir, journeyAt(p, 0, 0).views[0]!.eye_dir) < 1e-6);
   }
 });
 
@@ -331,4 +336,22 @@ test("every rung the ladder names can be planned to", () => {
     const p = journeyPlan({ to: r, approach: r === "web" ? { from: "here" } : {}, here: "web" });
     assert.equal(p.ok, rungDrawn(r), r);
   }
+});
+
+test("a zoom between two level views stays level, wherever the last one stands (27 Dec 2026)", () => {
+  for (const az of [0, 60, 120, 179, 240, 300])
+    for (const el of [-40, 5, 60]) {
+      const [a, e] = [(az * Math.PI) / 180, (el * Math.PI) / 180];
+      const eye_dir: [number, number, number] = [Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)];
+      const r = journeyPlan({ to: "world", approach: { from: "system" }, drawn: () => true, end: { width_m: 5e7, eye_dir, up: [0, 0, 1] } });
+      if (!r.ok) throw new Error(r.why);
+      for (let i = 0; i <= 100; i++) {
+        const { eye_dir: d, up } = journeyAt(r.plan, (r.plan.total_s * i) / 100).views.at(-1)!;
+        // Level: the picture's right (up x toward the eye) lies in the plane.
+        assert.ok(Math.abs(up[0] * d[1] - up[1] * d[0]) < 1e-9, `level at ${i} of 100, from ${az}, ${el}`);
+        assert.ok(up[2] > 0, "and the right way up");
+      }
+      const last = journeyAt(r.plan, r.plan.total_s).views.at(-1)!;
+      assert.ok(eye_dir.every((x, k) => Math.abs(x - last.eye_dir[k]!) < 1e-9), "it ends where it was asked to");
+    }
 });

@@ -502,7 +502,7 @@ fn look(
         "seen_at_gyr": t_emit,
         "l_deg": l,
         "b_deg": b,
-        "dir": dir,
+        "dir": crate::sky::along(ask.axes, dir),
         "stellar_mass_msun": then.stars * kept,
         "stellar_mass_now_msun": g.now.stars * kept,
         // G3's envelope: the galaxy chart follows its tree (GH3).

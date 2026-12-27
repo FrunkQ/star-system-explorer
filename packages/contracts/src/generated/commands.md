@@ -1572,7 +1572,7 @@ GU3's ground character (Site level): survey a world as `survey_surface` does (a 
 
 ## `read_dams`
 
-DM1: walls across river valleys and the lakes they hold, on the ground as it stands (what was dug out or filled in by `at_s` included, other dams left out). The world as `read_ground_character` takes it. With `wall` (its line, `[lat_deg, lon_deg]` each, and `crest_m` on the world's datum): the lake it holds. With `through` (`[lat_deg, lon_deg]`): the shortest wall `height_m` high through there, and its lake. With neither: the places on the world whose river valleys hold a wall that high best, up to `most` (default 6), each with its lake. The water stands `freeboard_m` (default 3) under the wall's top, or at the lowest gap it can leave by. Read only.
+DM1: walls across river valleys and the lakes they hold, on the ground as it stands (what was dug out or filled in by `at_s` included, other dams left out). The world as `read_ground_character` takes it. With `wall` (its line, `[lat_deg, lon_deg]` each, and `crest_m` on the world's datum): the lake it holds. With `through` (`[lat_deg, lon_deg]`): the shortest wall `height_m` high through there, and its lake. With neither: the places on the world whose river valleys hold a wall that high best, up to `most` (default 6), each with its lake; `near` (places, `[lat_deg, lon_deg]` each) keeps that to valleys within `within_m` (default 30 km) of one of them. The water stands `freeboard_m` (default 3) under the wall's top, or at the lowest gap it can leave by. With `storm`: what that rain sends over the wall and how deep it stands down the valley, and the same if the wall gives way (`flood`). Read only.
 
 - heavy, reads; needs seat; settling
 - Answers: `dams_read`
@@ -1591,6 +1591,9 @@ DM1: walls across river valleys and the lakes they hold, on the ground as it sta
 | `height_m` | number (metres) | optional |  |
 | `freeboard_m` | number (metres) | optional |  |
 | `most` | integer | optional |  |
+| `near` | list of list of number | optional |  |
+| `within_m` | number (metres) | optional |  |
+| `storm` | DamStorm | optional |  |
 
 ## `plan_descent`
 
@@ -3065,7 +3068,7 @@ LG1 (the Local galaxy map, parity F1): every star system within `radius_pc` (def
 
 ## `sky_from_here`
 
-Y2 (night sky design 4.3): the stars seen from a place at a time down to a limiting magnitude. The observer is a star system's address, or a galactic position in pc, or (neither) the Sun's radius. Each luminosity class is walked through the count tree inside the distance where its brightest member reaches the limit; each star found gets band magnitudes through its own dust column and is kept when it reaches the limit in `band` (default V). `cone` narrows the sky to a field. Read only.
+Y2 (night sky design 4.3): the stars seen from a place at a time down to a limiting magnitude. The observer is a star system's address (a campaign system sees from the star it was put at), or a galactic position in pc, or (neither) the Sun's radius. Each luminosity class is walked through the count tree inside the distance where its brightest member reaches the limit; each star found gets band magnitudes through its own dust column and is kept when it reaches the limit in `band` (default V). `cone` narrows the sky to a field. Read only.
 
 - medium, reads; needs seat; settling
 - Answers: `sky`

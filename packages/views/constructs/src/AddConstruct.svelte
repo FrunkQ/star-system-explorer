@@ -128,18 +128,19 @@
     const on = place.around === "world" && place.ground ? { ...place, ground: place.ground } : null;
     // A set whose things belong by a river or among hills is taken there first (settle-set.ts); the rest stands as it says.
     const system = world ? systemOfPlace(world.world) : null;
-    const settled = chosen.set && on && system ? await settleSet(session, system, on.world, on.radius_m, on.ground, chosen.set.things) : null;
+    const settled = chosen.set && on && system ? await settleSet(session, system, on.world, on.radius_m, on.ground, chosen.set) : null;
     const moved = !!settled?.spots[0] && (settled.spots[0].lat_deg !== on!.ground.lat_deg || settled.spots[0].lon_deg !== on!.ground.lon_deg);
     const set =
       settled && on
         ? chosen.set!.things.map((t, i) => {
             const spot = settled.spots[i];
-            return { from: madeOf(t.design), name: `${label} ${t.name}`, at: i === 0 && !moved ? on : spot ? { ...on, ground: spot } : { ...on, height_km: t.height_km!, ground: undefined }, ...(t.wrecked !== undefined ? { wrecked: t.wrecked } : {}) };
+            return { from: madeOf(t.design), name: `${label} ${t.name}`, at: i === 0 && !moved ? on : spot ? { ...on, ground: spot } : { ...on, height_km: t.height_km!, ground: undefined }, ...(t.wrecked !== undefined ? { wrecked: t.wrecked } : {}), ...(t.gm_only ? { gm_only: true } : {}) };
           })
         : chosen.stands && on ? [{ from: chosen.from, name: label, at: on }, ...chosen.stands.set.map((t) => ({ from: { design: { id: `${label}-${t.id}`, kind: "site", label: t.name, made: plainJson({ build: t.build }) } }, name: `${label} ${t.name}`, at: { ...on, ground: spotBeside({ lat_deg: on.ground.lat_deg, lon_deg: on.ground.lon_deg }, on.radius_m, t.east_m, t.north_m) } }))] : null;
     const r = await putConstructs(session, workspace, {
       name: label,
       ...(set ? { set, one_place: !!chosen.stands } : { from: chosen.from, at: spots }),
+      ...(settled?.works.length && on ? { works: settled.works.map((w) => ({ ...w, world: on.world, name: `${label} ${w.name}` })) } : {}),
       since_present_s: at_s,
       players_know: known,
       ...(ground && wrecked ? { wrecked: cause.trim() } : {}),
@@ -148,6 +149,9 @@
     busy = false;
     const words = `${spots.length > 1 ? `${spots.length} of ${label}` : label} ${placeWords(place, star, au)}${settled?.says.length ? `, ${settled.says.join("; ")}` : ""}`;
     if (!r.ok) return void (problem = r.made.length ? `${words}: not all of it was put there: ${r.message}. Undo takes back what was.` : r.message);
+    // A set taken somewhere better than the spot pressed is landed at where its first thing (its pad) went.
+    const first = moved && !chosen.set!.things[0]!.gm_only ? settled!.spots[0]! : null;
+    if (first) workspace.landing_site = { body: on!.world, lat_deg: Math.round(first.lat_deg * 1e5) / 1e5, lon_deg: Math.round(first.lon_deg * 1e5) / 1e5, next: `${label} ${chosen.set!.things[0]!.name}` };
     onadded(r.made[0]!, words, !known);
   }
 </script>

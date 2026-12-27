@@ -219,7 +219,7 @@ try {
     const where = await p3.locator("[data-journey-galaxy]").getAttribute("data-journey-galaxy");
     assert.match(where, /^\S+ -?[\d.]+ -?[\d.]+ -?[\d.]+$/, "closes in on a place in the galaxy");
     assert.ok(where.startsWith(`${sys} `), `and on the system itself, not its star cell: ${where}`);
-    assert.equal(await p3.locator("[data-journey-galaxy]").getAttribute("data-journey-from"), slotted ? "system" : "sun", "its own place, or where its sky is seen from");
+    assert.equal(await p3.locator("[data-journey-galaxy]").getAttribute("data-journey-from"), "system", "its own place: its star's, or the Sun's for the Solar System before it has one");
     await p3.waitForFunction(() => /Zoom in/.test(document.querySelector("[data-journey-go]")?.textContent ?? ""), null, { timeout: 240000 });
     // Every frame the player draws, recorded in the page (a poll from here misses a frame on a slow page): the width
     // shown, how close the galaxy came drawn alone before the level below took over, and whether the chart room's
