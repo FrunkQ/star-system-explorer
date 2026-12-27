@@ -11,7 +11,7 @@ What it is, in one line: one mechanism at every level (a reservoir by category t
 
 Nothing is built. CC is a code only, never shown in the product.
 
-**Hold until CC6 lands** (the star field changes once): the Local stars rung (GZ7), the gazetteer's star rows (GZ17), and any golden or stored picture fixed to particular generated stars. Safe to carry on: GZ12, GZ13, GZ15, the Local Group view, everything inside a system, surfaces, weather, light, the renderer, editing, the desks.
+**Hold until CC6 lands** (the star field changes once): the Local stars rung (GZ7; its Grand Zoom flight is built and fixes no star, so it follows the change), the gazetteer's star rows (GZ17), and any golden or stored picture fixed to particular generated stars. Safe to carry on: GZ12, GZ13, GZ15, the Local Group view, everything inside a system, surfaces, weather, light, the renderer, editing, the desks.
 
 | Package | State | Owner (proposed) |
 |---|---|---|

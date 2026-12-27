@@ -28,11 +28,11 @@ import { createGroundGpu, KIT_ANISOTROPY, type GroundGpu } from "./gpu-ground.ts
 import type { StandingMesh } from "./gpu-standing.ts";
 import { eyeLevel } from "./surface-patch.ts";
 import { createWindow, type WindowFrame } from "./gpu-window.ts";
+import { createAirTables, tableUv, type AirTable } from "./air-tables.ts";
 import { castShadows, createSunShadow } from "./gpu-shadow.ts";
 import type { GroundClipmap } from "./ground-clipmap.ts";
 import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
 import { Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalWorld, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, cubeTexture, varying } from "three/tsl";
-import { TRANS_H, TRANS_W } from "./air-luts.ts";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
@@ -40,7 +40,7 @@ import { createFire, type Flame } from "./gpu-fire.ts";
 import { makeLightClouds, type LightClouds } from "./gpu-light-cloud.ts";
 import { SHELL_CUBE, type ShellSky } from "./star-nebula.ts";
 import { airUnderDeck, lightAt, type GroundWeather } from "./ground-weather.ts";
-import { discRadiance, faceDim, groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
+import { discRadiance, faceDim, groundAir, IRR_MU_LO, IRR_TOP_H, sunThrough, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
 
 export interface SurfaceMesh {
   key: string;
@@ -362,7 +362,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uHasBody = uniform(0);
   const uN = uniform(0);
   // The cloud overhead, falling drops and wet ground (WX1, gpu-weather.ts).
-  const weather = createWeather(uEyeZ, uSun);
+  const tables = createAirTables();
+  const weather = createWeather(uEyeZ, uSun, tables);
   scene.add(weather.group);
   let fire: ReturnType<typeof createFire> | null = null;
 
@@ -380,8 +381,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   };
   const noAir = groundAir(null, 1);
   const noView = viewTables(noAir, 0, 1);
-  const tTex = lutTex(noAir.luts.transmittance, TRANS_W, TRANS_H);
-  const eTex = lutTex(noAir.irradiance, IRR_MU, IRR_H);
+  tables.put("trans", noAir.luts.transmittance);
+  tables.put("sky", noAir.irradiance);
   // The view tables (ground-air.ts `viewTables`): the air's march from the eye, per direction, worked out on the
   // processor when the eye's height or the sun's moves, so no pixel marches the air.
   const vGas = lutTex(noView.gas, VT_W, VT_EL);
@@ -402,11 +403,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const uSkyK = uniform(0); // and the sky over this
   const uSkyLow = uniform(-0.01); // the sine of the lowest line the star's disc shows on
   const uPeak = uniform(new Vector3(1, 1, 1)); // and each light table over its largest entry (gas, grain, many times)
-  /** Table coordinates from a zenith cosine (−1..1) and a height in metres, half-texel inset. */
-  const lutUv = (mu: Node<"float">, h: Node<"float">, w: number, hh: number) =>
-    vec2(clamp(mu.add(1).mul(0.5), 0, 1).mul((w - 1) / w).add(0.5 / w), clamp(h.div(uR.mul(uTop)), 0, 1).mul((hh - 1) / hh).add(0.5 / hh));
+  /** A shared table (air-tables.ts) read at a share, 0 to 1, across and up it. */
+  const tableAt = (t: AirTable, x: Node<"float">, y: Node<"float">) => {
+    const { scale, offset } = tableUv(t);
+    return texture(tables.texture, vec2(clamp(x, 0, 1).mul(scale[0]).add(offset[0]), clamp(y, 0, 1).mul(scale[1]).add(offset[1]))).xyz;
+  };
   /** Sunlight reaching height h (m) with the sun at zenith cosine mu, per unit at the top of the air. */
-  const transAt = (h: Node<"float">, mu: Node<"float">) => texture(tTex, lutUv(mu, h, TRANS_W, TRANS_H)).xyz;
+  const transAt = (h: Node<"float">, mu: Node<"float">) => tableAt("trans", mu.add(1).mul(0.5), h.div(uR.mul(uTop)));
   const hgN = (g: Node<"float">, nu: Node<"float">) => {
     const b = max(float(1).add(g.mul(g)).sub(g.mul(nu).mul(2)), 1e-4);
     return float(1).sub(g.mul(g)).div(b.mul(sqrt(b)).mul(4 * Math.PI));
@@ -448,8 +451,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
    */
   const skyLightOn = (n: Node<"vec3">, p?: Node<"vec3">) => {
     const h = p ? max(uEyeZ.add(p.z), 0) : uEyeZ;
-    const uv = vec2(clamp(uSun.z.sub(IRR_MU_LO).div(1 - IRR_MU_LO), 0, 1).mul((IRR_MU - 1) / IRR_MU).add(0.5 / IRR_MU), clamp(h.div(uIrrTop), 0, 1).mul((IRR_H - 1) / IRR_H).add(0.5 / IRR_H));
-    return weather.skyUnder(uSunRgb.mul(texture(eTex, uv).xyz).add(uStarSky), h).mul(n.z.mul(0.5).add(0.5));
+    const sky = tableAt("sky", uSun.z.sub(IRR_MU_LO).div(1 - IRR_MU_LO), h.div(uIrrTop));
+    return weather.skyUnder(uSunRgb.mul(sky).add(uStarSky), h).mul(n.z.mul(0.5).add(0.5));
   };
   /**
    * What the eye sees of light `lit` leaving the point at camera-relative position p: dimmed by the air between and
@@ -997,8 +1000,8 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       };
       if (ga.key !== airKey) {
         airKey = ga.key;
-        put(tTex, ga.luts.transmittance);
-        put(eTex, ga.irradiance);
+        tables.put("trans", ga.luts.transmittance);
+        tables.put("sky", ga.irradiance);
       }
       uGroundAlb.value.setScalar(f.groundAlbedo ?? 0.18);
       uR.value = ga.radius_m;
@@ -1241,7 +1244,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       pane.dispose();
       shadow.dispose();
       dome.geometry.dispose();
-      for (const t of [farTex, tTex, eTex, vGas, vGrain, vMulti, vDepth]) t.dispose();
+      for (const t of [farTex, tables.texture, vGas, vGrain, vMulti, vDepth]) t.dispose();
       starGeom.dispose();
       auroraSky?.dispose();
       shellLight?.dispose();

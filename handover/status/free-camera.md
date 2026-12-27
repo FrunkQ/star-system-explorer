@@ -71,7 +71,7 @@ Found on main at 255d0f7c (design sections 2 and 3):
   the home 10 pc cell's drawn stars ("Stars around home"). Links (`#chart/galaxy~systems`), Recent and the picker's
   levels above carry it. Up from a system is the Local galaxy; Esc from it is the whole galaxy; on the Play desk's
   stepper In from the whole galaxy is the Local galaxy.
-- Held: the real Local stars rung (GZ7: the home cell in 3D and True, the dive through the disc, stars moving over
+- The Grand Zoom flies through the real stars since 26 Dec 2026 (`packages/GZ7-local-stars.md`). Still to come as a screen: the Local stars rung (GZ7: the home cell in 3D and True, the dive through the disc, stars moving over
   time, flybys, nearby supernovae) waits for the settled star field (CC6, `approach.ts` STARS_HELD). When it lands, this
   step draws it with no change to the line. Adding systems, planets and constructs where the mouse is stays out of
   scope until the UI is settled (Alex, 1 Dec).
