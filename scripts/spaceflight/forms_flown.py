@@ -40,7 +40,7 @@ def orbiter(marks=None):
         # Black tiles beneath and round the nose, grey carbon at its tip, blankets and white tiles above.
         band(0, 0, 28.4, [115, 245], material=TILES), band(0, 28.4, 33.2, [82, 278], material=TILES), band(0, 33.2, 34.1, material="paint-smooth", colour=RCC),
         # The windscreen's black surround, six panes, and the two that look up.
-        {"kind": "patches", "on": 0, "at": [28.35, 0], "run_deg": 270, "material": TILES, "list": [{"box": [-1.95, -0.62, 3.9, 1.2], "colour": "#17181b"}]},
+        band(0, 27.75, 28.95, [-62, 62], material="paint-smooth", colour="#17181b"),
         {"kind": "window", "on": 0, "at": [28.3, 52], "wide_m": 0.68, "high_m": 0.68, "frame_m": 0.04, "colour": "#0b0d10", "n": 6, "step_deg": -20.8},
     ] + (marks if marks is not None else [letters(0, 21.6, 286, "UNITED STATES", 0.62, run=0), letters(0, 21.6, 74, "UNITED STATES", 0.62, run=180)]), "photo-shuttle; 37.24 m long with its engines, 23.79 m in span")
 

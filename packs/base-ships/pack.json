@@ -3031,8 +3031,8 @@
             0.86,
             0.88
           ],
-          "metallic": 1,
-          "roughness": 0.17,
+          "metallic": 0.78,
+          "roughness": 0.27,
           "layers": [
             {
               "texture": "film-strips",

@@ -29756,25 +29756,16 @@
       "colour": "#6b6c6d"
      },
      {
-      "kind": "patches",
+      "kind": "band",
       "on": 0,
-      "at": [
-       28.35,
-       0
+      "from": 27.75,
+      "to": 28.95,
+      "clock": [
+       -62,
+       62
       ],
-      "run_deg": 270,
-      "material": "ceramic-tiles",
-      "list": [
-       {
-        "box": [
-         -1.95,
-         -0.62,
-         3.9,
-         1.2
-        ],
-        "colour": "#17181b"
-       }
-      ]
+      "material": "paint-smooth",
+      "colour": "#17181b"
      },
      {
       "kind": "window",
@@ -30426,25 +30417,16 @@
       "colour": "#6b6c6d"
      },
      {
-      "kind": "patches",
+      "kind": "band",
       "on": 0,
-      "at": [
-       28.35,
-       0
+      "from": 27.75,
+      "to": 28.95,
+      "clock": [
+       -62,
+       62
       ],
-      "run_deg": 270,
-      "material": "ceramic-tiles",
-      "list": [
-       {
-        "box": [
-         -1.95,
-         -0.62,
-         3.9,
-         1.2
-        ],
-        "colour": "#17181b"
-       }
-      ]
+      "material": "paint-smooth",
+      "colour": "#17181b"
      },
      {
       "kind": "window",
