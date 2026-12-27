@@ -69,6 +69,7 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
         progress: None,
         at_pc: None,
         v_km_s: None,
+        times_light: None,
     };
     match c {
         Course::Coast {
@@ -980,15 +981,18 @@ pub fn solve_leg(
 /// Between the stars: the share of the distance flown at `t_s` and the speed
 /// then, m/s against the stars, from the relativistic closed form the voyage planner prices the leg with (steady
 /// proper acceleration to the peak speed, an optional coast, the same
-/// braking). A jump gives none: the pack's rule says it has no place.
+/// braking). A leg faster than light goes by its rule: steady at a speed,
+/// and none for a jump, which has no place between its ends.
 pub(crate) fn star_progress(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<(f64, f64)> {
     if leg["means"].as_str() == Some("jump") {
         return None;
     }
-    let span = match p.to_s {
-        Some(e) => (e - p.from_s) as f64,
-        None => leg["home_days"].as_f64()? * DAY_S,
-    };
+    let span = leg_span(leg, p)?;
+    if let Some(f) = ftl_leg(leg) {
+        // Its speed against the stars is the one it carries through; the rest is the rule's.
+        let share = f.share((t_s - p.from_s) as f64, span)?;
+        return Some((share, norm(f.leaves_km_s()) * 1000.0));
+    }
     let beta = leg["peak_beta"].as_f64()?;
     let d = leg["distance_pc"].as_f64()? * PC_M;
     if !(span > 0.0 && beta > 0.0 && beta < 1.0 && d > 0.0) {
@@ -1030,7 +1034,58 @@ pub(crate) fn star_place(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option
     let (f, speed) = star_progress(leg, p, t_s)?;
     let end = |k: &str| serde_json::from_value::<V3>(leg.get(k)?.clone()).ok();
     let (a, b) = (end("from_pc")?, end("to_pc")?);
-    Some((lerp(a, b, f), scale(unit(sub(b, a)), speed / 1000.0)))
+    let v = match ftl_leg(leg) {
+        Some(f) => f.leaves_km_s(),
+        None => scale(unit(sub(b, a)), speed / 1000.0),
+    };
+    Some((lerp(a, b, f), v))
+}
+
+fn leg_span(leg: &serde_json::Value, p: &Piece) -> Option<f64> {
+    match p.to_s {
+        Some(e) => Some((e - p.from_s) as f64),
+        None => Some(leg["home_days"].as_f64()? * DAY_S),
+    }
+}
+
+/// What a leg between the stars keeps of its faster-than-light rule, if it has one.
+fn ftl_leg(leg: &serde_json::Value) -> Option<crate::ftl::FtlLeg> {
+    serde_json::from_value(leg.get("ftl")?.clone()).ok()
+}
+
+/// How many times light a leg covers the way at, while it is under way (not while it gets clear at either end).
+pub(crate) fn faster_than_light(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<f64> {
+    match called_off(leg, p, t_s)? {
+        CalledOff::DropsOut => ftl_leg(leg)?.times_light,
+        _ => None,
+    }
+}
+
+/// What calling a faster-than-light leg off at a date does, by its rule.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CalledOff {
+    /// It has not gone in yet: it stays by the star it was leaving.
+    NotYetIn,
+    /// It comes out where it is.
+    DropsOut,
+    /// It cannot be stopped, or is out already: it ends where the leg ends.
+    RunsOn,
+}
+
+/// None for a leg that is not faster than light. A jump with no rule written on it (an imported one) runs on.
+pub fn called_off(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Option<CalledOff> {
+    let Some(f) = ftl_leg(leg) else {
+        return (leg["means"].as_str() == Some("jump")).then_some(CalledOff::RunsOn);
+    };
+    let [a, b] = f.clear_days.unwrap_or_default().map(|d| d * DAY_S);
+    let t = (t_s - p.from_s) as f64;
+    Some(if t < a {
+        CalledOff::NotYetIn
+    } else if f.stopping == crate::ftl::Stopping::Never || t >= leg_span(leg, p)? - b {
+        CalledOff::RunsOn
+    } else {
+        CalledOff::DropsOut
+    })
 }
 
 impl FlightLog {

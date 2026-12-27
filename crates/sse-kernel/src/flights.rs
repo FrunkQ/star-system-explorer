@@ -17,7 +17,7 @@ use sse_nav::flightlog::{
     elements_from_state, push_direction, Course, Ephemeris, FlightLog, LogEvent, Mark,
     MountSettings, Piece, State, What,
 };
-use sse_nav::flightplan::{solve_leg, Lenient};
+use sse_nav::flightplan::{called_off, solve_leg, CalledOff, Lenient};
 use sse_nav::kepler::{add, lambert, norm, sub, V3};
 use sse_record::flights::{self, Entry, FlightDraft, FlightEntry};
 use std::collections::BTreeMap;
@@ -1437,6 +1437,36 @@ fn plan_ahead(record: &Chronicle, c: &Address, from_s: i64) -> Vec<String> {
         .collect()
 }
 
+/// When a leg under way at `t_s` that cannot be called off ends (`CalledOff::RunsOn`).
+fn runs_on_to(log: &FlightLog, t_s: i64) -> Option<i64> {
+    let (_, p) = log.piece_at(t_s)?;
+    let State::BetweenStars { leg } = &p.state else {
+        return None;
+    };
+    (p.from_s < t_s && called_off(leg, p, t_s) == Some(CalledOff::RunsOn))
+        .then_some(p.to_s)
+        .flatten()
+}
+
+/// As [`plan_ahead`] from the second a leg ends, keeping its own arrival then.
+fn after_arrival(record: &Chronicle, c: &Address, end_s: i64) -> Vec<String> {
+    let mut out = plan_ahead(record, c, end_s);
+    let (_, es) = assemble(record, c, UniverseTime::seconds(i64::MAX));
+    out.extend(
+        es.iter()
+            .filter(|e| {
+                e.entry == Entry::Event
+                    && sse_core::json::from_text::<LogEvent>(&e.body).is_ok_and(|v| {
+                        v.mark == Mark::Planned
+                            && v.at_s == end_s
+                            && matches!(&v.what, sse_nav::flightlog::What::Stop(s) if s.kind == "depart")
+                    })
+            })
+            .map(|e| e.event.clone()),
+    );
+    out
+}
+
 fn withdraw_all(
     record: &mut Chronicle,
     root: &Address,
@@ -1936,6 +1966,62 @@ pub(crate) fn cancel_outcome(
             "goes on drifting between the stars until a new course is flown".into(),
             "high",
         ),
+        // Faster than light: the universe's rule, kept on the leg, says what calling it off does.
+        State::BetweenStars { leg } if called_off(leg, p, t_s).is_some() => {
+            let name = |k: &str| leg[k].as_str().map(str::to_string);
+            let end = |k: &str| serde_json::from_value::<V3>(leg[k].clone()).ok();
+            let place = match called_off(leg, p, t_s).expect("checked") {
+                CalledOff::RunsOn => {
+                    return (
+                        None,
+                        "cannot be stopped now: it comes out where it was going, and only the plan after that is dropped".into(),
+                        "safe",
+                    );
+                }
+                CalledOff::NotYetIn => end("from_pc").map(|at| {
+                    (
+                        at,
+                        [0.0; 3],
+                        "had not gone faster than light yet: stays by the star it was leaving",
+                        "safe",
+                    )
+                }),
+                CalledOff::DropsOut => {
+                    let at = log.at(t_s, eph);
+                    at.at_pc.map(|pc| {
+                        (
+                            pc,
+                            at.v_km_s.unwrap_or_default(),
+                            "drops out of faster than light where it is, between the stars, as fast as it went in",
+                            "high",
+                        )
+                    })
+                }
+            };
+            let Some((at_pc, v_km_s, does, risk)) = place else {
+                return (
+                    None,
+                    "the plan ahead is dropped; where it comes out is not worked out (its leg gives no places)".into(),
+                    "high",
+                );
+            };
+            let drift = Piece {
+                from_s: t_s,
+                to_s: None,
+                state: State::Adrift {
+                    at_pc,
+                    v_km_s,
+                    epoch_s: t_s,
+                    from: name("from"),
+                    to: name("to"),
+                },
+                mark: p.mark,
+                src: None,
+                why: Some("flight cancelled faster than light".into()),
+                writer: None,
+            };
+            (Some(drift), does.into(), risk)
+        }
         // Between the stars under its own engines: they stop, and it keeps the place and the speed it had.
         State::BetweenStars { leg } if log.at(t_s, eph).at_pc.is_some() => {
             let at = log.at(t_s, eph);
@@ -2088,7 +2174,12 @@ pub(crate) fn change(
     match w.change {
         "cancel" => {
             let (piece, does, risk) = cancel_outcome(&log, w.when_s, &eph);
-            let old = plan_ahead(&u.record, &c, w.when_s);
+            // A leg that cannot be stopped is flown to its end: only the plan after it goes.
+            let runs_on = runs_on_to(&log, w.when_s);
+            let old = match runs_on {
+                Some(end) => after_arrival(&u.record, &c, end),
+                None => plan_ahead(&u.record, &c, w.when_s),
+            };
             if w.dry_run {
                 return Ok(serde_json::json!({ "change": "cancel", "dry_run": true, "withdrawn": old.len(), "written": [], "does": does, "risk": risk }));
             }
@@ -2106,7 +2197,11 @@ pub(crate) fn change(
                 )?);
             }
             written.push(put(&mut u.record, &root, &cs, Put::Event(line("cancelled", does.clone())), &w.writer, None, w.at_s)?);
-            Ok(serde_json::json!({ "change": "cancel", "withdrawn": old.len(), "written": written, "does": does, "risk": risk }))
+            let mut out = serde_json::json!({ "change": "cancel", "withdrawn": old.len(), "written": written, "does": does, "risk": risk });
+            if let Some(end) = runs_on {
+                out["runs_on_to_s"] = end.into();
+            }
+            Ok(out)
         }
         "put_back" => {
             // The flight under way at that second, or the last one begun before it.

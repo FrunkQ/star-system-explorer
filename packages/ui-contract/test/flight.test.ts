@@ -2,7 +2,7 @@
 // that flight has the ship at any second, and the one "now" every flight screen reads.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { campaignSecond, flightClock, flightNow, flightOf, placeAt, stageWords, tanksLeft, voyageEnd_s, voyageLegs, type Flight } from "../src/flight.ts";
+import { campaignSecond, cancelFlying, flightClock, flightNow, flightOf, placeAt, stageWords, tanksLeft, voyageEnd_s, voyageLegs, type Flight } from "../src/flight.ts";
 import { PRESENT_S } from "../src/index.ts";
 
 const DAY = 86400;
@@ -110,4 +110,17 @@ test("the ship's log closes a flight before the next one leaves at the same seco
   const lines = flightLines(log, (s) => s, (a) => a).map((l) => l.text);
   assert.ok(lines[0]!.startsWith("Flew earth to mars"), lines.join(" | "));
   assert.ok(lines[1]!.startsWith("Flew mars to ceres"), lines.join(" | "));
+});
+
+test("cancelling a jump that cannot be stopped keeps the ship on its way, without the plan after it", async () => {
+  const leg = (from: string, to: string, a: number, b: number) => ({ from, to, from_s: a, leave_s: a, to_s: b, course: "jump" });
+  const flight = { id: "flight:1", ship: "s", from: "A", stops: ["B", "C"], depart_s: 0, arrive_s: 30, legs: [leg("A", "B", 0, 10), leg("B", "C", 20, 30)] };
+  const door = { changeFlight: async () => ({ ok: true as const, result: { does: "cannot be stopped now", risk: "some", runs_on_to_s: 10 } }) };
+  const r = await cancelFlying(door, { party: { name: "Wren", at: "", flight }, where: null, now_s: 5, name: (a) => a });
+  assert.ok(r.ok);
+  assert.equal(r.words, "Wren cannot be stopped now.");
+  assert.deepEqual(r.party.flight!.stops, ["B"]);
+  assert.equal(r.party.flight!.ended, undefined);
+  assert.equal(flightNow(r.party.flight!, 5).stage, "flying");
+  assert.equal(flightNow(r.party.flight!, 11).at, "B");
 });

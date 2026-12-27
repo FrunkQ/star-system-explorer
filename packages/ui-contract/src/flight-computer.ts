@@ -45,6 +45,8 @@ export interface FlightNowRead {
   /** Between the stars: its place on the star map (parsecs) and how it moves there (km/s). */
   at_pc?: [number, number, number];
   v_km_s?: [number, number, number];
+  /** Faster than light: how many times the speed of light it covers the way at. */
+  times_light?: number;
   cancel?: { does: string; risk: "safe" | "some" | "high" | "deadly" };
 }
 

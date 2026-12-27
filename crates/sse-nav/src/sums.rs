@@ -381,7 +381,7 @@ pub fn ship_sums(s: &Ship, i: &SumsIn) -> Needs {
             }
         }
     }
-    if let Some(j) = s.jump.as_ref().map(|j| j.tank_t).filter(|t| *t > 0.0) {
+    if let Some(j) = s.ftl.as_ref().map(|j| j.tank_t).filter(|t| *t > 0.0) {
         match i.stores.get("hydrogen").filter(|p| !p.is_empty()) {
             Some(parts) => {
                 for p in parts {

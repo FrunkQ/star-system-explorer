@@ -263,9 +263,10 @@ pub struct Ship {
     /// Most stellar flux the ship can shed, W/m².
     #[serde(default = "flux")]
     pub flux_limit_w_m2: f64,
-    /// A jump drive (a pack's FTL rule), if the ship has one.
+    /// The ship's own faster-than-light drive, if it has one: which of the
+    /// universe's rules it runs on, and its own numbers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub jump: Option<voyage::JumpDrive>,
+    pub ftl: Option<ftl::FtlDrive>,
     /// Fuels the engines burn ("hydrogen", "hydrogen-oxygen", "antimatter");
     /// a stop must give all of them (V8 part 3c).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

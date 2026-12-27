@@ -48,7 +48,8 @@ export interface VoyageAsk {
 export interface VoyageLeg {
   from: string;
   to: string;
-  means: "jump" | "flight" | "course";
+  /** Between the stars: `jump` and `ftl` (at a speed) by the ship's own drive, `link` along a gate or lane, or a real `flight`. */
+  means: "jump" | "ftl" | "link" | "flight" | "course";
   distance_pc: number;
   /** In-system legs: the NAV course (hohmann, lambert, torch) and the days waited for its window. */
   course?: string;
@@ -70,6 +71,8 @@ export interface VoyageLeg {
   jump_fuel_left_t: number;
   propellant_left_t: number;
   words: string;
+  /** What a faster-than-light leg keeps of the universe's rule (kernel `FtlLeg`). */
+  ftl?: { rule: string; stopping: "never" | "drops_out"; times_light?: number; clear_days?: [number, number] };
 }
 
 export interface Voyage {
@@ -104,7 +107,8 @@ export interface VoyagePlan {
   /** The ship's power books, when it has fitted engines (RK9; between the stars sunlight counts as none). */
   power?: import("./power.ts").PowerBooks;
   ship: string;
-  means: { means: "jump" | "flight"; words: string; rule?: string; fictional: boolean }[];
+  /** What the ship can cross by; `inert`: a drive whose rule this universe does not have, with why in `words`. */
+  means: { means: "jump" | "ftl" | "flight"; words: string; rule?: string; fictional: boolean; inert?: boolean }[];
   searched: number;
   cells: number;
   t_myr: number;

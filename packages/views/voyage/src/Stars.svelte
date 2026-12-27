@@ -63,7 +63,7 @@
     ctx.workspace.stepCampaign(BigInt(Math.max(0, Math.ceil(flight.arrive_s - nowS()))));
   }
   // Where it is out there now and how fast it goes, from its log (`flight_now`): in flight or adrift between the stars.
-  // A jump has no place between its ends, so nothing is drawn for one.
+  // A jump has no place between its ends, so nothing is drawn for one; what cancelling it does is still said.
   let there = $state.raw<FlightNowRead | null>(null);
   let outGen = 0;
   $effect(() => {
@@ -73,7 +73,7 @@
     void ctx.session.flightNow({ construct: f.ship, at_s: t }).then((r) => {
       if (g !== outGen) return;
       const n = r.ok ? (r.now as unknown as FlightNowRead) : null;
-      there = n?.at_pc ? n : null;
+      there = n && (n.at_pc || n.stage === "between_stars") ? n : null;
     });
   });
   const adrift = $derived(there?.stage === "adrift");
@@ -269,7 +269,7 @@
       {#if overlays.length}<Overlays {overlays} at={frame.at} scale={frame.scale} />{/if}
       {#if trail.length > 1}<polyline class="trail" points={trail.map((p) => `${p.x},${p.y}`).join(" ")} />{/if}
       {#each stranded ? [] : legs as g, i (i)}
-        <line class="leg" class:jump={g.l.means === "jump"} class:gamble={g.l.gamble} x1={g.a.x} y1={g.a.y} x2={g.b.x} y2={g.b.y} />
+        <line class="leg" class:jump={g.l.fictional} class:gamble={g.l.gamble} x1={g.a.x} y1={g.a.y} x2={g.b.x} y2={g.b.y} />
       {/each}
       {#each stars as s (s.address)}
         {@const p = frame.at(s.xyz_pc)}
@@ -295,9 +295,10 @@
       {#if failed}<p class="warn" data-failed>{failed}</p>{/if}
       {#if busy && !plan}<p class="muted">Charting…</p>{/if}
       {#if arrived && arrived === from && flight && underWay}<p data-under-way>{stageWords(flight, fnow!, nowS(), name)}</p>{#if ctx.workspace.stepCampaign}<button type="button" class="go" data-skip onclick={skip}>Skip to arrival at {name(arrived)}</button>{/if}{/if}
-      {#if there}<p data-ship-speed>{party?.name} {adrift ? "drifts" : "is"} between the stars at {speedWords(beta)}.</p>{/if}
+      {#if there?.times_light}<p data-ship-speed>{party?.name} is between the stars, going {there.times_light.toFixed(there.times_light < 10 ? 1 : 0)} times the speed of light.</p>
+      {:else if there?.at_pc}<p data-ship-speed>{party?.name} {beta === 0 ? "is at rest between the stars" : `${adrift ? "drifts" : "is"} between the stars at ${speedWords(beta)}`}.</p>{/if}
       {#if there?.cancel && !adrift}
-        <p data-cancel-row><button type="button" class="quiet-btn" data-cancel onclick={cancelFlight}>Cancel flight</button> <span class="muted">Cancel now: {there.cancel.does} ({riskWord(there.cancel.risk)}).</span></p>
+        <p data-cancel-row><button type="button" class="quiet-btn" data-cancel onclick={cancelFlight}>Cancel flight</button> <span class="muted">Cancel now: {there.cancel.does}{there.cancel.risk === "safe" ? "" : ` (${riskWord(there.cancel.risk)})`}.</span></p>
       {/if}
       {#if cancelled}<p class="muted" data-change-note>{cancelled}</p>{/if}
       {#if arrived && arrived === from && fnow?.stage === "arrived"}<p data-arrived>{party?.name} is at {name(arrived)}.</p>{/if}
@@ -311,7 +312,7 @@
       {#if v && !stranded}
         <h3>{name(v.from)} to {name(v.to)}</h3>
         <div class="stamps">
-          {#if v.fictional}<span class="stamp" title="Jumps follow the pack's rule, not physics">Fictional: pack rule</span>{/if}
+          {#if v.fictional}<span class="stamp" title="Faster than light follows the universe's rule, not physics">Fictional: pack rule</span>{/if}
           {#if v.gambles}<span class="stamp risk" data-risk>{v.gambles} gamble{v.gambles === 1 ? "" : "s"}, {Math.round(v.odds * 100)}% all pay off</span>{/if}
           {#if v.needs}<span class="stamp quiet">needs {v.needs}</span>{/if}
         </div>
@@ -319,7 +320,7 @@
           <dt>Distance</dt><dd>{v.distance_pc.toFixed(2)} pc in {v.legs.length} leg{v.legs.length === 1 ? "" : "s"}</dd>
           <dt>Time at home</dt><dd data-home-time>{daySpanWords(v.home_days)}</dd>
           <dt>Time aboard</dt><dd data-ship-time>{daySpanWords(v.ship_days)}</dd>
-          {#if v.jump_fuel_t > 0}<dt>Jump fuel</dt><dd>{v.jump_fuel_t.toFixed(0)} t</dd>{/if}
+          {#if v.jump_fuel_t > 0}<dt>{v.legs.some((l) => l.means === "ftl") ? "Star drive fuel" : "Jump fuel"}</dt><dd>{v.jump_fuel_t.toFixed(0)} t</dd>{/if}
           {#if v.propellant_t > 0}<dt>Propellant</dt><dd>{v.propellant_t.toFixed(0)} t</dd>{/if}
           <dt>Refuel stops</dt><dd>{v.refuels}</dd>
         </dl>
@@ -334,7 +335,7 @@
           {#each v.legs as l, i (i)}
             <li data-leg={l.means}>
               <span>{l.words}.</span>
-              <span class="muted"> Left on arrival: {l.means === "jump" ? `${l.jump_fuel_left_t.toFixed(0)} t of jump fuel` : `${l.propellant_left_t.toFixed(0)} t of propellant`}.</span>
+              <span class="muted"> Left on arrival: {l.means === "jump" ? `${l.jump_fuel_left_t.toFixed(0)} t of jump fuel` : l.means === "ftl" ? `${l.jump_fuel_left_t.toFixed(0)} t of star drive fuel` : `${l.propellant_left_t.toFixed(0)} t of propellant`}.</span>
             </li>
           {/each}
         </ol>

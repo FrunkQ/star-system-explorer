@@ -45,7 +45,7 @@ export interface FlightLeg {
   leave_s: number;
   /** The arrival. */
   to_s: number;
-  /** The course flown (hohmann, lambert, torch, spiral, flyby) or the means between stars (jump, flight). */
+  /** The course flown (hohmann, lambert, torch, spiral, flyby) or the means between stars (jump, ftl, link, flight). */
   course: string;
   /** What the leg leaves in each tank on arrival (kept kind to tonnes), as the kernel kept it. */
   tanks?: Record<string, number>;
@@ -118,14 +118,14 @@ export interface ChartedLeg {
 
 /**
  * The legs of a charted voyage as `commit_flight` takes them, back to back from its departure: a leg between the stars
- * (a jump or a flight) keeps its own numbers; one inside a system is a planned course the kernel solves.
+ * (faster than light, along a link, or a flight) keeps its own numbers; one inside a system is a planned course the kernel solves.
  */
 export function voyageLegs(plan: { depart_s?: number; voyage: { legs: readonly ChartedLeg[] } | null }, depart_s: number, tanks: readonly FuelTank[] = []): Json[] {
   const out: Json[] = [];
   let t = Math.round(plan.depart_s ?? depart_s);
   for (const l of plan.voyage?.legs ?? []) {
     const end = t + Math.max(1, Math.round(l.home_days * DAY_S));
-    const between = l.means === "jump" || l.means === "flight";
+    const between = ["jump", "ftl", "link", "flight"].includes(l.means ?? "");
     const state: Json = between ? { kind: "between_stars", leg: l as unknown as Json } : { kind: "course", course: { kind: "planned", course: l as unknown as Json } };
     out.push({ from_s: t, to_s: end, state, mark: "planned", tanks: tanksLeft(l, tanks) });
     t = end;
@@ -256,7 +256,8 @@ export interface ChangeDoor {
 
 /**
  * Cancel the flight the party's ship is on (kernel `change_flight`), in a system or between the stars: the party as it
- * then is and what happened in words. Cancelled under way it is nowhere (`at` empty): it drifts from there.
+ * then is and what happened in words. Cancelled under way it is nowhere (`at` empty): it drifts from there. A leg that
+ * cannot be stopped (a jump, by the universe's rule) is flown to its end, and only the plan after it goes.
  */
 export async function cancelFlying<P extends { name: string; at: string; flight?: Flight }>(
   door: ChangeDoor,
@@ -267,8 +268,13 @@ export async function cancelFlying<P extends { name: string; at: string; flight?
   if (!door.changeFlight || !f) return { ok: false, message: "this table cannot change a flight" };
   const r = await door.changeFlight({ construct: f.ship, change: "cancel", when_s: now_s, at_s: now_s, ...(ask.where ?? {}) });
   if (!r.ok) return { ok: false, message: r.message };
-  const { does, risk } = r.result as { does?: string; risk?: string };
+  const { does, risk, runs_on_to_s } = r.result as { does?: string; risk?: string; runs_on_to_s?: number };
   const at = flightNow(f, now_s).at;
   const words = `Flight cancelled: ${does ?? (at ? `${party.name} stays at ${ask.name(at)}.` : `${party.name} drifts on.`)}${risk && risk !== "safe" ? ` (${riskWord(risk)})` : ""}`;
+  if (typeof runs_on_to_s === "number") {
+    const legs = f.legs.filter((l) => l.to_s <= runs_on_to_s);
+    const end = legs[legs.length - 1];
+    if (end) return { ok: true, words: `${party.name} ${does}.`, party: { ...party, at, flight: { ...f, legs, stops: [...f.stops.filter((s) => s !== end.to && legs.some((l) => l.to === s)), end.to], arrive_s: end.to_s } } };
+  }
   return { ok: true, party: { ...party, at, flight: { ...f, ended: { at_s: now_s, how: "cancelled", words, at } } }, words };
 }

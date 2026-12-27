@@ -587,5 +587,105 @@
     }
    }
   }
+ },
+ {
+  "op": "commit_flight",
+  "construct": "u:fly/sys:1/ship:runner",
+  "legs": [
+   {
+    "from_s": 63116064000,
+    "to_s": 63117100800,
+    "mark": "planned",
+    "state": {
+     "kind": "between_stars",
+     "leg": {
+      "from": "u:fly/sys:1",
+      "to": "u:fly/sys:2",
+      "means": "ftl",
+      "home_days": 12.0,
+      "distance_pc": 2.0,
+      "from_pc": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "to_pc": [
+       2.0,
+       0.0,
+       0.0
+      ],
+      "ftl": {
+       "rule": "test",
+       "stopping": "drops_out",
+       "clear_days": [
+        1.0,
+        1.0
+       ],
+       "times_light": 240.0
+      }
+     }
+    }
+   }
+  ],
+  "at_s": 0
+ },
+ {
+  "op": "flight_now",
+  "construct": "u:fly/sys:1/ship:runner",
+  "at_s": 63116582400
+ },
+ {
+  "op": "change_flight",
+  "construct": "u:fly/sys:1/ship:runner",
+  "change": "cancel",
+  "when_s": 63116582400,
+  "at_s": 0
+ },
+ {
+  "op": "commit_flight",
+  "construct": "u:fly/sys:1/ship:jumper",
+  "legs": [
+   {
+    "from_s": 63116064000,
+    "to_s": 63117100800,
+    "mark": "planned",
+    "state": {
+     "kind": "between_stars",
+     "leg": {
+      "from": "u:fly/sys:1",
+      "to": "u:fly/sys:2",
+      "means": "jump",
+      "home_days": 12.0,
+      "distance_pc": 2.0,
+      "from_pc": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "to_pc": [
+       2.0,
+       0.0,
+       0.0
+      ],
+      "ftl": {
+       "rule": "test",
+       "stopping": "never",
+       "clear_days": [
+        1.0,
+        1.0
+       ]
+      }
+     }
+    }
+   }
+  ],
+  "at_s": 0
+ },
+ {
+  "op": "change_flight",
+  "construct": "u:fly/sys:1/ship:jumper",
+  "change": "cancel",
+  "when_s": 63116582400,
+  "at_s": 0
  }
 ]

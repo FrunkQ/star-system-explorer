@@ -16,7 +16,7 @@ test("stock ships first, then the pack's, each sent the right way", () => {
   const courier = rows.find((r) => r.id === "traveller.courier")!;
   assert.equal(courier.pack, "sse.traveller");
   assert.equal(typeof shipToSend(courier), "object");
-  assert.match(courier.drive, /^Jump-2, a pack rule \(fictional\); 2 g sustained/);
+  assert.match(courier.drive, /^Traveller jump-2 \(fictional\); 2 g sustained/);
 });
 
 test("no packs leaves the stock list; a pack ship with a stock id replaces it", () => {

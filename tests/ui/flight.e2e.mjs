@@ -191,8 +191,9 @@ try {
   // date; cancelled part way it drifts on from there. The ship is a small pack's, since no shipped template flies there.
   const starship = {
     format: "sse.pack/2", id: "test.starship", version: "1.0.0", kind: ["universe"], kernel_range: "^0.1", requires: [{ id: "sse.base-manifest", range: "^0.1" }], licence: "CC0-1.0",
-    provides: { other: { templates: { templates: [{ id: "star_probe", kind: "ship", label: "Star probe", facts: { "construct.nav_ship": "test.probe" }, tags: ["construct", "ship"], explain: "a ship that crosses between stars" }] },
-      nav_ships: { ships: { "test.probe": { name: "Star probe", accel_g: 1, sustained: true, exhaust_km_s: 100000, wet_t: 1000, dry_t: 100, reserve: 0.05, fuels: ["antimatter"], refuel: ["docking"] } } } } },
+    provides: { other: { templates: { templates: [{ id: "lane_runner", kind: "ship", label: "Lane runner", facts: { "construct.nav_ship": "test.runner" }, tags: ["construct", "ship"], explain: "a ship that goes faster than light" }, { id: "star_probe", kind: "ship", label: "Star probe", facts: { "construct.nav_ship": "test.probe" }, tags: ["construct", "ship"], explain: "a ship that crosses between stars" }] },
+      ftl_rules: [{ id: "test.warp", name: "Test drive", family: "formula", duration: { form: "formula", times_light: 1, power: 1 }, messages: { by: "ships" }, fictional: true }],
+      nav_ships: { ships: { "test.runner": { name: "Lane runner", accel_g: 1, sustained: false, exhaust_km_s: 100, wet_t: 120, dry_t: 100, refuel: ["docking"], ftl: { rule: "test.warp", rating: 50, fuel_t_per_pc: 1, tank_t: 12 } }, "test.probe": { name: "Star probe", accel_g: 1, sustained: true, exhaust_km_s: 100000, wet_t: 1000, dry_t: 100, reserve: 0.05, fuels: ["antimatter"], refuel: ["docking"] } } } } },
   };
   await more(gm, "Campaign…");
   const pd = gm.getByRole("dialog", { name: "Campaign" });
@@ -236,6 +237,55 @@ try {
   assert.equal(await voy.locator("[data-next]").count(), 0, "no course from a star it never reached is offered");
   assert.equal(await voy.locator("[data-logged]").count(), 0, "the old arrival is not still promised");
   await shot(gm, "vs1-adrift-between-stars");
+
+  // Faster than light (YD16), by the rule each universe has: a drive with a speed is somewhere on every date, and
+  // cancelled it drops out there; a jump cannot be stopped, and Cancel says so.
+  const crossWith = async (template, name) => {
+    await go(gm, "constructs");
+    await desk.locator("[data-add-here]").click();
+    await desk.locator("[data-under]").selectOption(earth);
+    await desk.locator(`[data-template='${template}']`).click();
+    await desk.locator("[data-name]").fill(name);
+    await desk.locator("[data-add]").click();
+    const it = desk.locator("[data-construct]", { hasText: name });
+    await it.waitFor({ timeout: 15000 });
+    if ((await it.getAttribute("aria-pressed")) !== "true") await it.click();
+    await desk.locator("[data-party-ship]").click();
+    await go(gm, "voyages");
+    await gm.locator("[data-scale-pick=stars]").click();
+  };
+  const jumpClock = async (n, unit) => {
+    await gm.locator("[data-clock-jump]").click();
+    await gm.locator("[data-jump-n]").fill(String(n));
+    await gm.locator("[data-jump-unit]").selectOption(unit);
+    await gm.locator("[data-jump-go]").click();
+  };
+  await crossWith("lane_runner", "Quickstep");
+  await voy.locator("[data-leg=ftl]").first().waitFor({ timeout: 60000 });
+  assert.match(await voy.locator("[data-leg=ftl]").first().innerText(), /at 50 times light/);
+  await voy.locator("[data-next]").click();
+  await voy.locator("[data-skip]").waitFor({ timeout: 30000 });
+  await jumpClock(5, "day");
+  await gm.waitForFunction(() => /50 times the speed of light/.test(document.querySelector("[data-ship-speed]")?.textContent ?? ""), null, { timeout: 30000 });
+  await shot(gm, "yd16-star-drive");
+  await voy.locator("[data-cancel]").click();
+  await gm.waitForFunction(() => document.querySelector("[data-ship-between]")?.getAttribute("data-ship-between") === "adrift", null, { timeout: 30000 });
+  assert.match(await voy.locator("[data-change-note]").innerText(), /drops out of faster than light where it is/);
+  assert.match(await voy.locator("[data-ship-speed]").innerText(), /Quickstep is at rest between the stars/);
+  await shot(gm, "yd16-dropped-out");
+
+  await crossWith("far_trader", "Annic");
+  await voy.locator("[data-leg=jump]").first().waitFor({ timeout: 60000 });
+  await voy.locator("[data-next]").click();
+  await voy.locator("[data-skip]").waitFor({ timeout: 30000 });
+  await jumpClock(3, "day");
+  await gm.waitForFunction(() => /cannot be stopped now/.test(document.querySelector("[data-cancel-row]")?.textContent ?? ""), null, { timeout: 30000 });
+  assert.equal(await voy.locator("[data-ship-between]").count(), 0, "a jump has no place between its ends");
+  await voy.locator("[data-cancel]").click();
+  await voy.locator("[data-change-note]").waitFor({ timeout: 30000 });
+  assert.match(await voy.locator("[data-change-note]").innerText(), /^Annic cannot be stopped now: it comes out where it was going/);
+  assert.equal(await voy.locator("[data-skip]").count(), 1, "it is still on its way");
+  await shot(gm, "yd16-jump-runs-on");
 
   assert.deepEqual(errors, []);
   await browser.close();

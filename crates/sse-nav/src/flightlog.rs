@@ -469,6 +469,9 @@ pub struct At {
     /// Off any system: how it moves in that frame, km/s against the stars.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub v_km_s: Option<V3>,
+    /// Faster than light: how many times the speed of light it covers the way at.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub times_light: Option<f64>,
 }
 
 /// Where bodies are: the star at the origin, each body on its orbit.
@@ -581,6 +584,7 @@ impl FlightLog {
                 progress: None,
                 at_pc: None,
                 v_km_s: None,
+                times_light: None,
                 words: if before {
                     "before its log begins".into()
                 } else {
@@ -598,6 +602,7 @@ impl FlightLog {
             progress: None,
             at_pc: None,
             v_km_s: None,
+            times_light: None,
         };
         let t = Instant::seconds(t_s);
         match &p.state {
@@ -614,6 +619,7 @@ impl FlightLog {
                         progress: None,
                         at_pc: None,
                         v_km_s: None,
+                        times_light: None,
                     }
                 }
                 None => blank(
@@ -649,6 +655,7 @@ impl FlightLog {
                                     progress: None,
                                     at_pc: None,
                                     v_km_s: None,
+                                    times_light: None,
                                 }
                             }
                             None => blank(
@@ -686,6 +693,7 @@ impl FlightLog {
                         progress: None,
                         at_pc: None,
                         v_km_s: None,
+                        times_light: None,
                     },
                     None => blank("course", None, "on a planned course".into()),
                 }
@@ -705,6 +713,7 @@ impl FlightLog {
                     progress: None,
                     at_pc: None,
                     v_km_s: None,
+                    times_light: None,
                 }
             }
             State::Aloft { body, p_bar, .. } => {
@@ -723,6 +732,7 @@ impl FlightLog {
                     progress: None,
                     at_pc: None,
                     v_km_s: None,
+                    times_light: None,
                 }
             }
             State::Docked { to } => blank("docked", Some(to.clone()), format!("docked with {to}")),
@@ -746,6 +756,13 @@ impl FlightLog {
                 if let Some((at, v)) = crate::flightplan::star_place(leg, p, t_s) {
                     a.at_pc = Some(at);
                     a.v_km_s = Some(v);
+                }
+                if let Some(x) = crate::flightplan::faster_than_light(leg, p, t_s) {
+                    a.words = format!(
+                        "between stars, at {} times light",
+                        crate::ftl::light_words(x)
+                    );
+                    a.times_light = Some(x);
                 }
                 a
             }

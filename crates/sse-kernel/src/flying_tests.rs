@@ -858,6 +858,103 @@ fn a_flight_between_the_stars_cancelled_part_way_drifts_at_the_speed_it_had() {
     }
 }
 
+/// A leg faster than light, from a day after it leaves (getting clear) to a day before it arrives.
+fn faster(means: &str, stopping: &str, times_light: Option<f64>) -> J {
+    json!({ "from": "u:sol/sys:a", "to": "u:sol/sys:b", "means": means, "home_days": 12.0,
+        "from_pc": [0.0, 0.0, 0.0], "to_pc": [2.0, 0.0, 0.0], "distance_pc": 2.0,
+        "ftl": { "rule": "test", "stopping": stopping, "exit_speed": "kept", "times_light": times_light,
+            "clear_days": [1.0, 1.0], "enter_km_s": [0.0, 20.0, 0.0] } })
+}
+
+/// YD16: calling off a leg at a constant speed drops the ship out where it is, as fast as it went in.
+#[test]
+fn a_constant_speed_called_off_drops_out_where_it_is() {
+    let mut k = open_with_tanks();
+    let a = T0 + 10 * D;
+    let leg = json!({ "from_s": a, "to_s": a + 12 * D, "mark": "planned",
+        "state": { "kind": "between_stars", "leg": faster("ftl", "drops_out", Some(240.0)) } });
+    let r = ask(
+        &mut k,
+        json!({"op": "commit_flight", "construct": SHIP, "legs": [leg], "at_s": 0}),
+    );
+    assert_eq!(r["type"], "flight_committed", "{r}");
+    let now = |k: &mut Kernel, t: i64| {
+        ask(k, json!({"op": "flight_now", "construct": SHIP, "at_s": t}))["now"].clone()
+    };
+    let x = |w: &J| w["at_pc"][0].as_f64().unwrap();
+    // It makes no way while it gets clear, then goes at a steady rate.
+    assert_eq!(x(&now(&mut k, a + D / 2)), 0.0);
+    let w = now(&mut k, a + 6 * D);
+    assert!((x(&w) - 1.0).abs() < 1e-12, "{w}");
+    assert_eq!(w["times_light"], 240.0, "{w}");
+    let r = ask(
+        &mut k,
+        json!({"op": "change_flight", "construct": SHIP, "change": "cancel", "when_s": a + 6 * D, "at_s": 0}),
+    );
+    let does = r["result"]["does"].as_str().unwrap();
+    assert!(
+        does.contains("drops out of faster than light where it is"),
+        "{r}"
+    );
+    let w = now(&mut k, a + 400 * D);
+    assert_eq!(w["stage"], "adrift", "{w}");
+    assert!((x(&w) - 1.0).abs() < 1e-12, "{w}");
+    assert_eq!(w["v_km_s"], json!([0.0, 20.0, 0.0]), "{w}");
+}
+
+/// YD16: a jump under way cannot be stopped. It comes out where it was going, and only the plan after it goes;
+/// before it goes in, it can still be called off.
+#[test]
+fn a_jump_called_off_comes_out_where_it_was_going() {
+    let a = T0 + 10 * D;
+    let (b, c) = (a + 12 * D, a + 14 * D);
+    let mut back = faster("jump", "never", None);
+    (back["from"], back["to"]) = (json!("u:sol/sys:b"), json!("u:sol/sys:c"));
+    let legs = json!([
+        { "from_s": a, "to_s": b, "mark": "planned",
+          "state": { "kind": "between_stars", "leg": faster("jump", "never", None) } },
+        { "from_s": c, "to_s": c + 12 * D, "mark": "planned", "state": { "kind": "between_stars", "leg": back } }
+    ]);
+    let cancel = |when: i64| {
+        let mut k = open_with_tanks();
+        let r = ask(
+            &mut k,
+            json!({"op": "commit_flight", "construct": SHIP, "legs": legs, "at_s": 0}),
+        );
+        assert_eq!(r["type"], "flight_committed", "{r}");
+        let r = ask(
+            &mut k,
+            json!({"op": "change_flight", "construct": SHIP, "change": "cancel", "when_s": when, "at_s": 0}),
+        );
+        let does = r["result"]["does"].as_str().unwrap().to_string();
+        let mut at = |t: i64| {
+            ask(
+                &mut k,
+                json!({"op": "flight_now", "construct": SHIP, "at_s": t}),
+            )["now"]
+                .clone()
+        };
+        (does, at(a + 7 * D), at(c + 5 * D))
+    };
+    let (does, during, after) = cancel(a + 6 * D);
+    assert!(
+        does.contains("cannot be stopped now: it comes out where it was going"),
+        "{does}"
+    );
+    assert_eq!(during["stage"], "between_stars", "{during}");
+    assert_eq!(
+        (after["stage"].as_str(), after["at"].as_str()),
+        (Some("arrived"), Some("u:sol/sys:b")),
+        "{after}"
+    );
+    let (does, during, _) = cancel(a + D / 2);
+    assert!(
+        does.contains("had not gone faster than light yet"),
+        "{does}"
+    );
+    assert_eq!(during["at_pc"], json!([0.0, 0.0, 0.0]), "{during}");
+}
+
 /// A cancelled flight's drift is a place a new course can leave from: planned
 /// from where the craft is and how it moves, flown through the same door, it
 /// waits on its drift and reaches the world it was sent to.
