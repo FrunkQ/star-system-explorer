@@ -35,3 +35,7 @@ Coordinator's reading: use the Shipyard's own parts first; who a base talks to, 
 - Air takes nothing from a signal (fudge BM7-aerials). The watts sent are inside the comms room's load, not counted by link.
 - Dishes do not turn to follow anything.
 - Seen in the cloud's software pictures only; True on the PC is still to come.
+
+## Joined with GD2 (27 Dec 2026)
+
+- `craft-in-orbit.e2e` read 1.25 s after four steps of a quarter. The cause was in picture time, not the test: a frame asked of the screen before `hold()` came after `step(0)` on a slow page, so the next step carried the time before the hold as well. `hold()` now takes such frames over at once (`picture-time.ts`, with a test).
