@@ -784,6 +784,58 @@
       }
      },
      {
+      "id": "fan.faces.hurt",
+      "version": "1.0.0",
+      "cost": "trivial",
+      "inputs": [
+       {
+        "port": "damage",
+        "letter": "d"
+       }
+      ],
+      "outputs": [
+       {
+        "port": "hurt",
+        "letter": "H"
+       }
+      ],
+      "params": [],
+      "references": [
+       "Ships with faces (SF1): a rule of make-believe, ours, about how a ship would feel. No ship feels anything."
+      ],
+      "shown": "hurt = damage",
+      "equation": {
+       "name": "Hurt when it is broken",
+       "formula": "H = clamp(d, 0, 1)",
+       "logic": true,
+       "inputs": {
+        "d": {
+         "kind": "craft.damage",
+         "unit": "1",
+         "name": "how badly it is damaged"
+        }
+       },
+       "outputs": {
+        "H": {
+         "kind": "feeling.hurt",
+         "unit": "1",
+         "name": "hurt, 0 to 1"
+        }
+       },
+       "explain": {
+        "curious": "A bent leg hurts. A wreck is past feeling anything.",
+        "science": "The damage itself."
+       },
+       "examples": [
+        {
+         "d": 0.5,
+         "H": 0.5,
+         "tolerance": 1e-09
+        }
+       ]
+      }
+     },
+     {
       "id": "fan.faces.sleep",
       "version": "1.0.0",
       "cost": "trivial",
@@ -857,7 +909,7 @@
          "name": "joy"
         },
         "H": {
-         "kind": "craft.damage",
+         "kind": "feeling.hurt",
          "unit": "1",
          "name": "hurt"
         },
@@ -960,6 +1012,10 @@
       "atom": "fan.faces.joy"
      },
      {
+      "id": "hurt",
+      "atom": "fan.faces.hurt"
+     },
+     {
       "id": "sleep",
       "atom": "fan.faces.sleep"
      }
@@ -1019,6 +1075,10 @@
      },
      {
       "from": "in.damage",
+      "to": "hurt.damage"
+     },
+     {
+      "from": "hurt.hurt",
       "to": "sleep.hurt"
      }
     ],
@@ -1045,7 +1105,7 @@
      },
      {
       "kind": "feeling.hurt",
-      "from": "in.damage"
+      "from": "hurt.hurt"
      }
     ],
     "tests": [
@@ -1697,12 +1757,18 @@
      "kittiwake": {
       "style": "real",
       "where": "front",
-      "iris": "#c8781e"
+      "iris": "#c8781e",
+      "tilt_deg": 64,
+      "above_m": -0.2,
+      "half_m": 3.2
      },
      "sse.starship-parts.dunlin": {
       "style": "real",
       "where": "front",
-      "iris": "#2f7fd0"
+      "iris": "#2f7fd0",
+      "tilt_deg": 64,
+      "above_m": -0.1,
+      "half_m": 1.7
      }
     }
    }

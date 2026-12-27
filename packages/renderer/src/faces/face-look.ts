@@ -268,7 +268,7 @@ export function eyePaint<S>(o: TOps<S>, style: FaceStyle, x: S, y: S, px: S, e: 
     cover = max(cover, rim);
   }
 
-  // Shut: a stroke where the eye was.
+  // Shut: a stroke where the eye was, edged in the lids' paint so it can be read on a dark hull too.
   const bowed = sub(qy, mul(mul(e.bow, h), sub(k(0.6), mul(ux, ux))));
   const steep = mul(mul(k(2), mul(e.bow, h)), div(ux, w));
   const arc = max(div(abs(bowed), sqrt(add(one, mul(steep, steep)))), sub(abs(qx), w));
@@ -283,9 +283,9 @@ export function eyePaint<S>(o: TOps<S>, style: FaceStyle, x: S, y: S, px: S, e: 
   const crossed = min(seg(n, n, a, a), seg(n, a, a, n));
   const t = mul(a, k(0.72));
   const screwed = min(seg(n, zero, a, t), seg(n, zero, a, mul(t, k(-1))));
-  const stroke = inside(sub(mix(mix(arc, crossed, f.cross), screwed, f.tight), k(edge * 1.25)));
-  c = mix3(black, c, eye);
-  cover = mix(stroke, cover, eye);
+  const away = mix(mix(arc, crossed, f.cross), screwed, f.tight);
+  c = mix3(mix3([ink.lid[0], ink.lid[1], ink.lid[2]], black, inside(sub(away, k(edge * 1.25)))), c, eye);
+  cover = mix(inside(sub(away, k(edge * 2.4))), cover, eye);
   wet = mul(wet, eye);
   lean = [mul(lean[0], eye), mul(lean[1], eye)];
 

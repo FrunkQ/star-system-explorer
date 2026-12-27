@@ -22,7 +22,7 @@ import { liveryPaint, standardLivery, type LiveryPaint } from "./livery.ts";
 import type { Library } from "./materials/library.ts";
 import { CALM, type FacePose } from "./faces/face-look.ts";
 import { FACE_IRIS, FACE_LID, faceSheet, type FacePlace, type FaceWear } from "./faces/face-patch.ts";
-import { FACE_GLOW, faceUniforms, sheetGeometry, type FaceUniforms } from "./faces/gpu-face.ts";
+import { FACE_SHOWN, faceUniforms, sheetGeometry, type FaceUniforms } from "./faces/gpu-face.ts";
 
 /** The smallest a ship's own lit lamp draws, its radius over its distance from the eye (a picture choice, fudge MS3-glare). */
 export const LAMP_DOT = 0.0015;
@@ -132,6 +132,13 @@ const CHUTE_LINES = 2.2;
 
 /** The stock shape's faces: on its body, one to each side it is watched from on the way down. */
 const STOCK_FACES: readonly FacePlace[] = [-1, 1].map((s): FacePlace => ({ at: [s * BODY.r, 0, 0.47], out: [s, 0, 0], up: [0, 0, 1], unit_m: 0.17 }));
+/**
+ * Falling base first its face is on the shield instead, in the fire, where it is watched from. In radii of the base, about
+ * the shield's dome, which is round, so it is turned to stay the right way up (`showFace`).
+ */
+const SHIELD_FACE = { deep: 0.22, unit: 0.7 };
+/** The same on a belly lander's belly: how far forward of its middle, in half its length, and its unit in half its width. */
+const BELLY_FACE = { along: 0.35, unit: 0.42 };
 
 /** What a ship's surface wears when it is painted. */
 const COVER_OF: Record<Surface, Cover> = { hull: "plate", tanks: "plate", shield: "tiles", drive: "frames", spine: "frames", radiators: "frames" };
@@ -486,23 +493,27 @@ export function createLander(paint: LanderPaint): LanderOnGround {
   let faceOf: LanderFace | null = null;
   let faceNumbers: FaceUniforms | null = null;
   let sheets: Mesh[] = [];
+  let shieldSheet: Mesh | null = null;
   const dropFace = () => {
     for (const m of sheets) m.geometry.dispose(), (m.material as Material).dispose(), m.removeFromParent();
     sheets = [];
+    shieldSheet = null;
     faceNumbers = null;
   };
   /** The hull's triangles in the lander's own frame: a belly lander's as it flies, since its hull is the same down. */
   const hullHere = (): ArrayLike<number>[] => {
     const meshes = ownStates ? (ownStates.entry.children as Mesh[]) : ownParts.length ? ownParts.filter((q) => q.lamp === undefined).map((q) => q.mesh) : bodies.map((b) => b.mesh);
-    return meshes.map((m) => {
-      m.updateMatrix();
-      const { position } = m.geometry.attributes as Record<string, BufferAttribute>;
-      const at = m.geometry.index;
-      const [n, v] = [at?.count ?? position!.count, new Vector3()];
-      const out = new Float32Array(3 * n);
-      for (let i = 0; i < n; i++) v.fromBufferAttribute(position!, at ? at.getX(i) : i).applyMatrix4(m.matrix).toArray(out, 3 * i);
-      return out;
-    });
+    return meshes.map((m) => trianglesOf(m));
+  };
+  const trianglesOf = (m: Mesh, by?: Matrix4): Float32Array => {
+    m.updateMatrix();
+    const matrix = by ?? m.matrix;
+    const { position } = m.geometry.attributes as Record<string, BufferAttribute>;
+    const at = m.geometry.index;
+    const [n, v] = [at?.count ?? position!.count, new Vector3()];
+    const out = new Float32Array(3 * n);
+    for (let i = 0; i < n; i++) v.fromBufferAttribute(position!, at ? at.getX(i) : i).applyMatrix4(matrix).toArray(out, 3 * i);
+    return out;
   };
   /** A face's place in the build's frame, in the lander's own. */
   const placeHere = (p: FacePlace): FacePlace => {
@@ -525,19 +536,32 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     u.set(CALM);
     const places = ownParts.length ? (f.places ?? []).map(placeHere) : STOCK_FACES;
     const hull = hullHere();
-    for (const p of places) {
-      const sheet = faceSheet(p, hull);
-      if (!sheet) continue;
+    const lay = (p: FacePlace, on_: readonly ArrayLike<number>[], shown: number): Mesh | null => {
+      const sheet = faceSheet(p, on_);
+      if (!sheet) return null;
       const mat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       const on = u.paint(sheet);
-      mat.colorNode = vec4(finish(on.colour).add(paint.glow(on.colour.mul(FACE_GLOW / Math.PI))).xyz, on.cover);
+      mat.colorNode = vec4(finish(on.colour).xyz.add(on.colour.mul(shown)), on.cover);
       const m = new Mesh(sheetGeometry(sheet), mat);
       m.frustumCulled = false;
       // Paint casts no shadow of its own.
       m.userData["glows"] = true;
       group.add(m);
       sheets.push(m);
+      return m;
+    };
+    for (const p of places) lay(p, hull, FACE_SHOWN.hull);
+    const { r, z } = base;
+    // A belly lander falls on the whole of its belly: its face is on the fore half of that, its brow to the nose.
+    if (ownStates) {
+      shieldSheet = lay({ at: [BELLY_FACE.along * base.long!, 0, z], out: [0, 0, -1], up: [1, 0, 0], unit_m: BELLY_FACE.unit * r }, hull, FACE_SHOWN.shield);
+      if (shieldSheet) shieldSheet.renderOrder = sheath.renderOrder + 1;
+      return;
     }
+    const dome = trianglesOf(face, new Matrix4().compose(new Vector3(0, 0, z), new Quaternion(), new Vector3(r, r, r)));
+    shieldSheet = lay({ at: [0, 0, z - SHIELD_FACE.deep * r], out: [0, 0, -1], up: [0, 1, 0], unit_m: SHIELD_FACE.unit * r }, [dome], FACE_SHOWN.shield);
+    // Over the glowing air, which would wash it out.
+    if (shieldSheet) shieldSheet.renderOrder = sheath.renderOrder + 1;
   };
 
   let pose: LanderPose | null = null;
@@ -549,7 +573,17 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     for (const p of parts) p.mesh.material = l === "true" ? (p.dressed ?? p.lit) : l === "wireframe" ? inkWire : inkMat;
     for (const p of ownParts) p.mesh.material = l === "true" ? p.lit : l === "wireframe" ? inkWire : inkMat;
     for (const p of flown) p.mesh.material = l === "true" ? p.lit : l === "wireframe" || p.glows ? inkWire : inkMat;
-    for (const m of sheets) m.visible = l === "true";
+    showFace();
+  };
+  /** One face at a time: on the shield while it falls on it, before its legs or its parachute are out (a belly lander: while its belly glows), else where it is worn. */
+  const showFace = () => {
+    const fl = pose?.flight;
+    const falling = !!shieldSheet && !!fl && !fl.legs_out && !(fl.chute_m > 0) && (!ownStates || (!fl.engines_down && Math.max(...fl.face) > 0));
+    for (const m of sheets) m.visible = look === "true" && (m === shieldSheet) === falling;
+    if (!falling || ownStates) return;
+    const skyward = new Vector3(0, 0, 1).applyQuaternion(group.quaternion.clone().invert());
+    // Falling straight down no way is up: it stays as it was.
+    if (Math.hypot(skyward.x, skyward.y) > 0.02) shieldSheet!.rotation.z = Math.atan2(-skyward.x, skyward.y);
   };
   return {
     group,
@@ -565,6 +599,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
         look = "";
       }
       if (p) dressStock(sh ? null : p.dress, p.height_m);
+      base = ownParts.length ? ownBase : { r: BODY.r * 1.08, z: BODY.z0 };
       if (p && (other || wants !== faceOf)) {
         dropFace();
         if ((faceOf = wants)) wearFace(wants);
@@ -573,7 +608,6 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       const worn = ownPaint ?? stockPaint;
       if (worn !== faceWorn) faceWears((faceWorn = worn));
       stock.visible = !ownParts.length;
-      base = ownParts.length ? ownBase : { r: BODY.r * 1.08, z: BODY.z0 };
       own.visible = !!ownParts.length;
       group.visible = !!p && p.height_m > 0;
       if (!p) return;
@@ -590,6 +624,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       for (const l of legs) l.leg.visible = l.pad.visible = !fl || fl.legs_out;
       if (ownStates) (ownStates.entry.visible = !!fl && !fl.engines_down), (ownStates.landed.visible = !ownStates.entry.visible);
       flight.visible = !!fl;
+      showFace();
       flight.scale.set(base.long ?? base.r, base.r, base.r);
       // A belly lander's own tiles glow; the air stands off them as it does off any face.
       face.visible = !ownStates;

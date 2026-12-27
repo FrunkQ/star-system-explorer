@@ -86,3 +86,40 @@ test("the drawn lander's pads sit on the ground it settled on, at any heading", 
   }
   lander.dispose();
 });
+
+test("a lander wears the face it is given, in True alone, and takes it off again", () => {
+  const paint = { lit: (a: never) => vec4(a, 1), glow: (r: never) => vec4(r, 1), ink: vec4(0, 0, 0, 1) } as unknown as Parameters<typeof createLander>[0];
+  const l = createLander(paint);
+  const sheets = () => l.group.children.filter((o) => (o as Mesh).geometry?.getAttribute("face"));
+  const stood = { at_m: [0, 0] as [number, number], ground_m: 0, heading_deg: 0, height_m: 4, lights: false };
+  l.set(stood);
+  assert.equal(sheets().length, 0);
+  const face = { wear: { style: "cartoon" as const } };
+  l.set({ ...stood, face });
+  assert.equal(sheets().length, 3, "one to each side it is watched from, and one on the shield it falls on");
+  assert.ok(sheets().every((o) => o.userData["glows"]), "paint throws no shadow");
+  const first = sheets()[0];
+  l.set({ ...stood, face });
+  assert.equal(sheets()[0], first, "the same face is not made again");
+  l.place([0, 0, 0], "wireframe");
+  assert.ok(sheets().every((o) => !o.visible));
+  l.place([0, 0, 0], "true");
+  const seen = () => sheets().map((o) => o.visible);
+  assert.deepEqual(seen(), [true, true, false]);
+  // Falling base first its face is in the fire; under its parachute it is back on its sides.
+  const flight = { up: [0, 0, 1] as [number, number, number], legs_out: false, chute_m: 0, face: [1, 0.3, 0.1] as [number, number, number], sheath: [1, 0.3, 0.1] as [number, number, number], flame: [0, 0, 0] as [number, number, number], t_s: 1 };
+  l.set({ ...stood, face, flight });
+  assert.deepEqual(seen(), [false, false, true]);
+  // Whichever way it heads, its brow is towards the sky.
+  for (const heading_deg of [0, 70, 200]) {
+    l.set({ ...stood, heading_deg, face, flight: { ...flight, up: [-0.8, 0.5, 0.33] } });
+    const brow = new Vector3(0, 1, 0).applyQuaternion(sheets()[2]!.quaternion).applyQuaternion(l.group.quaternion);
+    const side = new Vector3(1, 0, 0).applyQuaternion(sheets()[2]!.quaternion).applyQuaternion(l.group.quaternion);
+    assert.ok(brow.z > 0.9 && Math.abs(side.z) < 1e-6, `at ${heading_deg}: ${brow.z} ${side.z}`);
+  }
+  l.set({ ...stood, face, flight: { ...flight, chute_m: 9 } });
+  assert.deepEqual(seen(), [true, true, false]);
+  l.set(stood);
+  assert.equal(sheets().length, 0);
+  l.dispose();
+});

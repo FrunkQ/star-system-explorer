@@ -139,9 +139,16 @@ BLOCKS = [
         [{"k": 1.0, "d": 0.25, "J": 0.75}], shown="joy = arrived × what is whole",
     ),
     block(
+        "hurt", "Hurt when it is broken", "H = clamp(d, 0, 1)",
+        {"d": ("damage", "craft.damage", G, "how badly it is damaged")},
+        ("hurt", "H", "feeling.hurt", "hurt, 0 to 1"),
+        "A bent leg hurts. A wreck is past feeling anything.", "The damage itself.",
+        [{"d": 0.5, "H": 0.5}], shown="hurt = damage",
+    ),
+    block(
         "sleep", "Asleep when nothing is happening", "Z = clamp(1 - (F + S + W + J + H) / a, 0, 1)",
         {"F": ("fright", "feeling.fright", G, "fright"), "S": ("strain", "feeling.strain", G, "strain"), "W": ("weariness", "feeling.weariness", G, "weariness"),
-         "J": ("joy", "feeling.joy", G, "joy"), "H": ("hurt", "craft.damage", G, "hurt")},
+         "J": ("joy", "feeling.joy", G, "joy"), "H": ("hurt", "feeling.hurt", G, "hurt")},
         ("sleep", "Z", "feeling.sleep", "sleep, 0 to 1"),
         "Most of space is a very long wait. With nothing to feel, a ship nods off.",
         "What is left when every other feeling is added up, over how little it takes to keep it awake.",
@@ -179,9 +186,10 @@ fright.fright sleep.fright
 strain.strain sleep.strain
 tired.weariness sleep.weariness
 glad.joy sleep.joy
-in.damage sleep.hurt"""
-    nodes = {"heat": "heat_fright", "ground": "ground_fright", "fright": "worst_fright", "strain": "strain", "tired": "weariness", "glad": "joy", "sleep": "sleep"}
-    out = {"fright": "fright.fright", "strain": "strain.strain", "weariness": "tired.weariness", "joy": "glad.joy", "sleep": "sleep.sleep", "hurt": "in.damage"}
+in.damage hurt.damage
+hurt.hurt sleep.hurt"""
+    nodes = {"heat": "heat_fright", "ground": "ground_fright", "fright": "worst_fright", "strain": "strain", "tired": "weariness", "glad": "joy", "hurt": "hurt", "sleep": "sleep"}
+    out = {"fright": "fright.fright", "strain": "strain.strain", "weariness": "tired.weariness", "joy": "glad.joy", "sleep": "sleep.sleep", "hurt": "hurt.hurt"}
     return {
         "format": "sse.flow/1",
         "id": FLOW,
@@ -254,8 +262,9 @@ def pack():
                     # Real craft are left as they were.
                     "wears": {
                         "stock-lander": {"style": "between", "iris": "#2f6fb5"},
-                        "kittiwake": front("real", iris="#c8781e"),
-                        "sse.starship-parts.dunlin": front("real", iris="#2f7fd0"),
+                        # Theirs lie on the slope of the nose, under the windscreen.
+                        "kittiwake": front("real", iris="#c8781e", tilt_deg=64, above_m=-0.2, half_m=3.2),
+                        "sse.starship-parts.dunlin": front("real", iris="#2f7fd0", tilt_deg=64, above_m=-0.1, half_m=1.7),
                     },
                 },
             },

@@ -78,9 +78,15 @@ export function facePlaces(placed: readonly PlacedPart[], w: FaceWear): FacePlac
     return [{ key: on.key, at: [ahead, c[1], c[2] + (w.above_m ?? 0)], out: [Math.cos(a), 0, Math.sin(a)], up: [-Math.sin(a), 0, Math.cos(a)], unit_m }];
   }
   const nose = (w.up ?? "nose") === "nose";
-  const long = on.part.shape.length_m;
-  const unit_m = w.half_m ? w.half_m / FACE_REACH[0] : Math.min((ROUND * r) / FACE_REACH[nose ? 0 : 1], (0.5 * long) / FACE_REACH[nose ? 1 : 0]);
-  return [-1, 1].map((s): FacePlace => ({ key: on.key, at: [x ?? c[0], c[1] + s * r, c[2] + (w.above_m ?? 0)], out: [0, s, 0], up: nose ? [1, 0, 0] : [0, 0, 1], unit_m }));
+  return [-1, 1].map((s): FacePlace => {
+    // In a bundle of tanks each side's face is on the one that side shows, the upper of two.
+    const beside = all.filter((q) => q.part.shape.radius_m >= 0.8 * r && Math.abs(at(q) - at(on)) < 0.25 * on.part.shape.length_m);
+    const out = (q: PlacedPart) => s * middle(q)[1] + q.part.shape.radius_m + 0.01 * middle(q)[2];
+    const q = beside.reduce((a, b) => (out(b) > out(a) + 1e-6 ? b : a), on);
+    const [m, { radius_m, length_m }] = [middle(q), q.part.shape];
+    const unit_m = w.half_m ? w.half_m / FACE_REACH[0] : Math.min((ROUND * radius_m) / FACE_REACH[nose ? 0 : 1], (0.5 * length_m) / FACE_REACH[nose ? 1 : 0]);
+    return { key: q.key, at: [x ?? m[0], m[1] + s * radius_m, m[2] + (w.above_m ?? 0)], out: [0, s, 0], up: nose ? [1, 0, 0] : [0, 0, 1], unit_m };
+  });
 }
 
 export interface FaceSheet {

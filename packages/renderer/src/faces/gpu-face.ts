@@ -60,6 +60,8 @@ export function sheetGeometry(s: FaceSheet): BufferGeometry {
 
 /** A face glows by this share of what a white thing in full sunlight gives, so its mood can still be read on the night side (fudge register, SF1-glow). */
 export const FACE_GLOW = 0.05;
+/** The same on the ground, where the exposure follows the scene: a share of the screen's own white, on a hull and on a shield in the fire. */
+export const FACE_SHOWN = { hull: 0.1, shield: 0.9 } as const;
 
 /** The face as a material under three.js's own lights (space and the Shipyard). `white`: what a white surface gives back there. */
 export function faceMaterial(u: FaceUniforms, sheet: FaceSheet, white: number): MeshPhysicalNodeMaterial {
