@@ -610,6 +610,10 @@
   let journeyOpen = $state(typeof location !== "undefined" && splitApproach(location.hash).approach?.from === "web");
   /** Where a journey opened now goes: the place in the link (or in front), its rung, and its system. */
   type JourneyGoes = { /** The world it goes to, else the system. */ world?: string | null; to: LadderRung; system: string; handover: boolean; card?: Card; approach?: Approach; room?: JourneyRoom; end?: { eye_dir: Pose["eye_dir"]; up: Pose["up"] } };
+  const journeyEndOf = (j: JourneyGoes) => {
+    const end = j.end ?? cardEnd(j.card?.pose);
+    return end && { ...end, in_system: j.card?.instrument === SYSTEM_SCREEN_ID };
+  };
   function journeyFor(hash: string, system: string): JourneyGoes {
     const pl = parsePlaceHash(splitApproach(hash).hash);
     const sys = pl?.system || system;
@@ -3244,7 +3248,7 @@
 
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
-{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={j.end ?? (j.card ? cardEnd(j.card.pose) : undefined)} goes={journeyDest} named={() => namedBeside(j.system)} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
+{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} {...j.approach ? { approach: j.approach } : {}} room={j.room ?? null} end={journeyEndOf(j)} goes={journeyDest} named={() => namedBeside(j.system)} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={journeyClosed} />{/if}
 {#if riding && session}{@const r = riding}<Ride {session} route={r.card.route!} system={r.card.scope} name={r.card.name} approach={r.card.travel ?? {}} start={r.start} from_s={r.from_s} setDate={(at_s) => ws.setClock?.(lookAt(ws.time!, fromPresent(at_s)))} dateWords={(at_s) => dateWords(fromPresent(at_s), clockCalendar, true)} onclose={() => (riding = null)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={(b) => void drive("go", { to: b })} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} {intros} onopen={fromStart} onfresh={() => void drive("fresh")} />{/if}

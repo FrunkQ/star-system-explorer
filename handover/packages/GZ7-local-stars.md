@@ -64,3 +64,10 @@ Two faults found on the way, both in `sky_from_here`:
 it reached a world, and level again at the end. The line of sight took the shortest arc to the last view while the picture's
 up was blended apart from it, which rolls a level picture by up to 12 degrees on the way, and more near the pole.
 `aimAt` now goes round the pole and up or down apart, as a turntable does (`roundThePole` in `journey.ts`).
+
+**One even turn (same day).** The proof also showed the camera swing 44 degrees in the last third of a second: every level
+was seen from the same side, and the turn to the view the zoom ends on came after the last of them. Where that view is along
+the system's own axes, its side is now the good view of the system and the world too, and the turn from the galaxy's good
+view to it is one turn (`RungAim.slant`, `turnBetween`, in place of `slantSeam`). In 40 made-up systems the fastest turn fell
+from a middle of 33 degrees a second (and single jumps of far more, where the line of sight passed near its up) to 15, with 19
+the most. The stars and the system's sky now also stay together through their whole fade; they were up to 8 degrees apart.
