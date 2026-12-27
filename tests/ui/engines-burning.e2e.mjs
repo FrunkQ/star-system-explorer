@@ -77,7 +77,12 @@ try {
   await gm.waitForSelector(".s3d[data-visiting-burn]", { timeout: 60000 });
   await shot(gm, "2-burning");
   await view(gm, "Lens", "Infrared");
+  await gm.waitForSelector("[data-heat-key]");
   await shot(gm, "3-infrared");
+  // From far off each engine is a point, in the same colours.
+  await gm.mouse.move(640, 300);
+  for (let i = 0; i < 24; i++) await gm.mouse.wheel(0, 240);
+  await shot(gm, "4-infrared-far");
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);
   await browser.close();
   console.log("engines-burning.e2e: ok");

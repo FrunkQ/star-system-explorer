@@ -1,7 +1,8 @@
 // The light of engines burning in space (TV12): what shines, how brightly, and what stays dark.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AS_HEAT, bellHeat, burners, burning, burnLight, inInfrared, jetWidths, litMost, luminance, starGrey, towards, type Burner } from "../src/drive-light.ts";
+import { AS_HEAT, bellHeat, burners, burning, burnLight, inInfrared, jetWidths, litMost, luminance, starGrey, starHeat, towards, type Burner } from "../src/drive-light.ts";
+import { heatRgb } from "../../ui-contract/src/index.ts";
 import type { DriveJet, PartsPalette } from "../../ui-contract/src/index.ts";
 import { readFileSync } from "node:fs";
 import { partShapes } from "../src/builder-shapes.ts";
@@ -38,10 +39,19 @@ test("a drive of infrared light shows nothing to the eye and blazes in infrared;
   assert.equal(luminance(towards(eye, b.out, behind)), 0);
   const ir = burnLight(b, 1, inInfrared(5772));
   assert.equal(starGrey(ir.face[0]), 1);
+  assert.deepEqual(starHeat(ir.face[0], 5772).map((v) => Math.round(v * 100)), [100, 100, 100], "white in false colour");
   const at = (deg: number) => towards(ir, b.out, [-Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180), 0])[0];
   assert.ok(at(0) > 1000 * at(10), "the beam is narrow");
   assert.ok(at(90) < 1e-6, "seen from the side there is nothing");
   assert.equal(ir.plume, null);
+});
+
+test("a hot bell is the same colour in infrared beside any star", () => {
+  for (const star of [3000, 5772, 9000]) {
+    const bell = burnLight(engine({ wall_k: 1250 }), 1, inInfrared(star)).bell[1][0];
+    const want = heatRgb(bellHeat(1250, 1, 0.3, 1));
+    starHeat(bell, star).forEach((v, i) => assert.ok(Math.abs(v - want[i]!) < 1e-6));
+  }
 });
 
 test("all of a beam's power arrives as heat", () => {

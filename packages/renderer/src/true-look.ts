@@ -3,7 +3,7 @@
 // globe into a small equirectangular picture for a lit sphere. Nothing is invented: a world whose tiles are not read
 // yet, or that has none (a giant, until cloud colours come), is drawn plain and says so.
 import { stainPrepared, type StainHue } from "./stain-look.ts";
-import { naturalDirection, planck, type Globe, type SurfaceTile } from "../../ui-contract/src/index.ts";
+import { HEAT_AT_M, naturalDirection, planck, type Globe, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { starRgb } from "./sky.ts";
 import { fastFace, lookupFast, prepare, type Prepared } from "./surface.ts";
 import { composeFaces, type Composite } from "./texture-ladder.ts";
@@ -99,13 +99,14 @@ export function starCss(t_k: number): string {
 }
 
 /** Thermal infrared for True's Infrared band: 10 µm, where a world's own heat outshines the starlight it reflects. */
-export const THERMAL_IR_M = 10e-6;
+export const THERMAL_IR_M = HEAT_AT_M;
 /** Decades of surface brightness the mapped grey spans, below the star's. */
 export const THERMAL_DECADES = 6;
 
 /**
  * A body's surface brightness in thermal infrared as a mapped grey, 0..1: its blackbody radiance at THERMAL_IR_M
- * over the star's, on a log scale THERMAL_DECADES deep (the star is 1). Mapped, not seen: infrared has no colour.
+ * over the star's, on a log scale THERMAL_DECADES deep (the star is 1). Drawn where infrared is one layer of a
+ * composite, which lays it in one colour; alone it is in false colour (ui-contract heat-ramp.ts).
  */
 export function thermalGrey(t_k: number, star_k: number): number {
   if (!(t_k > 0 && star_k > 0)) return 0;

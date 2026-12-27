@@ -51,7 +51,7 @@ const toward = (r: Readonly<V3>): V3 => [-r[0], -r[1], -r[2]];
 export const flownOn = (r: V3, v: V3, dt_s: number): { r_m: V3; v_m_s: V3 } => ({ r_m: [r[0] + v[0] * dt_s, r[1] + v[1] * dt_s, r[2] + v[2] * dt_s], v_m_s: v });
 
 /** One craft for the drawing. No `sun`: the thing at the centre is its star. `turned_s`: how long the picture has run, for one that spins. `eye` is in the world's frame, in the drawing's units; `per_m` those units in a metre. */
-export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; radius_m: number; sun: V3 | null; star_rad: number; albedo: V3; lux: number; t_s: number | null; turned_s: number; heat?: { star_k: number; full_w_m2: number; world_w_m2: number } | null }): GpuBuilt | null {
+export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; radius_m: number; sun: V3 | null; star_rad: number; albedo: V3; lux: number; t_s: number | null; turned_s: number; heat?: { star_k: number; full_w_m2: number; world_w_m2: number; grey?: boolean } | null }): GpuBuilt | null {
   if (!c.model) return null;
   const { r_m } = c.near;
   const sun = o.sun ?? toward(r_m);
@@ -68,7 +68,7 @@ export function craftDrawn(c: CraftHere, o: { eye: Readonly<V3>; per_m: number; 
     per_m: o.per_m,
     axes: c.axes ?? axesFree(c, o.turned_s),
     light,
-    ...(o.heat ? { heat: { star_k: o.heat.star_k, full_w_m2: o.heat.full_w_m2 } } : {}),
+    ...(o.heat ? { heat: { star_k: o.heat.star_k, full_w_m2: o.heat.full_w_m2, ...(o.heat.grey ? { grey: true } : {}) } } : {}),
     lux: o.lux,
     sun,
     down: toward(r_m),
