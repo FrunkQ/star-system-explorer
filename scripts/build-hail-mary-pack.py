@@ -392,6 +392,7 @@ HM_THRUST = (HM_DRY_T + HM_FUEL_T) * 1000 * 1.5 * G0
 # at the Hail Mary's scale. Every inside figure is ours.
 BA_ROD, BA_HUB, BA_HUB_R, BA_TALL, BA_DRIVE = 300.0, 45.0, 6.0, 40.0, 7.0
 BA_GANGWAY = 9.0  # clear space between the two ships when docked
+HM_RPM = 3.45  # one g in her laboratory, 75 m out
 PAIR_RPM, PAIR_R = 2.95, 103.0
 BA_DRY_T = 3250.0
 BA_FUEL_T = BA_DRY_T * (BA_RATIO - 1)
@@ -486,7 +487,7 @@ def hail_mary():
             {"id": "across", "name": "Swung across them", "mounts": apart, "poses": across,
              "to": [{"state": "turning", "s": 1800}, {"state": "let-out", "s": 600}]},
             {"id": "turning", "name": "Turning for weight", "mounts": apart, "poses": across,
-             "spin": {"rpm": 3.45, "radius_m": 75}, "to": [{"state": "across", "s": 1800}]},
+             "spin": {"rpm": HM_RPM, "radius_m": 75}, "to": [{"state": "across", "s": 1800}]},
         ],
         "year": 2030, "fit_out": {"crew": 3},
     }
@@ -521,6 +522,12 @@ def blip_a():
                  "was met. Inside it is hot, dark and thick with ammonia. Its shape and size follow the film, where its rods run to "
                  "about 300 m; the book says 139 m. Everything inside, and its weight, is ours.",
         "made": {"build": {"format": "sse.build/1", "name": "Blip-A", "fuels": ["astrophage"], "crew": 23, "running_lights": 0, "parts": parts}},
+        # In the film it turns to match the Hail Mary: her rate, about a line that lies the same way as hers.
+        "states": [
+            {"id": "whole", "name": "Under way", "to": [{"state": "turning", "s": 1800}]},
+            {"id": "turning", "name": "Turning to match the Hail Mary", "spin": {"rpm": HM_RPM, "axis": [0, 0, 1], "radius_m": BA_HUB / 2},
+             "to": [{"state": "whole", "s": 1800}]},
+        ],
         "year": 2030, "fit_out": {"crew": 23},
     }
 

@@ -2705,6 +2705,37 @@
        ]
       }
      },
+     "states": [
+      {
+       "id": "whole",
+       "name": "Under way",
+       "to": [
+        {
+         "state": "turning",
+         "s": 1800
+        }
+       ]
+      },
+      {
+       "id": "turning",
+       "name": "Turning to match the Hail Mary",
+       "spin": {
+        "rpm": 3.45,
+        "axis": [
+         0,
+         0,
+         1
+        ],
+        "radius_m": 22.5
+       },
+       "to": [
+        {
+         "state": "whole",
+         "s": 1800
+        }
+       ]
+      }
+     ],
      "year": 2030,
      "fit_out": {
       "crew": 23
