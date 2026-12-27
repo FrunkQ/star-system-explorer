@@ -4,7 +4,7 @@
 //
 // Usage: node scripts/trailer/fresh-eyes.mjs --out DIR [--base http://localhost:8123/] [--body mars] [--site -7.4,-70]
 //   [--time dusk] [--heading 0] [--pitch -9] [--heights 3000,1600,900,500,270,150,80,40,20,10,5,2] [--gpu]
-// --gpu is for Chrome on Alex's PC. Without it a software renderer draws, at a coarse size: fine for finding a view and
+// --gpu is for Chrome on Alex's PC, with no window unless --window asks for one. Without it a software renderer draws, at a coarse size: fine for finding a view and
 // for a fault that is plainly in the scene, never for judging sharpness (round 2 in handover/fresh-eyes.md).
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
@@ -22,7 +22,7 @@ const [lat, lon] = arg("site", "-7.4,-70").split(",").map(Number);
 const heights = arg("heights", "3000,1600,900,500,270,150,80,40,20,10,5,2").split(",").map(Number);
 mkdirSync(out, { recursive: true });
 
-const browser = await chromium.launch(gpu ? { channel: "chrome", headless: false, args: GPU_ARGS } : {});
+const browser = await chromium.launch(gpu ? { channel: "chrome", headless: !process.argv.includes("--window"), args: GPU_ARGS } : {});
 try {
   const page = await (await browser.newContext({ viewport: { width: 1720, height: 1000 } })).newPage();
   page.on("pageerror", (e) => console.log("page error:", e.message));

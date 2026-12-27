@@ -268,7 +268,8 @@ export function eyePaint<S>(o: TOps<S>, style: FaceStyle, x: S, y: S, px: S, e: 
     cover = max(cover, rim);
   }
 
-  // Shut: a stroke where the eye was, edged in the lids' paint so it can be read on a dark hull too.
+  // Shut: the lid drawn right down, in its own paint with a soft edge of ink, and a bold stroke across it, so it is read
+  // over soot, seams and numbers alike.
   const bowed = sub(qy, mul(mul(e.bow, h), sub(k(0.6), mul(ux, ux))));
   const steep = mul(mul(k(2), mul(e.bow, h)), div(ux, w));
   const arc = max(div(abs(bowed), sqrt(add(one, mul(steep, steep)))), sub(abs(qx), w));
@@ -284,8 +285,11 @@ export function eyePaint<S>(o: TOps<S>, style: FaceStyle, x: S, y: S, px: S, e: 
   const t = mul(a, k(0.72));
   const screwed = min(seg(n, zero, a, t), seg(n, zero, a, mul(t, k(-1))));
   const away = mix(mix(arc, crossed, f.cross), screwed, f.tight);
-  c = mix3(mix3([ink.lid[0], ink.lid[1], ink.lid[2]], black, inside(sub(away, k(edge * 1.25)))), c, eye);
-  cover = mix(inside(sub(away, k(edge * 2.4))), cover, eye);
+  const drawn = outline(add(w, k(0.05)), add(mul(max(w, h), k(0.78)), k(0.03)));
+  const down = by3([ink.lid[0], ink.lid[1], ink.lid[2]], mix(k(0.78), k(1.12), soft(mul(h, k(-0.7)), mul(h, k(0.5)), qy)));
+  const shut = mix3(mix3(down, black, mul(line(drawn, edge * 0.7), k(0.8))), black, inside(sub(away, k(edge * 1.7))));
+  c = mix3(shut, c, eye);
+  cover = mix(inside(sub(drawn, k(edge * 0.7))), cover, eye);
   wet = mul(wet, eye);
   lean = [mul(lean[0], eye), mul(lean[1], eye)];
 

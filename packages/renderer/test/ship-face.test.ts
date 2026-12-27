@@ -39,7 +39,7 @@ test("every expression paints a readable face in every style, and leaves the hul
     }
 });
 
-test("an open eye is white with a dark pupil where it looks; a shut one is a line on bare hull", () => {
+test("an open eye is white with a dark pupil where it looks; a shut one is a lid with a line across it", () => {
   for (const style of FACE_STYLES) {
     assert.ok(grey(paint(CALM, style, 0.52, 0).colour) < 0.03, `${style}: the pupil`);
     assert.ok(grey(paint(CALM, style, 0.78, 0.05).colour) > 0.3, `${style}: the white`);
@@ -47,7 +47,9 @@ test("an open eye is white with a dark pupil where it looks; a shut one is a lin
     const right = { ...CALM, look: [1, 0] as [number, number] };
     assert.ok(grey(paint(right, style, 0.52 + 0.36 * 0.42, 0).colour) < 0.03, `${style}: the pupil moves`);
     const shut = poseOf(faces.asleep!);
-    assert.equal(Math.round(paint(shut, style, 0.52, 0.2).cover), 0, `${style}: asleep is bare above the line`);
+    const lid = paint(shut, style, 0.52, 0.12);
+    assert.ok(lid.cover > 0.9 && grey(lid.colour) > 0.3, `${style}: asleep, the lid is drawn down in its own paint`);
+    assert.equal(Math.round(paint(shut, style, 0.52, 0.8).cover), 0, `${style}: and the hull is bare past it`);
   }
 });
 

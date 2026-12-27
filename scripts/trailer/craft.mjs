@@ -4,7 +4,8 @@
 // SHOTS.json: { "name": { "design": "dunlin", "yaw": 45, "pitch": 15, "dist": -1.8, "sun": [0.4, 0.7, 0.5], "wear": 0.3,
 //   "frames": 12, "to": { "yaw": 60, "dist": 12 } } }. `dist` is metres, or the craft's own radii below 0; with `frames` the
 // camera goes evenly from the shot to `to` and writes name/01.png onwards.
-// --gpu is for Chrome on Alex's PC (one job at a time, through the PC lock). --root draws another checkout, for a
+// --gpu is for Chrome on Alex's PC (one job at a time, through the PC lock), with no window unless --window asks for one:
+// each picture made a visible one flash between two sizes there. --root draws another checkout, for a
 // before: copy scripts/trailer/craft into it first.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,7 +29,7 @@ const packs = {
 const dir = mkdtempSync(join(tmpdir(), "craft-"));
 await build({ root: join(root, "scripts/trailer/craft"), base: "./", logLevel: "error", build: { outDir: dir, emptyOutDir: true, chunkSizeWarningLimit: 8000 } });
 const server = await serve(dir);
-const browser = await chromium.launch(gpu ? { channel: "chrome", headless: false, args: ["--force_high_performance_gpu", "--enable-unsafe-webgpu", "--disable-frame-rate-limit", "--disable-gpu-vsync"] } : {});
+const browser = await chromium.launch(gpu ? { channel: "chrome", headless: !process.argv.includes("--window"), args: ["--force_high_performance_gpu", "--use-webgpu-power-preference=default-high-performance", "--enable-unsafe-webgpu", "--disable-frame-rate-limit", "--disable-gpu-vsync"] } : {});
 try {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on("pageerror", (e) => console.log(`page: ${e.message}`));
