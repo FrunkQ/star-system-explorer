@@ -115,24 +115,6 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
             }
             a
         }
-        Course::Torch {
-            from_m,
-            to_m,
-            accel_m_s2,
-            burn_s,
-            to,
-        } => {
-            let (s, v) = torch_profile(norm(sub(*to_m, *from_m)), *accel_m_s2, *burn_s, span, f);
-            let u = unit(sub(*to_m, *from_m));
-            let how = if f * span < *burn_s {
-                "under thrust"
-            } else if f * span > span - burn_s {
-                "braking"
-            } else {
-                "coasting"
-            };
-            done(Some(add(*from_m, scale(u, s))), Some(scale(u, v)), to, how)
-        }
         Course::TwoBurns {
             from_m, v_m_s, to, ..
         } => {
@@ -178,39 +160,6 @@ pub fn burns_of(c: &Course, span: f64) -> Option<crate::burns::TwoBurns> {
             second: *second_m_s2,
         }),
         _ => None,
-    }
-}
-
-/// Distance along and speed on a torch flight at share `f` of `span`.
-fn torch_profile(d: f64, a: f64, burn: f64, span: f64, f: f64) -> (f64, f64) {
-    let t = f * span;
-    if a.is_nan() || a <= 0.0 || span <= 0.0 {
-        return (d * f, 0.0);
-    }
-    let top = a * burn;
-    if t <= burn {
-        (0.5 * a * t * t, a * t)
-    } else if t <= span - burn {
-        (0.5 * a * burn * burn + top * (t - burn), top)
-    } else {
-        let left = span - t;
-        (d - 0.5 * a * left * left, a * left)
-    }
-}
-
-/// A steady burn, coast and steady brake across `d` metres in `span`
-/// seconds at `a` m/s² (accel, burn seconds). When `a` cannot cross in time,
-/// or is not known, the flight is taken as burning to the midpoint and
-/// braking from it at the acceleration that just makes it.
-pub fn torch_shape(d: f64, span: f64, a: Option<f64>) -> (f64, f64) {
-    let least = 4.0 * d / (span * span);
-    match a {
-        Some(a) if a > least => {
-            // d = a b (T − b): the burn b that crosses d in T.
-            let b = 0.5 * (span - m::sqrt(span * span - 4.0 * d / a));
-            (a, b)
-        }
-        _ => (least, 0.5 * span),
     }
 }
 
@@ -575,19 +524,25 @@ pub fn solve_leg(
                         .into(),
                 );
             }
-            // A drift has a speed of its own: two burns, each bending it (VS2).
-            "torch" if drift.is_some() => {
+            // Two burns, each bending the speed it has (VS2): from its parking orbit, moving with its world, or
+            // from a drift; to the parking orbit it reaches, moving with that world. The parking orbits' own
+            // speeds are in the planner's price, not in the path (fudge register: F-TV2-torch-ends).
+            "torch" => {
+                let a = match (&ef, &wait_el) {
+                    (Some(e), Some(el)) => on(from, el, e, depart).unwrap_or(r1),
+                    _ => r1,
+                };
                 let b = match (&et, &arrive_el) {
                     (Some(e), Some(el)) => on(to, el, e, end).unwrap_or(r2),
                     _ => r2,
                 };
                 let task = crate::burns::Task {
-                    miss: sub(sub(b, r1), scale(v1b, tof)),
+                    miss: sub(sub(b, a), scale(v1b, tof)),
                     speed_change: sub(v2b, v1b),
                 };
                 let two = crate::burns::for_date(&task, tof, accel_m_s2)?;
                 let course = Course::TwoBurns {
-                    from_m: r1,
+                    from_m: a,
                     v_m_s: v1b,
                     burn_s: two.burn_s,
                     first_m_s2: two.first,
@@ -596,7 +551,7 @@ pub fn solve_leg(
                 };
                 flights.push(piece(depart, Some(end), State::Course { course }, None));
             }
-            "torch" | "spiral" => {
+            "spiral" => {
                 // From parking orbit to parking orbit; the flight itself is TV1's closed form.
                 let a = match (&ef, &wait_el) {
                     (Some(e), Some(el)) => on(from, el, e, depart).unwrap_or(r1),
@@ -606,22 +561,11 @@ pub fn solve_leg(
                     (Some(e), Some(el)) => on(to, el, e, end).unwrap_or(r2),
                     _ => r2,
                 };
-                let course = if kind == "torch" {
-                    let (acc, burn) = torch_shape(norm(sub(b, a)), tof, accel_m_s2);
-                    Course::Torch {
-                        from_m: a,
-                        to_m: b,
-                        accel_m_s2: acc,
-                        burn_s: burn,
-                        to: to_s.clone(),
-                    }
-                } else {
-                    Course::Spiral {
-                        from_m: a,
-                        to_m: b,
-                        sweep_deg: spiral_sweep(a, b, mu, tof),
-                        to: to_s.clone(),
-                    }
+                let course = Course::Spiral {
+                    from_m: a,
+                    to_m: b,
+                    sweep_deg: spiral_sweep(a, b, mu, tof),
+                    to: to_s.clone(),
                 };
                 flights.push(piece(depart, Some(end), State::Course { course }, None));
             }
@@ -1793,7 +1737,7 @@ impl FlightLog {
         // Turnover on a torch flight is a mark of its own.
         for p in &self.pieces {
             if let State::Course {
-                course: Course::Torch { burn_s, .. } | Course::TwoBurns { burn_s, .. },
+                course: Course::TwoBurns { burn_s, .. },
             } = &p.state
             {
                 if let Some(end) = p.to_s {

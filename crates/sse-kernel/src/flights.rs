@@ -1277,7 +1277,7 @@ fn stage(p: &Piece, t_s: i64) -> &'static str {
             {
                 "before_capture"
             }
-            Course::Torch { burn_s, .. } | Course::TwoBurns { burn_s, .. } => {
+            Course::TwoBurns { burn_s, .. } => {
                 let into = (t_s - p.from_s) as f64;
                 let left = p.to_s.map_or(f64::INFINITY, |e| (e - t_s) as f64);
                 if into < *burn_s || left < *burn_s {

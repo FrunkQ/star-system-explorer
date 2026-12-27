@@ -89,10 +89,9 @@ fn destination(log: &FlightLog, e: usize) -> Option<String> {
     match &log.pieces[e].state {
         State::Course { course } => match course {
             Course::Lambert { to, .. } => Some(to.clone()),
-            Course::Coast { to, .. }
-            | Course::Torch { to, .. }
-            | Course::TwoBurns { to, .. }
-            | Course::Spiral { to, .. } => to.clone(),
+            Course::Coast { to, .. } | Course::TwoBurns { to, .. } | Course::Spiral { to, .. } => {
+                to.clone()
+            }
             Course::Planned { .. } => None,
         },
         _ => None,
@@ -111,13 +110,8 @@ fn burns(log: &FlightLog, eph: &dyn Ephemeris, s: usize, e: usize, now: i64) -> 
     let mut torch_spans: Vec<(i64, i64)> = vec![];
     for p in &log.pieces[s..=e] {
         let end = p.to_s.unwrap_or(p.from_s);
-        // Each steady burn's own push: a torch's two are alike, two burns from a drift (VS2) are not.
+        // Each steady burn's own push: its two are seldom alike, since it leaves one world's speed and meets another's.
         let steady = match &p.state {
-            State::Course {
-                course: Course::Torch {
-                    accel_m_s2, burn_s, ..
-                },
-            } => Some((*burn_s, [*accel_m_s2; 2])),
             State::Course {
                 course: c @ Course::TwoBurns { burn_s, .. },
             } => sse_nav::flightplan::burns_of(c, (end - p.from_s) as f64)

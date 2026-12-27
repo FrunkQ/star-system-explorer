@@ -157,23 +157,12 @@ pub enum Course {
         #[serde(default, skip_serializing_if = "is_zero")]
         to_off_m: V3,
     },
-    /// A torch flight (TV1): a straight line from `from_m` to `to_m` in the
-    /// star's frame, at a steady `accel_m_s2` for `burn_s`, a coast, and the
-    /// same braking at the end. The star's pull is checked by the planner,
-    /// not followed here (fudge register: "torch flights fly straight").
-    Torch {
-        from_m: V3,
-        to_m: V3,
-        accel_m_s2: f64,
-        burn_s: f64,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        to: Option<String>,
-    },
-    /// Two steady burns from a drift (VS2): the craft is at `from_m`, moving
-    /// at `v_m_s`, when the first starts. `first_m_s2` for `burn_s`, a coast,
-    /// and `second_m_s2` for `burn_s` up to the piece's end, where it meets
-    /// `to` at its speed. The star's pull is left out, as for a torch flight
-    /// (fudge register: "burns from a drift leave out the star's pull").
+    /// A torch flight (TV1, VS2): two steady burns. The craft is at `from_m`,
+    /// moving at `v_m_s` (its world's own speed, or a drift's), when the
+    /// first starts. `first_m_s2` for `burn_s`, a coast, and `second_m_s2`
+    /// for `burn_s` up to the piece's end, where it meets `to` at its speed.
+    /// The star's pull is checked by the planner, not followed here (fudge
+    /// register: F-VS2-two-burns).
     TwoBurns {
         from_m: V3,
         v_m_s: V3,
@@ -771,11 +760,7 @@ impl FlightLog {
                 },
             ),
             State::Course {
-                course:
-                    c @ (Course::Coast { .. }
-                    | Course::Torch { .. }
-                    | Course::TwoBurns { .. }
-                    | Course::Spiral { .. }),
+                course: c @ (Course::Coast { .. } | Course::TwoBurns { .. } | Course::Spiral { .. }),
             } => crate::flightplan::at_solved(c, p, t_s, eph),
             State::BetweenStars { leg } => {
                 let mut a = blank("between_stars", None, "between stars".into());

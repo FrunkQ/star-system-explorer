@@ -48,7 +48,8 @@ pub struct Leaves {
     /// Where it comes to rest before it turns and goes; absent when it carries on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stops: Option<Stops>,
-    /// Tonnes of its reserve it burns to stop at its star, when what it may otherwise spend is not enough.
+    /// Tonnes of its reserve it burns to stop at its star, when what it may otherwise spend is not enough (a
+    /// hundredth part of the reserve or less is not said).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reserve_t: Option<f64>,
 }
@@ -215,7 +216,7 @@ pub(crate) fn carry_on(
             v_km_s: d.v_km_s,
             accel_m_s2: a,
             stops: None,
-            reserve_t: (left < floor).then_some(floor - left),
+            reserve_t: (floor - left > 0.01 * (floor - ship.dry_t)).then_some(floor - left),
         }),
         ..Leg::between("", &to.id, far_pc)
     })

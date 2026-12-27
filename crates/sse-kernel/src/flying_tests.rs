@@ -47,7 +47,7 @@ fn a_planned_leg_is_solved_written_and_flown_on_the_chart() {
     let pieces = r["pieces"].as_array().unwrap().clone();
     assert_eq!(pieces.len(), 3, "the wait, the flight, parked on arrival");
     assert_eq!(pieces[0]["state"]["kind"], "orbit");
-    assert_eq!(pieces[1]["state"]["course"]["kind"], "torch");
+    assert_eq!(pieces[1]["state"]["course"]["kind"], "two_burns");
     assert_eq!(pieces[1]["from_s"], a + 20 * D);
     assert_eq!(pieces[2]["state"]["kind"], "orbit");
     assert_eq!(pieces[2]["state"]["around"], "Mars");
@@ -1057,8 +1057,7 @@ fn cancelling_a_capture_on_a_path_that_meets_the_ground_is_deadly() {
 }
 
 /// A cancel on the very second a torch leg begins: nothing of it is flown
-/// (the torch starts at rest, with no path to drift on), so it cancels the
-/// piece before it. The screens' now sits on a departure second whenever the
+/// (it still moves with its world), so it cancels the piece before it. The screens' now sits on a departure second whenever the
 /// GM flies at the campaign's now and cancels before the clock moves.
 #[test]
 fn cancelling_on_a_legs_first_second_cancels_the_piece_before_it() {
@@ -1069,8 +1068,8 @@ fn cancelling_on_a_legs_first_second_cancels_the_piece_before_it() {
             { "from_s": T0, "to_s": T0 + D, "mark": "planned",
               "state": { "kind": "landed", "body": "Earth", "lat_deg": 0.0, "lon_deg": 0.0 } },
             { "from_s": T0 + D, "to_s": T0 + 30 * D, "mark": "planned",
-              "state": { "kind": "course", "course": { "kind": "torch", "from_m": [1.5e11, 0.0, 0.0],
-                "to_m": [1.5e11, 1.0e11, 0.0], "accel_m_s2": 9.80665, "burn_s": 6000.0, "to": "Mars" } } }]
+              "state": { "kind": "course", "course": { "kind": "two_burns", "from_m": [1.5e11, 0.0, 0.0],
+                "v_m_s": [0.0, 29800.0, 0.0], "first_m_s2": [0.0, 9.8, 0.0], "second_m_s2": [0.0, -9.8, 0.0], "burn_s": 6000.0, "to": "Mars" } } }]
     }))
     .unwrap();
     let (_, does, risk) = crate::flights::cancel_outcome(&log, T0 + D, &eph);
@@ -1093,8 +1092,8 @@ fn cancelling_on_the_first_second_of_a_log_stays_where_it_leaves_from() {
     let log: sse_nav::flightlog::FlightLog = serde_json::from_value(json!({
         "construct": SHIP, "pieces": [
             { "from_s": T0, "to_s": T0 + 30 * D, "mark": "planned", "src": "flight:1",
-              "state": { "kind": "course", "course": { "kind": "torch", "from_m": [1.5e11, 0.0, 0.0],
-                "to_m": [1.5e11, 1.0e11, 0.0], "accel_m_s2": 9.80665, "burn_s": 6000.0, "to": "Mars" } } }],
+              "state": { "kind": "course", "course": { "kind": "two_burns", "from_m": [1.5e11, 0.0, 0.0],
+                "v_m_s": [0.0, 29800.0, 0.0], "first_m_s2": [0.0, 9.8, 0.0], "second_m_s2": [0.0, -9.8, 0.0], "burn_s": 6000.0, "to": "Mars" } } }],
         "events": [{ "at_s": T0, "kind": "stop", "type": "depart", "place_id": "Earth", "mark": "planned", "src": "flight:1" }]
     }))
     .unwrap();

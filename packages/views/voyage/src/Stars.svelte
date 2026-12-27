@@ -90,11 +90,14 @@
     const flown = flight?.legs ?? [];
     const r = await cancelFlying(ctx.session, { party: $state.snapshot(party) as typeof party, where: null, now_s: nowS(), name });
     if (r.ok) ctx.workspace.setParty(r.party);
-    // The stars it never reached are not visited, and the last one it reached is where it set out from.
+    // The stars it never reaches are not visited, and the last one it does is where it goes on from. One that cannot be
+    // stopped now (a jump) still reaches the end of the leg it is on.
     if (r.ok && setOut) {
-      const reached = flown.filter((l) => l.to_s <= nowS()).map((l) => l.to);
+      const going = r.party.flight && !r.party.flight.ended ? r.party.flight.legs : flown.filter((l) => l.to_s <= nowS());
+      const reached = going.map((l) => l.to);
       visited = [...setOut.visited, ...reached.filter((a) => !setOut!.visited.includes(a))];
       from = reached[reached.length - 1] ?? setOut.from;
+      if (arrived) arrived = from;
       setOut = null;
     }
     cancelled = r.ok ? r.words : `Not cancelled: ${r.message}`;
