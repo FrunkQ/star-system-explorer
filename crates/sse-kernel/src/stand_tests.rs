@@ -322,6 +322,59 @@ fn one_that_matches_a_turning_carrier_joins_its_turn_without_a_jerk() {
     assert!((dot(dv, dv).sqrt() - v).abs() < 0.1, "{dv:?} {v}");
 }
 
+/// Side by side on one axle, like two wheels: the other comes in along the line
+/// the carrier turns about, each turns about its own middle, and what joins
+/// them is straight and carries nothing.
+#[test]
+fn one_that_joins_on_the_axle_turns_about_its_own_middle_with_no_load() {
+    let mut k = open();
+    let end = |z: f64| json!({"mass_kg":1.0,"mass_at_m":[0.0,0.0,0.0],"door_m":[0.0,0.0,z],"gyration_m":12.0});
+    done(
+        &mut k,
+        json!({"op":"mount_construct","address":DROP,"on":BIG,"place":"outside",
+            "port":"lock-top","own_port":"tail","authored":true,"fixture":"sol","at_s":T0+100,
+            "berth":{"at_m":[0.0,0.0,40.0],"x":[1.0,0.0,0.0],"y":[0.0,1.0,0.0],"out":[0.0,0.0,1.0],
+                "come":{"at_m":[-100.0,0.0,300.0],"x":[1.0,0.0,0.0],"y":[0.0,1.0,0.0],
+                    "clear_m":60.0,"over_s":1000.0}},
+            "ends":{"on":end(20.0),"held":end(-20.0)},
+            "made":{"name":"aramid","strength_j_kg":2.0e6,"kg_m":10.0},
+            "heading":{"of":"orbit","x":[0.0,1.0,0.0],"y":[0.0,0.0,1.0],
+                "turn":{"hz":0.0575,"axis":[0.0,0.0,1.0],"from_s":T0+100}}}),
+        "construct_mounted",
+    );
+    let mid = ship(&mut k, DROP, T0 + 1000)["held"]["come"].clone();
+    let at = v3(&mid["motion"][0]["at_m"]);
+    assert!(
+        at[0].abs() + at[1].abs() < 1e-6,
+        "straight in along the axle: {mid}"
+    );
+    let d = ship(&mut k, DROP, T0 + 1200);
+    let l = &d["held"]["line"];
+    assert!(
+        (l["figures"]["rpm"].as_f64().unwrap() - 3.45).abs() < 1e-9,
+        "{l}"
+    );
+    let c = v3(&l["centre_m"]);
+    let m = v3(&l["motion"][0]["held"]["middle_m"]);
+    assert!(
+        c[0].abs() + c[1].abs() + m[0].abs() + m[1].abs() < 1e-9,
+        "{l}"
+    );
+    let f = l["figures"].clone();
+    for none in ["pull_n", "on_m_s2", "held_m_s2"] {
+        assert!(f[none].as_f64().unwrap() < 1e-9, "{none}: {f}");
+    }
+    // Drawn further apart along the axle, they go on at the same rate: nothing went round further out.
+    done(
+        &mut k,
+        json!({"op":"line_construct","address":DROP,"let_out_m":30.0,"over_s":60.0,"fixture":"sol","at_s":T0+1300}),
+        "line_worked",
+    );
+    let f = ship(&mut k, DROP, T0 + 1400)["held"]["line"]["figures"].clone();
+    assert!((f["rpm"].as_f64().unwrap() - 3.45).abs() < 1e-9, "{f}");
+    assert!((f["apart_m"].as_f64().unwrap() - 70.0).abs() < 1e-9, "{f}");
+}
+
 #[test]
 fn one_joined_at_once_to_a_turning_carrier_turns_with_it_from_there() {
     let mut k = open();

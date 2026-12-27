@@ -3,7 +3,7 @@
   by its turns a minute, whichever was typed last, and the other is the kernel's answer. It suggests, never refuses.
 -->
 <script lang="ts">
-  import { GRAVITIES, sayNumber, turns, type ShipSpin, type ShipSpinSums } from "../../../ui-contract/src/index.ts";
+  import { GRAVITIES, roundTo, sayNumber, turns, type ShipSpin, type ShipSpinSums } from "../../../ui-contract/src/index.ts";
 
   let { id, spin, said, onfocus, onset }: {
     id: string;
@@ -16,7 +16,7 @@
   } = $props();
 
   const num = (e: Event) => Math.max(0, Number((e.currentTarget as HTMLInputElement).value) || 0);
-  const figure = (v: number | null | undefined) => (v === null || v === undefined ? "" : Number(v.toPrecision(3)));
+  const figure = (v: number | null | undefined) => (v === null || v === undefined ? "" : roundTo(v, 3));
   const felt = $derived(said?.decks.length ? Math.max(...said.decks.map((d) => d.felt_g)) : null);
   const rate = $derived(spin?.felt_g !== undefined ? (said?.rpm ?? null) : (spin?.rpm ?? 0));
   function set(by: { rpm: number } | { felt_g: number }, fresh: boolean) {

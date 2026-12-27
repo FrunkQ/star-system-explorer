@@ -27,3 +27,9 @@ feature eSILY availabkle".
 - Fudge row F-AT4-start-up: the push on the hull as a section starts is said, not applied to where the ship points.
 - A door on a turning section is not offered for docking.
 - Ships are not drawn in the players' 3D view at all yet; the card's picture there shows the turning.
+
+## Side by side on one axle (Alex's film clips, 27 Dec 16:23)
+
+Two craft can turn like two wheels on one axle: berth the second one off along the line the first turns about, and it comes straight in,
+in step, each turning about its own middle. What joins them carries nothing, and line let out along the axle changes neither turn. The pair
+sums used to take the whole way between them as going round (`sse-nav/src/pair.rs` `round_m`).

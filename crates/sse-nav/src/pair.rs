@@ -344,6 +344,18 @@ impl Pair {
         )
     }
 
+    /// How far apart the two centres of mass go round, with `line_m` out: all
+    /// of the way between them when they turn end over end, and none when they
+    /// stand side by side along the line they turn about, like two wheels on
+    /// one axle.
+    fn round_m(&self, line_m: f64) -> f64 {
+        let (_, _, along, apart) = self.hang(line_m);
+        match self.axis.map(|k| (k, dot(k, along))) {
+            Some((k, on)) if on.abs() > 1e-9 => apart * norm(sub(along, scale(k, on))),
+            _ => apart,
+        }
+    }
+
     fn inertia(&self, apart_m: f64) -> f64 {
         let [i] = run(
             PAIR_INERTIA,
@@ -359,8 +371,10 @@ impl Pair {
     }
     /// The angular momentum that turns them at `rpm` with `line_m` out.
     pub fn momentum_for(&self, rpm: f64, line_m: f64) -> f64 {
-        let (_, _, _, apart) = self.hang(line_m);
-        let [h] = run(TURN_MOMENTUM, &[rpm / 60.0, self.inertia(apart)]);
+        let [h] = run(
+            TURN_MOMENTUM,
+            &[rpm / 60.0, self.inertia(self.round_m(line_m))],
+        );
         h
     }
     pub fn hz(&self, t: f64) -> f64 {
@@ -368,8 +382,7 @@ impl Pair {
         if h == 0.0 {
             return 0.0;
         }
-        let (_, _, _, apart) = self.hang(self.line.at(t));
-        let [n] = run(TURN_RATE, &[h, self.inertia(apart)]);
+        let [n] = run(TURN_RATE, &[h, self.inertia(self.round_m(self.line.at(t)))]);
         n
     }
     /// When nothing changes any more.
@@ -484,7 +497,7 @@ impl Pair {
     pub fn figures(&self, t: f64) -> Figures {
         let line_m = self.line.at(t);
         let (_, _, _, apart) = self.hang(line_m);
-        let (on_m, held_m) = lever(apart, self.on.mass_kg, self.held.mass_kg);
+        let (on_m, held_m) = lever(self.round_m(line_m), self.on.mass_kg, self.held.mass_kg);
         let hz = self.hz(t);
         let [pull_n] = run(LINE_PULL, &[self.on.mass_kg, hz, on_m]);
         let [strength_n] = run(LINE_STRENGTH, &[self.made.strength_j_kg, self.made.kg_m]);
@@ -532,7 +545,11 @@ impl Pair {
             Some(k) => (k, hz),
             None => ([0.0, 0.0, 1.0], 0.0),
         };
-        let (_, _, _, apart) = self.hang(self.line.at(t as f64));
+        let turning = Pair {
+            axis: Some(axis),
+            ..self.clone()
+        };
+        let apart = turning.round_m(self.line.at(t as f64));
         let [h] = run(
             JOIN_MOMENTUM,
             &[
@@ -548,8 +565,7 @@ impl Pair {
         );
         Pair {
             momentum: Ramp::still(h, t),
-            axis: Some(axis),
-            ..self.from(t)
+            ..turning.from(t)
         }
     }
     /// Told at `t` to have `to_m` of line out `over_s` seconds on.
