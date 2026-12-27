@@ -1,0 +1,206 @@
+{
+ "construct": "fam-sojourner-1",
+ "name": "Sojourner 1 (Sojourner-T)",
+ "about": "NASA's Mars ship, built at Jamestown and flown from the Moon. A dust storm broke its engines as it landed, and it stood at Happy Valley for seventeen years, until Helios made it Sojourner-T and flew it to Titan. Drawn as it stood on the day you look.",
+ "gcat": "FAM-sojourner-1",
+ "pieces": [
+  {
+   "from_s": -173664000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth/body:moon",
+    "lat_deg": -89.71,
+    "lon_deg": -153.0
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "finished at Jamestown; the day is ours",
+   "to_s": -164592000
+  },
+  {
+   "from_s": -164592000,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "from the Moon; the season is the show's",
+   "to_s": -164591400
+  },
+  {
+   "from_s": -164591400,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:earth/body:moon",
+    "elements": {
+     "a_m": 1847400.0,
+     "e": 0.0,
+     "i_deg": 90.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": -164591400
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -164570400
+  },
+  {
+   "from_s": -164570400,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "lambert",
+     "to": "u:sol/sys:sun/body:mars",
+     "arrive_s": -153880200
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": -153878400
+  },
+  {
+   "from_s": -153878400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:mars",
+    "lat_deg": -10.075,
+    "lon_deg": -72.3
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "lands in a storm, and stays",
+   "to_s": 395971200
+  },
+  {
+   "from_s": 395971200,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": "ascent"
+    }
+   },
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "from Happy Valley",
+   "to_s": 395971800
+  },
+  {
+   "from_s": 395971800,
+   "state": {
+    "kind": "orbit",
+    "around": "u:sol/sys:sun/body:mars",
+    "elements": {
+     "a_m": 3696200.0,
+     "e": 0.0,
+     "i_deg": 25.0,
+     "node_deg": 0.0,
+     "peri_deg": 0.0,
+     "m0_deg": 0.0,
+     "epoch_s": 395971800
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "to_s": 396000000
+  },
+  {
+   "from_s": 396000000,
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "torch",
+     "from_m": [
+      -159146948787,
+      -170293530465,
+      339625839
+     ],
+     "to_m": [
+      -1202695869588,
+      -834982528367,
+      62402090928
+     ],
+     "accel_m_s2": 0.03697,
+     "burn_s": 2592000,
+     "to": "u:sol/sys:sun/body:saturn/body:titan"
+    }
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "about six months out",
+   "to_s": 411523200
+  },
+  {
+   "from_s": 411523200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:saturn/body:titan",
+    "lat_deg": 5.0,
+    "lon_deg": 175.0
+   },
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack",
+   "why": "the show says about six months; the day and place are ours"
+  }
+ ],
+ "events": [
+  {
+   "at_s": -164592000,
+   "kind": "launch",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -153879600,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": -153878400,
+   "kind": "landing",
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack"
+  },
+  {
+   "at_s": 395971200,
+   "kind": "launch",
+   "mark": "authored",
+   "src": "for-all-mankind",
+   "writer": "pack",
+   "why": "as Sojourner-T, for Titan"
+  },
+  {
+   "at_s": 411522000,
+   "kind": "entry",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  },
+  {
+   "at_s": 411523200,
+   "kind": "landing",
+   "mark": "estimated",
+   "src": "estimate",
+   "writer": "pack"
+  }
+ ]
+}
