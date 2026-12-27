@@ -2350,20 +2350,7 @@
             0.75
           ],
           "roughness": 0.5,
-          "layers": [
-            {
-              "texture": "panels",
-              "strength": 0.3
-            },
-            {
-              "texture": "grime",
-              "strength": 0.25,
-              "drives": [
-                "colour",
-                "rough"
-              ]
-            }
-          ]
+          "plating": { "panel_m": 1.2 }
         },
         {
           "id": "blanket-white",
@@ -2381,17 +2368,7 @@
             0.92,
             0.96
           ],
-          "layers": [
-            {
-              "texture": "panels",
-              "strength": 0.25,
-              "drives": [
-                "colour",
-                "relief"
-              ],
-              "relief_m": 0.004
-            }
-          ]
+          "plating": { "panel_m": 1.0, "kind": "blanket" }
         },
         {
           "id": "foil-gold",
@@ -2456,17 +2433,7 @@
           "metallic": 0.6,
           "roughness": 0.3,
           "clearcoat": 0.3,
-          "layers": [
-            {
-              "texture": "staggered-plating",
-              "strength": 0.25,
-              "drives": [
-                "colour",
-                "relief"
-              ],
-              "relief_m": 0.003
-            }
-          ]
+          "plating": { "panel_m": 1.6 }
         },
         {
           "id": "truss-metal",
@@ -2682,13 +2649,10 @@
         {
           "id": "base-wall",
           "name": "Base wall",
-          "why": "panels as wide as a person is tall and a half more, a dark joint round each, weathered: laid over a built thing's own paint",
+          "why": "wall panels up to a person and a half tall, no two quite alike, a dark joint round each: laid over a built thing's own paint",
           "colour": [0.6, 0.58, 0.54],
           "roughness": 0.8,
-          "layers": [
-            { "texture": "panels", "scale": 2.4, "strength": 0.45 },
-            { "texture": "grime", "scale": 2, "strength": 0.4 }
-          ]
+          "plating": { "panel_m": 1.2, "seam_m": 0.02 }
         },
         {
           "id": "asteroid",
@@ -2843,12 +2807,7 @@
           "colour": [0.09, 0.1, 0.09],
           "metallic": 0.2,
           "roughness": 0.7,
-          "layers": [
-            { "texture": "armour-plating", "strength": 0.75, "drives": ["colour", "relief"], "relief_m": 0.01 },
-            { "texture": "panels", "scale": 5, "strength": 0.3 },
-            { "texture": "grime", "scale": 2.5, "strength": 0.35, "drives": ["colour", "rough"] },
-            { "texture": "chips", "strength": 0.6, "tint": [0.3, 0.3, 0.29] }
-          ]
+          "plating": { "panel_m": 1.8, "vary": 0.8, "seam_m": 0.03 }
         },
         {
           "id": "armour-tiles",

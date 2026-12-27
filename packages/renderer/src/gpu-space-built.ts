@@ -11,7 +11,9 @@ import type { WebGPURenderer } from "three/webgpu";
 import { lights, positionWorld, uniform } from "three/tsl";
 import { partShapes, type Finish } from "./builder-shapes.ts";
 import { lampGlares, type LampGlares } from "./lamp-glare.ts";
-import { FINISH_MATERIAL, Library, paintedMaterial, skinMaterial } from "./materials/library.ts";
+import { dressFor, finishOf, type Coat, type Dress } from "./dress.ts";
+import { Library } from "./materials/library.ts";
+import { sidesFor } from "./ship-mesh.ts";
 import { materialMaker, type MaterialMaker } from "./materials/gpu-material.ts";
 import { drawnShare, type SpaceLight, type SpaceModel } from "./space-built.ts";
 import { lampCandela, lampRgb } from "./lights.ts";
@@ -70,6 +72,7 @@ interface Held {
   lamps: LampGlares;
   glow: HullLamp[];
   geoms: BufferGeometry[];
+  worn: Dress;
 }
 
 export interface SpaceBuilt {
@@ -106,28 +109,22 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
         return { l, light, at: (stood ? lens.applyMatrix4(stood) : lens).toArray() as V3, cd, place };
       });
     const own = lights([star, world, ...glow.map((x) => x.light)]);
-    const lib = maker.library;
-    const look = (f: Finish, paint: string | undefined) => {
-      if (f === "cells" || f === "window" || f === "dark" || f === "rock") {
-        const own = lib.material(FINISH_MATERIAL[f]) ?? { id: FINISH_MATERIAL[f] };
-        return f === "rock" ? paintedMaterial(lib, own, paint) : own;
-      }
-      const s = skinMaterial(lib, `skin.${f}`, model.skin.surfaces[f] ?? model.skin.surfaces.hull, model.skin);
-      return f === "hull" || f === "tanks" ? paintedMaterial(lib, s, paint) : s;
-    };
+    const worn = dressFor(maker, { name: model.name, placed: model.placed, livery: model.livery });
     // One mesh to a material: a big works is hundreds of parts in a dozen paints.
-    const by = new Map<string, { f: Finish; paint: string | undefined; geoms: BufferGeometry[] }>();
+    const by = new Map<string, { f: Finish; paint: string | undefined; coat: Coat | null; geoms: BufferGeometry[] }>();
     const { moved, cables } = model.pose ?? { moved: new Map<string, Matrix4>(), cables: [] };
     for (const q of model.placed)
-      for (const p of partShapes(q, SEGMENTS)) {
-        const stood = moved.get(q.key);
-        if (stood) p.geometry.applyMatrix4(stood);
+      for (const p of partShapes(q, sidesFor(SEGMENTS, q.part.shape.radius_m))) {
         const paint = p.finish === "hull" || p.finish === "tanks" || p.finish === "rock" ? model.paints[q.key] : undefined;
-        const k = `${p.finish}|${paint ?? ""}`;
-        const had = by.get(k) ?? { f: p.finish, paint, geoms: [] };
-        by.set(k, had);
         const plain = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
         for (const name of Object.keys(plain.attributes)) if (name !== "position" && name !== "normal" && name !== "uv") plain.deleteAttribute(name);
+        const coat = worn.coat(plain, p.finish, paint);
+        const stood = moved.get(q.key);
+        if (stood) plain.applyMatrix4(stood);
+        // A livery's colours are in the geometry, so all it covers is one mesh.
+        const k = coat ? `livery|${coat.cover}` : `${p.finish}|${paint ?? ""}`;
+        const had = by.get(k) ?? { f: p.finish, paint, coat, geoms: [] };
+        by.set(k, had);
         had.geoms.push(plain);
         if (plain !== p.geometry) p.geometry.dispose();
       }
@@ -138,18 +135,19 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
       if (!(long > 0)) continue;
       const rod = new CylinderGeometry(c.radius_m, c.radius_m, long, 8, 1, true);
       rod.applyMatrix4(new Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), b.sub(a).divideScalar(long)), new Vector3(1, 1, 1)));
-      const had = by.get("spine|") ?? { f: "spine" as Finish, paint: undefined, geoms: [] };
+      const had = by.get("spine|") ?? { f: "spine" as Finish, paint: undefined, coat: null, geoms: [] };
       by.set("spine|", had);
       had.geoms.push(rod.toNonIndexed());
       rod.dispose();
     }
     const geoms: BufferGeometry[] = [];
-    for (const { f, paint, geoms: gs } of by.values()) {
+    for (const { f, paint, coat, geoms: gs } of by.values()) {
       const one = mergeGeometries(gs, false);
       for (const x of gs) x.dispose();
       if (!one) continue;
       geoms.push(one);
-      const m = maker.make(look(f, paint), { side: f === "window" ? "front" : "double" }).material;
+      const plain = finishOf(maker, model.skin, f, paint);
+      const m = (coat ? maker.make(coat.m, { side: "double", ...worn.painted(coat.cover) }) : maker.make(plain.m, { side: plain.side })).material;
       m.lightsNode = own;
       m.shadowSide = DoubleSide;
       const mesh = new Mesh(one, m);
@@ -160,10 +158,11 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     }
     const lamps = lampGlares();
     lamps.set(model.lamps);
-    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, geoms };
+    return { key: model.key, group: g, maker, star, world, per_m, lamps, glow, geoms, worn };
   }
   const drop = (h: Held) => {
     h.maker.dispose();
+    h.worn.dispose();
     h.lamps.dispose();
     h.star.dispose();
     for (const x of h.geoms) x.dispose();

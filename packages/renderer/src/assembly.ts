@@ -116,8 +116,21 @@ export function dressed(build: BuildRecipe, look: unknown): BuildRecipe {
   return look && typeof look === "object" && !build.looks?.livery ? { ...build, looks: { ...build.looks, livery: look as Livery } } : build;
 }
 
-/** The last year of real craft: one flown by then is a record of what was, so it is given no lights we made up. */
+/** The last year of real craft: one flown by then is a record of what was, so nothing we made up is put on it. */
 const FLOWN_BY = 2025;
+
+const flown = (year: unknown): boolean => typeof year === "number" && year <= FLOWN_BY;
+
+/** A design's `look` as it is drawn: a real craft's hull is as new as when it flew, with no hatch or vent it never had. */
+export function lookOf(d: { look?: unknown; year?: unknown }): Livery | undefined {
+  const own = d.look && typeof d.look === "object" ? (d.look as Livery) : undefined;
+  return flown(d.year) ? { ...own, wear: own?.wear ?? 0, fittings: own?.fittings ?? false } : own;
+}
+
+/** A design's build as it is drawn, wearing its look; a real craft is given no lights we made up. */
+export function asDesigned(b: BuildRecipe, d: { look?: unknown; year?: unknown }): BuildRecipe {
+  return dressed(flown(d.year) ? { ...b, running_lights: b.running_lights ?? 0 } : b, lookOf(d));
+}
 
 /** Every design built from parts in the stack's packs, its `look` worn by its build, a later pack's design of the same id winning (as the kernel's
  * `ShipParts::from_stack` reads them). */
@@ -129,7 +142,7 @@ export function packDesigns(packs: readonly unknown[]): CraftDesign[] {
     for (const d of list as { id?: unknown; name?: unknown; class?: unknown; about?: unknown; year?: unknown; states?: unknown; look?: unknown; made?: { build?: unknown } }[]) {
       const b = d?.made?.build as BuildRecipe | undefined;
       if (typeof d?.id !== "string" || !b || b.format !== "sse.build/1" || !Array.isArray(b.parts)) continue;
-      out.set(d.id, { id: d.id, name: typeof d.name === "string" ? d.name : d.id, ...(typeof d.class === "string" ? { class: d.class } : {}), ...(typeof d.about === "string" ? { about: d.about } : {}), ...(typeof d.year === "number" ? { year: d.year } : {}), build: dressed(typeof d.year === "number" && d.year <= FLOWN_BY && b.running_lights === undefined ? { ...b, running_lights: 0 } : b, d.look), ...(Array.isArray(d.states) && d.states.length ? { states: d.states as ShipState[] } : {}) });
+      out.set(d.id, { id: d.id, name: typeof d.name === "string" ? d.name : d.id, ...(typeof d.class === "string" ? { class: d.class } : {}), ...(typeof d.about === "string" ? { about: d.about } : {}), ...(typeof d.year === "number" ? { year: d.year } : {}), build: asDesigned(b, d), ...(Array.isArray(d.states) && d.states.length ? { states: d.states as ShipState[] } : {}) });
     }
   }
   return [...out.values()];

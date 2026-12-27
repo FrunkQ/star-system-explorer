@@ -11,6 +11,7 @@
 import type { Livery } from "../belly-lander.ts";
 import { linear255, srgb255 } from "../srgb.ts";
 import { checkMaterial, resolveMaterial, type Material, type Resolved, type Rgb } from "./material.ts";
+import { BARE, platingAt, USUAL_WEAR, warmed } from "./plating.ts";
 import { checkTexture, NUM_T, textureStats, textureValue, type TextureRecipe, type TextureStats } from "./texture-recipe.ts";
 
 /** Materials and textures as a pack, a set or a build carries them. */
@@ -113,9 +114,9 @@ export function readLooks(other: { built_materials?: unknown; built_textures?: u
   return { materials: Array.isArray(other?.built_materials) ? (other.built_materials as Material[]) : [], textures: Array.isArray(other?.built_textures) ? (other.built_textures as TextureRecipe[]) : [] };
 }
 
-/** A skin surface as a material: the named library material, with the style's colour, roughness and metal, and the
- * skin's panels (at its panel size, shaded by its patchiness) and grime (by its wear) in place of the material's own
- * panel and grime layers; its other layers stay. */
+/** A skin surface as a material: the named library material, with the style's colour, roughness and metal. One laid in
+ * panels takes the skin's panel size and patchiness for its plating; any other has the skin's panels and grime in place
+ * of its own panel and grime layers. Its other layers stay. */
 export function skinMaterial(lib: Library, id: string, look: SkinLook, panels: SkinPanels): Material {
   const base = lib.resolve(look.material ?? "paint-white");
   const own = base.layers.filter((l) => l.texture !== "panels" && l.texture !== "grime");
@@ -125,18 +126,29 @@ export function skinMaterial(lib: Library, id: string, look: SkinLook, panels: S
     colour: [...look.albedo],
     roughness: look.roughness,
     metallic: look.metalness,
+    ...(base.plating ? { plating: { ...base.plating, panel_m: PANEL_SHARE * panels.panel_m, vary: Math.min(1, 0.4 + panels.patchiness) } } : {}),
     layers: [
-      { texture: "panels", scale: panels.panel_m, strength: Math.min(1, 0.25 + panels.patchiness), drives: ["colour", "relief"], relief_m: 0.002 * panels.panel_m },
-      ...(panels.wear > 0 ? [{ texture: "grime", strength: Math.min(1, panels.wear), drives: ["colour", "rough"] as ("colour" | "rough")[] }] : []),
+      ...(base.plating ? [] : skinLayers(panels)),
       ...own.slice(0, 2).map((l) => ({ texture: l.texture, scale: l.scale, strength: l.strength, drives: l.drives, ...(l.tint ? { tint: l.tint } : {}), relief_m: l.relief_m })),
     ],
   };
 }
 
+/** A skin's panel size is its big plates': the middling one is this share of it. */
+const PANEL_SHARE = 0.6;
+const skinLayers = (panels: SkinPanels): NonNullable<Material["layers"]> => [
+  { texture: "panels", scale: panels.panel_m, strength: Math.min(1, 0.25 + panels.patchiness), drives: ["colour", "relief"], relief_m: 0.002 * panels.panel_m },
+  ...(panels.wear > 0 ? [{ texture: "grime", strength: Math.min(1, panels.wear), drives: ["colour", "rough"] as ("colour" | "rough")[] }] : []),
+];
+
 /** A part's paint on a surface material: a colour (#rrggbb) keeps the surface's textures and finish and changes only
- * its colour; a library material's id replaces the surface. Anything else leaves the surface as it is. */
+ * its colour, but paint on foil or cloth covers it, so what shows is painted plate; a library material's id replaces the
+ * surface. Anything else leaves the surface as it is. */
 export function paintedMaterial(lib: Library, surface: Material, paint: string | undefined): Material {
   if (!paint) return surface;
+  const under = lib.resolve(surface);
+  if (/^#[0-9a-fA-F]{6}$/.test(paint) && (under.metallic >= 0.5 || under.plating?.kind === "blanket") && lib.material("paint-white"))
+    return { id: `painted.${paint.slice(1).toLowerCase()}`, base: "paint-white", colour: hexToLinear(paint), ...(under.plating ? { plating: { ...under.plating, kind: "plate" } } : {}) };
   if (/^#[0-9a-fA-F]{6}$/.test(paint)) return { ...surface, id: `${surface.id}.paint-${paint.slice(1).toLowerCase()}`, colour: hexToLinear(paint) };
   return lib.material(paint) ?? surface;
 }
@@ -160,6 +172,10 @@ export function swatch(lib: Library, m: Material | string, px: number, metres: n
       const x = ((i + 0.5) / px) * metres;
       const y = ((j + 0.5) / px) * metres;
       let c: Rgb = [...r.colour];
+      if (r.plating) {
+        const p = platingAt(NUM_T, r.plating, x, y, metres / px, { seed: 0, wear: USUAL_WEAR, fittings: 1 });
+        c = warmed(p.warmth).map((k, i) => c[i]! * k * p.tone * (1 - p.bare) + BARE.colour[i]! * p.bare) as Rgb;
+      }
       for (const { l, t } of layers) {
         const v = textureValue(NUM_T, t, x / l.scale, y / l.scale);
         c = applyColour(c, l, v);

@@ -1,7 +1,7 @@
 // The campaign's own craft in orbit, each with what it is built as, for the True picture to draw beside its world (UR8).
 // Where each is comes from the kernel (`ships_at` `near`); its build from the design kept with it or the one it names.
 import { buildOf, changeProgress, craftStateOf, designById, designRefOf, DESIGN_FIELD, factOf, STATE_FIELD, readPartsFile, readShipsFile, stackPalette, type Json, type PlayerSubject, type ShipsAt, type ShipState, type ViewSession } from "../../../ui-contract/src/index.ts";
-import { readLooks, spaceModel, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel } from "../../../renderer/src/index.ts";
+import { asDesigned, readLooks, spaceModel, type BuildRecipe, type Looks, type SkinSpec, type SpaceModel } from "../../../renderer/src/index.ts";
 import type { CraftHere } from "../../system-3d/src/index.ts";
 
 /** The most of them drawn: each is a build's worth of shapes to hold. */
@@ -67,6 +67,6 @@ export class CraftModels {
     const now = states.find((s) => s.id === state) ?? states[0];
     const sums = now?.spin ? await session.shipSums({ build: plain, states }).catch(() => null) : null;
     const about = sums?.ok ? sums.sums.states?.find((s) => s.id === now!.id)?.spin?.about : null;
-    return spaceModel(plain, palette, w.skin, [w.looks], now ? { state: now, about } : null);
+    return spaceModel(named ? asDesigned(plain, named.design) : plain, palette, w.skin, [w.looks], now ? { state: now, about } : null);
   }
 }

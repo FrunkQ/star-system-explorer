@@ -1,7 +1,7 @@
 // What stands on the ground round a landing site (GC1): the campaign's landed constructs near it, each with what its
 // model is rebuilt from, so the game master's screen and every seat draw the same things. Reads only.
 import { buildOf, designById, designOf, designRefOf, DESIGN_FIELD, factOf, navShipOf, shipRecordOf, type BuiltFrom, type Json, type LandingBuilt, type NavShip, type PlayerSubject, type ShipChoice, type ViewSession } from "../../../ui-contract/src/index.ts";
-import type { BuildRecipe } from "../../../renderer/src/index.ts";
+import { lookOf, type BuildRecipe } from "../../../renderer/src/index.ts";
 import { packParts } from "./held-here.ts";
 
 /** How far off things are drawn, and the most of them: nearest first. */
@@ -27,7 +27,7 @@ export async function builtFrom(session: ViewSession, subject: PlayerSubject | u
   if (!r.ok) return build ? plain<BuiltFrom>({ build }) : null;
   // A design from a pack brings its own paint and states; one that gives no paint is somebody's known craft, so no
   // stripe or number is made up for it (livery.ts `standardLivery`).
-  const paint = named ? { look: named.design.look ?? { bands: [], number: null }, ...(named.design.states ? { states: named.design.states } : {}) } : {};
+  const paint = named ? { look: { bands: [], number: null, ...lookOf(named.design) }, ...(named.design.states ? { states: named.design.states } : {}) } : {};
   const recipe = subject ? designOf(fact) : null;
   const sums = build ? null : await session.shipSums({ ship: r.ship }).catch(() => null);
   return plain<BuiltFrom>({ ship: r.ship, needs: sums?.ok ? sums.sums.needs : null, style: recipe?.style ?? "", seed: recipe?.seed ?? 1, ...(recipe?.overrides ? { overrides: recipe.overrides } : {}), ...(build ? { build } : {}), ...paint });

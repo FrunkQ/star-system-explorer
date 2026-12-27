@@ -39,38 +39,64 @@ const merge = (gs: BufferGeometry[]) => {
   return g;
 };
 
+/** How far along its outline each vertex of a turned shape is, and how far round its widest, metres; null: it is not one. */
+function turned(g: BufferGeometry): ((i: number, uv: BufferAttribute) => [number, number]) | null {
+  if (g instanceof LatheGeometry) {
+    const pts = g.parameters.points;
+    const along = [0];
+    for (let j = 1; j < pts.length; j++) along.push(along[j - 1]! + pts[j]!.distanceTo(pts[j - 1]!));
+    const wide = 2 * Math.PI * Math.max(...pts.map((p) => p.x));
+    return (i, uv) => [along[i % pts.length]!, uv.getX(i) * wide];
+  }
+  if (g instanceof SphereGeometry) {
+    const { radius: r, phiLength, thetaLength } = g.parameters;
+    return (i, uv) => [uv.getY(i) * thetaLength * r, uv.getX(i) * phiLength * r];
+  }
+  if (g instanceof TorusGeometry) {
+    const { radius: r, tube } = g.parameters;
+    return (i, uv) => [uv.getY(i) * 2 * Math.PI * tube, uv.getX(i) * 2 * Math.PI * r];
+  }
+  return null;
+}
+
 /**
  * Texture coordinates in metres on a part's own shape (its axis along x, before it is moved into place), so the
- * material library's textures keep their real size on every part whatever it is stretched to (YD9). A round piece
- * (a lathe, a can, a ball, a ring) runs along its axis and round its circumference, from three.js's own fraction
- * round; its flat ends, and every flat piece, take the plane their face lies in.
+ * material library's textures keep their real size on every part whatever it is stretched to (YD9). A turned piece runs
+ * along its outline and round its widest, so plates on a dome or a ball narrow to its pole as real gores do; a can runs
+ * along its axis and round it; its flat ends, and every flat piece, take the plane their face lies in.
  */
 export function metreUVs(g: BufferGeometry): BufferGeometry {
   if (g.userData.metres) return g;
   const pos = g.getAttribute("position");
   const nrm = g.getAttribute("normal");
-  const uv = g.getAttribute("uv");
-  const round = !!uv && /^(Lathe|Cylinder|Sphere|Torus)Geometry$/.test(g.type);
+  const uv = g.getAttribute("uv") as BufferAttribute;
+  const run = uv ? turned(g) : null;
+  const can = g instanceof CylinderGeometry ? 2 * Math.PI * Math.max(g.parameters.radiusTop, g.parameters.radiusBottom) : 0;
   const out = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const nx = nrm ? Math.abs(nrm.getX(i)) : 0;
-    const ny = nrm ? Math.abs(nrm.getY(i)) : 0;
-    const nz = nrm ? Math.abs(nrm.getZ(i)) : 1;
-    let u: number;
-    let v: number;
-    if (round && nx < 0.9) (u = x), (v = uv.getX(i) * 2 * Math.PI * Math.hypot(y, z));
-    else if (nx >= ny && nx >= nz) (u = y), (v = z);
-    else if (ny >= nz) (u = x), (v = z);
-    else (u = x), (v = y);
-    out[2 * i] = u;
-    out[2 * i + 1] = v;
+    const [x, y, z] = [pos.getX(i), pos.getY(i), pos.getZ(i)];
+    const [nx, ny, nz] = nrm ? [Math.abs(nrm.getX(i)), Math.abs(nrm.getY(i)), Math.abs(nrm.getZ(i))] : [0, 0, 1];
+    let at: [number, number];
+    if (run) at = run(i, uv);
+    else if (can && nx < 0.9) at = [x, uv.getX(i) * can];
+    else if (nx >= ny && nx >= nz) at = [y, z];
+    else if (ny >= nz) at = [x, z];
+    else at = [x, y];
+    out.set(at, 2 * i);
   }
   g.setAttribute("uv", new BufferAttribute(out, 2));
   g.userData.metres = true;
   return g;
+}
+
+/** Each part's own stretch of the plating: two of one kind on a ship are not panelled alike. */
+function ownPanels(g: BufferGeometry, key: string): void {
+  let h = 2166136261;
+  for (const ch of key) h = Math.imul(h ^ ch.codePointAt(0)!, 16777619) >>> 0;
+  const uv = g.getAttribute("uv") as BufferAttribute | undefined;
+  if (!uv) return;
+  const [u, v] = [(h % 97) * 1.37, ((h >>> 9) % 97) * 1.13];
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + u, uv.getY(i) + v);
 }
 
 /** The part's own shape, centred on its own axis along x, from -L/2 to +L/2 (panels and dishes reach along +y). */
@@ -278,7 +304,7 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
         // The share round of the whole body, so textures run on from one rib to the next.
         const uv = g.getAttribute("uv") as BufferAttribute;
         for (let j = 0; j < uv.count; j++) uv.setX(j, (i + from + share * uv.getX(j)) / n);
-        return g.rotateZ(-Math.PI / 2);
+        return metreUVs(g).rotateZ(-Math.PI / 2);
       }));
     };
     add(staves(0, 0.6, 1), "hull");
@@ -510,6 +536,7 @@ export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}
     if (over) p.geometry.applyMatrix4(over);
     if (turn) p.geometry.applyMatrix4(turn);
     p.geometry.translate(c[0], c[1], c[2]);
+    ownPanels(p.geometry, q.key);
   }
   return pieces;
 }

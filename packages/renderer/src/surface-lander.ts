@@ -33,6 +33,8 @@ export interface LanderShip {
   /** How it is painted (livery.ts `standardLivery` with its design's `look` over it; absent: plain), and the library its materials are read from. */
   livery?: Livery;
   library?: Library;
+  /** Whose hull it is: the same name wears the same panels everywhere. */
+  name?: string;
   /** Its own lamps when it stands on its tail (a belly lander names its own): added to the stock ones, in its build's frame. */
   lamps?: ShipLamp[];
 }
@@ -365,7 +367,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
       mesh.geometry.setAttribute("facing", own(plate.normals));
       mesh.geometry.setAttribute("tint", new BufferAttribute(new Float32Array(3 * n).map((_, i) => LANDER_HULL_ALBEDO * [1, 0.97, 0.9][i % 3]!), 3));
     }
-    stockPaint = liveryPaint(d.library, standardLivery(d.name, plate, "tail"), BODY.z0 * height_m, "tail");
+    stockPaint = liveryPaint(d.library, standardLivery(d.name, plate, "tail"), BODY.z0 * height_m, { stance: "tail", name: d.name });
     const lit = new MeshBasicNodeMaterial();
     lit.colorNode = finish(stockPaint.albedo("plate"));
     for (const b of bodies) b.dressed = lit;
@@ -376,7 +378,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     const H = hi[2] - lo[2];
     const mid = b.feet.reduce((a, f) => a + f[0] / b.feet.length, 0);
     const own01 = (p: readonly number[]): [number, number, number] => [(p[0]! - mid) / H, p[1]! / H, (p[2]! - lo[2]) / H];
-    ownPaint = liveryPaint(sh.library, sh.livery ?? {}, b.hull[0][2]);
+    ownPaint = liveryPaint(sh.library, sh.livery ?? {}, b.hull[0][2], { name: sh.name ?? "" });
     const painted = (cover: Cover) => {
       const lit = new MeshBasicNodeMaterial({ side: DoubleSide });
       const seen = finish(ownPaint!.albedo(cover));
@@ -418,7 +420,7 @@ export function createLander(paint: LanderPaint): LanderOnGround {
     const [lo, hi] = sh.mesh.bounds;
     const len = hi[0] - lo[0];
     if (!(len > 0)) return;
-    if (sh.library && sh.livery) ownPaint = liveryPaint(sh.library, sh.livery, sh.mesh.hull_bounds[0][0], "tail");
+    if (sh.library && sh.livery) ownPaint = liveryPaint(sh.library, sh.livery, sh.mesh.hull_bounds[0][0], { stance: "tail", name: sh.name ?? "" });
     // Ship x (stern to bow) becomes up; its y and z the ground's east and north: a turn of the axes, so faces keep their winding.
     for (const [surface, b] of Object.entries(sh.mesh.surfaces) as [Surface, NonNullable<ShipMesh["surfaces"][Surface]>][]) {
       const n = b.positions.length / 3;

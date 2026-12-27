@@ -6,6 +6,7 @@
 // drawn nearer than it is and smaller in the same share: from the eye that is the same picture exactly.
 import { Box3, Vector3 } from "three";
 import type { PartsPalette, ShipState } from "../../ui-contract/src/index.ts";
+import type { Livery } from "./belly-lander.ts";
 import type { Looks } from "./materials/library.ts";
 import { lightsSetting, partLamps, runningLights, type ShipLamp } from "./running-lights.ts";
 import { buildPieces, placeBuild, type BuildRecipe, type PlacedPart } from "./ship-build.ts";
@@ -20,6 +21,9 @@ const unit = (a: Readonly<V3>): V3 => scaled(a, 1 / (Math.hypot(...a) || 1));
 
 /** A build ready to be drawn in space: its parts where its state has them, their paint, and its size. */
 export interface SpaceModel {
+  /** The craft's name as its build gives it: whose panels it wears. */
+  name: string;
+  livery?: Livery;
   /** The build's own words and its state's: the same of both is drawn from the same geometry. */
   key: string;
   placed: readonly PlacedPart[];
@@ -56,7 +60,9 @@ export function spaceModel(recipe: BuildRecipe, palette: PartsPalette, skin: Ski
   const about = pose?.spin?.centre;
   const reach = (c: V3) => Math.max(...boxes.map((b) => Math.hypot(Math.max(b.max.x - c[0], c[0] - b.min.x), Math.max(b.max.y - c[1], c[1] - b.min.y), Math.max(b.max.z - c[2], c[2] - b.min.z))));
   return {
-    key: JSON.stringify([recipe.parts, recipe.looks ?? null, stand?.state ?? null, stand?.about ?? null]),
+    name: recipe.name,
+    ...(recipe.looks?.livery ? { livery: recipe.looks.livery } : {}),
+    key: JSON.stringify([recipe.name, recipe.parts, recipe.looks ?? null, stand?.state ?? null, stand?.about ?? null]),
     placed,
     paints: Object.fromEntries(recipe.parts.flatMap((p) => (p.paint ? [[p.key, p.paint]] : []))),
     skin,
