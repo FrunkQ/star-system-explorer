@@ -48,10 +48,7 @@ impl From<sse_flow::CostClass> for Cost {
     }
 }
 
-/// Capability tiers. A device measures its speed once in work units per
-/// second (the client times the `benchmark` job; the kernel never reads a
-/// clock) and gets the highest tier whose minimum it meets.
-/// FL1: a storm over a dam (`read_dams`).
+/// FW1: a storm over a dam (`read_dams`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
 #[serde(deny_unknown_fields)]
 #[ts(export)]
@@ -83,6 +80,9 @@ pub struct DamStorm {
     pub places: Option<Vec<[f64; 2]>>,
 }
 
+/// Capability tiers. A device measures its speed once in work units per
+/// second (the client times the `benchmark` job; the kernel never reads a
+/// clock) and gets the highest tier whose minimum it meets.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct TierDef {
