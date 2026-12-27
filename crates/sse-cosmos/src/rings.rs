@@ -229,6 +229,19 @@ impl Disc {
     }
 }
 
+impl RingParams {
+    /// Stars made a year on each square parsec holding `sigma` of gas (solar
+    /// masses).
+    pub(crate) fn stars_per_year(&self, sigma: f64) -> f64 {
+        let rate = self.ks_a * m::pow(sigma, self.ks_n) / 1.0e6;
+        if sigma < self.threshold {
+            rate * m::pow(sigma / self.threshold, self.threshold_slope)
+        } else {
+            rate
+        }
+    }
+}
+
 /// Share of a 1/t delay-time distribution on [lo, hi] falling in each step of length dt.
 fn dtd_weights(lo: f64, hi: f64, dt: f64, n: usize) -> Vec<f64> {
     let norm = m::ln(hi / lo);
@@ -356,10 +369,7 @@ pub fn evolve_clocked(
             }
             // Star formation this step.
             let sigma = gas[i] / area[i];
-            let mut rate = p.ks_a * m::pow(sigma, p.ks_n) * area[i] / 1.0e6; // per year
-            if sigma < p.threshold {
-                rate *= m::pow(sigma / p.threshold, p.threshold_slope);
-            }
+            let rate = p.stars_per_year(sigma) * area[i];
             let eta = (eta * m::exp(p.eta_radial * (mid[i] / rd - p.eta_ref_rd))).min(gp.eta_max);
             let sf = (rate * dt * 1.0e9).min(gas[i] / (1.0 - p.return_fraction + eta) * 0.9);
             formed[i][k] = sf;

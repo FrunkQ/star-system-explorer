@@ -18,6 +18,8 @@ use crate::feed::{Arrival, Fed, Member};
 use crate::galaxy::GalaxyParams;
 use crate::haloes::Halo;
 use crate::infall::kms;
+use crate::landing::{Gas, Takes};
+use crate::rings::RingParams;
 use sse_core::math as m;
 use sse_core::{Address, Seed};
 use sse_resolve::books::{Account, Books, Counter, Transfer};
@@ -230,6 +232,35 @@ impl Ledger {
         }
     }
 
+    /// Hand over gas of the disc from where it lies: `lie` keeps where that is.
+    fn from_disc(
+        &mut self,
+        t: f64,
+        flow: &str,
+        to: usize,
+        matter: i64,
+        how: Takes,
+        lie: &mut Gas,
+        speed: f64,
+    ) {
+        let had = self.held[GAS];
+        let n = matter.clamp(0, had[0].max(0));
+        if n == 0 {
+            return;
+        }
+        let msun = |n: i64| n as f64 * crate::accounts::UNIT_MSUN;
+        let turns = turn_of(&had) * UNIT_TURN / msun(had[0]);
+        let over = lie.take(msun(n), how, turns, speed) * n as f64 / had[0] as f64;
+        let share = |q: i64| m::round(q as f64 * over.min(1.0)) as i64;
+        self.post(
+            t,
+            flow,
+            GAS,
+            to,
+            [n, share(had[1]), share(had[2]), share(had[3])],
+        );
+    }
+
     /// Hand over matter with its share of the giver's turning; what it does
     /// not have it cannot give. Says what went.
     fn hand(&mut self, t: f64, flow: &str, from: usize, to: usize, matter: i64) -> Held {
@@ -277,8 +308,15 @@ enum What<'a> {
 }
 
 /// Keep a fed galaxy's books from what was recorded as it grew.
-pub fn of(c: &Cosmology, gp: &GalaxyParams, host: &Halo, fed: &Fed, seed: Seed) -> Turning {
-    keep(c, gp, host, fed, seed, false)
+pub fn of(
+    c: &Cosmology,
+    gp: &GalaxyParams,
+    host: &Halo,
+    fed: &Fed,
+    gas_law: &RingParams,
+    seed: Seed,
+) -> Turning {
+    keep(c, gp, host, fed, gas_law, seed, false)
         .expect("no lines asked for")
         .0
 }
@@ -289,9 +327,10 @@ pub fn books(
     gp: &GalaxyParams,
     host: &Halo,
     fed: &Fed,
+    gas_law: &RingParams,
     seed: Seed,
 ) -> Result<(Turning, Books), String> {
-    keep(c, gp, host, fed, seed, true).map(|(t, b)| (t, b.unwrap_or_default()))
+    keep(c, gp, host, fed, gas_law, seed, true).map(|(t, b)| (t, b.unwrap_or_default()))
 }
 
 // plumbing: puts what happened in date order and writes each as its line.
@@ -300,6 +339,7 @@ fn keep(
     gp: &GalaxyParams,
     host: &Halo,
     fed: &Fed,
+    gas_law: &RingParams,
     seed: Seed,
     write: bool,
 ) -> Result<(Turning, Option<Books>), String> {
@@ -416,6 +456,11 @@ fn keep(
             x.halo
         }
     };
+    let host_speed = |t: f64| {
+        let k = moves.dates.partition_point(|d| *d <= t);
+        history.get(k.max(1) - 1).map_or(1.0, |s| s.v_c)
+    };
+    let mut lie = Gas::new(gas_law);
     let turn_units = |j: [f64; 3]| j.map(|x| m::round(x / UNIT_TURN) as i64);
     for (t, _, what) in all {
         match what {
@@ -492,6 +537,10 @@ fn keep(
                     Arrival::Merge { stars, gas, .. } => {
                         let s = b.leave(&mut ledger, t, "merge", BULGE, units(*stars));
                         let g = b.leave(&mut ledger, t, "merge", GAS, units(*gas));
+                        if g[0..].iter().any(|x| *x != 0) || *gas > 0.0 {
+                            let turn = size(g.map(|x| x as f64)) * UNIT_TURN;
+                            lie.land(*gas, turn / gas.max(1.0));
+                        }
                         b.told.arrived = size(std::array::from_fn(|q| (s[q] + g[q]) as f64));
                         b.leave(&mut ledger, t, "merge", HALO, i64::MAX);
                     }
@@ -523,7 +572,19 @@ fn keep(
                     Way::Bursts => ("form", GAS, BULGE, n(5, msun)),
                     Way::Spent => ("shed", GAS, HOT, n(7, msun)),
                 };
-                ledger.hand(t, flow, from, to, n);
+                if from == GAS {
+                    let how = match way {
+                        Way::Forms | Way::Blown => Takes::Dense,
+                        _ => Takes::Even,
+                    };
+                    ledger.from_disc(t, flow, to, n, how, &mut lie, host_speed(t));
+                    continue;
+                }
+                let went = ledger.hand(t, flow, from, to, n);
+                if to == GAS && went[0] > 0 {
+                    let msun = went[0] as f64 * crate::accounts::UNIT_MSUN;
+                    lie.land(msun, turn_of(&went) * UNIT_TURN / msun);
+                }
             }
             What::Row => {
                 let mut orbits = [0; 4];

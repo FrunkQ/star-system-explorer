@@ -21,8 +21,26 @@ fn kept(w: &World, seed: &str, mass: f64, name: &str) -> (crate::feed::Fed, Turn
     let f = fed(w, seed, mass, name);
     let h = haloes(w, seed).median(mass, name);
     let gp = GalaxyParams::default();
-    let (t, b) = turning::books(&w.c, &gp, &h, &f, Seed::from_text(seed)).unwrap();
-    assert_eq!(t, turning::of(&w.c, &gp, &h, &f, Seed::from_text(seed)));
+    let (t, b) = turning::books(
+        &w.c,
+        &gp,
+        &h,
+        &f,
+        &crate::rings::RingParams::default(),
+        Seed::from_text(seed),
+    )
+    .unwrap();
+    assert_eq!(
+        t,
+        turning::of(
+            &w.c,
+            &gp,
+            &h,
+            &f,
+            &crate::rings::RingParams::default(),
+            Seed::from_text(seed)
+        )
+    );
     (f, t, b)
 }
 
@@ -124,9 +142,25 @@ fn am1_report() {
     let mut f = None;
     clock("grow", &mut || f = Some(fed(&w, "am1", 1.0e12, "s1")));
     let (f, gp, seed) = (f.unwrap(), GalaxyParams::default(), Seed::from_text("am1"));
-    clock("books", &mut || drop(turning::of(&w.c, &gp, &h, &f, seed)));
+    clock("books", &mut || {
+        drop(turning::of(
+            &w.c,
+            &gp,
+            &h,
+            &f,
+            &crate::rings::RingParams::default(),
+            seed,
+        ))
+    });
     clock("every line", &mut || {
-        drop(turning::books(&w.c, &gp, &h, &f, seed))
+        drop(turning::books(
+            &w.c,
+            &gp,
+            &h,
+            &f,
+            &crate::rings::RingParams::default(),
+            seed,
+        ))
     });
 }
 

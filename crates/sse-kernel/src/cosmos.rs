@@ -336,7 +336,7 @@ pub(crate) fn fed_galaxy(
         hs.seed,
     );
     // AM1: where its matter and turning went, read off what just grew.
-    let books = sse_cosmos::turning::of(c, &cp.galaxy, h, &fed, hs.seed);
+    let books = sse_cosmos::turning::of(c, &cp.galaxy, h, &fed, &cp.rings, hs.seed);
     if let Some(a) = fed.galaxy.assembled.as_mut() {
         a.moves = Default::default();
         a.turning = Some(std::sync::Arc::new(books));
