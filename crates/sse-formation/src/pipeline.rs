@@ -214,7 +214,7 @@ pub fn left_over(history: &FormationHistory, upheavals: &[Upheaval]) -> Vec<Left
 }
 
 /// The worlds the leftovers hand on, every disc's, the main one's first.
-fn handed_on(history: &FormationHistory, left: &[Leftovers]) -> Vec<Protoplanet> {
+pub fn handed_on(history: &FormationHistory, left: &[Leftovers]) -> Vec<Protoplanet> {
     places(history)
         .iter()
         .zip(left)
@@ -239,7 +239,7 @@ pub fn early_worlds(history: &FormationHistory, protos: &[Protoplanet]) -> Vec<W
 
 /// Stages 4 to 7 the classic way: SSE 3's Accrete in the main disc, with no
 /// violent years.
-fn accreted(
+pub fn accreted(
     history: &FormationHistory,
     block: Block,
     notes: &mut Vec<String>,

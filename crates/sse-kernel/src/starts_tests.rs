@@ -16,6 +16,7 @@ fn packs() -> Vec<J> {
         include_str!("../../../packs/base-physics/pack.json"),
         include_str!("../../../packs/base-reference/pack.json"),
         include_str!("../../../packs/base-climate/pack.json"),
+        include_str!("../../../packs/base-formation/pack.json"),
         include_str!("../../../packs/base-light/pack.json"),
     ]
     .iter()

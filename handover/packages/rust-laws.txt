@@ -218,24 +218,6 @@ crates/sse-formation/src/growth.rs::grow
 crates/sse-formation/src/leftovers.rs::leftovers
 crates/sse-formation/src/lifeline.rs::new
 crates/sse-formation/src/pins.rs::solve
-crates/sse-formation/src/secular.rs::advance owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::build owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::canonical owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::evolve owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::grid_table owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::jacobi owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::laplace owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::lerp owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::pair_reach owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::reach owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::ring_on_ecc owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::ring_on_tilt owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::ring_potential owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::ring_terms owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::self_table owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::shares owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::tilt_reach owed RB6 2026-12-15
-crates/sse-formation/src/secular.rs::x_of_e owed RB6 2026-12-15
 crates/sse-formation/src/violent.rs::hill
 crates/sse-formation/src/violent.rs::stir
 crates/sse-formation/src/violent.rs::upheave

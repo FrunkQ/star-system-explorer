@@ -153,6 +153,58 @@ fn a_flow_reads_a_worlds_climate_as_numbers() {
     assert!(seen[0] > seen[1] && seen[1] > seen[2], "{seen:?}");
 }
 
+/// RB6c: the chain that shows how a system forms runs for any generated
+/// system, from what that system was formed from, and counts the worlds the
+/// kernel made; it says so in words when no system is given.
+#[test]
+fn a_flow_reads_how_a_system_was_formed() {
+    let mut k = Kernel::new();
+    let packs: Vec<serde_json::Value> = [
+        include_str!("../../../packs/base-physics/pack.json"),
+        include_str!("../../../packs/base-reference/pack.json"),
+        include_str!("../../../packs/base-formation/pack.json"),
+    ]
+    .iter()
+    .map(|p| serde_json::from_str(p).unwrap())
+    .collect();
+    let r = ask(
+        &mut k,
+        serde_json::json!({"op": "load_stack", "packs": packs}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    ask(
+        &mut k,
+        serde_json::json!({"op": "open_universe", "id": "rb6", "seed": "rb6"}),
+    );
+    let system = "u:rb6/sys:made";
+    let r = ask(
+        &mut k,
+        serde_json::json!({"op": "adopt", "formation": {"seed": "rb6", "system": system}}),
+    );
+    assert!(r["events"].is_array(), "{r}");
+    let flow = "sse.base.system-formation";
+    let none = ask(
+        &mut k,
+        serde_json::json!({"op": "derive", "flow": flow, "inputs": {}}),
+    );
+    assert!(
+        none["message"].as_str().unwrap().contains("which system"),
+        "{none}"
+    );
+    let d = ask(
+        &mut k,
+        serde_json::json!({"op": "derive", "flow": flow, "inputs": {}, "world": {"system": system}}),
+    );
+    let run = &k.universe.as_ref().unwrap().runs[system];
+    let said = |kind: &str| {
+        d["values"][kind]["value"]
+            .as_f64()
+            .unwrap_or_else(|| panic!("{d}"))
+    };
+    assert_eq!(said("formation.world_count"), run.worlds.len() as f64);
+    assert_eq!(said("formation.star_count"), run.history.stars.len() as f64);
+}
+
 /// The object inside `v` that carries `key` (the answer's climate).
 fn find<'a>(v: &'a serde_json::Value, key: &str) -> &'a serde_json::Value {
     fn go<'a>(v: &'a serde_json::Value, key: &str) -> Option<&'a serde_json::Value> {

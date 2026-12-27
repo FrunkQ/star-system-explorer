@@ -19,8 +19,7 @@ Owner thread: "Move hard-coded physics into editable blocks" (Opus, from 15 Dec 
 | RB8 | Copies that never named their block: 9 blocks and further copies run; 2 forgotten blocks wired in; 5 superseded blocks removed; `audit-block-copies.py --unnamed`, in check.sh and CI since 23 Dec (Alex's yes) | merged PR 1290 (`packages/RB8-unnamed-copies.md`) |
 | RB5 | Slips since 7 Dec: rays, vents, streaks, solids, pair draws and orbits, giant vortices (23 blocks) | built (`packages/RB5-slipped-laws.md`): Rust laws 951 to 926 |
 | RB6a | Formation's laws: discs, growth, stars' lives, impacts, leftovers, early life, classic Accrete (81 blocks, no answer moved) | built (`packages/RB6a-formation-laws.md`): Rust laws 923 to 866 |
-| RB6b | `secular.rs`, 18 owed lines | next |
-| RB6c | Formation as a declared chain of stages that says what starts it (the pattern of CB2) | after RB6b |
+| RB6b, RB6c | Slow orbit changes (`secular.rs`, 7 formula and 7 code blocks), and formation as a declared chain of 12 code blocks, `sse.base.system-formation` | built (`packages/RB6b-formation-chain.md`): Rust laws 866 to 848, no answer moved |
 | RB6d | Laws formation has twice (white dwarf radius, contraction time, Hill radii, speeds) and the size law's sign | after a choice; moves worlds |
 | RB6+ | The other big engines, in Alex's order of 26 Dec 2026: air and sea, the kernel's own, navigation, weather, surface, cosmos last; then TypeScript laws onto baked tables | later |
 

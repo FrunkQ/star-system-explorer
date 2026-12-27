@@ -48410,7 +48410,7 @@
                 "where": "sections 7.2 to 7.4, the scaling that makes the equations symmetric"
               }
             },
-            "id": "sse.secular.weight",
+            "id": "sse.secular.mode_weight",
             "inputs": [
               {
                 "letter": "m",

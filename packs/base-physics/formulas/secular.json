@@ -283,7 +283,7 @@
    }
   },
   {
-   "id": "sse.secular.weight",
+   "id": "sse.secular.mode_weight",
    "version": "1.0.0",
    "cost": "trivial",
    "inputs": [

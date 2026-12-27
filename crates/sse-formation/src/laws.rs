@@ -186,7 +186,7 @@ laws!(
     stretch_of: 1 = held("sse.secular.stretch_of_amplitude"),
     tilt: 1 = held("sse.secular.tilt_amplitude"),
     tilt_of: 2 = held("sse.secular.tilt_of_amplitude"),
-    weight: 1 = held("sse.secular.weight"),
+    weight: 1 = held("sse.secular.mode_weight"),
     pull: 3 = held("sse.secular.pull_on_neighbour"),
     line_up: 1 = held("sse.secular.line_up_time"),
 });

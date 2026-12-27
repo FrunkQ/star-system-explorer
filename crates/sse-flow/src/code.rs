@@ -117,6 +117,14 @@ pub fn rec(name: &str, kind: &str) -> Port {
 pub fn recs(name: &str, kind: &str) -> Port {
     port(name, kind, Shape::List(Box::new(Shape::Record)))
 }
+/// A port that carries a list of numbers.
+pub fn numbers(name: &str, kind: &str) -> Port {
+    port(name, kind, Shape::List(Box::new(Shape::Number)))
+}
+/// A port that carries lines of text.
+pub fn texts(name: &str, kind: &str) -> Port {
+    port(name, kind, Shape::List(Box::new(Shape::Text)))
+}
 
 /// Input `i` as the engine's own record; `what` names it in a refusal.
 pub fn read<T: serde::de::DeserializeOwned>(v: &[Val], i: usize, what: &str) -> Result<T, String> {
