@@ -5,6 +5,7 @@ import test from "node:test";
 import { LatheGeometry, Vector2 } from "three";
 import { asDesigned, lookOf } from "../src/assembly.ts";
 import { metreUVs } from "../src/builder-shapes.ts";
+import { hash2, hash2Square, NUM } from "../src/ladder-noise.ts";
 import { hullIs } from "../src/livery.ts";
 import { platingAt, USUAL_WEAR, type Plating } from "../src/materials/plating.ts";
 import { NUM_T } from "../src/materials/texture-recipe.ts";
@@ -78,4 +79,11 @@ test("a tank's flat end is plated across in metres, not in gores crowding to its
     }
   }
   assert.ok(ends >= 2 * seg);
+});
+
+test("a lattice square's four hashes are the ones its corners have alone", () => {
+  for (let n = -400; n < 900; n += 7) {
+    const [i, j] = [n, 3 * n - 11];
+    assert.deepEqual(hash2Square(NUM, i, j, n), [hash2(NUM, i, j, n), hash2(NUM, i + 1, j, n), hash2(NUM, i, j + 1, n), hash2(NUM, i + 1, j + 1, n)]);
+  }
 });
