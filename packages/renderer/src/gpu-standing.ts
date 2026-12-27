@@ -17,7 +17,7 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, Mesh } from "
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Fn, abs, attribute, float, floor, fwidth, int, ivec2, length, max, mix, normalWorld, normalize, positionWorld, select, smoothstep, textureLoad, vec2, vec3, vec4 } from "three/tsl";
 import type { DataTexture } from "three";
-import { bounceOf, KIT_FADE, sunVisOf, WALL_NZ, type GroundLight } from "./gpu-ground.ts";
+import { bounceOf, KIT_FADE, standVisOf, WALL_NZ, type GroundLight } from "./gpu-ground.ts";
 import { FACE_HURST, FACE_SLOPE, wallAlong, type Relief } from "./gpu-relief.ts";
 import { FADE_TEXELS } from "./ground-materials.ts";
 import { castShadows } from "./gpu-shadow.ts";
@@ -133,7 +133,7 @@ export function createStandingGpu(light: GroundLight, sunReflect: (kind: N, alb:
     const texelLit: N = r.texelLitOf(nearH.h, nMesh, wNear);
     // Rock under a cave's roof: no sun, and only its share of the daylight scattered in (fudge GU10-cave-daylight).
     const under: N = attribute("under", "vec2") as N;
-    const sunPart: N = light.lit(sunReflect(ka, alb, nrm, p), nrm, p, sunVisOf(light, p, nrm).mul(texelLit).mul(under.x), float(0));
+    const sunPart: N = light.lit(sunReflect(ka, alb, nrm, p), nrm, p, standVisOf(light, p, nrm).mul(texelLit).mul(under.x), float(0));
     const skyPart: N = light.lit(alb, nrm, p, float(0), sky.mul(under.y));
     return vec4(light.seen(sunPart.add(skyPart).add(bounceOf(light, alb, p, nrm).mul(openTex).mul(under.y)), p), 1);
   })();

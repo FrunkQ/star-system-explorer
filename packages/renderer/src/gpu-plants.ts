@@ -12,7 +12,7 @@
 import { BufferAttribute, BufferGeometry, DataArrayTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, DynamicDrawUsage, Group, InstancedInterleavedBuffer, InstancedMesh, Matrix4, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Discard, Fn, abs, attribute, clamp, dot, float, floor, fract, instancedDynamicBufferAttribute, max, min, mix, normalLocal, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, texture, uniform, uv, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
-import { bounceOf, sunVisOf, type GroundLight } from "./gpu-ground.ts";
+import { bounceOf, standVisOf, type GroundLight } from "./gpu-ground.ts";
 import type { GroundClipmap } from "./ground-clipmap.ts";
 import { PlantField, type Plant, type PlantReach } from "./ground-plants.ts";
 import { kindRgb } from "./living-look.ts";
@@ -121,7 +121,7 @@ export function createPlantsGpu(light: GroundLight, reach: PlantReach): PlantsGp
       const own = select(l.z.lessThan(0), mix(float(0.82), float(SHEET_DARK), l.z.negate()), mix(float(0.82), float(1.18), l.z));
       // A rotter's stalk is pale and its cap spotted by its own rings.
       const a = select(wood, vec3(...BARK).mul(mix(float(0.8), float(1.2), fract(l.y.mul(7.3)))), t.xyz.mul(select(cap, mix(float(1), float(0.8), l.z), own)));
-      const lit = lightOn(a, n, p, t.w.mul(sunVisOf(light, p, n)), l.y, select(wood.or(cap), float(0), float(LEAF_THROUGH)));
+      const lit = lightOn(a, n, p, t.w.mul(standVisOf(light, p, n)), l.y, select(wood.or(cap), float(0), float(LEAF_THROUGH)));
       return vec4(light.seen(lit, p), 1);
     })();
     mats.push(m);

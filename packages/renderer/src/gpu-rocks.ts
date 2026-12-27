@@ -21,7 +21,7 @@ import { BufferAttribute, BufferGeometry, Group, IcosahedronGeometry, InstancedI
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Fn, dot, float, fract, instancedBufferAttribute, int, max, mix, normalWorld, normalize, positionGeometry, positionWorld, select, sin, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { bounceOf, MID_VARY, sunVisOf, type GroundLight } from "./gpu-ground.ts";
+import { bounceOf, MID_VARY, standVisOf, type GroundLight } from "./gpu-ground.ts";
 import { FACE_HURST, FACE_PIXELS, FACE_SLOPE, groundCover, wallAlong, type Relief } from "./gpu-relief.ts";
 import type { GroundClipmap, NearRock } from "./ground-clipmap.ts";
 import { STRUCTURE } from "./ground-materials.ts";
@@ -253,7 +253,7 @@ export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kin
       const sky = mix(float(0.15), float(1), max(nrm.z.mul(0.5).add(0.5), float(0))).mul(grain.open).mul(mix(mix(float(FOOT_SKY), float(1), smoothstep(float(0), float(0.6), positionGeometry.z)), float(1), max(face.z, float(0))));
       const p = positionWorld;
       const kind = int(ROCK_STRUCTURE[Math.floor((s % ROCK_SHAPES) / 4)] ?? ROCK_STRUCTURE[0]);
-      const lit = light.lit(sunReflect(kind, a, nrm, p), nrm, p, shade.mul(sunVisOf(light, p, nrm)), float(0)).add(light.lit(a, nrm, p, float(0), sky)).add(bounceOf(light, a, p, nrm));
+      const lit = light.lit(sunReflect(kind, a, nrm, p), nrm, p, shade.mul(standVisOf(light, p, nrm)), float(0)).add(light.lit(a, nrm, p, float(0), sky)).add(bounceOf(light, a, p, nrm));
       return vec4(light.seen(lit, p), 1);
     })();
     const mesh = new InstancedMesh(g, m, perShape);
