@@ -2,13 +2,13 @@
 // often 32, so a shader over the limit draws in every online check and leaves a hole on a real card (27 Dec 2026: the
 // near ground went missing on every world when two changes each added one). Headless Chromium's software WebGPU keeps
 // the same limit, so True's stand-in scenes are built here and their textures counted.
-// Run online as the last part of ladder-gpu.e2e.mjs. Usage alone: node tests/ui/texture-room.e2e.mjs
-import "./chart-first.mjs";
+// The last part of ladder-gpu.e2e.mjs, so it runs wherever that does. Usage alone: node tests/ui/texture-room/check.mjs
+import "../chart-first.mjs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "vite";
-import { chromium, serve } from "./harness.mjs";
+import { chromium, serve } from "../harness.mjs";
 
 /** WebGPU's own default, which three.js asks for: the most sampled textures a stage may read on every device. */
 const MOST = 16;

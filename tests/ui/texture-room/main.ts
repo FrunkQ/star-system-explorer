@@ -1,5 +1,5 @@
 // Every shader True asks for in its stand-in scenes (stage/warm-scenes.ts), and how many textures each stage of it
-// reads. Built and run by tests/ui/texture-room.e2e.mjs.
+// reads. Built and run by tests/ui/texture-room/check.mjs.
 import { createGpu } from "../../../packages/renderer/src/gpu.ts";
 import { surfaceLayer } from "../../../packages/renderer/src/gpu-surface.ts";
 import { CLIPMAP_TIERS, type ClipmapTier } from "../../../packages/renderer/src/ground-clipmap.ts";
