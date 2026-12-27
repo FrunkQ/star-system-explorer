@@ -1,6 +1,7 @@
 // The For All Mankind fan packs in a real browser, against the built shell (scripts/build-shell.sh first): the parts,
 // the craft and the timeline added through the Open door over the Solar System, Roll call on a day of the race to Mars,
-// a craft's card with its model, and the bases standing on the ground on the day you look, as big as they were then.
+// a craft's card with its model, and the bases standing on the ground on the day you look, as big as they were then;
+// with the space centres pack it suggests, Launch Complex 39 the day before Apollo 11.
 // Usage: node tests/ui/for-all-mankind.e2e.mjs [--screens <dir>]
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
@@ -13,7 +14,7 @@ import { chromium, cli, collectErrors, serve, shooter, startAt } from "./harness
 
 const { screens } = cli();
 const shot = shooter(screens, { settle: 2500 });
-const packs = ["spaceflight-parts", "starship-parts", "for-all-mankind-parts", "for-all-mankind"];
+const packs = ["spaceflight-parts", "starship-parts", "for-all-mankind-parts", "for-all-mankind", "space-centres"];
 const dir = mkdtempSync(join(tmpdir(), "fam-"));
 for (const p of packs) execFileSync(process.execPath, ["scripts/pack.mjs", "bundle", `store-packs/${p}`, join(dir, `${p}.json`)], { stdio: "pipe" });
 const server = await serve();
@@ -92,6 +93,8 @@ try {
   assert.ok(first >= 2, `the base and the ship stranded beside it stand in 1995, not ${first} things`);
   const later = await beside("Mars", "Happy Valley", "1 June 2012", "4-happy-valley-2012");
   assert.ok(later > first, `more stands there in 2012 (${later}) than in 1995 (${first})`);
+  const pads = await beside("Earth", "Launch Pad 39A", "15 July 1969", "5-pad-39a-1969");
+  assert.ok(pads >= 5, `the pad, its neighbour and what serves them stand in 1969, not ${pads} things`);
   assert.deepEqual(errors, [], "page errors");
   console.log("for all mankind e2e: ok");
 } catch (e) {

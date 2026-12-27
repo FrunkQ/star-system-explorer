@@ -259,6 +259,7 @@ impl std::fmt::Debug for Patch {
 }
 
 impl Patch {
+    // plumbing: the edges of a patch's area on the sphere.
     fn of(p: &GroundPatch, full_top: u8) -> Patch {
         let (la, lo) = (p.area.lat_deg.to_radians(), p.area.lon_deg.to_radians());
         let r = p.area.radius_m;
