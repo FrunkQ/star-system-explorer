@@ -75,6 +75,7 @@ export interface CalendarRead {
 }
 import { parseLane, type KernelClient, type LaneArray } from "../../kernel-client/src/index.ts";
 import { readNearby } from "./galaxies-nearby.ts";
+import { skyStore } from "./sky-store.ts";
 import { COMMON_NAME, GALAXY_KINDS, isGalaxy } from "./galaxy-names.ts";
 import { NodeStore, nodeKey } from "./node-store.ts";
 import { WantLoader } from "./want-list.ts";
@@ -2317,6 +2318,8 @@ export class Session implements ViewSession {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master moves a system" };
     const w = await this.#write("set_star_slot", star ? { system, star } : { system });
     if (!w.ok) return w;
+    // It sees another sky from there.
+    skyStore.clear();
     const r = w.reply;
     return r.type === "star_slot_set" ? { ok: true, slot: (r as unknown as { slot: import("./galaxy.ts").StarSlot }).slot } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }

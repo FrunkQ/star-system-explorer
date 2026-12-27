@@ -143,7 +143,7 @@ impl Ctx<'_, '_> {
                 "phase": d.phase,
                 "l_deg": l,
                 "b_deg": b,
-                "dir": dir,
+                "dir": crate::sky::along(self.ask.axes, dir),
                 "distance_pc": dist,
                 "a_v": a_v,
                 "age_myr": d.age_s / self.yr / 1e6,

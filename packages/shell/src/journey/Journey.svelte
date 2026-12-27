@@ -42,7 +42,7 @@
   import { Segmented } from "../../../chart-grammar/src/index.ts";
   import { savePref } from "../prefs.ts";
   import { SPACE_CSS, type WayFrame, type WayPlace } from "../../../renderer/src/index.ts";
-  import { REDUCED_FADE_S, ROOM_DIP_S, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, slantSeam, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { REDUCED_FADE_S, ROOM_DIP_S, arrival, roomCam, roomRungsFor, constant, ZOOM_IN_FROM, DEFAULT_GOOD, type RungAim, type JourneyRoom, journeyAt, journeyHold, journeyPlan, journeyStep, journeySteps, nearbyAim, readyHold, stopBefore, widthLine, journeyReadNext, journeyWaitLine, levelShows, startTurn, turnedAboutUp, type LevelAnswer, type MarkGoal, markGoalAt, markOf, towardAt, type Turn3, type ApproachPath, RUNG_WORDS, RUNG_INFO, RUNGS, rungRank, galaxyLabel, widthAt, NEARBY_REACHES, sayNumber, say, webGoalAt, WEB_CUBE_FOV, type Vec3, type Approach, type JourneyCamera, type LadderRung, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -72,7 +72,7 @@
     /** Where it ends: the card's camera as a width and a line of sight. */
     /** The systems it may point at by name as it passes them (the GM's side says which; a players' screen is given none). */
     named?: (() => Promise<{ system: string; name: string }[]>) | null;
-    end?: { /** Left out: the level's own. */ width_m?: number; eye_dir?: [number, number, number]; up?: [number, number, number] };
+    end?: { /** Left out: the level's own. */ width_m?: number; eye_dir?: [number, number, number]; up?: [number, number, number]; /** Its directions are along the system's own axes (a card of System 3D). */ in_system?: boolean };
     /** A players' screen (TL5): the GM's Play, by its number. The journey waits at its start until it comes, then goes as Zoom in would. */
     play?: number;
     /** A players' screen (TL5): how ready its levels are, said each time it changes (the GM's Switchboard light). */
@@ -110,16 +110,20 @@
   const starsEnd_m = $derived(Math.max(edge_m, 2 * RUNG_INFO.system.stop_m));
   const systemStop_m = $derived(Math.min(RUNG_INFO.system.stop_m, edge_m / 2));
   const end = $derived(ends && { ...ends, width_m: ends.width_m ?? systemStop_m });
+  /** The last view's side, where it is drawn in the system's own axes: the turn to it is then spread over the whole way down
+   * from the stars, and not swung through at the last moment (27 Dec 2026). */
+  const ending = $derived(ends?.in_system && ends.eye_dir ? { good: ends.eye_dir, ...(ends.up ? { up: ends.up } : {}) } : null);
   // What each view can draw truthfully (GZB1): the galaxy no closer than half its stop where the system has no place in it,
   // the room's first screen no wider than its camera reaches. Among the stars there is no gap: they are drawn from the whole
   // galaxy down to the room's widest, and the turn from the galaxy's axes to the system's own is spread over the way.
-  const slant = $derived.by(() => {
-    if (!place || ROOM[0] !== "system") return null;
-    const [above, below] = [Math.log10(RUNG_INFO.stars.stop_m / starsEnd_m), Math.log10(edge_m / systemStop_m)];
-    return slantSeam((place.to_galactic ?? SQUARE) as Turn3, above / (above + below));
+  const down = $derived.by((): Partial<Record<LadderRung, RungAim>> | undefined => {
+    if (!ROOM.length || !system) return undefined;
+    const world = ending && ROOM[1] === "world" ? { world: ending } : {};
+    // No place among the stars: it fades in from the galaxy, seen from the same side, and turns below.
+    if (place === null) return { galaxy: { floor_m: RUNG_INFO.galaxy.stop_m / 2 }, [ROOM[0]!]: { widest_m: edge_m, ...(ending ? { arrive: DEFAULT_GOOD, ...ending } : {}) }, ...world };
+    const own = ROOM[0] === "system" ? { width_m: systemStop_m, ...(place ? { slant: place.to_galaxy as Turn3 } : {}) } : {};
+    return { stars: { floor_m: starsEnd_m }, [ROOM[0]!]: { widest_m: edge_m, ...own, ...ending }, ...world };
   });
-  const down = $derived(!ROOM.length || !system ? undefined : place === null ? { galaxy: { floor_m: RUNG_INFO.galaxy.stop_m / 2 }, [ROOM[0]!]: { widest_m: edge_m } } : { stars: { floor_m: starsEnd_m, ...slant?.upper }, [ROOM[0]!]: { widest_m: edge_m, ...(ROOM[0] === "system" ? { width_m: systemStop_m } : {}), ...slant?.lower } });
-  const SQUARE: Turn3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   /** The way along the web's strands to the galaxy, once the web is read (it is before the journey can leave its start). */
   let route = $state.raw<Vec3[] | null>(null);
   const planned = $derived(journeyPlan({ to: handover && to === "galaxy" ? lowest : DRAWS.includes(to) ? to : lowest, approach: { ...approach, from }, drawn: (r) => DRAWS.includes(r), reduced_motion: reduced, ...(route ? { route } : {}), ...(down ? { down } : {}), ...(ROOM.length && end ? { end } : handover && closeIn ? { end: { width_m: ROOM_WIDEST_M } } : {}) }));
