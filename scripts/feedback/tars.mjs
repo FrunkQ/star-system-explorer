@@ -48,7 +48,7 @@ export async function token(repo = "FrunkQ/star-system-explorer") {
   const inst = await gh(`/repos/${repo}/installation`, `Bearer ${jwt}`);
   if (inst.status !== 200) throw new Error(`Tars is not installed on ${repo} (${inst.status})`);
   const t = await gh(`/app/installations/${inst.body.id}/access_tokens`, `Bearer ${jwt}`, "POST");
-  if (!t.body?.token) throw new Error(`no token (${t.status})`);
+  if (!t.body?.token) throw new Error(`no token (${t.status}): ${t.body?.message ?? "GitHub gave no reason"}`);
   cached = { token: t.body.token, until: Date.parse(t.body.expires_at) };
   return cached.token;
 }

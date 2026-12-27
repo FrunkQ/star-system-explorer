@@ -339,9 +339,13 @@ pub struct AerosolOut {
 // ----------------------------------------------------------------- physics
 
 /// Mastin et al. (2009): Earth plume height above the vent, km, for a
-/// dense-rock-equivalent rate in m³/s.
+/// dense-rock-equivalent rate in m³/s (`sse.weather.eruption_column_height`).
 pub fn mastin_height_km(a: &AerosolSettings, v_dre_m3_s: f64) -> f64 {
-    a.mastin.coef_km * m::pow(v_dre_m3_s.max(0.0), a.mastin.exponent)
+    sse_physics::run(
+        "sse.weather.eruption_column_height",
+        &[a.mastin.coef_km, v_dre_m3_s, a.mastin.exponent],
+    )
+    .map_or(0.0, |v| v[0])
 }
 
 /// Mastin's mass form, km, for a mass eruption rate in kg/s.
@@ -350,23 +354,26 @@ pub fn mastin_height_mer_km(a: &AerosolSettings, mer_kg_s: f64) -> f64 {
 }
 
 /// Brunt-Väisälä frequency of an isothermal stratosphere, s⁻¹, for an air whose heat
-/// capacity is `cp` J kg⁻¹ K⁻¹ (VC1: [`sse_climate::air_heat::air_cp`]).
+/// capacity is `cp` J kg⁻¹ K⁻¹ (VC1: [`sse_climate::air_heat::air_cp`]; `sse.weather.isothermal_stability`).
 pub fn n_strat(g: f64, cp: f64, t_k: f64) -> f64 {
-    g / m::sqrt(cp * t_k)
+    sse_physics::run("sse.weather.isothermal_stability", &[g, cp, t_k])
+        .map_or(f64::INFINITY, |v| v[0])
 }
 
-/// Height ratio of a buoyant plume on this world to the same plume on Earth.
+/// Height ratio of a buoyant plume on this world to the same plume on Earth (`sse.weather.plume_air_factor`).
 pub fn atmosphere_factor(a: &AerosolSettings, w: &WeatherSettings, c: &Conditions) -> f64 {
     let e = &a.earth;
     // Earth's air is two-atom: 7/2 R per mole (JANAF's N2 and O2 at 220 K give 3.50 R).
     let n_e = n_strat(e.gravity_m_s2, 3.5 * R_GAS / e.molar_kg, e.t_strat_k);
-    let t_strat = c.t_eff_k() * m::pow(0.5, 0.25);
+    let t_strat = circulation::tropopause_k(c);
     let cp = sse_climate::air_heat::air_cp(&w.climate, c, t_strat);
     let n = n_strat(c.gravity_m_s2, cp, t_strat);
     let rho = c.pressure_bar * 1.0e5 * c.mean_molar_kg / (R_GAS * c.t_surface_k);
-    m::pow(c.gravity_m_s2 / e.gravity_m_s2, 0.25)
-        * m::pow(e.density_kg_m3 / rho, 0.25)
-        * m::pow(n_e / n, 0.75)
+    sse_physics::run(
+        "sse.weather.plume_air_factor",
+        &[c.gravity_m_s2, e.gravity_m_s2, rho, e.density_kg_m3, n, n_e],
+    )
+    .map_or(1.0, |v| v[0])
 }
 
 /// Ballistic plume height, km.
@@ -376,6 +383,25 @@ pub fn ballistic_height_km(speed_m_s: f64, g: f64) -> f64 {
 
 fn thin(a: &AerosolSettings, c: &Conditions) -> bool {
     c.pressure_bar < a.thin_air_bar
+}
+
+/// How high smoke or a fireball climbs, km, by its strength over a reference source's
+/// (`sse.weather.buoyant_plume_height`).
+fn buoyant_height_km(reference_km: f64, strength: f64, air_factor: f64) -> f64 {
+    sse_physics::run(
+        "sse.weather.buoyant_plume_height",
+        &[reference_km, strength, air_factor],
+    )
+    .map_or(0.0, |v| v[0])
+}
+
+/// Optical depth over a source, `since_days` after it stopped (`sse.weather.source_cloud_depth`).
+fn source_depth(tau_ref: f64, strength: f64, tau_max: f64, since_days: f64, linger: f64) -> f64 {
+    sse_physics::run(
+        "sse.weather.source_cloud_depth",
+        &[tau_ref, strength, tau_max, since_days, linger],
+    )
+    .map_or(0.0, |v| v[0])
 }
 
 /// Plume height above the vent, km, and whether it is ballistic.
@@ -396,26 +422,62 @@ pub fn plume_height_km(
     }
 }
 
-/// A first-order chain source → load → response: the response to a unit
-/// pulse at t = 0 decaying at rate 1/τc into a load removed at 1/τd, felt
-/// with lag τr. Unnormalised; all τ distinct.
-fn chain(t: f64, tc: f64, td: f64, tr: f64) -> f64 {
-    if t <= 0.0 {
-        return 0.0;
-    }
-    let (a, b, c) = (1.0 / tc, 1.0 / td, 1.0 / tr);
-    c * a / (a - b)
-        * ((m::exp(-b * t) - m::exp(-c * t)) / (c - b)
-            - (m::exp(-a * t) - m::exp(-c * t)) / (c - a))
+/// How a veil grows and fades and how the ground answers it, for one set of times: the haze aloft
+/// (`sse.weather.veil_load`) and the cooling felt (`sse.weather.veil_response`), each over its own peak, which is
+/// searched for once here.
+struct VeilCurve {
+    laws: Option<(sse_physics::Law, sse_physics::Law)>,
+    /// Conversion, residence and response times, years; all different.
+    times: [f64; 3],
+    peaks: [f64; 2],
 }
 
-/// The load itself (source → load), unnormalised.
-fn load(t: f64, tc: f64, td: f64) -> f64 {
-    if t <= 0.0 {
-        return 0.0;
+impl VeilCurve {
+    fn of(tc: f64, td: f64, tr: f64) -> Self {
+        let held = |id: &str| sse_physics::law(id).ok();
+        let mut v = VeilCurve {
+            laws: held("sse.weather.veil_load").zip(held("sse.weather.veil_response")),
+            times: [tc, td, tr],
+            peaks: [1.0, 1.0],
+        };
+        v.peaks = [
+            peak(|t| v.raw_load(t), td).max(1e-30),
+            peak(|t| v.raw_response(t), td.max(tr)).max(1e-30),
+        ];
+        v
     }
-    let (a, b) = (1.0 / tc, 1.0 / td);
-    a / (a - b) * (m::exp(-b * t) - m::exp(-a * t))
+    fn raw_load(&self, t: f64) -> f64 {
+        let [tc, td, _] = self.times;
+        let l = self.laws.as_ref();
+        l.and_then(|(l, _)| l.run1(&[t, tc, td]).ok())
+            .unwrap_or(0.0)
+    }
+    fn raw_response(&self, t: f64) -> f64 {
+        let [tc, td, tr] = self.times;
+        let l = self.laws.as_ref();
+        l.and_then(|(_, r)| r.run1(&[t, tc, td, tr]).ok())
+            .unwrap_or(0.0)
+    }
+    /// The haze aloft `t` years on, 0 to 1 at its thickest.
+    fn load(&self, t: f64) -> f64 {
+        self.raw_load(t) / self.peaks[0]
+    }
+    /// The cooling felt `t` years on, 0 to 1 at its deepest.
+    fn cooling(&self, t: f64) -> f64 {
+        self.raw_response(t) / self.peaks[1]
+    }
+}
+
+/// The veil of a big eruption's sulphate.
+fn sulphate_veil(a: &AerosolSettings) -> VeilCurve {
+    let v = &a.veil;
+    VeilCurve::of(v.conversion_years, v.residence_years, v.response_years)
+}
+
+/// The veil of a big impact's soot and dust.
+fn winter_veil(a: &AerosolSettings) -> VeilCurve {
+    let im = &a.impact;
+    VeilCurve::of(im.rise_years, im.residence_years, im.response_years)
 }
 
 /// Peak of a single-humped curve over [0, 12 τd]: coarse samples, then a
@@ -439,13 +501,6 @@ fn peak(f: impl Fn(f64) -> f64, td: f64) -> f64 {
         }
     }
     f(0.5 * (lo + hi)).max(f(dt * best as f64))
-}
-
-/// Normalised curves of a veil: (optical depth share, cooling share), 0 to 1.
-fn veil_curves(t_years: f64, tc: f64, td: f64, tr: f64) -> (f64, f64) {
-    let lp = peak(|t| load(t, tc, td), td).max(1e-30);
-    let cp = peak(|t| chain(t, tc, td, tr), td.max(tr)).max(1e-30);
-    (load(t_years, tc, td) / lp, chain(t_years, tc, td, tr) / cp)
 }
 
 fn eruption_mer(a: &AerosolSettings, e: &Eruption) -> f64 {
@@ -517,9 +572,10 @@ pub fn veil_cooling_k(
     lat_deg: f64,
 ) -> f64 {
     let v = &a.veil;
+    let (sulphate, winter) = (std::cell::OnceCell::new(), std::cell::OnceCell::new());
     let mut k = 0.0;
     for (src_lat, tg, t) in veils(a, w, c, date, sources) {
-        let (_, cool) = veil_curves(t, v.conversion_years, v.residence_years, v.response_years);
+        let cool = sulphate.get_or_init(|| sulphate_veil(a)).cooling(t);
         let peak_k = (v.cooling_k_per_tg_so2 * tg).min(v.max_cooling_k);
         k -= peak_k * cool * hemi(a, src_lat, lat_deg);
     }
@@ -531,9 +587,17 @@ pub fn veil_cooling_k(
                 continue;
             }
             let t = (date.day - i.day) / YEAR_DAYS;
-            let (_, cool) = veil_curves(t, im.rise_years, im.residence_years, im.response_years);
-            let peak_k = (im.winter_k + im.winter_k_per_decade * m::log10(e / im.winter_j))
-                .min(im.max_cooling_k);
+            let cool = winter.get_or_init(|| winter_veil(a)).cooling(t);
+            let peak_k = sse_physics::run(
+                "sse.weather.impact_winter",
+                &[
+                    im.winter_k,
+                    im.winter_k_per_decade,
+                    e / im.winter_j,
+                    im.max_cooling_k,
+                ],
+            )
+            .map_or(0.0, |v| v[0]);
             k -= peak_k * cool;
         }
     }
@@ -570,6 +634,7 @@ pub struct Plume {
 }
 
 impl Plume {
+    // code block: sse.weather.sky
     /// Streak shape at a place, 1 at the vent: falls off along the wind
     /// (e-folding over `length_km`), spreads sideways, and thins as it widens.
     fn shape(&self, c: &Conditions, lat: f64, lon: f64) -> f64 {
@@ -590,6 +655,7 @@ impl Plume {
         m::exp(-x / self.length_km) * (s0 / s) * m::exp(-0.5 * (y / s) * (y / s))
     }
 
+    // code block: sse.weather.sky
     /// Area under the shape, km² (so the deposit holds the erupted mass).
     fn area_km2(&self) -> f64 {
         let s0 = self.sigma0_km.max(1.0);
@@ -806,12 +872,13 @@ pub fn prepare(
         p.ends = ends;
         p.aerosol = "ash".into();
         p.colour = a.ash.colour;
-        let fade = if date.day < ends {
-            1.0
-        } else {
-            m::exp(-(date.day - ends) / a.ash.linger_days)
-        };
-        p.tau0 = (a.ash.tau_ref * m::sqrt(mer / a.ash.mer_ref_kg_s)).min(a.ash.tau_max) * fade;
+        p.tau0 = source_depth(
+            a.ash.tau_ref,
+            mer / a.ash.mer_ref_kg_s,
+            a.ash.tau_max,
+            date.day - ends,
+            a.ash.linger_days,
+        );
         p.deposited_kg = mer * (date.day.min(ends) - e.day).max(0.0) * DAY_S;
         p.why = if bal {
             format!("A {h:.0} km ballistic eruption plume: {speed:.0} m/s from the vent into almost no air, height v²/2g.")
@@ -829,7 +896,7 @@ pub fn prepare(
             continue;
         }
         let ar = f.area_km2 / a.fire.area_ref_km2;
-        let h = a.fire.plume_km_ref * m::pow(ar.max(0.0), 0.25) * fac;
+        let h = buoyant_height_km(a.fire.plume_km_ref, ar, fac);
         let mut p = streak_plume(
             a,
             w,
@@ -845,10 +912,12 @@ pub fn prepare(
         );
         p.born = f.day_start;
         p.ends = f.day_end;
-        p.sigma0_km = p.sigma0_km.max(m::sqrt(f.area_km2 / m::PI));
+        p.sigma0_km = p
+            .sigma0_km
+            .max(sse_core::sphere::disc_width(f.area_km2) * 0.5);
         p.aerosol = "smoke".into();
         p.colour = a.fire.colour;
-        p.tau0 = (a.fire.tau_ref * m::sqrt(ar)).min(a.fire.tau_max);
+        p.tau0 = source_depth(a.fire.tau_ref, ar, a.fire.tau_max, 0.0, 1.0);
         p.why = format!(
             "A wildfire over {:.0} km² in the dry season with {:.0} % oxygen: a {h:.1} km smoke plume and haze downwind.",
             f.area_km2,
@@ -858,6 +927,7 @@ pub fn prepare(
     }
     // Impacts: a fireball plume, then regional and world-wide veils.
     let im = &a.impact;
+    let winter = std::cell::OnceCell::new();
     let mut impact_veils = vec![];
     for i in &src.impacts {
         let e = impact_energy_j(a, i);
@@ -866,7 +936,7 @@ pub fn prepare(
         }
         let dt = date.day - i.day;
         if dt < im.fireball_days {
-            let h = im.plume_km_at_fireball * m::pow(e / im.fireball_j, 0.25) * fac;
+            let h = buoyant_height_km(im.plume_km_at_fireball, e / im.fireball_j, fac);
             let mut p = streak_plume(
                 a,
                 w,
@@ -889,8 +959,17 @@ pub fn prepare(
             plumes.push(p);
         }
         if e >= im.regional_j && !thin(a, c) {
-            let r = im.regional_radius_km * m::cbrt(e / im.regional_j);
-            let tau = im.regional_tau * m::exp(-dt / im.regional_days);
+            let (r, tau) = sse_physics::run(
+                "sse.weather.impact_veil",
+                &[
+                    im.regional_radius_km,
+                    e / im.regional_j,
+                    im.regional_tau,
+                    dt,
+                    im.regional_days,
+                ],
+            )
+            .map_or((0.0, 0.0), |v| (v[0], v[1]));
             impact_veils.push((
                 i.lat_deg,
                 i.lon_deg,
@@ -902,7 +981,7 @@ pub fn prepare(
         }
         if e >= im.winter_j && !thin(a, c) {
             let t = dt / YEAR_DAYS;
-            let (share, _) = veil_curves(t, im.rise_years, im.residence_years, im.response_years);
+            let share = winter.get_or_init(|| winter_veil(a)).load(t);
             impact_veils.push((
                 0.0,
                 0.0,
@@ -915,15 +994,11 @@ pub fn prepare(
     }
     // Sulphate veils.
     let vs = &a.veil;
+    let sulphate = std::cell::OnceCell::new();
     let veils = veils(a, w, c, date, src)
         .into_iter()
         .map(|(lat, tg, t)| {
-            let (share, _) = veil_curves(
-                t,
-                vs.conversion_years,
-                vs.residence_years,
-                vs.response_years,
-            );
+            let share = sulphate.get_or_init(|| sulphate_veil(a)).load(t);
             (lat, vs.tau_per_tg_so2 * tg * share)
         })
         .collect();
@@ -944,14 +1019,20 @@ pub fn prepare(
                     .map(|s| bump(x.lat_deg.abs() - s, sm.inversion_width_deg))
                     .fold(0.0, f64::max);
                 let pop = x.population / 1.0e6;
-                let tau = sm.tau_ref
-                    * m::sqrt(pop)
-                    * 4.0
-                    * t
-                    * (1.0 - t)
-                    * (1.0 + sm.inversion_boost * inv)
-                    * (1.0 + if x.basin { sm.basin_boost } else { 0.0 });
-                (x.lat_deg, x.lon_deg, tau, sm.radius_km_ref * m::sqrt(pop))
+                let (tau, radius_km) = sse_physics::run(
+                    "sse.weather.smog_dome",
+                    &[
+                        sm.tau_ref,
+                        pop,
+                        t,
+                        sm.inversion_boost,
+                        inv,
+                        if x.basin { sm.basin_boost } else { 0.0 },
+                        sm.radius_km_ref,
+                    ],
+                )
+                .map_or((0.0, 0.0), |v| (v[0], v[1]));
+                (x.lat_deg, x.lon_deg, tau, radius_km)
             })
             .collect()
     };
@@ -1016,6 +1097,7 @@ fn add(list: &mut Vec<Aerosol>, kind: &str, tau: f64, colour: [f64; 3]) {
     }
 }
 
+// code block: sse.weather.sky
 /// Add this date's aerosols to a cell (ash, smoke, dust, haze, smog, spray)
 /// and return the ground facts the cell cannot hold. `sea` is whether the
 /// cell is over open liquid when the ground is known; with `None` spray is

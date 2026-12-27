@@ -586,7 +586,7 @@
    ],
    "references": [
     "Moore, J. M. et al. 1999, Icarus 140, 294: mass movement and landform degradation on the icy Galilean satellites; sublimation leaves a dark lag of rock and dust over Callisto's ice, which shows bright in fresh craters. doi:10.1006/icar.1999.6132",
-    "Spencer, J. R. 1987, Icarus 69, 297: thermal segregation of water ice on the Galilean satellites; sublimed ice leaves a dark lag on the warm ground and frosts the cold. doi:10.1016/0019-1035(87)90107-8",
+    "Spencer, J. R. 1987, Icarus 69, 297: thermal segregation of water ice on the Galilean satellites; sublimed ice leaves a dark lag on the warm ground and frosts the cold. doi:10.1016/0019-1035(87)90107-2",
     "Verbiscer, A., French, R., Showalter, M. and Helfenstein, P. 2007, Science 315, 815: Saturn's moons inside the E ring are as bright as fresh snow (geometric albedos near or above 1), coated by Enceladus's plume grains, and their brightness follows the ring's density with distance. doi:10.1126/science.1134681",
     "Le Gall, A., West, R. D. and Bonnefoy, L. 2019, Geophysical Research Letters 46, 11747: radar brightness of Mimas, Enceladus and Tethys needs a snow cover of clean E-ring ice at least decimetres thick; Phoebe's ring coats Iapetus's leading side dark. doi:10.1029/2019GL084218",
     "Kempf, S. et al. 2023, Science Advances 9, eadf8537: Cassini's dust analyser measures the micrometeoroid mass flux into the Saturn system, 6.9e-17 to 2.7e-16 kg m⁻² s⁻¹, mostly slow grains from the Kuiper belt; the non-ice pollution they bring darkens the rings with exposure time. doi:10.1126/sciadv.adf8537"
@@ -641,7 +641,7 @@
     },
     "source": {
      "text": "Spencer, J. R. 1987, Icarus 69, 297",
-     "doi": "10.1016/0019-1035(87)90107-8",
+     "doi": "10.1016/0019-1035(87)90107-2",
      "where": "the dark lag left on icy ground"
     },
     "explain": {
@@ -1467,7 +1467,7 @@
     }
    ],
    "references": [
-    "Brubaker, K. L., Entekhabi, D. and Eagleson, P. S. 1993, Journal of Climate 6, 1077: Estimation of continental precipitation recycling; a one-dimensional moisture budget along the wind, water carried in from the sea topped up by the land's own evaporation. doi:10.1175/1520-0442(1993)006<1077:EOCPRA>2.0.CO;2",
+    "Brubaker, K. L., Entekhabi, D. and Eagleson, P. S. 1993, Journal of Climate 6, 1077: Estimation of continental precipitation recycling; a one-dimensional moisture budget along the wind, water carried in from the sea topped up by the land's own evaporation. doi:10.1175/1520-0442(1993)006<1077:EOCPR>2.0.CO;2",
     "van der Ent, R. J. and Savenije, H. H. G. 2011, Atmospheric Chemistry and Physics 11, 1853: Length and time scales of atmospheric moisture recycling; continental recycling length scales of thousands of kilometres. doi:10.5194/acp-11-1853-2011",
     "van der Ent, R. J. and Tuinenburg, O. A. 2017, Hydrology and Earth System Sciences 21, 779: The residence time of water in the atmosphere revisited; 8 to 10 days. doi:10.5194/hess-21-779-2017",
     "Oki, T. and Kanae, S. 2006, Science 313, 1068: Global hydrological cycles and world water resources; land precipitation 111,000 km3 a year, land evapotranspiration 65,500. doi:10.1126/science.1128845"
@@ -1507,7 +1507,7 @@
     },
     "source": {
      "text": "Brubaker, K. L., Entekhabi, D. and Eagleson, P. S. 1993, Journal of Climate 6, 1077",
-     "doi": "10.1175/1520-0442(1993)006<1077:EOCPRA>2.0.CO;2",
+     "doi": "10.1175/1520-0442(1993)006<1077:EOCPR>2.0.CO;2",
      "where": "the one-dimensional moisture budget along the wind: u dW/dx = E - P"
     },
     "explain": {
@@ -2882,7 +2882,7 @@
     }
    ],
    "references": [
-    "Andreotti, B., Claudin, P., Iversen, J. J., Merrison, J. P. and Rasmussen, K. R. 2021, Nature Physics 17, 81: a lower-than-expected saltation threshold at Martian pressure and below. doi:10.1038/s41567-020-1035-5"
+    "Andreotti, B., Claudin, P., Iversen, J. J., Merrison, J. P. and Rasmussen, K. R. 2021, PNAS 118, e2012386118: a lower-than-expected saltation threshold at Martian pressure and below. doi:10.1073/pnas.2012386118"
    ],
    "shown": "R = min(√(Θ_low / Θ_inertial), 1)^(1/(1 + (G/G_c)^n)), Θ_low D = 8.8",
    "equation": {
@@ -2959,7 +2959,7 @@
     },
     "source": {
      "text": "Andreotti, B. et al. 2021, Nature Physics 17, 81",
-     "doi": "10.1038/s41567-020-1035-5",
+     "doi": "10.1073/pnas.2012386118",
      "where": "the threshold Shields number at low Galileo number"
     },
     "explain": {

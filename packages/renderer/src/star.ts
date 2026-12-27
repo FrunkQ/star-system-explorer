@@ -23,7 +23,7 @@ export const STAR_REFERENCES = [
 const K_B = constant("k_B");
 const M_H = 1.6735575e-27;
 const G = constant("G");
-/** Spot umbra this much cooler than the photosphere (Berdyugina 2005: about 1500 to 2000 K for Sun-like stars). Stand-in. */
+/** Spot umbra this much cooler than the photosphere (Berdyugina 2005: about 2000 K in G0 stars, falling to 200 K in M4). Stand-in. */
 export const SPOT_DELTA_K = 1700;
 /** Coronal temperature (quiet Sun 1 to 2 MK). Stand-in until the kernel publishes one. */
 export const CORONA_K = 1.5e6;
