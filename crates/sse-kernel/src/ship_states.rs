@@ -341,7 +341,7 @@ impl Case<'_> {
             row["wet_t"] = json!(kg / 1000.0);
             sum_h = match (sum_h, reach, row["rpm"].as_f64()) {
                 (Some((v, all)), Some(m), Some(n)) if kg > 0.0 => {
-                    let h = states::turn_momentum(kg, m, n);
+                    let h = states::part_momentum(kg, m, n);
                     let v = [0, 1, 2].map(|j| v[j] + axis[j] * h);
                     Some((v, all + h.abs()))
                 }

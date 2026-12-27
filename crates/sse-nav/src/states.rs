@@ -380,7 +380,7 @@ pub fn turning_with(r: &Recipe, sections: &[Section]) -> BTreeMap<String, usize>
 }
 
 /// The angular momentum, kg m²/s, of `kg` going round `radius_m` out at `rpm`.
-pub fn turn_momentum(kg: f64, radius_m: f64, rpm: f64) -> f64 {
+pub fn part_momentum(kg: f64, radius_m: f64, rpm: f64) -> f64 {
     let [h] = run(
         TURN_MOMENTUM,
         &[kg, radius_m, rpm / 60.0, kg, 0.0, 0.0, 0.0, 0.0],

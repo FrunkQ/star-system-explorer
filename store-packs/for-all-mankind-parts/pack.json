@@ -9118,6 +9118,7 @@
       },
       "maker": "PRIMX",
       "mix": "mmh-nto",
+      "cooled": false,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",
@@ -9427,6 +9428,7 @@
       },
       "maker": "RPEW",
       "mix": "hydrazine-nto",
+      "cooled": false,
       "energy_from": "fuel",
       "to_read": [
        "mass_t",

@@ -199,6 +199,7 @@ struct Turn {
     c: f64,
 }
 impl Turn {
+    // plumbing: a turn about a line (geometry)
     fn about(k: V3, rad: f64) -> Turn {
         Turn {
             k,
@@ -213,6 +214,7 @@ impl Turn {
         )
     }
     /// `share` of the way from `a` to the unit way `to`. Two that lie opposite have no one way round; a square one is taken.
+    // plumbing: the turn that takes one way to another (geometry)
     fn toward(a: V3, to: V3, share: f64) -> Turn {
         let none = Turn {
             k: to,
@@ -310,6 +312,7 @@ impl Pair {
     }
 
     /// How each has swung with `line_m` out, and how far apart their centres of mass then are.
+    // plumbing: where two doors and a taut line between them put two craft (geometry)
     fn hang(&self, line_m: f64) -> (Turn, Turn, V3, f64) {
         let d0 = self.between();
         let along = unit(d0).unwrap_or([1.0, 0.0, 0.0]);

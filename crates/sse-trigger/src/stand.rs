@@ -214,6 +214,7 @@ impl Told {
 }
 
 /// `p` turned about the unit way `k` by `turns` whole turns.
+// plumbing: a point turned about a line (geometry)
 fn about(k: V3, turns: f64, p: V3) -> V3 {
     let a = (turns - m::floor(turns)) * 2.0 * std::f64::consts::PI;
     let (s, c) = (m::sin(a), m::cos(a));
@@ -289,6 +290,7 @@ fn smooth(u: f64) -> f64 {
     u * u * (3.0 - 2.0 * u)
 }
 /// The line and the whole turns (no more than half) that take the way `a` to the way `b`.
+// plumbing: the turn that takes one way to another (geometry)
 fn between(a: V3, b: V3) -> (V3, f64) {
     let c = cross(a, b);
     let s = dot(c, c).sqrt();

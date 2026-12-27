@@ -798,6 +798,7 @@ crates/sse-kernel/src/living.rs plumbing 1
 crates/sse-kernel/src/survey.rs plumbing 1
 crates/sse-nav/src/build.rs plumbing 1
 crates/sse-nav/src/descent.rs plumbing 1
+crates/sse-nav/src/pair.rs plumbing 3 grew 2026-12-27: turning a way about a line, and where two doors and a taut line put two craft (geometry); the momentum, the rate and the pull are blocks
 crates/sse-record/src/groundlay.rs plumbing 4 grew 2026-12-27: geometry of a dug or filled shape: a unit vector, a place as a direction, the cap round a line, the distance to it
 crates/sse-sky/src/glow.rs plumbing 1
 crates/sse-surface/src/atlas.rs plumbing 1 grew 2026-12-27: picks the swells a cell can hold and hands the land to the river valleys
@@ -814,6 +815,7 @@ crates/sse-surface/src/streaks.rs plumbing 1
 crates/sse-surface/src/valleys.rs plumbing 8 grew 2026-12-27: walks the channels step by step and turns the cross-section between the numbers block sse.surface.river_valley gives
 crates/sse-surface/src/weathering.rs plumbing 1
 crates/sse-time/src/pair.rs plumbing 4
+crates/sse-trigger/src/stand.rs plumbing 2 grew 2026-12-27: turning a point about a line, and the turn between two ways (geometry); the rates are blocks
 crates/sse-weather/src/aloft.rs plumbing 5 grew 2026-12-27: UR8, one more: the pressure at a height, by halving the span; the 4 before (PR 1367) step up the air column, read between its steps, halve a span, add up a height; the laws are blocks
 crates/sse-weather/src/barriers.rs plumbing 1 grew 2026-12-27: RB6w, finds where a giant's zonal wind turns with latitude; the wind is its block
 crates/sse-weather/src/circulation.rs plumbing 2 grew 2026-12-27: RB6w, a walk up the air column to where a gas first saturates (the vapour pressure is a block); a smooth bump to blend by
