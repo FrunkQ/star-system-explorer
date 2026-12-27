@@ -403,44 +403,36 @@ fn r_process_is_lumpy() {
     // lot in r-process (story material), while iron is smooth.
     let (c, w) = world();
     let g = grid(&c, &w, 10.5, 10.5, 1.0).remove(0).1;
-    let d = crate::rings::evolve(
-        &g,
-        &GalaxyParams::default(),
-        &crate::rings::RingParams::default(),
-        // A ring history that shows it. Over sixteen ring seeds the r-process
-        // spread beats twice iron's on 5 (old draws: 6), so this is an example
-        // pick, not a rule every dwarf keeps (re-picked at the draw change).
-        Seed::from_text("g3-5"),
-        &Address::universe("g3").unwrap(),
-    );
-    let spread = |grp: usize| {
-        let v: Vec<f64> = d
-            .rings
-            .iter()
-            .filter(|r| r.gas > 1.0e4)
-            .map(|r| r.abundance(grp))
-            .filter(|a| *a > -8.0)
-            .collect();
-        v.windows(2)
-            .map(|w| (w[1] - w[0]).abs())
+    let grown = |seed: &str| {
+        crate::rings::evolve(
+            &g,
+            &GalaxyParams::default(),
+            &crate::rings::RingParams::default(),
+            Seed::from_text(seed),
+            &Address::universe("g3").unwrap(),
+        )
+    };
+    // How far a ring lies off the line between its neighbours, at the most:
+    // iron falls outwards, but evenly. Rings where any merger has been.
+    let rough = |d: &crate::rings::Disc, grp: usize| {
+        let there = d.rings.iter().filter(|r| r.abundance(R) > -8.0);
+        let v: Vec<f64> = there.map(|r| r.abundance(grp)).collect();
+        v.windows(3)
+            .map(|w| (w[1] - 0.5 * (w[0] + w[2])).abs())
             .fold(0.0, f64::max)
     };
-    assert!(
-        spread(R) > 2.0 * spread(crate::rings::FE),
-        "r {:.2} fe {:.2}",
-        spread(R),
-        spread(crate::rings::FE)
-    );
+    let lumpy = |k: u32| {
+        let d = grown(&format!("g3-{k}"));
+        let (r, fe) = (rough(&d, R), rough(&d, crate::rings::FE));
+        println!("ring seed {k}: r {r:.2} fe {fe:.2}");
+        r > 2.0 * fe
+    };
+    let many = (0..16).filter(|k| lumpy(*k)).count();
+    assert!(many >= 14, "{many} of 16");
     // Determinism: the same draws every time.
-    let again = crate::rings::evolve(
-        &g,
-        &GalaxyParams::default(),
-        &crate::rings::RingParams::default(),
-        Seed::from_text("g3-5"),
-        &Address::universe("g3").unwrap(),
-    );
-    assert_eq!(d, again);
+    assert_eq!(grown("g3-5"), grown("g3-5"));
 }
+
 #[test]
 fn pack_settings_are_the_defaults_and_golden_holds() {
     let cp = crate::scenario::CosmologyPack::from_packs(&[crate::scenario::base_cosmology_pack()])
