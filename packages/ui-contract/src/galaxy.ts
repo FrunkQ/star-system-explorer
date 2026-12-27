@@ -608,11 +608,23 @@ export const GROUP_WORDS: Record<Group, string> = {
   k40: "Potassium-40 (heat in rocks)",
 };
 
-/** The face-on chart frame: centre, pixels per kpc, out to the outermost ring. */
+/** The share of a galaxy's stars that may lie outside a picture of it. */
+const STARS_LEFT_OUT = 0.001;
+
+/** How far out a picture of a galaxy goes, kpc: the ring that all but the last thousandth of its stars lie inside. Its
+ *  thinnest gas lies a good deal further out, and shows nothing. */
+export function discEdge(rings: readonly Pick<GalaxyRing, "outer_kpc" | "stars">[]): number | undefined {
+  let spare = STARS_LEFT_OUT * rings.reduce((a, g) => a + g.stars, 0);
+  let i = rings.length - 1;
+  while (i > 0 && (spare -= rings[i]!.stars) >= 0) i--;
+  return rings[i]?.outer_kpc;
+}
+
+/** The face-on chart frame: centre, pixels per kpc, out to the edge of the stars. */
 export interface DiscFrame { cx: number; cy: number; k: number; outer_kpc: number }
 
 export function discFrame(w: number, h: number, chart: Pick<GalaxyChart, "rings">, pad = 16): DiscFrame {
-  const outer = chart.rings.at(-1)?.outer_kpc ?? 1;
+  const outer = discEdge(chart.rings) ?? 1;
   return { cx: w / 2, cy: h / 2, k: (Math.min(w, h) / 2 - pad) / outer, outer_kpc: outer };
 }
 

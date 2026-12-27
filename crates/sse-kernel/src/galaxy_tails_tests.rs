@@ -20,8 +20,8 @@ fn a_pair_of_galaxies_tells_its_tails() {
         serde_json::from_str(include_str!("../../../packs/base-physics/pack.json")).unwrap();
     let r = send(&mut k, json!({"op":"load_stack","packs":[pack]}));
     assert_eq!(r["type"], "stack_loaded");
-    send(&mut k, json!({"op":"open_universe","id":"h2","seed":"h2"}));
-    let at = "u:h2/cell:30.32.30/halo:0";
+    send(&mut k, json!({"op":"open_universe","id":"g3","seed":"g3"}));
+    let at = "u:g3/cell:30.31.30/halo:1";
     let r = send(
         &mut k,
         json!({"op":"galaxy_tails","address":at,"over_msun":1e9}),
@@ -56,7 +56,7 @@ fn a_pair_of_galaxies_tells_its_tails() {
     }
     let r = send(
         &mut k,
-        json!({"op":"galaxy_aftermath","address":"u:h2/cell:30.32.30/halo:0"}),
+        json!({"op":"galaxy_aftermath","address":"u:g3/cell:30.31.30/halo:1"}),
     );
     assert_eq!(r["aftermath"]["label"], "tails", "{r}");
     assert_eq!(
@@ -76,16 +76,16 @@ fn tails_stay_when_a_galaxy_is_opened() {
     let pack: Value =
         serde_json::from_str(include_str!("../../../packs/base-physics/pack.json")).unwrap();
     send(&mut k, json!({"op":"load_stack","packs":[pack]}));
-    send(&mut k, json!({"op":"open_universe","id":"h2","seed":"h2"}));
     // The last two have a small galaxy still circling, once told as all tail.
-    for (at, is) in [
-        ("31.30.29/halo:3", "tails"),
-        ("30.32.31/halo:3", "tails"),
-        ("29.31.13/halo:0", "tails"),
-        ("31.32.14/halo:5", "quiet"),
-        ("30.33.28/halo:4", "quiet"),
+    for (of, at, is) in [
+        ("g3", "30.31.30/halo:1", "tails"),
+        ("g3", "30.32.30/halo:0", "tails"),
+        ("g3", "31.30.30/halo:3", "tails"),
+        ("h2", "31.32.14/halo:5", "torn dwarf"),
+        ("h2", "30.33.28/halo:4", "quiet"),
     ] {
-        let at = format!("u:h2/cell:{at}");
+        send(&mut k, json!({"op":"open_universe","id":of,"seed":of}));
+        let at = format!("u:{of}/cell:{at}");
         let mut label = || {
             let r = send(&mut k, json!({"op":"galaxy_aftermath","address":at}));
             r["aftermath"]["label"].clone()

@@ -326,6 +326,8 @@ stars' turning says.
 - The Milky Way still has too few stars, forming too fast.
 - Nearly every large disc has a bar, and the bar's own two arms are not worked out (fudge row `GA1-bar-arms`).
 - A merging companion hands over all its gas at one date. Next package.
+- A bar does not sweep the gas out of its galaxy's middle, so the Milky Way's centre lies behind two to three times too much
+  dust, and its dark lane shows in infrared light too (fudge row `GB1-bars-sweep-no-gas`).
 
 **Tried and dropped.** Turning on the loose matter too (the Milky Way's disc came out 2.7 to 4.5 kpc). Winds that pass through
 the hot gas on their way back. A factor of 5/3 on the hot gas. No inward drift.
@@ -338,6 +340,8 @@ the hot gas on their way back. A factor of 5/3 on the hot gas. No inward drift.
 - A star's birthplace was weighed at one radius, not over all those its drift reaches.
 - A small galaxy heavy enough for a bar was called irregular by its mass alone. Now an irregular is one whose disc is too
   light to hold a pattern.
+- The table a played picture reads a star stream's fading from had even steps, and missed one that faded fast by 4%. It now
+  puts more rows where a straight line between two would miss.
 - `sse.galaxy.splash` was looked up once a session, so an edit to it never reached a galaxy.
 
 ## Found on the way, owed

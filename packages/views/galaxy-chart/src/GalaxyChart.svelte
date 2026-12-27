@@ -407,7 +407,7 @@
           {:else}
           <svg viewBox="0 0 {W} {W}" role="img" aria-label="The galaxy face-on at {gyr(chart.at_gyr)}: {chart.rings.length} rings shaded by {LAYER_WORDS[layer].label.toLowerCase()}, {chart.arms.length} arms, the green band{green?.habitable ? ` from ${green.habitable[0].toFixed(1)} to ${green.habitable[1].toFixed(1)} kpc` : ' absent'}">
             {#each chart.rings as g, i (i)}
-              <circle class="ring" cx={f.cx} cy={f.cy} r={((g.inner_kpc + g.outer_kpc) / 2) * f.k} stroke-width={Math.max(1, (g.outer_kpc - g.inner_kpc) * f.k)} style="stroke-opacity: {0.06 + shades[i]! * 0.6}" onclick={() => ((picked = i), (cardOpen = true))} role="presentation"><title>Ring {i + 1}: {g.radius_kpc.toFixed(1)} kpc</title></circle>
+              {#if g.inner_kpc < f.outer_kpc}<circle class="ring" cx={f.cx} cy={f.cy} r={((g.inner_kpc + g.outer_kpc) / 2) * f.k} stroke-width={Math.max(1, (g.outer_kpc - g.inner_kpc) * f.k)} style="stroke-opacity: {0.06 + shades[i]! * 0.6}" onclick={() => ((picked = i), (cardOpen = true))} role="presentation"><title>Ring {i + 1}: {g.radius_kpc.toFixed(1)} kpc</title></circle>{/if}
             {/each}
             {#if green?.habitable}
               <circle class="green" cx={f.cx} cy={f.cy} r={((green.habitable[0] + green.habitable[1]) / 2) * f.k} stroke-width={(green.habitable[1] - green.habitable[0]) * f.k} />
@@ -417,7 +417,7 @@
             <GalaxyScars {chart} frame={f} />
             {#if torn}<TornStars marks={tornOnDisc!} />{/if}
             {#if chart.barred}<line class="barline" x1={f.cx - chart.disc_kpc * f.k} y1={f.cy} x2={f.cx + chart.disc_kpc * f.k} y2={f.cy} />{/if}
-            {#if edgesOn}{#each chart.rings.filter((_, i) => i % 4 === 3) as g, i (i)}<circle class="hud-edge" cx={f.cx} cy={f.cy} r={g.outer_kpc * f.k} data-hud-edge />{/each}{/if}
+            {#if edgesOn}{#each chart.rings.filter((g, i) => i % 4 === 3 && g.inner_kpc < f.outer_kpc) as g, i (i)}<circle class="hud-edge" cx={f.cx} cy={f.cy} r={g.outer_kpc * f.k} data-hud-edge />{/each}{/if}
             {#if sunPathOn && chart.sun_radius_kpc > 0}<circle class="hud-sun" cx={f.cx} cy={f.cy} r={chart.sun_radius_kpc * f.k} data-hud-sun><title>The Sun's orbit round the centre, {chart.sun_radius_kpc.toFixed(1)} kpc</title></circle>{/if}
             <circle class="sun" cx={f.cx + chart.sun_radius_kpc * f.k} cy={f.cy} r="4"><title>Where the disc's stars and dust are most like the Sun's surroundings</title></circle>
             {#if ring}<circle class="pick" cx={f.cx} cy={f.cy} r={ring.radius_kpc * f.k} />{/if}

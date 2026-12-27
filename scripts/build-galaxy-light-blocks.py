@@ -39,6 +39,7 @@ DON15 = "D'Onghia, E. 2015, ApJL 808, L8: disk-stability constraints on the numb
 FUJ11 = "Fujii, M. S., Baba, J., Saitoh, T. R., Makino, J., Kokubo, E. and Wada, K. 2011, ApJ 730, 109: the dynamics of spiral arms in pure stellar disks; arms grow to a height set by Q and heat the disc at a rate that goes as their height squared. doi:10.1088/0004-637X/730/2/109"
 RF13 = "Romeo, A. B. and Falstad, N. 2013, MNRAS 433, 1389: a simple and accurate approximation for the Q stability parameter in multicomponent and realistically thick discs. doi:10.1093/mnras/stt809"
 BER10 = "Bershady, M. A. et al. 2010, ApJ 716, 234: the DiskMass Survey II; σ_z² = k π G Σ h with k = 1.5 for an exponential disc, and σ_z/σ_R = 0.6. doi:10.1088/0004-637X/716/1/234"
+MAR01 = "Martin, C. L. and Kennicutt, R. C. 2001, ApJ 555, 301: star formation thresholds in galactic disks; star formation drops sharply where the gas is too thin to gather. doi:10.1086/321452"
 LER08 = "Leroy, A. K. et al. 2008, AJ 136, 2782: the star formation efficiency in nearby galaxies; cold gas moves at about 11 km/s. doi:10.1088/0004-6256/136/6/2782"
 MAC99 = "Mac Low, M.-M. 1999, ApJ 524, 169: the energy dissipation rate of supersonic, magnetohydrodynamic turbulence in molecular clouds; turbulence dies in about a crossing time. doi:10.1086/307784"
 SC84 = "Sellwood, J. A. and Carlberg, R. G. 1984, ApJ 282, 61: spiral instabilities provoked by accretion and star formation; arms heat a disc and fade unless something cools it. doi:10.1086/162176"
@@ -931,7 +932,7 @@ atoms.append(atom(
     [("galaxy.gas_surface_density", "S"), ("galaxy.star_making_pace", "A"), ("galaxy.star_making_power", "n"), ("galaxy.star_making_floor", "S0"), ("galaxy.star_making_fall", "b")],
     [("galaxy.star_making", "s")],
     [par("one_sun_per_pc2", "P1", PER_PC2, [PER_PC2, PER_PC2], "one solar mass on each square parsec, kg m⁻²: the gas the pace is quoted at")],
-    [KEN98, LER08],
+    [KEN98, MAR01, LER08],
     "Σ_SFR = A (Σ / 1 M☉ pc⁻²)ⁿ × min(1, Σ/Σ₀)ᵇ",
     "How fast gas turns into stars",
     "s = A * (S / P1) ^ n * min(1, S / S0) ^ b",
@@ -944,7 +945,7 @@ atoms.append(atom(
     {"s": {"kind": "galaxy.star_making", "unit": "kg m-2 s-1", "name": "gas made into stars on each square metre each second"}},
     {"text": "Kennicutt 1998, ApJ 498, 541", "doi": "10.1086/305588", "where": "equation 4, with a fall-off below a floor"},
     "Stars form where gas can gather into cold, thick clouds. Twice the gas makes more than twice the stars, because it also gathers faster. Where the gas is spread too thin, in a galaxy's outskirts, almost none form.",
-    "The Kennicutt-Schmidt law, n = 1.4 ± 0.15, holds over discs and starbursts. Below about 4 M☉ pc⁻² the measured rate drops quickly; the extra power b there is a round figure, not a fit.",
+    "The Kennicutt-Schmidt law, n = 1.4 ± 0.15, holds over discs and starbursts. Where the gas is too thin the measured rate drops quickly (Martin and Kennicutt 2001 see it in 32 discs), here from 4 M☉ pc⁻²; the extra power b there is a round figure, not a fit.",
     ex))
 
 def eases(r, R, k):
