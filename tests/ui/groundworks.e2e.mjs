@@ -156,16 +156,24 @@ try {
     const wall = (await gm.evaluate(() => window.__works())).groundworks.find((g) => g.shape.freeboard_m !== undefined);
     assert.ok(wall, "the wall is kept as a dam");
     const line = wall.shape.line;
-    // The walk starts 12 m west of the site, so the site is 12 m east of the wall's middle.
-    const mid = line[line.length >> 1];
-    await landAt([mid[0], mid[1] + 12 / (111195 * Math.cos((mid[0] * Math.PI) / 180))]);
+    // The walk starts 12 m west of the site, facing east across the wall, and the way along its top is 8 m wide. A link
+    // carries a place to about 10 m, so of the spots along the wall's middle the one is taken whose link stands the walk
+    // nearest 1.5 m short of the wall's own line.
+    const east = 1 / (111195 * Math.cos((line[0][0] * Math.PI) / 180));
+    const spots = line.slice(4, 12).flatMap((p, i) => Array.from({ length: 10 }, (_, k) => [0, 1].map((c) => p[c] + (k / 10) * (line[i + 5][c] - p[c]))));
+    const sites = spots.map(([la, lo]) => {
+      const at = [+la.toFixed(4), +(lo + 10.5 * east).toFixed(4)];
+      return { at, off: Math.hypot((at[0] - la) * 111195, (at[1] - lo) / east - 10.5) };
+    });
+    await landAt(sites.reduce((best, x) => (x.off < best.off ? x : best)).at);
     await gm.locator("[data-drone]").uncheck();
     await gm.waitForTimeout(2500);
     await shot(gm, "dm1-walkway");
     const stands = await gm.locator(S).innerText();
     const over = Number(/(\d+) m above the site/.exec(stands)?.[1]);
     assert.ok(over >= 30 && over <= 62, `the walk stands on the walkway: ${stands.slice(0, 200)}`);
-    await press(0.5, 0.8);
+    // 3.5 m ahead: on the way still, and clear of the walk's own buttons.
+    await press(0.2, 0.92);
     await gm.waitForFunction(() => /^Artificial: a dam/.test(document.querySelector("[data-spot-title]")?.textContent ?? ""), null, { timeout: 10000 }).catch(async () => assert.fail(`a press on the wall says: ${await gm.locator("[data-ground-spot]").innerText()}`));
     await shot(gm, "dm1-dam-says");
 

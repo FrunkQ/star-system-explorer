@@ -3512,12 +3512,20 @@
     bottom: auto;
   }
   /* Clear of the scale bar in the corner, which stays pinned there (ScaleMark). */
+  /* At the foot, to the right of the scale bar, so it neither lies under that nor over the ground a press is for. */
   .framed .walk {
-    left: 50%;
-    bottom: 60px;
-    transform: translateX(-50%);
+    left: auto;
+    right: 10px;
+    bottom: 10px;
     width: max-content;
-    max-width: calc(100% - 200px);
+    max-width: calc(100% - 250px);
+  }
+  /* No room beside the scale bar: above it. */
+  @media (max-width: 1000px) {
+    .framed .walk {
+      bottom: 60px;
+      max-width: calc(100% - 100px);
+    }
   }
   .card-at .verdict,
   .card-at .times,
