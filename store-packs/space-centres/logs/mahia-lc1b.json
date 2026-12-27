@@ -1,0 +1,22 @@
+{
+ "construct": "mahia-lc1b",
+ "name": "Launch Complex 1B",
+ "about": "41 launches toward orbit from here by late 2026, most of them Electron.",
+ "gcat": "mahia-lc1b",
+ "pieces": [
+  {
+   "from_s": 683510400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": -39.2604,
+    "lon_deg": 177.8652
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

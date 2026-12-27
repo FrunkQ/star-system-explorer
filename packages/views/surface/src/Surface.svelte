@@ -33,7 +33,7 @@
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead } from "./built-here.ts";
-  import { heldPlaces, heldRound } from "./held-here.ts";
+  import { heldList, heldPins, heldPlaces, heldRound, type HeldPlace } from "./held-here.ts";
   import { Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, footprint, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing } from "../../../renderer/src/index.ts";
   import { epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
@@ -1144,7 +1144,7 @@
     });
   });
   /** The same, all over this world, for its map. None until the world is read: a pick needs its size, and one made sooner did nothing. */
-  const heldPlacesHere = $derived.by(() => {
+  const heldPlacesHere = $derived.by<HeldPlace[]>(() => {
     if (watching || !ctx || !subject || !world) return [];
     void ctx.workspace.revision;
     return heldPlaces(ctx.session.stack().base, subject.address, (shownDay + 0.5) * DAY_S);
@@ -3336,9 +3336,11 @@
     </div>
     {#if heldPlacesHere.length}
       <label class="lander">Here on this day
-        <select value="" onchange={(e) => { const p = heldPlacesHere.find((x) => x.id === e.currentTarget.value); if (p) pickHeld(p); e.currentTarget.value = ""; }} data-held-here>
+        <select value="" onchange={(e) => { const p = heldPlacesHere.find((x) => x.id === e.currentTarget.value); if (p) pickHeld(p, p.beside_m); e.currentTarget.value = ""; }} data-held-here>
           <option value="" disabled>{heldPlacesHere.length} from the packs…</option>
-          {#each heldPlacesHere as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+          {#each heldList(heldPlacesHere) as g (g.site)}
+            {#if g.site}<optgroup label={g.site}>{#each g.places as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</optgroup>{:else}{#each g.places as p (p.id)}<option value={p.id}>{p.name}</option>{/each}{/if}
+          {/each}
         </select>
       </label>
     {/if}
@@ -3503,7 +3505,7 @@
         <!-- The map on the ground opens in the picture's place, beside the card (as the World level's planet map does). -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPlacesHere, ...madeHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
+          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPins(heldPlacesHere), ...madeHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
         </div>
       {/if}
       {#if phase === "flying" && plan}

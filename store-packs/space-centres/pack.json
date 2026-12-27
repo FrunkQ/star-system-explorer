@@ -32,6 +32,9 @@
     "Wikipedia, Kennedy Space Center Launch Complex 39 and the pages of its pads and buildings (coordinates)",
     "Wikipedia, Crawlerway (lengths and width)",
     "NASASpaceFlight, 2017: https://www.nasaspaceflight.com/2017/05/pad-39b-foundations-hosting-big-rockets/ (building of pad 39B)",
+    "J. McDowell, General Catalog of Artificial Space Objects (GCAT), launch points and launch vehicles, CC-BY 4.0: https://planet4589.org/space/gcat",
+    "Wikipedia, Baikonur Cosmodrome (coordinates of its pads): https://en.wikipedia.org/wiki/Baikonur_Cosmodrome",
+    "Wikipedia, Plesetsk Cosmodrome (coordinates of its pads): https://en.wikipedia.org/wiki/Plesetsk_Cosmodrome",
     "NASA, World's Largest Liquid Hydrogen Tank Nearing Completion (2022): https://ntrs.nasa.gov/citations/20220004276",
     "Models: our own, from the base maker's parts. No logos or insignia are drawn."
    ],
@@ -56,7 +59,23 @@
      "builds/ksc-pad-b-lh2.json",
      "builds/ksc-pad-b-lox.json",
      "builds/ksc-pad-b.json",
-     "builds/ksc-vab.json"
+     "builds/ksc-vab.json",
+     "builds/pad-apron-20.json",
+     "builds/pad-apron-30.json",
+     "builds/pad-deck-20.json",
+     "builds/pad-deck-30.json",
+     "builds/pad-deck-40.json",
+     "builds/pad-deck-50.json",
+     "builds/pad-deck-75.json",
+     "builds/pad-silo-40.json",
+     "builds/pad-stand-110.json",
+     "builds/pad-stand-125.json",
+     "builds/pad-stand-20.json",
+     "builds/pad-stand-30.json",
+     "builds/pad-stand-40.json",
+     "builds/pad-stand-50.json",
+     "builds/pad-stand-60.json",
+     "builds/pad-stand-75.json"
     ]
    }
   }

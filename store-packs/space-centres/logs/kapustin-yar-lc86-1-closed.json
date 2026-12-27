@@ -1,0 +1,22 @@
+{
+ "construct": "kapustin-yar-lc86-1-closed",
+ "name": "Pad 86/1 (closed)",
+ "about": "26 launches toward orbit from here by late 2026, most of them Kosmos 63S1.",
+ "gcat": "kapustin-yar-lc86-1-closed",
+ "pieces": [
+  {
+   "from_s": -1010966400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 48.5688,
+    "lon_deg": 46.2948
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m; that its deck was left standing is our guess"
+  }
+ ],
+ "events": []
+}

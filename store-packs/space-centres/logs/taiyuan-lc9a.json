@@ -1,0 +1,22 @@
+{
+ "construct": "taiyuan-lc9a",
+ "name": "Launch Complex 9A",
+ "about": "31 launches toward orbit from here by late 2026, most of them Chang Zheng 6A.",
+ "gcat": "taiyuan-lc9a",
+ "pieces": [
+  {
+   "from_s": 686016000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 38.8585,
+    "lon_deg": 111.5848
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

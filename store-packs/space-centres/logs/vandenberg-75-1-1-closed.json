@@ -1,0 +1,22 @@
+{
+ "construct": "vandenberg-75-1-1-closed",
+ "name": "Space Launch Complex 2E (closed)",
+ "about": "48 launches toward orbit from here by late 2026, most of them Thor Agena D.",
+ "gcat": "vandenberg-75-1-1-closed",
+ "pieces": [
+  {
+   "from_s": -877478400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 34.7516,
+    "lon_deg": -120.6194
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m; that its deck was left standing is our guess"
+  }
+ ],
+ "events": []
+}

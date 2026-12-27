@@ -1,0 +1,22 @@
+{
+ "construct": "plesetsk-lc43-4",
+ "name": "Pad 43/4",
+ "about": "335 launches toward orbit from here by late 2026, most of them Soyuz-U.",
+ "gcat": "plesetsk-lc43-4",
+ "pieces": [
+  {
+   "from_s": -965001600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 62.929,
+    "lon_deg": 40.457
+   },
+   "mark": "estimated",
+   "src": "wiki-plesetsk",
+   "writer": "pack",
+   "why": "placed to about 60 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

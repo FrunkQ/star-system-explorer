@@ -1,0 +1,22 @@
+{
+ "construct": "alcantara-vls",
+ "name": "Alcantara pad VLS",
+ "about": "3 launches toward orbit from here by late 2026, most of them VLS-1.",
+ "gcat": "alcantara-vls",
+ "pieces": [
+  {
+   "from_s": -68256000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": -2.3177,
+    "lon_deg": -44.368
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 220 m"
+  }
+ ],
+ "events": []
+}

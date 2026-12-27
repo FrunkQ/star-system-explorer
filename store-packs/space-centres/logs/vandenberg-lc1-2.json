@@ -1,0 +1,22 @@
+{
+ "construct": "vandenberg-lc1-2",
+ "name": "Space Launch Complex 3E",
+ "about": "39 launches toward orbit from here by late 2026, most of them Atlas Agena B.",
+ "gcat": "vandenberg-lc1-2",
+ "pieces": [
+  {
+   "from_s": -1214092800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 34.6402,
+    "lon_deg": -120.5897
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m"
+  }
+ ],
+ "events": []
+}

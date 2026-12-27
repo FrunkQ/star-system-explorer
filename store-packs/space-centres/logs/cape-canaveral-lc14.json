@@ -1,0 +1,23 @@
+{
+ "construct": "cape-canaveral-lc14",
+ "name": "Launch Complex 14",
+ "about": "17 launches toward orbit from here by late 2026, most of them Atlas D.",
+ "gcat": "cape-canaveral-lc14",
+ "pieces": [
+  {
+   "from_s": -1343001600,
+   "to_s": -1045785600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.49,
+    "lon_deg": -80.547
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m"
+  }
+ ],
+ "events": []
+}

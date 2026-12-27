@@ -1,0 +1,22 @@
+{
+ "construct": "cape-canaveral-lc18b-closed",
+ "name": "Launch Complex 18B (closed)",
+ "about": "1 launch toward orbit from here by late 2026, most of them Blue Scout II.",
+ "gcat": "cape-canaveral-lc18b-closed",
+ "pieces": [
+  {
+   "from_s": -1190419200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.4485,
+    "lon_deg": -80.562
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m; that its deck was left standing is our guess"
+  }
+ ],
+ "events": []
+}

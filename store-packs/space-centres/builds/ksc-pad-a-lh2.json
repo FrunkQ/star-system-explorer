@@ -4,16 +4,7 @@
  "name": "39A liquid hydrogen",
  "about": "The ball that keeps 850,000 US gallons of liquid hydrogen for pad 39A.",
  "sources": {
-  "nasa-vab": "NASA, Vehicle Assembly Building fact sheet: https://www.nasa.gov/wp-content/uploads/2018/06/vabfactsheet_mar2019.pdf",
-  "nasa-lcc": "NASA Kennedy, Launch Control Center: https://science.ksc.nasa.gov/facilities/lcc.html",
-  "nasa-39a": "NASA Kennedy, Launch Complex 39-A: https://science.ksc.nasa.gov/facilities/lc39a.html",
-  "nasa-opf": "NASA Kennedy, Orbiter Processing Facility: https://science.ksc.nasa.gov/facilities/opf.html",
-  "haer-opf3": "Historic American Engineering Record FL-8-11-O, Orbiter Processing Facility High Bay 3",
-  "moonport": "Benson and Faherty, Moonport (NASA SP-4204, 1978), appendix B",
-  "wiki-39": "Wikipedia, Kennedy Space Center Launch Complex 39 and the pages of its pads and buildings (coordinates)",
-  "wiki-crawler": "Wikipedia, Crawlerway (lengths and width)",
-  "nsf-39b": "NASASpaceFlight, 2017: https://www.nasaspaceflight.com/2017/05/pad-39b-foundations-hosting-big-rockets/ (building of pad 39B)",
-  "lh2-sphere": "NASA, World's Largest Liquid Hydrogen Tank Nearing Completion (2022): https://ntrs.nasa.gov/citations/20220004276"
+  "nasa-39a": "NASA Kennedy, Launch Complex 39-A: https://science.ksc.nasa.gov/facilities/lc39a.html"
  },
  "elements": [
   {

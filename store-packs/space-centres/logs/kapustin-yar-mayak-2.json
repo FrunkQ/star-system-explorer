@@ -1,0 +1,23 @@
+{
+ "construct": "kapustin-yar-mayak-2",
+ "name": "Mayak-2 pad",
+ "about": "24 launches toward orbit from here by late 2026, most of them Kosmos 63S1.",
+ "gcat": "kapustin-yar-mayak-2",
+ "pieces": [
+  {
+   "from_s": -1263254400,
+   "to_s": -1110412800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 48.6841,
+    "lon_deg": 46.2839
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m"
+  }
+ ],
+ "events": []
+}

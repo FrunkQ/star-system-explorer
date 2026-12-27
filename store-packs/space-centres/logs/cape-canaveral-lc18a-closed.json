@@ -1,0 +1,22 @@
+{
+ "construct": "cape-canaveral-lc18a-closed",
+ "name": "Launch Complex 18A (closed)",
+ "about": "11 launches toward orbit from here by late 2026, most of them Vanguard.",
+ "gcat": "cape-canaveral-lc18a-closed",
+ "pieces": [
+  {
+   "from_s": -1090713600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.4501,
+    "lon_deg": -80.5625
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m; that its deck was left standing is our guess"
+  }
+ ],
+ "events": []
+}

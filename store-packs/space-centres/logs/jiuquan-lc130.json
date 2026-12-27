@@ -1,0 +1,22 @@
+{
+ "construct": "jiuquan-lc130",
+ "name": "Launch Complex 130",
+ "about": "16 launches toward orbit from here by late 2026, most of them Lijian-1.",
+ "gcat": "jiuquan-lc130",
+ "pieces": [
+  {
+   "from_s": 696384000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 40.8184,
+    "lon_deg": 100.2242
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

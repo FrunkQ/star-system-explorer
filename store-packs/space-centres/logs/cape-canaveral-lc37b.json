@@ -1,0 +1,22 @@
+{
+ "construct": "cape-canaveral-lc37b",
+ "name": "Space Launch Complex 37B",
+ "about": "42 launches toward orbit from here by late 2026, most of them Delta 4M+(4,2).",
+ "gcat": "cape-canaveral-lc37b",
+ "pieces": [
+  {
+   "from_s": -1133654400,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.5315,
+    "lon_deg": -80.565
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m"
+  }
+ ],
+ "events": []
+}

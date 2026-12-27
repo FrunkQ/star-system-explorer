@@ -1,0 +1,25 @@
+{
+ "format": "sse.assembly/1",
+ "id": "pad-deck-50",
+ "name": "Launch pad for a 50 m rocket",
+ "about": "One model for every pad of this kind and size.",
+ "sources": {
+  "gcat": "J. McDowell, General Catalog of Artificial Space Objects (GCAT), launch points and launch vehicles, CC-BY 4.0: https://planet4589.org/space/gcat"
+ },
+ "elements": [
+  {
+   "key": "deck",
+   "part": "slab",
+   "placements": [
+    {
+     "from": "1950-01-01",
+     "length_m": 3.0,
+     "radius_m": 27.5,
+     "paint": "#9B978C"
+    }
+   ],
+   "src": "gcat",
+   "mark": "estimated"
+  }
+ ]
+}

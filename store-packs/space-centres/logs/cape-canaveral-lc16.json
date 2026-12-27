@@ -1,0 +1,22 @@
+{
+ "construct": "cape-canaveral-lc16",
+ "name": "Launch Complex 16",
+ "about": "1 launch toward orbit from here by late 2026, most of them Terran 1.",
+ "gcat": "cape-canaveral-lc16",
+ "pieces": [
+  {
+   "from_s": -1264032000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.5015,
+    "lon_deg": -80.552
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m"
+  }
+ ],
+ "events": []
+}

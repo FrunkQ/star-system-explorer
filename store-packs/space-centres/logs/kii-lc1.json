@@ -1,0 +1,22 @@
+{
+ "construct": "kii-lc1",
+ "name": "Launch Complex 1",
+ "about": "3 launches toward orbit from here by late 2026, most of them Kairos.",
+ "gcat": "kii-lc1",
+ "pieces": [
+  {
+   "from_s": 747792000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 33.5443,
+    "lon_deg": 135.8895
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

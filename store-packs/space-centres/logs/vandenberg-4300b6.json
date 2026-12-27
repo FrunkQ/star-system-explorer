@@ -1,0 +1,23 @@
+{
+ "construct": "vandenberg-4300b6",
+ "name": "Space Launch Complex 10W",
+ "about": "31 launches toward orbit from here by late 2026, most of them Thor Burner 2.",
+ "gcat": "vandenberg-4300b6",
+ "pieces": [
+  {
+   "from_s": -1102896000,
+   "to_s": -614217600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 34.7635,
+    "lon_deg": -120.6248
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m"
+  }
+ ],
+ "events": []
+}

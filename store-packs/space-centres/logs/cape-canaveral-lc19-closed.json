@@ -1,0 +1,22 @@
+{
+ "construct": "cape-canaveral-lc19-closed",
+ "name": "Launch Complex 19 (closed)",
+ "about": "12 launches toward orbit from here by late 2026, most of them Titan II GLV.",
+ "gcat": "cape-canaveral-lc19-closed",
+ "pieces": [
+  {
+   "from_s": -1045785600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.5067,
+    "lon_deg": -80.5546
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m; that its deck was left standing is our guess"
+  }
+ ],
+ "events": []
+}
