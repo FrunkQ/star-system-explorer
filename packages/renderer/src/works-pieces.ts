@@ -4,13 +4,14 @@
 // columns, compressors, a vent stack, pipe racks, a well head, a crusher with its belt, and a furnace hall. Sizes are for
 // the picture (fudge register, BM2-works); what a store holds is the kernel's figure. Pure numbers.
 import type { RoomTone } from "../../ui-contract/src/index.ts";
+import { plainRock } from "./mined-rock.ts";
 import { sharesOf, type MassRoom } from "./room-masses.ts";
 import type { Piece } from "./ship-design.ts";
 
 type P2 = [number, number];
 
 /** The parts this file draws, by their shape's `roof`. */
-export const WORKS = ["ball", "silo", "columns", "compressors", "flare", "rack", "wellhead", "crusher", "furnace", "tower", "terrace", "dome", "rock", "hoop"] as const;
+export const WORKS = ["ball", "silo", "columns", "compressors", "flare", "rack", "wellhead", "crusher", "furnace", "tower", "terrace", "dome", "rock", "hoop", "lift"] as const;
 export const isWorks = (roof: string | undefined): boolean => (WORKS as readonly string[]).includes(roof ?? "");
 
 /** Metres from one floor of a tower to the next, at the least, and the most bands of windows drawn up one. */
@@ -49,18 +50,10 @@ export function domePanes(s: { radius_m: number; length_m: number }): [number, n
   return out;
 }
 
-/** How far out a small asteroid's face is at a share `t` of the way along it and a clock (0 up, 90 to +y), as a share of its
- * radius: a worn lump with a flat at each end. Drawn, and what is strapped round it is set out, from this one shape. */
-export function rockShare(t: number, clock_deg: number): number {
-  const a = (clock_deg * Math.PI) / 180;
-  const x = 2 * t - 1;
-  // Its ends are cut flat at a little over half its width. Every outline stays convex: a corner in would not be drawn.
-  const round = Math.sqrt(1 - 0.52 * x * x);
-  return round * (0.84 + 0.09 * Math.cos(2 * a + 1.4 * x) + 0.04 * Math.cos(3 * a - 1.3 + 2.2 * x) + 0.03 * Math.sin(5 * x + 0.4));
-}
-/** The rock's corners round and rings along, and a hoop's sections and legs. */
-const ROCK = { round: 28, along: 18, boulders: 44, bare: [0.06, 0.22, 0.4, 0.6, 0.78, 0.94] } as const;
+/** A hoop's sections and legs. */
 const HOOP = { round: 36, legs: 9 } as const;
+/** How many lifts stand in a pit, and how far up each its cage is. */
+const LIFT = { towers: 3, cages: [0.12, 0.62, 0.34] } as const;
 
 export function worksPieces(r: MassRoom): Piece[] {
   const s = r.shape;
@@ -253,24 +246,51 @@ export function worksPieces(r: MassRoom): Piece[] {
     return out;
   }
   if (s.roof === "rock") {
-    const ring = (t: number): P2[] =>
-      Array.from({ length: ROCK.round }, (_, i) => {
-        const a = (2 * Math.PI * i) / ROCK.round;
-        const at = w * rockShare(t, 90 - (360 * i) / ROCK.round);
-        return [at * Math.cos(a), at * Math.sin(a)];
-      });
-    for (let k = 0; k < ROCK.along; k++) out.push({ ...r.own, shape: "body", x0: r.foot + (T * k) / ROCK.along, x1: r.foot + (T * (k + 1)) / ROCK.along, r0: w, r1: w, y: r.y, z: r.z, sides: ROCK.round, prism: { foot: ring(k / ROCK.along), head: ring((k + 1) / ROCK.along) }, ...r.toned("soil") });
-    // Boulders half sunk in its face, between where belts go.
-    for (let i = 0; i < ROCK.boulders; i++) {
-      const [a, b, c] = [1, 2, 3].map((k) => (Math.sin((i + 1) * 12.9898 * k + k) * 43758.5453) % 1).map(Math.abs) as [number, number, number];
-      const t = ROCK.bare[i % ROCK.bare.length]! + 0.05 * (a - 0.5);
-      const size = w * (0.035 + 0.075 * b * b);
-      const clock = 360 * c;
-      const at = w * rockShare(t, clock) - 0.45 * size;
-      const [y, z] = [at * Math.sin((clock * Math.PI) / 180), at * Math.cos((clock * Math.PI) / 180)];
-      const o = (k: number): P2[] => Array.from({ length: 7 }, (_, j) => [y + size * k * (0.85 + 0.15 * Math.cos(2 * j + i)) * Math.cos((2 * Math.PI * j) / 7 + i), z + size * k * (0.85 + 0.15 * Math.cos(2 * j + i)) * Math.sin((2 * Math.PI * j) / 7 + i)]);
-      for (const [p, q, f, h] of [[-0.9, -0.35, 0.45, 1], [-0.35, 0.4, 1, 0.9], [0.4, 0.8, 0.9, 0.4]] as const) out.push({ ...r.own, shape: "body", x0: r.foot + t * T + p * size, x1: r.foot + t * T + q * size, r0: size, r1: size, y: r.y, z: r.z, sides: 7, prism: { foot: o(f), head: o(h) }, ...r.toned("soil") });
+    out.push({ ...r.own, shape: "body", x0: r.foot, x1: r.foot + T, r0: w, r1: w, y: r.y, z: r.z, rock: r.rock ?? plainRock(T, w), ...r.toned("soil") });
+    return out;
+  }
+  if (s.roof === "lift") {
+    // Lifts down a pit: frames of open steel from its floor up past its rim, tied to each other above it, a cage in each.
+    const [side, post] = [Math.max(1.4, 0.16 * w), Math.max(0.09, 0.012 * w)];
+    const ring = w - side;
+    const step = Math.max(2 * side, T / 14);
+    const n = Math.max(3, Math.floor(T / step));
+    const tall = T / n;
+    const tops: P2[] = [];
+    for (let i = 0; i < LIFT.towers; i++) {
+      const a = (2 * Math.PI * i) / LIFT.towers;
+      const [cy, cz] = [ring * Math.sin(a), ring * Math.cos(a)];
+      tops.push([cy, cz]);
+      const at: P2[] = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [cy + side * u!, cz + side * v!]);
+      for (const [y, z] of at) box(y - post, y + post, z - post, z + post, 0, T, "trim");
+      for (let k = 0; k < n; k++)
+        at.forEach(([y, z], q) => {
+          const [ty, tz] = at[(q + 1) % 4]!;
+          // A brace corner to corner on each face, the other way about on each floor, and a rail at its head.
+          const [from, to] = k % 2 ? [[ty, tz], [y, z]] : [[y, z], [ty, tz]];
+          box(from![0]! - 0.6 * post, from![0]! + 0.6 * post, from![1]! - 0.6 * post, from![1]! + 0.6 * post, k * tall, (k + 1) * tall, "trim", [to![0]! - from![0]!, to![1]! - from![1]!]);
+          box(Math.min(y, ty) - post, Math.max(y, ty) + post, Math.min(z, tz) - post, Math.max(z, tz) + post, (k + 1) * tall - 2 * post, (k + 1) * tall, "trim");
+        });
+      const car = T * LIFT.cages[i % LIFT.cages.length]!;
+      box(cy - 0.8 * side, cy + 0.8 * side, cz - 0.8 * side, cz + 0.8 * side, car, car + 1.8 * side, "light");
+      box(cy - 0.82 * side, cy + 0.82 * side, cz - 0.82 * side, cz + 0.82 * side, car + 0.7 * side, car + 1.2 * side, "glass");
+      // The winding house on its head.
+      box(cy - 1.15 * side, cy + 1.15 * side, cz - 1.15 * side, cz + 1.15 * side, T, T + 1.1 * side);
+      box(cy - 1.2 * side, cy + 1.2 * side, cz - 1.2 * side, cz + 1.2 * side, T + 1.1 * side, T + 1.25 * side, "trim");
     }
+    // A bridge from head to head.
+    const head = T - tall;
+    tops.forEach(([y0, z0], i) => {
+      const [y1, z1] = tops[(i + 1) % tops.length]!;
+      const l = Math.hypot(y1 - y0, z1 - z0);
+      const [u, v] = [((y1 - y0) / l) * 0.45 * side, ((z1 - z0) / l) * 0.45 * side];
+      const deck = (x0: number, x1: number, k: number) => {
+        const quad: P2[] = [[y0 + k * v, z0 - k * u], [y1 + k * v, z1 - k * u], [y1 - k * v, z1 + k * u], [y0 - k * v, z0 + k * u]];
+        out.push({ ...r.own, shape: "body", x0: r.foot + x0, x1: r.foot + x1, r0: l / 2, r1: l / 2, y: r.y, z: r.z, sides: 4, prism: { foot: quad, head: quad }, ...r.toned("trim") });
+      };
+      deck(head, head + 2 * post, 1);
+      deck(head + side, head + side + 2 * post, 0.25);
+    });
     return out;
   }
   if (s.roof === "hoop") {

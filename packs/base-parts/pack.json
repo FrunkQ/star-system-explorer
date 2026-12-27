@@ -13495,6 +13495,156 @@
       ]
      },
      {
+      "id": "works-lift",
+      "name": "lifts down a pit",
+      "kind": "truss",
+      "alone": true,
+      "figures": {},
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         30.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 2.0,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         15.0,
+         0.0,
+         10.8
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         15.0,
+         10.8,
+         0.0
+        ],
+        "facing": [
+         0,
+         1.0,
+         0.0
+        ]
+       },
+       {
+        "id": "port3",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         15.0,
+         0.0,
+         -10.8
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       },
+       {
+        "id": "port4",
+        "place": "port",
+        "size_m": 1.27,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         15.0,
+         -10.8,
+         -0.0
+        ],
+        "facing": [
+         0,
+         -1.0,
+         -0.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "box",
+       "length_m": 30.0,
+       "radius_m": 10.8,
+       "span_m": 21.6,
+       "look": "room",
+       "cell_m": 3.6,
+       "round_ends": 2,
+       "opening": "blind",
+       "roof": "lift"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "src": "geometry"
+      },
+      "to_read": [
+       "its mass, from its walls and what is in it",
+       "the pressure its walls hold"
+      ]
+     },
+     {
       "id": "room-hulk",
       "name": "wrecked ship to live in, 3 by 8 cells",
       "kind": "habitat",

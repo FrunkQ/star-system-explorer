@@ -8,7 +8,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { CANS_MOST, buildOfPlan, craterNear, digReach, makeBase, makeFloating, makeOrbital, makeRock, shipsFuelled, groundReach, restyled, stationPackData, type BasePlan, type BuildRecipe, type Bowl, type MadeBase, type MadeOrbital } from "../../../renderer/src/index.ts";
-  import { baseOrders, findSite, packDesigns, placeWords, putConstructs, readBaseSpot, readPartsFile, say, sayNumber, spotBeside, systemOfPlace, type AloftAir, type AloftSpot, type BaseDesignRules, type BaseOrderRow, type BaseSite, type BaseSpot, type ConstructPlace, type DressingCandidate, type GroundSpot, type PartsFile, type PowerKind, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { baseOrders, findSite, packDesigns, placeWords, putConstructs, readBaseSpot, readPartsFile, say, sayNumber, shapeOf, spotBeside, systemOfPlace, type AloftAir, type AloftSpot, type BaseDesignRules, type BaseOrderRow, type BaseSite, type BaseSpot, type ConstructPlace, type DressingCandidate, type GroundSpot, type PartsFile, type PowerKind, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
   import Afloat from "./Afloat.svelte";
   import BasePicture from "./BasePicture.svelte";
   import FloorPlan from "./FloorPlan.svelte";
@@ -148,7 +148,14 @@
     const light = fuel.sums.insolation_w_m2;
     const sums = await session.stationSums({ population: n, living: n > CANS_MOST && !o.rock ? "home" : "post", ...(light !== undefined ? { flux_w_m2: light } : {}) });
     if (!sums.ok) return sums.message;
-    if (o.rock) return makeRock(asks(o), rules!, palette!, sums.sums, fuel.sums);
+    if (o.rock) {
+      // Whose rock: a lump of the small bodies' own kind, another for each layout.
+      const system = world && systemOfPlace(world.world);
+      const seed = `${system}/small:works-${o.seed}`;
+      const lump = system ? await session.smallShape({ system, address: seed, diameter_km: 0.2 }) : null;
+      const figure = lump?.ok ? shapeOf(lump.body) : null;
+      return makeRock(asks(o), rules!, palette!, sums.sums, fuel.sums, figure ? { seed, figure } : null);
+    }
     return makeOrbital({ ...asks(o), ...(o.row?.spun ? { spun: true } : {}) }, rules!, palette!, shapes?.shapes ?? {}, sums.sums, fuel.sums);
   }
   /** A base laid out for a spot on the ground, or why it could not be. */

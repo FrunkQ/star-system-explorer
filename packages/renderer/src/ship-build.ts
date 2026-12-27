@@ -9,6 +9,7 @@
 // by the editable ship blocks; this file only lays it beside the drawing and words it.
 
 import { isRoom, roomPieces, type RoomAt } from "./room-pieces.ts";
+import type { RockShape } from "./mined-rock.ts";
 import { solidPieces } from "./solid-pieces.ts";
 import type { Looks } from "./materials/library.ts";
 import { gapWords, massFromWords, shieldWords, stretchPart, type Part, type PartKind, type PartsPalette, type RoomStyle, type ShipSums, type ShipTotals } from "../../ui-contract/src/index.ts";
@@ -79,6 +80,10 @@ export interface BuiltPart {
   /** A drive whose figures its part does not give yet (a tech advance's): the push and exhaust speed stated by the
    * record it came from, with that record named. */
   drive?: { thrust_n: number; exhaust_km_s: number; src: string };
+  /** In front: set back into what it is clipped to this far, metres (a lift down a pit). */
+  sink_m?: number;
+  /** A small asteroid (BM5): whose lump it is and what was cut from it. A picture value: its figures are its part's. */
+  rock?: RockShape;
   /** Copies clipped together round a hull ("Clip on x2" to "x4"): they share this id and move and paint together. */
   sym?: string;
 }
@@ -302,7 +307,7 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette): { placed: Pla
         if (place === "front") {
           // In front of a leaning part is where its nose end has gone, and behind it where its stern has.
           const [ly, lz] = leanOf(carrier)?.nose ?? [0, 0];
-          at = { key: b.key, part: p, x0: carrier.x0 + c.length_m, y: carrier.y + ly + ry, z: carrier.z + lz + rz, roll_deg: 0, built: b };
+          at = { key: b.key, part: p, x0: carrier.x0 + c.length_m - (b.sink_m ?? 0), y: carrier.y + ly + ry, z: carrier.z + lz + rz, roll_deg: 0, built: b };
         }
         else if (place === "behind") {
           const [ly, lz] = leanOf(carrier)?.stern ?? [0, 0];
@@ -339,7 +344,7 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette): { placed: Pla
         m = cf.m;
         const ry = b.ring_m ? b.ring_m * Math.sin(rad(b.clock_deg ?? 0)) : 0;
         const rz = b.ring_m ? b.ring_m * Math.cos(rad(b.clock_deg ?? 0)) : 0;
-        if (place === "front") c = off([Lc / 2 + L / 2, ry, rz]);
+        if (place === "front") c = off([Lc / 2 + L / 2 - (b.sink_m ?? 0), ry, rz]);
         else if (place === "behind") c = off([-Lc / 2 - L / 2, ry, rz]);
         else if (place === "bay") {
           c = cf.c;
@@ -527,7 +532,7 @@ function panelTable(q: PlacedPart, system: SystemKind, label: string): Piece[] {
 }
 
 /** A placed room as its pieces are laid out; one standing on another part has no legs. */
-export const roomAt = (q: PlacedPart): RoomAt => ({ key: q.key, shape: q.part.shape, x0: q.x0, y: q.y, z: q.z, turn_deg: q.built.turn_deg ?? 0, upper: q.built.on !== undefined && q.built.place === "front", ...(q.style ? { style: q.style } : {}), ...(q.built.cover_m ? { cover_m: q.built.cover_m } : {}) });
+export const roomAt = (q: PlacedPart): RoomAt => ({ key: q.key, shape: q.part.shape, x0: q.x0, y: q.y, z: q.z, turn_deg: q.built.turn_deg ?? 0, upper: q.built.on !== undefined && q.built.place === "front", ...(q.style ? { style: q.style } : {}), ...(q.built.cover_m ? { cover_m: q.built.cover_m } : {}), ...(q.built.rock ? { rock: q.built.rock } : {}) });
 
 export function buildPieces(placed: readonly PlacedPart[]): Piece[] {
   const out: Piece[] = [];

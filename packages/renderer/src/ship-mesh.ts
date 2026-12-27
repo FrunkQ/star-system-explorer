@@ -4,6 +4,7 @@
 // views pass 1, so they are plain metres, as the material library reads them), so panels are the same real size on a
 // 30 m courier and a 5 km torch. Pure data here; three.js only in
 // gpu-ship.ts.
+import { rockLength, rockMesh, type RockShape } from "./mined-rock.ts";
 import { ringPoints, type PortMark } from "./compound-layout.ts";
 import type { Piece, ShipLayout, SystemKind } from "./ship-design.ts";
 
@@ -144,9 +145,18 @@ function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: 
   }
 }
 
+/** Points round a rock for each side a round body gets. */
+const ROCK_FINE = 7;
+function rockBody(b: Builder, p: Piece, rock: RockShape, segments: number, panel: number): void {
+  const m = rockMesh(rock, ROCK_FINE * segments);
+  const [mid, k] = [(p.x0 + p.x1) / 2, (p.x1 - p.x0) / rockLength(rock)];
+  for (let i = 0; i < m.positions.length / 3; i++) b.i.push(b.vert(mid + k * m.positions[3 * i]!, p.y + m.positions[3 * i + 1]!, p.z + m.positions[3 * i + 2]!, m.normals[3 * i]!, m.normals[3 * i + 1]!, m.normals[3 * i + 2]!, m.uvs[2 * i]! / panel, m.uvs[2 * i + 1]! / panel));
+}
+
 /** A frustum about a line parallel to x through (y, z), radius r0 at x0 and r1 at x1, with flat ends. */
 function body(b: Builder, p: Piece, all: number, panel: number): void {
   const segments = p.band ? Math.min(all, p.band.round) : all;
+  if (p.rock) return rockBody(b, p, p.rock, segments, panel);
   if (p.prism) return prismBody(b, p, p.prism, panel);
   if (p.axis) return acrossBody(b, p, segments, panel);
   if (p.sides && p.sides >= 3) return flatSides(b, p.sides, p.x0, p.x1, p.r0, p.r1, 1, (t, u, w) => [t, p.y + u, p.z + w], (t, u, w) => [t, u, w], panel);

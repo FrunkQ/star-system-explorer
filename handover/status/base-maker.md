@@ -10,6 +10,7 @@ Owner thread: "Build a procedural base maker" (opened 25 Dec 2026).
 | BM4 gas stations in orbit, and bases afloat in the air of giants and thick-aired worlds | done; a True look owed | `packages/BM4-gas-stations.md` |
 | UR8 stations and ships seen in orbit in True, floating bases seen from the air of any world, named and lit | done; True photographs owed | `packages/UR8-stations-and-ships-in-place.md` |
 | BM3 mine pits and spoil tips dug with the dig records (DG1), made ground marked on the map | done; a True look owed | `packages/BM3-mines.md` |
+| BM5 a mined-out asteroid: the small bodies' own lump, a stepped pit cut in one end, lifts on trusses down it | done; a True look on the PC owed | `packages/BM5-mined-out-asteroid.md` |
 
 ## Queued
 

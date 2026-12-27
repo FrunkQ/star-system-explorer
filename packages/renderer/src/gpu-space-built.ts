@@ -106,7 +106,10 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     const own = lights([star, world, ...glow.map((x) => x.light)]);
     const lib = maker.library;
     const look = (f: Finish, paint: string | undefined) => {
-      if (f === "cells" || f === "window" || f === "dark") return lib.material(FINISH_MATERIAL[f]) ?? { id: FINISH_MATERIAL[f] };
+      if (f === "cells" || f === "window" || f === "dark" || f === "rock") {
+        const own = lib.material(FINISH_MATERIAL[f]) ?? { id: FINISH_MATERIAL[f] };
+        return f === "rock" ? paintedMaterial(lib, own, paint) : own;
+      }
       const s = skinMaterial(lib, `skin.${f}`, model.skin.surfaces[f] ?? model.skin.surfaces.hull, model.skin);
       return f === "hull" || f === "tanks" ? paintedMaterial(lib, s, paint) : s;
     };
@@ -114,7 +117,7 @@ export function createSpaceBuilt(renderer: WebGPURenderer, backend: "webgpu" | "
     const by = new Map<string, { f: Finish; paint: string | undefined; geoms: BufferGeometry[] }>();
     for (const q of model.placed)
       for (const p of partShapes(q, SEGMENTS)) {
-        const paint = p.finish === "hull" || p.finish === "tanks" ? model.paints[q.key] : undefined;
+        const paint = p.finish === "hull" || p.finish === "tanks" || p.finish === "rock" ? model.paints[q.key] : undefined;
         const k = `${p.finish}|${paint ?? ""}`;
         const had = by.get(k) ?? { f: p.finish, paint, geoms: [] };
         by.set(k, had);

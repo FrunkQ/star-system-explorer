@@ -756,6 +756,10 @@ def generic_parts():
     out[-1]["kind"] = "truss"
     out[-1]["figures"] = {}
     out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "src": "geometry"}
+    room("works-lift", "lifts down a pit", 6, 6, round_ends=2, opening="blind", roof="lift", height=30.0)
+    out[-1]["kind"] = "truss"
+    out[-1]["figures"] = {}
+    out[-1]["scale"] = {"law": "volume", "stretch": True, "widen": True, "src": "geometry"}
     # Not rooms anyone built: what a hideout grows round (Alex, 26 Dec 2026: "pirate/scavenger base").
     room("room-hulk", "wrecked ship to live in, 3 by 8 cells", 3, 8, opening="blind", roof="hulk")
     room("room-scrap", "scrap yard, 4 by 4 cells", 4, 4, opening="blind", roof="scrap")

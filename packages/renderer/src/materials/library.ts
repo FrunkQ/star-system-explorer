@@ -39,8 +39,8 @@ export interface SkinPanels {
   wear: number;
 }
 
-/** The builder's few finishes that are not a skin surface: solar cells, lit windows, dark openings. */
-export const FINISH_MATERIAL = { cells: "solar-cells", window: "window-lit", dark: "dark-opening" } as const;
+/** The builder's few finishes that are not a skin surface: solar cells, lit windows, dark openings, bare rock. */
+export const FINISH_MATERIAL = { cells: "solar-cells", window: "window-lit", dark: "dark-opening", rock: "asteroid" } as const;
 
 export class Library {
   private mats = new Map<string, Material>();

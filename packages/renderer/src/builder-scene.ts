@@ -180,7 +180,10 @@ function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: Par
   let maker = materialMaker(new Library(...packLooks), { backend, white: 2.4 / Math.PI });
   let looksKey = "";
   const finishMaterial = (f: Finish, paint: string | undefined): { m: LookMaterial; side: "front" | "double" } => {
-    if (f === "cells" || f === "window" || f === "dark") return { m: maker.library.material(FINISH_MATERIAL[f]) ?? { id: FINISH_MATERIAL[f] }, side: f === "window" ? "front" : "double" };
+    if (f === "cells" || f === "window" || f === "dark" || f === "rock") {
+      const own = maker.library.material(FINISH_MATERIAL[f]) ?? { id: FINISH_MATERIAL[f] };
+      return { m: f === "rock" ? paintedMaterial(maker.library, own, paint) : own, side: f === "window" ? "front" : "double" };
+    }
     const look = (f === "shield" ? skin.surfaces.shield : skin.surfaces[f]) ?? skin.surfaces.hull;
     const surface = skinMaterial(maker.library, `skin.${f}`, look, skin);
     return { m: f === "hull" || f === "tanks" ? paintedMaterial(maker.library, surface, paint) : surface, side: "double" };

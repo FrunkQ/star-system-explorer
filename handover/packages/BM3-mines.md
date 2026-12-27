@@ -30,4 +30,4 @@ Alex, 26 Dec: "solid - stirage and holes", "use teh dam and terraforming tools t
 - A base kept as a design in the Base yard keeps its buildings, not its pit.
 - The pit is not in the maker's small picture, only in words and in the floor plan.
 - No ramp down into the pit, and it is as deep on its first day as on its last.
-- A mined-out asteroid with trusses and lifts in its holes (Alex, 26 Dec, 18:28) is the next package: "Round an asteroid" still wraps a whole rock.
+- A mined-out asteroid with trusses and lifts: done next, in BM5 (`BM5-mined-out-asteroid.md`).

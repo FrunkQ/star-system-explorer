@@ -5,6 +5,7 @@
 import type { Part, RoomStyle, RoomTone } from "../../ui-contract/src/index.ts";
 import { hulkPieces, roomMasses, scrapPieces, sharesOf, type MassRoom } from "./room-masses.ts";
 import type { Piece, SystemKind } from "./ship-design.ts";
+import type { RockShape } from "./mined-rock.ts";
 import { isWorks, WORKS, worksPieces } from "./works-pieces.ts";
 
 type P2 = [number, number];
@@ -24,6 +25,8 @@ export interface RoomAt {
   /** The way it is built (missing: the plain prefab), and the soil heaped over it, m. */
   style?: RoomStyle;
   cover_m?: number;
+  /** A small asteroid: whose lump it is. */
+  rock?: RockShape;
 }
 
 // The look of a prefab, metres: authored for the picture (fudge register, JD3-rooms).
@@ -196,7 +199,7 @@ export function roomPieces(at: RoomAt, all: readonly RoomAt[], system: SystemKin
   // What its masses, or a wreck or a heap in its place, need of it.
   const massRoom = (foot: number): MassRoom => ({ key: at.key, shape: s, y: at.y, z: at.z, turn_deg: at.turn_deg, o: me.o, free: (i, t) => !joins[i]!.some((j) => t > j.from - NEAR && t < j.to + NEAR), door: doorOf(at), foot, own, toned });
   if (s.roof === "hulk" || s.roof === "scrap") return (s.roof === "hulk" ? hulkPieces : scrapPieces)({ key: at.key, shape: s, y: at.y, z: at.z, turn_deg: at.turn_deg, o: me.o, free: () => true, door: null, foot: at.x0, own, toned });
-  if (isWorks(s.roof)) return worksPieces({ key: at.key, shape: s, y: at.y, z: at.z, turn_deg: at.turn_deg, o: me.o, free: () => true, door: null, foot: at.x0, own, toned });
+  if (isWorks(s.roof)) return worksPieces({ ...(at.rock ? { rock: at.rock } : {}), key: at.key, shape: s, y: at.y, z: at.z, turn_deg: at.turn_deg, o: me.o, free: () => true, door: null, foot: at.x0, own, toned });
   let cutFrom: (P2 | null)[] = [];
   if (style?.corner) {
     const whole = me.o;
