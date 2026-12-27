@@ -75,6 +75,10 @@ test("a device measured quick keeps what it draws through a burst of slow frames
     quick(30);
   }
   assert.equal(g.level, 0);
+  // A spell just too short, then quick frames while the average is still high (the RTX 4070's landing).
+  run([...Array.from({ length: 21 }, (_, i) => 96 + 6 * i), 8, 6.7, 7.2, 7.7, 8]);
+  quick(30);
+  assert.equal(g.level, 0);
   // Without being measured quick, two long frames are enough: a press must not wait on them.
   const slow = new Governor(3, { budget_ms: 16.9 });
   [430, 480, 479].forEach((ms) => slow.sample(ms));

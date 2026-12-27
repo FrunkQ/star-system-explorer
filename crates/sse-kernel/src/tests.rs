@@ -3304,6 +3304,81 @@ fn sift_finds_story_hooks_with_their_evidence() {
     assert_eq!(bad["code"], "bad_sifter", "{bad}");
 }
 
+// A kept star is the one the look-ahead showed, whichever way it is kept, and its world has that star's light: the
+// written-back values were carried on from the measured date once more (the Sun at 10 billion years read 3.27 Suns
+// where the look-ahead showed 1.76). The composition is kept, so that it is one star throughout.
+#[test]
+fn a_kept_star_is_aged_once() {
+    let mut k = crate::Kernel::new();
+    let mut send = |v: serde_json::Value| -> serde_json::Value {
+        serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
+    };
+    let pack: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("packs/base-time/pack.json")).unwrap(),
+    )
+    .unwrap();
+    let save = include_str!("../../../tests/fixtures/v3/synthetic-sol.json");
+    // The star's light, radius and temperature, and its world's temperature, read at 10 billion years.
+    let mut kept = |accept: Option<&str>| {
+        send(serde_json::json!({"op": "load_stack", "packs": [pack]}));
+        send(serde_json::json!({"op": "open_universe", "id": "home", "seed": "home seed"}));
+        let a = send(serde_json::json!({"op": "adopt", "import_v3": save}));
+        let sys = a["systems"][0].clone();
+        let r = send(serde_json::json!({"op": "resolved_system", "system": sys}));
+        let (spec, star) = (&r["spec"], r["spec"]["star_address"].as_str().unwrap());
+        let la =
+            send(serde_json::json!({"op": "look_ahead", "system": spec, "target_myr": 10000.0}));
+        let last = la["snapshots"].as_array().unwrap().last().unwrap()["star"].clone();
+        let c = match accept {
+            Some(way) => send(
+                serde_json::json!({"op": "commit_look_ahead", "branch": la["branch"],
+                "accept": way, "composition": "keep", "move_now_myr": 10000.0, "write_back": true}),
+            ),
+            // The clock moved and nothing kept: the measured star, carried by its life line.
+            None => {
+                let years = (10000.0 - spec["age_myr"].as_f64().unwrap()) * 1.0e6;
+                let at_s = crate::clock::present_s() + years as i64 * sse_core::time::YEAR_S;
+                send(serde_json::json!({"op": "set_campaign_now", "at_s": at_s}))
+            }
+        };
+        assert_ne!(c["type"], "error", "{c}");
+        let after = send(serde_json::json!({"op": "resolved_system", "system": sys}));
+        assert!((after["spec"]["age_myr"].as_f64().unwrap() - 10000.0).abs() < 1e-3);
+        let num = |a: &str, f: &str| after["facts"][a][f].as_f64().unwrap_or(f64::NAN);
+        let world = spec["planets"][0]["address"].as_str().unwrap();
+        (
+            last,
+            [
+                num(star, "star.luminosity") / sse_core::sheet::L_SUN,
+                num(star, "body.radius") / sse_core::sheet::R_SUN,
+                num(star, "star.effective_temperature"),
+            ],
+            after["surfaces"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|x| x["address"] == world)
+                .and_then(|x| x["t_surface_now_k"].as_f64())
+                .unwrap(),
+        )
+    };
+    let (_, _, plain_k) = kept(None);
+    for way in ["campaign_now", "system_age"] {
+        let (shown, star, world_k) = kept(Some(way));
+        for (got, k) in star.iter().zip(["luminosity", "radius_rsun", "teff"]) {
+            let want = shown[k].as_f64().unwrap();
+            assert!(
+                (got / want - 1.0).abs() < 1e-3,
+                "{way} {k}: {got}, shown {want}"
+            );
+        }
+        assert!(
+            (world_k - plain_k).abs() < 5.0,
+            "{way}: its world at {world_k} K, {plain_k} K with only the clock moved"
+        );
+    }
+}
+
 /// One clock for the universe (top-level design 12.2 and 17.1): the two named
 /// ways to accept a look-ahead, and ageing one system with a reconstructed origin.
 #[test]
