@@ -198,8 +198,8 @@ fn haloes_turn_as_simulated_ones() {
     assert!((0.02..0.07).contains(&spins[7]), "{spins:?}");
 }
 
-/// AM2's first question, read by hand: how a galaxy's disc turns for its
-/// stars, beside those measured (Posti et al. 2018, doi:10.1051/0004-6361/201833091).
+/// AM2's scoreboard, read by hand: how a galaxy's disc turns for its stars,
+/// by its books and by its size, beside those measured (Posti et al. 2018, doi:10.1051/0004-6361/201833091).
 #[test]
 #[ignore]
 fn am2_report() {
@@ -251,7 +251,7 @@ fn am2_report() {
             "gas over stars",
             "log stars",
             "disc j / seen",
-            "today's j / seen",
+            "its size's j / seen",
             "halo j/RV",
             "hot j/RV",
             "gas j/RV",

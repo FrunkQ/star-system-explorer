@@ -172,11 +172,21 @@ pub struct Turning {
 }
 
 impl Turning {
-    /// How much the hot gas turns per mass (kpc km/s) at each date.
+    /// How much the hot gas turns per mass (kpc km/s) at each date, the way
+    /// the gas in the disc goes round: what cools at a slant settles into the
+    /// disc's plane, and the part of its turning across it cancels out.
     // plumbing: reads the rows.
     pub fn hot_turns(&self) -> Vec<(f64, f64)> {
         let msun = |r: &Row| r.pools[HOT][0].max(1) as f64 * crate::accounts::UNIT_MSUN;
-        let each = |r: &Row| turn_of(&r.pools[HOT]) * UNIT_TURN / msun(r);
+        let each = |r: &Row| {
+            let (hot, gas) = (&r.pools[HOT], &r.pools[GAS]);
+            let along: f64 = (1..4).map(|q| hot[q] as f64 * gas[q] as f64).sum();
+            let whole = match turn_of(gas) {
+                0.0 => turn_of(hot),
+                g => (along / g).max(0.0),
+            };
+            whole * UNIT_TURN / msun(r)
+        };
         self.rows.iter().map(|r| (r.t, each(r))).collect()
     }
 }
@@ -236,12 +246,14 @@ impl Ledger {
     // plumbing: writes a transfer.
     fn post(&mut self, t: f64, flow: &str, from: usize, to: usize, amounts: Held) {
         let had = self.held[from];
+        let turned = turn_of(&had);
         for (q, n) in amounts.into_iter().enumerate() {
             self.held[from][q] -= n;
             self.held[to][q] += n;
         }
-        if from == DISC && had[0] > 0 {
-            self.gross *= 1.0 - amounts[0] as f64 / had[0] as f64;
+        if from == DISC && turned > 0.0 {
+            // What leaves takes this share of the disc's turning.
+            self.gross *= 1.0 - (turn_of(&amounts) / turned).min(1.0);
         }
         if to == DISC {
             self.gross += turn_of(&amounts);

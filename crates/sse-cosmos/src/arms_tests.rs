@@ -292,35 +292,3 @@ fn raised_arms_are_as_strong_as_in_n_body_discs() {
         assert!((0.75..1.35).contains(&off), "S {s}: {off} of theirs");
     }
 }
-
-#[test]
-#[ignore]
-fn pick_report() {
-    let (c, w) = crate::g3_tests::world();
-    for s in [
-        "b", "a", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r",
-        "s", "t", "u", "v", "w", "x", "y", "z",
-    ] {
-        let g = crate::g3_tests::grid_seeded(&c, &w, 12.0, 12.0, 1.0, s)
-            .remove(0)
-            .1;
-        let d = crate::rings::evolve(
-            &g,
-            &Default::default(),
-            &Default::default(),
-            Seed::from_text("g3"),
-            &Address::universe("g3").unwrap(),
-        );
-        let a = now(&g, &d, EnvelopeParams::default());
-        println!(
-            "{s} disc {:.2} bulge {:.2} stars {:.1e} gas {:.1e} sfr {:.2} arms {} {:.2}",
-            g.now.disc_kpc,
-            g.now.bulge / g.now.stars,
-            g.now.stars,
-            g.now.gas,
-            g.now.sfr,
-            a.count,
-            a.contrast
-        );
-    }
-}
