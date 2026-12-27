@@ -64,13 +64,28 @@ pub const RINGS: u32 = 3;
 /// Samples per ring.
 pub const SPOKES: u32 = 8;
 
-/// Judge a landing site.
+/// Judge a landing site on the world's own ground.
 pub fn site(a: &Atlas, lat_deg: f64, lon_deg: f64, lim: &SiteLimits) -> SiteReport {
+    site_over(a, lat_deg, lon_deg, lim, &|_, h| h)
+}
+
+/// Judge a landing site on the ground as it stands: `over` gives the height
+/// at a direction from the world's own there (what was dug out or filled in).
+pub fn site_over(
+    a: &Atlas,
+    lat_deg: f64,
+    lon_deg: f64,
+    lim: &SiteLimits,
+    over: &dyn Fn([f64; 3], f64) -> f64,
+) -> SiteReport {
     let r = a.radius_m;
     let step = lim.site_radius_m / RINGS as f64;
     let level = a.level_for(step);
     let spacing = a.spacing_m(level);
-    let h_at = |x: f64, y: f64| a.height_at(offset(lat_deg, lon_deg, x, y, r), level);
+    let h_at = |x: f64, y: f64| {
+        let d = offset(lat_deg, lon_deg, x, y, r);
+        over(d, a.height_at(d, level))
+    };
     let mut pts = vec![(0.0, 0.0, h_at(0.0, 0.0))];
     for ring in 1..=RINGS {
         let rad = step * ring as f64;
@@ -114,7 +129,8 @@ pub fn site(a: &Atlas, lat_deg: f64, lon_deg: f64, lim: &SiteLimits) -> SiteRepo
     let liquid = a
         .layers()
         .and_then(|l| l.climate.liquid.clone())
-        .filter(|_| h0 < 0.0);
+        // A hole dug below the sea's level on dry land stays dry.
+        .filter(|_| h0 < 0.0 && a.height_at(from_lat_lon(lat_deg, lon_deg), level) < 0.0);
     let mut why = vec![format!(
         "read at atlas level {level} ({:.0} m samples) across {:.0} m",
         spacing, lim.site_radius_m

@@ -55,6 +55,7 @@ mod conventions;
 #[cfg(test)]
 mod conventions_tests;
 mod cosmos;
+mod dams;
 mod descent;
 mod dressing;
 #[cfg(test)]
