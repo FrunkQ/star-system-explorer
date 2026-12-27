@@ -101,6 +101,12 @@ export const GALAXY_SHAPES = {
    * cube root of its light. */
   cluster_span: 200,
   cluster_rd: 0.0045,
+  /** A cluster seen as its stars is as wide as real ones, kpc: half its light within 3 pc, and wider by its light to the
+   * 0.24 (Brown and Gnedin 2021, 6,097 young clusters in 31 galaxies). A round bell's width is that over 1.18; the
+   * middling one is twice as bright as the faintest. At the width above, which those still in their dust keep, the ones
+   * the eye passed stood on the picture as discs. */
+  cluster_kpc: 0.0025,
+  cluster_wider: 0.24,
   knot_rd: 0.0085,
   /** They come in families: this many to one, strewn this far about its middle (scale lengths). */
   family: 7,
@@ -153,8 +159,8 @@ export const GALAXY_CLOUDS: { gas: SplitLook; knot: SplitLook; veil: SplitLook; 
   gas: { children: 7, apart: 0.75, clumpy: 1, hues: 0.55, deepest: 5, from: 0.1 },
   /** The nebulae: small and bright, so they show what they are made of sooner. */
   knot: { children: 7, apart: 0.7, clumpy: 1, hues: 0.55, deepest: 4, from: 0.012 },
-  /** Clusters still in the cloud that made them light its dust: blue nebulae. */
-  veil: { children: 7, apart: 0.7, clumpy: 1, hues: 0.2, deepest: 4, from: 0.012 },
+  /** Clusters still in the cloud that made them light its dust: blue nebulae. Sooner than the gas: whole, each is a pale ball. */
+  veil: { children: 7, apart: 0.7, clumpy: 1, hues: 0.2, deepest: 4, from: 0.004 },
   /** Young clusters come apart into stars: hardly any of the spread is the children's own size. */
   cluster: { children: 7, apart: 0.975, clumpy: 1.3, hues: 0.1, deepest: 3, from: 0.0015 },
   dust: { children: 7, apart: 0.75, clumpy: 1, deepest: 5, from: 0.1 },
@@ -492,8 +498,10 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
   };
   const youngAll = children.reduce((a, ch) => a + (ch.part === "ring" ? Math.max(0, partIn(ch.young, band).out) : 0), 0) || 1;
   const line = opts.telescope ? TELESCOPE.line : 1;
+  /** Whether this one of the clusters is still in the dust it lights. */
+  const veiled = (i: number) => i % S.family < S.veiled;
   /** Many small sources sharing `whole`, placed by the light `from`, kept between two radii. */
-  const scatter = (from: readonly Emit[], whole: number, count: number, width_rd: number, inward: number, ring: number, salt: number, rgb: Emit["rgb"], r0: number, r1: number) => {
+  const scatter = (from: readonly Emit[], whole: number, count: number, width_rd: number, inward: number, ring: number, salt: number, rgb: Emit["rgb"], r0: number, r1: number, own: (i: number, l: number) => number | null = () => null) => {
     const n = Math.round(count);
     if (n < 1 || !(whole > 0)) {
       if (whole > 0) for (const e of from.slice()) out.push({ ...e, out: whole / from.length, rgb });
@@ -532,7 +540,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
       const r = Math.hypot(x, y) || 1e-6;
       const back = (Math.max(r0, Math.min(r1, r)) - inward) / r;
       const f = back > 0 ? back : 1;
-      const w = width_rd * rd * Math.cbrt(l[i]!);
+      const w = own(i, l[i]!) ?? width_rd * rd * Math.cbrt(l[i]!);
       const high = 2 * lot(i, 4) - 1;
       out.push({ x: x * f, y: y * f, z: e.z + S.young_kpc * Math.sign(high) * -Math.log(1 - 0.98 * Math.abs(high)), c: [w * w, w * w, w * w, 0, 0, 0], out: (whole * l[i]!) / sum, rgb });
     }
@@ -670,8 +678,8 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
         const rest = rgb.map((v, k) => (v - S.cluster_share * hot[k]!) / (1 - S.cluster_share)) as Emit["rgb"];
         for (const e of from) e.rgb = rest;
         const n = out.length;
-        scatter(from, S.cluster_share * total, (S.clusters / coarse ** 2) * (total / youngAll), S.cluster_rd, 0, ch.index, 51, hot, r0, r1);
-        for (let i = n; i < out.length; i++) out[i]!.soft = (i - n) % S.family < S.veiled ? "veil" : "cluster";
+        scatter(from, S.cluster_share * total, (S.clusters / coarse ** 2) * (total / youngAll), S.cluster_rd, 0, ch.index, 51, hot, r0, r1, (i, l) => (veiled(i) ? null : S.cluster_kpc * (l / 2) ** S.cluster_wider));
+        for (let i = n; i < out.length; i++) out[i]!.soft = veiled(i - n) ? "veil" : "cluster";
       }
       // The ring's gas glow (the kernel's hydrogen lines from its young stars' ionising light, one line glow block)
       // lies where its young light lies: most in small separate knots just inside the crest, the rest spread as the

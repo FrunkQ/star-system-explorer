@@ -75,3 +75,29 @@ the most. The stars and the system's sky now also stay together through their wh
 **The last picture is the card's own (same day).** A journey aimed at its world's middle and then handed over to the kept view,
 which may look elsewhere (a world framed with its star) and through another lens, so the last picture jumped. On the last
 screen the pose now goes over to the card's look and lens on the way (`endingOn` in `journey-play.ts`).
+
+## What the film's trial take showed (third pull request)
+
+- **Gas that went out in one picture** (18.03 s). `near-volumes.ts` left a cloud out as soon as its middle passed behind the
+  eye, though it still covered half the picture. A cloud beside the eye now hands its light over to the fog as its middle
+  draws level, and the fog counts only what lies ahead. The new test fails on the old rule.
+- **Nebulae like little balls.** Regions of a degree or less were drawn as round spots or round shells. What a young
+  cluster lights is drawn as a cloud longer one way, thick to one side and open on the other (`swept` in `sky-dome.ts`,
+  decoration from the region's seed), within the kernel's radius and with its light kept whole.
+  Before and after: project files `sse4/handover-screens/GZ7-screens/nebulae-round-and-swept.png` (round left, swept right;
+  a long exposure above, the plain camera on an even band below).
+- **Two stars where there is one** (26.0 to 27.6 s, found on the PC in the merged code). The system's screen went over to the
+  kept view's look while the stars were still fading over it. It now waits until it is seen on its own (`aloneFrom`).
+- **Black for about 2.5 s before the system** (23.3 to 26 s, middle of the picture 0 of 255). The star flown to shortens the
+  exposure until the gas is gone, and the system's screen then brings its band at an exposure of its own. The gas now stops
+  at a faint wash about as bright as that band (`wayGasScale`).
+- **"A hidden system is not named" failed now and then** (Kestrel pointed at on the PC). Not a leak: the test read the
+  campaign's date as a plain number, up to about half a minute out at the universe's present, so "GM only" could start
+  just after the date the zoom asks at. `kernelAsk` now sends dates as bigints and gives them back exact when asked.
+- **Hidden on the way.** The names were asked for once, when the stars were ready. They are asked for again at every change
+  to the campaign, and a failed answer names nothing.
+- **Large soft discs in among the stars.** An on and off test on the PC put the blue ones down to the young star clusters.
+  They were 12 pc wide and up to 70, where real ones have half their light within about 3 pc (Brown and Gnedin 2021), so
+  they stood as discs and used up the near clouds' budget. They are now as wide as measured, and the budget goes to the
+  gas. The pale ones were clusters still in their dust, which now break up into nebulae sooner (0.004 of their distance).
+  Before and after, drawn in software: `star-clusters-before-after.png` in the package's screens.
