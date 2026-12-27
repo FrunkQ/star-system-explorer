@@ -20,7 +20,7 @@ const near = (a: readonly number[], b: readonly number[], e = 1e-6) => assert.ok
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 const carrier = model("fan.mothership-ships.metamorphosis");
-const drop = model("kittiwake");
+const drop = model("sse.starship-parts.dunlin");
 const [blip, mary] = [model("fan.hail-mary.blip-a"), model("fan.hail-mary.hail-mary")];
 
 /** Where a place on the held build is, from the carrier's stern. */
