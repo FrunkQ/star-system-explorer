@@ -16,8 +16,8 @@ crate (`crates/sse-weather`) held 106 laws in Rust that nobody could see or edit
 - **One shared set of map sums**: `sse_core::sphere`, `Draws::poisson` and `Draws::direction` (written by the surface
   thread) replace the crate's own copies.
 - **What starts the engine**: weather's row in `sse_physics::starts::ENGINES`.
-- Four functions are marked plumbing: finding the jets' cores, a storm's track points, the path solver's step control, and
-  a 2 by 2 map's stretch.
+- **What stays Rust as plumbing**: 38 marks (geometry, draws, noise, searches, solvers' steps, tracks along a wind), each
+  file's count and reason in `rust-laws.txt`. The ledger goes from 866 laws to 760.
 
 ## Goldens
 
@@ -61,4 +61,8 @@ of answers are the same bytes. A tile is 48 by 48 cells.
 | Jupiter's cloud carried back | 4,243 | 3,929 |
 
 The machine was busy, so differences under about a tenth are noise. Venus is quicker because its cloud deck is worked out
-once a call, not once a cell. The kernel is 23.83 MB, was 23.76 MB.
+once a call, not once a cell.
+
+Measured again on 27 Dec with formation's faster formula runner in both (main 8993f697 against main with this): the same
+reads take 9,723 ms before and 8,806 ms after, all 160 pairs of answers are the same bytes, and no read is slower beyond the
+noise. The kernel is 22.90 MiB, was 22.84 MiB.
