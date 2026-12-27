@@ -95,9 +95,12 @@ export interface Track {
 export function shipsFrom(r: Json): ShipsAt {
   const o = (r ?? {}) as Record<string, unknown>;
   const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+  const names = new Map(list<ShipNow>(o.ships).map((s) => [s.construct, s.name]));
+  // The kernel's words name a carrier by its address; here it is called what it is called.
+  const said = (s: ShipNow): ShipNow => (s.held && names.get(s.held.on) ? { ...s, words: s.words.replaceAll(s.held.on, names.get(s.held.on)!) } : s);
   return {
     at_s: Number(o.at_s ?? 0),
-    ships: list<ShipNow>(o.ships).filter((s) => Array.isArray(s.r_m) && s.r_m.length === 3 && s.r_m.every((x) => Number.isFinite(x))),
+    ships: list<ShipNow>(o.ships).filter((s) => Array.isArray(s.r_m) && s.r_m.length === 3 && s.r_m.every((x) => Number.isFinite(x))).map(said),
     elsewhere: list(o.elsewhere),
     gathered: list<ShipsGathered>(o.gathered),
     held_elsewhere: Number(o.held_elsewhere ?? 0),

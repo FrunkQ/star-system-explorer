@@ -3,6 +3,7 @@
 // A drop ship and its carrier are put in orbit of Jupiter. From its card the drop ship is attached at the carrier's
 // airlock by its back, reads as held, and is let go; Explore offers no press; a heading is told and kept. In True (a real
 // GPU) the two are seen joined, then parting.
+import "./chart-first.mjs";
 import assert from "node:assert/strict";
 import { desk as chooseDesk, go, more } from "./nav.mjs";
 import { TRUE } from "./true.mjs";
@@ -17,7 +18,7 @@ try {
   const browser = await chromium.launch();
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 })).newPage();
   const errors = collectErrors(page);
-  await startAt(page, server.base, TRUE ? undefined : "chart");
+  await startAt(page, server.base);
   await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
   await go(page, "system");
   await more(page, "Start sheet");
@@ -58,6 +59,7 @@ try {
   await row.locator("[data-attach]").click();
   await row.locator("[data-detach]").waitFor({ timeout: 30000 }).catch(async () => assert.fail(await row.innerText()));
   assert.match(await row.innerText(), /Attached to\s+Long Haul/);
+  assert.match(await page.locator("[data-ship-card] .prose").first().innerText(), /Held clear outside Long Haul\./);
   await shot(page, "2-attached");
   step("attached at the airlock");
 
