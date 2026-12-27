@@ -367,6 +367,13 @@
   const beside = $derived(visited ? besideOf(visited, crafts) : null);
   const visitAt = $derived<Vec3 | null>(beside ? [beside.at_m[0] * perM, beside.at_m[1] * perM, beside.at_m[2] * perM] : null);
   const visitR = $derived(beside ? beside.reach_m * perM : 0);
+  // Two on a line that is let out (AT2): the camera draws back with them, so both stay as they were in the frame.
+  let framed: { id: string; r: number } | null = null;
+  $effect(() => {
+    const now = visited && visitR > 0 ? { id: visited.id, r: visitR } : null;
+    if (now && framed?.id === now.id && Math.abs(now.r / framed.r - 1) > 1e-6) dist = untrack(() => dist) * (now.r / framed.r);
+    framed = now;
+  });
   const pivot = $derived<Vec3>(visitAt ? [visitAt[0] + pan[0], visitAt[1] + pan[1], visitAt[2]] : [pan[0], pan[1], 0]);
   const FOV_NARROW = fovOfMm(ZOOM_MM_MAX);
   const FOV_WIDE = fovOfMm(ZOOM_MM_MIN);

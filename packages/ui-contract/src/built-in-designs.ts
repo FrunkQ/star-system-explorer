@@ -43,25 +43,6 @@ export function readShipsFile(): Promise<Record<string, unknown> | null> {
     .catch(() => ((ships = null), null)));
 }
 
-const TECH_PACK = "packs/base-tech.json";
-let tech: Promise<Cable[]> | null = null;
-/** What a line can be made of: the tech ladder's materials that say their strength for their weight. */
-export interface Cable {
-  id: string;
-  name: string;
-  /** Strength over density, J/kg. */
-  strength_j_kg: number;
-  /** False: not made in useful lengths yet. */
-  built: boolean;
-}
-export function readCables(): Promise<Cable[]> {
-  if (typeof document === "undefined") return Promise.resolve([]);
-  return (tech ??= fetch(new URL(TECH_PACK, document.baseURI))
-    .then((r) => r.json())
-    .then((q: { provides: { other: { tech: { advances?: { id: string; name: string; mark?: string; sets?: Record<string, number> }[] } } } }) => (q.provides.other.tech.advances ?? []).flatMap((a) => (a.sets?.strength_for_weight ? [{ id: a.id, name: a.name, strength_j_kg: a.sets.strength_for_weight, built: a.mark === "built" }] : [])))
-    .catch(() => ((tech = null), [])));
-}
-
 /** The parts pack's palette and designs; null where the page cannot read it (no page, or offline before it was kept). */
 export function readPartsFile(): Promise<PartsFile | null> {
   if (typeof document === "undefined") return Promise.resolve(null);

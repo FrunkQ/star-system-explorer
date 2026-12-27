@@ -5,7 +5,7 @@
   would part is said, never refused. With both at nothing it is the plain mount it was.
 -->
 <script lang="ts">
-  import { readCables, sayNumber, sayText, sincePresent, type Cable, type ShipNow, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { sayNumber, sayText, sincePresent, type ShipNow, type ViewSession } from "../../../ui-contract/src/index.ts";
   import { dockPlaces, lineEnd, usualPlace, type BuildRecipe, type SpaceModel } from "../../../renderer/src/index.ts";
 
   let {
@@ -31,8 +31,13 @@
   const line = $derived(held.held?.line);
   const f = $derived(line?.figures);
   const id = $props.id();
-  let cables = $state.raw<Cable[]>([]);
-  void readCables().then((c) => (cables = c));
+  /** What a line can be made of: the tech ladder's materials that say their strength for their weight, J/kg. */
+  interface Advance { id: string; name: string; mark?: string; sets?: Record<string, number> }
+  let cables = $state.raw<{ id: string; name: string; strength_j_kg: number; mark: string }[]>([]);
+  $effect(() => {
+    if (!writes) return;
+    void session.settings(["tech"]).then((r) => (cables = ((r.tech as { advances?: Advance[] } | undefined)?.advances ?? []).flatMap((a) => (a.sets?.strength_for_weight ? [{ id: a.id, name: a.name, strength_j_kg: a.sets.strength_for_weight, mark: a.mark === "built" ? "" : a.mark === "not yet built" ? " (not yet made)" : ` (${a.mark ?? "unsourced"})` }] : []))));
+  });
   let out_m = $state(100);
   let out_min = $state(10);
   let rpm = $state(1);
@@ -84,25 +89,25 @@
 
 {#if f && (f.line_m > 0 || f.rpm > 0 || (line?.to.left_s ?? 0) > 0)}
   <p data-line-now={f.line_m} data-line-rpm={f.rpm} data-line-share={share}>
-    {sayText(f.line_m, "length", { class: "ship" })} of line out{#if f.rpm > 0}, turning {sayNumber(f.rpm, 3)} times a minute. {sayText(f.held_m_s2, "gravity")} is felt aboard {held.name} and {sayText(f.on_m_s2, "gravity")} aboard {on?.name ?? "its carrier"}. The line carries {sayText(share, "share")} of what it can hold{/if}.
+    {sayText(f.line_m, "length", { class: "construct" })} of line out{#if f.rpm > 0}, turning {sayNumber(f.rpm, 3)} times a minute. {sayText(f.held_m_s2, "gravity")} is felt aboard {held.name} and {sayText(f.on_m_s2, "gravity")} aboard {on?.name ?? "its carrier"}. The line carries {sayText(share, "share", { class: "construct", what: "load" })} of what it can hold{/if}.
     {#if (line?.to.left_s ?? 0) > 0}<span class="muted">Changing for another {sayText(line!.to.left_s, "time")}.</span>{/if}
   </p>
 {/if}
 {#if writes && on && !on.held}
   <p>
     <label for="{id}-out" class="lbl">Line out</label><input id="{id}-out" type="number" min="0" step="any" bind:value={out_m} data-line-out /> m
-    <label for="{id}-out-min" class="lbl">over</label><input id="{id}-out-min" type="number" min="0" step="any" bind:value={out_min} data-line-out-min /> min
+    <span><label for="{id}-out-min" class="lbl">over</label> <input id="{id}-out-min" type="number" min="0" step="any" bind:value={out_min} data-line-out-min /> min</span>
     <button type="button" disabled={busy || !(out_m >= 0)} onclick={() => tell({ let_out_m: out_m }, out_min)} data-line-go>{f && out_m < f.line_m ? "Take in" : "Let out"}</button>
   </p>
   <p>
     <label for="{id}-rpm" class="lbl">Turns a minute</label><input id="{id}-rpm" type="number" min="0" step="any" bind:value={rpm} data-line-turns />
-    <label for="{id}-rpm-min" class="lbl">over</label><input id="{id}-rpm-min" type="number" min="0" step="any" bind:value={rpm_min} data-line-turns-min /> min
+    <span><label for="{id}-rpm-min" class="lbl">over</label> <input id="{id}-rpm-min" type="number" min="0" step="any" bind:value={rpm_min} data-line-turns-min /> min</span>
     <button type="button" disabled={busy || !(rpm >= 0)} onclick={() => tell({ rpm }, rpm_min)} data-line-turn>{rpm === 0 ? "Stop the turn" : "Turn together"}</button>
   </p>
   <p>
     <label for="{id}-made" class="lbl">Line of</label>
-    <select id="{id}-made" bind:value={made} data-line-made>{#each cables as c (c.id)}<option value={c.id}>{c.name}{c.built ? "" : " (not yet made)"}</option>{/each}</select>
-    <input type="number" min="0.001" step="any" bind:value={kg_m} aria-label="Weight of a metre of line, kg" data-line-kg /> kg a metre
+    <select id="{id}-made" bind:value={made} data-line-made>{#each cables as c (c.id)}<option value={c.id}>{c.name}{c.mark}</option>{/each}</select>
+    <span><input type="number" min="0.001" step="any" bind:value={kg_m} aria-label="Weight of a metre of line, kg" data-line-kg /> kg a metre</span>
   </p>
 {/if}
 {#if note}<p class="muted" aria-live="polite" data-line-note>{note}</p>{/if}
@@ -110,6 +115,8 @@
 <style>
   p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   p[data-line-now] { display: block; }
+  p span { white-space: nowrap; }
+  p[data-line-now] span { white-space: normal; }
   .lbl { color: var(--sse-ink-muted); }
   .muted { color: var(--sse-ink-muted); font-size: 12px; }
   input, select { font: inherit; font-size: 13px; color: inherit; background: var(--sse-paper, transparent); border: 1px solid var(--sse-rule); border-radius: 6px; padding: 4px 6px; max-width: 100%; }

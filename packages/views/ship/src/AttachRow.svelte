@@ -102,9 +102,15 @@
       if (r.ok) to = "";
       return r.ok ? null : r.message;
     });
+  /** How hard its springs push it off, m/s; nothing typed is the settings' own. */
+  let push = $state<number | null>(null);
+  let usual = $state<number | null>(null);
+  $effect(() => {
+    if (writes && (ship.held || carries.length)) void session.settings(["nav"]).then((r) => (usual = (r.nav as { mounts?: { push_m_s?: number } } | undefined)?.mounts?.push_m_s ?? null));
+  });
   const detach = (address: string) =>
     write(async (now) => {
-      const r = await session.detachCraft({ address, system, at_s: Number(sincePresent(now)) });
+      const r = await session.detachCraft({ address, ...(push !== null && push >= 0 ? { push_m_s: push } : {}), system, at_s: Number(sincePresent(now)) });
       return r.ok ? null : r.message;
     });
 
@@ -157,6 +163,11 @@
       <p><span class="lbl">Holds</span> <b>{c.name || c.construct}</b>{#if writes} <button type="button" disabled={busy} onclick={() => detach(c.construct)} data-detach={c.construct}>Detach</button>{/if}</p>
       {#if !ship.held}<LineRow {session} {system} held={c} on={ship} {builds} recipeOf={(m) => models.recipeOf(m)} {writes} />{/if}
     {/each}
+    {#if writes && [ship, ...carries].some((s) => s.held && !((s.held.line?.figures.line_m ?? 0) > 0))}
+      <details><summary>Push on letting go</summary>
+        <p><label><input type="number" min="0" step="any" bind:value={push} placeholder={usual === null ? "" : String(usual)} aria-label="Push on letting go, metres a second" data-detach-push /> metres a second</label></p>
+      </details>
+    {/if}
     {#if note}<p class="muted" aria-live="polite" data-attach-note>{note}</p>{/if}
   </section>
 {/if}
@@ -167,7 +178,9 @@
   label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
   .lbl { color: var(--sse-ink-muted); }
   .muted { color: var(--sse-ink-muted); font-size: 12px; }
-  select { font: inherit; font-size: 13px; color: inherit; background: var(--sse-paper, transparent); border: 1px solid var(--sse-rule); border-radius: 6px; padding: 4px 6px; max-width: 100%; }
+  summary { color: var(--sse-ink-muted); font-size: 12px; cursor: pointer; }
+  input { width: 64px; }
+  select, input { font: inherit; font-size: 13px; color: inherit; background: var(--sse-paper, transparent); border: 1px solid var(--sse-rule); border-radius: 6px; padding: 4px 6px; max-width: 100%; }
   button { font: inherit; font-size: 13px; color: inherit; background: none; border: 1px solid var(--sse-rule); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--sse-accent); }
   button:disabled { opacity: 0.5; }

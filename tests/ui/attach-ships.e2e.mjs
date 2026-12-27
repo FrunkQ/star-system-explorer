@@ -80,6 +80,10 @@ try {
     await shot(page, "3-joined-true");
   }
 
+  await row.locator("summary").filter({ hasText: "Push on letting go" }).click();
+  assert.equal(await row.locator("[data-detach-push]").getAttribute("placeholder"), "0.5", "what the settings push at is said");
+  await row.locator("[data-detach-push]").fill("0.2");
+
   // AT2: the line let out and the two turning on it, told as already done so the figures can be read at once.
   const line = row.locator("[data-line-now]");
   await row.locator("[data-line-out]").fill("100");
@@ -105,6 +109,7 @@ try {
   assert.ok(Number(await line.getAttribute("data-line-rpm")) < 0.75, `slower on a longer line: ${await line.innerText()}`);
   step("more line, a slower turn");
 
+  assert.equal(await row.locator("[data-detach-push]").count(), 0, "nothing to push on with line out");
   await row.locator("[data-detach]").click();
   await row.locator("[data-attach-to]").waitFor({ timeout: 30000 }).catch(async () => assert.fail(await row.innerText()));
   assert.equal(await row.locator("[data-heading]").inputValue(), "own", "it keeps the way it was turned");
