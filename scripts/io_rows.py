@@ -17,7 +17,7 @@ U = "unverified"
 E = "authored"  # a documented stand-in (docs/fudges.md)
 
 SOURCES = {
-    "schmitt1994": ("Schmitt, B., de Bergh, C., Lellouch, E., Maillard, J.-P., Barbe, A. and Doute, S. 1994, Icarus 111, 79: identification of three absorption bands in the 2-um spectrum of Io; optical constants of SO2 crystal at 125 K in SSHADE/GhoSST, doi 10.26302/SSHADE/EXPERIMENT_BS_20130124_002, whose real part is held at the visible value n = 1.50", "10.1006/icar.1994.1134", "https://sshade.eu/data/SPECTRUM_BS_20130124_002", U),
+    "schmitt1994": ("Schmitt, B., de Bergh, C., Lellouch, E., Maillard, J.-P., Barbe, A. and Doute, S. 1994, Icarus 111, 79: identification of three absorption bands in the 2-um spectrum of Io; optical constants of SO2 crystal at 125 K in SSHADE/GhoSST, doi 10.26302/SSHADE/EXPERIMENT_BS_20130124_002, whose real part is held at the visible value n = 1.50", "10.1006/icar.1994.1135", "https://sshade.eu/data/SPECTRUM_BS_20130124_002", U),
     "carlson2007-io": ("Carlson, R. W., Kargel, J. S., Doute, S., Soderblom, L. A. and Dalton, J. B. 2007, Io's surface composition, in Io after Galileo, ed. R. M. C. Lopes and J. R. Spencer, Springer-Praxis, ch. 9: section 9.2.2 (sulphur allotropes S3 at 400 nm, S4 near 530 nm, after Meyer et al. 1972) and 9.2.3 (SO2 frost's sharp edge at 330 nm, minimum near 280 nm, weak band at 350 nm)", None, "https://lasp.colorado.edu/mop/files/2018/07/Chapter-9.pdf", U),
     "spencer2000": ("Spencer, J. R., Jessup, K. L., McGrath, M. A., Ballester, G. E. and Yelle, R. 2000, Science 288, 1208: discovery of gaseous S2 in Io's Pele plume", "10.1126/science.288.5469.1208", None, U),
 }

@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| FW1-flood-ground: the ground's roughness, trunks' share of the ground and width in block `sse.surface.flood_speed` | One roughness for every flooded valley (0.5 m), and one kind of wood: trunks 0.2 m across covering 0.3% of the ground, thinned by how much of the sky the trees close | Nothing on the ground says how rough a flooded slope is, and the plants drawn are a picture, not a count of trunks | The ground's own rocks and the living cover's own trunks, read where the flood runs | Open |

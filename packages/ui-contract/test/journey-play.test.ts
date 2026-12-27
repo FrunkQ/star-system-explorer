@@ -3,11 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { journeyAt, journeyPlan, type JourneyPlan } from "../src/journey.ts";
-import { ARRIVES_M, arrival, homeInCube, journeyPose, journeyStep, journeySteps, nearbyAim, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
+import { ARRIVES_M, arrival, endingOn, homeInCube, journeyPose, journeyStep, journeySteps, nearbyAim, readyHold, webEye, widthLine, JOURNEY_STEP_MAX_S, SEAM_HOLD_S } from "../src/journey-play.ts";
 import { checkPose } from "../src/pose.ts";
 import { projectNearby } from "../src/galaxies-nearby.ts";
 import { constant } from "../src/sheet.ts";
-import type { Vec3 } from "../src/pose.ts";
+import type { Pose, Vec3 } from "../src/pose.ts";
 
 const MPC = 1e6 * constant("pc");
 const webToCluster = (): JourneyPlan => {
@@ -235,4 +235,29 @@ test("our galaxy comes in as a point among its neighbours and only grows: it is 
   assert.ok(r.ok);
   const seam = r.plan.seams.at(-1)!;
   assert.equal(arrival(journeyAt(r.plan, seam.fade[0] - 0.5).width_m), 1);
+});
+
+test("the last picture of a zoom is the card's own: its lens and where it looks come in on the way (27 Dec 2026)", () => {
+  // Seen from beside a world, looking past it at its star, through a longer lens than the journey's.
+  const l = Math.hypot(0.9, 0.3, 0.1);
+  const card: Pose = { about: "w", eye_dir: [0.6, 0, 0.8], eye_m: 4e8, up: [0, 0, 1], fov_deg: 20, exposure: { mode: "eye", ev: 0 }, keep: [0, 0, 1, 1], look: { dir: [-0.9 / l, 0.3 / l, -0.1 / l] } };
+  const end = 2 * card.eye_m * Math.tan((card.fov_deg * Math.PI) / 360);
+  const at = (width_m: number) => endingOn(journeyPose({ width_m, eye_dir: card.eye_dir, up: [-0.8, 0, 0.6] }, { about: "w", fov_deg: 45 }), card, width_m, 100 * end);
+  const last = at(end);
+  assert.ok(Math.abs(last.eye_m / card.eye_m - 1) < 1e-9);
+  assert.ok(Math.abs(last.fov_deg - 20) < 1e-9);
+  const dir = (p: Pose): Vec3 => (p.look && "dir" in p.look ? p.look.dir : [-p.eye_dir[0], -p.eye_dir[1], -p.eye_dir[2]]);
+  assert.ok(dir(last).every((x, k) => Math.abs(x - dir(card)[k]!) < 1e-9), "looking where the card looks");
+  // It starts at the world's middle, moves evenly, and stays level.
+  let before = dir(at(100 * end));
+  assert.ok(before.every((x, k) => Math.abs(x + card.eye_dir[k]!) < 1e-9));
+  for (let i = 1; i <= 60; i++) {
+    const p = at(end * 100 ** (1 - i / 60));
+    const d = dir(p);
+    const step = Math.acos(Math.min(1, d[0] * before[0] + d[1] * before[1] + d[2] * before[2]));
+    assert.ok(step < 0.05, `no jump at ${i}: ${step}`);
+    assert.ok(Math.abs(p.up[0] * d[1] - p.up[1] * d[0]) < 1e-9 && p.up[2] > 0, "level");
+    before = d;
+  }
+  assert.deepEqual(endingOn(last, { ...card, about: "other" }, end, end), last, "another frame's card is left alone");
 });

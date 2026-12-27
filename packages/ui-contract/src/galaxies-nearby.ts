@@ -2,6 +2,7 @@
 // as the sky sees them (`sky_from_here` with galaxies and no stars: `galaxies_seen` and `satellites_seen`), and lays
 // them out in space around our galaxy. Each galaxy's place is its direction from home times its distance, so this
 // view and the night sky agree. Nothing is invented: a galaxy has the type, size, tilt and colour the kernel gave it.
+import { skyToGalaxy, turnBy } from "./sky-axes.ts";
 import { starColour, tempFromBV } from "./compare.ts";
 import type { Json } from "./json.ts";
 
@@ -15,6 +16,7 @@ export interface NearGalaxy {
   sfr_msun_yr: number;
   distance_mpc: number;
   /** Unit vector from home in the sky's galactic frame (x toward our galaxy's centre, z out of its plane). */
+  /** Which way it lies, along our galaxy's own axes, as the paths and the web are. */
   dir: [number, number, number];
   half_light_kpc: number;
   axis_ratio: number;
@@ -105,9 +107,12 @@ export function readNearby(sky: Json): NearbyRead | null {
   const walk = (s!.galaxy_walk ?? {}) as Record<string, unknown>;
   const sats = (walk.satellites ?? {}) as Record<string, unknown>;
   const remains = Object.values((sats.remains ?? {}) as Record<string, unknown>).reduce<number>((a, v) => a + (num(v) ?? 0), 0);
+  const at = vec((s!.observer as { xyz_pc?: unknown } | undefined)?.xyz_pc);
+  const here = at && skyToGalaxy(at);
   const galaxies: NearGalaxy[] = [];
   for (const g of list) {
-    const dir = vec(g.dir);
+    const seen = vec(g.dir);
+    const dir = seen && here ? turnBy(here, seen) : seen;
     const d = num(g.distance_mpc);
     if (!dir || d === null || typeof g.address !== "string") continue;
     const colour = Array.isArray(g.colours) ? (g.colours as { name?: string; value?: number }[]).find((c) => c.name === "B-V") : undefined;

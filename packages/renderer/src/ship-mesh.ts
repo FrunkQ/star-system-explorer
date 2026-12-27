@@ -133,13 +133,15 @@ function prismBody(b: Builder, p: Piece, o: NonNullable<Piece["prism"]>, panel: 
     const [d, e] = [at(p.x1, o.head[i]!), at(p.x1, o.head[(i + 1) % n]!)];
     const [m0, m1] = [between(walls[i]!, walls[(i + n - 1) % n]!), between(walls[i]!, walls[(i + 1) % n]!)];
     const wide = Math.hypot(c[1] - a[1], c[2] - a[2]);
-    const vert = (q: [number, number, number], m: readonly number[], u: number, v: number) => b.vert(q[0], q[1], q[2], m[0]!, m[1]!, m[2]!, u / panel, v / panel);
-    const v = [vert(a, m0, 0, run), vert(c, m1, 0, run + wide), vert(e, m1, p.x1 - p.x0, run + wide), vert(d, m0, p.x1 - p.x0, run)];
+    const k = (i + 1) % n;
+    const vert = (q: [number, number, number], u: number, v: number, m: readonly number[]) => b.vert(q[0], q[1], q[2], m[0]!, m[1]!, m[2]!, u / panel, v / panel);
+    const v = [vert(a, 0, run, o.skin?.foot[i] ?? m0), vert(c, 0, run + wide, o.skin?.foot[k] ?? m1), vert(e, p.x1 - p.x0, run + wide, o.skin?.head[k] ?? m1), vert(d, p.x1 - p.x0, run, o.skin?.head[i] ?? m0)];
     b.i.push(v[0]!, v[1]!, v[2]!, v[0]!, v[2]!, v[3]!);
     run += wide;
   }
   for (const [x, ring, nx] of [[p.x0, o.foot, -1], [p.x1, o.head, 1]] as const) {
-    if (p.band && !(nx < 0 ? p.band.lid0 : p.band.lid1)) continue;
+    const ends = p.band ?? o.skin;
+    if (ends && !(nx < 0 ? ends.lid0 : ends.lid1)) continue;
     const v = ring.map((q) => b.vert(x, p.y + q[0], p.z + q[1], nx, 0, 0, q[0] / panel, q[1] / panel));
     for (let i = 1; i < n - 1; i++) nx > 0 ? b.i.push(v[0]!, v[i]!, v[i + 1]!) : b.i.push(v[0]!, v[i + 1]!, v[i]!);
   }

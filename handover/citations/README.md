@@ -112,6 +112,9 @@ Consensus plan reached 100% of its month. **The plan resets on 1 December 2026: 
 
 ### The papers Consensus cannot check (the "not found" rows)
 
+State on 27 Dec 2026: nothing is unchecked. What is left is reading, not looking up: papers whose note says "the figure (...) was
+not seen", and books that need a page. New papers added by builders arrive as `unchecked` as before.
+
 Most "not found" rows exist and match, but are books, reports, standards or data notes that Consensus does not
 index, or the number sits in a paywalled text. Do not spend Consensus on them again. Route instead:
 
@@ -142,20 +145,35 @@ Claude on that account cannot reach Consensus, so Alex carries the batches.
    places and the track table in `handover/START-HERE.md`). The run-through never edits another thread's pack.
 4. The next batch: `python3 scripts/citations.py --batches /mnt/project-files/sse4/citations --start <N+1>`.
 
-## Daily round: on the new account (from 25 Nov 2026)
+## Daily round: on the new account (Science tools first since 26 Dec 2026)
 
-There Claude reaches Consensus itself, so one thread (or a daily scheduled task) runs the whole round:
+Alex, 26 Dec 2026: "do science tools locally and concencus as backup". A daily scheduled task runs the round, 20
+papers a day.
 
-1. `python3 scripts/citations.py --batches <a scratch folder> --start <N>` writes the next 30 unchecked papers.
-2. For each paper in the batch, search Consensus (title words, authors and year, or the DOI), read the abstract or
-   text, and write one reply line exactly as the batch asks: `key | status | full citation found | key figure | note`.
-   Do not guess; "abstract only" goes in the note. Save the lines as `results-NN.md` (project files if the account
-   has them, otherwise the scratch folder; the scores themselves land in `papers/`).
-3. Score, update, pull request and raise the wrong ones exactly as steps 2 and 3 above.
-4. About thirty papers a day keeps inside the Consensus budget; 1,465 papers is about seven weeks. Tiers 1 and 2 are
-   done in the first week.
+1. `python3 scripts/citations.py --add`, then `--batches <a scratch folder> --start <N> --size 20`.
+2. Take each paper down this list and stop as soon as its claim is settled:
 
-If Consensus cannot be reached, stop the round and tell Alex; do not fall back to scoring from memory.
+   | Step | Tool | What it settles | What it covers |
+   |---|---|---|---|
+   | a | Science skills `citation-check` and `sci-core-lit-review`: `verify_dois` for every DOI in one call; `crossref_lookup` where there is none | the paper exists, its title, authors, year, journal and pages, and whether it was retracted or corrected; never the claim | every field, if it has a DOI |
+   | b | arXiv by `curl`, then `pdftotext -layout` | the claim, from the full text and tables | most astrophysics and much planetary science since the mid 1990s |
+   | c | PubMed (`search_articles` with the DOI, then the PubMed Central full text) | the claim, from the abstract or full text | life and medicine, plus papers in Nature, Science, Science Advances and PNAS whatever the subject. Not ApJ, MNRAS, A&A, Icarus or JGR |
+   | d | bioRxiv | a preprint, by its DOI only (no word search) | biology preprints; almost none of ours |
+   | e | web search, and a publisher's page where one opens | abstracts, and later papers that quote the result | uneven; a search summary is a lead, not a reading |
+   | f | **Consensus, the backup**: only when a to e leave the paper unfound or its claim unread | the abstract, often of old papers with no arXiv copy; full text for some | not books or reports |
+
+   Call Consensus `get_usage` first. At 90% or more, skip step f. Use small searches (`page_size` 1 or 2), at most 2 or 3 at a time.
+   `crossref_lookup` gives its best guess, which can be another paper: for Fender, Belloni and Gallo 2004 it returned
+   their conference chapter, and for Lamarsh's textbook an unrelated corrigendum. Compare title, first author and
+   year. From cloud sessions Crossref answers the helpers but not WebFetch; OpenAlex, ADS and doi.org were not reachable (26 Dec 2026).
+3. Write one reply line per paper: `key | status | full citation found | key figure | note`, the note naming the
+   route ("via Crossref record and arXiv 0809.4031 read"). A DOI that resolves is not a confirmed claim. Do not guess; "abstract
+   only" goes in the note. Save as `handover/citations/batches/results-NN.md`.
+4. `python3 scripts/citations.py --score <that file> --via "Science tools first"`, then `python3 scripts/test-citations.py`.
+   Do not run `--update`; run `--check` only in a clean worktree. Results ride with a code pull request.
+5. Faults go to the coordinator. The run-through never edits another thread's pack.
+
+If a tool cannot be reached, go on to the next step. If none is left, leave the paper unchecked; never score from memory.
 
 ## What is not gathered
 

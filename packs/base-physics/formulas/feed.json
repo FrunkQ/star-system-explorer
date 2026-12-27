@@ -463,7 +463,7 @@
    ],
    "references": [
     "Frank, J., King, A. and Raine, D. 2002, Accretion Power in Astrophysics, 3rd edn, Cambridge University Press, section 5.8 https://ui.adsabs.harvard.edu/abs/2002apa..book.....F",
-    "Smak, J. 1970, Light variability of cataclysmic binaries, Acta Astron. 20, 311 https://ui.adsabs.harvard.edu/abs/1970AcA....20..311S"
+    "Smak, J. 1970, Eruptive Binaries. I. Hot Spots and Distorsions of the Radial Velocity Curves, Acta Astron. 20, 311 https://ui.adsabs.harvard.edu/abs/1970AcA....20..311S"
    ],
    "shown": "L_spot = ½ Ṁ Δv²",
    "equation": {
