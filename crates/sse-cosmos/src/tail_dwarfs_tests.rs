@@ -64,9 +64,14 @@ fn discs_like_those_simulated_make_as_many() {
                 made[k] += ds.len();
                 lasting[k] += last;
                 for d in ds.iter().filter(|d| d.to - d.born > 1.0) {
-                    // A few hundredths of their galaxy at the very most.
+                    // A few hundredths of their galaxy at the very most, where
+                    // the two were as near in mass as those simulated (ten to
+                    // one, their table 1): a lighter one may be pulled out whole into its tail.
                     let all = s.disc_msun[0] + s.disc_msun[1];
-                    assert!(d.gas_msun + d.stars_msun < 0.1 * all, "{d:?}");
+                    assert!(
+                        fell < 0.1 * g.now.halo || d.gas_msun + d.stars_msun < 0.1 * all,
+                        "{d:?}"
+                    );
                 }
             }
         }
