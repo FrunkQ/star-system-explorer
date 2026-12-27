@@ -26,9 +26,15 @@ fn wet(water: f64, air: f64) -> SystemSpec {
     s
 }
 
+/// A run, with every flow its books hold checked against the star's shipped
+/// level row: the kernel refuses a look-ahead whose books say anything else.
 fn aged(s: &SystemSpec, to: f64) -> AgeingRun {
     let set = scenario::settings();
-    Ageing::new(&set, s).unwrap().run(to).unwrap()
+    let r = Ageing::new(&set, s).unwrap().run(to).unwrap();
+    let rows = sse_builtin::text("packs/base-cosmos/levels.json");
+    let rows = sse_resolve::Levels::load(&[rows], &|_| true).unwrap();
+    r.books.books().unwrap().check(&rows).unwrap();
+    r
 }
 
 fn course(r: &AgeingRun) -> Vec<(f64, WorldNow)> {

@@ -23,6 +23,7 @@
         { "name": "rain", "from": "world.air", "to": "world.sea", "carries": ["hydrogen", "oxygen"], "about": "Steam raining back out once a world can shed its light again." },
         { "name": "leak", "from": "world.air", "to": "star.gas", "carries": ["hydrogen"], "about": "Hydrogen from split steam, driven off to space by the star's harshest light." },
         { "name": "rust", "from": "world.air", "to": "world.rock", "carries": ["oxygen"], "about": "The oxygen that hydrogen leaves behind, taken up by the hot rock." },
+        { "name": "shed", "from": "world.air", "to": "star.gas", "carries": ["dry_air"], "about": "Air heated by the star's harshest light until it flows away to space." },
         { "name": "strip", "from": "world.air", "to": "star.gas", "carries": ["hydrogen", "oxygen", "dry_air"], "about": "Air dragged off by the star's wind as it blows past." }
       ],
       "keep_on": ["name", "visit", "scan", "edit"],
