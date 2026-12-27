@@ -2,7 +2,7 @@
 // a flat sheet that stops at the wall.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { damModel, damStand, lakeAt, lakeMesh, type LakeHere } from "../src/ground-dam.ts";
+import { damModel, damStand, floodMesh, lakeAt, lakeMesh, type LakeHere } from "../src/ground-dam.ts";
 import type { DamLake } from "../../ui-contract/src/index.ts";
 
 const R = 6e6;
@@ -58,4 +58,36 @@ test("the lake is flat, wet only over ground lower than it, and stops at the wal
   assert.ok(up.every((a) => a >= 0) && up.some((a) => a > 0), "it faces the sky");
   assert.ok(m.depth.some((d) => Math.abs(d - 50) < 1));
   assert.equal(lakeMesh("k", { ...here, lake: { ...lake, rows: [] } }, R, ground, line, -1), null);
+});
+
+/** The same valley falling to the west, the way the water leaves (the lake is east of the wall). */
+const slope = (x: number, y: number) => 100 + Math.min(0, x) * 0.01 + Math.max(0, Math.abs(y) - 20) / 2;
+const cuts = [-60, -300, -700].map((x) => ({ left: [x, -40] as const, right: [x, 40] as const, level_m: slope(x, 0) + 10, speed_m_s: 6 }));
+
+test("a flood lies flat across the valley, comes down off the wall and faces the sky", () => {
+  for (const broken of [false, true]) {
+    const m = floodMesh("f", { cuts, wall: line, half_m: 4, side: -1, crest_m: 160, from_m: broken ? 158 : 162, broken }, R, 9.8, slope)!;
+    assert.ok(m.positions.every(Number.isFinite) && m.froth.every((v) => v >= 0 && v <= 1));
+    const up = facing(m);
+    // The water down the wall's own face stands nearly upright, and faces away from it.
+    assert.ok(up.every((n) => n > 0), `${up.filter((n) => !(n > 0)).length} of ${up.length} face down`);
+    const z = Array.from(m.kernel_z);
+    assert.equal(Math.max(...z), broken ? 158 : 162);
+    assert.ok(Math.min(...z) >= slope(-700, 0) + 10 - 1e-3);
+    // Every point runs west.
+    for (let i = 0; i < m.flow.length; i += 3) assert.ok(m.flow[i]! < 0);
+  }
+  assert.equal(floodMesh("f", { cuts: [], wall: line, half_m: 4, side: -1, crest_m: 160, from_m: 162, broken: false }, R, 9.8, slope), null);
+});
+
+test("a wall that gave way leaves only its ends, and each broken end faces the gap", () => {
+  const m = damModel("d", line, 160, 4, -1, ground, (_x, y) => Math.abs(y) < 100);
+  let faced = 0;
+  for (let i = 0; i < m.positions.length; i += 3) {
+    // Up, east, north from the line's first point (0, -140).
+    const y = m.positions[i + 2]! - 140;
+    assert.ok(Math.abs(y) > 90, `wall at ${y}`);
+    if (Math.abs(y) < 107 && Math.abs(m.normals[i + 2]!) > 0.99) (assert.ok(m.normals[i + 2]! * y < 0, `the end at ${y} faces away from the gap`), faced++);
+  }
+  assert.ok(faced >= 8);
 });

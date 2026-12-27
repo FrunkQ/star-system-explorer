@@ -360,6 +360,9 @@ impl Kernel {
             height_m,
             freeboard_m,
             most,
+            near,
+            within_m,
+            storm,
         }: args::ReadDams,
     ) -> Result<Response, Response> {
         let w = self.world_ask(fixture, system, body, at_s)?;
@@ -373,6 +376,9 @@ impl Kernel {
             height_m: height_m.unwrap_or(dams::HEIGHT_M),
             freeboard_m: freeboard_m.unwrap_or(sse_record::groundworks::FREEBOARD_M),
             most: most.unwrap_or(6) as usize,
+            near: near.as_deref(),
+            within_m: within_m.unwrap_or(dams::WITHIN_M),
+            storm: storm.as_ref(),
             works: &works,
         })?;
         Ok(Response::DamsRead { dams })

@@ -53,12 +53,58 @@ test("among hills means the roughest ground within reach, not the highest", () =
 
 test("a world with no river near keeps the set where it was put and says so; what orbits has no spot", async () => {
   const k = { groundCharacter: async () => ({ ok: true, ground: { rivers: [] } }), surfaceTilesAt: async () => ({ ok: false, code: "x", message: "" }) } as unknown as SetReader;
-  const r = await settleSet(k, "s", "b", R, at, [...things, { design: "ship", name: "ship", east_m: 0, north_m: 0, height_km: 400 }]);
+  const r = await settleSet(k, "s", "b", R, at, { things: [...things, { design: "ship", name: "ship", east_m: 0, north_m: 0, height_km: 400 }] });
   assert.deepEqual(r.spots[0], spotBeside(at, R, 0, 0));
   assert.equal(r.spots[2], null);
   assert.match(r.says[0]!, /no river runs within 60 km/);
   const [e, n] = metresFrom(at, r.spots[1]!, R);
   assert.ok(Math.hypot(e + 2000, n - 2500) < 5);
+});
+
+test("a dam takes the set to its valley and turns it with the river: station and tower at the wall's ends, the base on the flood plain", async () => {
+  // A river running north; the wall 200 m across it at the site, its lake to the south, so up the valley is south and
+  // the set's own end, on the right looking up it, is the west one.
+  const wall = [spotBeside(at, R, -100, 0), spotBeside(at, R, 100, 0)].map((p): [number, number] => [p.lat_deg, p.lon_deg]);
+  const lake = { level_m: 57, spills: false, runs_on: false, area_m2: 1, volume_m3: 1, deepest_m: 57, reaches_m: 2900, middle: [at.lat_deg, at.lon_deg], cell_m: 100, rows: Array.from({ length: 28 }, (_, i) => [-29 + i, -1, 1]) };
+  const cut = (y: number) => ({ ...Object.fromEntries((["at", "left", "right"] as const).map((key, i) => [key, ((p) => [p.lat_deg, p.lon_deg])(spotBeside(at, R, [0, -300, 300][i]!, y))])), level_m: 1, deep_m: 1, flow_m3_s: 1, speed_m_s: 1, along_m: y, after_s: 1 });
+  const dam = { wall, length_m: 200, crest_m: 160, foot_m: 100, foot: [at.lat_deg, at.lon_deg], lake, flood: { spill: { cuts: [500, 1500, 2500, 3500].map(cut), places: [] } } };
+  const asked: { storm?: unknown; freeboard_m?: number }[] = [];
+  const k = {
+    groundCharacter: async () => ({ ok: true, ground: { rivers: [river([[0, -20000], [0, 20000]])] } }),
+    readDams: async (a: { storm?: unknown }) => (asked.push(a), { ok: true, read: { body: "b", label: "B", gravity_m_s2: 9, dams: [dam] } }),
+    surfaceTilesAt: async () => ({ ok: false, code: "no", message: "no" }),
+  } as unknown as SetReader;
+  const set = [
+    { design: "pad", name: "pad", east_m: -100, north_m: -160 },
+    { design: "base", name: "base", east_m: 0, north_m: 0, near: "flood plain" as const, level_m: 30 },
+    { design: "station", name: "station", east_m: -1500, north_m: 2000, near: "dam" as const, level_m: 40 },
+    { design: "tower", name: "tower", east_m: 0, north_m: 0, near: "dam's far end" as const },
+    { design: "drums", name: "drums", east_m: 0, north_m: 0, near: "below the dam" as const, level_m: 30 },
+    { design: "wreck", name: "wreck", east_m: -500, north_m: 12000, near: "hills" as const, buried: 0.3 },
+  ];
+  const r = await settleSet(k, "s", "b", R, spotBeside(at, R, 2000, -100), { things: set, dam: { name: "Low Dam", height_m: 60, freeboard_m: 2, basin: { long_m: 1000, half_m: 250, deep_m: 20 } } });
+  const xy = r.spots.map((s) => metresFrom(at, s!, R));
+  const is = (i: number, x: number, y: number) => assert.ok(Math.hypot(xy[i]![0] - x, xy[i]![1] - y) < 5, `${set[i]!.name} ${xy[i]}`);
+  is(2, -120, 0);
+  is(3, 110, 0);
+  // Down the river, on the station's side: 30 m of channel and bank, then the pad.
+  is(4, -60, 120);
+  // 2.5 km down the river, dug into the hill at the flood's edge, its north to the river; the pad keeps its place by it.
+  is(1, -315, 2500);
+  is(0, -475, 2600);
+  // 1 km to the west of north and 10 km up the valley of the station, turned with it: up is south, so west is its right.
+  is(5, -120 - 1000, -10000);
+  assert.equal(r.spots[5]!.buried, 0.3);
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => r.spots[i]!.faces_deg), [90, 90, 180, 180, 180, 180]);
+  assert.ok(asked.some((a) => a.storm && a.freeboard_m === 2));
+  assert.deepEqual(r.works.map((w) => w.name), ["Low Dam", "Low Dam basin", "base ground", "station ground", "tower ground", "drums ground"]);
+  assert.equal(r.works[0]!.shape.freeboard_m, 2);
+  assert.deepEqual(r.works.map((w) => (w.shape.change as { to_m: number[] }).to_m[0]), [160, 37, -1.5, 160, 160, 103]);
+  // The basin runs along the lake, clear of the wall, by digging alone.
+  const basin = r.works[1]!.shape;
+  assert.equal(basin.only, "dig");
+  assert.ok(basin.line.every(([la, lo]) => ((p) => p[1] < -300 && p[1] > -1700 && Math.abs(p[0]) < 20)(metresFrom(at, { lat_deg: la, lon_deg: lo }, R))));
+  assert.match(r.says.join("; "), /base on the flood plain below Low Dam; moved .* station is at the end of Low Dam/);
 });
 
 test("a crater is a hollow with a rim all round, of the size asked for, and not a pit too steep to build in", () => {
