@@ -88,3 +88,6 @@ screen the pose now goes over to the card's look and lens on the way (`endingOn`
   a long exposure above, the plain camera on an even band below).
 - **Two stars where there is one** (26.0 to 27.6 s, found on the PC in the merged code). The system's screen went over to the
   kept view's look while the stars were still fading over it. It now waits until it is seen on its own (`aloneFrom`).
+- **Black for about 2.5 s before the system** (23.3 to 26 s, middle of the picture 0 of 255). The star flown to shortens the
+  exposure until the gas is gone, and the system's screen then brings its band at an exposure of its own. The gas now stops
+  at a faint wash about as bright as that band (`wayGasScale`).
