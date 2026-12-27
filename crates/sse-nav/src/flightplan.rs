@@ -137,8 +137,7 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
             from_m, v_m_s, to, ..
         } => {
             let t = f * span;
-            let flown =
-                two_burns(c, span).and_then(|b| Some((b.at(*v_m_s, t).ok()?, b.push_at(t))));
+            let flown = burns_of(c, span).and_then(|b| Some((b.at(*v_m_s, t).ok()?, b.push_at(t))));
             let Some(((way, v), push)) = flown else {
                 return done(None, None, to, "travelling");
             };
@@ -165,7 +164,7 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
 }
 
 /// A course of two burns as its numbers, over the `span` its piece lasts.
-pub fn two_burns(c: &Course, span: f64) -> Option<crate::burns::TwoBurns> {
+pub fn burns_of(c: &Course, span: f64) -> Option<crate::burns::TwoBurns> {
     match c {
         Course::TwoBurns {
             burn_s,

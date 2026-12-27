@@ -153,7 +153,9 @@
     });
   });
 
-  const v = $derived(plan?.voyage ?? null);
+  // A course charted from a star is not one a drifting ship can fly, so none is shown until its own is charted.
+  const charted = $derived(plan && (!plan.voyage || !!drift === (plan.voyage.from === "")) ? plan : null);
+  const v = $derived(charted?.voyage ?? null);
   // The ship's power books (RK9): on the GM's seat only, beside the honesty marks (gm above).
   const stars = $derived.by(() => {
     const out = new Map<string, { address: string; xyz_pc: readonly number[]; fuel: string[]; odds?: number }>();
@@ -321,9 +323,9 @@
       {#if drift}<p class="muted" data-drift>This course leaves from where it drifts, at the speed it has.</p>{/if}
       {#if logged && arrived === from && !adrift}<p class="muted" data-logged>{logged}</p>{/if}
       {#if drawn && arrived === from && !adrift}<p class="muted" data-drawn>{drawn}</p>{/if}
-      {#if plan && !v}
+      {#if charted && !v}
         <h3>No voyage</h3>
-        {#each plan.refusals as r, i (i)}<p class="warn" data-refusal>{r}</p>{/each}
+        {#each charted.refusals as r, i (i)}<p class="warn" data-refusal>{r}</p>{/each}
       {/if}
       {#if v}
         <h3>{name(v.from)} to {name(v.to)}</h3>

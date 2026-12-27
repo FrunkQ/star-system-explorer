@@ -48,6 +48,9 @@ pub struct Leaves {
     /// Where it comes to rest before it turns and goes; absent when it carries on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stops: Option<Stops>,
+    /// Tonnes of its reserve it burns to stop at its star, when what it may otherwise spend is not enough.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reserve_t: Option<f64>,
 }
 
 /// The first part of a flight that stops before it turns.
@@ -135,6 +138,7 @@ pub(crate) fn stop(ship: &Ship, prop_t: f64, d: &StarDrift) -> Result<Option<Sto
                 ship_days: aboard / DAY,
                 distance_pc,
             }),
+            reserve_t: None,
         },
         left_t: prop_t - burned,
         burned_t: burned,
@@ -175,9 +179,16 @@ pub(crate) fn carry_on(
     let floor = floor_t(ship);
     let [by_way] = crate::sums::run(TURNOVER, &[way_m, a, u0]);
     let [by_fuel] = crate::sums::run(FUELLED, &[ship.exhaust_km_s * 1000.0, kept, floor, u0]);
-    let peak = by_way.min(by_fuel);
-    if peak.is_nan() || peak < u0 {
+    let mut peak = by_way.min(by_fuel);
+    if peak.is_nan() || by_way < u0 {
         return None;
+    }
+    // Adrift, with only its own star ahead: braking there is what a reserve is for. It speeds up no further.
+    if peak < u0 {
+        if kept - burned_t(ship, kept, u0, 0.0) < ship.dry_t {
+            return None;
+        }
+        peak = u0;
     }
     let (t1, t3) = (c * (peak - u0) / a, c * peak / a);
     let [_, d1, y1] = pushed(a, u0, t1);
@@ -188,6 +199,7 @@ pub(crate) fn carry_on(
     let speeding = burned_t(ship, kept, u0, peak);
     let braking = burned_t(ship, kept - speeding, peak, 0.0);
     let burned = (mass - kept) + speeding + braking;
+    let left = mass - burned;
     let home_s = t1 + t2 + t3;
     (home_s / sse_core::quantity::consts::JULIAN_YEAR <= set.max_leg_years).then(|| Leg {
         means: "flight".into(),
@@ -203,6 +215,7 @@ pub(crate) fn carry_on(
             v_km_s: d.v_km_s,
             accel_m_s2: a,
             stops: None,
+            reserve_t: (left < floor).then_some(floor - left),
         }),
         ..Leg::between("", &to.id, far_pc)
     })

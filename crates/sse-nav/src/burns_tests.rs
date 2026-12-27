@@ -2,7 +2,7 @@
 
 use crate::burns::{for_date, soonest, within, Task};
 use crate::flightlog::{Course, FlightLog, Mark, Piece, State};
-use crate::flightplan::{solve_leg, two_burns, ENDS_MEET_M};
+use crate::flightplan::{burns_of, solve_leg, ENDS_MEET_M};
 use crate::kepler::{add, dot, norm, scale, sub, V3};
 use crate::scenario::sol;
 use serde_json::json;
@@ -125,7 +125,7 @@ fn a_planned_turn_back_is_flown_from_the_drift_it_has() {
     let State::Course { course } = &ps[0].state else {
         panic!("{:?}", ps[0].state)
     };
-    let b = two_burns(course, (end - T0) as f64).unwrap();
+    let b = burns_of(course, (end - T0) as f64).unwrap();
     // The plan's own push, to within the parking orbit's offset, and never quietly more than the drive has.
     assert!(b.hardest() <= ship.accel_m_s2() * 1.001, "{}", b.hardest());
     let flown = b.dv_m_s()[0] + b.dv_m_s()[1];

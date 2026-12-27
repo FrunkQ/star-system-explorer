@@ -120,7 +120,7 @@ fn burns(log: &FlightLog, eph: &dyn Ephemeris, s: usize, e: usize, now: i64) -> 
             } => Some((*burn_s, [*accel_m_s2; 2])),
             State::Course {
                 course: c @ Course::TwoBurns { burn_s, .. },
-            } => sse_nav::flightplan::two_burns(c, (end - p.from_s) as f64)
+            } => sse_nav::flightplan::burns_of(c, (end - p.from_s) as f64)
                 .map(|b| (*burn_s, [norm(b.first), norm(b.second)])),
             _ => None,
         };

@@ -209,3 +209,29 @@ fn a_ship_that_cannot_stop_is_told_why() {
     let why = go(&s, d, "home").unwrap_err();
     assert!(why[0].contains("stopping its drift"), "{why:?}");
 }
+
+/// A flight broken off in its coast had burned all but its braking and its reserve: from that drift it can still stop
+/// at its star, with a little of the reserve if it must, and it says so. With less than the braking takes, it cannot.
+#[test]
+fn a_drift_brakes_with_its_reserve_when_it_must() {
+    let d = StarDrift {
+        at_pc: [1.0, 0.0, 0.0],
+        v_km_s: [0.3 * C_KM_S, 0.0, 0.0],
+    };
+    let full = ship();
+    let ratio = (0.3f64.atanh() * C_KM_S / full.exhaust_km_s).exp();
+    let with = |reserve: f64, spare: f64| Ship {
+        reserve,
+        propellant_t: Some(full.dry_t * ratio * spare - full.dry_t),
+        ..full.clone()
+    };
+    let v = go(&with(0.05, 1.05), d, "away").unwrap();
+    let leg = &v.legs[0];
+    let l = leg.leaves.as_ref().unwrap();
+    assert!(l.stops.is_none(), "{leg:?}");
+    assert!(l.reserve_t.unwrap() > 0.0);
+    assert!(leg.words.contains("of its reserve"), "{}", leg.words);
+    assert!(leg.propellant_left_t > 0.0);
+    assert!((leg.peak_beta.unwrap() - 0.3).abs() < 1e-9);
+    assert!(go(&with(0.05, 0.99), d, "away").is_err());
+}

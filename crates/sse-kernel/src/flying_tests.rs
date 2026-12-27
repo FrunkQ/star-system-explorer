@@ -1031,7 +1031,10 @@ fn a_course_flown_from_a_drift_leaves_the_drift_and_arrives() {
         json!({"op": "solve_flight", "piece": hard, "fixture": "sol", "accel_g": 0.1}),
     );
     assert!(
-        r["notes"][0].as_str().unwrap().contains("a drift is not one"),
+        r["notes"][0]
+            .as_str()
+            .unwrap()
+            .contains("a drift is not one"),
         "{r}"
     );
 }
@@ -1295,7 +1298,7 @@ fn a_ship_adrift_between_the_stars_plans_its_way_back() {
         let r = ask(
             k,
             json!({"op": "plan_voyage", "from": home["address"], "to": to["address"], "ship": ship,
-                "drift": {"at_pc": at, "v_km_s": v}}),
+                "home": home["address"], "drift": {"at_pc": at, "v_km_s": v}}),
         );
         assert_eq!(r["type"], "voyage_planned", "{r}");
         r["voyage"]["voyage"].clone()
@@ -1304,6 +1307,13 @@ fn a_ship_adrift_between_the_stars_plans_its_way_back() {
     let leg = &back["legs"][0];
     assert_eq!(leg["from"], "", "{back}");
     assert!(leg["leaves"]["stops"]["home_days"].as_f64().unwrap() > 100.0);
+    // Some cells away from home, it still knows where home is.
+    let r = ask(
+        &mut k,
+        json!({"op": "plan_voyage", "from": home["address"], "ship": ship, "home": home["address"],
+            "drift": {"at_pc": [at[0], at[1] + 25.0, at[2]], "v_km_s": v}}),
+    );
+    assert_eq!(r["type"], "voyage_planned", "{r}");
     let on = plan(&mut k, away);
     assert!(on["legs"][0]["leaves"]["stops"].is_null(), "{on}");
 

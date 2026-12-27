@@ -13,8 +13,9 @@ use std::collections::BTreeMap;
 
 pub(crate) struct Ask<'a> {
     pub from: &'a str,
-    /// The ship drifts between the stars and starts from there (VS2); `from` is then only where the search is centred.
-    pub drift: Option<sse_nav::star_burns::StarDrift>,
+    /// The ship drifts between the stars and starts from there (VS2), and the star cell it is in now, which the
+    /// search is then centred on.
+    pub drift: Option<(sse_nav::star_burns::StarDrift, [i64; 3])>,
     pub to: Option<&'a str>,
     pub home: Option<&'a str>,
     pub ship: &'a crate::nav::ShipArg,
@@ -201,19 +202,21 @@ pub(crate) fn plan_voyage(
     };
     let minimise = minimise(a.minimise)?;
     let c0 = cell_of(a.from).ok_or_else(|| bad(format!("{}: not a star system", a.from)))?;
-    let c0 = a.drift.map_or(c0, |d| st.cell_at(d.at_pc, t_myr));
+    let c0 = a.drift.map_or(c0, |d| d.1);
     let c1 = match a.to {
         Some(t) => cell_of(t).ok_or_else(|| bad(format!("{t}: not a star system")))?,
         None => c0,
     };
     let lo = [0, 1, 2].map(|i| c0[i].min(c1[i]) - 1);
     let hi = [0, 1, 2].map(|i| c0[i].max(c1[i]) + 1);
-    // A link's far end may lie outside the box: its cell is drawn too.
+    // A link's far end may lie outside the box, and so may home once a ship is some way from it: their cells are
+    // drawn too.
     let far: Vec<[i64; 3]> = a
         .links
         .links
         .iter()
         .flat_map(|l| [cell_of(&l.a.at), cell_of(&l.b.at)])
+        .chain(a.home.map(cell_of))
         .flatten()
         .filter(|c| (0..3).any(|i| c[i] < lo[i] || c[i] > hi[i]))
         .collect();
@@ -280,7 +283,7 @@ pub(crate) fn plan_voyage(
             .map(|i| systems[i].xyz_pc)
             .ok_or_else(|| bad(format!("{h}: home is not in the cells searched")))?,
         None => match (a.drift, find(a.from)) {
-            (Some(d), _) => d.at_pc,
+            (Some((d, _)), _) => d.at_pc,
             (None, Some(i)) => systems[i].xyz_pc,
             (None, None) => {
                 return Err(err(
@@ -303,7 +306,9 @@ pub(crate) fn plan_voyage(
         settings: s.voyage.clone(),
     };
     let result = match a.drift {
-        Some(d) => voyage::plan_from_drift(&ship, drive.as_ref(), &systems, d, &goal, &o, a.links),
+        Some((d, _)) => {
+            voyage::plan_from_drift(&ship, drive.as_ref(), &systems, d, &goal, &o, a.links)
+        }
         None => {
             voyage::plan_with_links(&ship, drive.as_ref(), &systems, a.from, &goal, &o, a.links)
         }
@@ -333,7 +338,7 @@ pub(crate) fn plan_voyage(
                 .chain(v.legs.iter().map(|l| l.to.as_str()))
                 .filter_map(find)
                 .map(|i| systems[i].xyz_pc)
-                .chain(a.drift.map(|d| d.at_pc))
+                .chain(a.drift.map(|d| d.0.at_pc))
                 .collect(),
             Err(_) => vec![home],
         };

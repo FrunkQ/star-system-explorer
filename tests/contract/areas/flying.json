@@ -520,14 +520,14 @@
       "to": "u:fly/cell:919_-1_0/sys:b",
       "means": "flight",
       "from_pc": [
-       10.0,
-       0.0,
-       0.0
+       10,
+       0,
+       0
       ],
       "to_pc": [
-       10.0,
+       10,
        2.5,
-       0.0
+       0
       ],
       "distance_pc": 2.5,
       "peak_beta": 0.9,
@@ -568,21 +568,21 @@
      "course": {
       "from": {
        "r_m": [
-        -170000000000.0,
-        120000000000.0,
-        2000000000.0
+        -170000000000,
+        120000000000,
+        2000000000
        ],
        "v_m_s": [
-        -15000.0,
-        -19000.0,
-        500.0
+        -15000,
+        -19000,
+        500
        ]
       },
       "to": "Mars",
       "course": "lambert",
       "means": "course",
-      "wait_days": 10.0,
-      "home_days": 200.0
+      "wait_days": 10,
+      "home_days": 200
      }
     }
    }
@@ -602,26 +602,26 @@
       "from": "u:fly/sys:1",
       "to": "u:fly/sys:2",
       "means": "ftl",
-      "home_days": 12.0,
-      "distance_pc": 2.0,
+      "home_days": 12,
+      "distance_pc": 2,
       "from_pc": [
-       0.0,
-       0.0,
-       0.0
+       0,
+       0,
+       0
       ],
       "to_pc": [
-       2.0,
-       0.0,
-       0.0
+       2,
+       0,
+       0
       ],
       "ftl": {
        "rule": "test",
        "stopping": "drops_out",
        "clear_days": [
-        1.0,
-        1.0
+        1,
+        1
        ],
-       "times_light": 240.0
+       "times_light": 240
       }
      }
     }
@@ -655,24 +655,24 @@
       "from": "u:fly/sys:1",
       "to": "u:fly/sys:2",
       "means": "jump",
-      "home_days": 12.0,
-      "distance_pc": 2.0,
+      "home_days": 12,
+      "distance_pc": 2,
       "from_pc": [
-       0.0,
-       0.0,
-       0.0
+       0,
+       0,
+       0
       ],
       "to_pc": [
-       2.0,
-       0.0,
-       0.0
+       2,
+       0,
+       0
       ],
       "ftl": {
        "rule": "test",
        "stopping": "never",
        "clear_days": [
-        1.0,
-        1.0
+        1,
+        1
        ]
       }
      }
@@ -702,21 +702,21 @@
      "course": {
       "from": {
        "r_m": [
-        -170000000000.0,
-        120000000000.0,
-        2000000000.0
+        -170000000000,
+        120000000000,
+        2000000000
        ],
        "v_m_s": [
-        -15000.0,
-        -19000.0,
-        500.0
+        -15000,
+        -19000,
+        500
        ]
       },
       "to": "Mars",
       "course": "torch",
       "means": "course",
-      "wait_days": 0.0,
-      "home_days": 40.0
+      "wait_days": 0,
+      "home_days": 40
      }
     }
    }
@@ -745,8 +745,8 @@
       ],
       "gamble": false,
       "home_days": 6270.635931837318,
-      "jump_fuel_left_t": 0.0,
-      "jump_fuel_t": 0.0,
+      "jump_fuel_left_t": 0,
+      "jump_fuel_t": 0,
       "leaves": {
        "accel_m_s2": 9.80665,
        "stops": {
@@ -767,8 +767,8 @@
       },
       "means": "flight",
       "peak_beta": 0.7058376079389902,
-      "propellant_left_t": 490.0,
-      "propellant_t": 4410.0,
+      "propellant_left_t": 490,
+      "propellant_t": 4410,
       "ship_days": 4595.070697521846,
       "to": "u:fly/sys:2",
       "to_pc": [
@@ -806,10 +806,10 @@
   "at_s": 0,
   "ship": {
    "name": "Beowulf",
-   "dry_t": 100.0,
-   "wet_t": 5000.0,
-   "accel_g": 1.0,
-   "exhaust_km_s": 290000.0,
+   "dry_t": 100,
+   "wet_t": 5000,
+   "accel_g": 1,
+   "exhaust_km_s": 290000,
    "sustained": true
   }
  }

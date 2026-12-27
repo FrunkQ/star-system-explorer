@@ -614,7 +614,7 @@ impl Kernel {
                         &pins,
                         voyage::Ask {
                             from: &from,
-                            drift,
+                            drift: drift.map(|d| (d, st.cell_at(d.at_pc, now + elapsed))),
                             to: to.as_deref(),
                             home: home.as_deref(),
                             ship: &ship,

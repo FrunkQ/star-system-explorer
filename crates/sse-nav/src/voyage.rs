@@ -1125,6 +1125,12 @@ fn leg_words(l: &Leg, from: &str, to: &str) -> String {
             ),
             None => ", carrying on from the speed it has".into(),
         });
+        if let Some(t) = d.reserve_t {
+            s.push_str(&format!(
+                ", braking with {} t of its reserve",
+                group(m::round(t).max(1.0))
+            ));
+        }
     }
     if l.means != "link" && l.link.is_some() {
         s.push_str(", along a charted lane");
