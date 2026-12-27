@@ -470,7 +470,7 @@ sse.stability.moon_limit | formula | yes | planet_semi_major_axis orbit.semi_maj
 sse.stability.resonance | formula | yes | inner_period orbit.period [s], outer_period orbit.period [s], inner_turns orbit.resonance_turns [1], outer_turns orbit.resonance_turns [1], inner_mass body.mass [kg], outer_mass body.mass [kg], host_mass orbit.host_mass [kg], eccentricity orbit.eccentricity [1] | offset orbit.resonance_offset [1], width orbit.resonance_width [1], chaotic_zone orbit.chaotic_zone [1], verdict orbit.stability_verdict [1]
 sse.stability.triple_limit | formula | yes | mass_ratio star.outer_mass_ratio [1], eccentricity orbit.eccentricity [1], inclination orbit.inclination [1] | ratio orbit.distance_ratio [1]
 sse.star.birth_mass | formula | yes | draw star.mass_place [1], lightest star.mass_msun [1], heaviest star.mass_msun [1] | mass star.mass_msun [1]
-sse.star.contraction_time | formula | yes | mass star.mass_msun [1], radius star.radius_suns [1], luminosity star.luminosity_suns [1] | time disc.age [1]
+sse.star.contraction_time | formula | yes | settling_time star.thermal_timescale [s] | time disc.age [1]
 sse.star.core_luminosity | formula | yes | core_mass star.mass_msun [1] | luminosity star.luminosity_suns [1]
 sse.star.effective_temperature | formula | yes | luminosity star.luminosity [m^2 kg s^-3], radius star.radius [m] | teff star.effective_temperature [K]
 sse.star.envelope_stripping | formula | yes | becomes_giant disc.age [1], dies disc.age [1], first_giant_light star.luminosity_suns [1], most_light star.luminosity_suns [1] | stripped disc.age [1], crosses_to_red star.crosses_to_red [1]
