@@ -140,8 +140,50 @@ function byFacet(g: BufferGeometry): BufferGeometry {
   return g;
 }
 
-/** How far apart a habitat's rooms are laid on its panes: `rooms_m` of the pack's "window-lit". */
+/** How wide the rooms behind windows are, m: `rooms_m` of the pack's "window-lit". A pane no wider than so many of them looks into one. */
 const ROOM_M = 1.8;
+const ONE_ROOM = 2.5;
+
+/**
+ * Where each pane looks into its room (rooms.ts): from the middle of one of its own, which grows to the pane if it must; a
+ * long strip looks into a row of them. Laid by the build's metres alone, a cockpit's glass would fall across the corner of four.
+ */
+export function paneUVs(g: BufferGeometry): BufferGeometry {
+  const [pos, nrm] = [g.getAttribute("position"), g.getAttribute("normal")];
+  const n = pos.count;
+  // Corners in one place that face one way are one, and so are the panes they join.
+  const head = Array.from({ length: n }, (_, i) => i);
+  const top = (i: number): number => (head[i] === i ? i : (head[i] = top(head[i]!)));
+  const seen = new Map<string, number>();
+  for (let i = 0; i < n; i++) {
+    const key = [pos, nrm].flatMap((a) => [a.getX(i), a.getY(i), a.getZ(i)].map((v) => Math.round(v * 1e3))).join();
+    if (!seen.has(key)) seen.set(key, i);
+    head[i] = seen.get(key)!;
+  }
+  const at = (k: number) => (g.index ? g.index.getX(k) : k);
+  for (let f = 0; f + 2 < (g.index?.count ?? n); f += 3) for (const k of [1, 2]) head[top(at(f + k))] = top(at(f));
+  const panes = new Map<number, number[]>();
+  for (let i = 0; i < n; i++) panes.set(top(i), [...(panes.get(top(i)) ?? []), i]);
+  const uv = new Float32Array(2 * n);
+  let room = 0;
+  for (const mine of panes.values()) {
+    const way = new Vector3();
+    for (const i of mine) way.add(new Vector3(Math.abs(nrm.getX(i)), Math.abs(nrm.getY(i)), Math.abs(nrm.getZ(i))));
+    const axes = way.x >= way.y && way.x >= way.z ? [1, 2] : way.y >= way.z ? [0, 2] : [0, 1];
+    axes.forEach((axis, c) => {
+      const all = mine.map((i) => pos.getComponent(i, axis));
+      const [lo, hi] = [Math.min(...all), Math.max(...all)];
+      const wide = hi - lo;
+      const k = wide > ROOM_M && (c === 1 || wide <= ONE_ROOM * ROOM_M) ? ROOM_M / wide : 1;
+      const from = (room + 0.5) * ROOM_M - (wide * k > ROOM_M ? ROOM_M / 2 : (wide * k) / 2);
+      mine.forEach((i, m) => (uv[2 * i + c] = from + (all[m]! - lo) * k));
+    });
+    room++;
+  }
+  g.setAttribute("uv", new BufferAttribute(uv, 2));
+  g.userData.metres = true;
+  return g;
+}
 
 /** A ring of a turned piece that rises less than this for its run is its end: plated across, where gores would crowd to a point. */
 const END_SLOPE = 0.35;
@@ -206,7 +248,7 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
   // A part with a form is drawn as it says; cut open, a cabin is still the plain can with its deck.
   const form = cut && q.part.kind === "habitat" ? null : formOf(q.part);
   if (form) return formPieces(form, s, seg).map(({ geometry, material, colour }) => ({ geometry, finish: "hull", ...(material ? { material } : {}), ...(colour ? { colour } : {}) }));
-  const add = (geometry: BufferGeometry, finish: Finish) => out.push({ geometry: metreUVs(geometry), finish });
+  const add = (geometry: BufferGeometry, finish: Finish) => out.push({ geometry: finish === "window" ? paneUVs(geometry) : metreUVs(geometry), finish });
   const domed = (dome: number, finish: Finish) => {
     const d = Math.min(R * 0.9, L * 0.45, dome);
     const pts: Vector2[] = [];
@@ -249,7 +291,7 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
       g.setAttribute("uv", new BufferAttribute(m.uvs, 2));
       g.setIndex(new BufferAttribute(m.indices, 1));
       g.userData.metres = true;
-      out.push({ geometry: g, finish });
+      out.push({ geometry: finish === "window" ? paneUVs(g) : g, finish });
     }
     return out;
   }
@@ -450,18 +492,12 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
           const out = (g: BufferGeometry, off: number) => g.scale(1.3, 1, 1).translate(0, off, 0).rotateX(side > 0 ? tilt : Math.PI - tilt).translate(x, 0, 0);
           // It stands clear of the ribs, on a collar.
           const pane = new CylinderGeometry(port, port, 0.02, 20);
-          // Each looks into a room of its own, from the middle of its wall.
-          const place = Float32Array.from({ length: 2 * pane.attributes.position!.count }, (_, i) => (w.length + 0.5) * ROOM_M + (i % 2 ? -side * pane.attributes.position!.getZ(i >> 1) : pane.attributes.position!.getX(i >> 1)));
-          pane.setAttribute("uv", new BufferAttribute(place, 2));
-          pane.userData.metres = true;
           const collar = metreUVs(new CylinderGeometry(port * 1.12, port * 1.12, R * 0.06, 20, 1, true));
           const frame = metreUVs(new TorusGeometry(port * 1.12, port * 0.16, 6, 20).rotateX(Math.PI / 2));
           w.push(out(pane, R * 1.03));
           frames.push(out(frame, R * 1.03), out(collar, R));
         }
-      const panes = w.length ? merge(w) : null;
-      if (panes) panes.userData.metres = true;
-      if (panes) add(panes, "window"), add(merge(frames), "spine");
+      if (w.length) add(merge(w), "window"), add(merge(frames), "spine");
       break;
     }
     case "pod": {

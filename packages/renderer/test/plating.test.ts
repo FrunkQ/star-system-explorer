@@ -2,9 +2,9 @@
 // metal, a real craft has no fittings, and what cannot be seen from far off averages out instead of glittering.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BufferAttribute, BufferGeometry, LatheGeometry, Vector2 } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, LatheGeometry, Vector2 } from "three";
 import { asDesigned, lookOf } from "../src/assembly.ts";
-import { metreUVs } from "../src/builder-shapes.ts";
+import { metreUVs, paneUVs } from "../src/builder-shapes.ts";
 import { shipMesh } from "../src/ship-mesh.ts";
 import { hash2, hash2Square, NUM } from "../src/ladder-noise.ts";
 import { hullIs } from "../src/livery.ts";
@@ -121,4 +121,19 @@ test("a tapering flat wall is laid out in true metres, both halves alike", () =>
       }
     }
   assert.ok(walls >= 24);
+});
+
+test("a cockpit's glass looks into one room, wherever it is on the ship, and a long strip into a row of them", () => {
+  const rooms = (long: number, high: number) => {
+    const g = paneUVs(new BoxGeometry(long, 0.02, high).translate(83.1, 2, 0.7));
+    const [uv, n] = [g.getAttribute("uv"), g.getAttribute("normal")];
+    const at = Array.from({ length: uv.count }, (_, i) => i).filter((i) => n.getY(i) > 0.9);
+    return ([(i: number) => uv.getX(i), (i: number) => uv.getY(i)] as const).map((of) => {
+      const all = at.map((i) => of(i) / 1.8);
+      return Math.ceil(Math.max(...all) - 1e-4) - Math.floor(Math.min(...all) + 1e-4);
+    });
+  };
+  assert.deepEqual(rooms(0.6, 0.6), [1, 1]);
+  assert.deepEqual(rooms(3, 2.4), [1, 1]);
+  assert.deepEqual(rooms(18, 1), [10, 1]);
 });

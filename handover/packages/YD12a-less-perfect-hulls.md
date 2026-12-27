@@ -49,7 +49,7 @@ Left: the empty black sky and nothing to judge size by are the script's, which d
 Round 2, two new critics on 89a8b301: awe 4 and 4, interest 5 and 4. Both liked the quilting, the gold bands and the truss's shadow.
 Both named, and now done:
 - windows as flat cream discs: `rooms.ts` works out, per pixel, the room each ray of sight goes into, some lit and some dark
-  (`rooms_m` on a material);
+  (`rooms_m` on a material). `paneUVs` gives each pane a room of its own, or a long strip a row of them;
 - a toothed shadow edge: three's filter takes five looks turned by a pattern of the screen; `shadow-soft.ts` is an even 5 by 5 tent;
 - lamps like glass balls: a glow took 3.4% of the picture's height at any distance; it now goes by its light and distance.
 Left: tank fittings that look printed on; the dark solar wing (the historic craft thread's); the empty sky, which is the script's.
