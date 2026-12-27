@@ -145,7 +145,8 @@ fn a_planned_turn_back_is_flown_from_the_drift_it_has() {
     let a = log.at(T0, &sys);
     assert!(near(a.r_m.unwrap(), [2.4e11, 5.0e10, 1.0e9], ENDS_MEET_M));
     assert!(near(a.v_m_s.unwrap(), [5.0e5, 1.0e5, 0.0], 1e-6));
-    assert!(a.words.contains("braking"), "{}", a.words);
+    assert!(a.words.contains("under thrust"), "{}", a.words);
+    assert!(log.at(end - 1, &sys).words.contains("braking"));
     // It meets Earth moving with it.
     let earth = sys.body("Earth").unwrap();
     let (_, ve) = sys.at(earth, end as f64);

@@ -124,12 +124,14 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
             let Some(((way, v), push)) = flown else {
                 return done(None, None, to, "travelling");
             };
+            // The first burn sets it on its way, the second matches the speed of what it meets. Its speed round the
+            // star says neither: leaving against its own world's motion it slows there while it speeds up from it.
             let how = if push == [0.0; 3] {
                 "coasting"
-            } else if dot(push, v) < 0.0 {
-                "braking"
-            } else {
+            } else if t < 0.5 * span {
                 "under thrust"
+            } else {
+                "braking"
             };
             done(Some(add(*from_m, way)), Some(v), to, how)
         }

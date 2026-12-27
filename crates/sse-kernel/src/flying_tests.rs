@@ -103,10 +103,11 @@ fn a_planned_leg_is_solved_written_and_flown_on_the_chart() {
         / 1.495978707e11;
     // A straight chord between the two worlds: inside both orbits when they are far apart round the Sun.
     assert!(d > 0.3 && d < 1.7, "{d} au");
-    // Under way and clear of both worlds it is placed by the star, its engines out at mid-coast (TV12); parked, it is so
+    // Under way and clear of both worlds it is placed by the star, turning over halfway of a flight that burns all the way (TV12); parked, it is so
     // far from the world it circles, going round it (UR8).
     assert_eq!(s["near"]["with"], "star", "{s}");
-    assert!(s["burn"].is_null(), "{s}");
+    assert_eq!(s["words"], "braking on its way to Mars", "{s}");
+    assert_eq!(s["burn"]["throttle"], 1.0, "{s}");
     let r = ask(
         &mut k,
         json!({"op": "ships_at", "at_s": b + 9 * D, "fixture": "sol"}),
@@ -169,7 +170,7 @@ fn a_planned_leg_is_solved_written_and_flown_on_the_chart() {
     assert_eq!(w["departs_s"], a + 20 * D, "{w}");
     assert_eq!(w["next_mark"]["kind"], "burn", "{w}");
     let w = now(&mut k, mid);
-    assert_eq!(w["stage"], "coasting", "{w}");
+    assert_eq!(w["stage"], "burning", "{w}");
     assert!(w["at"].is_null(), "{w}");
     assert_eq!(w["arrive_s"], b, "{w}");
     assert_eq!(w["r_m"], s["r_m"]);
@@ -444,7 +445,8 @@ fn a_committed_flight_flies_on_the_clock_and_a_new_plan_replaces_it() {
         .starts_with("flight:beowulf@"));
     assert_eq!(f["marks"][0]["kind"], "depart");
     assert_eq!(now_of(&mut k, a + 5 * D)["stage"], "parked");
-    assert_eq!(now_of(&mut k, a + 20 * D + 3 * D / 2)["stage"], "coasting");
+    // Three days to Mars leave no time to coast.
+    assert_eq!(now_of(&mut k, a + 20 * D + 3 * D / 2)["stage"], "burning");
     let w = now_of(&mut k, b + D);
     assert_eq!(
         (w["stage"].as_str(), w["at"].as_str()),

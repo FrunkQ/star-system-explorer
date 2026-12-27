@@ -34,3 +34,9 @@ Status: built 27 Dec 2026, thread "Plan voyages between placed systems", from Al
 
 ## Next
 A pack's own stars as ends at their measured distances.
+
+## Joined with the ship work (27 Dec 2026)
+
+- `push.rs` reads two burns through `flightplan::burns_of` and `TwoBurns::push_at`, so the engine flame and the flight computer's stage follow them.
+- A flight that burns the whole way turns over at its middle and is braking from that second. Before, the one second between the two burns read as a coast, and three tests asked at just that second. They now say what the flight does, and a flight with push to spare checks the coast.
+- The words: the first burn is "under thrust", the second "braking". They had gone by the speed round the star, so a ship ten minutes out of Earth, leaving against Earth's own motion, was said to brake.
