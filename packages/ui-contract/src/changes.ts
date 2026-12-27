@@ -490,6 +490,54 @@ export function confirmDeparture(ws: Workspace, check: CheckMove, because?: stri
   setDraft(ws, [...d.items.filter((x) => !same(x)), item], d.said);
 }
 
+type Departure = Extract<ChangeItem, { departs: unknown }>;
+const isDeparture = (x: ChangeItem): x is Departure => "departs" in x;
+
+/** One check the draft moves, as the Draft card lists it. */
+export interface CheckRow {
+  key: string;
+  check: CheckMove;
+  /** The GM has said "That is what I mean". */
+  on: boolean;
+}
+
+export const checkKey = (c: { flow: string; test: string; kind: string }): string => JSON.stringify([c.flow, c.test, c.kind]);
+
+/**
+ * The checks a draft moves, each in one place whether it is confirmed or not. The kernel leaves a confirmed check out of
+ * its next answer, so a list drawn from the answer alone would close up under a press on the next box. The rows are what
+ * the last answer moves, what the draft confirms, and what the set last tried confirmed (just unticked, not answered
+ * yet), in an order that depends on nothing else.
+ * `known` keeps each check as the kernel last described it, by `checkKey`; `fresh` says the answer is of this draft.
+ */
+export function checkRows(moved: readonly CheckMove[], items: readonly ChangeItem[], triedItems: readonly ChangeItem[], known: ReadonlyMap<string, CheckMove>, fresh: boolean): CheckRow[] {
+  const rows = new Map<string, CheckRow>();
+  const put = (it: Departure, on: boolean) => {
+    const key = checkKey(it.departs);
+    const said = known.get(key);
+    const { because: _because, ...departs } = it;
+    rows.set(key, { key, on, check: { ...it.departs, expected: it.was, now: it.now, tol: said?.tol ?? NaN, says: said?.says ?? "", departs } });
+  };
+  for (const it of triedItems) if (isDeparture(it)) put(it, false);
+  for (const it of items) if (isDeparture(it)) put(it, true);
+  for (const c of moved) {
+    const key = checkKey(c);
+    // In a fresh answer a confirmed check that still moves went somewhere else than was agreed: it is to confirm again.
+    if (fresh || !rows.get(key)?.on) rows.set(key, { key, check: c, on: false });
+  }
+  return [...rows.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+}
+
+/**
+ * The lines of "What you have changed", each with the item it speaks for where that is known. A confirmed check is not
+ * among them: its own row says it and takes it back, and a line added here on each tick would push that row down.
+ */
+export function changeLines(lines: readonly string[], triedItems: readonly ChangeItem[]): { says: string; item?: ChangeItem }[] {
+  const own = lines.filter((l) => !/^\S+: departs from .*'s check that /.test(l));
+  const items = triedItems.filter((x) => !isDeparture(x));
+  return own.map((says, i) => (own.length === items.length ? { says, item: items[i]! } : { says }));
+}
+
 /** A change request (Orac's, or a sample) as the items of a set: one flow item of setting changes. */
 export function requestItems(r: Pick<ChangeRequest, "flow" | "edits">): ChangeItem[] {
   return r.edits.length ? [{ flow: r.flow, edits: r.edits.map((e) => ({ do: "set_param", node: e.node, param: e.param, value: e.after }) as FlowEdit) }] : [];

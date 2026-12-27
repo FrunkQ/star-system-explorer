@@ -198,8 +198,8 @@ fn haloes_turn_as_simulated_ones() {
     assert!((0.02..0.07).contains(&spins[7]), "{spins:?}");
 }
 
-/// AM2's first question, read by hand: how a galaxy's disc turns for its
-/// stars, beside those measured (Posti et al. 2018, doi:10.1051/0004-6361/201833091).
+/// AM2's scoreboard, read by hand: how a galaxy's disc turns for its stars,
+/// by its books and by its size, beside those measured (Posti et al. 2018, doi:10.1051/0004-6361/201833091).
 #[test]
 #[ignore]
 fn am2_report() {
@@ -218,7 +218,18 @@ fn am2_report() {
             let disc = r.disc_gross * UNIT_TURN / (r.pools[4][0].max(1) as f64 * UNIT_MSUN);
             let seen =
                 sse_core::math::pow(10.0, 0.55 * (sse_core::math::log10(n.stars) - 11.0) + 3.34);
+            // Stars, gas and both: Mancera Piña et al. 2021, table 2.
+            let law = |a: f64, b: f64, p: &[usize]| {
+                let msun = p.iter().map(|p| r.pools[*p][0]).sum::<i64>() as f64 * UNIT_MSUN;
+                let j = p.iter().map(|p| turn_of(&r.pools[*p])).sum::<f64>() * UNIT_TURN;
+                let want = a * (sse_core::math::log10(msun) - 10.0) + b;
+                j / msun / sse_core::math::pow(10.0, want)
+            };
             each.push(vec![
+                law(0.53, 2.71, &[4, 5]),
+                law(1.02, 3.64, &[3]),
+                law(0.60, 2.77, &[3, 4, 5]),
+                r.pools[3][0] as f64 / r.pools[4][0] as f64,
                 sse_core::math::log10(n.stars),
                 disc / seen,
                 2.0 * n.disc_kpc * vr / seen,
@@ -228,19 +239,27 @@ fn am2_report() {
                 disc / (edge * v),
                 turn_of(&r.pools[4]) / r.disc_gross,
                 r.pools[2][0] as f64 / r.pools[1][0] as f64,
+                n.bulge / n.stars,
+                n.disc_kpc,
             ]);
         }
         println!("{mass:.0e}");
         for (q, n) in [
+            "stars / measured",
+            "gas / measured",
+            "both / measured",
+            "gas over stars",
             "log stars",
             "disc j / seen",
-            "today's j / seen",
+            "its size's j / seen",
             "halo j/RV",
             "hot j/RV",
             "gas j/RV",
             "disc j/RV",
             "one way",
             "hot/halo",
+            "bulge share",
+            "disc kpc",
         ]
         .iter()
         .enumerate()

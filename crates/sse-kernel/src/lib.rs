@@ -2822,7 +2822,7 @@ impl Kernel {
             };
             let p = &ev.params;
             let mid = 0.5 * (from_myr + to_myr);
-            let (blo, bhi) = ev.tree_box();
+            let (blo, bhi) = ev.tree_box(mid);
             let (lo, hi, sphere) = match (centre_pc, radius_pc) {
                 (Some(c), Some(r)) if r > 0.0 && r.is_finite() => {
                     let g = ev.to_grid(c, mid);

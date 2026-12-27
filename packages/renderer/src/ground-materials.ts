@@ -177,6 +177,53 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/**
+ * Loose stones of many sizes on finer ground: at each size a keyed cell holds a stone or none, each twice as many as the
+ * size above it is wide (Golombek and Rapp 1997: few large, many small), so a patch of them has no even spacing. Heights
+ * in widths of the square; `flat` 0 for worn round stones, 1 for broken ones with a flat, tilted top and straight sides.
+ */
+const STONE_SIZES = [
+  { cells: 5, held: 0.2 },
+  { cells: 9, held: 0.3 },
+  { cells: 16, held: 0.42 },
+  { cells: 28, held: 0.55 },
+] as const;
+function stones(seed: number, x: number, y: number, flat: number): number {
+  let top = 0;
+  for (const [n, { cells: p, held }] of STONE_SIZES.entries()) {
+    const i = Math.floor(x * p);
+    const j = Math.floor(y * p);
+    for (let dj = -1; dj <= 1; dj++)
+      for (let di = -1; di <= 1; di++) {
+        const h = hash2(seed + n * 131, wrap(i + di, p), wrap(j + dj, p));
+        if (unit24(mix32(h ^ 3)) >= held) continue;
+        // Up to half a cell across from its middle, up to 1.5 times longer than wide, turned any way.
+        const r = 0.28 + 0.24 * unit24(mix32(h ^ 4));
+        const long = 1 + 0.5 * unit24(mix32(h ^ 5));
+        const turn = Math.PI * unit24(mix32(h ^ 6));
+        const dx = x * p - (i + di + 0.2 + 0.6 * unit24(h));
+        const dy = y * p - (j + dj + 0.2 + 0.6 * unit24(mix32(h ^ 0x5bd1e995)));
+        const u = (dx * Math.cos(turn) + dy * Math.sin(turn)) / (r * Math.sqrt(long));
+        const v = ((dy * Math.cos(turn) - dx * Math.sin(turn)) * Math.sqrt(long)) / r;
+        // Round, or a broken block's five sides.
+        let far = Math.hypot(u, v);
+        if (far > 1.5) continue;
+        if (flat > 0) {
+          far = 0;
+          for (let k = 0; k < 5; k++) {
+            const a = (2 * Math.PI * (k + 0.6 * unit24(mix32(h ^ (16 + k))))) / 5;
+            far = Math.max(far, (u * Math.cos(a) + v * Math.sin(a)) / (0.7 + 0.3 * unit24(mix32(h ^ (32 + k)))));
+          }
+        }
+        if (far >= 1) continue;
+        const round = Math.sqrt(1 - far * far);
+        const block = Math.min(1, (1 - far) * 5) * (0.75 + 0.25 * (u * (2 * unit24(mix32(h ^ 7)) - 1) + v * (2 * unit24(mix32(h ^ 8)) - 1)));
+        top = Math.max(top, ((round * (1 - flat) + block * flat) * r * 0.8) / p);
+      }
+  }
+  return top;
+}
+
 /** One structure's raw height at (x, y) in the unit square (any range; ranked afterwards). */
 export function structureHeight(kind: number, x: number, y: number): number {
   const s = 0x3c6ef372 + kind * 7919;
@@ -190,16 +237,10 @@ export function structureHeight(kind: number, x: number, y: number): number {
       return ripple + 0.08 * fbm(s + 9, x, y, 32, 2);
     }
     case "gravel lag": {
-      const c = cells(s, x, y, 14);
-      return Math.sqrt(clamp01(1 - c.f1 * 1.5)) * (0.7 + 0.3 * unit24(c.id)) + 0.06 * fbm(s + 3, x, y, 64, 2);
+      return stones(s, x, y, 0) + 0.012 * fbm(s + 3, x, y, 12, 5);
     }
     case "angular rubble": {
-      // Each clast a tilted plane, with gaps between.
-      const c = cells(s, x, y, 9);
-      const gx = 2 * unit24(mix32(c.id ^ 1)) - 1;
-      const gy = 2 * unit24(mix32(c.id ^ 2)) - 1;
-      const plane = 0.6 + 0.25 * unit24(c.id) + 0.25 * (gx * c.dx + gy * c.dy);
-      return plane * smooth(0, 0.12, c.f2 - c.f1) + 0.05 * fbm(s + 5, x, y, 32, 3);
+      return stones(s, x, y, 1) + 0.016 * fbm(s + 5, x, y, 12, 5);
     }
     case "blocky lava": {
       const c = cells(s, x, y, 5);

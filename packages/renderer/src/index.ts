@@ -11,7 +11,7 @@ export * from "./torn-marks.ts";
 export { makeDissolve, type Dissolve } from "./dissolve.ts";
 export { turnedBy } from "./turned.ts";
 export { movingGalaxy, MOTION, takenFrom, turnedAt, TAILS, tailShares, tailShown, tailsShow, TIDAL, tidalAt, tidalShown, tidalStars, satelliteAt, starAt, strandThen, type MovingGalaxy, type MovingLights, type MovingTails, type LitAt } from "./galaxy-motion.ts";
-export { besideHeavy, columnLight, faintLight, heavyLight, longerFor, wholeDwarfs } from "./multi-exposure.ts";
+export { besideHeavy, columnLight, faintLight, longerFor, wholeDwarfs } from "./multi-exposure.ts";
 export { cubeEdges, densityLevel, galaxyLight, mixCss, SPACE_CSS, SPACE_MARK_CSS, webGlow, webLights, webParcelLevels, webParcelPlaces, webParcels, WEB_DARK_GLOW, WEB_DENSITY_LEVELS, WEB_LEVEL_INK, WEB_LEVELS, WEB_KINDS, WEB_MARKS, webMarks, WEB_LIGHT_K, WEB_LIGHT_SHOW, webThreads } from "./web-cube.ts";
 export type { WebCubeData, WebGalaxyData, WebKind, WebLightGroup } from "./web-cube.ts";
 export { longTimeWords, webGlowMeter, webLightCloud, WEB_GLOW, WEB_GLOW_REFS, type WebLightCloud } from "./web-light.ts";
@@ -171,6 +171,7 @@ export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-pa
 // The baked ground below the fact floor (GU2).
 export { finestLevel, levelCentre, levelSpacing, stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, STACK_PX_PER_SAMPLE, STACK_TILES, STACK_TOP, type GroundStack, type StackLevel, type StackView } from "./ground-stack.ts";
 export { CLIPMAP_TIERS, clipmapBudget, clipmapTier, GROUND_MARCH, GroundClipmap, levelCount, looseReposeTan, MATERIAL_SHAPE } from "./ground-clipmap.ts";
+export { farLandTable, type FarLandTable } from "./gpu-far-land.ts";
 export { STRUCTURES, recipeOf, sunRatio } from "./ground-materials.ts";
 export { golombekQ, rockShareAbove, ROCK_MIN_M } from "./ground-rocks.ts";
 export type { ClipmapTier, GroundDetail } from "./ground-clipmap.ts";
@@ -270,7 +271,7 @@ export { CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, CLOSE_REACH, STAR_CLOSE_SHARE, closeM
 export { startFinish, type Finish, type FinishFrame } from "./finish.ts";
 export { GLARE_FLOOR_DEG, glareLadder, glareShare, glareTotal, rungScale, type GlareRung } from "./finish-glare.ts";
 export { adaptingWeights, galaxiesBehind, LONG_STARS, longGain, seenLights, skyLight, starsBehind, starTint, type SeenLight } from "./stars-behind.ts";
-export { readWayStars, wayClouds, wayExposure, targetLight, wayLeast, wayMeter, wayPlace, wayPointers, wayStars, WAY_EYES_PC, WAY_LIMIT, WAY_NEAR_PC, type SeenFromPlace, type WayFrame, type WayNamed, type WayPlace, type WayPointer, type WayStars, type WayTarget } from "./way-stars.ts";
+export { readWayStars, wayClouds, wayExposure, wayGasScale, targetLight, wayLeast, wayMeter, wayPlace, wayPointers, wayStars, WAY_EYES_PC, WAY_LIMIT, WAY_NEAR_PC, type SeenFromPlace, type WayFrame, type WayNamed, type WayPlace, type WayPointer, type WayStars, type WayTarget } from "./way-stars.ts";
 export { DOME_LONG_WHITE, DOME_SKY_FLOOR, DOME_WIDTH, cameraDome, domeDir, domeFor, domeGain, domeSample, longDome, nebulaVeil, skyDome, texelSr, type NebulaVeil, type SkyDome } from "./sky-dome.ts";
 export type { GpuStars } from "./gpu.ts";
 // VP6: the detail ladder (rung table, bindings, seed and clock, HUD detail line). The GPU node is ladder-node.ts,

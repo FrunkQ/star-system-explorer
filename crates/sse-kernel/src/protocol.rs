@@ -1291,7 +1291,7 @@ pub enum Request {
         trivial,
         writes,
         door = "shared",
-        touches = "system record branches",
+        touches = "system clock flights record branches",
         answers = "committed",
         edge = "with accept system_age, the look-ahead again plus set_system_age"
     )]

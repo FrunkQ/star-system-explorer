@@ -22,6 +22,25 @@ const adoptable = (page) =>
   page.waitForFunction(() => { const b = [...document.querySelectorAll(".area-card button")].find((x) => x.textContent.trim() === "Adopt"); return b && !b.disabled; }, null, { timeout: 15000 }).catch(async (e) => {
     throw new Error(`Adopt never opened: ${(await page.locator(".area-card").innerText()).replace(/\s+/g, " ").slice(0, 1500)}`, { cause: e });
   });
+/**
+ * Tick "That is what I mean" on every check the draft moves. No box may move while the kernel answers a tick: a row that
+ * left the list used to pull the next box out from under a press (27 Dec 2026).
+ */
+async function confirmMoved(page) {
+  const boxes = ".area-card section[aria-label='Checks it moves'] input[type=checkbox]";
+  const places = () => page.evaluate((q) => [...document.querySelectorAll(q)].map((x) => Math.round(x.getBoundingClientRect().top)), boxes);
+  const answered = () => page.locator(".area-card section[aria-label='Checks it moves'][aria-busy=false]").waitFor();
+  await answered();
+  const next = page.locator(`${boxes}:not(:checked)`).first();
+  for (let left = await page.locator(`${boxes}:not(:checked)`).count(); left > 0; left--) {
+    await next.scrollIntoViewIfNeeded();
+    const before = await places();
+    await next.click();
+    await page.waitForFunction(([q, k]) => document.querySelectorAll(`${q}:not(:checked)`).length === k, [boxes, left - 1]);
+    await answered();
+    assert.deepEqual(await places(), before, "ticking a check leaves every box where it was");
+  }
+}
 const doc = (p) => JSON.parse(readFileSync(new URL(`../../${p}`, import.meta.url), "utf8"));
 
 // Playwright is installed outside the lockfile (CI: npm install --no-save), as for the harness.
@@ -178,11 +197,7 @@ try {
     await moved.first().waitFor();
     assert.ok((await moved.count()) > 0, "the climate flow's reference checks move");
     assert.ok(await adoptBtn.isDisabled(), "a moved check is never adopted unconfirmed");
-    while ((await moved.count()) > 0) {
-      const n = await moved.count();
-      await moved.first().click();
-      await page.waitForFunction((k) => document.querySelectorAll(".area-card section[aria-label='Checks it moves'] input[type=checkbox]:not(:checked)").length < k, n);
-    }
+    await confirmMoved(page);
     await adoptable(page);
     await adoptBtn.click();
     await page.waitForFunction(() => document.querySelector("[data-stack-hash]")?.getAttribute("data-physics") === "campaign");
@@ -222,11 +237,7 @@ try {
     const blockLines = (await lines.allInnerTexts()).map((t) => t.replace(/\s+/g, " ").replace(/×$/, "").trim());
     await draftCard.locator("section[aria-label='Before and with it'] .badge").first().waitFor();
     const badges = await draftCard.locator("section[aria-label='Before and with it'] .badge").allInnerTexts();
-    while ((await moved.count()) > 0) {
-      const n = await moved.count();
-      await moved.first().click();
-      await page.waitForFunction((k) => document.querySelectorAll(".area-card section[aria-label='Checks it moves'] input[type=checkbox]:not(:checked)").length < k, n);
-    }
+    await confirmMoved(page);
     await adoptable(page);
     await adoptBtn.click();
     const inForce = draftCard.getByRole("list", { name: "Adopted changes" }).locator("li");
