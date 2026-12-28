@@ -38,8 +38,9 @@ mod tests {
     fn the_kind_notes_file_is_written() {
         let mut told = BTreeMap::new();
         for (id, _) in crate::KIND_DESCRIPTIONS {
-            // A kind described twice is told by its first row.
-            told.insert(*id, kind_note(id));
+            // Twice would tell a pack's table one thing and the screens another.
+            let again = told.insert(*id, kind_note(id));
+            assert!(again.is_none(), "{id} is described twice: keep one row");
         }
         let text = serde_json::to_string_pretty(&told).unwrap() + "\n";
         let path = format!("{}/../../{KIND_NOTES}", env!("CARGO_MANIFEST_DIR"));

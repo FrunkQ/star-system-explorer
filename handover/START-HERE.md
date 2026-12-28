@@ -66,9 +66,12 @@ Read in this order:
   `handover/status/body-view.md`).
   The hash harness and the engine golden scenarios are their own wasm (`crates/sse-harness-wasm`), never in the players'
   kernel; the check page runs the contract on the players' own file. The op table's and the quantity kinds' descriptions
-  are left out of it too: tests write them to `packages/contracts/src/generated/op-notes.json` and `kind-notes.json`, so
-  commit those after adding an op or a kind (SZ1, `handover/packages/SZ1-smaller-kernel.md`). CI builds the kernel once
-  per run, in its `kernel` job, and hands it to the jobs that test it; its size line is in that job's log.
+  are left out of it too, in two generated files in `packages/contracts/src/generated/` (SZ1,
+  `handover/packages/SZ1-smaller-kernel.md`). **Added or changed an op, an op's argument or comment, or a quantity kind (a
+  new physics block often brings one)? Run these two, then commit that whole folder, or CI fails on it:**
+  `cargo test -p sse-kernel --lib is_written` (writes `ops.ts`, `op-notes.json`) and
+  `cargo test -p sse-atoms --lib kind_notes` (writes `kind-notes.json`). In a merge, take either side of a generated file
+  and run them again. CI builds the kernel once per run, in its `kernel` job, and hands it to the jobs that test it; its size line is in that job's log.
   The start-up built-in files travel as four content-hashed bundles (physics, Sol, reference and atlas, the rest;
   `scripts/build-builtin.mjs`).
 - **Never append a test at the end of a shared test file** (coordinator, 1 Dec): put it next to the tests it belongs
