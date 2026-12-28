@@ -39,6 +39,7 @@ pub mod power;
 pub mod push;
 pub mod refuel;
 pub mod scenario;
+pub mod skins;
 pub mod sky;
 pub mod states;
 pub mod station;

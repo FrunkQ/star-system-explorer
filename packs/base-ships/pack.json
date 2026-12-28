@@ -37,6 +37,11 @@
           "why": "a flat panel radiates from both faces at emissivity 0.9; area = waste heat / (2 e sigma T^4)",
           "src": "authored"
         },
+        "tanks": {
+          "u_w_m2_k": 0.8,
+          "why": "sprayed-on foam an inch thick, as the Saturn V and the Shuttle kept hydrogen in: about 0.02 W/m/K over 0.025 m; blankets of foil, for months in space, let through far less",
+          "src": "authored"
+        },
         "drive_heat": [
           {
             "fuels": [
