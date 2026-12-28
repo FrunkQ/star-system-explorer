@@ -240,6 +240,14 @@ export async function designById(
   return design ? { id, name: kept?.name || design.name || id, design } : null;
 }
 
+/** Every ship design a ship here can be built to: the campaign's own, then its packs', then the app's own parts pack's. */
+export async function shipDesignsHere(session: Parameters<typeof designById>[0]): Promise<{ id: string; name: string }[]> {
+  const [r, file] = await Promise.all([session.designs(), readPartsFile()]);
+  const out = new Map<string, string>(r.ok ? r.designs.map((d) => [d.id, d.name || d.design.name || d.id]) : []);
+  for (const d of [...packShipDesigns(session.stack().base).map((x) => x.design), ...(file?.designs ?? []).filter((x) => x.class === "ship")]) if (!out.has(d.id)) out.set(d.id, d.name || d.id);
+  return [...out].map(([id, name]) => ({ id, name }));
+}
+
 /** What a press on a craft's State row does: look, set how it stands, begin the change on the clock, or (a player, for
  * their own ship) ask the game master. */
 export type StateWay = "look" | "set" | "begin" | "ask";

@@ -29,6 +29,12 @@ function readLightTo(): Record<string, string> {
 }
 
 export class ShipsFeed {
+  /** Whether tracks are read: they run on past the date shown, so a player's screen, which is told no plans, asks for none. */
+  readonly #tracked: boolean;
+  constructor(o: { tracks: boolean } = { tracks: true }) {
+    this.#tracked = o.tracks;
+  }
+
   now = $state.raw<ShipsAt | null>(null);
   at_s = $state(0);
   tracks = $state.raw<ReadonlyMap<string, Track>>(new Map());
@@ -141,7 +147,7 @@ export class ShipsFeed {
   }
 
   #askTracks(w: Want, now: ShipsAt): void {
-    if (!w.s.flightTrack) return;
+    if (!this.#tracked || !w.s.flightTrack) return;
     const wanted = tracksWanted(now.ships, w.followed);
     this.#wanted = wanted;
     // Tracks no longer wanted (the crowd grew past a few, or the ship followed changed) are let go, not drawn.

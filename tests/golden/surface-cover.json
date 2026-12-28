@@ -62,7 +62,7 @@
         "crater": 1149,
         "deep": 1,
         "peak": 4,
-        "plains": 43,
+        "plains": 25,
         "range": 4
       },
       "first_names": [
@@ -70,13 +70,13 @@
         "Mount Venisny",
         "Marel Range",
         "Mount Ganul",
-        "Loor Range"
+        "Kais Range"
       ],
       "layers": "7f779c461d6dfc0a32062c6f6a3a99cc17fab1d327601a898296dcaa481cb5d9",
-      "register": "b079c871ea22f1c84566e5e0000aedfeeda149319a0379a3c394be9a8aa96911",
+      "register": "f1261c3de83e5433e82d106635b9630f53bc150ff119e7c81660c2ac11e7443e",
       "tiles": [
-        "99f2d79cd7c1e9d4a570dd50f7cda81aa704b88853b02f8ee01bfae3f2c9d4bf",
-        "59c5e3ab67e10a089e403f046348fc2bd0938dff0ba9e2750b604b7915a46539",
+        "c82ec32a859fb97c6f65fd6f21002bb9b10e1a98b231fa8d3661f4172ed919ec",
+        "29186b90afac71da043f4971b0aa3de372df912d45204f2b6c7512a485ad8cd9",
         "eb0fbe478de2c95402918611ce295b10ec23af2e17fde55e575e921fb995e882"
       ]
     }

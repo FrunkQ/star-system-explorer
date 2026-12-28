@@ -32,6 +32,28 @@ export interface SessionClock {
   pace: Pace;
 }
 
+/**
+ * The campaign's clock as players' screens are told it: its now, where its calendar starts, and how fast it is running
+ * (0 stopped). One small fact: each screen's own kernel says where everything is at that date. Seconds are digits.
+ */
+export interface TableClock {
+  now_s: string;
+  epoch_s: string;
+  rate: number;
+}
+
+/** What to tell the table: its now, and its rate only while it is the campaign that runs, not the GM looking ahead. */
+export function tableClock(c: SessionClock): TableClock {
+  return { now_s: String(c.now_s), epoch_s: String(c.epoch_s), rate: c.view_s === c.now_s ? c.rate : 0 };
+}
+
+/** A told clock as a session clock, looked at where the campaign is; null when it cannot be read. */
+export function clockTold(t: TableClock | null | undefined): SessionClock | null {
+  if (!t || !/^-?\d+$/.test(t.now_s) || !/^-?\d+$/.test(t.epoch_s)) return null;
+  const now_s = BigInt(t.now_s);
+  return { schema: CLOCK_SCHEMA, now_s, view_s: now_s, epoch_s: BigInt(t.epoch_s), rate: Number.isFinite(t.rate) && t.rate > 0 ? t.rate : 0, pace: "free" };
+}
+
 /** A clock stopped at one date: the campaign opened there, is there, and is looked at there. */
 export function clockStarting(s: bigint, pace: Pace = "free"): SessionClock {
   return { schema: CLOCK_SCHEMA, now_s: s, view_s: s, epoch_s: s, rate: 0, pace };

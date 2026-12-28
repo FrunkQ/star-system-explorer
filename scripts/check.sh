@@ -41,6 +41,8 @@ python3 -I scripts/build-hail-mary-pack.py --check
 node scripts/build-hail-mary-postcards.mjs --check
 # The Blake's 7 fan pack is written by its script.
 python3 -I scripts/build-blakes-7-pack.py --check
+# So is Ships with faces, from its expressions (SF1).
+python3 -I scripts/build-ships-with-faces-pack.py --check
 # The Another Bug Hunt fan pack is written by its script.
 python3 -I scripts/build-another-bug-hunt-pack.py --check
 # The starship parts pack, and the Mothership ships fan pack built from it, are written by their scripts.
@@ -52,6 +54,8 @@ node scripts/for-all-mankind/stacks.mjs --check
 node scripts/for-all-mankind/rock.mjs --check
 python3 -I scripts/for-all-mankind/build_craft.py --check
 python3 -I scripts/for-all-mankind/build_timeline.py --check
+python3 -I scripts/starship-to-mars/build_craft.py --check
+python3 -I scripts/starship-to-mars/build_timeline.py --check
 # The space centres pack: the real launch sites, from their table of pads.
 node scripts/space-centres/pad_recipes.mjs --check
 python3 -I scripts/space-centres/build.py --check

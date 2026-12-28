@@ -1,0 +1,754 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.chance",
+ "about": "Drawing fairly from what is known: sizes, dates and the chance of escaping.",
+ "atoms": [
+  {
+   "id": "sse.chance.survivor_time",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "whole",
+     "letter": "x"
+    },
+    {
+     "port": "spared",
+     "letter": "k"
+    },
+    {
+     "port": "draw",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "elapsed",
+     "letter": "y"
+    }
+   ],
+   "params": [
+    {
+     "param": "floor",
+     "letter": "z",
+     "default": 1e-300,
+     "range": [
+      1e-307,
+      1e-100
+     ],
+     "description": "the least number the logarithm is asked for"
+    }
+   ],
+   "references": [
+    "Gault, D. E. 1970, Radio Science 5, 273, and Hartmann, W. K. 1984, Icarus 60, 56: empirical crater saturation at 1 to 10 percent of geometric saturation (1.54 D^-2); 0.15 D^-2 is taken, the top of that range. doi:10.1016/0019-1035(84)90138-6"
+   ],
+   "shown": "y = x + ln(u (1 − e^(−x)) + e^(−x))",
+   "equation": {
+    "name": "When something still standing was made",
+    "formula": "y = x + ln(max(u * (1 - k) + k, z))",
+    "inputs": {
+     "x": {
+      "kind": "chance.expected_count",
+      "unit": "1",
+      "name": "renewals expected over the whole span"
+     },
+     "k": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "the chance of none over the whole span, e to the minus that"
+     },
+     "u": {
+      "kind": "chance.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     },
+     "z": {
+      "kind": "model.floor",
+      "unit": "1",
+      "name": "the least number the logarithm is asked for"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "chance.expected_count",
+      "unit": "1",
+      "name": "renewals expected between the start and its making"
+     }
+    },
+    "source": {
+     "text": "Gault, D. E. 1970, Radio Science 5, 273, and Hartmann, W. K. 1984, Icarus 60, 56: empirical crater saturation at 1 to 10 percent of geometric saturation (1.54 D^-2); 0.15 D^-2 is taken, the top of that range",
+     "doi": "10.1016/0019-1035(84)90138-6",
+     "where": "older craters are thinned by the ones that came after"
+    },
+    "explain": {
+     "curious": "Most of what you see on a busy world is young, because the old things have been buried or broken. This picks a fair birthday for something that has lasted.",
+     "science": "If things are made evenly in renewals and each is lost with chance e^(−renewals since), the survivors' dates follow e^(y−x). This is that law's inverse, asked with an even draw."
+    },
+    "examples": [
+     {
+      "x": 2.0,
+      "k": 0.1353352832366127,
+      "u": 0.5,
+      "y": 1.4337808304830273
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.chance.none_happen",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "expected",
+     "letter": "n"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "none",
+     "letter": "P"
+    },
+    {
+     "port": "some",
+     "letter": "Q"
+    }
+   ],
+   "references": [
+    "Gault, D. E. 1970, Radio Science 5, 273, and Hartmann, W. K. 1984, Icarus 60, 56: empirical crater saturation at 1 to 10 percent of geometric saturation (1.54 D^-2); 0.15 D^-2 is taken, the top of that range. doi:10.1016/0019-1035(84)90138-6"
+   ],
+   "shown": "P = e^(−n)",
+   "equation": {
+    "name": "The chance that none of many random events happens",
+    "formula": "P = exp(-n)\nQ = 1 - P",
+    "inputs": {
+     "n": {
+      "kind": "chance.expected_count",
+      "unit": "1",
+      "name": "how many are expected on average"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "the chance that none happens"
+     },
+     "Q": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "the chance that at least one does"
+     }
+    },
+    "source": {
+     "text": "Gault, D. E. 1970, Radio Science 5, 273, and Hartmann, W. K. 1984, Icarus 60, 56: empirical crater saturation at 1 to 10 percent of geometric saturation (1.54 D^-2); 0.15 D^-2 is taken, the top of that range",
+     "doi": "10.1016/0019-1035(84)90138-6",
+     "where": "craters landing at random miss a place with this chance"
+    },
+    "explain": {
+     "curious": "Even when one hit is expected, more than a third of places escape. That is why old ground still has untouched patches.",
+     "science": "Independent events scattered at random with mean n leave a place untouched with chance e^(−n)."
+    },
+    "examples": [
+     {
+      "n": 1.0,
+      "P": 0.36787944117144233,
+      "Q": 0.6321205588285577
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.chance.power_law_size",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "least",
+     "letter": "lo"
+    },
+    {
+     "port": "most",
+     "letter": "hi"
+    },
+    {
+     "port": "slope",
+     "letter": "b"
+    },
+    {
+     "port": "draw",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "size",
+     "letter": "x"
+    }
+   ],
+   "positive": [
+    {
+     "port": "least",
+     "says": "the smallest size"
+    },
+    {
+     "port": "most",
+     "says": "the largest size"
+    }
+   ],
+   "references": [
+    "Neukum, G., Ivanov, B. A. and Hartmann, W. K. 2001, Space Science Reviews 96, 55: cratering chronology N(1) = 5.44e-14 (e^(6.93 T) − 1) + 8.38e-4 T. doi:10.1023/A:1011989004263"
+   ],
+   "shown": "x = lo (1 − u (1 − (hi/lo)^−b))^(−1/b)",
+   "equation": {
+    "name": "A size drawn where small ones outnumber large",
+    "formula": "r = (hi / lo) ^ (-b)\nx = lo * (1 - u * (1 - r)) ^ (-1 / b)",
+    "inputs": {
+     "lo": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the smallest size allowed"
+     },
+     "hi": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the largest size allowed"
+     },
+     "b": {
+      "kind": "crater.size_slope",
+      "unit": "1",
+      "name": "how steeply the count falls with size"
+     },
+     "u": {
+      "kind": "chance.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     }
+    },
+    "outputs": {
+     "x": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the size drawn"
+     }
+    },
+    "source": {
+     "text": "Neukum, G., Ivanov, B. A. and Hartmann, W. K. 2001, Space Science Reviews 96, 55: cratering chronology N(1) = 5.44e-14 (e^(6.93 T) − 1) + 8.38e-4 T",
+     "doi": "10.1023/A:1011989004263",
+     "where": "sizes that follow a power law"
+    },
+    "explain": {
+     "curious": "Rocks, craters, dunes and boulders all come with many small ones for each large one. This draws one fairly.",
+     "science": "The inverse of the count law N(>x) ∝ x^(−b) cut off at both ends, asked with an even draw."
+    },
+    "examples": [
+     {
+      "lo": 1.0,
+      "hi": 100.0,
+      "b": 2.0,
+      "u": 0.5,
+      "x": 1.4141428569978354
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.chance.even_in_log",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "least",
+     "letter": "lo"
+    },
+    {
+     "port": "most",
+     "letter": "hi"
+    },
+    {
+     "port": "draw",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "size",
+     "letter": "x"
+    }
+   ],
+   "positive": [
+    {
+     "port": "least",
+     "says": "the smallest size"
+    },
+    {
+     "port": "most",
+     "says": "the largest size"
+    }
+   ],
+   "references": [
+    "Jeffreys, H. 1946, Proceedings of the Royal Society A 186, 453: with only a range known, a size is taken as even in its logarithm. doi:10.1098/rspa.1946.0056"
+   ],
+   "shown": "x = lo (hi/lo)^u",
+   "equation": {
+    "name": "A size drawn with every scale equally likely",
+    "formula": "x = lo * (hi / lo) ^ u",
+    "inputs": {
+     "lo": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the smallest size allowed"
+     },
+     "hi": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the largest size allowed"
+     },
+     "u": {
+      "kind": "chance.draw",
+      "unit": "1",
+      "name": "a number drawn evenly between 0 and 1"
+     }
+    },
+    "outputs": {
+     "x": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the size drawn"
+     }
+    },
+    "source": {
+     "text": "Jeffreys, H. 1946, Proceedings of the Royal Society A 186, 453: with only a range known, a size is taken as even in its logarithm",
+     "doi": "10.1098/rspa.1946.0056",
+     "where": "the scale-free prior"
+    },
+    "explain": {
+     "curious": "When all you know is that something is between ten metres and ten kilometres, this treats each doubling as equally likely.",
+     "science": "Even in the logarithm of size, so no scale is favoured."
+    },
+    "examples": [
+     {
+      "lo": 1.0,
+      "hi": 100.0,
+      "u": 0.5,
+      "x": 10.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.chance.mean_disc_area",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "least",
+     "letter": "lo"
+    },
+    {
+     "port": "most",
+     "letter": "hi"
+    },
+    {
+     "port": "scale",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "area",
+     "letter": "A"
+    }
+   ],
+   "params": [
+    {
+     "param": "floor",
+     "letter": "z",
+     "default": 1e-09,
+     "range": [
+      1e-15,
+      0.001
+     ],
+     "description": "the least spread between the two sizes, in logarithm"
+    }
+   ],
+   "positive": [
+    {
+     "port": "least",
+     "says": "the smallest radius"
+    },
+    {
+     "port": "most",
+     "says": "the largest radius"
+    }
+   ],
+   "references": [
+    "Jeffreys, H. 1946, Proceedings of the Royal Society A 186, 453: with only a range known, a size is taken as even in its logarithm. doi:10.1098/rspa.1946.0056"
+   ],
+   "shown": "⟨πr²⟩ = π (r₂² − r₁²) / (2 ln(r₂/r₁))",
+   "equation": {
+    "name": "How much ground a mix of round features covers on average",
+    "formula": "A = pi * k * k * (hi * hi - lo * lo) / (2 * max(ln(hi / lo), z))",
+    "inputs": {
+     "lo": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the smallest radius"
+     },
+     "hi": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the largest radius"
+     },
+     "k": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "what the radii are multiplied by"
+     },
+     "z": {
+      "kind": "model.floor",
+      "unit": "1",
+      "name": "the least spread between the two sizes, in logarithm"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "size.mean_area",
+      "unit": "1",
+      "name": "the average area, in the square of the units used"
+     }
+    },
+    "source": {
+     "text": "Jeffreys, H. 1946, Proceedings of the Royal Society A 186, 453: with only a range known, a size is taken as even in its logarithm",
+     "doi": "10.1098/rspa.1946.0056",
+     "where": "the mean of π r² over sizes even in their logarithm"
+    },
+    "explain": {
+     "curious": "To know how many lava floods it takes to cover a tenth of a world, you first need the size of a typical one.",
+     "science": "The mean of πr² when r is even in its logarithm between the two sizes."
+    },
+    "examples": [
+     {
+      "lo": 0.02,
+      "hi": 0.15,
+      "k": 1700.0,
+      "A": 49791.57288129085
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.chance.renewals",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "span",
+     "letter": "dt"
+    },
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "reference_heat_flow",
+     "letter": "q0"
+    },
+    {
+     "port": "power",
+     "letter": "n"
+    },
+    {
+     "port": "renewal_time",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "renewals",
+     "letter": "R"
+    }
+   ],
+   "params": [
+    {
+     "param": "least_heat_flow",
+     "letter": "z",
+     "default": 1e-12,
+     "range": [
+      1e-20,
+      1e-06
+     ],
+     "description": "the least reference heat flow, W/m²"
+    },
+    {
+     "param": "least_time",
+     "letter": "e",
+     "default": 1e-09,
+     "range": [
+      1e-15,
+      0.001
+     ],
+     "description": "the shortest renewal time, million years"
+    }
+   ],
+   "references": [
+    "Zahnle, K. et al. 2003, Icarus 163, 263: cratering rates in the outer Solar System; Europa's surface around 50 Myr old (Schenk et al. 2004, in Jupiter, ch. 18, give about 60 Myr; not checked). doi:10.1016/S0019-1035(03)00048-4"
+   ],
+   "shown": "R = Δt (q/q₀)^n / T",
+   "equation": {
+    "name": "How many times ground has been made new",
+    "formula": "f = max(q / max(q0, z), 0) ^ n\nR = dt * f / max(T, e)",
+    "inputs": {
+     "dt": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "how long, in millions of years"
+     },
+     "q": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat coming up through the ground"
+     },
+     "q0": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "the heat flow at which the renewal time holds"
+     },
+     "n": {
+      "kind": "surface.renewal_power",
+      "unit": "1",
+      "name": "how strongly more heat speeds it up"
+     },
+     "T": {
+      "kind": "surface.time_myr",
+      "unit": "1",
+      "name": "how long one renewal takes at the reference heat flow, in millions of years"
+     },
+     "z": {
+      "kind": "model.least_heat_flow",
+      "unit": "W m-2",
+      "name": "the least reference heat flow, W/m²"
+     },
+     "e": {
+      "kind": "model.least_time",
+      "unit": "1",
+      "name": "the shortest renewal time, million years"
+     }
+    },
+    "outputs": {
+     "R": {
+      "kind": "chance.expected_count",
+      "unit": "1",
+      "name": "renewals expected in that time"
+     }
+    },
+    "source": {
+     "text": "Zahnle, K. et al. 2003, Icarus 163, 263: cratering rates in the outer Solar System; Europa's surface around 50 Myr old (Schenk et al. 2004, in Jupiter, ch. 18, give about 60 Myr; not checked)",
+     "doi": "10.1016/S0019-1035(03)00048-4",
+     "where": "surface ages read from crater counts give the renewal times"
+    },
+    "explain": {
+     "curious": "Europa's ice is made new about every sixty million years, so it has almost no craters. A cold dead moon never is, and keeps them all.",
+     "science": "The rate of renewal goes as a power of the heat flow against the world type's reference; a stand-in for the vigour of ice or rock flow beneath."
+    },
+    "examples": [
+     {
+      "dt": 25.0,
+      "q": 0.05,
+      "q0": 0.05,
+      "n": 3.0,
+      "T": 60.0,
+      "R": 0.4166666666666667
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.chance.power_law_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "least",
+     "letter": "a"
+    },
+    {
+     "port": "most",
+     "letter": "z"
+    },
+    {
+     "port": "from",
+     "letter": "x1"
+    },
+    {
+     "port": "to",
+     "letter": "x2"
+    },
+    {
+     "port": "slope",
+     "letter": "b"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "s"
+    }
+   ],
+   "positive": [
+    {
+     "port": "least",
+     "says": "the smallest size"
+    }
+   ],
+   "references": [
+    "Neukum, G., Ivanov, B. A. and Hartmann, W. K. 2001, Space Science Reviews 96, 55: cratering chronology N(1) = 5.44e-14 (e^(6.93 T) − 1) + 8.38e-4 T. doi:10.1023/A:1011989004263"
+   ],
+   "shown": "s = (x₁^−b − x₂^−b) / (a^−b − z^−b)",
+   "equation": {
+    "name": "The share of things in a range of sizes",
+    "formula": "l = max(x1, a)\nh = min(x2, z)\ns = if z <= a or h <= l then 0 else (l ^ (-b) - h ^ (-b)) / (a ^ (-b) - z ^ (-b))",
+    "inputs": {
+     "a": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the smallest size there is"
+     },
+     "z": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the largest size there is"
+     },
+     "x1": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the bottom of the range asked about"
+     },
+     "x2": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the top of the range asked about"
+     },
+     "b": {
+      "kind": "crater.size_slope",
+      "unit": "1",
+      "name": "how steeply the count falls with size"
+     }
+    },
+    "outputs": {
+     "s": {
+      "kind": "chance.share",
+      "unit": "1",
+      "name": "the share of them all in that range"
+     }
+    },
+    "source": {
+     "text": "Neukum, G., Ivanov, B. A. and Hartmann, W. K. 2001, Space Science Reviews 96, 55: cratering chronology N(1) = 5.44e-14 (e^(6.93 T) − 1) + 8.38e-4 T",
+     "doi": "10.1023/A:1011989004263",
+     "where": "a power law of sizes, cut off at both ends"
+    },
+    "explain": {
+     "curious": "Of all the boulders on a slope, nearly all are the small ones. This says how many fall in any band of sizes.",
+     "science": "The count law N(>x) ∝ x^(−b) between the smallest and largest sizes."
+    },
+    "examples": [
+     {
+      "a": 1.0,
+      "z": 100.0,
+      "x1": 10.0,
+      "x2": 50.0,
+      "b": 2.0,
+      "s": 0.009600960096009602
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.chance.mean_even_in_log",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "least",
+     "letter": "lo"
+    },
+    {
+     "port": "most",
+     "letter": "hi"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mean",
+     "letter": "m"
+    }
+   ],
+   "params": [
+    {
+     "param": "one_size_under",
+     "letter": "w",
+     "default": 1.0001,
+     "range": [
+      1,
+      1.01
+     ],
+     "description": "sizes closer together than this ratio count as one"
+    }
+   ],
+   "positive": [
+    {
+     "port": "least",
+     "says": "the smallest size"
+    }
+   ],
+   "references": [
+    "Jeffreys, H. 1946, Proceedings of the Royal Society A 186, 453: with only a range known, a size is taken as even in its logarithm. doi:10.1098/rspa.1946.0056"
+   ],
+   "shown": "⟨x⟩ = (x₂ − x₁) / ln(x₂/x₁)",
+   "equation": {
+    "name": "The average of sizes with every scale equally likely",
+    "formula": "m = if hi > lo * w then (hi - lo) / ln(hi / lo) else lo",
+    "inputs": {
+     "lo": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the smallest size"
+     },
+     "hi": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the largest size"
+     },
+     "w": {
+      "kind": "model.one_size_under",
+      "unit": "1",
+      "name": "sizes closer together than this ratio count as one"
+     }
+    },
+    "outputs": {
+     "m": {
+      "kind": "size.any",
+      "unit": "1",
+      "name": "the average size"
+     }
+    },
+    "source": {
+     "text": "Jeffreys, H. 1946, Proceedings of the Royal Society A 186, 453: with only a range known, a size is taken as even in its logarithm",
+     "doi": "10.1098/rspa.1946.0056",
+     "where": "the mean of a size even in its logarithm"
+    },
+    "explain": {
+     "curious": "If caves run anywhere from one to a hundred kilometres with no favourite length, the average is about twenty-one.",
+     "science": "The mean over sizes even in their logarithm."
+    },
+    "examples": [
+     {
+      "lo": 1.0,
+      "hi": 100.0,
+      "m": 21.497576854210962
+     }
+    ]
+   }
+  }
+ ]
+}

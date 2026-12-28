@@ -8,17 +8,17 @@ use crate::survey::{survey_world, Survey, SurveyOptions};
 use sse_core::draw::Seed;
 
 fn surveyed(name: &str) -> Survey {
-    let b = fixtures()
-        .into_iter()
-        .find(|f| f.body.label == name)
-        .expect("fixture")
-        .body;
+    let f = fixtures().into_iter().find(|f| f.body.label == name);
+    surveyed_body(&f.expect("fixture").body)
+}
+
+fn surveyed_body(b: &crate::Body) -> Survey {
     // The Orbit-level survey (the kernel's `quick`): the same rules, quicker.
     let mut s = crate::detail::orbit_settings(&settings());
     s.atlas.tile_samples = 32;
     survey_world(
         &s,
-        &b,
+        b,
         &Seed::from_text("sse4-ground-tests"),
         b.age_gyr,
         &SurveyOptions::default(),
@@ -97,9 +97,33 @@ fn age_gardens_airless_ground_and_breaks_its_rocks() {
         (top - ground::settings().rocks.top_share).abs() < 1e-9,
         "{top}"
     );
-    // No wind, no bedforms; the airless skin swing is large but bounded.
+    // No wind, no bedforms. This fixture keeps one face to its star, so its ground has no day to warm and cool in.
     assert_eq!(old.bedform, 0);
-    assert!(old.swing_k > 30.0 && old.swing_k < b.t_k, "{}", old.swing_k);
+    assert_eq!(old.swing_k, 0.0);
+}
+
+/// Round its planet the same Moon turns under the Sun, and its bare ground swings by its own day's heat.
+#[test]
+fn a_turning_airless_world_swings_by_day() {
+    let mut b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Moon")
+        .expect("fixture")
+        .body;
+    b.star_au = Some(1.0);
+    b.orbit = Some(crate::Orbit {
+        a_au: 0.002_57,
+        e: 0.055,
+        host_msun: 3.0e-6,
+        angles: None,
+    });
+    let gs = ground::settings();
+    let sv = surveyed_body(&b);
+    let w = GroundWorld::of(&sv, &gs).expect("ground");
+    let swing = |lat| w.band(lat).swing_k;
+    // The hottest hour over the day's mean: Diviner's equator is 387 to 397 K at noon (Williams et al. 2017).
+    assert!((130.0..190.0).contains(&swing(0.0)), "{}", swing(0.0));
+    assert!(swing(0.0) > swing(60.0) && swing(60.0) > swing(85.0));
 }
 
 /// Steep ground sheds its loose layer and gains talus.

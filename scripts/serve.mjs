@@ -28,4 +28,7 @@ const server = createServer(async (req, res) => {
   try { body = await readFile(file); } catch { res.writeHead(404).end(); return; }
   res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", "content-security-policy": policy }).end(body);
 });
+// An idle connection stays open for the length of a test. Node lets one go after about six seconds, and a test's own read
+// (`route.fetch`) that takes it up in that moment fails with "socket hang up" (fresh.e2e.mjs in Firefox, 28 Dec 2026).
+server.keepAliveTimeout = 600_000;
 server.listen(port, () => console.log(`serving ${root} at http://localhost:${server.address().port}/`));

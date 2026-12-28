@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| SF1-glow. `FACE_GLOW` and `FACE_SHOWN` in `packages/renderer/src/faces/gpu-face.ts`; the shield and belly faces in `surface-lander.ts` | A craft's painted face gives a little light of its own: 0.05 of white paper in sunlight in space, 0.1 of the screen's white on the ground, 0.9 on a heat shield in the fire | A mood is there to be read, on the night side and in a fireball too | None: a drawn face is make-believe, on only when a pack or its builder gives one, and no figure reads it | deliberate |

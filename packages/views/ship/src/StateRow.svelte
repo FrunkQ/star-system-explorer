@@ -76,8 +76,10 @@
 
   // Explore: a look at another state, dropped when the craft or its real state changes.
   let looked = $state<string | null>(null);
+  // Told by value: the facts are read afresh as the campaign goes on, and the same state read again is no change.
+  const standsAt = $derived(`${construct.address} ${kept?.state ?? ""} ${way}`);
   $effect(() => {
-    void [construct.address, kept?.state, way];
+    void standsAt;
     looked = null;
   });
   const seen = $derived(of(looked ?? undefined) ?? now);
