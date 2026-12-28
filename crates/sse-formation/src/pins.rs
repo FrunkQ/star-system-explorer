@@ -13,6 +13,7 @@
 use crate::early::{early_life, Protoplanet};
 use crate::history::{FormationHistory, How, Manifest};
 use crate::hurley::Fits;
+use crate::laws::UpheavalLaws;
 use crate::pipeline::{self, Block, SystemRun};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -219,11 +220,19 @@ pub fn solve(
         }
     }
     // Clear generated worlds sitting on top of pinned ones.
+    let spacing = &UpheavalLaws::held().hill_spacing;
     let hill = |p: &Protoplanet, q: &Protoplanet| {
-        let mu = (p.mass + p.gas + q.mass + q.gas)
-            / (3.0 * (sse_core::sheet::GM_SUN / sse_core::sheet::GM_EARTH) * host_mass);
-        let rh = m::cbrt(mu) * 0.5 * (p.a_au + q.a_au);
-        (p.a_au - q.a_au).abs() / rh
+        let (p, q) = if p.a_au <= q.a_au { (p, q) } else { (q, p) };
+        let host = sse_core::sheet::GM_SUN / sse_core::sheet::GM_EARTH * host_mass;
+        spacing.get(&[
+            p.a_au,
+            p.e,
+            p.mass + p.gas,
+            q.a_au,
+            q.e,
+            q.mass + q.gas,
+            host,
+        ])[1]
     };
     let mut keep = vec![true; protos.len()];
     for j in 0..protos.len() {

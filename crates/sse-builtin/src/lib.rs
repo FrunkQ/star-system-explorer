@@ -17,6 +17,12 @@
 
 include!(concat!(env!("OUT_DIR"), "/files.rs"));
 
+/// Whether this build is handed its built-in files at start (the browser
+/// kernel) instead of compiling them in. A text kept both in Rust and in a
+/// built-in file made from it (`packages/contracts/src/generated/*-notes.json`)
+/// is read from the file here, and the Rust copy drops out of the build.
+pub const FETCHED: bool = cfg!(fetched);
+
 /// The text of a built-in file, by repository path (`packs/base-sol/pack.json`).
 ///
 /// # Panics

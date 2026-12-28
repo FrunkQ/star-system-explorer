@@ -5,6 +5,7 @@
 //! Wire form is JSON text at the worker boundary (ADR 0003). Requests carry
 //! `"op"`, responses carry `"type"`.
 
+use crate::op_read::{arg_description, compiled_note, description, read_arg, BadRequest};
 use serde::{Deserialize, Serialize};
 use sse_op_table::OpTable;
 use std::collections::BTreeMap;
@@ -144,7 +145,8 @@ pub struct OpDef {
     /// `branches`, `jobs`, `session`. Empty for a read.
     pub touches: &'static [&'static str],
     /// What the op does, for the GM and for callers: its variant's `///`
-    /// comment.
+    /// comment. Read it through `op_read::description`: the browser kernel
+    /// leaves the text out of the table (`compiled_note`).
     pub doc: &'static str,
     /// Whether outside callers may rely on its name and shape: `settled`,
     /// `settling` (may still change) or `internal` (the app's own).
@@ -179,7 +181,7 @@ pub struct ArgDef {
     pub api: &'static str,
     /// A request may leave it out (`Option`, or `#[serde(default)]`).
     pub optional: bool,
-    /// Its `///` comment, if any.
+    /// Its `///` comment, if any (`op_read::arg_description` reads it).
     pub doc: &'static str,
     /// `universe` (whole seconds from the origin) or `from_parent` (seconds
     /// from its parent's date) when it is a date.
@@ -322,7 +324,7 @@ impl From<&OpDef> for OpInfo {
             reads: d.reads,
             needs: d.needs.into(),
             answers: d.answers.iter().map(|a| (*a).into()).collect(),
-            doc: d.doc.into(),
+            doc: description(d).into(),
             door: d.door.map(Into::into),
             writes_when: d.writes_when.map(Into::into),
             stability: d.stability.into(),
@@ -336,7 +338,7 @@ impl From<&OpDef> for OpInfo {
                     name: a.name.into(),
                     ty: a.api.into(),
                     optional: a.optional,
-                    doc: a.doc.into(),
+                    doc: arg_description(d, a).into(),
                     date: a.date.map(Into::into),
                     dates: a.dates.iter().map(|x| (*x).into()).collect(),
                 })
