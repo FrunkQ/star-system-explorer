@@ -263,6 +263,25 @@ fn push_capped<T>(v: &mut Vec<T>, x: T, cap: usize) {
 
 // ---------------------------------------------------------------- history
 
+impl SurfaceEnvelope {
+    /// The heat coming up through the ground at an age, W/m², by the one law
+    /// for heat between two dates (`sse.heat.flow_between`); None where no
+    /// span of its history holds the age.
+    pub fn heat_flow_at(&self, age_gyr: f64) -> Option<f64> {
+        self.timeline.iter().find_map(|s| {
+            let (from, to) = (s.from_gyr, s.to_gyr);
+            let held = age_gyr >= from && age_gyr <= to;
+            let way = if to > from {
+                (age_gyr - from) / (to - from)
+            } else {
+                0.0
+            };
+            let [then, later] = s.heat_flow_w_m2;
+            held.then(|| laws::run("sse.heat.flow_between", &[then, later, way]))
+        })
+    }
+}
+
 /// Heat flow (radiogenic plus tidal) at a date, from the envelope's spans.
 fn heat_at(env: &SurfaceEnvelope, t_gyr: f64) -> f64 {
     env.heat_flow_at(t_gyr).unwrap_or(0.0)

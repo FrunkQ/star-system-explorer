@@ -67,7 +67,7 @@ years crates/sse-kernel/src/ground.rs 3
 years crates/sse-kernel/src/ice_ages.rs 8
 years crates/sse-kernel/src/lab_giant.rs 8
 years crates/sse-kernel/src/levels.rs 2
-years crates/sse-kernel/src/life.rs 33
+years crates/sse-kernel/src/life.rs 26
 years crates/sse-kernel/src/local_stars.rs 6
 years crates/sse-kernel/src/ops/chronicle.rs 30
 years crates/sse-kernel/src/ops/flight.rs 1
@@ -131,7 +131,7 @@ years crates/sse-surface/src/landforms.rs 9
 years crates/sse-surface/src/lib.rs 81
 years crates/sse-surface/src/measured.rs 2
 years crates/sse-surface/src/named.rs 31
-years crates/sse-surface/src/plates.rs 107
+years crates/sse-surface/src/plates.rs 104
 years crates/sse-surface/src/rays.rs 3
 years crates/sse-surface/src/regimes.rs 21
 years crates/sse-surface/src/rivers.rs 7
