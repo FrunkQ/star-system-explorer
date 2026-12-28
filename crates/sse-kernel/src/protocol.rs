@@ -4390,6 +4390,62 @@ pub enum Request {
         )]
         frame: Option<sse_nav::station::Frame>,
     },
+    /// MG1: the megastructures of a system, worked out: each one's parts in
+    /// metres where they stand, its figures, what it needs to hold together,
+    /// what stands in its way and what it does to its world's warmth. With
+    /// `try_at` and `try_form` one that is not built yet is worked out too,
+    /// and nothing is kept.
+    #[op(
+        light,
+        reads,
+        needs = "gm",
+        answers = "built_forms_are",
+        edge = "a few blocks per structure"
+    )]
+    BuiltForms {
+        system: String,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        /// The star or world to try one at.
+        #[serde(default)]
+        #[ts(optional)]
+        try_at: Option<String>,
+        /// The one to try: its kind and the figures set.
+        #[serde(default)]
+        #[ts(optional, type = "{ type: string, settings?: Record<string, number> }")]
+        try_form: Option<sse_nav::forms::Form>,
+        /// The structure standing there that the one tried takes the place of.
+        #[serde(default)]
+        #[ts(optional)]
+        instead_of: Option<String>,
+    },
+    /// MG1: the mirror or the sunshade that makes a world a chosen warmth,
+    /// sized by asking the world's own climate. Where none can, it says why.
+    /// Nothing is built: `create` with the form it gives builds it.
+    #[op(
+        light,
+        reads,
+        needs = "gm",
+        answers = "warmed_to",
+        edge = "a hundred reads of one world's temperature"
+    )]
+    WarmTo {
+        world: String,
+        /// The mean surface temperature wanted, K.
+        t_k: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        /// A mirror or shade already there that this one takes the place of.
+        #[serde(default)]
+        #[ts(optional)]
+        instead_of: Option<String>,
+        /// Figures to keep as set (its distance, what it reflects).
+        #[serde(default)]
+        #[ts(optional, type = "{ type: string, settings?: Record<string, number> }")]
+        form: Option<sse_nav::forms::Form>,
+    },
     /// SD5: settings blocks by key as the packs in force have them (a pack's
     /// `provides.other.<key>`): the topmost loaded pack's, else the built-in
     /// one, so a campaign's pack reaches the screens. A key no pack carries is
@@ -8156,6 +8212,35 @@ pub enum Response {
     StationSumsAre {
         #[ts(type = "unknown")]
         sums: serde_json::Value,
+    },
+    /// `built_forms`: each structure `{address, host, label, type, name,
+    /// settings, parts, figures, strength?, problems?, takes, adds, around?,
+    /// docks?: [{id, name, at_m, along_m_s, felt_m_s2, low_m, high_m?, then}],
+    /// chains, stopped?, worlds: [{address, label, takes, adds, glows,
+    /// without_k, with_k}]}`, those that stand with what was set on them
+    /// (`kept`), and the one tried.
+    BuiltFormsAre {
+        #[ts(type = "unknown[]")]
+        forms: Vec<serde_json::Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown")]
+        tried: Option<serde_json::Value>,
+    },
+    /// `warm_to`: how warm the world is without it, what was asked, the form
+    /// that does it and how warm that makes it, or why none can.
+    WarmedTo {
+        world: String,
+        now_k: f64,
+        want_k: f64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "{ type: string, settings: Record<string, number> }")]
+        form: Option<sse_nav::forms::Form>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        gives_k: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        why: Option<String>,
     },
     /// `settings_in_force`: each block by its key.
     SettingsAre {

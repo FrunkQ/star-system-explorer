@@ -5,6 +5,8 @@ export { tree, pathTo, relative, basis, project, projectExact, projectFlattened,
 export type { Vec3, FrameNode, Tree, Camera, Pixel } from "./frames.ts";
 export type { Gpu, GpuDots, GpuHalo, GpuItem, GpuLight, GpuRing, WireDraw, WireShape } from "./gpu.ts";
 export * from "./wire-look.ts";
+export { ballPlace, byItsStar, cableWay, formAnchor, formLight, formMeshes, nightsOf, onLogScale, shellRadius, standsAt, type FormDraw, type FormMesh, type FormPart } from "./forms.ts";
+export type { GpuForm } from "./gpu-forms.ts";
 export { cloudMeter, cloudNoise, dustOrder, GALAXY_BANDS, GALAXY_CLOUDS, GALAXY_SHAPES, galaxyLightCloud, galaxyLightWords, lightFacePicture, TELESCOPE, telescopeColour } from "./galaxy-light.ts";
 export type { GalaxyBand, GalaxyLightCloud } from "./galaxy-light.ts";
 export * from "./torn-marks.ts";

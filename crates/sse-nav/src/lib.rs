@@ -21,10 +21,12 @@ pub mod computer;
 pub mod courses;
 pub mod descent;
 pub mod design;
+pub mod docks;
 pub mod drift;
 pub mod entry;
 pub mod flightlog;
 pub mod flightplan;
+pub mod forms;
 pub mod ftl;
 pub mod hazards;
 pub mod insystem;
@@ -609,6 +611,9 @@ pub struct NavSystem {
     pub bodies: Vec<NavBody>,
     #[serde(default)]
     pub belts: Vec<Belt>,
+    /// Structures a ship can hold to (MG1), with where each dock is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub structures: Vec<docks::Structure>,
 }
 fn one() -> f64 {
     1.0

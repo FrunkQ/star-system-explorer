@@ -73,6 +73,9 @@ impl WorldDate {
     fn conditions_over(&self, now: &Conditions, [heat, heat_then]: [f64; 2]) -> Conditions {
         let mut c = now.clone();
         c.flux_w_m2 *= self.starlight;
+        for x in &mut c.built {
+            x.w_m2 *= self.starlight;
+        }
         let bare = |flux, own| {
             if own > 0.0 {
                 sse_physics::warmth::glow_k(flux, now.albedo, own)

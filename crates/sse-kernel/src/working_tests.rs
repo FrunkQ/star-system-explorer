@@ -57,31 +57,51 @@ fn campaign(b: Value, working: &str) -> Value {
     })
 }
 
-/// The base flow of bulk with its gravity checks moved by `factor`: what
-/// confirming each departure writes (design 6.3), since the base pack's
-/// own checks would otherwise refuse a changed gravity, as they should.
-fn bulk_departing(factor: f64) -> Value {
+/// The base flows that check what gravity gives (a world's bulk, the pull of
+/// a hollow one, and a cable hung from one), with those checks moved by
+/// `factor`: what confirming each departure writes (design 6.3), since the
+/// base pack's own checks would otherwise refuse a changed gravity, as they
+/// should.
+const PULLED: [&str; 3] = [
+    "sse.base.planet-bulk",
+    "sse.base.built-cable",
+    "sse.base.built-globe",
+];
+fn departing(factor: f64) -> (Vec<Value>, Vec<Value>) {
+    PULLED
+        .iter()
+        .map(|id| {
+            let swap = json!({"flow": id, "pack": "sse.base-physics", "range": "^0.1.0"});
+            (swap, flow_departing(id, factor))
+        })
+        .unzip()
+}
+fn flow_departing(id: &str, factor: f64) -> Value {
     let base = pack("packs/base-physics/pack.json");
     let mut f = base["provides"]["flows"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|f| f["id"] == "sse.base.planet-bulk")
+        .find(|f| f["id"] == id)
         .unwrap()
         .clone();
     for t in f["tests"].as_array_mut().unwrap() {
-        let e = &mut t["expect"]["body.surface_gravity"];
-        let (v, tol) = (e["value"].as_f64().unwrap(), e["tol"].as_f64().unwrap());
-        e["value"] = json!(v * factor);
-        e["tol"] = json!(tol * factor);
+        for kind in ["body.surface_gravity", "built.cable_strength"] {
+            let Some(e) = t["expect"].get_mut(kind) else {
+                continue;
+            };
+            let (v, tol) = (e["value"].as_f64().unwrap(), e["tol"].as_f64().unwrap());
+            e["value"] = json!(v * factor);
+            e["tol"] = json!(tol * factor);
+        }
     }
     f
 }
 
 fn with_departures(mut c: Value, factor: f64) -> Value {
-    c["replaces"] =
-        json!([{"flow": "sse.base.planet-bulk", "pack": "sse.base-physics", "range": "^0.1.0"}]);
-    c["provides"]["flows"] = json!([bulk_departing(factor)]);
+    let (swaps, flows) = departing(factor);
+    c["replaces"] = json!(swaps);
+    c["provides"]["flows"] = json!(flows);
     c
 }
 
@@ -188,11 +208,12 @@ fn the_formula_blocks_come_from_the_stack() {
     let r = load(&mut k, None);
     assert_eq!(r["type"], "stack_loaded", "{r}");
     let shipped = gravity(&mut k);
+    let (swaps, flows) = departing(2.0);
     let departs = json!({
         "format": "sse.pack/2", "id": "local.campaign", "version": "0.1.0", "kind": ["physics"],
         "kernel_range": "^0.1", "licence": "Apache-2.0",
-        "replaces": [{"flow": "sse.base.planet-bulk", "pack": "sse.base-physics", "range": "^0.1.0"}],
-        "provides": {"flows": [bulk_departing(2.0)]}
+        "replaces": swaps,
+        "provides": {"flows": flows}
     });
     let r = send(
         &mut k,

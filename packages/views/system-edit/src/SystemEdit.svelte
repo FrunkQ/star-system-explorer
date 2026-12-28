@@ -22,7 +22,7 @@
   import { STRETCH_WORDS, auWords, linesAround, primaryOf, stretchAt, stripRows, zoneTicks, type Json, type SceneSubject, type StarZones, type Stretch, type StripBody, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import NewWorld from "./NewWorld.svelte";
   import StarPage from "./StarPage.svelte";
-  import { AddConstruct } from "../../constructs/src/index.ts";
+  import { AddConstruct, WarmTo } from "../../constructs/src/index.ts";
   import { firstHeightKm, worldRadiusM, type ConstructPlace } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene } = $props();
@@ -183,8 +183,8 @@
           {#each hosts as h (h.address)}<option value={h.address}>At {h.label}</option>{/each}
         </select>
       </label>
-      {#key constructWhere}<AddConstruct session={ctx.session} workspace={ws} place={constructPlace} star={star.label} onadded={constructAdded} />{/key}
-      <p class="muted small">Stock ships, stations and sites from the packs in the stack. Megastructures and habitats you design come with the megastructures design; a ship of your own is made in the Ship builder.</p>
+      {#key constructWhere}<AddConstruct session={ctx.session} workspace={ws} place={constructPlace} star={star.label} starAt={star.address} onadded={constructAdded} />{/key}
+      <p class="muted small">Stock ships, stations and sites from the packs in the stack. An elevator, a mirror, a sunshade or a ringworld is under Build a megastructure; a ship of your own is made in the Ship builder.</p>
     {:else if page === "add" && star}
       <NewWorld {ctx} {scene} {star} bind:au={addAu} onadded={added} />
     {:else if world}
@@ -196,6 +196,7 @@
         <button type="button" disabled title="Waits on the kernel's requirement profiles (K11, K14) and the air that ages (AG1 to AG3): the goal and its routes are worked out by the physics, never made up here">Change its history</button>
         <button type="button" disabled title="Waits on the same, and on the megastructures' components that change a world">Terraform it</button>
       </div>
+      {#if s?.kind === "planet"}{#key world.address}<WarmTo session={ctx.session} workspace={ws} world={world.address} label={world.label} onadded={(_a, words) => (note = `Built ${words}.`)} />{/key}{/if}
       <p class="muted small">On the chart, drag it along its orbit, or open its card and type its figures: that is where it is set exactly.</p>
     {:else}
       <h2>{scene.title ?? "This system"}</h2>

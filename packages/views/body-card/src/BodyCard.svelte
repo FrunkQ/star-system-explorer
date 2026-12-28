@@ -16,6 +16,8 @@
   // import here moved the bundler's shared helpers into the player-facts chunk a sealed screen must never fetch.
   import { AttachRow, ShipBuilder, StateRow } from "../../ship/src/index.ts";
   import type { BuildRecipe } from "../../../renderer/src/index.ts";
+  import { FormCard } from "../../constructs/src/index.ts";
+  import type { FormHere } from "../../../ui-contract/src/index.ts";
   import { stateWay, type PlayerSubject, type ShipState } from "../../../ui-contract/src/index.ts";
   import BodyPicture from "../../body/src/BodyPicture.svelte";
   import { STAR_CONTROLS, starLightOf } from "../../body/src/controls.ts";
@@ -31,6 +33,17 @@
   // A ship chosen on the chart (TV5): what the kernel's `ships_at` says of it at the date shown, in words. Nothing
   // here works out where it is; the figures are the kernel's, said by the units engine.
   const shipNow = $derived(subject ? null : (ctx.ships?.()?.now.ships.find((x) => x.construct === ws.selection) ?? null));
+  // A megastructure chosen on the chart (MG1), as the kernel works it out at the date shown.
+  let forms = $state.raw<readonly FormHere[]>([]);
+  $effect(() => {
+    void ws.revision;
+    const system = scene.system;
+    const a = ws.selection;
+    if (!system || !a?.includes("/construct:") || ctx.session.seat.authority !== "gm") return void (forms = []);
+    void ctx.session.builtForms(system, null, ws.time?.view_s).then((r) => (forms = r.ok ? r.forms : []));
+  });
+  const formNow = $derived(forms.find((f) => f.address === ws.selection) ?? null);
+  const formHost = $derived(formNow ? scene.subjects.find((x) => x.address === formNow.host) : undefined);
   /** UR8: see it where it is, beside the world it circles. */
   const beside = $derived((shipNow?.near || shipNow?.aloft) && ctx.goBeside ? () => ctx.goBeside!(shipNow!.construct) : undefined);
   const shipFacts = $derived.by(() => {
@@ -321,6 +334,10 @@
       {/if}
       {#if params.prose && depth !== "curious" && rule.density === "full" && subject.prose && !through}<p class="prose">{subject.prose}</p>{/if}
       {#if note}<p class="note" aria-live="polite">{note}</p>{/if}
+    </Card>
+  {:else if formNow}
+    <Card title={formNow.label} subtitle="{formNow.name} {formHost?.kind === "star" ? "round" : "at"} {formHost?.label ?? "its world"}">
+      {#key formNow.address}<FormCard session={ctx.session} workspace={ws} form={formNow} host={formHost?.label ?? "its world"} on={formHost?.kind === "star" ? "star" : "world"} />{/key}
     </Card>
   {:else if shipNow}
     <Card title={shipNow.name || shipNow.construct}>

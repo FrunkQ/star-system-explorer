@@ -105,6 +105,9 @@ mod form_tests;
 mod formation_record;
 #[cfg(test)]
 mod formation_record_tests;
+mod forms;
+#[cfg(test)]
+mod forms_tests;
 mod frame;
 mod frames;
 mod from_here;

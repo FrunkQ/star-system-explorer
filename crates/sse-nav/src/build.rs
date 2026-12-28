@@ -102,6 +102,8 @@ pub struct ShipParts {
     /// figures, for the station sums (None until a pack gives them).
     pub station: Option<crate::station::StationRules>,
     pub limits: Option<crate::station::StationLimits>,
+    /// MG1: base-ships `built_forms`, the kinds of thing too big for the shipyard.
+    pub forms: Option<crate::forms::FormRules>,
     /// BM1: base-ships `base_design`, for the base sums.
     pub base: Option<crate::base::BaseRules>,
     /// SN1: sensor kinds by id from the stacked packs' `sensors.kinds`
@@ -190,6 +192,11 @@ impl ShipParts {
                     out.station = Some(r);
                 }
             }
+            if let Some(r) = other.get("built_forms") {
+                if let Ok(r) = serde_json::from_value::<crate::forms::FormRules>(r.clone()) {
+                    out.forms = Some(r);
+                }
+            }
             if let Some(r) = other.get("base_design") {
                 if let Ok(r) = serde_json::from_value::<crate::base::BaseRules>(r.clone()) {
                     out.base = Some(r);
@@ -259,6 +266,7 @@ pub fn layer_of(m: &sse_pack::PackManifest) -> BTreeMap<String, Value> {
         "ship_design",
         "builds",
         "station_design",
+        "built_forms",
         "base_design",
         "tech",
         "sensors",
@@ -366,6 +374,10 @@ fn check(other: &BTreeMap<String, Value>) -> Result<(), String> {
             crate::design::Design::read(x)
                 .map_err(|e| format!("design {}: {e}", x["id"].as_str().unwrap_or("?")))?;
         }
+    }
+    if let Some(r) = other.get("built_forms") {
+        serde_json::from_value::<crate::forms::FormRules>(r.clone())
+            .map_err(|e| format!("built_forms: {e}"))?;
     }
     if let Some(r) = other.get("station_design") {
         serde_json::from_value::<crate::station::StationRules>(r.clone())

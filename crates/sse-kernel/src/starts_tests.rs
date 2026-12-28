@@ -84,6 +84,28 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
         json!({"op": "ship_sums", "build": crate::ship_sums_tests::example("kestrel")}),
     );
     assert_eq!(r["type"], "ship_sums_are", "{r}");
+    // MG1: one of each structure, tried where it could stand.
+    let r = ask(&mut k, json!({"op": "resolved_system", "system": sys}));
+    let facts = r["facts"].as_object().unwrap();
+    let find = |kind: &str| {
+        let mut all = facts.iter().filter(|(_, f)| f["body.kind"] == kind);
+        all.next().unwrap_or_else(|| panic!("no {kind}")).0.clone()
+    };
+    let (star, planet) = (find("star"), find("planet"));
+    for (at, kind) in [
+        (&planet, "soletta"),
+        (&planet, "sunshade"),
+        (&planet, "space-elevator"),
+        (&planet, "battle-station"),
+        (&star, "ringworld"),
+        (&star, "dyson-swarm"),
+    ] {
+        let r = ask(
+            &mut k,
+            json!({"op": "built_forms", "system": sys, "try_at": at, "try_form": {"type": kind}}),
+        );
+        assert_eq!(r["type"], "built_forms_are", "{r}");
+    }
     // AM1: a galaxy's books of turning.
     let r = ask(&mut k, json!({"op": "galaxy_spin", "address": "home"}));
     assert_eq!(r["type"], "galaxy_spin_read", "{r}");
@@ -108,11 +130,18 @@ fn ran(packs: &[J]) -> BTreeSet<(String, String)> {
 fn every_kernel_start_point_runs_the_flows_that_declare_it() {
     let packs = packs();
     let want = declared(&packs);
-    // Absolute: the ten flows the kernel runs itself, by name.
+    // Absolute: the seventeen flows the kernel runs itself, by name.
     let pair = |a: &str, b: &str| (a.to_string(), format!("sse.{b}"));
     assert_eq!(
         want,
         BTreeSet::from([
+            pair("built.worked", "base.built-cable"),
+            pair("built.worked", "base.built-collector"),
+            pair("built.worked", "base.built-globe"),
+            pair("built.worked", "base.built-level"),
+            pair("built.worked", "base.built-mirror"),
+            pair("built.worked", "base.built-ring"),
+            pair("built.worked", "base.built-shade"),
             pair("galaxy.drawn", "base.galaxy-turning"),
             pair("light.asked", "base-light.body-emission"),
             pair("makeup.asked", "base.planetesimal-water"),

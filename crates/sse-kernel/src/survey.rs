@@ -523,6 +523,10 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
                 }),
             }),
         );
+        // MG1: what sunshades and mirrors do to its light, when there are any.
+        if !k.conditions.built.is_empty() {
+            o["climate"]["built"] = v(&k.conditions.built);
+        }
         o.insert("air".into(), v(&l.air));
         let total = l.deposits.len();
         let mut order: Vec<usize> = (0..total).collect();

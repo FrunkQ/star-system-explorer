@@ -1290,11 +1290,38 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("station.safety", "safety factor a structure is built to"),
     ("station.strength_need", "strength over density a structure needs"),
     ("station.height", "height of a standing structure"),
-    ("station.taper", "how much a taper eases a tower's foot"),
+    ("station.taper", "how much a taper eases what a tower's foot or a cable must bear"),
+    ("station.world_radius", "radius of the world a cable hangs over"),
+    ("station.balance_radius", "distance from a world's centre where a cable hangs weightless"),
     ("station.power", "electric power a station needs"),
     ("station.panel_efficiency", "share of sunlight solar panels turn into power"),
     ("station.sunlight", "sunlight falling on a station's panels"),
     ("station.solar_area", "solar panel area"),
+    // Megastructures (MG1, formulas/built.json).
+    ("built.count", "how many of a thing were built"),
+    ("built.reflects", "share of the light on it a mirror sends back"),
+    ("built.stops", "share of the light on it a sheet stops"),
+    ("built.disc_share", "share of a world's sunlit face a sheet's light or shadow fills"),
+    ("built.light_sent", "light mirrors send a world, over its star's own"),
+    ("built.light_kept_off", "share of its star's light a shade keeps off a world"),
+    ("built.cover", "share of a star's sky that collectors fill"),
+    ("built.efficiency", "share of the light they catch that collectors turn into power"),
+    ("built.sent_away", "share of the power gathered that leaves the system"),
+    ("built.power", "power gathered from a star"),
+    ("built.waste_heat", "heat a structure must give off"),
+    ("built.distance", "distance of a structure from the middle of what it stands by"),
+    ("built.temperature", "temperature a structure runs at"),
+    ("built.glow_inside", "warmth a shell's glow gives a world inside it, as sunlight"),
+    ("built.outward", "outward push a ring's spin must make"),
+    ("built.noon_light", "light on a ring's floor at noon"),
+    ("built.night_share", "share of a ring's day that is night"),
+    ("built.mean_light", "light on a ring's floor, night and day together"),
+    ("built.turn", "time a structure takes to go once round"),
+    ("built.felt", "pull felt at a level of a structure"),
+    ("built.escape_distance", "distance past which a thing let go never comes back"),
+    ("built.cable_strength", "strength over density a hanging cable needs"),
+    ("shadow.offset_ratio", "how far a band passes from a star's middle, over the star's radius"),
+    ("shadow.half_width_ratio", "half a band's width where it crosses a star, over the star's radius"),
     // What a base on the ground needs (BM1).
     ("base.inside_pressure", "pressure of the air inside"),
     ("base.outside_pressure", "pressure of the air outside"),
@@ -1987,7 +2014,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in
-/// cubic metres for the tank wall flow (CM14c part 3), and angular momentum for a galaxy's turning (AM1).
+/// cubic metres for the tank wall flow (CM14c part 3), angular momentum for a galaxy's turning (AM1),
+/// and strength over density and turns a second for a megastructure (MG1).
 pub fn units() -> Vec<sse_core::quantity::Unit> {
     let unit = |id: &str, symbol: &str, dim| sse_core::quantity::Unit {
         id: id.into(),
@@ -1999,6 +2027,8 @@ pub fn units() -> Vec<sse_core::quantity::Unit> {
     vec![
         unit("m3", "m³", [3, 0, 0, 0, 0, 0, 0]),
         unit("kg_m2_s", "kg m²/s", [2, 1, -1, 0, 0, 0, 0]),
+        unit("j_kg", "J/kg", [2, 0, -2, 0, 0, 0, 0]),
+        unit("hz", "Hz", [0, 0, -1, 0, 0, 0, 0]),
     ]
 }
 
