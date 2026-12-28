@@ -1,0 +1,241 @@
+// The drawing size every 3D view shares (stage/sharp.ts): one pixel a point while moving, the screen's own at rest, and
+// while moving too at a chosen Full, where it is the first thing slow frames take away.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { LIBRARY } from "../src/passes.ts";
+import type { RecipeDoc } from "../src/recipe.ts";
+import { HeatWatch, type Capabilities, type ProbeResult, type QualityChoice } from "../src/probe.ts";
+import { MOST_PIXELS, ratioSteps, restRatio, sharpest } from "../src/stage/sharp.ts";
+import { TrueRun, type TrueDevice } from "../src/true-run.ts";
+import type { Tier } from "../../ui-contract/src/index.ts";
+
+const LAND: RecipeDoc = JSON.parse(readFileSync(new URL("../src/recipes/land-true.json", import.meta.url), "utf8"));
+const PIXELS = 1920 * 1080;
+const caps: Capabilities = { backend: "webgpu", compute: true, half_float: true, textures_3d: true, max_texture: 8192, timestamps: true, memory_gb: 8, screen_px: PIXELS, pixel_ratio: 2, reduced_motion: false, save_data: false, adapter: "test" };
+
+function device(speed: number | null, q: QualityChoice = "auto") {
+  const heat = new HeatWatch();
+  const d: TrueDevice = {
+    caps: async () => caps,
+    speed: async (): Promise<ProbeResult | null> => (speed === null ? null : { schema: "sse.render-probe/1", key: "k", backend: "webgpu", method: "timestamp", scenes_ms: { fill: 1, march: 1, geometry: 1 }, factors: { fill: speed, march: speed, geometry: speed }, steady: true }),
+    quality: () => q,
+    heatCeiling: () => heat.ceiling,
+    heatDown: (now: number, t: Tier) => heat.down(now, t),
+    onChange: () => () => {},
+  };
+  return { d, heat };
+}
+async function run(speed: number | null, q: QualityChoice = "auto", top = 2, memory_gb = 8) {
+  const { d, heat } = device(speed, q);
+  d.caps = async () => ({ ...caps, memory_gb });
+  const r = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, sharpest: top, backend: "webgpu", source: "render.land", device: d });
+  await r.place();
+  return { r, heat };
+}
+/** Frames of one length, one after another, from `t`. Returns the clock after them. */
+function frames(r: TrueRun, ms: number, n: number, t = 0): number {
+  for (let i = 0; i < n; i++) r.frame(ms, (t += ms));
+  return t;
+}
+
+test("the sharpest ratio is the screen's own, at most 2, never under 1, and within the largest picture", () => {
+  assert.equal(sharpest(1280, 720, 1.5, "webgpu"), 1.5);
+  assert.equal(sharpest(390, 844, 3, "webgl2"), 2);
+  assert.equal(sharpest(1280, 720, 0.8, "webgpu"), 1, "a page zoomed out is drawn as it was");
+  assert.equal(sharpest(1280, 720, Number.NaN, "webgpu"), 1);
+  const r = sharpest(2560, 1440, 2, "webgpu");
+  assert.ok(Math.abs(2560 * 1440 * r * r - MOST_PIXELS.webgpu) < 1);
+  assert.equal(sharpest(3840, 2160, 2, "webgl2"), 1, "a view already past the limit in points is not made smaller");
+});
+
+test("the steps fall to 1 by about 30% of the pixels each, and rest takes the sharpest that is not a slow frame", () => {
+  const s = ratioSteps(2);
+  assert.equal(s[0], 2);
+  assert.equal(s.at(-1), 1);
+  for (let i = 1; i < s.length; i++) assert.ok(s[i]! < s[i - 1]!);
+  assert.deepEqual(ratioSteps(1), [1]);
+  assert.equal(restRatio(s, 1, 10), 2, "10 ms at one, 40 at two");
+  assert.ok(restRatio(s, 1, 60) < 1.3 && restRatio(s, 1, 60) > 1);
+  assert.equal(restRatio(s, 1, 400), 1, "a software GPU stays as it was");
+});
+
+test("Auto moves at one pixel a point and rests at the screen's own; its placement never hears of the ratio", async () => {
+  for (const speed of [0.2, 0.5, 1, 2]) {
+    const a = (await run(speed, "auto", 1)).r;
+    const b = (await run(speed, "auto", 2)).r;
+    assert.equal(b.settings().tier, a.settings().tier, `speed ${speed}: the same tier on a sharper screen`);
+    assert.equal(b.status().max, a.status().max);
+    assert.equal(b.ratio(), 1);
+    assert.equal(a.ratio(true), 1);
+  }
+  const { r } = await run(0.2);
+  frames(r, 6, 40);
+  assert.equal(r.ratio(true), 2);
+});
+
+test("a device whose frames are slow, or that nothing is known of, rests as it moves", async () => {
+  const slow = (await run(4)).r;
+  frames(slow, 700, 60);
+  assert.equal(slow.ratio(true), 1);
+  const unknown = (await run(null)).r;
+  assert.equal(unknown.ratio(true), 1);
+});
+
+test("frames that come slowly under a hand's drag still rest sharp, where the card says it drew them quickly", async () => {
+  const { r } = await run(0.2);
+  let t = 0;
+  for (let i = 0; i < 8; i++) r.frame(44, (t += 44), 3.5);
+  assert.equal(r.ratio(true), 2);
+  for (let i = 0; i < 8; i++) r.frame(270, (t += 270), 260);
+  assert.equal(r.ratio(true), 1, "a card that is slow itself stays as it moves");
+});
+
+test("a step down on slow frames does not forget they were slow: the rest straight after it stays as it moves", async () => {
+  const { r } = await run(0.2); // Its measured speed says quick; the frames say 270 ms.
+  let t = 0;
+  let steps = 0;
+  let was = r.status().level;
+  while (t < 60_000 && r.status().level < r.status().max) {
+    t = frames(r, 270, 1, t);
+    if (r.status().level === was) continue;
+    (was = r.status().level), steps++;
+    assert.equal(r.ratio(true), 1, `sharp at rest straight after step ${steps}`);
+  }
+  assert.ok(steps >= 1);
+});
+
+test("Full moves at the screen's own ratio on a quick device, and gives that up before anything else", async () => {
+  const { r, heat } = await run(0.1, "full");
+  assert.equal(r.ratio(), 2);
+  assert.deepEqual(r.status().badge.reduced, false);
+  let t = 0;
+  while (r.ratio() > 1) {
+    const s = r.settings();
+    assert.equal(s.tier, "gpu-high");
+    assert.equal(s.render_scale, 1, "nothing of the recipe's goes while the ratio can");
+    t = frames(r, 60, 1, t);
+    assert.ok(t < 60_000, "it steps down on slow frames");
+  }
+  assert.match(r.status().badge.detail[0]!, /sharpness/);
+  // Then the recipe's own steps, the tier kept.
+  frames(r, 60, 400, t);
+  assert.equal(r.settings().tier, "gpu-high");
+  assert.equal(r.settings().render_scale, 0.5);
+  assert.equal(r.status().level, r.status().max);
+  assert.equal(heat.ceiling, null);
+});
+
+test("a drag that starts after a pause is not left at a ratio the card is far too slow for", async () => {
+  const { r } = await run(0.1, "full");
+  assert.equal(r.ratio(), 2);
+  r.frame(10, 1000, 10);
+  let t = 6000; // The pause.
+  for (let i = 0; i < 8; i++) r.frame(100, (t += 100), 100 * (r.ratio() / 2) ** 2);
+  assert.equal(r.ratio(), 1, "0.8 s in");
+  assert.equal(r.settings().tier, "gpu-high");
+  assert.equal(r.settings().render_scale, 1);
+});
+
+test("a change of ratio is no change of tier: the next slow frames are judged at once, and it is not heat", async () => {
+  const { r, heat } = await run(0.1, "full");
+  // Warm, so heat would be heard of; then slow until every ratio step is taken.
+  let t = 0;
+  while (t < 62_000) t = frames(r, 12, 1, t);
+  const at: number[] = [];
+  let was = r.ratio();
+  while (r.ratio() > 1 && t < 200_000) {
+    t = frames(r, 60, 1, t);
+    if (r.ratio() !== was) (at.push(t), (was = r.ratio()));
+  }
+  assert.ok(at.length >= 3);
+  for (let i = 1; i < at.length; i++) assert.ok(at[i]! - at[i - 1]! < 4000, `step ${i} waited ${at[i]! - at[i - 1]!} ms`);
+  assert.equal(heat.ceiling, null);
+});
+
+test("Full on a device its measured speed says cannot keep the ratio up starts at one, as before; Light never moves sharper", async () => {
+  assert.equal((await run(3, "full")).r.ratio(), 1);
+  const light = (await run(0.1, "light")).r;
+  assert.equal(light.ratio(), 1);
+  assert.equal(light.ratio(true), 2);
+});
+
+test("on Auto a picture that keeps moving turns sharp where the card has time to spare, and only there", async () => {
+  // A running clock at 60 frames a second, `ms` of the card's time at one pixel a point.
+  const play = (r: TrueRun, ms: number, n: number, t = 0) => {
+    for (let i = 0; i < n; i++) {
+      const card = ms * r.ratio() ** 2;
+      r.frame(card, (t += 16.7), card);
+    }
+    return t;
+  };
+  const quick = (await run(0.1)).r;
+  play(quick, 1.5, 60);
+  assert.equal(quick.ratio(), 1, "not at once");
+  const t = play(quick, 1.5, 60, 1002);
+  assert.equal(quick.ratio(), 2);
+  assert.equal(quick.status().badge.reduced, false);
+  // The scene grows heavier: given up within a few frames, before anything of the recipe's.
+  play(quick, 9, 8, t);
+  assert.equal(quick.ratio(), 1);
+  assert.equal(quick.status().level, 0);
+  const some = (await run(0.1)).r;
+  play(some, 3.5, 200);
+  assert.ok(some.ratio() > 1 && some.ratio() < 2, "part of the way");
+  const busy = (await run(0.1)).r;
+  play(busy, 8, 400);
+  assert.equal(busy.ratio(), 1);
+  // A device that cannot say what its card spends moves as before.
+  const mute = (await run(0.1)).r;
+  frames(mute, 2, 400);
+  assert.equal(mute.ratio(), 1);
+});
+
+test("a craft's smoothed edges go before any pixels and before the recipe's steps, and are never drawn where memory is short", async () => {
+  const full = (await run(0.1, "full")).r;
+  full.smooths = true;
+  let t = 0;
+  for (let i = 0; i < 6; i++) full.frame(100, (t += 100), 100);
+  assert.equal(full.plainEdges, true);
+  assert.equal(full.ratio(), 2, "the pixels are still there");
+  for (let i = 0; i < 6; i++) full.frame(100, (t += 100), 100);
+  assert.equal(full.ratio(), 1);
+  const auto = (await run(0.1, "auto", 1)).r;
+  auto.smooths = true;
+  t = 0;
+  while (!auto.plainEdges && t < 60_000) t = frames(auto, 40, 1, t);
+  assert.equal(auto.status().level, 0, "nothing of the recipe's went first");
+  while (auto.status().level === 0 && t < 60_000) t = frames(auto, 40, 1, t);
+  assert.equal(auto.status().level, 1);
+  const none = (await run(0.1, "auto", 1)).r;
+  t = 0;
+  while (none.status().level === 0 && t < 60_000) t = frames(none, 40, 1, t);
+  assert.equal(none.plainEdges, false, "with no craft in the picture there is nothing to give");
+  assert.equal((await run(0.1, "full", 2, 4)).r.plainEdges, true);
+});
+
+test("a device whose frames at rest turn out slow rests as it moves from then on, until they are quick again", async () => {
+  const { r } = await run(0.1);
+  let t = 1000;
+  /** One rest: moved, then refining frames `ms` apart at one pixel a point. */
+  const rest = (ms: number) => {
+    r.moved(t);
+    t += 600;
+    for (let i = 0; i < 3; i++) {
+      const own = ms * r.ratio(true) ** 2;
+      if (r.rest.next(t)) r.rest.done(t, 1);
+      t += own;
+    }
+    r.rest.next(t);
+  };
+  rest(150);
+  assert.equal(r.ratio(true), 2, "foreseen quick, and one slow rest is not enough");
+  rest(150);
+  rest(150);
+  r.moved(t);
+  assert.equal(r.ratio(true), 1);
+  rest(5);
+  rest(5);
+  r.moved(t);
+  assert.equal(r.ratio(true), 2);
+});

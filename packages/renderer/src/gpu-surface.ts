@@ -11,8 +11,9 @@
 // A layer of the world stage (step D): the stage makes the canvas's renderer (with a logarithmic depth buffer, which
 // holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
 // sharpens at rest; this is the ground's scene on it.
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Points, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, Vector2 } from "three";
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, CubeCamera, Group, Matrix4, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, RepeatWrapping, InterleavedBuffer, InterleavedBufferAttribute, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, type Object3D, Vector2 } from "three";
 import { startFinish, type Finish } from "./finish.ts";
+import { dotPx, dotSprite, setDots } from "./screen-dots.ts";
 import { CubeRenderTarget, LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
 import type { StageDevice } from "./stage/stage.ts";
 import { coarserGrid, flatLitFill, FLAT_LIT_AMBIENT, wireColour, cellsOf, WIRE_COVERS, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
@@ -37,7 +38,7 @@ import { createAirTables, tableUv, type AirTable } from "./air-tables.ts";
 import { castShadows, createSunShadow } from "./gpu-shadow.ts";
 import { GROUND_MARCH, type GroundClipmap } from "./ground-clipmap.ts";
 import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
-import { Discard, Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalize, normalWorld, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, varying, cubeTexture } from "three/tsl";
+import { Discard, Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalize, normalWorld, modelWorldMatrix, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4, acos, atan, clamp, sign, texture, varying, cubeTexture } from "three/tsl";
 import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
@@ -110,6 +111,8 @@ export interface SurfaceFrame {
   fovY: number;
   width: number;
   height: number;
+  /** Drawn pixels for each point of the page (1 unless given): the stars keep their size in points. */
+  ratio?: number;
   /** Toward the sun, unit, site frame. */
   sun: [number, number, number];
   /** The star's colour (linear), its light at the top of the air taken as 1 in its brightest channel. */
@@ -649,17 +652,17 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   // The stars (True): points on the dome, each its light over one pixel's solid angle, dimmed by the air along its
   // line of sight, added to the sky so a lit sky hides them and a dark one shows them.
   const uStarScale = uniform(1);
-  const starMat = new PointsNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, sizeAttenuation: false });
+  const starMat = new PointsNodeMaterial({ size: 1, transparent: true, blending: AdditiveBlending, depthWrite: false, sizeAttenuation: false });
+  const starAt = attribute("dotAt", "vec3");
+  starMat.positionNode = starAt;
   starMat.colorNode = Fn(() => {
-    const d = normalize(positionWorld);
+    const d = normalize(varying(modelWorldMatrix.mul(vec4(starAt, 0)).xyz));
     const T = transAt(uEyeZ, max(d.z, float(0.02)));
     const c = attribute("light", "vec3").mul(T).mul(uStarScale).mul(uExp).mul(weather.clearAlong(d)).mul(pastStar(d)).mul(overLand(d));
     return vec4(c, 1);
   })();
-  const starGeom = new BufferGeometry();
-  const stars = new Points(starGeom, starMat);
+  const stars = dotSprite({ dotAt: new Float32Array(3), light: new Float32Array(3) }, starMat);
   stars.renderOrder = 1000;
-  stars.frustumCulled = false;
   stars.visible = false;
   site.add(stars);
   let starKey = "";
@@ -1323,9 +1326,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
         starKey = f.stars.key;
         const pos = new Float32Array(f.stars.dirs.length);
         for (let i = 0; i < pos.length; i++) pos[i] = f.stars.dirs[i]! * 2.9e6;
-        starGeom.setAttribute("position", new BufferAttribute(pos, 3));
-        starGeom.setAttribute("light", new BufferAttribute(f.stars.light, 3));
-        starGeom.computeBoundingSphere();
+        setDots(stars, { dotAt: pos, light: f.stars.light });
       }
       const far = isTrue ? f.skyDome : undefined;
       if (far && far.dome.key !== farKey) {
@@ -1485,7 +1486,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       shadow.dispose();
       dome.geometry.dispose();
       for (const t of [farTex, tables.texture, vGas, vGrain, vMulti, vDepth]) t.dispose();
-      starGeom.dispose();
+      stars.geometry.dispose();
       auroraSky?.dispose();
       shellLight?.dispose();
       for (const c of shellCubes) c.into.dispose();

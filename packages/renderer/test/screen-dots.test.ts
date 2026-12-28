@@ -1,0 +1,36 @@
+// Dots and lines keep their size in points of the page whatever the picture is drawn at (screen-dots.ts).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { dotPx, ribbon } from "../src/screen-dots.ts";
+
+const wide = (g: ReturnType<typeof ribbon>, i: number) => {
+  const p = g.getAttribute("position").array;
+  return Math.hypot(p[6 * i]! - p[6 * i + 3]!, p[6 * i + 1]! - p[6 * i + 4]!, p[6 * i + 2]! - p[6 * i + 5]!);
+};
+
+test("a dot is one point of the page across, never under one drawn pixel", () => {
+  assert.equal(dotPx(1), 1);
+  assert.equal(dotPx(2), 2);
+  assert.equal(dotPx(1, 0.5), 1);
+});
+
+test("a ribbon is as wide at each end as the eye's angle asks, square to the line and the look", () => {
+  const g = ribbon([[-1, 0, -10], [1, 0, -20]], 0.01);
+  assert.ok(Math.abs(wide(g, 0) / Math.hypot(1, 10) - 0.01) < 1e-6);
+  assert.ok(Math.abs(wide(g, g.getAttribute("position").count / 2 - 1) / Math.hypot(1, 20) - 0.01) < 1e-6);
+  const flat = ribbon([[-1, 0, -10], [1, 0, -20]], 0.5, [0, 0, -1]);
+  assert.ok(Math.abs(wide(flat, 0) - 0.5) < 1e-6 && Math.abs(wide(flat, 1) - 0.5) < 1e-6);
+});
+
+test("a line that passes close to the eye stays thin there", () => {
+  const g = ribbon([[-100, 1, 0], [100, 1, 0]], 0.01);
+  const p = g.getAttribute("position").array;
+  let near = Infinity;
+  for (let i = 0; i < p.length / 6; i++) if (Math.abs(p[6 * i]!) < 1) near = Math.min(near, wide(g, i));
+  assert.ok(near < 0.03, `${near} across at one unit from the eye`);
+});
+
+test("one point, or none, draws nothing and breaks nothing", () => {
+  assert.equal(ribbon([], 1).getIndex()!.count, 0);
+  assert.equal(ribbon([[0, 0, -1]], 1).getIndex()!.count, 0);
+});
