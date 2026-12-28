@@ -20,6 +20,7 @@ pub mod breakup;
 pub mod build;
 pub mod burns;
 pub mod canfly;
+pub mod company;
 pub mod computer;
 pub mod courses;
 pub mod descent;

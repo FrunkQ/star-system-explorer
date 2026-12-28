@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "hail-mary" / "pack.json"
 CARDS = OUT.parent / "postcards.json"  # made by scripts/build-hail-mary-postcards.mjs
 NS = "fan.hail-mary"
-VERSION = "0.2.1"
+VERSION = "0.2.3"
 
 G = 6.6743e-11
 G0 = 9.80665
@@ -704,7 +704,7 @@ def build():
                         "Make a system, From your packs: Tau Ceti has Adrian, 40 Eridani has Erid and Threeworld.",
                         "In the Shipyard, Example ships has the Hail Mary, the Blip-A, the two docked and side by side, and a beetle. Press a ship's states to see her split and turn.",
                         "On the Edit desk, right-click a world and Put a ship or station here: any of them goes into orbit. Put four beetles up and name them John, Paul, George and Ringo.",
-                        "Still to come, when SSE4 can do it truly: the flights between the stars, the sampling, and Astrophage itself as building blocks.",
+                        "Still to come, when SSE4 can do it truly: the sampling, and Astrophage itself as building blocks.",
                     ],
                     "opens": {"screen": "postcards"},
                 },

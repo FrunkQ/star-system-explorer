@@ -327,7 +327,7 @@ export { coastsOnMap, findShore, standOnShore, toWatersEdge, type FoundShore, ty
 export { berthOf, steadiestWay, WAYS_ROUND, comeFrom, dockPlaces, spotsAlong, usualBerth, usualPlace, type Berthed, type Come, type DockPlace } from "./berth.ts";
 export { HEADINGS, headingId, stood, type Berth, type Heading, type Standing, type Stands, type Triad, cross } from "./space-stand.ts";
 export { lineEnd, pairNow, type HeldLine, type LineEnd } from "./pair.ts";
-export { carriedOn, drawnShares, firstLook, hangingHeading, hangs, spaceLight, spaceModel, turning, type SpaceLight, type SpaceModel, drawnShare } from "./space-built.ts";
+export { carriedOn, drawnShares, firstLook, darkLight, darkLux, hangingHeading, hangs, spaceLight, spaceModel, starlight, turning, type SpaceLight, type SpaceModel, drawnShare } from "./space-built.ts";
 export { brokenDrawn, brokenModel, partMiddles, type BrokenDrawn } from "./space-broken.ts";
 export type { GpuBuilt } from "./gpu-space-built.ts";
 export { linear255 } from "./srgb.ts";

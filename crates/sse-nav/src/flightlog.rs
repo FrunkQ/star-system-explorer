@@ -206,6 +206,16 @@ pub fn drifted_lon(lon_deg: f64, drift_deg_day: f64, epoch_s: i64, t_s: i64) -> 
     x - 360.0 * sse_core::math::floor(x / 360.0) - 180.0
 }
 
+/// Where a craft stood off another at one second and how it moved from it, on the star map's axes, in the frame that
+/// moved with the other.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Off {
+    /// The other craft's address.
+    pub of: String,
+    pub r_m: V3,
+    pub v_m_s: V3,
+}
+
 /// What a craft is doing over one piece of its log.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
@@ -310,6 +320,10 @@ pub enum State {
         from: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         to: Option<String>,
+        /// Where it stood off the craft it was let go from at `epoch_s`: metres a place in parsecs cannot hold
+        /// ([`crate::company`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        off: Option<Off>,
     },
     /// A recorded path (a Horizons file), the yardstick for error only.
     Track {
@@ -840,6 +854,7 @@ impl FlightLog {
                 epoch_s,
                 from,
                 to,
+                ..
             } => {
                 let words = match (from, to) {
                     (Some(f), Some(t)) => format!(

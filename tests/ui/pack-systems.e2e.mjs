@@ -138,6 +138,30 @@ try {
     throw new Error(`the ships' card was not drawn: ${said.slice(said.indexOf("All postcards"), said.indexOf("All postcards") + 400)} (${e.message})`);
   });
   await shot(page, "postcards");
+
+  // The closing shot is drawn live too, where the four beetles never flew: four engines, each a white point.
+  await page.locator("[data-postcard-close]").click();
+  await cards.filter({ hasText: "The beetles go home" }).click();
+  const close = page.locator('[data-postcard="fan.hail-mary.card-beetles-away"] [data-postcard-drawn]');
+  await close.waitFor({ timeout: 90000 });
+  await page.waitForFunction(() => !document.querySelector("[data-postcard-progress]"), null, { timeout: 90000 });
+  await shot(page, "beetles-go-home");
+  const points = await close.evaluate((canvas) => {
+    const c = Object.assign(document.createElement("canvas"), { width: 256, height: 256 }).getContext("2d");
+    c.drawImage(canvas, 0, 0, 256, 256);
+    const px = c.getImageData(0, 0, 256, 256).data;
+    const lit = new Set(Array.from({ length: 256 * 256 }, (_, i) => i).filter((i) => Math.min(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]) > 110));
+    let n = 0;
+    for (const first of lit) {
+      n += 1;
+      for (const queue = [first]; queue.length; ) {
+        const i = queue.pop();
+        if (lit.delete(i)) queue.push(i - 1, i + 1, i - 256, i + 256, i - 257, i - 255, i + 255, i + 257);
+      }
+    }
+    return n;
+  });
+  assert.equal(points, 4, `${points} engines are lit`);
   assert.deepEqual(errors, [], "no page errors");
   await browser.close();
   console.log("pack systems: ok");
