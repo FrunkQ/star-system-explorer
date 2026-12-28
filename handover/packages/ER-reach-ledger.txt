@@ -40,6 +40,7 @@ quiet split_construct # moves parts to a new construct in the record
 quiet line_construct # runs only the pair blocks (sse.ship.pair_inertia and its neighbours), closed forms that read no constant, so a nudged stack cannot move it
 quiet point_construct # records which way a craft points and how fast it turns; works nothing out from physics
 quiet staging_dv # runs only sse.ship.stage_dv, a closed form that reads no constant, so a nudged stack cannot move it
+quiet fleet_plan # runs only sse.ship.mass_ratio, stage_dv and boiled_away, closed forms that read no constant, on the figures it is given
 still start_job
 still step_job
 quiet tech_of # reads the tech level recorded
