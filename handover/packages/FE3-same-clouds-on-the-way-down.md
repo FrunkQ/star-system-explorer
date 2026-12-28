@@ -83,3 +83,5 @@ between, and that the cold water is off the right coast on both spins. New: `a_p
 - Cost: a full read of Earth's cloud takes about 0.25 s more (2.7 to 2.9 s first, 1.9 to 2.2 s after).
 - **Open fault:** cloud off Peru (28%) and Namibia (16%) is far too thin for coasts known for their decks. It was so before
   (26% and 14%). Not tuned here.
+  `west_coast_deck_scoreboard` (sse-weather, ignored, never a gate) prints the old W7c comparison: the west coast leads by
+  0.00 where W7c asked for 0.15. Alex chose this on 28 Dec 2026: relax the test, keep the gap on show.

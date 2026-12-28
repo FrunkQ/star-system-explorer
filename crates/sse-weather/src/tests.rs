@@ -535,6 +535,33 @@ fn marine_decks_lie_over_the_sea_and_cold_water_flips_with_the_spin() {
     );
 }
 
+/// A scoreboard row, never a gate: how much more low cloud lies off a cold
+/// west coast than off an east coast or in mid-ocean. W7c asked for 0.15 more
+/// until FE3c laid the deck over all the subtropical sea; the real decks off
+/// Peru and Namibia are far thicker than ours. Run with
+/// `cargo test -p sse-weather west_coast_deck_scoreboard -- --ignored --nocapture`.
+#[test]
+#[ignore = "a scoreboard row, read by hand"]
+fn west_coast_deck_scoreboard() {
+    let mut b = block();
+    b.formations.synoptic.edge_spread = 1.0e9;
+    let e = fixture("Earth");
+    let date = Date { day: 200.0 };
+    let p = b.prepare(&e, date);
+    let lat = p.circ.hadley_edge_deg - 8.0;
+    let deck = |lon: f64| {
+        b.cell_at(&e, &p, date, &[], Some(&Continent), lat, lon)
+            .layers[0]
+            .cloud_cover
+    };
+    let (west, east, open) = (deck(-2.0), deck(42.0), deck(-150.0));
+    println!(
+        "west coast deck scoreboard: west {west:.3}, east {east:.3}, mid-ocean {open:.3}; \
+         west leads by {:.3} (W7c asked for 0.15)",
+        west - east.max(open)
+    );
+}
+
 /// FE3: the picture from orbit and a place's card give one cloud: the same
 /// share, from the same base, where rising air drops the world's own vapour.
 #[test]
