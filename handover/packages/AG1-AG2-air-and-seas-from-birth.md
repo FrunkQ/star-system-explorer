@@ -50,24 +50,23 @@ is what it gives, not a number in it.
 Every world of the same survey (`grown_air_tests`, run by hand), airless and deep included, with formation's settled soot change
 under it:
 
-| Air today | Before | Now |
-|---|---|---|
-| all worlds | 2,199 | 2,178 |
-| airless | 1,975 | 694 |
-| thin, under 6 mbar | 0 | 170 |
-| moderate, to 10 bar | 0 | 208 |
-| thick, to 100 bar | 0 | 215 |
-| crushing, over 100 bar | 0 | 662 |
-| deep | 224 | 229 |
-| liquid sea | 0 | 719 |
+| Air today | Main | First form | Now, with every gas dissolving and small stars staying harsh |
+|---|---|---|---|
+| all worlds | 2,199 | 2,178 | 2,178 |
+| airless | 1,975 | 693 | 756 |
+| thin, under 6 mbar | 0 | 171 | 215 |
+| moderate, to 10 bar | 0 | 208 | 260 |
+| thick, to 100 bar | 0 | 215 | 198 |
+| crushing, over 100 bar | 0 | 662 | 580 |
+| deep | 224 | 229 | 169 |
+| liquid sea | 0 | 719 | 622 |
 
-Crushing air still leads the worlds with any. Its middle world has 555 bar and 167 have over 1,000; hydrogen leads in 352 and
-nitrogen in 274. 620 of the 662 lie over more than 30 oceans: they formed about half ice, and it is their ice that brought the
-gas. Of 245 worlds with air between 0 and 100 °C, only 3 have less than 10 bar.
+Crushing air still leads the worlds with any. Its middle world has 304 bar (555 in the first form) and 71 have over 1,000 (167);
+nitrogen leads in 276 and hydrogen in 270. 555 of the 580 lie over more than 30 oceans: they formed about half ice.
 
 ### Why so much crushing air
 
-The same worlds with a part of what they are born with cut to a hundredth (`SURVEY_ICES`, `SURVEY_SOOT`, `SURVEY_GAS`):
+The first form's worlds with a part of what they are born with cut to a hundredth (`SURVEY_ICES`, `SURVEY_SOOT`, `SURVEY_GAS`):
 
 | Cut | Over 100 bar, not deep |
 |---|---|
@@ -82,8 +81,10 @@ So about 70 per cent is what formation leaves a small world: ice and solid carbo
 
 ### Mild worlds
 
-3 of 2,178 have 0 to 100 °C and under 10 bar; main had none. No cut raises it. They are lost earlier: only 28 are rocky worlds of
-0.3 to 5 Earth masses in 0.3 to 1.8 of Earth's light (13 round M stars, 4 K, 8 G, 3 F or A). 9 of those are airless, 1 is mild.
+3 of 2,178 had 0 to 100 °C and under 10 bar in the first form, 1 has now (round a star of 1.46 Suns); main had none. No cut
+raises it. They are lost earlier: only 28 are rocky worlds of
+0.3 to 5 Earth masses in 0.3 to 1.8 of Earth's light (13 round M stars, 4 K, 8 G, 3 F or A). 11 of those are airless today. Formation makes too few planets round
+red stars (its own thread's finding), so this count is read for each star type and no law here is changed to raise it.
 
 ### Hydrogen
 
