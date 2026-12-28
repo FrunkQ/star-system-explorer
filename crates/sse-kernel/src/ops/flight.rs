@@ -441,16 +441,18 @@ impl Kernel {
         Ok(Response::FlightTrackIs { track })
     }
 
-    /// What an audience's own scene of a system shows it at `at_s`: the
-    /// addresses of the subjects that pass `with` (each as the scene has it).
+    /// What an audience's own scene of a system shows it: the addresses of
+    /// the subjects that pass `with` (each as the scene has it). By what they
+    /// know as of now, whatever date is looked at, as their screen's own
+    /// scene is: what is revealed today is no secret in a look back, and what
+    /// is taken back from them today is one.
     pub(crate) fn shown_to(
         &mut self,
         audience: &str,
         system: &str,
-        at_s: i64,
         with: impl Fn(&serde_json::Value) -> bool,
     ) -> Result<Vec<String>, Response> {
-        match self.scene_op(audience.into(), system.into(), None, at_s, None)? {
+        match self.scene_op(audience.into(), system.into(), None, i64::MAX, None)? {
             Response::Scene { scene, .. } => Ok(scene["subjects"]
                 .as_array()
                 .into_iter()
@@ -476,7 +478,7 @@ impl Kernel {
         // What the audience's scene of the system shows (players see only constructs they have been shown).
         let shown: Option<Vec<String>> = match (audience.as_deref(), system.as_deref()) {
             (None | Some("gm"), _) => None,
-            (Some(a), Some(sys)) => Some(self.shown_to(a, sys, at_s, |_| true)?),
+            (Some(a), Some(sys)) => Some(self.shown_to(a, sys, |_| true)?),
             (Some(_), None) => Some(vec![]),
         };
         let u = self.universe()?;

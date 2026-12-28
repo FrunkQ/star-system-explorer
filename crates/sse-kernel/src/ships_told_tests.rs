@@ -237,6 +237,40 @@ fn a_ship_at_a_secret_world_is_told_by_what_is_known_round_it() {
     assert!(!w.contains("Earth") && !w.contains(&earth), "{w}");
 }
 
+/// What they know is read as of now, as their screen's own scene is, whatever date they look at.
+#[test]
+fn a_look_back_is_told_by_what_is_known_today() {
+    let (mut k, earth) = table();
+    let t = now() + 200;
+    // Today's word, written well after the moment looked at.
+    let later = |k: &mut Kernel, what: &str, landmark: &str, on: i64| {
+        done(
+            k,
+            json!({"op":"set_known","audience":CREW,"address":what,"landmark":landmark,"at_s":on}),
+            "known_set",
+        );
+    };
+    assert_eq!(ship(&told(&mut k, CREW, t), FERRY)["kind"], "orbit");
+    later(&mut k, LURK, "known", t + 5000);
+    let crew = told(&mut k, CREW, t);
+    assert_eq!(ship(&crew, FERRY)["with"], LURK, "{crew}");
+    later(&mut k, LURK, "gm_only", t + 6000);
+    later(&mut k, &earth, "gm_only", t + 6000);
+    let crew = told(&mut k, CREW, t).to_string();
+    for secret in [LURK, "Lurking", "Earth", &earth] {
+        assert!(!crew.contains(secret), "{secret}: {crew}");
+    }
+    let orbits = done(
+        &mut k,
+        json!({"op":"orbits_at","system":SOL,"audience":CREW,"at_s":[t]}),
+        "orbits_placed",
+    );
+    assert!(
+        !orbits.to_string().contains(&format!("\"{earth}\"")),
+        "{orbits}"
+    );
+}
+
 /// DS1: one broken up is told by the second it broke, and that second's words are told as any craft's are.
 #[test]
 fn a_ship_broken_up_at_a_secret_world_is_told_by_what_is_known_round_it() {

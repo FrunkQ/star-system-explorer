@@ -426,9 +426,8 @@ impl Kernel {
         // not named, counted or missed.
         let known = match audience.as_deref().filter(|w| *w != "gm") {
             Some(who) => {
-                let now = at_s[0];
-                let all = self.shown_to(who, &system, now, |_| true)?;
-                let orbits = self.shown_to(who, &system, now, |x| {
+                let all = self.shown_to(who, &system, |_| true)?;
+                let orbits = self.shown_to(who, &system, |x| {
                     x["facts"]
                         .as_array()
                         .into_iter()

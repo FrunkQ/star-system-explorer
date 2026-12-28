@@ -66,6 +66,9 @@ expected it at Earth: it is now still on the flight it left its drift on, and is
   down to dock later no longer answers as docked. Test `a_ship_broken_up_at_a_secret_world_is_told_by_what_is_known_round_it`.
 - `SystemPicture.svelte` takes OB2's early clouds, ground ahead of the camera and the star's `light_left`, so players' screens have them too.
   Pieces of a broken ship go to players' 3D view by the same drawing code; not yet looked at in True.
+- **What an audience knows is read as of now** (`shown_to`), whatever date is looked at, as a player's own scene and their groundworks are.
+  Before, `ships_at` and `orbits_at` read it at that date: a ship revealed today was missing from a look back, and one taken back today was still
+  in it. Test `a_look_back_is_told_by_what_is_known_today`. What happened (docked, broken up) is still read at the date.
 
 ## Joined with "placed things start as the game master's own secret" (PR 1408, 28 Dec)
 
