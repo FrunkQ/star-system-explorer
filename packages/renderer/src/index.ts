@@ -187,6 +187,9 @@ export type { GroundCharacterTile, Landform, PackedGroundTile } from "./ground-l
 export { RIVER_BANK_SLOPE, RIVER_FROTH_MAX, RiverCarves, riverFroth, riverMesh, riverWaterAt } from "./ground-rivers.ts";
 export type { River, RiverMesh, RiverVertex } from "./ground-rivers.ts";
 export { GroundWorks, rockMoved } from "./ground-works.ts";
+export { blastOf, scarShapes } from "./landing-scar.ts";
+export { dustNow, type LandingDust } from "./landing-dust.ts";
+export { nozzlesAft } from "./drive-light.ts";
 export { damModel, damStand, floodMesh, lakeAt, lakeMesh, type FloodHere, type LakeHere } from "./ground-dam.ts";
 export { workedCells, workedMesh } from "./ground-worked.ts";
 export type { DrawnWork } from "./ground-works.ts";
@@ -215,7 +218,7 @@ export { hullIs, standardLivery, type PaintedPlate, type Stance } from "./livery
 export { bellyShip, type BellyShip, type Livery, type PosedShip } from "./belly-lander.ts";
 export { namesSeen, topsOf, type GroundLens, type NamedTop, type NameSeen } from "./built-names.ts";
 export { builtModel, builtPoint, builtWay, covers, deckOf, faceShare, flashAt, footprint, lampPoint, lifted, onTheGround, standBuilt, standThings, type BuiltDeck, type BuiltLamp, type BuiltModel, type BuiltStand, type BuiltThing } from "./ground-built.ts";
-export { settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type LanderFooting, type LanderRest, type Touchdown, type TouchdownLimits, tailFeet } from "./lander-rest.ts";
+export { settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type LanderFooting, type LanderRest, type Touchdown, type TouchdownLimits, stoneRoom, feetAt, tailFeet, tailSole } from "./lander-rest.ts";
 // One light system (track LT): lamps placed, carried or on a ship, their light and their glow in the air.
 export { aimOf, airHere, beamSolidAngle, carriedLamp, lampCandela, glowPeak, lampGlow, lampLux, lampOf, lampPoolLooks, lampReach, lampRgb, lampSceneLight, lampsToDraw, luminousEfficacy, luxOfStar, MAX_GLOWS, MAX_LAMPS, NO_AIR, starLuxAtTop } from "./lights.ts";
 export type { AirHere, LampLight, LightNumbers, StageLight, StarLight } from "./lights.ts";

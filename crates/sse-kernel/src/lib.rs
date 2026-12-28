@@ -24,6 +24,9 @@ mod bake;
 mod bake_tests;
 #[cfg(test)]
 mod bary_tests;
+mod blast;
+#[cfg(test)]
+mod blast_tests;
 pub mod block_maker;
 #[cfg(test)]
 mod block_maker_tests;

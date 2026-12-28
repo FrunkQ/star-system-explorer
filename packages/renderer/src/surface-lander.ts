@@ -35,6 +35,8 @@ export interface LanderShip {
   belly?: BellyShip;
   /** Where its own legs stand, (y, z) in its build, when it lands on its tail on them (lander-rest.ts `tailFeet`). */
   feet?: readonly (readonly [number, number])[];
+  /** Those legs' soles: how wide, and how long the leg over them, metres (LB1). */
+  sole_m?: { width: number; leg: number };
   /** It falls on its belly (its own down side) and turns onto its tail to land: that side is lit by the heat of it. */
   falls_on_belly?: boolean;
   /** Engines high up its sides that it changes over to for the last stretch (the kernel's `sets_down_on`), metres over its feet and out from its middle. */
@@ -44,6 +46,8 @@ export interface LanderShip {
   library?: Library;
   /** Whose hull it is: the same name wears the same panels everywhere. */
   name?: string;
+  /** Its open nozzles when it stands on its tail (a belly lander names its own), in its build's frame, metres. */
+  nozzles?: { exit: [number, number, number]; r_m: number }[];
   /** Its own lamps when it stands on its tail (a belly lander names its own): added to the stock ones, in its build's frame. */
   lamps?: ShipLamp[];
 }

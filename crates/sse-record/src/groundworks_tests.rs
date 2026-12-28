@@ -21,6 +21,8 @@ fn pit() -> GroundworkDraft {
             change: Change::ByM(-12.0),
             only: None,
             freeboard_m: None,
+            spots: false,
+            sweeps: None,
         },
         name: "The old quarry".into(),
         made_by: "the colony".into(),

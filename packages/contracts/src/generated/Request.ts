@@ -439,7 +439,16 @@ deck?: { name: string; rated_kg: number; radius_m: number; height_m?: number },
  * above the site): the answer then has `ride`, how far the craft
  * rocks and how hard it is jolted at each telemetry line.
  */
-rough?: { from_m: number; to_m: number; turbulence: number }[], } | { "op": "plan_ascent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, rocket: unknown, lat_deg: number, lon_deg: number, 
+rough?: { from_m: number; to_m: number; turbulence: number }[], 
+/**
+ * LB1: the ship's nozzles (each one's mouth and their number, how far
+ * from the middle they stand, their height above the feet) and its
+ * feet: the answer then has `blast`, what the landing does to open
+ * ground (a swept dish, a pit, the widest stone rolled away, how far
+ * the feet sink), or null where it leaves no mark (a deck, a liquid,
+ * no engine, not landed).
+ */
+blast?: { exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle_height_m: number; feet?: { count: number; width_m: number; give_m: number } }, } | { "op": "plan_ascent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, rocket: unknown, lat_deg: number, lon_deg: number, 
 /**
  * The way it heads, degrees east of north (default 90, east).
  */
@@ -479,7 +488,7 @@ id?: string, withdraw?: boolean, writer?: string, reason?: string,
 /**
  * The import or pack it comes from, for "Why?".
  */
-source?: string, at_s: bigint, } | { "op": "designs", at_s?: bigint, history?: boolean, } | { "op": "set_light", parent: string, id: string, kind?: string, name?: string, flux_lm: number, beam_deg?: number, colour_k?: number, spread_m?: number, at: { lat_deg: number, lon_deg: number, up_m?: number } | { x_m: number, y_m: number, z_m: number }, aim?: { az_deg: number, el_deg: number }, on?: boolean, audience?: unknown, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "lights_in", bounds?: string, at_s?: bigint, audience?: string, history?: boolean, } | { "op": "set_groundwork", world: string, id: string, shape?: { line: [number, number][], half_width_m: number, side_m: number, change: { by_m: number } | { to_m: number[] }, only?: "dig" | "fill", freeboard_m?: number }, name?: string, made_by?: string, kind?: string, natural?: string, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "groundworks_on", world: string, at_s?: bigint, audience?: string, } | { "op": "set_tech", holder: string, level?: bigint, gain?: Array<string>, lose?: Array<string>, writer?: string, reason?: string, at_s: bigint, } | { "op": "tech_of", holder: string, at_s?: bigint, } | { "op": "tech_reading", holder: string, parts: unknown[], at_s?: bigint, } | { "op": "check_part", part: unknown, 
+source?: string, at_s: bigint, } | { "op": "designs", at_s?: bigint, history?: boolean, } | { "op": "set_light", parent: string, id: string, kind?: string, name?: string, flux_lm: number, beam_deg?: number, colour_k?: number, spread_m?: number, at: { lat_deg: number, lon_deg: number, up_m?: number } | { x_m: number, y_m: number, z_m: number }, aim?: { az_deg: number, el_deg: number }, on?: boolean, audience?: unknown, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "lights_in", bounds?: string, at_s?: bigint, audience?: string, history?: boolean, } | { "op": "set_groundwork", world: string, id: string, shape?: { line: [number, number][], half_width_m: number, side_m: number, change: { by_m: number } | { to_m: number[] }, only?: "dig" | "fill", freeboard_m?: number, spots?: boolean, sweeps?: { stone_m: number, out_m: number, bared_m: number } }, name?: string, made_by?: string, kind?: string, natural?: string, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "groundworks_on", world: string, at_s?: bigint, audience?: string, } | { "op": "set_tech", holder: string, level?: bigint, gain?: Array<string>, lose?: Array<string>, writer?: string, reason?: string, at_s: bigint, } | { "op": "tech_of", holder: string, at_s?: bigint, } | { "op": "tech_reading", holder: string, parts: unknown[], at_s?: bigint, } | { "op": "check_part", part: unknown, 
 /**
  * The year to read it at (else the part's own).
  */

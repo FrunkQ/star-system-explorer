@@ -13,6 +13,8 @@ fn shape(line: &[[f64; 2]], half: f64, side: f64, change: Change) -> GroundShape
         change,
         only: None,
         freeboard_m: None,
+        spots: false,
+        sweeps: None,
     }
 }
 
@@ -58,6 +60,23 @@ fn a_channel_falls_evenly_along_its_line() {
 }
 
 #[test]
+fn spots_stand_alone_where_a_line_joins_them() {
+    let feet = [[0.0, 0.0], [deg(8.0), 0.0], [0.0, deg(8.0)]];
+    let joined = shape(&feet, 0.5, 0.2, Change::ByM(-0.1));
+    let spots = GroundShape {
+        spots: true,
+        ..joined.clone()
+    };
+    let at = |s: &GroundShape, n: f64, e: f64| {
+        Groundworks::new([s.clone()], R).over(dir([deg(n), deg(e)]), 1.0)
+    };
+    for (n, e) in [(0.0, 0.0), (8.0, 0.0), (0.0, 8.0)] {
+        assert_eq!((at(&spots, n, e), at(&joined, n, e)), (0.9, 0.9));
+    }
+    assert_eq!((at(&spots, 4.0, 0.0), at(&joined, 4.0, 0.0)), (1.0, 0.9));
+}
+
+#[test]
 fn works_are_laid_in_order_and_each_says_what_it_did() {
     let spot = [[5.0, 5.0]];
     let pit = shape(&spot, 20.0, 0.0, Change::ByM(-10.0));
@@ -97,6 +116,24 @@ fn golden_groundworks() {
             10.0,
             Change::ByM(3.0),
         ),
+        // A lander's feet, and the ground swept round them.
+        GroundShape {
+            spots: true,
+            ..shape(
+                &[[10.0, 20.001], [10.0005, 20.0017], [10.0007, 20.0007]],
+                12.0,
+                9.0,
+                Change::ByM(-0.4),
+            )
+        },
+        GroundShape {
+            sweeps: Some(crate::groundworks::Sweep {
+                stone_m: 0.13,
+                out_m: 2.0,
+                bared_m: 40.0,
+            }),
+            ..shape(&[[10.0004, 20.0011]], 0.0, 40.0, Change::ByM(-0.035))
+        },
     ];
     let g = Groundworks::new(shapes.clone(), R);
     let mut points = vec![];

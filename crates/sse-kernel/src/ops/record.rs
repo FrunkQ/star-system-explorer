@@ -914,6 +914,8 @@ impl Kernel {
                 change: sse_record::groundworks::Change::ByM(0.0),
                 only: None,
                 freeboard_m: None,
+                spots: false,
+                sweeps: None,
             },
             None => return Err(err("bad_groundwork", "give a shape, or withdraw")),
         };

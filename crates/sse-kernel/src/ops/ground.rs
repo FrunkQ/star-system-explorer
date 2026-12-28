@@ -399,6 +399,7 @@ impl Kernel {
             entry,
             deck,
             rough,
+            blast,
         }: args::PlanDescent,
     ) -> Result<Response, Response> {
         let quick = quick.unwrap_or(false);
@@ -415,6 +416,7 @@ impl Kernel {
             deck: deck.as_ref(),
             works: &works,
             rough: rough.as_deref(),
+            blast: blast.as_ref(),
         };
         let descent = descent::plan_descent(ask(self.world_from(&w)))?;
         Ok(Response::DescentPlanned { descent })

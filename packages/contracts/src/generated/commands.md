@@ -1619,6 +1619,7 @@ S5's descent scene: survey a world as `survey_surface` does (a `fixture`, or a `
 | `entry` | EntryState | optional |  |
 | `deck` | Deck | optional | GC2: a built deck at the site, judged in place of the bare ground. |
 | `rough` | list of RoughAir | optional | The rough air on the way down (the weather column's bands, metres above the site): the answer then has `ride`, how far the craft rocks and how hard it is jolted at each telemetry line. |
+| `blast` | Blaster | optional | LB1: the ship's nozzles (each one's mouth and their number, how far from the middle they stand, their height above the feet) and its feet: the answer then has `blast`, what the landing does to open ground (a swept dish, a pit, the widest stone rolled away, how far the feet sink), or null where it leaves no mark (a deck, a liquid, no engine, not landed). |
 
 ## `plan_ascent`
 

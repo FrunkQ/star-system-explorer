@@ -112,6 +112,39 @@ export interface DescentPlan {
   /** Only when asked with `rough`: one line for each of the telemetry's. */
   ride?: RideSample[];
   at_s?: number;
+  /** Only when asked with `blast`: what the landing does to open ground; null on a deck, on a liquid, or when no engine set it down. */
+  blast?: LandingScar | null;
+}
+
+/** A ship's nozzles and feet, for what its landing does to the ground (kernel `plan_descent` `blast`). */
+export interface LandingBlast {
+  /** Width of one engine's mouth, how many burn, how far they stand from the middle, and how high over the feet, m. */
+  exit_width_m: number;
+  engines: number;
+  engine_ring_m: number;
+  nozzle_height_m: number;
+  /** Its feet, how wide each is, and how far its legs give, m; absent where it has none. */
+  feet?: { count: number; width_m: number; give_m: number };
+}
+
+/** What a landing does to the ground: dishes deepest at the middle, m. */
+export interface LandingScar {
+  swept: { depth_m: number; radius_m: number } | null;
+  pit: { depth_m: number; radius_m: number } | null;
+  /** Down to the bare rock. */
+  to_rock: boolean;
+  stones: { stone_m: number; out_m: number } | null;
+  /** How far out dust is still lifted. */
+  dust_m: number;
+  foot_m: number | null;
+  /** The dust it raises on the way down, in time order: feet over the ground, ground carried off a second, how far out it is lifted, and the gas's speed there. */
+  blowing: { height_m: number; kg_s: number; out_m: number; gas_m_s: number }[];
+  /** Size of its grains, m. */
+  grain_m: number;
+  soil_kg: number;
+  /** Hardest the jet pressed, and what the ground bears of it, Pa. */
+  jet_pa: number;
+  bears_pa: number;
 }
 
 /** The stock landers (base-nav pack `descent.landers`), by id; the kernel's plan names each in full. */

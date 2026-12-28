@@ -431,6 +431,15 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.launch.steer_to_orbit", Reach::Follows(&[])),
     ("sse.launch.orbit_reached", Reach::Follows(&[])),
     ("sse.launch.jet_width", Reach::Follows(&[])),
+    // What a landing ship does to open ground (LB1): closed forms, run moment by moment.
+    ("sse.blast.ground_strength", Reach::Follows(&[])),
+    ("sse.blast.jet_on_ground", Reach::Follows(&[])),
+    ("sse.blast.gas_outward", Reach::Follows(&[])),
+    ("sse.blast.thin_gas_wear", Reach::Follows(&[])),
+    ("sse.blast.wind_wear", Reach::Follows(&[])),
+    ("sse.blast.pit_growth", Reach::Follows(&[])),
+    ("sse.blast.stone_moved", Reach::Follows(&[])),
+    ("sse.blast.foot_sinks", Reach::Follows(&[])),
 ];
 
 /// The cosmos chain's stages (DM1, galaxy histories design section 3.3).

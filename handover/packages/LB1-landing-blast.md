@@ -1,0 +1,54 @@
+# LB1: the ground a landing blasts
+
+Alex, 27 Dec 2026: "will we get a blast zone where ships land?", "you have a lot more detail at ground level - huge
+rocks", and "maybe another thread - one that does terraforming as that can change the ground permanently".
+
+## What was built
+
+- **Eight blocks of physics**, family `blast` (`packs/base-physics/formulas/blast.json`, written by
+  `scripts/build-blast-blocks.py`): how hard the ground is to break, the jet where it lands, the gas running out along
+  the ground, the soil it wears away with no air and with air, the pit it digs where it presses harder than the ground
+  bears, the widest loose stone it rolls, and how far a foot sinks. Each can be opened, read and changed.
+- **The scar** (`crates/sse-nav/src/blast.rs`): runs those blocks moment by moment over the last of the way down, on
+  rings of ground, from the ship's thrust and nozzles, the world's gravity and air, and the ground's grain, depth and
+  stickiness. Out comes one round dish, a pit where there is one, which stones went, how far the feet sank, and how much
+  dust was in the air on the way.
+- **Op `plan_descent` takes `blast`** (the ship's nozzles and feet) and answers with the scar. The flight is as it was.
+- **The scar is a groundwork**, laid by the digging system on the drawn ground and in every kernel read alike. Two new
+  things a groundwork can say: `spots` (each point its own round dent, nothing joining them) and `sweeps` (swept, not
+  dug over: which loose stones are gone, and how far out the ground's old skin is gone).
+- **On Edit and Play it is kept**, as one change with one Undo, dated, with the game master's own note of whose landing
+  it was. On Explore, in a what-if and on the trying desks it is only drawn, and the line under the landing says so.
+- **A lander keeps clear of big rocks**: a spot with a rock too tall to fit under its engines is passed over for the
+  next, and the line says how high the rock was.
+- **Swept ground shows from a distance** by its tone: brighter with no air, and the rock colour the dust hid under air.
+- **Dust on the way down** (True): a flat sheet of rays with no air, gone when the engine stops; rolling clouds with air,
+  which hang and thin. A picture only.
+
+## Against real landings
+
+`crates/sse-nav/src/blast_tests.rs`. Nothing was tuned to these.
+
+| Landing | Ours | Seen |
+|---|---|---|
+| Apollo's lunar module | 3.5 cm deep, soil lifted out to 13 m, feet 6.5 cm, no pit | 3 to 12 cm deep (Metzger 2024); a faint brightening to 96 m (Clegg et al. 2014) |
+| Tianwen-1, Mars | a pit 0.69 m deep | 0.35 m deep, 1.5 m across (Luo et al. 2023) |
+| InSight, Mars | dust gone out to 13 m | 15 to 21 m (Williams et al. 2019) |
+| A 330 t Moon lander on 24 small engines 33 m up its hull (our guess at their thrust) | As its pack flies it: 4 mm swept and no pit; its main engines would sweep 7 cm and dig a 0.37 m pit 18 m out | not flown |
+
+The Mars pit is twice as deep as the real one, and the block that grows it says so: it is not fitted. The far, faint part
+of the Moon's blast zones is not worked out (fudge row LB1-swept-far).
+
+A lander with engines of its own for the last stretch (`sets_down_on`, Starship's Moon lander) is asked for by those, at
+their own height, and pushes no harder than they can (`HighEngines::burning`): the flight still flies its tail engines.
+A design on its own legs dents the ground with their soles.
+
+## Left out
+
+- A scar where a ship takes off: leaving open ground only resets the screen here. The sums already take moments going
+  up, and the hops between bases will use them (LB2).
+- Dust seen by players, and marks that were not kept: players see only marks that are kept.
+
+## Fudges
+
+Eight rows, `docs/fudges/0140-surfaces-a-fudge-register/LB1-*.md`.

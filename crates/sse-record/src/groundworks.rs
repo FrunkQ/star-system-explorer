@@ -63,6 +63,26 @@ pub struct GroundShape {
     /// (`read_dams`) and is never kept.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub freeboard_m: Option<f64>,
+    /// LB1: each point is its own round spot, and nothing joins them: the
+    /// dents a lander's feet leave. Only for metres added or taken.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub spots: bool,
+    /// LB1: the ground was swept, not dug over: only the loose stones the jet
+    /// could roll are gone. Absent: fresh ground, with no stone on it yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sweeps: Option<Sweep>,
+}
+
+/// Which loose stones a jet rolled away: every one up to `stone_m` wide
+/// within `out_m` of the middle, and beyond that narrower ones, as the jet's
+/// push falls with the square of the distance.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Sweep {
+    pub stone_m: f64,
+    pub out_m: f64,
+    /// The ground's old skin is gone out to here, m, so it shows another tone:
+    /// a film of dust is only microns thick.
+    pub bared_m: f64,
 }
 
 impl GroundShape {
@@ -217,6 +237,17 @@ pub fn check(s: &GroundShape) -> Result<(), String> {
             );
         }
     }
+    if s.spots && !matches!(s.change, Change::ByM(_)) {
+        return Err("spots goes with by_m: metres added or taken at each point".into());
+    }
+    if let Some(w) = s.sweeps {
+        wide(w.stone_m, "sweeps.stone_m")?;
+        wide(w.out_m, "sweeps.out_m")?;
+        wide(w.bared_m, "sweeps.bared_m")?;
+        if !matches!(s.change, Change::ByM(m) if m < 0.0) {
+            return Err("sweeps goes with by_m below 0: swept ground is carried off".into());
+        }
+    }
     match &s.change {
         Change::ByM(m) => {
             if !(m.abs() <= MAX_CHANGE_M && *m != 0.0) {
@@ -299,6 +330,15 @@ pub fn set_groundwork(
         if let Some(f) = d.shape.freeboard_m {
             m.insert("freeboard_m".into(), Value::Float(f));
         }
+        if d.shape.spots {
+            m.insert("spots".into(), Value::Bool(true));
+        }
+        if let Some(w) = d.shape.sweeps {
+            m.insert(
+                "sweeps".into(),
+                floats(&mut [w.stone_m, w.out_m, w.bared_m].into_iter()),
+            );
+        }
         for (k, v) in [
             ("name", &d.name),
             ("made_by", &d.made_by),
@@ -356,6 +396,15 @@ fn read(e: &Event, m: &BTreeMap<String, Value>) -> Option<GroundworkRecord> {
             _ => None,
         },
         freeboard_m: num(m.get("freeboard_m")),
+        spots: matches!(m.get("spots"), Some(Value::Bool(true))),
+        sweeps: nums(m.get("sweeps")).and_then(|v| match v[..] {
+            [stone_m, out_m, bared_m] => Some(Sweep {
+                stone_m,
+                out_m,
+                bared_m,
+            }),
+            _ => None,
+        }),
     };
     check(&shape).ok()?;
     let said = |k: &str| field(m, k).map(str::to_string);

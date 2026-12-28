@@ -48,23 +48,31 @@ function workOf(shape: GroundShape, radius_m: number): Work {
 function reachOf(w: Work, d: V3, radius_m: number): [share: number, at: number, along: number] {
   const from = sub(d, w.middle);
   if (dot(from, from) > w.reach2) return [0, 0, 0];
+  const [off, at, along] = nearestOf(w, d);
+  const past = off * radius_m - w.shape.half_width_m;
+  if (past > 0 && past >= w.shape.side_m) return [0, 0, 0];
+  const x = past <= 0 ? 1 : 1 - past / w.shape.side_m;
+  return [x * x * (3 - 2 * x), at, along];
+}
+
+/** How far a point is from a work's line, in radii, and where along it: the point before, and how far on to the next. */
+function nearestOf(w: Work, d: V3): [off: number, at: number, along: number] {
   const ps = w.points;
   let best = Infinity;
   let at = 0;
   let along = 0;
-  for (let k = 0; k < Math.max(ps.length, 2) - 1; k++) {
+  // Spots stand alone: each point is a run of no length.
+  const joined = w.shape.spots ? 0 : 1;
+  for (let k = 0; k < Math.max(ps.length, 1 + joined) - joined; k++) {
     const a = ps[k]!;
-    const ab = sub(ps[k + 1] ?? a, a);
+    const ab = sub(ps[k + joined] ?? a, a);
     const l2 = dot(ab, ab);
     const t = l2 > 0 ? Math.min(1, Math.max(0, dot(sub(d, a), ab) / l2)) : 0;
     const e = sub(d, unit([a[0] + t * ab[0], a[1] + t * ab[1], a[2] + t * ab[2]]));
     const e2 = dot(e, e);
     if (e2 < best) ((best = e2), (at = k), (along = t));
   }
-  const past = Math.sqrt(best) * radius_m - w.shape.half_width_m;
-  if (past > 0 && past >= w.shape.side_m) return [0, 0, 0];
-  const x = past <= 0 ? 1 : 1 - past / w.shape.side_m;
-  return [x * x * (3 - 2 * x), at, along];
+  return [Math.sqrt(best), at, along];
 }
 
 /** The metres a work changes ground standing at `h`. */
@@ -112,6 +120,11 @@ export class GroundWorks {
     return this.works.reduce((most, w) => Math.max(most, reachOf(w, d, this.radius_m)[0]), 0);
   }
 
+  /** How far a point is from the nearest work's middle line, m (infinite where there is none). */
+  off(d: V3): number {
+    return this.works.reduce((least, w) => Math.min(least, nearestOf(w, d)[0] * this.radius_m), Infinity);
+  }
+
   /** What each work that reaches the point did there, in the order made: its place in the list and the metres it added or took. */
   at(d: V3, h: number): { work: number; by_m: number }[] {
     const out: { work: number; by_m: number }[] = [];
@@ -133,6 +146,17 @@ export class GroundWorks {
   }
 }
 
+/** The widest loose stone swept away this far from a work's middle, m (`GroundShape.sweeps`). */
+export function stoneSwept(s: NonNullable<GroundShape["sweeps"]>, off_m: number): number {
+  return off_m <= s.out_m ? s.stone_m : (s.stone_m * s.out_m * s.out_m) / (off_m * off_m);
+}
+
+/** How far out a work still changes the ground, or the stones on it, m. */
+export function workReach(s: GroundShape, least_stone_m: number): number {
+  const w = s.sweeps;
+  return Math.max(s.half_width_m + s.side_m, w && w.stone_m > least_stone_m ? w.out_m * Math.sqrt(w.stone_m / least_stone_m) : 0);
+}
+
 /** The whole width a work changes, m: what a drawn level must be able to show. */
 export function workWidth(s: GroundShape): number {
   return 2 * s.half_width_m + s.side_m;
@@ -140,7 +164,7 @@ export function workWidth(s: GroundShape): number {
 
 /** Two shapes that lay the same ground. */
 export function sameShape(a: DrawnWork, b: DrawnWork): boolean {
-  return a === b || JSON.stringify([a.line, a.half_width_m, a.side_m, a.change, a.only, !!a.grown]) === JSON.stringify([b.line, b.half_width_m, b.side_m, b.change, b.only, !!b.grown]);
+  return a === b || JSON.stringify([a.line, a.half_width_m, a.side_m, a.change, a.only, !!a.spots, a.sweeps, !!a.grown]) === JSON.stringify([b.line, b.half_width_m, b.side_m, b.change, b.only, !!b.spots, b.sweeps, !!b.grown]);
 }
 
 /** The works that differ between two lists: laying the ground again under these alone gives the second. */

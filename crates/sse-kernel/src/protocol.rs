@@ -3369,6 +3369,18 @@ pub enum Request {
             type = "{ from_m: number; to_m: number; turbulence: number }[]"
         )]
         rough: Option<Vec<sse_nav::descent::RoughAir>>,
+        /// LB1: the ship's nozzles (each one's mouth and their number, how far
+        /// from the middle they stand, their height above the feet) and its
+        /// feet: the answer then has `blast`, what the landing does to open
+        /// ground (a swept dish, a pit, the widest stone rolled away, how far
+        /// the feet sink), or null where it leaves no mark (a deck, a liquid,
+        /// no engine, not landed).
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ exit_width_m: number; engines?: number; engine_ring_m?: number; nozzle_height_m: number; feet?: { count: number; width_m: number; give_m: number } }"
+        )]
+        blast: Option<sse_nav::blast::Blaster>,
     },
     /// LP1's climb, the landing's mirror: survey a world as `plan_descent`
     /// does, stand `rocket` on a pad at `lat_deg`, `lon_deg` and fly it to
@@ -4019,7 +4031,7 @@ pub enum Request {
         #[serde(default)]
         #[ts(
             optional,
-            type = "{ line: [number, number][], half_width_m: number, side_m: number, change: { by_m: number } | { to_m: number[] }, only?: \"dig\" | \"fill\", freeboard_m?: number }"
+            type = "{ line: [number, number][], half_width_m: number, side_m: number, change: { by_m: number } | { to_m: number[] }, only?: \"dig\" | \"fill\", freeboard_m?: number, spots?: boolean, sweeps?: { stone_m: number, out_m: number, bared_m: number } }"
         )]
         shape: Option<serde_json::Value>,
         #[serde(default)]

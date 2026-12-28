@@ -286,6 +286,17 @@
      "exhaust_gamma": 1.2,
      "exit_least": 0.25
     },
+    "blast": {
+     "fine_grain_m": 1e-06,
+     "rings": 48,
+     "ring_first_m": 0.1,
+     "ring_last_m": 1000.0,
+     "step_s": 0.1,
+     "pit_fill": 0.15,
+     "least_depth_m": 0.002,
+     "least_stone_m": 0.05,
+     "solid_share": 0.55
+    },
     "descent": {
      "step_s": 0.1,
      "max_steps": 300000,

@@ -44,6 +44,8 @@ import { createLampNodes } from "./gpu-lights.ts";
 import { airHere, NO_AIR, type StageLight } from "./lights.ts";
 import { createWeather, type WeatherFrame } from "./gpu-weather.ts";
 import { createFire, type Flame } from "./gpu-fire.ts";
+import { createLandingDust } from "./gpu-landing-dust.ts";
+import type { LandingDust } from "./landing-dust.ts";
 import { makeLightClouds, type LightClouds } from "./gpu-light-cloud.ts";
 import { SHELL_CUBE, type ShellSky } from "./star-nebula.ts";
 import { airUnderDeck, lightAt, type GroundWeather } from "./ground-weather.ts";
@@ -199,6 +201,8 @@ export interface SurfaceFrame {
   weather?: { here: GroundWeather; time_s: number; gravity_m_s2: number; ground_z?: (x: number, y: number) => number; lightning?: WeatherFrame["lightning"]; eye_m_s?: readonly [number, number, number] } | null;
   /** GD2: plants burning on the ground, and their flames' light in the drawing's units (gpu-fire.ts). Absent: none. */
   fire?: { flames: readonly Flame[]; light: readonly [number, number, number]; time_s: number } | null;
+  /** LB1: the dust a landing raises (landing-dust.ts), and the ground's own colour it is of. Absent: none. */
+  dust?: { now: LandingDust; albedo: readonly [number, number, number]; time_s: number } | null;
   /** The lamps' clock, seconds: marker lamps flash by it. Absent (reduced motion): they burn steadily. */
   lamp_time_s?: number;
   /** Seen from aboard (WX7, gpu-window.ts): the window round the view, what runs on it and what glows past it. Absent: none. */
@@ -396,6 +400,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   const weather = createWeather(uEyeZ, uSun, tables);
   scene.add(weather.group);
   let fire: ReturnType<typeof createFire> | null = null;
+  let dust: ReturnType<typeof createLandingDust> | null = null;
 
   // GU1: the shared sky tables (air-luts.ts) and the sky's light on level ground (ground-air.ts), as half floats.
   const lutTex = (data: Float32Array, w: number, h: number) => {
@@ -1403,6 +1408,13 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       pane.set(f.window ? { ...f.window, daylight: daylight.map((v, c) => v * dim(c)) as [number, number, number] } : null, camera, f.look, f.exposure);
       if (f.fire && isTrue && !fire) ((fire = createFire()), site.add(fire.mesh));
       fire?.set(isTrue ? (f.fire ?? null) : null, { eye: asked.eye, exposure: f.exposure, time_s: f.fire?.time_s ?? 0 });
+      if (f.dust && isTrue && !dust) ((dust = createLandingDust()), site.add(dust.group));
+      if (dust) {
+        // Loose grains catch the sun from any side, so with no air they are as bright at sunrise as at noon.
+        const shone = f.dust && f.air ? lightAt(ga, f.sun[2], Math.max(0, f.eye[2])) : [1, 1, 1].map((v) => (f.sun[2] > 0 ? v : 0));
+        const light = [0, 1, 2].map((c) => (f.sunRgb[c]! * shone[c]! + (f.starSky?.[c] ?? 0)) * dim(c)) as [number, number, number];
+        dust.set(isTrue ? (f.dust?.now ?? null) : null, { eye: asked.eye, exposure: f.exposure, daylight: light, sun: f.sun, albedo: f.dust?.albedo ?? [0, 0, 0], time_s: f.dust?.time_s ?? 0 });
+      }
       weather.set(
         {
           weather: f.weather?.here ?? null,
@@ -1514,6 +1526,7 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       for (const c of shellCubes) c.into.dispose();
       weather.dispose();
       fire?.dispose();
+      dust?.dispose();
       starMat.dispose();
       for (const m of allMats()) m.dispose();
     },

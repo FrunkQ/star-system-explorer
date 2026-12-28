@@ -101,7 +101,7 @@ pub struct Lander {
     /// Engines of its own it changes over to for the last stretch, high up
     /// its sides, so the ground below is not blasted. Absent: it lands on the
     /// engines at its tail. The descent sums do not read it yet: they fly the
-    /// main engines all the way down.
+    /// main engines all the way down. The mark they leave does (`HighEngines::burning`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sets_down_on: Option<HighEngines>,
 }
@@ -119,6 +119,22 @@ pub struct HighEngines {
     pub out_m: f64,
     /// Each mouth's radius, m.
     pub mouth_m: f64,
+}
+impl HighEngines {
+    /// The last of the way down as these engines fly it: below the height
+    /// they take over at they push as the flight does, but no harder than
+    /// they can (LB1; the flight itself is still the main engines').
+    pub fn burning(&self, closing: &[crate::blast::Moment]) -> Vec<crate::blast::Moment> {
+        let most = f64::from(self.n) * self.thrust_n;
+        closing
+            .iter()
+            .filter(|c| c.height_m < self.from_m)
+            .map(|c| crate::blast::Moment {
+                thrust_n: c.thrust_n.min(most),
+                ..*c
+            })
+            .collect()
+    }
 }
 /// The turn from belly to tail, and what the air has to push on after it.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -357,7 +373,14 @@ pub struct Descent {
     pub outcome: DescentOutcome,
     pub events: Vec<DescentEvent>,
     pub telemetry: Vec<Telemetry>,
+    /// The last [`CLOSING_M`] of the way down, step by step, for what the jet
+    /// does to the ground (LB1); never sent.
+    #[serde(skip)]
+    pub closing: Vec<crate::blast::Moment>,
 }
+
+/// Height above the ground from which a descent's steps are kept, m.
+const CLOSING_M: f64 = 300.0;
 
 /// How a craft answers rough air (`nav.descent.ride`; fudge register, FL-ride).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -664,6 +687,7 @@ fn fly(
         ),
     }];
     let mut tel = vec![];
+    let mut closing = vec![];
     let mut peak_g: f64 = 0.0;
     let mut peak_q: f64 = 0.0;
     let mut load = 0.0;
@@ -922,6 +946,13 @@ fn fly(
             });
             next_tel += s.telemetry_s;
         }
+        if h - ground < CLOSING_M {
+            closing.push(crate::blast::Moment {
+                after_s: t,
+                height_m: h - ground,
+                thrust_n: thrust,
+            });
+        }
         h = nh;
         speed = nsp;
         gamma = ng.clamp(-m::PI / 2.0, m::PI / 2.0);
@@ -1025,5 +1056,6 @@ fn fly(
         },
         events,
         telemetry: tel,
+        closing,
     }
 }

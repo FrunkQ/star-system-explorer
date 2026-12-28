@@ -84,9 +84,11 @@ impl Work {
             return (0.0, 0, 0.0);
         }
         let (mut best, mut at, mut along) = (f64::INFINITY, 0, 0.0);
-        for k in 0..self.points.len().max(2) - 1 {
+        // Spots stand alone: each point is a run of no length.
+        let joined = usize::from(!self.shape.spots);
+        for k in 0..self.points.len().max(1 + joined) - joined {
             let a = self.points[k];
-            let b = *self.points.get(k + 1).unwrap_or(&a);
+            let b = *self.points.get(k + joined).unwrap_or(&a);
             let ab = sub(b, a);
             let l2 = dot(ab, ab);
             let t = if l2 > 0.0 {

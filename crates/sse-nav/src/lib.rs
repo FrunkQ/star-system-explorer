@@ -15,6 +15,7 @@
 
 pub mod ascent;
 pub mod base;
+pub mod blast;
 pub mod breakup;
 pub mod build;
 pub mod burns;
@@ -91,6 +92,8 @@ pub struct NavSettings {
     pub descent: descent::DescentPack,
     /// A rocket's climb to orbit (LP1).
     pub ascent: ascent::AscentPack,
+    /// What a jet and feet do to open ground (LB1).
+    pub blast: blast::BlastPack,
     /// A ship at a world: aerocapture, entry, landing and take-off.
     pub entry: entry::EntrySettings,
     /// Ship templates by id.
@@ -971,6 +974,8 @@ fn order(mut c: Vec<Course>, p: Prefer) -> Vec<Course> {
 
 #[cfg(test)]
 mod ascent_tests;
+#[cfg(test)]
+mod blast_tests;
 #[cfg(test)]
 mod burns_tests;
 #[cfg(test)]
