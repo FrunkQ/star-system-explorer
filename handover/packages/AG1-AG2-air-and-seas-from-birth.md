@@ -181,6 +181,22 @@ that engine's fault to put right, so it stands here as it comes out.
 26.6 to 22.8 per cent; airless 756 to 581; mild (0 to 100 C, under 10 bar) 1 to 24. The mild ones are not to be trusted yet: 18
 of 24 are under 0.3 Earth masses, 23 are nearly pure carbon dioxide, and one has a sea. That is the same late lava as Mars's.
 
+**The last survey**, with lava from the heat engine and ammonia's lines (28 Dec 2026), the same 2,178 worlds:
+
+| Air today | With the mantle step | Now |
+|---|---|---|
+| airless | 581 | 664 |
+| thin, under 6 mbar | 291 | 264 |
+| moderate, to 10 bar | 374 | 311 |
+| thick, to 100 bar | 261 | 266 |
+| crushing, over 100 bar | 497 | 499 |
+| deep | 174 | 174 |
+| liquid sea | 544 | 552 |
+| mild: 0 to 100 C, 6 mbar to 10 bar | 24 | 12 |
+
+Half the mild worlds went, mostly small ones that a fixed tenth of the heat had kept in gas. Of the 12 left, 10 are under 0.3 Earth
+masses. Crushing air is still 22.9 per cent of worlds: 473 of the 499 lie over more than 30 oceans, and hydrogen leads in 329.
+
 **What Mars could lose, by published rates.** Loss of hot atoms and ions since 4.1 billion years ago: about 0.4 bar
 (Lichtenegger et al. 2021, arXiv 2105.09789), up to 0.8 by MAVEN's rates run back (Jakosky et al. 2018, abstract only). Impacts
 in the late bombardment: 0.15 bar, or 0.4 to 1 with kinder assumptions (Lammer et al. 2015, arXiv 1506.06569); de Niem et al.
@@ -223,11 +239,13 @@ gases the air is made of. Mars comes out nearer to SSE3's own figure, Titan furt
 ## What a person will see (for the pull request)
 
 - Worlds you generate now have an air and seas of their own, worked out from their birth: what gases they hold, how thick, and how
-  warm. Before, nearly every one was airless (1,975 of 2,199); now about a third are.
-- Many are harsh. Thick, crushing air is common, most of all far from the star. A mild world with air is rare: 1 in 2,178.
+  warm. Before, nearly every one was airless (1,975 of 2,199); now just under a third are.
+- Many are harsh. Thick, crushing air is common, most of all far from the star. A mild world with air is rare: 12 in 2,178,
+  nearly all of them small.
 - Small worlds close to their star lose their air. Seas hold gas, freeze or boil away as they should.
-- A generated world does not yet turn out like Earth, even with Earth's size, light and water: the step that buries carbon deep
-  in a planet is still to come.
+- A generated world with Earth's size, light and water now often turns out like Earth: 20 of 50 end between 1 and 10 bar with a
+  liquid sea. One like Venus ends hot and crushed, usually thicker than Venus itself. One like Mars keeps too much air, 1.3 to 3.4
+  bar, because its volcanoes run on too long; that is known and is the next thing to put right.
 - Worlds from packs, SSE3 saves and worlds made by hand keep the air you or the pack gave them, to the digit. If you did not set
   a temperature, the one shown can move, because it now depends on which gases the air is made of.
 - Systems already added to a saved universe keep what was written then. Growing the same seed again gives the new air.
@@ -258,14 +276,17 @@ gases the air is made of. Mars comes out nearer to SSE3's own figure, Titan furt
 
 ## Left out, on purpose
 
-- Loss by the fastest molecules alone (Jeans), sulphur and noble gases, carbon monoxide turning to dioxide in wet air (AG5):
-  carbon monoxide airs last too long until then.
+- Loss by the fastest molecules alone (Jeans), sulphur and noble gases, the rest of sunlight's chemistry between gases (AG5).
 - Steam leaking over a cool sea: its cold trap is taken as perfect.
 - Oxygen dragged from steam is counted as taken by the rock.
 - A look ahead keeps GD2's boil rate and trades nothing with rock; surface history uses today's air at every date.
 - The kernel's "world at this date" is not yet gas by gas; frozen gases are not written as facts.
 - A world under a swollen giant reads 4,000 to 10,000 K under tens of thousands of bar of steam: that is what the steam fit
   gives at the end of its range, for the short while the star is that bright.
+- **Still open after the last survey:** impacts and slow losses (published rates above); the heat engine's Mars, which melts too much
+  for too long; Venus at the low edge of its twins' range; and the share of crushing air on worlds that formed half ice.
+- Hot gas's faint lines past 500 K, and haze.
+- The heat engine's history is taken once, under no air (fudge row AG4-lava-from-the-heat-engine).
 - Impacts that strip air or bring it: nothing yet links a system's leftover bodies to what hits a world.
 - Ammonia in a sea does not yet lower where that sea freezes; stars have no spin history.
-- Stand-ins are in the fudge register: AG1-*, AG2-*, AG4-first-form.
+- Stand-ins are in the fudge register: AG1-*, AG2-*, AG4-*.
