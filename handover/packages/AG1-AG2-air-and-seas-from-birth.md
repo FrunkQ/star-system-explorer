@@ -270,6 +270,13 @@ gases the air is made of. Mars comes out nearer to SSE3's own figure, Titan furt
   warmth that holds (`a_sea_that_drinks_its_air_comes_to_one_warmth`: 7 of 576 seas wrong on the old code, none now).
 - **Speed**, one build, 90 worlds: 17.9 ms a world and 94 at worst before, 6.4 and 18.5 after. The list form of a block now
   runs when the block has checks and every input passes them; it used to go one place at a time.
+- **Speed with lava from the heat engine** (28 Dec 2026): that engine now runs once more for each rocky world a system is made with.
+  Six Sun-like systems took 0.75 to 3.8 s to make natively, 0.25 s longer on average than without it (0.64 s at most).
+- **The last full round** (28 Dec 2026, on commit 55b79998f): surface 244 pass; engine 758 pass, 3 fail; formation 96 pass, 2 fail;
+  life 130 pass, 1 fails; time 113 pass, 3 fail. All but two of the failures are saved answers, to be recorded once on newest
+  main. The two: orbits crossed in one made system of 100, because `planet_spec` counted a giant's gas twice when it ages (older
+  than this work, put right by the formation thread); and Pluto, whose trace of carbon monoxide now warms it by 1.2 millionths of
+  a degree (2e-12 with that gas taken out), where a check held it as airless to a billionth part.
 - **Kernel size**: 23.39 MiB, 1.61 under the limit.
 - **Colour through a gas** (`sse-light`): hydrogen's pair rows are infrared only, and a light sum in visible colours asked for
   them. Rows outside the asked colours are now skipped, and a gas with none there is noted as not looked up.
