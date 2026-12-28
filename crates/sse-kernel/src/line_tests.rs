@@ -234,3 +234,20 @@ fn a_line_is_refused_with_the_way_out() {
         "{r}"
     );
 }
+
+/// The record keeps a line's dates to the second, however old its universe.
+#[test]
+fn a_line_kept_in_an_old_universe_keeps_its_dates_to_the_second() {
+    let old = 435_000_000_000_000_007_i64;
+    let end = json!({"mass_kg":1.0e5,"mass_at_m":[0,0,0],"door_m":[9,0,0],"gyration_m":5.0});
+    let p: sse_nav::pair::Pair = serde_json::from_value(json!({
+        "on": end, "held": end, "at_m": [18,0,0], "x": [1,0,0], "y": [0,1,0],
+        "made": {"name":"Aramid fibre","strength_j_kg":2.0e6,"kg_m":1.0},
+        "line": {"from":0.0,"to":50.0,"start_s":old,"over_s":60.0},
+        "momentum": {"from":0.0,"to":1.0e6,"start_s":old+3,"over_s":60.0},
+        "from_s": old+5,
+    }))
+    .unwrap();
+    let kept = crate::flights::line_fact(&p).unwrap();
+    assert_eq!(crate::flights::line_read(&kept), Some(p));
+}

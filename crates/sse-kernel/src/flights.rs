@@ -12,7 +12,7 @@
 use crate::{err, record_err, Response};
 use sse_chronicle::{Chronicle, Publisher, State as ChronicleState, UniverseTime};
 use sse_core::time::Instant;
-use sse_core::Address;
+use sse_core::{cbor::Value, Address};
 use sse_nav::flightlog::{
     elements_from_state, heading_frame, push_direction, Course, Ephemeris, FlightLog, LogEvent,
     Mark, MountSettings, Piece, State, What,
@@ -567,8 +567,31 @@ pub(crate) struct LineTold {
 
 /// The line between a held craft and its carrier, when one was ever let out.
 pub(crate) fn line_of(st: &ChronicleState, held: &Address) -> Option<Pair> {
-    let v = st.facts.get(held)?.get(sse_trigger::mount::LINE)?;
+    line_read(st.facts.get(held)?.get(sse_trigger::mount::LINE)?)
+}
+pub(crate) fn line_read(v: &Value) -> Option<Pair> {
     serde_json::from_value(serde_json::to_value(v).ok()?).ok()
+}
+
+/// The line as the fact that holds it. Its dates go in as the whole seconds
+/// they are: a number read back from JSON is a double, which steps 64 s at a
+/// time at a universe's age.
+pub(crate) fn line_fact(p: &Pair) -> Result<Value, String> {
+    let mut v = crate::json_to_value(&serde_json::to_value(p).expect("plain"))?;
+    let date = |v: &mut Value, key: &str, s: i64| {
+        if let Value::Map(m) = v {
+            m.insert(key.into(), Value::Int(s.into()));
+        }
+    };
+    date(&mut v, "from_s", p.from_s);
+    if let Value::Map(m) = &mut v {
+        for (key, r) in [("line", &p.line), ("momentum", &p.momentum)] {
+            if let Some(v) = m.get_mut(key) {
+                date(v, "start_s", r.start_s);
+            }
+        }
+    }
+    Ok(v)
 }
 
 /// The same, once the two are together: one coming in to a carrier that turns

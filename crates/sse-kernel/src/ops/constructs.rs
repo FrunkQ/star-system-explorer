@@ -355,10 +355,7 @@ impl Kernel {
             ends.zip(made),
             at_s,
         )
-        .and_then(|p| {
-            p.map(|p| json_to_value(&serde_json::to_value(&p).expect("plain")))
-                .transpose()
-        })
+        .and_then(|p| p.map(|p| flights::line_fact(&p)).transpose())
         .map_err(|e| err("mount_refused", e))?;
         let d = sse_trigger::mount::mount(
             &mut u.chronicle,
@@ -498,7 +495,7 @@ impl Kernel {
             &mut u.chronicle,
             &u.root,
             &a,
-            json_to_value(&serde_json::to_value(&told.pair).expect("plain")).map_err(refused)?,
+            flights::line_fact(&told.pair).map_err(refused)?,
             told.heading,
             at,
             &Publisher::new("gm", "line", "1"),
