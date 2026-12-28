@@ -603,7 +603,6 @@ crates/sse-surface/src/lib.rs::round_ratio
 crates/sse-surface/src/lib.rs::water_layer_m
 crates/sse-surface/src/measured.rs::block_slope
 crates/sse-surface/src/measured.rs::load
-crates/sse-surface/src/measured.rs::with_detail
 crates/sse-surface/src/named.rs::angle
 crates/sse-surface/src/named.rs::centre
 crates/sse-surface/src/named.rs::from_lat_lon
@@ -792,6 +791,7 @@ crates/sse-surface/src/dam.rs plumbing 13 grew 2026-12-27: geometry on a flat sh
 crates/sse-surface/src/flood.rs plumbing 6 grew 2026-12-27: cuts read across the valley, strips added up, a level found by halving; the speed is block sse.surface.flood_speed
 crates/sse-surface/src/ice_ground.rs plumbing 1
 crates/sse-surface/src/landforms.rs plumbing 3
+crates/sse-surface/src/measured.rs plumbing 1 grew 2026-12-27: LS1, the middle and edges of a finer patch's area on the sphere (it was with_detail)
 crates/sse-surface/src/rocks.rs plumbing 1
 crates/sse-surface/src/streaks.rs plumbing 1
 crates/sse-surface/src/valleys.rs plumbing 8 grew 2026-12-27: walks the channels step by step and turns the cross-section between the numbers block sse.surface.river_valley gives

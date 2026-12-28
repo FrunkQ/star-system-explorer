@@ -38,8 +38,8 @@
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import { BUILT_MOST, BUILT_REACH_M, builtFrom, builtRound, craftOverhead } from "./built-here.ts";
-  import { heldPlaces, heldRound, packParts } from "./held-here.ts";
-  import { onTheGround, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, covers, flashAt, standBuilt, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
+  import { heldList, heldPins, heldPlaces, heldRound, packParts, type HeldPlace } from "./held-here.ts";
+  import { onTheGround, Library, readLooks, SHEATH_SEEN, standardLivery, type PaintedPlate, bellyShip, onCraft, FLAMES, FLAME_SIZE, type Exhaust, type Livery, flameLumens, findSetting, settleSet, type LivingReader, builtModel, lampPoint, builtWay, covers, flashAt, standThings, standOnTrack, wornGround, type BuiltModel, type BuiltStand, type BuiltThing, standOnDeck } from "../../../renderer/src/index.ts";
   import { stackPalette, epochSecond, lookAtSecond, packDesigns, packGroups, seenSecond, weatherDay, PRESENT_S, readPartsFile, shipChoices, sincePresent, type DesignGroup, type LandingBuilt, type LandingDeck, type PartsFile, type ShipDesign, roughAir, type RoughAir, type RideSample } from "../../../ui-contract/src/index.ts";
   import GoDown from "./GoDown.svelte";
   import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
@@ -1254,7 +1254,7 @@
     });
   });
   /** The same, all over this world, for its map. None until the world is read: a pick needs its size, and one made sooner did nothing. */
-  const heldPlacesHere = $derived.by(() => {
+  const heldPlacesHere = $derived.by<HeldPlace[]>(() => {
     if (watching || !ctx || !subject || !world) return [];
     void ctx.workspace.revision;
     return heldPlaces(ctx.session.stack().base, subject.address, (shownDay + 0.5) * DAY_S);
@@ -1398,7 +1398,7 @@
     if (key === standsKey) return;
     standsKey = key;
     const half = near.half_m * 0.98;
-    stands = things.filter((t) => Math.abs(t.at_m[0]) < half && Math.abs(t.at_m[1]) < half).map((thing) => ({ thing, stand: standBuilt(thing, (x, y) => bareGroundAt(x, y).z) }));
+    stands = standThings(things.filter((t) => Math.abs(t.at_m[0]) < half && Math.abs(t.at_m[1]) < half), (x, y) => bareGroundAt(x, y).z);
     const walls = damsHere.map((d): (typeof stands)[number] => ({
       thing: { id: d.id, name: "dam", at_m: d.line[0]!, model: damModel(d.id, d.line, d.dam.crest_m, d.half_m, d.side, (x, y) => bareGroundAt(x, y).z, wallGone(d)), wrecked: false },
       stand: damStand(d.line, d.dam.crest_m, world!.radius_m),
@@ -3637,9 +3637,11 @@
     </div>
     {#if heldPlacesHere.length}
       <label class="lander">Here on this day
-        <select value="" onchange={(e) => { const p = heldPlacesHere.find((x) => x.id === e.currentTarget.value); if (p) pickHeld(p); e.currentTarget.value = ""; }} data-held-here>
+        <select value="" onchange={(e) => { const p = heldPlacesHere.find((x) => x.id === e.currentTarget.value); if (p) pickHeld(p, p.beside_m); e.currentTarget.value = ""; }} data-held-here>
           <option value="" disabled>{heldPlacesHere.length} from the packs…</option>
-          {#each heldPlacesHere as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+          {#each heldList(heldPlacesHere) as g (g.site)}
+            {#if g.site}<optgroup label={g.site}>{#each g.places as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</optgroup>{:else}{#each g.places as p (p.id)}<option value={p.id}>{p.name}</option>{/each}{/if}
+          {/each}
         </select>
       </label>
     {/if}
@@ -3817,7 +3819,7 @@
         <!-- The map on the ground opens in the picture's place, beside the card (as the World level's planet map does). -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPlacesHere, ...madeHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
+          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} places={[...places, ...heldPins(heldPlacesHere), ...madeHere]} {mayMark} onMark={markPlace} rockHere={() => rockBeside()?.d ?? null} onNameRock={nameRock} onKeep={mayMark ? keepScan : undefined} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
         </div>
       {/if}
       {#if phase === "flying" && plan}

@@ -1,7 +1,7 @@
 {
  "format": "sse.pack/2",
  "id": "fan.hail-mary",
- "version": "0.2.0",
+ "version": "0.2.1",
  "kind": [
   "universe"
  ],
@@ -9,6 +9,12 @@
  "requires": [
   {
    "id": "sse.base-sol",
+   "range": "^0.1"
+  }
+ ],
+ "suggests": [
+  {
+   "id": "sse.space-centres",
    "range": "^0.1"
   }
  ],

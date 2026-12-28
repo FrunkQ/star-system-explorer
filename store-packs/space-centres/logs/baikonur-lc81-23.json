@@ -1,0 +1,22 @@
+{
+ "construct": "baikonur-lc81-23",
+ "name": "Pad 81/23",
+ "about": "89 launches toward orbit from here by late 2026, most of them Proton-K/DM-2.",
+ "gcat": "baikonur-lc81-23",
+ "pieces": [
+  {
+   "from_s": -1103328000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 46.074,
+    "lon_deg": 62.978
+   },
+   "mark": "estimated",
+   "src": "wiki-baikonur",
+   "writer": "pack",
+   "why": "placed to about 60 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

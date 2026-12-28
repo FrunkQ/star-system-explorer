@@ -1,0 +1,22 @@
+{
+ "construct": "kourou-ela3",
+ "name": "ELA-3",
+ "about": "112 launches toward orbit from here by late 2026, most of them Ariane 5ECA.",
+ "gcat": "kourou-ela3",
+ "pieces": [
+  {
+   "from_s": -128649600,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 5.2375,
+    "lon_deg": -52.7687
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 110 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

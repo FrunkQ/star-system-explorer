@@ -1,0 +1,22 @@
+{
+ "construct": "baikonur-2",
+ "name": "Assembly hall, site 2",
+ "about": "Where Sputnik's rocket and Gagarin's were put together, a short way by rail from the pad.",
+ "gcat": "baikonur-2",
+ "pieces": [
+  {
+   "from_s": -1356912000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 45.910407,
+    "lon_deg": 63.330665
+   },
+   "mark": "estimated",
+   "src": "wiki-baikonur",
+   "writer": "pack",
+   "why": "that it is there is known; its place and size are ours"
+  }
+ ],
+ "events": []
+}

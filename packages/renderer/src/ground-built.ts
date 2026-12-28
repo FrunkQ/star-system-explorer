@@ -90,6 +90,8 @@ export interface BuiltModel {
   winged?: boolean;
   /** The deck a craft may land on, when a part of it is one and nothing stands on that part but its marking. */
   deck?: BuiltDeck;
+  /** A launch pad's table: what stands on the pad stands on this, its top so far above the stern and its middle at (y, z). */
+  table?: { height_m: number; at: [number, number] };
   lamps: BuiltLamp[];
   /** Its clear roofs' panes, each three corners, with the way out of each. */
   glass?: { positions: Float32Array; normals: Float32Array };
@@ -155,6 +157,13 @@ export function deckOf(placed: readonly PlacedPart[]): BuiltDeck | undefined {
     if (!covered) return { name: q.part.name, rated_kg: rated, radius_m: R, height_m: q.x0 + q.part.shape.length_m };
   }
   return undefined;
+}
+
+/** A launch pad's table (launch-pad.ts): the rocket's middle is the pad's own, on top of the mount or the ring. */
+const TABLES = ["launch-mount", "launch-ring"];
+function tableOf(placed: readonly PlacedPart[]): { height_m: number; at: [number, number] } | undefined {
+  const q = placed.filter((p) => TABLES.includes(p.part.shape.roof ?? "")).sort((a, b) => b.x0 + b.part.shape.length_m - a.x0 - a.part.shape.length_m)[0];
+  return q && { height_m: q.x0 + q.part.shape.length_m, at: [placed[0]!.y, placed[0]!.z] };
 }
 
 /** What stands on the ground among a base's rooms and is no room itself (a dome, a tank, a mast), clipped to nothing: each
@@ -249,6 +258,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
   }
   const slab = placed.filter((q) => q.part.kind === "deck").sort((a, b) => a.x0 - b.x0 || b.part.shape.radius_m - a.part.shape.radius_m)[0];
   const deck = deckOf(placed);
+  const table = tableOf(placed);
   // A leg is a room's post, or a row of panels', that starts at the ground.
   const footed = new Set([...rooms.filter((r) => !r.upper), ...tables].map((r) => r.key));
   const posts = slab ? [] : pieces.filter((p) => p.part !== undefined && footed.has(p.part) && p.tone === "trim" && !p.prism && p.x1 - p.x0 > 0.5 && p.x0 <= mesh.bounds[0][0] + 1e-3).map((p) => ({ at: [p.y, p.z] as [number, number], on: floorOf(p.part) }));
@@ -276,6 +286,7 @@ export function builtModel(recipe: BuildRecipe, palette: PartsPalette, albedo: P
     ...(plan ? { floors: { plan, of: Uint16Array.from(of), posts, feet: [...posts, ...skirts.flatMap((k) => pointsOver(k.o, !k.legs).map((at) => ({ at, on: k.on ?? 0 })))] } } : {}),
     ...(tables.length && !rooms.length ? { field: true } : {}),
     ...(deck ? { deck } : {}),
+    ...(table ? { table } : {}),
     // One riding a launcher's side, or with boosters on its own, still points up.
     ...(placed.some((q) => q.part.kind === "wing") && !placed.some((q) => q.part.kind === "stage" && q.built.place === "hull") ? { winged: true } : {}),
     doors: rooms.map(doorOf).filter((d) => d !== null),
@@ -509,6 +520,25 @@ export function standBuilt(t: BuiltThing, ground: Ground): BuiltStand {
   const z = norm(cross(x, [1, 0, 0]));
   const y = cross(z, x);
   return { origin: [t.at_m[0] - x[0] * lo[0], t.at_m[1] - x[1] * lo[0], rest.base_m - x[2] * lo[0]], axes: [x, y, z], foundation_m: 0 };
+}
+
+/** Everything here as it stands on the drawn ground. A rocket on a launch pad's slab stands on the pad's table and not on
+ * the ground under it, so a pack may stand its rocket at a real pad without knowing how that pad is built. One rocket to a
+ * pad, the nearest its middle; what has a slab, rooms or wings of its own, or lies wrecked, stays on the ground. */
+export function standThings(things: readonly BuiltThing[], ground: Ground): { thing: BuiltThing; stand: BuiltStand }[] {
+  const out = things.map((thing) => ({ thing, stand: standBuilt(thing, ground) }));
+  for (const pad of [...out]) {
+    const [m, slab] = [pad.thing.model.table, pad.thing.model.slab];
+    if (!m || !slab || pad.thing.wrecked) continue;
+    const off = (t: BuiltThing) => Math.hypot(t.at_m[0] - pad.thing.at_m[0], t.at_m[1] - pad.thing.at_m[1]);
+    const free = ({ thing: t }: { thing: BuiltThing }) => !t.wrecked && !t.model.winged && !t.model.slab && !t.model.legs && off(t) < slab.radius_m;
+    const rocket = out.filter(free).sort((a, b) => off(a.thing) - off(b.thing))[0];
+    if (!rocket) continue;
+    const at: V3 = builtPoint(pad.stand, [pad.thing.model.bounds[0][0] + m.height_m, ...m.at]);
+    const lo = rocket.thing.model.bounds[0][0];
+    out[out.indexOf(rocket)] = { thing: { ...rocket.thing, at_m: [at[0], at[1]] }, stand: { origin: [at[0], at[1], at[2] - lo], axes: [[0, 0, 1], [1, 0, 0], [0, 1, 0]], foundation_m: 0 } };
+  }
+  return out;
 }
 
 /** Where a lamp of the design is in the site's frame, on the floor it stands on. */

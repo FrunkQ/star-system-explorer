@@ -1,0 +1,22 @@
+{
+ "construct": "vandenberg-palc2-4",
+ "name": "Space Launch Complex 4E",
+ "about": "309 launches toward orbit from here by late 2026, most of them Falcon 9.",
+ "gcat": "vandenberg-palc2-4",
+ "pieces": [
+  {
+   "from_s": -1120348800,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 34.632,
+    "lon_deg": -120.6106
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 10 m"
+  }
+ ],
+ "events": []
+}

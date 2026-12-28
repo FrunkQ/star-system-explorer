@@ -1,0 +1,26 @@
+{
+ "format": "sse.assembly/1",
+ "id": "baikonur-254",
+ "name": "Buran hall 254",
+ "about": "Where the Buran orbiters were readied: 222 m long.",
+ "sources": {
+  "rsw-254": "A. Zak, RussianSpaceWeb, Site 254 (size of the orbiter hall): https://russianspaceweb.com/baikonur_energia_254.html"
+ },
+ "elements": [
+  {
+   "key": "hall",
+   "part": "works-hall",
+   "placements": [
+    {
+     "from": "1984-06-01",
+     "length_m": 34.0,
+     "radius_m": 68.308,
+     "paint": "#DCDDD8",
+     "turn_deg": 90
+    }
+   ],
+   "src": "rsw-254",
+   "mark": "estimated"
+  }
+ ]
+}

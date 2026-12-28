@@ -645,7 +645,9 @@ impl Atlas {
     pub fn fill_rms_at(&self, d: [f64; 3], wavelength_m: f64) -> Option<(f64, f64)> {
         let mw = self.measured.as_ref()?;
         let lt = mw.top_at(d);
-        let top = self.measured_spacing_m(mw, lt).max(mw.data_spacing_at(lt));
+        let top = self
+            .measured_spacing_m(mw, lt)
+            .max(mw.data_spacing_at(d, lt));
         if !(wavelength_m > 0.0 && wavelength_m < top) {
             return None;
         }
@@ -661,9 +663,7 @@ impl Atlas {
     /// L7: a measured level's own sample spacing at the face centre, metres (its files keep their own grid,
     /// whatever this atlas's tile size).
     fn measured_spacing_m(&self, mw: &crate::measured::Measured, level: u8) -> f64 {
-        let s = mw
-            .level(level)
-            .map_or(self.settings.tile_samples, |l| l.samples) as f64;
+        let s = mw.samples() as f64;
         self.radius_m * (m::PI / 2.0) / (s * (1u64 << level) as f64)
     }
 
@@ -1654,7 +1654,9 @@ impl Atlas {
             // the plains' smooth. The world-wide sketch relief would make every place equally (and far too) smooth.
             // Octaves the map's own samples already carry are not added again; finer ones are as tall as the map's
             // slope times the wavelength up to the corner, and level above it, where what the map misses stops growing.
-            let top = self.measured_spacing_m(mw, lt).max(mw.data_spacing_at(lt));
+            let top = self
+                .measured_spacing_m(mw, lt)
+                .max(mw.data_spacing_at(d, lt));
             let mut k0 = 0;
             while k0 < 40 && self.octave(k0).0 * self.radius_m >= top {
                 k0 += 1;
@@ -1854,7 +1856,11 @@ impl Atlas {
         if let Some(f) = lock().0.get(&key) {
             return f.clone();
         }
+        let before = sse_kept::partials();
         let f = std::sync::Arc::new(self.tile_features(key));
+        if sse_kept::partials() != before {
+            return f;
+        }
         let mut c = lock();
         if c.0.len() >= CACHE_FEATURE_TILES {
             c.0.clear();
@@ -2531,7 +2537,11 @@ impl Atlas {
         if let Some(g) = lock().0.get(&key) {
             return g.clone();
         }
+        let before = sse_kept::partials();
         let g = std::sync::Arc::new(self.tile_ground(key, self.settings.tile_samples as i64));
+        if sse_kept::partials() != before {
+            return g;
+        }
         let mut c = lock();
         if c.0.len() >= CACHE_GROUND_TILES {
             c.0.clear();

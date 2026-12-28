@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "hail-mary" / "pack.json"
 CARDS = OUT.parent / "postcards.json"  # made by scripts/build-hail-mary-postcards.mjs
 NS = "fan.hail-mary"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 G = 6.6743e-11
 G0 = 9.80665
@@ -579,7 +579,7 @@ def beetle():
 def build():
     return {
         "format": "sse.pack/2", "id": "fan.hail-mary", "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1",
-        "requires": [{"id": "sse.base-sol", "range": "^0.1"}],
+        "requires": [{"id": "sse.base-sol", "range": "^0.1"}], "suggests": [{"id": "sse.space-centres", "range": "^0.1"}],
         "licence": "Unofficial fan pack: facts and figures about Project Hail Mary (the novel by Andy Weir), written in our "
                    "own words with a source beside each, for free use at the table. No text, art, plans, stills or logos are "
                    "copied. Not affiliated with or endorsed by any rights holder. Our own data: CC BY 4.0.",

@@ -1,0 +1,23 @@
+{
+ "construct": "cape-canaveral-lc18b",
+ "name": "Launch Complex 18B",
+ "about": "1 launch toward orbit from here by late 2026, most of them Blue Scout II.",
+ "gcat": "cape-canaveral-lc18b",
+ "pieces": [
+  {
+   "from_s": -1312070400,
+   "to_s": -1190419200,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 28.4485,
+    "lon_deg": -80.562
+   },
+   "mark": "recorded",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 20 m"
+  }
+ ],
+ "events": []
+}

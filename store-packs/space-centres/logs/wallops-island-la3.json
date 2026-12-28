@@ -1,0 +1,22 @@
+{
+ "construct": "wallops-island-la3",
+ "name": "Launch Area 3",
+ "about": "8 launches toward orbit from here by late 2026, most of them Scout X-1.",
+ "gcat": "wallops-island-la3",
+ "pieces": [
+  {
+   "from_s": -1248912000,
+   "state": {
+    "kind": "landed",
+    "body": "u:sol/sys:sun/body:earth",
+    "lat_deg": 37.8503,
+    "lon_deg": -75.4725
+   },
+   "mark": "estimated",
+   "src": "gcat",
+   "writer": "pack",
+   "why": "placed to about 110 m; it stands from half a year before its first launch, which is our guess"
+  }
+ ],
+ "events": []
+}

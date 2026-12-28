@@ -246,6 +246,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/jungle-drop.md` | CP, GC, WX, DM, TV: things built on the ground, landing decks, the storm, the film |
 | `status/base-maker.md` | BM: bases and orbital colonies generated or built by hand, the Base yard, roads, game codes |
 | `status/launch.md` | LP: launch pads, the climb to orbit and the takeoff film |
+| `status/space-centres.md` | LS: the real launch sites as a pack, launch pads for bases, finer ground patches |
 | `status/east-west-climate.md` | East-west climate |
 | `status/climate-zones.md` | Climate zones and extremes |
 | `status/ocean-currents.md` | OC: heat carried by seas |

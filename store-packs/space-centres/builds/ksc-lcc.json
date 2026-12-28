@@ -1,0 +1,25 @@
+{
+ "format": "sse.assembly/1",
+ "id": "ksc-lcc",
+ "name": "Launch Control Center",
+ "about": "Where every launch from the two pads is run from, behind a wall of windows that looks at them.",
+ "sources": {
+  "nasa-lcc": "NASA Kennedy, Launch Control Center: https://science.ksc.nasa.gov/facilities/lcc.html"
+ },
+ "elements": [
+  {
+   "key": "house",
+   "part": "works-control",
+   "placements": [
+    {
+     "from": "1965-09-01",
+     "length_m": 23.5,
+     "radius_m": 27.55,
+     "paint": "#DCDDD8"
+    }
+   ],
+   "src": "nasa-lcc",
+   "mark": "recorded"
+  }
+ ]
+}

@@ -494,6 +494,22 @@ pub fn holds<S: Stage>(ask: &S::Ask<'_>) -> bool {
     })
 }
 
+thread_local! {
+    static PARTIAL: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Say that the answer being worked out lacks something that is not here yet (a file the shell has still to fetch, which
+/// it does before it asks again): nothing worked out from it is kept, so the next ask starts from the whole.
+pub fn partial() {
+    PARTIAL.with(|p| p.set(p.get() + 1));
+}
+
+/// How often [`partial`] has been said on this thread. A keeper of its own (a cache inside a result) compares it before
+/// and after its work, and keeps the work only if it stood still.
+pub fn partials() -> u64 {
+    PARTIAL.with(std::cell::Cell::get)
+}
+
 /// The only way to run a stage: the kept result for `ask`, or worked out and
 /// kept. Kept or fresh, it is the same answer.
 pub fn get<S: Stage>(ask: &S::Ask<'_>) -> Arc<S::Out> {
@@ -596,10 +612,17 @@ fn fetch<S: Stage>(ask: &S::Ask<'_>) -> Keyed<S::Out> {
         };
     }
     // A miss: worked out with the lock released, so the stage may ask others.
+    let before = partials();
     let out = Arc::new((S::WORK)(ask));
     let bytes = out.bytes();
     let mut i = store.lock();
     i.counts.entry(S::ID).or_default().misses += 1;
+    if partials() != before {
+        return Keyed {
+            key: None,
+            value: out,
+        };
+    }
     i.insert(k, out.clone() as Arc<dyn Any + Send + Sync>, bytes, S::ID);
     Keyed {
         key: Some(k),
