@@ -124,6 +124,8 @@ class Source:
         if abs((b.right - b.left) - 2 * np.pi * radius_m) > 0.01 * 2 * np.pi * radius_m and abs(b.right - b.left - 360) > 1:
             print(f"warning: {path} may not span the whole globe ({b})", file=sys.stderr)
         self.nodata = self.ds.nodata
+        # A map may store its heights in other steps than whole metres (LOLA's and MESSENGER's are half metres).
+        self.scale, self.offset = self.ds.scales[0], self.ds.offsets[0]
 
     def grid(self, spacing_m):
         """The map averaged down to about `spacing_m`, nodata filled from its neighbours."""
@@ -139,6 +141,7 @@ class Source:
                 a = np.asarray(a.filled(0))[tuple(idx)]
             else:
                 a = np.asarray(a)
+            a = a * self.scale + self.offset
             self.cache = {w: a}
         return self.cache[w]
 

@@ -527,11 +527,11 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
   /** Whether this one of the clusters is still in the dust it lights. */
   const veiled = (i: number) => i % S.family < S.veiled;
   /** Many small sources sharing `whole`, placed by the light `from`, kept between two radii. */
-  const scatter = (from: readonly Emit[], whole: number, count: number, width_rd: number, inward: number, ring: number, salt: number, rgb: Emit["rgb"], r0: number, r1: number, own: (i: number, l: number) => number | null = () => null) => {
+  const scatter = (from: readonly Emit[], whole: number, count: number, width_rd: number, inward: number, ring: number, salt: number, rgb: Emit["rgb"], r0: number, r1: number, own: (i: number, l: number) => number | null = () => null): boolean => {
     const n = Math.round(count);
     if (n < 1 || !(whole > 0)) {
       if (whole > 0) for (const e of from.slice()) out.push({ ...e, out: whole / from.length, rgb });
-      return;
+      return false;
     }
     const sums: number[] = [];
     let all = 0;
@@ -570,6 +570,7 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
       const high = 2 * lot(i, 4) - 1;
       out.push({ x: x * f, y: y * f, z: e.z + S.young_kpc * Math.sign(high) * -Math.log(1 - 0.98 * Math.abs(high)), c: [w * w, w * w, w * w, 0, 0, 0], out: (whole * l[i]!) / sum, rgb });
     }
+    return true;
   };
   // A splash's ring carries light from one of the disc's rings to the next; the disc's whole is kept.
   const hoops = children.flatMap((ch) => (ch.part === "ring" ? [ch] : []));
@@ -704,8 +705,10 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
         const rest = rgb.map((v, k) => (v - S.cluster_share * hot[k]!) / (1 - S.cluster_share)) as Emit["rgb"];
         for (const e of from) e.rgb = rest;
         const n = out.length;
-        scatter(from, S.cluster_share * total, (S.clusters / coarse ** 2) * (total / youngAll), S.cluster_rd, 0, ch.index, 51, hot, r0, r1, (i, l) => (veiled(i) ? null : S.cluster_kpc * (l / 2) ** S.cluster_wider));
-        for (let i = n; i < out.length; i++) out[i]!.soft = veiled(i - n) ? "veil" : "cluster";
+        const apart = scatter(from, S.cluster_share * total, (S.clusters / coarse ** 2) * (total / youngAll), S.cluster_rd, 0, ch.index, 51, hot, r0, r1, (i, l) => (veiled(i) ? null : S.cluster_kpc * (l / 2) ** S.cluster_wider));
+        // Too little light for even one cluster stays a smooth patch, up to a kiloparsec wide. It is no cluster: marked as
+        // one, a few hundred of them out at the rim asked to come apart first and left no room for the clusters flown past.
+        if (apart) for (let i = n; i < out.length; i++) out[i]!.soft = veiled(i - n) ? "veil" : "cluster";
       }
       // The ring's gas glow (the kernel's hydrogen lines from its young stars' ionising light, one line glow block)
       // lies where its young light lies: most in small separate knots just inside the crest, the rest spread as the
@@ -718,8 +721,8 @@ export function galaxyLightCloud(given: GalaxyChart, light: GalaxyLight, band: G
         const each = ((1 - S.glow_knots) * g.out) / ((1 - S.cluster_share) * total);
         for (const e of from) if (e.out > 0) out.push({ ...e, out: e.out * each, rgb: g.rgb, boost: line, soft: "gas" });
         const n = out.length;
-        scatter(from, S.glow_knots * g.out, (S.knots / coarse ** 2) * (total / youngAll), S.knot_rd, S.knot_in * half, ch.index, 61, g.rgb, r0, r1);
-        for (let i = n; i < out.length; i++) (out[i]!.boost = line), (out[i]!.soft = "knot");
+        const apart = scatter(from, S.glow_knots * g.out, (S.knots / coarse ** 2) * (total / youngAll), S.knot_rd, S.knot_in * half, ch.index, 61, g.rgb, r0, r1);
+        for (let i = n; i < out.length; i++) (out[i]!.boost = line), (out[i]!.soft = apart ? "knot" : "gas");
       }
       lift(firstPop);
       if (!young) for (let i = firstPop; i < out.length; i++) out[i]!.old = true;
