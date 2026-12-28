@@ -2176,7 +2176,8 @@
     fillNote = on;
     if (on) fillTimer = setTimeout(() => (fillNote = false), 3000);
     try {
-      if (on) void document.documentElement.requestFullscreen?.()?.catch(() => {});
+      // Pressed again before the browser had filled the screen, there was nothing yet to leave: leave it once it has.
+      if (on) void document.documentElement.requestFullscreen?.()?.then(() => (filled ? undefined : document.exitFullscreen()))?.catch(() => {});
       else if (document.fullscreenElement) void document.exitFullscreen?.()?.catch(() => {});
     } catch {
       /* a browser without full screen: the picture alone in the window is still the picture alone */
