@@ -3,7 +3,7 @@
     {
       "address": "u:g2/cell:0.0.0",
       "delta_l": 0.07452952394824508,
-      "digest": "ad8d1787914cd64e23dfebd68a19c68ea4389f9c728df77b46caa9eba2deac80",
+      "digest": "3faa32374c2823cab06fe5e4626559562fd4346521a9a9b6e4f9d1a694154a15",
       "halo_mass": 5335596670695.328,
       "haloes": 7,
       "mergers": 13
@@ -11,7 +11,7 @@
     {
       "address": "u:g2/cell:3.-2.1",
       "delta_l": 0.3570705576556105,
-      "digest": "12e38abc7e3bdd133ea3bf469a10a2bd1aa0e17f444ecc051b16d136679b7d8d",
+      "digest": "dd55524fd2ca7fac9c0182eda3fe9872d3951bceda9c3db16442e69aa045593a",
       "halo_mass": 7885499543570.993,
       "haloes": 4,
       "mergers": 7

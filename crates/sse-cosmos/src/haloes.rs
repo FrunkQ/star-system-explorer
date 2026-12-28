@@ -73,6 +73,10 @@ pub struct Fixed {
     /// Mass today (M200), solar masses.
     pub mass_msun: f64,
     pub spin: f64,
+    /// How its black hole's growth lies off most galaxies', where its mass is
+    /// known; drawn if not (`Halo::hole`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hole: Option<f64>,
     #[serde(default)]
     pub past: Past,
 }
@@ -257,6 +261,10 @@ pub struct Halo {
     /// Redshift at which half today's mass was in place.
     pub z_half: f64,
     pub spin: f64,
+    /// How fast the black hole of its galaxy grows, in spreads either side of
+    /// the middle galaxy's (`galaxy.black_hole_spread`).
+    #[serde(default)]
+    pub hole: f64,
     pub mergers: Vec<Merger>,
     pub neighbour: Option<Neighbour>,
     /// When it falls into that neighbour, if it does (GW3).
@@ -495,13 +503,14 @@ impl Haloes<'_> {
                      address: Address,
                      mass: f64,
                      start: [f64; 3],
-                     spin: f64,
+                     (spin, hole): (f64, Option<f64>),
                      past: Past| {
             let supply = match past.fed_until_z {
                 Some(z) => Supply::stopped_at(c, self.web, cache, (start, mass), z),
                 None => Supply::from_web(c, self.web, cache, start, mass),
             };
             Halo {
+                hole: hole.unwrap_or_else(|| self.hole(&address)),
                 address: address.to_string(),
                 mass,
                 position: start,
@@ -540,7 +549,7 @@ impl Haloes<'_> {
                 ha,
                 x.mass_msun,
                 start,
-                x.spin,
+                (x.spin, x.hole),
                 x.past.clone(),
             ));
         }
@@ -568,7 +577,14 @@ impl Haloes<'_> {
                     }
                 }
                 let spin = p.spin_median * m::exp(p.spin_sigma_ln * grow.normal(4 * k + 1));
-                haloes.push(raise(&mut cache, ha, mh, best.0, spin, Past::default()));
+                haloes.push(raise(
+                    &mut cache,
+                    ha,
+                    mh,
+                    best.0,
+                    (spin, None),
+                    Past::default(),
+                ));
                 k += 1;
             }
         }
@@ -598,14 +614,18 @@ impl Haloes<'_> {
         }
     }
 
-    /// A halo of mass `mass` today with the median growth history and spin and
-    /// its own keyed mergers (for reference galaxies and volume sums).
+    /// A halo of mass `mass` today with the median growth history, spin and
+    /// black hole, and its own keyed mergers (for reference galaxies and volume sums).
     pub fn median(&self, mass: f64, key: &str) -> Halo {
         let addr = self.universe.child_key("halo", key).expect("valid key");
-        self.median_at(mass, &addr)
+        Halo {
+            hole: 0.0,
+            ..self.median_at(mass, &addr)
+        }
     }
 
-    /// As `median`, at a given address (a progenitor in an assembly tree).
+    /// As `median`, at a given address (a progenitor in an assembly tree),
+    /// whose black hole has its own draw.
     pub fn median_at(&self, mass: f64, addr: &Address) -> Halo {
         self.fed_at(mass, Supply::average(self.cosmo, mass), addr)
     }
@@ -622,6 +642,7 @@ impl Haloes<'_> {
             around: None,
             z_half: 0.0,
             spin: self.params.spin_median,
+            hole: self.hole(addr),
             mergers: vec![],
             neighbour: None,
             falls: None,
@@ -630,6 +651,13 @@ impl Haloes<'_> {
         h.z_half = half_mass_z(&h);
         h.mergers = self.mergers(&Fill::kept(&self.params.assembly), &h);
         h
+    }
+
+    /// A halo's own draw of how fast its galaxy's black hole grows.
+    // plumbing: a keyed draw.
+    fn hole(&self, address: &Address) -> f64 {
+        let of = stream("cosmos.galaxy.hole.v1");
+        Draws::new(self.seed, address.clone(), of).normal(0)
     }
 
     /// The big arrivals in a halo's tree, first to last.

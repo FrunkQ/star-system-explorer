@@ -33,6 +33,17 @@ fn nuclei(lms: &[f64]) -> Vec<(f64, crate::haloes::Halo, gx::Galaxy, Nucleus)> {
         .collect()
 }
 
+/// The holes of `n` galaxies of one halo mass, each grown with its own
+/// companions, over their bulges.
+fn hole_over_bulge(lm: f64, n: u32) -> Vec<f64> {
+    let w = crate::gh3_tests::world();
+    let of = |i: u32| {
+        let f = crate::gh3_tests::fed(&w, "g3", m::pow(10.0, lm), &format!("b{i}"));
+        f.galaxy.now.black_hole / f.galaxy.now.bulge
+    };
+    (0..n).map(of).collect()
+}
+
 #[test]
 fn black_holes_quasars_and_quiet_nuclei() {
     let np = NucleusParams::default();
@@ -67,9 +78,11 @@ fn black_holes_quasars_and_quiet_nuclei() {
             .all(|p| p.luminosity_w.is_finite() && p.luminosity_w >= 0.0));
         // Big galaxies' holes follow their bulges (Kormendy and Ho 2013: 0.1 to 0.5%),
         // through the holes merging galaxies bring.
+        // The middle one of five, since each eats what its own collisions bring.
         if *lm >= 13.0 {
-            let r = now.mass_msun / g.now.bulge;
-            assert!((5.0e-4..1.0e-2).contains(&r), "1e{lm}: hole/bulge {r:.1e}");
+            let mut r = hole_over_bulge(*lm, 5);
+            r.sort_by(f64::total_cmp);
+            assert!((5.0e-4..1.0e-2).contains(&r[2]), "1e{lm}: {r:?}");
         }
         // Above the Hills mass, Sun-like stars are swallowed whole.
         if now.mass_msun > np.hills_mass_msun {

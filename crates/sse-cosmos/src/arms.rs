@@ -214,8 +214,13 @@ impl ArmHistory {
         } else {
             self.turned(t)
         };
-        // plumbing: km/s per kpc to radians per Gyr.
-        let turning = place.1 / place.0 * 1.022_712;
+        // plumbing: km/s per kpc to radians per Gyr; a galaxy that has no disc
+        // yet has nothing to turn.
+        let turning = if place.0 > 0.0 {
+            place.1 / place.0 * 1.022_712
+        } else {
+            0.0
+        };
         self.0.push((t, turning, turned, arms));
     }
 

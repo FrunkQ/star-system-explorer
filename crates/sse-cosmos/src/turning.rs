@@ -44,18 +44,24 @@ const OUT: usize = 7;
 /// A way matter moves inside a galaxy as its history is stepped.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Way {
-    /// Gas thrown out before comes back to the disc.
+    /// Gas thrown out before joins the hot gas again.
     FallsBack,
     /// Loose matter falls in, dark and gas.
     Loose,
+    /// Gas that would have come with it stays outside a halo too small to
+    /// pull it in, and falls in later.
+    Waits,
+    Enters,
     /// Hot gas cools onto the disc.
     Cools,
     /// Gas turns to disc stars.
     Forms,
     /// The middle of a disc too heavy to be steady becomes bulge.
     Settles,
-    /// Winds throw gas out.
+    /// Winds lift gas into the hot gas.
     Blown,
+    /// Winds push hot gas out of the halo.
+    Driven,
     /// A merger scatters disc stars into the bulge.
     Stirred,
     /// An authored merger's stars, which came on no orbit.
@@ -67,12 +73,15 @@ pub enum Way {
 }
 
 /// The ways that run all the time, bundled between dates.
-const STEADY: [Way; 6] = [
+const STEADY: [Way; 9] = [
     Way::FallsBack,
     Way::Loose,
+    Way::Waits,
+    Way::Enters,
     Way::Cools,
     Way::Forms,
     Way::Blown,
+    Way::Driven,
     Way::Settles,
 ];
 
@@ -84,9 +93,9 @@ pub struct Moves {
     list: Vec<(f64, Way, f64, f64)>,
     /// The dates of the galaxy's own history points.
     dates: Vec<f64>,
-    steady: [f64; 6],
+    steady: [f64; 9],
     /// The same, each times how much that gas turned over the whole gas's.
-    over: [f64; 6],
+    over: [f64; 9],
 }
 
 impl Moves {
@@ -450,7 +459,7 @@ fn keep(
         ledger.lines = Some((names, Books::new()));
     }
     let loose = crate::feed::loose_share(&fed.arrivals);
-    let mut counts = vec![Counter::new(crate::accounts::UNIT_MSUN); 11];
+    let mut counts = vec![Counter::new(crate::accounts::UNIT_MSUN); 13];
     let dark_of = |x: f64| x * (1.0 - gas_share);
     ledger.post(
         first,
@@ -585,6 +594,15 @@ fn keep(
                         ledger.post(t, "loose", WEB, HALO, [dark, 0, 0, 0]);
                         continue;
                     }
+                    // It has not fallen yet, so it brings no turning.
+                    Way::Waits => {
+                        ledger.post(t, "wait", HOT, OUT, [n(11, msun), 0, 0, 0]);
+                        continue;
+                    }
+                    Way::Enters => {
+                        ledger.post(t, "return", OUT, HOT, [n(12, msun), 0, 0, 0]);
+                        continue;
+                    }
                     Way::Inked => {
                         ledger.post(t, "loose", WEB, BULGE, [n(6, msun), 0, 0, 0]);
                         continue;
@@ -592,7 +610,8 @@ fn keep(
                     Way::FallsBack => ("return", OUT, HOT, n(0, msun)),
                     Way::Cools => ("cool", HOT, GAS, n(1, msun)),
                     Way::Forms => ("form", GAS, DISC, n(2, msun)),
-                    Way::Blown => ("wind", GAS, OUT, n(3, msun)),
+                    Way::Blown => ("wind", GAS, HOT, n(3, msun)),
+                    Way::Driven => ("drive", HOT, OUT, n(8, msun)),
                     Way::Settles => ("stir", DISC, BULGE, n(4, msun)),
                     Way::Stirred => ("stir", DISC, BULGE, n(4, msun)),
                     Way::Bursts => ("form", GAS, BULGE, n(5, msun)),
