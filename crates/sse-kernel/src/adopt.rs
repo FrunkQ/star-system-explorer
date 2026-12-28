@@ -940,7 +940,13 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
         _ => None,
     }
     .unwrap_or_else(|| sse_core::time::Instant::at_age_myr(present, -age_myr).s);
-    let star_mass = star_view.mass_kg()? / M_SUN_KG;
+    let engines = crate::star_engines::engines_in(facts, system);
+    let star_kg = if engines.is_empty() {
+        star_view.mass_kg()?
+    } else {
+        crate::star_engines::own_mass_kg(star_row)?
+    };
+    let star_mass = star_kg / M_SUN_KG;
     let z = row
         .get("star.metallicity_z")
         .and_then(as_f64)
@@ -990,7 +996,7 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
         sources: "facts of the open universe".into(),
         worlds: vec![],
         seed: None,
-        engines: vec![],
+        engines,
     })
 }
 
@@ -1024,6 +1030,7 @@ pub(crate) fn with_moons(spec: &mut SystemSpec, facts: &Facts) {
     if spec.worlds.is_empty() {
         spec.worlds = worlds_in(&view, spec);
     }
+    crate::star_engines::with_engines(spec, facts);
 }
 
 /// GD2: every world of the spec, moons too, with a sea or air on its record
@@ -1263,6 +1270,7 @@ pub(crate) fn bodies_from_facts(
                 formed_myr: 0.0,
                 measured_myr: spec.age_myr,
                 luminosity_lsun,
+                was_nearer: None,
             })
     };
     let anchor = anchor_of(
@@ -1921,6 +1929,8 @@ pub(crate) struct Worlds {
     pub star_dates: BTreeMap<String, f64>,
     /// What the campaign's own chains set in `facts` (CT3).
     pub sets: Sets,
+    /// What the star's engines have drawn from it by the date.
+    pub draw: Option<crate::star_engines::Draw>,
 }
 
 /// A system's worlds at a date, with what the campaign's own chains set in
@@ -1977,8 +1987,12 @@ fn worlds_with(
     }
     // BV3: one builder for every world, from the facts; a grown system's
     // run only dates it (its spec) and names where it came from.
-    let (source, spec) = match run {
-        Some(run) => ("formation", Some(sse_time::generated::spec_from_run(run))),
+    let (source, mut spec) = match run {
+        Some(run) => {
+            let mut sp = sse_time::generated::spec_from_run(run);
+            crate::star_engines::with_engines(&mut sp, &facts);
+            ("formation", Some(sp))
+        }
         None => {
             let source = if adopted_v3(ch, system) {
                 "v3"
@@ -1993,18 +2007,6 @@ fn worlds_with(
     let star_dates = spec
         .as_ref()
         .map(|sp| star_dates(ch, system, sp, born_s(sp), at_s))
-        .unwrap_or_default();
-    let bodies = spec
-        .as_ref()
-        .map(|sp| {
-            bodies_from_facts(
-                &star_as_measured(&facts, sp, &star_dates),
-                &facts_left_by(ch, system, |e| e.body.evidence == Evidence::Catalogued),
-                &facts_left_by(ch, system, |e| e.body.publisher.pack == "sse.formation"),
-                sp,
-                s,
-            )
-        })
         .unwrap_or_default();
     let date_shift_gyr = match (&spec, at_s) {
         (Some(sp), a) if a != i64::MAX => {
@@ -2021,12 +2023,37 @@ fn worlds_with(
     if at_s == i64::MAX {
         shift_gyr += elapsed / 1000.0;
     }
+    // A star its engines have drawn on by the date is lighter there, and its
+    // worlds' orbits wider, before anything reads either.
+    let draw = spec.as_ref().and_then(|sp| {
+        crate::star_engines::draw_at(sp, born_s(sp), sp.age_myr + shift_gyr * 1000.0)
+    });
+    if let (Some(d), Some(sp)) = (&draw, &mut spec) {
+        let wrote = ageing_wrote(ch, system, "orbit.semi_major_axis", born_s(sp), at_s);
+        d.lay(&mut facts, |a| wrote.get(a).copied());
+        d.lay_spec(sp, &facts);
+    }
+    let bodies = spec
+        .as_ref()
+        .map(|sp| {
+            bodies_from_facts(
+                &star_as_measured(&facts, sp, &star_dates, draw.as_ref()),
+                &facts_left_by(ch, system, |e| e.body.evidence == Evidence::Catalogued),
+                &facts_left_by(ch, system, |e| e.body.publisher.pack == "sse.formation"),
+                sp,
+                s,
+            )
+        })
+        .unwrap_or_default();
     // IC2: where each world's perihelion falls in its seasons, from the
     // orbits and spin axes the kernel places at the date its ground atlas is
     // filed under (its thousand-year grain), so a clock step inside the grain
     // keeps the atlas's record, and so its key (GA3: the measured orbits'
     // elements wobble from day to day).
     let mut bodies = bodies;
+    if let Some(d) = &draw {
+        d.light(&mut bodies);
+    }
     if let Some(t) = season_date(at_s, spec.as_ref()) {
         // The shift that does not follow the date: the system's own age
         // shift, and on no asked date the campaign's elapsed time.
@@ -2060,6 +2087,7 @@ fn worlds_with(
         measured_myr,
         star_dates,
         sets: sets.clone(),
+        draw,
     })
 }
 
@@ -2162,6 +2190,41 @@ fn star_dates(
     out
 }
 
+/// The age, Myr, each body's `field` was last written for by a kept
+/// look-ahead as of `at_s`; none where something else wrote it since.
+fn ageing_wrote(
+    ch: &Chronicle,
+    system: &Address,
+    field: &str,
+    birth_s: i64,
+    at_s: i64,
+) -> BTreeMap<Address, f64> {
+    let at = UniverseTime::seconds(at_s);
+    let mut sel: Vec<&Event> = ch
+        .events()
+        .iter()
+        .filter(|e| e.body.activated_at <= at)
+        .collect();
+    sel.sort_by_key(|e| e.order_key());
+    let mut out = BTreeMap::new();
+    for e in sel {
+        let aged =
+            e.body.kind == TIME_AGED || e.body.kind == sse_chronicle::kinds::EVOLVE_TRANSITION;
+        for (a, row) in &e.body.payload.set {
+            if !system.contains(a) || !row.contains_key(field) {
+                continue;
+            }
+            if aged {
+                let age_s = e.body.activated_at.s.saturating_sub(birth_s);
+                out.insert(a.clone(), age_s as f64 / crate::clock::MYR_S);
+            } else {
+                out.remove(a);
+            }
+        }
+    }
+    out
+}
+
 /// The facts with the star's values that the ageing model wrote taken back
 /// along its life line to the measured date, where the worlds' climates
 /// read them (they carry the star's light on from there themselves).
@@ -2169,6 +2232,7 @@ fn star_as_measured<'a>(
     facts: &'a Facts,
     sp: &SystemSpec,
     dates: &BTreeMap<String, f64>,
+    draw: Option<&crate::star_engines::Draw>,
 ) -> std::borrow::Cow<'a, Facts> {
     if dates.is_empty() {
         return std::borrow::Cow::Borrowed(facts);
@@ -2179,8 +2243,9 @@ fn star_as_measured<'a>(
     carry_star(
         &mut out,
         sp,
-        |k| dates.get(k).copied().map(line),
-        line(measured_s),
+        |k| dates.get(k).copied().map(|s| (line(s), true)),
+        (line(measured_s), false),
+        draw,
     );
     std::borrow::Cow::Owned(out)
 }
@@ -2188,8 +2253,15 @@ fn star_as_measured<'a>(
 /// Carry the star's life facts to its age `to`, each from the age `from`
 /// gives for it (None leaves it as it is), both as its life line counts them
 /// ([`sse_formation::LifeLine::state_at`]): the value times the line's own
-/// change between the two.
-fn carry_star(facts: &mut Facts, sp: &SystemSpec, from: impl Fn(&str) -> Option<f64>, to: f64) {
+/// change between the two. Each age says whether the star is read there with
+/// what its engines drew from it (`draw`) gone.
+fn carry_star(
+    facts: &mut Facts,
+    sp: &SystemSpec,
+    from: impl Fn(&str) -> Option<(f64, bool)>,
+    to: (f64, bool),
+    draw: Option<&crate::star_engines::Draw>,
+) {
     let fits = sse_formation::hurley::Fits::new(sp.z);
     let (Ok(star), Ok(life)) = (
         sp.star_address.parse::<Address>(),
@@ -2200,12 +2272,16 @@ fn carry_star(facts: &mut Facts, sp: &SystemSpec, from: impl Fn(&str) -> Option<
     let Some(row) = facts.get_mut(&star) else {
         return;
     };
-    let now = life.state_at(&fits, to);
+    let state = |(t, drawn): (f64, bool)| match draw.filter(|_| drawn) {
+        Some(d) => d.line.state_at(&fits, t),
+        None => life.state_at(&fits, t),
+    };
+    let now = state(to);
     for (k, of) in LIFE_FACTS {
         let (Some(v), Some(then)) = (row.get(k).and_then(as_f64), from(k)) else {
             continue;
         };
-        let (was, is) = (of(&life.state_at(&fits, then)), of(&now));
+        let (was, is) = (of(&state(then)), of(&now));
         if was > 0.0 && is > 0.0 {
             row.insert(k.to_string(), f(v * is / was));
         }
@@ -2230,13 +2306,20 @@ fn aged_at(
     dates: &BTreeMap<String, f64>,
     shift_gyr: f64,
     s: &sse_surface::SurfaceSettings,
+    draw: Option<&crate::star_engines::Draw>,
 ) {
     let now_myr = (then_myr + shift_gyr * 1000.0).max(0.0);
     carry_star(
         facts,
         sp,
-        |k| Some(dates.get(k).map_or(then_myr, |s| s / crate::clock::MYR_S)),
-        now_myr,
+        |k| {
+            Some(match dates.get(k) {
+                Some(s) => (s / crate::clock::MYR_S, true),
+                None => (then_myr, false),
+            })
+        },
+        (now_myr, true),
+        draw,
     );
     for b in bodies {
         if let Some(row) = facts.get_mut(&b.address) {
@@ -2986,7 +3069,8 @@ impl Worlds {
     /// TP11: read at another date than the one its facts hold, a system's
     /// star and worlds are read there too.
     fn aged_to_date(&mut self, s: &sse_surface::SurfaceSettings) {
-        if self.shift_gyr != 0.0 && self.source != "formation" {
+        let drawn = self.draw.is_some();
+        if drawn || (self.shift_gyr != 0.0 && self.source != "formation") {
             if let (Some(sp), Some(then)) = (&self.spec, self.measured_myr) {
                 aged_at(
                     &mut self.facts,
@@ -2996,6 +3080,7 @@ impl Worlds {
                     &self.star_dates,
                     self.shift_gyr,
                     s,
+                    self.draw.as_ref(),
                 );
             }
         }

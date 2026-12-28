@@ -146,7 +146,7 @@ pub struct Row {
 }
 
 /// One unbroken run of one engine.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, Serialize)]
 pub struct Span {
     /// Which engine, by its place in the list.
     pub engine: usize,
@@ -186,9 +186,7 @@ impl Course {
         }))
     }
 
-    /// The hardest push and the age it comes at, all engines together along
-    /// their own ways.
-    // plumbing: adds the engines' pushes as arrows and finds the longest.
+    /// The hardest push and the age it comes at.
     pub fn hardest(&self, engines: &[EngineSpec]) -> Option<(f64, f64)> {
         let ages: Vec<f64> = self
             .spans
@@ -196,22 +194,35 @@ impl Course {
             .flat_map(|s| s.rows.iter().map(|r| r.age_myr))
             .collect();
         ages.into_iter()
-            .map(|t| {
-                let mut a = [0.0; 3];
-                for s in &self.spans {
-                    let k = s.push_at(t);
-                    let aim = engines[s.engine].aim();
-                    for i in 0..3 {
-                        a[i] += k * aim[i];
-                    }
-                }
-                (t, m::sqrt(a.iter().map(|x| x * x).sum()))
-            })
+            .map(|t| (t, self.push_at(engines, t)))
             .max_by(|x, y| x.1.total_cmp(&y.1).then(y.0.total_cmp(&x.0)))
+    }
+
+    /// The push at an age, m/s², all engines together along their own ways.
+    // plumbing: adds the engines' pushes as arrows.
+    pub fn push_at(&self, engines: &[EngineSpec], t: f64) -> f64 {
+        let mut a = [0.0; 3];
+        for s in &self.spans {
+            let k = s.push_at(t);
+            let aim = engines[s.engine].aim();
+            for i in 0..3 {
+                a[i] += k * aim[i];
+            }
+        }
+        m::sqrt(a.iter().map(|x| x * x).sum())
     }
 }
 
 impl Span {
+    /// What the engine gives at an age: the row before it; none while it is
+    /// not running.
+    pub fn row_at(&self, t: f64) -> Option<Row> {
+        let r = &self.rows;
+        if t < r[0].age_myr || t >= r[r.len() - 1].age_myr {
+            return None;
+        }
+        Some(r[r.partition_point(|x| x.age_myr <= t) - 1])
+    }
     fn push_at(&self, t: f64) -> f64 {
         let r = &self.rows;
         if t < r[0].age_myr || t > r[r.len() - 1].age_myr {
@@ -417,6 +428,7 @@ pub fn course(
                 t,
                 mass,
                 core_mass: state.core_mass,
+                shift: te - t,
                 star: state.star.clone(),
             });
             out.taken.push((t, gone));
@@ -532,15 +544,18 @@ pub struct Follow {
 
 /// How far out the star keeps its worlds at its hardest push.
 pub fn follow(ageing: &Ageing) -> Result<Option<Follow>, String> {
-    let Some((age_myr, push)) = ageing
-        .course
-        .as_ref()
-        .and_then(|c| c.hardest(&ageing.spec.engines))
-        .filter(|x| x.1 > 0.0)
-    else {
+    match &ageing.course {
+        Some(c) => follow_course(c, &ageing.spec.engines),
+        None => Ok(None),
+    }
+}
+
+/// The same of a course on its own.
+pub fn follow_course(c: &Course, engines: &[EngineSpec]) -> Result<Option<Follow>, String> {
+    let Some((age_myr, push)) = c.hardest(engines).filter(|x| x.1 > 0.0) else {
         return Ok(None);
     };
-    let mass = ageing.star.mass_at(age_myr) * M_SUN;
+    let mass = c.star.mass_at(age_myr) * M_SUN;
     let d = sse_physics::run("sse.engine.hold_limit", &[mass, push])?[0];
     Ok(Some(Follow {
         push,

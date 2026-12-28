@@ -45,8 +45,8 @@ fn block(id: &str, inputs: &[f64]) -> Option<f64> {
 /// The star's mass from the life line the world's light follows.
 fn star_msun(b: &Body) -> Option<f64> {
     match &b.climate {
-        Climate::Star { life, .. } => Some(life.initial_mass),
-        Climate::Fixed { then: Some(an), .. } => Some(an.life.initial_mass),
+        Climate::Star { life, .. } => Some(life.mass_now()),
+        Climate::Fixed { then: Some(an), .. } => Some(an.life.mass_now()),
         Climate::Fixed { then: None, .. } => None,
     }
 }

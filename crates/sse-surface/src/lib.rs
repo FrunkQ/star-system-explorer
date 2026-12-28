@@ -325,6 +325,10 @@ pub struct Anchor {
     /// how it changes; this gives how bright it is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub luminosity_lsun: Option<f64>,
+    /// How far from the star the world was when it was measured, over how far
+    /// it is now; none where its orbit has not changed since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was_nearer: Option<f64>,
 }
 
 /// Another body's light on a world.
@@ -896,15 +900,15 @@ impl Ctx<'_> {
                     // force (BE6), so an edited working moves the ratio too.
                     _ if l_now > 0.0 => {
                         let d = crate::starlight::star_place(self.b).map_or(1.0, |p| p.d_au);
-                        let bare = |l| {
+                        let bare = |l, d| {
                             sse_physics::warmth::bare_k(
                                 crate::starlight::stars_w_m2(&[(l, d)]),
                                 albedo,
                             )
                         };
-                        let now = bare(l_now);
+                        let now = bare(l_now, d * an.was_nearer.unwrap_or(1.0));
                         if now > 0.0 {
-                            t_surface_k * bare(l) / now
+                            t_surface_k * bare(l, d) / now
                         } else {
                             *t_surface_k
                         }

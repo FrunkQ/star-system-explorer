@@ -28,6 +28,14 @@ pub(crate) fn now_gyr() -> Result<f64, Response> {
     Ok(settings()?.params.now_gyr)
 }
 
+/// The present on a galaxy's own line, Myr (what `with_stars` hands out, with
+/// no galaxy grown to ask): the end of its last whole step, a few million
+/// years short of the calendar's. Star paths are read on this line.
+pub(crate) fn galaxy_now_myr() -> Result<f64, Response> {
+    let cp = settings()?;
+    Ok(sse_cosmos::galaxy::grown_to_gyr(&cosmology(&cp.params), &cp.galaxy) * 1000.0)
+}
+
 /// The universe's present, whole seconds from the origin (time design
 /// ruling 12A.1): the topmost pack's `cosmology.params.present_s`.
 pub(crate) fn present_s() -> i64 {
@@ -1864,6 +1872,7 @@ pub(crate) fn star_pins(
             );
         }
     }
+    crate::star_engines::lay_on(state, &mut out);
     Ok(out)
 }
 

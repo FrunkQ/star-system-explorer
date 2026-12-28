@@ -3444,7 +3444,7 @@
             <button type="button" class="linkbtn" onclick={() => void drive("what_if", { does: "drop" })}>Throw away</button>
           {:else}
             <!-- Look ahead first: What if goes once the system is resolved, and must not pull Look ahead from under a press. -->
-            <LookAhead bind:this={lookAhead} bind:open={aheadOpen} bind:target={aheadTarget} {session} {scene} seen_s={seenSecond(ws)} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} bind:running={aheadRunning} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => void drive("desk", { desk: "build" })} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && ws.setClock?.(reopenAt(ws.time!, atAge(ws.birth_s ?? PRESENT_S, now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
+            <LookAhead bind:this={lookAhead} bind:open={aheadOpen} bind:target={aheadTarget} {session} workspace={ws} {scene} seen_s={seenSecond(ws)} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} bind:running={aheadRunning} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => void drive("desk", { desk: "build" })} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && ws.setClock?.(reopenAt(ws.time!, atAge(ws.birth_s ?? PRESENT_S, now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
             {#if !ahead && !viewing}<button type="button" class="linkbtn quiet" onclick={() => void drive("what_if", { does: "open" })} title="Try changes on a branch; the chart's history does not move until you keep them">What if…</button>{/if}
           {/if}
           {#if whatNote}<span class="note" role="status" title={whatNote}>{whatNote}</span>{/if}

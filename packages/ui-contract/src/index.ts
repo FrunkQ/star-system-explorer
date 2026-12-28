@@ -97,6 +97,7 @@ export * from "./picker.ts";
 export * from "./system-summary.ts";
 export * from "./your-systems.ts";
 export * from "./local-map.ts";
+export * from "./star-engines.ts";
 export * from "./chart-labels.ts";
 export * from "./overlay.ts";
 export * from "./placed-lights.ts";

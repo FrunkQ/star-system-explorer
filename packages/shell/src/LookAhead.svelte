@@ -8,11 +8,13 @@
   Explore's button reads "Keep on Edit…": it switches desk with the look-ahead still open, and Edit offers the keeps.
 -->
 <script lang="ts">
+  import { StarEngines } from "../../views/star-engines/src/index.ts";
   import ReportThis from "./report/ReportThis.svelte";
-  import { constant, happensTo, KIND_WORDS, fmtAge, lightDisagrees, pictureFrame, pictureNow, snapshotAge, specFromScene, starWords, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { constant, happensTo, KIND_WORDS, fmtAge, lightDisagrees, pictureFrame, pictureNow, snapshotAge, specFromScene, starWords, subjectNames, systemShort, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession, type Workspace } from "../../ui-contract/src/index.ts";
 
   let {
     session,
+    workspace,
     scene,
     ahead = $bindable(null),
     at = $bindable(0),
@@ -27,6 +29,8 @@
     seen_s,
   }: {
     session: ViewSession;
+    /** Where an engine built on the star is written. */
+    workspace: Workspace;
     scene: SystemScene;
     ahead?: LookedAhead | null;
     at?: number;
@@ -48,6 +52,7 @@
   } = $props();
 
   let busy = $state(false);
+  let engines = $state(false);
   let problem = $state<string | null>(null);
   // A system the universe holds brings the kernel's own spec (resolved_system); the fixture chart builds one from its facts.
   const prepared = $derived(given ? { spec: given, assumed: ["the system as the universe holds it"] } : specFromScene(scene, seen_s));
@@ -172,6 +177,10 @@
       <p class="note">
         Now {fmtAge(nowGyr * 1000)}. One run of the ageing model (medium cost, about a second). {#if !("error" in prepared)}Assumed: {prepared.assumed.join("; ")}.{/if}
       </p>
+      {#if given && session.starEngines && session.seat.authority === "gm"}
+        <button type="button" class="linkbtn" aria-expanded={engines} onclick={() => (engines = !engines)} data-ahead-engines>Engines that move the star {engines ? "‹" : "›"}</button>
+        {#if engines}<StarEngines {session} {workspace} system={scene.system} canEdit={canKeep} name={(a) => scene.subjects.find((s) => s.address === a)?.label ?? systemShort(a)} />{/if}
+      {/if}
       {#if problem}<p class="problem" role="alert">{problem}<ReportThis error={problem} /></p>{/if}
       {#if ahead && snap}
         <label class="scrub">

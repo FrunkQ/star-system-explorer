@@ -59,7 +59,7 @@ pub(crate) fn slot_star(state: &State, system: &Address) -> Option<(Address, Sta
 
 /// The local standard of rest at a place: a circular orbit at the rotation
 /// curve's speed there, prograde (pc per Myr).
-fn lsr(st: &Stars, p: [f64; 3]) -> [f64; 3] {
+pub(crate) fn lsr(st: &Stars, p: [f64; 3]) -> [f64; 3] {
     let r = m::sqrt(p[0] * p[0] + p[1] * p[1]).max(1e-9);
     let (v_c, _) = st.env.circular(r / 1000.0);
     let k = v_c / kms();

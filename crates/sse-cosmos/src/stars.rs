@@ -24,6 +24,7 @@ use crate::envelope::{GalaxyEnvelope, GreenParams, Place};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use sse_core::{Address, Draws, Seed, Stream};
+use std::sync::Arc;
 
 /// Settings (`provides.other.cosmology.stars`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -301,6 +302,43 @@ pub struct StarSystem {
     /// GH4: a star of the stellar halo, born in a galaxy this one tore apart.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub born_in: Option<BornIn>,
+    /// What something draws from the star while it lives, worked out from the
+    /// record and laid on where a star is read. Never stored.
+    #[serde(skip)]
+    pub drawn: Option<Arc<Vec<DrawnAt>>>,
+}
+
+/// A star something draws gas from, at one date.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct DrawnAt {
+    /// Universe time, Myr.
+    pub t_myr: f64,
+    pub mass_msun: f64,
+    /// Its age on the line of a star of that mass, less its age from birth, Gyr.
+    pub older_gyr: f64,
+}
+
+impl StarSystem {
+    /// Its mass at a date, and the age a star of that mass is read at.
+    // plumbing: a straight line between two kept rows.
+    pub fn mass_and_age(&self, t_myr: f64) -> (f64, f64) {
+        let age = t_myr / 1000.0 - self.birth_gyr;
+        let Some(r) = self.drawn.as_ref().filter(|r| r.len() > 1) else {
+            return (self.mass_msun, age);
+        };
+        if t_myr <= r[0].t_myr {
+            return (self.mass_msun, age);
+        }
+        let i = r
+            .partition_point(|x| x.t_myr <= t_myr)
+            .clamp(1, r.len() - 1);
+        let (a, b) = (r[i - 1], r[i]);
+        let u = ((t_myr - a.t_myr) / (b.t_myr - a.t_myr)).min(1.0);
+        (
+            a.mass_msun + (b.mass_msun - a.mass_msun) * u,
+            age + a.older_gyr + (b.older_gyr - a.older_gyr) * u,
+        )
+    }
 }
 
 /// Where a halo star was born (GH4): the galaxy it came from, and what is
@@ -1068,6 +1106,7 @@ impl<'a> Stars<'a> {
             },
             pinned: false,
             born_in: None,
+            drawn: None,
         })
     }
 
@@ -1200,11 +1239,10 @@ impl<'a> Stars<'a> {
 
     /// A system at any time: closed form, so the same in any order.
     pub fn at(&self, s: &StarSystem, t_myr: f64) -> SystemAt {
+        let (mass, age) = s.mass_and_age(t_myr);
         SystemAt {
             xyz_pc: s.orbit.xyz(t_myr),
-            state: self
-                .params
-                .state_at_feh(s.mass_msun, t_myr / 1000.0 - s.birth_gyr, s.feh),
+            state: self.params.state_at_feh(mass, age, s.feh),
         }
     }
 

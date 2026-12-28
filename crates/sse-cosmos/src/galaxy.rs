@@ -240,6 +240,17 @@ pub fn time_table(c: &Cosmology, z_start: f64) -> Vec<(f64, f64)> {
     out
 }
 
+/// The date a galaxy's own line ends on, Gyr: the end of its last whole step
+/// before the present, so up to one step short of it. `Galaxy::now` is here,
+/// and star paths are dated from it.
+// plumbing: whole steps from the first date to the present.
+pub fn grown_to_gyr(c: &Cosmology, p: &GalaxyParams) -> f64 {
+    let t0 = c.time_of_scale(1.0 / (1.0 + p.z_start));
+    let dt = p.step_myr / 1000.0;
+    let n = m::floor((c.p.now_gyr - t0) / dt);
+    t0 + dt * (n - 1.0) + dt
+}
+
 pub fn a_of_t(table: &[(f64, f64)], t: f64) -> f64 {
     let i = table
         .partition_point(|r| r.0 <= t)

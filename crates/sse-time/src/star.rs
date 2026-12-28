@@ -57,6 +57,8 @@ pub struct DrawnRow {
     pub t: f64,
     pub mass: f64,
     pub core_mass: f64,
+    /// Its age on its own line then, less the age from birth, Myr.
+    pub shift: f64,
     pub star: StarState,
 }
 
@@ -159,6 +161,54 @@ impl AgeingStar {
             }
         }
         l
+    }
+
+    /// This star as a life line any other reader takes, read at `now` (age,
+    /// Myr): the line it was born on, with the draw laid over it.
+    pub fn as_drawn_line(&self, now: f64) -> Option<LifeLine> {
+        let d = self.drawn.as_ref()?;
+        // Rows close enough that a straight line between them holds.
+        let mut rows: Vec<(f64, StarState)> = vec![];
+        for (i, r) in d.rows.iter().enumerate() {
+            let far = rows
+                .last()
+                .is_none_or(|x| (r.mass / x.1.mass - 1.0).abs() > 0.01);
+            if far || i + 1 == d.rows.len() {
+                let mut s = r.star.clone();
+                s.mass = r.mass;
+                rows.push((r.t, s));
+            }
+        }
+        let c = self.clock();
+        Some(LifeLine {
+            t_tms: c.t_tms,
+            t_bgb: c.t_bgb,
+            t_strip: c.t_strip,
+            t_end: c.t_end,
+            remnant: c.remnant,
+            remnant_mass: c.remnant_mass,
+            drawn: Some(Box::new(sse_formation::lifeline::DrawnLine {
+                rows,
+                left: Box::new(self.line.clone()),
+                shift: d.shift,
+                mass: self.mass_at(now),
+            })),
+            ..d.before.line.clone()
+        })
+    }
+
+    /// When something began to draw gas from it, its age in Myr.
+    pub fn drawn_from(&self) -> Option<f64> {
+        self.drawn.as_ref().map(|d| d.first())
+    }
+
+    /// The draw as (age, mass, age on its own line less that age), for a
+    /// reader with star laws of its own.
+    pub fn drawn_rows(&self) -> Vec<(f64, f64, f64)> {
+        let Some(d) = &self.drawn else {
+            return vec![];
+        };
+        d.rows.iter().map(|r| (r.t, r.mass, r.shift)).collect()
     }
 
     /// The stage of life at an age from birth.
