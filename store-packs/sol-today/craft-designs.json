@@ -1,6 +1,8 @@
 {
  "about": "Which Shipyard design (in the Spaceflight history parts pack, sse.spaceflight-parts) or built station each catalogue craft is drawn as, by its GCAT id. Written by scripts/spaceflight/build_craft.py; do not edit by hand.",
  "by_jcat": {
+  "A11856": "design:starship-v3",
+  "A11929": "design:starship-v3",
   "D00002": "design:craft-d00002",
   "D00003": "design:craft-d00003",
   "D00007": "design:craft-d00002",
@@ -479,6 +481,11 @@
   "D01242": "design:craft-d01242",
   "D01243": "design:craft-d01243",
   "D01244": "design:craft-d01244",
+  "R86357": "design:super-heavy-v3",
+  "R86611": "design:super-heavy-v3",
+  "R86825": "design:super-heavy-v3",
+  "R86967": "design:super-heavy-v3",
+  "R87133": "design:super-heavy-v3",
   "S00036": "design:vostok",
   "S00055": "design:vostok",
   "S00065": "design:vostok",
@@ -613,7 +620,10 @@
   "S09607": "design:tks-va",
   "S09609": "design:tks",
   "S09804": "design:soyuz-7k-t",
+  "S100881": "design:starship-v3",
+  "S101384": "design:starship-v3",
   "S10146": "design:tks",
+  "S101777": "design:starship-v3",
   "S10382": "design:dos-station",
   "S10401": "design:soyuz-7k-t",
   "S10506": "design:soyuz-7k-t",
@@ -1248,6 +1258,11 @@
   "S68837": "design:progress-m",
   "S69049": "design:tianzhou",
   "S69103": "design:dragon-2",
-  "S69180": "design:shenzhou"
+  "S69180": "design:shenzhou",
+  "starship-flight-12-rocket": "design:starship-v3-stack",
+  "starship-flight-13-rocket": "design:starship-v3-stack",
+  "starship-flight-14-rocket": "design:starship-v3-stack",
+  "starship-flight-15-rocket": "design:starship-v3-stack",
+  "starship-flight-16-rocket": "design:starship-v3-stack"
  }
 }

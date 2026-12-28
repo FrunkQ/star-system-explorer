@@ -35,6 +35,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forms  # noqa: E402  (its folder is not on the path under -I)
+import starship  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PARTS_PACK = os.path.join(ROOT, "store-packs/spaceflight-parts")
@@ -939,9 +940,10 @@ def main():
     cat = json.load(open(os.path.join(HIST_PACK, "catalogue.json"), encoding="utf-8"))
     stations = json.load(open(os.path.join(HIST_PACK, "stations.json"), encoding="utf-8"))
     families = family_designs()
+    index = dict(starship.BY_JCAT)
     fit_engines(families)
+    families += starship.designs()
     fam_ids = {d["id"] for d in families}
-    index = {}
     unknown_words = {}
     probes = {}  # recipe hash -> design
     for row in cat["departed"]:
@@ -1003,8 +1005,8 @@ def main():
     asc["points"].append(pt("roof", "port", [0, 0, 0], [1, 0, 0]))
     w(os.path.join(PARTS_PACK, "builds/craft-parts.json"), {
         "about": "The simple parts every historic craft is built from (bodies by shape, arrays, dishes, antennas, legs, wheels, booms, open trusswork) and the custom shapes the families need. Drawing sizes, marked estimated. Written by scripts/spaceflight/build_craft.py; do not edit by hand.",
-        "sources": {**ENGINE_SOURCES, **forms.SOURCES},
-        "parts": forms.dress(GENERIC + FAM_PARTS + SC_ENGINES)})
+        "sources": {**ENGINE_SOURCES, **forms.SOURCES, **starship.SOURCES},
+        "parts": forms.dress(GENERIC + FAM_PARTS + SC_ENGINES) + forms.rounded(starship.parts())})
     w(os.path.join(PARTS_PACK, "builds/mir.json"), mir_assembly())
     w(os.path.join(PARTS_PACK, "builds/tiangong.json"), tiangong_assembly())
     w(os.path.join(PARTS_PACK, "builds/studies.json"), studies())

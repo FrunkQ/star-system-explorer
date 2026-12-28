@@ -14,7 +14,7 @@ const ALIVE_MARGIN_S = 60 * constant("day");
 const FETCH_ROUND = 48;
 
 // Dates here (the index's, the date shown) are seconds from the universe's present, as the flight door gives them.
-type IndexRow = { construct: string; path: string; from_s: number | null; to_s: number | null };
+type IndexRow = { construct: string; name?: string; path: string; from_s: number | null; to_s: number | null };
 type Want = { s: ViewSession; system: string; at_s: number; followed: string | null; ship?: unknown };
 
 /** Where each construct's light delay is measured to, kept on this device (ship flight design 9.1). */
@@ -55,6 +55,11 @@ export class ShipsFeed {
   #missing = new Set<string>();
   #held = 0;
   #holding = false;
+
+  /** What the history pack calls a craft in its logs; the id itself where it has none of that id. */
+  heldName(construct: string): string {
+    return this.#rows?.find((r) => r.construct === construct)?.name ?? construct;
+  }
 
   /** What the views read (ViewContext `ships`). */
   view(): { now: ShipsAt; at_s: number; tracks: ReadonlyMap<string, Track>; figures: FlightFiguresRead | null; lightTo: (construct: string, to: string | null) => void } | null {

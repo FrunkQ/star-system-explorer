@@ -172,6 +172,8 @@ export interface Track {
   marks: TrackMark[];
   ticks: TrackPoint[];
   tick_s: number;
+  /** Stretches where it is under way and the log has only words for it: nothing is drawn there. */
+  gaps?: [number, number][];
   notes: string[];
 }
 

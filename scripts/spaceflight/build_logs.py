@@ -565,6 +565,17 @@ keep(v2)
 
 # ---------------------------------------------------------------- Voyager 2 (the travel thread's fixture) and its stages
 voy = json.load(open(os.path.join(ROOT, "tests/fixtures/flightlog/voyager-2.json"), encoding="utf-8"))
+FIXTURE_J2000_S = 63_115_200_000  # the fixture keeps the nav tests' own clock (crates/sse-nav/tests/sol_today_logs.rs)
+
+
+def from_j2000(o):
+    """The fixture's dates counted as the pack's are."""
+    if isinstance(o, dict):
+        return {k: v - FIXTURE_J2000_S if k.endswith("_s") and isinstance(v, int) and v > 1e10 else from_j2000(v) for k, v in o.items()}
+    return [from_j2000(v) for v in o] if isinstance(o, list) else o
+
+
+voy = from_j2000(voy)
 t_v = [e for e in voy["events"] if e["kind"] == "split"][0]["at_s"]
 vc = Log("voyager-2-centaur", "Voyager 2's Centaur upper stage", "Left about the Sun after the departure burn.", "nssdca-voyager-2")
 vc.piece(t_v, planned("heliocentric orbit"), "estimated", "follows Voyager's departure; its own elements are not read yet")
@@ -579,15 +590,27 @@ for e in voy["events"]:
 LOGS.append(voy)
 keep(vc, vp)
 
+# ---------------------------------------------------------------- Starship's version 3, flights 12 to 16
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import starship_flights  # noqa: E402  (its folder is not on the path under -I)
+
+flight_16, before = starship_flights.flights({"Log": Log, "utc": utc, "planned": planned, "EARTH": EARTH})
+keep(*flight_16)
+showcase = len(LOGS)
+keep(*before)
+# The flights before the showcase keep a folder of their own: a log at the top gets a mission postcard.
+FOLDER = {d["construct"]: "starship" for d in LOGS[showcase:]}
+
 # With --only, just those logs are written and every other file is left as it is.
 ONLY = set(sys.argv[sys.argv.index("--only") + 1].split(",")) if "--only" in sys.argv else None
-os.makedirs(OUT, exist_ok=True)
-for old in os.listdir(OUT):
-    if old.endswith(".json") and not ONLY:
-        os.remove(os.path.join(OUT, old))
+for folder in (OUT, os.path.join(OUT, "starship")):
+    os.makedirs(folder, exist_ok=True)
+    for old in os.listdir(folder):
+        if old.endswith(".json") and not ONLY:
+            os.remove(os.path.join(folder, old))
 for d in LOGS:
     if ONLY and d["construct"] not in ONLY:
         continue
-    with open(os.path.join(OUT, d["construct"] + ".json"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(OUT, FOLDER.get(d["construct"], ""), d["construct"] + ".json"), "w", encoding="utf-8") as fh:
         fh.write(json.dumps(d, indent=1, ensure_ascii=False) + "\n")
 print(len(LOGS), "logs")

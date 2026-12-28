@@ -227,6 +227,56 @@ fn plan_hop_brings_a_booster_home_to_arms() {
     assert_eq!(send(&mut k, q)["code"], "bad_request");
 }
 
+/// The way home kept for Flight 16's booster (`scripts/spaceflight/starship-16-booster-home.json`, which its log is
+/// written from) is the one the app works out over the real Earth, on SpaceX's own timetable.
+#[test]
+fn flight_16s_booster_flies_home_as_its_log_says() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let file = root.join("scripts/spaceflight/starship-16-booster-home.json");
+    let read = |p: &std::path::Path| -> Value {
+        serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+    };
+    let doc = read(&root.join("tests/launch/starship-flight-16.json"));
+    let mut kept = read(&file);
+    let b = &doc["booster"];
+    let mut q = json!({"op": "plan_hop", "system": crate::sol_tests::SOL, "body": "u:home/sys:sol/body:earth", "quick": true,
+        "craft": b, "burn": b["burn"], "land": b["land"], "least_thrust": b["least_thrust"], "arms": doc["arms"]});
+    for (k, v) in kept["ask"].as_object().unwrap() {
+        q[k] = v.clone();
+    }
+    let mut k = crate::sol_tests::open_sol(&[]);
+    let r = send(&mut k, q);
+    let h = &r["hop"];
+    assert_eq!(
+        h["verdict"], "caught",
+        "{} {}",
+        r["message"], h["hop"]["outcome"]
+    );
+    let took = h["hop"]["outcome"]["duration_s"].as_f64().unwrap();
+    assert!((took - 249.0).abs() < 0.3, "{took}");
+    println!("{}", h["hop"]["outcome"]);
+    let mut leg = h["leg"].clone();
+    if std::env::var_os("SSE_WRITE").is_some() {
+        for x in leg["state"]["path"].as_array_mut().unwrap() {
+            for (v, by) in x.as_array_mut().unwrap().iter_mut().zip([100.0, 1e6, 10.0]) {
+                *v = json!((v.as_f64().unwrap() * by).round() / by);
+            }
+        }
+        kept["leg"] = leg.clone();
+        let text = serde_json::to_string_pretty(&kept).unwrap() + "\n";
+        std::fs::write(&file, text).unwrap();
+    }
+    let (new, old) = (&leg["state"]["path"], &kept["leg"]["state"]["path"]);
+    let (new, old) = (new.as_array().unwrap(), old.as_array().unwrap());
+    assert_eq!(new.len(), old.len(), "the flight has changed: SSE_WRITE=1");
+    for (n, o) in new.iter().zip(old) {
+        for (i, by) in [0.1, 1e-4, 5.0].iter().enumerate() {
+            let (a, b) = (n[i].as_f64().unwrap(), o[i].as_f64().unwrap());
+            assert!((a - b).abs() <= *by, "{n} against {o}: SSE_WRITE=1");
+        }
+    }
+}
+
 #[test]
 fn a_hop_goes_in_the_flight_log() {
     let mut k = crate::Kernel::new();
