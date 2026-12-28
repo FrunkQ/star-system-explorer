@@ -151,34 +151,49 @@ impl Pairs {
             return Ok(0.0);
         }
         let bands = self.edges_m.len() - 1;
-        let mut tau = vec![0.0; bands];
-        let mut one = vec![0.0; bands];
         // How many of all kinds of molecule are in a cubic metre at the ground.
         let dense = pressure_pa / (gas_constant * t_k) * avogadro;
         let at = ((t_k - COLD_K as f64) / STEP_K as f64).max(0.0);
-        let mut row = vec![0.0; bands];
+        // Every band of every pair there is, asked of the law in one go.
+        let most = self.of.len() * bands;
+        let (mut takes, mut partners, mut columns) = (
+            Vec::with_capacity(most),
+            Vec::with_capacity(most),
+            Vec::with_capacity(most),
+        );
         for (a, b, rows) in &self.of {
             let (xa, xb) = (air[*a] / g.molar_kg[*a], air[*b] / g.molar_kg[*b]);
             if xa <= 0.0 || xb <= 0.0 {
                 continue;
             }
-            let partner = xb / area_m2 / moles * dense;
-            // Both thin out with height, so the pairs are in the lower half
-            // of the column.
-            let column = 0.5 * xa / area_m2 * avogadro;
             let i = (at as usize).min(rows.len() - 2);
             let u = (at - i as f64).min(1.0);
-            for (x, (lo, hi)) in row.iter_mut().zip(rows[i].iter().zip(&rows[i + 1])) {
-                *x = lo + (hi - lo) * u;
-            }
-            self.dims
-                .run_many(&[&row, &[partner], &[column]], &mut one)?;
-            tau.iter_mut().zip(&one).for_each(|(t, x)| *t += x);
+            takes.extend(
+                rows[i]
+                    .iter()
+                    .zip(&rows[i + 1])
+                    .map(|(lo, hi)| lo + (hi - lo) * u),
+            );
+            partners.resize(takes.len(), xb / area_m2 / moles * dense);
+            // Both thin out with height, so the pairs are in the lower half
+            // of the column.
+            columns.resize(takes.len(), 0.5 * xa / area_m2 * avogadro);
+        }
+        if takes.is_empty() {
+            return Ok(0.0);
+        }
+        let mut each = vec![0.0; takes.len()];
+        self.dims
+            .run_many(&[&takes, &partners, &columns], &mut each)?;
+        let mut tau = vec![0.0; bands];
+        for pair in each.chunks_exact(bands) {
+            tau.iter_mut().zip(pair).for_each(|(t, x)| *t += x);
         }
         // Too clear to matter in any band.
         if tau.iter().all(|t| *t < 1.0e-6) {
             return Ok(0.0);
         }
+        let mut one = vec![0.0; bands];
         self.level
             .run_many(&[&[t_k], &[bare_k], &tau, &[heat]], &mut one)?;
         // What each band gives off from its level, over all the ground does.

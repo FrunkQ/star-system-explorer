@@ -242,6 +242,43 @@ fn frost_comes_down_in_the_cold() {
     assert!(warm.t_k > 273.0, "{}", warm.t_k);
 }
 
+/// A sea drinks more gas when cold, so more warmth can mean less air and less
+/// warmth: under any air it still comes to one warmth, and the air that warmth
+/// leaves over the sea keeps the ground at it.
+#[test]
+fn a_sea_that_drinks_its_air_comes_to_one_warmth() {
+    let (mut drank, co2) = (0, place_of("co2"));
+    for bare_k in [40.0, 50.0, 90.0, 150.0, 210.0, 255.0] {
+        for bars in [0.1, 3.0, 30.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0] {
+            for (hydrogen, nitrogen) in [(0.0, 0.4), (0.01, 0.0), (0.03, 0.05), (0.3, 0.1)] {
+                for sea in [1.0e6, 1.0e7, 1.0e8] {
+                    let kg = bars * 1.0e4;
+                    let ground = Ground {
+                        bare_k,
+                        gravity_m_s2: 10.0,
+                        area_m2: 1.0,
+                    };
+                    let all = mix(&[
+                        ("co2", (1.0 - hydrogen - nitrogen) * kg),
+                        ("n2", nitrogen * kg),
+                        ("h2", hydrogen * kg),
+                    ]);
+                    let w = warm(&ground, &all, sea, Water::Sea).unwrap();
+                    let again = warm(&ground, &w.air, sea, Water::FullSea).unwrap();
+                    assert!(
+                        (again.t_k - w.t_k).abs() < 0.5,
+                        "{bare_k} K, {bars} bar, {hydrogen} hydrogen, {sea}: {} then {}",
+                        w.t_k,
+                        again.t_k
+                    );
+                    drank += usize::from(w.air[co2] < 0.9 * all[co2]);
+                }
+            }
+        }
+    }
+    assert!(drank > 100, "{drank} drank");
+}
+
 /// The same world in finer steps comes to the same end.
 #[test]
 fn finer_steps_say_the_same() {

@@ -57,6 +57,11 @@ pub struct Warm {
 /// Close enough for a temperature, K, and the most rounds to get there.
 const NEAR_K: f64 = 0.01;
 const ROUNDS: usize = 60;
+/// Moves that shrink by less than this each round are not yet settling, and
+/// are left to take their own way.
+const STEADY: f64 = 0.95;
+/// Two airs alike to this share of each gas are one.
+const SAME_AIR: f64 = 1.0e-4;
 
 /// An air clearer than this in the infrared keeps its ground cooler than any
 /// churning would: below it the ceiling is not asked.
@@ -95,29 +100,40 @@ pub fn warm(ground: &Ground, all: &Mix, water_kg: f64, water: Water) -> Result<W
         pressure_pa: 0.0,
     };
     let sea = water_kg / ground.area_m2;
-    // A bare rock in the dark has nothing to warm.
-    for _ in 0..ROUNDS {
-        let was = now.air;
-        aloft(&g, ground, all, now.t_k, &mut now.air);
-        if water == Water::Sea && water_kg > 0.0 && all[CO2] > 0.0 {
-            // What a mole of it weighs on the ground goes by the air it is in.
+    // The warmest it is known to end above, and the coldest it is known to end
+    // below, each with how far the air there would move it.
+    let (mut under, mut over): (Option<(f64, f64)>, Option<(f64, f64)>) = (None, None);
+    let mut share = 0.0;
+    for round in 0..ROUNDS {
+        // What stays aloft goes by what a mole of the air weighs, and that by
+        // what stays aloft: a few goes at each warmth settle it.
+        for _ in 0..ROUNDS {
+            let was = now.air;
             let mean = was.iter().sum::<f64>() / g.moles(&was).max(f64::MIN_POSITIVE);
-            let stays = laws.drinks.run1(&[
-                now.t_k,
-                all[CO2] / g.molar_kg[CO2],
-                water_kg / g.water_kg_mol,
-                mean.max(g.molar_kg[H2]) * ground.gravity_m_s2 / ground.area_m2,
-            ])?;
-            now.air[CO2] = now.air[CO2].min(stays * g.molar_kg[CO2]);
-        }
-        if let (Water::Of(k), true) = (water, ground.bare_k > 0.0) {
-            // Warmer than its liquid can be, there is no sea to give any.
-            let full = g.full_pa(k, now.t_k);
-            if let (Some(latent), true) = (g.latent(k), full.is_finite()) {
-                let over = laws
-                    .vapour
-                    .run1(&[full, now.t_k, ground.gravity_m_s2, latent])?;
-                now.air[k] = now.air[k].max(over * ground.area_m2);
+            aloft(&g, ground, all, now.t_k, &mut now.air);
+            if water == Water::Sea && water_kg > 0.0 && all[CO2] > 0.0 {
+                // What a mole of it weighs on the ground goes by the air it is in.
+                let stays = laws.drinks.run1(&[
+                    now.t_k,
+                    all[CO2] / g.molar_kg[CO2],
+                    water_kg / g.water_kg_mol,
+                    mean.max(g.molar_kg[H2]) * ground.gravity_m_s2 / ground.area_m2,
+                ])?;
+                now.air[CO2] = now.air[CO2].min(stays * g.molar_kg[CO2]);
+            }
+            if let (Water::Of(k), true) = (water, ground.bare_k > 0.0) {
+                // Warmer than its liquid can be, there is no sea to give any.
+                let full = g.full_pa(k, now.t_k);
+                if let (Some(latent), true) = (g.latent(k), full.is_finite()) {
+                    let over = laws
+                        .vapour
+                        .run1(&[full, now.t_k, ground.gravity_m_s2, latent])?;
+                    now.air[k] = now.air[k].max(over * ground.area_m2);
+                }
+            }
+            let same = |(a, b): (&f64, &f64)| (a - b).abs() <= SAME_AIR * a.max(*b);
+            if was.iter().zip(&now.air).all(same) {
+                break;
             }
         }
         let dry: f64 = now.air.iter().sum::<f64>() / ground.area_m2;
@@ -178,10 +194,36 @@ pub fn warm(ground: &Ground, all: &Mix, water_kg: f64, water: Water) -> Result<W
             let steam_pa = now.vapour_kg_m2 * ground.gravity_m_s2;
             next = next.max(steam_ground_k(next, steam_pa, ground.gravity_m_s2, light));
         }
-        let moved = (next - now.t_k).abs();
+        let (at, moved) = (now.t_k, next - now.t_k);
         now.t_k = next;
-        if moved < NEAR_K {
+        if moved.abs() < NEAR_K {
             break;
+        }
+        let before = if moved > 0.0 { under } else { over };
+        *(if moved > 0.0 { &mut under } else { &mut over }) = Some((at, moved));
+        if let (Some((cold, up)), Some((hot, down))) = (under, over) {
+            // It ends between these two. More warmth can mean less air (a sea
+            // drinks more gas when cold), and its own moves would then swing
+            // from one side to the other for ever.
+            now.t_k = if round % 2 == 0 {
+                0.5 * (cold + hot)
+            } else {
+                cold + (hot - cold) * (up / (up - down))
+            };
+            if (hot - cold).abs() < NEAR_K {
+                break;
+            }
+        } else if let Some((_, last)) = before {
+            // Once each move is the same share of the one before, it goes on to
+            // where they add up to. Not sooner: it must not step over the first
+            // warmth that holds to a hotter one.
+            let now_share = moved / last;
+            let steady = (now_share - share).abs() < 0.1 * now_share;
+            share = now_share;
+            if steady && share < STEADY {
+                now.t_k += moved * share / (1.0 - share);
+                share = 0.0;
+            }
         }
     }
     Ok(now)

@@ -588,10 +588,16 @@ impl Atom for FormulaAtom {
         else {
             return one_at_a_time(out);
         };
-        // A block with checks of its own is asked place by place, as is one
-        // with an input it refuses.
+        // A block with an input it refuses is asked place by place.
         let refused = |k: usize| inputs[k].iter().any(|x| x.is_nan() || *x <= 0.0);
-        if !self.checks.is_empty() || self.positive.iter().any(|(k, _)| refused(*k)) {
+        let fails = |(k, other, c): &(usize, Option<usize>, Check)| match other {
+            Some(o) => {
+                let n = inputs[*k].len().max(inputs[*o].len());
+                !(0..n).all(|i| at(inputs[*k], i) > at(inputs[*o], i))
+            }
+            None => !inputs[*k].iter().all(|x| c.holds(*x)),
+        };
+        if self.positive.iter().any(|(k, _)| refused(*k)) || self.checks.iter().any(fails) {
             return one_at_a_time(out);
         }
         let done = many.run(out, |k, from, column| match &self.from[k] {
