@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "store-packs" / "mothership-ships" / "pack.json"
 NS = "fan.mothership-ships"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 YEAR = 2366
 
 WHITE, GREY, DARK, STEEL, BLACK, FOIL, YELLOW, RUST = "#B4B1A6", "#7C807F", "#4A4E53", "#62676B", "radiator-black", "foil-gold", "#C99A2E", "#8C4A32"
@@ -424,6 +424,20 @@ def small():
     return [k, f, u, e, h, c]
 
 
+def sawtooth():
+    k = Ship("comoco-sawtooth", "Comoco Sawtooth", "Twelve people and everything they need for a week, sealed in and rolling at up to 100 km/h, whatever the air outside is doing to the paint. "
+             "The command post on top talks to orbit; the machine gun, the mortar and the smoke are for talking to everybody else.", 12, 2.0, fuels=())
+    k.put("hull", "carrier-hull", paint="#565b4b")
+    for i in range(8):
+        k.put(f"wheel-{i + 1}", "carrier-wheel", "port", "hull", point=f"w{i + 1}", paint="#26272a", sym="wheel")
+    k.put("gun", "roof-gun", "port", "hull", point="roof", turn_deg=90, paint="#3b3f3a")
+    k.put("mortar", "roof-mortar", "port", "hull", point="roof-2", turn_deg=90, paint="#3b3f3a")
+    for i, c in enumerate((70.0, 290.0)):
+        k.put(f"lamp-{i + 1}", "headlamp", "front", "hull", ring_m=0.98, clock_deg=c, sink_m=0.09, paint=STEEL, sym="lamp")
+    k.livery([(7.1, 7.3, YELLOW)])
+    return {**k.design(), "class": "vehicle", "vehicle": {"moves": "rolls"}}
+
+
 def metamorphosis():
     return grail("metamorphosis", "The Metamorphosis", "The ship that brought you here: a J2C-I executive transport, a Grail VI by its papers, with a fish painted on the ball by somebody who has since left the company. "
                  "Sixteen berths, sixteen sleepers, and an owner who would like it back.", drum="#5A2F38")
@@ -468,11 +482,11 @@ def pack():
         "format": "sse.pack/2", "id": NS, "version": VERSION, "kind": ["universe"], "kernel_range": "^0.1",
         # A licence the store knows; whose names these are is in the notice.
         "licence": "CC-BY-4.0",
-        "requires": [{"id": "sse.starship-parts", "range": "^0.1"}],
+        "requires": [{"id": "sse.starship-parts", "range": "^0.1.1"}],
         "provides": {"other": {
             "about": {
                 "label": "Mothership: ships (unofficial fan pack)", "title": "Mothership: ships (unofficial fan pack)",
-                "text": "Nine ships and six small craft after the Shipbreaker's Toolkit, and The Metamorphosis, built from Shipyard parts and ready to open and change there. We are not compatible with Mothership. We make Mothership compatible with physics.",
+                "text": "Nine ships, six small craft and an armoured carrier after the Shipbreaker's Toolkit, and The Metamorphosis, built from Shipyard parts and ready to open and change there. We are not compatible with Mothership. We make Mothership compatible with physics.",
                 "fictional": True, "note": "Free fan content. Not built into SSE4, not featured, never sold. Written by scripts/build-mothership-ships.py.",
             },
             "notice": {"text": "Unofficial fan content about Mothership. Not affiliated with or endorsed by Tuesday Knight Games or any other rights holder. The pack's own data is CC BY 4.0; that covers nothing of theirs. No text, art, deck plans or logos are copied, and the names belong to their owners."},
@@ -481,7 +495,7 @@ def pack():
                 "Ship names, lengths, crews, sleepers and what each carries follow the Shipbreaker's Toolkit; outlines follow its side views as shapes only. No text or art is copied.",
                 "Weights, pushes, tankfuls and weapon figures are ours, worked out from the parts: the book gives none.",
             ],
-            "designs": list(build()),
+            "designs": [*build(), sawtooth()],
         }},
     }
 

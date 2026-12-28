@@ -314,6 +314,8 @@ export interface SurfaceGpu {
   /** A rocket and its pad (LP3), each piece a thing of its own; null: none. Posed and burning by `launchFrame`. */
   setLaunch(things: Parameters<LaunchOnGround["set"]>[0] | null, lamp?: Parameters<LaunchOnGround["set"]>[1], soil?: [number, number, number] | null, library?: Library | null): void;
   launchFrame(f: LaunchFrame | null): void;
+  /** One of them moved (a vehicle being driven); its shadow goes with it. */
+  moveBuilt: BuiltOnGround["move"];
   /** The lander's lamps in the site's frame (metres), so the page can light the ground from them (lights.ts). */
   landerLamps(): [number, number, number][];
   /** The lander's base, where its flame comes out (surface-lander.ts). */
@@ -1152,6 +1154,10 @@ export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
       launch?.frame(f);
       // Shadows follow what has moved a hand's breadth.
       launchKey = f ? f.stands.map((s) => `${s.origin.map((v) => Math.round(v * 10))},${s.axes[0].map((v) => Math.round(v * 500))},${s.axes[1].map((v) => Math.round(v * 500))}`).join("|") : "";
+    },
+    moveBuilt(id, stand) {
+      builtHere.move(id, stand);
+      builtN++;
     },
     landerBase() {
       return lander.base();

@@ -40,7 +40,7 @@ function workOf(shape: GroundShape, radius_m: number): Work {
   const middle = whole ? points[0]! : unit(sum);
   let far = 0;
   for (const p of points) far = Math.max(far, Math.sqrt(dot(sub(p, middle), sub(p, middle))));
-  const reach = far + (shape.half_width_m + shape.side_m) / radius_m;
+  const reach = far + ((shape.ruts_m ?? 0) / 2 + shape.half_width_m + shape.side_m) / radius_m;
   return { shape, points, middle, reach2: whole ? 4 : reach * reach };
 }
 
@@ -48,7 +48,8 @@ function workOf(shape: GroundShape, radius_m: number): Work {
 function reachOf(w: Work, d: V3, radius_m: number): [share: number, at: number, along: number] {
   const from = sub(d, w.middle);
   if (dot(from, from) > w.reach2) return [0, 0, 0];
-  const [off, at, along] = nearestOf(w, d);
+  const apart = w.shape.ruts_m;
+  const [off, at, along] = apart !== undefined ? [rutOff(w, d, (0.5 * apart) / radius_m), 0, 0] : nearestOf(w, d);
   const past = off * radius_m - w.shape.half_width_m;
   if (past > 0 && past >= w.shape.side_m) return [0, 0, 0];
   const x = past <= 0 ? 1 : 1 - past / w.shape.side_m;
@@ -73,6 +74,31 @@ function nearestOf(w: Work, d: V3): [off: number, at: number, along: number] {
     if (e2 < best) ((best = e2), (at = k), (along = t));
   }
   return [Math.sqrt(best), at, along];
+}
+
+/**
+ * How far a point is from the middle of the nearest of a pair of ruts, each `out` to one side of the line, in radii.
+ * Where the line crosses itself every run's ruts count; past its ends there are none, and round the outside of a corner
+ * they bend.
+ */
+function rutOff(w: Work, d: V3, out: number): number {
+  const ps = w.points;
+  let best = Infinity;
+  // How far the run before went past its own end, for a corner's outside.
+  let before = -1;
+  for (let k = 0; k < ps.length - 1; k++) {
+    const a = ps[k]!;
+    const ab = sub(ps[k + 1]!, a);
+    const l2 = dot(ab, ab);
+    if (l2 <= 0) continue;
+    const t = dot(sub(d, a), ab) / l2;
+    const corner = t < 0 && before > 1;
+    before = t;
+    if (t > 1 || (t < 0 && !corner)) continue;
+    const e = sub(d, corner ? a : unit([a[0] + t * ab[0], a[1] + t * ab[1], a[2] + t * ab[2]]));
+    best = Math.min(best, Math.abs(Math.sqrt(dot(e, e)) - out));
+  }
+  return best;
 }
 
 /** The metres a work changes ground standing at `h`. */
@@ -156,17 +182,17 @@ export function stoneSwept(s: NonNullable<GroundShape["sweeps"]>, off_m: number)
 /** How far out a work still changes the ground, or the stones on it, m. */
 export function workReach(s: GroundShape, least_stone_m: number): number {
   const w = s.sweeps;
-  return Math.max(s.half_width_m + s.side_m, w && w.stone_m > least_stone_m ? w.out_m * Math.sqrt(w.stone_m / least_stone_m) : 0);
+  return Math.max((s.ruts_m ?? 0) / 2 + s.half_width_m + s.side_m, w && w.stone_m > least_stone_m ? w.out_m * Math.sqrt(w.stone_m / least_stone_m) : 0);
 }
 
-/** The whole width a work changes, m: what a drawn level must be able to show. */
+/** The whole width a work changes, m (one rut's, of tracks): what a drawn level must be able to show. */
 export function workWidth(s: GroundShape): number {
   return 2 * s.half_width_m + s.side_m;
 }
 
 /** Two shapes that lay the same ground. */
 export function sameShape(a: DrawnWork, b: DrawnWork): boolean {
-  return a === b || JSON.stringify([a.line, a.half_width_m, a.side_m, a.change, a.only, a.under, !!a.spots, a.sweeps, !!a.grown]) === JSON.stringify([b.line, b.half_width_m, b.side_m, b.change, b.only, b.under, !!b.spots, b.sweeps, !!b.grown]);
+  return a === b || JSON.stringify([a.line, a.half_width_m, a.side_m, a.change, a.only, a.under, !!a.spots, a.sweeps, a.ruts_m, !!a.grown]) === JSON.stringify([b.line, b.half_width_m, b.side_m, b.change, b.only, b.under, !!b.spots, b.sweeps, b.ruts_m, !!b.grown]);
 }
 
 /** The works that differ between two lists: laying the ground again under these alone gives the second. */
@@ -187,7 +213,7 @@ export function rockMoved(shape: GroundShape, radius_m: number, ground: (d: V3) 
   const up = w.middle;
   const east = unit(Math.abs(up[2]) < 0.99 ? [-up[1], up[0], 0] : [0, -up[2], up[1]]);
   const north: V3 = [up[1] * east[2] - up[2] * east[1], up[2] * east[0] - up[0] * east[2], up[0] * east[1] - up[1] * east[0]];
-  const pad = (shape.half_width_m + shape.side_m) / radius_m;
+  const pad = ((shape.ruts_m ?? 0) / 2 + shape.half_width_m + shape.side_m) / radius_m;
   const xs = w.points.map((p) => dot(p, east));
   const ys = w.points.map((p) => dot(p, north));
   const [x0, x1, y0, y1] = [Math.min(...xs) - pad, Math.max(...xs) + pad, Math.min(...ys) - pad, Math.max(...ys) + pad];

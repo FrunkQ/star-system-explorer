@@ -137,8 +137,8 @@ export type ConstructPlace =
   | { around: "star"; system: string; a_au: number; angle_deg: number }
   | { around: "world"; world: string; label: string; radius_m: number; height_km: number; angle_deg: number; ground?: GroundSpot; aloft?: AloftSpot };
 
-/** The kinds that sit on a world's ground rather than in orbit (a pack's "site": a base, a claim, a dig). */
-export const GROUND_KINDS: readonly string[] = ["site"];
+/** The kinds that sit on a world's ground rather than in orbit (a pack's "site": a base, a claim, a dig; a ground vehicle). */
+export const GROUND_KINDS: readonly string[] = ["site", "vehicle"];
 
 /** The templates offered for a place: all of them; a ground kind only at a world, as it needs ground to sit on. */
 export function templatesFor(templates: readonly ConstructTemplate[], place: ConstructPlace): { offered: ConstructTemplate[]; needWorld: ConstructTemplate[] } {
@@ -246,9 +246,9 @@ export interface DressingCandidate {
 /** Made from such a candidate, so it is not offered again; then built as `made` says (a `construct.design` value). */
 export type AdoptedFrom = { adopt: string; made: Json };
 
-/** The address segment something built to a design goes under. A design that says neither ship nor station is a site. */
+/** The address segment something built to a design goes under. A design that says neither ship, station nor vehicle is a site. */
 export function kindOfDesign(cls: string | undefined): string {
-  return cls === "ship" || cls === "station" ? cls : "site";
+  return cls === "ship" || cls === "station" || cls === "vehicle" ? cls : "site";
 }
 
 /** Two things put on one orbit stand no nearer than this, m: room for the largest station made. */

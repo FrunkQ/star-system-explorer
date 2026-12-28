@@ -12,7 +12,7 @@
     },
     {
       "id": "sse.spaceflight-parts",
-      "range": "^0.1"
+      "range": "^0.1.4"
     }
   ],
   "suggests": [

@@ -121,7 +121,12 @@ fn every_family_craft_has_its_engine_or_says_it_had_none() {
         for x in parts.as_array().into_iter().flatten() {
             kind.insert(
                 x["id"].as_str().unwrap().to_string(),
-                x["kind"].as_str().unwrap_or("").to_string(),
+                // A wheel with a motor in it is what drives a vehicle.
+                if x["figures"]["drive_w"].is_object() {
+                    "engine".to_string()
+                } else {
+                    x["kind"].as_str().unwrap_or("").to_string()
+                },
             );
         }
     }

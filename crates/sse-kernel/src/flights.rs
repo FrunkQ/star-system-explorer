@@ -151,6 +151,11 @@ pub(crate) fn write(
         if piece.to_s.is_some_and(|t| t < piece.from_s) {
             return Err(bad("a piece ends after it starts"));
         }
+        if let State::Landed { drove, .. } = &piece.state {
+            if let Some(why) = sse_nav::flightlog::drive_fault(drove) {
+                return Err(bad(why));
+            }
+        }
         (Entry::Piece, serde_json::to_string(&piece).expect("plain"))
     } else if let Some(v) = w.event {
         let ev: LogEvent = serde_json::from_value(v).map_err(|e| bad(format!("event: {e}")))?;
@@ -1403,8 +1408,9 @@ fn ship_json(
 }
 
 /// Where on the ground a landed craft stands (CP1): its latitude and
-/// longitude, the made place it is at, and what wrecked it, when it is one.
-fn ground_json(p: &Piece) -> Option<serde_json::Value> {
+/// longitude, the made place it is at, and what wrecked it, when it is one. On
+/// a drive (GV2) it is as far along as the date says.
+fn ground_json(p: &Piece, at_s: i64) -> Option<serde_json::Value> {
     let State::Landed {
         lat_deg,
         lon_deg,
@@ -1412,11 +1418,17 @@ fn ground_json(p: &Piece) -> Option<serde_json::Value> {
         wrecked,
         faces_deg,
         buried,
+        drove,
         ..
     } = &p.state
     else {
         return None;
     };
+    if let Some([lat, lon, faces]) = sse_nav::flightlog::driven(drove, (at_s - p.from_s) as f64) {
+        return Some(
+            serde_json::json!({ "lat_deg": lat, "lon_deg": lon, "faces_deg": faces, "driving": true }),
+        );
+    }
     let mut g = serde_json::json!({ "lat_deg": lat_deg, "lon_deg": lon_deg });
     if let Some(x) = place {
         g["place"] = x.as_str().into();
@@ -1875,6 +1887,25 @@ fn broken_json(
     Some((b, add(rn, r), add(vn, v)))
 }
 
+/// The nearest world up from `with` (what it orbits, and what that orbits) that the flight figures hold; the star is no stand-in.
+fn held_host(
+    facts: &BTreeMap<Address, BTreeMap<String, Value>>,
+    with: &str,
+    eph: &Lenient,
+) -> Option<String> {
+    let mut at: Address = with.parse().ok()?;
+    for _ in 0..4 {
+        at = match facts.get(&at)?.get("orbit.host")? {
+            Value::Text(t) => t.parse().ok()?,
+            _ => return None,
+        };
+        if let Some((n, _)) = eph.resolve(&at.to_string()) {
+            return (n != "star").then_some(n);
+        }
+    }
+    None
+}
+
 /// `ships_at`: every ship placed in this system at `at_s`.
 #[allow(clippy::type_complexity)]
 pub(crate) fn ships_at(
@@ -1962,8 +1993,19 @@ pub(crate) fn ships_at(
                 round = Some((there, l));
             }
         }
+        // At a moon the flight figures do not hold, whose own address names no planet (an imported one's): at what it goes round.
+        let mut at_host = false;
+        if at.r_m.is_none() && flying(&at.kind) {
+            let up = then
+                .as_ref()
+                .zip(at.with.as_deref())
+                .and_then(|(st, w)| held_host(&st.facts, w, &eph));
+            if let Some((r, v, _)) = up.and_then(|h| eph.body(&h, Instant::seconds(at_s))) {
+                (at.r_m, at.v_m_s, at_host) = (Some(r), Some(v), true);
+            }
+        }
         // At a moon these figures do not hold it is only known to be somewhere by the planet.
-        let vague = at.with.as_deref().is_some_and(|w| eph.stood_in(w));
+        let vague = at_host || at.with.as_deref().is_some_and(|w| eph.stood_in(w));
         // From here on, a craft is told as this audience knows it.
         let mut piece = log.piece_at(stands_s).map(|(_, p)| p);
         let mut alone = false;
@@ -1984,14 +2026,17 @@ pub(crate) fn ships_at(
         if !flying(&at.kind) {
             continue;
         }
-        let stood = at.with.as_deref().is_some_and(|w| eph.stood_in(w));
+        let stood = at_host || at.with.as_deref().is_some_and(|w| eph.stood_in(w));
         if at.r_m.is_some() {
             let mut v = ship_json(&cs, &log.name, "record", &at, stood);
             if let Some(b) = broken {
                 v["broken"] = b;
             }
             // Where on the ground or in the air it is belongs to the world it says it is at.
-            if let Some(g) = piece.filter(|_| at.kind == "landed").and_then(ground_json) {
+            if let Some(g) = piece
+                .filter(|_| at.kind == "landed")
+                .and_then(|p| ground_json(p, at_s))
+            {
                 v["ground"] = g;
             }
             if let Some(a) = piece
@@ -2645,6 +2690,8 @@ fn leg_pieces(
                     wrecked: None,
                     faces_deg: None,
                     buried: None,
+                    drove: vec![],
+                    drove_mj: None,
                 },
                 ..raw.clone()
             };

@@ -17,6 +17,7 @@ fn shape(line: &[[f64; 2]], half: f64, side: f64, change: Change) -> GroundShape
         spots: false,
         sweeps: None,
         under: None,
+        ruts_m: None,
     }
 }
 
@@ -92,6 +93,73 @@ fn spots_stand_alone_where_a_line_joins_them() {
     assert_eq!((at(&spots, 4.0, 0.0), at(&joined, 4.0, 0.0)), (1.0, 0.9));
 }
 
+/// A pair of ruts 2 m apart, each 0.3 m across at full depth.
+fn ruts(line: &[[f64; 2]]) -> GroundShape {
+    GroundShape {
+        ruts_m: Some(2.0),
+        ..shape(line, 0.15, 0.1, Change::ByM(-0.05))
+    }
+}
+
+#[test]
+fn ruts_run_each_side_of_the_line_and_stop_with_it() {
+    // North 40 m, then east 40 m.
+    let s = ruts(&[[0.0, 0.0], [deg(40.0), 0.0], [deg(40.0), deg(40.0)]]);
+    let g = Groundworks::new([s.clone()], R);
+    let down = |n: f64, e: f64| g.over(dir([deg(n), deg(e)]), 0.0);
+    for (n, e) in [(20.0, 1.0), (20.0, -1.0), (41.0, 20.0), (39.0, 20.0)] {
+        assert_eq!(down(n, e), -0.05, "{n}, {e}");
+    }
+    // Between them, beyond them, and past either end the ground is untouched.
+    for (n, e) in [
+        (20.0, 0.0),
+        (20.0, 1.5),
+        (-1.0, 0.0),
+        (0.0 - 0.4, 1.0),
+        (40.0, 41.0),
+    ] {
+        assert_eq!(down(n, e), 0.0, "{n}, {e}");
+    }
+    // The outer one bends round the corner.
+    let round = 0.5f64.sqrt();
+    assert_eq!(down(40.0 + round, -round), -0.05);
+    // The cap round the line holds the ruts too.
+    let short = Groundworks::new([ruts(&[[0.0, 0.0], [deg(0.2), 0.0]])], R);
+    assert_eq!(short.over(dir([deg(0.1), deg(1.0)]), 0.0), -0.05);
+    // Without them the line itself is dug.
+    let plain = GroundShape { ruts_m: None, ..s };
+    assert_eq!(
+        Groundworks::new([plain], R).over(dir([deg(20.0), 0.0]), 0.0),
+        -0.05
+    );
+}
+
+#[test]
+fn a_track_that_crosses_itself_keeps_every_rut_and_digs_none_twice() {
+    // A loop: north, east, south, then west across the first run.
+    let at = |n: f64, e: f64| [deg(n), deg(e)];
+    let line = [
+        at(0.0, 0.0),
+        at(40.0, 0.0),
+        at(40.0, 20.0),
+        at(20.0, 20.0),
+        at(20.0, -20.0),
+    ];
+    let g = Groundworks::new([ruts(&line)], R);
+    let down = |n: f64, e: f64| g.over(dir([deg(n), deg(e)]), 0.0);
+    // Both runs' ruts go on through the crossing, and where two meet it is one rut deep.
+    for (n, e) in [
+        (20.3, 1.0),
+        (19.7, -1.0),
+        (21.0, 0.3),
+        (19.0, 0.0),
+        (21.0, 1.0),
+    ] {
+        assert_eq!(down(n, e), -0.05, "{n}, {e}");
+    }
+    assert_eq!(down(20.0, 0.0), 0.0);
+}
+
 #[test]
 fn works_are_laid_in_order_and_each_says_what_it_did() {
     let spot = [[5.0, 5.0]];
@@ -149,6 +217,16 @@ fn golden_groundworks() {
                 bared_m: 40.0,
             }),
             ..shape(&[[10.0004, 20.0011]], 0.0, 40.0, Change::ByM(-0.035))
+        },
+        // Tracks, as wide as a crawler's so the grid of points meets them.
+        GroundShape {
+            ruts_m: Some(30.0),
+            ..shape(
+                &[[9.9995, 19.999], [10.001, 20.0005], [10.0002, 20.0018]],
+                6.0,
+                5.0,
+                Change::ByM(-0.25),
+            )
         },
     ];
     let g = Groundworks::new(shapes.clone(), R);

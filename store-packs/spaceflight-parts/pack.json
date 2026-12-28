@@ -4255,6 +4255,80 @@
     },
     {
      "format": "sse.design/1",
+     "id": "lunar-roving-vehicle",
+     "name": "Lunar Roving Vehicle",
+     "class": "vehicle",
+     "about": "The car Apollo 15, 16 and 17 drove on the Moon: two seats of webbing on an aluminium frame, a motor in each wire wheel, and 210 kg in all. It could carry more than twice its own weight, and each was left where its camera could watch the crew lift off.",
+     "made": {
+      "build": {
+       "format": "sse.build/1",
+       "name": "Lunar Roving Vehicle",
+       "parts": [
+        {
+         "key": "chassis",
+         "part": "lrv-chassis"
+        },
+        {
+         "key": "seats",
+         "part": "lrv-seats",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 2.244
+        },
+        {
+         "key": "gear",
+         "part": "lrv-gear",
+         "on": "chassis",
+         "place": "front",
+         "sink_m": 3.104
+        },
+        {
+         "key": "wheel-1",
+         "part": "lrv-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w1",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-2",
+         "part": "lrv-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w2",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-3",
+         "part": "lrv-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w3",
+         "sym": "wheels"
+        },
+        {
+         "key": "wheel-4",
+         "part": "lrv-wheel",
+         "on": "chassis",
+         "place": "port",
+         "point": "w4",
+         "sym": "wheels"
+        }
+       ],
+       "structure_t": 0.21,
+       "crew": 2
+      }
+     },
+     "year": 1971,
+     "fit_out": {
+      "crew": 2
+     },
+     "vehicle": {
+      "moves": "rolls"
+     }
+    },
+    {
+     "format": "sse.design/1",
      "id": "craft-d00002",
      "name": "AMS Luna-1",
      "class": "probe",
@@ -6942,91 +7016,6 @@
         }
        ],
        "structure_t": 0.037
-      }
-     },
-     "year": 1971
-    },
-    {
-     "format": "sse.design/1",
-     "id": "craft-d00394",
-     "name": "LRV-1",
-     "class": "probe",
-     "about": "Built from the catalogue's shape, \"Plate + 4 Wheel\", at its length, width and span. The same model serves LRV-2, LRV-3.",
-     "made": {
-      "build": {
-       "format": "sse.build/1",
-       "name": "LRV-1",
-       "parts": [
-        {
-         "key": "body",
-         "part": "sf-box",
-         "length_m": 0.93,
-         "radius_m": 0.135
-        },
-        {
-         "key": "p2",
-         "part": "sf-plate",
-         "on": "body",
-         "place": "hull",
-         "along": 0.5,
-         "clock_deg": 90.0,
-         "length_m": 3.1,
-         "radius_m": 0.0216,
-         "sym": "deck"
-        },
-        {
-         "key": "p3",
-         "part": "sf-plate",
-         "on": "body",
-         "place": "hull",
-         "along": 0.5,
-         "clock_deg": 270.0,
-         "length_m": 3.1,
-         "radius_m": 0.0216,
-         "sym": "deck"
-        },
-        {
-         "key": "p4",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w1",
-         "length_m": 0.162,
-         "radius_m": 0.527,
-         "sym": "wheels"
-        },
-        {
-         "key": "p5",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w3",
-         "length_m": 0.162,
-         "radius_m": 0.527,
-         "sym": "wheels"
-        },
-        {
-         "key": "p6",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w4",
-         "length_m": 0.162,
-         "radius_m": 0.527,
-         "sym": "wheels"
-        },
-        {
-         "key": "p7",
-         "part": "sf-wheel",
-         "on": "body",
-         "place": "port",
-         "point": "w6",
-         "length_m": 0.162,
-         "radius_m": 0.527,
-         "sym": "wheels"
-        }
-       ],
-       "structure_t": 0.206
       }
      },
      "year": 1971

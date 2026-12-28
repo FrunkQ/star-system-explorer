@@ -4,9 +4,14 @@
 // deed; a press in it then says artificial, dug out; the game master passes it off as natural and still reads the truth;
 // Undo takes that back, and taking the work away gives back the ground that was there. DM1: in a valley the kernel finds,
 // a press on the river draws the shortest wall across it and says what lake it holds; kept, a press on it says a dam.
-// LB1: before any of it, a landing on the Moon on Edit marks the ground, and one Undo takes the mark away.
+// LB1: before any of it, a landing on the Moon on Edit marks the ground, and one Undo takes the mark away; GV2b: so do the
+// ruts of a vehicle driven there.
 import "./chart-first.mjs";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { go, more } from "./nav.mjs";
 import { chromium, firefox, webkit, cli, collectErrors, startAt, serve, settled, shooter } from "./harness.mjs";
 
@@ -14,6 +19,7 @@ const { screens, engines } = cli();
 const server = await serve();
 const shot = shooter(screens);
 const S = "[data-surface]";
+const tmp = mkdtempSync(join(tmpdir(), "groundworks-"));
 
 try {
   for (const name of engines) {
@@ -74,6 +80,40 @@ try {
     await gm.keyboard.press("Control+z");
     await mark.waitFor({ state: "detached", timeout: 20000 });
     assert.equal(await marks(), 0, "one Undo took all of it away");
+
+    // GV2b: a vehicle driven here leaves its ruts in the record, for whoever knows of it, and one Undo takes them away.
+    await more(gm, "Campaign…");
+    const packs = gm.getByRole("dialog", { name: "Campaign" });
+    for (const p of ["starship-parts", "mothership-ships"]) {
+      const file = join(tmp, `${p}.json`);
+      execFileSync("node", ["scripts/pack.mjs", "bundle", `store-packs/${p}`, file]);
+      await packs.getByLabel("File", { exact: true }).setInputFiles(file);
+      await packs.locator("[data-pack-check]").waitFor({ timeout: 30000 });
+      await packs.getByRole("button", { name: "Add it to this campaign" }).click();
+      await packs.getByText(/^Added\./).waitFor({ timeout: 60000 });
+    }
+    await packs.getByRole("button", { name: "Close", exact: true }).click();
+    await gm.locator("[data-put-here]").click();
+    const form = gm.locator("[data-add-construct]");
+    await form.locator('[data-construct-design="fan.mothership-ships.comoco-sawtooth"]').click({ timeout: 30000 });
+    await form.locator("[data-construct-add]").click();
+    await form.waitFor({ state: "hidden", timeout: 30000 });
+    await gm.locator("[data-drive]").click({ timeout: 60000 });
+    await gm.locator("[data-driving='on']").waitFor({ timeout: 30000 });
+    await gm.locator("[data-ground]").focus();
+    await gm.keyboard.down("ArrowUp");
+    await gm.waitForFunction(() => Number(/([\d.]+) m driven/.exec(document.querySelector("[data-driving='on']")?.textContent ?? "")?.[1]) > 15, null, { timeout: 60000 }).catch(async () => assert.fail(`it does not go: ${await gm.locator("[data-driving]").innerText()}`));
+    await gm.keyboard.up("ArrowUp");
+    await gm.waitForSelector(`${S}[data-ruts]`, { timeout: 10000 });
+    await gm.locator("[data-drive-out]").click();
+    const tracks = async () => (await gm.evaluate(() => window.__works())).groundworks.filter((g) => g.kind === "wheel tracks");
+    let left = [];
+    for (let i = 0; i < 60 && !left.length; i++) (await gm.waitForTimeout(500), (left = await tracks()));
+    assert.ok(left.length >= 1 && left.every((g) => g.shape.ruts_m > 1 && g.shape.change.by_m < 0 && g.made_for), `its ruts are kept: ${JSON.stringify(left).slice(0, 300)}`);
+    await shot(gm, "gv2b-tracks");
+    await gm.keyboard.press("Control+z");
+    await gm.waitForSelector(`${S}:not([data-ruts])`, { timeout: 20000 });
+    assert.equal((await tracks()).length, 0, "one Undo took the tracks away");
     await desk("Explore");
     await gm.evaluate((h) => ((window.__kernel = window.__earth), (location.hash = h)), onEarth);
     await gm.waitForSelector(`${S} [data-landmark-row^='peak']`, { timeout: 30000 });

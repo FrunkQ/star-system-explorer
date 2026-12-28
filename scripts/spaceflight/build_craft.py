@@ -36,6 +36,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forms  # noqa: E402  (its folder is not on the path under -I)
 import starship  # noqa: E402
+import rover  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PARTS_PACK = os.path.join(ROOT, "store-packs/spaceflight-parts")
@@ -168,7 +169,7 @@ GENERIC = [
     part("sf-truss", "truss", "truss", "truss", 2, 0.3, alone=True, why="a plain shape"),
     part("sf-leg", "landing leg", "legs", "lathe", 1, 0.04, points=[pt("root", "behind", [0, 0, 0], [-1, 0, 0], lines=[])], profile=[[0, 1], [0.9, 1], [0.92, 3], [1, 3]],
          scale={"law": "volume", "stretch": True, "widen": True, "src": "a drawing size only"}, why="a plain shape: a strut with a foot pad"),
-    part("sf-wheel", "wheel", "legs", "lathe", 0.3, 0.5, points=[pt("hub", "behind", [0, 0, 0], [-1, 0, 0], lines=[])],
+    part("sf-wheel", "wheel", "legs", "lathe", 0.3, 0.5, look="wheel", points=[pt("hub", "behind", [0, 0, 0], [-1, 0, 0], lines=[])],
          scale={"law": "volume", "stretch": True, "widen": True, "src": "a drawing size only"}, why="a plain shape"),
     part("sf-balloon", "balloon", "shell", "lathe", 2, 1, profile=SPHERE, points=[pt("base", "behind", [0, 0, 0], [-1, 0, 0], lines=[])], why="a plain shape"),
     part("sf-chute", "parachute", "shell", "lathe", 1.5, 1, profile=[[0, 0.1], [0.7, 0.9], [1, 1]], points=[pt("base", "behind", [0, 0, 0], [-1, 0, 0], lines=[])], why="a plain shape"),
@@ -943,12 +944,13 @@ def main():
     index = dict(starship.BY_JCAT)
     fit_engines(families)
     families += starship.designs()
+    families += rover.designs(B, design)
     fam_ids = {d["id"] for d in families}
     unknown_words = {}
     probes = {}  # recipe hash -> design
     for row in cat["departed"]:
         name = row["name"]
-        to = DEPARTED_JCAT.get(row["jcat"]) or ("apollo-lm-descent" if row.get("left_by") else None) or next((d for pat, d in DEPARTED_NAMED if re.search(pat, name)), None)
+        to = DEPARTED_JCAT.get(row["jcat"]) or rover.BY_JCAT.get(row["jcat"]) or ("apollo-lm-descent" if row.get("left_by") else None) or next((d for pat, d in DEPARTED_NAMED if re.search(pat, name)), None)
         if to:
             index[row["jcat"]] = f"design:{to}"
             continue
@@ -1005,8 +1007,8 @@ def main():
     asc["points"].append(pt("roof", "port", [0, 0, 0], [1, 0, 0]))
     w(os.path.join(PARTS_PACK, "builds/craft-parts.json"), {
         "about": "The simple parts every historic craft is built from (bodies by shape, arrays, dishes, antennas, legs, wheels, booms, open trusswork) and the custom shapes the families need. Drawing sizes, marked estimated. Written by scripts/spaceflight/build_craft.py; do not edit by hand.",
-        "sources": {**ENGINE_SOURCES, **forms.SOURCES, **starship.SOURCES},
-        "parts": forms.dress(GENERIC + FAM_PARTS + SC_ENGINES) + forms.rounded(starship.parts())})
+        "sources": {**ENGINE_SOURCES, **forms.SOURCES, **starship.SOURCES, **rover.SOURCES},
+        "parts": forms.dress(GENERIC + FAM_PARTS + SC_ENGINES) + forms.rounded(starship.parts()) + forms.rounded(rover.parts(part, pt))})
     w(os.path.join(PARTS_PACK, "builds/mir.json"), mir_assembly())
     w(os.path.join(PARTS_PACK, "builds/tiangong.json"), tiangong_assembly())
     w(os.path.join(PARTS_PACK, "builds/studies.json"), studies())

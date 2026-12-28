@@ -24,6 +24,7 @@ fn pit() -> GroundworkDraft {
             spots: false,
             sweeps: None,
             under: None,
+            ruts_m: None,
         },
         name: "The old quarry".into(),
         made_by: "the colony".into(),
@@ -145,6 +146,7 @@ fn a_hollow_under_the_ground_is_kept_and_checked() {
             high_m: 4.0,
             open: false,
         }),
+        ruts_m: None,
     };
     set(&mut ch, &d, 10).unwrap();
     assert_eq!(at(&ch, 11, "gm")[0].shape, d.shape);
@@ -206,4 +208,31 @@ fn what_a_work_was_made_for_is_the_game_masters_alone_and_stays_until_it_is_clea
     open.made_for = MadeFor::Nothing;
     set(&mut ch, &open, 50).unwrap();
     assert_eq!(told(&ch, 51).len(), 2);
+}
+
+#[test]
+fn tracks_are_a_line_with_a_gap_between_its_ruts() {
+    let mut d = pit();
+    d.shape = GroundShape {
+        line: vec![[1.0, 2.0], [1.001, 2.0]],
+        half_width_m: 0.1,
+        side_m: 0.05,
+        change: Change::ByM(-0.02),
+        ruts_m: Some(1.83),
+        ..d.shape
+    };
+    let mut ch = Chronicle::new();
+    set(&mut ch, &d, 1).unwrap();
+    assert_eq!(at(&ch, 2, "gm")[0].shape, d.shape, "read back as written");
+    let bad = |f: &dyn Fn(&mut GroundShape)| {
+        let mut s = d.shape.clone();
+        f(&mut s);
+        check(&s).unwrap_err()
+    };
+    bad(&|s| s.line.truncate(1));
+    bad(&|s| s.spots = true);
+    bad(&|s| s.change = Change::ByM(0.02));
+    bad(&|s| s.change = Change::ToM(vec![3.0]));
+    bad(&|s| s.ruts_m = Some(0.1));
+    bad(&|s| s.ruts_m = Some(f64::NAN));
 }

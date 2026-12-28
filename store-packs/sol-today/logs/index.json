@@ -1548,7 +1548,7 @@
 {
 "construct": "lrv-1",
 "path": "departed/lrv-1.json",
-"name": "LRV-1",
+"name": "Lunar rover LRV-1",
 "gcat": "D00394",
 "from_s": -897282439,
 "to_s": null
@@ -1556,7 +1556,7 @@
 {
 "construct": "lrv-2",
 "path": "departed/lrv-2.json",
-"name": "LRV-2",
+"name": "Lunar rover LRV-2",
 "gcat": "D00455",
 "from_s": -874056978,
 "to_s": null
@@ -1564,7 +1564,7 @@
 {
 "construct": "lrv-3",
 "path": "departed/lrv-3.json",
-"name": "LRV-3",
+"name": "Lunar rover LRV-3",
 "gcat": "D00470",
 "from_s": -853919358,
 "to_s": null

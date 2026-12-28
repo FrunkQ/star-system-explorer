@@ -258,6 +258,8 @@ export interface LandingPose {
   below_m?: number;
   /** The lander's lamps switched on (LR6); absent: off. */
   lamps?: boolean;
+  /** GV2: the vehicle being driven, where it is and how it leans (metres from the site, radians clockwise from north, rise per metre east and north), and whether it is seen from its seat. */
+  drive?: { id: string; at: [number, number, number]; heading: number; slope: [number, number]; seat?: boolean };
 }
 
 /** A thing's own model as a seat rebuilds it: a ship's numbers and needs with its design's style, or its build. */
@@ -406,7 +408,7 @@ export function landingShowOf(x: unknown): LandingShow | null {
 /** The pose rounded for the wire: centimetres and milliradians are far finer than a screen shows. */
 export function roundPose(p: LandingPose): LandingPose {
   const r = (v: number, k: number) => Math.round(v * k) / k;
-  return { x_m: r(p.x_m, 100), y_m: r(p.y_m, 100), yaw: r(p.yaw, 1000), pitch: r(p.pitch, 1000), drone: p.drone, ...(p.lamps ? { lamps: true } : {}), ...(p.below_m ? { below_m: r(p.below_m, 10) } : {}) };
+  return { x_m: r(p.x_m, 100), y_m: r(p.y_m, 100), yaw: r(p.yaw, 1000), pitch: r(p.pitch, 1000), drone: p.drone, ...(p.lamps ? { lamps: true } : {}), ...(p.below_m ? { below_m: r(p.below_m, 10) } : {}), ...(p.drive ? { drive: { ...p.drive, at: p.drive.at.map((v) => r(v, 100)) as [number, number, number], heading: r(p.drive.heading, 1000), slope: p.drive.slope.map((v) => r(v, 1000)) as [number, number] } } : {}) };
 }
 
 /** What a player seat may read of one world while the table watches its landing (its own kernel, granted for that body only). */

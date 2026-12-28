@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GV2-ride | The ride (GV2), `renderer/src/drive.ts` `stepDrive` | Springs that would bob at 1.5 times a second, half damped, on every vehicle; the body turns and tips as one stiff thing; a motor gives its full power at any speed below its gears' limit; each vehicle rides with its rated load aboard | No design says how it is sprung. It is feel for the hand on the keys and may differ from screen to screen; the record keeps only where it went and what that took | Springs and dampers as parts with figures, and crew and cargo weighed as they are | Feel only: no other figure reads it |

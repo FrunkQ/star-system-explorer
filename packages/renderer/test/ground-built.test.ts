@@ -117,6 +117,42 @@ test("a craft on landing legs stands on its pads: none in the ground, three of t
   assert.ok(over[2]! < 0.02, `three on it: ${over}`);
 });
 
+test("a vehicle stands on its wheels with its nose the way it faces, leaning with the ground, and its lamps look ahead", () => {
+  const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../store-packs/${p}`, import.meta.url), "utf8"));
+  const all = { ...palette, parts: [...palette.parts, ...read("spaceflight-parts/builds/craft-parts.json").parts, ...read("starship-parts/pack.json").provides.other.palette.parts] };
+  const of = (p: string, id: string) => builtModel(read(`${p}/pack.json`).provides.other.designs.find((x: { id: string }) => x.id === id).made.build, all, {})!;
+  const lrv = of("spaceflight-parts", "lunar-roving-vehicle");
+  const apc = of("mothership-ships", "fan.mothership-ships.comoco-sawtooth");
+  assert.deepEqual([lrv.wheels?.length, apc.wheels?.length], [4, 8]);
+  // The rover's own figures: 2.286 m between axles, 1.83 m between wheels.
+  const span = (k: number) => Math.max(...lrv.wheels!.map((w) => w.at[k]!)) - Math.min(...lrv.wheels!.map((w) => w.at[k]!));
+  assert.ok(Math.abs(span(0) - 2.286) < 0.002 && Math.abs(span(1) - 1.83) < 0.002, `${span(0)} by ${span(1)} m`);
+  const bottoms = (m: BuiltModel, s: ReturnType<typeof standBuilt>) => m.wheels!.map((w) => builtPoint(s, [w.at[0], w.at[1], w.at[2] - w.r_m]));
+  for (const m of [lrv, apc])
+    for (const faces_deg of [0, 90, 200]) {
+      const t = thing(m, { faces_deg });
+      // One in five up to the east: a plane, so every wheel touches.
+      const s = standBuilt(t, (x) => x / 5);
+      for (const p of bottoms(m, s)) assert.ok(Math.abs(p[2] - p[0] / 5) < 1e-6, `a wheel ${p[2] - p[0] / 5} m off the ground`);
+      const a = (faces_deg * Math.PI) / 180;
+      assert.ok(s.axes[0][0] * Math.sin(a) + s.axes[0][1] * Math.cos(a) > 0.98, "its nose the way it faces");
+      assert.ok(Math.abs(s.axes[2][2] - 1 / Math.hypot(1, 0.2)) < 1e-9 && s.axes[2][0] < 0, "square to the slope");
+      const mid = bottoms(m, s).reduce((q, p) => [q[0]! + p[0] / m.wheels!.length, q[1]! + p[1] / m.wheels!.length], [0, 0]);
+      assert.ok(Math.hypot(mid[0]! - t.at_m[0], mid[1]! - t.at_m[1]) < 0.02, "over its spot");
+      const [x, y, z] = s.axes;
+      assert.ok(Math.abs(x[0] * (y[1] * z[2] - y[2] * z[1]) + x[1] * (y[2] * z[0] - y[0] * z[2]) + x[2] * (y[0] * z[1] - y[1] * z[0]) - 1) < 1e-9, "a turn, never a mirror");
+    }
+  // On rough ground it rocks onto three wheels and none is under it.
+  const rough = (x: number, y: number) => 0.2 * Math.sin(1.7 * x) * Math.cos(1.3 * y);
+  const gaps = bottoms(lrv, standBuilt(thing(lrv, { faces_deg: 30 }), rough)).map((p) => p[2] - rough(p[0], p[1])).sort((a, b) => a - b);
+  assert.ok(gaps[0]! > -0.02 && gaps[2]! < 0.02, `${gaps}`);
+  assert.ok(apc.lamps.some((l) => l.aim[0] > 0.9 && l.aim[2] < 0), "its lamps on the ground ahead");
+  // The rovers of other worlds stand the same way; a lander that carries one stands as it did.
+  assert.equal(of("spaceflight-parts", "craft-d00344").wheels?.length, 8 - 2);
+  const on = builtModel({ format: "sse.build/1", name: "x", parts: [{ key: "a", part: "sf-cyl", radius_m: 3, length_m: 4 }, { key: "b", part: "lrv-chassis", on: "a", place: "front" }, ...["w1", "w2", "w3", "w4"].map((point) => ({ key: point, part: "lrv-wheel", on: "b", place: "port", point }))] } as BuildRecipe, all)!;
+  assert.equal(on.wheels, undefined);
+});
+
 test("a dome among a base's rooms stands on its own made ground on a slope, clear of the land and not left up with the rest", () => {
   const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../store-packs/${p}`, import.meta.url), "utf8")).provides.other;
   const [star, fam] = [read("starship-parts/pack.json"), read("for-all-mankind-parts/pack.json")];

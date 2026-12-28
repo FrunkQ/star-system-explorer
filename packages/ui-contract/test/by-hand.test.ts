@@ -284,6 +284,15 @@ test("a pack's own sets of designs are read by id, a later pack's winning, and a
   assert.deepEqual(got.map((g) => [g.pack, g.group.name]), [["b", "new"]]);
 });
 
+test("a ground vehicle is its own kind of thing, and it stands facing the way it was put", async () => {
+  const { kindOfDesign, parkPiece, GROUND_KINDS } = await import("../src/by-hand.ts");
+  assert.deepEqual(["ship", "station", "vehicle", "base", undefined].map(kindOfDesign), ["ship", "station", "vehicle", "site", "site"]);
+  assert.ok(GROUND_KINDS.includes("vehicle"));
+  const at = { around: "world" as const, world: "u:x/sys:s/body:a", label: "A", radius_m: 1e6, height_km: 0, angle_deg: 0 };
+  const piece = (faces_deg?: number) => parkPiece({ ...at, ground: { lat_deg: 1, lon_deg: 2, ...(faces_deg !== undefined ? { faces_deg } : {}) } }, 0) as unknown as { state: Record<string, unknown> };
+  assert.deepEqual([piece(270).state.kind, piece(270).state.faces_deg, "faces_deg" in piece().state], ["landed", 270, false]);
+});
+
 test("a second craft on one orbit is parked beside the first, not in it", () => {
   const a = 1.07e8;
   const at = (deg: number): [number, number, number] => [a * Math.cos((deg * Math.PI) / 180), a * Math.sin((deg * Math.PI) / 180), 0];

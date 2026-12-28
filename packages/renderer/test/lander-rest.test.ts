@@ -82,6 +82,10 @@ test("the automatic touchdown leaves a too-steep aim for the nearest fit ground,
 });
 
 test("a fit aim is kept, and quiet ground says nothing", () => {
+  // Flat ground, but something three heights across stands on the aim: the nearest spot clear of it, and it says why.
+  const beside = touchdown(STOCK_FOOTING, H, 0, [0, 0], () => 0, LIM, undefined, (x, y) => Math.hypot(x, y) > 3 * H);
+  assert.ok(beside.fit && beside.moved_m >= 3 * H && beside.moved_m < 4 * H, `${beside.moved_m} m`);
+  assert.match(touchdownWords(beside), /as something stands there/);
   const t = touchdown(STOCK_FOOTING, H, 0, [0, 0], (x) => deg(3) * x, LIM);
   assert.equal(t.moved_m, 0);
   assert.equal(touchdownWords(t), "");

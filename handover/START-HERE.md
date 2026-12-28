@@ -330,6 +330,7 @@ package log. Track letters (AT, XO, GZ and the rest) are for code and logs only,
 | `status/atomic-rockets.md` | RK: Atomic Rockets |
 | `status/paper-spacecraft.md` | RK6: the Paper spacecraft pack |
 | `status/historic-craft.md` | HC: historic craft in 3D |
+| `status/ground-vehicles.md` | GV: ground vehicles, parked and driven |
 | `status/spaceflight.md` | RS: the real spaceflight pack |
 | `status/spaceflight-history.md` | SH (history): Roll call and In memory |
 | `status/megastructures.md` | MG: megastructures, cities, terraforming gear (design) |

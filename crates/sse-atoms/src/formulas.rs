@@ -94,6 +94,8 @@ pub const FAMILIES: &[&str] = &[
     "blast",
     // Where a star is and how it goes round its galaxy (VS3).
     "starpath",
+    // A wheeled vehicle on any world's ground (GV2).
+    "drive",
 ];
 
 /// The base pack's formulas, by family, as the built-in base pack carries

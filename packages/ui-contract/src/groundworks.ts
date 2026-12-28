@@ -31,6 +31,9 @@ export interface GroundShape {
   sweeps?: { stone_m: number; out_m: number; bared_m: number };
   /** It is a hollow under the ground, this high from floor to roof, m; its `to_m` is its floor. `open`: a shaft, up to the sky. */
   under?: { high_m: number; open?: boolean };
+  /** A vehicle's tracks: the change is a pair of ruts this far apart, middle to middle, one each side of the line, m.
+   * `half_width_m` and `side_m` are one rut's. */
+  ruts_m?: number;
 }
 
 /** The lake behind a dam (kernel `read_dams`): never kept, always worked out from the ground. */
@@ -432,7 +435,8 @@ export function spotSays(works: readonly Groundwork[], did: readonly { work: num
     return { title: `Artificial: ${deep}`, lines: [`Held back by ${held.name || "a dam"}.`, ...told, surface], work: spot.lake.work };
   }
   // Less than a hand's depth is the fade at a work's edge, not something anyone would see; what a landing left is seen by its bare ground.
-  const here = did.filter((d) => works[d.work] && Math.abs(d.by_m) >= (works[d.work]!.kind === LANDING_MARK ? 0.005 : 0.05));
+  const slight = (g: Groundwork) => g.kind === LANDING_MARK || g.kind === WHEEL_TRACKS;
+  const here = did.filter((d) => works[d.work] && Math.abs(d.by_m) >= (slight(works[d.work]!) ? 0.005 : 0.05));
   if (!here.length) return { title: "Natural ground", lines: [height] };
   const last = here[here.length - 1]!.work;
   const known = here.filter((d) => works[d.work]!.artificial);
@@ -458,6 +462,7 @@ export function spotSays(works: readonly Groundwork[], did: readonly { work: num
   // Only who knows of every work here can say what the ground was.
   lines.push(known.length === here.length ? `The ground here was ${up(spot.was_m)}; it is now ${spot.now_m < 0 !== spot.was_m < 0 ? up(spot.now_m) : `${metres(spot.now_m)} m`}.` : height);
   if (dam) return { title: `Artificial: a dam, ${metres(by)} m high here`, lines, work: last };
+  if (known.every((d) => works[d.work]!.kind === WHEEL_TRACKS)) return { title: `Wheel tracks, ${say(Math.abs(by), "length", undefined, { sig: 2 }).text} deep`, lines, work: last };
   return { title: Math.abs(by) < 0.05 ? "Artificial: worked over" : by < 0 ? `Artificial: dug out, ${metres(by)} m` : `Artificial: filled in, ${metres(by)} m`, lines, work: last };
 }
 
@@ -493,6 +498,8 @@ export function groundworkBack(e: AppliedEdit, now_s: number): ReturnType<typeof
 /** Works dug or heaped as one thing: the benches of a pit are rounds of one kind and name about one middle. */
 export function oneWork(a: Groundwork, b: Groundwork): boolean {
   if (a === b) return true;
+  // One drive's tracks are laid in several lines at one moment.
+  if (a.kind === WHEEL_TRACKS && b.kind === WHEEL_TRACKS) return a.since_s !== undefined && a.since_s === b.since_s;
   const [p, q] = [a.shape.line, b.shape.line];
   // A landing's sweep, pit and dents: its feet stand round the middle of the others.
   if (a.kind === LANDING_MARK && b.kind === LANDING_MARK) {
@@ -506,6 +513,9 @@ export function oneWork(a: Groundwork, b: Groundwork): boolean {
 /** What kind of thing the mark a landing leaves is (LB1). */
 export const LANDING_MARK = "landing mark";
 
+/** What kind of thing the ruts a drive leaves are (GV2b). */
+export const WHEEL_TRACKS = "wheel tracks";
+
 /** The mark a landing left, in words; "" where it left none. */
 export function scarSays(s: LandingScar): string {
   const long = (m: number) => (m < 1 ? `${sayNumber(100 * m, 2)} cm` : say(m, "length", undefined, { sig: 2 }).text);
@@ -517,10 +527,10 @@ export function scarSays(s: LandingScar): string {
   return [engines, s.foot_m && s.foot_m >= 0.005 ? `The feet sank ${long(s.foot_m)}.` : ""].filter(Boolean).join(" ");
 }
 
-/** What people have made of the ground, for a map: one mark for each work known to be somebody's, by its name or what it is. */
+/** What people have made of the ground, for a map: one mark for each work known to be somebody's, by its name or what it is. Wheel tracks are for the ground, not the map. */
 export function madeGround(works: readonly Groundwork[]): PointOfInterest[] {
   const seen: Groundwork[] = [];
-  for (const w of works) if (w.artificial && (w.name || w.kind) && !seen.some((s) => oneWork(s, w))) seen.push(w);
+  for (const w of works) if (w.artificial && (w.name || w.kind) && w.kind !== WHEEL_TRACKS && !seen.some((s) => oneWork(s, w))) seen.push(w);
   return seen.map((w) => {
     const [lat_deg, lon_deg] = w.shape.line[w.shape.line.length >> 1]!;
     return { id: w.groundwork, name: w.name || w.kind!.replace(/^./, (c) => c.toUpperCase()), kind: `${w.kind || "ground worked"}, artificial`, lat_deg, lon_deg, size_m: 2 * (w.shape.half_width_m + w.shape.side_m), notable: true, from: "place" };

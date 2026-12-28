@@ -469,7 +469,7 @@ const SCREEN_ONLY: readonly ScreenCommand[] = [
   { id: "add", words: "Add here: a world round the selected star, or a moon round the selected planet.", args: [], keys: [{ key: "a" }], why: (st) => (st.clipArmed ? null : "Adding is on the Edit desk"), run: (s) => s.add() },
   {
     id: "add_construct",
-    words: "Put a ship, station or site from the packs here: round the world selected, or round the star when no world is. With a latitude and longitude, on that world's ground there.",
+    words: "Put a ship, station, site or ground vehicle from the packs here: round the world selected, or round the star when no world is. With a latitude and longitude, on that world's ground there.",
     args: [
       address("at", "The world it goes round; left out: the world selected, else the star.", { optional: true }),
       { name: "lat", kind: "number", words: "On the ground of that world: the latitude, degrees.", optional: true },

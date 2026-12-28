@@ -76,6 +76,48 @@ export function wornGround(ends: readonly TrackEnd[]): WornStrip[] {
   }
 }
 
+/** One straight run of a vehicle's ruts in site metres: from a to b, the ruts `apart` to each side of it. */
+export interface RutRun {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  /** Half the way between the two ruts, half a rut's flat floor, how far its side runs, and how deep it is, m. */
+  apart: number;
+  half: number;
+  side: number;
+  depth: number;
+}
+/** Runs drawn at once, in groups that each ask nothing of ground outside their own circle: the nearest groups to the eye. */
+export const RUTS_IN_GROUP = 8;
+export const RUT_GROUPS = 12;
+export interface RutGroup {
+  x: number;
+  y: number;
+  r: number;
+  runs: readonly RutRun[];
+}
+/** Runs in the order they were driven, as groups with a circle round each: a group is one vehicle's, without a break. */
+export function rutGroups(runs: readonly RutRun[]): RutGroup[] {
+  const out: RutGroup[] = [];
+  const goesOn = (a: RutRun, b: RutRun) => Math.hypot(b.ax - a.bx, b.ay - a.by) < 0.5 && a.apart === b.apart && a.half === b.half && a.side === b.side && a.depth === b.depth;
+  for (let i = 0, k = 1; i < runs.length; i = k++) {
+    while (k < runs.length && k - i < RUTS_IN_GROUP && goesOn(runs[k - 1]!, runs[k]!)) k++;
+    const own = runs.slice(i, k);
+    const [xs, ys] = [own.flatMap((r) => [r.ax, r.bx]), own.flatMap((r) => [r.ay, r.by])];
+    const [x, y] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+    const wide = Math.max(...own.map((r) => r.apart + r.half + r.side));
+    out.push({ x, y, r: Math.max(...xs.map((v, k) => Math.hypot(v - x, ys[k]! - y))) + wide, runs: own });
+  }
+  return out;
+}
+/** The groups drawn from where the eye is: all of them, or the nearest. */
+export function nearestRuts(groups: readonly RutGroup[], x: number, y: number): readonly RutGroup[] {
+  if (groups.length <= RUT_GROUPS) return groups;
+  const off = (g: RutGroup) => Math.hypot(g.x - x, g.y - y) - g.r;
+  return [...groups].sort((a, b) => off(a) - off(b)).slice(0, RUT_GROUPS);
+}
+
 /** The strips drawn from where the eye is: all of them, or the nearest where there are more than the ground can draw. */
 export function nearestWorn(worn: readonly WornStrip[], x: number, y: number): readonly WornStrip[] {
   if (worn.length <= MAX_WORN) return worn;
