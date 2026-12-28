@@ -117,6 +117,10 @@ impl Work {
 
     /// The metres it changes ground standing at `h`.
     fn change(&self, d: [f64; 3], h: f64, radius_m: f64) -> f64 {
+        // A hollow under the ground leaves the ground over it as it was.
+        if self.shape.under.is_some() {
+            return 0.0;
+        }
         let (w, k, t) = self.share(d, radius_m);
         if w <= 0.0 {
             return 0.0;

@@ -916,6 +916,7 @@ impl Kernel {
                 freeboard_m: None,
                 spots: false,
                 sweeps: None,
+                under: None,
             },
             None => return Err(err("bad_groundwork", "give a shape, or withdraw")),
         };

@@ -29,7 +29,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { holdBackground, say, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, TOUCHDOWN, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, landerOverhead, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext, KEEP_ALL, pictureFrame, pictureNow } from "../../../ui-contract/src/index.ts";
-  import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, hullSeen, showerOver, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole } from "../../../renderer/src/index.ts";
+  import { lightsSetting, partLamps, placeBuild, runningLights, airFactsOf, airFromOptics, CHANNEL_K, deckExposure, deckSeen, groundWeather, hullSeen, showerOver, readCloudDecks, readCloudPatch, type CloudPatch, lightningAsk, topOverClear, caveCut, caveOpenings, caveSolids, groundMaterialMesh, standAt, blockedAt, landformSolids, standsAsRock, type GroundSolid, groundColours, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, looseReposeTan, MATERIAL_SHAPE, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, groundHeightAt, groundMesh, horizonDistance, curveDrop, eyeLevel, FILM_CAMERAS, FILM_CAMERA_WORDS, LANDING_FILM, SHIP_SCREEN, chuteRadius, craftLight, craftUp, cutAt, shotShare, cutFilm, filmClock, filmShake, filmStart, filmTime, filmView, flownAt, gatesAhead, playOn, playRate, telemetryAt, toTouchdown, upAt, type FilmCamera, wetness, sunAt, sunFromAxes, adaptedExposure, starsOverSite, siteSkyTurn, homeShare, skyDome, domeFor, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, wetCover, readPatch, patchHasSea, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, grown, grownNear, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE, withGasAbsorb, type OrbitCam, type StageCameraSpec, aimOf, airHere, carriedLamp, daylightFlux, lampOf, lampSceneLight, lampsToDraw, starLuxAtTop, type LampLight, type LightNumbers, STRUCTURES, lampLux, lampPoolLooks, lampGlow, nightSkyOnGround, nightSkyAlong, starsOnGround, type ViewSample, liquidOf, liquidSeaOptics, withLiquid, sunSeenFrom, flownEyeZ, settle, touchdown, restedAt, touchdownWords, shipFooting, STOCK_FOOTING, type Touchdown, recipeOf, farLandTable, rideAt, rockNow, rocked, loadNow, blastOf, dustNow, stoneRoom, feetAt, nozzlesAft, scarShapes, flipUp, flipTurn, tailFeet, tailSole, caveLooks } from "../../../renderer/src/index.ts";
   import { carriedStar, discRadiance, holdDisc, sunThrough, findShore, hotGlow, keepStar, keptStar, liveFace, readLiveStar, readPlaceAndStar, STAR_SETTLE_MS, starGiven, starKey, type LiveStar, type StarReader } from "../../../renderer/src/index.ts";
   // This world at another date of its star's life (GD2).
   import { spanWords } from "../../../ui-contract/src/index.ts";
@@ -54,12 +54,14 @@
   import { hudOn, lightLeftOf, type LightLeft } from "../../../ui-contract/src/index.ts";
   import { findLand, LAND_GROUPS, readLand, landShare, type Land, type LandKind } from "../../../ui-contract/src/index.ts";
   import { commitEdit, deskTries, PLANT_FACTS, PLANT_GROWTHS, PLANT_SHAPES, plantShapesOf } from "../../../ui-contract/src/index.ts";
+  import { caveNear as caveAt, HOLLOW_START, HOLLOW_TOOLS, hollowMade, hollowSays, hollowShape, isHollowTool, type CaveLine, type HollowTool } from "../../../ui-contract/src/index.ts";
+  import HollowLines from "./HollowLines.svelte";
   import { LANDING_MARK, scarSays, type GroundShape, type LandingScar, bowed, madeGround, oneWork, spotBeside, commitGroundwork, commitGroundworks, damSays, damShape, damThrough, lakeSide, type Dam, type DamWater, GROUND_TOOLS, nextGroundworkId, rockSays, secondsNotAfter, newestOnly, spotSays, toolShape, type GroundTool, type Groundwork, type GroundworkDraft } from "../../../ui-contract/src/index.ts";
   import GroundSpot from "./GroundSpot.svelte";
   import GroundTools from "./GroundTools.svelte";
   import { Takeoff } from "./takeoff.svelte.ts";
   import TakeoffPanel from "./TakeoffPanel.svelte";
-  import { topsOf, type NamedTop, damModel, damStand, tilesNear, GroundWorks, lakeAt, lakeMesh, floodMesh, type FloodHere, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
+  import { topsOf, type NamedTop, damModel, damStand, tilesNear, GroundWorks, lakeAt, lakeMesh, floodMesh, hollowsAmong, hollowVolume, withHollows, type CaveGround, type FloodHere, type LakeHere, rockMoved, workedCells, workedMesh, type DrawnWork } from "../../../renderer/src/index.ts";
   import { access, groundPlace, mayScout, placeKey, poisFromCaves, poisFromLandmarks, poisFromRecord, poiWords, PLACED_IS_KNOWN, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params, follow, onport }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext; onport?: (p: ViewPort | null) => void } = $props();
@@ -1902,7 +1904,7 @@
     void readWorks();
   }
   let toolsOut = $state(false);
-  let tool = $state<GroundTool>("dig");
+  let tool = $state<GroundTool | HollowTool>("dig");
   let toolWide = $state(40);
   let toolHigh = $state(5);
   /** A dam's own height, so picking the tool offers one worth building. */
@@ -1915,10 +1917,31 @@
   let worksBusy = $state(false);
   let worksRefused = $state("");
   const mayShape = $derived.by(() => mayMark && !!ctx?.session.groundworksOn && phase === "down");
-  const toolLine = $derived(GROUND_TOOLS.find((t) => t.id === tool)!.line);
-  const draftShape = $derived(!toolsOut ? null : tool === "dam" ? (damDraft && damShape(damDraft)) : toolShape(tool, toolLine ? toolPoints : toolPoints.slice(-1), toolWide, toolHigh));
+  const toolLine = $derived([...GROUND_TOOLS, ...HOLLOW_TOOLS].find((t) => t.id === tool)!.line);
+  // Under the ground: the caves that run here with what was dug among them, and the hollow in hand (ui-contract hollows.ts).
+  let hollowSizes = $state(structuredClone(HOLLOW_START));
+  let naturalCaves = $state.raw<GroundSolid[]>([]);
+  const local_ = (la: number, lo: number) => siteLocal([Math.cos((la * Math.PI) / 180) * Math.cos((lo * Math.PI) / 180), Math.cos((la * Math.PI) / 180) * Math.sin((lo * Math.PI) / 180), Math.sin((la * Math.PI) / 180)]);
+  const hollowsKept = $derived(site && world ? hollowsAmong(works.map((k) => ({ id: k.groundwork, shape: k.shape })), local_, 2 * WALK_HALF) : []);
+  const caveLines = $derived<CaveLine[]>([...naturalCaves.flatMap((k) => (k.line ? [{ id: k.id, points: k.line }] : [])), ...hollowsKept.map((k) => ({ id: k.id, points: k.points.map((q) => ({ ...q, half_m: k.half_m, high_m: k.high_m })) }))]);
+  const hollowDraft = $derived(toolsOut && isHollowTool(tool) && site && world && toolPoints.length ? hollowMade(tool, toolLine ? toolPoints : toolPoints.slice(-1), caveLines, hollowSizes[tool]) : null);
+  const draftShape = $derived(!toolsOut ? null : tool === "dam" ? (damDraft && damShape(damDraft)) : isHollowTool(tool) ? (hollowDraft && "points" in hollowDraft ? hollowShape(hollowDraft, placeOf) : null) : toolShape(tool, toolLine ? toolPoints : toolPoints.slice(-1), toolWide, toolHigh));
   /** What the baked ground lays: every work but the walls of dams, which are drawn as built things. */
-  const drawnWorks = $derived<DrawnWork[]>([...works.filter((w) => !isDam(w.shape)).map((w) => ({ ...w.shape, ...(!w.artificial || w.natural !== undefined ? { grown: true } : {}) })), ...scarDrawn.filter((_, i) => !scarAs[i] || !works.some((w) => w.groundwork === scarAs[i])), ...(draftShape && tool !== "dam" ? [draftShape] : [])]);
+  const drawnWorks = $derived<DrawnWork[]>([...works.filter((w) => !isDam(w.shape) && !w.shape.under).map((w) => ({ ...w.shape, ...(!w.artificial || w.natural !== undefined ? { grown: true } : {}) })), ...scarDrawn.filter((_, i) => !scarAs[i] || !works.some((w) => w.groundwork === scarAs[i])), ...(draftShape && tool !== "dam" && !draftShape.under ? [draftShape] : [])]);
+  /** Every hollow drawn: the kept ones and the one in hand. */
+  const hollowsDrawn = $derived([...hollowsKept, ...(draftShape?.under ? hollowsAmong([{ id: "in hand", shape: draftShape }], local_, 2 * WALK_HALF) : [])]);
+  const hollowsKey = $derived(JSON.stringify(hollowsDrawn));
+  /** Draws the caves with everything dug among them; set each time the ground is built. */
+  let layCaves: ((again: boolean) => void) | null = null;
+  let hollowsLaid = "[]";
+  $effect(() => {
+    if (hollowsKey === hollowsLaid) return;
+    // A slider moves many times a second; the rock is cut once it rests.
+    const t = setTimeout(() => {
+      if (built && layCaves) (layCaves(true), groundStage?.invalidate());
+    }, 120);
+    return () => clearTimeout(t);
+  });
   const drawnLaid = $derived(world && drawnWorks.length ? new GroundWorks(drawnWorks, world.radius_m) : null);
   $effect(() => {
     const now = drawnWorks;
@@ -1984,7 +2007,7 @@
   let damStorm = $state.raw<{ how: "weather" | DamWater; rain_mm_day: number; hours: number }>({ how: "weather", rain_mm_day: 60, hours: 10 });
   const damRain = $derived(damStorm.how === "weather" ? Math.round(weatherHere?.now.falling_mm_day ?? 0) : damStorm.rain_mm_day);
   /** The levelled ground people built on, whose fate in a flood is told. */
-  const floodPlaces = $derived(works.filter((k) => k.name && k.shape.line.length === 1 && "to_m" in k.shape.change));
+  const floodPlaces = $derived(works.filter((k) => k.name && k.shape.line.length === 1 && "to_m" in k.shape.change && !k.shape.under));
   /** Their names, without the set's own name before each where they all have it. */
   const placeNames = $derived.by(() => {
     const set = floodPlaces.map((k) => k.name!.replace(/ ground$/, "").split(" "));
@@ -2120,6 +2143,18 @@
   /** What the change in hand would move. */
   const draftSays = $derived.by(() => {
     if (tool === "dam") return damDraftSays;
+    if (hollowDraft && "why" in hollowDraft) return hollowDraft.why;
+    if (hollowDraft) {
+      const h = hollowsDrawn[hollowsDrawn.length - 1];
+      if (!h || h.id !== "in hand") return "";
+      // The cave it widens or comes down into is no rock to dig; what else it may cross is not taken off.
+      const was = hollowDraft.was;
+      const before = !was ? 0 : hollowVolume({ ...h, half_m: Math.min(h.half_m, was.half_m), high_m: Math.min(h.high_m, was.high_m) }, () => h.points[0]!.floor_m + was.high_m);
+      const m3 = Math.max(0, hollowVolume(h, (x, y) => groundAt(x, y).z) - before);
+      const roof = Math.min(...h.points.map((q) => groundAt(q.x, q.y).z - q.floor_m)) - h.high_m;
+      const thin = !h.open && h.points.length === 1 && roof < Math.max(0.3, 0.1 * h.high_m) ? " Its roof would be too thin to stand, so it is open to the sky." : "";
+      return `This ${was ? rockSays(m3, 0) : rockSays(m3, 0).replace("digs out", "digs out up to")}. ${hollowDraft.says}${thin}`;
+    }
     if (!draftShape || !world || !site) return "";
     const R = world.radius_m;
     const under = new GroundWorks(works.map((w) => w.shape), R);
@@ -2130,10 +2165,10 @@
     });
     return `This ${rockSays(m.dug_m3, m.filled_m3)}.`;
   });
-  const placeOf = (x: number, y: number) => {
+  function placeOf(x: number, y: number) {
     const d = localToDir(siteFrame(site!.lat, site!.lon), x, y, world!.radius_m);
     return { d, lat: (Math.asin(Math.max(-1, Math.min(1, d[2]))) * 180) / Math.PI, lon: (Math.atan2(d[1], d[0]) * 180) / Math.PI };
-  };
+  }
   /** Where a press on the picture meets the ground, in the site's frame; null on the sky. */
   function groundUnderPress(px: number, py: number): [number, number] | null {
     if (!near || !world || !(w > 0 && h > 0)) return null;
@@ -2142,6 +2177,18 @@
     const [cy, sy, cp, sp] = [Math.cos(walk.yaw), Math.sin(walk.yaw), Math.cos(walk.pitch), Math.sin(walk.pitch)];
     const ray = [cp * cy + right * sy - up * sp * cy, cp * sy - right * cy - up * sp * sy, sp + up * cp] as const;
     const e = eyeNow;
+    if (below > 1) {
+      // In a cave a press meets its floor, or stops at its wall.
+      let met: [number, number] = [walk.x, walk.y];
+      for (let t = 0.5; t < 200; t += 0.5) {
+        const [x, y, z] = [e[0] + ray[0] * t, e[1] + ray[1] * t, e[2] + ray[2] * t + curveDrop(Math.hypot(e[0] + ray[0] * t, e[1] + ray[1] * t), world.radius_m)];
+        const top = groundAt(x, y).z;
+        const floor = standAt(solids, x, y, feet, top, Infinity);
+        if (floor >= top || z < floor) break;
+        met = [x, y];
+      }
+      return met;
+    }
     const over = (t: number) => {
       const [x, y] = [e[0] + ray[0] * t, e[1] + ray[1] * t];
       return e[2] + ray[2] * t - (groundAt(x, y).z - curveDrop(Math.hypot(x, y), world!.radius_m));
@@ -2176,7 +2223,7 @@
   /** Where a spot of ground is in the picture, px; null behind the eye. */
   function inPicture(x: number, y: number): [number, number] | null {
     if (!world || !near || !(w > 0 && h > 0)) return null;
-    const v = [x - eyeNow[0], y - eyeNow[1], groundAt(x, y).z - curveDrop(Math.hypot(x, y), world.radius_m) - eyeNow[2]] as const;
+    const v = [x - eyeNow[0], y - eyeNow[1], (below > 1 ? feet : groundAt(x, y).z) - curveDrop(Math.hypot(x, y), world.radius_m) - eyeNow[2]] as const;
     const [cy, sy, cp, sp] = [Math.cos(walk.yaw), Math.sin(walk.yaw), Math.cos(walk.pitch), Math.sin(walk.pitch)];
     const ahead = v[0] * cp * cy + v[1] * cp * sy + v[2] * sp;
     if (ahead < 0.1) return null;
@@ -2191,6 +2238,9 @@
     if (!spot || !world || !site || phase !== "down") return null;
     void drawnWorks;
     const { d } = placeOf(spot.x, spot.y);
+    const dug = caveAt(caveLines.slice(naturalCaves.length), spot.x, spot.y, 0);
+    const its = dug ? works.findIndex((k) => k.groundwork === dug.cave.id) : -1;
+    if (dug && its >= 0) return hollowSays(works[its]!, its, groundAt(spot.x, spot.y).z - dug.floor_m);
     const was_m = bareHeight(spot.x, spot.y);
     if (!Number.isFinite(was_m)) return spotSays([], [], { now_m: groundAt(spot.x, spot.y).z, was_m: 0, sea: hasSea });
     const laid = new GroundWorks(works.map((k) => k.shape), world.radius_m);
@@ -2199,6 +2249,25 @@
     const lake = lakes.sort((p, q) => q.level_m - p.level_m).find((l) => l.work >= 0 && l.level_m > now_m);
     return spotSays(works, laid.at(d, was_m), { now_m, was_m, sea: hasSea, ...(lake ? { lake } : {}) });
   });
+  /** The cave or dug hollow under the spot pressed, which the game master may go down into. */
+  const spotCave = $derived(spot && mayShape ? caveAt(caveLines, spot.x, spot.y, 0) : null);
+  /** Where the game master stood when they went into a hollow: they come back up there. */
+  let wentIn: { x: number; y: number; yaw: number; pitch: number; drone: boolean; hover: number | null } | null = null;
+  function goInside(to: { x: number; y: number; floor_m: number }) {
+    wentIn = { ...walk, drone, hover };
+    [drone, hover, spot] = [false, null, null];
+    walk = { ...walk, x: to.x, y: to.y, pitch: 0 };
+    feet = to.floor_m;
+    groundStage?.invalidate();
+  }
+  function comeOut() {
+    if (wentIn) {
+      const { drone: d, hover: up, ...stood } = wentIn;
+      [walk, drone, hover, wentIn] = [stood, d, up, null];
+    }
+    feet = groundAt(walk.x, walk.y).z;
+    groundStage?.invalidate();
+  }
   const spotWork = $derived(mayShape && spotNow?.work !== undefined ? (works[spotNow.work] ?? null) : null);
   const spotAt = $derived(spot && spotNow ? inPicture(spot.x, spot.y) : null);
   // A press that does not turn the head is a press on the ground.
@@ -2220,6 +2289,10 @@
     const bare = bareHeight(...g);
     const z = Number.isFinite(bare) ? new GroundWorks(works.map((k) => k.shape), world!.radius_m).over(d, bare) : groundAt(...g).z;
     toolPoints = [...(toolLine ? toolPoints : []), { x: g[0], y: g[1], lat, lon, z }];
+    // A cave is offered half as wide again as it is, so a press shows at once what widening does.
+    const wider = tool === "widen" ? caveAt(caveLines, g[0], g[1], 60) : null;
+    const s = hollowSizes.widen;
+    if (wider && s.wide_m <= 2 * wider.half_m) Object.assign(s, { wide_m: Math.round(3 * wider.half_m), high_m: Math.max(s.high_m, Math.round(1.25 * wider.high_m)) });
   }
   function openTools() {
     toolsOut = !toolsOut;
@@ -2246,7 +2319,7 @@
   async function keepWork() {
     if (!draftShape || !subject) return;
     const name = toolName.trim();
-    if (await writeWork(null, { world: subject.address, id: nextGroundworkId(works), shape: draftShape, ...(name ? { name } : {}), ...(tool === "dam" ? { kind: "dam" } : {}) })) ((toolPoints = []), (toolName = ""));
+    if (await writeWork(null, { world: subject.address, id: nextGroundworkId(works), shape: draftShape, ...(name ? { name } : {}), ...(tool === "dam" ? { kind: "dam" } : {}), ...(isHollowTool(tool) ? { kind: HOLLOW_TOOLS.find((t) => t.id === tool)!.kind } : {}) })) ((toolPoints = []), (toolName = ""));
   }
   /** The same change to every part of the work pressed on: a pit's benches go, or are passed off, as one. */
   async function toAllOfIt(change: (k: Groundwork) => GroundworkDraft | null) {
@@ -2461,7 +2534,7 @@
     if (!near) return 0;
     const lowest = near.height_m.reduce((a, b) => Math.min(a, b), Infinity);
     const taken = drawnWorks.reduce((a, w) => a + ("by_m" in w.change ? Math.max(0, -w.change.by_m) : 0), 0);
-    return Math.ceil((taken + Math.max(0, lowest - Math.min(lowest, ...drawnWorks.flatMap((w) => ("to_m" in w.change ? w.change.to_m : []))))) / DEEP_STEP);
+    return Math.ceil((taken + Math.max(0, lowest - Math.min(lowest, ...drawnWorks.flatMap((w) => ("to_m" in w.change ? w.change.to_m : [])), ...hollowsDrawn.flatMap((h) => h.points.map((q) => q.floor_m))))) / DEEP_STEP);
   });
   let builtDeep = 0;
   /** The lowest ground (or sea) round the site, m: the datum, or below it. */
@@ -2565,15 +2638,13 @@
     const looseAt = (x: number, y: number) => ({ depth_m: clip ? clip.looseAt(x, y) : 0, tan: looseReposeTan(patchPoint(nr, x, y).material, airy) });
     // Its broken rock faces bend by the ground's own roughness law (the site's roughness at the kernel's fact floor).
     const rough = { sigma_m: charPending ? 0 : roughness, baseline_m: nr.spacing_m, hurst: (MATERIAL_SHAPE[patchPoint(nr, 0, 0).material] ?? MATERIAL_SHAPE[0]!).hurst };
-    solids = clip ? caveSolids(caveSurvey, surfaceZ, rockAt, R, looseAt, rough) : [];
+    naturalCaves = clip ? caveSolids(caveSurvey, surfaceZ, rockAt, R, looseAt, rough) : [];
+    const cut: CaveGround = { groundZ: surfaceZ, rockAt, radius_m: R, loose: looseAt, rough };
     // The landforms that are rock with true faces (towers, stacks, hoodoos, buttes, fins and their arches, cliff faces).
     const standing = clip && groundChar ? landformSolids(groundChar.landforms, (la, lo) => {
       const [a, o] = [(la * Math.PI) / 180, (lo * Math.PI) / 180];
       return local([Math.cos(a) * Math.cos(o), Math.cos(a) * Math.sin(o), Math.sin(a)]);
     }, surfaceZ, rockAt, R, (worldNow!.pressure_bar ?? 0) > 0) : null;
-    if (standing) solids = [...solids, standing];
-    holeList.length = 0;
-    for (const s of solids) holeList.push(...s.holes);
     clipTier = clip ? tier : null;
     gpu.setGround(clip, GROUND_MARCH[tier]);
     // True draws standing rock in the ground's own material (gpu-standing.ts); the other looks keep the mesh below.
@@ -2586,7 +2657,8 @@
       for (let i = 0; i < k.length; i++) {
         const x = o.positions[i * 3]!;
         const y = o.positions[i * 3 + 1]!;
-        const baked = was ? was.recipeAt(x, y) : -1;
+        const now_ = clip?.recipeAt(x, y) ?? -1;
+        const baked = now_ >= 0 ? now_ : was ? was.recipeAt(x, y) : -1;
         k[i] = baked >= 0 ? baked : recipeOf({ material: ((m) => (m < 0 ? 1 : m))(patchPoint(nr, x, y).material), era: 12, snow: 0, dust: 0, air: airy }).a;
       }
       return k;
@@ -2599,8 +2671,21 @@
       for (let i = 0; i < under.length / 2; i++) under[i * 2 + 1] = m.cave[i * 4 + 3]!;
       return { positions: m.positions, albedo: m.albedo, indices: sd.open ? sd.open.inside : m.indices, kind: kindOf(m), under, ground: m.ground, pin: m.pin };
     };
-    const caves = solids.filter((sd) => sd !== standing);
-    gpu.setStanding(groundMaterialMesh([...(standing ? [{ ...standing.mesh, kind: standing.structures }] : []), ...caves.flatMap((sd) => (sd.open ? [{ ...sd.open, kind: kindOf(sd.open) }] : [])), ...caves.map(roofed)]));
+    layCaves = (again) => {
+      hollowsLaid = hollowsKey;
+      const before = solids;
+      const caves = clip ? withHollows(naturalCaves, hollowsDrawn, cut) : [];
+      solids = [...caves, ...(standing ? [standing] : [])];
+      holeList.length = 0;
+      for (const s of solids) holeList.push(...s.holes);
+      gpu?.setStanding(groundMaterialMesh([...(standing ? [{ ...standing.mesh, kind: standing.structures }] : []), ...caves.flatMap((sd) => (sd.open ? [{ ...sd.open, kind: kindOf(sd.open) }] : [])), ...caves.map(roofed)]));
+      if (!again) return;
+      // Only what is new or gone is sent to the other looks.
+      const looks = ["wireframe"] as ("true" | "wireframe")[];
+      const here = new Set(solids.map((sd) => sd.mesh.key));
+      gpu?.swapMeshes([...before.filter((sd) => !here.has(sd.mesh.key)).map((sd) => ({ ...sd.mesh, indices: new Uint32Array(0), looks })), ...solids.filter((sd) => !before.includes(sd)).map((sd) => ({ ...sd.mesh, looks }))]);
+    };
+    layCaves(false);
     // The far ground leaves a hole where the baked ground's coarsest level always covers it, wherever the eye walks.
     const covered = clip ? ((n - 1) / 2) * nr.spacing_m - WALK_HALF : 0;
     // The rivers' water over their carved channels (GU3c's rivers), drawn where the baked ground is.
@@ -2852,10 +2937,12 @@
     // metres apart, and a carried lamp a hand below the eye sat under the patch's ground, so the meter read its pool as
     // dark and Auto blew it out (Mars at night, 11 Dec).
     const drawnZ = (x: number, y: number) => groundAt(cl(x), cl(y)).z;
+    // Inside a cave the meter reads its walls, not the sunlit ground over its roof.
+    const cave = below > 1 ? caveLooks(solids, eye, drawnZ) : null;
     const looks = viewLooks({ eye, forward: fwd, up: [0, 0, 1], fovY: (60 * Math.PI) / 180, aspect }, drawnZ, (x, y) => {
       const g = patchPoint(p, cl(x), cl(y));
       return { albedo: g.bare ? 0.2126 * g.bare[0] + 0.7152 * g.bare[1] + 0.0722 * g.bare[2] : g.albedo, wet: wetCover(g.cover, g.depth), kind: clip?.recipeAt(x, y) ?? -1 };
-    });
+    }, cave);
     // By day under a cloud deck the sky is one bright sheet several stops over the land it lights: metered as it lies it leaves
     // the land near black, so whoever holds the camera there exposes for the land (fudge register, JD2-worn-ground).
     if (skyHere?.deck && sun[2]! > 0 && eye[2]! < skyHere.deck.base_m) for (const l of looks) if (!l.hit) l.w = (l.w ?? 1) * DECK_METER;
@@ -2869,7 +2956,7 @@
       return lux / luxUnit;
     } : undefined;
     const lux = sunLux(world?.host_lsun ?? 0, world?.orbit_m ?? 0, world?.star_k ?? 0);
-    const pools = lampPoolLooks(lamps, { eye: eye as [number, number, number], forward: fwd as [number, number, number], up: [0, 0, 1], fovY: (60 * Math.PI) / 180, aspect }, drawnZ(eye[0]!, eye[1]!), luxUnit, airHere(ga.shape, ga.radius_m, eye[2]!));
+    const pools = lampPoolLooks(lamps, { eye: eye as [number, number, number], forward: fwd as [number, number, number], up: [0, 0, 1], fovY: (60 * Math.PI) / 180, aspect }, cave ? feet : drawnZ(eye[0]!, eye[1]!), luxUnit, airHere(ga.shape, ga.radius_m, eye[2]!));
     const airEye = airHere(ga.shape, ga.radius_m, eye[2]!);
     // The flame itself, when it is in the picture: far too small for the grid of looks, and the brightest thing there.
     const seenFlame = flameLook(eye, fwd, aspect);
@@ -2883,6 +2970,7 @@
       return g / luxUnit;
     } : undefined;
     const seen = (e: number) => {
+      if (cave && "n" in cave(sun)) return e;
       const r = Math.asin(world?.sun_radius ?? 0);
       const off = Math.acos(Math.max(-1, Math.min(1, fwd[0]! * sun[0]! + fwd[1]! * sun[1]! + fwd[2]! * sun[2]!)));
       // In the picture: its edge inside the half diagonal of a view 60 degrees high.
@@ -2952,7 +3040,7 @@
       phase: p,
       flight_s: flightS,
       ...(p === "flying" ? { fly_u: Math.round(flyU * 1000) / 1000, film: { camera: filmPick, pace: pacePick } } : {}),
-      ...(p === "down" ? { pose: roundPose({ x_m: walk.x, y_m: walk.y, yaw: walk.yaw, pitch: walk.pitch, drone, lamps }) } : {}),
+      ...(p === "down" ? { pose: roundPose({ x_m: walk.x, y_m: walk.y, yaw: walk.yaw, pitch: walk.pitch, drone, lamps, ...(below > 1 ? { below_m: below } : {}) }) } : {}),
       ...(p === "down" && takeoff.standing && !watching ? { launch: takeoff.show()! } : {}),
       ...(p === "down" && touched && !watching ? { rest: [Math.round(touched.rest.at_m[0] * 100) / 100, Math.round(touched.rest.at_m[1] * 100) / 100] as [number, number] } : {}),
       sea: seaHere ? seaRead : null,
@@ -3184,7 +3272,8 @@
     } else if (watching) {
       const gz = groundAt(walk.x, walk.y).z;
       if (!Number.isFinite(feet)) feet = gz;
-      feet = drone ? gz : standAt(solids, walk.x, walk.y, feet, gz, Infinity);
+      const under = show?.pose?.below_m;
+      feet = drone ? gz : under ? standAt(solids, walk.x, walk.y, gz - under, gz) : standAt(solids, walk.x, walk.y, feet, gz, Infinity);
       eye = [walk.x, walk.y, feet + (drone ? 40 : eyeM)];
       fwd = [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)];
     } else {
@@ -4020,11 +4109,12 @@
         </div>
       {/if}
       {#if phase === "down" && !mapOpen}
+        {#if toolsOut && isHollowTool(tool)}<HollowLines caves={caveLines} drawn={hollowsDrawn} at={inPicture} {w} {h} eye={eyeNow} heading={walk.yaw} pitch={walk.pitch} />{/if}
         {#each toolsOut ? toolPoints : [] as p, i (i)}{@const at = inPicture(p.x, p.y)}{#if at && (toolLine || i === toolPoints.length - 1)}<span class="peg" style:transform="translate({at[0]}px, {at[1]}px)" data-ground-peg></span>{/if}{/each}
         {#if spotNow && spotAt && !toolsOut}
           <span class="peg" style:transform="translate({spotAt[0]}px, {spotAt[1]}px)" data-spot-peg></span>
           <div class="spot-at" use:opensFrom={() => document.querySelector("[data-spot-peg]")} style:left="{Math.max(8, Math.min(spotAt[0] + 12, w - 316))}px" style:top={spotAt[1] < h / 2 ? `${Math.max(8, spotAt[1] + 12)}px` : undefined} style:bottom={spotAt[1] < h / 2 ? undefined : `${Math.max(8, h - spotAt[1] + 12)}px`}>
-            <GroundSpot says={spotNow} work={spotWork} busy={worksBusy} refused={worksRefused} onnatural={passOff} onaway={() => void toAllOfIt(() => null)} onclose={() => (spot = null)} dam={spotWork ? (ownDams[spotWork.id] ?? null) : null} storm={damStorm} places={placeNames} rain_now={damRain} onstorm={(v) => (damStorm = v)} />
+            <GroundSpot says={spotNow} work={spotWork} busy={worksBusy} refused={worksRefused} onnatural={passOff} onaway={() => void toAllOfIt(() => null)} onclose={() => (spot = null)} dam={spotWork ? (ownDams[spotWork.id] ?? null) : null} storm={damStorm} places={placeNames} rain_now={damRain} onstorm={(v) => (damStorm = v)} cave_m={spotCave ? groundAt(spotCave.x, spotCave.y).z - spotCave.floor_m : null} oninside={() => spotCave && goInside(spotCave)} />
           </div>
         {/if}
       {/if}
@@ -4067,7 +4157,8 @@
         <p class="walk quiet" data-following>Following the game master on the ground{drone ? " (drone)" : ""}.</p>
       {:else}
         <div class="walk" data-walk-pad data-chart-overlay>
-          {#if toolsOut && mayShape}<GroundTools bind:tool bind:wide={toolWide} bind:high={() => (tool === "dam" ? damHigh : toolHigh), (v) => (tool === "dam" ? (damHigh = v) : (toolHigh = v))} bind:name={toolName} points={toolPoints.length} says={worksRefused || draftSays} busy={worksBusy} ready={!!draftShape} onkeep={() => void keepWork()} onclear={() => (toolPoints = [])} onclose={openTools} />{/if}
+          {#if toolsOut && mayShape}<GroundTools bind:tool bind:wide={() => (isHollowTool(tool) ? hollowSizes[tool].wide_m : toolWide), (v) => (isHollowTool(tool) ? (hollowSizes[tool].wide_m = v) : (toolWide = v))} bind:high={() => (isHollowTool(tool) ? hollowSizes[tool].high_m : tool === "dam" ? damHigh : toolHigh), (v) => (isHollowTool(tool) ? (hollowSizes[tool].high_m = v) : tool === "dam" ? (damHigh = v) : (toolHigh = v))} bind:deep={() => (isHollowTool(tool) ? hollowSizes[tool].deep_m : 0), (v) => isHollowTool(tool) && (hollowSizes[tool].deep_m = v)} bind:name={toolName} points={toolPoints.length} says={worksRefused || draftSays} busy={worksBusy} ready={!!draftShape} onkeep={() => void keepWork()} onclear={() => (toolPoints = [])} onclose={openTools} />{/if}
+          {#if below > 1 && mayShape}<button onclick={comeOut} data-out-of-cave>Back up to the ground</button>{/if}
           {#if phase === "down" && restWords && el("landing")}<p class="touchdown" data-touchdown={restNow?.level}>{restWords}</p>{/if}
           {#if phase === "down" && scarWords && el("landing") && (!scarKept || works.some((w) => w.groundwork === scarKept))}<p class="touchdown" data-landing-mark={scarKept ? "kept" : "shown"}>{scarWords}</p>{/if}
           <button onpointerdown={() => press("ArrowLeft", true)} onpointerup={() => press("ArrowLeft", false)} onpointerleave={() => press("ArrowLeft", false)} aria-label="Turn left">◀</button>

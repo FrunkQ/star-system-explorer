@@ -77,6 +77,8 @@ function nearestOf(w: Work, d: V3): [off: number, at: number, along: number] {
 
 /** The metres a work changes ground standing at `h`. */
 function changeOf(w: Work, d: V3, h: number, radius_m: number): number {
+  // A hollow under the ground leaves the ground over it as it was (ground-dug.ts draws it).
+  if (w.shape.under) return 0;
   const [share, at, along] = reachOf(w, d, radius_m);
   if (share <= 0) return 0;
   const s = w.shape;
@@ -164,7 +166,7 @@ export function workWidth(s: GroundShape): number {
 
 /** Two shapes that lay the same ground. */
 export function sameShape(a: DrawnWork, b: DrawnWork): boolean {
-  return a === b || JSON.stringify([a.line, a.half_width_m, a.side_m, a.change, a.only, !!a.spots, a.sweeps, !!a.grown]) === JSON.stringify([b.line, b.half_width_m, b.side_m, b.change, b.only, !!b.spots, b.sweeps, !!b.grown]);
+  return a === b || JSON.stringify([a.line, a.half_width_m, a.side_m, a.change, a.only, a.under, !!a.spots, a.sweeps, !!a.grown]) === JSON.stringify([b.line, b.half_width_m, b.side_m, b.change, b.only, b.under, !!b.spots, b.sweeps, !!b.grown]);
 }
 
 /** The works that differ between two lists: laying the ground again under these alone gives the second. */

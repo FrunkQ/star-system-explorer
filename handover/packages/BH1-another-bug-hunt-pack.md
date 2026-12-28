@@ -25,6 +25,7 @@
 - A ground card keeps the place and the time of day, not where the picture was taken from: "Go there" lands at the site.
 
 - **0.2.1**: the drop ship is the 17 m Dunlin (Alex, 27 Dec 2026), so the landing zone and drop ship cards were taken again with it. The landing zone is dry, before the storm: lander `design:sse.starship-parts.dunlin`, no "before the storm" press. The parts pack on the store already has the Dunlin.
+- **0.2.2**: the text says that what is put down starts known to the game master alone, how to show it to the players, and that caves can be dug. The browser test shows the base to the players by its eye and leaves the ship in the hills hidden.
 
 ## The scene round the dam (0.2.0)
 
@@ -35,7 +36,7 @@
 
 ## Owed
 
-- When what a GM places starts as their own secret (PR 1408), say in the pack how to reveal the colony.
-- Cave tools, then mines (the base maker's thread).
+- Put 0.2.2 on the store once it is on main and live.
+- Mines (the base maker's thread).
 - True on a real graphics card.
 - Ground cards redrawn live, when the renderer can.

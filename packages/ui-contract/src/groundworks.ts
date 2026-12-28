@@ -29,6 +29,8 @@ export interface GroundShape {
    * beyond it as the square of the distance; wider ones stay. The
    * ground's old skin is gone out to `bared_m`: it shows in another tone there. */
   sweeps?: { stone_m: number; out_m: number; bared_m: number };
+  /** It is a hollow under the ground, this high from floor to roof, m; its `to_m` is its floor. `open`: a shaft, up to the sky. */
+  under?: { high_m: number; open?: boolean };
 }
 
 /** The lake behind a dam (kernel `read_dams`): never kept, always worked out from the ground. */

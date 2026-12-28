@@ -18,7 +18,7 @@ import type { WireLook } from "./wire-look.ts";
 import { wireStride } from "../../ui-contract/src/index.ts";
 import { LineBasicNodeMaterial, MeshBasicNodeMaterial } from "three/webgpu";
 import { Discard, Fn, If, Loop, abs, acos, uniformArray, atan, asin, attribute, clamp, cos, cross, dFdx, dFdy, dot, exp, exp2, float, floor, fract, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, tan, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
-import { FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
+import { cliffOf, FADE_TEXELS, HORIZON_SIZE, KIT_SIZE, KitMaker, kitHas, kitHorizon, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURE, STRUCTURES, TALUS } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { CARPET_FROM, createPlantsGpu, type PlantsDrawn } from "./gpu-plants.ts";
 import { coverTint, groundCover, wallAlong, type Relief } from "./gpu-relief.ts";
@@ -248,6 +248,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   hzTex.anisotropy = anisotropy;
   hzTex.wrapS = hzTex.wrapT = RepeatWrapping;
   hzTex.needsUpdate = true;
+  // Only once the whole kit has gone up may a layer go up by itself: a first upload of some layers leaves the rest at
+  // nought, which reads as shut to the sky (black rock) and not as the flat picture above.
+  let kitUp = false;
+  kitTex.onUpdate = () => (kitUp = true);
   const kitIn = new Set<number>();
   const putKit = (k: number) => {
     kitData.set(kitPicture(k), k * KIT_SIZE * KIT_SIZE * 4);
@@ -258,11 +262,13 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       hzTex.addLayerUpdate(2 * k + 1);
       hzTex.needsUpdate = true;
     }
-    kitTex.addLayerUpdate(k);
+    if (kitUp) kitTex.addLayerUpdate(k);
     kitTex.needsUpdate = true;
     kitIn.add(k);
   };
   const maker = new KitMaker();
+  /** The structures this ground shows, and the rock each shows in a face (gpu-standing.ts). */
+  let used: number[] = [];
   // The dust picture is also the noise that softens where one sample's recipe gives way to the next: made first.
   maker.want([0]);
   const reflTex = new DataTexture(reflectanceTable(), kinds * 3, 1, RGBAFormat, FloatType);
@@ -936,11 +942,12 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         recData.set(c.recipe0);
         recData.set(c.recipe1, n * n * 4);
         rec.needsUpdate = true;
-        maker.want(c.structuresUsed);
+        used = [...new Set([...c.structuresUsed, ...[...c.structuresUsed].map(cliffOf)])];
+        maker.want(used);
       }
       // The structure kit, a few rows a frame (the pictures this ground uses first); pictures made for an earlier
       // ground are already in the session's kit.
-      for (const k of c.structuresUsed) if (!kitIn.has(k) && kitHas(k)) putKit(k);
+      for (const k of used) if (!kitIn.has(k) && kitHas(k)) putKit(k);
       if (maker.busy) for (const k of maker.step(2.5)) putKit(k);
       if (!maker.busy && kitIn.size < kinds) {
         // Then the rest, so a later place's ground has them ready.

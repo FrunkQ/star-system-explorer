@@ -17,6 +17,7 @@
 // reads dark against the sunlit ground. Formations, wet rock, lamps and things to find come later.
 
 import { placeHash, seedOf, unit } from "./place-noise.ts";
+import { above, hollowOf, welded, type Hollow, type HollowFace, type HollowMesh, type P3 } from "./ground-hollows.ts";
 import { curveDrop } from "./surface-patch.ts";
 
 /** Where the height-map ground is removed: a strip of half-width `half` along a→b, or a disc where a = b. */
@@ -139,13 +140,19 @@ export interface GroundSolid {
    * (True: gpu-standing.ts, the one lighting system's sun and shadow picture, the ground's rock faces and bounce),
    * where `mesh` keeps only what lies under a roof (`inside`: its triangles' indices into `mesh`). Absent: none open.
    */
-  open?: { positions: Float32Array; albedo: Float32Array; indices: Uint32Array; inside: Uint32Array; ground?: Float32Array; pin?: Float32Array };
+  open?: { positions: Float32Array; albedo: Float32Array; indices: Uint32Array; inside: Uint32Array; ground?: Float32Array; pin?: Float32Array; under?: Float32Array };
+  /** Its middle line on its floor as drawn (a passage's), and how wide each side and how high it is from each point on. */
+  line?: { x: number; y: number; floor_m: number; half_m: number; high_m: number }[];
+  /** Somebody dug it (ground-dug.ts). */
+  dug?: boolean;
+  /** The space inside it, in convex pieces, worked out when first asked for: where it opens into another. */
+  hollows?: () => Hollow[];
 }
 
-type Node = { x_m?: number; y_m?: number; ground_m?: number; floor_m?: number };
+export type PassageNode = { x_m?: number; y_m?: number; ground_m?: number; floor_m?: number };
 type Segment = { from?: number; to?: number; width_m?: number; height_m?: number; roofed?: boolean };
 type OpeningRec = { form?: string; node?: number; to_node?: number; width_m?: number; kind?: string };
-type PassageRec = { id?: string; kind?: string; nodes?: Node[]; segments?: Segment[]; openings?: OpeningRec[] };
+export type PassageRec = { id?: string; kind?: string; nodes?: PassageNode[]; segments?: Segment[]; openings?: OpeningRec[] };
 
 /** The cross-section of a roofed passage, inward: (across, up) as shares of the half-width and the height. */
 const ARCH: readonly (readonly [number, number])[] = [
@@ -244,7 +251,7 @@ export function followApply(positions: Float32Array, built: Float32Array, pin: F
   return moved;
 }
 /** Darkest share of daylight drawn deep inside (fudge register, "ground-solids.ts daylight share"). */
-const DARKEST = 0.02;
+export const DARKEST = 0.02;
 
 /**
  * The share of an upward-facing floor's view (cosine-weighted: its view factor) that a passage's opening fills, `d`
@@ -356,9 +363,9 @@ function archU(a: number): number {
  * it slumps back at its angle of repose to the rock's broken edge (never deeper than the rock over the passage, never
  * wider than the cut); the roof that fell lies on the floor as rubble, swollen as it broke (`SWELL`), with the slumped
  * loose layer on top, heaped at the same angle, no higher than the broken edge and sloping down to a mouth `toMouth`
- * metres along (Infinity: none).
+ * metres along (Infinity: none). `cleared`: somebody dug it and carted the rock away, so its floor is bare.
  */
-function rimOf(q: Piece, end: 0 | 1, toMouth: number, groundZ: (x: number, y: number) => number, looseAt?: LooseAt): Rim {
+function rimOf(q: Piece, end: 0 | 1, toMouth: number, groundZ: (x: number, y: number) => number, looseAt?: LooseAt, cleared = false): Rim {
   const [x, y] = end ? [q.bx, q.by] : [q.ax, q.ay];
   const fz = end ? q.fb : q.fa;
   const depth = groundZ(x, y) - fz;
@@ -368,7 +375,7 @@ function rimOf(q: Piece, end: 0 | 1, toMouth: number, groundZ: (x: number, y: nu
   let loose = lo && Number.isFinite(lo.depth_m) ? Math.min(Math.max(0, lo.depth_m), Math.max(0, roof), q.half * tan) : 0;
   if (loose < MIN_LOOSE) loose = 0;
   const rim = loose > 0 ? loose / tan : 0;
-  const area = SWELL * Math.max(0, roof - loose) * 2 * q.half + loose * rim;
+  const area = cleared ? 0 : SWELL * Math.max(0, roof - loose) * 2 * q.half + loose * rim;
   const cap = Math.max(0, depth - loose);
   return { loose, rim, tan, heap: { e: heapLevel(area, q.half, tan, cap), cap, taper: Number.isFinite(toMouth) ? Math.max(0, toMouth) * tan : cap } };
 }
@@ -476,7 +483,8 @@ export interface Roughness {
   hurst: number;
 }
 
-function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, rockAt: (x: number, y: number) => [number, number, number], radius_m: number, looseAt?: LooseAt, rough?: Roughness): GroundSolid | null {
+/** One passage as a solid; `dug`: somebody cut it, so no fallen roof lies where it is open. */
+export function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, rockAt: (x: number, y: number) => [number, number, number], radius_m: number, looseAt?: LooseAt, rough?: Roughness, dug = false): GroundSolid | null {
   const nodes = p.nodes ?? [];
   const segs = p.segments ?? [];
   if (nodes.length < 2 || !segs.length) return null;
@@ -519,8 +527,11 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     const sg = segs[si]!;
     const i = sg.from ?? si;
     const j = sg.to ?? si + 1;
-    const w = Math.max(0.5, Number(sg.width_m ?? 1));
-    const h = Math.max(0.5, Number(sg.height_m ?? w * 0.6));
+    // A size within a hundredth of the last stretch's is drawn as that one's: the walls run on with no step.
+    const as = (was: number | undefined, is: number) => (was !== undefined && Math.abs(was - is) <= 0.01 * was ? was : is);
+    const last = pieces[pieces.length - 1];
+    const w = as(last && 2 * last.half, Math.max(0.5, Number(sg.width_m ?? 1)));
+    const h = as(last?.h, Math.max(0.5, Number(sg.height_m ?? w * 0.6)));
     const len = Math.hypot(nx(j) - nx(i), ny(j) - ny(i));
     const n = Math.max(1, Math.min(200, Math.ceil(len / Math.max(2, w))));
     const fi = Number(nodes[i]?.floor_m ?? 0) + lift;
@@ -557,7 +568,7 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     const mouthA = i0 > 0 ? pieces[i0]!.s0 : null;
     const mouthB = i1 < pieces.length - 1 ? pieces[i1]!.s1 : null;
     const toMouth = (sAt: number) => Math.min(mouthA === null ? Infinity : sAt - mouthA, mouthB === null ? Infinity : mouthB - sAt);
-    q.rimAt = [rimOf(q, 0, toMouth(q.s0), groundZ, looseAt), rimOf(q, 1, toMouth(q.s1), groundZ, looseAt)];
+    q.rimAt = [rimOf(q, 0, toMouth(q.s0), groundZ, looseAt, dug), rimOf(q, 1, toMouth(q.s1), groundZ, looseAt, dug)];
     q.loose = Math.min(q.rimAt[0].loose, q.rimAt[1].loose);
     q.rim = Math.min(q.rimAt[0].rim, q.rimAt[1].rim);
     q.heap = { tan: q.rimAt[0].tan, a: q.rimAt[0].heap, b: { ...q.rimAt[1].heap } };
@@ -614,9 +625,10 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
   /** A quad a, b, c, d (in order round it), wound so its face points along `want`. */
   const quad = (a: number, b: number, c: number, d: number, want: readonly [number, number, number]) => {
     const P = (k: number) => [pos[k * 3]!, pos[k * 3 + 1]!, pos[k * 3 + 2]!] as const;
-    const [A, B, C] = [P(a), P(b), P(c)];
-    const e1 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
-    const e2 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+    const [A, B, C, D] = [P(a), P(b), P(c), P(d)];
+    // By its diagonals, so a quad with two corners in one place (the middle of a round floor) still has a face.
+    const e1 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+    const e2 = [D[0] - B[0], D[1] - B[1], D[2] - B[2]];
     const n = [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!];
     if (n[0]! * want[0] + n[1]! * want[1] + n[2]! * want[2] >= 0) idx.push(a, b, c, a, c, d);
     else idx.push(a, c, b, a, d, c);
@@ -716,6 +728,8 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
   };
   const holes: Hole[] = [];
   const extra: Piece[] = [];
+  /** The cut ends that are round (`roundEnd`): where, outward, sideways, and how wide and deep. */
+  const rounds: { x: number; y: number; o: readonly [number, number]; su: readonly [number, number]; half: number; floor: number; heap: Heap; tan: number }[] = [];
   /** Where a cross-section point `c` across lies, site metres. */
   const offAt = (q: P, end: 0 | 1, c: number): [number, number] => {
     const [x, y] = end ? [q.bx, q.by] : [q.ax, q.ay];
@@ -736,6 +750,7 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     const su = [sd[0] / sl, sd[1] / sl] as const;
     const o = end ? t : ([-t[0], -t[1]] as const);
     const fz = end ? q.fb : q.fa;
+    rounds.push({ x, y, o, su, half: q.half, floor: fz, heap: R.heap, tan: R.tan });
     const half = section(q, end, 1).filter((pt) => pt.c >= 0);
     const TURN = 10;
     const rows: number[][] = [];
@@ -1041,10 +1056,24 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
         tipRim(q, end, t);
       }
       // Where the passage changes width at a joint, the rock between the two cross-sections, seen from the wider
-      // piece (else a slit in the walls that shows the ground beyond). Up to the ground beside an open piece, up the
-      // arch's upright sides beside a roofed one. Not at a mouth: there the open run's own passage tapers to the
+      // piece (else a slit in the walls that shows the ground beyond). Up to the ground beside an open piece, all
+      // round the arch between two roofed ones. Not at a mouth: there the open run's own passage tapers to the
       // roofed one's under the roof's edge (`tube`).
-      if (end === 1 && nb && q.open === nb.open && Math.abs(nb.half - q.half) > 0.01 * q.half && Math.hypot(nb.ax - q.bx, nb.ay - q.by) < 0.5) {
+      const meets = end === 1 && nb && q.open === nb.open && Math.hypot(nb.ax - q.bx, nb.ay - q.by) < 0.5;
+      if (meets && !q.open && (nb.half !== q.half || nb.h !== q.h)) {
+        const pt = (w: P, e: number) => {
+          const [c, u] = ARCH[e % ARCH.length]!;
+          return at(w, w === q ? 1 : 0, c, z0 + u * w.h, sh);
+        };
+        // The floor (edge 0) runs on; each other edge's step faces the piece that stands out there, by its width up
+        // the sides and its height over the roof.
+        for (let e = 1; e < ARCH.length; e++) {
+          const upright = ARCH[e]![0] === ARCH[(e + 1) % ARCH.length]![0];
+          const out = upright ? nb.half - q.half : nb.h - q.h || nb.half - q.half;
+          if (out !== 0) quad(pt(q, e), pt(q, e + 1), pt(nb, e + 1), pt(nb, e), out > 0 ? [t[0], t[1], 0] : [-t[0], -t[1], 0]);
+        }
+      }
+      if (meets && q.open && Math.abs(nb.half - q.half) > 0.01 * q.half) {
         const W = nb.half > q.half ? nb : q;
         const we = W === nb ? 0 : 1;
         const lo = Math.min(nb.half, q.half) / W.half;
@@ -1089,48 +1118,116 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     }
     return out;
   };
-  const n = pos.length / 3;
+  let voids: Hollow[] | null = null;
+  const faceBend = (q: P) => (rough && rough.sigma_m > 0 ? 0.18 * q.half : undefined);
+  /** The passage's inside in convex pieces: under its roof, and open to the sky above the rubble. */
+  const hollows = (): Hollow[] => {
+    if (voids) return voids;
+    voids = [];
+    const lerp = (a: number, b: number, u: number) => a + u * (b - a);
+    for (const q of pieces) {
+      const pt = (u: number, c: number, z: number): P3 => [lerp(q.ax, q.bx, u) + lerp(q.sa[0], q.sb[0], u) * q.half * c, lerp(q.ay, q.by, u) + lerp(q.sa[1], q.sb[1], u) * q.half * c, lerp(q.fa, q.fb, u) + z];
+      /** The stretch u0 to u1 whose cross-section is `at` (across, up), in order round it. */
+      const stretch = (u0: number, u1: number, at: (u: number) => (readonly [number, number])[], lap?: number): Hollow => {
+        const [A, B] = [at(u0).map(([c, z]) => pt(u0, c, z)), at(u1).map(([c, z]) => pt(u1, c, z))];
+        const faces: HollowFace[] = [{ ring: A, seam: q.open || u0 > 0 || q !== pieces[0] }, { ring: B, seam: q.open || u1 < 1 || q !== pieces[pieces.length - 1] }];
+        A.forEach((a, e) => {
+          const n = (e + 1) % A.length;
+          faces.push({ ring: [a, A[n]!, B[n]!, B[e]!], lap: e % 2 ? lap : undefined });
+        });
+        return hollowOf(faces);
+      };
+      const arch = (u: number) => {
+        const T = tube(q, lerp(q.s0, q.s1, u));
+        return ARCH.map(([c, z]) => [c * T.w, z * T.h] as const);
+      };
+      if (!q.open || !q.heap) {
+        voids.push(stretch(0, 1, arch));
+        continue;
+      }
+      // Over the rubble: its top is the lowest of four flat sheets, so what is above it is what is above any of them.
+      const { a, b, tan } = q.heap;
+      const sheets = [(h: Heap) => [h.cap, h.cap], (h: Heap) => [h.taper, h.taper], (h: Heap) => [h.e, h.e + 2 * q.half * tan], (h: Heap) => [h.e + 2 * q.half * tan, h.e]];
+      const bare = Math.max(heapAt(a, tan, q.half, 0), heapAt(b, tan, q.half, 0)) <= 0;
+      const N = zoned(q, q.s0, q.s1) ? 8 : 1;
+      for (let i = 0; i < N; i++) {
+        const [u0, u1] = [i / N, (i + 1) / N];
+        const k = Math.min(wide(q, lerp(q.s0, q.s1, u0)), wide(q, lerp(q.s0, q.s1, u1)));
+        const up = Math.max(groundZ(q.ax, q.ay) - q.fa, groundZ(q.bx, q.by) - q.fb, q.h) + 4 * q.half;
+        const sky = (): (readonly [number, number])[] => [[-k, 0], [k, 0], [k, up], [-k, up]];
+        for (const h of [stretch(u0, u1, arch), ...(k > 0.01 ? [stretch(u0, u1, sky, faceBend(q))] : [])]) {
+          if (bare) voids.push(h);
+          else for (const f of sheets) voids.push(above(h, [pt(u0, -1, lerp(f(a)[0]!, f(b)[0]!, u0)), pt(u0, 1, lerp(f(a)[1]!, f(b)[1]!, u0)), pt(u1, 1, lerp(f(a)[1]!, f(b)[1]!, u1)), pt(u1, -1, lerp(f(a)[0]!, f(b)[0]!, u1))]));
+        }
+      }
+    }
+    // A cut that ends round: the half circle beyond its end.
+    for (const { x, y, o, su, half, floor, heap, tan } of rounds) {
+      const TURN = 10;
+      const rubble = Math.max(0, Math.min(heap.cap, heap.taper, heap.e + half * tan));
+      const top_ = groundZ(x, y) + 4 * half;
+      const ring = (z: number) => Array.from({ length: TURN + 1 }, (_, j): P3 => {
+        const th = (j / TURN - 0.5) * Math.PI;
+        return [x + (o[0] * Math.cos(th) + su[0] * Math.sin(th)) * half, y + (o[1] * Math.cos(th) + su[1] * Math.sin(th)) * half, z];
+      });
+      const [lo, hi] = [ring(floor + rubble), ring(top_)];
+      voids.push(hollowOf([{ ring: lo }, { ring: hi }, { ring: [lo[0]!, lo[TURN]!, hi[TURN]!, hi[0]!], seam: true }, ...lo.slice(1).map((p, j) => ({ ring: [lo[j]!, p, hi[j + 1]!, hi[j]!] }))]));
+    }
+    return voids;
+  };
   const positions = new Float32Array(pos);
-  const kernel_z = new Float32Array(n);
-  for (let i = 0; i < n; i++) kernel_z[i] = positions[i * 3 + 2]!;
-  const ground = new Float32Array(gnd);
-  const pin = new Float32Array(fol);
+  const kernel_z = new Float32Array(pos.length / 3);
+  for (let i = 0; i < kernel_z.length; i++) kernel_z[i] = positions[i * 3 + 2]!;
   const albedo = new Float32Array(alb);
-  // Split: triangles wholly open to the sky go to the ground's own material; the rest stay under the roof.
+  return finished({
+    id: String(p.id ?? ""),
+    kind: String(p.kind ?? "cave"),
+    holes,
+    pieces: [...pieces.flatMap(walkPieces), ...extra],
+    line: nodes.map((q, i) => {
+      const sg = segs[Math.min(i, segs.length - 1)]!;
+      const w = Math.max(0.5, Number(sg.width_m ?? 1));
+      return { x: nx(i), y: ny(i), floor_m: Number(q.floor_m ?? 0) + lift, half_m: w / 2, high_m: Math.max(0.5, Number(sg.height_m ?? w * 0.6)) };
+    }),
+    ...(dug ? { dug } : {}),
+    hollows,
+    mesh: welded({ key: `solid:${p.id ?? out_key++}`, positions, albedo, chart: new Float32Array(albedo.length).fill(0.35), kernel_z, cave: new Float32Array(cav), caveSide: new Float32Array(cside), indices: new Uint32Array(idx), layer: 0, ground: new Float32Array(gnd), pin: new Float32Array(fol) }, (i) => cside[i * 3 + 2] === 2),
+  });
+}
+
+/** A solid with its triangles sorted: those wholly open to the sky go to the ground's own material, the rest stay under the roof. */
+export function finished(s: Omit<GroundSolid, "mesh" | "open"> & { mesh: HollowMesh & { key: string; layer: number } }): GroundSolid {
+  const { positions, albedo, cave, caveSide, ground, pin, indices } = s.mesh;
   const remap = new Map<number, number>();
   const oPos: number[] = [];
   const oAlb: number[] = [];
   const oIdx: number[] = [];
   const oGnd: number[] = [];
   const oPin: number[] = [];
+  const oUnder: number[] = [];
   const inside: number[] = [];
-  for (let t = 0; t < idx.length; t += 3) {
-    const tri = [idx[t]!, idx[t + 1]!, idx[t + 2]!];
-    if (!tri.every((v) => cside[v * 3 + 2] === 1)) {
-      inside.push(...tri);
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [indices[t]!, indices[t + 1]!, indices[t + 2]!];
+    if (caveSide[a * 3 + 2] !== 1 || caveSide[b * 3 + 2] !== 1 || caveSide[c * 3 + 2] !== 1) {
+      inside.push(a, b, c);
       continue;
     }
-    for (const v of tri) {
+    for (const v of [a, b, c]) {
       let o = remap.get(v);
       if (o === undefined) {
         o = oPos.length / 3;
         remap.set(v, o);
         oPos.push(positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!);
         oAlb.push(albedo[v * 3]!, albedo[v * 3 + 1]!, albedo[v * 3 + 2]!);
-        oGnd.push(ground[v]!);
-        oPin.push(pin[v]!);
+        oGnd.push(ground?.[v] ?? 0);
+        oPin.push(pin?.[v] ?? 0);
+        oUnder.push(1, cave[v * 4 + 3]!);
       }
       oIdx.push(o);
     }
   }
-  return {
-    id: String(p.id ?? ""),
-    kind: String(p.kind ?? "cave"),
-    holes,
-    pieces: [...pieces.flatMap(walkPieces), ...extra],
-    mesh: { key: `solid:${p.id ?? out_key++}`, positions, albedo, chart: new Float32Array(albedo.length).fill(0.35), kernel_z, cave: new Float32Array(cav), caveSide: new Float32Array(cside), indices: new Uint32Array(idx), layer: 0, ground, pin },
-    ...(oIdx.length ? { open: { positions: new Float32Array(oPos), albedo: new Float32Array(oAlb), indices: new Uint32Array(oIdx), inside: new Uint32Array(inside), ground: new Float32Array(oGnd), pin: new Float32Array(oPin) } } : {}),
-  };
+  // How much of the sky a dug shaft's walls still see is worked out (ground-dug.ts); a fallen roof's pit is as before.
+  return { ...s, ...(oIdx.length ? { open: { positions: new Float32Array(oPos), albedo: new Float32Array(oAlb), indices: new Uint32Array(oIdx), inside: new Uint32Array(inside), ground: new Float32Array(oGnd), pin: new Float32Array(oPin), ...(s.dug ? { under: new Float32Array(oUnder) } : {}) } } : {}) };
 }
 let out_key = 0;
 

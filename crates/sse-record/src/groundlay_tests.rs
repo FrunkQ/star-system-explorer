@@ -2,6 +2,7 @@
 //! the sum is held to (`tests/fixtures/groundworks.json`).
 
 use super::*;
+use crate::groundworks::Under;
 
 const R: f64 = 3_389_500.0;
 
@@ -15,12 +16,27 @@ fn shape(line: &[[f64; 2]], half: f64, side: f64, change: Change) -> GroundShape
         freeboard_m: None,
         spots: false,
         sweeps: None,
+        under: None,
     }
 }
 
 /// Degrees for this many metres of latitude.
 fn deg(m: f64) -> f64 {
     (m / R).to_degrees()
+}
+
+#[test]
+fn a_hollow_under_the_ground_leaves_its_heights_alone() {
+    let under = |open| GroundShape {
+        only: Some(Only::Dig),
+        under: Some(Under { high_m: 6.0, open }),
+        ..shape(&[[10.0, 20.0]], 50.0, 0.0, Change::ToM(vec![40.0]))
+    };
+    let pit = shape(&[[10.0, 20.0]], 50.0, 20.0, Change::ByM(-8.0));
+    let g = Groundworks::new([under(false), pit, under(true)], R);
+    let d = dir([10.0, 20.0]);
+    assert_eq!(g.over(d, 100.0), 92.0);
+    assert_eq!(g.at(d, 100.0), [(1, -8.0)], "and a pit keeps its place");
 }
 
 #[test]

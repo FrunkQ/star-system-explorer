@@ -329,7 +329,7 @@ jobs:
       matrix:
         include:
           - group: 1
-            tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d groundworks known-replay known takeoff
+            tests: body-pictures bookmarks chart-feel clip cluster delivery editing embed foam galaxy galaxy-names galaxy3d groundworks hollows known-replay known takeoff
             expected: ""
           - group: 2
             tests: bug-hunt for-all-mankind landing-table listen mag pack-systems page-turn party picker place-notes place playbook power reference replay run-through

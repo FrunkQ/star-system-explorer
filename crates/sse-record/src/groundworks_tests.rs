@@ -23,6 +23,7 @@ fn pit() -> GroundworkDraft {
             freeboard_m: None,
             spots: false,
             sweeps: None,
+            under: None,
         },
         name: "The old quarry".into(),
         made_by: "the colony".into(),
@@ -124,4 +125,42 @@ fn numbers_out_of_reach_are_refused_with_the_reason() {
     assert!(try_with(&|s| s.change = Change::ByM(0.0)).contains("by_m"));
     assert!(try_with(&|s| s.change = Change::ToM(vec![1.0, 2.0])).contains("to_m"));
     assert!(try_with(&|s| s.only = Some(Only::Dig)).contains("only"));
+}
+
+#[test]
+fn a_hollow_under_the_ground_is_kept_and_checked() {
+    let mut ch = Chronicle::new();
+    let mut d = pit();
+    d.shape = GroundShape {
+        line: vec![[18.65, -133.8], [18.66, -133.8]],
+        half_width_m: 3.0,
+        side_m: 0.0,
+        change: Change::ToM(vec![100.0, 96.0]),
+        only: Some(Only::Dig),
+        freeboard_m: None,
+        spots: false,
+        sweeps: None,
+        under: Some(Under {
+            high_m: 4.0,
+            open: false,
+        }),
+    };
+    set(&mut ch, &d, 10).unwrap();
+    assert_eq!(at(&ch, 11, "gm")[0].shape, d.shape);
+    let bad = |f: &dyn Fn(&mut GroundShape)| {
+        let mut s = d.shape.clone();
+        f(&mut s);
+        assert!(check(&s).is_err(), "{s:?}");
+    };
+    bad(&|s| s.under.as_mut().unwrap().high_m = 0.0);
+    bad(&|s| s.under.as_mut().unwrap().open = true);
+    bad(&|s| s.only = None);
+    bad(&|s| s.side_m = 5.0);
+    bad(&|s| s.change = Change::ByM(-4.0));
+    // A shaft is one point, open all the way up.
+    let mut shaft = d.shape.clone();
+    shaft.line.truncate(1);
+    shaft.change = Change::ToM(vec![96.0]);
+    shaft.under.as_mut().unwrap().open = true;
+    assert_eq!(check(&shaft), Ok(()));
 }

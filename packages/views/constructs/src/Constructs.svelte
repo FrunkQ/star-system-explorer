@@ -314,7 +314,7 @@
 
 <div class="desk" role="region" aria-label="Ships and stations">
   {#if !templates.length && !listed.length}
-    <p class="lede">No pack in the stack gives ship or station templates. Add a game pack under Workshop, Packs, and its stock ships, stations and sites can be added here.</p>
+    <p class="lede">Nothing has been placed here yet. What you put here by hand or from a pack is listed here, with an eye to show it to the players; a game pack, added under Workshop, Packs, brings its own stock to choose from.</p>
   {:else}
     <div class="bar">
       <h3>Ships and stations in {scene.title}</h3>

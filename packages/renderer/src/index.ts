@@ -253,6 +253,8 @@ export { caveCut, caveOpenings, nearestOpening, openingLine } from "./cave-mouth
 export type { CaveOpening } from "./cave-mouths.ts";
 export { blockedAt, caveSolids, groundMaterialMesh, holesNear, inBlock, inHole, insideSolid, standAt } from "./ground-solids.ts";
 export type { Block as GroundBlock, GroundSolid, Hole as GroundHole, Piece as GroundPiece } from "./ground-solids.ts";
+export { hollowsAmong, hollowVolume, withHollows, type CaveGround, type DugHollow } from "./ground-dug.ts";
+export { caveLooks, type CaveLook } from "./cave-looks.ts";
 export { landformId, landformSolids, standsAsRock } from "./ground-standing.ts";
 export type { LandformSolid, SolidLandform } from "./ground-standing.ts";
 // Surface stains hued from the data sheet's optics (TRUE4).

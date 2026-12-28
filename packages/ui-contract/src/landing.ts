@@ -259,6 +259,8 @@ export interface LandingPose {
   yaw: number;
   pitch: number;
   drone: boolean;
+  /** How far under the ground the feet are, m, in a cave or a dug hollow; absent: on the ground. */
+  below_m?: number;
   /** The lander's lamps switched on (LR6); absent: off. */
   lamps?: boolean;
 }
@@ -396,7 +398,7 @@ export function landingShowOf(x: unknown): LandingShow | null {
 /** The pose rounded for the wire: centimetres and milliradians are far finer than a screen shows. */
 export function roundPose(p: LandingPose): LandingPose {
   const r = (v: number, k: number) => Math.round(v * k) / k;
-  return { x_m: r(p.x_m, 100), y_m: r(p.y_m, 100), yaw: r(p.yaw, 1000), pitch: r(p.pitch, 1000), drone: p.drone, ...(p.lamps ? { lamps: true } : {}) };
+  return { x_m: r(p.x_m, 100), y_m: r(p.y_m, 100), yaw: r(p.yaw, 1000), pitch: r(p.pitch, 1000), drone: p.drone, ...(p.lamps ? { lamps: true } : {}), ...(p.below_m ? { below_m: r(p.below_m, 10) } : {}) };
 }
 
 /** What a player seat may read of one world while the table watches its landing (its own kernel, granted for that body only). */

@@ -12,6 +12,9 @@
 //! withdrawal takes it away, and it lives in the event's `data` only: the
 //! climate and the rivers' courses do not answer to it.
 //!
+//! A groundwork may also be a hollow under the ground ([`Under`]): the same
+//! record, whose floor is its level, that leaves the heights over it alone.
+//!
 //! Ground is seen by whoever stands on it, so every audience is given a
 //! groundwork's shape. What the game master may hold back is that it was
 //! made: with `natural` set, players are told only what
@@ -30,6 +33,8 @@ pub const MAX_POINTS: usize = 256;
 /// these it is a landform and belongs to the world's own ground.
 pub const MAX_WIDE_M: f64 = 100_000.0;
 pub const MAX_CHANGE_M: f64 = 20_000.0;
+/// Highest hollow under the ground, m.
+pub const MAX_HOLLOW_M: f64 = 1000.0;
 
 /// How far below a dam's top its lake is kept where nobody says, m.
 pub const FREEBOARD_M: f64 = 3.0;
@@ -71,6 +76,12 @@ pub struct GroundShape {
     /// could roll are gone. Absent: fresh ground, with no stone on it yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sweeps: Option<Sweep>,
+    /// It is a hollow cut under the ground, its floor at `to_m`: the ground
+    /// over it stays as it was. Every cave is all the hollows that overlap
+    /// there, natural or cut, so widening one, joining two or adding a
+    /// chamber are each one more hollow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub under: Option<Under>,
 }
 
 /// Which loose stones a jet rolled away: every one up to `stone_m` wide
@@ -83,6 +94,17 @@ pub struct Sweep {
     /// The ground's old skin is gone out to here, m, so it shows another tone:
     /// a film of dust is only microns thick.
     pub bared_m: f64,
+}
+
+/// A hollow under the ground: a passage along a line, a round chamber at one
+/// point, or a shaft.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Under {
+    /// From its floor to its roof, m.
+    pub high_m: f64,
+    /// It is open to the sky all the way up: a shaft.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub open: bool,
 }
 
 impl GroundShape {
@@ -248,6 +270,22 @@ pub fn check(s: &GroundShape) -> Result<(), String> {
             return Err("sweeps goes with by_m below 0: swept ground is carried off".into());
         }
     }
+    if let Some(u) = &s.under {
+        if !(u.high_m > 0.0 && u.high_m <= MAX_HOLLOW_M) {
+            return Err(format!(
+                "under.high_m is above 0 and up to {MAX_HOLLOW_M} m"
+            ));
+        }
+        if s.half_width_m <= 0.0 || s.side_m != 0.0 {
+            return Err("a hollow under the ground has a half_width_m and no side_m".into());
+        }
+        if s.only != Some(Only::Dig) || !matches!(s.change, Change::ToM(_)) || s.is_dam() {
+            return Err("a hollow under the ground is dug to its floor (only: dig, to_m)".into());
+        }
+        if u.open && s.line.len() != 1 {
+            return Err("a shaft is one point".into());
+        }
+    }
     match &s.change {
         Change::ByM(m) => {
             if !(m.abs() <= MAX_CHANGE_M && *m != 0.0) {
@@ -339,6 +377,12 @@ pub fn set_groundwork(
                 floats(&mut [w.stone_m, w.out_m, w.bared_m].into_iter()),
             );
         }
+        if let Some(u) = &d.shape.under {
+            m.insert("under_high_m".into(), Value::Float(u.high_m));
+            if u.open {
+                m.insert("under_open".into(), Value::Bool(true));
+            }
+        }
         for (k, v) in [
             ("name", &d.name),
             ("made_by", &d.made_by),
@@ -404,6 +448,10 @@ fn read(e: &Event, m: &BTreeMap<String, Value>) -> Option<GroundworkRecord> {
                 bared_m,
             }),
             _ => None,
+        }),
+        under: num(m.get("under_high_m")).map(|high_m| Under {
+            high_m,
+            open: matches!(m.get("under_open"), Some(Value::Bool(true))),
         }),
     };
     check(&shape).ok()?;
